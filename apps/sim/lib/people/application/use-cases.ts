@@ -47,18 +47,13 @@ export const listPeople = defineAuthorizedOrganizationUseCase({
   execute: ({
     input,
   }: OrganizationUseCaseContext<
-    OrganizationInput & {
-      search?: string
-      department?: string
-      departmentKey?: string
-      scope?: 'roots' | 'members'
-      cursorKeys?: CursorKey[]
-      fields?: repository.PeopleFieldFilters
-      managerId?: string
-      underId?: string
-      startedAfter?: string
-      startedBefore?: string
-    }
+    OrganizationInput &
+      repository.PeopleScope & {
+        department?: string
+        departmentKey?: string
+        scope?: 'roots' | 'members'
+        cursorKeys?: CursorKey[]
+      }
   >) => repository.listPeople(input.organizationId, input),
 })
 

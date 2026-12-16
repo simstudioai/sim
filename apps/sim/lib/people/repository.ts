@@ -10,7 +10,7 @@ import {
   scimUser,
   user,
 } from '@sim/db/schema'
-import { normalizeEmail } from '@sim/utils/string'
+import { normalizeEmail, WHITESPACE_CHARACTER_CLASS } from '@sim/utils/string'
 import { and, eq, inArray, isNull, or, type SQL, sql } from 'drizzle-orm'
 import { PEOPLE_IMPORT_MAX_ROWS, type Person, type PersonSummary } from '@/lib/api/contracts/people'
 import {
@@ -180,30 +180,43 @@ function profileRelations(source = sql`links`) {
 }
 
 /**
+ * The time zone a person's profile shows, read with their Slack identity ({@link slackJoin}).
+ * Every source validates a time zone as it writes it, so a directory zone is read as stored;
+ * without one the Slack zone stands.
+ */
+const PROFILE_TIMEZONE = sql`coalesce(p.timezone, slack.timezone)`
+
+/**
  * A person's full record, read from `people p` joined to `summaries manager` and to the person's
- * Slack identity by {@link personJoins}. Every source validates a time zone as it writes it, so
- * a directory zone is read as stored; without one the Slack zone stands.
+ * Slack identity by {@link personJoins}.
  */
 const PERSON_FIELDS = sql`${SUMMARY_FIELDS}, lower(p.name) AS "sortName",
   p.department, p.location, p.start_date::text AS "startDate",
-  coalesce(p.timezone, slack.timezone) AS timezone,
+  ${PROFILE_TIMEZONE} AS timezone,
   p.cost_center AS "costCenter", p.division, p.employee_type AS "employeeType",
   slack.slack_user_id AS "slackUserId", slack.slack_team_id AS "slackTeamId",
   p.source AS "directorySource",
   p.manager_id AS "managerMemberId", to_jsonb(manager) AS manager,
   (extract(epoch from p.joined_at) * 1000)::float8 AS "joinedMs"`
 
+/** The person's shown manager, as `manager`. */
+const MANAGER_JOIN = sql`LEFT JOIN summaries manager ON manager."memberId" = p.manager_id`
+
 /**
- * The person's shown manager (`manager`) and Slack identity (`slack`), joined only to the rows a
- * query returns. A person in several Slack workspaces shows one of them, the same one each time.
+ * The person's Slack identity, as `slack`. A person in several Slack workspaces shows one of
+ * them, the same one each time.
  */
+function slackJoin(organizationId: string) {
+  return sql`LEFT JOIN LATERAL (
+    SELECT s.slack_team_id, s.slack_user_id, s.timezone FROM ${peopleSlackIdentity} s
+    WHERE s.organization_id = ${organizationId} AND s.email = ${foldedEmail(sql`p.email`)}
+    ORDER BY s.slack_team_id LIMIT 1
+  ) slack ON true`
+}
+
+/** The person's shown manager and Slack identity, joined only to the rows a query returns. */
 function personJoins(organizationId: string) {
-  return sql`LEFT JOIN summaries manager ON manager."memberId" = p.manager_id
-    LEFT JOIN LATERAL (
-      SELECT s.slack_team_id, s.slack_user_id, s.timezone FROM ${peopleSlackIdentity} s
-      WHERE s.organization_id = ${organizationId} AND s.email = ${foldedEmail(sql`p.email`)}
-      ORDER BY s.slack_team_id LIMIT 1
-    ) slack ON true`
+  return sql`${MANAGER_JOIN} ${slackJoin(organizationId)}`
 }
 
 const PEOPLE_KEYS = [
@@ -239,9 +252,9 @@ function underRelations(underId: string) {
     ),`
 }
 
-/** A value with runs of whitespace made one space and the ends trimmed; blank is no value. */
+/** A value with each run of whitespace made one space and the ends trimmed; blank is no value. */
 function tidied(value: SQL) {
-  return sql`nullif(btrim(regexp_replace(${value}, '[[:space:]]+', ' ', 'g')), '')`
+  return sql`nullif(btrim(regexp_replace(${value}, '${sql.raw(WHITESPACE_CHARACTER_CLASS)}+', ' ', 'g')), '')`
 }
 
 /**
@@ -357,7 +370,7 @@ const GROUPED_COLUMNS = {
   costCenter: sql`p.cost_center`,
   employeeType: sql`p.employee_type`,
   location: sql`p.location`,
-  timezone: sql`coalesce(p.timezone, slack.timezone)`,
+  timezone: PROFILE_TIMEZONE,
 }
 
 /** What a count breaks people down by: a profile field, or `manager` for each manager's direct reports. */
@@ -376,8 +389,8 @@ interface PeopleCount {
   groups: { key: string; value: string; count: number }[]
   /** People in the scope with no value, or no manager the chart shows. */
   unset: number
-  /** The groups past the largest {@link MAX_GROUPS}, and the people in them. */
-  other: { values: number; people: number }
+  /** The groups past the largest {@link MAX_GROUPS} and the people in them, if there are any. */
+  other: { values: number; people: number } | null
   /** People who would be in the scope but for its start dates, having no start date. */
   withoutStartDate: number
 }
@@ -397,44 +410,44 @@ export async function countPeople(
       ? sql`manager.name`
       : tidied(GROUPED_COLUMNS[groupBy])
   const key = groupBy === 'manager' ? sql`manager."memberId"` : sql`lower(${value})`
+  const joins =
+    groupBy === 'manager'
+      ? MANAGER_JOIN
+      : groupBy === 'timezone'
+        ? slackJoin(organizationId)
+        : sql``
   const filters = and(...scopeFilters(peopleScope))
-  const started = startedFilter(peopleScope)
-  const [row] = await db.execute<
-    Omit<PeopleCount, 'other'> & { otherValues: number; otherPeople: number }
-  >(sql`
+  const [row] = await db.execute<PeopleCount>(sql`
     WITH RECURSIVE ${identityRelations(organizationId)}, ${underId ? underRelations(underId) : sql``}
       ${profileRelations(underId ? sql`under_links` : sql`links`)},
     scoped AS (
-      SELECT p.start_date, ${key} AS key, ${value} AS value FROM people p
-      ${groupBy === 'manager' || groupBy === 'timezone' ? personJoins(organizationId) : sql``}
-      ${filters ? sql`WHERE ${filters}` : sql``}
-    ),
-    counted AS (SELECT * FROM scoped p ${started ? sql`WHERE ${started}` : sql``}),
-    spellings AS (
-      SELECT key, value, count(*)::int AS count FROM counted WHERE key IS NOT NULL GROUP BY key, value
+      SELECT p.start_date, ${startedFilter(peopleScope) ?? sql`true`} AS started,
+        ${key} AS key, ${value} AS value
+      FROM people p ${joins} ${filters ? sql`WHERE ${filters}` : sql``}
     ),
     value_groups AS (
-      SELECT key, (array_agg(value ORDER BY count DESC, value COLLATE "C"))[1] AS value,
-        sum(count)::int AS count
-      FROM spellings GROUP BY key
+      SELECT key, mode() WITHIN GROUP (ORDER BY value COLLATE "C") AS value, count(*)::int AS count
+      FROM scoped WHERE started AND key IS NOT NULL GROUP BY key
     ),
     ranked AS (
       SELECT g.*, row_number() OVER (ORDER BY count DESC, value COLLATE "C", key COLLATE "C") AS rank
       FROM value_groups g
     )
-    SELECT (SELECT count(*)::int FROM counted) AS total,
-      (SELECT count(*)::int FROM counted WHERE key IS NULL) AS unset,
-      (SELECT count(*)::int FROM scoped WHERE start_date IS NULL) AS "withoutStartDate",
+    SELECT count(*) FILTER (WHERE started)::int AS total,
+      count(*) FILTER (WHERE started AND key IS NULL)::int AS unset,
+      count(*) FILTER (WHERE start_date IS NULL)::int AS "withoutStartDate",
       coalesce((
         SELECT jsonb_agg(jsonb_build_object('key', key, 'value', value, 'count', count) ORDER BY rank)
         FROM ranked WHERE rank <= ${MAX_GROUPS}
       ), '[]'::jsonb) AS groups,
-      (SELECT count(*)::int FROM ranked WHERE rank > ${MAX_GROUPS}) AS "otherValues",
-      (SELECT coalesce(sum(count), 0)::int FROM ranked WHERE rank > ${MAX_GROUPS}) AS "otherPeople"
+      (
+        SELECT jsonb_build_object('values', count(*)::int, 'people', sum(count)::int)
+        FROM ranked WHERE rank > ${MAX_GROUPS} HAVING count(*) > 0
+      ) AS other
+    FROM scoped
   `)
   if (!row) throw new Error('A people count returned no row')
-  const { otherValues, otherPeople, ...count } = row
-  return { ...count, other: { values: otherValues, people: otherPeople } }
+  return row
 }
 
 type Department = { name: string; count: number }

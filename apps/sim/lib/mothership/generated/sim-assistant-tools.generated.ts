@@ -507,6 +507,20 @@ function peopleFieldFilter(description: string) {
   return z.string().trim().min(1).max(200).optional().describe(description)
 }
 
+/**
+ * A start date bound, inclusive. Postgres has no year 0000, so it is refused here rather than as
+ * a failed query.
+ */
+function startDateBound(side: 'after' | 'before') {
+  return z.iso
+    .date()
+    .refine((date) => !date.startsWith('0000'), 'There is no year 0000.')
+    .optional()
+    .describe(
+      `Only people whose start date is on or ${side} this date (YYYY-MM-DD). People with no start date are left out; withoutStartDate says how many.`
+    )
+}
+
 export const searchPeopleInputSchema = z
   .object({
     query: z
@@ -556,18 +570,8 @@ export const searchPeopleInputSchema = z
       .describe(
         'Only the people under this personId at any depth: their direct reports, their reports’ reports, and so on.'
       ),
-    startedAfter: z.iso
-      .date()
-      .optional()
-      .describe(
-        'Only people whose start date is on or after this date (YYYY-MM-DD). People with no start date are left out; withoutStartDate says how many.'
-      ),
-    startedBefore: z.iso
-      .date()
-      .optional()
-      .describe(
-        'Only people whose start date is on or before this date (YYYY-MM-DD). People with no start date are left out; withoutStartDate says how many.'
-      ),
+    startedAfter: startDateBound('after'),
+    startedBefore: startDateBound('before'),
     groupBy: z
       .enum([
         'department',
@@ -761,7 +765,7 @@ export const assistantToolContracts = [
     id: 'search_people',
     route: 'sim',
     description:
-      'Look up people in this organization’s directory by name, email, title, department, or location, with query across all of them or a filter per field, which also covers cost center, division, and employee type; managerPersonId lists someone’s direct reports, and underPersonId everyone under them at any depth (add name to check whether someone is in their org). Returns each person’s title, department, location, email, start date, time zone, cost center, division, employee type, Slack user ID, manager, and direct report count. When exactly one person matches, or with a personId, returns that person with managerChain (direct manager first), directReports, and totalOrgSize, the number of people under them at every level. To count the matching people, or break them down by department, division, cost center, employee type, location, time zone or manager (span of control), use groupBy instead of paging through them; startedAfter and startedBefore narrow to people who started between two dates, such as new hires. Covers only this organization’s people; use search_workspace for customers, vendors, and other outside contacts. Who knows a topic: search_experts.',
+      'Look up people in this organization’s directory by name, email, title, department, or location, with query across all of them or a filter per field, which also covers cost center, division, and employee type; managerPersonId lists someone’s direct reports, and underPersonId everyone under them at any depth (add name to check whether someone is in their org). Returns each person’s title, department, location, email, start date, time zone, cost center, division, employee type, Slack user ID, manager, and direct report count. When exactly one person matches, or with a personId, returns that person with managerChain (direct manager first), directReports, and totalOrgSize, the number of people under them at every level. To count the matching people, or break them down by a field or by manager (span of control), use groupBy instead of paging through them; startedAfter and startedBefore narrow to people who started between two dates, such as new hires. Covers only this organization’s people; use search_workspace for customers, vendors, and other outside contacts. Who knows a topic: search_experts.',
     inputSchema: searchPeopleInputSchema,
   },
   {

@@ -110,7 +110,7 @@ beforeAll(async () => {
       managerExternalId: chief,
       division: ' engineering ',
       employeeType: ' employee ',
-      location: 'new  york',
+      location: 'new\u00a0 york',
       startDate: '2026-09-30',
     }),
     entry(contractorOne, 'Dana Engineer', {
@@ -182,7 +182,7 @@ it('counts exactly the people a listing with the same filters returns', async ()
   }
 })
 
-it('merges values that differ only in case or spacing, named by their most common spelling, as the employee type filter matches them', async () => {
+it('merges values that differ only in case or spacing under their most common spelling, counts blank ones as unset, and filters employee type alike', async () => {
   expect(await count({ underPersonId: chief, groupBy: 'division' })).toMatchObject({
     total: 6,
     groups: [{ value: 'Engineering', count: 4 }],
@@ -202,7 +202,7 @@ it('merges values that differ only in case or spacing, named by their most commo
   expect(await listAll({ underPersonId: chief, employeeType: 'Employee' })).toEqual([leadA, leadB])
 })
 
-it('counts blank and missing values as unset, and time zones as each profile shows them', async () => {
+it('counts time zones as each profile shows them, from Slack when the directory has none', async () => {
   expect(await count({ underPersonId: chief, groupBy: 'timezone' })).toMatchObject({
     total: 6,
     groups: [
@@ -210,11 +210,6 @@ it('counts blank and missing values as unset, and time zones as each profile sho
       { value: 'Europe/Berlin', count: 1 },
     ],
     unset: 4,
-  })
-  expect(await count({ underPersonId: chief, groupBy: 'costCenter' })).toMatchObject({
-    total: 6,
-    groups: [],
-    unset: 6,
   })
 })
 
@@ -287,7 +282,7 @@ it('keeps start dates on both bounds, and says how many people have no start dat
   })
 })
 
-it('rejects counts asked for one person or a page, and start dates out of order', () => {
+it('rejects counts asked for one person or a page, start dates out of order, and year 0000', () => {
   const message = (input: Record<string, unknown>) =>
     searchPeopleInputSchema.safeParse(input).error?.issues.map((issue) => issue.message)
   expect(message({ personId: chief, groupBy: 'manager' })).toEqual([
@@ -299,5 +294,5 @@ it('rejects counts asked for one person or a page, and start dates out of order'
   expect(message({ startedAfter: '2026-10-02', startedBefore: '2026-10-01' })).toEqual([
     'startedBefore must be on or after startedAfter.',
   ])
-  expect(message({ startedAfter: '2026-02-30' })).toHaveLength(1)
+  expect(message({ startedBefore: '0000-12-31' })).toEqual(['There is no year 0000.'])
 })

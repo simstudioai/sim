@@ -182,7 +182,7 @@ export async function findDirectoryPeople({
         groupBy === 'manager' ? { value, personId: key, count } : { value, count }
       ),
       unset,
-      ...(other.values ? { other } : {}),
+      ...(other ? { other } : {}),
       ...(datesSet ? { withoutStartDate } : {}),
       ...(total ? {} : { note: noMatchNote }),
     }
