@@ -423,6 +423,8 @@ export function useUpdateGleanImportSelection(organizationId: string) {
       if (client.isMutating({ mutationKey }) > 1) return
       /** Not waited for: an import starts from what is saved, not from what the lists show. */
       void readItems(unread.delete(organizationId))
+      /** A first load that began before the save is otherwise kept, with what it read then. */
+      await client.cancelQueries({ queryKey: reportsKey })
       await Promise.all([
         client.invalidateQueries({ queryKey: detailKey }),
         client.invalidateQueries({ queryKey: reportsKey }),

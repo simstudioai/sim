@@ -28,6 +28,12 @@ interface StepItemProps {
 function StepItem({ organizationId, step, item, workspaceId, onPress, onDone }: StepItemProps) {
   const finish = useFinishGleanImportStep(organizationId)
   const title = item.title || 'Untitled'
+  /** Beside a file the person changed is a copy with what is new in Glean, which is what is left. */
+  const copyId = item.conflictObjectId
+  const files = [
+    ...(item.simObject ? [{ id: item.simObject.id, label: 'Open file' }] : []),
+    ...(copyId ? [{ id: copyId, label: 'Open newer copy' }] : []),
+  ]
   const madeBy = item.previewNotes.find((note) => note.startsWith('Created by '))
   return (
     <li className='flex items-center justify-between gap-x-4 gap-y-1 py-1.5 text-sm max-sm:flex-col max-sm:items-stretch'>
@@ -38,14 +44,16 @@ function StepItem({ organizationId, step, item, workspaceId, onPress, onDone }: 
         )}
       </div>
       <div className='max-sm:-ml-2 flex shrink-0 flex-wrap items-center gap-1'>
-        {item.simObject && workspaceId && (
-          <ChipLink
-            href={workspaceResourcePath(workspaceId, 'file', item.simObject.id)}
-            aria-label={`Open file: ${title}`}
-          >
-            Open file
-          </ChipLink>
-        )}
+        {workspaceId &&
+          files.map(({ id, label }) => (
+            <ChipLink
+              key={id}
+              href={workspaceResourcePath(workspaceId, 'file', id)}
+              aria-label={`${label}: ${title}`}
+            >
+              {label}
+            </ChipLink>
+          ))}
         <GleanSourceLink item={item} />
         <Chip
           variant='border'
@@ -76,13 +84,12 @@ interface StepListProps {
   workspaceId: string | null
   how: string
   onDone: (title: string) => void
-  count: number
   /** Moves the keyboard on when no agent here is left to go on to. */
   onLast: (isRowLeft: boolean) => void
 }
 
 /** The agents a step is left for: the person's own, then those shared with them. */
-function StepList({ how, asOf, count, onLast, ...itemProps }: StepListProps) {
+function StepList({ how, asOf, onLast, ...itemProps }: StepListProps) {
   const { organizationId, step } = itemProps
   const listRef = useRef<HTMLUListElement>(null)
   const own = useGleanImportItems(organizationId, { section: 'agent', filter: step, asOf })
@@ -98,14 +105,15 @@ function StepList({ how, asOf, count, onLast, ...itemProps }: StepListProps) {
 
   /** The button pressed goes away with its agent, so the keyboard moves on before it does. */
   const moveOn = (pressed: HTMLButtonElement) => {
-    const all = [
-      ...(listRef.current?.querySelectorAll<HTMLButtonElement>('[data-finish-step]') ?? []),
+    const waiting = [
+      ...(listRef.current?.querySelectorAll<HTMLButtonElement>(
+        '[data-finish-step]:not(:disabled)'
+      ) ?? []),
     ]
-    const waiting = all.filter((button) => !button.disabled)
     const at = waiting.indexOf(pressed)
     const next = waiting[at + 1] ?? waiting[at - 1]
     if (next) next.focus()
-    else onLast(count > all.length)
+    else onLast(lists.some(({ list }) => list.hasNextPage))
   }
 
   return (
@@ -150,16 +158,17 @@ function StepList({ how, asOf, count, onLast, ...itemProps }: StepListProps) {
 }
 
 interface StepRowProps extends Omit<StepListProps, 'how' | 'onDone' | 'onLast'> {
+  count: number
   onDone: (message: string) => void
   /** Moves the keyboard on when this row goes away with its last agent. */
   onGone: (row: HTMLElement | null) => void
 }
 
-function StepRow({ onDone, onGone, ...listProps }: StepRowProps) {
+function StepRow({ count, onDone, onGone, ...listProps }: StepRowProps) {
   const rowRef = useRef<HTMLLIElement>(null)
   const toggleRef = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
-  const { title, detail, how, done } = describeAgentStep(listProps.step, listProps.count)
+  const { title, detail, how, done } = describeAgentStep(listProps.step, count)
   return (
     <li ref={rowRef} className='border-[var(--border)] border-b last:border-b-0'>
       <Expandable expanded={open}>
