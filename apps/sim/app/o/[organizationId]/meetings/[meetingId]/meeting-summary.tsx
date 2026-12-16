@@ -57,8 +57,12 @@ function MissingSummary(props: MeetingSummaryProps) {
       )
     case 'processing':
       return (
-        <div role='status' className='flex flex-1'>
-          <EmptyState graphic={<SummaryWritingGraphic />} title='Writing the summary' />
+        <div
+          role='status'
+          className='flex flex-1 flex-col items-center justify-center gap-6 px-6 py-8'
+        >
+          <SummaryWritingGraphic />
+          <p className='text-[var(--text-muted)] text-small'>Writing the summary…</p>
         </div>
       )
     case 'failed':

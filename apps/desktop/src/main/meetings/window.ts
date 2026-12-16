@@ -91,6 +91,10 @@ export class MeetingWindow {
     win.on('close', () => {
       closing = true
     })
+    // The panel's own handler has asked by now; "Stay" leaves the unload unprevented.
+    win.webContents.on('will-prevent-unload', (event) => {
+      if (!event.defaultPrevented) closing = false
+    })
     // Closing can hide it first, as on Windows; that is `onClosed`'s to answer.
     win.on('hide', () => {
       if (!closing && this.win === win) this.deps.onHidden()
