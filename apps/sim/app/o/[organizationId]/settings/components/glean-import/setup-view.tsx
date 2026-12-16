@@ -146,7 +146,7 @@ function LoadedSetup({ organizationId, settings, tabs }: LoadedSetupProps) {
             </p>
           </div>
         </SettingsSection>
-        {settings.shutoffAt && (
+        {settings.shutoffAt && (settings.registered || settings.paused) && (
           <SettingsSection label='Importing'>
             <div className='flex flex-wrap items-center justify-between gap-3'>
               <p className='min-w-0 flex-1 basis-[260px] text-pretty text-[var(--text-body)] text-sm'>

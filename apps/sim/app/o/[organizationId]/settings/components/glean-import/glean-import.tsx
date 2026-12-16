@@ -46,6 +46,7 @@ import {
   useConnectOrganizationAccount,
   useDisconnectPersonalOrganizationAccount,
   useOrganizationAccounts,
+  useReconnectPersonalOrganizationAccount,
 } from '@/hooks/queries/organization-accounts'
 
 interface GleanImportProps {
@@ -114,7 +115,8 @@ function LoadedImport({ organizationId, state, tabs }: LoadedImportProps) {
   const asOf = itemsAsOf(run)
   const accounts = useOrganizationAccounts(organizationId)
   const refresh = useRefreshGleanImport(organizationId)
-  const connect = useConnectOrganizationAccount()
+  const connectNew = useConnectOrganizationAccount()
+  const reconnect = useReconnectPersonalOrganizationAccount()
   const disconnect = useDisconnectPersonalOrganizationAccount()
   const preview = useStartGleanImportPreview(organizationId)
   const start = useStartGleanImportRun(organizationId)
@@ -144,10 +146,13 @@ function LoadedImport({ organizationId, state, tabs }: LoadedImportProps) {
       onError: (error) => toast.error(getErrorMessage(error, "Couldn't look through your Glean")),
     })
 
+  /** A lapsed account is signed in to again by name: Sim refuses a second one beside it. */
+  const signingIn = own ? reconnect : connectNew
   const signIn = async () => {
     if (!server) return
     try {
-      await connect.mutateAsync({ organizationId, mcpServerId: server.id })
+      if (own) await reconnect.mutateAsync(own.credentialId)
+      else await connectNew.mutateAsync({ organizationId, mcpServerId: server.id })
     } catch {
       return
     }
@@ -157,7 +162,7 @@ function LoadedImport({ organizationId, state, tabs }: LoadedImportProps) {
   }
 
   const openConnect = () => {
-    connect.reset()
+    signingIn.reset()
     setIsConnectOpen(true)
   }
 
@@ -361,8 +366,8 @@ function LoadedImport({ organizationId, state, tabs }: LoadedImportProps) {
         open={isConnectOpen}
         onOpenChange={setIsConnectOpen}
         shutoffAt={state.shutoffAt}
-        isConnecting={connect.isPending}
-        error={connect.error?.message}
+        isConnecting={signingIn.isPending}
+        error={signingIn.error?.message}
         onConnect={() => void signIn()}
       />
       {own && (

@@ -8,6 +8,7 @@ import type {
   GleanImportReport,
 } from '@/lib/api/contracts/glean-import'
 import {
+  blockedReason,
   ContentList,
   DailyImporting,
 } from '@/app/o/[organizationId]/settings/components/glean-import/content-list'
@@ -145,7 +146,11 @@ export function ReportView({
     failed: sum('failed'),
   }
   const problems = sections.flatMap(({ section, counts }) =>
-    PROBLEMS.filter(({ count }) => counts[count] > 0).map((problem) => ({ section, problem }))
+    /** A type that is blocked whole says why on its own row, not again for every item. */
+    PROBLEMS.filter(
+      ({ filter, count }) =>
+        counts[count] > 0 && !(filter === 'waiting' && blockedReason(state, section) !== null)
+    ).map((problem) => ({ section, problem }))
   )
   /** Ticked since the last sync, so nothing has become of them yet. */
   const isBehind = sections.some(
