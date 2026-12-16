@@ -19,6 +19,8 @@ interface UsePagedViewProps {
   pageCount: number
   /** Width to lay the content out at. A zoom of 100% then fits it to the viewport. */
   contentWidth: number
+  /** Changes when other pages replace these, so the counter is read from the new ones. */
+  pagesVersion?: unknown
 }
 
 /**
@@ -30,7 +32,7 @@ interface UsePagedViewProps {
  * the panel lays a page out again. Page positions are read in the content's own unscaled
  * coordinates, which browsers agree on, unlike client rects under `zoom`.
  */
-export function usePagedView({ pageCount, contentWidth }: UsePagedViewProps) {
+export function usePagedView({ pageCount, contentWidth, pagesVersion }: UsePagedViewProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
   const zoomRef = useRef(1)
@@ -115,6 +117,8 @@ export function usePagedView({ pageCount, contentWidth }: UsePagedViewProps) {
     const content = contentRef.current
     if (!scroll || !content) return
     content.style.width = `${contentWidth}px`
+    /** A jump belongs to the pages it was made in. */
+    jumpRef.current = null
     const fitToPanel = () => {
       const width = scroll.clientWidth - 2 * PAGED_VIEW_PADDING
       /** A hidden panel measures zero; the reader's place has to survive it. */
@@ -127,7 +131,7 @@ export function usePagedView({ pageCount, contentWidth }: UsePagedViewProps) {
     const observer = new ResizeObserver(fitToPanel)
     observer.observe(scroll)
     return () => observer.disconnect()
-  }, [contentWidth])
+  }, [contentWidth, pagesVersion])
 
   useEffect(() => {
     const scroll = scrollRef.current

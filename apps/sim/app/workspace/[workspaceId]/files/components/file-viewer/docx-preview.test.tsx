@@ -18,62 +18,26 @@ vi.mock('@/hooks/queries/workspace-files', () => ({
     data: binary.data,
     isPlaceholderData: false,
     error: null,
-    dataUpdatedAt: 0,
   }),
 }))
 
+import {
+  createDocx,
+  IMAGE,
+} from '@/app/workspace/[workspaceId]/files/components/file-viewer/docx.test-helpers'
 import { DocxPreview } from '@/app/workspace/[workspaceId]/files/components/file-viewer/docx-preview'
 
-const OFFICE = 'http://schemas.openxmlformats.org/officeDocument/2006'
-const PACKAGE = 'http://schemas.openxmlformats.org/package/2006'
 const SCRIPT_URL = 'javascript:void(0)'
-
-const IMAGE = `<w:p><w:r><w:drawing><wp:inline><wp:extent cx="9525" cy="9525"/><a:graphic><a:graphicData><pic:pic>
-  <pic:blipFill><a:blip r:embed="image"/></pic:blipFill>
-  <pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="9525" cy="9525"/></a:xfrm></pic:spPr>
-</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`
 
 /** An n-ary operator with no operand, which docx-preview cannot render. */
 const UNRENDERABLE = '<w:p><m:oMath><m:nary/></m:oMath></w:p>'
 
 /** A document with one image, then `text` linked to `linkTarget`. */
-async function createDocx(
-  text: string,
-  { linkTarget = SCRIPT_URL, extraBody = '' } = {}
-): Promise<ArrayBuffer> {
-  const zip = new JSZip()
-  zip.file(
-    '[Content_Types].xml',
-    `<Types xmlns="${PACKAGE}/content-types"><Default Extension="png" ContentType="image/png"/></Types>`
-  )
-  zip.file(
-    '_rels/.rels',
-    `<Relationships xmlns="${PACKAGE}/relationships">
-      <Relationship Id="doc" Type="${OFFICE}/relationships/officeDocument" Target="word/document.xml"/>
-    </Relationships>`
-  )
-  zip.file(
-    'word/_rels/document.xml.rels',
-    `<Relationships xmlns="${PACKAGE}/relationships">
-      <Relationship Id="link" Type="${OFFICE}/relationships/hyperlink" Target="${linkTarget}" TargetMode="External"/>
-      <Relationship Id="image" Type="${OFFICE}/relationships/image" Target="media/image.png"/>
-    </Relationships>`
-  )
-  zip.file('word/media/image.png', new Uint8Array([137, 80, 78, 71]))
-  zip.file(
-    'word/document.xml',
-    `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
-      xmlns:r="${OFFICE}/relationships" xmlns:m="${OFFICE}/math"
-      xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
-      xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
-      xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><w:body>
-      ${IMAGE}
-      <w:p><w:hyperlink r:id="link"><w:r><w:t>${text}</w:t></w:r></w:hyperlink></w:p>
-      ${extraBody}
-      <w:sectPr><w:pgSz w:w="12240" w:h="15840"/></w:sectPr>
-    </w:body></w:document>`
-  )
-  return zip.generateAsync({ type: 'arraybuffer' })
+function createLinkedDocx(text: string, { linkTarget = SCRIPT_URL, extraBody = '' } = {}) {
+  return createDocx({
+    body: `${IMAGE}<w:p><w:hyperlink r:id="link"><w:r><w:t>${text}</w:t></w:r></w:hyperlink></w:p>${extraBody}`,
+    linkTarget,
+  })
 }
 
 let container: HTMLDivElement
@@ -149,8 +113,8 @@ afterEach(() => {
 
 describe('DocxPreview', () => {
   it('keeps the current document when an older render finishes last', async () => {
-    const older = await createDocx('older')
-    const newer = await createDocx('newer')
+    const older = await createLinkedDocx('older')
+    const newer = await createLinkedDocx('newer')
     const finishOlder = holdRender(older)
 
     await show(older)
@@ -167,8 +131,8 @@ describe('DocxPreview', () => {
     const observer = new MutationObserver(() => seen.push(...linkTargets()))
     observer.observe(container, { childList: true, subtree: true })
 
-    await show(await createDocx('first'))
-    await show(await createDocx('second', { linkTarget: ' java&#9;script:void(0)' }))
+    await show(await createLinkedDocx('first'))
+    await show(await createLinkedDocx('second', { linkTarget: ' java&#9;script:void(0)' }))
     observer.disconnect()
 
     expect(pageText()).toBe('second')
@@ -177,10 +141,10 @@ describe('DocxPreview', () => {
   })
 
   it('keeps the shown document on the page until the next one is ready', async () => {
-    const next = await createDocx('next')
+    const next = await createLinkedDocx('next')
     const finishNext = holdRender(next)
 
-    await show(await createDocx('shown'))
+    await show(await createLinkedDocx('shown'))
     await show(next)
     expect(pageText()).toBe('shown')
 
@@ -189,12 +153,12 @@ describe('DocxPreview', () => {
   })
 
   it('holds blob URLs only for the document on the page', async () => {
-    const abandoned = await createDocx('abandoned')
+    const abandoned = await createLinkedDocx('abandoned')
     const finishAbandoned = holdRender(abandoned)
 
-    await show(await createDocx('shown'))
+    await show(await createLinkedDocx('shown'))
     await show(abandoned)
-    await show(await createDocx('newest'))
+    await show(await createLinkedDocx('newest'))
     await finishAbandoned()
 
     const image = container.querySelector('img')?.getAttribute('src')
@@ -206,11 +170,40 @@ describe('DocxPreview', () => {
   })
 
   it('leaves no blob URLs behind when a render fails', async () => {
-    await show(await createDocx('shown'))
-    await show(await createDocx('broken', { extraBody: UNRENDERABLE }))
+    await show(await createLinkedDocx('shown'))
+    await show(await createLinkedDocx('broken', { extraBody: UNRENDERABLE }))
 
     expect(container.textContent).toContain('document')
     expect(container.querySelector('section.docx')).toBeNull()
     expect([...liveBlobUrls]).toEqual([])
+  })
+
+  it('shows a newer version after one that failed to render', async () => {
+    await show(await createLinkedDocx('broken', { extraBody: UNRENDERABLE }))
+    expect(container.textContent).toContain('Failed to preview')
+    expect(pageText()).toBeUndefined()
+
+    await show(await createLinkedDocx('repaired'))
+    expect(pageText()).toBe('repaired')
+    expect(container.textContent).not.toContain('Failed to preview')
+  })
+
+  it('fits the widest page, whichever comes first', async () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (
+      this: HTMLElement
+    ) {
+      return (Number.parseFloat(this.style.width) * 4) / 3 || 0
+    })
+    const portrait =
+      '<w:p><w:pPr><w:sectPr><w:pgSz w:w="12240" w:h="15840"/></w:sectPr></w:pPr></w:p>'
+    await show(
+      await createDocx({
+        body: portrait,
+        sectPr: '<w:sectPr><w:pgSz w:w="15840" w:h="12240" w:orient="landscape"/></w:sectPr>',
+      })
+    )
+
+    const pages = container.querySelector<HTMLElement>('.docx-wrapper')?.parentElement
+    expect(pages?.style.width).toBe('1056px')
   })
 })
