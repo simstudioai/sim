@@ -5,6 +5,8 @@ import {
   member,
   organization,
   organizationMemberUsageLimit,
+  organizationWebhookEndpoint,
+  organizationWebhookEvent,
   outboxEvent,
   permissionAccessRequest,
   permissions,
@@ -24,6 +26,7 @@ import { eq, inArray } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { recordUsage } from '@/lib/billing/core/usage-log'
+import { ORGANIZATION_WEBHOOK_FANOUT_EVENT } from '@/lib/organization-webhooks/events'
 import {
   getWorkspaceMoveOperation,
   getWorkspaceMovePreflight,
@@ -158,7 +161,40 @@ async function readWorkspace(id: string) {
   return row
 }
 
+/** Subscribes the organization to membership events, so moves record them. */
+async function subscribeToMembershipEvents(organizationId: string) {
+  await db.insert(organizationWebhookEndpoint).values({
+    id: generateId(),
+    organizationId,
+    url: 'https://hooks.example.test/sim',
+    eventTypes: ['workspace.member.added', 'workspace.member.removed'],
+    encryptedSecret: 'not-read-by-these-tests',
+  })
+}
+
+/** The membership events recorded for the organization, as its endpoints would receive them. */
+async function membershipEvents(organizationId: string) {
+  const rows = await db
+    .select({ type: organizationWebhookEvent.type, payload: organizationWebhookEvent.payload })
+    .from(organizationWebhookEvent)
+    .where(eq(organizationWebhookEvent.organizationId, organizationId))
+  return rows.map(({ type, payload }) => ({ type, data: (payload as { data: unknown }).data }))
+}
+
 afterAll(async () => {
+  if (organizationIds.length) {
+    const events = await db
+      .select({ id: organizationWebhookEvent.id })
+      .from(organizationWebhookEvent)
+      .where(inArray(organizationWebhookEvent.organizationId, organizationIds))
+    if (events.length)
+      await db.delete(outboxEvent).where(
+        inArray(
+          outboxEvent.id,
+          events.map(({ id }) => `${ORGANIZATION_WEBHOOK_FANOUT_EVENT}:${id}`)
+        )
+      )
+  }
   const auditedIds = [...workspaceIds, ...organizationIds, ...customBlockIds]
   if (auditedIds.length) await db.delete(auditLog).where(inArray(auditLog.resourceId, auditedIds))
   if (operationIds.length) await db.delete(outboxEvent).where(inArray(outboxEvent.id, operationIds))
@@ -311,6 +347,72 @@ describe('moveWorkspaceToOrganization against PostgreSQL', () => {
     expect(replayed.sourceOrganization?.id).toBe(source.id)
     expect(replayed.sourceOrganizationImpact.unpublishedCustomBlocks.map(({ id }) => id)).toEqual([
       outbound.id,
+    ])
+  })
+
+  it('announces every carried member to the organization the workspace leaves and the one it joins, once', async () => {
+    const source = await createOrganization()
+    const destination = await createOrganization()
+    const workspaceId = await createWorkspace({ ownerId: source.ownerId, organization: source })
+    const memberId = await createUser()
+    await db.insert(permissions).values({
+      id: generateId(),
+      userId: memberId,
+      entityType: 'workspace',
+      entityId: workspaceId,
+      permissionType: 'write',
+    })
+    await subscribeToMembershipEvents(source.id)
+    await subscribeToMembershipEvents(destination.id)
+    const added = (userId: string, permission: 'admin' | 'write') => ({
+      type: 'workspace.member.added',
+      data: { workspaceId, userId, permission },
+    })
+    const removed = (userId: string) => ({
+      type: 'workspace.member.removed',
+      data: { workspaceId, userId },
+    })
+    const expectEvents = async (organizationId: string, expected: object[]) => {
+      const events = await membershipEvents(organizationId)
+      expect(events).toHaveLength(expected.length)
+      expect(events).toEqual(expect.arrayContaining(expected))
+    }
+
+    // The destination owner joins through the move's own grant, which the trigger announces.
+    await moveWorkspaceToOrganization({
+      workspaceId,
+      destinationOrganizationId: destination.id,
+      adminEmail: 'admin@example.test',
+      durableOperationId: newOperationId(),
+    })
+    await expectEvents(source.id, [removed(source.ownerId), removed(memberId)])
+    await expectEvents(destination.id, [
+      added(source.ownerId, 'admin'),
+      added(memberId, 'write'),
+      added(destination.ownerId, 'admin'),
+    ])
+
+    // Moving back, the destination owner is already a member, so their grant writes no new row.
+    await moveWorkspaceToOrganization({
+      workspaceId,
+      destinationOrganizationId: source.id,
+      adminEmail: 'admin@example.test',
+      durableOperationId: newOperationId(),
+    })
+    await expectEvents(source.id, [
+      removed(source.ownerId),
+      removed(memberId),
+      added(source.ownerId, 'admin'),
+      added(memberId, 'write'),
+      added(destination.ownerId, 'admin'),
+    ])
+    await expectEvents(destination.id, [
+      added(source.ownerId, 'admin'),
+      added(memberId, 'write'),
+      added(destination.ownerId, 'admin'),
+      removed(source.ownerId),
+      removed(memberId),
+      removed(destination.ownerId),
     ])
   })
 

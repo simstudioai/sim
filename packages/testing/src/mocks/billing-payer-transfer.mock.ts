@@ -4,7 +4,11 @@ import { vi } from 'vitest'
 export const billingPayerTransferMockFns = {
   mockChangeOrganizationWorkspaceBilledAccountsInTx: vi.fn(),
   mockChangeWorkspaceStoragePayerInTx: vi.fn(),
-  mockChangeProjectAndWorkspaceStoragePayersInTx: vi.fn(),
+  mockChangeProjectAndWorkspaceStoragePayersInTx: vi.fn(async () => ({
+    projects: [],
+    workspaces: [],
+    removedProjects: [],
+  })),
 }
 
 export const billingPayerTransferMock = {
