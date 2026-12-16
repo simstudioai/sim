@@ -1,3 +1,4 @@
+import { createDeferred, flushMacrotask, flushMicrotasks } from '@sim/testing'
 import { knowledgeDocumentsUtilsMock } from '@sim/testing/mocks/knowledge-documents-utils.mock'
 import {
   knowledgeSecureFetchMock,
@@ -184,6 +185,47 @@ describe('GitLab source permission audiences', () => {
       expect(new URL(url).origin).toBe('https://gitlab.example.com:8443')
       expect(options.headers['PRIVATE-TOKEN']).toBe('test-token')
     }
+  })
+
+  it('discovers the source policy while the project members are still listing', async () => {
+    const listed = createDeferred<void>()
+    const answer = fetchSource.getMockImplementation()!
+    fetchSource.mockImplementation(async (...request: Parameters<typeof answer>) => {
+      if (new URL(request[0]).pathname.endsWith('/members/all')) await listed.promise
+      return answer(...request)
+    })
+    const reading = getGitLabDocumentAcls('test-token', config, [document('commit:4109c2d8')])
+    await flushMacrotask()
+    expect(fetchSource.mock.calls.map(([raw]) => new URL(raw).pathname)).toContain(
+      '/api/v4/application/settings'
+    )
+    listed.resolve()
+    expect((await reading)['commit:4109c2d8']).toEqual([
+      'g:gitlab:gitlab.example.com%3A8443/42:project:42:repository',
+    ])
+  })
+
+  it('reports a member listing failure over a policy failure and stops the policy reads', async () => {
+    const answer = fetchSource.getMockImplementation()!
+    const policySignals: AbortSignal[] = []
+    fetchSource.mockImplementation(
+      async (raw: string, options: { signal: AbortSignal }, ...rest: unknown[]) => {
+        const path = new URL(raw).pathname
+        if (path === '/api/v4/version') {
+          policySignals.push(options.signal)
+          return new Response(null, { status: 403 })
+        }
+        if (path.endsWith('/members/all')) {
+          await flushMicrotasks(20)
+          return new Response(null, { status: 403 })
+        }
+        return answer(raw, options, ...rest)
+      }
+    )
+    await expect(
+      getGitLabDocumentAcls('test-token', config, [document('commit:4109c2d8')])
+    ).rejects.toThrow('permission listing failed (403)')
+    expect(policySignals.map((signal) => signal.aborted)).toEqual([true])
   })
 
   it('checks merge-request feature access separately from repository access', async () => {

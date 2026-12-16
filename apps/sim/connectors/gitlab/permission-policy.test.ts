@@ -1,3 +1,4 @@
+import { createDeferred, flushMacrotask } from '@sim/testing'
 import { knowledgeDocumentsUtilsMock } from '@sim/testing/mocks/knowledge-documents-utils.mock'
 import {
   knowledgeSecureFetchMock,
@@ -147,6 +148,41 @@ describe('GitLab conditional source permission discovery', () => {
     groups.set(20, group(20, 10))
     groups.get(10)!.parent_id = 20
     await expect(discover()).rejects.toThrow('ancestry contains a cycle')
+  })
+
+  it('reads the instance version and settings together', async () => {
+    const answers = createDeferred<void>()
+    const answer = fetchSource.getMockImplementation()!
+    fetchSource.mockImplementation(async (...request: Parameters<typeof answer>) => {
+      await answers.promise
+      return answer(...request)
+    })
+    const discovering = discover()
+    await flushMacrotask()
+    expect(fetchSource.mock.calls.map(([raw]) => new URL(raw).pathname)).toEqual([
+      '/api/v4/version',
+      '/api/v4/application/settings',
+    ])
+    answers.resolve()
+    await expect(discovering).resolves.toMatchObject({ version: '18.7.0-ee' })
+  })
+
+  it('checks instance settings while the project is still loading', async () => {
+    const loading = createDeferred<unknown>()
+    const discovering = discoverGitLabPermissionPolicy('admin-token', config, loading.promise)
+    await flushMacrotask()
+    expect(requests.map((url) => url.pathname)).toEqual([
+      '/api/v4/version',
+      '/api/v4/application/settings',
+    ])
+    loading.resolve(project)
+    await expect(discovering).resolves.toMatchObject({ implicitAdmin: true })
+  })
+
+  it('reports an unsupported version even when the settings read is refused', async () => {
+    version = '17.3.9'
+    failure = '/api/v4/application/settings'
+    await expect(discover()).rejects.toThrow('17.4 or later')
   })
 
   it('handles personal namespaces and rechecks policy on every discovery', async () => {

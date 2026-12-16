@@ -297,15 +297,17 @@ async function createProjectSession(
         'unavailable',
         'This GitLab source is not available to your account.'
       )
-    const viewer = object(await client.json('/api/v4/user', { memo: true }))
+    const viewerRead = client.json('/api/v4/user', { memo: true })
+    const recordRead = client.json(gitLabProjectPath(string(config.project)), { memo: true })
+    // Read together; the token's identity is still checked first.
+    recordRead.catch(() => {})
+    const viewer = object(await viewerRead)
     if (viewer.state !== 'active' || viewer.locked === true || !Number.isSafeInteger(viewer.id))
       throw new NativeSearchError(
         'reconnect',
         'An active GitLab identity with read_api access is required'
       )
-    const record = object(
-      await client.json(gitLabProjectPath(string(config.project)), { memo: true })
-    )
+    const record = object(await recordRead)
     if (
       normalizeGitLabHost(config.host) !== csv.host ||
       record.id !== csv.projectId ||
@@ -319,6 +321,9 @@ async function createProjectSession(
     projectPath = csv.projectPath
     tokens.add(gitLabCsvGroupToken(source.id))
   } else {
+    // Read alongside the membership checks, which still fail first.
+    const currentRead = client.json(gitLabProjectPath(string(config.project)))
+    currentRead.catch(() => {})
     const directory = await openGitLabDirectory(token, config, context, signal)
     for (const group of await directory.listGroups()) {
       signal.throwIfAborted()
@@ -334,7 +339,7 @@ async function createProjectSession(
         if (grant) tokens.add(grant)
       }
     }
-    const current = object(await client.json(gitLabProjectPath(string(config.project))))
+    const current = object(await currentRead)
     project = string(current.id)
     projectPath = string(current.path_with_namespace)
   }
