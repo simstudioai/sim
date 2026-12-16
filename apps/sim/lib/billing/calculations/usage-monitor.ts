@@ -414,7 +414,8 @@ export async function checkServerSideUsageLimits(
 }
 
 /**
- * Per-member usage cap for an exact `(organizationId, actorUserId)` pair.
+ * Per-member usage cap for an exact `(organizationId, actorUserId)` pair: the member's own
+ * cap, else the organization default, unless the member has the explicit no-cap override.
  *
  * Hosted-only and independent of the pooled org limit
  * ({@link checkServerSideUsageLimits}). The actor need not have an organization
@@ -459,7 +460,7 @@ async function evaluateOrganizationMemberUsageLimit(
   userId: string,
   getUsage: () => Promise<number>
 ): Promise<OrganizationMemberUsageLimitResult> {
-  const limit = await getOrgMemberUsageLimit(organizationId, userId)
+  const { limit } = await getOrgMemberUsageLimit(organizationId, userId)
   if (limit === null) {
     return { isExceeded: false, currentUsage: 0, limit: null }
   }

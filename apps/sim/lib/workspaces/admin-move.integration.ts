@@ -4,7 +4,9 @@ import {
   customBlock,
   member,
   organization,
+  organizationMemberUsageLimit,
   outboxEvent,
+  permissionAccessRequest,
   permissions,
   user,
   userStats,
@@ -25,6 +27,7 @@ import {
   moveWorkspaceToOrganization,
   type WorkspaceMoveError,
 } from '@/lib/workspaces/admin-move'
+import { findRetainedCollaboratorCaps } from '@/lib/workspaces/admin-move-source-impact'
 import { WORKSPACE_MODE } from '@/lib/workspaces/policy'
 import { POST as moveWorkspaceRoute } from '@/app/api/v1/admin/dashboard/workspaces/[id]/move/route'
 
@@ -159,6 +162,11 @@ afterAll(async () => {
   if (workspaceIds.length) {
     await db.delete(permissions).where(inArray(permissions.entityId, workspaceIds))
     await deleteWorkspaceFixture(db, inArray(workspace.id, workspaceIds))
+  }
+  if (organizationIds.length) {
+    await db
+      .delete(organizationMemberUsageLimit)
+      .where(inArray(organizationMemberUsageLimit.organizationId, organizationIds))
   }
   if (organizationIds.length)
     await db.delete(organization).where(inArray(organization.id, organizationIds))
@@ -299,6 +307,44 @@ describe('moveWorkspaceToOrganization against PostgreSQL', () => {
     ])
   })
 
+  it('cancels the pending requests a moving workspace leaves behind in its old organization', async () => {
+    const source = await createOrganization()
+    const destination = await createOrganization()
+    const workspaceId = await createWorkspace({ ownerId: source.ownerId, organization: source })
+    const requesterId = await createUser()
+    const [requested] = await db
+      .insert(permissionAccessRequest)
+      .values({
+        id: generateId(),
+        organizationId: source.id,
+        requesterId,
+        workspaceId,
+        scopeKey: `workspace:${workspaceId}`,
+        targetKey: 'workspace_membership:member',
+        target: { kind: 'workspace_membership', id: 'member', permission: 'read' },
+        targetLabel: 'Join the workspace',
+        membershipId: generateId(),
+      })
+      .returning({ id: permissionAccessRequest.id })
+
+    await moveWorkspaceToOrganization({
+      workspaceId,
+      destinationOrganizationId: destination.id,
+      adminEmail: 'admin@example.test',
+      durableOperationId: newOperationId(),
+    })
+
+    expect(
+      await db
+        .select({
+          status: permissionAccessRequest.status,
+          decisionReason: permissionAccessRequest.decisionReason,
+        })
+        .from(permissionAccessRequest)
+        .where(eq(permissionAccessRequest.id, requested.id))
+    ).toEqual([{ status: 'cancelled', decisionReason: 'The workspace left the organization.' }])
+  })
+
   it('refuses a move that would split a fork lineage across organizations', async () => {
     const source = await createOrganization()
     const destination = await createOrganization()
@@ -374,5 +420,37 @@ describe('moveWorkspaceToOrganization against PostgreSQL', () => {
       },
     ])
     expect(rows.map((row) => row.actorEmail)).not.toContain('spoofed-cfo@sim.test')
+  })
+
+  it('reports the source default as the cap that stops applying, unless a collaborator has their own', async () => {
+    const source = await createOrganization()
+    await db
+      .update(organization)
+      .set({ defaultMemberUsageLimit: '1' })
+      .where(eq(organization.id, source.id))
+    const workspaceId = await createWorkspace({ ownerId: source.ownerId, organization: source })
+    const [onDefault, ownCap, noCap] = [await createUser(), await createUser(), await createUser()]
+    await db.insert(permissions).values(
+      [onDefault, ownCap, noCap].map((userId) => ({
+        id: generateId(),
+        userId,
+        entityType: 'workspace' as const,
+        entityId: workspaceId,
+        permissionType: 'write' as const,
+      }))
+    )
+    await db.insert(organizationMemberUsageLimit).values([
+      { id: generateId(), organizationId: source.id, userId: ownCap, usageLimit: '3' },
+      { id: generateId(), organizationId: source.id, userId: noCap, usageLimit: null },
+    ])
+
+    const caps = await findRetainedCollaboratorCaps(workspaceId, source.id)
+    const capOf = (userId: string) =>
+      caps.find((cap) => cap.userId === userId)?.sourceOrgLimitDollars
+    expect(capOf(source.ownerId)).toBe(1)
+    expect(capOf(onDefault)).toBe(1)
+    expect(capOf(ownCap)).toBe(3)
+    expect(capOf(noCap)).toBeNull()
+    expect(caps.at(-1)?.userId).toBe(noCap)
   })
 })

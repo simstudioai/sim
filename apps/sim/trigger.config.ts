@@ -229,6 +229,8 @@ export default defineConfig({
     markInsideTriggerRun()
     const { reportAccountTokenSealing } = await import('@sim/db/sealed-text')
     reportAccountTokenSealing()
+    const { reportWorkflowSecretSealing } = await import('@sim/db/sealed-json')
+    reportWorkflowSecretSealing()
     const { prepareTriggerAttempt } = await import('./lib/core/config/trigger-attempt')
     await prepareTriggerAttempt()
   },

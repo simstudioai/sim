@@ -6482,6 +6482,13 @@
         {
           "lang": "bash",
           "meta": null,
+          "sha256": "b13a5baa66d3912c6028724adbfd95fb85a34b32f9baa2a3c98c037c0bcc5ffb",
+          "bytes": 52,
+          "line": 1415
+        },
+        {
+          "lang": "bash",
+          "meta": null,
           "sha256": "4dbfd4dde8bed6bedb7931182969d3a6951219769d3409bbb39be42be252f6e7",
           "bytes": 52,
           "line": 1412
@@ -6499,6 +6506,13 @@
           "sha256": "952808ff58a4e96f3d42630c80d5445b5b755310659f49325f348887cef74906",
           "bytes": 43,
           "line": 1466
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "48db7b80230d7b53079f0758ea58b968676df1a305c561f025f0fb629b1101cf",
+          "bytes": 52,
+          "line": 1512
         },
         {
           "lang": "bash",
@@ -12404,6 +12418,20 @@
           "sha256": "08f1a585205b784ac0527c4ffb9aae95a4d8bd1702abddb87d1aa25415de45d2",
           "bytes": 38,
           "line": 4861
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "b13a5baa66d3912c6028724adbfd95fb85a34b32f9baa2a3c98c037c0bcc5ffb",
+          "bytes": 52,
+          "line": 5131
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "48db7b80230d7b53079f0758ea58b968676df1a305c561f025f0fb629b1101cf",
+          "bytes": 52,
+          "line": 5151
         },
         {
           "lang": "bash",

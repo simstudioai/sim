@@ -284,6 +284,9 @@ async function createProjectSession(
   const tokens = new Set([own])
   let project: string
   let projectPath: string
+  /** Starts the project read early; a malformed reference rejects it instead of throwing first. */
+  const readProject = async (options?: { memo: true }) =>
+    client.json(gitLabProjectPath(string(config.project)), options)
   if (csv) {
     /** Indexed ACL rewrites do not govern current CSV grants for provider-backed reads. */
     if (
@@ -297,15 +300,17 @@ async function createProjectSession(
         'unavailable',
         'This GitLab source is not available to your account.'
       )
-    const viewer = object(await client.json('/api/v4/user', { memo: true }))
+    const viewerRead = client.json('/api/v4/user', { memo: true })
+    const recordRead = readProject({ memo: true })
+    // Read together; the token's identity is still checked first.
+    recordRead.catch(() => {})
+    const viewer = object(await viewerRead)
     if (viewer.state !== 'active' || viewer.locked === true || !Number.isSafeInteger(viewer.id))
       throw new NativeSearchError(
         'reconnect',
         'An active GitLab identity with read_api access is required'
       )
-    const record = object(
-      await client.json(gitLabProjectPath(string(config.project)), { memo: true })
-    )
+    const record = object(await recordRead)
     if (
       normalizeGitLabHost(config.host) !== csv.host ||
       record.id !== csv.projectId ||
@@ -319,6 +324,9 @@ async function createProjectSession(
     projectPath = csv.projectPath
     tokens.add(gitLabCsvGroupToken(source.id))
   } else {
+    // Read alongside the membership checks, which still fail first.
+    const currentRead = readProject()
+    currentRead.catch(() => {})
     const directory = await openGitLabDirectory(token, config, context, signal)
     for (const group of await directory.listGroups()) {
       signal.throwIfAborted()
@@ -334,7 +342,7 @@ async function createProjectSession(
         if (grant) tokens.add(grant)
       }
     }
-    const current = object(await client.json(gitLabProjectPath(string(config.project))))
+    const current = object(await currentRead)
     project = string(current.id)
     projectPath = string(current.path_with_namespace)
   }

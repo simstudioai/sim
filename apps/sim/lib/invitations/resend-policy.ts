@@ -16,7 +16,11 @@ import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
 import { getWorkspaceWithOwner, type WorkspaceWithOwner } from '@/lib/workspaces/permissions/utils'
 import { getWorkspaceInvitePolicy, WORKSPACE_MODE } from '@/lib/workspaces/policy'
 import { validateInvitationsAllowed } from '@/ee/access-control/utils/permission-check'
-import { requiresInvitationApproval } from '@/ee/access-requests/lib/application/membership-requests'
+import {
+  InvitationApprovalChangedError,
+  needsInvitationApproval,
+  readInvitationApproval,
+} from '@/ee/access-requests/lib/invitation-approval'
 
 /**
  * Revalidates resend policy on the mutation connection. Invitation/workspace locks
@@ -67,12 +71,12 @@ export async function lockInvitationResendPolicy(
   for (const workspace of workspaces) {
     await validateInvitationsAllowed(actorUserId, { workspaceId: workspace.id }, tx)
     /** An invitation sent before approval was required would otherwise skip the approval. */
-    if (await requiresInvitationApproval(actorUserId, workspace.id, workspace.organizationId, tx))
-      throw new WorkspaceInvitationError({
-        status: 409,
-        message:
-          'Invitations to this workspace now need an organization admin’s approval. Invite them again to send a request.',
-      })
+    if (
+      needsInvitationApproval(
+        await readInvitationApproval(actorUserId, workspace.id, { executor: tx })
+      )
+    )
+      throw new InvitationApprovalChangedError()
     const policy = await getWorkspaceInvitePolicy(workspace, tx)
     if (!policy.allowed)
       throw new WorkspaceInvitationError({

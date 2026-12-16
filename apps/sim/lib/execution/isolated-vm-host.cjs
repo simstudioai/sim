@@ -21,11 +21,17 @@
  * contract gets a new path served alongside this one until every client has
  * rolled.
  *
+ * A host that is draining or at capacity closes a connection with 1012 or 1013
+ * after the upgrade rather than refusing the upgrade, so the app can tell a busy
+ * host (retry soon) from one it cannot reach or that refuses its token (fail
+ * fast): a refused upgrade reaches a WebSocket client only as a failure.
+ *
  * Environment:
  * - `IVM_HOST_TOKEN` (required, >= 32 chars): token clients present.
+ * - `IVM_HOST_TOKEN_PREVIOUS` (optional, >= 32 chars): a second accepted token,
+ *   so the token can be rotated without refusing clients that still send the old one.
  * - `IVM_HOST_PORT` (default 3100)
  * - `IVM_HOST_MAX_WORKERS` (default 16): concurrent worker processes.
- * - `IVM_HOST_MAX_MESSAGE_BYTES` (default 64 MiB): largest accepted frame.
  * - `IVM_HOST_DRAIN_TIMEOUT_MS` (default 110000): SIGTERM grace before exit.
  */
 
@@ -48,6 +54,20 @@ const MAX_PRE_AUTH_BYTES = 16 * 1024
 const WORKER_START_TIMEOUT_MS = 10000
 const MAX_STARTUP_STDERR_CHARS = 64 * 1024
 const MIN_TOKEN_LENGTH = 32
+/**
+ * Largest accepted frame. Fixed rather than configurable because the app refuses to send a larger
+ * one (`REMOTE_WORKER_MAX_MESSAGE_BYTES` in `isolated-vm-limits.ts`, kept equal by
+ * `isolated-vm-worker-boundary.test.ts`): a larger frame closes the connection and fails every
+ * execution on it. Matches the isolate's 128 MB memory limit.
+ */
+const MAX_MESSAGE_BYTES = 128 * 1024 * 1024
+/** How long a connection turned away before authentication may take to receive its close frame. */
+const OVERFLOW_CLOSE_GRACE_MS = 1000
+/**
+ * Longest `X-Forwarded-For` value logged, so a forged header cannot flood the log. The tail is kept:
+ * the load balancer appends the address it saw, after anything the client sent.
+ */
+const MAX_LOGGED_FORWARDED_FOR_CHARS = 256
 const UNAUTHORIZED_CLOSE_CODE = 4401
 const ALLOWED_INBOUND_TYPES = new Set(['execute', 'cancel', 'fetchResponse', 'brokerResponse'])
 /** Worker settings a client may set, each with the only shape it accepts. */
@@ -80,15 +100,24 @@ const PORT = readPositiveInt('IVM_HOST_PORT', 3100)
 const MAX_WORKERS = readPositiveInt('IVM_HOST_MAX_WORKERS', 16)
 /** Unauthenticated connections are bounded on their own, so they never hold a worker slot. */
 const MAX_PENDING_AUTH = MAX_WORKERS * 4
-const MAX_MESSAGE_BYTES = readPositiveInt('IVM_HOST_MAX_MESSAGE_BYTES', 64 * 1024 * 1024)
 const DRAIN_TIMEOUT_MS = readPositiveInt('IVM_HOST_DRAIN_TIMEOUT_MS', 110000)
+
+function sha256(value) {
+  return crypto.createHash('sha256').update(value).digest()
+}
 
 const token = process.env.IVM_HOST_TOKEN || ''
 if (token.length < MIN_TOKEN_LENGTH) {
   log('error', `IVM_HOST_TOKEN must be set to at least ${MIN_TOKEN_LENGTH} characters`)
   process.exit(1)
 }
-const tokenDigest = crypto.createHash('sha256').update(token).digest()
+// Empty counts as unset, so a deploy template can always declare the variable.
+const previousToken = process.env.IVM_HOST_TOKEN_PREVIOUS || undefined
+if (previousToken !== undefined && previousToken.length < MIN_TOKEN_LENGTH) {
+  log('error', `IVM_HOST_TOKEN_PREVIOUS, when set, must be at least ${MIN_TOKEN_LENGTH} characters`)
+  process.exit(1)
+}
+const tokenDigests = [token, previousToken].filter((value) => value !== undefined).map(sha256)
 
 const workerScript = path.join(__dirname, 'isolated-vm-worker.cjs')
 if (!fs.existsSync(workerScript)) {
@@ -96,10 +125,27 @@ if (!fs.existsSync(workerScript)) {
   process.exit(1)
 }
 
+/** Compares against every accepted token, without stopping at a match, so timing reveals none. */
 function isAuthorized(presented) {
   if (typeof presented !== 'string') return false
-  const digest = crypto.createHash('sha256').update(presented).digest()
-  return crypto.timingSafeEqual(digest, tokenDigest)
+  const digest = sha256(presented)
+  let authorized = false
+  for (const accepted of tokenDigests) {
+    if (crypto.timingSafeEqual(digest, accepted)) authorized = true
+  }
+  return authorized
+}
+
+/** Who opened a connection: the socket peer, and the client the load balancer saw. */
+function peerOf(req) {
+  const forwardedFor = req.headers['x-forwarded-for']
+  return {
+    peerAddress: req.socket.remoteAddress,
+    forwardedFor:
+      typeof forwardedFor === 'string'
+        ? forwardedFor.slice(-MAX_LOGGED_FORWARDED_FOR_CHARS)
+        : undefined,
+  }
 }
 
 /**
@@ -179,20 +225,27 @@ server.on('upgrade', (req, socket, head) => {
     rejectUpgrade(socket, 404, 'Not Found')
     return
   }
-  if (draining) {
-    rejectUpgrade(socket, 503, 'Service Unavailable')
+  const peer = peerOf(req)
+  if (pendingConnections >= MAX_PENDING_AUTH) {
+    log('warn', 'Rejected worker connection', {
+      reason: 'too many unauthenticated connections',
+      maxPendingAuth: MAX_PENDING_AUTH,
+      ...peer,
+    })
+    // Upgraded only to say "busy" in a way the app can read, then dropped: nothing it sends is
+    // read, and it is gone within a second whether or not the peer answers the close.
+    wss.handleUpgrade(req, socket, head, (ws) => {
+      socket.pause()
+      ws.close(1013, 'at capacity')
+      setTimeout(() => ws.terminate(), OVERFLOW_CLOSE_GRACE_MS).unref()
+    })
     return
   }
-  if (workers.size >= MAX_WORKERS || pendingConnections >= MAX_PENDING_AUTH) {
-    log('warn', 'Rejected worker connection at capacity', { maxWorkers: MAX_WORKERS })
-    rejectUpgrade(socket, 503, 'Service Unavailable')
-    return
-  }
-  wss.handleUpgrade(req, socket, head, (ws) => authenticate(ws, socket))
+  wss.handleUpgrade(req, socket, head, (ws) => authenticate(ws, socket, peer))
 })
 
 /** Admits the connection to a worker slot only once its first frame proves it holds the token. */
-function authenticate(ws, socket) {
+function authenticate(ws, socket, peer) {
   pendingConnections++
   let settled = false
   let authenticated = false
@@ -206,7 +259,10 @@ function authenticate(ws, socket) {
     preAuthBytes += chunk.length
     if (preAuthBytes <= MAX_PRE_AUTH_BYTES) return
     if (settle()) {
-      log('warn', 'Rejected worker connection', { reason: 'too much data before authentication' })
+      log('warn', 'Rejected worker connection', {
+        reason: 'too much data before authentication',
+        ...peer,
+      })
     }
     socket.destroy()
   }
@@ -219,13 +275,16 @@ function authenticate(ws, socket) {
   }
   const refuse = (reason) => {
     if (!settle()) return
-    log('warn', 'Rejected worker connection', { reason })
+    log('warn', 'Rejected worker connection', { reason, ...peer })
     ws.close(UNAUTHORIZED_CLOSE_CODE, 'unauthorized')
   }
   const authTimeout = setTimeout(() => refuse('authentication timed out'), AUTH_TIMEOUT_MS)
   socket.on('data', onPreAuthData)
   const onPreAuthError = (error) => {
-    log('warn', 'Worker connection error before authentication', { error: error.message })
+    log('warn', 'Worker connection error before authentication', {
+      error: error.message,
+      ...peer,
+    })
   }
   ws.on('error', onPreAuthError)
 
@@ -242,21 +301,22 @@ function authenticate(ws, socket) {
     authenticated = true
     socket.off('data', onPreAuthData)
     if (draining) {
+      log('warn', 'Rejected worker connection while draining', { ...peer })
       ws.close(1012, 'draining')
       return
     }
     if (workers.size >= MAX_WORKERS) {
-      log('warn', 'Rejected worker connection at capacity', { maxWorkers: MAX_WORKERS })
+      log('warn', 'Rejected worker connection at capacity', { maxWorkers: MAX_WORKERS, ...peer })
       ws.close(1013, 'at capacity')
       return
     }
     ws.off('error', onPreAuthError)
-    attachWorker(ws, buildWorkerEnv(message.env))
+    attachWorker(ws, buildWorkerEnv(message.env), peer)
   })
   ws.on('close', () => settle())
 }
 
-function attachWorker(ws, workerEnv) {
+function attachWorker(ws, workerEnv, peer) {
   const connectionId = ++nextConnectionId
   // Required for isolated-vm on Node.js 20+ (issue #377).
   const child = spawn(process.execPath, ['--no-node-snapshot', workerScript], {
@@ -314,7 +374,7 @@ function attachWorker(ws, workerEnv) {
       message = isBinary ? undefined : JSON.parse(data.toString())
     } catch {}
     if (!message || typeof message !== 'object' || !ALLOWED_INBOUND_TYPES.has(message.type)) {
-      log('warn', 'Closing worker connection after an invalid frame', { connectionId })
+      log('warn', 'Closing worker connection after an invalid frame', { connectionId, ...peer })
       ws.close(1007, 'invalid frame')
       return
     }

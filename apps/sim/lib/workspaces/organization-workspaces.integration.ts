@@ -63,13 +63,17 @@ beforeAll(async () => {
     CREATE TABLE knowledge_connector (
       knowledge_base_id text, detached_at timestamp, detach_reserved_bytes bigint NOT NULL DEFAULT 0
     );
+    CREATE TABLE permission_access_request (
+      id text PRIMARY KEY, organization_id text, requester_id text, workspace_id text, status text,
+      decision_reason text, decided_by text, decided_at timestamp, updated_at timestamp
+    );
   `)
 })
 
 beforeEach(async () => {
   await connection.unsafe(`
     TRUNCATE member, organization, project, permission_group, invitation, user_stats, workspace, permissions,
-      workspace_files, knowledge_base, document, knowledge_connector;
+      workspace_files, knowledge_base, document, knowledge_connector, permission_access_request;
     INSERT INTO member VALUES ('owner-membership', 'org', 'org-owner', 'owner');
     INSERT INTO organization VALUES ('org', 40);
     INSERT INTO project (id, owner_id, organization_id) VALUES ('project', 'workspace-owner', 'org');

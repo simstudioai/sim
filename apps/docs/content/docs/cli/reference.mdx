@@ -5124,6 +5124,47 @@ sim organizations get <organizationId>
 
 API request and response schemas: [getOrganization](/api-reference/organizations/getOrganization).
 
+### sim organizations usage-limits default get
+
+Get default member credit limit (OAuth login or personal API key required)
+
+```bash
+sim organizations usage-limits default get [options]
+```
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+
+</CommandTable>
+
+API request and response schemas: [getOrganizationDefaultMemberUsageLimit](/api-reference/organizations/getOrganizationDefaultMemberUsageLimit).
+
+### sim organizations usage-limits default set
+
+Set default member credit limit (OAuth login or personal API key required)
+
+```bash
+sim organizations usage-limits default set [options]
+```
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--credit-limit <number\|null>` | Yes | Default credit cap in whole credits for every person without their own credit limit; 0 prevents their further credit-consuming usage. Send null to remove the default. |
+
+</CommandTable>
+
+API request and response schemas: [updateOrganizationDefaultMemberUsageLimit](/api-reference/organizations/updateOrganizationDefaultMemberUsageLimit).
+
 ### sim organizations members usage-limit get
 
 Get organization member credit limit (OAuth login or personal API key required)
@@ -5179,7 +5220,7 @@ sim organizations members usage-limit update <userId> [options]
 | Option | Required | Description |
 | --- | --- | --- |
 | `--organization <value>` | Yes | Organization identifier. |
-| `--credit-limit <number\|null>` | Yes | Credit cap for this person. Send null to clear the cap or 0 to prevent further credit-consuming usage. Organization limits still apply. |
+| `--credit-limit <number\|null>` | Yes | Credit cap for this person in whole credits; 0 prevents further credit-consuming usage. Send null to clear their own cap so the default member credit limit applies. Organization limits still apply. |
 
 </CommandTable>
 

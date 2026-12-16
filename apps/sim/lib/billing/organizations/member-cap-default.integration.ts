@@ -1,0 +1,312 @@
+/**
+ * The organization's default member credit cap against real PostgreSQL and Redis: who it applies
+ * to, what outranks it, and that admission headroom follows it.
+ */
+import { db } from '@sim/db'
+import {
+  member,
+  organization,
+  organizationMemberUsageLimit,
+  subscription,
+  usageLog,
+  user,
+  workspace,
+} from '@sim/db/schema'
+import { readTestRedisUrl } from '@sim/db/testing/test-infrastructure'
+import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
+import { createDeferred } from '@sim/testing/helpers/deferred'
+import { envFlagsMock, resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
+import { redisConfigMock, redisConfigMockFns } from '@sim/testing/mocks/redis-config.mock'
+import { generateId } from '@sim/utils/id'
+import { eq, inArray, sql } from 'drizzle-orm'
+import Redis from 'ioredis'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  type UpdateOrganizationMemberUsageLimitInput,
+  updateOrganizationDefaultMemberUsageLimit,
+  updateOrganizationMemberUsageLimit,
+} from '@/lib/billing/application/member-usage-limits/use-cases'
+import { checkOrganizationMemberUsageLimit } from '@/lib/billing/calculations/usage-monitor'
+import { releaseExecutionSlot } from '@/lib/billing/calculations/usage-reservation'
+import { resolveBillingAttribution } from '@/lib/billing/core/attribution'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
+import { OrganizationAdminRequiredError } from '@/lib/core/application/organization-role'
+import {
+  prepareWorkflowExecutionAdmission,
+  WorkflowExecutionAdmissionError,
+} from '@/lib/workflows/execution-admission'
+import { WORKSPACE_MODE } from '@/lib/workspaces/policy'
+
+vi.mock('@/lib/core/config/env-flags', () => envFlagsMock)
+vi.mock('@/lib/core/config/redis', () => redisConfigMock)
+vi.mock('@sim/audit', async (original) => ({
+  ...(await original<typeof import('@sim/audit')>()),
+  recordAudit: vi.fn(),
+}))
+
+const period = {
+  start: new Date('2026-06-01T00:00:00.000Z'),
+  end: new Date('2026-07-01T00:00:00.000Z'),
+}
+
+function newFixture() {
+  return {
+    orgId: generateId(),
+    ownerId: generateId(),
+    memberId: generateId(),
+  }
+}
+
+let f = newFixture()
+let redis: Redis
+const reservations: string[] = []
+const workspaceIds: string[] = []
+const DAY_MS = 86_400_000
+
+async function seed(defaultLimitDollars: string | null) {
+  const now = new Date()
+  await db.insert(user).values(
+    [f.ownerId, f.memberId].map((id) => ({
+      id,
+      name: `Fixture ${id}`,
+      email: `${id}@default-cap.test`,
+      emailVerified: true,
+      createdAt: now,
+      updatedAt: now,
+    }))
+  )
+  await db.insert(organization).values({
+    id: f.orgId,
+    name: 'Default cap fixture',
+    slug: `default-cap-${f.orgId}`,
+    defaultMemberUsageLimit: defaultLimitDollars,
+    createdAt: now,
+  })
+  await db.insert(member).values([
+    { id: generateId(), userId: f.ownerId, organizationId: f.orgId, role: 'owner' },
+    { id: generateId(), userId: f.memberId, organizationId: f.orgId, role: 'member' },
+  ])
+}
+
+async function spend(userId: string, dollars: string) {
+  await db.insert(usageLog).values({
+    id: generateId(),
+    userId,
+    category: 'model',
+    source: 'workflow',
+    description: 'default cap test',
+    cost: dollars,
+    billingEntityType: 'organization',
+    billingEntityId: f.orgId,
+    billingPeriodStart: period.start,
+    billingPeriodEnd: period.end,
+    createdAt: new Date(period.start.getTime() + 60_000),
+  })
+}
+
+function check(userId: string) {
+  return checkOrganizationMemberUsageLimit(userId, f.orgId, period)
+}
+
+function setOwnLimit(userId: string, creditLimit: number | null) {
+  /** The use case's `execute` is typed by its operation's input, which omits the cap itself. */
+  const input: UpdateOrganizationMemberUsageLimitInput = {
+    organizationId: f.orgId,
+    userId,
+    creditLimit,
+  }
+  return updateOrganizationMemberUsageLimit.execute({
+    principal: { kind: 'session', userId: f.ownerId, sessionId: `session-${f.ownerId}` },
+    input,
+  })
+}
+
+beforeAll(async () => {
+  redis = new Redis(readTestRedisUrl(), { lazyConnect: true, maxRetriesPerRequest: 0 })
+  await redis.connect()
+})
+
+beforeEach(() => {
+  setEnvFlags({ isHosted: true, isBillingEnabled: true })
+  redisConfigMockFns.mockGetRedisClient.mockReturnValue(redis)
+  f = newFixture()
+})
+
+afterEach(async () => {
+  await Promise.all(reservations.splice(0).map(releaseExecutionSlot))
+  await db.delete(usageLog).where(eq(usageLog.billingEntityId, f.orgId))
+  if (workspaceIds.length) {
+    await deleteWorkspaceFixture(db, inArray(workspace.id, workspaceIds.splice(0)))
+  }
+  await db.delete(subscription).where(eq(subscription.referenceId, f.orgId))
+  await db
+    .delete(organizationMemberUsageLimit)
+    .where(eq(organizationMemberUsageLimit.organizationId, f.orgId))
+  await db.delete(member).where(eq(member.organizationId, f.orgId))
+  await db.delete(organization).where(eq(organization.id, f.orgId))
+  await db.delete(user).where(inArray(user.id, [f.ownerId, f.memberId]))
+})
+
+afterAll(async () => {
+  resetEnvFlagsMock()
+  await redis?.quit()
+  await db.$client.end()
+})
+
+describe('default member credit cap on PostgreSQL', () => {
+  it('refuses a member without their own cap, owners included, at the default', async () => {
+    await seed('1')
+    await spend(f.memberId, '1')
+    await spend(f.ownerId, '1')
+
+    expect(await check(f.memberId)).toMatchObject({ isExceeded: true, currentUsage: 1, limit: 1 })
+    expect(await check(f.ownerId)).toMatchObject({ isExceeded: true, limit: 1 })
+  })
+
+  it('lets a member’s own cap outrank the default', async () => {
+    await seed('1')
+    await spend(f.memberId, '1')
+    await setOwnLimit(f.memberId, 1000)
+
+    expect(await check(f.memberId)).toMatchObject({ isExceeded: false, limit: 5 })
+  })
+
+  it('returns a member to the default when their own cap is cleared', async () => {
+    await seed('1')
+    await spend(f.memberId, '1')
+    await setOwnLimit(f.memberId, 1000)
+    await setOwnLimit(f.memberId, null)
+
+    expect(await check(f.memberId)).toMatchObject({ isExceeded: true, limit: 1 })
+  })
+
+  it('reads a member row with no limit as uncapped despite the default', async () => {
+    await seed('1')
+    await spend(f.memberId, '1')
+    /** Nothing writes this override yet; a later release will, once every reader tolerates it. */
+    await db.insert(organizationMemberUsageLimit).values({
+      id: generateId(),
+      organizationId: f.orgId,
+      userId: f.memberId,
+      usageLimit: null,
+    })
+
+    expect(await check(f.memberId)).toEqual({ isExceeded: false, currentUsage: 0, limit: null })
+  })
+
+  it('refuses a default change by an admin demoted while the change waited', async () => {
+    await seed(null)
+    const held = createDeferred<number>()
+    const release = createDeferred<void>()
+    const demotion = db.transaction(async (tx) => {
+      await acquireOrganizationMutationLock(tx, f.orgId)
+      await tx.update(member).set({ role: 'member' }).where(eq(member.userId, f.ownerId))
+      const [connection] = await tx.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`)
+      held.resolve(connection.pid)
+      await release.promise
+    })
+    void demotion.catch((error: unknown) => held.reject(error))
+    const demotionPid = await held.promise
+    const update = updateOrganizationDefaultMemberUsageLimit
+      .execute({
+        principal: { kind: 'session', userId: f.ownerId, sessionId: `session-${f.ownerId}` },
+        input: { organizationId: f.orgId, creditLimit: 400 },
+      })
+      .then(
+        () => ({ error: null }),
+        (error: unknown) => ({ error })
+      )
+    try {
+      await vi.waitFor(
+        async () => {
+          const [waiting] = await db.execute<{ pid: number }>(sql`
+            SELECT pid FROM pg_stat_activity
+            WHERE datname = current_database()
+              AND ${demotionPid}::int = ANY(pg_blocking_pids(pid))
+          `)
+          expect(waiting).toBeDefined()
+        },
+        { timeout: 5_000, interval: 25 }
+      )
+    } finally {
+      release.resolve()
+      await demotion
+    }
+
+    expect((await update).error).toBeInstanceOf(OrganizationAdminRequiredError)
+    const [org] = await db
+      .select({ defaultLimit: organization.defaultMemberUsageLimit })
+      .from(organization)
+      .where(eq(organization.id, f.orgId))
+    expect(org.defaultLimit).toBeNull()
+  })
+
+  it('admits only as many parallel runs as the default leaves headroom for', async () => {
+    await seed('0.02')
+    const now = new Date()
+    await db.insert(subscription).values({
+      id: generateId(),
+      plan: 'enterprise',
+      referenceId: f.orgId,
+      status: 'active',
+      metadata: { workspaces: 'unlimited' },
+      periodStart: new Date(now.getTime() - DAY_MS),
+      periodEnd: new Date(now.getTime() + 29 * DAY_MS),
+    })
+    await db.update(organization).set({ orgUsageLimit: '1000' }).where(eq(organization.id, f.orgId))
+    const [root, target] = [generateId(), generateId()]
+    for (const id of [root, target]) {
+      await insertWorkspaceFixture(db, {
+        id,
+        name: `Default cap ${id}`,
+        ownerId: f.ownerId,
+        organizationId: f.orgId,
+        workspaceMode: WORKSPACE_MODE.ORGANIZATION,
+        billedAccountUserId: f.ownerId,
+      })
+      workspaceIds.push(id)
+    }
+    const rootAttribution = await resolveBillingAttribution({
+      actorUserId: f.memberId,
+      workspaceId: root,
+    })
+    await db.insert(usageLog).values({
+      id: generateId(),
+      userId: f.memberId,
+      category: 'model',
+      source: 'workflow',
+      description: 'default cap test',
+      cost: '0.01',
+      billingEntityType: 'organization',
+      billingEntityId: f.orgId,
+      billingPeriodStart: new Date(rootAttribution.billingPeriod.start),
+      billingPeriodEnd: new Date(rootAttribution.billingPeriod.end),
+      workspaceId: root,
+    })
+
+    /** Cross-workspace child runs: the admission path that checks limits, then reserves. */
+    const results = await Promise.allSettled(
+      Array.from({ length: 10 }, () => {
+        const executionId = generateId()
+        reservations.push(executionId)
+        return prepareWorkflowExecutionAdmission(
+          { userId: f.memberId, billingAttribution: rootAttribution },
+          target,
+          executionId
+        )
+      })
+    )
+
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(2)
+    const refused = results.flatMap((result) =>
+      result.status === 'rejected' ? [result.reason] : []
+    )
+    expect(refused).toHaveLength(8)
+    for (const reason of refused) {
+      expect(reason).toBeInstanceOf(WorkflowExecutionAdmissionError)
+      expect((reason as Error).message).toBe(
+        'Target workspace member usage headroom is currently exhausted'
+      )
+    }
+  })
+})
