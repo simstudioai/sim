@@ -15,6 +15,7 @@ import {
   Tooltip,
 } from '@sim/emcn'
 import { MoreHorizontal } from '@sim/emcn/icons'
+import { addHours, format } from 'date-fns'
 import { orderHeaderActions, type SettingsAction } from '@/components/settings/settings-header'
 import type { ConnectorActionState } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connectors-section/use-connector-actions'
 
@@ -115,7 +116,9 @@ export function ConnectorActionFeedback({ state }: ConnectorActionFeedbackProps)
         text={
           removal.requiresDocumentDeletion
             ? 'Syncing will stop and its synced documents will be deleted from Sim.'
-            : "Syncing will stop. Synced documents are kept unless you delete them below. Your organization's retention policy may hide them, then delete them unless you restore this connection."
+            : removal.keptDocumentRetentionHours !== null && !removal.deleteDocuments
+              ? `Syncing will stop. Its documents will be hidden. You can restore them until ${format(addHours(new Date(), removal.keptDocumentRetentionHours), 'MMM d, yyyy')}.`
+              : 'Syncing will stop. Synced documents remain unless you delete them below.'
         }
         confirm={{
           label: 'Remove',

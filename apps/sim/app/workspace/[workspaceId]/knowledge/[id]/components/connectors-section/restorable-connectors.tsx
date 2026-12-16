@@ -6,19 +6,23 @@ import type { ConnectorData } from '@/lib/api/contracts/knowledge/connectors'
 import { IntegrationTile } from '@/app/workspace/[workspaceId]/integrations/components/integrations-showcase'
 import { SettingsResourceRow } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
-import { useRestorableConnectorList, useRestoreConnector } from '@/hooks/queries/kb/connectors'
+import { useRestoreConnector } from '@/hooks/queries/kb/connectors'
 
 interface RestorableConnectorsProps {
+  connectors: ConnectorData[]
   knowledgeBaseId: string
   canEdit: boolean
 }
 
 /** Disconnected sources whose documents are hidden until a deadline, with a way to bring them back. */
-export function RestorableConnectors({ knowledgeBaseId, canEdit }: RestorableConnectorsProps) {
-  const { data: connectors = [] } = useRestorableConnectorList(knowledgeBaseId)
+export function RestorableConnectors({
+  connectors,
+  knowledgeBaseId,
+  canEdit,
+}: RestorableConnectorsProps) {
   if (connectors.length === 0) return null
   return (
-    <div className='mt-4'>
+    <div className='mt-4 first:mt-0'>
       <p className='px-2 pb-2 text-[var(--text-muted)] text-small'>Disconnected</p>
       <div className='divide-y divide-[var(--border)] px-2'>
         {connectors.map((connector) => (
@@ -57,7 +61,7 @@ function RestorableConnectorRow({
         title={connectorDef?.name || connector.connectorType}
         description={
           connector.restorableUntil &&
-          `Documents hidden. Restore by ${format(new Date(connector.restorableUntil), 'MMM d, yyyy')} or they're deleted.`
+          `Documents hidden until ${format(new Date(connector.restorableUntil), 'MMM d, yyyy')}, then deleted. Restore brings them back and resumes syncing.`
         }
         trailing={
           canEdit && (

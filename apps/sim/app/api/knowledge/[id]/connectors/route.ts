@@ -26,7 +26,11 @@ export const GET = defineInternalJsonRoute({
     reason: 'Preserve existing internal connector-list behavior',
   }),
   errorPolicy: internalKnowledgeErrorPolicies.connectors,
-  mapInput: ({ params, query }) => ({ knowledgeBaseId: params.id, state: query.state }),
+  mapInput: ({ params, query }) => ({
+    knowledgeBaseId: params.id,
+    state: query.state,
+    withRemovalRetention: true,
+  }),
   useCase: listKnowledgeConnectors,
   present: ({ connectors }) => ({
     success: true as const,

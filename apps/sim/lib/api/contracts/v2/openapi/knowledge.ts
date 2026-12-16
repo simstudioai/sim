@@ -706,7 +706,7 @@ const declaredRoutes = [
       applicationOperation: knowledgeOperations.restoreConnector,
       operationId: 'restoreKnowledgeConnector',
       summary: 'Restore knowledge connector',
-      description: `Reconnect a connector deleted while the organization's retention policy held its documents. Its documents become readable again and it resumes syncing. Fails once \`restorableUntil\` has passed. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Reconnect a connector deleted while the organization's retention policy held its documents. Its documents become readable again and it resumes syncing on the next scheduler pass. Restoring a connector that is already connected succeeds without changing it. Fails with 409 once \`restorableUntil\` has passed. ${WORKSPACE_API_KEY_DENIED}`,
       errors: RESOURCE_CONFLICT_ERRORS,
       success: { description: 'The connector and its documents were restored.' },
     }),
@@ -730,7 +730,7 @@ const declaredRoutes = [
         'V2KnowledgeConnectorRestoreResponse',
         'Knowledge connector restore response',
         'Acknowledgement that the connector was restored.',
-        [{ data: { id: KNOWLEDGE_CONNECTOR_ID, restored: true } }]
+        [{ data: { id: KNOWLEDGE_CONNECTOR_ID, restored: true, status: 'active' } }]
       ),
     }
   ),

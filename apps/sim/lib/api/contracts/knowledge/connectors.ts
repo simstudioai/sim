@@ -144,6 +144,11 @@ export const connectorDataSchema = z
     accessRewritePending: z.boolean(),
     /** Set on a disconnected connector whose documents are hidden until this time or a restore. */
     restorableUntil: z.string().nullable().default(null),
+    /**
+     * Listed live connectors only: how long removing this connector and keeping its documents
+     * would hold them hidden and restorable. Null when they would stay as standalone documents.
+     */
+    keptDocumentRetentionHours: z.number().nullable().default(null),
     createdAt: z.string(),
     updatedAt: z.string(),
   })

@@ -442,7 +442,10 @@ export function resolveActiveKnowledgeConnectorContext(
   return resolveKnowledgeConnectorContext(input, principal, getActiveKnowledgeConnectorReference)
 }
 
-/** A connector disconnected under a restore window, which only the restore can address. */
+/**
+ * A connector disconnected under a restore window, which only the restore can address, or a live
+ * one, so that repeating a restore that already succeeded answers as it did the first time.
+ */
 export function resolveRestorableKnowledgeConnectorContext(
   input: KnowledgeConnectorContextInput,
   principal: Principal
@@ -450,7 +453,9 @@ export function resolveRestorableKnowledgeConnectorContext(
   return resolveKnowledgeConnectorContext(
     input,
     principal,
-    getRestorableKnowledgeConnectorReference
+    async (connectorId) =>
+      (await getRestorableKnowledgeConnectorReference(connectorId)) ??
+      getActiveKnowledgeConnectorReference(connectorId)
   )
 }
 

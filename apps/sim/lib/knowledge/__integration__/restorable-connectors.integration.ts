@@ -205,15 +205,66 @@ describe('disconnecting a source under a document retention policy', () => {
       detachedConnectorDocumentRetentionHours: SEVEN_DAYS_HOURS,
     })
     await deleteKnowledgeConnector.execute({ principal, input: { ...target } })
-    await restoreKnowledgeConnector.execute({ principal, input: target })
+    expect(await restoreKnowledgeConnector.execute({ principal, input: target })).toMatchObject({
+      restored: true,
+      status: 'active',
+    })
 
     const row = await connectorRow(ids)
     expect(row).toMatchObject({ detachedAt: null, restorableUntil: null, status: 'active' })
     expect(row.nextSyncAt).not.toBeNull()
     expect(await visibleDocuments(ids)).toBe(DOCUMENTS)
+  })
+
+  it('answers a repeated restore with the connector as it now is', async () => {
+    const { ids, principal, target } = await seed({
+      detachedConnectorDocumentRetentionHours: SEVEN_DAYS_HOURS,
+    })
+    await deleteKnowledgeConnector.execute({ principal, input: target })
+    await restoreKnowledgeConnector.execute({ principal, input: target })
+    await db
+      .update(knowledgeConnector)
+      .set({ status: 'syncing' })
+      .where(eq(knowledgeConnector.id, ids.connectorId))
+    const before = await connectorRow(ids)
+
+    expect(await restoreKnowledgeConnector.execute({ principal, input: target })).toMatchObject({
+      restored: false,
+      status: 'syncing',
+    })
+    expect(await connectorRow(ids)).toEqual(before)
+  })
+
+  it('reports a connector that does not exist, or belongs to another base, as not found', async () => {
+    const { ids, principal, target } = await seed({
+      detachedConnectorDocumentRetentionHours: SEVEN_DAYS_HOURS,
+    })
     await expect(
-      restoreKnowledgeConnector.execute({ principal, input: target })
+      restoreKnowledgeConnector.execute({
+        principal,
+        input: { ...target, connectorId: generateId() },
+      })
     ).rejects.toMatchObject({ code: 'not_found' })
+    await expect(
+      restoreKnowledgeConnector.execute({
+        principal,
+        input: { ...target, knowledgeBaseId: generateId() },
+      })
+    ).rejects.toMatchObject({ code: 'not_found' })
+    expect((await connectorRow(ids)).status).toBe('active')
+  })
+
+  it('tells the connector list how long a removal would hold its documents', async () => {
+    const { ids, principal } = await seed({
+      detachedConnectorDocumentRetentionHours: SEVEN_DAYS_HOURS,
+    })
+    const { connectors } = await listKnowledgeConnectors.execute({
+      principal,
+      input: { knowledgeBaseId: ids.knowledgeBaseId, withRemovalRetention: true },
+    })
+    expect(connectors.map((connector) => connector.keptDocumentRetentionHours)).toEqual([
+      SEVEN_DAYS_HOURS,
+    ])
   })
 
   it('refuses a restore once the window has passed', async () => {

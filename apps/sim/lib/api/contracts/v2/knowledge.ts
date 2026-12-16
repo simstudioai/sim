@@ -2041,7 +2041,17 @@ const v2KnowledgeConnectorDeleteDataSchema = z
 const v2KnowledgeConnectorRestoreDataSchema = z
   .object({
     id: z.string().min(1).describe('Restored connector identifier.'),
-    restored: z.literal(true).describe('Whether the connector was restored.'),
+    restored: z
+      .literal(true)
+      .describe(
+        'Always true: the connector is connected, whether this request or an earlier one restored it.'
+      ),
+    status: z
+      .string()
+      .min(1)
+      .describe(
+        'Connector status after the restore; a restored connector is `active` until its next sync starts.'
+      ),
   })
   .strict()
   .meta({

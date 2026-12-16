@@ -18917,6 +18917,7 @@ export type RestoreKnowledgeConnectorBody = {
 type RestoreKnowledgeConnectorResponseRef0 = {
   id: string
   restored: true
+  status: string
 }
 
 export type RestoreKnowledgeConnectorResponse = {

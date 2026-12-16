@@ -2930,7 +2930,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2RestoreKnowledgeConnectorContract,
     summary: 'Restore knowledge connector',
     description:
-      "Reconnect a connector deleted while the organization's retention policy held its documents. Its documents become readable again and it resumes syncing. Fails once `restorableUntil` has passed. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+      "Reconnect a connector deleted while the organization's retention policy held its documents. Its documents become readable again and it resumes syncing on the next scheduler pass. Restoring a connector that is already connected succeeds without changing it. Fails with 409 once `restorableUntil` has passed. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
     workspaceKeyUnsupported: true,
     handler: () =>
       import(

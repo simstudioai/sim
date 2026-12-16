@@ -82,7 +82,10 @@ import {
   readConnectorPermissionSummaries,
   readConnectorPermissionSummary,
 } from '@/lib/knowledge/connectors/permission-config.server'
-import { restoreDetachedConnector } from '@/lib/knowledge/connectors/restorable'
+import {
+  resolveDetachedDocumentRetentionHours,
+  restoreDetachedConnector,
+} from '@/lib/knowledge/connectors/restorable'
 import { MEMBER_OBSERVATION_STALE_AFTER_HOURS } from '@/lib/knowledge/connectors/sync-limits'
 import { connectorIsLive, connectorIsRestorable } from '@/lib/knowledge/connectors/sync-lock'
 import {
@@ -148,6 +151,8 @@ export interface ListKnowledgeConnectorsInput extends KnowledgeConnectorApplicat
   offset?: number
   /** `restorable` lists disconnected connectors whose documents can still be restored. */
   state?: 'live' | 'restorable'
+  /** Resolve `keptDocumentRetentionHours` for the removal dialog; other callers skip the lookup. */
+  withRemovalRetention?: boolean
 }
 
 export interface ReadKnowledgeConnectorInput extends KnowledgeConnectorApplicationInput {
@@ -192,6 +197,7 @@ export interface DeleteKnowledgeConnectorInput extends KnowledgeConnectorApplica
 
 export interface RestoreKnowledgeConnectorInput extends KnowledgeConnectorApplicationInput {
   connectorId: string
+  knowledgeBaseId?: string
 }
 
 export interface SyncKnowledgeConnectorInput extends KnowledgeConnectorApplicationInput {
@@ -573,6 +579,13 @@ export const listKnowledgeConnectors = defineAuthorizedKnowledgeUseCase({
             connectors: page,
           })
         : new Map<string, ViewerConnectorMembership>()
+    const keptDocumentRetentionHours =
+      !input.withRemovalRetention || input.state === 'restorable' || page.length === 0
+        ? null
+        : await resolveDetachedDocumentRetentionHours({
+            workspaceId: context.workspaceId ?? null,
+            organizationId: context.organizationId ?? null,
+          })
     return {
       connectors: page.map((row) => {
         const rest = withoutSecret(row)
@@ -580,6 +593,8 @@ export const listKnowledgeConnectors = defineAuthorizedKnowledgeUseCase({
           ...rest,
           permissionConfig: permissionSummaries.get(rest.id),
           viewerMembership: memberships.get(rest.id) ?? null,
+          keptDocumentRetentionHours:
+            rest.accessMode === 'workspace' ? keptDocumentRetentionHours : null,
         }
       }),
       hasMore,
@@ -1176,7 +1191,7 @@ export const restoreKnowledgeConnector = defineAuthorizedKnowledgeUseCase({
       resourceScopeFromOwner(context),
       context.connector.connectorType
     )
-    await restoreDetachedConnector({
+    const { restored, status } = await restoreDetachedConnector({
       knowledgeBaseId: context.knowledgeBaseId,
       connectorId: context.connectorId,
     })
@@ -1185,21 +1200,26 @@ export const restoreKnowledgeConnector = defineAuthorizedKnowledgeUseCase({
       workspaceId: context.workspaceId,
       connectorId: context.connectorId,
       connectorType: context.connector.connectorType,
+      restored,
+      status,
     }
   },
-  projectAudit: ({ input, context, result }) => ({
-    action: AuditAction.CONNECTOR_RESTORED,
-    resourceType: AuditResourceType.CONNECTOR,
-    resourceId: result.connectorId,
-    resourceName: context.connector.connectorType,
-    description: `Restored connector on knowledge base "${context.knowledgeBase.name}"`,
-    metadata: {
-      source: input.source,
-      knowledgeBaseId: context.knowledgeBaseId,
-      knowledgeBaseName: context.knowledgeBase.name,
-      connectorType: context.connector.connectorType,
-    },
-  }),
+  projectAudit: ({ input, context, result }) =>
+    result.restored
+      ? {
+          action: AuditAction.CONNECTOR_RESTORED,
+          resourceType: AuditResourceType.CONNECTOR,
+          resourceId: result.connectorId,
+          resourceName: context.connector.connectorType,
+          description: `Restored connector on knowledge base "${context.knowledgeBase.name}"`,
+          metadata: {
+            source: input.source,
+            knowledgeBaseId: context.knowledgeBaseId,
+            knowledgeBaseName: context.knowledgeBase.name,
+            connectorType: context.connector.connectorType,
+          },
+        }
+      : [],
 })
 
 /**

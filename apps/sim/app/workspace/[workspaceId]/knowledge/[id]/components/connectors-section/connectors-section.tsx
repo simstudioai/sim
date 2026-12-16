@@ -29,6 +29,8 @@ interface ConnectorsSectionProps {
   knowledgeBaseId: string
   isSearchIndex?: boolean
   connectors: ConnectorData[]
+  /** Disconnected connectors whose documents can still be restored. */
+  restorableConnectors: ConnectorData[]
   isLoading: boolean
   canEdit: boolean
   className?: string
@@ -49,6 +51,7 @@ export function ConnectorsSection({
   knowledgeBaseId,
   isSearchIndex = false,
   connectors,
+  restorableConnectors,
   isLoading,
   canEdit,
   className,
@@ -61,7 +64,9 @@ export function ConnectorsSection({
       {isLoading ? (
         <SettingsEmptyState variant='inline'>Loading connections...</SettingsEmptyState>
       ) : connectors.length === 0 ? (
-        <SettingsEmptyState variant='inline'>No connected sources yet</SettingsEmptyState>
+        restorableConnectors.length === 0 && (
+          <SettingsEmptyState variant='inline'>No connected sources yet</SettingsEmptyState>
+        )
       ) : (
         <div className='divide-y divide-[var(--border)] px-2'>
           {connectors.map((connector) => (
@@ -77,7 +82,11 @@ export function ConnectorsSection({
           ))}
         </div>
       )}
-      <RestorableConnectors knowledgeBaseId={knowledgeBaseId} canEdit={canEdit} />
+      <RestorableConnectors
+        connectors={restorableConnectors}
+        knowledgeBaseId={knowledgeBaseId}
+        canEdit={canEdit}
+      />
       {editingConnector && (
         <EditConnectorModal
           scope={scope}

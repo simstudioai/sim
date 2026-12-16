@@ -1877,7 +1877,7 @@
       "post": {
         "operationId": "restoreKnowledgeConnector",
         "summary": "Restore knowledge connector",
-        "description": "Reconnect a connector deleted while the organization's retention policy held its documents. Its documents become readable again and it resumes syncing. Fails once `restorableUntil` has passed. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "description": "Reconnect a connector deleted while the organization's retention policy held its documents. Its documents become readable again and it resumes syncing on the next scheduler pass. Restoring a connector that is already connected succeeds without changing it. Fails with 409 once `restorableUntil` has passed. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
         "x-sim-operation": "knowledge.connectors.restore",
         "x-oauth-scope": "api:write",
         "tags": ["Knowledge Bases"],
@@ -1957,7 +1957,8 @@
                     "value": {
                       "data": {
                         "id": "kc-9f8e7d6c",
-                        "restored": true
+                        "restored": true,
+                        "status": "active"
                       }
                     }
                   }
@@ -7887,10 +7888,15 @@
           "restored": {
             "type": "boolean",
             "const": true,
-            "description": "Whether the connector was restored."
+            "description": "Always true: the connector is connected, whether this request or an earlier one restored it."
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Connector status after the restore; a restored connector is `active` until its next sync starts."
           }
         },
-        "required": ["id", "restored"],
+        "required": ["id", "restored", "status"],
         "additionalProperties": false,
         "title": "Knowledge connector restore data",
         "description": "Acknowledgement that a disconnected connector and its documents were restored."
@@ -7911,7 +7917,8 @@
           {
             "data": {
               "id": "kc-9f8e7d6c",
-              "restored": true
+              "restored": true,
+              "status": "active"
             }
           }
         ]

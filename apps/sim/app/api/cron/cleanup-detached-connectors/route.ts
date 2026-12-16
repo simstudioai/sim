@@ -3,7 +3,6 @@ import { type NextRequest, NextResponse } from 'next/server'
 import { verifyCronAuth } from '@/lib/auth/internal'
 import { getJobQueue } from '@/lib/core/async-jobs'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
-import { CLEANUP_DISPATCH_MAX_ATTEMPTS } from '@/background/cleanup-dispatch'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,25 +18,27 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
     const queue = await getJobQueue()
     const scheduleWindow = Math.floor(Date.now() / DETACHED_CONNECTOR_CLEANUP_INTERVAL_MS)
     const jobId = await queue.enqueue(
-      'cleanup-dispatch',
-      { jobType: 'cleanup-detached-connectors' },
+      'cleanup-detached-connectors',
+      {},
       {
-        maxAttempts: CLEANUP_DISPATCH_MAX_ATTEMPTS,
-        jobId: `cleanup-dispatch:cleanup-detached-connectors:${scheduleWindow}`,
-        name: 'Detached connector cleanup dispatch',
-        concurrencyKey: 'cleanup-dispatch:cleanup-detached-connectors',
+        maxAttempts: 1,
+        jobId: `cleanup-detached-connectors:${scheduleWindow}`,
+        name: 'Detached connector cleanup',
+        concurrencyKey: 'cleanup:detached-connectors',
         concurrencyLimit: 1,
-        runner: async () => {
-          const { dispatchCleanupJobs } = await import('@/lib/billing/cleanup-dispatcher')
-          return dispatchCleanupJobs('cleanup-detached-connectors')
+        runner: async (_payload, signal) => {
+          const { runCleanupDetachedConnectors } = await import(
+            '@/background/cleanup-detached-connectors'
+          )
+          return runCleanupDetachedConnectors(signal)
         },
       }
     )
 
-    logger.info('Detached connector cleanup dispatch enqueued', { jobId })
+    logger.info('Detached connector cleanup dispatched', { jobId })
     return NextResponse.json({ triggered: true, jobId })
   } catch (error) {
-    logger.error('Failed to dispatch detached connector cleanup:', { error })
+    logger.error('Failed to dispatch detached connector cleanup', { error })
     return NextResponse.json(
       { error: 'Failed to dispatch detached connector cleanup' },
       { status: 500 }

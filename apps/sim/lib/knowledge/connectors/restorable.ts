@@ -7,7 +7,7 @@ import { resolveEffectiveRetentionHours } from '@/lib/billing/retention'
 import { isBillingEnabled, isDataRetentionEnabled } from '@/lib/core/config/env-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { enqueueConnectorDeletion } from '@/lib/knowledge/connectors/deletion'
-import { connectorIsHeld } from '@/lib/knowledge/connectors/sync-lock'
+import { connectorIsHeld, connectorIsLive } from '@/lib/knowledge/connectors/sync-lock'
 
 const logger = createLogger('RestorableConnectors')
 
@@ -18,8 +18,8 @@ const MAX_EXPIRED_PER_RUN = 5_000
 /**
  * How long a connector disconnected with its documents kept holds them hidden and restorable, or
  * `null` to release them as standalone documents at once. A workspace override wins over the
- * organization's value. The policy is an Enterprise data-retention setting, applied only where
- * the cleanup dispatcher would honor such a setting.
+ * organization's value. Like every data-retention setting, it applies on billing-enabled
+ * deployments to Enterprise organizations, and elsewhere only with data retention turned on.
  */
 export async function resolveDetachedDocumentRetentionHours(owner: {
   workspaceId: string | null
@@ -63,14 +63,15 @@ export function restorableUntilFor(detachedAt: Date, retentionHours: number): Da
  * and the scheduler syncs it on its next pass. The deadline is judged at the time of the request,
  * not after waiting for a lock. Locks the base, then the connector, in the order removal and
  * expiry take them, so a restore racing the expiry of the same connector either restores it
- * first, and the expiry finds nothing due, or finds it already deleted and refuses.
+ * first, and the expiry finds nothing due, or finds it already deleted and refuses. A connector
+ * that is already live, such as one a repeated request restored, is left as it is.
  */
 export async function restoreDetachedConnector(target: {
   knowledgeBaseId: string
   connectorId: string
-}): Promise<void> {
+}): Promise<{ restored: boolean; status: string }> {
   const requestedAt = new Date()
-  await db.transaction(async (tx) => {
+  return db.transaction(async (tx) => {
     await tx.execute(sql`SET LOCAL lock_timeout = '5s'`)
     await tx.execute(sql`SET LOCAL statement_timeout = '10s'`)
     const [base] = await tx
@@ -81,17 +82,24 @@ export async function restoreDetachedConnector(target: {
       .limit(1)
     if (!base) throw new OrchestrationError('not_found', 'Knowledge base not found')
     const [connector] = await tx
-      .select({ restorableUntil: knowledgeConnector.restorableUntil })
+      .select({
+        status: knowledgeConnector.status,
+        detachedAt: knowledgeConnector.detachedAt,
+        restorableUntil: knowledgeConnector.restorableUntil,
+      })
       .from(knowledgeConnector)
       .where(
         and(
           eq(knowledgeConnector.id, target.connectorId),
           eq(knowledgeConnector.knowledgeBaseId, target.knowledgeBaseId),
-          connectorIsHeld()
+          or(connectorIsLive(), connectorIsHeld())
         )
       )
       .for('update')
       .limit(1)
+    if (connector && !connector.detachedAt) {
+      return { restored: false, status: connector.status }
+    }
     if (!connector?.restorableUntil) {
       throw new OrchestrationError('not_found', 'Connector not found')
     }
@@ -99,7 +107,7 @@ export async function restoreDetachedConnector(target: {
       throw new OrchestrationError('conflict', 'This source can no longer be restored')
     }
     const now = new Date()
-    await tx
+    const [restored] = await tx
       .update(knowledgeConnector)
       .set({
         detachedAt: null,
@@ -110,6 +118,8 @@ export async function restoreDetachedConnector(target: {
         updatedAt: now,
       })
       .where(eq(knowledgeConnector.id, target.connectorId))
+      .returning({ status: knowledgeConnector.status })
+    return { restored: true, status: restored.status }
   })
 }
 

@@ -17,5 +17,7 @@ export const POST = defineV2JsonRoute({
     source: 'api' as const,
   }),
   useCase: restoreKnowledgeConnector,
-  present: ({ connectorId }) => ({ data: { id: connectorId, restored: true as const } }),
+  present: ({ connectorId, status }) => ({
+    data: { id: connectorId, restored: true as const, status },
+  }),
 })
