@@ -3,8 +3,10 @@ import {
   sealAccountTokens,
   sealAccountTokensMigration,
 } from '@sim/db/script-migrations/0037_seal_account_tokens'
+import { readEncryptionKey } from '@sim/db/sealed-text'
 import { clearScriptMigration } from '@sim/db/sealing-targets'
 import { createLogger } from '@sim/logger'
+import { sealingKeyId } from '@sim/security/encryption'
 import postgres from 'postgres'
 
 const logger = createLogger('AccountTokenSealing', { enabled: true, logLevel: 'INFO' })
@@ -52,6 +54,12 @@ const sql = postgres(databaseUrl.toString(), {
 try {
   /** Unsealing first forgets 0037, so `migrate` seals the tokens again once sealing is back on. */
   if (values.unseal && !values['dry-run']) {
+    const keyId = sealingKeyId(readEncryptionKey())
+    if (values['expect-key-id'] !== keyId) {
+      throw new Error(
+        `ENCRYPTION_KEY has key id ${keyId}, not the expected ${values['expect-key-id']}`
+      )
+    }
     const cleared = await clearScriptMigration(sql, sealAccountTokensMigration.name)
     if (!cleared.written) logger.warn('Account token migration marker not cleared', cleared)
   }

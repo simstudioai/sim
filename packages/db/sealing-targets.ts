@@ -69,9 +69,9 @@ export type ScriptMigrationMarkerWrite = { written: true } | { written: false; n
 const MARKER_WRITE_REFUSALS = new Set(['42501', '42P01'])
 
 /**
- * Runs `statement` (shown to the operator as `display`) on `script_migrations`. Runs under the app's
- * database role, which may not be allowed to write that table: the refusal is reported, with the
- * statement to run as the migrator, rather than failing a pass whose work is committed.
+ * Runs `write` on `script_migrations` under the app's database role, which may not be allowed to
+ * write that table: the refusal is reported with `display`, the statement to run as the migrator,
+ * rather than failing a pass whose work is committed.
  */
 async function writeScriptMigrationMarker(
   write: () => Promise<unknown>,
