@@ -20,6 +20,8 @@ describe('retentionChanges', () => {
     [{}, {}],
     [{ logDays: '30' }, { logRetentionHours: 720 }],
     [{ softDeleteDays: 'never' }, { softDeleteRetentionHours: null }],
+    [{ unusedDocumentReviewDays: '90' }, { unusedDocumentReviewHours: 2160 }],
+    [{ detachedSourceDays: '7' }, { detachedConnectorDocumentRetentionHours: 168 }],
     [{ transcriptDays: 'never' }, { meetingTranscriptRetentionHours: null }],
     [{ deletedMeetingDays: 'never' }, { deletedMeetingRetentionHours: null }],
     [{ overrides: [] }, { retentionOverrides: [] }],

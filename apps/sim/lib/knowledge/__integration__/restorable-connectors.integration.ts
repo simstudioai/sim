@@ -23,6 +23,7 @@ import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { updateOrganizationDataRetentionBodySchema } from '@/lib/api/contracts/organization'
 import { drainConnectorEvent } from '@/lib/knowledge/__integration__/drain-connector-event'
 import {
   createKnowledgeAclFixtureIds,
@@ -43,6 +44,7 @@ import {
   resolveDetachedDocumentRetentionHours,
 } from '@/lib/knowledge/connectors/restorable'
 import { getDocuments } from '@/lib/knowledge/documents/service'
+import { saveDataRetention } from '@/lib/organizations/data-retention'
 
 const flags = vi.hoisted(() => ({ billing: false, dataRetention: true }))
 vi.mock('@/lib/core/config/env-flags', async (importOriginal) => {
@@ -417,6 +419,43 @@ describe('the retention period a workspace gets', () => {
         organizationId: null,
       })
     ).toBe(expected)
+  })
+})
+
+describe('saving one document policy', () => {
+  it.each([
+    [{ detachedConnectorDocumentRetentionHours: 48 }],
+    [{ unusedDocumentReviewHours: 48 }],
+    [{ detachedConnectorDocumentRetentionHours: null }],
+    [{ unusedDocumentReviewHours: null }],
+  ])('keeps the other, and both in workspace overrides: %o', async (change) => {
+    const { ids } = await seed(null)
+    const sent = {
+      detachedConnectorDocumentRetentionHours: 168,
+      unusedDocumentReviewHours: 720,
+      retentionOverrides: [
+        {
+          workspaceId: ids.workspaceId,
+          detachedConnectorDocumentRetentionHours: 72,
+          unusedDocumentReviewHours: null,
+        },
+      ],
+    }
+    await saveDataRetention(
+      ids.organizationId,
+      updateOrganizationDataRetentionBodySchema.parse(sent),
+      { meetingsEnabled: false }
+    )
+    await saveDataRetention(
+      ids.organizationId,
+      updateOrganizationDataRetentionBodySchema.parse(change),
+      { meetingsEnabled: false }
+    )
+    const [row] = await db
+      .select({ settings: organization.dataRetentionSettings })
+      .from(organization)
+      .where(eq(organization.id, ids.organizationId))
+    expect(row.settings).toEqual({ ...sent, ...change })
   })
 })
 
