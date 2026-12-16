@@ -116,7 +116,7 @@ export async function runSealingTarget(
     result = { target, keyId, done: true, pending, counts }
   } else if (target === 'id_tokens_and_inbox_secrets') {
     const counts: Record<string, unknown> = {}
-    if (mode === 'seal' && !dryRun) counts.shopifyDomains = await backfillShopifyTenantDomains(sql)
+    if (mode === 'seal') counts.shopifyDomains = await backfillShopifyTenantDomains(sql, { dryRun })
     result = { target, keyId, done: true, pending: 0, counts }
     for (const column of [ID_TOKEN_COLUMN, INBOX_SECRET_COLUMN]) {
       const columnResult = await backfillSealedTextColumn(sql, column, {

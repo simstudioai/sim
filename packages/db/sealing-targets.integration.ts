@@ -111,10 +111,12 @@ describe('sealing targets standing in for key-requiring script migrations', () =
     const inbox = generateId()
     await sql`INSERT INTO mothership_inbox_webhook (id, secret) VALUES (${inbox}, 'whsec_x')`
 
+    const dryRun = await run('id_tokens_and_inbox_secrets', { dryRun: true })
     const result = await run('id_tokens_and_inbox_secrets')
 
     const [account] = await sql`SELECT id_token, tenant_domain FROM account WHERE id = ${shop}`
     const [secret] = await sql`SELECT secret FROM mothership_inbox_webhook WHERE id = ${inbox}`
+    expect(dryRun).toMatchObject({ pending: 2, counts: { shopifyDomains: 1 } })
     expect(result).toMatchObject({ done: true, pending: 2 })
     expect(account.tenant_domain).toBe('store.myshopify.com')
     expect(unseal(account.id_token, KEY, 'account.id_token')).toBe('store.myshopify.com')

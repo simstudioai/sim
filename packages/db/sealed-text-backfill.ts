@@ -163,20 +163,29 @@ export async function backfillSealedTextColumn(
   return result
 }
 
+const SHOPIFY_DOMAIN = '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.myshopify\\.com$'
+
 /**
  * Copies each Shopify install's shop domain from `id_token` into `tenant_domain` where an older
- * release wrote the install without it. Runs before `id_token` is sealed, since it matches the
- * domain in SQL. Idempotent, and bounded to Shopify rows.
+ * release wrote the install without it (a dry run counts those installs). Runs before `id_token`
+ * is sealed, since it matches the domain in SQL. Idempotent, and bounded to Shopify rows.
  */
-export async function backfillShopifyTenantDomains(sql: Sql): Promise<number> {
+export async function backfillShopifyTenantDomains(
+  sql: Sql,
+  { dryRun = false }: { dryRun?: boolean } = {}
+): Promise<number> {
+  if (dryRun) {
+    const [{ count }] = await sql<{ count: number }[]>`
+      SELECT count(*)::int AS count FROM account
+      WHERE provider_id = 'shopify' AND tenant_domain IS NULL AND id_token ~* ${SHOPIFY_DOMAIN}`
+    return count
+  }
   const rows = await sql.begin(async (tx) => {
     await tx`SELECT set_config('lock_timeout', '5s', true),
       set_config('statement_timeout', '30s', true)`
     return tx`
       UPDATE account SET tenant_domain = lower(id_token)
-      WHERE provider_id = 'shopify'
-        AND tenant_domain IS NULL
-        AND id_token ~* '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.myshopify\\.com$'
+      WHERE provider_id = 'shopify' AND tenant_domain IS NULL AND id_token ~* ${SHOPIFY_DOMAIN}
       RETURNING id
     `
   })
