@@ -54,6 +54,8 @@ class GitLab:
         self.token = token
         self.interval = 60 / requests_per_minute
         self.last_request = 0.0
+        self.requests = 0
+        self.last_progress = time.monotonic()
         self.opener = build_opener(NoRedirects(), HTTPSHandler(context=ssl.create_default_context()))
 
     def get(self, path, query=None):
@@ -64,6 +66,11 @@ class GitLab:
             if delay > 0:
                 time.sleep(delay)
             self.last_request = time.monotonic()
+            self.requests += 1
+            # GitLab CI can drop silent jobs even while a single project's readers are being fetched.
+            if self.last_request - self.last_progress >= 600 or self.requests % 10_000 == 0:
+                print(f"GitLab export — {self.requests:,} requests started", file=sys.stderr, flush=True)
+                self.last_progress = self.last_request
             retry_after = None
             try:
                 with self.opener.open(request, timeout=30) as response:

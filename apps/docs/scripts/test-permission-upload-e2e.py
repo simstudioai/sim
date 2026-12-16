@@ -221,6 +221,9 @@ def run():
                             assert state["manifest"]["projectPermissions"]["parts"] > 2, "Did not split on UTF-8 bytes"
                         elif scenario in ("record-bound", "compact"):
                             assert state["manifest"]["projectPermissions"]["parts"] == 2
+                            if scenario == "compact":
+                                assert result.stderr.strip(), "Multi-part imports must report progress separately from stdout"
+                                assert "alice@example.com" not in result.stderr and "team/repo-" not in result.stderr
                         elif scenario == "retry":
                             assert len(state["attempts"][0]) == 2 and len(state["attempts"][1]) == 2
                             assert state["throttled"] and state["completes"] == 2

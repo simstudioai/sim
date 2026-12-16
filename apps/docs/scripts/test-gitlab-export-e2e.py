@@ -342,6 +342,8 @@ process.stdout.write(JSON.stringify({
                         with (output / "users.csv").open() as handle:
                             assert list(csv.reader(handle)) == [["user_id", "email"], ["1", "alice@example.com"]]
                         if scenario == "group-scale":
+                            assert len(result.stderr.splitlines()) > 1, "Large exports need periodic progress for GitLab CI"
+                            assert not any(value in result.stderr for value in (TOKEN, "alice@example.com", "engineering/"))
                             calls = [endpoint for case, endpoint, _, _ in GitLabFixture.calls if case == scenario]
                             assert sum(endpoint.endswith("/members/all") for endpoint in calls) == 50000
                             assert len(calls) <= 51005, "Group export repeated per-project identity requests"

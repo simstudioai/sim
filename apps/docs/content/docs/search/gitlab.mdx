@@ -198,7 +198,7 @@ sync_gitlab_permissions:
         --project-permissions "$export_root/permissions/project-permissions.csv"
 ```
 
-Adjust the [job timeout](https://docs.gitlab.com/ci/yaml/#timeout) to the export's expected duration and ensure the [runner's maximum timeout](https://docs.gitlab.com/ci/runners/configure_runners/#set-the-maximum-job-timeout) permits it. Two days is an example, not a completion guarantee. Keep the default export ceiling of 60 requests per minute unless your GitLab administrator approves a different rate.
+Set the [job timeout](https://docs.gitlab.com/ci/yaml/#timeout) and [runner's maximum timeout](https://docs.gitlab.com/ci/runners/configure_runners/#set-the-maximum-job-timeout) high enough for the full export and upload. The two-day example is too short for large groups that need more than 172,800 requests at the default 60 requests per minute. Only increase the rate with your GitLab administrator's approval. Keep stderr visible so GitLab CI receives [progress during long jobs](https://docs.gitlab.com/ci/pipelines/settings/#set-a-limit-for-how-long-jobs-can-run).
 
 For a group source, keep the same revision/read/upload steps and replace only the exporter command above:
 

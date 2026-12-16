@@ -23,6 +23,7 @@ PART_BYTES = 1024 * 1024
 PART_ROWS = 5000
 MAX_BYTES = 1024 * 1024 * 1024
 MAX_PARTS = 4096
+PROGRESS_SECONDS = 600
 COMPACT_HEADER = ["project_path", "user_ids"]
 FILES = {
     "userMapping": (["user_id", "email"], 500_000),
@@ -222,14 +223,20 @@ class Sim:
             raise UploadError("Sim returned an invalid discovery identifier.")
         path = "/discoveries/" + quote(discovery_id, safe="")
         previous = None
-        deadline = time.monotonic() + 7200
+        last_progress = time.monotonic()
+        deadline = last_progress + 7200
         while result.get("status") == "pending":
-            if time.monotonic() >= deadline:
+            now = time.monotonic()
+            if now >= deadline:
                 raise UploadError("Group discovery timed out. Check the source and retry.")
             count = result.get("projects")
-            if type(count) is int and count != previous:
-                print(f"GitLab discovery — {count:,} projects listed" if count else "Discovering GitLab projects…", file=sys.stderr)
+            if type(count) is not int:
+                count = 0
+            if count != previous or now - last_progress >= PROGRESS_SECONDS:
+                message = f"GitLab discovery — {count:,} projects listed" if count else "Discovering GitLab projects…"
+                print(message, file=sys.stderr, flush=True)
                 previous = count
+                last_progress = now
             time.sleep(5)
             result = self.request("GET", path, None, retry=True)
             if result.get("discoveryId") != discovery_id:
@@ -326,12 +333,16 @@ def main():
         if not isinstance(import_id, str) or not import_id or len(import_id) > 255:
             raise UploadError("Sim returned an invalid import identifier.")
         suffix = client.imports + "/" + quote(import_id, safe="")
+        last_progress = time.monotonic()
         for number, (field, path) in enumerate(parts):
             result = client.request("PUT", f"{suffix}/parts/{number}", {
                 "field": field, "content": path.read_text(encoding="utf-8"),
             }, retry=True)
             if type(result.get("nextPart")) is not int or result["nextPart"] != number + 1:
                 raise UploadError("Sim returned an unexpected part number; the import was not completed.")
+            if number == 0 or time.monotonic() - last_progress >= PROGRESS_SECONDS:
+                print(f"Uploaded {number + 1:,} of {len(parts):,} permission parts", file=sys.stderr, flush=True)
+                last_progress = time.monotonic()
         discovery = client.discover(args.expected_revision, import_id)
         result = client.request("POST", suffix + "/complete", discovery, retry=True)
         if type(result.get("revision")) is not int or result["revision"] <= args.expected_revision:
