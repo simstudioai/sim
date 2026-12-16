@@ -1,6 +1,6 @@
 import { toBooleanFromInput } from '@sim/utils/coerce'
 import { JamfIcon } from '@/components/icons'
-import { AuthMode, type BlockConfig, IntegrationType } from '@/blocks/types'
+import { AuthMode, type BlockConfig, type BlockMeta, IntegrationType } from '@/blocks/types'
 import { blockFieldOrToolArg, mapperOperation } from '@/blocks/utils'
 import { getTrigger } from '@/triggers'
 
@@ -25,7 +25,6 @@ export const JamfBlock: BlockConfig = {
   bgColor: '#475569',
   icon: JamfIcon,
   authMode: AuthMode.OAuth,
-  preview: true,
   canvasPresentation: {
     defaultTitle: 'Jamf Pro',
     sentences: {
@@ -1456,3 +1455,97 @@ Return ONLY the filter.`,
     ],
   },
 }
+
+export const JamfBlockMeta = {
+  tags: ['identity', 'monitoring', 'automation'],
+  url: 'https://www.jamf.com',
+  templates: [
+    {
+      icon: JamfIcon,
+      title: 'Jamf patch compliance report',
+      prompt:
+        'Build a scheduled weekly workflow that reads Jamf patch summaries for each patch title, finds computers behind the latest version, and posts a compliance report to the IT Slack channel.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'monitoring'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: JamfIcon,
+      title: 'Jamf lost device responder',
+      prompt:
+        'Create a workflow that takes a reported lost iPhone or iPad, finds it in Jamf, enables lost mode with a contact message, requests its location, and records the action in a Jira ticket.',
+      modules: ['agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'automation'],
+      alsoIntegrations: ['jira'],
+    },
+    {
+      icon: JamfIcon,
+      title: 'Jamf inventory table sync',
+      prompt:
+        'Build a scheduled workflow that lists Jamf computers and mobile devices with their user, department, and OS version, and keeps a device inventory table up to date.',
+      modules: ['scheduled', 'tables', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'sync'],
+    },
+    {
+      icon: JamfIcon,
+      title: 'Jamf vulnerable app finder',
+      prompt:
+        'Create a workflow that takes an application name and version, finds the Jamf computers that have it installed, and writes the affected computers and users to a remediation table.',
+      modules: ['tables', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'monitoring'],
+    },
+    {
+      icon: JamfIcon,
+      title: 'Jamf failed patch follow-up',
+      prompt:
+        'Build a scheduled daily workflow that reads Jamf patch policy logs, finds computers where a patch failed, retries the policy for them, and opens a Jira ticket for computers that keep failing.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'automation'],
+      alsoIntegrations: ['jira'],
+    },
+    {
+      icon: JamfIcon,
+      title: 'Jamf stale computer review',
+      prompt:
+        'Create a scheduled monthly workflow that lists Jamf computers that have not checked in for 30 days and emails IT the list with each computer, its user, and its last check-in.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'reporting'],
+      alsoIntegrations: ['gmail'],
+    },
+    {
+      icon: JamfIcon,
+      title: 'Jamf macOS update planner',
+      prompt:
+        'Build a workflow that takes a macOS version, finds the Jamf computers below it, and creates software update plans for them after IT approves the list.',
+      modules: ['agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'automation'],
+    },
+  ],
+  skills: [
+    {
+      name: 'computer-health-check',
+      description: 'Read a Jamf computer inventory and history to explain a problem.',
+      content:
+        '# Computer Health Check\n\nExplain the state of one Jamf computer.\n\n## Steps\n1. Run List Computers filtered by name, serial number, or user to find the computer ID.\n2. Run Get Computer for its OS version, last check-in, and user.\n3. Run Get Computer History with policy logs or MDM commands to see what ran recently.\n4. If the computer looks stuck, run Send Blank Push or Redeploy Management Framework.\n\n## Output\nThe computer, its last check-in, recent failures, and any action taken.',
+    },
+    {
+      name: 'secure-lost-jamf-device',
+      description: 'Lock or put a lost device into lost mode in Jamf.',
+      content:
+        '# Secure Lost Device\n\nProtect a device that was lost or stolen.\n\n## Steps\n1. Run List Mobile Devices or List Computers to find the device.\n2. Run Enable Lost Mode for an iPhone or iPad, or Lock Device for a computer.\n3. Run Request Device Location when lost mode is on.\n4. Only run Erase Computer or Erase Mobile Device when the owner confirms the device will not be recovered, since it cannot be undone.\n\n## Output\nConfirm the device and the action taken, and state clearly whether it was erased.',
+    },
+    {
+      name: 'patch-status',
+      description: 'Report which Jamf computers are behind on a patch title.',
+      content:
+        '# Patch Status\n\nShow how far a patch title is rolled out.\n\n## Steps\n1. Run List Patch Titles to find the title ID.\n2. Run Get Patch Summary for the counts on each version.\n3. Run Get Patch Report with Other Than Version set to the latest version from the summary to list the computers still behind.\n4. Run List Patch Policies and Get Patch Policy Logs to see failed installs, and Retry Patch Policy when asked.\n\n## Output\nThe latest version, how many computers run it, and the computers still behind.',
+    },
+  ],
+} as const satisfies BlockMeta

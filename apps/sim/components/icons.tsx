@@ -855,7 +855,6 @@ export function SlackMonoIcon(props: SVGProps<SVGSVGElement>) {
   )
 }
 
-/** Neutral stand-in until the Freshservice mark is supplied: a service ticket. */
 export function FreshserviceIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg {...props} viewBox='20 264 603 114' fill='none' xmlns='http://www.w3.org/2000/svg'>
@@ -3752,7 +3751,6 @@ export function IntuneIcon(props: SVGProps<SVGSVGElement>) {
   )
 }
 
-/** Neutral placeholder until the Iru brand mark is supplied: a laptop outline. */
 export function IruIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg {...props} viewBox='0 0 467 179' fill='none' xmlns='http://www.w3.org/2000/svg'>
@@ -8230,7 +8228,6 @@ export function DowndetectorIcon(props: SVGProps<SVGSVGElement>) {
   )
 }
 
-/** Neutral placeholder: a phone with a check mark. Replace with Duo's own asset before release. */
 export function DuoIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg {...props} viewBox='0 0 1332.52 429.933' fill='none' xmlns='http://www.w3.org/2000/svg'>
@@ -10130,7 +10127,6 @@ export function JotformIcon(props: SVGProps<SVGSVGElement>) {
   )
 }
 
-/** Neutral placeholder (a person inside a rounded square) until the JumpCloud brand mark is added. */
 export function JumpCloudIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg {...props} viewBox='0 0 600 95.119' fill='none' xmlns='http://www.w3.org/2000/svg'>
@@ -10400,7 +10396,6 @@ export function PlanetScaleIcon(props: SVGProps<SVGSVGElement>) {
   )
 }
 
-/** Neutral placeholder, not the BambooHR logo. */
 export function BambooHRIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg {...props} viewBox='0 0 133.5 105' fill='none' xmlns='http://www.w3.org/2000/svg'>

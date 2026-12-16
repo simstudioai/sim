@@ -599,6 +599,26 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         '# Report Pipeline Health\n\nSummarize recent pipeline reliability.\n\n## Steps\n1. Use List Pipelines to enumerate the pipelines you care about.\n2. For each, use List Pipeline Runs to pull recent runs within your window.\n3. Compute pass rate (succeeded vs total), average duration, and the count of recent failures per pipeline.\n4. Flag pipelines whose pass rate dropped or whose duration increased noticeably versus prior runs.\n\n## Output\nReturn a per-pipeline summary table (name, pass rate, avg duration, recent failures) and a short narrative calling out regressions and any pipeline that is consistently red.',
     },
   ],
+  bamboohr: [
+    {
+      name: 'look-up-employee',
+      description: 'Find a BambooHR employee and read their job, department, and manager.',
+      content:
+        '# Look Up Employee\n\nFind an employee in BambooHR and summarize their role.\n\n## Steps\n1. Run Get Directory or List Employees to find the employee and their internal employee ID.\n2. Run Get Employee with that ID and the fields you need, such as jobTitle, department, and supervisor.\n3. Run Get Table Rows on the jobInfo table when the history of their role matters.\n\n## Output\nThe employee name and ID, current job title, department, and manager, plus recent job changes when asked.',
+    },
+    {
+      name: 'review-time-off',
+      description: 'Review pending BambooHR time off requests and approve or deny them.',
+      content:
+        "# Review Time Off\n\nWork through pending time off requests in BambooHR.\n\n## Steps\n1. Run List Time Off Requests filtered to requested status for the date range.\n2. For each request, run Get Time Off Balances for the employee and List Who's Out for the same dates to check team coverage.\n3. Run Approve Time Off Request or Deny Time Off Request only when the decision is clear, and add a note explaining it.\n\n## Output\nA list of requests with employee, dates, balance, and the decision taken or recommended.",
+    },
+    {
+      name: 'record-job-change',
+      description: 'Record a promotion, transfer, or new manager in BambooHR.',
+      content:
+        '# Record Job Change\n\nAdd a job change to an employee in BambooHR.\n\n## Steps\n1. Find the employee with List Employees or Get Directory to get their internal employee ID.\n2. Run Get Table Rows on the jobInfo table to see their current job title, department, and manager.\n3. Run Create Table Row on the jobInfo table with the effective date and the new values.\n\n## Output\nConfirm the employee, the effective date, and the old and new values.',
+    },
+  ],
   bitbucket: [
     {
       name: 'review-bitbucket-pull-request',
@@ -1898,6 +1918,27 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         '# Validate Claim Online\n\nVerify whether a claim is supported by public web sources via DuckDuckGo.\n\n## Steps\n1. Turn the claim into a focused search query and run it with Remove HTML enabled.\n2. Compare the instant answer, abstract, and source against the claim.\n3. Decide whether the result supports, contradicts, or is silent on the claim.\n\n## Output\nReturn a verdict — supported, contradicted, or unverified — with the source name and URL. If unverified, recommend a more targeted query or a dedicated source.',
     },
   ],
+  duo: [
+    {
+      name: 'verify-user-with-push',
+      description: 'Confirm a person is who they say they are with a Duo verification push.',
+      content:
+        '# Verify User With Push\n\nConfirm a caller or requester with Duo before acting for them.\n\n## Steps\n1. Run Find User or Get User to confirm the Duo user and their enrolled phones.\n2. Run Send Verification Push to the user, then read the result with Get Verification Push.\n3. Treat anything other than a confirmed match as unverified.\n\n## Output\nState whether the person was verified, and the time of the check.',
+    },
+    {
+      name: 'investigate-sign-ins',
+      description: 'Review a Duo user sign-in history for denied or suspicious attempts.',
+      content:
+        '# Investigate Sign-Ins\n\nReview recent Duo activity for one user.\n\n## Steps\n1. Run Find User to get the Duo user.\n2. Run Get Authentication Logs for the time window, filtered to that user.\n3. Group the results by result, factor, application, and location, and call out denied or fraud-reported attempts.\n\n## Output\nA short timeline of sign-ins with any attempts that need follow-up.',
+    },
+    {
+      name: 'reset-lost-phone',
+      description:
+        'Handle a lost phone by removing it from the user and sending a new activation link.',
+      content:
+        '# Reset Lost Phone\n\nRecover Duo access for a user who lost their phone.\n\n## Steps\n1. Run Find User, then List User Phones to find the lost phone.\n2. Run Remove Phone from User for the lost phone.\n3. Add the new phone with Create Phone and Add Phone to User, then run Text Activation Link.\n4. Only run Create Bypass Codes when the user must sign in before the new phone is active.\n\n## Output\nConfirm which phone was removed, which was added, and whether bypass codes were issued.',
+    },
+  ],
   dynamodb: [
     {
       name: 'lookup-item-by-key',
@@ -2431,6 +2472,26 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
       description: 'Trace engineering changes through the documented history API.',
       content:
         '# Audit Requirement Changes\n\n## Steps\n1. Identify the project, branch, and entity IDs.\n2. Read history pages, preserving the same scope and passing each nextCursor.\n3. If a rebase invalidates the cursor, restart from the first page.\n4. Correlate changes with the current entity values.\n\n## Output\nReport actors, timestamps, and field or relationship changes without treating a partial history page as complete.',
+    },
+  ],
+  freshservice: [
+    {
+      name: 'triage-ticket',
+      description: 'Read a Freshservice ticket, suggest a fix, and route it to the right group.',
+      content:
+        '# Triage Ticket\n\nRoute a new Freshservice ticket and suggest a fix.\n\n## Steps\n1. Run Get Ticket to read the subject, description, and requester.\n2. Run Search Articles with the key terms to find a matching solution article.\n3. Run Update Ticket to set the priority and group, using List Agent Groups to resolve group IDs.\n4. Run Add Ticket Note with the suggested fix as a private note.\n\n## Output\nThe priority and group set, and the article suggested.',
+    },
+    {
+      name: 'request-service-item',
+      description: 'Raise a Freshservice service request for a catalog item on behalf of a user.',
+      content:
+        '# Request Service Item\n\nRaise a service request from the Freshservice catalog.\n\n## Steps\n1. Run List Service Items, or Get Service Item when the item is known, to find the item and its fields.\n2. Confirm the requester with List Requesters or Get Requester.\n3. Run Create Service Request with the item, quantity, and any required fields.\n\n## Output\nThe new service request ID and the item requested.',
+    },
+    {
+      name: 'chase-approvals',
+      description: 'Find stalled Freshservice approvals and remind the approvers.',
+      content:
+        '# Chase Approvals\n\nMove stalled approvals forward in Freshservice.\n\n## Steps\n1. Run List Approvals filtered to requested status.\n2. For each approval waiting too long, run Send Approval Reminder.\n3. Only run Cancel Approval when the request is no longer needed.\n\n## Output\nA list of approvals with how long each has waited and the action taken.',
     },
   ],
   gamma: [
@@ -3859,6 +3920,26 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         '# Retire Approved Device\n\n## Steps\n1. Read the managed device and verify its Intune ID, owner, and platform against the approved request.\n2. Explain that retirement removes company data and management; verify the administrator has completed their backup and recovery-key procedures where applicable.\n3. Only with explicit user confirmation, request retirement for that device.\n\n## Output\nReport request acceptance without claiming completion. Retirement occurs when the device checks in, and availability depends on platform and administrator permissions.\n\n## Reference\n[Microsoft documentation](https://learn.microsoft.com/en-us/intune/device-management/actions/retire)',
     },
   ],
+  iru: [
+    {
+      name: 'device-health-check',
+      description: 'Check an Iru device status, apps, and recent commands to explain a problem.',
+      content:
+        '# Device Health Check\n\nExplain the state of one Iru device.\n\n## Steps\n1. Run List Devices filtered by user or serial number to find the device ID.\n2. Run Get Device Status and Get Device Details for its library items and settings.\n3. Run List Device Commands and List Device Activity to see what ran recently.\n4. If the device looks stuck, run Send Blank Push or Run Daily Check-in.\n\n## Output\nThe device, its last check-in, failing items, and any action taken.',
+    },
+    {
+      name: 'secure-lost-iru-device',
+      description: 'Lock or put a lost device into lost mode in Iru.',
+      content:
+        '# Secure Lost Device\n\nProtect a device that was lost or stolen.\n\n## Steps\n1. Run List Devices to find the device by user or serial number, and confirm it with Get Device.\n2. Run Enable Lost Mode for iPhone and iPad, or Lock Device for a Mac.\n3. Only run Erase Device when the owner confirms the device will not be recovered, since it cannot be undone.\n\n## Output\nConfirm the device and the action taken, and state clearly whether it was erased.',
+    },
+    {
+      name: 'vulnerability-exposure',
+      description: 'Find which Iru devices are affected by a vulnerability.',
+      content:
+        '# Vulnerability Exposure\n\nShow where a vulnerability is present across the fleet.\n\n## Steps\n1. Run List Vulnerabilities, or Get Vulnerability for a known CVE.\n2. Run List Vulnerability Devices to list the affected devices.\n3. Group the devices by assigned user or blueprint, using List Blueprints for names.\n\n## Output\nThe vulnerability, its severity, and the affected devices grouped for follow-up.',
+    },
+  ],
   jama: [
     {
       name: 'find-jama-requirements',
@@ -3889,6 +3970,26 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
       description: 'Explain how a requirement changed across its saved versions.',
       content:
         '# Review Jama Item History\n\n## Steps\n1. List the item versions.\n2. Read the historical snapshots needed for the question.\n3. Compare the requested fields and associate changes with the version metadata.\n\n## Output\nProvide a timeline with version numbers, recorded authors, and dates. Separate recorded change comments from your interpretation.',
+    },
+  ],
+  jamf: [
+    {
+      name: 'computer-health-check',
+      description: 'Read a Jamf computer inventory and history to explain a problem.',
+      content:
+        '# Computer Health Check\n\nExplain the state of one Jamf computer.\n\n## Steps\n1. Run List Computers filtered by name, serial number, or user to find the computer ID.\n2. Run Get Computer for its OS version, last check-in, and user.\n3. Run Get Computer History with policy logs or MDM commands to see what ran recently.\n4. If the computer looks stuck, run Send Blank Push or Redeploy Management Framework.\n\n## Output\nThe computer, its last check-in, recent failures, and any action taken.',
+    },
+    {
+      name: 'secure-lost-jamf-device',
+      description: 'Lock or put a lost device into lost mode in Jamf.',
+      content:
+        '# Secure Lost Device\n\nProtect a device that was lost or stolen.\n\n## Steps\n1. Run List Mobile Devices or List Computers to find the device.\n2. Run Enable Lost Mode for an iPhone or iPad, or Lock Device for a computer.\n3. Run Request Device Location when lost mode is on.\n4. Only run Erase Computer or Erase Mobile Device when the owner confirms the device will not be recovered, since it cannot be undone.\n\n## Output\nConfirm the device and the action taken, and state clearly whether it was erased.',
+    },
+    {
+      name: 'patch-status',
+      description: 'Report which Jamf computers are behind on a patch title.',
+      content:
+        '# Patch Status\n\nShow how far a patch title is rolled out.\n\n## Steps\n1. Run List Patch Titles to find the title ID.\n2. Run Get Patch Summary for the counts on each version.\n3. Run Get Patch Report with Other Than Version set to the latest version from the summary to list the computers still behind.\n4. Run List Patch Policies and Get Patch Policy Logs to see failed installs, and Retry Patch Policy when asked.\n\n## Output\nThe latest version, how many computers run it, and the computers still behind.',
     },
   ],
   jina: [
@@ -4008,6 +4109,26 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         'Create a Jotform report over the chosen submission fields and return its shareable link.',
       content:
         '# Share A Report\n\nProduce a shareable view of a form responses.\n\n## Steps\n1. List the questions on the form to pick which question IDs belong in the report.\n2. Build the fields string from `ip`, `dt` for the submission date, and the chosen question IDs, e.g. `ip,dt,3,4`.\n3. Create the report with a title and a type: excel, csv, grid, table, calendar, rss, or visual.\n4. Return the report URL.\n\n## Output\nThe report URL, its type, and which fields it exposes. Note whether it is password protected.',
+    },
+  ],
+  jumpcloud: [
+    {
+      name: 'offboard-jumpcloud-user',
+      description: 'Suspend a JumpCloud user and remove their group and device access.',
+      content:
+        '# Offboard User\n\nRevoke access for a departing user in JumpCloud.\n\n## Steps\n1. Run Search Users to find the user and confirm them with Get User.\n2. Run Suspend User to block sign-in.\n3. Run List User Memberships and Remove User from Group for each group.\n4. Run List User Devices and Remove User from Device for each device.\n5. Only run Delete User when permanent removal is explicitly requested.\n\n## Output\nConfirm the user status, the groups and devices removed, and whether the user was deleted.',
+    },
+    {
+      name: 'unlock-and-reset-mfa',
+      description: 'Help a locked-out JumpCloud user by unlocking them and resetting MFA.',
+      content:
+        '# Unlock and Reset MFA\n\nRestore sign-in for a locked-out user.\n\n## Steps\n1. Run Search Users to find the user.\n2. Run Unlock User when the account is locked.\n3. Run Reset User MFA when they lost their authenticator.\n4. Run Expire User Password when their password must be changed at next sign-in.\n\n## Output\nConfirm each action taken on the user.',
+    },
+    {
+      name: 'review-sign-in-events',
+      description: 'Query JumpCloud events for one user to review recent sign-in activity.',
+      content:
+        '# Review Sign-In Events\n\nReview recent JumpCloud activity for one user.\n\n## Steps\n1. Run Search Users to confirm the username.\n2. Run Query Events for the time window, filtered to that user.\n3. Group the events by type, result, and source address, and call out failures.\n\n## Output\nA short timeline of events with any that need follow-up.',
     },
   ],
   kalshi: [
@@ -6169,6 +6290,26 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
       description: 'Retrieve specific Qdrant points and their payloads by ID.',
       content:
         '# Fetch Points By ID\n\nLook up known points directly.\n\n## Steps\n1. Use the Fetch operation with the Qdrant URL, Collection, and API Key.\n2. Provide the IDs as a JSON array of the points to retrieve.\n3. Choose the Return Data option to control whether payloads and vectors are included.\n\n## Output\nThe requested points with their payloads (and vectors if requested), plus a note on any IDs that were not found.',
+    },
+  ],
+  qualys: [
+    {
+      name: 'explain-cve-exposure',
+      description: 'Show how exposed the estate is to one CVE in Qualys.',
+      content:
+        '# Explain CVE Exposure\n\nShow where a CVE is present and how serious it is.\n\n## Steps\n1. Run Get CVE Scores for the CVE.\n2. Find the QIDs that cover the CVE: run List Patches for the CVE, once for Windows and once for Linux, and read the QIDs on each patch, or ask for them when no patch lists the CVE. Never guess a QID.\n3. Run Get Vulnerability Details for those QIDs with Details set to All to read the title, impact, and solution.\n4. Run List Host Detections filtered to those QIDs to list affected hosts.\n\n## Output\nThe CVE, its score, the fix, and the affected hosts.',
+    },
+    {
+      name: 'host-vulnerability-summary',
+      description: 'Summarize the open vulnerabilities on one host in Qualys.',
+      content:
+        '# Host Vulnerability Summary\n\nList what is open on one host.\n\n## Steps\n1. Run Search Assets or List Hosts to find the host.\n2. Run List Host Detections filtered to that host ID.\n3. Run Get Vulnerability Details for the most severe findings, with Details set to All to include the fixes.\n\n## Output\nThe host, its open vulnerabilities by severity, and the fixes for the worst ones.',
+    },
+    {
+      name: 'patch-job-status',
+      description: 'Check how a Qualys patch job ran and which patches failed.',
+      content:
+        '# Patch Job Status\n\nReport on one Qualys patch job.\n\n## Steps\n1. Run List Patch Jobs to find the job, then Get Patch Job for its settings.\n2. Run List Patch Job Runs to find the latest run.\n3. Run Get Patch Job Results for that run and group failures by asset.\n\n## Output\nThe job, when it last ran, and which patches failed on which assets.',
     },
   ],
   quartr: [

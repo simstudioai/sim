@@ -21,7 +21,7 @@ export const BAMBOOHR_AUTH_PARAMS = {
     type: 'string',
     required: true,
     visibility: 'hidden',
-    description: 'OAuth access token of the selected BambooHR credential',
+    description: 'OAuth access token or API key of the selected BambooHR credential',
   },
   domain: {
     type: 'string',
@@ -31,11 +31,14 @@ export const BAMBOOHR_AUTH_PARAMS = {
   },
 } as const satisfies ToolConfig['params']
 
-/** `domain` picks the host the token is sent to, so only the credential may supply it. */
+/**
+ * `domain` picks the host the token is sent to, and `credentialType` how it is sent, so only the
+ * credential may supply them.
+ */
 export const BAMBOOHR_OAUTH = {
   required: true,
   provider: 'bamboohr',
-  authoritativeParams: ['domain'],
+  authoritativeParams: ['domain', 'credentialType'],
 } as const
 
 /** BambooHR answers 429 with `Retry-After` when throttled. Only reads are sent again. */
@@ -59,7 +62,7 @@ export const BAMBOOHR_PAGINATION_OUTPUT = {
 
 /** Builds a URL on the credential's own company account. */
 export function bambooHRUrl(
-  params: BambooHRAuthParams,
+  params: Pick<BambooHRAuthParams, 'domain'>,
   path: string,
   query: Record<string, string | number | boolean | undefined> = {}
 ): string {
@@ -70,15 +73,29 @@ export function bambooHRUrl(
   return url.toString()
 }
 
+/**
+ * The Authorization header for a BambooHR credential. An API key (a saved service account) signs
+ * in with HTTP Basic, the key as the username and any password; an OAuth access token is a bearer
+ * token. Both are sent to the same company host.
+ * https://documentation.bamboohr.com/docs/getting-started
+ */
+export function bambooHRAuthorization(
+  params: Pick<BambooHRAuthParams, 'accessToken' | 'credentialType'>
+): string {
+  return params.credentialType === 'service_account'
+    ? `Basic ${Buffer.from(`${params.accessToken}:x`).toString('base64')}`
+    : `Bearer ${params.accessToken}`
+}
+
 /** Several endpoints answer in XML unless JSON is asked for. */
 export function bambooHRHeaders(
-  params: Pick<BambooHRAuthParams, 'accessToken'>
+  params: Pick<BambooHRAuthParams, 'accessToken' | 'credentialType'>
 ): Record<string, string> {
-  return { Authorization: `Bearer ${params.accessToken}`, Accept: 'application/json' }
+  return { Authorization: bambooHRAuthorization(params), Accept: 'application/json' }
 }
 
 export function bambooHRJsonHeaders(
-  params: Pick<BambooHRAuthParams, 'accessToken'>
+  params: Pick<BambooHRAuthParams, 'accessToken' | 'credentialType'>
 ): Record<string, string> {
   return { ...bambooHRHeaders(params), 'Content-Type': 'application/json' }
 }

@@ -143,67 +143,121 @@ Retrieve a Trigger.dev run by its ID, including status, payload, output, attempt
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `id` | string | Run, schedule, or queue ID |
-| `batchId` | string | Batch ID \(Batch Trigger Task\) |
-| `runIds` | json | Run IDs in the batch \(batch operations\) |
-| `runCount` | number | Total number of runs in the batch \(Get Batch\) |
-| `successfulRunCount` | number | Number of successful runs in the batch \(Get Batch\) |
-| `failedRunCount` | number | Number of failed runs in the batch \(Get Batch\) |
-| `errors` | json | Error details for failed batch items \(Get Batch\) |
-| `items` | json | Execution results for each run in the batch \(Get Batch Results\) |
-| `status` | string | Run status \(Get Run\) |
-| `taskIdentifier` | string | Task identifier of the run \(Get Run\) |
-| `createdAt` | string | When the run was created \(Get Run\) |
-| `startedAt` | string | When the run started \(Get Run\) |
-| `finishedAt` | string | When the run finished \(Get Run\) |
-| `durationMs` | number | Compute duration in milliseconds \(Get Run\) |
-| `costInCents` | number | Compute cost in cents \(Get Run\) |
-| `isTest` | boolean | Whether the run is a test run \(Get Run\) |
-| `tags` | json | Tags attached to the run \(Get Run\) |
-| `payload` | json | Payload the run was triggered with \(Get Run\) |
-| `output` | json | Output returned by the run \(Get Run\) |
-| `attempts` | json | Attempts made for the run \(Get Run\) |
-| `metadata` | json | Run metadata \(Get Run, Update Run Metadata\) |
-| `ok` | boolean | Whether the run succeeded \(Get Run Result\) |
-| `outputType` | string | Content type of the run output \(Get Run Result\) |
-| `error` | json | Error details for a failed run \(Get Run Result\) |
-| `message` | string | Confirmation message \(Add Run Tags\) |
-| `events` | json | Log and span events of the run \(Get Run Events\) |
-| `traceId` | string | OpenTelemetry trace ID \(Get Run Trace\) |
-| `rootSpan` | json | Root span of the run trace \(Get Run Trace\) |
-| `runs` | json | Runs matching the filters \(List Runs\) |
-| `schedules` | json | Schedules in the project \(List Schedules\) |
-| `pagination` | json | Pagination details \(list operations\) |
-| `task` | string | Task the schedule triggers \(schedule operations\) |
-| `active` | boolean | Whether the schedule is active \(schedule operations\) |
-| `cron` | string | Cron expression \(schedule operations\) |
-| `cronDescription` | string | Human-readable cron description \(schedule operations\) |
-| `timezone` | string | Timezone of the schedule \(schedule operations\) |
-| `nextRun` | string | Next scheduled run time \(schedule operations\) |
-| `environments` | json | Environments the schedule runs in \(schedule operations\) |
-| `deleted` | boolean | Whether the schedule was deleted \(Delete Schedule\) |
-| `variables` | json | Environment variables in the project environment \(List Env Vars\) |
-| `name` | string | Environment variable or queue name \(env var and queue operations\) |
-| `value` | string | Value of the environment variable \(Get Env Var\) |
-| `success` | boolean | Whether the operation succeeded \(env var operations, Complete Waitpoint Token\) |
-| `count` | number | Number of environment variables submitted \(Import Env Vars\) |
-| `queues` | json | Queues in the environment \(List Queues\) |
-| `running` | number | Runs currently executing \(queue operations\) |
-| `queued` | number | Runs waiting in the queue \(queue operations\) |
-| `paused` | boolean | Whether the queue is paused \(queue operations\) |
-| `concurrencyLimit` | number | Concurrency limit of the queue \(queue operations\) |
-| `concurrency` | json | Concurrency details of the queue \(queue operations\) |
-| `deployments` | json | Deployments matching the filters \(List Deployments\) |
-| `version` | string | Deployment version \(deployment operations\) |
-| `shortCode` | string | Deployment short code \(deployment operations\) |
-| `tasks` | json | Tasks registered by the deployed worker \(deployment operations\) |
-| `format` | string | Format of the query results \(Execute Query\) |
-| `results` | json | Query results \(Execute Query\) |
-| `tables` | json | Queryable TRQL tables and columns \(Get Query Schema\) |
-| `tokens` | json | Waitpoint tokens \(List Waitpoint Tokens\) |
-| `url` | string | Waitpoint callback URL \(waitpoint operations\) |
-| `isCached` | boolean | Whether an existing token was returned \(Create Waitpoint Token\) |
-| `timezones` | json | Supported IANA timezones \(List Timezones\) |
+| `id` | string | Unique ID of the run \(starts with run_\) |
+| `status` | string | Run status \(PENDING_VERSION, DELAYED, QUEUED, EXECUTING, REATTEMPTING, FROZEN, COMPLETED, CANCELED, FAILED, CRASHED, INTERRUPTED, or SYSTEM_FAILURE\) |
+| `taskIdentifier` | string | Identifier of the task the run executes |
+| `version` | string | Worker version the run executes on |
+| `idempotencyKey` | string | Idempotency key the run was triggered with |
+| `isTest` | boolean | Whether the run is a test run |
+| `createdAt` | string | ISO timestamp when the run was created |
+| `updatedAt` | string | ISO timestamp when the run was last updated |
+| `startedAt` | string | ISO timestamp when the run started executing |
+| `finishedAt` | string | ISO timestamp when the run finished |
+| `delayedUntil` | string | ISO timestamp the run is delayed until |
+| `ttl` | string | Time-to-live before an unstarted run expires |
+| `expiredAt` | string | ISO timestamp when the run expired |
+| `tags` | array | Tags attached to the run |
+| `costInCents` | number | Compute cost of the run in cents |
+| `baseCostInCents` | number | Base invocation cost of the run in cents |
+| `durationMs` | number | Compute duration of the run in milliseconds |
+| `env` | object | Environment the run executes in |
+|   ↳ `id` | string | Environment ID |
+|   ↳ `name` | string | Environment name |
+|   ↳ `user` | string | Username for dev environments |
+| `metadata` | json | Metadata attached to the run |
+| `depth` | number | Depth of the run in a parent-child run hierarchy |
+| `batchId` | string | ID of the batch the run belongs to, if batch-triggered |
+| `triggerFunction` | string | Function used to trigger the run \(trigger, triggerAndWait, batchTrigger, or batchTriggerAndWait\) |
+| `payload` | json | Payload the run was triggered with |
+| `payloadPresignedUrl` | string | Presigned URL to download the payload when it is too large to inline |
+| `output` | json | Output returned by the run |
+| `outputPresignedUrl` | string | Presigned URL to download the output when it is too large to inline |
+| `schedule` | object | Schedule that triggered the run, if any |
+|   ↳ `id` | string | Schedule ID |
+|   ↳ `externalId` | string | External ID of the schedule |
+|   ↳ `deduplicationKey` | string | Deduplication key of the schedule |
+|   ↳ `generator` | object | Schedule generator details |
+|     ↳ `type` | string | Generator type \(e.g., CRON\) |
+|     ↳ `expression` | string | Cron expression |
+|     ↳ `description` | string | Human-readable description of the cron expression |
+| `attempts` | array | Attempts made for the run |
+|   ↳ `id` | string | Attempt ID \(starts with attempt_\) |
+|   ↳ `status` | string | Attempt status \(PENDING, EXECUTING, PAUSED, COMPLETED, FAILED, or CANCELED\) |
+|   ↳ `createdAt` | string | ISO timestamp when the attempt was created |
+|   ↳ `updatedAt` | string | ISO timestamp when the attempt was last updated |
+|   ↳ `startedAt` | string | ISO timestamp when the attempt started |
+|   ↳ `completedAt` | string | ISO timestamp when the attempt completed |
+|   ↳ `error` | object | Error details when the attempt failed |
+|     ↳ `message` | string | Error message |
+|     ↳ `name` | string | Error name |
+|     ↳ `stackTrace` | string | Error stack trace |
+| `relatedRuns` | object | Root, parent, and child runs related to this run |
+|   ↳ `root` | object | Root run of the hierarchy |
+|     ↳ `id` | string | Unique ID of the run \(starts with run_\) |
+|     ↳ `status` | string | Run status \(PENDING_VERSION, DELAYED, QUEUED, EXECUTING, REATTEMPTING, FROZEN, COMPLETED, CANCELED, FAILED, CRASHED, INTERRUPTED, or SYSTEM_FAILURE\) |
+|     ↳ `taskIdentifier` | string | Identifier of the task the run executes |
+|     ↳ `version` | string | Worker version the run executes on |
+|     ↳ `idempotencyKey` | string | Idempotency key the run was triggered with |
+|     ↳ `isTest` | boolean | Whether the run is a test run |
+|     ↳ `createdAt` | string | ISO timestamp when the run was created |
+|     ↳ `updatedAt` | string | ISO timestamp when the run was last updated |
+|     ↳ `startedAt` | string | ISO timestamp when the run started executing |
+|     ↳ `finishedAt` | string | ISO timestamp when the run finished |
+|     ↳ `delayedUntil` | string | ISO timestamp the run is delayed until |
+|     ↳ `ttl` | string | Time-to-live before an unstarted run expires |
+|     ↳ `expiredAt` | string | ISO timestamp when the run expired |
+|     ↳ `tags` | array | Tags attached to the run |
+|     ↳ `costInCents` | number | Compute cost of the run in cents |
+|     ↳ `baseCostInCents` | number | Base invocation cost of the run in cents |
+|     ↳ `durationMs` | number | Compute duration of the run in milliseconds |
+|     ↳ `env` | object | Environment the run executes in |
+|       ↳ `id` | string | Environment ID |
+|       ↳ `name` | string | Environment name |
+|       ↳ `user` | string | Username for dev environments |
+|   ↳ `parent` | object | Parent run of this run |
+|     ↳ `id` | string | Unique ID of the run \(starts with run_\) |
+|     ↳ `status` | string | Run status \(PENDING_VERSION, DELAYED, QUEUED, EXECUTING, REATTEMPTING, FROZEN, COMPLETED, CANCELED, FAILED, CRASHED, INTERRUPTED, or SYSTEM_FAILURE\) |
+|     ↳ `taskIdentifier` | string | Identifier of the task the run executes |
+|     ↳ `version` | string | Worker version the run executes on |
+|     ↳ `idempotencyKey` | string | Idempotency key the run was triggered with |
+|     ↳ `isTest` | boolean | Whether the run is a test run |
+|     ↳ `createdAt` | string | ISO timestamp when the run was created |
+|     ↳ `updatedAt` | string | ISO timestamp when the run was last updated |
+|     ↳ `startedAt` | string | ISO timestamp when the run started executing |
+|     ↳ `finishedAt` | string | ISO timestamp when the run finished |
+|     ↳ `delayedUntil` | string | ISO timestamp the run is delayed until |
+|     ↳ `ttl` | string | Time-to-live before an unstarted run expires |
+|     ↳ `expiredAt` | string | ISO timestamp when the run expired |
+|     ↳ `tags` | array | Tags attached to the run |
+|     ↳ `costInCents` | number | Compute cost of the run in cents |
+|     ↳ `baseCostInCents` | number | Base invocation cost of the run in cents |
+|     ↳ `durationMs` | number | Compute duration of the run in milliseconds |
+|     ↳ `env` | object | Environment the run executes in |
+|       ↳ `id` | string | Environment ID |
+|       ↳ `name` | string | Environment name |
+|       ↳ `user` | string | Username for dev environments |
+|   ↳ `children` | array | Child runs of this run |
+|     ↳ `id` | string | Unique ID of the run \(starts with run_\) |
+|     ↳ `status` | string | Run status \(PENDING_VERSION, DELAYED, QUEUED, EXECUTING, REATTEMPTING, FROZEN, COMPLETED, CANCELED, FAILED, CRASHED, INTERRUPTED, or SYSTEM_FAILURE\) |
+|     ↳ `taskIdentifier` | string | Identifier of the task the run executes |
+|     ↳ `version` | string | Worker version the run executes on |
+|     ↳ `idempotencyKey` | string | Idempotency key the run was triggered with |
+|     ↳ `isTest` | boolean | Whether the run is a test run |
+|     ↳ `createdAt` | string | ISO timestamp when the run was created |
+|     ↳ `updatedAt` | string | ISO timestamp when the run was last updated |
+|     ↳ `startedAt` | string | ISO timestamp when the run started executing |
+|     ↳ `finishedAt` | string | ISO timestamp when the run finished |
+|     ↳ `delayedUntil` | string | ISO timestamp the run is delayed until |
+|     ↳ `ttl` | string | Time-to-live before an unstarted run expires |
+|     ↳ `expiredAt` | string | ISO timestamp when the run expired |
+|     ↳ `tags` | array | Tags attached to the run |
+|     ↳ `costInCents` | number | Compute cost of the run in cents |
+|     ↳ `baseCostInCents` | number | Base invocation cost of the run in cents |
+|     ↳ `durationMs` | number | Compute duration of the run in milliseconds |
+|     ↳ `env` | object | Environment the run executes in |
+|       ↳ `id` | string | Environment ID |
+|       ↳ `name` | string | Environment name |
+|       ↳ `user` | string | Username for dev environments |
 
 </ReferenceDetails>
 
@@ -223,67 +277,13 @@ Retrieve the result of a Trigger.dev run: whether it succeeded, its output, and 
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `id` | string | Run, schedule, or queue ID |
-| `batchId` | string | Batch ID \(Batch Trigger Task\) |
-| `runIds` | json | Run IDs in the batch \(batch operations\) |
-| `runCount` | number | Total number of runs in the batch \(Get Batch\) |
-| `successfulRunCount` | number | Number of successful runs in the batch \(Get Batch\) |
-| `failedRunCount` | number | Number of failed runs in the batch \(Get Batch\) |
-| `errors` | json | Error details for failed batch items \(Get Batch\) |
-| `items` | json | Execution results for each run in the batch \(Get Batch Results\) |
-| `status` | string | Run status \(Get Run\) |
-| `taskIdentifier` | string | Task identifier of the run \(Get Run\) |
-| `createdAt` | string | When the run was created \(Get Run\) |
-| `startedAt` | string | When the run started \(Get Run\) |
-| `finishedAt` | string | When the run finished \(Get Run\) |
-| `durationMs` | number | Compute duration in milliseconds \(Get Run\) |
-| `costInCents` | number | Compute cost in cents \(Get Run\) |
-| `isTest` | boolean | Whether the run is a test run \(Get Run\) |
-| `tags` | json | Tags attached to the run \(Get Run\) |
-| `payload` | json | Payload the run was triggered with \(Get Run\) |
-| `output` | json | Output returned by the run \(Get Run\) |
-| `attempts` | json | Attempts made for the run \(Get Run\) |
-| `metadata` | json | Run metadata \(Get Run, Update Run Metadata\) |
-| `ok` | boolean | Whether the run succeeded \(Get Run Result\) |
-| `outputType` | string | Content type of the run output \(Get Run Result\) |
-| `error` | json | Error details for a failed run \(Get Run Result\) |
-| `message` | string | Confirmation message \(Add Run Tags\) |
-| `events` | json | Log and span events of the run \(Get Run Events\) |
-| `traceId` | string | OpenTelemetry trace ID \(Get Run Trace\) |
-| `rootSpan` | json | Root span of the run trace \(Get Run Trace\) |
-| `runs` | json | Runs matching the filters \(List Runs\) |
-| `schedules` | json | Schedules in the project \(List Schedules\) |
-| `pagination` | json | Pagination details \(list operations\) |
-| `task` | string | Task the schedule triggers \(schedule operations\) |
-| `active` | boolean | Whether the schedule is active \(schedule operations\) |
-| `cron` | string | Cron expression \(schedule operations\) |
-| `cronDescription` | string | Human-readable cron description \(schedule operations\) |
-| `timezone` | string | Timezone of the schedule \(schedule operations\) |
-| `nextRun` | string | Next scheduled run time \(schedule operations\) |
-| `environments` | json | Environments the schedule runs in \(schedule operations\) |
-| `deleted` | boolean | Whether the schedule was deleted \(Delete Schedule\) |
-| `variables` | json | Environment variables in the project environment \(List Env Vars\) |
-| `name` | string | Environment variable or queue name \(env var and queue operations\) |
-| `value` | string | Value of the environment variable \(Get Env Var\) |
-| `success` | boolean | Whether the operation succeeded \(env var operations, Complete Waitpoint Token\) |
-| `count` | number | Number of environment variables submitted \(Import Env Vars\) |
-| `queues` | json | Queues in the environment \(List Queues\) |
-| `running` | number | Runs currently executing \(queue operations\) |
-| `queued` | number | Runs waiting in the queue \(queue operations\) |
-| `paused` | boolean | Whether the queue is paused \(queue operations\) |
-| `concurrencyLimit` | number | Concurrency limit of the queue \(queue operations\) |
-| `concurrency` | json | Concurrency details of the queue \(queue operations\) |
-| `deployments` | json | Deployments matching the filters \(List Deployments\) |
-| `version` | string | Deployment version \(deployment operations\) |
-| `shortCode` | string | Deployment short code \(deployment operations\) |
-| `tasks` | json | Tasks registered by the deployed worker \(deployment operations\) |
-| `format` | string | Format of the query results \(Execute Query\) |
-| `results` | json | Query results \(Execute Query\) |
-| `tables` | json | Queryable TRQL tables and columns \(Get Query Schema\) |
-| `tokens` | json | Waitpoint tokens \(List Waitpoint Tokens\) |
-| `url` | string | Waitpoint callback URL \(waitpoint operations\) |
-| `isCached` | boolean | Whether an existing token was returned \(Create Waitpoint Token\) |
-| `timezones` | json | Supported IANA timezones \(List Timezones\) |
+| `ok` | boolean | Whether the run completed successfully |
+| `id` | string | ID of the run \(starts with run_\) |
+| `taskIdentifier` | string | Identifier of the task the run executed |
+| `output` | json | Output returned by the run, parsed when the output type is JSON |
+| `outputType` | string | Content type of the serialized output \(e.g., application/json\) |
+| `error` | json | Error details when the run failed |
+| `durationMs` | number | Duration of the run in milliseconds |
 
 </ReferenceDetails>
 
@@ -435,67 +435,121 @@ Reschedule a delayed Trigger.dev run with a new delay. Only valid while the run 
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `id` | string | Run, schedule, or queue ID |
-| `batchId` | string | Batch ID \(Batch Trigger Task\) |
-| `runIds` | json | Run IDs in the batch \(batch operations\) |
-| `runCount` | number | Total number of runs in the batch \(Get Batch\) |
-| `successfulRunCount` | number | Number of successful runs in the batch \(Get Batch\) |
-| `failedRunCount` | number | Number of failed runs in the batch \(Get Batch\) |
-| `errors` | json | Error details for failed batch items \(Get Batch\) |
-| `items` | json | Execution results for each run in the batch \(Get Batch Results\) |
-| `status` | string | Run status \(Get Run\) |
-| `taskIdentifier` | string | Task identifier of the run \(Get Run\) |
-| `createdAt` | string | When the run was created \(Get Run\) |
-| `startedAt` | string | When the run started \(Get Run\) |
-| `finishedAt` | string | When the run finished \(Get Run\) |
-| `durationMs` | number | Compute duration in milliseconds \(Get Run\) |
-| `costInCents` | number | Compute cost in cents \(Get Run\) |
-| `isTest` | boolean | Whether the run is a test run \(Get Run\) |
-| `tags` | json | Tags attached to the run \(Get Run\) |
-| `payload` | json | Payload the run was triggered with \(Get Run\) |
-| `output` | json | Output returned by the run \(Get Run\) |
-| `attempts` | json | Attempts made for the run \(Get Run\) |
-| `metadata` | json | Run metadata \(Get Run, Update Run Metadata\) |
-| `ok` | boolean | Whether the run succeeded \(Get Run Result\) |
-| `outputType` | string | Content type of the run output \(Get Run Result\) |
-| `error` | json | Error details for a failed run \(Get Run Result\) |
-| `message` | string | Confirmation message \(Add Run Tags\) |
-| `events` | json | Log and span events of the run \(Get Run Events\) |
-| `traceId` | string | OpenTelemetry trace ID \(Get Run Trace\) |
-| `rootSpan` | json | Root span of the run trace \(Get Run Trace\) |
-| `runs` | json | Runs matching the filters \(List Runs\) |
-| `schedules` | json | Schedules in the project \(List Schedules\) |
-| `pagination` | json | Pagination details \(list operations\) |
-| `task` | string | Task the schedule triggers \(schedule operations\) |
-| `active` | boolean | Whether the schedule is active \(schedule operations\) |
-| `cron` | string | Cron expression \(schedule operations\) |
-| `cronDescription` | string | Human-readable cron description \(schedule operations\) |
-| `timezone` | string | Timezone of the schedule \(schedule operations\) |
-| `nextRun` | string | Next scheduled run time \(schedule operations\) |
-| `environments` | json | Environments the schedule runs in \(schedule operations\) |
-| `deleted` | boolean | Whether the schedule was deleted \(Delete Schedule\) |
-| `variables` | json | Environment variables in the project environment \(List Env Vars\) |
-| `name` | string | Environment variable or queue name \(env var and queue operations\) |
-| `value` | string | Value of the environment variable \(Get Env Var\) |
-| `success` | boolean | Whether the operation succeeded \(env var operations, Complete Waitpoint Token\) |
-| `count` | number | Number of environment variables submitted \(Import Env Vars\) |
-| `queues` | json | Queues in the environment \(List Queues\) |
-| `running` | number | Runs currently executing \(queue operations\) |
-| `queued` | number | Runs waiting in the queue \(queue operations\) |
-| `paused` | boolean | Whether the queue is paused \(queue operations\) |
-| `concurrencyLimit` | number | Concurrency limit of the queue \(queue operations\) |
-| `concurrency` | json | Concurrency details of the queue \(queue operations\) |
-| `deployments` | json | Deployments matching the filters \(List Deployments\) |
-| `version` | string | Deployment version \(deployment operations\) |
-| `shortCode` | string | Deployment short code \(deployment operations\) |
-| `tasks` | json | Tasks registered by the deployed worker \(deployment operations\) |
-| `format` | string | Format of the query results \(Execute Query\) |
-| `results` | json | Query results \(Execute Query\) |
-| `tables` | json | Queryable TRQL tables and columns \(Get Query Schema\) |
-| `tokens` | json | Waitpoint tokens \(List Waitpoint Tokens\) |
-| `url` | string | Waitpoint callback URL \(waitpoint operations\) |
-| `isCached` | boolean | Whether an existing token was returned \(Create Waitpoint Token\) |
-| `timezones` | json | Supported IANA timezones \(List Timezones\) |
+| `id` | string | Unique ID of the run \(starts with run_\) |
+| `status` | string | Run status \(PENDING_VERSION, DELAYED, QUEUED, EXECUTING, REATTEMPTING, FROZEN, COMPLETED, CANCELED, FAILED, CRASHED, INTERRUPTED, or SYSTEM_FAILURE\) |
+| `taskIdentifier` | string | Identifier of the task the run executes |
+| `version` | string | Worker version the run executes on |
+| `idempotencyKey` | string | Idempotency key the run was triggered with |
+| `isTest` | boolean | Whether the run is a test run |
+| `createdAt` | string | ISO timestamp when the run was created |
+| `updatedAt` | string | ISO timestamp when the run was last updated |
+| `startedAt` | string | ISO timestamp when the run started executing |
+| `finishedAt` | string | ISO timestamp when the run finished |
+| `delayedUntil` | string | ISO timestamp the run is delayed until |
+| `ttl` | string | Time-to-live before an unstarted run expires |
+| `expiredAt` | string | ISO timestamp when the run expired |
+| `tags` | array | Tags attached to the run |
+| `costInCents` | number | Compute cost of the run in cents |
+| `baseCostInCents` | number | Base invocation cost of the run in cents |
+| `durationMs` | number | Compute duration of the run in milliseconds |
+| `env` | object | Environment the run executes in |
+|   ↳ `id` | string | Environment ID |
+|   ↳ `name` | string | Environment name |
+|   ↳ `user` | string | Username for dev environments |
+| `metadata` | json | Metadata attached to the run |
+| `depth` | number | Depth of the run in a parent-child run hierarchy |
+| `batchId` | string | ID of the batch the run belongs to, if batch-triggered |
+| `triggerFunction` | string | Function used to trigger the run \(trigger, triggerAndWait, batchTrigger, or batchTriggerAndWait\) |
+| `payload` | json | Payload the run was triggered with |
+| `payloadPresignedUrl` | string | Presigned URL to download the payload when it is too large to inline |
+| `output` | json | Output returned by the run |
+| `outputPresignedUrl` | string | Presigned URL to download the output when it is too large to inline |
+| `schedule` | object | Schedule that triggered the run, if any |
+|   ↳ `id` | string | Schedule ID |
+|   ↳ `externalId` | string | External ID of the schedule |
+|   ↳ `deduplicationKey` | string | Deduplication key of the schedule |
+|   ↳ `generator` | object | Schedule generator details |
+|     ↳ `type` | string | Generator type \(e.g., CRON\) |
+|     ↳ `expression` | string | Cron expression |
+|     ↳ `description` | string | Human-readable description of the cron expression |
+| `attempts` | array | Attempts made for the run |
+|   ↳ `id` | string | Attempt ID \(starts with attempt_\) |
+|   ↳ `status` | string | Attempt status \(PENDING, EXECUTING, PAUSED, COMPLETED, FAILED, or CANCELED\) |
+|   ↳ `createdAt` | string | ISO timestamp when the attempt was created |
+|   ↳ `updatedAt` | string | ISO timestamp when the attempt was last updated |
+|   ↳ `startedAt` | string | ISO timestamp when the attempt started |
+|   ↳ `completedAt` | string | ISO timestamp when the attempt completed |
+|   ↳ `error` | object | Error details when the attempt failed |
+|     ↳ `message` | string | Error message |
+|     ↳ `name` | string | Error name |
+|     ↳ `stackTrace` | string | Error stack trace |
+| `relatedRuns` | object | Root, parent, and child runs related to this run |
+|   ↳ `root` | object | Root run of the hierarchy |
+|     ↳ `id` | string | Unique ID of the run \(starts with run_\) |
+|     ↳ `status` | string | Run status \(PENDING_VERSION, DELAYED, QUEUED, EXECUTING, REATTEMPTING, FROZEN, COMPLETED, CANCELED, FAILED, CRASHED, INTERRUPTED, or SYSTEM_FAILURE\) |
+|     ↳ `taskIdentifier` | string | Identifier of the task the run executes |
+|     ↳ `version` | string | Worker version the run executes on |
+|     ↳ `idempotencyKey` | string | Idempotency key the run was triggered with |
+|     ↳ `isTest` | boolean | Whether the run is a test run |
+|     ↳ `createdAt` | string | ISO timestamp when the run was created |
+|     ↳ `updatedAt` | string | ISO timestamp when the run was last updated |
+|     ↳ `startedAt` | string | ISO timestamp when the run started executing |
+|     ↳ `finishedAt` | string | ISO timestamp when the run finished |
+|     ↳ `delayedUntil` | string | ISO timestamp the run is delayed until |
+|     ↳ `ttl` | string | Time-to-live before an unstarted run expires |
+|     ↳ `expiredAt` | string | ISO timestamp when the run expired |
+|     ↳ `tags` | array | Tags attached to the run |
+|     ↳ `costInCents` | number | Compute cost of the run in cents |
+|     ↳ `baseCostInCents` | number | Base invocation cost of the run in cents |
+|     ↳ `durationMs` | number | Compute duration of the run in milliseconds |
+|     ↳ `env` | object | Environment the run executes in |
+|       ↳ `id` | string | Environment ID |
+|       ↳ `name` | string | Environment name |
+|       ↳ `user` | string | Username for dev environments |
+|   ↳ `parent` | object | Parent run of this run |
+|     ↳ `id` | string | Unique ID of the run \(starts with run_\) |
+|     ↳ `status` | string | Run status \(PENDING_VERSION, DELAYED, QUEUED, EXECUTING, REATTEMPTING, FROZEN, COMPLETED, CANCELED, FAILED, CRASHED, INTERRUPTED, or SYSTEM_FAILURE\) |
+|     ↳ `taskIdentifier` | string | Identifier of the task the run executes |
+|     ↳ `version` | string | Worker version the run executes on |
+|     ↳ `idempotencyKey` | string | Idempotency key the run was triggered with |
+|     ↳ `isTest` | boolean | Whether the run is a test run |
+|     ↳ `createdAt` | string | ISO timestamp when the run was created |
+|     ↳ `updatedAt` | string | ISO timestamp when the run was last updated |
+|     ↳ `startedAt` | string | ISO timestamp when the run started executing |
+|     ↳ `finishedAt` | string | ISO timestamp when the run finished |
+|     ↳ `delayedUntil` | string | ISO timestamp the run is delayed until |
+|     ↳ `ttl` | string | Time-to-live before an unstarted run expires |
+|     ↳ `expiredAt` | string | ISO timestamp when the run expired |
+|     ↳ `tags` | array | Tags attached to the run |
+|     ↳ `costInCents` | number | Compute cost of the run in cents |
+|     ↳ `baseCostInCents` | number | Base invocation cost of the run in cents |
+|     ↳ `durationMs` | number | Compute duration of the run in milliseconds |
+|     ↳ `env` | object | Environment the run executes in |
+|       ↳ `id` | string | Environment ID |
+|       ↳ `name` | string | Environment name |
+|       ↳ `user` | string | Username for dev environments |
+|   ↳ `children` | array | Child runs of this run |
+|     ↳ `id` | string | Unique ID of the run \(starts with run_\) |
+|     ↳ `status` | string | Run status \(PENDING_VERSION, DELAYED, QUEUED, EXECUTING, REATTEMPTING, FROZEN, COMPLETED, CANCELED, FAILED, CRASHED, INTERRUPTED, or SYSTEM_FAILURE\) |
+|     ↳ `taskIdentifier` | string | Identifier of the task the run executes |
+|     ↳ `version` | string | Worker version the run executes on |
+|     ↳ `idempotencyKey` | string | Idempotency key the run was triggered with |
+|     ↳ `isTest` | boolean | Whether the run is a test run |
+|     ↳ `createdAt` | string | ISO timestamp when the run was created |
+|     ↳ `updatedAt` | string | ISO timestamp when the run was last updated |
+|     ↳ `startedAt` | string | ISO timestamp when the run started executing |
+|     ↳ `finishedAt` | string | ISO timestamp when the run finished |
+|     ↳ `delayedUntil` | string | ISO timestamp the run is delayed until |
+|     ↳ `ttl` | string | Time-to-live before an unstarted run expires |
+|     ↳ `expiredAt` | string | ISO timestamp when the run expired |
+|     ↳ `tags` | array | Tags attached to the run |
+|     ↳ `costInCents` | number | Compute cost of the run in cents |
+|     ↳ `baseCostInCents` | number | Base invocation cost of the run in cents |
+|     ↳ `durationMs` | number | Compute duration of the run in milliseconds |
+|     ↳ `env` | object | Environment the run executes in |
+|       ↳ `id` | string | Environment ID |
+|       ↳ `name` | string | Environment name |
+|       ↳ `user` | string | Username for dev environments |
 
 </ReferenceDetails>
 
@@ -561,67 +615,20 @@ Create an imperative cron schedule that triggers a Trigger.dev task on a recurri
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `id` | string | Run, schedule, or queue ID |
-| `batchId` | string | Batch ID \(Batch Trigger Task\) |
-| `runIds` | json | Run IDs in the batch \(batch operations\) |
-| `runCount` | number | Total number of runs in the batch \(Get Batch\) |
-| `successfulRunCount` | number | Number of successful runs in the batch \(Get Batch\) |
-| `failedRunCount` | number | Number of failed runs in the batch \(Get Batch\) |
-| `errors` | json | Error details for failed batch items \(Get Batch\) |
-| `items` | json | Execution results for each run in the batch \(Get Batch Results\) |
-| `status` | string | Run status \(Get Run\) |
-| `taskIdentifier` | string | Task identifier of the run \(Get Run\) |
-| `createdAt` | string | When the run was created \(Get Run\) |
-| `startedAt` | string | When the run started \(Get Run\) |
-| `finishedAt` | string | When the run finished \(Get Run\) |
-| `durationMs` | number | Compute duration in milliseconds \(Get Run\) |
-| `costInCents` | number | Compute cost in cents \(Get Run\) |
-| `isTest` | boolean | Whether the run is a test run \(Get Run\) |
-| `tags` | json | Tags attached to the run \(Get Run\) |
-| `payload` | json | Payload the run was triggered with \(Get Run\) |
-| `output` | json | Output returned by the run \(Get Run\) |
-| `attempts` | json | Attempts made for the run \(Get Run\) |
-| `metadata` | json | Run metadata \(Get Run, Update Run Metadata\) |
-| `ok` | boolean | Whether the run succeeded \(Get Run Result\) |
-| `outputType` | string | Content type of the run output \(Get Run Result\) |
-| `error` | json | Error details for a failed run \(Get Run Result\) |
-| `message` | string | Confirmation message \(Add Run Tags\) |
-| `events` | json | Log and span events of the run \(Get Run Events\) |
-| `traceId` | string | OpenTelemetry trace ID \(Get Run Trace\) |
-| `rootSpan` | json | Root span of the run trace \(Get Run Trace\) |
-| `runs` | json | Runs matching the filters \(List Runs\) |
-| `schedules` | json | Schedules in the project \(List Schedules\) |
-| `pagination` | json | Pagination details \(list operations\) |
-| `task` | string | Task the schedule triggers \(schedule operations\) |
-| `active` | boolean | Whether the schedule is active \(schedule operations\) |
-| `cron` | string | Cron expression \(schedule operations\) |
-| `cronDescription` | string | Human-readable cron description \(schedule operations\) |
-| `timezone` | string | Timezone of the schedule \(schedule operations\) |
-| `nextRun` | string | Next scheduled run time \(schedule operations\) |
-| `environments` | json | Environments the schedule runs in \(schedule operations\) |
-| `deleted` | boolean | Whether the schedule was deleted \(Delete Schedule\) |
-| `variables` | json | Environment variables in the project environment \(List Env Vars\) |
-| `name` | string | Environment variable or queue name \(env var and queue operations\) |
-| `value` | string | Value of the environment variable \(Get Env Var\) |
-| `success` | boolean | Whether the operation succeeded \(env var operations, Complete Waitpoint Token\) |
-| `count` | number | Number of environment variables submitted \(Import Env Vars\) |
-| `queues` | json | Queues in the environment \(List Queues\) |
-| `running` | number | Runs currently executing \(queue operations\) |
-| `queued` | number | Runs waiting in the queue \(queue operations\) |
-| `paused` | boolean | Whether the queue is paused \(queue operations\) |
-| `concurrencyLimit` | number | Concurrency limit of the queue \(queue operations\) |
-| `concurrency` | json | Concurrency details of the queue \(queue operations\) |
-| `deployments` | json | Deployments matching the filters \(List Deployments\) |
-| `version` | string | Deployment version \(deployment operations\) |
-| `shortCode` | string | Deployment short code \(deployment operations\) |
-| `tasks` | json | Tasks registered by the deployed worker \(deployment operations\) |
-| `format` | string | Format of the query results \(Execute Query\) |
-| `results` | json | Query results \(Execute Query\) |
-| `tables` | json | Queryable TRQL tables and columns \(Get Query Schema\) |
-| `tokens` | json | Waitpoint tokens \(List Waitpoint Tokens\) |
-| `url` | string | Waitpoint callback URL \(waitpoint operations\) |
-| `isCached` | boolean | Whether an existing token was returned \(Create Waitpoint Token\) |
-| `timezones` | json | Supported IANA timezones \(List Timezones\) |
+| `id` | string | Unique ID of the schedule \(starts with sched_\) |
+| `task` | string | Identifier of the task the schedule triggers |
+| `type` | string | Schedule type \(DECLARATIVE or IMPERATIVE\) |
+| `active` | boolean | Whether the schedule is active |
+| `deduplicationKey` | string | Deduplication key of the schedule |
+| `externalId` | string | External ID associated with the schedule |
+| `cron` | string | Cron expression of the schedule |
+| `cronDescription` | string | Human-readable description of the cron expression |
+| `timezone` | string | IANA timezone of the schedule |
+| `nextRun` | string | ISO timestamp of the next scheduled run |
+| `environments` | array | Environments the schedule runs in |
+|   ↳ `id` | string | Environment ID |
+|   ↳ `type` | string | Environment type |
+|   ↳ `userName` | string | Username for dev environments |
 
 </ReferenceDetails>
 
@@ -641,67 +648,20 @@ Retrieve a Trigger.dev schedule by its ID.
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `id` | string | Run, schedule, or queue ID |
-| `batchId` | string | Batch ID \(Batch Trigger Task\) |
-| `runIds` | json | Run IDs in the batch \(batch operations\) |
-| `runCount` | number | Total number of runs in the batch \(Get Batch\) |
-| `successfulRunCount` | number | Number of successful runs in the batch \(Get Batch\) |
-| `failedRunCount` | number | Number of failed runs in the batch \(Get Batch\) |
-| `errors` | json | Error details for failed batch items \(Get Batch\) |
-| `items` | json | Execution results for each run in the batch \(Get Batch Results\) |
-| `status` | string | Run status \(Get Run\) |
-| `taskIdentifier` | string | Task identifier of the run \(Get Run\) |
-| `createdAt` | string | When the run was created \(Get Run\) |
-| `startedAt` | string | When the run started \(Get Run\) |
-| `finishedAt` | string | When the run finished \(Get Run\) |
-| `durationMs` | number | Compute duration in milliseconds \(Get Run\) |
-| `costInCents` | number | Compute cost in cents \(Get Run\) |
-| `isTest` | boolean | Whether the run is a test run \(Get Run\) |
-| `tags` | json | Tags attached to the run \(Get Run\) |
-| `payload` | json | Payload the run was triggered with \(Get Run\) |
-| `output` | json | Output returned by the run \(Get Run\) |
-| `attempts` | json | Attempts made for the run \(Get Run\) |
-| `metadata` | json | Run metadata \(Get Run, Update Run Metadata\) |
-| `ok` | boolean | Whether the run succeeded \(Get Run Result\) |
-| `outputType` | string | Content type of the run output \(Get Run Result\) |
-| `error` | json | Error details for a failed run \(Get Run Result\) |
-| `message` | string | Confirmation message \(Add Run Tags\) |
-| `events` | json | Log and span events of the run \(Get Run Events\) |
-| `traceId` | string | OpenTelemetry trace ID \(Get Run Trace\) |
-| `rootSpan` | json | Root span of the run trace \(Get Run Trace\) |
-| `runs` | json | Runs matching the filters \(List Runs\) |
-| `schedules` | json | Schedules in the project \(List Schedules\) |
-| `pagination` | json | Pagination details \(list operations\) |
-| `task` | string | Task the schedule triggers \(schedule operations\) |
-| `active` | boolean | Whether the schedule is active \(schedule operations\) |
-| `cron` | string | Cron expression \(schedule operations\) |
-| `cronDescription` | string | Human-readable cron description \(schedule operations\) |
-| `timezone` | string | Timezone of the schedule \(schedule operations\) |
-| `nextRun` | string | Next scheduled run time \(schedule operations\) |
-| `environments` | json | Environments the schedule runs in \(schedule operations\) |
-| `deleted` | boolean | Whether the schedule was deleted \(Delete Schedule\) |
-| `variables` | json | Environment variables in the project environment \(List Env Vars\) |
-| `name` | string | Environment variable or queue name \(env var and queue operations\) |
-| `value` | string | Value of the environment variable \(Get Env Var\) |
-| `success` | boolean | Whether the operation succeeded \(env var operations, Complete Waitpoint Token\) |
-| `count` | number | Number of environment variables submitted \(Import Env Vars\) |
-| `queues` | json | Queues in the environment \(List Queues\) |
-| `running` | number | Runs currently executing \(queue operations\) |
-| `queued` | number | Runs waiting in the queue \(queue operations\) |
-| `paused` | boolean | Whether the queue is paused \(queue operations\) |
-| `concurrencyLimit` | number | Concurrency limit of the queue \(queue operations\) |
-| `concurrency` | json | Concurrency details of the queue \(queue operations\) |
-| `deployments` | json | Deployments matching the filters \(List Deployments\) |
-| `version` | string | Deployment version \(deployment operations\) |
-| `shortCode` | string | Deployment short code \(deployment operations\) |
-| `tasks` | json | Tasks registered by the deployed worker \(deployment operations\) |
-| `format` | string | Format of the query results \(Execute Query\) |
-| `results` | json | Query results \(Execute Query\) |
-| `tables` | json | Queryable TRQL tables and columns \(Get Query Schema\) |
-| `tokens` | json | Waitpoint tokens \(List Waitpoint Tokens\) |
-| `url` | string | Waitpoint callback URL \(waitpoint operations\) |
-| `isCached` | boolean | Whether an existing token was returned \(Create Waitpoint Token\) |
-| `timezones` | json | Supported IANA timezones \(List Timezones\) |
+| `id` | string | Unique ID of the schedule \(starts with sched_\) |
+| `task` | string | Identifier of the task the schedule triggers |
+| `type` | string | Schedule type \(DECLARATIVE or IMPERATIVE\) |
+| `active` | boolean | Whether the schedule is active |
+| `deduplicationKey` | string | Deduplication key of the schedule |
+| `externalId` | string | External ID associated with the schedule |
+| `cron` | string | Cron expression of the schedule |
+| `cronDescription` | string | Human-readable description of the cron expression |
+| `timezone` | string | IANA timezone of the schedule |
+| `nextRun` | string | ISO timestamp of the next scheduled run |
+| `environments` | array | Environments the schedule runs in |
+|   ↳ `id` | string | Environment ID |
+|   ↳ `type` | string | Environment type |
+|   ↳ `userName` | string | Username for dev environments |
 
 </ReferenceDetails>
 
@@ -764,67 +724,20 @@ Update an imperative Trigger.dev schedule by its ID, replacing its task, cron ex
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `id` | string | Run, schedule, or queue ID |
-| `batchId` | string | Batch ID \(Batch Trigger Task\) |
-| `runIds` | json | Run IDs in the batch \(batch operations\) |
-| `runCount` | number | Total number of runs in the batch \(Get Batch\) |
-| `successfulRunCount` | number | Number of successful runs in the batch \(Get Batch\) |
-| `failedRunCount` | number | Number of failed runs in the batch \(Get Batch\) |
-| `errors` | json | Error details for failed batch items \(Get Batch\) |
-| `items` | json | Execution results for each run in the batch \(Get Batch Results\) |
-| `status` | string | Run status \(Get Run\) |
-| `taskIdentifier` | string | Task identifier of the run \(Get Run\) |
-| `createdAt` | string | When the run was created \(Get Run\) |
-| `startedAt` | string | When the run started \(Get Run\) |
-| `finishedAt` | string | When the run finished \(Get Run\) |
-| `durationMs` | number | Compute duration in milliseconds \(Get Run\) |
-| `costInCents` | number | Compute cost in cents \(Get Run\) |
-| `isTest` | boolean | Whether the run is a test run \(Get Run\) |
-| `tags` | json | Tags attached to the run \(Get Run\) |
-| `payload` | json | Payload the run was triggered with \(Get Run\) |
-| `output` | json | Output returned by the run \(Get Run\) |
-| `attempts` | json | Attempts made for the run \(Get Run\) |
-| `metadata` | json | Run metadata \(Get Run, Update Run Metadata\) |
-| `ok` | boolean | Whether the run succeeded \(Get Run Result\) |
-| `outputType` | string | Content type of the run output \(Get Run Result\) |
-| `error` | json | Error details for a failed run \(Get Run Result\) |
-| `message` | string | Confirmation message \(Add Run Tags\) |
-| `events` | json | Log and span events of the run \(Get Run Events\) |
-| `traceId` | string | OpenTelemetry trace ID \(Get Run Trace\) |
-| `rootSpan` | json | Root span of the run trace \(Get Run Trace\) |
-| `runs` | json | Runs matching the filters \(List Runs\) |
-| `schedules` | json | Schedules in the project \(List Schedules\) |
-| `pagination` | json | Pagination details \(list operations\) |
-| `task` | string | Task the schedule triggers \(schedule operations\) |
-| `active` | boolean | Whether the schedule is active \(schedule operations\) |
-| `cron` | string | Cron expression \(schedule operations\) |
-| `cronDescription` | string | Human-readable cron description \(schedule operations\) |
-| `timezone` | string | Timezone of the schedule \(schedule operations\) |
-| `nextRun` | string | Next scheduled run time \(schedule operations\) |
-| `environments` | json | Environments the schedule runs in \(schedule operations\) |
-| `deleted` | boolean | Whether the schedule was deleted \(Delete Schedule\) |
-| `variables` | json | Environment variables in the project environment \(List Env Vars\) |
-| `name` | string | Environment variable or queue name \(env var and queue operations\) |
-| `value` | string | Value of the environment variable \(Get Env Var\) |
-| `success` | boolean | Whether the operation succeeded \(env var operations, Complete Waitpoint Token\) |
-| `count` | number | Number of environment variables submitted \(Import Env Vars\) |
-| `queues` | json | Queues in the environment \(List Queues\) |
-| `running` | number | Runs currently executing \(queue operations\) |
-| `queued` | number | Runs waiting in the queue \(queue operations\) |
-| `paused` | boolean | Whether the queue is paused \(queue operations\) |
-| `concurrencyLimit` | number | Concurrency limit of the queue \(queue operations\) |
-| `concurrency` | json | Concurrency details of the queue \(queue operations\) |
-| `deployments` | json | Deployments matching the filters \(List Deployments\) |
-| `version` | string | Deployment version \(deployment operations\) |
-| `shortCode` | string | Deployment short code \(deployment operations\) |
-| `tasks` | json | Tasks registered by the deployed worker \(deployment operations\) |
-| `format` | string | Format of the query results \(Execute Query\) |
-| `results` | json | Query results \(Execute Query\) |
-| `tables` | json | Queryable TRQL tables and columns \(Get Query Schema\) |
-| `tokens` | json | Waitpoint tokens \(List Waitpoint Tokens\) |
-| `url` | string | Waitpoint callback URL \(waitpoint operations\) |
-| `isCached` | boolean | Whether an existing token was returned \(Create Waitpoint Token\) |
-| `timezones` | json | Supported IANA timezones \(List Timezones\) |
+| `id` | string | Unique ID of the schedule \(starts with sched_\) |
+| `task` | string | Identifier of the task the schedule triggers |
+| `type` | string | Schedule type \(DECLARATIVE or IMPERATIVE\) |
+| `active` | boolean | Whether the schedule is active |
+| `deduplicationKey` | string | Deduplication key of the schedule |
+| `externalId` | string | External ID associated with the schedule |
+| `cron` | string | Cron expression of the schedule |
+| `cronDescription` | string | Human-readable description of the cron expression |
+| `timezone` | string | IANA timezone of the schedule |
+| `nextRun` | string | ISO timestamp of the next scheduled run |
+| `environments` | array | Environments the schedule runs in |
+|   ↳ `id` | string | Environment ID |
+|   ↳ `type` | string | Environment type |
+|   ↳ `userName` | string | Username for dev environments |
 
 </ReferenceDetails>
 
@@ -865,67 +778,20 @@ Activate an imperative Trigger.dev schedule so it resumes triggering its task.
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `id` | string | Run, schedule, or queue ID |
-| `batchId` | string | Batch ID \(Batch Trigger Task\) |
-| `runIds` | json | Run IDs in the batch \(batch operations\) |
-| `runCount` | number | Total number of runs in the batch \(Get Batch\) |
-| `successfulRunCount` | number | Number of successful runs in the batch \(Get Batch\) |
-| `failedRunCount` | number | Number of failed runs in the batch \(Get Batch\) |
-| `errors` | json | Error details for failed batch items \(Get Batch\) |
-| `items` | json | Execution results for each run in the batch \(Get Batch Results\) |
-| `status` | string | Run status \(Get Run\) |
-| `taskIdentifier` | string | Task identifier of the run \(Get Run\) |
-| `createdAt` | string | When the run was created \(Get Run\) |
-| `startedAt` | string | When the run started \(Get Run\) |
-| `finishedAt` | string | When the run finished \(Get Run\) |
-| `durationMs` | number | Compute duration in milliseconds \(Get Run\) |
-| `costInCents` | number | Compute cost in cents \(Get Run\) |
-| `isTest` | boolean | Whether the run is a test run \(Get Run\) |
-| `tags` | json | Tags attached to the run \(Get Run\) |
-| `payload` | json | Payload the run was triggered with \(Get Run\) |
-| `output` | json | Output returned by the run \(Get Run\) |
-| `attempts` | json | Attempts made for the run \(Get Run\) |
-| `metadata` | json | Run metadata \(Get Run, Update Run Metadata\) |
-| `ok` | boolean | Whether the run succeeded \(Get Run Result\) |
-| `outputType` | string | Content type of the run output \(Get Run Result\) |
-| `error` | json | Error details for a failed run \(Get Run Result\) |
-| `message` | string | Confirmation message \(Add Run Tags\) |
-| `events` | json | Log and span events of the run \(Get Run Events\) |
-| `traceId` | string | OpenTelemetry trace ID \(Get Run Trace\) |
-| `rootSpan` | json | Root span of the run trace \(Get Run Trace\) |
-| `runs` | json | Runs matching the filters \(List Runs\) |
-| `schedules` | json | Schedules in the project \(List Schedules\) |
-| `pagination` | json | Pagination details \(list operations\) |
-| `task` | string | Task the schedule triggers \(schedule operations\) |
-| `active` | boolean | Whether the schedule is active \(schedule operations\) |
-| `cron` | string | Cron expression \(schedule operations\) |
-| `cronDescription` | string | Human-readable cron description \(schedule operations\) |
-| `timezone` | string | Timezone of the schedule \(schedule operations\) |
-| `nextRun` | string | Next scheduled run time \(schedule operations\) |
-| `environments` | json | Environments the schedule runs in \(schedule operations\) |
-| `deleted` | boolean | Whether the schedule was deleted \(Delete Schedule\) |
-| `variables` | json | Environment variables in the project environment \(List Env Vars\) |
-| `name` | string | Environment variable or queue name \(env var and queue operations\) |
-| `value` | string | Value of the environment variable \(Get Env Var\) |
-| `success` | boolean | Whether the operation succeeded \(env var operations, Complete Waitpoint Token\) |
-| `count` | number | Number of environment variables submitted \(Import Env Vars\) |
-| `queues` | json | Queues in the environment \(List Queues\) |
-| `running` | number | Runs currently executing \(queue operations\) |
-| `queued` | number | Runs waiting in the queue \(queue operations\) |
-| `paused` | boolean | Whether the queue is paused \(queue operations\) |
-| `concurrencyLimit` | number | Concurrency limit of the queue \(queue operations\) |
-| `concurrency` | json | Concurrency details of the queue \(queue operations\) |
-| `deployments` | json | Deployments matching the filters \(List Deployments\) |
-| `version` | string | Deployment version \(deployment operations\) |
-| `shortCode` | string | Deployment short code \(deployment operations\) |
-| `tasks` | json | Tasks registered by the deployed worker \(deployment operations\) |
-| `format` | string | Format of the query results \(Execute Query\) |
-| `results` | json | Query results \(Execute Query\) |
-| `tables` | json | Queryable TRQL tables and columns \(Get Query Schema\) |
-| `tokens` | json | Waitpoint tokens \(List Waitpoint Tokens\) |
-| `url` | string | Waitpoint callback URL \(waitpoint operations\) |
-| `isCached` | boolean | Whether an existing token was returned \(Create Waitpoint Token\) |
-| `timezones` | json | Supported IANA timezones \(List Timezones\) |
+| `id` | string | Unique ID of the schedule \(starts with sched_\) |
+| `task` | string | Identifier of the task the schedule triggers |
+| `type` | string | Schedule type \(DECLARATIVE or IMPERATIVE\) |
+| `active` | boolean | Whether the schedule is active |
+| `deduplicationKey` | string | Deduplication key of the schedule |
+| `externalId` | string | External ID associated with the schedule |
+| `cron` | string | Cron expression of the schedule |
+| `cronDescription` | string | Human-readable description of the cron expression |
+| `timezone` | string | IANA timezone of the schedule |
+| `nextRun` | string | ISO timestamp of the next scheduled run |
+| `environments` | array | Environments the schedule runs in |
+|   ↳ `id` | string | Environment ID |
+|   ↳ `type` | string | Environment type |
+|   ↳ `userName` | string | Username for dev environments |
 
 </ReferenceDetails>
 
@@ -945,67 +811,20 @@ Deactivate an imperative Trigger.dev schedule so it stops triggering its task.
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `id` | string | Run, schedule, or queue ID |
-| `batchId` | string | Batch ID \(Batch Trigger Task\) |
-| `runIds` | json | Run IDs in the batch \(batch operations\) |
-| `runCount` | number | Total number of runs in the batch \(Get Batch\) |
-| `successfulRunCount` | number | Number of successful runs in the batch \(Get Batch\) |
-| `failedRunCount` | number | Number of failed runs in the batch \(Get Batch\) |
-| `errors` | json | Error details for failed batch items \(Get Batch\) |
-| `items` | json | Execution results for each run in the batch \(Get Batch Results\) |
-| `status` | string | Run status \(Get Run\) |
-| `taskIdentifier` | string | Task identifier of the run \(Get Run\) |
-| `createdAt` | string | When the run was created \(Get Run\) |
-| `startedAt` | string | When the run started \(Get Run\) |
-| `finishedAt` | string | When the run finished \(Get Run\) |
-| `durationMs` | number | Compute duration in milliseconds \(Get Run\) |
-| `costInCents` | number | Compute cost in cents \(Get Run\) |
-| `isTest` | boolean | Whether the run is a test run \(Get Run\) |
-| `tags` | json | Tags attached to the run \(Get Run\) |
-| `payload` | json | Payload the run was triggered with \(Get Run\) |
-| `output` | json | Output returned by the run \(Get Run\) |
-| `attempts` | json | Attempts made for the run \(Get Run\) |
-| `metadata` | json | Run metadata \(Get Run, Update Run Metadata\) |
-| `ok` | boolean | Whether the run succeeded \(Get Run Result\) |
-| `outputType` | string | Content type of the run output \(Get Run Result\) |
-| `error` | json | Error details for a failed run \(Get Run Result\) |
-| `message` | string | Confirmation message \(Add Run Tags\) |
-| `events` | json | Log and span events of the run \(Get Run Events\) |
-| `traceId` | string | OpenTelemetry trace ID \(Get Run Trace\) |
-| `rootSpan` | json | Root span of the run trace \(Get Run Trace\) |
-| `runs` | json | Runs matching the filters \(List Runs\) |
-| `schedules` | json | Schedules in the project \(List Schedules\) |
-| `pagination` | json | Pagination details \(list operations\) |
-| `task` | string | Task the schedule triggers \(schedule operations\) |
-| `active` | boolean | Whether the schedule is active \(schedule operations\) |
-| `cron` | string | Cron expression \(schedule operations\) |
-| `cronDescription` | string | Human-readable cron description \(schedule operations\) |
-| `timezone` | string | Timezone of the schedule \(schedule operations\) |
-| `nextRun` | string | Next scheduled run time \(schedule operations\) |
-| `environments` | json | Environments the schedule runs in \(schedule operations\) |
-| `deleted` | boolean | Whether the schedule was deleted \(Delete Schedule\) |
-| `variables` | json | Environment variables in the project environment \(List Env Vars\) |
-| `name` | string | Environment variable or queue name \(env var and queue operations\) |
-| `value` | string | Value of the environment variable \(Get Env Var\) |
-| `success` | boolean | Whether the operation succeeded \(env var operations, Complete Waitpoint Token\) |
-| `count` | number | Number of environment variables submitted \(Import Env Vars\) |
-| `queues` | json | Queues in the environment \(List Queues\) |
-| `running` | number | Runs currently executing \(queue operations\) |
-| `queued` | number | Runs waiting in the queue \(queue operations\) |
-| `paused` | boolean | Whether the queue is paused \(queue operations\) |
-| `concurrencyLimit` | number | Concurrency limit of the queue \(queue operations\) |
-| `concurrency` | json | Concurrency details of the queue \(queue operations\) |
-| `deployments` | json | Deployments matching the filters \(List Deployments\) |
-| `version` | string | Deployment version \(deployment operations\) |
-| `shortCode` | string | Deployment short code \(deployment operations\) |
-| `tasks` | json | Tasks registered by the deployed worker \(deployment operations\) |
-| `format` | string | Format of the query results \(Execute Query\) |
-| `results` | json | Query results \(Execute Query\) |
-| `tables` | json | Queryable TRQL tables and columns \(Get Query Schema\) |
-| `tokens` | json | Waitpoint tokens \(List Waitpoint Tokens\) |
-| `url` | string | Waitpoint callback URL \(waitpoint operations\) |
-| `isCached` | boolean | Whether an existing token was returned \(Create Waitpoint Token\) |
-| `timezones` | json | Supported IANA timezones \(List Timezones\) |
+| `id` | string | Unique ID of the schedule \(starts with sched_\) |
+| `task` | string | Identifier of the task the schedule triggers |
+| `type` | string | Schedule type \(DECLARATIVE or IMPERATIVE\) |
+| `active` | boolean | Whether the schedule is active |
+| `deduplicationKey` | string | Deduplication key of the schedule |
+| `externalId` | string | External ID associated with the schedule |
+| `cron` | string | Cron expression of the schedule |
+| `cronDescription` | string | Human-readable description of the cron expression |
+| `timezone` | string | IANA timezone of the schedule |
+| `nextRun` | string | ISO timestamp of the next scheduled run |
+| `environments` | array | Environments the schedule runs in |
+|   ↳ `id` | string | Environment ID |
+|   ↳ `type` | string | Environment type |
+|   ↳ `userName` | string | Username for dev environments |
 
 </ReferenceDetails>
 
@@ -1167,67 +986,18 @@ Retrieve a Trigger.dev queue by ID, task identifier, or custom queue name, inclu
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `id` | string | Run, schedule, or queue ID |
-| `batchId` | string | Batch ID \(Batch Trigger Task\) |
-| `runIds` | json | Run IDs in the batch \(batch operations\) |
-| `runCount` | number | Total number of runs in the batch \(Get Batch\) |
-| `successfulRunCount` | number | Number of successful runs in the batch \(Get Batch\) |
-| `failedRunCount` | number | Number of failed runs in the batch \(Get Batch\) |
-| `errors` | json | Error details for failed batch items \(Get Batch\) |
-| `items` | json | Execution results for each run in the batch \(Get Batch Results\) |
-| `status` | string | Run status \(Get Run\) |
-| `taskIdentifier` | string | Task identifier of the run \(Get Run\) |
-| `createdAt` | string | When the run was created \(Get Run\) |
-| `startedAt` | string | When the run started \(Get Run\) |
-| `finishedAt` | string | When the run finished \(Get Run\) |
-| `durationMs` | number | Compute duration in milliseconds \(Get Run\) |
-| `costInCents` | number | Compute cost in cents \(Get Run\) |
-| `isTest` | boolean | Whether the run is a test run \(Get Run\) |
-| `tags` | json | Tags attached to the run \(Get Run\) |
-| `payload` | json | Payload the run was triggered with \(Get Run\) |
-| `output` | json | Output returned by the run \(Get Run\) |
-| `attempts` | json | Attempts made for the run \(Get Run\) |
-| `metadata` | json | Run metadata \(Get Run, Update Run Metadata\) |
-| `ok` | boolean | Whether the run succeeded \(Get Run Result\) |
-| `outputType` | string | Content type of the run output \(Get Run Result\) |
-| `error` | json | Error details for a failed run \(Get Run Result\) |
-| `message` | string | Confirmation message \(Add Run Tags\) |
-| `events` | json | Log and span events of the run \(Get Run Events\) |
-| `traceId` | string | OpenTelemetry trace ID \(Get Run Trace\) |
-| `rootSpan` | json | Root span of the run trace \(Get Run Trace\) |
-| `runs` | json | Runs matching the filters \(List Runs\) |
-| `schedules` | json | Schedules in the project \(List Schedules\) |
-| `pagination` | json | Pagination details \(list operations\) |
-| `task` | string | Task the schedule triggers \(schedule operations\) |
-| `active` | boolean | Whether the schedule is active \(schedule operations\) |
-| `cron` | string | Cron expression \(schedule operations\) |
-| `cronDescription` | string | Human-readable cron description \(schedule operations\) |
-| `timezone` | string | Timezone of the schedule \(schedule operations\) |
-| `nextRun` | string | Next scheduled run time \(schedule operations\) |
-| `environments` | json | Environments the schedule runs in \(schedule operations\) |
-| `deleted` | boolean | Whether the schedule was deleted \(Delete Schedule\) |
-| `variables` | json | Environment variables in the project environment \(List Env Vars\) |
-| `name` | string | Environment variable or queue name \(env var and queue operations\) |
-| `value` | string | Value of the environment variable \(Get Env Var\) |
-| `success` | boolean | Whether the operation succeeded \(env var operations, Complete Waitpoint Token\) |
-| `count` | number | Number of environment variables submitted \(Import Env Vars\) |
-| `queues` | json | Queues in the environment \(List Queues\) |
-| `running` | number | Runs currently executing \(queue operations\) |
-| `queued` | number | Runs waiting in the queue \(queue operations\) |
-| `paused` | boolean | Whether the queue is paused \(queue operations\) |
-| `concurrencyLimit` | number | Concurrency limit of the queue \(queue operations\) |
-| `concurrency` | json | Concurrency details of the queue \(queue operations\) |
-| `deployments` | json | Deployments matching the filters \(List Deployments\) |
-| `version` | string | Deployment version \(deployment operations\) |
-| `shortCode` | string | Deployment short code \(deployment operations\) |
-| `tasks` | json | Tasks registered by the deployed worker \(deployment operations\) |
-| `format` | string | Format of the query results \(Execute Query\) |
-| `results` | json | Query results \(Execute Query\) |
-| `tables` | json | Queryable TRQL tables and columns \(Get Query Schema\) |
-| `tokens` | json | Waitpoint tokens \(List Waitpoint Tokens\) |
-| `url` | string | Waitpoint callback URL \(waitpoint operations\) |
-| `isCached` | boolean | Whether an existing token was returned \(Create Waitpoint Token\) |
-| `timezones` | json | Supported IANA timezones \(List Timezones\) |
+| `id` | string | Unique ID of the queue \(starts with queue_\) |
+| `name` | string | Name of the queue |
+| `type` | string | Queue type \(task for task-default queues, custom for named queues\) |
+| `running` | number | Number of runs currently executing |
+| `queued` | number | Number of runs waiting in the queue |
+| `paused` | boolean | Whether the queue is paused |
+| `concurrencyLimit` | number | Maximum number of runs that can execute concurrently |
+| `concurrency` | object | Concurrency details for the queue |
+|   ↳ `current` | number | Current concurrency limit |
+|   ↳ `base` | number | Base concurrency limit |
+|   ↳ `override` | number | Overridden concurrency limit |
+|   ↳ `overriddenAt` | string | ISO timestamp when the concurrency limit was overridden |
 
 </ReferenceDetails>
 
@@ -1285,67 +1055,18 @@ Pause a Trigger.dev queue so no new runs start. Runs that are currently executin
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `id` | string | Run, schedule, or queue ID |
-| `batchId` | string | Batch ID \(Batch Trigger Task\) |
-| `runIds` | json | Run IDs in the batch \(batch operations\) |
-| `runCount` | number | Total number of runs in the batch \(Get Batch\) |
-| `successfulRunCount` | number | Number of successful runs in the batch \(Get Batch\) |
-| `failedRunCount` | number | Number of failed runs in the batch \(Get Batch\) |
-| `errors` | json | Error details for failed batch items \(Get Batch\) |
-| `items` | json | Execution results for each run in the batch \(Get Batch Results\) |
-| `status` | string | Run status \(Get Run\) |
-| `taskIdentifier` | string | Task identifier of the run \(Get Run\) |
-| `createdAt` | string | When the run was created \(Get Run\) |
-| `startedAt` | string | When the run started \(Get Run\) |
-| `finishedAt` | string | When the run finished \(Get Run\) |
-| `durationMs` | number | Compute duration in milliseconds \(Get Run\) |
-| `costInCents` | number | Compute cost in cents \(Get Run\) |
-| `isTest` | boolean | Whether the run is a test run \(Get Run\) |
-| `tags` | json | Tags attached to the run \(Get Run\) |
-| `payload` | json | Payload the run was triggered with \(Get Run\) |
-| `output` | json | Output returned by the run \(Get Run\) |
-| `attempts` | json | Attempts made for the run \(Get Run\) |
-| `metadata` | json | Run metadata \(Get Run, Update Run Metadata\) |
-| `ok` | boolean | Whether the run succeeded \(Get Run Result\) |
-| `outputType` | string | Content type of the run output \(Get Run Result\) |
-| `error` | json | Error details for a failed run \(Get Run Result\) |
-| `message` | string | Confirmation message \(Add Run Tags\) |
-| `events` | json | Log and span events of the run \(Get Run Events\) |
-| `traceId` | string | OpenTelemetry trace ID \(Get Run Trace\) |
-| `rootSpan` | json | Root span of the run trace \(Get Run Trace\) |
-| `runs` | json | Runs matching the filters \(List Runs\) |
-| `schedules` | json | Schedules in the project \(List Schedules\) |
-| `pagination` | json | Pagination details \(list operations\) |
-| `task` | string | Task the schedule triggers \(schedule operations\) |
-| `active` | boolean | Whether the schedule is active \(schedule operations\) |
-| `cron` | string | Cron expression \(schedule operations\) |
-| `cronDescription` | string | Human-readable cron description \(schedule operations\) |
-| `timezone` | string | Timezone of the schedule \(schedule operations\) |
-| `nextRun` | string | Next scheduled run time \(schedule operations\) |
-| `environments` | json | Environments the schedule runs in \(schedule operations\) |
-| `deleted` | boolean | Whether the schedule was deleted \(Delete Schedule\) |
-| `variables` | json | Environment variables in the project environment \(List Env Vars\) |
-| `name` | string | Environment variable or queue name \(env var and queue operations\) |
-| `value` | string | Value of the environment variable \(Get Env Var\) |
-| `success` | boolean | Whether the operation succeeded \(env var operations, Complete Waitpoint Token\) |
-| `count` | number | Number of environment variables submitted \(Import Env Vars\) |
-| `queues` | json | Queues in the environment \(List Queues\) |
-| `running` | number | Runs currently executing \(queue operations\) |
-| `queued` | number | Runs waiting in the queue \(queue operations\) |
-| `paused` | boolean | Whether the queue is paused \(queue operations\) |
-| `concurrencyLimit` | number | Concurrency limit of the queue \(queue operations\) |
-| `concurrency` | json | Concurrency details of the queue \(queue operations\) |
-| `deployments` | json | Deployments matching the filters \(List Deployments\) |
-| `version` | string | Deployment version \(deployment operations\) |
-| `shortCode` | string | Deployment short code \(deployment operations\) |
-| `tasks` | json | Tasks registered by the deployed worker \(deployment operations\) |
-| `format` | string | Format of the query results \(Execute Query\) |
-| `results` | json | Query results \(Execute Query\) |
-| `tables` | json | Queryable TRQL tables and columns \(Get Query Schema\) |
-| `tokens` | json | Waitpoint tokens \(List Waitpoint Tokens\) |
-| `url` | string | Waitpoint callback URL \(waitpoint operations\) |
-| `isCached` | boolean | Whether an existing token was returned \(Create Waitpoint Token\) |
-| `timezones` | json | Supported IANA timezones \(List Timezones\) |
+| `id` | string | Unique ID of the queue \(starts with queue_\) |
+| `name` | string | Name of the queue |
+| `type` | string | Queue type \(task for task-default queues, custom for named queues\) |
+| `running` | number | Number of runs currently executing |
+| `queued` | number | Number of runs waiting in the queue |
+| `paused` | boolean | Whether the queue is paused |
+| `concurrencyLimit` | number | Maximum number of runs that can execute concurrently |
+| `concurrency` | object | Concurrency details for the queue |
+|   ↳ `current` | number | Current concurrency limit |
+|   ↳ `base` | number | Base concurrency limit |
+|   ↳ `override` | number | Overridden concurrency limit |
+|   ↳ `overriddenAt` | string | ISO timestamp when the concurrency limit was overridden |
 
 </ReferenceDetails>
 
@@ -1366,67 +1087,18 @@ Resume a paused Trigger.dev queue so new runs can start again.
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `id` | string | Run, schedule, or queue ID |
-| `batchId` | string | Batch ID \(Batch Trigger Task\) |
-| `runIds` | json | Run IDs in the batch \(batch operations\) |
-| `runCount` | number | Total number of runs in the batch \(Get Batch\) |
-| `successfulRunCount` | number | Number of successful runs in the batch \(Get Batch\) |
-| `failedRunCount` | number | Number of failed runs in the batch \(Get Batch\) |
-| `errors` | json | Error details for failed batch items \(Get Batch\) |
-| `items` | json | Execution results for each run in the batch \(Get Batch Results\) |
-| `status` | string | Run status \(Get Run\) |
-| `taskIdentifier` | string | Task identifier of the run \(Get Run\) |
-| `createdAt` | string | When the run was created \(Get Run\) |
-| `startedAt` | string | When the run started \(Get Run\) |
-| `finishedAt` | string | When the run finished \(Get Run\) |
-| `durationMs` | number | Compute duration in milliseconds \(Get Run\) |
-| `costInCents` | number | Compute cost in cents \(Get Run\) |
-| `isTest` | boolean | Whether the run is a test run \(Get Run\) |
-| `tags` | json | Tags attached to the run \(Get Run\) |
-| `payload` | json | Payload the run was triggered with \(Get Run\) |
-| `output` | json | Output returned by the run \(Get Run\) |
-| `attempts` | json | Attempts made for the run \(Get Run\) |
-| `metadata` | json | Run metadata \(Get Run, Update Run Metadata\) |
-| `ok` | boolean | Whether the run succeeded \(Get Run Result\) |
-| `outputType` | string | Content type of the run output \(Get Run Result\) |
-| `error` | json | Error details for a failed run \(Get Run Result\) |
-| `message` | string | Confirmation message \(Add Run Tags\) |
-| `events` | json | Log and span events of the run \(Get Run Events\) |
-| `traceId` | string | OpenTelemetry trace ID \(Get Run Trace\) |
-| `rootSpan` | json | Root span of the run trace \(Get Run Trace\) |
-| `runs` | json | Runs matching the filters \(List Runs\) |
-| `schedules` | json | Schedules in the project \(List Schedules\) |
-| `pagination` | json | Pagination details \(list operations\) |
-| `task` | string | Task the schedule triggers \(schedule operations\) |
-| `active` | boolean | Whether the schedule is active \(schedule operations\) |
-| `cron` | string | Cron expression \(schedule operations\) |
-| `cronDescription` | string | Human-readable cron description \(schedule operations\) |
-| `timezone` | string | Timezone of the schedule \(schedule operations\) |
-| `nextRun` | string | Next scheduled run time \(schedule operations\) |
-| `environments` | json | Environments the schedule runs in \(schedule operations\) |
-| `deleted` | boolean | Whether the schedule was deleted \(Delete Schedule\) |
-| `variables` | json | Environment variables in the project environment \(List Env Vars\) |
-| `name` | string | Environment variable or queue name \(env var and queue operations\) |
-| `value` | string | Value of the environment variable \(Get Env Var\) |
-| `success` | boolean | Whether the operation succeeded \(env var operations, Complete Waitpoint Token\) |
-| `count` | number | Number of environment variables submitted \(Import Env Vars\) |
-| `queues` | json | Queues in the environment \(List Queues\) |
-| `running` | number | Runs currently executing \(queue operations\) |
-| `queued` | number | Runs waiting in the queue \(queue operations\) |
-| `paused` | boolean | Whether the queue is paused \(queue operations\) |
-| `concurrencyLimit` | number | Concurrency limit of the queue \(queue operations\) |
-| `concurrency` | json | Concurrency details of the queue \(queue operations\) |
-| `deployments` | json | Deployments matching the filters \(List Deployments\) |
-| `version` | string | Deployment version \(deployment operations\) |
-| `shortCode` | string | Deployment short code \(deployment operations\) |
-| `tasks` | json | Tasks registered by the deployed worker \(deployment operations\) |
-| `format` | string | Format of the query results \(Execute Query\) |
-| `results` | json | Query results \(Execute Query\) |
-| `tables` | json | Queryable TRQL tables and columns \(Get Query Schema\) |
-| `tokens` | json | Waitpoint tokens \(List Waitpoint Tokens\) |
-| `url` | string | Waitpoint callback URL \(waitpoint operations\) |
-| `isCached` | boolean | Whether an existing token was returned \(Create Waitpoint Token\) |
-| `timezones` | json | Supported IANA timezones \(List Timezones\) |
+| `id` | string | Unique ID of the queue \(starts with queue_\) |
+| `name` | string | Name of the queue |
+| `type` | string | Queue type \(task for task-default queues, custom for named queues\) |
+| `running` | number | Number of runs currently executing |
+| `queued` | number | Number of runs waiting in the queue |
+| `paused` | boolean | Whether the queue is paused |
+| `concurrencyLimit` | number | Maximum number of runs that can execute concurrently |
+| `concurrency` | object | Concurrency details for the queue |
+|   ↳ `current` | number | Current concurrency limit |
+|   ↳ `base` | number | Base concurrency limit |
+|   ↳ `override` | number | Overridden concurrency limit |
+|   ↳ `overriddenAt` | string | ISO timestamp when the concurrency limit was overridden |
 
 </ReferenceDetails>
 
@@ -1448,67 +1120,18 @@ Override the concurrency limit of a Trigger.dev queue with a new value.
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `id` | string | Run, schedule, or queue ID |
-| `batchId` | string | Batch ID \(Batch Trigger Task\) |
-| `runIds` | json | Run IDs in the batch \(batch operations\) |
-| `runCount` | number | Total number of runs in the batch \(Get Batch\) |
-| `successfulRunCount` | number | Number of successful runs in the batch \(Get Batch\) |
-| `failedRunCount` | number | Number of failed runs in the batch \(Get Batch\) |
-| `errors` | json | Error details for failed batch items \(Get Batch\) |
-| `items` | json | Execution results for each run in the batch \(Get Batch Results\) |
-| `status` | string | Run status \(Get Run\) |
-| `taskIdentifier` | string | Task identifier of the run \(Get Run\) |
-| `createdAt` | string | When the run was created \(Get Run\) |
-| `startedAt` | string | When the run started \(Get Run\) |
-| `finishedAt` | string | When the run finished \(Get Run\) |
-| `durationMs` | number | Compute duration in milliseconds \(Get Run\) |
-| `costInCents` | number | Compute cost in cents \(Get Run\) |
-| `isTest` | boolean | Whether the run is a test run \(Get Run\) |
-| `tags` | json | Tags attached to the run \(Get Run\) |
-| `payload` | json | Payload the run was triggered with \(Get Run\) |
-| `output` | json | Output returned by the run \(Get Run\) |
-| `attempts` | json | Attempts made for the run \(Get Run\) |
-| `metadata` | json | Run metadata \(Get Run, Update Run Metadata\) |
-| `ok` | boolean | Whether the run succeeded \(Get Run Result\) |
-| `outputType` | string | Content type of the run output \(Get Run Result\) |
-| `error` | json | Error details for a failed run \(Get Run Result\) |
-| `message` | string | Confirmation message \(Add Run Tags\) |
-| `events` | json | Log and span events of the run \(Get Run Events\) |
-| `traceId` | string | OpenTelemetry trace ID \(Get Run Trace\) |
-| `rootSpan` | json | Root span of the run trace \(Get Run Trace\) |
-| `runs` | json | Runs matching the filters \(List Runs\) |
-| `schedules` | json | Schedules in the project \(List Schedules\) |
-| `pagination` | json | Pagination details \(list operations\) |
-| `task` | string | Task the schedule triggers \(schedule operations\) |
-| `active` | boolean | Whether the schedule is active \(schedule operations\) |
-| `cron` | string | Cron expression \(schedule operations\) |
-| `cronDescription` | string | Human-readable cron description \(schedule operations\) |
-| `timezone` | string | Timezone of the schedule \(schedule operations\) |
-| `nextRun` | string | Next scheduled run time \(schedule operations\) |
-| `environments` | json | Environments the schedule runs in \(schedule operations\) |
-| `deleted` | boolean | Whether the schedule was deleted \(Delete Schedule\) |
-| `variables` | json | Environment variables in the project environment \(List Env Vars\) |
-| `name` | string | Environment variable or queue name \(env var and queue operations\) |
-| `value` | string | Value of the environment variable \(Get Env Var\) |
-| `success` | boolean | Whether the operation succeeded \(env var operations, Complete Waitpoint Token\) |
-| `count` | number | Number of environment variables submitted \(Import Env Vars\) |
-| `queues` | json | Queues in the environment \(List Queues\) |
-| `running` | number | Runs currently executing \(queue operations\) |
-| `queued` | number | Runs waiting in the queue \(queue operations\) |
-| `paused` | boolean | Whether the queue is paused \(queue operations\) |
-| `concurrencyLimit` | number | Concurrency limit of the queue \(queue operations\) |
-| `concurrency` | json | Concurrency details of the queue \(queue operations\) |
-| `deployments` | json | Deployments matching the filters \(List Deployments\) |
-| `version` | string | Deployment version \(deployment operations\) |
-| `shortCode` | string | Deployment short code \(deployment operations\) |
-| `tasks` | json | Tasks registered by the deployed worker \(deployment operations\) |
-| `format` | string | Format of the query results \(Execute Query\) |
-| `results` | json | Query results \(Execute Query\) |
-| `tables` | json | Queryable TRQL tables and columns \(Get Query Schema\) |
-| `tokens` | json | Waitpoint tokens \(List Waitpoint Tokens\) |
-| `url` | string | Waitpoint callback URL \(waitpoint operations\) |
-| `isCached` | boolean | Whether an existing token was returned \(Create Waitpoint Token\) |
-| `timezones` | json | Supported IANA timezones \(List Timezones\) |
+| `id` | string | Unique ID of the queue \(starts with queue_\) |
+| `name` | string | Name of the queue |
+| `type` | string | Queue type \(task for task-default queues, custom for named queues\) |
+| `running` | number | Number of runs currently executing |
+| `queued` | number | Number of runs waiting in the queue |
+| `paused` | boolean | Whether the queue is paused |
+| `concurrencyLimit` | number | Maximum number of runs that can execute concurrently |
+| `concurrency` | object | Concurrency details for the queue |
+|   ↳ `current` | number | Current concurrency limit |
+|   ↳ `base` | number | Base concurrency limit |
+|   ↳ `override` | number | Overridden concurrency limit |
+|   ↳ `overriddenAt` | string | ISO timestamp when the concurrency limit was overridden |
 
 </ReferenceDetails>
 
@@ -1529,67 +1152,18 @@ Reset the concurrency limit of a Trigger.dev queue back to its base value, remov
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `id` | string | Run, schedule, or queue ID |
-| `batchId` | string | Batch ID \(Batch Trigger Task\) |
-| `runIds` | json | Run IDs in the batch \(batch operations\) |
-| `runCount` | number | Total number of runs in the batch \(Get Batch\) |
-| `successfulRunCount` | number | Number of successful runs in the batch \(Get Batch\) |
-| `failedRunCount` | number | Number of failed runs in the batch \(Get Batch\) |
-| `errors` | json | Error details for failed batch items \(Get Batch\) |
-| `items` | json | Execution results for each run in the batch \(Get Batch Results\) |
-| `status` | string | Run status \(Get Run\) |
-| `taskIdentifier` | string | Task identifier of the run \(Get Run\) |
-| `createdAt` | string | When the run was created \(Get Run\) |
-| `startedAt` | string | When the run started \(Get Run\) |
-| `finishedAt` | string | When the run finished \(Get Run\) |
-| `durationMs` | number | Compute duration in milliseconds \(Get Run\) |
-| `costInCents` | number | Compute cost in cents \(Get Run\) |
-| `isTest` | boolean | Whether the run is a test run \(Get Run\) |
-| `tags` | json | Tags attached to the run \(Get Run\) |
-| `payload` | json | Payload the run was triggered with \(Get Run\) |
-| `output` | json | Output returned by the run \(Get Run\) |
-| `attempts` | json | Attempts made for the run \(Get Run\) |
-| `metadata` | json | Run metadata \(Get Run, Update Run Metadata\) |
-| `ok` | boolean | Whether the run succeeded \(Get Run Result\) |
-| `outputType` | string | Content type of the run output \(Get Run Result\) |
-| `error` | json | Error details for a failed run \(Get Run Result\) |
-| `message` | string | Confirmation message \(Add Run Tags\) |
-| `events` | json | Log and span events of the run \(Get Run Events\) |
-| `traceId` | string | OpenTelemetry trace ID \(Get Run Trace\) |
-| `rootSpan` | json | Root span of the run trace \(Get Run Trace\) |
-| `runs` | json | Runs matching the filters \(List Runs\) |
-| `schedules` | json | Schedules in the project \(List Schedules\) |
-| `pagination` | json | Pagination details \(list operations\) |
-| `task` | string | Task the schedule triggers \(schedule operations\) |
-| `active` | boolean | Whether the schedule is active \(schedule operations\) |
-| `cron` | string | Cron expression \(schedule operations\) |
-| `cronDescription` | string | Human-readable cron description \(schedule operations\) |
-| `timezone` | string | Timezone of the schedule \(schedule operations\) |
-| `nextRun` | string | Next scheduled run time \(schedule operations\) |
-| `environments` | json | Environments the schedule runs in \(schedule operations\) |
-| `deleted` | boolean | Whether the schedule was deleted \(Delete Schedule\) |
-| `variables` | json | Environment variables in the project environment \(List Env Vars\) |
-| `name` | string | Environment variable or queue name \(env var and queue operations\) |
-| `value` | string | Value of the environment variable \(Get Env Var\) |
-| `success` | boolean | Whether the operation succeeded \(env var operations, Complete Waitpoint Token\) |
-| `count` | number | Number of environment variables submitted \(Import Env Vars\) |
-| `queues` | json | Queues in the environment \(List Queues\) |
-| `running` | number | Runs currently executing \(queue operations\) |
-| `queued` | number | Runs waiting in the queue \(queue operations\) |
-| `paused` | boolean | Whether the queue is paused \(queue operations\) |
-| `concurrencyLimit` | number | Concurrency limit of the queue \(queue operations\) |
-| `concurrency` | json | Concurrency details of the queue \(queue operations\) |
-| `deployments` | json | Deployments matching the filters \(List Deployments\) |
-| `version` | string | Deployment version \(deployment operations\) |
-| `shortCode` | string | Deployment short code \(deployment operations\) |
-| `tasks` | json | Tasks registered by the deployed worker \(deployment operations\) |
-| `format` | string | Format of the query results \(Execute Query\) |
-| `results` | json | Query results \(Execute Query\) |
-| `tables` | json | Queryable TRQL tables and columns \(Get Query Schema\) |
-| `tokens` | json | Waitpoint tokens \(List Waitpoint Tokens\) |
-| `url` | string | Waitpoint callback URL \(waitpoint operations\) |
-| `isCached` | boolean | Whether an existing token was returned \(Create Waitpoint Token\) |
-| `timezones` | json | Supported IANA timezones \(List Timezones\) |
+| `id` | string | Unique ID of the queue \(starts with queue_\) |
+| `name` | string | Name of the queue |
+| `type` | string | Queue type \(task for task-default queues, custom for named queues\) |
+| `running` | number | Number of runs currently executing |
+| `queued` | number | Number of runs waiting in the queue |
+| `paused` | boolean | Whether the queue is paused |
+| `concurrencyLimit` | number | Maximum number of runs that can execute concurrently |
+| `concurrency` | object | Concurrency details for the queue |
+|   ↳ `current` | number | Current concurrency limit |
+|   ↳ `base` | number | Base concurrency limit |
+|   ↳ `override` | number | Overridden concurrency limit |
+|   ↳ `overriddenAt` | string | ISO timestamp when the concurrency limit was overridden |
 
 </ReferenceDetails>
 
@@ -1636,67 +1210,20 @@ Retrieve a Trigger.dev deployment by its ID, including its status, version, and 
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `id` | string | Run, schedule, or queue ID |
-| `batchId` | string | Batch ID \(Batch Trigger Task\) |
-| `runIds` | json | Run IDs in the batch \(batch operations\) |
-| `runCount` | number | Total number of runs in the batch \(Get Batch\) |
-| `successfulRunCount` | number | Number of successful runs in the batch \(Get Batch\) |
-| `failedRunCount` | number | Number of failed runs in the batch \(Get Batch\) |
-| `errors` | json | Error details for failed batch items \(Get Batch\) |
-| `items` | json | Execution results for each run in the batch \(Get Batch Results\) |
-| `status` | string | Run status \(Get Run\) |
-| `taskIdentifier` | string | Task identifier of the run \(Get Run\) |
-| `createdAt` | string | When the run was created \(Get Run\) |
-| `startedAt` | string | When the run started \(Get Run\) |
-| `finishedAt` | string | When the run finished \(Get Run\) |
-| `durationMs` | number | Compute duration in milliseconds \(Get Run\) |
-| `costInCents` | number | Compute cost in cents \(Get Run\) |
-| `isTest` | boolean | Whether the run is a test run \(Get Run\) |
-| `tags` | json | Tags attached to the run \(Get Run\) |
-| `payload` | json | Payload the run was triggered with \(Get Run\) |
-| `output` | json | Output returned by the run \(Get Run\) |
-| `attempts` | json | Attempts made for the run \(Get Run\) |
-| `metadata` | json | Run metadata \(Get Run, Update Run Metadata\) |
-| `ok` | boolean | Whether the run succeeded \(Get Run Result\) |
-| `outputType` | string | Content type of the run output \(Get Run Result\) |
-| `error` | json | Error details for a failed run \(Get Run Result\) |
-| `message` | string | Confirmation message \(Add Run Tags\) |
-| `events` | json | Log and span events of the run \(Get Run Events\) |
-| `traceId` | string | OpenTelemetry trace ID \(Get Run Trace\) |
-| `rootSpan` | json | Root span of the run trace \(Get Run Trace\) |
-| `runs` | json | Runs matching the filters \(List Runs\) |
-| `schedules` | json | Schedules in the project \(List Schedules\) |
-| `pagination` | json | Pagination details \(list operations\) |
-| `task` | string | Task the schedule triggers \(schedule operations\) |
-| `active` | boolean | Whether the schedule is active \(schedule operations\) |
-| `cron` | string | Cron expression \(schedule operations\) |
-| `cronDescription` | string | Human-readable cron description \(schedule operations\) |
-| `timezone` | string | Timezone of the schedule \(schedule operations\) |
-| `nextRun` | string | Next scheduled run time \(schedule operations\) |
-| `environments` | json | Environments the schedule runs in \(schedule operations\) |
-| `deleted` | boolean | Whether the schedule was deleted \(Delete Schedule\) |
-| `variables` | json | Environment variables in the project environment \(List Env Vars\) |
-| `name` | string | Environment variable or queue name \(env var and queue operations\) |
-| `value` | string | Value of the environment variable \(Get Env Var\) |
-| `success` | boolean | Whether the operation succeeded \(env var operations, Complete Waitpoint Token\) |
-| `count` | number | Number of environment variables submitted \(Import Env Vars\) |
-| `queues` | json | Queues in the environment \(List Queues\) |
-| `running` | number | Runs currently executing \(queue operations\) |
-| `queued` | number | Runs waiting in the queue \(queue operations\) |
-| `paused` | boolean | Whether the queue is paused \(queue operations\) |
-| `concurrencyLimit` | number | Concurrency limit of the queue \(queue operations\) |
-| `concurrency` | json | Concurrency details of the queue \(queue operations\) |
-| `deployments` | json | Deployments matching the filters \(List Deployments\) |
-| `version` | string | Deployment version \(deployment operations\) |
-| `shortCode` | string | Deployment short code \(deployment operations\) |
-| `tasks` | json | Tasks registered by the deployed worker \(deployment operations\) |
-| `format` | string | Format of the query results \(Execute Query\) |
-| `results` | json | Query results \(Execute Query\) |
-| `tables` | json | Queryable TRQL tables and columns \(Get Query Schema\) |
-| `tokens` | json | Waitpoint tokens \(List Waitpoint Tokens\) |
-| `url` | string | Waitpoint callback URL \(waitpoint operations\) |
-| `isCached` | boolean | Whether an existing token was returned \(Create Waitpoint Token\) |
-| `timezones` | json | Supported IANA timezones \(List Timezones\) |
+| `id` | string | Unique ID of the deployment |
+| `status` | string | Deployment status \(PENDING, INSTALLING, BUILDING, DEPLOYING, DEPLOYED, FAILED, CANCELED, or TIMED_OUT\) |
+| `version` | string | Deployment version \(e.g., "20250228.1"\) |
+| `shortCode` | string | Short code of the deployment |
+| `createdAt` | string | ISO timestamp when the deployment was created |
+| `deployedAt` | string | ISO timestamp when the deployment was promoted to DEPLOYED |
+| `runtime` | string | Runtime used by the deployment \(e.g., "node"\) |
+| `runtimeVersion` | string | Runtime version of the deployment |
+| `git` | json | Git metadata associated with the deployment |
+| `error` | json | Error details when the deployment failed |
+| `tasks` | array | Tasks registered by the deployed worker |
+|   ↳ `id` | string | Task ID |
+|   ↳ `slug` | string | Task identifier |
+|   ↳ `filePath` | string | File path of the task in the project |
 
 </ReferenceDetails>
 
@@ -1715,67 +1242,20 @@ Retrieve the latest Trigger.dev deployment in the environment of the API key.
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `id` | string | Run, schedule, or queue ID |
-| `batchId` | string | Batch ID \(Batch Trigger Task\) |
-| `runIds` | json | Run IDs in the batch \(batch operations\) |
-| `runCount` | number | Total number of runs in the batch \(Get Batch\) |
-| `successfulRunCount` | number | Number of successful runs in the batch \(Get Batch\) |
-| `failedRunCount` | number | Number of failed runs in the batch \(Get Batch\) |
-| `errors` | json | Error details for failed batch items \(Get Batch\) |
-| `items` | json | Execution results for each run in the batch \(Get Batch Results\) |
-| `status` | string | Run status \(Get Run\) |
-| `taskIdentifier` | string | Task identifier of the run \(Get Run\) |
-| `createdAt` | string | When the run was created \(Get Run\) |
-| `startedAt` | string | When the run started \(Get Run\) |
-| `finishedAt` | string | When the run finished \(Get Run\) |
-| `durationMs` | number | Compute duration in milliseconds \(Get Run\) |
-| `costInCents` | number | Compute cost in cents \(Get Run\) |
-| `isTest` | boolean | Whether the run is a test run \(Get Run\) |
-| `tags` | json | Tags attached to the run \(Get Run\) |
-| `payload` | json | Payload the run was triggered with \(Get Run\) |
-| `output` | json | Output returned by the run \(Get Run\) |
-| `attempts` | json | Attempts made for the run \(Get Run\) |
-| `metadata` | json | Run metadata \(Get Run, Update Run Metadata\) |
-| `ok` | boolean | Whether the run succeeded \(Get Run Result\) |
-| `outputType` | string | Content type of the run output \(Get Run Result\) |
-| `error` | json | Error details for a failed run \(Get Run Result\) |
-| `message` | string | Confirmation message \(Add Run Tags\) |
-| `events` | json | Log and span events of the run \(Get Run Events\) |
-| `traceId` | string | OpenTelemetry trace ID \(Get Run Trace\) |
-| `rootSpan` | json | Root span of the run trace \(Get Run Trace\) |
-| `runs` | json | Runs matching the filters \(List Runs\) |
-| `schedules` | json | Schedules in the project \(List Schedules\) |
-| `pagination` | json | Pagination details \(list operations\) |
-| `task` | string | Task the schedule triggers \(schedule operations\) |
-| `active` | boolean | Whether the schedule is active \(schedule operations\) |
-| `cron` | string | Cron expression \(schedule operations\) |
-| `cronDescription` | string | Human-readable cron description \(schedule operations\) |
-| `timezone` | string | Timezone of the schedule \(schedule operations\) |
-| `nextRun` | string | Next scheduled run time \(schedule operations\) |
-| `environments` | json | Environments the schedule runs in \(schedule operations\) |
-| `deleted` | boolean | Whether the schedule was deleted \(Delete Schedule\) |
-| `variables` | json | Environment variables in the project environment \(List Env Vars\) |
-| `name` | string | Environment variable or queue name \(env var and queue operations\) |
-| `value` | string | Value of the environment variable \(Get Env Var\) |
-| `success` | boolean | Whether the operation succeeded \(env var operations, Complete Waitpoint Token\) |
-| `count` | number | Number of environment variables submitted \(Import Env Vars\) |
-| `queues` | json | Queues in the environment \(List Queues\) |
-| `running` | number | Runs currently executing \(queue operations\) |
-| `queued` | number | Runs waiting in the queue \(queue operations\) |
-| `paused` | boolean | Whether the queue is paused \(queue operations\) |
-| `concurrencyLimit` | number | Concurrency limit of the queue \(queue operations\) |
-| `concurrency` | json | Concurrency details of the queue \(queue operations\) |
-| `deployments` | json | Deployments matching the filters \(List Deployments\) |
-| `version` | string | Deployment version \(deployment operations\) |
-| `shortCode` | string | Deployment short code \(deployment operations\) |
-| `tasks` | json | Tasks registered by the deployed worker \(deployment operations\) |
-| `format` | string | Format of the query results \(Execute Query\) |
-| `results` | json | Query results \(Execute Query\) |
-| `tables` | json | Queryable TRQL tables and columns \(Get Query Schema\) |
-| `tokens` | json | Waitpoint tokens \(List Waitpoint Tokens\) |
-| `url` | string | Waitpoint callback URL \(waitpoint operations\) |
-| `isCached` | boolean | Whether an existing token was returned \(Create Waitpoint Token\) |
-| `timezones` | json | Supported IANA timezones \(List Timezones\) |
+| `id` | string | Unique ID of the deployment |
+| `status` | string | Deployment status \(PENDING, INSTALLING, BUILDING, DEPLOYING, DEPLOYED, FAILED, CANCELED, or TIMED_OUT\) |
+| `version` | string | Deployment version \(e.g., "20250228.1"\) |
+| `shortCode` | string | Short code of the deployment |
+| `createdAt` | string | ISO timestamp when the deployment was created |
+| `deployedAt` | string | ISO timestamp when the deployment was promoted to DEPLOYED |
+| `runtime` | string | Runtime used by the deployment \(e.g., "node"\) |
+| `runtimeVersion` | string | Runtime version of the deployment |
+| `git` | json | Git metadata associated with the deployment |
+| `error` | json | Error details when the deployment failed |
+| `tasks` | array | Tasks registered by the deployed worker |
+|   ↳ `id` | string | Task ID |
+|   ↳ `slug` | string | Task identifier |
+|   ↳ `filePath` | string | File path of the task in the project |
 
 </ReferenceDetails>
 
@@ -1918,67 +1398,18 @@ Retrieve a Trigger.dev waitpoint token by its ID, including its status, timeout,
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `id` | string | Run, schedule, or queue ID |
-| `batchId` | string | Batch ID \(Batch Trigger Task\) |
-| `runIds` | json | Run IDs in the batch \(batch operations\) |
-| `runCount` | number | Total number of runs in the batch \(Get Batch\) |
-| `successfulRunCount` | number | Number of successful runs in the batch \(Get Batch\) |
-| `failedRunCount` | number | Number of failed runs in the batch \(Get Batch\) |
-| `errors` | json | Error details for failed batch items \(Get Batch\) |
-| `items` | json | Execution results for each run in the batch \(Get Batch Results\) |
-| `status` | string | Run status \(Get Run\) |
-| `taskIdentifier` | string | Task identifier of the run \(Get Run\) |
-| `createdAt` | string | When the run was created \(Get Run\) |
-| `startedAt` | string | When the run started \(Get Run\) |
-| `finishedAt` | string | When the run finished \(Get Run\) |
-| `durationMs` | number | Compute duration in milliseconds \(Get Run\) |
-| `costInCents` | number | Compute cost in cents \(Get Run\) |
-| `isTest` | boolean | Whether the run is a test run \(Get Run\) |
-| `tags` | json | Tags attached to the run \(Get Run\) |
-| `payload` | json | Payload the run was triggered with \(Get Run\) |
-| `output` | json | Output returned by the run \(Get Run\) |
-| `attempts` | json | Attempts made for the run \(Get Run\) |
-| `metadata` | json | Run metadata \(Get Run, Update Run Metadata\) |
-| `ok` | boolean | Whether the run succeeded \(Get Run Result\) |
-| `outputType` | string | Content type of the run output \(Get Run Result\) |
-| `error` | json | Error details for a failed run \(Get Run Result\) |
-| `message` | string | Confirmation message \(Add Run Tags\) |
-| `events` | json | Log and span events of the run \(Get Run Events\) |
-| `traceId` | string | OpenTelemetry trace ID \(Get Run Trace\) |
-| `rootSpan` | json | Root span of the run trace \(Get Run Trace\) |
-| `runs` | json | Runs matching the filters \(List Runs\) |
-| `schedules` | json | Schedules in the project \(List Schedules\) |
-| `pagination` | json | Pagination details \(list operations\) |
-| `task` | string | Task the schedule triggers \(schedule operations\) |
-| `active` | boolean | Whether the schedule is active \(schedule operations\) |
-| `cron` | string | Cron expression \(schedule operations\) |
-| `cronDescription` | string | Human-readable cron description \(schedule operations\) |
-| `timezone` | string | Timezone of the schedule \(schedule operations\) |
-| `nextRun` | string | Next scheduled run time \(schedule operations\) |
-| `environments` | json | Environments the schedule runs in \(schedule operations\) |
-| `deleted` | boolean | Whether the schedule was deleted \(Delete Schedule\) |
-| `variables` | json | Environment variables in the project environment \(List Env Vars\) |
-| `name` | string | Environment variable or queue name \(env var and queue operations\) |
-| `value` | string | Value of the environment variable \(Get Env Var\) |
-| `success` | boolean | Whether the operation succeeded \(env var operations, Complete Waitpoint Token\) |
-| `count` | number | Number of environment variables submitted \(Import Env Vars\) |
-| `queues` | json | Queues in the environment \(List Queues\) |
-| `running` | number | Runs currently executing \(queue operations\) |
-| `queued` | number | Runs waiting in the queue \(queue operations\) |
-| `paused` | boolean | Whether the queue is paused \(queue operations\) |
-| `concurrencyLimit` | number | Concurrency limit of the queue \(queue operations\) |
-| `concurrency` | json | Concurrency details of the queue \(queue operations\) |
-| `deployments` | json | Deployments matching the filters \(List Deployments\) |
-| `version` | string | Deployment version \(deployment operations\) |
-| `shortCode` | string | Deployment short code \(deployment operations\) |
-| `tasks` | json | Tasks registered by the deployed worker \(deployment operations\) |
-| `format` | string | Format of the query results \(Execute Query\) |
-| `results` | json | Query results \(Execute Query\) |
-| `tables` | json | Queryable TRQL tables and columns \(Get Query Schema\) |
-| `tokens` | json | Waitpoint tokens \(List Waitpoint Tokens\) |
-| `url` | string | Waitpoint callback URL \(waitpoint operations\) |
-| `isCached` | boolean | Whether an existing token was returned \(Create Waitpoint Token\) |
-| `timezones` | json | Supported IANA timezones \(List Timezones\) |
+| `id` | string | Unique ID of the waitpoint token \(starts with waitpoint_\) |
+| `url` | string | HTTP callback URL; a POST request to this URL completes the waitpoint without an API key |
+| `status` | string | Status of the waitpoint token \(WAITING, COMPLETED, or TIMED_OUT\) |
+| `idempotencyKey` | string | Idempotency key used when creating the token |
+| `idempotencyKeyExpiresAt` | string | ISO timestamp when the idempotency key expires |
+| `timeoutAt` | string | ISO timestamp when the token times out |
+| `completedAt` | string | ISO timestamp when the token was completed |
+| `output` | json | Data passed when completing the token, parsed when the output type is JSON |
+| `outputType` | string | Content type of the serialized output \(e.g., application/json\) |
+| `outputIsError` | boolean | Whether the output represents an error \(e.g., a timeout\) |
+| `tags` | array | Tags attached to the waitpoint |
+| `createdAt` | string | ISO timestamp when the token was created |
 
 </ReferenceDetails>
 
