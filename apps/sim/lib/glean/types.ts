@@ -60,6 +60,8 @@ export interface GleanDiscoverPage {
   cursor?: string
   /** Lower bound on Glean's update time. Ignored where Glean has no such filter. */
   since?: Date
+  /** The items that come over when they change, for a kind whose listing does not show every change. */
+  ticked?: () => Promise<ReadonlySet<string>>
 }
 
 export interface GleanDiscoverResult {

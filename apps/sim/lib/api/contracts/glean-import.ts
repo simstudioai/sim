@@ -165,6 +165,8 @@ const itemSchema = z.object({
   simObject: z.object({ type: objectType, id: z.string() }).nullable(),
   /** The separate copy holding Glean's newer version, beside a file the person edited. */
   conflictObjectId: z.string().nullable(),
+  /** Changes with every version the import writes of it; null until it is imported. Only to be sent back. */
+  version: z.string().nullable(),
   importedAt: timestamp.nullable(),
 })
 export type GleanImportItem = z.output<typeof itemSchema>
@@ -354,7 +356,12 @@ export const finishGleanImportStepContract = defineRouteContract({
   method: 'POST',
   path: '/api/organizations/[id]/glean-import/report/done',
   params,
-  body: z.strictObject({ itemId: id, step: z.enum(GLEAN_AGENT_STEPS) }),
+  body: z.strictObject({
+    itemId: id,
+    step: z.enum(GLEAN_AGENT_STEPS),
+    /** The item's `version` as the person saw it. Refused with 409 when there is a later one. */
+    version: z.string().min(1).max(200),
+  }),
   response: { mode: 'json', schema: z.object({ success: z.literal(true) }) },
 })
 
