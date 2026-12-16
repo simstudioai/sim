@@ -171,6 +171,7 @@ export function PermissionAccessBoundary({
             target={entry.target}
             label={entry.label}
             pendingRequestId={entry.pendingRequestId}
+            pendingRequestByAnother={entry.pendingRequestByAnother}
             variant='primary'
           />
         ) : undefined

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { V2RequestContext } from '@/lib/api/contracts/v2/request-context'
+import { creditLimitSchema } from '@/lib/billing/application/usage-limit-validation'
 import { PLATFORM_FEATURES } from '@/lib/permission-groups/features'
 import {
   FILE_SHARE_AUTH_TYPES,
@@ -160,8 +161,6 @@ export const workspaceMembershipChangeSchema = z.object({
 })
 export type WorkspaceMembershipChange = z.output<typeof workspaceMembershipChangeSchema>
 
-const creditsSchema = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
-
 /** A workspace's monthly credit budget, as a budget request asks to raise it or approval set it. */
 export const workspaceBudgetChangeSchema = z.object({
   workspace: z
@@ -170,15 +169,15 @@ export const workspaceBudgetChangeSchema = z.object({
       name: z.string().describe('Workspace name.'),
     })
     .describe('Workspace whose budget the request raises.'),
-  currentLimitCredits: creditsSchema
+  currentLimitCredits: creditLimitSchema
     .nullable()
     .describe(
       'The workspace’s monthly credit budget before approval; null once it has none. Approval requires a higher newWorkspaceLimitCredits.'
     ),
-  creditsUsed: creditsSchema.describe(
+  creditsUsed: creditLimitSchema.describe(
     'Credits counted against the budget this budget month, when the preview was read or the request applied.'
   ),
-  appliedLimitCredits: creditsSchema
+  appliedLimitCredits: creditLimitSchema
     .nullable()
     .describe('The monthly credit budget approval set; null before approval.'),
 })

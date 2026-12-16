@@ -37,13 +37,22 @@ function creditRequestCopy(target: AccessRequestTarget) {
   return null
 }
 
-interface RequestAccessActionProps {
+/**
+ * A caller that knows of a pending request passes both fields from the discovery entry, so a
+ * request that is another member's is never offered as a link they cannot open.
+ */
+type PendingRequestProps =
+  | { pendingRequestId?: undefined; pendingRequestByAnother?: undefined }
+  | {
+      pendingRequestId: string | null
+      /** The pending request is another member's, so it is shown as pending without a link. */
+      pendingRequestByAnother: boolean
+    }
+
+type RequestAccessActionProps = PendingRequestProps & {
   scope: AccessRequestScope
   target: AccessRequestTarget
   label: string
-  pendingRequestId?: string | null
-  /** The pending request is another member's, so it is shown as pending without a link. */
-  pendingRequestByAnother?: boolean
   onViewRequest?: (requestId: string) => void
   variant?: ChipProps['variant']
 }

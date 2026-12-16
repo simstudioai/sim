@@ -24,7 +24,7 @@ import {
 } from '@/lib/core/application/organization-authorization'
 import { isHosted } from '@/lib/core/config/env-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import type { DbTransaction } from '@/lib/db/types'
+import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 import { findLivePendingWorkspaceBudgetRequest } from '@/ee/access-requests/lib/filing'
 
@@ -62,9 +62,13 @@ export function requireHostedWorkspaceBudgets() {
 
 const WORKSPACE_NOT_FOUND = 'Workspace not found'
 
-async function readPendingRequestId(organizationId: string | null, workspaceId: string) {
+async function readPendingRequestId(
+  organizationId: string | null,
+  workspaceId: string,
+  executor: DbOrTx = db
+) {
   if (organizationId === null) return null
-  const pending = await findLivePendingWorkspaceBudgetRequest(db, organizationId, workspaceId)
+  const pending = await findLivePendingWorkspaceBudgetRequest(executor, organizationId, workspaceId)
   return pending?.id ?? null
 }
 
@@ -158,20 +162,29 @@ async function writeWorkspaceBudget(
 ): Promise<WorkspaceBudgetChange> {
   const { organizationId, workspaceId } = input
   const usage = await getWorkspaceBudgetMonthUsage(organizationId, workspaceId)
-  const previousCreditLimit = await db.transaction(async (tx) => {
+  /** The pending request is read in the write's transaction too, so nothing fallible runs between the commit and the audit. */
+  const { previousCreditLimit, pendingRequestId } = await db.transaction(async (tx) => {
     await acquireOrganizationMutationLock(tx, organizationId)
     await authorizeOrganizationAuthority(principal, workspaceBudgetOperations.update, input, {
       executor: tx,
       forUpdate: true,
     })
-    return replaceWorkspaceBudgetTx(tx, { organizationId, workspaceId, creditLimit, setBy })
+    return {
+      previousCreditLimit: await replaceWorkspaceBudgetTx(tx, {
+        organizationId,
+        workspaceId,
+        creditLimit,
+        setBy,
+      }),
+      pendingRequestId: await readPendingRequestId(organizationId, workspaceId, tx),
+    }
   })
   return {
     creditLimit,
     creditsUsed: dollarsToCredits(usage.used),
     exhausted: creditLimit !== null && usage.used >= creditsToDollars(creditLimit),
     period: usage.period,
-    pendingRequestId: await readPendingRequestId(organizationId, workspaceId),
+    pendingRequestId,
     previousCreditLimit,
   }
 }

@@ -484,7 +484,10 @@ describe('workspace credit budget requests on PostgreSQL and Redis', () => {
       requester: { id: f.adminId },
       filedBy: { kind: 'user', id: f.ownerId },
     })
-    await db.delete(permissionAccessRequest).where(eq(permissionAccessRequest.id, filed.request.id))
+    await cancelAccessRequest.execute({
+      principal: session(f.ownerId),
+      input: { scope: workspaceScope(), requestId: filed.request.id },
+    })
     await expect(fileBudgetRequest(f.ownerId, f.writerId)).rejects.toMatchObject({
       code: 'conflict',
       message: 'The member cannot request this item',
