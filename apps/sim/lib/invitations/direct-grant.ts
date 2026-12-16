@@ -6,7 +6,7 @@ import {
 } from '@/lib/core/orchestration/types'
 import type { OutboxHandler } from '@/lib/core/outbox/service'
 import { PlatformEvents } from '@/lib/core/telemetry'
-import type { DbOrTx } from '@/lib/db/types'
+import type { DbTransaction } from '@/lib/db/types'
 import {
   DIRECT_GRANT_EMAIL_EVENT_TYPE,
   type DirectGrantEmailPayload,
@@ -69,7 +69,7 @@ export interface GrantWorkspaceAccessDirectlyInput {
    * `admission` says whether the write adds a member directly or sends an invitation.
    */
   validateLockedWorkspace?: (
-    tx: DbOrTx,
+    tx: DbTransaction,
     workspace: WorkspaceWithOwner,
     admission: 'add' | 'invite'
   ) => Promise<WorkspaceInvitePolicy>

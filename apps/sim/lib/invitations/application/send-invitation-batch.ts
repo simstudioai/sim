@@ -66,6 +66,7 @@ import {
 } from '@/ee/access-requests/lib/application/membership-requests'
 import {
   InvitationApprovalChangedError,
+  lockInvitationApprovalGroups,
   needsInvitationApproval,
   readInvitationApproval,
 } from '@/ee/access-requests/lib/invitation-approval'
@@ -331,6 +332,8 @@ async function executeInvitationBatch(
         })
       }
       await authorizeLockedCredential(tx, workspace)
+      /** Every advisory lock of the write is already held; the group lock is the leaf. */
+      await lockInvitationApprovalGroups(tx, [workspace.id])
       const approval = await readInvitationApproval(actorId, workspace.id, { executor: tx })
       if (needsInvitationApproval(approval)) throw new InvitationApprovalChangedError()
       if (admission === 'invite' || !approval.groupRequires)

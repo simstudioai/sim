@@ -251,7 +251,7 @@ describe('invitation batch application boundary', () => {
     ] as const)(
       'rechecks $0.kind admission using the locked transaction after allowed preflight',
       async (principal, restriction) => {
-        const tx = new Proxy(db, {})
+        const tx = new Proxy(await db.transaction(async (lockedTx) => lockedTx), {})
         const write = vi.fn()
         mocks.workspaceSend.mockImplementationOnce(
           async (input: Parameters<typeof createWorkspaceInvitation>[0]) => {
@@ -288,7 +288,7 @@ describe('invitation batch application boundary', () => {
     )
 
     it('refuses a plan disabled after preflight using the locked billing context', async () => {
-      const tx = new Proxy(db, {})
+      const tx = new Proxy(await db.transaction(async (lockedTx) => lockedTx), {})
       const write = vi.fn()
       mocks.invitePolicy.mockResolvedValueOnce({
         allowed: false,
