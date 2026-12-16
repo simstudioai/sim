@@ -184,7 +184,9 @@ export async function loadRunSnapshotBlocks(
       blocks: sql<Record<
         string,
         BlockState
-      > | null>`${workflowExecutionSnapshots.stateData} -> 'blocks'`.mapWith(openSealedJsonValue),
+      > | null>`${workflowExecutionSnapshots.stateData} -> 'blocks'`.mapWith(
+        openSealedJsonValue<Record<string, BlockState> | null>
+      ),
     })
     .from(workflowExecutionLogs)
     .innerJoin(

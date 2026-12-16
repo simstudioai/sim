@@ -99,7 +99,7 @@ export function planWebhookRegistrationReconciliation<
 
   for (const desired of input.desired) {
     const existing = existingByTriggerId.get(desired.triggerId)
-    if (fingerprintMatches(existing?.fingerprint, desired)) {
+    if (existing && fingerprintMatches(existing.fingerprint, desired)) {
       actions.push({
         kind: 'reuse',
         triggerId: desired.triggerId,

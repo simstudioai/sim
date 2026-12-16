@@ -77,9 +77,14 @@ function openSealedJson(value: unknown): unknown {
 
 /**
  * Opens every sealed leaf in a value read outside its column, such as a JSON path a query selects
- * (`state -> 'blocks'`); pass it to `.mapWith()` so the raw read decodes like the column does.
+ * (`state -> 'blocks'`); pass it to `.mapWith()` so the raw read decodes like the column does. `T`
+ * is the type the query already declares for the value (`sql<T>`), as unchecked as that was.
  */
-export function openSealedJsonValue(value: unknown): unknown {
+export function openSealedJsonValue<T = unknown>(value: unknown): T {
+  return openStoredJson(value) as T
+}
+
+function openStoredJson(value: unknown): unknown {
   if (typeof value !== 'string') return openSealedJson(value)
   let parsed: unknown
   try {
@@ -185,7 +190,7 @@ export function sealedJson(name: string, { dataType, shape }: SealedJsonOptions)
       return JSON.stringify(sealWorkflowSecrets(value, shape))
     },
     fromDriver(value) {
-      const opened = openSealedJsonValue(value)
+      const opened = openStoredJson(value)
       return shape === 'pausedSnapshot' ? openPausedSnapshot(opened) : opened
     },
   })(name)

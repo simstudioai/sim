@@ -201,7 +201,9 @@ async function loadChildDeployedGraphs(
       workflowId: workflowDeploymentVersion.workflowId,
       blocks: sql<
         WorkflowResponseGraph['blocks'] | null
-      >`${workflowDeploymentVersion.state}->'blocks'`.mapWith(openSealedJsonValue),
+      >`${workflowDeploymentVersion.state}->'blocks'`.mapWith(
+        openSealedJsonValue<WorkflowResponseGraph['blocks'] | null>
+      ),
       edges: sql<
         WorkflowResponseGraph['edges'] | null
       >`${workflowDeploymentVersion.state}->'edges'`,
