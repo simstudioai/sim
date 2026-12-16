@@ -15,7 +15,7 @@ import {
   searchOrganizationSources,
 } from '@/lib/knowledge/application/organization-tools'
 import { getPerson, listPeople } from '@/lib/people/application/use-cases'
-import { findDirectoryPeople, readDirectoryPerson } from '@/lib/people/directory-lookup'
+import { searchDirectoryPeople } from '@/lib/people/directory-lookup'
 import { listMyActivity } from '@/lib/sim-search/live/activity'
 import type { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
@@ -112,12 +112,8 @@ export const ORGANIZATION_TOOLS: Record<OrganizationToolName, OrganizationToolEx
   search_people: bind(catalog.search_people.inputSchema, {
     operation: listPeople.operation,
     operationFor: (input) => (input.personId ? getPerson.operation : listPeople.operation),
-    execute: ({ personId, ...filters }, { principal, organizationId, request }) => {
-      const scope = { principal, organizationId, request }
-      return personId
-        ? readDirectoryPerson({ ...scope, personId })
-        : findDirectoryPeople({ ...scope, ...filters })
-    },
+    execute: (input, { principal, organizationId, request }) =>
+      searchDirectoryPeople({ principal, organizationId, request, ...input }),
   }),
   list_my_chat_history: bind(catalog.list_my_chat_history.inputSchema, {
     operation: listMyChatHistory.operation,

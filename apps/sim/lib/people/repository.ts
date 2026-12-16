@@ -379,7 +379,7 @@ export type PeopleGroupField = keyof typeof GROUPED_COLUMNS | 'manager'
 /** Values past this many are summed into `other`, so a long tail can't flood the result. */
 const MAX_GROUPS = 50
 
-interface PeopleCount {
+type PeopleCount = {
   /** People in the scope. */
   total: number
   /**

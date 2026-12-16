@@ -17,7 +17,7 @@ import { generateId } from '@sim/utils/id'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { searchPeopleInputSchema } from '@/lib/api/contracts/mothership-assistant-tools'
-import { findDirectoryPeople, NO_PEOPLE_MATCH_NOTE } from '@/lib/people/directory-lookup'
+import { NO_PEOPLE_MATCH_NOTE, searchDirectoryPeople } from '@/lib/people/directory-lookup'
 
 vi.hoisted(() => vi.stubEnv('PEOPLE', 'true'))
 
@@ -39,9 +39,13 @@ const wideRoot = generateId()
 const wideReports = Array.from({ length: 57 }, () => generateId())
 const wideCostCenter = (index: number) => `CC-W${String(Math.max(0, index - 2)).padStart(2, '0')}`
 
-/** The search_people input, parsed as every surface parses it, then looked up. */
+/** The search_people input, parsed and looked up as every surface does. */
 function find(input: Record<string, unknown>) {
-  return findDirectoryPeople({ principal, organizationId, ...searchPeopleInputSchema.parse(input) })
+  return searchDirectoryPeople({
+    principal,
+    organizationId,
+    ...searchPeopleInputSchema.parse(input),
+  })
 }
 
 async function count(input: Record<string, unknown>) {
