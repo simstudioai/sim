@@ -155,6 +155,30 @@ describe('prepared file write across tool invocations', () => {
     ).toBeUndefined()
   })
 
+  it('tells the agent why an .html file it wrote is not a page', async () => {
+    const write = async (content: string) => {
+      const workspaceId = generateId()
+      const prepareContext = context(workspaceId)
+      executeFileUseCase.mockResolvedValue({ file: file('page.html', workspaceId) })
+      await workspaceFileServerTool.execute(
+        {
+          operation: 'create',
+          target: { kind: 'new_file', fileName: 'page.html' },
+          title: 'Page',
+        },
+        prepareContext
+      )
+      return editContentServerTool.execute({ content }, { ...prepareContext, toolCallId: 'apply' })
+    }
+
+    const invalid = await write('---\nlayout: docs\n---\n# Body\n')
+    expect(invalid.success, invalid.message).toBe(true)
+    expect(invalid.message).toContain('not a valid Sim page: header field "title"')
+    const valid = await write('---\ntitle: T\n---\n# Body\n')
+    expect(valid.success, valid.message).toBe(true)
+    expect(valid.message).not.toContain('WARNING')
+  })
+
   it('prepares empty document targets without trying to compile absent source', async () => {
     const prepareContext = context()
     const created = file('report.pdf', prepareContext.workspaceId!)
