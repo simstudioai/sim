@@ -29,6 +29,8 @@ export interface FakeArtifact {
   unlisted?: boolean
   /** Set for one whose page is not found, though its history and text are there. */
   pageless?: boolean
+  /** What its page says its type is, where that differs. */
+  pageType?: string
   /** What search shows of its text, when that is not all of it. */
   snippet?: string
   /** Where its page is, when that is not the library. */
@@ -150,6 +152,8 @@ export class FakeGlean {
   /** Replaces one tool's answer. */
   overrides = new Map<string, (args: Record<string, unknown>) => object | undefined>()
   eventStream = true
+  /** Sends a streamed reply as one event of several `data:` lines. */
+  splitReplies = false
   private readonly sessions = new Set<string>()
   private readonly server = createServer((request, response) => {
     void this.handle(request, response)
@@ -242,7 +246,8 @@ export class FakeGlean {
     }
     // The stream stays open after the reply, as the protocol allows.
     response.writeHead(200, { ...headers, 'content-type': 'text/event-stream' })
-    response.write(`event: message\ndata: ${reply}\n\n`)
+    const lines = this.splitReplies ? JSON.stringify(JSON.parse(reply), null, 1) : reply
+    response.write(`event: message\ndata: ${lines.replaceAll('\n', '\ndata: ')}\n\n`)
   }
 
   private agentsPage(url: string, message: { cursor?: string; page_size?: number }) {
@@ -527,7 +532,7 @@ export class FakeGlean {
       }
       return [
         `  - artifactId: ${artifact.id}`,
-        `    docType: ${artifact.type.toUpperCase()}`,
+        `    docType: ${(artifact.pageType ?? artifact.type).toUpperCase()}`,
         `    snippets[1]: ${quote(artifact.text ?? 'Extracted words')}`,
         `    url: ${quote(url)}`,
       ]

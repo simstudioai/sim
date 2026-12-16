@@ -253,9 +253,10 @@ export async function readGleanArtifact(
     try {
       return await readDocument(mcp, location)
     } catch (error) {
-      if (!(error instanceof GleanGoneError) || !history.value) throw error
-      // Glean has no page for some artifacts whose history and text it does have.
+      if (!(error instanceof GleanGoneError)) throw error
+      // Glean has no page for some artifacts that it does have, so only the history says one is gone.
       throw (
+        history.failure ??
         current?.failure ??
         new GleanUnreadableError('unexpected_shape', 'read_document: no page for this artifact')
       )
@@ -285,7 +286,7 @@ export async function readGleanArtifact(
   }
 
   document ??= await readPage()
-  const documentType = document.docType ?? versionType
+  const documentType = version?.type ?? document.docType ?? location.type
   if (!TEXT_TYPES.has(documentType)) {
     const failure = history.failure ?? current?.failure
     if (failure) throw failure

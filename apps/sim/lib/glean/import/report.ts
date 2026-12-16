@@ -13,6 +13,7 @@ import {
   itemHasObject,
   itemInSim,
   itemKeptSimEdit,
+  itemRelevant,
   itemRetryable,
   itemToExport,
   itemToRebuild,
@@ -121,7 +122,7 @@ export async function readReport(actor: GleanImportActor): Promise<GleanReport> 
         nameConflicts: tally(eq(sourceImportItem.reason, 'name_conflict')),
       })
       .from(sourceImportItem)
-      .where(inImport)
+      .where(and(inImport, itemRelevant))
       .groupBy(sourceImportItem.section),
     db
       .select({

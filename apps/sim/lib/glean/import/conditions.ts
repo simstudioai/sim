@@ -160,6 +160,12 @@ export const itemLive = and(
   isNull(sourceImportItem.goneAt)
 )
 
+/**
+ * Worth telling a person of: Glean lists it, or it came over while Glean did. Of anything else there
+ * is nothing in Sim and nothing they could still pick or try again.
+ */
+export const itemRelevant = or(isNull(sourceImportItem.goneAt), itemHasObject)
+
 /** Literal, as in the partial index it has to match. */
 export const itemPending = sql`${sourceImportItem.pending}`
 

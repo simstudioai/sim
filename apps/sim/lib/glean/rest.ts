@@ -86,14 +86,16 @@ export function createGleanRest(options: {
         body: JSON.stringify(body),
       })
       if (!response.ok) {
+        await response.body?.cancel().catch(() => {})
         throw new GleanUnreadableError('toolset_disabled', `Glean does not offer ${endpoint}`)
       }
       return answerOf(endpoint, response, schema)
     },
     async get(lookup, id, schema) {
       const response = await request(LOOKUPS[lookup](encodeURIComponent(id)), { method: 'GET' })
-      if (response.status === 404) throw new GleanGoneError()
       if (!response.ok) {
+        await response.body?.cancel().catch(() => {})
+        if (response.status === 404) throw new GleanGoneError()
         throw new GleanUnreadableError('toolset_disabled', `Glean does not offer ${lookup}`)
       }
       return answerOf(lookup, response, schema)

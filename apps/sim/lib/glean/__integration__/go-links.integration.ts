@@ -103,6 +103,17 @@ describe('whose import it reads for', () => {
     expect(await session.read(refTo(2))).toEqual({ status: 'gone' })
   })
 
+  it('gives the organization nothing of another kind, which would be the admin’s own', async () => {
+    const session = openSession(tokensFrom(), 'organization')
+    const { readable } = await session.probe()
+    expect([readable.meeting.ok, readable.artifact.ok, readable.go_link.ok]).toEqual([
+      false,
+      false,
+      true,
+    ])
+    await expect(session.discover('meeting', {})).rejects.toThrow('cannot import')
+  })
+
   it('gives the organization every listed link, and nothing of an unlisted one', async () => {
     glean.shortcuts = everySort()
     const session = openSession(tokensFrom(), 'organization')
@@ -184,6 +195,7 @@ it('goes on without a link it cannot make out, and then calls none gone', async 
 it('refuses a tenant the sign-in moves to while it is being read', async () => {
   const elsewhere = new FakeGlean()
   await elsewhere.start()
+  open.push({ close: () => elsewhere.stop() })
   elsewhere.shortcuts = mine(1)
   glean.shortcuts = mine(1)
   const tokens = tokensFrom()
@@ -198,7 +210,6 @@ it('refuses a tenant the sign-in moves to while it is being read', async () => {
   })
   await expect(openSession(moving).discover('go_link', {})).rejects.toThrow('registration changed')
   expect(elsewhere.requests).toEqual([])
-  await elsewhere.stop()
 })
 
 it('changes a link’s version with what Sim keeps of it and nothing else', async () => {
