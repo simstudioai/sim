@@ -41,6 +41,11 @@ const RETRY_DELAYS_MS = [
   2 * 60 * 60_000,
   4 * 60 * 60_000,
 ]
+/**
+ * How long before its window ends a delivery whose backoff would outlast the window gets its last
+ * attempt, so a failure late in the window still leaves it one more try.
+ */
+const FINAL_ATTEMPT_LEAD_MS = 60_000
 /** Kept short: drains run in the shared outbox worker, one attempt at a time. */
 const ATTEMPT_TIMEOUT_MS = 5_000
 const TIMEOUT_ERROR = `The endpoint did not respond within ${ATTEMPT_TIMEOUT_MS / 1000} seconds`
@@ -355,7 +360,9 @@ async function disableFailingEndpointTx(
  * Records a failed attempt on the delivery, and on the endpoint unless its URL has changed since:
  * `failing_since` marks the first failure since the last success, and 72 hours of it turn the
  * endpoint off. The delivery's next attempt is the endpoint's backoff, since it heads the queue,
- * except after a URL change, when it stays due so the new URL gets it right away.
+ * except after a URL change, when it stays due so the new URL gets it right away. A backoff that
+ * would outlast the delivery's window is cut short to a last attempt just before the window ends;
+ * the delivery fails only once its window has passed.
  */
 async function recordFailure(
   endpoint: Endpoint,
@@ -374,10 +381,21 @@ async function recordFailure(
     // stays due, so the queue goes to the new URL at once.
     const urlReplaced = active && current.url !== endpoint.url
     const attempts = delivery.attempts + 1
-    const retryAt = urlReplaced
+    const backoffUntil = urlReplaced
       ? attemptedAt
       : new Date(attemptedAt.getTime() + retryDelayMs(attempts))
-    const retrying = active && retryAt < delivery.expiresAt
+    const expiresAt = delivery.expiresAt.getTime()
+    const lastAttemptAt = expiresAt - FINAL_ATTEMPT_LEAD_MS
+    // Inside the last minute the backoff stands, up to the window's end, when the expiry sweep
+    // settles the delivery.
+    const retryAt = new Date(
+      backoffUntil.getTime() <= lastAttemptAt
+        ? backoffUntil.getTime()
+        : attemptedAt.getTime() < lastAttemptAt
+          ? lastAttemptAt
+          : Math.min(backoffUntil.getTime(), expiresAt)
+    )
+    const retrying = active && attemptedAt.getTime() < expiresAt
     await tx
       .update(organizationWebhookDelivery)
       .set({

@@ -1063,6 +1063,45 @@ describe('organization webhooks in PostgreSQL', () => {
       expect(await readDelivery(deliveryIds[0])).toMatchObject({ status: 'failed', attempts: 0 })
     })
 
+    it('gives a delivery failing late in its window a last attempt at the end of it', async () => {
+      const endpoint = await createEndpoint()
+      respond = (response) => response.writeHead(500).end('unavailable')
+      const { deliveryIds } = await emitAndFanOut()
+      const [deliveryId] = deliveryIds
+      const expiresAt = new Date(Date.now() + 3 * HOUR_MS)
+      await db
+        .update(organizationWebhookDelivery)
+        .set({ attempts: 6, expiresAt })
+        .where(eq(organizationWebhookDelivery.id, deliveryId))
+
+      expect(await attempt(deliveryId)).toBe('pending')
+      expect(await readDelivery(deliveryId)).toMatchObject({
+        status: 'pending',
+        attempts: 7,
+        nextAttemptAt: new Date(expiresAt.getTime() - 60_000),
+      })
+      const [wake] = await pendingDrains(endpoint.id)
+      expect(wake.availableAt.getTime()).toBeLessThanOrEqual(expiresAt.getTime() - 59_000)
+
+      await db
+        .update(organizationWebhookDelivery)
+        .set({ expiresAt: new Date(Date.now() + 30_000) })
+        .where(eq(organizationWebhookDelivery.id, deliveryId))
+      expect(await attempt(deliveryId)).toBe('pending')
+      const last = await readDelivery(deliveryId)
+      expect(last).toMatchObject({ status: 'pending', attempts: 8 })
+      expect(last.nextAttemptAt).toEqual(last.expiresAt)
+
+      respond = (response) => response.writeHead(200).end()
+      await db
+        .update(organizationWebhookDelivery)
+        .set({ expiresAt: new Date(Date.now() - 1_000) })
+        .where(eq(organizationWebhookDelivery.id, deliveryId))
+      expect(await drain(endpoint.id)).toBe('completed')
+      expect(await readDelivery(deliveryId)).toMatchObject({ status: 'failed', attempts: 8 })
+      expect(received).toHaveLength(2)
+    })
+
     it('turns off an endpoint failing for 72 hours, cancels its queue and queues one notice', async () => {
       const endpoint = await createEndpoint()
       respond = (response) => response.writeHead(503).end()
