@@ -37,7 +37,12 @@ import {
   workspaceFileFolderStatsContract,
 } from '@/lib/api/contracts/workspace-files'
 import { uploadWorkspaceFileSession } from '@/lib/uploads/client/session-upload'
-import { FileTextSizeError, readFileText } from '@/lib/uploads/client/text-content'
+import {
+  type FileText,
+  type FileTextEncoding,
+  FileTextSizeError,
+  readFileText,
+} from '@/lib/uploads/client/text-content'
 import type { UploadProgressEvent } from '@/lib/uploads/client/types'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
 import { extractEmbeddedFileRef, storedFileId } from '@/lib/uploads/utils/embedded-image-ref'
@@ -839,7 +844,7 @@ export function useReresolveFileRecord(workspaceId: string, fileId: string): () 
 /**
  * Fetch file content as text via a content-source URL
  */
-async function fetchWorkspaceFileContent(url: string, signal?: AbortSignal): Promise<string> {
+async function fetchWorkspaceFileContent(url: string, signal?: AbortSignal): Promise<FileText> {
   // boundary-raw-fetch: binary/text download, response is not JSON
   const response = await fetch(url, { signal, cache: 'no-store' })
 
@@ -902,13 +907,16 @@ export function useWorkspaceFileContent(
     refetchInterval: options?.refetchInterval ?? false,
   })
   return {
-    data: query.data,
+    data: query.data?.text,
+    encoding: query.data?.encoding,
     ...useStaleKeyRecoveryState(workspaceId, fileId, query.isLoading, query.error),
   }
 }
 
 export interface WorkspaceFileContentResult {
   data: string | undefined
+  /** How the bytes behind `data` are stored; set whenever `data` is. */
+  encoding: FileTextEncoding | undefined
   /** True while there is nothing to show yet — including the re-resolution window below. */
   isLoading: boolean
   /** The failure worth showing the reader, or `null` while the address is still being re-resolved. */
@@ -1238,14 +1246,14 @@ export function useReloadWorkspaceFileContent() {
       const file = await queryClient.fetchQuery({ ...recordOptions, staleTime: 0 })
       if (!file) throw new Error('File no longer exists')
       if (!file.contentUpdatedAt) throw new Error('The latest file version is unavailable')
-      const content = await queryClient.fetchQuery({
+      const { text, encoding } = await queryClient.fetchQuery({
         queryKey: workspaceFilesKeys.content(workspaceId, fileId, raw ? 'raw' : 'text', file.key),
         queryFn: ({ signal }) =>
           fetchWorkspaceFileContent(source.buildUrl(file.key, { raw, bust: true }), signal),
         staleTime: 0,
         retry: false,
       })
-      return { file, content }
+      return { file, content: text, encoding }
     },
     retry: (failureCount, error) => failureCount < 1 && error instanceof StaleStorageKeyError,
   })

@@ -5,11 +5,15 @@ import { act, createRef } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiClientError } from '@/lib/api/client/errors'
+import type { FileTextEncoding } from '@/lib/uploads/client/text-content'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
 import { useEditableFileContent } from '@/app/workspace/[workspaceId]/files/components/file-viewer/use-editable-file-content'
 
 const mocks = vi.hoisted(() => ({
-  query: { content: 'original' as string | undefined },
+  query: {
+    content: 'original' as string | undefined,
+    encoding: 'utf-8' as FileTextEncoding | undefined,
+  },
   save: vi.fn(),
   reload: vi.fn(),
   readDraft: vi.fn(),
@@ -17,7 +21,12 @@ const mocks = vi.hoisted(() => ({
   deleteDraft: vi.fn(),
 }))
 vi.mock('@/hooks/queries/workspace-files', () => ({
-  useWorkspaceFileContent: () => ({ data: mocks.query.content, isLoading: false, error: null }),
+  useWorkspaceFileContent: () => ({
+    data: mocks.query.content,
+    encoding: mocks.query.encoding,
+    isLoading: false,
+    error: null,
+  }),
   useUpdateWorkspaceFileContent: () => ({ mutateAsync: mocks.save }),
   useReloadWorkspaceFileContent: () => ({ mutateAsync: mocks.reload, isPending: false }),
 }))
@@ -79,6 +88,7 @@ beforeEach(() => {
   streamingContent = undefined
   isAgentEditing = false
   mocks.query.content = 'original'
+  mocks.query.encoding = 'utf-8'
   mocks.readDraft.mockResolvedValue(undefined)
   mocks.writeDraft.mockResolvedValue(undefined)
   mocks.deleteDraft.mockResolvedValue(undefined)
@@ -372,5 +382,92 @@ describe('versioned solo-file editing', () => {
     await edit('resolved')
     await act(async () => latest.saveImmediately())
     expect(mocks.save).toHaveBeenLastCalledWith(expect.objectContaining({ expectedUpdatedAt: V3 }))
+  })
+})
+
+describe('stored text encoding', () => {
+  it('keeps the byte order mark on saves made before the saved file is read back', async () => {
+    mocks.query.encoding = 'utf-8-bom'
+    await render()
+    await edit('first')
+    await act(async () => latest.saveImmediately())
+    file = { ...FILE, key: 'immutable-v2', contentUpdatedAt: new Date(V2) }
+    mocks.query.content = undefined
+    mocks.query.encoding = undefined
+    await render()
+    await advance()
+    await edit('second')
+    await act(async () => latest.saveImmediately())
+    expect(mocks.save.mock.calls.map(([body]) => body.content)).toEqual([
+      '\uFEFFfirst',
+      '\uFEFFsecond',
+    ])
+  })
+
+  it('downloads a draft with the byte order mark of the file it was edited from', async () => {
+    const blobs: Blob[] = []
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => {
+      blobs.push(blob as Blob)
+      return 'blob:draft'
+    })
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    mocks.query.encoding = 'utf-8-bom'
+    await render()
+    await edit('local')
+    file = { ...FILE, key: 'immutable-v2', contentUpdatedAt: new Date(V2) }
+    mocks.query.content = 'remote'
+    mocks.query.encoding = 'utf-8'
+    await render()
+    act(() => latest.downloadDraft())
+    expect(blobs[0].size).toBe(new TextEncoder().encode('\uFEFFlocal').length)
+  })
+
+  it('saves with the encoding of the version a reload accepted', async () => {
+    await render()
+    await edit('local')
+    mocks.reload.mockResolvedValueOnce({
+      content: 'latest',
+      encoding: 'utf-8-bom',
+      file: { ...FILE, key: 'immutable-v2', contentUpdatedAt: new Date(V2) },
+    })
+    await act(async () => latest.reloadLatestContent())
+    await edit('resolved')
+    await act(async () => latest.saveImmediately())
+    expect(mocks.save).toHaveBeenCalledWith(expect.objectContaining({ content: '\uFEFFresolved' }))
+  })
+
+  it('never writes a file that is not UTF-8', async () => {
+    mocks.query.encoding = 'unsupported'
+    await render()
+    await edit('edited')
+    await advance()
+    await act(async () => latest.saveImmediately())
+    await act(async () => root.unmount())
+    root = createRoot(container)
+    expect(mocks.save).not.toHaveBeenCalled()
+    expect(mocks.writeDraft).not.toHaveBeenCalled()
+  })
+
+  it('keeps a draft recoverable when the file is replaced by the same text in another encoding', async () => {
+    await render()
+    await edit('local')
+    file = { ...FILE, key: 'immutable-v2', contentUpdatedAt: new Date(V2) }
+    mocks.query.encoding = 'unsupported'
+    await render()
+    await advance()
+    expect(latest.content).toBe('local')
+    expect(latest.hasConflict).toBe(true)
+    expect(mocks.save).not.toHaveBeenCalled()
+    expect(mocks.writeDraft).toHaveBeenCalledWith(expect.any(String), {
+      content: 'local',
+      savedContent: 'original',
+    })
+  })
+
+  it('shows streamed content without the byte order mark a patch carries', async () => {
+    streamingContent = '\uFEFF{"a":1}'
+    await render()
+    await advance()
+    expect(latest.content).toBe('{"a":1}')
   })
 })
