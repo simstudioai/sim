@@ -62,7 +62,11 @@ function StepItem({ organizationId, step, item, workspaceId, onPress, onDone }: 
           disabled={finish.isPending}
           onClick={(event) => {
             onPress(event.currentTarget)
-            finish.mutate({ itemId: item.id, step }, { onSuccess: () => onDone(title) })
+            /** Not `mutate`: this is gone by the end, and its callbacks with it. The hook says what failed. */
+            finish.mutateAsync({ itemId: item.id, step }).then(
+              () => onDone(title),
+              () => {}
+            )
           }}
         >
           Done
