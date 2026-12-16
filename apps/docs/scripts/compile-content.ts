@@ -119,7 +119,12 @@ function localImportGraph(entries: string[]): string[] {
     if (!loader) continue
     const imports = new Bun.Transpiler({ loader }).scanImports(readFileSync(file, 'utf8'))
     for (const { path: specifier } of imports) {
-      const resolved = Bun.resolveSync(specifier, path.dirname(file))
+      let resolved: string
+      try {
+        resolved = Bun.resolveSync(specifier, path.dirname(file))
+      } catch (error) {
+        throw new Error(`${file}: cannot resolve ${specifier} to fingerprint it`, { cause: error })
+      }
       if (path.isAbsolute(resolved) && !resolved.split(path.sep).includes('node_modules'))
         pending.push(resolved)
     }
@@ -130,7 +135,9 @@ function localImportGraph(entries: string[]): string[] {
 /** Every file whose content can change a cached page entry. */
 function pipelineInputs(): string[] {
   const patches = existsSync(PATCHES_ROOT)
-    ? readdirSync(PATCHES_ROOT).map((name) => path.join(PATCHES_ROOT, name))
+    ? readdirSync(PATCHES_ROOT, { withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => path.join(PATCHES_ROOT, entry.name))
     : []
   return [
     ...new Set([...PIPELINE_FILES, ...patches, ...localImportGraph(PAGE_COMPILER_ENTRIES)]),
