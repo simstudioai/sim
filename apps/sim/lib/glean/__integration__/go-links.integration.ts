@@ -195,6 +195,7 @@ it('goes on without a link it cannot make out, and then calls none gone', async 
 it('refuses a tenant the sign-in moves to while it is being read', async () => {
   const elsewhere = new FakeGlean()
   await elsewhere.start()
+  open.push({ close: () => elsewhere.stop() })
   elsewhere.shortcuts = mine(1)
   glean.shortcuts = mine(1)
   const tokens = tokensFrom()
@@ -209,7 +210,6 @@ it('refuses a tenant the sign-in moves to while it is being read', async () => {
   })
   await expect(openSession(moving).discover('go_link', {})).rejects.toThrow('registration changed')
   expect(elsewhere.requests).toEqual([])
-  await elsewhere.stop()
 })
 
 it('changes a link’s version with what Sim keeps of it and nothing else', async () => {
