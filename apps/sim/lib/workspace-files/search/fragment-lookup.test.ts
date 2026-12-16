@@ -51,7 +51,7 @@ describe('long-line fragment lookup', () => {
     ['mixed', term(64), 'é'],
     ['mixed', term(512), 'aé😀'],
   ])('finds every %s occurrence crossing a fragment boundary (%#)', (_text, literal, filler) => {
-    expect(planFragmentLookup(literal).parts.every((part) => part.isWellFormed())).toBe(true)
+    expect(planFragmentLookup(literal).parts.some((part) => /\p{Cs}/u.test(part))).toBe(false)
     const characters = [...literal]
     const fillers = [...filler.repeat(Math.ceil(12_000 / [...filler].length))]
     const crossings: number[] = []
