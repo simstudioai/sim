@@ -21,11 +21,13 @@ import {
 import { normalizeFetchMethod } from '@/lib/core/utils/http-methods'
 import type { CodePlaceholderRuntimeBinding } from '@/lib/execution/code-placeholders'
 import { buildJavaScriptRuntimeBindingsSource } from '@/lib/execution/code-placeholders/javascript-runtime'
-import { MAX_ISOLATED_VM_BROKER_RESULT_JSON_CHARS } from '@/lib/execution/isolated-vm-limits'
+import {
+  MAX_ISOLATED_VM_BROKER_RESULT_JSON_CHARS,
+  REMOTE_WORKER_MAX_MESSAGE_BYTES,
+} from '@/lib/execution/isolated-vm-limits'
 import {
   connectRemoteWorker,
   type IsolatedVMWorkerProcess,
-  REMOTE_WORKER_MAX_MESSAGE_BYTES,
   WorkerConnectionClosedError,
   WorkerMessageTooLargeError,
 } from '@/lib/execution/isolated-vm-remote'
@@ -203,9 +205,9 @@ const REMOTE_SPAWN_ATTEMPTS = 3
 /** Backoff before a retry (jittered, attempt 1 ≈ 150 ms, attempt 2 ≈ 300 ms). */
 const REMOTE_SPAWN_RETRY_BACKOFF = { baseMs: 150, maxMs: 300 }
 /**
- * Longest a run of failed attempts may last before the target counts as unavailable, whatever the
- * attempt count: one start that hangs until {@link WORKER_START_TIMEOUT_MS} already exceeds it,
- * so a black-holed host is never retried into several start timeouts.
+ * Longest a run of failed attempts may last before its second failure makes the target unavailable,
+ * so a black-holed host costs two start timeouts ({@link WORKER_START_TIMEOUT_MS}), not three. A
+ * failure more than this long after the previous one starts a new run.
  */
 const REMOTE_SPAWN_FAILURE_BUDGET_MS = 5000
 /** Times one execution moves to another worker because its connection closed before it was sent. */
@@ -337,6 +339,13 @@ let targetUnavailableUntil = 0
 let consecutiveSpawnFailures = 0
 /** When the first spawn of the current failure run started (epoch ms). */
 let spawnFailureRunStartedAt = 0
+/** When the last spawn of the current failure run failed (epoch ms). */
+let lastSpawnFailureAt = 0
+/**
+ * The run has failed enough to make the target unavailable, but other spawns are still opening:
+ * nothing new is opened, and the last of them to fail makes the target unavailable.
+ */
+let awaitingOpeningSpawns = false
 /** No new remote connection before this (epoch ms): the backoff before a retry. */
 let nextSpawnAt = 0
 let spawnRetryTimeout: ReturnType<typeof setTimeout> | null = null
@@ -391,15 +400,16 @@ function inUnavailableWindow(): boolean {
   return Date.now() < targetUnavailableUntil
 }
 
-/** True while no new worker may be opened: the target is unavailable or a retry is backing off. */
+/** True while no new worker may be opened: the target is unavailable or a retry is waiting. */
 function spawnBlocked(): boolean {
-  return inUnavailableWindow() || Date.now() < nextSpawnAt
+  return inUnavailableWindow() || awaitingOpeningSpawns || Date.now() < nextSpawnAt
 }
 
 function resetSpawnFailures() {
   targetUnavailableUntil = 0
   consecutiveSpawnFailures = 0
   nextSpawnAt = 0
+  awaitingOpeningSpawns = false
   if (spawnRetryTimeout) {
     clearTimeout(spawnRetryTimeout)
     spawnRetryTimeout = null
@@ -408,17 +418,27 @@ function resetSpawnFailures() {
 
 /**
  * Records a remote spawn, started at `startedAt`, that failed for a reason other than a busy host.
- * The target counts as unavailable after {@link REMOTE_SPAWN_ATTEMPTS} in a row or once the run
- * has lasted {@link REMOTE_SPAWN_FAILURE_BUDGET_MS}; until then queued work retries after a backoff.
+ * The target counts as unavailable after {@link REMOTE_SPAWN_ATTEMPTS} failures in a row, or a
+ * second one once the run has lasted {@link REMOTE_SPAWN_FAILURE_BUDGET_MS}, provided no other
+ * spawn is still opening; until then queued work retries after a backoff.
  */
 function recordSpawnFailure(targetKey: string, startedAt: number, error: unknown) {
-  if (targetKey !== workerTargetKey(workerTarget)) return
+  if (targetKey !== workerTargetKey(workerTarget) || inUnavailableWindow()) return
+  // A run nobody retried (its executions ended) says nothing about this failure.
+  if (startedAt - lastSpawnFailureAt > REMOTE_SPAWN_FAILURE_BUDGET_MS) consecutiveSpawnFailures = 0
   if (consecutiveSpawnFailures === 0) spawnFailureRunStartedAt = startedAt
   consecutiveSpawnFailures++
-  if (
+  lastSpawnFailureAt = Date.now()
+  const exhausted =
     consecutiveSpawnFailures >= REMOTE_SPAWN_ATTEMPTS ||
-    Date.now() - spawnFailureRunStartedAt >= REMOTE_SPAWN_FAILURE_BUDGET_MS
-  ) {
+    (consecutiveSpawnFailures >= 2 &&
+      lastSpawnFailureAt - spawnFailureRunStartedAt >= REMOTE_SPAWN_FAILURE_BUDGET_MS)
+  if (exhausted) {
+    // Spawns opened alongside this one may reach a healthy host behind the same address.
+    if (spawnInProgress > 0) {
+      awaitingOpeningSpawns = true
+      return
+    }
     markTargetUnavailable(error)
     return
   }
@@ -1500,8 +1520,10 @@ function spawnWorker(): Promise<WorkerInfo> {
       return workerInfo
     },
     (error: unknown) => {
-      if (target.kind === 'remote' && !childProcess?.hostBusy) {
-        recordSpawnFailure(workerInfo.targetKey, startedAt, error)
+      if (target.kind === 'remote') {
+        // A busy refusal comes after authentication: the host is reachable and takes the token.
+        if (!childProcess?.hostBusy) recordSpawnFailure(workerInfo.targetKey, startedAt, error)
+        else if (workerInfo.targetKey === workerTargetKey(workerTarget)) resetSpawnFailures()
       }
       throw error
     }
@@ -1827,6 +1849,7 @@ function drainQueue() {
         if (!hasLiveWorker()) failQueuedExecutions()
         break
       }
+      if (awaitingOpeningSpawns) break
       if (Date.now() < nextSpawnAt) {
         scheduleSpawnRetry()
         break

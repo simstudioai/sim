@@ -56,14 +56,17 @@ const MAX_STARTUP_STDERR_CHARS = 64 * 1024
 const MIN_TOKEN_LENGTH = 32
 /**
  * Largest accepted frame. Fixed rather than configurable because the app refuses to send a larger
- * one (`REMOTE_WORKER_MAX_MESSAGE_BYTES` in `isolated-vm-remote.ts`, kept equal by
+ * one (`REMOTE_WORKER_MAX_MESSAGE_BYTES` in `isolated-vm-limits.ts`, kept equal by
  * `isolated-vm-worker-boundary.test.ts`): a larger frame closes the connection and fails every
  * execution on it. Matches the isolate's 128 MB memory limit.
  */
 const MAX_MESSAGE_BYTES = 128 * 1024 * 1024
 /** How long a connection turned away before authentication may take to receive its close frame. */
 const OVERFLOW_CLOSE_GRACE_MS = 1000
-/** Longest `X-Forwarded-For` value logged, so a forged header cannot flood the log. */
+/**
+ * Longest `X-Forwarded-For` value logged, so a forged header cannot flood the log. The tail is kept:
+ * the load balancer appends the address it saw, after anything the client sent.
+ */
 const MAX_LOGGED_FORWARDED_FOR_CHARS = 256
 const UNAUTHORIZED_CLOSE_CODE = 4401
 const ALLOWED_INBOUND_TYPES = new Set(['execute', 'cancel', 'fetchResponse', 'brokerResponse'])
@@ -140,7 +143,7 @@ function peerOf(req) {
     peerAddress: req.socket.remoteAddress,
     forwardedFor:
       typeof forwardedFor === 'string'
-        ? forwardedFor.slice(0, MAX_LOGGED_FORWARDED_FOR_CHARS)
+        ? forwardedFor.slice(-MAX_LOGGED_FORWARDED_FOR_CHARS)
         : undefined,
   }
 }

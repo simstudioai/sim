@@ -405,7 +405,8 @@ async function run() {
   // The production queue timeout, so the host-down check proves executions fail fast rather
   // than waiting it out.
   process.env.IVM_QUEUE_TIMEOUT_MS = '300000'
-  process.env.IVM_POOL_SIZE = '2'
+  // One connection, so executions that overlap share it (the oversized-frame check relies on it).
+  process.env.IVM_POOL_SIZE = '1'
   const { executeInIsolatedVM } = await import('@/lib/execution/isolated-vm')
 
   // The isolate has no timers; a slow upstream holds an execution open the way real ones run long.
@@ -717,10 +718,12 @@ async function run() {
   })
 
   await check('logs where a refused connection came from, never its token', async () => {
-    const forwardedFor = '203.0.113.7'
+    // The load balancer appends the address it saw after whatever the client sent, however long.
+    const clientAddress = '203.0.113.7'
+    const forwardedFor = `${'198.51.100.1, '.repeat(30)}${clientAddress}`
     await refuseThroughBalancer(probeHost, forwardedFor)
     const refusal = probeHost.logs.find(
-      (line) => line.includes('Rejected worker connection') && line.includes(forwardedFor)
+      (line) => line.includes('Rejected worker connection') && line.includes(clientAddress)
     )
     assert(refusal, 'No refusal log names the forwarded client address')
     assert.match(refusal, /"peerAddress":"[^"]+"/)
@@ -802,10 +805,19 @@ async function run() {
   })
 
   await check('reports a worker crash as a system error, not a hang', async () => {
-    const pending = execute('while (true) {}', { timeoutMs: 30000 })
-    await sleep(300)
+    // Held on a fetch first, so the crash hits a running execution rather than a starting worker,
+    // which the pool would rightly retry on a fresh connection.
+    const held = new Promise<() => void>((resolve) => {
+      onHeld = resolve
+    })
+    const pending = execute(
+      `await fetch('http://127.0.0.1:${slowAddress.port}/hold'); while (true) {}`,
+      { timeoutMs: 30000 }
+    )
+    const release = await held
     for (const pid of workerPidsOf(host.process.pid ?? -1)) process.kill(pid, 'SIGKILL')
     const result = await pending
+    release()
     assert.equal(result.error?.isSystemError, true, JSON.stringify(result.error))
   })
 

@@ -101,11 +101,13 @@ rule in this file applies in both modes.
 - A remote target never falls back to a local child process. A failed
   connection (unreachable, token refused, worker never ready) is retried on a
   fresh connection after a short backoff, so a load balancer can route around
-  one dead host. After 3 failures in a row with no worker becoming ready, or
-  once the failures have lasted 5 s, the host counts as unavailable: queued
-  and new executions with no live worker fail at once with a system error, and
-  nothing reconnects for 5 s. The first execution after that window
-  reconnects, so recovery is automatic. A busy
+  one dead host. The host counts as unavailable after 3 failures in a row with
+  no worker becoming ready, or a second failure once they have lasted 5 s,
+  and only after the other connections still opening have failed too. Then
+  queued and new executions with no live worker fail at once with a system
+  error, and nothing reconnects for 5 s; the first execution after that window
+  reconnects, so recovery is automatic. A busy refusal restarts the count, and
+  a failure more than 5 s after the previous one starts a new run. A busy
   host accepts the upgrade and then closes with 1013 (at capacity) or 1012
   (draining), and the app keeps those executions queued, up to
   `IVM_QUEUE_TIMEOUT_MS`. Never refuse the upgrade itself to signal busy: a

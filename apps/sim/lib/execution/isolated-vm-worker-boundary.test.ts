@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parse } from '@babel/parser'
 import { describe, expect, it } from 'vitest'
-import { REMOTE_WORKER_MAX_MESSAGE_BYTES } from '@/lib/execution/isolated-vm-remote'
+import { REMOTE_WORKER_MAX_MESSAGE_BYTES } from '@/lib/execution/isolated-vm-limits'
 
 /** What the worker may load: the isolate runtime, and fs/path to read its checked-in bundles. */
 const ALLOWED_WORKER_MODULES = new Set(['isolated-vm', 'node:fs', 'node:path'])
