@@ -1,4 +1,5 @@
 import type { OrganizationApiKeyScope } from '@sim/db/organization-api-key-scopes'
+import type { PersonalApiKeyScope } from '@sim/db/personal-api-key-scopes'
 
 export type Principal =
   | AdminPrincipal
@@ -65,6 +66,14 @@ export interface PersonalApiKeyPrincipal {
   userId: string
   keyId: string
   access: ApiKeyAccess
+  /**
+   * Every scope the key holds. Absent on a principal restored from a workflow run, which only a key
+   * holding the General API can start: it has the General API at its `access`, and neither
+   * organization Search nor the Assistant.
+   */
+  scopes?: readonly PersonalApiKeyScope[]
+  /** Admission-time display metadata for the audit trail; never grants authority. */
+  keyName?: string
 }
 
 /**
@@ -418,11 +427,12 @@ export type WorkflowExecutionPrincipal =
 
 /**
  * A write key serializes without `access`, the shape every deployed parser
- * accepts; only a read key carries it.
+ * accepts; only a read key carries it. A personal key's scopes are never
+ * serialized: a deployed parser refuses a field it does not know.
  */
 type SerializedApiKeyPrincipal<P extends PersonalApiKeyPrincipal | WorkspaceApiKeyPrincipal> = Omit<
   P,
-  'access'
+  'access' | 'scopes' | 'keyName'
 > & { access?: 'read' }
 
 type SerializedWorkflowExecutionPrincipal =
@@ -536,7 +546,10 @@ export function serializePrincipal(principal: WorkflowExecutionPrincipal): Seria
   switch (principal.kind) {
     case 'session':
       return { version: 1, principal: { ...principal } }
-    case 'personal_api_key':
+    case 'personal_api_key': {
+      const { access, scopes: _scopes, keyName: _keyName, ...rest } = principal
+      return { version: 1, principal: access === 'read' ? { ...rest, access } : rest }
+    }
     case 'workspace_api_key': {
       const { access, ...rest } = principal
       return { version: 1, principal: access === 'read' ? { ...rest, access } : rest }

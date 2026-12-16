@@ -251,10 +251,13 @@ describe('read-only and expiring API keys in PostgreSQL', () => {
     expect(scoped.body).toMatchObject({ key: { access: 'read', expiresAt: null } })
     readWorkspaceKey = (scoped.body as { key: { key: string } }).key.key
 
-    for (const key of [readPersonalKey, readWorkspaceKey]) {
+    for (const [key, scopes] of [
+      [readPersonalKey, ['api:read']],
+      [readWorkspaceKey, ['api:read', 'search:read']],
+    ] as const) {
       const meta = await call(v2Meta, '/api/v2/meta', { key })
       expect(meta.status).toBe(200)
-      expect(meta.body).toMatchObject({ data: { scopes: ['api:read', 'search:read'] } })
+      expect(meta.body).toMatchObject({ data: { scopes } })
     }
     const personalMeta = await call(v2Meta, '/api/v2/meta', { key: readPersonalKey })
     expect(personalMeta.body).toMatchObject({ data: { expiresAt } })
@@ -396,7 +399,10 @@ describe('read-only and expiring API keys in PostgreSQL', () => {
   it('treats a key created before access levels as full access', async () => {
     const meta = await call(v2Meta, '/api/v2/meta', { key: legacyKey })
     expect(meta.body).toMatchObject({
-      data: { scopes: ['api:read', 'api:write', 'search:read'], expiresAt: null },
+      data: {
+        scopes: ['api:read', 'api:write', 'search:read', 'assistant:use'],
+        expiresAt: null,
+      },
     })
 
     const tablesBefore = await tableCount()

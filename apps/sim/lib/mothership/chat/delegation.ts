@@ -1,3 +1,4 @@
+import type { PersonalApiKeyScope } from '@sim/db/personal-api-key-scopes'
 import { apiKey } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { generateShortId } from '@sim/utils/id'
@@ -15,6 +16,8 @@ const logger = createLogger('MothershipDelegation')
 
 const DELEGATION_TTL_MS = 12 * 60 * 60 * 1000
 const MIN_REMAINING_MS = 30 * 60 * 1000
+/** Chat is part of the General API, so its key never reaches organization Search or the Assistant. */
+const DELEGATION_SCOPES: PersonalApiKeyScope[] = ['api:write']
 
 function delegationName(userId: string): string {
   return `${DELEGATION_KEY_NAME_PREFIX}${userId}`
@@ -85,6 +88,7 @@ export async function mintDelegationToken(params: {
           keyHash: hashApiKey(plainKey),
           type: 'personal',
           access: 'write',
+          scopes: DELEGATION_SCOPES,
           createdAt: now,
           updatedAt: now,
           expiresAt,

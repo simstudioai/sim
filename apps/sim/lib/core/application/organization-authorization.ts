@@ -9,7 +9,11 @@ import {
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
 import type { OrganizationRole } from '@/lib/api/contracts/primitives'
 import { SIM_CLI_CLIENT_ID } from '@/lib/auth/oauth-provider'
-import { requireOAuthOperationScope } from '@/lib/core/application/oauth-authorization'
+import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
+import {
+  requireOAuthOperationScope,
+  usesSearchApi,
+} from '@/lib/core/application/oauth-authorization'
 import type { OperationDeclarableCapability } from '@/lib/core/application/operation'
 import {
   OrganizationApiKeyNotPermittedError,
@@ -26,7 +30,10 @@ import type { DbOrTx } from '@/lib/db/types'
 import { refuseCapability } from '@/lib/permission-groups/capabilities'
 import { capabilityDeniedBy } from '@/lib/permission-groups/capability-assertions'
 import { assertOAuthClientAllowed } from '@/lib/permission-groups/oauth-client-access'
-import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/resolve.server'
+import {
+  getUserPermissionConfigForOrganization,
+  isSearchApiGranted,
+} from '@/lib/permission-groups/resolve.server'
 
 export class OrganizationMembershipNotFoundError extends OrchestrationError {
   constructor() {
@@ -38,6 +45,17 @@ export class OrganizationMembershipNotFoundError extends OrchestrationError {
 export class OrganizationDelegationAuthorizationError extends OrchestrationError {
   constructor() {
     super('forbidden', 'Organization delegation is no longer valid')
+  }
+}
+
+/** The member may not use Search or the Assistant with an API key; an organization admin can grant it. */
+class SearchApiNotGrantedError extends ForbiddenOperationError {
+  constructor() {
+    super(
+      'PERMISSION_GROUP_CAPABILITY_BLOCKED',
+      'Your organization has not given you access to Search and the Assistant through API keys. Ask an organization admin.'
+    )
+    this.name = 'SearchApiNotGrantedError'
   }
 }
 
@@ -65,6 +83,12 @@ export interface OrganizationAuthorizationOptions {
   forUpdate?: boolean
   /** Holds the membership row until commit, so a concurrent removal waits for this write. */
   forShare?: boolean
+  /**
+   * The operation is one a personal key reaches only with a Search or Assistant scope. Its holder
+   * needs the organization's Search API grant, which stands in for the rule on personal keys: an
+   * organization can turn those off for everyone and still approve a few people.
+   */
+  searchApi?: boolean
 }
 
 /** Rechecks routed organization membership; owning a workspace is irrelevant to this grant. */
@@ -109,11 +133,14 @@ export async function requireOrganizationSubjectMembership(
       : options.executor
         ? await getUserPermissionConfigForOrganization(organizationId, options.executor)
         : await getUserPermissionConfigForOrganization(organizationId)
-  if (
-    userCredential?.kind === 'personal_api_key' &&
-    capabilityDeniedBy('personal_api_key.use', config)
-  )
-    refuseCapability('personal_api_key.use')
+  if (userCredential?.kind === 'personal_api_key') {
+    if (options.searchApi) {
+      if (!(await isSearchApiGranted(userId, organizationId, options.executor)))
+        throw new SearchApiNotGrantedError()
+    } else if (capabilityDeniedBy('personal_api_key.use', config)) {
+      refuseCapability('personal_api_key.use')
+    }
+  }
   if (userCredential?.kind === 'oauth_access_token') {
     /** permission-group-enforced: oauth_apps.use — organization reads recheck existing grants after membership. */
     if (capabilityDeniedBy('oauth_apps.use', config)) refuseCapability('oauth_apps.use')
@@ -231,6 +258,6 @@ async function authorizeOrganizationMember(
     context.organizationId,
     operation.minimumRole,
     operation.capability,
-    options
+    { ...options, searchApi: usesSearchApi(operation) }
   )
 }

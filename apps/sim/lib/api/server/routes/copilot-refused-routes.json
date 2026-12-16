@@ -180,6 +180,11 @@
     "operation": "permission_groups.members.bulk_add"
   },
   {
+    "method": "POST",
+    "path": "/api/v2/organizations/[organizationId]/search",
+    "operation": "knowledge.search"
+  },
+  {
     "method": "GET",
     "path": "/api/v2/organizations/[organizationId]/retired-workspaces/[workspaceId]/report",
     "operation": "organization.retired_workspaces.report.read"

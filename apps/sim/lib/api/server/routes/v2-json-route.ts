@@ -44,6 +44,7 @@ import {
 } from '@/lib/api/server/validation'
 import { getOAuthAccessTokenAudience } from '@/lib/auth/oauth-access-token'
 import {
+  ApiKeyScopeError,
   type ApplicationOperation,
   InsufficientScopeError,
   OAuthAccessTokenExpiredError,
@@ -487,6 +488,7 @@ async function admitAuthenticatedV2Request(
     if (
       error instanceof InsufficientScopeError ||
       error instanceof ReadOnlyApiKeyError ||
+      error instanceof ApiKeyScopeError ||
       error instanceof OAuthAccessTokenExpiredError
     ) {
       const response = v2CaughtOrchestrationError(error)
