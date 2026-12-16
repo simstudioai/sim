@@ -593,10 +593,6 @@ export const getCredentialWorkflowUsageContract = defineRouteContract({
   },
 })
 
-export type CredentialWorkflowUsage = z.output<
-  typeof getCredentialWorkflowUsageContract.response.schema
->
-
 export const createCredentialDraftContract = defineRouteContract({
   method: 'POST',
   path: '/api/credentials/draft',

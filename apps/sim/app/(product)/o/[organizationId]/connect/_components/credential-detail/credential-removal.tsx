@@ -38,7 +38,6 @@ export function CredentialRemoval({ target, onClose, onConfirm }: CredentialRemo
       confirmDisabled={usage.checking}
       onConfirm={onConfirm}
     >
-      {usage.checking && <InlineNotice message='Checking deployed workflows…' />}
       {usage.failure && <InlineNotice message={usage.failure} />}
       <ListField
         label='Deployed workflows'
