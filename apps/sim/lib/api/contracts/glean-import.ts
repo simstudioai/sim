@@ -27,7 +27,7 @@ import { GLEAN_ITEM_KINDS } from '@/lib/glean/types'
 const GLEAN_IMPORT_PAGE_SIZE = 50
 const GLEAN_IMPORT_MAX_NAMED_ITEMS = 500
 /** An admin looks through a whole company's links before starting, and can untick most of them. */
-const GLEAN_ORGANIZATION_MAX_CHANGED_ITEMS = 10_000
+export const GLEAN_ORGANIZATION_MAX_CHANGED_ITEMS = 10_000
 
 const params = z.object({ id: organizationIdSchema })
 const cursor = z.string().min(1).max(1024).optional()

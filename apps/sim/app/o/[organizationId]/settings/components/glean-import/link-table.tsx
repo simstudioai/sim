@@ -1,7 +1,7 @@
 'use client'
 
 import { type ReactNode, useState } from 'react'
-import { Checkbox, Chip, ChipInput, OverflowText } from '@sim/emcn'
+import { Checkbox, Chip, ChipInput, cn, OverflowText } from '@sim/emcn'
 import { Search } from '@sim/emcn/icons'
 
 /** A company can have thousands, and a window that draws them all is slow to type in. */
@@ -16,7 +16,7 @@ interface LinkRow {
   /** Whose it is or will be, to search by. */
   ownerName: string
   end: ReactNode
-  /** Null for a link there is nothing to tick about. */
+  /** Null for a link that cannot be added now, which has no box: an empty one would be a choice. */
   isTicked: boolean | null
 }
 
@@ -25,10 +25,12 @@ interface LinkTableProps {
   endLabel: string
   /** Without it the links are only listed. */
   onTick?: (ids: string[], ticked: boolean) => void
+  /** The ticks have been sent, so changing one would change nothing. */
+  isReadOnly?: boolean
 }
 
 /** Links to search and, where they can be, tick. What a search hides keeps its tick. */
-export function LinkTable({ rows, endLabel, onTick }: LinkTableProps) {
+export function LinkTable({ rows, endLabel, onTick, isReadOnly = false }: LinkTableProps) {
   const [search, setSearch] = useState('')
   const [shown, setShown] = useState(SHOWN_AT_ONCE)
   const query = search.trim().toLowerCase()
@@ -70,7 +72,7 @@ export function LinkTable({ rows, endLabel, onTick }: LinkTableProps) {
                       size='sm'
                       aria-label={query ? 'Add the links shown' : 'Add all links'}
                       checked={isAll || (ticked > 0 && 'indeterminate')}
-                      disabled={tickable.length === 0}
+                      disabled={isReadOnly || tickable.length === 0}
                       onCheckedChange={() =>
                         onTick(
                           tickable.map(({ id }) => id),
@@ -102,10 +104,10 @@ export function LinkTable({ rows, endLabel, onTick }: LinkTableProps) {
                     {onTick && (
                       <Checkbox
                         size='sm'
-                        className='mt-[3px]'
+                        className={cn('mt-[3px]', isTicked === null && 'invisible')}
                         aria-label={`Add ${name}`}
                         checked={isTicked === true}
-                        disabled={isTicked === null}
+                        disabled={isReadOnly || isTicked === null}
                         onCheckedChange={(checked) => onTick([id], checked === true)}
                       />
                     )}

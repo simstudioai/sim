@@ -12,9 +12,10 @@ import {
 } from '@sim/emcn'
 import { Loader } from '@sim/emcn/icons'
 import { isApiClientError } from '@/lib/api/client/errors'
-import type {
-  GleanOrganizationImport,
-  GleanOrganizationItem,
+import {
+  GLEAN_ORGANIZATION_MAX_CHANGED_ITEMS,
+  type GleanOrganizationImport,
+  type GleanOrganizationItem,
 } from '@/lib/api/contracts/glean-import'
 import { LinkTable } from '@/app/o/[organizationId]/settings/components/glean-import/link-table'
 import {
@@ -80,7 +81,7 @@ export function AddLinksModal({ organizationId, state, look, onClose }: AddLinks
         </ChipModalBody>
       )
     }
-    if (listing === null || items.isError || !items.data) {
+    if (listing === null || !items.data) {
       return (
         <>
           <ChipModalBody>
@@ -160,6 +161,7 @@ function LinksToAdd({ items, start, lookAgain, onConfirm, onClose }: LinksToAddP
     setChanged(next)
   }
 
+  const isTooMany = changed.size > GLEAN_ORGANIZATION_MAX_CHANGED_ITEMS
   const verb = updates === 0 ? 'Add' : updates === picked.length ? 'Update' : 'Add or update'
 
   return (
@@ -173,6 +175,7 @@ function LinksToAdd({ items, start, lookAgain, onConfirm, onClose }: LinksToAddP
           <LinkTable
             endLabel='Will belong to'
             onTick={tick}
+            isReadOnly={start.isPending}
             rows={[...items].sort(byProblem).map((item) => {
               const { id, name, url, isInSim, owner, problem } = item
               return {
@@ -200,7 +203,9 @@ function LinksToAdd({ items, start, lookAgain, onConfirm, onClose }: LinksToAddP
         <ChipModalError>
           {isOutdated
             ? 'The links have changed since you looked, so nothing was added. Look again to see them as they are now.'
-            : start.error?.message}
+            : isTooMany
+              ? `Sim can save up to ${GLEAN_ORGANIZATION_MAX_CHANGED_ITEMS.toLocaleString()} changed ticks at once. Change fewer, add those links, then look again for the rest.`
+              : start.error?.message}
         </ChipModalError>
       </ChipModalBody>
       <ChipModalFooter
@@ -212,7 +217,7 @@ function LinksToAdd({ items, start, lookAgain, onConfirm, onClose }: LinksToAddP
             : {
                 label: start.isPending ? 'Starting...' : `${verb} ${countLinks(picked.length)}`,
                 onClick: () => onConfirm([...changed].map(([id, selected]) => ({ id, selected }))),
-                disabled: start.isPending || picked.length === 0,
+                disabled: start.isPending || picked.length === 0 || isTooMany,
               }
         }
       />

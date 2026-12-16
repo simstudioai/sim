@@ -1,12 +1,12 @@
 import type {
+  GleanOrganizationBlock,
   GleanOrganizationImport,
   GleanOrganizationItem,
+  GleanOrganizationOutcome,
   GleanOrganizationResult,
   GleanOrganizationRun,
 } from '@/lib/api/contracts/glean-import'
 import { formatMoment } from '@/lib/core/utils/date-display'
-
-type Outcome = GleanOrganizationResult['outcome']
 
 export const OUTCOMES = {
   name_conflict: { label: 'Name taken', variant: 'amber' },
@@ -18,7 +18,7 @@ export const OUTCOMES = {
   gone: { label: 'Gone', variant: 'gray' },
   brought: { label: 'Brought in', variant: 'green' },
   already_in_sim: { label: 'Already in Sim', variant: 'gray' },
-} as const satisfies Record<Outcome, { label: string; variant: string }>
+} as const satisfies Record<GleanOrganizationOutcome, { label: string; variant: string }>
 
 /** What needs someone's attention first, and what is as it should be last. */
 const OUTCOME_ORDER = Object.keys(OUTCOMES)
@@ -39,7 +39,7 @@ export function byProblem(a: GleanOrganizationItem, b: GleanOrganizationItem): n
   return place(a) - place(b) || a.name.localeCompare(b.name)
 }
 
-const REASONS: Record<Exclude<Outcome, 'brought' | 'rejected'>, string> = {
+const REASONS: Record<Exclude<GleanOrganizationOutcome, 'brought' | 'rejected'>, string> = {
   name_conflict: 'Sim has a different link with this name. Rename one, then look again.',
   already_in_sim: 'Sim already has this link.',
   edited_in_sim: "Someone changed it in Sim, so Glean's newer version is left out.",
@@ -50,7 +50,10 @@ const REASONS: Record<Exclude<Outcome, 'brought' | 'rejected'>, string> = {
 }
 
 /** Null where there is nothing to explain. */
-export function describeLinkReason(outcome: Outcome, detail: string | null): string | null {
+export function describeLinkReason(
+  outcome: GleanOrganizationOutcome,
+  detail: string | null
+): string | null {
   if (outcome === 'brought') return null
   if (outcome === 'rejected') {
     return detail ? `Sim can't take this link. ${detail}.` : "Sim can't take this link."
@@ -58,7 +61,7 @@ export function describeLinkReason(outcome: Outcome, detail: string | null): str
   return REASONS[outcome]
 }
 
-export const BLOCKED_TEXT: Record<NonNullable<GleanOrganizationImport['blocked']>, string> = {
+export const BLOCKED_TEXT: Record<GleanOrganizationBlock, string> = {
   imports_off: 'Turn on Import into Sim first.',
   links_off: 'Sim Links is turned off for your organization, so there is nowhere to put them.',
   not_registered: 'Set up Glean first.',
@@ -103,7 +106,7 @@ export function describeLastRun(last: NonNullable<GleanOrganizationImport['last'
 export function describeOutcomes(
   outcomes: NonNullable<GleanOrganizationImport['last']>['outcomes']
 ): string {
-  const of = (...names: Outcome[]) =>
+  const of = (...names: GleanOrganizationOutcome[]) =>
     outcomes.reduce((sum, { outcome, count }) => (names.includes(outcome) ? sum + count : sum), 0)
   const kept = of('edited_in_sim')
   const notAdded = of('name_conflict', 'rejected', 'failed', 'waiting', 'deleted_in_sim', 'gone')
