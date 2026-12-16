@@ -8,8 +8,10 @@ import {
 } from '@/lib/permission-groups/operation-access'
 import type { SelectorKey } from '@/lib/selectors/manifest'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
+import { resolveDropdownFill } from '@/lib/workflows/subblocks/defaults'
 import { getDependsOnFields } from '@/lib/workflows/subblocks/dependencies'
 import { withCanonicalModes } from '@/lib/workflows/subblocks/visibility'
+import { isSubBlockRequired } from '@/lib/workflows/tool-input/param-visibility'
 import { staleSelectionOptions } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/dropdown/stale-selections'
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
 import { getWorkflowSearchLabelHighlight } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
@@ -27,6 +29,7 @@ import { useReactiveConditions } from '@/hooks/use-reactive-conditions'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 import { useSubBlockStore } from '@/stores/workflows/subblock/store'
 import { useWorkflowStore } from '@/stores/workflows/workflow/store'
+import { isNonEmpty } from '@/tools/merge-params'
 
 /** Shared empty list, so a selector-backed field with no static options keeps a stable identity. */
 const EMPTY_OPTIONS: DropdownOption[] = []
@@ -38,6 +41,9 @@ const EMPTY_MULTI_VALUES: string[] = []
 
 /** Selected-value badges shown before folding the rest into a "+N" badge. */
 const MAX_VISIBLE_MULTI_SELECT_BADGES = 2
+
+/** The row an optional field offers for going back to unset. Picking it stores `null`. */
+const NOT_SET_LABEL = 'Not set'
 
 /**
  * Dropdown option type - can be a simple string or an object with label, id, and optional icon.
@@ -64,8 +70,13 @@ interface DropdownProps {
    * be read without a default.
    */
   options?: DropdownOption[] | ((params?: { values: Record<string, unknown> }) => DropdownOption[])
-  /** Default value to select when no value is set */
-  defaultValue?: string
+  /**
+   * The field's config. An empty field is filled with its declared default, `fillWhenShown`, or a
+   * required field's first option (`resolveDropdownFill`); an optional field with none stays unset.
+   */
+  config?: SubBlockConfig
+  /** The values a tool row's field reads; a canvas field reads its block's own values */
+  contextValues?: Record<string, unknown>
   /** Unique identifier for the block */
   blockId: string
   /** Unique identifier for the sub-block */
@@ -105,7 +116,8 @@ interface DropdownProps {
  */
 export const Dropdown = memo(function Dropdown({
   options,
-  defaultValue,
+  config,
+  contextValues,
   blockId,
   subBlockId,
   value: propValue,
@@ -124,7 +136,7 @@ export const Dropdown = memo(function Dropdown({
   const { getDeniedOperations, resolveDefaultOperation, isPermissionLoading } = useOperationAccess()
   const [storeValue, setStoreValue] = useSubBlockValue<string | string[]>(blockId, subBlockId) as [
     string | string[] | null | undefined,
-    (value: string | string[]) => void,
+    (value: string | string[] | null) => void,
   ]
 
   const dependsOnFields = useMemo(() => getDependsOnFields(dependsOn), [dependsOn])
@@ -172,10 +184,14 @@ export const Dropdown = memo(function Dropdown({
   const blockValues = useSubBlockStore((state) =>
     activeWorkflowId ? state.workflowValues[activeWorkflowId]?.[blockId] : undefined
   )
+  const ownValues = useMemo(
+    () => withCanonicalModes(blockValues ?? {}, canonicalModes),
+    [blockValues, canonicalModes]
+  )
   const evaluatedOptions = useMemo(() => {
     if (typeof options !== 'function') return options ?? EMPTY_OPTIONS
-    return options({ values: withCanonicalModes(blockValues ?? {}, canonicalModes) })
-  }, [options, blockValues, canonicalModes])
+    return options({ values: ownValues })
+  }, [options, ownValues])
 
   const reactiveOptions = useMemo(
     () =>
@@ -300,7 +316,7 @@ export const Dropdown = memo(function Dropdown({
     )
   }, [subBlockId, blockConfig, allOptions, getDeniedOperations])
 
-  const comboboxOptions = useMemo((): ComboboxOption[] => {
+  const listedOptions = useMemo((): ComboboxOption[] => {
     const toLabel = (raw: string) => (preserveLabelCase ? raw : raw.toLowerCase())
     return allOptions.map((opt) => {
       if (typeof opt === 'string') {
@@ -325,6 +341,44 @@ export const Dropdown = memo(function Dropdown({
     hiddenCredentialOptions,
   ])
 
+  const hasEmptyOption = listedOptions.some((opt) => opt.value === '')
+
+  /**
+   * What this field holds while nobody has set it. An optional field without a declared default
+   * holds nothing, and offers a "not set" row so someone who picked a value can clear it again.
+   */
+  const { fillValue, offersNotSet } = useMemo(() => {
+    if (multiSelect || subBlockId === OPERATION_SUBBLOCK_ID || !config) {
+      return { fillValue: undefined, offersNotSet: false }
+    }
+    const values = contextValues ?? ownValues
+    const fill = resolveDropdownFill(
+      config,
+      values,
+      listedOptions.find((opt) => !opt.hidden)?.value
+    )
+    const value = typeof fill === 'string' ? fill : undefined
+    return {
+      fillValue: value,
+      offersNotSet:
+        value === undefined && !hasEmptyOption && !isSubBlockRequired(config.required, values),
+    }
+  }, [multiSelect, subBlockId, config, contextValues, ownValues, listedOptions, hasEmptyOption])
+
+  const comboboxOptions = useMemo(
+    () =>
+      offersNotSet
+        ? [
+            {
+              label: preserveLabelCase ? NOT_SET_LABEL : NOT_SET_LABEL.toLowerCase(),
+              value: '',
+            },
+            ...listedOptions,
+          ]
+        : listedOptions,
+    [offersNotSet, listedOptions, preserveLabelCase]
+  )
+
   const optionMap = useMemo(() => {
     return new Map(comboboxOptions.map((opt) => [opt.value, opt.label]))
   }, [comboboxOptions])
@@ -340,23 +394,35 @@ export const Dropdown = memo(function Dropdown({
      * that arrives with the config would never apply.
      */
     if (subBlockId === OPERATION_SUBBLOCK_ID) {
-      const selectableIds = comboboxOptions.filter((opt) => !opt.hidden).map((opt) => opt.value)
-      return resolveDefaultOperation(blockConfig, selectableIds, defaultValue)
+      const selectableIds = listedOptions.filter((opt) => !opt.hidden).map((opt) => opt.value)
+      const declared = typeof config?.value === 'function' ? config.value({}) : undefined
+      return resolveDefaultOperation(
+        blockConfig,
+        selectableIds,
+        typeof declared === 'string' ? declared : undefined
+      )
     }
 
-    if (defaultValue !== undefined) return defaultValue
-
-    return comboboxOptions.find((opt) => !opt.hidden)?.value
-  }, [defaultValue, comboboxOptions, multiSelect, subBlockId, blockConfig, resolveDefaultOperation])
+    return fillValue
+  }, [
+    config,
+    listedOptions,
+    multiSelect,
+    subBlockId,
+    blockConfig,
+    resolveDefaultOperation,
+    fillValue,
+  ])
 
   useEffect(() => {
-    if (multiSelect || defaultOptionValue === undefined) {
+    // A preview's values are a snapshot, not the live block, so it never fills.
+    if (isPreview || multiSelect || defaultOptionValue === undefined) {
       return
     }
-    if (storeValue === null || storeValue === undefined || storeValue === '') {
+    if (!isNonEmpty(storeValue) && storeValue !== defaultOptionValue) {
       setStoreValue(defaultOptionValue)
     }
-  }, [storeValue, defaultOptionValue, setStoreValue, multiSelect])
+  }, [storeValue, defaultOptionValue, setStoreValue, multiSelect, isPreview])
 
   /**
    * Normalizes variable references in JSON strings by wrapping them in quotes
@@ -447,10 +513,10 @@ export const Dropdown = memo(function Dropdown({
   const handleChange = useCallback(
     (selectedValue: string) => {
       if (!isPreview && !disabled) {
-        setStoreValue(selectedValue)
+        setStoreValue(offersNotSet && selectedValue === '' ? null : selectedValue)
       }
     },
-    [isPreview, disabled, setStoreValue]
+    [isPreview, disabled, setStoreValue, offersNotSet]
   )
 
   /**
@@ -537,7 +603,8 @@ export const Dropdown = memo(function Dropdown({
   return (
     <Combobox
       options={comboboxOptions}
-      value={multiSelect ? undefined : (singleValue ?? undefined)}
+      /* An unset field reads as its own empty option ("Any", "No change") where it lists one. */
+      value={multiSelect ? undefined : (singleValue ?? (hasEmptyOption ? '' : undefined))}
       multiSelectValues={multiSelect ? (multiValues ?? undefined) : undefined}
       onChange={handleChange}
       onMultiSelectChange={handleMultiSelectChange}

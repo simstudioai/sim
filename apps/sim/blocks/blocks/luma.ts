@@ -1,6 +1,6 @@
 import { LumaIcon } from '@/components/icons'
 import { AuthMode, type BlockConfig, type BlockMeta, IntegrationType } from '@/blocks/types'
-import { noChangeOptionsUnless, withSavedCredential } from '@/blocks/utils'
+import { defaultFor, noChangeOptionsUnless, withSavedCredential } from '@/blocks/utils'
 
 export const LumaBlock: BlockConfig = {
   type: 'luma',
@@ -270,6 +270,7 @@ Return ONLY the ISO 8601 duration - no explanations, no quotes, no extra text.`,
           { label: 'Private', id: 'private' },
         ]
       ),
+      fillWhenShown: defaultFor(['create_event'], 'public'),
       condition: { field: 'operation', value: ['create_event', 'update_event'] },
     },
 
@@ -369,6 +370,7 @@ Return ONLY the JSON array - no explanations, no markdown formatting, no extra t
         { label: 'Yes', id: 'true' },
         { label: 'No', id: 'false' },
       ],
+      fillWhenShown: 'true',
       condition: { field: 'operation', value: 'update_guest_status' },
       mode: 'advanced',
     },
@@ -393,6 +395,7 @@ Return ONLY the JSON array - no explanations, no markdown formatting, no extra t
         { label: 'No', id: 'false' },
         { label: 'Yes', id: 'true' },
       ],
+      fillWhenShown: 'false',
       condition: { field: 'operation', value: ['update_guest_status', 'cancel_event'] },
       mode: 'advanced',
     },
@@ -415,6 +418,7 @@ Return ONLY the JSON array - no explanations, no markdown formatting, no extra t
         { label: 'Luma', id: 'luma' },
         { label: 'External', id: 'external' },
       ],
+      fillWhenShown: 'luma',
       condition: { field: 'operation', value: 'lookup_event' },
       mode: 'advanced',
     },
@@ -497,6 +501,7 @@ Return ONLY the ISO 8601 timestamp - no explanations, no quotes, no extra text.`
         { label: 'Ascending', id: 'asc' },
         { label: 'Descending', id: 'desc' },
       ],
+      fillWhenShown: 'asc',
       condition: { field: 'operation', value: ['list_events', 'get_guests'] },
       mode: 'advanced',
     },

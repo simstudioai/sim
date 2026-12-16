@@ -352,6 +352,7 @@ Do not include any explanations, markdown formatting, or other text outside the 
         { label: 'Last Month', id: 'last_month' },
         { label: 'Last Year', id: 'last_year' },
       ],
+      fillWhenShown: 'last_24_hours',
       mode: 'advanced',
       condition: { field: 'operation', value: 'search' },
     },

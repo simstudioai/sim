@@ -24,6 +24,7 @@ import {
   isToolInputField,
   partitionToolEntries,
 } from '@/lib/workflows/editing/gates'
+import { resolveDeclaredDefault } from '@/lib/workflows/subblocks/defaults'
 import { buildDefaultCanonicalModes } from '@/lib/workflows/subblocks/visibility'
 import { applyAgentToolUsageControlModes } from '@/lib/workflows/tool-input/usage-control'
 import { hasTriggerCapability } from '@/lib/workflows/triggers/utils'
@@ -113,42 +114,30 @@ export function applyBlockRetry(
  * would have generated one. The thunk sees the values the caller did write, so
  * a default that depends on a sibling field resolves against the real block.
  *
- * Hidden and read-only sub-blocks are left alone: a hidden thunk is computed
- * by the serializer at run time from the block's other fields, and a read-only
+ * The rest of the shared rule (`resolveDeclaredDefault`) applies too: a
+ * dropdown's or switch's `defaultValue` is seeded, and an optional field with
+ * no declared default stays unset. A hidden thunk is left to the serializer,
+ * which computes it at run time from the block's other fields, and a read-only
  * field is display-only. A viewer-scoped default (`valueScope: 'viewer'`) is the
- * editor's alone: the server's environment is nobody's. Hidden `defaultValue`s
- * keep their compatibility seeding. A seeded value the caller's permission group denies is withheld
- * silently, as the editor withholds it — it is a default nobody asked for, not
- * a refused operation, so it records no skip.
+ * editor's alone: the server's environment is nobody's. A seeded value the
+ * caller's permission group denies is withheld silently, as the editor withholds
+ * it — it is a default nobody asked for, not a refused operation, so it records
+ * no skip.
  */
 function resolveSeededSubBlockValue(
   subBlock: SubBlockConfig,
   writtenValues: Record<string, unknown>,
   isSeededValueAllowed: SeedValueGate
 ): unknown {
-  if (
-    typeof subBlock.value === 'function' &&
-    !subBlock.hidden &&
-    !subBlock.readOnly &&
-    subBlock.valueScope !== 'viewer'
-  ) {
-    try {
-      const seeded: unknown = subBlock.value(writtenValues)
-      if (
-        seeded !== undefined &&
-        seeded !== null &&
-        (typeof seeded !== 'string' || isSeededValueAllowed(subBlock.id, seeded))
-      ) {
-        return seeded
-      }
-    } catch {
-      /* An unresolvable thunk seeds nothing, same as the editor. */
-    }
-  }
-  if (subBlock.hidden && subBlock.defaultValue !== undefined) {
-    return structuredClone(subBlock.defaultValue)
-  }
-  return null
+  if (subBlock.readOnly && !subBlock.hidden) return null
+  const thunkRuns = !subBlock.hidden && subBlock.valueScope !== 'viewer'
+  const seeded = resolveDeclaredDefault(
+    thunkRuns ? subBlock : { ...subBlock, value: undefined },
+    writtenValues
+  )
+  if (seeded === undefined) return null
+  if (typeof seeded === 'string' && !isSeededValueAllowed(subBlock.id, seeded)) return null
+  return seeded
 }
 
 /**

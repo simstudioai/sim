@@ -586,6 +586,7 @@ export const BitbucketBlock: BlockConfig = {
         { label: 'Declined', id: 'DECLINED' },
         { label: 'Superseded', id: 'SUPERSEDED' },
       ],
+      fillWhenShown: 'OPEN',
     },
     {
       id: 'prId',
@@ -669,6 +670,7 @@ export const BitbucketBlock: BlockConfig = {
         { label: 'No', id: 'false' },
         { label: 'Yes', id: 'true' },
       ],
+      fillWhenShown: 'false',
     },
     {
       id: 'mergeStrategy',
@@ -684,6 +686,7 @@ export const BitbucketBlock: BlockConfig = {
         { label: 'Rebase and Fast Forward', id: 'rebase_fast_forward' },
         { label: 'Rebase and Merge', id: 'rebase_merge' },
       ],
+      fillWhenShown: 'merge_commit',
     },
     {
       id: 'message',

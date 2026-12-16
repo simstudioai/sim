@@ -69,6 +69,7 @@ export const ExtendBlock: BlockConfig = {
         { id: 'markdown', label: 'Markdown' },
         { id: 'spatial', label: 'Spatial' },
       ],
+      fillWhenShown: 'markdown',
     },
     {
       id: 'chunking',
@@ -79,6 +80,7 @@ export const ExtendBlock: BlockConfig = {
         { id: 'document', label: 'Document' },
         { id: 'section', label: 'Section' },
       ],
+      fillWhenShown: 'page',
     },
     {
       id: 'engine',
@@ -89,6 +91,7 @@ export const ExtendBlock: BlockConfig = {
         { id: 'parse_performance', label: 'Performance' },
         { id: 'parse_light', label: 'Light' },
       ],
+      fillWhenShown: 'parse_performance',
     },
     {
       id: 'apiKey',

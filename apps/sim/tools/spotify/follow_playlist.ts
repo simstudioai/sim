@@ -50,7 +50,7 @@ export const spotifyFollowPlaylistTool: ToolConfig<
       'Content-Type': 'application/json',
     }),
     body: (params) => ({
-      public: params.public ?? true,
+      public: typeof params.public === 'boolean' ? params.public : true,
     }),
   },
 

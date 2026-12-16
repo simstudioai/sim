@@ -363,6 +363,7 @@ export const FileBlock: BlockConfig = {
         { id: 'url', label: 'File URL' },
         { id: 'upload', label: 'Uploaded Files' },
       ],
+      fillWhenShown: 'url',
     },
     {
       id: 'filePath',

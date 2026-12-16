@@ -40,6 +40,23 @@ Templates for each subBlock type and the full syntax of `condition`, `dependsOn`
   value: () => 'create',  // Default value function
 }
 
+// Optional fields start unset: a dropdown's first option is never a default, and a switch
+// stays off-and-unset until toggled, so an update leaves the provider's value alone. Declare a
+// default with `value`; when create and update share the field, scope it so the update stays
+// unset, and reset it on an operation change. `check:update-defaults` lists update defaults.
+{
+  id: 'visibility',
+  title: 'Visibility',
+  type: 'dropdown',
+  options: [
+    { label: 'Public', id: 'public' },
+    { label: 'Private', id: 'private' },
+  ],
+  value: defaultFor(['create'], 'public'), // from '@/blocks/utils'
+  dependsOn: ['operation'],
+  condition: { field: 'operation', value: ['create', 'update'] },
+}
+
 // Combobox (searchable dropdown)
 {
   id: 'field',

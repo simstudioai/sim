@@ -201,6 +201,7 @@ export const FathomBlock: BlockConfig = {
         { label: 'Only Internal', id: 'only_internal' },
         { label: 'One or More External', id: 'one_or_more_external' },
       ],
+      fillWhenShown: 'all',
       condition: { field: 'operation', value: 'fathom_list_meetings' },
       mode: 'advanced',
     },

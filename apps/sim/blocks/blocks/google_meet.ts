@@ -91,6 +91,7 @@ export const GoogleMeetBlock: BlockConfig = {
         { label: 'Trusted (organization members)', id: 'TRUSTED' },
         { label: 'Restricted (invited only)', id: 'RESTRICTED' },
       ],
+      fillWhenShown: 'OPEN',
     },
     {
       id: 'entryPointAccess',
@@ -102,6 +103,7 @@ export const GoogleMeetBlock: BlockConfig = {
         { label: 'All entry points', id: 'ALL' },
         { label: 'Creator app only', id: 'CREATOR_APP_ONLY' },
       ],
+      fillWhenShown: 'ALL',
     },
 
     // Get Space / End Conference Fields

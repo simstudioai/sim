@@ -1,8 +1,8 @@
 import { generateId } from '@sim/utils/id'
 import { getEffectiveBlockOutputs } from '@/lib/workflows/blocks/outputs'
-import { createDefaultInputFormatField } from '@/lib/workflows/input-format'
+import { resolveNewBlockValue } from '@/lib/workflows/subblocks/defaults'
 import { getBlock } from '@/blocks'
-import type { BlockConfig, SubBlockConfig } from '@/blocks/types'
+import type { BlockConfig } from '@/blocks/types'
 import type { BlockState, SubBlockState, WorkflowState } from '@/stores/workflows/workflow/types'
 
 export interface DefaultWorkflowArtifacts {
@@ -13,42 +13,6 @@ export interface DefaultWorkflowArtifacts {
 
 const START_BLOCK_TYPE = 'start_trigger'
 const DEFAULT_START_POSITION = { x: 0, y: 0 }
-
-function cloneDefaultValue(value: unknown): unknown {
-  if (Array.isArray(value)) {
-    return value.map((item) => cloneDefaultValue(item))
-  }
-
-  if (value && typeof value === 'object') {
-    return { ...(value as Record<string, unknown>) }
-  }
-
-  return value ?? null
-}
-
-function resolveInitialValue(subBlock: SubBlockConfig): unknown {
-  if (typeof subBlock.value === 'function') {
-    try {
-      return cloneDefaultValue(subBlock.value({}))
-    } catch {
-      /* Ignore resolution errors and fall back to default/null values. */
-    }
-  }
-
-  if (subBlock.defaultValue !== undefined) {
-    return cloneDefaultValue(subBlock.defaultValue)
-  }
-
-  if (subBlock.type === 'input-format') {
-    return [createDefaultInputFormatField()]
-  }
-
-  if (subBlock.type === 'table') {
-    return []
-  }
-
-  return null
-}
 
 function buildStartBlockConfig(): BlockConfig {
   const blockConfig = getBlock(START_BLOCK_TYPE)
@@ -68,7 +32,7 @@ function buildStartBlockState(
   const subBlockValues: Record<string, unknown> = {}
 
   blockConfig.subBlocks.forEach((config) => {
-    const initialValue = resolveInitialValue(config)
+    const initialValue = resolveNewBlockValue(config)
 
     subBlocks[config.id] = {
       id: config.id,

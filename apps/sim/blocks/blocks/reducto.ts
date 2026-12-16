@@ -99,6 +99,7 @@ export const ReductoBlock: BlockConfig = {
         { id: 'md', label: 'Markdown' },
         { id: 'html', label: 'HTML' },
       ],
+      fillWhenShown: 'md',
     },
     {
       id: 'apiKey',

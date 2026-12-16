@@ -632,6 +632,8 @@ function SubBlockComponent({
         ? buildSubBlockValues(subBlockValues)
         : undefined
   const contextValues = dependencyContext ?? (isPreview ? subBlockValues : undefined)
+  /** The values a field's defaults read: a tool row's, or a preview's snapshot; else the store's. */
+  const fieldValues = isPreview ? requiredValues : dependencyContext
 
   const { finalDisabled: gatedDisabled } = useDependsOnGate(blockId, config, {
     disabled,
@@ -694,7 +696,8 @@ function SubBlockComponent({
               blockId={blockId}
               subBlockId={config.id}
               options={config.options as { label: string; id: string }[]}
-              defaultValue={textDefault(config)}
+              config={config}
+              contextValues={fieldValues}
               placeholder={config.placeholder}
               isPreview={isPreview}
               previewValue={previewValue}
@@ -808,7 +811,8 @@ function SubBlockComponent({
             blockId={blockId}
             subBlockId={config.id}
             title={config.title ?? ''}
-            value={typeof config.defaultValue === 'boolean' ? config.defaultValue : undefined}
+            config={config}
+            contextValues={fieldValues}
             isPreview={isPreview}
             previewValue={previewValue as any}
             disabled={isDisabled}

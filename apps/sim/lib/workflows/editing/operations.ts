@@ -6,9 +6,14 @@ import { isEqual } from 'es-toolkit'
 import { checkBlockPlacement } from '@/lib/workflows/editing/gates'
 import { rewriteBlockNameReferences } from '@/lib/workflows/references/block-rename'
 import { isValidKey } from '@/lib/workflows/sanitization/key-validation'
-import { getTransitiveSubBlockDependents } from '@/lib/workflows/subblocks/dependencies'
+import {
+  getDependentResets,
+  getSubBlocksDependingOnChange,
+  getTransitiveSubBlockDependents,
+} from '@/lib/workflows/subblocks/dependencies'
 import { buildSubBlockValues } from '@/lib/workflows/subblocks/visibility'
 import { getBlock } from '@/blocks/registry'
+import type { SubBlockConfig } from '@/blocks/types'
 import { normalizeName, RESERVED_BLOCK_NAMES } from '@/executor/constants'
 import { TRIGGER_RUNTIME_SUBBLOCK_IDS } from '@/triggers/constants'
 import {
@@ -28,6 +33,27 @@ import { logSkippedItem } from './types'
 import { findBlockWithDuplicateNormalizedName, validateInputsForBlock } from './validation'
 
 const logger = createLogger('EditWorkflowServerTool')
+
+/**
+ * What an operation change writes into each field that depends on the operation, keyed by id:
+ * the new operation's declared default or `null` (`getDependentResets`), or `undefined` where the
+ * field already holds what it should and keeps it.
+ */
+function getOperationResets(
+  subBlocks: SubBlockConfig[],
+  stored: BlockState['subBlocks']
+): Map<string, unknown> {
+  const resets = new Map<string, unknown>(
+    getSubBlocksDependingOnChange(subBlocks, 'operation').map((subBlock) => [
+      subBlock.id,
+      undefined,
+    ])
+  )
+  for (const reset of getDependentResets(subBlocks, 'operation', buildSubBlockValues(stored))) {
+    resets.set(reset.subBlockId, reset.value)
+  }
+  return resets
+}
 
 /** The graph's blocks other than `blockId`, for judging that block's own type change. */
 function otherBlocks(
@@ -736,13 +762,24 @@ export function handleEditOperation(op: EditWorkflowOperation, ctx: OperationCon
         })
         .map((subBlock) => subBlock.id)
 
+      // A new operation resets its own dependents as the editor does: to their declared default
+      // for that operation, or unset. Anything else that changed clears its dependents.
+      const operationResets = changedInputKeys.includes('operation')
+        ? getOperationResets(editBlockConfig.subBlocks, block.subBlocks)
+        : null
       for (const { subBlockId } of getTransitiveSubBlockDependents(
         editBlockConfig.subBlocks,
         changedInputKeys
       )) {
         if (explicitInputKeys.has(subBlockId)) continue
         const dependent = block.subBlocks[subBlockId]
-        if (!dependent || !isNonEmptyValue(dependent.value)) continue
+        if (!dependent) continue
+        if (operationResets?.has(subBlockId)) {
+          const reset = operationResets.get(subBlockId)
+          if (reset !== undefined) dependent.value = reset
+          continue
+        }
+        if (!isNonEmptyValue(dependent.value)) continue
         dependent.value = ''
       }
     }

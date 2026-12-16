@@ -2,7 +2,7 @@ import { Mail } from '@sim/emcn/icons'
 import { MailchimpIcon } from '@/components/icons'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
-import { noChangeOptionsUnless, withSavedCredential } from '@/blocks/utils'
+import { defaultFor, noChangeOptionsUnless, withSavedCredential } from '@/blocks/utils'
 
 /** Upsert and unarchive identify the member by either address field; first filled wins. */
 const MEMBER_EMAIL_FIELD = ['subscriberEmail', 'emailAddress'] as const
@@ -743,6 +743,7 @@ Return ONLY the JSON object - no explanations or markdown.`,
           { label: 'Transactional', id: 'transactional' },
         ]
       ),
+      fillWhenShown: defaultFor(['get_members', 'add_member', 'unarchive_member'], 'subscribed'),
       required: {
         field: 'operation',
         value: ['add_member', 'unarchive_member'],
@@ -763,6 +764,7 @@ Return ONLY the JSON object - no explanations or markdown.`,
         { label: 'Pending', id: 'pending' },
         { label: 'Transactional', id: 'transactional' },
       ],
+      fillWhenShown: 'subscribed',
       required: {
         field: 'operation',
         value: ['add_or_update_member'],
@@ -902,6 +904,7 @@ Return ONLY the JSON array - no explanations or markdown.`,
         { label: 'RSS', id: 'rss' },
         { label: 'Variate', id: 'variate' },
       ],
+      fillWhenShown: 'regular',
       required: {
         field: 'operation',
         value: ['create_campaign'],
@@ -1358,6 +1361,7 @@ Return ONLY the merge field name - no explanations.`,
         { label: 'Birthday', id: 'birthday' },
         { label: 'Zip', id: 'zip' },
       ],
+      fillWhenShown: 'text',
       required: {
         field: 'operation',
         value: ['create_merge_field'],
@@ -1443,6 +1447,7 @@ Return ONLY the category title - no explanations.`,
         { label: 'Radio', id: 'radio' },
         { label: 'Hidden', id: 'hidden' },
       ],
+      fillWhenShown: 'checkboxes',
       required: {
         field: 'operation',
         value: ['create_interest_category'],
@@ -1563,6 +1568,7 @@ Return ONLY the landing page title - no explanations.`,
         { label: 'Product', id: 'product' },
         { label: 'Click Through (legacy)', id: 'click-through' },
       ],
+      fillWhenShown: 'signup',
       required: {
         field: 'operation',
         value: ['create_landing_page'],

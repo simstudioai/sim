@@ -382,6 +382,7 @@ export const NotionBlock: BlockConfig = {
         { label: 'Pages Only', id: 'page' },
         { label: 'Databases Only', id: 'database' },
       ],
+      fillWhenShown: 'all',
       condition: { field: 'operation', value: 'notion_search' },
     },
     // Create Database Fields

@@ -779,6 +779,7 @@ Return ONLY the search query - no explanations.`,
         { label: 'Status (Asc)', id: 'status' },
         { label: 'Status (Desc)', id: '-status' },
       ],
+      fillWhenShown: 'updated_at',
       condition: {
         field: 'operation',
         value: ['get_tickets'],

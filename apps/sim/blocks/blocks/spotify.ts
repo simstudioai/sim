@@ -1,7 +1,7 @@
 import { SpotifyIcon } from '@/components/icons'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
-import { normalizeFileInput } from '@/blocks/utils'
+import { defaultFor, normalizeFileInput } from '@/blocks/utils'
 
 /**
  * Canonical basic/advanced pair for the playlist cover art, shared by the card
@@ -691,7 +691,8 @@ export const SpotifyBlock: BlockConfig = {
       id: 'public',
       title: 'Public',
       type: 'switch',
-      defaultValue: true,
+      value: defaultFor(['spotify_create_playlist', 'spotify_follow_playlist'], true),
+      dependsOn: ['operation'],
       condition: {
         field: 'operation',
         value: ['spotify_create_playlist', 'spotify_update_playlist', 'spotify_follow_playlist'],
