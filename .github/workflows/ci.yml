@@ -74,7 +74,7 @@ jobs:
         with:
           sparse-checkout: .github/scripts
           persist-credentials: false
-      - name: Require this commit's passed merge-queue run (staging) or push validation
+      - name: Require this commit's passed merge-queue run or push validation
         env:
           GH_TOKEN: ${{ github.token }}
           PUSH_BEFORE: ${{ github.event.before }}
