@@ -122,20 +122,6 @@ export async function convertWebhookFingerprints({
         result.unmatched += 1
         continue
       }
-      const [twin] = await db
-        .select({ id: workflowExecutionSnapshots.id })
-        .from(workflowExecutionSnapshots)
-        .where(
-          and(
-            eq(workflowExecutionSnapshots.workflowId, row.workflowId),
-            eq(workflowExecutionSnapshots.stateHash, digest.value)
-          )
-        )
-        .limit(1)
-      if (twin) {
-        result.duplicate += 1
-        continue
-      }
       result.pending += 1
       if (dryRun) continue
       const alternate = digest.alternate

@@ -54,13 +54,14 @@ if (
   )
 }
 /**
- * The pass reads and writes unqualified tables. `options` is dropped so `-c search_path=...` cannot
- * redirect them, and no `search_path` startup parameter is sent, which PgBouncer rejects; the
- * `current_schema()` check below refuses any other path.
+ * The pass reads and writes unqualified tables, so the path is pinned with `pg_temp` last (a
+ * session's temporary tables are otherwise searched first), and `options` is dropped because
+ * `-c search_path=...` in it would override the pin. The pin is a startup parameter, which
+ * PgBouncer rejects, so this needs a direct connection: `MIGRATION_DATABASE_URL`.
  */
 const databaseUrl = new URL(url)
 databaseUrl.searchParams.delete('options')
-databaseUrl.searchParams.delete('search_path')
+databaseUrl.searchParams.set('search_path', 'public, pg_temp')
 
 const sql = postgres(databaseUrl.toString(), {
   max: 1,
