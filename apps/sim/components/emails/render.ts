@@ -36,6 +36,7 @@ import {
   DeprecatedModelEmail,
   MeetingSharedEmail,
   PermissionAccessRequestEmail,
+  type PermissionAccessRequestEmailKind,
   ScheduleDisabledEmail,
   type SubprocessorChange,
   SubprocessorChangeEmail,
@@ -175,7 +176,7 @@ export async function renderUsageLimitReachedEmail(params: {
 }
 
 export async function renderPermissionAccessRequestEmail(params: {
-  kind: 'created' | 'decided' | 'filed-decided'
+  kind: PermissionAccessRequestEmailKind
   requestLink: string
 }): Promise<string> {
   return await render(PermissionAccessRequestEmail(params))

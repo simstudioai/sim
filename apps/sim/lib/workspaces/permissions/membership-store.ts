@@ -21,6 +21,7 @@ import {
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import { OrganizationAdminRequiredError } from '@/lib/core/application/organization-role'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { TransactionRetryRequestedError } from '@/lib/db/transaction'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { revokeInvitationWorkspaceGrantTx } from '@/lib/invitations/core'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
@@ -28,7 +29,6 @@ import {
   assertAnotherExplicitWorkspaceAdmin,
   findInheritedRoleViolation,
   reconcileWorkspacePermissionCredentials,
-  WorkspaceBusyError,
   withWorkspacePermissionTransaction,
 } from '@/lib/workspaces/permissions/management-store'
 import type { WorkspaceMemberRow } from '@/lib/workspaces/public-queries'
@@ -80,7 +80,7 @@ export interface SetWorkspaceMembershipResult {
  * A pending invitation granting this workspace to the target appeared after the
  * invitation locks were chosen. Nothing was written; retry the transaction.
  */
-export class WorkspaceMembershipInvitationsChangedError extends Error {
+export class WorkspaceMembershipInvitationsChangedError extends TransactionRetryRequestedError {
   constructor() {
     super('Pending invitations changed while workspace access was being set')
     this.name = 'WorkspaceMembershipInvitationsChangedError'
@@ -344,38 +344,30 @@ export async function setWorkspaceMembershipTx(
   }
 }
 
-const INVITATION_FENCE_ATTEMPTS = 5
-
 /**
  * {@link setWorkspaceMembershipTx} in a transaction of its own, for a caller with
- * nothing else to commit alongside it.
+ * nothing else to commit alongside it. A changed invitation set retries like any
+ * contention, and contention outlasting every attempt is a {@link WorkspaceBusyError}.
  */
 export async function setWorkspaceMembership(
   input: SetWorkspaceMembershipInput
 ): Promise<SetWorkspaceMembershipResult> {
-  for (let attempt = 1; ; attempt += 1) {
-    try {
-      const result = await withWorkspacePermissionTransaction(input.workspaceId, async (tx) =>
-        setWorkspaceMembershipTx(
-          tx,
-          await acquireWorkspaceMembershipLocks(tx, {
-            workspaceId: input.workspaceId,
-            organizationId: input.organizationId,
-            userId: input.userId,
-          }),
-          input
-        )
-      )
-      if (result.outcome !== 'unchanged') {
-        await reconcileWorkspacePermissionCredentials(
-          input.workspaceId,
-          input.actor.kind === 'user' ? input.actor.userId : null
-        )
-      }
-      return result
-    } catch (error) {
-      if (!(error instanceof WorkspaceMembershipInvitationsChangedError)) throw error
-      if (attempt >= INVITATION_FENCE_ATTEMPTS) throw new WorkspaceBusyError()
-    }
+  const result = await withWorkspacePermissionTransaction(input.workspaceId, async (tx) =>
+    setWorkspaceMembershipTx(
+      tx,
+      await acquireWorkspaceMembershipLocks(tx, {
+        workspaceId: input.workspaceId,
+        organizationId: input.organizationId,
+        userId: input.userId,
+      }),
+      input
+    )
+  )
+  if (result.outcome !== 'unchanged') {
+    await reconcileWorkspacePermissionCredentials(
+      input.workspaceId,
+      input.actor.kind === 'user' ? input.actor.userId : null
+    )
   }
+  return result
 }

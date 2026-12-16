@@ -63,6 +63,7 @@ export const CAPABILITY_IDS = [
   'computer_use.use',
   'oauth_apps.client',
   'meetings.record',
+  'invitations.workspace',
 ] as const
 
 export type PermissionGroupCapability = (typeof CAPABILITY_IDS)[number]
@@ -254,6 +255,18 @@ export const CAPABILITY_RULES = {
     detailCode: 'PERMISSION_GROUP_CAPABILITY_BLOCKED',
     describe: 'Sending invitations',
     deniedBy: (config) => config.disableInvitations,
+  },
+  /**
+   * Inviting people to a workspace, which a group requiring invitation approval still allows
+   * while withholding invitations: each invitation then becomes a request an organization admin
+   * approves. Organization-level invitations stay on `invitations.send`.
+   */
+  'invitations.workspace': {
+    kind: 'static',
+    configKeys: ['disableInvitations', 'invitationApproval'],
+    detailCode: 'PERMISSION_GROUP_CAPABILITY_BLOCKED',
+    describe: 'Sending workspace invitations',
+    deniedBy: (config) => config.invitationApproval !== 'required' && config.disableInvitations,
   },
   'mcp_tools.use': {
     kind: 'static',

@@ -3554,8 +3554,15 @@
     {
       "idx": 508,
       "version": "7",
-      "when": 1797374157195,
-      "tag": "0508_glean_import",
+      "when": 1797370777553,
+      "tag": "0508_access_request_expiry",
+      "breakpoints": true
+    },
+    {
+      "idx": 509,
+      "version": "7",
+      "when": 1797379929914,
+      "tag": "0509_glean_import",
       "breakpoints": true
     }
   ]
