@@ -30,10 +30,7 @@
       "types": "./src/components/code/syntax-theme.ts",
       "default": "./src/components/code/syntax-theme.ts"
     },
-    "./*": {
-      "types": "./src/*",
-      "default": "./src/*"
-    }
+    "./components/code/code.css": "./src/components/code/code.css"
   },
   "scripts": {
     "type-check": "tsc --noEmit",

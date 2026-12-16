@@ -1,4 +1,6 @@
-import { queueTableRows, resetDbChainMock, schemaMock } from '@sim/testing'
+import { dbChainMockFns, queueTableRows, resetDbChainMock, schemaMock } from '@sim/testing'
+import { flushMacrotask } from '@sim/testing/helpers/async'
+import { createDeferred } from '@sim/testing/helpers/deferred'
 import { authOAuthUtilsMock, authOAuthUtilsMockFns } from '@sim/testing/mocks/auth-oauth-utils.mock'
 import { credentialsManagedOauthMock } from '@sim/testing/mocks/credentials-managed-oauth.mock'
 import {
@@ -19,6 +21,12 @@ const hoisted = vi.hoisted(() => ({
   mcp: vi.fn(),
   admin: vi.fn(),
   resolveAdmin: vi.fn(),
+  nativeClient: vi.fn(),
+  identity: vi.fn(),
+}))
+vi.mock('@/lib/sim-search/live/http', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/sim-search/live/http')>()),
+  createNativeClient: hoisted.nativeClient,
 }))
 vi.mock('@/lib/knowledge/search/integration-policy', () => knowledgeSearchIntegrationPolicyMock)
 vi.mock('@/lib/sim-search/live/gitlab-admin', () => ({
@@ -42,7 +50,13 @@ vi.mock('@/lib/knowledge/application/contexts', () => knowledgeContextsMock)
 vi.mock('@/lib/oauth/credential-service', () => authOAuthUtilsMock)
 vi.mock('@/lib/credentials/managed-oauth', () => credentialsManagedOauthMock)
 
-import { listLiveAccounts, resolveLiveAccount } from '@/lib/sim-search/live/accounts'
+import {
+  listLiveAccounts,
+  resolveListedLiveAccount,
+  resolveLiveAccount,
+} from '@/lib/sim-search/live/accounts'
+import { NativeSearchError } from '@/lib/sim-search/live/http'
+import type { LiveAccount } from '@/lib/sim-search/live/types'
 
 const mocks = {
   ...hoisted,
@@ -104,17 +118,6 @@ describe('live account discovery boundaries', () => {
     expect(mocks.admin).not.toHaveBeenCalled()
     expect(mocks.resolveAdmin).not.toHaveBeenCalled()
   })
-  it('discovers the current person and applies the workspace credential policy', async () => {
-    metadata()
-    expect(await listLiveAccounts(owner, 'reader')).toMatchObject([
-      { id: 'mine', provider: 'google_drive', scopes: ['drive.readonly'] },
-    ])
-    expect(mocks.personal).toHaveBeenCalledWith('workspace', 'reader')
-    expect(mocks.visibility).toHaveBeenCalledWith(
-      expect.objectContaining({ workspaceOrganizationId: 'org' }),
-      expect.any(Array)
-    )
-  })
   it('honors an organization provider denial even in workspace search', async () => {
     mockListOrganizationSearchApprovals.mockResolvedValue(new Map([['google_drive', false]]))
     expect(await listLiveAccounts(owner, 'reader')).toEqual([])
@@ -151,11 +154,71 @@ describe('live account discovery boundaries', () => {
     ).toEqual(['enrolled'])
     expect(mocks.personal).not.toHaveBeenCalled()
   })
+  it('loads credential metadata while the sharing policy is still deciding visibility', async () => {
+    metadata()
+    const visible = createDeferred<unknown[]>()
+    mocks.visibility.mockReturnValue(visible.promise)
+    const listing = listLiveAccounts(owner, 'reader')
+    await flushMacrotask()
+    expect(dbChainMockFns.leftJoin).toHaveBeenCalled()
+    visible.resolve([{ ...account, provider: 'google_drive', scopes: [] }])
+    expect(await listing).toMatchObject([{ id: 'mine', scopes: ['drive.readonly'] }])
+  })
+  it('reports the sharing policy failure even when the metadata read also fails', async () => {
+    metadata()
+    dbChainMockFns.leftJoin.mockReturnValueOnce({
+      where: () => Promise.reject(new Error('metadata failed')),
+    })
+    mocks.visibility.mockImplementation(async () => {
+      await flushMacrotask()
+      throw new Error('visibility failed')
+    })
+    await expect(listLiveAccounts(owner, 'reader')).rejects.toThrow('visibility failed')
+  })
   it('does not resolve another account even when the caller knows its ID', async () => {
     metadata()
     await expect(resolveLiveAccount(owner, 'reader', 'someone-else')).rejects.toMatchObject({
       status: 'reconnect',
     })
     expect(mocks.resolve).not.toHaveBeenCalled()
+  })
+})
+
+describe('a saved provider credential', () => {
+  const saved: LiveAccount = {
+    id: 'coda-saved',
+    provider: 'coda',
+    providerId: 'coda-service-account',
+    displayName: 'My Coda',
+    type: 'service_account',
+    scopes: [],
+  }
+  beforeEach(() => {
+    resetDbChainMock()
+    mocks.resolve.mockResolvedValue({ accessToken: 'coda-token' })
+    mocks.nativeClient.mockReturnValue({ json: mocks.identity })
+  })
+
+  it('checks the provider identity while the member lookup is still running', async () => {
+    const member = createDeferred<unknown[]>()
+    dbChainMockFns.limit.mockReturnValueOnce(member.promise)
+    mocks.identity.mockResolvedValue({ loginId: 'Reader@Example.com' })
+    const pool = { agent: vi.fn(), destroy: vi.fn() }
+    const resolving = resolveListedLiveAccount(owner, 'reader', saved, undefined, pool)
+    await flushMacrotask()
+    expect(mocks.identity).toHaveBeenCalledWith('/apis/v1/whoami')
+    expect(mocks.nativeClient).toHaveBeenCalledWith(expect.objectContaining({ pool }))
+    member.resolve([{ email: 'reader@example.com', verified: true }])
+    await expect(resolving).resolves.toMatchObject({ account: saved, accessToken: 'coda-token' })
+  })
+
+  it('reports the member lookup failure even when the identity check also fails', async () => {
+    dbChainMockFns.limit.mockReturnValueOnce(
+      flushMacrotask().then(() => Promise.reject(new Error('member lookup failed')))
+    )
+    mocks.identity.mockRejectedValue(new NativeSearchError('reconnect', 'Coda denied access.'))
+    await expect(resolveListedLiveAccount(owner, 'reader', saved)).rejects.toThrow(
+      'member lookup failed'
+    )
   })
 })

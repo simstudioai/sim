@@ -15,8 +15,9 @@
  *
  * Content is rewritten between the `workflow-code-docs:<region>` markers of the pages under
  * `apps/docs/content/docs/workflows/code/`. The check also fails on a diagnostic code a page
- * names that no engine emits, and on a `typescript@x.y.z` pin in the docs other than the release
- * the CLI type-checks a directory with.
+ * names that no engine emits, on a `typescript@x.y.z` pin in the docs other than the release
+ * the CLI type-checks a directory with, and on a `troubleshooting.mdx` without exactly one
+ * `[#exit-<code>]` section per non-zero code `sourceExitCodeRows` lists.
  *
  * Usage:
  *   bun run scripts/sync-workflow-code-docs.ts           # write
@@ -33,7 +34,7 @@ import {
 } from '../packages/sim-cli/src/commands/protocol/source-exit-codes'
 import { DIAGNOSTIC_CODES } from '../packages/workflow-code/src/diagnostics/codes'
 import { SOURCE_LIMITS } from '../packages/workflow-code/src/limits'
-import { typecheckCommand } from '../packages/workflow-sdk/src/codegen/tsconfig'
+import { SOURCE_TYPESCRIPT_VERSION } from '../packages/workflow-sdk/src/codegen/tsconfig'
 import { WORKSPACE_DIAGNOSTIC_CODES } from '../packages/workspace-code/src/diagnostics/codes'
 import { APPLY_ORDER } from '../packages/workspace-code/src/kind'
 import { WORKSPACE_SOURCE_LIMITS } from '../packages/workspace-code/src/limits'
@@ -83,6 +84,11 @@ function cell(text: string): string {
   return mdx(text.replaceAll('\n', ' ')).replaceAll('|', '\\|')
 }
 
+const SOURCE_GROUPS: readonly SourceCommandGroup[] = [
+  'sim workflows source',
+  'sim workspaces source',
+]
+
 const indent = (block: string, spaces: number) =>
   block
     .split('\n')
@@ -105,12 +111,12 @@ function buildExitCodes(): string {
     "<Tabs items={['Workflow directory', 'Workspace directory']}>",
     '  <Tab>',
     '',
-    indent(exitCodeTable('sim workflows source'), 4),
+    indent(exitCodeTable(SOURCE_GROUPS[0]), 4),
     '',
     '  </Tab>',
     '  <Tab>',
     '',
-    indent(exitCodeTable('sim workspaces source'), 4),
+    indent(exitCodeTable(SOURCE_GROUPS[1]), 4),
     '',
     '  </Tab>',
     '</Tabs>',
@@ -248,6 +254,8 @@ const WORKFLOW_GROUP_LEAD: Record<string, string> = {
   Canonicalize: 'Reading the stored workflow in a get.',
   Materialize: 'Matching the compiled file to the stored blocks.',
   Apply: 'Saving the workflow draft.',
+  'Type check':
+    '`sim workflows source check` and `sim workspaces source check` type-checking the directory with TypeScript after the compile. The server never reports these.',
 }
 
 /** One error per code `documented` names that `exported` does not hold, and per code it lacks. */
@@ -272,11 +280,7 @@ function buildDiagnostics(errors: string[]): string {
   const workflowMeaning = new Map(
     workflowRows.flatMap((row) => row.codes.map((code) => [code, row.meaning]))
   )
-  for (const [what, documented, exported] of [
-    ['SYNTAX.md Diagnostics', [...workflowMeaning.keys()], DIAGNOSTIC_CODES],
-  ] as const) {
-    errors.push(...codeDiff(what, documented, exported))
-  }
+  errors.push(...codeDiff('SYNTAX.md Diagnostics', [...workflowMeaning.keys()], DIAGNOSTIC_CODES))
 
   const { groups: workspace, undocumented } = parseWorkspaceDiagnostics()
   if (undocumented.length)
@@ -471,11 +475,7 @@ function checkProse(errors: string[]): void {
       if (!known.has(match[1])) errors.push(`${rel} names ${match[1]}, which no engine emits`)
     }
   }
-  const pinned = /typescript@(\d+\.\d+\.\d+)/.exec(typecheckCommand())?.[1]
-  if (!pinned) {
-    errors.push('typecheckCommand() no longer names a typescript@x.y.z release')
-    return
-  }
+  const pinned = SOURCE_TYPESCRIPT_VERSION
   for (const file of walkMdx(DOCS_DIR)) {
     for (const match of fs.readFileSync(file, 'utf8').matchAll(/typescript@(\d+\.\d+\.\d+)/g)) {
       if (match[1] !== pinned) {
@@ -484,6 +484,27 @@ function checkProse(errors: string[]): void {
         )
       }
     }
+  }
+}
+
+/**
+ * The troubleshooting page explains each exit code in depth, so it needs exactly one `#exit-<code>`
+ * section per non-zero code a source command exits with.
+ */
+function checkTroubleshooting(errors: string[]): void {
+  const file = path.join(PAGES_DIR, 'troubleshooting.mdx')
+  const expected = [
+    ...new Set(SOURCE_GROUPS.flatMap((group) => sourceExitCodeRows(group).map((row) => row.code))),
+  ]
+    .filter(Boolean)
+    .sort((a, b) => a - b)
+  const found = [...fs.readFileSync(file, 'utf8').matchAll(/^#+ .*\[#exit-(\d+)\]$/gm)]
+    .map((match) => Number(match[1]))
+    .sort((a, b) => a - b)
+  if (found.join() !== expected.join()) {
+    errors.push(
+      `${path.relative(rootDir, file)} needs one [#exit-<code>] section per source exit code: expected ${expected.join(', ')}, found ${found.join(', ')}`
+    )
   }
 }
 
@@ -497,6 +518,7 @@ function main(): void {
     'directory-kinds': buildDirectoryKinds(),
   }
   checkProse(errors)
+  checkTroubleshooting(errors)
 
   const writes: Array<{ rel: string; file: string; next: string }> = []
   for (const region of Object.keys(REGIONS) as Region[]) {

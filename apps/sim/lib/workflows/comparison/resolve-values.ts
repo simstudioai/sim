@@ -4,8 +4,9 @@ import {
   executeSelectorRequest,
   loadAllSelectorOptions,
 } from '@/lib/selectors/client/execute-selector'
-import { buildSelectorRawContext, projectSelectorContext } from '@/lib/selectors/context'
+import { projectSelectorContext } from '@/lib/selectors/context'
 import { getSelectorManifestEntry, type SelectorKey } from '@/lib/selectors/manifest'
+import { buildSelectorRawContext } from '@/lib/selectors/raw-context'
 import type { SelectorContext, SelectorScope } from '@/lib/selectors/types'
 import { getDependsOnFields } from '@/lib/workflows/subblocks/dependencies'
 import { resolveFolderPathLabel } from '@/lib/workflows/subblocks/display'

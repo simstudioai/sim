@@ -2,7 +2,7 @@ import type { UNDO_REDO_OPERATIONS, UndoRedoOperation } from '@sim/realtime-prot
 import type { Edge } from '@xyflow/react'
 import type { BlockState } from '@/stores/workflows/workflow/types'
 
-export type OperationType = UndoRedoOperation
+type OperationType = UndoRedoOperation
 
 interface BaseOperation {
   id: string

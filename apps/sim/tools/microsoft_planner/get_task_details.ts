@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type {
   MicrosoftPlannerGetTaskDetailsResponse,
@@ -17,6 +18,7 @@ export const getTaskDetailsTool: ToolConfig<
   name: 'Get Microsoft Planner Task Details',
   description: 'Get detailed information about a task including checklist and references',
   version: '1.0',
+  effect: 'read',
   errorExtractor: ErrorExtractorId.MICROSOFT_GRAPH_ERRORS,
 
   oauth: {
@@ -45,7 +47,9 @@ export const getTaskDetailsTool: ToolConfig<
       if (!taskId) {
         throw new Error('Task ID is required')
       }
-      return `https://graph.microsoft.com/v1.0/planner/tasks/${safeUrlPathSegment(taskId, 'taskId')}/details`
+      return microsoftGraphUrl(
+        `/v1.0/planner/tasks/${safeUrlPathSegment(taskId, 'taskId')}/details`
+      )
     },
     method: 'GET',
     headers: (params) => {

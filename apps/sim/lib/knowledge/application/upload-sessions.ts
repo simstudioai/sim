@@ -17,7 +17,11 @@ import {
 } from '@/lib/knowledge/application/contexts'
 import { knowledgeOperations } from '@/lib/knowledge/application/operations'
 import { dispatchDocumentProcessing } from '@/lib/knowledge/documents/processing-dispatch'
-import { createSingleDocument, type DocumentData } from '@/lib/knowledge/documents/service'
+import {
+  createSingleDocument,
+  type DocumentData,
+  getDocumentLastUsedAt,
+} from '@/lib/knowledge/documents/service'
 import type { CreatedKnowledgeDocument } from '@/lib/knowledge/orchestration/documents'
 import { findBoundKnowledgeDocument } from '@/lib/knowledge/orchestration/documents'
 import {
@@ -70,7 +74,8 @@ export interface CompleteKnowledgeDocumentUploadInput extends KnowledgeDocumentU
 }
 
 interface KnowledgeDocumentUploadCompletion {
-  document: CreatedKnowledgeDocument
+  /** `lastUsedAt` is read once the completion settles: a retried one may return a used document. */
+  document: CreatedKnowledgeDocument & { lastUsedAt?: Date | null }
   created: boolean
   knowledgeBaseName: string | null
 }
@@ -379,8 +384,11 @@ export const completeKnowledgeDocumentUpload = defineAuthorizedKnowledgeUseCase(
       },
     })
     if (pendingDispatch) await queueKnowledgeDocumentProcessing(pendingDispatch, requestId)
+    // A retried completion can return a document that has been used since it was registered.
+    const lastUsedAt = await getDocumentLastUsedAt(result.value.document.id)
     return {
       ...result,
+      value: { ...result.value, document: { ...result.value.document, lastUsedAt } },
       workspaceId: context.workspaceId,
       knowledgeBaseId: context.knowledgeBaseId,
     }
@@ -513,7 +521,7 @@ function knowledgeDocumentInputFor(session: UploadSessionRecord) {
   }
 }
 
-export function knowledgeDocumentFileUrl(session: UploadSessionRecord): string {
+function knowledgeDocumentFileUrl(session: UploadSessionRecord): string {
   if (session.storageContext !== 'knowledge-base') {
     throw new Error('Knowledge-document upload has an invalid storage context')
   }

@@ -22,7 +22,7 @@ export interface ExportableWorkflowRecord {
   variables: unknown
 }
 
-export interface WorkflowExportEdge {
+interface WorkflowExportEdge {
   id: string
   source: string
   target: string

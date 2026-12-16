@@ -132,6 +132,7 @@ export async function blockExistsInDeployment(
   try {
     const [result] = await db
       .select({
+        // sealed-json-sql: a structural type check, never a value
         exists: sql<boolean>`json_typeof(${workflowDeploymentVersion.state} -> 'blocks' -> ${blockId}) = 'object'`,
       })
       .from(workflowDeploymentVersion)
@@ -565,6 +566,7 @@ export const CREDENTIAL_SUBBLOCK_IDS = new Set([
   'triggerCredentials',
   'customBotCredential',
   'manualBotCredential',
+  'appCredential',
 ])
 
 /** Credential values in `blocks` that are not `cred_` ids: legacy account ids to remap. */

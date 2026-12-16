@@ -14,6 +14,7 @@ export const monacoCreateTagTool: ToolConfig<MonacoCreateTagParams, MonacoCreate
   name: 'Monaco Create Tag',
   description: 'Create a Monaco tag for contacts, accounts, or opportunities.',
   version: '1.0.0',
+  effect: 'write',
   oauth: { required: true, provider: 'monaco', credentialKind: 'service-account' },
   errorExtractor: ErrorExtractorId.NESTED_ERROR_OBJECT,
 
@@ -30,7 +31,7 @@ export const monacoCreateTagTool: ToolConfig<MonacoCreateTagParams, MonacoCreate
       required: true,
       visibility: 'user-or-llm',
       description:
-        'Display name of the tag (max 100 characters). Letters, numbers, and spaces only; must be unique per object type within the organization.',
+        'Display name of the tag (max 100 characters). Letters, numbers, spaces, and underscores only; must be unique per object type within the organization.',
     },
     color: {
       type: 'string',

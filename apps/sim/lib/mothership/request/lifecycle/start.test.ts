@@ -21,14 +21,20 @@ import {
   mothershipWorkerFetchMock,
   mothershipWorkerFetchMockFns,
 } from '@sim/testing/mocks/mothership-worker-fetch.mock'
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { publishChatStatusChanged } from '@/lib/mothership/chat-status'
 import {
   MothershipStreamV1CompletionStatus,
   MothershipStreamV1EventType,
 } from '@/lib/mothership/generated/mothership-stream-v1'
 import { TitleRequest } from '@/lib/mothership/generated/protocol'
+import {
+  CopilotRequestCancelReason,
+  CopilotTransport,
+} from '@/lib/mothership/observability/trace-attribute-values'
+import { startCopilotOtelRoot } from '@/lib/mothership/request/otel'
 import { isExplicitStopReason } from '@/lib/mothership/request/session/abort-reason'
+import { RequestTraceOutcome } from '@/lib/mothership/request/trace'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 const {
@@ -177,8 +183,14 @@ async function drainStream(stream: ReadableStream) {
 afterAll(resetEnvFlagsMock)
 
 describe('createSSEStream terminal error handling', () => {
+  beforeAll(() => {
+    trace.setGlobalTracerProvider(new TracerProvider())
+    propagation.setGlobalPropagator(new W3CTraceContextPropagator())
+  })
   afterAll(() => {
     resetDbChainMock()
+    trace.disable()
+    propagation.disable()
   })
 
   beforeEach(() => {
@@ -193,8 +205,6 @@ describe('createSSEStream terminal error handling', () => {
         },
       })
     )
-    trace.setGlobalTracerProvider(new TracerProvider())
-    propagation.setGlobalPropagator(new W3CTraceContextPropagator())
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue(
@@ -621,6 +631,11 @@ describe('createSSEStream terminal error handling', () => {
       contentBlocks: [],
       toolCalls: [],
     })
+    const otelRoot = startCopilotOtelRoot({
+      requestId: 'req-cancelled',
+      transport: CopilotTransport.Stream,
+    })
+    const finish = vi.spyOn(otelRoot, 'finish')
 
     const stream = createSSEStream({
       requestPayload: { message: 'hello' },
@@ -633,6 +648,7 @@ describe('createSSEStream terminal error handling', () => {
       titleModel: 'gpt-5.4',
       requestId: 'req-cancelled',
       orchestrateOptions: { userId: 'user-1' },
+      otelRoot,
     })
 
     await drainStream(stream)
@@ -653,6 +669,13 @@ describe('createSSEStream terminal error handling', () => {
     expect(getMockLogger('CopilotChatStreaming').error).not.toHaveBeenCalledWith(
       'Stream cancelled with unknown abort reason',
       expect.anything()
+    )
+    await vi.waitFor(() =>
+      expect(finish).toHaveBeenCalledWith(
+        RequestTraceOutcome.cancelled,
+        undefined,
+        CopilotRequestCancelReason.ExplicitStop
+      )
     )
   })
 

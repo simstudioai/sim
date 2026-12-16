@@ -9,7 +9,7 @@ import { useImportTrayStore } from '@/stores/table/import-tray/store'
 const READY_AUTO_CLEAR_MS = 6000
 const POLL_INTERVAL_MS = 2000
 
-export type ImportPhase = 'importing' | 'ready' | 'failed'
+type ImportPhase = 'importing' | 'ready' | 'failed'
 
 /** A row rendered in the job tray. Import rows come live from the table list (uploads are
  *  client-only until their server row exists); export rows come from the workspace export-jobs
@@ -73,10 +73,10 @@ export function useWorkspaceImports(
         // and a failed backfill leaves cells unfilled; the user should know why.
         const fallback =
           table.jobType === 'delete'
-            ? `Delete failed for "${table.name}"`
+            ? `Failed to delete rows from "${table.name}"`
             : table.jobType === 'backfill'
-              ? `Column backfill failed for "${table.name}"`
-              : `Import failed for "${table.name}"`
+              ? `Failed to fill a column in "${table.name}"`
+              : `Failed to import into "${table.name}"`
         toast.error(table.jobError || fallback)
         if (table.jobType === 'import') store.notify(table.id)
       }

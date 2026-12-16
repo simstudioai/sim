@@ -7,7 +7,11 @@ import {
 } from '@/lib/workflows/sanitization/references'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import { checkTagTrigger } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/tag-dropdown/tag-dropdown'
-import { restoreCursorAfterInsertion } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/utils'
+import {
+  type HighlightPlaceholder,
+  restoreCursorAfterInsertion,
+  restoreHighlightPlaceholders,
+} from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/utils'
 import { useAccessibleReferencePrefixes } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-accessible-reference-prefixes'
 import { normalizeName, REFERENCE } from '@/executor/constants'
 import { createEnvVarPattern, createReferencePattern } from '@/executor/utils/reference-validation'
@@ -149,11 +153,7 @@ export function useSubflowEditor(currentBlock: BlockState | null, currentBlockId
    */
   const highlightWithReferences = useCallback(
     (code: string): string => {
-      const placeholders: Array<{
-        placeholder: string
-        original: string
-        type: 'var' | 'env'
-      }> = []
+      const placeholders: HighlightPlaceholder[] = []
 
       let processedCode = code
 
@@ -161,7 +161,7 @@ export function useSubflowEditor(currentBlock: BlockState | null, currentBlockId
         const varName = match.slice(2, -2).trim()
         if (shouldHighlightEnvVar(varName)) {
           const placeholder = `__ENV_VAR_${placeholders.length}__`
-          placeholders.push({ placeholder, original: match, type: 'env' })
+          placeholders.push({ placeholder, original: match })
           return placeholder
         }
         return match
@@ -171,30 +171,16 @@ export function useSubflowEditor(currentBlock: BlockState | null, currentBlockId
       processedCode = processedCode.replace(createReferencePattern(), (match) => {
         if (shouldHighlightReference(match)) {
           const placeholder = `__VAR_REF_${placeholders.length}__`
-          placeholders.push({ placeholder, original: match, type: 'var' })
+          placeholders.push({ placeholder, original: match })
           return placeholder
         }
         return match
       })
 
-      let highlightedCode = highlight(processedCode, languages.javascript, 'javascript')
-
-      placeholders.forEach(({ placeholder, original, type }) => {
-        if (type === 'env') {
-          highlightedCode = highlightedCode.replace(
-            placeholder,
-            `<span style="color: var(--brand-secondary);">${original}</span>`
-          )
-        } else {
-          const escaped = original.replace(/</g, '&lt;').replace(/>/g, '&gt;')
-          highlightedCode = highlightedCode.replace(
-            placeholder,
-            `<span style="color: var(--brand-secondary);">${escaped}</span>`
-          )
-        }
-      })
-
-      return highlightedCode
+      return restoreHighlightPlaceholders(
+        highlight(processedCode, languages.javascript, 'javascript'),
+        placeholders
+      )
     },
     [shouldHighlightReference, shouldHighlightEnvVar]
   )

@@ -58,7 +58,20 @@ const MOCK_REGISTRY_BLOCKS: Record<string, unknown> = {
   mothership: {
     type: 'mothership',
     name: 'Sim Chat',
-    subBlocks: [{ id: 'tools', type: 'tool-input' }],
+    subBlocks: [
+      { id: 'prompt', type: 'long-input' },
+      { id: 'tools', type: 'tool-input' },
+      { id: 'secretScope', type: 'dropdown', hideFromCopilot: true },
+      { id: 'mountedSecrets', type: 'dropdown', hideFromCopilot: true },
+    ],
+  },
+  mothership_next: {
+    type: 'mothership_next',
+    name: 'Sim Chat Next',
+    subBlocks: [
+      { id: 'prompt', type: 'long-input' },
+      { id: 'secretScope', type: 'dropdown', hideFromCopilot: true },
+    ],
   },
   function: {
     type: 'function',
@@ -233,9 +246,16 @@ function isCredentialField(blockType: string, field: string): boolean {
   return config?.subBlocks.some((sb) => sb.id === field && sb.type === 'oauth-input') ?? false
 }
 
-function toolInputField(blockType: string, field: string): boolean {
-  const config = MOCK_REGISTRY_BLOCKS[blockType] as { subBlocks: { id: string; type: string }[] }
-  return config?.subBlocks.some((sb) => sb.id === field && sb.type === 'tool-input') ?? false
+/** An engine validation error source apply raises only for Copilot: a tool binding or hidden field. */
+function copilotGatedField(blockType: string, field: string): boolean {
+  const config = MOCK_REGISTRY_BLOCKS[blockType] as {
+    subBlocks: { id: string; type: string; hideFromCopilot?: boolean }[]
+  }
+  return (
+    config?.subBlocks.some(
+      (sb) => sb.id === field && (sb.type === 'tool-input' || sb.hideFromCopilot === true)
+    ) ?? false
+  )
 }
 
 async function engineRefusals(testCase: ParityCase): Promise<string[]> {
@@ -269,7 +289,7 @@ async function engineRefusals(testCase: ParityCase): Promise<string[]> {
     if (!isDeferredSkippedItem(item)) refusals.add(`${item.type}:${item.blockId}`)
   }
   for (const error of result.validationErrors) {
-    if (testCase.isCopilot && toolInputField(error.blockType, error.field)) {
+    if (testCase.isCopilot && copilotGatedField(error.blockType, error.field)) {
       refusals.add(`invalid_subblock_field:${error.blockId}`)
     }
   }
@@ -322,6 +342,23 @@ const lockedLoopBase = graph(
   block(ID.a, 'agent', 'Inner', { parentId: ID.loop, sub: { systemPrompt: 'old' } }),
   block(ID.b, 'agent', 'Outside', { sub: { systemPrompt: 'old' } })
 )
+
+/** Sets a stored Sim Chat block's server-managed fields; Copilot is refused, a user is not. */
+const setServerManagedFields = {
+  base: graph(block(ID.a, 'mothership', 'Sim Chat', { sub: { prompt: 'hi' } })),
+  operations: [
+    {
+      operation_type: 'edit',
+      block_id: ID.a,
+      params: { inputs: { secretScope: 'selected', mountedSecrets: ['FOO'] } },
+    },
+  ],
+  target: graph(
+    block(ID.a, 'mothership', 'Sim Chat', {
+      sub: { prompt: 'hi', secretScope: 'selected', mountedSecrets: ['FOO'] },
+    })
+  ),
+} satisfies Pick<ParityCase, 'base' | 'operations' | 'target'>
 
 const CASES: ParityCase[] = [
   // editing/operations.test.ts › sunset block types
@@ -734,6 +771,56 @@ const CASES: ParityCase[] = [
     ),
     isCopilot: true,
     expected: [`invalid_subblock_field:${ID.a}`],
+  },
+  // editing/validation.test.ts › hideFromCopilot fields (server-managed)
+  {
+    name: 'copilot: refuses setting a server-managed field on a stored block',
+    ...setServerManagedFields,
+    isCopilot: true,
+    expected: [`invalid_subblock_field:${ID.a}`],
+  },
+  {
+    name: 'copilot: refuses a new block that sets a server-managed field',
+    base: graph(),
+    operations: [
+      {
+        operation_type: 'add',
+        block_id: ID.a,
+        params: { type: 'mothership', name: 'Sim Chat', inputs: { secretScope: 'all' } },
+      },
+    ],
+    target: graph(block(ID.a, 'mothership', 'Sim Chat', { sub: { secretScope: 'all' } })),
+    isCopilot: true,
+    expected: [`invalid_subblock_field:${ID.a}`],
+  },
+  {
+    name: 'copilot: a stored server-managed value the edit leaves alone is not refused',
+    base: graph(
+      block(ID.a, 'mothership', 'Sim Chat', {
+        sub: { prompt: 'hi', secretScope: 'selected', mountedSecrets: ['FOO'] },
+      })
+    ),
+    operations: [{ operation_type: 'edit', block_id: ID.a, params: { inputs: { prompt: 'bye' } } }],
+    target: graph(
+      block(ID.a, 'mothership', 'Sim Chat', {
+        sub: { prompt: 'bye', secretScope: 'selected', mountedSecrets: ['FOO'] },
+      })
+    ),
+    isCopilot: true,
+    expected: [],
+  },
+  {
+    name: 'copilot: a retype keeping a stored server-managed value is not refused',
+    base: graph(block(ID.a, 'mothership', 'Sim Chat', { sub: { secretScope: 'selected' } })),
+    operations: [{ operation_type: 'edit', block_id: ID.a, params: { type: 'mothership_next' } }],
+    target: graph(block(ID.a, 'mothership_next', 'Sim Chat', { sub: { secretScope: 'selected' } })),
+    isCopilot: true,
+    expected: [],
+  },
+  {
+    name: 'user: accepts setting a server-managed field',
+    ...setServerManagedFields,
+    expected: [],
   },
   // credentials (editing/validation.ts preValidateCredentialInputs)
   {

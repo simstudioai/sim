@@ -39,8 +39,8 @@ const LADDER_RUNGS = Math.ceil(
  * thing failing, so it must give up fast rather than queue behind the slow window; a read that
  * times out falls back to counting this run alone.
  */
-export const RUN_HISTORY_STATEMENT_TIMEOUT_MS = 2_000
-export const RUN_HISTORY_LOCK_TIMEOUT_MS = 500
+const RUN_HISTORY_STATEMENT_TIMEOUT_MS = 2_000
+const RUN_HISTORY_LOCK_TIMEOUT_MS = 500
 
 /** Which run log a sync writes: the content sync's, or the members-mode run's. */
 export type SyncRunLogKind = 'content' | 'member'

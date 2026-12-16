@@ -3,10 +3,14 @@ import {
   isOrganizationSettingsSectionAvailable,
   type OrganizationSettingsSection,
 } from '@/components/settings/navigation'
-import { isOrganizationOnEnterprisePlan } from '@/lib/billing/core/subscription'
+import {
+  isOrganizationFeatureEntitled,
+  isOrganizationOnEnterprisePlan,
+} from '@/lib/billing/core/subscription'
 import { getDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { isScopedCredentialGroupsAvailable } from '@/lib/credential-groups/scoped-availability'
 import { isKnowledgeMemberAccessAvailable } from '@/lib/knowledge/access/availability'
+import { isMeetingsEnabled } from '@/lib/meetings/feature-flag'
 import { isMemorySpacesEnabled } from '@/lib/mothership/feature-flags'
 import { canOpenOrganizationSettingsSection } from '@/lib/organizations/settings-access'
 import { isOrganizationPermissionRegimeActive } from '@/lib/permission-groups/resolve.server'
@@ -27,15 +31,24 @@ export async function authorizeOrganizationSettingsSection({
 
   if (section === 'knowledge-graphs') return isMemorySpacesEnabled(userId)
 
+  if (section === 'meetings') return isMeetingsEnabled(organizationId)
+
   if (section === 'connected-accounts') {
     return isScopedCredentialGroupsAvailable({ kind: 'organization', organizationId })
   }
   if (section === 'search-mcp' || section === 'search-slack' || section === 'integrations')
     return isKnowledgeMemberAccessAvailable({ organizationId })
 
+  /** The same entitlement creating a key and every request with one check. */
+  if (section === 'api-keys') return isOrganizationFeatureEntitled(organizationId, true)
+
   const deployment = getDeploymentShape()
   const needsEnterprisePlan =
-    deployment.hosted && section !== 'members' && section !== 'billing' && section !== 'requests'
+    deployment.hosted &&
+    section !== 'members' &&
+    section !== 'workspaces' &&
+    section !== 'billing' &&
+    section !== 'requests'
   /** Access Control follows the permission regime rather than the plan gate. */
   const readsRegime = needsEnterprisePlan && section === 'access-control'
   const [hasEnterprisePlan, governanceActive] = await Promise.all([

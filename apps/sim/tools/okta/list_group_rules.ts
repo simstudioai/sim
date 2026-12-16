@@ -25,6 +25,7 @@ export const oktaListGroupRulesTool: ToolConfig<
   description:
     'List the group rules in your Okta organization. Each rule assigns users to groups automatically based on an expression over their profile, so this shows how group membership is being driven.',
   version: '1.0.0',
+  effect: 'read',
   oauth: OKTA_CREDENTIAL_OAUTH,
 
   params: {
@@ -135,7 +136,7 @@ export const oktaListGroupRulesTool: ToolConfig<
           excludedGroupIds: {
             type: 'array',
             description:
-              'Groups excluded from the rule. Always empty — Okta does not currently support group exclusions.',
+              'Groups excluded from the rule. Always empty — Okta does not support group exclusions.',
             items: { type: 'string', description: 'Group ID' },
           },
         },

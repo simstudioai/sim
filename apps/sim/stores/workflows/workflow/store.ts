@@ -21,6 +21,8 @@ import {
 } from '@/lib/workflows/dynamic-handle-topology'
 import { rewriteBlockNameReferences } from '@/lib/workflows/references/block-rename'
 import { normalizeName } from '@/executor/constants'
+import { provideOperationTargetCheck } from '@/stores/operation-queue/store'
+import { onWorkflowScopeReset } from '@/stores/workflows/registry/store'
 import { useSubBlockStore } from '@/stores/workflows/subblock/store'
 import {
   clearClonedWebhookPath,
@@ -30,6 +32,7 @@ import {
   mergeSubblockState,
   remapConditionIds,
 } from '@/stores/workflows/utils'
+import { provideCanvasBlockNames } from '@/stores/workflows/workflow/block-names'
 import type {
   Position,
   SubBlockState,
@@ -1316,4 +1319,21 @@ export const useWorkflowStore = create<WorkflowStore>()(
     }),
     { name: 'workflow-store' }
   )
+)
+
+onWorkflowScopeReset('workflow', () => {
+  useWorkflowStore.setState({
+    currentWorkflowId: null,
+    blocks: {},
+    edges: [],
+    loops: {},
+    parallels: {},
+    lastSaved: Date.now(),
+  })
+})
+
+provideCanvasBlockNames((blockId) => useWorkflowStore.getState().blocks[blockId]?.name)
+
+provideOperationTargetCheck('block', (blockId) =>
+  Boolean(useWorkflowStore.getState().blocks[blockId])
 )

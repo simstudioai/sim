@@ -13,7 +13,7 @@ export interface MemberRowAction {
   onSelect: () => void
 }
 
-export interface MemberRowMember<TRole extends string = MemberRole> {
+interface MemberRowMember<TRole extends string = MemberRole> {
   userId: string
   userName: string | null
   userEmail: string | null

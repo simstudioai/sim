@@ -45,7 +45,7 @@ export async function createEnterpriseSearchMigrationFixture(databaseUrl: string
         id text PRIMARY KEY, workspace_id text NOT NULL, resource_type text, resource_id text,
         revision integer, document jsonb, created_by text, updated_by text
       );
-    CREATE TABLE workspace (id text PRIMARY KEY);
+    CREATE TABLE workspace (id text PRIMARY KEY, retired_at timestamp);
     CREATE TABLE "user" (id text PRIMARY KEY, email text NOT NULL, email_verified boolean);
     CREATE TABLE rate_limit_bucket (id text PRIMARY KEY);
     CREATE TABLE document (

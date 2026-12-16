@@ -60,6 +60,7 @@ import {
   showBrowserToolbarMenu,
   supportsAtomicBrowserPanelOcclusion,
 } from '@/lib/browser-agent/transport'
+import { formatShortcut } from '@/lib/core/utils/platform'
 import { getDesktopBridge } from '@/lib/desktop'
 import {
   loadDesktopBrowserAppearanceTheme,
@@ -140,7 +141,7 @@ function BrowserSuggestionIcon({ suggestion }: { suggestion: UrlSuggestion }) {
 }
 
 /** Converts the native page selection into the browser-tab mention shown in chat. */
-export function browserSelectionContext({
+function browserSelectionContext({
   text,
   tabId,
   url,
@@ -172,7 +173,7 @@ export function browserSelectionContext({
  * servers rarely speak TLS, https:// otherwise), and everything else runs as
  * a Google search — like any browser's address bar.
  */
-export function resolveUrlBarInput(raw: string): string {
+function resolveUrlBarInput(raw: string): string {
   const input = raw.trim()
   if (/^https?:\/\//i.test(input)) return input
   if (isSearchQueryInput(input)) return googleSearchUrl(input)
@@ -182,7 +183,7 @@ export function resolveUrlBarInput(raw: string): string {
 }
 
 /** Selects after keyboard or programmatic focus has settled. */
-export function selectFocusedOmniboxOnNextFrame(input: HTMLInputElement): number {
+function selectFocusedOmniboxOnNextFrame(input: HTMLInputElement): number {
   return requestAnimationFrame(() => {
     if (input.ownerDocument.activeElement === input) {
       input.select()
@@ -191,7 +192,7 @@ export function selectFocusedOmniboxOnNextFrame(input: HTMLInputElement): number
 }
 
 /** Chromium cancels focus-click select-all once the pointer becomes a drag. */
-export function exceededOmniboxDragThreshold(
+function exceededOmniboxDragThreshold(
   originX: number,
   originY: number,
   clientX: number,
@@ -201,7 +202,7 @@ export function exceededOmniboxDragThreshold(
 }
 
 /** Removes the selection left behind when focus moves into the native page view. */
-export function clearOmniboxSelection(input: HTMLInputElement): void {
+function clearOmniboxSelection(input: HTMLInputElement): void {
   const caret = input.selectionEnd ?? input.value.length
   input.setSelectionRange(caret, caret)
 }
@@ -232,7 +233,7 @@ export function browserPermissionResponseAction(
   return 'tabId' in request ? 'respond-site-permission' : 'respond-media-permission'
 }
 
-export function shouldShowBrowserPermissionRequest(
+function shouldShowBrowserPermissionRequest(
   requestId: string | undefined,
   answeredRequestId: string | null,
   visible: boolean
@@ -240,14 +241,14 @@ export function shouldShowBrowserPermissionRequest(
   return visible && requestId !== undefined && requestId !== answeredRequestId
 }
 
-export function browserPermissionPrompt(request: BrowserPermissionRequest): {
+function browserPermissionPrompt(request: BrowserPermissionRequest): {
   title: string
   text: string
 } {
   if ('tabId' in request) {
     return {
       title: 'Open another website?',
-      text: `This page wants to open ${request.origin}. Allow this destination for the rest of this browser task? Only continue if you trust this website.`,
+      text: `This page wants to open ${request.origin}. If you allow it, it stays allowed for the rest of this browser task. Only allow websites you trust.`,
     }
   }
 
@@ -300,7 +301,7 @@ export function BrowserPermissionModal({ request, open, onDecision }: BrowserPer
 }
 
 /** Places the replacement on the native view's exact, unclipped viewport rectangle. */
-export function browserPanelSnapshotStyle(
+function browserPanelSnapshotStyle(
   snapshot: BrowserPanelSnapshot,
   layer: BrowserPanelSnapshotLayer = 'popover'
 ): CSSProperties | undefined {
@@ -374,7 +375,7 @@ interface BrowserSessionProps {
 }
 
 /** A suspended scope never leases native compositor bounds. */
-export function shouldReportBrowserBounds(visible: boolean, suspended: boolean): boolean {
+function shouldReportBrowserBounds(visible: boolean, suspended: boolean): boolean {
   return visible && !suspended
 }
 
@@ -400,7 +401,7 @@ export function shouldReportBrowserBounds(visible: boolean, suspended: boolean):
  * also lost when a modal seizes the frame or another popover takes it, neither
  * of which re-runs the request.
  */
-export function shouldOpenUrlSuggestions(
+function shouldOpenUrlSuggestions(
   activeOverlay: BrowserPanelOverlay | null,
   suggestionCount: number
 ): boolean {
@@ -408,7 +409,7 @@ export function shouldOpenUrlSuggestions(
 }
 
 /** Typed searches and new tabs select the first row; an untouched page URL remains literal. */
-export function initialUrlSuggestionIndex(
+function initialUrlSuggestionIndex(
   pageUrl: string | undefined,
   suggestionCount: number,
   query = ''
@@ -1312,7 +1313,7 @@ export function BrowserSession({
             >
               <DropdownMenuItem onSelect={afterToolbarClose(openFind)}>
                 Find in Page
-                <DropdownMenuShortcut>⌘F</DropdownMenuShortcut>
+                <DropdownMenuShortcut>{formatShortcut('F')}</DropdownMenuShortcut>
               </DropdownMenuItem>
               <BrowserContinueSignInMenuItems
                 controller={continueSignIn}
@@ -1381,9 +1382,7 @@ export function BrowserSession({
         {!pageState && (
           <div className='absolute inset-0 flex flex-col items-center justify-center gap-2'>
             <Globe className='size-[18px] text-[var(--text-tertiary)]' />
-            <p className='text-[var(--text-muted)] text-small'>
-              Waiting for the browser session to start
-            </p>
+            <p className='text-[var(--text-muted)] text-small'>Starting browser...</p>
           </div>
         )}
         {showEmptyState && (

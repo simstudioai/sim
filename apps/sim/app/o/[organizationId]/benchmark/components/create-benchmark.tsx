@@ -70,8 +70,7 @@ export function CreateBenchmark({ organizationId, runAsUserId, onCreated }: Crea
           </Chip>
         )}
         <p className='text-[var(--text-muted)] text-small'>
-          Its completed workflows provide the reference. The planner explores the selected user’s
-          enterprise sources without access to those workflows.
+          The planner uses the selected user’s sources, not this workspace’s workflows.
         </p>
       </div>
       <div className='flex flex-col gap-1.5'>
@@ -96,7 +95,7 @@ export function CreateBenchmark({ organizationId, runAsUserId, onCreated }: Crea
           id='benchmark-brief'
           value={taskBrief}
           onChange={(event) => setTaskBrief(event.target.value)}
-          placeholder='Paste the original request, or generate a brief from the workspace in step 1.'
+          placeholder='Paste the original request, or generate one in step 1'
           rows={4}
           resizable
           disabled={createBenchmark.isPending}
@@ -113,7 +112,7 @@ export function CreateBenchmark({ organizationId, runAsUserId, onCreated }: Crea
           variant='primary'
           disabled={!sourceWorkspaceId || !name.trim() || createBenchmark.isPending}
         >
-          {createBenchmark.isPending ? 'Creating…' : 'Create benchmark'}
+          {createBenchmark.isPending ? 'Creating...' : 'Create benchmark'}
         </Chip>
       </div>
     </form>

@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest'
+import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 /**
  * Invariants of the projection layer that no schema can express.
@@ -17,8 +18,16 @@ import {
   projectSubBlock,
   resolveSubBlockOptions,
 } from '@/lib/catalog/projection/subblock'
+import { resetDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { getBlockMeta } from '@/blocks/registry'
 import type { BlockConfig, SubBlockConfig } from '@/blocks/types'
+import {
+  getAgentModelOptions,
+  getApiKeyCondition,
+  getApiKeyRequiredCondition,
+} from '@/blocks/utils'
+import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
+import { SIM_AUTO_MODEL_ID } from '@/providers/models'
 import { getToolMetadata } from '@/tools/metadata'
 import { getToolOutputsMetadata } from '@/tools/metadata-outputs'
 
@@ -82,6 +91,19 @@ describe('conditional requirement is published as a condition, not as required',
     expect(projected.required).toBe(false)
     expect(projected.requiredWhen).toEqual({ field: 'model', value: ['gpt-4o'], not: true })
     expect(projected.condition).toEqual({ field: 'model', value: ['gpt-4o'], not: true })
+  })
+
+  it("publishes the agent API key as required once a model is chosen, not the field's visibility", () => {
+    const projected = projectSubBlock(
+      field({ required: getApiKeyRequiredCondition(), condition: getApiKeyCondition() })
+    )
+
+    expect(projected.required).toBe(false)
+    expect(projected.requiredWhen).toEqual({
+      field: 'model',
+      value: '__no_model_selected__',
+      not: true,
+    })
   })
 
   it('resolves a condition-shaped required to optional plus the clause', () => {
@@ -157,5 +179,61 @@ describe('a field publishes the value type its block declares, never a guessed o
   it('joins a picker through its canonical param and an operation field through its id', () => {
     expect(field(detail.inputSchema, 'spreadsheetSelector')?.valueType).toBe('string')
     expect(field(detail.operationInputSchema.read ?? [], 'rowLimit')?.valueType).toBe('number')
+  })
+})
+
+describe('a block output publishes its nested shape', () => {
+  it("keeps a json output's members and an array output's element shape", () => {
+    const row = { id: { type: 'string' }, data: { type: 'json', description: 'Cells' } } as const
+    const declared = { ...row, internal: { type: 'string', hiddenFromDisplay: true } } as const
+    const config = block({
+      type: 'rows',
+      outputs: {
+        row: {
+          type: 'json',
+          description: 'One row',
+          condition: { field: 'operation', value: 'get_row' },
+          properties: declared,
+        },
+        rows: { type: 'array', items: { type: 'json', properties: declared } },
+      },
+    })
+    expect(projectBlockDetail(config, { deployment: { hostedKeys: false } }).outputs).toEqual({
+      row: {
+        type: 'json',
+        description: 'One row',
+        properties: row,
+      },
+      rows: {
+        type: 'array',
+        items: {
+          type: 'json',
+          properties: row,
+        },
+      },
+    })
+  })
+})
+
+describe('model picker default', () => {
+  const agentModelField = (): SubBlockConfig => ({
+    id: 'model',
+    type: 'combobox',
+    defaultValue: DEFAULT_BLOCK_MODEL,
+    options: getAgentModelOptions,
+  })
+  afterEach(() => {
+    resetEnvFlagsMock()
+    resetDeploymentShape()
+  })
+
+  it('publishes Auto as the default where the deployment offers it', () => {
+    setEnvFlags({ isHosted: true })
+    resetDeploymentShape()
+    expect(projectSubBlock(agentModelField()).defaultValue).toBe(SIM_AUTO_MODEL_ID)
+  })
+
+  it('keeps the declared default on a self-hosted deployment', () => {
+    expect(projectSubBlock(agentModelField()).defaultValue).toBe(DEFAULT_BLOCK_MODEL)
   })
 })

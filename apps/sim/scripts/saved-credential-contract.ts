@@ -81,6 +81,8 @@ const STRING_PLACEHOLDERS = [
   'example.com',
   'https://example.com',
   'dbc-00000000-0000.cloud.databricks.com',
+  // A Duo API host: Duo tools refuse to build a URL for any other.
+  'api-00000000.duosecurity.com',
   // A Twilio account SID: Twilio tools refuse to build a URL without one.
   'AC00000000000000000000000000000000',
 ]
@@ -213,7 +215,8 @@ export interface SavedCredentialToolLookup {
   executable: (toolId: string) => ExecutableToolConfig | undefined
 }
 
-function operationIds(block: BlockConfig): (string | undefined)[] {
+/** The `operation` option ids of a block, or `[undefined]` when it has none. */
+export function operationIds(block: BlockConfig): (string | undefined)[] {
   const operation = block.subBlocks.find((subBlock) => subBlock.id === 'operation')
   const options =
     typeof operation?.options === 'function' ? operation.options() : operation?.options

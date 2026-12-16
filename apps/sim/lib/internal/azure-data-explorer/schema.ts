@@ -1,6 +1,6 @@
+import { MICROSOFT_CLOUDS, type MicrosoftCloudId } from '@sim/deployment-config/microsoft-clouds'
 import { isPrivateIpHost } from '@sim/security/ssrf'
 import { z } from 'zod'
-import { MICROSOFT_CLOUDS, type MicrosoftCloudId } from '@/lib/credentials/microsoft-clouds'
 
 /**
  * Cluster host suffixes per Azure cloud, and the Microsoft app credential clouds whose tokens the
@@ -39,7 +39,7 @@ export function resolveEntraAuthority(clusterHost: string): string {
   return MICROSOFT_CLOUDS[cloud.credentialClouds[0]].loginOrigin
 }
 
-export function checkAzureDataExplorerClusterUri(
+function checkAzureDataExplorerClusterUri(
   rawUrl: string,
   label = 'clusterUri'
 ): { ok: true; url: URL } | { ok: false; message: string } {

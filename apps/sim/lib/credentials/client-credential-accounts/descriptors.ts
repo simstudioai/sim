@@ -10,8 +10,10 @@
  * lives in `@/lib/credentials/client-credential-accounts/server`.
  */
 
+import { AUTODESK_REGION_LABELS, AUTODESK_REGIONS } from '@/tools/autodesk/shared'
 import { CROWDSTRIKE_CLOUDS } from '@/tools/crowdstrike/types'
 import { DATADOG_SITE_LABELS, DATADOG_SITES } from '@/tools/datadog/types'
+import { QUALYS_PLATFORMS } from '@/tools/qualys/platforms'
 
 /** Discriminator stored inside every encrypted client-credential secret blob. */
 export const CLIENT_CREDENTIAL_ACCOUNT_SECRET_TYPE = 'client_credential_account' as const
@@ -136,15 +138,69 @@ export const FIVETRAN_SERVICE_ACCOUNT_PROVIDER_ID = 'fivetran-service-account' a
 export const NETSUITE_SERVICE_ACCOUNT_PROVIDER_ID = 'netsuite-service-account' as const
 export const ORACLE_EPM_SERVICE_ACCOUNT_PROVIDER_ID = 'oracle-epm-service-account' as const
 export const ORACLE_FUSION_SERVICE_ACCOUNT_PROVIDER_ID = 'oracle-fusion-service-account' as const
+export const ORACLE_P6_SERVICE_ACCOUNT_PROVIDER_ID = 'oracle-p6-service-account' as const
 export const GREENHOUSE_SERVICE_ACCOUNT_PROVIDER_ID = 'greenhouse-service-account' as const
 export const JAMA_SERVICE_ACCOUNT_PROVIDER_ID = 'jama-service-account' as const
+export const JAMF_SERVICE_ACCOUNT_PROVIDER_ID = 'jamf-service-account' as const
 export const HELPSCOUT_SERVICE_ACCOUNT_PROVIDER_ID = 'helpscout-service-account' as const
 export const DOCUSIGN_SERVICE_ACCOUNT_PROVIDER_ID = 'docusign-service-account' as const
 export const CROWDSTRIKE_SERVICE_ACCOUNT_PROVIDER_ID = 'crowdstrike-service-account' as const
 export const DATADOG_SERVICE_ACCOUNT_PROVIDER_ID = 'datadog-service-account' as const
+export const PALANTIR_FOUNDRY_SERVICE_ACCOUNT_PROVIDER_ID =
+  'palantir-foundry-service-account' as const
+
+/** How a Foundry credential signs in: an application's service user, or one user's own token. */
+export const FOUNDRY_AUTH_METHODS = {
+  clientCredentials: 'client_credentials',
+  userToken: 'user_token',
+} as const
 export const SAILPOINT_SERVICE_ACCOUNT_PROVIDER_ID = 'sailpoint-service-account' as const
 export const ZOOMINFO_SERVICE_ACCOUNT_PROVIDER_ID = 'zoominfo-service-account' as const
 export const ZENDESK_SERVICE_ACCOUNT_PROVIDER_ID = 'zendesk-service-account' as const
+export const AUTODESK_SERVICE_ACCOUNT_PROVIDER_ID = 'autodesk-service-account' as const
+export const QUALYS_SERVICE_ACCOUNT_PROVIDER_ID = 'qualys-service-account' as const
+
+/** Qualys's two ways to get a token: a user-level API client, or the user's username and password. */
+export const QUALYS_AUTH_METHODS = {
+  apiClient: 'api_client',
+  password: 'password',
+} as const
+
+/**
+ * Scopes an Autodesk app-only (2-legged) token can request. `user-profile:read`, `user:*`, and
+ * `openid` describe a signed-in user and are never valid here.
+ * @see https://aps.autodesk.com/en/docs/oauth/v2/developers_guide/scopes/
+ */
+export const AUTODESK_APP_SCOPES: ReadonlySet<string> = new Set([
+  'data:read',
+  'data:write',
+  'data:create',
+  'data:search',
+  'bucket:create',
+  'bucket:read',
+  'bucket:delete',
+  'code:all',
+  'viewables:read',
+  'account:read',
+])
+
+/** Permission sets offered when connecting an Autodesk app; each value is the exact `scope` sent. */
+const AUTODESK_APP_SCOPE_OPTIONS: ReadonlyArray<ClientCredentialAccountOption> = [
+  {
+    value: 'data:read data:search viewables:read account:read bucket:read',
+    label: 'Read only',
+  },
+  {
+    value:
+      'data:read data:write data:create data:search viewables:read account:read bucket:create bucket:read',
+    label: 'Read and write',
+  },
+  {
+    value:
+      'data:read data:write data:create data:search viewables:read account:read bucket:create bucket:read bucket:delete code:all',
+    label: 'Read, write, delete buckets, and run Design Automation',
+  },
+]
 
 /** Permissions requested when connecting a Manage Vanta application. */
 export const VANTA_PERMISSION_OPTIONS = [
@@ -167,15 +223,20 @@ export type ClientCredentialAccountProviderId =
   | typeof FIVETRAN_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof ORACLE_EPM_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof ORACLE_FUSION_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof ORACLE_P6_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof GREENHOUSE_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof HELPSCOUT_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof JAMA_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof JAMF_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof DOCUSIGN_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof CROWDSTRIKE_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof DATADOG_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof PALANTIR_FOUNDRY_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof SAILPOINT_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof ZOOMINFO_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof ZENDESK_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof AUTODESK_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof QUALYS_SERVICE_ACCOUNT_PROVIDER_ID
 
 /**
  * Exact account-specific SuiteTalk origin accepted by NetSuite's OAuth and
@@ -183,7 +244,7 @@ export type ClientCredentialAccountProviderId =
  * `-sb1`; paths, ports, credentials, query strings, and fragments are never
  * accepted because the stored origin later receives a bearer token.
  */
-export const NETSUITE_SUITETALK_ORIGIN_REGEX =
+const NETSUITE_SUITETALK_ORIGIN_REGEX =
   /^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.suitetalk\.api\.netsuite\.com$/
 
 /**
@@ -275,10 +336,10 @@ const SALESFORCE_AUTH_METHOD_OPTIONS: ReadonlyArray<ClientCredentialAccountOptio
  * branch existed — whose stored blob carries no `authMethod` — keep minting
  * exactly as they did.
  */
-export const SALESFORCE_DEFAULT_AUTH_METHOD = 'client_credentials'
+const SALESFORCE_DEFAULT_AUTH_METHOD = 'client_credentials'
 
 /** A Salesforce username is an email-shaped login, not necessarily a real mailbox. */
-export const SALESFORCE_USERNAME_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const SALESFORCE_USERNAME_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 /**
  * A PEM private key header, in either container `crypto.createPrivateKey`
@@ -286,7 +347,7 @@ export const SALESFORCE_USERNAME_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
  * that belongs in Salesforce) instead of `server.key`, which would otherwise
  * only surface as an opaque failed mint.
  */
-export const SALESFORCE_PRIVATE_KEY_REGEX = /-----BEGIN (RSA )?PRIVATE KEY-----/
+const SALESFORCE_PRIVATE_KEY_REGEX = /-----BEGIN (RSA )?PRIVATE KEY-----/
 
 /**
  * Normalizes a pasted My Domain value to a bare host: strips the protocol,
@@ -345,7 +406,7 @@ export const ZOHO_DESK_SOID_REGEX = /^[A-Za-z]+\.\d+$/
  * This applies to the service account only — the interactive OAuth flow's
  * authorize/token URLs are static per provider and remain US-only.
  */
-export const ZOHO_DESK_DATA_CENTERS = {
+const ZOHO_DESK_DATA_CENTERS = {
   us: { accountsBase: 'https://accounts.zoho.com', deskBase: 'https://desk.zoho.com' },
   eu: { accountsBase: 'https://accounts.zoho.eu', deskBase: 'https://desk.zoho.eu' },
   in: { accountsBase: 'https://accounts.zoho.in', deskBase: 'https://desk.zoho.in' },
@@ -355,7 +416,7 @@ export const ZOHO_DESK_DATA_CENTERS = {
 export type ZohoDeskDataCenterId = keyof typeof ZOHO_DESK_DATA_CENTERS
 
 /** Region used when the admin leaves the field blank, so existing credentials are unaffected. */
-export const DEFAULT_ZOHO_DESK_DATA_CENTER: ZohoDeskDataCenterId = 'us'
+const DEFAULT_ZOHO_DESK_DATA_CENTER: ZohoDeskDataCenterId = 'us'
 
 export const ZOHO_DESK_DATA_CENTER_IDS = Object.keys(
   ZOHO_DESK_DATA_CENTERS
@@ -375,7 +436,7 @@ const ZOHO_DESK_DATA_CENTER_LABELS: Record<ZohoDeskDataCenterId, string> = {
  * host the region mints against, which is what an admin recognizes from the URL
  * they sign in to Zoho with.
  */
-export const ZOHO_DESK_DATA_CENTER_OPTIONS: ReadonlyArray<ClientCredentialAccountOption> =
+const ZOHO_DESK_DATA_CENTER_OPTIONS: ReadonlyArray<ClientCredentialAccountOption> =
   ZOHO_DESK_DATA_CENTER_IDS.map((id) => ({
     value: id,
     label: `${ZOHO_DESK_DATA_CENTER_LABELS[id]} (${ZOHO_DESK_DATA_CENTERS[id].accountsBase.replace('https://', '')})`,
@@ -578,6 +639,35 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
     docsUrl: 'https://docs.sim.ai/integrations/jama',
     helpText:
       'Create API credentials in your Jama profile. Your account needs REST API access and a Named Creator license.',
+  },
+  [JAMF_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: JAMF_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Jamf Pro',
+    connectNoun: 'API client',
+    fields: [
+      {
+        id: 'orgId',
+        label: 'Jamf Pro URL',
+        placeholder: 'https://your-company.jamfcloud.com',
+        secret: false,
+      },
+      {
+        id: 'clientId',
+        label: 'Client ID',
+        placeholder: 'Paste the client ID',
+        secret: false,
+        hint: 'Create the API client in Jamf Pro under Settings > System > API roles and clients.',
+      },
+      {
+        id: 'clientSecret',
+        label: 'Client secret',
+        placeholder: 'Paste the client secret',
+        secret: true,
+      },
+    ],
+    docsUrl: 'https://learn.jamf.com/r/en-US/jamf-pro-documentation-current/API_Roles_and_Clients',
+    helpText:
+      'Assign the client an API role with the privileges your workflows need. Set its access token lifetime above 5 minutes.',
   },
   [ZOOMINFO_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: ZOOMINFO_SERVICE_ACCOUNT_PROVIDER_ID,
@@ -843,6 +933,65 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
     docsUrl: 'https://docs.sim.ai/integrations/zendesk',
     helpText: 'Sim connects only to your-company.zendesk.com; host-mapped domains are not used.',
   },
+  [QUALYS_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: QUALYS_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Qualys',
+    connectNoun: 'API credential',
+    fields: [
+      {
+        id: 'dataCenter',
+        label: 'Platform',
+        placeholder: 'Select a platform',
+        secret: false,
+        // Admins recognize a platform by its host, so each option names the gateway it calls.
+        options: QUALYS_PLATFORMS.map((platform) => ({
+          value: platform.id,
+          label: `${platform.label} (${platform.gateway})`,
+        })),
+        hint: 'The Qualys platform your subscription is on, listed at qualys.com/platform-identification.',
+      },
+      {
+        id: 'authMethod',
+        label: 'Sign-in method',
+        placeholder: 'Select a method',
+        secret: false,
+        optional: true,
+        options: [
+          { value: QUALYS_AUTH_METHODS.apiClient, label: 'API client' },
+          { value: QUALYS_AUTH_METHODS.password, label: 'Username and password' },
+        ],
+        hint: 'Every call runs as one Qualys user with API access. That user must not sign in through SAML SSO, since Qualys refuses API calls from SSO users. Username and password reads Patch Management and asset inventory only; vulnerability and host reads need an API client.',
+      },
+      {
+        id: 'clientId',
+        label: 'Client ID',
+        placeholder: 'Paste the client ID',
+        secret: false,
+        optional: true,
+        requiredForAuthMethods: [QUALYS_AUTH_METHODS.apiClient],
+        hint: 'The Qualys user creates a user-level API client under My Profile > Auth ID Client Management. Token-based authentication must be enabled for the subscription first.',
+      },
+      {
+        id: 'username',
+        label: 'Username',
+        placeholder: 'Paste the Qualys username',
+        secret: false,
+        optional: true,
+        requiredForAuthMethods: [QUALYS_AUTH_METHODS.password],
+      },
+      {
+        id: 'clientSecret',
+        label: 'Client secret or password',
+        placeholder: 'Paste the client secret or password',
+        secret: true,
+        preserveWhitespace: true,
+        hint: 'The API client’s secret, or the user’s password when signing in with a username.',
+      },
+    ],
+    defaultAuthMethod: QUALYS_AUTH_METHODS.apiClient,
+    docsUrl:
+      'https://docs.qualys.com/en/pm/api/mergedProjects/oauth_idp/oauth_ui/generate_authentication_token.htm',
+  },
   [RAMP_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: RAMP_SERVICE_ACCOUNT_PROVIDER_ID,
     serviceLabel: 'Ramp',
@@ -882,6 +1031,48 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
       },
     ],
     docsUrl: 'https://docs.sim.ai/integrations/greenhouse',
+  },
+  [AUTODESK_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: AUTODESK_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Autodesk',
+    connectNoun: 'app',
+    fields: [
+      {
+        id: 'clientId',
+        label: 'Client ID',
+        placeholder: 'Paste the client ID',
+        secret: false,
+        hint: 'Create a Server-to-Server app in the APS developer portal (aps.autodesk.com > Applications).',
+      },
+      {
+        id: 'clientSecret',
+        label: 'Client secret',
+        placeholder: 'Paste the client secret',
+        secret: true,
+      },
+      {
+        id: 'scope',
+        label: 'Permissions',
+        placeholder: 'Select permissions',
+        secret: false,
+        options: AUTODESK_APP_SCOPE_OPTIONS,
+        hint: 'Workflows act as the app, not a person. For ACC and BIM 360 data, an account admin must add the client ID under Account Admin > Custom Integrations.',
+      },
+      {
+        id: 'dataCenter',
+        label: 'Default region',
+        placeholder: 'United States (US)',
+        secret: false,
+        optional: true,
+        options: AUTODESK_REGIONS.map((region) => ({
+          value: region,
+          label: `${AUTODESK_REGION_LABELS[region]} (${region})`,
+        })),
+        hint: 'The data center your Autodesk account stores projects in. A block can override it.',
+      },
+    ],
+    docsUrl:
+      'https://aps.autodesk.com/en/docs/oauth/v2/developers_guide/App-types/Machine-to-machine/',
   },
   [HELPSCOUT_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: HELPSCOUT_SERVICE_ACCOUNT_PROVIDER_ID,
@@ -1240,6 +1431,97 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
     helpText:
       'The application URL is validated when saved. Oracle authenticates the integration user on the first product request.',
   },
+  [PALANTIR_FOUNDRY_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: PALANTIR_FOUNDRY_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Palantir Foundry',
+    connectNoun: 'credential',
+    fields: [
+      {
+        id: 'authMethod',
+        label: 'Authentication method',
+        placeholder: 'Select a method',
+        secret: false,
+        optional: true,
+        options: [
+          { value: FOUNDRY_AUTH_METHODS.clientCredentials, label: 'Application (recommended)' },
+          { value: FOUNDRY_AUTH_METHODS.userToken, label: 'Personal token (for testing)' },
+        ],
+      },
+      {
+        id: 'orgId',
+        label: 'Foundry URL',
+        placeholder: 'https://your-company.palantirfoundry.com',
+        secret: false,
+      },
+      {
+        id: 'clientId',
+        label: 'Client ID',
+        placeholder: 'Enter the application client ID',
+        secret: false,
+        optional: true,
+        requiredForAuthMethods: [FOUNDRY_AUTH_METHODS.clientCredentials],
+        hint: 'In Developer Console, create a backend service that uses application permissions. Its service user starts with no access, so grant it what your workflows need.',
+      },
+      {
+        id: 'clientSecret',
+        label: 'Client secret',
+        placeholder: 'Enter the application client secret',
+        secret: true,
+        optional: true,
+        requiredForAuthMethods: [FOUNDRY_AUTH_METHODS.clientCredentials],
+      },
+      {
+        id: 'apiToken',
+        label: 'Personal token',
+        placeholder: 'Enter your Foundry token',
+        secret: true,
+        optional: true,
+        requiredForAuthMethods: [FOUNDRY_AUTH_METHODS.userToken],
+        hint: 'Create one in Foundry under Account > Settings > Tokens. Every call acts as you, with all of your access, until the token expires. Palantir advises against personal tokens in production.',
+      },
+    ],
+    defaultAuthMethod: FOUNDRY_AUTH_METHODS.clientCredentials,
+    docsUrl: 'https://docs.sim.ai/integrations/palantir_foundry',
+  },
+  [ORACLE_P6_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: ORACLE_P6_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Oracle Primavera P6',
+    connectNoun: 'P6 user',
+    fields: [
+      {
+        id: 'orgId',
+        label: 'P6 web services URL',
+        placeholder: 'https://p6.example.com/p6ws',
+        secret: false,
+        hintPattern: /^https:\/\//i,
+        hintMessage: 'Expected the HTTPS URL of your P6 EPPM web services.',
+        hint: 'The address your P6 web services are deployed at, usually ending in /p6ws. It must be reachable from Sim over https.',
+      },
+      {
+        id: 'clientId',
+        label: 'Database name',
+        placeholder: 'PMDB',
+        secret: false,
+        hint: 'The P6 database to sign in to, as listed on the P6 sign-in page or by your P6 administrator.',
+      },
+      {
+        id: 'username',
+        label: 'Username',
+        placeholder: 'Enter the P6 username',
+        secret: false,
+      },
+      {
+        id: 'clientSecret',
+        label: 'Password',
+        placeholder: 'Enter the P6 password',
+        secret: true,
+        preserveWhitespace: true,
+      },
+    ],
+    docsUrl: 'https://docs.sim.ai/integrations/oracle_p6',
+    helpText:
+      'Sim signs in to check these details when you save. Use a dedicated P6 user with web services access and only the project security your workflows need.',
+  },
 }
 
 /**
@@ -1332,6 +1614,16 @@ export function resolveZendeskAuthMethod(authMethod: string | undefined): string
       CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS[ZENDESK_SERVICE_ACCOUNT_PROVIDER_ID],
       authMethod
     ) ?? ZENDESK_AUTH_METHODS.clientCredentials
+  )
+}
+
+/** Resolves a stored Qualys sign-in method against the descriptor's options, for the minter. */
+export function resolveQualysAuthMethod(authMethod: string | undefined): string {
+  return (
+    resolveClientCredentialAuthMethod(
+      CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS[QUALYS_SERVICE_ACCOUNT_PROVIDER_ID],
+      authMethod
+    ) ?? QUALYS_AUTH_METHODS.apiClient
   )
 }
 

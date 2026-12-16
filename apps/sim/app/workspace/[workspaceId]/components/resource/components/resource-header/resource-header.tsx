@@ -105,6 +105,8 @@ export interface ResourceAction {
   variant?: 'primary' | 'destructive'
   active?: boolean
   onSelect: () => void
+  /** Runs on hover or focus, to start loading what `onSelect` opens before the press. */
+  onPrefetch?: () => void
   disabled?: boolean
   tooltip?: string
 }

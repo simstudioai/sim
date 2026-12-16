@@ -1,3 +1,4 @@
+import { basicOnlyHidden } from '../catalog/activity'
 import {
   type ConditionClause,
   type ConditionLookup,
@@ -6,7 +7,7 @@ import {
 } from '../catalog/conditions'
 import type { CatalogField, FieldIndex } from '../catalog/surface'
 import type { CatalogSubBlock } from '../catalog/types'
-import { isPlainRecord, type SubBlockId, type Value } from '../model'
+import { isPlainRecord, isResource, type SubBlockId, type Value } from '../model'
 import { getOwn } from '../records'
 
 /** The field a written param name targets: its written name or, when aliased, its own name. */
@@ -78,25 +79,33 @@ export function hiddenReason(
  * (`W_REQUIRED_MISSING`). `values` are the block's compiled params, which already hold each
  * omitted field's editor default (`catalog/defaults.ts` `editorDefaults`, the one source of what
  * an omitted param means), so an omitted Slack `destinationType` reads as the `'channel'` the
- * canvas writes. A field counts when no member holds a value and some member is certainly visible
- * and certainly required under those values: a provider's credential fields never count for a
- * model of another provider, and the half of a channel/DM switch the block does not use never
- * counts. The server's lint, which runs the registry's own conditions, still reports what this
- * static check cannot decide.
+ * canvas writes. A field counts when no member holds a value (`holdsValue`: written, and not the
+ * `''` the runtime also reads as missing) and some member is certainly visible and certainly
+ * required under those values: a provider's credential fields never count for a model of another
+ * provider, and the half of a channel/DM switch the block does not use never counts, nor does a
+ * basic-only field of a block in advanced mode (`basicOnlyHidden`), which never runs. The server's
+ * lint, which runs the registry's own conditions, still reports what this static check cannot
+ * decide.
  */
 export function missingRequiredFields(
   index: FieldIndex,
   values: ReadonlyMap<string, Value>,
-  isWritten: (subBlockId: SubBlockId) => boolean
+  holdsValue: (subBlockId: SubBlockId) => boolean,
+  advancedMode: boolean
 ): CatalogField[] {
   const missing: CatalogField[] = []
   for (const field of index.fields.values()) {
     const members = field.kind === 'single' ? [field.sub] : field.members
-    if (members.some((sub) => isWritten(sub.id))) continue
+    if (members.some((sub) => holdsValue(sub.id))) continue
     const lookup = paramLookup(values)
     const declared = members.flatMap((sub) => index.declarations.get(sub.id) ?? [sub])
     if (
-      declared.some((sub) => evaluateCondition(sub, lookup) === true && isRequired(sub, values))
+      declared.some(
+        (sub) =>
+          !basicOnlyHidden(sub, advancedMode) &&
+          evaluateCondition(sub, lookup) === true &&
+          isRequired(sub, values)
+      )
     ) {
       missing.push(field)
     }
@@ -104,14 +113,25 @@ export function missingRequiredFields(
   return missing
 }
 
-/** Whether a field certainly needs a value: an opaque `required` function is not decided. */
+/**
+ * Whether a field certainly needs a value: an opaque `required` function is decided only per model
+ * (`requiredForModel`), for a model the block offers as a literal option.
+ */
 function isRequired(sub: CatalogSubBlock, values: ReadonlyMap<string, Value>): boolean {
   if (sub.defaultValue !== undefined || sub.valueDefault !== undefined) return false
   if (sub.hidden || sub.readOnly) return false
   if (sub.required === undefined || sub.required === false) return false
   if (sub.required === true) return true
-  if ('opaque' in sub.required) return false
+  if ('opaque' in sub.required) {
+    const model = values.get('model')
+    return typeof model === 'string' && sub.requiredForModel?.[model] === true
+  }
   return evaluateClause(sub.required, paramLookup(values)) === true
+}
+
+/** One file of an upload value: a workspace file (`file('docs/a.pdf')`) or a stored file object. */
+function isUploadedFile(value: Value): boolean {
+  return isResource(value, 'file') || isPlainRecord(value)
 }
 
 /**
@@ -139,7 +159,7 @@ export function valueKindMatches(
     case 'resource':
       return typeof value === 'object' && value !== null && '$sim' in value
     case 'upload':
-      return Array.isArray(value) ? value.every(isPlainRecord) : isPlainRecord(value)
+      return Array.isArray(value) ? value.every(isUploadedFile) : isUploadedFile(value)
     case 'json':
     case 'branches':
     case 'tools':

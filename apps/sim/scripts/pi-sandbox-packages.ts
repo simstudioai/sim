@@ -1,9 +1,11 @@
 /**
  * The single source of truth for what goes into the Pi sandbox image.
  *
- * Two renderers consume these lists:
- *   - `build-pi-e2b-template.ts`      — E2B template, via the `Template()` builder DSL
- *   - `build-pi-daytona-snapshot.ts`  — Daytona snapshot, via the `Image` builder
+ * Three renderers consume these lists:
+ *   - `build-pi-e2b-template.ts`        — E2B template, via the `Template()` builder DSL
+ *   - `build-pi-daytona-snapshot.ts`    — Daytona snapshot, via the `Image` builder
+ *   - `generate-sandbox-dockerfiles.ts` — `docker/sandbox-pi.Dockerfile`, the
+ *     self-hosted Kubernetes image
  *
  * A package added here reaches both providers. Adding one to only a single
  * renderer is the drift that makes a failover fail at the worst moment.
@@ -53,6 +55,17 @@ export const PI_APT = [
  * the other two sandbox images carry, so this image installs its own.
  */
 export const PI_NODE_MAJOR = 22
+
+/**
+ * Exact Node release the self-hosted image installs from nodejs.org, verified per
+ * architecture (keyed by Node's archive suffix). E2B and Daytona take NodeSource's
+ * current 22.x instead, so this pin only has to satisfy {@link PI_NODE_VERSION_ASSERT}.
+ */
+export const PI_NODE_VERSION = '22.23.5'
+export const PI_NODE_ARCHIVE_SHA256 = {
+  x64: 'cdeb8670a0c81f51b4dc4ac61919f9b1ad917b304bf8221eb939570663d240f8',
+  arm64: '2babb9eb5264860d540849f4b064a6fbdebcdc323657d9d382ce23d313fd5e09',
+} as const
 
 /** Fails the build loudly if the installed Node is older than Pi supports. */
 export const PI_NODE_VERSION_ASSERT =

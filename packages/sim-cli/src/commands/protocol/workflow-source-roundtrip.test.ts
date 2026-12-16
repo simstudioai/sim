@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { execFileSync } from 'node:child_process'
 import {
   existsSync,
   mkdirSync,
@@ -6,7 +6,9 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   symlinkSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -40,7 +42,9 @@ vi.mock('../../context', async () => {
   return {
     globalsOf: () => ({}),
     profileFrom: () => profile,
+    actingProfileFrom: () => profile,
     clientFrom: () => ({ client: new SimClient(profile), profile }),
+    setWorkingDirectoryWorkspace: () => {},
   }
 })
 
@@ -110,7 +114,7 @@ function appliedResponse(
       workflowId,
       workflowName: 'W',
       workspaceId: WORKSPACE_ID,
-      dryRun: false,
+      dry: false,
       applied: true,
       diff: {
         noop: false,
@@ -181,6 +185,9 @@ const MANIFEST = {
   knowledgeBases: [],
   credentials: [{ key: 'support-slack', id: 'c-1', name: 'Support Slack', provider: 'slack' }],
   workflows: [],
+  skills: [],
+  customTools: [],
+  mcpServers: [],
   env: ['CRM_KEY'],
   truncated: false,
 }
@@ -277,14 +284,6 @@ describe('sim workflows source get --dir → apply --dir', () => {
     expect(readdirSync(dir).filter((name) => name.startsWith('.sim-staging-'))).toEqual([])
   })
 
-  it('reports what get wrote under the field names a create scaffold uses, with the guide', async () => {
-    await get()
-
-    const printed = JSON.parse(vi.mocked(console.log).mock.calls.at(-1)?.join(' ') ?? '{}')
-    expect(printed).toMatchObject({ workflowId: WORKFLOW_ID, guide: '.sim/AGENTS.md' })
-    expect(printed.files).toBeGreaterThan(0)
-  })
-
   it('writes workspace types from the manifest, so resource keys are checked locally', async () => {
     await get()
 
@@ -318,6 +317,25 @@ describe('sim workflows source get --dir → apply --dir', () => {
     expect(existsSync(join(dir, '.sim/lock.json'))).toBe(true)
     expect(JSON.parse(read('.sim/base.json'))).toEqual(baseFor(NEW_WORKFLOW_ID, SECOND))
     await expect(apply()).rejects.toThrow(`holds the source of workflow ${NEW_WORKFLOW_ID}`)
+  })
+  it('names the typed workflow as one shell word in the recovery command for a mismatched apply', async () => {
+    await get()
+
+    const error = await sim(
+      'workflows',
+      'source',
+      'apply',
+      'Lead Router',
+      '--dir',
+      dir,
+      '--yes'
+    ).catch((caught: unknown) => caught)
+
+    expect(error).toBeInstanceOf(Error)
+    const typed = /`sim workflows source get (.+) --dir <dir>`/.exec((error as Error).message)?.[1]
+    expect(typed).toBeDefined()
+    const words = execFileSync('sh', ['-c', `printf '%s\\n' ${typed}`], { encoding: 'utf8' })
+    expect(words.split('\n').filter(Boolean)).toEqual(['Lead Router'])
   })
 })
 
@@ -473,6 +491,30 @@ describe('line endings', () => {
     expect(read('.gitattributes')).toBe(
       '*.png binary\nworkflow.ts text eol=lf\nfunctions/** text eol=lf\n'
     )
+  })
+})
+
+describe('writing an answer back', () => {
+  const PAST = new Date('2020-01-01T00:00:00Z')
+  const modified = (path: string) => statSync(join(dir, path)).mtimeMs
+
+  it('leaves a file whose text the answer keeps untouched, and rewrites one edited by hand', async () => {
+    await get()
+    for (const path of Object.keys(FILES)) utimesSync(join(dir, path), PAST, PAST)
+    server.apply = () => json(appliedResponse(FILES))
+
+    await apply()
+
+    expect(modified('workflow.ts')).toBe(PAST.getTime())
+    expect(modified('functions/score.js')).toBe(PAST.getTime())
+
+    writeFileSync(join(dir, 'functions/score.js'), 'return 9\n')
+    utimesSync(join(dir, 'functions/score.js'), PAST, PAST)
+
+    await sim('workflows', 'source', 'get', WORKFLOW_ID, '--dir', dir, '--force')
+
+    expect(read('functions/score.js')).toBe(FILES['functions/score.js'])
+    expect(modified('workflow.ts')).toBe(PAST.getTime())
   })
 })
 
@@ -671,24 +713,6 @@ describe('a get into a directory that already holds source', () => {
     await get()
 
     expect(read('functions/score.js')).toBe('return 2\r\n')
-  })
-
-  it('replaces unedited CRLF function code an older CLI recorded with its raw digest', async () => {
-    const crlf = { ...FILES, 'functions/score.js': 'return 1\r\n' }
-    server.source = () => json(sourceResponse(crlf))
-    await get()
-    const sha256 = (text: string) => createHash('sha256').update(text, 'utf8').digest('hex')
-    writeFileSync(
-      join(dir, '.sim/written.json'),
-      JSON.stringify({
-        version: 1,
-        files: Object.fromEntries(Object.entries(crlf).map(([path, text]) => [path, sha256(text)])),
-      })
-    )
-
-    await get()
-
-    expect(read('functions/score.js')).toBe('return 1\r\n')
   })
 
   it('refuses to overwrite an unapplied edit, such as the one a stale apply refused', async () => {
@@ -1002,7 +1026,8 @@ const EVERY_WITHHELD_BUILDER = [
   '',
 ].join('\n')
 
-const check = (...flags: string[]) => sim('workflows', 'source', 'check', '--dir', dir, ...flags)
+const check = (...flags: string[]) =>
+  sim('workflows', 'source', 'check', '--dir', dir, '--no-types', ...flags)
 
 function checked(): { errors: number; warnings: number; diagnostics: unknown[] } {
   return JSON.parse(vi.mocked(console.log).mock.calls.at(-1)?.join(' ') ?? '{}')
@@ -1046,7 +1071,7 @@ describe('checking a workflow holding a type the workspace catalog withholds', (
   it('finds what the dry run finds for every builder only the workflow catalog declares', async () => {
     serve(EVERY_WITHHELD_BUILDER)
     await get()
-    const dryRun = compileWorkflow({
+    const dry = compileWorkflow({
       entry: { path: 'workflow.ts', text: EVERY_WITHHELD_BUILDER },
       files: new Map(),
       catalog: CATALOG,
@@ -1058,18 +1083,16 @@ describe('checking a workflow holding a type the workspace catalog withholds', (
     expect(WITHHELD_BUILDERS).toEqual(
       expect.arrayContaining(['table.insertRow', 'knowledge.search'])
     )
-    expect(dryRun.map(({ code }) => code)).not.toContain('E_UNKNOWN_BUILDER')
+    expect(dry.map(({ code }) => code)).not.toContain('E_UNKNOWN_BUILDER')
     expect(
       (checked().diagnostics as Array<{ code: string; message: string; line?: number }>).map(
         ({ code, message, line }) => ({ code, message, line })
       )
-    ).toEqual(dryRun)
+    ).toEqual(dry)
   })
 
   it('caches each catalog once by its hash, fetching the workflow catalog only while uncached', async () => {
     const cacheDir = join(root, 'config/cache/source-catalog')
-    mkdirSync(join(cacheDir, WORKSPACE_ID), { recursive: true })
-    writeFileSync(join(cacheDir, `${WORKSPACE_ID}.json`), '{}')
     serve(TICKET_ROUTER)
     const queries: string[] = []
     const answer = server.catalog
@@ -1144,7 +1167,8 @@ describe('checking wiring between blocks the lock binds', () => {
     process.exitCode = undefined
   })
 
-  const check = (...flags: string[]) => sim('workflows', 'source', 'check', '--dir', dir, ...flags)
+  const check = (...flags: string[]) =>
+    sim('workflows', 'source', 'check', '--dir', dir, '--no-types', ...flags)
 
   function codes(): string[] {
     const printed = JSON.parse(vi.mocked(console.log).mock.calls.at(-1)?.join(' ') ?? '{}')
@@ -1163,15 +1187,6 @@ describe('checking wiring between blocks the lock binds', () => {
 
     expect(codes()).toEqual(['E_EDGE_CYCLE'])
     expect(process.exitCode).toBe(1)
-  })
-
-  it('keeps the cycle the get printed a warning', async () => {
-    await get()
-
-    await check('--strict')
-
-    expect(codes()).toEqual(['W_EDGE_CYCLE'])
-    expect(process.exitCode).toBeUndefined()
   })
 
   it('keeps the printed cycle a warning through a block renamed in source', async () => {

@@ -11,7 +11,6 @@ import {
 } from '@/lib/internal/rds/operations'
 import {
   rdsDeleteInputSchema,
-  rdsExecuteInputSchema,
   rdsInsertInputSchema,
   rdsIntrospectInputSchema,
   rdsQueryInputSchema,
@@ -64,7 +63,7 @@ export const executeRdsTool: InternalToolOperationHandler = async ({ toolId, inp
       )
     case 'rds_execute':
       return executeOperation(
-        rdsExecuteInputSchema,
+        rdsQueryInputSchema,
         input,
         executeRdsStatement,
         'RDS execute failed',

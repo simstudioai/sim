@@ -12,7 +12,7 @@ vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMo
 vi.mock('@/lib/permission-groups/locks', () => permissionGroupLocksMock)
 vi.mock('@/lib/permission-groups/resolve.server', () => permissionGroupsResolveMock)
 vi.mock('@/lib/permission-groups/capability-assertions', () => ({
-  isEntitledOrganizationCapabilityWithheld: vi.fn(async () => false),
+  capabilityDeniedBy: vi.fn(() => false),
 }))
 
 import { rotateOAuthRefreshToken } from '@/lib/auth/oauth-token-family'

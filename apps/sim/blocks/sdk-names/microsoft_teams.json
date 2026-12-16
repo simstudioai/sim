@@ -1,6 +1,9 @@
 {
   "namespace": "microsoftTeams",
   "methods": {
+    "add_chat_member": "addChatMember",
+    "create_channel": "createChannel",
+    "create_chat": "createChat",
     "delete_channel_message": "deleteChannelMessage",
     "delete_chat_message": "deleteChatMessage",
     "get_message": "getMessage",
@@ -8,6 +11,7 @@
     "list_channels": "listChannels",
     "list_chat_members": "listChatMembers",
     "list_chats": "listChats",
+    "list_replies": "listMessageReplies",
     "list_team_members": "listTeamMembers",
     "list_teams": "listTeams",
     "read_channel": "readChannelMessages",
@@ -15,6 +19,7 @@
     "reply_to_message": "replyToChannelMessage",
     "set_reaction": "addReaction",
     "unset_reaction": "removeReaction",
+    "update_channel": "updateChannel",
     "update_channel_message": "updateChannelMessage",
     "update_chat_message": "updateChatMessage",
     "write_channel": "writeChannelMessage",

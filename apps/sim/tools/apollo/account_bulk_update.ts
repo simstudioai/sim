@@ -13,8 +13,9 @@ export const apolloAccountBulkUpdateTool: ToolConfig<
   id: 'apollo_account_bulk_update',
   name: 'Apollo Bulk Update Accounts',
   description:
-    'Update up to 1000 existing accounts at once in your Apollo database (higher limit than contacts!). Each account must include an id field. Master key required.',
+    'Update up to 1000 existing accounts at once in your Apollo database. Each account must include an id field. Master key required.',
   version: '1.0.0',
+  effect: 'write',
   oauth: APOLLO_CREDENTIAL_OAUTH,
 
   params: {

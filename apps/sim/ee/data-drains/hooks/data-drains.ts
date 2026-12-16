@@ -15,12 +15,12 @@ import {
   updateDataDrainContract,
 } from '@/lib/api/contracts/data-drains'
 
-export const DATA_DRAIN_LIST_STALE_TIME = 60 * 1000
-export const DATA_DRAIN_RUNS_STALE_TIME = 30 * 1000
+const DATA_DRAIN_LIST_STALE_TIME = 60 * 1000
+const DATA_DRAIN_RUNS_STALE_TIME = 30 * 1000
 
 const logger = createLogger('DataDrainsQueries')
 
-export const dataDrainKeys = {
+const dataDrainKeys = {
   all: ['data-drains'] as const,
   lists: () => [...dataDrainKeys.all, 'list'] as const,
   list: (organizationId?: string) => [...dataDrainKeys.lists(), organizationId ?? ''] as const,

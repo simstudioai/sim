@@ -26,6 +26,7 @@ import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { captureServerEvent } from '@/lib/posthog/server'
 import {
   attachOwnedWorkspacesToOrganization,
+  OrganizationSeatLimitError,
   WorkspaceOrganizationMembershipConflictError,
 } from '@/lib/workspaces/organization-workspaces'
 
@@ -295,6 +296,10 @@ export const POST = withRouteHandler(async (request: Request) => {
 
     if (error instanceof OrganizationSlugTakenError) {
       return NextResponse.json({ error: 'This slug is already taken' }, { status: 400 })
+    }
+
+    if (error instanceof OrganizationSeatLimitError) {
+      return NextResponse.json({ error: error.message }, { status: 400 })
     }
 
     if (error instanceof WorkspaceOrganizationMembershipConflictError) {

@@ -165,6 +165,7 @@ import { useUndoRedoStore } from '@/stores/undo-redo'
 import { useWorkflowDiffStore } from '@/stores/workflow-diff/store'
 import { useWorkflowSearchReplaceStore } from '@/stores/workflow-search-replace/store'
 import { prepareBlockState } from '@/stores/workflows/prepare-block-state'
+import { copyBlocks, preparePasteData } from '@/stores/workflows/registry/clipboard'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 import { getUniqueBlockName } from '@/stores/workflows/utils'
 import { useWorkflowStore } from '@/stores/workflows/workflow/store'
@@ -384,8 +385,6 @@ const WorkflowContent = React.memo(
       activeWorkflowId,
       hydration,
       setActiveWorkflow,
-      copyBlocks,
-      preparePasteData,
       hasClipboard,
       clipboard,
       pendingSelection,
@@ -396,8 +395,6 @@ const WorkflowContent = React.memo(
         activeWorkflowId: state.activeWorkflowId,
         hydration: state.hydration,
         setActiveWorkflow: state.setActiveWorkflow,
-        copyBlocks: state.copyBlocks,
-        preparePasteData: state.preparePasteData,
         hasClipboard: state.hasClipboard,
         clipboard: state.clipboard,
         pendingSelection: state.pendingSelection,
@@ -971,13 +968,14 @@ const WorkflowContent = React.memo(
           )
         }
 
-        collaborativeBatchAddBlocks(
+        const added = collaborativeBatchAddBlocks(
           [block],
           autoConnectEdge ? [autoConnectEdge] : [],
           {},
           {},
           subBlockValues
         )
+        if (!added) return
         usePanelEditorStore.getState().setCurrentBlockId(id)
         if (type === 'note') usePanelStore.getState().setIsMobilePanelOpen(false)
       },
@@ -1124,7 +1122,7 @@ const WorkflowContent = React.memo(
     const handleContextCopy = useCallback(() => {
       const blockIds = contextMenuBlocks.map((b) => b.id)
       copyBlocks(blockIds)
-    }, [contextMenuBlocks, copyBlocks])
+    }, [contextMenuBlocks])
 
     const notifyProtectedBlockRemoval = useCallback(
       (protectedIds: string[], allProtected: boolean) => {
@@ -1132,13 +1130,13 @@ const WorkflowContent = React.memo(
 
         if (allProtected) {
           toast({
-            message: 'Cannot delete locked blocks or blocks inside locked containers',
+            message: 'Cannot delete locked blocks or blocks inside them',
           })
           return true
         }
 
         toast({
-          message: `Skipped ${protectedIds.length} protected block(s)`,
+          message: `Skipped ${protectedIds.length} locked block${protectedIds.length === 1 ? '' : 's'}`,
         })
         return false
       },
@@ -1169,7 +1167,7 @@ const WorkflowContent = React.memo(
           collaborativeBatchRemoveBlocks(deletableIds)
         }
       },
-      [blocks, collaborativeBatchRemoveBlocks, copyBlocks, notifyProtectedBlockRemoval]
+      [blocks, collaborativeBatchRemoveBlocks, notifyProtectedBlockRemoval]
     )
 
     /**
@@ -1221,7 +1219,7 @@ const WorkflowContent = React.memo(
           // Check if any pasted block is a trigger - triggers cannot be in subflows
           const hasTrigger = pastedBlocksArray.some((b) => TriggerUtils.isTriggerBlock(b))
           if (hasTrigger) {
-            toast.error('Triggers cannot be placed inside loop or parallel subflows.')
+            toast.error('Triggers cannot be placed inside a loop or parallel.')
             return
           }
 
@@ -1238,11 +1236,15 @@ const WorkflowContent = React.memo(
             (b) => (b.type === 'loop' || b.type === 'parallel') && ancestorIds.has(b.id)
           )
           if (wouldCreateCycle) {
-            toast.error('Cannot paste a subflow inside itself or its own descendant.')
+            toast.error('Cannot paste a subflow inside itself.')
             return
           }
 
+          // Only the pasted roots move into the target; descendants keep their copied parents.
+          const pastedIds = new Set(pastedBlocksArray.map((b) => b.id))
           pastedBlocksArray = pastedBlocksArray.map((block) => {
+            const parentId = block.data?.parentId
+            if (parentId && pastedIds.has(parentId)) return block
             // For blocks already nested (have parentId), positions are already relative - use as-is
             // For top-level blocks, convert absolute position to relative by subtracting container position
             const wasNested = Boolean(block.data?.parentId)
@@ -1316,14 +1318,7 @@ const WorkflowContent = React.memo(
           resizeLoopNodesWrapper()
         }
       },
-      [
-        preparePasteData,
-        blocks,
-        clipboard,
-        collaborativeBatchAddBlocks,
-        setPendingSelection,
-        resizeLoopNodesWrapper,
-      ]
+      [blocks, clipboard, collaborativeBatchAddBlocks, setPendingSelection, resizeLoopNodesWrapper]
     )
 
     const handleContextPaste = useCallback(() => {
@@ -1351,7 +1346,7 @@ const WorkflowContent = React.memo(
     const handleContextDuplicate = useCallback(() => {
       copyBlocks(contextMenuBlocks.map((b) => b.id))
       executePasteOperation('duplicate', DEFAULT_PASTE_OFFSET)
-    }, [contextMenuBlocks, copyBlocks, executePasteOperation])
+    }, [contextMenuBlocks, executePasteOperation])
 
     const handleContextCut = useCallback(() => {
       cutBlocksWithProtection(contextMenuBlocks.map((b) => b.id))
@@ -1655,7 +1650,6 @@ const WorkflowContent = React.memo(
       undo,
       redo,
       getNodes,
-      copyBlocks,
       cutBlocksWithProtection,
       hasClipboard,
       effectivePermissions.canEdit,
@@ -2051,17 +2045,15 @@ const WorkflowContent = React.memo(
         if (triggerIssue) {
           const message =
             triggerIssue.issue === 'legacy'
-              ? 'Cannot add new trigger blocks when a legacy Start block exists. Available in newer workflows.'
-              : `A workflow can only have one ${triggerIssue.triggerName} trigger block. Please remove the existing one before adding a new one.`
+              ? 'Triggers cannot be added to a workflow with a legacy Start block.'
+              : `A workflow can only have one ${triggerIssue.triggerName} trigger block.`
           toast.error(message)
           return true
         }
 
         const singleInstanceIssue = TriggerUtils.getSingleInstanceBlockIssue(blocks, blockType)
         if (singleInstanceIssue) {
-          toast.error(
-            `A workflow can only have one ${singleInstanceIssue.blockName} block. Please remove the existing one before adding a new one.`
-          )
+          toast.error(`A workflow can only have one ${singleInstanceIssue.blockName} block.`)
           return true
         }
 
@@ -2252,7 +2244,7 @@ const WorkflowContent = React.memo(
               blockConfig.category === 'triggers' || data.enableTriggerMode === true
 
             if (isTriggerBlock) {
-              toast.error('Triggers cannot be placed inside loop or parallel subflows.')
+              toast.error('Triggers cannot be placed inside a loop or parallel.')
               return
             }
 
@@ -2545,10 +2537,10 @@ const WorkflowContent = React.memo(
         const { type, triggerName } = event.detail
         const message =
           type === 'trigger_in_subflow'
-            ? 'Triggers cannot be placed inside loop or parallel subflows.'
+            ? 'Triggers cannot be placed inside a loop or parallel.'
             : type === 'legacy_incompatibility'
-              ? 'Cannot add new trigger blocks when a legacy Start block exists. Available in newer workflows.'
-              : `A workflow can only have one ${triggerName || 'trigger'} trigger block. Please remove the existing one before adding a new one.`
+              ? 'Triggers cannot be added to a workflow with a legacy Start block.'
+              : `A workflow can only have one ${triggerName || 'trigger'} trigger block.`
         toast.error(message)
       }
 
@@ -3490,7 +3482,7 @@ const WorkflowContent = React.memo(
           // Prevent connections to protected blocks (outbound from locked blocks is allowed)
           if (isEdgeProtected(normalizedConnection, blocks)) {
             toast({
-              message: 'Cannot connect to locked blocks or blocks inside locked containers',
+              message: 'Cannot connect to locked blocks or blocks inside them',
             })
             return
           }
@@ -3928,7 +3920,7 @@ const WorkflowContent = React.memo(
         // Prevent moving locked blocks out of locked containers
         // Unlocked blocks (e.g., duplicates) can be moved out freely
         if (dragStartParentId && blocks[dragStartParentId]?.locked && blocks[node.id]?.locked) {
-          toast({ message: 'Cannot move locked blocks out of locked containers' })
+          toast({ message: 'Cannot move locked blocks out of a locked subflow' })
           setPotentialParentId(dragStartParentId) // Reset to original parent
           return
         }
@@ -3948,7 +3940,7 @@ const WorkflowContent = React.memo(
         if (potentialParentId) {
           const block = blocks[node.id]
           if (block && TriggerUtils.isTriggerBlock(block)) {
-            toast.error('Triggers cannot be placed inside loop or parallel subflows.')
+            toast.error('Triggers cannot be placed inside a loop or parallel.')
             logger.warn('Prevented trigger block from being placed inside a container', {
               blockId: node.id,
               blockType: block.type,
@@ -3962,7 +3954,7 @@ const WorkflowContent = React.memo(
         // Prevent placing a container inside one of its own nested containers (would create cycle)
         if (potentialParentId && isDescendantOf(node.id, potentialParentId)) {
           toast({
-            message: 'Cannot place a container inside one of its own nested containers',
+            message: 'Cannot place a subflow inside itself',
           })
           setPotentialParentId(null)
           return
@@ -5009,11 +5001,13 @@ const WorkflowContent = React.memo(
         if (protectedIds.length > 0) {
           if (allProtected) {
             toast({
-              message: 'Cannot delete locked blocks or blocks inside locked containers',
+              message: 'Cannot delete locked blocks or blocks inside them',
             })
             return
           }
-          toast({ message: `Skipped ${protectedIds.length} protected block(s)` })
+          toast({
+            message: `Skipped ${protectedIds.length} locked block${protectedIds.length === 1 ? '' : 's'}`,
+          })
         }
         if (deletableIds.length > 0) {
           collaborativeBatchRemoveBlocks(deletableIds)
@@ -5085,7 +5079,7 @@ const WorkflowContent = React.memo(
                 <div className='absolute inset-0 z-[5] flex items-center justify-center bg-[var(--bg)]'>
                   {workflowLoadError ? (
                     <ErrorUI
-                      title='Unable to load workflow'
+                      title='Failed to load workflow'
                       message={workflowLoadError}
                       onReset={() => {
                         setActiveWorkflow(workflowIdParam).catch((error) => {

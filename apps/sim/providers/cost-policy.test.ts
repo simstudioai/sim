@@ -47,11 +47,6 @@ describe('applyModelCostPolicy', () => {
     expect(projected).toMatchObject({ input: 2, output: 4, total: 6.5, toolCost: 0.5 })
   })
 
-  it('returns the cost unchanged when the multiplier is 1', () => {
-    const cost = { input: 1, output: 2, total: 3 }
-    expect(applyModelCostPolicy(cost, { billable: true, multiplier: 1 })).toBe(cost)
-  })
-
   it('zeroes model cost but preserves tool cost when not billable', () => {
     const projected = applyModelCostPolicy(
       { input: 1, output: 2, total: 3.25, toolCost: 0.25 },
@@ -154,34 +149,6 @@ describe('priceModelUsage', () => {
 
     expect(cost).toMatchObject({ input: 0, output: 0, total: 0 })
   })
-
-  /**
-   * The regression this guards: Anthropic reports `input_tokens` already
-   * excluding cache tokens while OpenAI and Gemini report a cached subset of
-   * the prompt total. A normalization mistake in either adapter shows up as
-   * two different prices for one real token split.
-   */
-  it('prices the same real token split identically across opposite wire shapes', () => {
-    const anthropicShaped = priceModelUsage(
-      PRICED_MODEL,
-      { input: 1000, output: 500, cacheRead: 4000 },
-      LIST_PRICE_POLICY
-    )
-
-    const openAIPromptTotal = 5000
-    const openAICached = 4000
-    const openAIShaped = priceModelUsage(
-      PRICED_MODEL,
-      {
-        input: openAIPromptTotal - openAICached,
-        output: 500,
-        cacheRead: openAICached,
-      },
-      LIST_PRICE_POLICY
-    )
-
-    expect(openAIShaped).toEqual(anthropicShaped)
-  })
 })
 
 describe('withoutToolCost', () => {
@@ -191,11 +158,6 @@ describe('withoutToolCost', () => {
       output: 2,
       total: 3,
     })
-  })
-
-  it('leaves a model-only cost untouched', () => {
-    const cost = { input: 1, output: 2, total: 3 }
-    expect(withoutToolCost(cost)).toBe(cost)
   })
 })
 

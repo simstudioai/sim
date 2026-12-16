@@ -11,6 +11,8 @@
     "delete_application": "deleteApplication",
     "get_application": "getApplication",
     "get_candidate": "getCandidate",
+    "get_file": "getFile",
+    "get_interview_briefing": "getInterviewBriefing",
     "get_job": "getJob",
     "get_job_posting": "getJobPosting",
     "get_offer": "getOffer",

@@ -6,7 +6,7 @@
  */
 
 import { compareStrings, escapeRegExp } from '@sim/utils/string'
-import type { BlockCatalog } from '@sim/workflow-code'
+import type { BlockCatalog, CatalogBlock, CatalogBuilder } from '@sim/workflow-code'
 import { suggestBuilder } from '@sim/workflow-code'
 import {
   catalogBlock,
@@ -27,19 +27,30 @@ import { isLegacyBuilder } from './layout'
 import { builderEntry, TOOL_NAMESPACE } from './names'
 
 /** A builder as `sim workflows source params` reports it. */
-export interface BuilderReference {
+interface BuilderReference {
   /** The dotted builder path (`slack.sendMessage`). */
   key: string
   blockType: string
   /** `Block: Operation`. */
   summary: string
   operation?: string
+  /**
+   * What running the builder's block does outside Sim (`CatalogBlock.effect`, per operation where
+   * it differs): `read` changes nothing, `write` may. Absent for a trigger builder and for a block
+   * with no `tools.access`.
+   */
+  effect?: CatalogBlock['effect']
   /** An older block version's builder, kept so stored workflows print; write the current one. */
   legacy: boolean
   /** The block type that replaces a legacy block's, and the builders written for it. */
   replacement?: { blockType: string; builders: string[] }
   /** What `core.d.ts` says of a builder it declares itself (`response`, `fn`), as prose. */
   doc?: string
+  /**
+   * The call its `core.d.ts` doc gives as `@example` (`condition`'s branches), which no example
+   * built from the params could show.
+   */
+  example?: string
   /** The call, as the declarations type it. */
   signature: string
   /** The agent tool form (`slack.tool.sendMessage(…)`), when the builder has one. */
@@ -60,7 +71,7 @@ interface BuilderSummary {
 }
 
 /** What a builder lookup found. */
-export type BuilderLookup =
+type BuilderLookup =
   | { kind: 'builder'; reference: BuilderReference }
   | { kind: 'namespace'; namespace: string; builders: BuilderSummary[] }
   | { kind: 'core'; name: string; declaration: string }
@@ -108,6 +119,13 @@ function replacementOf(
   return { blockType: replacedBy, builders }
 }
 
+/** The effect of the block a builder runs, narrowed to its operation; none for a trigger builder. */
+function builderEffect(catalog: BlockCatalog, builder: CatalogBuilder): BuilderReference['effect'] {
+  if (builder.triggerMode) return undefined
+  const block = catalogBlock(catalog, builder.type)
+  return (builder.operation && block?.operationEffects?.[builder.operation]) || block?.effect
+}
+
 /** The reference of the catalog builder `key`, or `null` when the catalog has none. */
 export function describeBuilder(catalog: BlockCatalog, key: string): BuilderReference | null {
   const entry = builderEntry(catalog, key)
@@ -123,6 +141,7 @@ export function describeBuilder(catalog: BlockCatalog, key: string): BuilderRefe
     ? `${entry.path.slice(0, -1).join('.')}.${TOOL_NAMESPACE}.${(types.tool.at(-1) ?? '').replace(/^export function /, '')}`
     : null
   const replacement = replacementOf(catalog, entry.builder.type, entry.builder.operation)
+  const effect = builderEffect(catalog, entry.builder)
   const note = builderNote(key)
   const noteDoc = note ? { doc: note } : {}
   return {
@@ -130,6 +149,7 @@ export function describeBuilder(catalog: BlockCatalog, key: string): BuilderRefe
     blockType: entry.builder.type,
     summary: types.summary,
     ...(entry.builder.operation ? { operation: entry.builder.operation } : {}),
+    ...(effect ? { effect } : {}),
     legacy: isLegacyBuilder(key),
     ...(replacement ? { replacement } : {}),
     ...(entry.special ? docOf(key) : noteDoc),
@@ -147,7 +167,9 @@ export function describeBuilder(catalog: BlockCatalog, key: string): BuilderRefe
  * Looks `query` up as a builder (`table.upsertRow`, `slack.tool.sendMessage`), a namespace
  * (`gmail`, `trigger`: its builders listed), a construct `core.d.ts` declares (`loop`, `t`), or a
  * block type whose builder is named otherwise (`function` is `fn`; `table_v2` lists the `table.*`
- * builders); otherwise reports the closest builder or namespace as a hint.
+ * builders); otherwise reports the closest builder or namespace as a hint. A path under a namespace
+ * that holds builders (`trigger.x`) is only ever a builder: `core.d.ts` declaring that namespace
+ * says nothing about the path.
  */
 export function lookupBuilder(catalog: BlockCatalog, query: string): BuilderLookup {
   const key = withoutToolSegment(query.trim())
@@ -159,7 +181,8 @@ export function lookupBuilder(catalog: BlockCatalog, query: string): BuilderLook
     .map((path) => ({ key: path, summary: summaryOf(catalog, path) }))
   if (builders.length > 0) return { kind: 'namespace', namespace: key, builders }
   const root = key.split('.')[0] ?? key
-  if ((SDK_CORE_EXPORTS as readonly string[]).includes(root)) {
+  const underBuilderNamespace = key !== root && paths.some((path) => path.startsWith(`${root}.`))
+  if (!underBuilderNamespace && (SDK_CORE_EXPORTS as readonly string[]).includes(root)) {
     return { kind: 'core', name: key, declaration: coreDeclaration(root) }
   }
   const ofBlockType = paths.filter((path) => catalogBuilder(catalog, path)?.type === key)
@@ -248,16 +271,25 @@ function coreDeclaration(name: string): string {
   return out.slice(0, MAX_CORE_LINES).join('\n')
 }
 
-/** The doc comment above the first declaration of `name` in `core.d.ts`, as one paragraph. */
-function docOf(name: string): Pick<BuilderReference, 'doc'> {
+const EXAMPLE_TAG = '@example '
+
+/**
+ * The doc comment above the first declaration of `name` in `core.d.ts`, as one paragraph, and the
+ * call a line starting `@example` gives.
+ */
+function docOf(name: string): Pick<BuilderReference, 'doc' | 'example'> {
   const range = coreDeclarationRanges(name)[0]
   if (!range) return {}
-  const doc = CORE_LINES.slice(docCommentStart(range.start), range.start)
-    .map((line) => line.trim().replace(/^\/\*\*\s?|\s?\*\/$|^\*\s?/g, ''))
+  const lines = CORE_LINES.slice(docCommentStart(range.start), range.start).map((line) =>
+    line.trim().replace(/^\/\*\*\s?|\s?\*\/$|^\*\s?/g, '')
+  )
+  const example = lines.find((line) => line.startsWith(EXAMPLE_TAG))?.slice(EXAMPLE_TAG.length)
+  const doc = lines
+    .filter((line) => !line.startsWith(EXAMPLE_TAG))
     .join(' ')
     .replace(/\s+/g, ' ')
     .trim()
-  return doc ? { doc } : {}
+  return { ...(doc ? { doc } : {}), ...(example ? { example } : {}) }
 }
 
 const MAX_SNIPPET_TYPE = 60
@@ -278,6 +310,9 @@ function exampleValue(type: string): string {
   if (/^TableData\b/.test(type)) return "{ column: '…' }"
   if (/^KnowledgeBaseRef\b/.test(type)) return "knowledgeBase('<key>')"
   if (/^WorkflowRef\b/.test(type)) return "childWorkflow('<key>')"
+  if (/^McpServerRef\b/.test(type)) return "mcp('<key>')"
+  if (/^FolderRef\b/.test(type)) return "folder('<key>')"
+  if (/^FileRef\b/.test(type)) return "file('<path>')"
   if (/^(?:Template|string|Value<string)\b/.test(type)) return "'…'"
   if (/^(?:number|Value<number)\b/.test(type)) return '1'
   if (/^(?:boolean|Value<boolean)\b/.test(type)) return 'true'
@@ -298,8 +333,12 @@ function paramLine(param: ParamFact): string {
   return `${param.key}: ${shortType(param.type)}${fallback}`
 }
 
-/** An example call of the builder with its required params filled in (`gate` first when it has no default). */
+/**
+ * An example call of the builder: its doc's `@example`, else one with its required params filled
+ * in (`gate` first when it has no default).
+ */
 function builderCall(reference: BuilderReference): string {
+  if (reference.example) return reference.example
   const required = reference.params.common.filter((param) => param.required)
   const gate = reference.params.gate
   const variant = gate
@@ -330,7 +369,8 @@ export function builderSnippet(
   const optional = reference.params.common.filter((param) => !param.required)
   const gate = reference.params.gate
   const call = builderCall(reference)
-  const lines = [`- \`${reference.key}\` (${reference.summary}): \`const x = ${call}\``]
+  const code = call.includes('`') ? `\`\` const x = ${call} \`\`` : `\`const x = ${call}\``
+  const lines = [`- \`${reference.key}\` (${reference.summary}): ${code}`]
   if (required.length > 0) lines.push(`  required: ${required.map(paramLine).join('; ')}`)
   if (gate) {
     const variants = gate.variants.map((variant) => {
@@ -368,6 +408,7 @@ export function renderBuilderReference(reference: BuilderReference): string {
     .filter(Boolean)
     .join(', ')
   const lines = [`${reference.key} — ${reference.summary} (${where})`]
+  if (reference.effect) lines.push(effectNote(reference.effect))
   if (reference.legacy) lines.push(legacyNote(reference))
   if (reference.doc) lines.push('', reference.doc)
   lines.push('', reference.signature)
@@ -396,6 +437,13 @@ export function renderBuilderReference(reference: BuilderReference): string {
   return lines.join('\n')
 }
 
+/** Whether running the builder changes anything outside Sim. */
+function effectNote(effect: NonNullable<BuilderReference['effect']>): string {
+  return effect === 'read'
+    ? 'Effect: read (changes nothing outside Sim).'
+    : 'Effect: write (may create, update, delete, send, or trigger something outside Sim).'
+}
+
 /** The note on a legacy builder: it is an older block version, and which builder replaces it. */
 function legacyNote(reference: BuilderReference): string {
   const { replacement } = reference
@@ -410,7 +458,7 @@ function legacyNote(reference: BuilderReference): string {
 export interface CompactBuilderReference
   extends Pick<
     BuilderReference,
-    'key' | 'blockType' | 'summary' | 'operation' | 'legacy' | 'replacement' | 'doc'
+    'key' | 'blockType' | 'summary' | 'operation' | 'effect' | 'legacy' | 'replacement' | 'doc'
   > {
   /** An example call with the required params filled in. */
   call: string
@@ -439,6 +487,7 @@ export function compactBuilder(reference: BuilderReference): CompactBuilderRefer
     blockType: reference.blockType,
     summary: reference.summary,
     ...(reference.operation ? { operation: reference.operation } : {}),
+    ...(reference.effect ? { effect: reference.effect } : {}),
     legacy: reference.legacy,
     ...(reference.replacement ? { replacement: reference.replacement } : {}),
     ...(reference.doc ? { doc: reference.doc } : {}),
@@ -473,6 +522,7 @@ export function renderCompactBuilder(reference: BuilderReference): string {
   if (reference.legacy) lines.push(legacyNote(reference))
   if (reference.doc) lines.push(reference.doc)
   lines.push(builderSnippet(reference, Number.POSITIVE_INFINITY))
+  if (reference.effect) lines.push(`  ${effectNote(reference.effect)}`)
   if (reference.coreParams.length > 0) lines.push(`  signature: ${reference.signature}`)
   lines.push(
     `Every param's type, enum, default and doc: \`sim workflows source params ${reference.key} --full\`.`

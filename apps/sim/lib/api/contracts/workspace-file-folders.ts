@@ -3,13 +3,13 @@ import { queryListSchema } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import { MAX_WORKSPACE_FILE_BULK_REQUEST_IDS } from '@/lib/workspace-files/limits'
 
-export const workspaceFileFolderScopeSchema = z.enum(['active', 'archived', 'all'])
+const workspaceFileFolderScopeSchema = z.enum(['active', 'archived', 'all'])
 
-export const workspaceFileFoldersParamsSchema = z.object({
+const workspaceFileFoldersParamsSchema = z.object({
   id: z.string({ error: 'Workspace ID is required' }).min(1, 'Workspace ID is required'),
 })
 
-export const workspaceFileFolderParamsSchema = workspaceFileFoldersParamsSchema.extend({
+const workspaceFileFolderParamsSchema = workspaceFileFoldersParamsSchema.extend({
   folderId: z.string({ error: 'Folder ID is required' }).min(1, 'Folder ID is required'),
 })
 

@@ -1,6 +1,7 @@
 import { type ExternalUserSubject, serializePrincipal } from '@sim/auth/principal'
 import { db, webhook, webhookPathClaim, workflow, workflowDeploymentVersion } from '@sim/db'
 import { createLogger } from '@sim/logger'
+import { isSealed } from '@sim/security/encryption'
 import { toError } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { isRecordLike } from '@sim/utils/object'
@@ -10,7 +11,10 @@ import { type NextRequest, NextResponse } from 'next/server'
 import { releaseExecutionSlot } from '@/lib/billing/calculations/usage-reservation'
 import type { BillingAttributionSnapshot } from '@/lib/billing/core/attribution'
 import { tryAdmit } from '@/lib/core/admission/gate'
-import { getDeterministicAdmissionRejectionCode } from '@/lib/core/admission/rejection'
+import {
+  ADMISSION_REJECTION_CODE,
+  getDeterministicAdmissionRejectionCode,
+} from '@/lib/core/admission/rejection'
 import {
   ADMISSION_ERROR_DESCRIPTOR,
   classifyTransientAdmissionFailure,
@@ -89,6 +93,9 @@ export interface WebhookPreprocessingResult {
   transientAdmissionFailure?: TransientAdmissionFailure
   /** Set when the refusal holds until billing or account state changes; see `lib/core/admission/rejection`. */
   admissionRejectionCode?: string
+  /** The preprocessing error's own code and retry verdict, for a poller to classify the refusal. */
+  errorCode?: string
+  retryable?: boolean
   actorUserId?: string
   billingAttribution?: BillingAttributionSnapshot
   executionId?: string
@@ -186,7 +193,14 @@ export async function parseWebhookBody(
 }
 
 /** Providers that implement challenge/verification handling, checked before webhook lookup. */
-const CHALLENGE_PROVIDERS = ['monday', 'slack', 'microsoft-teams', 'whatsapp', 'zoom'] as const
+const CHALLENGE_PROVIDERS = [
+  'monday',
+  'okta',
+  'slack',
+  'microsoft-teams',
+  'whatsapp',
+  'zoom',
+] as const
 
 const DEFAULT_CHALLENGE_METHODS = ['POST'] as const
 
@@ -236,10 +250,9 @@ export async function handlePreLookupWebhookVerification(
     return null
   }
 
-  logger.info(
-    `Returning 200 for pending ${pendingVerification.provider} webhook verification on path: ${path}`,
-    { requestId }
-  )
+  logger.info(`Returning 200 for pending ${pendingVerification.provider} webhook verification`, {
+    requestId,
+  })
 
   return NextResponse.json({ status: 'ok', message: 'Webhook endpoint verified' })
 }
@@ -261,7 +274,7 @@ export function handleProviderReachabilityTest(
  * Format error response based on provider requirements.
  * Delegates to the provider handler registry.
  */
-export function formatProviderErrorResponse(
+function formatProviderErrorResponse(
   webhookRecord: { provider: string | null },
   error: string,
   status: number
@@ -292,7 +305,7 @@ function formatGenericTransientAdmissionResponse(
  * Check if a webhook event should be skipped based on provider-specific filtering.
  * Delegates to the provider handler registry.
  */
-export function shouldSkipWebhookEvent(
+function shouldSkipWebhookEvent(
   webhookRecord: { provider: string; providerConfig?: Record<string, unknown> },
   body: unknown,
   requestId: string
@@ -308,7 +321,7 @@ export function shouldSkipWebhookEvent(
  * Applies an asynchronous provider event matcher before execution admission.
  * Returns the provider's ignore response, or null when execution should proceed.
  */
-export async function handleWebhookEventFilter(
+async function handleWebhookEventFilter(
   webhookRecord: WebhookRecord,
   workflowRecord: WorkflowRecord,
   body: unknown,
@@ -345,7 +358,7 @@ export async function handleWebhookEventFilter(
 }
 
 /** Returns 200 OK for providers that validate URLs before the workflow is deployed */
-export function handlePreDeploymentVerification(
+function handlePreDeploymentVerification(
   webhookRecord: { provider: string },
   requestId: string
 ): NextResponse | null {
@@ -396,7 +409,9 @@ export async function findAllWebhooksForPath(
     .where(
       and(
         eq(webhook.path, options.path),
-        deliverableWebhookPredicate(webhook),
+        deliverableWebhookPredicate(webhook, 'active_unarchived', {
+          includeRetiredWorkspaces: true,
+        }),
         isNull(workflow.archivedAt),
         or(
           eq(webhook.deploymentVersionId, workflowDeploymentVersion.id),
@@ -413,7 +428,7 @@ export async function findAllWebhooksForPath(
   }
 
   if (results.length === 0) {
-    logger.debug(`No active webhooks found for path: ${options.path}`, {
+    logger.debug('No active webhooks found for path', {
       requestId: options.requestId,
     })
     return results
@@ -438,7 +453,7 @@ export async function findAllWebhooksForPath(
     const ownerResults = results.filter((result) => result.webhook.workflowId === ownerWorkflowId)
 
     logger.error(
-      `Cross-tenant webhook path collision for path: ${options.path}. Found ${results.length} active webhooks across ${distinctWorkflowIds.size} workflows. Dispatching only to owner workflow ${ownerWorkflowId} (${claimOwnerWorkflowId === ownerWorkflowId ? 'path-claim owner' : 'earliest registration'}) and dropping ${results.length - ownerResults.length} foreign webhook(s).`,
+      `Cross-tenant webhook path collision. Found ${results.length} active webhooks across ${distinctWorkflowIds.size} workflows. Dispatching only to owner workflow ${ownerWorkflowId} (${claimOwnerWorkflowId === ownerWorkflowId ? 'path-claim owner' : 'earliest registration'}) and dropping ${results.length - ownerResults.length} foreign webhook(s).`,
       { requestId: options.requestId }
     )
 
@@ -446,7 +461,7 @@ export async function findAllWebhooksForPath(
   }
 
   if (results.length > 1) {
-    logger.info(`Found ${results.length} webhooks for path: ${options.path}`, {
+    logger.info(`Found ${results.length} webhooks for one path`, {
       requestId: options.requestId,
     })
   }
@@ -507,7 +522,9 @@ export async function findWebhooksByRoutingKey(
       and(
         eq(webhook.routingKey, routingKey),
         eq(webhook.provider, provider),
-        deliverableWebhookPredicate(webhook),
+        deliverableWebhookPredicate(webhook, 'active_unarchived', {
+          includeRetiredWorkspaces: true,
+        }),
         isNull(workflow.archivedAt),
         or(
           eq(webhook.deploymentVersionId, workflowDeploymentVersion.id),
@@ -543,10 +560,12 @@ function providerConfigReferencesEnvVars(config: Record<string, unknown>): boole
 /**
  * Resolves the env-var references in the provider config's top-level string values for auth.
  *
- * A value whose reference has no variable keeps its literal `{{VAR}}` text and is exposed through
- * a getter that records the read in `unresolvedReads`. Fields auth never reads, like a response
- * body that legitimately contains braces, cannot affect the outcome; a handler that enumerates
- * the config reads every field, so it errs toward rejecting.
+ * A value whose reference has no variable keeps its literal `{{VAR}}` text, and a sealed value that
+ * did not open keeps its envelope (`sealedJson` reads it as stored). Either is exposed through a
+ * getter that records the read in `unresolvedReads`, so auth never treats an unreadable secret as
+ * an absent one. Fields auth never reads, like a response body that legitimately contains braces,
+ * cannot affect the outcome; a handler that enumerates the config reads every field, so it errs
+ * toward rejecting.
  */
 function resolveAuthProviderConfig(
   config: Record<string, unknown>,
@@ -558,7 +577,7 @@ function resolveAuthProviderConfig(
     const missingKeys: string[] = []
     const resolvedValue =
       typeof value === 'string' ? resolveEnvVarReferences(value, envVars, { missingKeys }) : value
-    if (missingKeys.length === 0) {
+    if (missingKeys.length === 0 && !(typeof value === 'string' && isSealed(value))) {
       resolved[key] = resolvedValue
       continue
     }
@@ -706,6 +725,8 @@ export async function checkWebhookPreprocessing(
             : formatProviderErrorResponse(foundWebhook, error.message, error.statusCode),
         ...(transientAdmissionFailure ? { transientAdmissionFailure } : {}),
         ...(admissionRejectionCode ? { admissionRejectionCode } : {}),
+        ...(error.code ? { errorCode: error.code } : {}),
+        ...(error.retryable !== undefined ? { retryable: error.retryable } : {}),
       }
     }
 
@@ -726,7 +747,7 @@ export async function checkWebhookPreprocessing(
   }
 }
 
-export type WebhookDispatchOutcome = 'queued' | 'ignored' | 'failed'
+type WebhookDispatchOutcome = 'queued' | 'ignored' | 'failed'
 
 export interface WebhookDispatchResult {
   outcome: WebhookDispatchOutcome
@@ -991,9 +1012,16 @@ export async function dispatchResolvedWebhookTarget(
     options.requestId
   )
   if (preprocessResult.error) {
+    /**
+     * A retired workspace is acknowledged for every provider, unlike a billing refusal: the
+     * delivery is dropped, and the provider keeps the endpoint for when the workspace is restored.
+     * Reached only after the provider's authentication, so it tells an unauthenticated caller
+     * nothing.
+     */
     if (
-      preprocessResult.admissionRejectionCode &&
-      getProviderHandler(webhookRecord.provider).acknowledgeAdmissionRejections
+      preprocessResult.admissionRejectionCode === ADMISSION_REJECTION_CODE.WORKSPACE_RETIRED ||
+      (preprocessResult.admissionRejectionCode &&
+        getProviderHandler(webhookRecord.provider).acknowledgeAdmissionRejections)
     ) {
       return {
         outcome: 'ignored',
@@ -1106,12 +1134,12 @@ export async function processPolledWebhookEvent(
         success: false,
         error: errorMessage,
         statusCode,
+        ...(preprocessResult.errorCode ? { code: preprocessResult.errorCode } : {}),
+        ...(preprocessResult.retryable !== undefined
+          ? { retryable: preprocessResult.retryable }
+          : {}),
         ...(preprocessResult.transientAdmissionFailure
-          ? {
-              code: preprocessResult.transientAdmissionFailure.code,
-              retryable: preprocessResult.transientAdmissionFailure.retryable,
-              retryAfterSeconds: preprocessResult.transientAdmissionFailure.retryAfterSeconds,
-            }
+          ? { retryAfterSeconds: preprocessResult.transientAdmissionFailure.retryAfterSeconds }
           : {}),
       }
     }

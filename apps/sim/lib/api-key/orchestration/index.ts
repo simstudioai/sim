@@ -16,7 +16,7 @@ const logger = createLogger('ApiKeyOrchestration')
 
 export type ApiKeyOrchestrationErrorCode = 'validation' | 'conflict' | 'internal'
 
-export interface CreatedApiKey {
+interface CreatedApiKey {
   id: string
   name: string
   key: string
@@ -47,7 +47,7 @@ interface ApiKeyIssueSettings {
 
 type ResolvedExpiry = { ok: true; expiresAt: Date | null } | { ok: false; error: string }
 
-function resolveApiKeyExpiry(expiresAt: string | null | undefined): ResolvedExpiry {
+export function resolveApiKeyExpiry(expiresAt: string | null | undefined): ResolvedExpiry {
   if (expiresAt === null || expiresAt === undefined) return { ok: true, expiresAt: null }
   const date = new Date(expiresAt)
   const lifetimeMs = date.getTime() - Date.now()

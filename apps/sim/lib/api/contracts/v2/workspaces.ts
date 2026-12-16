@@ -6,6 +6,7 @@ import {
   workspaceIdSchema,
 } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
+import { v2RequestContextSchema } from '@/lib/api/contracts/v2/request-context'
 import {
   v2CursorListResponse,
   v2DataResponse,
@@ -14,12 +15,11 @@ import {
   v2TimestampSchema,
 } from '@/lib/api/contracts/v2/shared'
 
-export const v2WorkspaceParamsSchema = z
+const v2WorkspaceParamsSchema = z
   .object({ workspaceId: workspaceIdSchema.describe('Workspace to retrieve.') })
   .strict()
-export type V2WorkspaceParams = z.output<typeof v2WorkspaceParamsSchema>
 
-export const v2WorkspaceSchema = z
+const v2WorkspaceSchema = z
   .object({
     id: workspaceIdSchema.describe('Unique workspace identifier.'),
     name: z.string().describe('Workspace display name.'),
@@ -41,19 +41,17 @@ export const v2WorkspaceSchema = z
     title: 'Workspace',
     description: 'Public metadata for an accessible workspace.',
   })
-export type V2Workspace = z.output<typeof v2WorkspaceSchema>
 
-export const v2WorkspaceSortFields = ['name', 'createdAt', 'updatedAt'] as const
-export type V2WorkspaceSortBy = (typeof v2WorkspaceSortFields)[number]
+const v2WorkspaceSortFields = ['name', 'createdAt', 'updatedAt'] as const
 
 /**
  * Below the v2 default of 50. A personal key can reach every workspace its
  * owner belongs to, and an unbounded-feeling first page is the wrong default
  * for a list a caller usually scans to pick one; the cursor is there for more.
  */
-export const V2_WORKSPACES_DEFAULT_PAGE_SIZE = 25
+const V2_WORKSPACES_DEFAULT_PAGE_SIZE = 25
 
-export const v2ListWorkspacesQuerySchema = z
+const v2ListWorkspacesQuerySchema = z
   .object({
     ...v2SortFields(v2WorkspaceSortFields, { sortBy: 'createdAt', sortOrder: 'desc' }),
     ...v2PaginationFields({
@@ -63,9 +61,7 @@ export const v2ListWorkspacesQuerySchema = z
   })
   .strict()
 
-export type V2ListWorkspacesQuery = z.output<typeof v2ListWorkspacesQuerySchema>
-
-export const v2WorkspaceMemberSchema = z
+const v2WorkspaceMemberSchema = z
   .object({
     userId: z.string().describe('User identifier; use this identifier for member administration.'),
     email: z.email().describe('Member email address.'),
@@ -86,17 +82,15 @@ export const v2WorkspaceMemberSchema = z
   })
 export type V2WorkspaceMember = z.output<typeof v2WorkspaceMemberSchema>
 
-export const v2ListWorkspaceMembersQuerySchema = z
+const v2ListWorkspaceMembersQuerySchema = z
   .object({
     ...v2PaginationFields({ description: 'Maximum members to return per page.' }),
   })
   .strict()
-export type V2ListWorkspaceMembersQuery = z.output<typeof v2ListWorkspaceMembersQuerySchema>
 
 export const v2WorkspaceMemberCursorSchema = z
   .object({ email: z.email().describe('Email at which the next page begins.') })
   .strict()
-export type V2WorkspaceMemberCursor = z.output<typeof v2WorkspaceMemberCursorSchema>
 
 export const v2GetWorkspaceContract = defineRouteContract({
   method: 'GET',
@@ -186,11 +180,61 @@ export const v2UpdateWorkspaceMemberContract = defineRouteContract({
   response: { mode: 'json', schema: v2DataResponse(v2WorkspaceMemberSchema) },
 })
 
+const v2WorkspaceMemberRequestContextSchema = v2RequestContextSchema({
+  externalRef:
+    'Your reference for the request this fulfils, such as an approval or ticket identifier. Stored with the audit record.',
+  reason: 'Why the access is changing. Stored with the audit record.',
+  context:
+    'The request this change fulfils, stored with the audit record. Every field is optional.',
+})
+
+const v2SetWorkspaceMemberBodySchema = z
+  .object({
+    role: z
+      .enum(['admin', 'write', 'read'])
+      .describe(
+        'Workspace role to grant. The workspace owner and the workspace billing account keep Admin.'
+      ),
+    context: v2WorkspaceMemberRequestContextSchema.optional(),
+  })
+  .strict()
+
+const v2SetWorkspaceMemberParamsSchema = z
+  .object({
+    workspaceId: workspaceIdSchema.describe('Workspace to grant access to.'),
+    userId: requiredFieldSchema('User ID is required')
+      .max(MAX_ID_LENGTH, 'User ID is too long')
+      .describe(
+        "User identifier of a member of the workspace's organization, as returned by List organization members."
+      ),
+  })
+  .strict()
+
+export const v2SetWorkspaceMemberContract = defineRouteContract({
+  method: 'PUT',
+  path: '/api/v2/workspaces/[workspaceId]/members/[userId]',
+  params: v2SetWorkspaceMemberParamsSchema,
+  query: noInputSchema,
+  body: v2SetWorkspaceMemberBodySchema,
+  response: {
+    mode: 'json',
+    status: [201, 200],
+    schema: v2DataResponse(v2WorkspaceMemberSchema),
+  },
+})
+
+const v2RemoveWorkspaceMemberBodySchema = z
+  .object({ context: v2WorkspaceMemberRequestContextSchema.optional() })
+  .strict()
+  .optional()
+  .default({})
+
 export const v2RemoveWorkspaceMemberContract = defineRouteContract({
   method: 'DELETE',
   path: '/api/v2/workspaces/[workspaceId]/members/[userId]',
   params: v2WorkspaceMemberParamsSchema,
   query: noInputSchema,
+  body: v2RemoveWorkspaceMemberBodySchema,
   response: {
     mode: 'json',
     schema: v2DataResponse(

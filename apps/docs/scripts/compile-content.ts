@@ -1,6 +1,6 @@
 import { execFileSync, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, watch } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, realpathSync, watch } from 'node:fs'
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { createLogger } from '@sim/logger'
@@ -11,6 +11,7 @@ import { compileDocument } from '@/lib/content/compile'
 import { buildNavigation } from '@/lib/content/navigation'
 import { buildOperationPages } from '@/lib/content/openapi'
 import type { ContentCatalog, DocsPage, NavigationMeta } from '@/lib/content/types'
+import { getIntegrationSeo } from '@/lib/integrations/seo'
 import { writeFullMarkdown } from '@/lib/llms-build'
 import { OPENAPI_SPEC_FILES } from '@/lib/openapi-specs'
 import { DOCS_REDIRECTS } from '@/lib/redirects'
@@ -18,11 +19,28 @@ import { buildSearchCatalog, buildSearchIndex } from '@/lib/search/build'
 
 const logger = createLogger('DocsContent')
 const DOCS_ROOT = path.resolve(import.meta.dirname, '..')
-/** The Shiki scope mapping docs highlight with; it lives in emcn, outside the docs tree. */
-const SYNTAX_THEME_FILE = path.resolve(
-  DOCS_ROOT,
-  '../../packages/emcn/src/components/code/syntax-theme.ts'
-)
+const REPOSITORY_ROOT = path.resolve(DOCS_ROOT, '../..')
+/**
+ * The modules that shape a cached page entry: `compileDocument` and the integration SEO whose
+ * FAQs it expands. Their whole local import graph is fingerprinted, so it cannot drift from a
+ * hand-kept list.
+ */
+const PAGE_COMPILER_ENTRIES = [
+  path.join(DOCS_ROOT, 'lib/content/compile.ts'),
+  path.join(DOCS_ROOT, 'lib/integrations/seo.ts'),
+]
+/**
+ * Inputs outside that graph: this script assembles each cached entry, and the manifests,
+ * lockfile and patches pin every installed dependency it and the compiler run (MDX, Shiki,
+ * gray-matter, zod).
+ */
+const PIPELINE_FILES = [
+  import.meta.filename,
+  path.join(DOCS_ROOT, 'package.json'),
+  path.join(REPOSITORY_ROOT, 'package.json'),
+  path.join(REPOSITORY_ROOT, 'bun.lock'),
+]
+const PATCHES_ROOT = path.join(REPOSITORY_ROOT, 'patches')
 const CONTENT_ROOT = path.join(DOCS_ROOT, 'content/docs')
 const OUTPUT_ROOT = path.join(DOCS_ROOT, '.content')
 const MAX_CONTENT_BYTES = 64 * 1024 * 1024
@@ -75,6 +93,72 @@ async function filesIn(directory: string): Promise<string[]> {
     .sort(compareStrings)
 }
 const hash = (value: string) => createHash('sha256').update(value).digest('hex')
+
+const SCRIPT_LOADERS: Record<string, 'ts' | 'tsx' | 'js' | 'jsx'> = {
+  '.ts': 'ts',
+  '.mts': 'ts',
+  '.cts': 'ts',
+  '.tsx': 'tsx',
+  '.js': 'js',
+  '.mjs': 'js',
+  '.cjs': 'js',
+  '.jsx': 'jsx',
+}
+
+/**
+ * Local files reachable by static import from the entries, JSON included; installed packages
+ * are pinned by the lockfile instead. Workspace packages are linked into node_modules but not
+ * pinned by it, so each path is followed to its real location before that filter.
+ */
+function localImportGraph(entries: string[]): string[] {
+  const files = new Set<string>()
+  const pending = [...entries]
+  for (let file = pending.pop(); file; file = pending.pop()) {
+    if (files.has(file)) continue
+    files.add(file)
+    const loader = SCRIPT_LOADERS[path.extname(file)]
+    if (!loader) continue
+    const imports = new Bun.Transpiler({ loader }).scanImports(readFileSync(file, 'utf8'))
+    for (const { path: specifier } of imports) {
+      let resolved: string
+      try {
+        resolved = Bun.resolveSync(specifier, path.dirname(file))
+        if (path.isAbsolute(resolved)) resolved = realpathSync(resolved)
+      } catch (error) {
+        throw new Error(`${file}: cannot resolve ${specifier} to fingerprint it`, { cause: error })
+      }
+      if (path.isAbsolute(resolved) && !resolved.split(path.sep).includes('node_modules'))
+        pending.push(resolved)
+    }
+  }
+  return [...files]
+}
+
+/** Every file whose content can change a cached page entry. */
+function pipelineInputs(): string[] {
+  const patches = existsSync(PATCHES_ROOT)
+    ? readdirSync(PATCHES_ROOT, { withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => path.join(PATCHES_ROOT, entry.name))
+    : []
+  return [
+    ...new Set([...PIPELINE_FILES, ...patches, ...localImportGraph(PAGE_COMPILER_ENTRIES)]),
+  ].sort(compareStrings)
+}
+
+/**
+ * Keys every compiled page, so a cache restored from another branch or toolchain recompiles
+ * whatever its compiler differs in and never serves output from a different one.
+ */
+async function pipelineFingerprint(): Promise<string> {
+  const digest = createHash('sha256').update(`bun ${Bun.version}\0`)
+  for (const file of pipelineInputs())
+    digest
+      .update(`${path.relative(REPOSITORY_ROOT, file)}\0`)
+      .update(await readFile(file))
+      .update('\0')
+  return digest.digest('hex')
+}
 
 function validateLinks(pages: DocsPage[], cache: CompiledCache) {
   const byUrl = new Map(pages.map((page) => [page.url, page]))
@@ -177,6 +261,15 @@ function lastModified(): Map<string, string> {
   return dates
 }
 
+/**
+ * A run cut off mid-write (a cancelled job still saves its cache disk) must leave no truncated
+ * module under a name a later run would trust.
+ */
+async function writeAtomically(file: string, data: string) {
+  await writeFile(`${file}.tmp`, data)
+  await rename(`${file}.tmp`, file)
+}
+
 async function readCache(): Promise<CompiledCache> {
   try {
     return JSON.parse(await readFile(path.join(OUTPUT_ROOT, 'cache.json'), 'utf8')) as CompiledCache
@@ -196,20 +289,7 @@ function validateMedia(relative: string, mediaPaths: string[]) {
 
 async function generate() {
   await mkdir(path.join(OUTPUT_ROOT, 'pages'), { recursive: true })
-  const pipelineFiles = [
-    import.meta.filename,
-    path.join(DOCS_ROOT, 'lib/content/compile.ts'),
-    path.join(DOCS_ROOT, 'lib/content/markdown.ts'),
-    path.join(DOCS_ROOT, 'lib/content/output.ts'),
-    path.join(DOCS_ROOT, 'lib/shiki-theme.ts'),
-    SYNTAX_THEME_FILE,
-    path.join(DOCS_ROOT, 'components/workflow-preview/examples.ts'),
-    path.join(DOCS_ROOT, 'components/workflow-preview/block-display-workflows.ts'),
-    path.join(DOCS_ROOT, 'package.json'),
-  ]
-  const pipelineHash = hash(
-    (await Promise.all(pipelineFiles.map((file) => readFile(file, 'utf8')))).join('\n')
-  )
+  const pipelineHash = await pipelineFingerprint()
   const previous = await readCache()
   const cache: CompiledCache = { pipeline: pipelineHash, files: {} }
   const metadata: Record<string, NavigationMeta> = {}
@@ -254,7 +334,13 @@ async function generate() {
       .replace(/\.mdx$/, '')
       .replace(/(^|\/)index$/, '')
       .replace(/\/$/, '')}`
-    const result = await compileDocument(relative, parsed.content, frontmatter.data.description)
+    const faqs = getIntegrationSeo({ url, integration: frontmatter.data.integration })?.faqs ?? []
+    const result = await compileDocument(
+      relative,
+      parsed.content,
+      frontmatter.data.description,
+      faqs
+    )
     const section = url.startsWith('/api-reference/')
       ? 'api'
       : url === '/cli' || url.startsWith('/cli/')
@@ -276,8 +362,8 @@ async function generate() {
       ...(dates.get(file) ? { lastModified: dates.get(file) } : {}),
     }
     validateMedia(relative, result.media)
-    await writeFile(javascriptPath, result.javascript)
-    await writeFile(
+    await writeAtomically(javascriptPath, result.javascript)
+    await writeAtomically(
       declarationPath,
       "import type { MDXContent } from 'mdx/types'\ndeclare const Content: MDXContent\nexport default Content\n"
     )
@@ -409,8 +495,7 @@ async function generate() {
     ['search-catalog.json', JSON.stringify(buildSearchCatalog(catalog))],
     ['catalog.json', serialized],
   ]) {
-    await writeFile(path.join(OUTPUT_ROOT, `${name}.tmp`), data)
-    await rename(path.join(OUTPUT_ROOT, `${name}.tmp`), path.join(OUTPUT_ROOT, name))
+    await writeAtomically(path.join(OUTPUT_ROOT, name), data)
   }
   if (process.argv.includes('--prune')) {
     const currentModules = new Set(
@@ -448,6 +533,8 @@ if (process.argv.includes('--watch')) {
     } catch (error) {
       logger.error('Content compilation failed', error)
     } finally {
+      // A compiler edit can add or drop imports, so the watched set follows the graph.
+      trackPipelineFiles()
       running = false
       if (pending) {
         pending = false
@@ -461,6 +548,8 @@ if (process.argv.includes('--watch')) {
       void refresh()
     }, 150)
   }
+  let pipelineFiles = new Set<string>()
+  const openApiSpecs = new Set<string>(OPENAPI_SPEC_FILES)
   watch(DOCS_ROOT, { recursive: true }, (_, filename) => {
     const changed = filename?.toString().replaceAll('\\', '/') ?? ''
     if (
@@ -468,15 +557,38 @@ if (process.argv.includes('--watch')) {
       !changed.startsWith('lib/content/') &&
       !changed.startsWith('lib/search/') &&
       !changed.startsWith('components/workflow-preview/') &&
-      !['scripts/compile-content.ts', 'lib/shiki-theme.ts', ...OPENAPI_SPEC_FILES].includes(changed)
+      !openApiSpecs.has(changed) &&
+      !pipelineFiles.has(path.join(DOCS_ROOT, changed))
     )
       return
     scheduleRefresh()
   })
-  /* Editors save by replacing the file, which ends a watch on the file itself; watch its folder. */
-  watch(path.dirname(SYNTAX_THEME_FILE), (_, filename) => {
-    if (filename?.toString() === path.basename(SYNTAX_THEME_FILE)) scheduleRefresh()
-  })
+  // Pipeline files outside the docs tree: editors save by replacing a file, which ends a watch on
+  // the file itself, so each one's folder is watched instead.
+  const watchedFolders = new Set<string>()
+  function trackPipelineFiles() {
+    try {
+      pipelineFiles = new Set(pipelineInputs())
+    } catch (error) {
+      logger.error('Could not resolve the content compiler inputs', error)
+      return
+    }
+    // Any file added to patches/ is an input, so that folder refreshes on every change.
+    const folders = new Set([...pipelineFiles].map((file) => path.dirname(file)))
+    if (existsSync(PATCHES_ROOT)) folders.add(PATCHES_ROOT)
+    for (const folder of folders) {
+      if (!path.relative(DOCS_ROOT, folder).startsWith('..') || watchedFolders.has(folder)) continue
+      watchedFolders.add(folder)
+      watch(folder, (_, filename) => {
+        if (
+          filename &&
+          (folder === PATCHES_ROOT || pipelineFiles.has(path.join(folder, filename.toString())))
+        )
+          scheduleRefresh()
+      })
+    }
+  }
+  trackPipelineFiles()
   logger.info('Watching documentation source')
   await refresh()
 } else await generate()

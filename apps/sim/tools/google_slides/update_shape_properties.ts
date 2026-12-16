@@ -4,6 +4,7 @@ import {
   batchUpdateUrl,
   hexToOpaqueColor,
   presentationUrl,
+  resolveUpdateFieldMask,
 } from '@/tools/google_slides/utils'
 import type { ToolConfig } from '@/tools/types'
 
@@ -46,6 +47,7 @@ export const updateShapePropertiesTool: ToolConfig<
   description:
     "Update a shape's appearance — background fill color, outline, link, content alignment, autofit. Pass only the properties you want to change.",
   version: '1.0.0',
+  effect: 'write',
 
   oauth: { required: true, provider: 'google-drive' },
 
@@ -204,7 +206,7 @@ export const updateShapePropertiesTool: ToolConfig<
         }
       }
 
-      const fields = params.fields?.trim() || (fieldList.length > 0 ? fieldList.join(',') : '*')
+      const fields = resolveUpdateFieldMask(params.fields, fieldList, props)
 
       return {
         requests: [{ updateShapeProperties: { objectId, shapeProperties: props, fields } }],

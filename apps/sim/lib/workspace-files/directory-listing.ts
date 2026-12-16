@@ -25,7 +25,7 @@ export interface DirectoryFile {
  * narrow before reaching for the fields only one side has — a folder has a path
  * of its own, a file has the folder it sits in.
  */
-export type DirectoryEntry =
+type DirectoryEntry =
   | {
       kind: 'folder'
       id: string

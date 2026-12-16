@@ -31,5 +31,6 @@ export interface WebhookRequestParams {
   url: string
   body?: unknown
   secret?: string
-  headers?: Record<string, string>
+  /** The block's Additional Headers table rows, or a key-value object from an agent tool call. */
+  headers?: TableRow[] | Record<string, unknown> | string
 }

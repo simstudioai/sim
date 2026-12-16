@@ -1,15 +1,32 @@
 import { db } from '@sim/db'
-import { member, permissions, workflow, workspace as workspaceTable } from '@sim/db/schema'
+import { member, permissions, user, workflow, workspace as workspaceTable } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import type { PermissionType } from '@sim/platform-authz/workspace'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
 import { generateId } from '@sim/utils/id'
-import { and, count, desc, eq, inArray, isNull, ne, notInArray, sql } from 'drizzle-orm'
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  notInArray,
+  or,
+  sql,
+} from 'drizzle-orm'
+import { searchFilter } from '@/lib/api/list-query'
 import {
   type ChangeWorkspaceStoragePayerParams,
   changeWorkspaceStoragePayerInTx,
 } from '@/lib/billing/storage/payer-transfer'
 import type { DbClient, DbOrTx } from '@/lib/db/types'
+import { workspaceOrMemberSearch } from '@/lib/organizations/queries'
+import { listedForOrganizationAdmin } from '@/lib/workspaces/member-workspaces/scope'
 
 const logger = createLogger('WorkspaceUtils')
 
@@ -60,8 +77,13 @@ export async function getWorkspaceBilledAccountUserId(workspaceId: string): Prom
 async function getOrgAdminWorkspaceRows(
   userId: string,
   scope: WorkspaceScope = 'active',
-  organizationId?: string
-): Promise<Array<typeof workspaceTable.$inferSelect>> {
+  organizationId?: string,
+  omitOtherMembersWorkspaces = false
+): Promise<{
+  /** The organization whose workspaces the viewer administers, if any. */
+  organizationId: string | null
+  rows: Array<typeof workspaceTable.$inferSelect>
+}> {
   const [membership] = await db
     .select({ organizationId: member.organizationId, role: member.role })
     .from(member)
@@ -74,7 +96,7 @@ async function getOrgAdminWorkspaceRows(
     .limit(1)
 
   if (!membership || !isOrgAdminRole(membership.role)) {
-    return []
+    return { organizationId: null, rows: [] }
   }
 
   const orgFilter = eq(workspaceTable.organizationId, membership.organizationId)
@@ -85,7 +107,12 @@ async function getOrgAdminWorkspaceRows(
         ? and(orgFilter, sql`${workspaceTable.archivedAt} IS NOT NULL`)
         : and(orgFilter, isNull(workspaceTable.archivedAt))
 
-  return db.select().from(workspaceTable).where(where).orderBy(desc(workspaceTable.createdAt))
+  const rows = await db
+    .select()
+    .from(workspaceTable)
+    .where(and(where, omitOtherMembersWorkspaces ? listedForOrganizationAdmin(userId) : undefined))
+    .orderBy(desc(workspaceTable.createdAt))
+  return { organizationId: membership.organizationId, rows }
 }
 
 /**
@@ -95,7 +122,15 @@ async function getOrgAdminWorkspaceRows(
 export async function listAccessibleWorkspaceRowsForUser(
   userId: string,
   scope: WorkspaceScope = 'active',
-  organizationId?: string
+  organizationId?: string,
+  options: {
+    /**
+     * Leaves out other members' member workspaces that the viewer reaches only through their
+     * organization role and has never opened, so an admin's own list does not grow with every
+     * member.
+     */
+    omitDerivedMemberWorkspaces?: boolean
+  } = {}
 ): Promise<
   Array<{
     workspace: typeof workspaceTable.$inferSelect
@@ -129,16 +164,21 @@ export async function listAccessibleWorkspaceRowsForUser(
     )
     .orderBy(desc(workspaceTable.createdAt))
 
-  const orgRows = await getOrgAdminWorkspaceRows(userId, scope, organizationId)
-  if (orgRows.length === 0) {
-    return explicit.map((row) => ({ ...row, viaOrgAdmin: false }))
+  const { organizationId: adminOrganizationId, rows: orgRows } = await getOrgAdminWorkspaceRows(
+    userId,
+    scope,
+    organizationId,
+    options.omitDerivedMemberWorkspaces ?? false
+  )
+  if (!adminOrganizationId) {
+    return explicit.map((row) => readOnlyWhenRetired({ ...row, viaOrgAdmin: false }))
   }
 
-  const orgWorkspaceIds = new Set(orgRows.map((ws) => ws.id))
   const seen = new Set(explicit.map((row) => row.workspace.id))
 
+  /** By organization, so a grant on a workspace the derived list leaves out is still elevated. */
   const elevatedExplicit = explicit.map((row) =>
-    orgWorkspaceIds.has(row.workspace.id)
+    row.workspace.organizationId === adminOrganizationId
       ? { ...row, permissionType: 'admin' as const, viaOrgAdmin: true }
       : { ...row, viaOrgAdmin: false }
   )
@@ -146,9 +186,91 @@ export async function listAccessibleWorkspaceRowsForUser(
     .filter((ws) => !seen.has(ws.id))
     .map((ws) => ({ workspace: ws, permissionType: 'admin' as const, viaOrgAdmin: true }))
 
-  return [...elevatedExplicit, ...derived].sort(
-    (a, b) => b.workspace.createdAt.getTime() - a.workspace.createdAt.getTime()
+  return [...elevatedExplicit, ...derived]
+    .map(readOnlyWhenRetired)
+    .sort((a, b) => b.workspace.createdAt.getTime() - a.workspace.createdAt.getTime())
+}
+
+/**
+ * One page, by id, of the organization's live workspaces `userId` reaches: their explicit grants,
+ * plus for an organization admin what their own list shows ({@link listedForOrganizationAdmin}).
+ * A search matches the workspace name, and for an admin also its member's name or email. Naming a
+ * workspace or searching widens an admin's page to every workspace of the organization,
+ * so they can find any member's workspace without the list growing with every member.
+ */
+export async function listOrganizationWorkspacePageForUser({
+  userId,
+  organizationId,
+  isOrganizationAdmin,
+  workspaceId,
+  search,
+  afterId,
+  limit,
+}: {
+  userId: string
+  organizationId: string
+  isOrganizationAdmin: boolean
+  workspaceId?: string
+  search?: string
+  afterId?: string
+  limit: number
+}): Promise<
+  Array<{
+    workspace: { id: string; name: string; allowPersonalApiKeys: boolean }
+    permissionType: PermissionType
+  }>
+> {
+  const granted = isNotNull(permissions.id)
+  const reachable = !isOrganizationAdmin
+    ? granted
+    : workspaceId || search
+      ? undefined
+      : or(granted, listedForOrganizationAdmin(userId))
+  const rows = await db
+    .select({
+      id: workspaceTable.id,
+      name: workspaceTable.name,
+      allowPersonalApiKeys: workspaceTable.allowPersonalApiKeys,
+      retiredAt: workspaceTable.retiredAt,
+      permissionType: permissions.permissionType,
+    })
+    .from(workspaceTable)
+    .leftJoin(
+      permissions,
+      and(
+        eq(permissions.entityId, workspaceTable.id),
+        eq(permissions.entityType, 'workspace'),
+        eq(permissions.userId, userId)
+      )
+    )
+    .leftJoin(user, eq(user.id, workspaceTable.memberUserId))
+    .where(
+      and(
+        eq(workspaceTable.organizationId, organizationId),
+        isNull(workspaceTable.archivedAt),
+        reachable,
+        workspaceId ? eq(workspaceTable.id, workspaceId) : undefined,
+        isOrganizationAdmin
+          ? workspaceOrMemberSearch(search)
+          : searchFilter(workspaceTable.name, search),
+        afterId ? gt(workspaceTable.id, afterId) : undefined
+      )
+    )
+    .orderBy(asc(workspaceTable.id))
+    .limit(limit)
+  return rows.map(({ retiredAt, permissionType, ...workspace }) =>
+    readOnlyWhenRetired({
+      workspace: { ...workspace, retiredAt },
+      permissionType: isOrganizationAdmin ? 'admin' : (permissionType ?? 'read'),
+    })
   )
+}
+
+/** A retired workspace is read-only for everyone, so lists show the role that actually applies. */
+function readOnlyWhenRetired<
+  R extends { workspace: { retiredAt: Date | null }; permissionType: PermissionType },
+>(row: R): R {
+  return row.workspace.retiredAt ? { ...row, permissionType: 'read' } : row
 }
 
 export interface ReassignBilledAccountResult {

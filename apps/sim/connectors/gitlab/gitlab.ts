@@ -2,6 +2,8 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage, toError } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { isPlainRecord } from '@sim/utils/object'
+import { OutboundRoutingError } from '@/lib/core/network/routing'
+import { asOrchestrationError } from '@/lib/core/orchestration/types'
 import type { SecureFetchResponse } from '@/lib/core/security/input-validation.server'
 import { decodeTextBuffer } from '@/lib/file-parsers/utils'
 import { secureFetchWithRetry } from '@/lib/knowledge/documents/secure-fetch.server'
@@ -1362,6 +1364,9 @@ export const gitlabConnector: ConnectorConfig = {
           }
         return { valid: true }
       } catch (error) {
+        const classified = asOrchestrationError(error)
+        if (classified) throw classified
+        if (error instanceof OutboundRoutingError) throw error
         return {
           valid: false,
           error: getErrorMessage(error, 'Could not validate the GitLab group.'),
@@ -1459,6 +1464,9 @@ export const gitlabConnector: ConnectorConfig = {
 
       return { valid: true }
     } catch (error) {
+      const classified = asOrchestrationError(error)
+      if (classified) throw classified
+      if (error instanceof OutboundRoutingError) throw error
       return { valid: false, error: getErrorMessage(error, 'Failed to validate configuration') }
     }
   },

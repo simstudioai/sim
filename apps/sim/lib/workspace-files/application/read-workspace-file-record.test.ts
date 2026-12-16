@@ -20,10 +20,7 @@ vi.mock(
 
 import { type ContentDeliveryGate, observeContentDelivery } from '@/lib/core/application'
 import { createCopilotChatFilePrincipal } from '@/lib/mothership/auth/file-delegation'
-import {
-  downloadWorkspaceFileRecord,
-  readWorkspaceFileContentRecord,
-} from '@/lib/workspace-files/application/read-workspace-file-record'
+import { readWorkspaceFileContentRecord } from '@/lib/workspace-files/application/read-workspace-file-record'
 
 const mocks = {
   getFile: workspaceFileManagerMockFns.mockGetWorkspaceFile,
@@ -52,32 +49,6 @@ describe('workspace file record reads', () => {
     mocks.getFile.mockResolvedValue(file)
   })
 
-  it.each([
-    [readWorkspaceFileContentRecord, 'files.read_content'],
-    [downloadWorkspaceFileRecord, 'files.download'],
-  ] as const)(
-    'uses the %s operation for its canonical record read',
-    async (useCase, operationId) => {
-      await expect(
-        useCase.execute({
-          principal: createSessionPrincipal(),
-          input: { fileId: 'file-1', assertedWorkspaceId: 'workspace-1' },
-        })
-      ).resolves.toEqual({ file })
-
-      expect(useCase.operation.id).toBe(operationId)
-      expect(mocks.loadContext).toHaveBeenCalledWith('file-1', {
-        includeDeleted: undefined,
-        includeChatUploads: true,
-        includeOwnedFiles: true,
-      })
-      expect(mocks.getFile).toHaveBeenCalledWith('workspace-1', 'file-1', {
-        throwOnError: true,
-        includeChatUploads: true,
-        includeOwnedFiles: true,
-      })
-    }
-  )
   it('rejects a foreign asserted workspace before reading file metadata', async () => {
     await expect(
       readWorkspaceFileContentRecord.execute({

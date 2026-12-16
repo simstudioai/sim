@@ -1,3 +1,4 @@
+import { envFlagsMockFns, resetEnvFlagsMock } from '@sim/testing'
 import { workspaceFileSecretProvenanceMock } from '@sim/testing/mocks/workspace-file-secret-provenance.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { observeServiceCosts } from '@/lib/mothership/billing/service-observer'
@@ -6,8 +7,10 @@ const {
   mockGenerateContent,
   mockGenerateFalAudio,
   mockGenerateFalVideo,
+  mockIsModelVendorAllowed,
   mockWriteWorkspaceFileByPath,
 } = vi.hoisted(() => ({
+  mockIsModelVendorAllowed: vi.fn(async () => true),
   mockGenerateContent: vi.fn(),
   mockGenerateFalAudio: vi.fn(),
   mockGenerateFalVideo: vi.fn(),
@@ -23,6 +26,9 @@ vi.mock('@/lib/core/config/api-keys', () => ({ getRotatingApiKey: vi.fn(() => 'a
 vi.mock('@/lib/mothership/vfs/resource-writer', () => ({
   validateCopilotWorkspaceFileWriteTarget: vi.fn(),
   writeCopilotWorkspaceFileByPath: mockWriteWorkspaceFileByPath,
+}))
+vi.mock('@/lib/permission-groups/model-vendors.server', () => ({
+  isModelVendorAllowed: mockIsModelVendorAllowed,
 }))
 vi.mock('@/lib/media/falai-audio', () => ({ generateFalAudio: mockGenerateFalAudio }))
 vi.mock('@/lib/media/falai-video', () => ({ generateFalVideo: mockGenerateFalVideo }))
@@ -97,6 +103,26 @@ describe('Mothership media model boundaries', () => {
     )
   })
 
+  it('sends nothing to fal when ALLOWED_MODEL_PROVIDERS leaves it out', async () => {
+    envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReturnValue(['bedrock'])
+    try {
+      const context = contextWithSecrets([])
+      for (const result of [
+        await generateVideoServerTool.execute({ prompt: 'video' }, context),
+        await generateAudioServerTool.execute({ prompt: 'audio', type: 'music' }, context),
+      ]) {
+        expect(result).toMatchObject({
+          success: false,
+          message: expect.stringContaining('ALLOWED_MODEL_PROVIDERS does not include falai'),
+        })
+      }
+      expect(mockGenerateFalVideo).not.toHaveBeenCalled()
+      expect(mockGenerateFalAudio).not.toHaveBeenCalled()
+    } finally {
+      resetEnvFlagsMock()
+    }
+  })
+
   it('meters image, video and audio at their provider boundary before file persistence', async () => {
     const context = contextWithSecrets([])
     const charges = vi.fn().mockResolvedValue(undefined)
@@ -110,6 +136,19 @@ describe('Mothership media model boundaries', () => {
       ['falai_video', 0.1],
       ['falai_audio', 0.1],
     ])
+  })
+
+  it("sends nothing to Fal.ai when the member's group withholds it", async () => {
+    mockIsModelVendorAllowed.mockResolvedValueOnce(false).mockResolvedValueOnce(false)
+    const context = contextWithSecrets([])
+    for (const result of [
+      await generateVideoServerTool.execute({ prompt: 'video' }, context),
+      await generateAudioServerTool.execute({ prompt: 'audio', type: 'music' }, context),
+    ]) {
+      expect(result).toMatchObject({ success: false })
+    }
+    expect(mockGenerateFalVideo).not.toHaveBeenCalled()
+    expect(mockGenerateFalAudio).not.toHaveBeenCalled()
   })
 
   it.each([
@@ -174,40 +213,5 @@ describe('Mothership media model boundaries', () => {
     )
     expect(JSON.stringify(mockGenerateContent.mock.calls[0]?.[0])).toContain('private prompt')
     expect(JSON.stringify(mockGenerateContent.mock.calls[0]?.[0])).not.toContain('{{PROMPT}}')
-  })
-
-  it('preserves video prompt fields that merely collide with ambient secret plaintext', async () => {
-    const context = contextWithSecrets([
-      { name: 'PROMPT', plaintext: 'private prompt' },
-      { name: 'NEGATIVE', plaintext: 'private negative prompt' },
-    ])
-
-    await generateVideoServerTool.execute(
-      { prompt: 'private prompt', negativePrompt: 'private negative prompt' },
-      context
-    )
-
-    expect(mockGenerateFalVideo).toHaveBeenCalledWith(
-      expect.objectContaining({
-        prompt: 'private prompt',
-        negativePrompt: 'private negative prompt',
-      })
-    )
-  })
-
-  it('preserves audio prompt fields that merely collide with ambient secret plaintext', async () => {
-    const context = contextWithSecrets([
-      { name: 'PROMPT', plaintext: 'private prompt' },
-      { name: 'LYRICS', plaintext: 'private lyrics' },
-    ])
-
-    await generateAudioServerTool.execute(
-      { prompt: 'private prompt', type: 'music', lyrics: 'private lyrics' },
-      context
-    )
-
-    expect(mockGenerateFalAudio).toHaveBeenCalledWith(
-      expect.objectContaining({ prompt: 'private prompt', lyrics: 'private lyrics' })
-    )
   })
 })

@@ -30,7 +30,7 @@ export function usesSimArtifactStyles(content: string): boolean {
  * time keeps `globals.css` the single definition: change it and every page
  * follows on next render, with no build step and nothing for CI to check.
  */
-export const ARTIFACT_TOKENS = [
+const ARTIFACT_TOKENS = [
   '--bg',
   '--surface-1',
   '--surface-2',

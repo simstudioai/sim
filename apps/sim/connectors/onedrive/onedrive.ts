@@ -1,5 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage, toError } from '@sim/utils/errors'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import { fetchWithRetry } from '@/lib/knowledge/documents/secure-fetch.server'
 import { readBoundedHttpErrorBody, VALIDATE_RETRY_OPTIONS } from '@/lib/knowledge/documents/utils'
 import { onedriveConnectorMeta } from '@/connectors/onedrive/meta'
@@ -38,9 +39,6 @@ const MAX_FILE_SIZE = CONNECTOR_MAX_FILE_BYTES
 
 /** Distinct extensions named in the per-page skipped-file diagnostic. */
 const MAX_LOGGED_SKIPPED_EXTENSIONS = 10
-
-const GRAPH_API_ORIGIN = 'https://graph.microsoft.com'
-const GRAPH_BASE_URL = `${GRAPH_API_ORIGIN}/v1.0`
 
 /**
  * The exact driveItem fields the stub is built from. Graph returns the full
@@ -108,7 +106,7 @@ function parseOneDriveItemMetadata(value: unknown, expectedId: string): OneDrive
  * Downloads the raw bytes of a OneDrive file.
  */
 async function downloadFileContent(accessToken: string, fileId: string): Promise<Buffer> {
-  const url = `${GRAPH_BASE_URL}/me/drive/items/${encodeURIComponent(fileId)}/content`
+  const url = microsoftGraphUrl(`/v1.0/me/drive/items/${encodeURIComponent(fileId)}/content`)
 
   const response = await fetchWithRetry(url, {
     method: 'GET',
@@ -188,12 +186,14 @@ function encodeFolderPath(folderPath?: string): string | undefined {
 function buildListUrl(folderPath: string | undefined, folderId: string | undefined): string {
   const query = `?$top=${PAGE_SIZE}&$select=${ITEM_SELECT}`
   if (folderId) {
-    return `${GRAPH_BASE_URL}/me/drive/items/${encodeURIComponent(folderId)}/children${query}`
+    return microsoftGraphUrl(
+      `/v1.0/me/drive/items/${encodeURIComponent(folderId)}/children${query}`
+    )
   }
   const encoded = encodeFolderPath(folderPath)
   return encoded
-    ? `${GRAPH_BASE_URL}/me/drive/root:/${encoded}:/children${query}`
-    : `${GRAPH_BASE_URL}/me/drive/root/children${query}`
+    ? microsoftGraphUrl(`/v1.0/me/drive/root:/${encoded}:/children${query}`)
+    : microsoftGraphUrl(`/v1.0/me/drive/root/children${query}`)
 }
 
 /**
@@ -389,7 +389,9 @@ export const onedriveConnector: ConnectorConfig = {
     _sourceConfig: Record<string, unknown>,
     externalId: string
   ): Promise<ExternalDocument | null> => {
-    const url = `${GRAPH_BASE_URL}/me/drive/items/${encodeURIComponent(externalId)}?$select=${ITEM_SELECT}`
+    const url = microsoftGraphUrl(
+      `/v1.0/me/drive/items/${encodeURIComponent(externalId)}?$select=${ITEM_SELECT}`
+    )
 
     const response = await fetchWithRetry(url, {
       method: 'GET',
@@ -456,7 +458,7 @@ export const onedriveConnector: ConnectorConfig = {
       const encodedPath = encodeFolderPath(folderPath)
       if (encodedPath) {
         // Verify the folder path exists and is accessible
-        const url = `${GRAPH_BASE_URL}/me/drive/root:/${encodedPath}?$select=id,folder`
+        const url = microsoftGraphUrl(`/v1.0/me/drive/root:/${encodedPath}?$select=id,folder`)
 
         const response = await fetchWithRetry(
           url,
@@ -486,7 +488,7 @@ export const onedriveConnector: ConnectorConfig = {
         }
       } else {
         // Verify basic OneDrive access by listing root
-        const url = `${GRAPH_BASE_URL}/me/drive/root/children?$top=1&$select=id`
+        const url = microsoftGraphUrl(`/v1.0/me/drive/root/children?$top=1&$select=id`)
 
         const response = await fetchWithRetry(
           url,

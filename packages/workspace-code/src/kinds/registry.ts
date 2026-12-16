@@ -4,11 +4,19 @@
  * The table kind's content rules depend on the server's column-type catalog, so this registry
  * holds layouts; the server's kind adapters hold the full codecs.
  */
-import type { FileKind, KindCodec, KindLayout, WorkspaceKind } from '../kind'
+import {
+  type FileKind,
+  isFileKind,
+  KIND_DIRS,
+  type KindCodec,
+  type KindLayout,
+  type WorkspaceKind,
+} from '../kind'
 import { kindOfPath } from '../layout'
 import { WORKSPACE_KIND_SPECS } from '../specs'
 import { credentialCodec } from './credentials'
 import { deploymentCodec } from './deployment'
+import { fileKindGroupKey } from './entries'
 import { fileCodec } from './files'
 import { knowledgeCodec } from './knowledge'
 import { mcpCodec } from './mcp'
@@ -41,11 +49,8 @@ export const BLOB_KIND_CODECS = {
   file: fileCodec,
 } as const satisfies { readonly [K in WorkspaceKind]?: KindCodec<unknown> }
 
-/**
- * The codec of each kind one root file declares whole, for a client that reads the keys the file
- * declares (to type them in `workspace.d.ts`). Neither needs a catalog.
- */
-export const FILE_KIND_CODECS = {
+/** The codec of each kind one root file declares whole, which {@link declaredKeys} reads. */
+const FILE_KIND_CODECS = {
   secret: secretCodec,
   credential: credentialCodec,
 } as const satisfies { readonly [K in FileKind]: KindCodec<unknown> }
@@ -70,4 +75,25 @@ export function isBlobPath(path: string): boolean {
  */
 export function isResourceKeyed(kind: WorkspaceKind): boolean {
   return WORKSPACE_KIND_SPECS[kind].resourceKind !== null
+}
+
+/**
+ * The keys `files` (path → text) declare for `kind`: the resources its folder's `paths` group into
+ * (every path of `files` unless given, so a caller can count blob paths it holds no text for), or
+ * the entries of its root file. `null` for a root file that is absent or does not read, whose keys
+ * are unknown.
+ */
+export function declaredKeys(
+  kind: WorkspaceKind,
+  files: Readonly<Record<string, string>>,
+  paths: readonly string[] = Object.keys(files)
+): string[] | null {
+  if (!isFileKind(kind)) {
+    const own = paths.filter((path) => kindOfPath(path) === kind)
+    return [...KIND_LAYOUTS[kind].group(own).groups.keys()]
+  }
+  const file = KIND_DIRS[kind]
+  if (!Object.hasOwn(files, file)) return null
+  const read = FILE_KIND_CODECS[kind].parse(fileKindGroupKey(kind), { [file]: files[file] }, [])
+  return read.decl ? Object.keys(read.decl) : null
 }

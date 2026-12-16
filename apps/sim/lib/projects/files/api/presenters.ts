@@ -26,6 +26,7 @@ export function toV2ProjectFile(
     uploadedBy: file.uploadedBy,
     uploadedAt: file.uploadedAt.toISOString(),
     updatedAt: file.updatedAt.toISOString(),
+    lastUsedAt: file.lastUsedAt?.toISOString() ?? null,
     deletedAt: file.deletedAt?.toISOString() ?? null,
     ...workspaceFileRevisionField(file),
   }

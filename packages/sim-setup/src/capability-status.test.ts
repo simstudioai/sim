@@ -44,6 +44,17 @@ describe('env capability status', () => {
     expect(status.features.sandbox.issue?.message).toContain('immutable Daytona snapshot ID')
   })
 
+  it('reports Kubernetes sandboxes on a Trigger.dev deployment as invalid', () => {
+    const status = buildEnvCapabilityStatus({
+      SANDBOX_PROVIDER: 'kubernetes',
+      SANDBOX_K8S_RUNTIME_CLASS: 'gvisor',
+      TRIGGER_DEV_ENABLED: 'true',
+    })
+
+    expect(status.features.sandbox).toMatchObject({ state: 'invalid', providerId: 'kubernetes' })
+    expect(status.features.sandbox.issue?.message).toContain('TRIGGER_DEV_ENABLED')
+  })
+
   it('captures partial and invalid entries without aborting the snapshot', () => {
     const status = buildEnvCapabilityStatus({
       SMTP_HOST: 'localhost',

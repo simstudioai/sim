@@ -11,20 +11,25 @@ import {
   MODEL_SUPPORTED_IMAGE_MIME_TYPES,
   resolveFileType,
 } from '@/lib/uploads/utils/file'
+import { normalizeMimeType } from '@/lib/uploads/utils/mime'
 import type { UserFile } from '@/executor/types'
+import { getBedrockBaseModelId } from '@/providers/bedrock/model-id'
 import {
   getNativeConversationMessage,
   retainConversationMessageSource,
 } from '@/providers/conversation-metadata'
 import {
+  getModelInputs,
   getProviderFileAttachment,
+  getProviderFromModel,
   INLINE_ATTACHMENT_MAX_BYTES,
   LARGE_FILE_PATH_THRESHOLD_BYTES,
+  type ModelInput,
   type ProviderFileAttachmentStrategy,
 } from '@/providers/models'
 import type { ProviderId } from '@/providers/types'
 
-export type AttachmentProvider =
+type AttachmentProvider =
   | 'openai'
   | 'anthropic'
   | 'google'
@@ -36,6 +41,7 @@ export type AttachmentProvider =
   | 'together'
   | 'baseten'
   | 'nebius'
+  | 'vercel-ai-gateway'
   | 'ollama'
   | 'vllm'
   | 'litellm'
@@ -48,6 +54,8 @@ export type AttachmentProvider =
   | 'zai'
   | 'kimi'
   | 'thinkingmachines'
+  | 'minimax'
+  | 'alibaba'
 
 export interface PreparedProviderAttachment {
   file: UserFile
@@ -139,7 +147,14 @@ const DOCUMENT_MIME_TYPES = new Set(
 
 const OPENAI_DOCUMENT_MIME_TYPES = new Set([...DOCUMENT_MIME_TYPES, 'application/x-yaml'])
 
-const GEMINI_INLINE_MIME_TYPES = new Set([...Object.keys(MIME_TYPE_MAPPING), 'application/x-yaml'])
+/** Gemini's documented video formats leave out MKV, which it rejects after the upload. */
+const GEMINI_UNSUPPORTED_MIME_TYPES = new Set(['video/x-matroska'])
+
+const GEMINI_INLINE_MIME_TYPES = new Set(
+  [...Object.keys(MIME_TYPE_MAPPING), 'application/x-yaml'].filter(
+    (mimeType) => !GEMINI_UNSUPPORTED_MIME_TYPES.has(mimeType)
+  )
+)
 
 const BEDROCK_DOCUMENT_FORMATS = new Set([
   'pdf',
@@ -177,6 +192,7 @@ const PROVIDER_SUPPORTED_LABELS: Record<AttachmentProvider, string> = {
   together: 'images through image_url message parts on vision models',
   baseten: 'images through image_url message parts on vision models',
   nebius: 'images through image_url message parts on vision models',
+  'vercel-ai-gateway': 'images through image_url message parts on vision models',
   ollama: 'images through image_url message parts on vision models',
   vllm: 'images through image_url message parts on multimodal models',
   litellm: 'images through image_url message parts on multimodal models',
@@ -189,9 +205,11 @@ const PROVIDER_SUPPORTED_LABELS: Record<AttachmentProvider, string> = {
   zai: 'no file attachments in the current API adapter',
   kimi: 'images through image_url message parts on multimodal models',
   thinkingmachines: 'no file attachments in the current API adapter',
+  minimax: 'images through image_url message parts',
+  alibaba: 'images through image_url message parts on multimodal models',
 }
 
-export function getAttachmentProvider(providerId: ProviderId | string): AttachmentProvider | null {
+function getAttachmentProvider(providerId: ProviderId | string): AttachmentProvider | null {
   if (providerId === 'openai' || providerId === 'azure-openai') return 'openai'
   if (providerId === 'anthropic' || providerId === 'azure-anthropic') return 'anthropic'
   if (providerId === 'google' || providerId === 'vertex') return 'google'
@@ -203,6 +221,7 @@ export function getAttachmentProvider(providerId: ProviderId | string): Attachme
   if (providerId === 'together') return 'together'
   if (providerId === 'baseten') return 'baseten'
   if (providerId === 'nebius') return 'nebius'
+  if (providerId === 'vercel-ai-gateway') return 'vercel-ai-gateway'
   if (providerId === 'ollama' || providerId === 'ollama-cloud') return 'ollama'
   if (providerId === 'vllm') return 'vllm'
   if (providerId === 'litellm') return 'litellm'
@@ -215,6 +234,8 @@ export function getAttachmentProvider(providerId: ProviderId | string): Attachme
   if (providerId === 'zai') return 'zai'
   if (providerId === 'kimi') return 'kimi'
   if (providerId === 'thinkingmachines') return 'thinkingmachines'
+  if (providerId === 'minimax') return 'minimax'
+  if (providerId === 'alibaba') return 'alibaba'
   return null
 }
 
@@ -263,12 +284,14 @@ export function formatAttachmentSizes(
   return { size: render(bytes, Math.ceil), limit: render(limitBytes, Math.floor) }
 }
 
-export function inferAttachmentMimeType(file: UserFile): string {
-  const explicitType = file.type?.trim().toLowerCase()
-  return resolveFileType({
-    name: file.name,
-    type: isGeneratedDocumentSourceType(explicitType) ? '' : (explicitType ?? ''),
-  }).toLowerCase()
+export function inferAttachmentMimeType(file: Pick<UserFile, 'name' | 'type'>): string {
+  const explicitType = normalizeMimeType(file.type)
+  return normalizeMimeType(
+    resolveFileType({
+      name: file.name,
+      type: isGeneratedDocumentSourceType(explicitType) ? '' : explicitType,
+    })
+  )
 }
 
 function isTextDocumentMimeType(mimeType: string): boolean {
@@ -366,7 +389,7 @@ function sniffImageMimeType(base64: string): string {
   return ''
 }
 
-function getAttachmentExtension(file: UserFile, mimeType: string): string {
+function getAttachmentExtension(file: Pick<UserFile, 'name'>, mimeType: string): string {
   if (mimeType === 'text/markdown') return 'md'
   return getExtensionFromMimeType(mimeType) || getFileExtension(file.name)
 }
@@ -419,11 +442,14 @@ function isMimeTypeSupportedByProvider(
     case 'together':
     case 'baseten':
     case 'nebius':
+    case 'vercel-ai-gateway':
     case 'ollama':
     case 'vllm':
     case 'litellm':
     case 'xai':
     case 'kimi':
+    case 'minimax':
+    case 'alibaba':
       return isImageMimeType(mimeType)
     case 'deepseek':
     case 'cerebras':
@@ -438,6 +464,61 @@ function isMimeTypeSupportedByProvider(
       return _exhaustive
     }
   }
+}
+
+const MODEL_INPUT_NOUNS: Record<ModelInput, string> = {
+  image: 'images',
+  document: 'documents',
+  audio: 'audio',
+  video: 'video',
+}
+
+function listModelInputs(inputs: readonly ModelInput[]): string {
+  const nouns = inputs.map((input) => MODEL_INPUT_NOUNS[input])
+  return nouns.length > 1 ? `${nouns.slice(0, -1).join(', ')} and ${nouns.at(-1)}` : nouns[0]
+}
+
+/**
+ * Why `model` cannot read one of `files`, naming the first such file, or `null` when it reads
+ * them all. It checks the kinds the model reads (its `inputs` in `models.ts`) and the formats its
+ * provider's adapter delivers, from each file's name and declared type alone, so it runs before
+ * anything is downloaded. An image's format is left to its bytes, which
+ * {@link prepareProviderAttachments} reads after the download and which can correct a wrong
+ * declared type.
+ */
+export function findUnreadableAttachment(
+  model: string,
+  files: ReadonlyArray<Pick<UserFile, 'name' | 'type'>>
+): string | null {
+  const providerId = getProviderFromModel(model)
+  // A Bedrock inference profile reads what the catalog model it routes to reads.
+  const inputs = getModelInputs(
+    providerId === 'bedrock' ? `bedrock/${getBedrockBaseModelId(model)}` : model
+  )
+  const provider = supportsFileAttachments(providerId) ? getAttachmentProvider(providerId) : null
+
+  for (const file of files) {
+    const mimeType = inferAttachmentMimeType(file)
+    const contentType = getAttachmentContentType(mimeType)
+    if (!contentType) {
+      const type = mimeType || 'its type'
+      return `Model "${model}" can't read "${file.name}": ${type} is not an image, document, audio or video type.`
+    }
+    if (!provider || inputs.length === 0) {
+      return `Model "${model}" can't read attached files such as "${file.name}".`
+    }
+    if (!inputs.includes(contentType)) {
+      return `Model "${model}" can't read ${contentType} files such as "${file.name}". It reads ${listModelInputs(inputs)}.`
+    }
+    const extension = getAttachmentExtension(file, mimeType)
+    if (
+      contentType !== 'image' &&
+      !isMimeTypeSupportedByProvider(provider, mimeType, contentType, extension)
+    ) {
+      return `Model "${model}" can't read "${file.name}": its provider doesn't accept ${mimeType} files.`
+    }
+  }
+  return null
 }
 
 function validateProviderSupport(

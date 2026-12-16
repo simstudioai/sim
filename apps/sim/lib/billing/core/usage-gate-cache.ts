@@ -49,7 +49,8 @@ function isNearLimit(usage: UsageStanding | undefined): boolean {
 
 /**
  * How long an admission may be served from cache: the full gate TTL while
- * every standing (the payer's, the acting member's) has ample headroom,
+ * every standing (the payer's, the acting member's or the workspace budget's)
+ * has ample headroom,
  * otherwise {@link NEAR_LIMIT_USAGE_GATE_TTL_MS}. An admission that carries no
  * figures (billing off) has no limit to approach.
  */
@@ -61,7 +62,7 @@ export function usageAdmissionTtlMs(...standings: Array<UsageStanding | undefine
  * How long a coalesced usage read may take before its callers give up on it. The read's cost is
  * its ledger aggregates, each of which the database ends at
  * {@link USAGE_LEDGER_STATEMENT_TIMEOUT_MS}; at most two run in sequence (the payer's usage,
- * then a member's cap), and the remainder is a few indexed lookups and the connection waits
+ * then a member's cap or a workspace budget), and the remainder is a few indexed lookups and the connection waits
  * around them. The singleflight default of 30 s exists to bound a hung producer, and a slow
  * aggregate is not a hung one: given up on early, it keeps running detached while every joined
  * caller fails and the next caller starts a second one alongside it. Sized from the statement
@@ -81,9 +82,10 @@ const gateCache = new LRUCache<string, AttributedUsageLimitsResult>({
 
 /**
  * The gate depends on who pays, for which period (and how that period was
- * derived), under which plan, and which member acts: the payer pool, its limit
- * and the per-member cap are all part of the answer. The workspace is not, so
- * every workspace of one payer shares an entry.
+ * derived), under which plan, which member acts, and in which workspace: the
+ * payer pool, its limit, the per-member cap and a workspace's credit budget are
+ * all part of the answer, so a refusal in one workspace is never served in
+ * another.
  */
 function gateKey(attribution: BillingAttributionSnapshot): string {
   const subscription = attribution.payerSubscription
@@ -95,6 +97,7 @@ function gateKey(attribution: BillingAttributionSnapshot): string {
     attribution.billingPeriod.source ?? '',
     attribution.billedAccountUserId,
     attribution.actorUserId,
+    attribution.workspaceId ?? '',
     subscription?.id ?? '',
     subscription?.plan ?? '',
     subscription?.status ?? '',
@@ -115,7 +118,9 @@ function gateKey(attribution: BillingAttributionSnapshot): string {
  * a hung read at {@link USAGE_GATE_SETTLE_TIMEOUT_MS}. The write stays on the
  * value this caller received, so a producer that timed out and later resolved
  * cannot overwrite a fresher answer. An admission is stored for
- * {@link usageAdmissionTtlMs}, a refusal for the full TTL.
+ * {@link usageAdmissionTtlMs}, a refusal for the full TTL, and neither past the end of the
+ * workspace budget month the read summed, which the answer carries: a read that crosses the
+ * month's end is not stored at all.
  *
  * There is deliberately no invalidator: usage and limit changes land in other
  * processes (execution workers, Stripe webhooks), so the TTL is the real bound.
@@ -134,11 +139,15 @@ async function checkUsageLimitsThroughCache(
     USAGE_GATE_SETTLE_TIMEOUT_MS
   )
   if (cacheRefusals || !result.isExceeded) {
-    gateCache.set(key, result, {
-      ttl: result.isExceeded
+    const ttl = Math.min(
+      result.isExceeded
         ? USAGE_GATE_TTL_MS
-        : usageAdmissionTtlMs(result.payerUsage, result.memberUsage),
-    })
+        : usageAdmissionTtlMs(result.payerUsage, result.memberUsage, result.workspaceUsage),
+      result.workspaceUsage
+        ? result.workspaceUsage.monthEnd.getTime() - Date.now()
+        : Number.POSITIVE_INFINITY
+    )
+    if (ttl > 0) gateCache.set(key, result, { ttl })
   }
   return result
 }

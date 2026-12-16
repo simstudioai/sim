@@ -44,10 +44,12 @@ const hoisted = vi.hoisted(() => ({
   canUserManageWorkspaceBilling: vi.fn(),
   canUserManageBillingEntity: vi.fn(),
   isCapabilityWithheldForUser: vi.fn(),
+  isOAuthClientWithheldForUser: vi.fn(),
 }))
 
 vi.mock('@/lib/permission-groups/user-scope.server', () => ({
   isCapabilityWithheldForUser: hoisted.isCapabilityWithheldForUser,
+  isOAuthClientWithheldForUser: hoisted.isOAuthClientWithheldForUser,
 }))
 
 vi.mock('@/lib/billing/core/workspace-billing-authority', () => ({
@@ -141,6 +143,7 @@ describe('billing application use cases', () => {
     mocks.canUserManageWorkspaceBilling.mockResolvedValue(false)
     mocks.canUserManageBillingEntity.mockResolvedValue(false)
     mocks.isCapabilityWithheldForUser.mockResolvedValue(false)
+    mocks.isOAuthClientWithheldForUser.mockResolvedValue(false)
     mocks.checkUsageStatus.mockResolvedValue({ currentUsage: 1, limit: 10, isExceeded: false })
     mocks.checkAttributedBlocks.mockResolvedValue({ blocked: false })
     mocks.toUsageLimitSubscription.mockReturnValue(null)
@@ -285,6 +288,15 @@ describe('billing application use cases', () => {
       expect(mocks.getUsageLogs).not.toHaveBeenCalled()
     }
   )
+
+  it('withholds account billing from an OAuth app the group no longer allows', async () => {
+    mocks.isOAuthClientWithheldForUser.mockResolvedValue(true)
+    await expect(
+      getBillingStatus.execute({ principal: oauthPrincipal, input: {} })
+    ).rejects.toMatchObject({ capability: 'oauth_apps.client' })
+    expect(mocks.isOAuthClientWithheldForUser).toHaveBeenCalledWith('user-1', 'partner-app')
+    expect(mocks.getSubscription).not.toHaveBeenCalled()
+  })
 
   it('never reads the payer storage pool it may not disclose', async () => {
     await getBillingStatus.execute({ principal: workspacePrincipal, input: {} })

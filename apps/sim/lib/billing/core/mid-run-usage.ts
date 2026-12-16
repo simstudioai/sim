@@ -9,18 +9,22 @@ import {
   checkAccountBillingBlocks,
   checkAttributedUsageLimits,
   refreshAttributionPeriod,
+  type UsageLimitScope,
 } from '@/lib/billing/core/attribution'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { defaultBillingPeriod } from '@/lib/billing/core/billing-period'
 import { getHighestPriorityPersonalSubscription } from '@/lib/billing/core/plan'
 import { resolveSubscriptionUsagePeriod } from '@/lib/billing/core/reporting-period'
+import { readSpendHoldEpoch, reserveSpendHold } from '@/lib/billing/core/spend-holds'
 import {
   checkExecutionUsageLimits,
   USAGE_GATE_SETTLE_TIMEOUT_MS,
   USAGE_GATE_TTL_MS,
   usageAdmissionTtlMs,
 } from '@/lib/billing/core/usage-gate-cache'
-import { billsOverage } from '@/lib/billing/subscriptions/utils'
+import { isPaid } from '@/lib/billing/plan-helpers'
+import type { UsageCapEnforcement } from '@/lib/billing/subscriptions/policy'
+import { isTrialingSubscription } from '@/lib/billing/subscriptions/utils'
 import type { UsageUpgradePayer } from '@/lib/billing/usage-upgrade'
 import { coalesceLocally } from '@/lib/concurrency/singleflight'
 import { isBillingEnabled, isHosted } from '@/lib/core/config/env-flags'
@@ -30,15 +34,16 @@ const logger = createLogger('MidRunUsage')
 
 /**
  * A run's standing while it is under way, read through the execution usage gate:
- * - `exceeded`: the payer (or the actor's member cap) spent its limit; the run pauses with the
- *   upgrade card. A direct-v1 verdict carries the payer it read, so the card names that payer's
- *   plan rather than the actor's.
+ * - `exceeded`: the payer (or the actor's member cap or workspace budget) spent its limit; the run
+ *   pauses with the upgrade card. A direct-v1 verdict carries the payer it read, so the card names
+ *   that payer's plan rather than the actor's.
  * - `blocked`: the account is blocked (payment failed, dispute); the run is refused as a blocked
  *   account, never with the upgrade card.
  * - `unknown`: usage, or the payer's current period, could not be read. Admission fails closed
- *   on an unreadable ledger. Callers stop a capped payer's run on it (see {@link isCappedRunPayer}),
- *   whose spend past the limit is never billed, and let a paid payer's run continue: a database
- *   blip must not end a paying user's long run, and the next step or re-check reads again.
+ *   on an unreadable ledger. Callers stop a `strict` payer's run on it (see
+ *   {@link runCapEnforcement}), whose spend past the limit nothing pays for, and let any other
+ *   payer's run continue: a database blip must not end a paying user's long run, and the next
+ *   step or re-check reads again.
  */
 export type MidRunUsageVerdict =
   | { status: 'within' }
@@ -52,26 +57,41 @@ export type MidRunUsageVerdict =
 
 interface MidRunUsageReadOptions {
   /**
-   * Reads a capped payer's standing from the ledger rather than a cached admission, for a caller
-   * that has just recorded a charge: a capped payer is always near its limit, and a cached
-   * admission would let that charge run past it unseen. Paid payers keep the cached admission.
+   * Reads a `strict` payer's standing ({@link runCapEnforcement}) from the ledger rather than a
+   * cached admission, for a caller that has just recorded a charge: such a payer is always near
+   * its limit, and a cached admission would let that charge run past it unseen. Every other payer
+   * keeps the cached admission.
    */
   uncachedForCappedPayer?: boolean
+  /**
+   * The run's hold for a `strict` payer's next call ({@link reserveSpendHold}). `amount` is read
+   * as the hold is sent, so a call of the run's that settled during the ledger read is not held.
+   */
+  hold?: { holderId: string; amount: () => number }
 }
 
 /**
- * Whether a run's payer has a hard usage cap, as admitted: the free plan or a paid plan's trial,
- * whose spend past the limit is never billed ({@link billsOverage}). An attributed run reads its
- * payer subscription (an organization payer without one is free); a direct-v1 decision records the
- * verdict, or, when minted before it did, only whether the payer had a subscription.
+ * How a run's payer's limit is enforced mid-run, as admitted ({@link UsageCapEnforcement}). An
+ * attributed run reads its payer subscription (an organization payer without one is free); a
+ * direct-v1 decision records it, or, when minted before it did, whether the payer's overage was
+ * billed, or before that only whether the payer had a subscription.
  */
-export function isCappedRunPayer(
+export function runCapEnforcement(
   payer: BillingAttributionSnapshot | AccountBillingDecision
-): boolean {
-  if ('payerSubscription' in payer) return !billsOverage(payer.payerSubscription)
-  return payer.payerBillsOverage === undefined
-    ? !payer.payerSubscriptionId
-    : !payer.payerBillsOverage
+): UsageCapEnforcement {
+  if ('payerSubscription' in payer) {
+    const subscription = payer.payerSubscription
+    if (subscription?.capEnforcement !== undefined) return subscription.capEnforcement
+    // A snapshot minted before the field existed: a paid plan past its trial is left to
+    // admission, and every other payer is capped.
+    return subscription && isPaid(subscription.plan) && !isTrialingSubscription(subscription)
+      ? 'none'
+      : 'strict'
+  }
+  if (payer.payerCapEnforcement !== undefined) return payer.payerCapEnforcement
+  const billed =
+    payer.payerBillsOverage === undefined ? !!payer.payerSubscriptionId : payer.payerBillsOverage
+  return billed ? 'none' : 'strict'
 }
 
 /**
@@ -119,16 +139,19 @@ function periodHasEnded(attribution: BillingAttributionSnapshot): boolean {
 
 /**
  * The limit a run's not-yet-recorded spend takes it to, if any: the payer's pool, then the acting
- * member's cap.
+ * member's cap or, in a workspace with a credit budget, that budget.
  */
 function limitReachedWith(
   usage: AttributedUsageLimitsResult,
   unrecordedCost: number
-): 'payer' | 'member' | undefined {
+): Exclude<UsageLimitScope, 'actor'> | undefined {
   // Without unrecorded spend the gate's own verdict stands, so callers that pass none are unchanged.
   if (unrecordedCost <= 0) return undefined
-  const { payerUsage, memberUsage } = usage
+  const { payerUsage, memberUsage, workspaceUsage } = usage
   if (payerUsage && payerUsage.currentUsage + unrecordedCost >= payerUsage.limit) return 'payer'
+  if (workspaceUsage && workspaceUsage.currentUsage + unrecordedCost >= workspaceUsage.limit) {
+    return 'workspace'
+  }
   if (
     memberUsage?.limit != null &&
     memberUsage.currentUsage + unrecordedCost >= memberUsage.limit
@@ -138,15 +161,27 @@ function limitReachedWith(
   return undefined
 }
 
+/**
+ * How many times a reservation reads the ledger before it gives up on other runs' releases landing
+ * between its read and its hold. Each release bumps the payer's epoch, so a payer whose runs keep
+ * finishing could otherwise stop a run that is well within its limit.
+ */
+const MAX_STALE_HOLD_READS = 4
+
 async function readGateVerdict(
   attribution: BillingAttributionSnapshot,
   unrecordedCost: number,
-  options: MidRunUsageReadOptions
+  options: MidRunUsageReadOptions,
+  staleReadsLeft = MAX_STALE_HOLD_READS
 ): Promise<MidRunUsageVerdict> {
+  const capped = runCapEnforcement(attribution) === 'strict'
+  const hold = capped ? options.hold : undefined
+  let holdEpoch = '0'
   let usage: AttributedUsageLimitsResult
   try {
+    if (hold) holdEpoch = await readSpendHoldEpoch(attribution.billingEntity)
     usage =
-      options.uncachedForCappedPayer && isCappedRunPayer(attribution)
+      options.uncachedForCappedPayer && capped
         ? await withinDeadline(
             () => checkAttributedUsageLimits(attribution),
             Date.now() + USAGE_GATE_SETTLE_TIMEOUT_MS
@@ -160,7 +195,28 @@ async function readGateVerdict(
   }
   if (!usage.isExceeded) {
     const scope = limitReachedWith(usage, unrecordedCost)
-    return scope ? { status: 'exceeded', scope } : { status: 'within' }
+    if (scope) return { status: 'exceeded', scope }
+    if (!hold || !usage.payerUsage) return { status: 'within' }
+    const { currentUsage, limit } = usage.payerUsage
+    let outcome: Awaited<ReturnType<typeof reserveSpendHold>>
+    try {
+      outcome = await reserveSpendHold(
+        attribution.billingEntity,
+        { holderId: hold.holderId, amount: hold.amount() },
+        limit - currentUsage,
+        holdEpoch
+      )
+    } catch (error) {
+      logger.warn('Spend hold could not be reserved', { error: getErrorMessage(error) })
+      return { status: 'unknown' }
+    }
+    // Another run recorded its spend and released its hold after this read: read both again.
+    if (outcome === 'stale') {
+      return staleReadsLeft > 1
+        ? readGateVerdict(attribution, unrecordedCost, options, staleReadsLeft - 1)
+        : { status: 'unknown' }
+    }
+    return outcome === 'granted' ? { status: 'within' } : { status: 'exceeded', scope: 'payer' }
   }
   if (usage.reason === 'billing_blocked') {
     return { status: 'blocked', ...(usage.message ? { message: usage.message } : {}) }
@@ -224,7 +280,7 @@ const accountVerdictCache = new LRUCache<string, MidRunUsageVerdict>({
  * is the one saved in the decision at admission, never re-selected from the actor's current
  * memberships, and the period judged is the one its charges land in, as for attributed runs.
  * Whether {@link MidRunUsageReadOptions.uncachedForCappedPayer} applies is judged by the plan the
- * run was admitted with, as {@link isCappedRunPayer} judges it.
+ * run was admitted with, as {@link runCapEnforcement} judges it.
  */
 export async function readMidRunAccountUsageVerdict(
   decision: AccountBillingDecision,
@@ -259,7 +315,8 @@ export async function readMidRunAccountUsageVerdict(
       subscription?.status ?? '',
       subscription?.seats ?? '',
     ].join(':')
-    const uncached = options.uncachedForCappedPayer === true && isCappedRunPayer(decision)
+    const uncached =
+      options.uncachedForCappedPayer === true && runCapEnforcement(decision) === 'strict'
     const cached = uncached ? undefined : accountVerdictCache.get(key)
     if (cached) return cached
     const block = await checkAccountBillingBlocks(decision)

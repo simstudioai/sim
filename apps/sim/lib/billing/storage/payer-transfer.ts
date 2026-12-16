@@ -7,11 +7,13 @@ import {
   userStats,
   workspace,
   workspaceFiles,
+  workspaceUsageBudget,
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import type { BillingEntity } from '@/lib/billing/core/usage-log'
 import type { ProjectStorageOwnerSnapshot } from '@/lib/billing/storage/context'
+import { compareStoragePayerKeys, getStoragePayerKey } from '@/lib/billing/storage/entity'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { lockProjects } from '@/lib/projects/membership'
 
@@ -28,7 +30,7 @@ interface BatchExactWorkspaceStorageRow extends ExactWorkspaceStorageRow {
   workspace_id: string
 }
 
-export interface WorkspaceStoragePayer {
+interface WorkspaceStoragePayer {
   billedAccountUserId: string
   organizationId: string | null
 }
@@ -72,19 +74,6 @@ function getWorkspacePayer(row: WorkspaceStoragePayer): BillingEntity {
   return row.organizationId
     ? { type: 'organization', id: row.organizationId }
     : { type: 'user', id: row.billedAccountUserId }
-}
-
-function getPayerKey(payer: BillingEntity): string {
-  return `${payer.type}:${payer.id}`
-}
-
-function comparePayerKeys(left: string, right: string): number {
-  const [leftType, leftId] = left.split(':', 2)
-  const [rightType, rightId] = right.split(':', 2)
-  if (leftType !== rightType) {
-    return leftType === 'user' ? -1 : 1
-  }
-  return leftId < rightId ? -1 : leftId > rightId ? 1 : 0
 }
 
 function parseExactBytes(value: number | string, label: string): number {
@@ -288,7 +277,7 @@ async function lockStoragePayers(
     [...payerByKey.keys()].map((key) => [key, null])
   )
   const sortedPayers = [...payerByKey.entries()].sort(([left], [right]) =>
-    comparePayerKeys(left, right)
+    compareStoragePayerKeys(left, right)
   )
   const userIds = sortedPayers
     .filter(([, payer]) => payer.type === 'user')
@@ -305,7 +294,7 @@ async function lockStoragePayers(
       .orderBy(asc(userStats.userId))
       .for('no key update')
     for (const row of rows) {
-      usageByKey.set(getPayerKey({ type: 'user', id: row.id }), row.storageUsedBytes)
+      usageByKey.set(getStoragePayerKey({ type: 'user', id: row.id }), row.storageUsedBytes)
     }
   }
 
@@ -317,7 +306,7 @@ async function lockStoragePayers(
       .orderBy(asc(organization.id))
       .for('no key update')
     for (const row of rows) {
-      usageByKey.set(getPayerKey({ type: 'organization', id: row.id }), row.storageUsedBytes)
+      usageByKey.set(getStoragePayerKey({ type: 'organization', id: row.id }), row.storageUsedBytes)
     }
   }
 
@@ -334,7 +323,7 @@ async function setStoragePayerUsagesBatch(
   nextUsageByKey: Map<string, number>
 ): Promise<void> {
   const sortedUpdates = [...nextUsageByKey.entries()].sort(([left], [right]) =>
-    comparePayerKeys(left, right)
+    compareStoragePayerKeys(left, right)
   )
   const organizationUpdates = sortedUpdates.flatMap(([key, storageUsedBytes]) => {
     const payer = payerByKey.get(key)
@@ -382,6 +371,38 @@ async function setStoragePayerUsagesBatch(
         )
       )
   }
+}
+
+/**
+ * A workspace that changes organization stops being its member's member workspace, is no longer
+ * retired there, and is no longer managed by the organization it left or tied to that
+ * organization's request reference. Every organization move and detach changes the payer through
+ * this batch.
+ */
+function organizationMarkerResets(movedOrganization: Array<{ workspaceId: string }>) {
+  if (movedOrganization.length === 0) return {}
+  const moved = sql`${workspace.id} IN (${sql.join(
+    movedOrganization.map((update) => sql`${update.workspaceId}`),
+    sql.raw(', ')
+  )})`
+  return {
+    memberUserId: sql`CASE WHEN ${moved} THEN NULL ELSE ${workspace.memberUserId} END`,
+    retiredAt: sql`CASE WHEN ${moved} THEN NULL ELSE ${workspace.retiredAt} END`,
+    managedByOrganization: sql`CASE WHEN ${moved} THEN false ELSE ${workspace.managedByOrganization} END`,
+    externalRef: sql`CASE WHEN ${moved} THEN NULL ELSE ${workspace.externalRef} END`,
+    externalRequestFingerprint: sql`CASE WHEN ${moved} THEN NULL ELSE ${workspace.externalRequestFingerprint} END`,
+  }
+}
+
+/**
+ * A workspace that leaves its organization leaves its credit budget behind (SIM-1156): the row is
+ * deleted in the move's transaction, so no usage after the move is stamped against it.
+ */
+async function dropMovedWorkspaceBudgets(tx: DbOrTx, workspaceIds: string[]): Promise<void> {
+  if (workspaceIds.length === 0) return
+  await tx
+    .delete(workspaceUsageBudget)
+    .where(inArray(workspaceUsageBudget.workspaceId, workspaceIds))
 }
 
 /**
@@ -436,7 +457,8 @@ async function changeWorkspaceStoragePayers(
     const change = changesByWorkspaceId.get(workspaceId)
     if (!lockedWorkspace || !change) return false
     return (
-      getPayerKey(getWorkspacePayer(lockedWorkspace)) !== getPayerKey(getWorkspacePayer(change))
+      getStoragePayerKey(getWorkspacePayer(lockedWorkspace)) !==
+      getStoragePayerKey(getWorkspacePayer(change))
     )
   })
 
@@ -454,7 +476,7 @@ async function changeWorkspaceStoragePayers(
     }
     const oldPayer = getWorkspacePayer(lockedWorkspace)
     const newPayer = getWorkspacePayer(change)
-    const payerChanged = getPayerKey(oldPayer) !== getPayerKey(newPayer)
+    const payerChanged = getStoragePayerKey(oldPayer) !== getStoragePayerKey(newPayer)
     const billableBytes = payerChanged
       ? (exactBytesByWorkspaceId.get(workspaceId) ?? 0)
       : lockedWorkspace.storageUsedBytes
@@ -469,6 +491,9 @@ async function changeWorkspaceStoragePayers(
     return { ...change, storageUsedBytes: billableBytes }
   })
 
+  const movedOrganization = workspaceUpdates.filter(
+    (update) => workspaceById.get(update.workspaceId)?.organizationId !== update.organizationId
+  )
   await tx
     .update(workspace)
     .set({
@@ -490,8 +515,13 @@ async function changeWorkspaceStoragePayers(
         ),
         sql.raw(' ')
       )} ELSE ${workspace.storageUsedBytes} END`,
+      ...organizationMarkerResets(movedOrganization),
     })
     .where(inArray(workspace.id, workspaceIds))
+  await dropMovedWorkspaceBudgets(
+    tx,
+    movedOrganization.map((update) => update.workspaceId)
+  )
 
   logger.info('Changed workspace storage payers in batch', {
     workspaceCount: workspaceIds.length,
@@ -589,8 +619,8 @@ export async function changeWorkspaceStoragePayerInTx(
 
   const oldPayer = getWorkspacePayer(lockedWorkspace)
   const newPayer = getWorkspacePayer(params)
-  const oldPayerKey = getPayerKey(oldPayer)
-  const newPayerKey = getPayerKey(newPayer)
+  const oldPayerKey = getStoragePayerKey(oldPayer)
+  const newPayerKey = getStoragePayerKey(newPayer)
 
   if (oldPayerKey === newPayerKey) {
     await tx
@@ -621,7 +651,7 @@ export async function changeWorkspaceStoragePayerInTx(
   ])
   const payerUsageByKey = new Map<string, number | null>()
   const sortedPayers = [...payerByKey.entries()].sort(([left], [right]) =>
-    comparePayerKeys(left, right)
+    compareStoragePayerKeys(left, right)
   )
 
   for (const [key, payer] of sortedPayers) {
@@ -679,6 +709,9 @@ export async function changeWorkspaceStoragePayerInTx(
       storageUsedBytes: exactBytes,
     })
     .where(eq(workspace.id, params.workspaceId))
+  if (lockedWorkspace.organizationId !== params.organizationId) {
+    await dropMovedWorkspaceBudgets(tx, [params.workspaceId])
+  }
 
   logger.info('Changed workspace storage payer', {
     workspaceId: params.workspaceId,
@@ -812,16 +845,16 @@ async function applyPayerContributionTransfers(
 ): Promise<void> {
   const payerByKey = new Map<string, BillingEntity>()
   for (const { oldPayer, newPayer } of contributions) {
-    if (newPayer && getPayerKey(oldPayer) === getPayerKey(newPayer)) continue
-    payerByKey.set(getPayerKey(oldPayer), oldPayer)
-    if (newPayer) payerByKey.set(getPayerKey(newPayer), newPayer)
+    if (newPayer && getStoragePayerKey(oldPayer) === getStoragePayerKey(newPayer)) continue
+    payerByKey.set(getStoragePayerKey(oldPayer), oldPayer)
+    if (newPayer) payerByKey.set(getStoragePayerKey(newPayer), newPayer)
   }
   const usageByKey = await lockStoragePayers(tx, payerByKey)
   const deltas = new Map<string, PayerStorageDelta>()
   for (const result of contributions) {
     if (result.billableBytes === 0) continue
-    const sourceKey = getPayerKey(result.oldPayer)
-    const destinationKey = result.newPayer ? getPayerKey(result.newPayer) : null
+    const sourceKey = getStoragePayerKey(result.oldPayer)
+    const destinationKey = result.newPayer ? getStoragePayerKey(result.newPayer) : null
     if (sourceKey === destinationKey) continue
     if (destinationKey && usageByKey.get(destinationKey) == null)
       throw new Error(`Storage destination payer ${destinationKey} not found`)
@@ -925,7 +958,7 @@ export async function changeProjectAndWorkspaceStoragePayersInTx(
     const payer: BillingEntity = owner.organizationId
       ? { type: 'organization', id: owner.organizationId }
       : { type: 'user', id: owner.ownerId }
-    payerByKey.set(getPayerKey(payer), payer)
+    payerByKey.set(getStoragePayerKey(payer), payer)
     removedProjects.push({ projectId: removal.projectId, billableBytes: 0, payer })
   }
   for (const change of changes.projectChanges) {
@@ -935,7 +968,7 @@ export async function changeProjectAndWorkspaceStoragePayersInTx(
       const payer: BillingEntity = value.organizationId
         ? { type: 'organization', id: value.organizationId }
         : { type: 'user', id: value.ownerId }
-      payerByKey.set(getPayerKey(payer), payer)
+      payerByKey.set(getStoragePayerKey(payer), payer)
     }
   }
   for (const change of changes.workspaceChanges) {
@@ -944,7 +977,7 @@ export async function changeProjectAndWorkspaceStoragePayersInTx(
       throw new Error(`Workspace ${change.workspaceId} not found during storage payer change`)
     for (const value of [owner, change]) {
       const payer = getWorkspacePayer(value)
-      payerByKey.set(getPayerKey(payer), payer)
+      payerByKey.set(getStoragePayerKey(payer), payer)
     }
   }
   await lockStoragePayers(tx, payerByKey)

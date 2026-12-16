@@ -926,10 +926,13 @@ function SubBlockComponent({
             acceptedTypes={config.acceptedTypes || '*'}
             multiple={config.multiple === true}
             maxSize={config.maxSize}
+            maxTotalSize={config.maxTotalSize}
             requiresCloudStorage={config.requiresCloudStorage === true}
+            checksModelInputs={config.checksModelInputs === true}
             folderScope={config.folderScope}
             isPreview={isPreview}
             previewValue={previewValue as any}
+            previewModel={isPreview ? subBlockValues?.model?.value : undefined}
             disabled={isDisabled}
           />
         )
@@ -1152,6 +1155,7 @@ function SubBlockComponent({
             previewValue={previewValue as string[] | null | undefined}
             disabled={isDisabled}
             placeholder={config.placeholder}
+            outputFilter={config.outputFilter}
           />
         )
 

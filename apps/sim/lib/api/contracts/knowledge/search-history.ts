@@ -4,8 +4,8 @@ import { defineRouteContract } from '@/lib/api/contracts/types'
 import { SEARCH_HISTORY_LIMIT } from '@/lib/knowledge/search/history/limits'
 import { isKnowledgeSourceUrl } from '@/lib/knowledge/search/source-url'
 
-export const searchHistoryParamsSchema = z.object({ id: organizationIdSchema })
-export const viewedSearchSourceSchema = z.object({
+const searchHistoryParamsSchema = z.object({ id: organizationIdSchema })
+const viewedSearchSourceSchema = z.object({
   url: z
     .string()
     .max(4096)
@@ -16,7 +16,7 @@ export const viewedSearchSourceSchema = z.object({
 })
 export type ViewedSearchSource = z.output<typeof viewedSearchSourceSchema>
 
-export const recordSearchHistoryBodySchema = z.discriminatedUnion('kind', [
+const recordSearchHistoryBodySchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('source'), source: viewedSearchSourceSchema }),
   z.object({
     kind: z.literal('query'),
@@ -25,7 +25,7 @@ export const recordSearchHistoryBodySchema = z.discriminatedUnion('kind', [
 ])
 export type RecordSearchHistoryBody = z.input<typeof recordSearchHistoryBodySchema>
 
-export const searchHistoryResponseSchema = z.object({
+const searchHistoryResponseSchema = z.object({
   sources: z
     .array(viewedSearchSourceSchema.extend({ viewedAt: z.iso.datetime() }))
     .max(SEARCH_HISTORY_LIMIT),

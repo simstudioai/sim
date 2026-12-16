@@ -1,0 +1,21 @@
+{
+  "title": "NVIDIA NIM",
+  "pages": [
+    "nemotron-3-5-lightning-30b-a3b",
+    "llama-3-1-nemotron-70b-instruct",
+    "llama-3-1-nemotron-ultra-253b-v1",
+    "llama-3-3-nemotron-super-49b-v1-5",
+    "nemotron-3-nano-30b-a3b",
+    "nemotron-3-super-120b-a12b",
+    "nemotron-3-ultra-550b-a55b"
+  ],
+  "labels": {
+    "nemotron-3-5-lightning-30b-a3b": "Nemotron 3.5 Lightning 30B A3B",
+    "llama-3-1-nemotron-70b-instruct": "Llama 3.1 Nemotron 70B Instruct",
+    "llama-3-1-nemotron-ultra-253b-v1": "Llama 3.1 Nemotron Ultra 253B V1",
+    "llama-3-3-nemotron-super-49b-v1-5": "Llama 3.3 Nemotron Super 49B V1.5",
+    "nemotron-3-nano-30b-a3b": "Nemotron 3 Nano 30B A3B",
+    "nemotron-3-super-120b-a12b": "Nemotron 3 Super 120B A12B",
+    "nemotron-3-ultra-550b-a55b": "Nemotron 3 Ultra 550B A55B"
+  }
+}

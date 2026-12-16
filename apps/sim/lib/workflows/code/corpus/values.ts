@@ -23,7 +23,32 @@ export const CORPUS_VARIABLE_NAME = 'corpusNote'
  */
 export const CORPUS_SKILL = { id: 'corpus-skill', key: 'corpus-skill', name: 'Corpus skill' }
 
-/** The six markers every free-text corpus string carries. */
+/**
+ * A workspace file a corpus upload field picked, stored as the editor's workspace file picker
+ * writes it (`handleSelectWorkspaceFile`). The round-trip harness holds this file, so the upload
+ * lifts to `file('Corpus reports/q3 report.pdf')` and writes back through `uploadOf`.
+ */
+export const CORPUS_WORKSPACE_UPLOAD = {
+  name: 'q3 report.pdf',
+  path: '/api/files/serve/workspace%2Fcorpus%2Fq3-report.pdf?context=workspace',
+  key: 'workspace/corpus/q3-report.pdf',
+  size: 2048,
+  type: 'application/pdf',
+  id: 'corpus-file',
+  folderPath: 'Corpus reports',
+}
+
+/** A picked workspace file since deleted: it resolves nowhere, so the upload stays verbatim. */
+export const CORPUS_DELETED_UPLOAD = {
+  name: 'gone.csv',
+  path: '/api/files/serve/workspace%2Fcorpus%2Fgone.csv?context=workspace',
+  key: 'workspace/corpus/gone.csv',
+  size: 64,
+  type: 'text/csv',
+  id: 'corpus-file-deleted',
+}
+
+/** The markers every free-text corpus string carries. */
 export const CORPUS_TEXT_MARKERS = [
   '<start.input>',
   "'<start.name>'",
@@ -31,18 +56,21 @@ export const CORPUS_TEXT_MARKERS = [
   '\n',
   '`',
   '${',
+  '\\',
 ] as const
 
 export const CORPUS_TEXT = [
   'Reply to <start.input> as',
   "'<start.name>' using {{API_KEY}} and <variable.corpusnote>",
   'second line with a `backtick` and a literal \u0024{notInterpolated} and <3 hearts',
+  String.raw`a pattern /^\d+\s\w*$/ and a path C:\temp\file`,
 ].join('\n')
 
 const JS_CODE = [
   'const input = <start.input>',
   "const label = '<start.name> {{API_KEY}}'",
   'const note = `tick \u0024{label}` // \u0024{',
+  String.raw`const pattern = /^\d+\s[\w.]*\\$/ // "\n" '\\' \u0041 \x`,
   'return { input, label, note, key: {{API_KEY}} }',
 ].join('\n')
 
@@ -50,6 +78,7 @@ const PYTHON_CODE = [
   'value = <start.input>',
   "label = '<start.name> {{API_KEY}}'",
   'note = f"`tick` \u0024{label}"',
+  String.raw`pattern = r"^\d+\s\w*$" + "\n"`,
   'return {"value": value, "label": label}',
 ].join('\n')
 
@@ -57,6 +86,7 @@ const SHELL_CODE = [
   'INPUT=<start.input>',
   "echo '<start.name> {{API_KEY}}'",
   'echo "`date` \u0024{HOME}"',
+  String.raw`printf '%s\n' "a\tb" | sed 's/\s\+/ /g'`,
 ].join('\n')
 
 /** JSON code fields must stay parseable, so the payload lives inside JSON strings. */

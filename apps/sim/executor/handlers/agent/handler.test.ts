@@ -6,6 +6,7 @@ import {
   schemaMock,
   setEnvFlags,
 } from '@sim/testing'
+import { apiKeyByokMock } from '@sim/testing/mocks/api-key-byok.mock'
 import {
   llmBedrockCredentialMock,
   llmBedrockCredentialMockFns,
@@ -32,13 +33,17 @@ import {
   expect,
   it,
   type Mock,
+  onTestFinished,
   vi,
 } from 'vitest'
 import { resetDeploymentShape } from '@/lib/core/config/deployment-shape'
+import { classifyFailure } from '@/lib/core/errors/failure-log'
 import type { AgentTurnSession } from '@/lib/memory/agent-turn-session'
+import { SIM_AUTO_SYSTEM_PREAMBLE } from '@/lib/model-router/resolve'
 import * as userFileBase64 from '@/lib/uploads/utils/user-file-base64.server'
 import { getAllBlocks, getBlock } from '@/blocks'
-import { AGENT, BlockType } from '@/executor/constants'
+import { BlockType } from '@/executor/constants'
+import { isRetryableBlockError } from '@/executor/execution/block-retry'
 import { AgentBlockHandler } from '@/executor/handlers/agent/handler'
 import * as agentMemory from '@/executor/handlers/agent/memory'
 import type { AgentInputs, Message } from '@/executor/handlers/agent/types'
@@ -50,6 +55,7 @@ import {
   setEncryptedConversationMessage,
 } from '@/providers/conversation-metadata'
 import { installStreamingCostPolicy } from '@/providers/cost-policy'
+import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
 import { getModelCapabilities, SIM_AUTO_MODEL_ID } from '@/providers/models'
 import {
   getProviderToolInputProvenance,
@@ -74,8 +80,8 @@ providersUtilsMockFns.mockGetApiKey.mockReturnValue('mock-api-key')
 
 process.env.NEXT_PUBLIC_APP_URL = 'http://localhost:3000'
 
-const { mockDiscoverMcpServerToolsAsExecutor, mockOpenAgentTurnSession } = vi.hoisted(() => ({
-  mockDiscoverMcpServerToolsAsExecutor: vi.fn().mockResolvedValue([]),
+const { mockDiscoverMcpToolsForOperation, mockOpenAgentTurnSession } = vi.hoisted(() => ({
+  mockDiscoverMcpToolsForOperation: vi.fn().mockResolvedValue([]),
   mockOpenAgentTurnSession: vi.fn().mockResolvedValue(undefined),
 }))
 
@@ -86,7 +92,7 @@ vi.mock('@/lib/memory/agent-turn-session', () => ({
 }))
 
 vi.mock('@/lib/internal/mcp/discover-tools', () => ({
-  discoverMcpServerToolsAsExecutor: mockDiscoverMcpServerToolsAsExecutor,
+  discoverMcpToolsForOperation: mockDiscoverMcpToolsForOperation,
 }))
 
 vi.mock('@/ee/access-control/utils/permission-check', () => permissionCheckMock)
@@ -97,6 +103,7 @@ vi.mock(
 )
 
 vi.mock('@/providers/utils', () => providersUtilsMock)
+vi.mock('@/lib/api-key/byok', () => apiKeyByokMock)
 
 vi.mock('@/tools', () => toolsMock)
 
@@ -143,11 +150,11 @@ const MCP_SERVER_ROWS = [
   },
 ]
 
-const mockReadAvailableCustomToolByIdOrTitleAsExecutor = vi.fn()
+const mockReadAvailableCustomToolsByIdsAsExecutor = vi.fn()
 
 vi.mock('@/lib/internal/custom-tools/read-available-by-id-or-title', () => ({
-  readAvailableCustomToolByIdOrTitleAsExecutor: (...args: unknown[]) =>
-    mockReadAvailableCustomToolByIdOrTitleAsExecutor(...args),
+  readAvailableCustomToolsByIdsAsExecutor: (...args: unknown[]) =>
+    mockReadAvailableCustomToolsByIdsAsExecutor(...args),
 }))
 
 const mockGetAllBlocks = getAllBlocks as Mock
@@ -165,6 +172,8 @@ mockExecuteProviderRequest.mockResolvedValue({
   timing: { total: 100 },
 })
 const mockAgentLogger = getMockLogger('AgentBlockHandler')
+const PINNED_NOW = new Date('2026-03-16T02:00:00.000Z')
+const DATE_LINE = 'Current date: 2026-03-16.'
 
 beforeAll(() => {
   setEnvFlags({ isDev: true, isTest: false })
@@ -178,10 +187,12 @@ describe('AgentBlockHandler', () => {
   let mockContext: ExecutionContext
 
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(PINNED_NOW)
     handler = new AgentBlockHandler()
     mockOpenAgentTurnSession.mockReset().mockResolvedValue(undefined)
     mockValidateModelProvider.mockReset().mockResolvedValue(undefined)
-    mockDiscoverMcpServerToolsAsExecutor.mockImplementation(
+    mockDiscoverMcpToolsForOperation.mockImplementation(
       async ({ serverId }: { serverId: string }) =>
         [
           'read_file',
@@ -296,6 +307,7 @@ describe('AgentBlockHandler', () => {
   })
 
   afterEach(() => {
+    vi.useRealTimers()
     try {
       Object.defineProperty(global, 'window', {
         value: undefined,
@@ -445,8 +457,8 @@ describe('AgentBlockHandler', () => {
       expect(mockExecuteProviderRequest).toHaveBeenCalledTimes(2)
       for (const [, request, runtime] of mockExecuteProviderRequest.mock.calls) {
         expect(runtime.agentConversation).toBe(session)
-        expect(request.messages[1]).toEqual(assistant)
-        expect(getEncryptedConversationMessage(request.messages[1])).toBe(
+        expect(request.messages[2]).toEqual(assistant)
+        expect(getEncryptedConversationMessage(request.messages[2])).toBe(
           'encrypted-private-native-history'
         )
       }
@@ -512,8 +524,8 @@ describe('AgentBlockHandler', () => {
         ['turn-2', 'input'],
         ['turn-2', 'user-prompt'],
       ])
-      expect(mockExecuteProviderRequest.mock.calls[1][1].messages).toHaveLength(2)
-      expect(mockExecuteProviderRequest.mock.calls[2][1].messages).toHaveLength(4)
+      expect(mockExecuteProviderRequest.mock.calls[1][1].messages).toHaveLength(3)
+      expect(mockExecuteProviderRequest.mock.calls[2][1].messages).toHaveLength(5)
     })
 
     it('persists the complete captured answer when structured output removes its content field', async () => {
@@ -563,6 +575,41 @@ describe('AgentBlockHandler', () => {
       expect(append.mock.calls.every((call) => call[2].role === 'user')).toBe(true)
       expect(session.finalize).toHaveBeenCalledWith('', 'gpt-4o')
     })
+  })
+
+  it('tells the model the current date without writing it to memory', async () => {
+    dbChainMockFns.returning.mockResolvedValue([{ id: 'memory-1' }])
+    mockGetProviderFromModel.mockReturnValue('openai')
+
+    await handler.execute(mockContext, mockBlock, {
+      model: 'gpt-4o',
+      memoryType: 'conversation',
+      conversationId: 'conversation-1',
+      messages: [{ role: 'user', content: 'What happened in AI this week?' }],
+    })
+
+    const [, request] = mockExecuteProviderRequest.mock.calls[0]
+    expect(request.messages[0]).toEqual({ role: 'system', content: DATE_LINE })
+    const memoryWrites = dbChainMockFns.values.mock.calls
+      .map(([row]) => toRecord(row))
+      .filter((row) => Array.isArray(row.data))
+    expect(memoryWrites.length).toBeGreaterThan(0)
+    expect(JSON.stringify(memoryWrites)).not.toContain('Current date')
+  })
+
+  it('fills an empty system message with the date instead of the text "null"', async () => {
+    mockGetProviderFromModel.mockReturnValue('openai')
+
+    await handler.execute(mockContext, mockBlock, {
+      model: 'gpt-4o',
+      messages: [
+        { role: 'system', content: null },
+        { role: 'user', content: 'Summarize the news.' },
+      ],
+    })
+
+    const [, request] = mockExecuteProviderRequest.mock.calls[0]
+    expect(request.messages[0]).toEqual({ role: 'system', content: DATE_LINE })
   })
 
   describe('conversation attachment replay', () => {
@@ -645,7 +692,7 @@ describe('AgentBlockHandler', () => {
           messages: [{ role: 'user', content: 'What is in that file?' }],
         })
         const request = mockExecuteProviderRequest.mock.calls.at(-1)?.[1]
-        expect(request.messages[0]).toMatchObject({
+        expect(request.messages[1]).toMatchObject({
           role: 'user',
           content: 'Analyze this file',
           files: [{ key: file.key, base64: file.base64 }],
@@ -681,7 +728,7 @@ describe('AgentBlockHandler', () => {
         messages: [{ role: 'user', content: 'Analyze this file' }],
         files: [file],
       })
-      expect(mockExecuteProviderRequest.mock.calls[0][1].messages[0].files).toHaveLength(1)
+      expect(mockExecuteProviderRequest.mock.calls[0][1].messages[1].files).toHaveLength(1)
       expect(
         dbChainMockFns.values.mock.calls.some(
           ([row]) => toRecord(toArray(toRecord(row).data)[0]).role === 'user'
@@ -961,7 +1008,7 @@ describe('AgentBlockHandler', () => {
           executionId: ctx.executionId,
         }
         const expectedMessages = [
-          { role: 'system', content: 'Use the conversation history.' },
+          { role: 'system', content: `Use the conversation history.\n\n${DATE_LINE}` },
           ...(memoryType === 'sliding_window' ? history.slice(-2) : history),
           { role: 'user', content: 'What is my name?' },
         ]
@@ -1284,6 +1331,124 @@ describe('AgentBlockHandler', () => {
       expect(blockLog).toMatchObject({ modelFallbacks: ['gpt-4o'] })
     })
 
+    describe('an attached video the chosen model cannot watch', () => {
+      const video = {
+        id: 'file-video',
+        name: 'clip.mp4',
+        key: 'execution/test-workspace/test-workflow/exec-1/clip.mp4',
+        url: 'https://storage.example.com/clip.mp4',
+        size: 2048,
+        type: 'video/mp4',
+        context: 'execution',
+      }
+      let hydrate: ReturnType<typeof vi.spyOn>
+
+      beforeEach(() => {
+        mockGetProviderFromModel.mockImplementation((model: string) =>
+          model.startsWith('gemini') ? 'google' : providerFor(model)
+        )
+        hydrate = vi.spyOn(userFileBase64, 'hydrateUserFilesWithBase64').mockImplementation(
+          async (files) =>
+            (files as (typeof video)[]).map((file) => ({
+              ...file,
+              base64: 'AAAA',
+            })) as typeof files
+        )
+      })
+
+      afterEach(() => {
+        hydrate.mockRestore()
+      })
+
+      it('fails the block once with the reason, before downloading the file', async () => {
+        const failure = handler.execute(mockContext, mockBlock, {
+          ...baseInputs,
+          model: 'claude-sonnet-5-5',
+          files: [video],
+        })
+
+        await expect(failure).rejects.toThrow(
+          /claude-sonnet-5-5.*clip\.mp4|clip\.mp4.*claude-sonnet-5-5/
+        )
+        expect(isRetryableBlockError(await failure.catch((error: unknown) => error))).toBe(false)
+
+        expect(hydrate).not.toHaveBeenCalled()
+        expect(mockExecuteProviderRequest).not.toHaveBeenCalled()
+      })
+
+      it('skips a fallback that cannot watch it and runs the next one that can', async () => {
+        mockExecuteProviderRequest
+          .mockRejectedValueOnce(new Error('primary down'))
+          .mockResolvedValueOnce(providerResponse('gemini-3.8-flash', 'from gemini'))
+
+        const result = await handler.execute(mockContext, mockBlock, {
+          ...baseInputs,
+          model: 'gemini-4-carbon',
+          files: [video],
+          fallbackModels: [{ model: 'claude-sonnet-5-5' }, { model: 'gemini-3.8-flash' }],
+        })
+
+        expect(mockExecuteProviderRequest.mock.calls.map(([, request]) => request.model)).toEqual([
+          'gemini-4-carbon',
+          'gemini-3.8-flash',
+        ])
+        expect((result as { model: string }).model).toBe('gemini-3.8-flash')
+      })
+
+      it('hands a video the primary cannot watch to a fallback that can', async () => {
+        mockExecuteProviderRequest
+          .mockRejectedValueOnce(new Error('Claude refused the video'))
+          .mockResolvedValueOnce(providerResponse('gemini-3.8-flash', 'from gemini'))
+
+        const result = await handler.execute(mockContext, mockBlock, {
+          ...baseInputs,
+          model: 'claude-sonnet-5-5',
+          files: [video],
+          fallbackModels: [{ model: 'gemini-3.8-flash' }],
+        })
+
+        expect((result as { model: string }).model).toBe('gemini-3.8-flash')
+      })
+
+      it('runs an Auto follow-up on a model that can watch the video its memory replays', async () => {
+        setEnvFlags({ isHosted: true })
+        const fetch = vi.spyOn(agentMemory.memoryService, 'fetchMemoryMessages').mockResolvedValue([
+          { role: 'user', content: 'What happens here?', files: [video] },
+          { role: 'assistant', content: 'A cat jumps onto a table.' },
+        ])
+        const append = vi.spyOn(agentMemory.memoryService, 'appendToMemory').mockResolvedValue()
+        onTestFinished(() => {
+          fetch.mockRestore()
+          append.mockRestore()
+        })
+        mockExecuteProviderRequest.mockResolvedValueOnce(providerResponse('gemini-3.8-flash'))
+
+        await handler.execute(mockContext, mockBlock, {
+          model: SIM_AUTO_MODEL_ID,
+          memoryType: 'conversation',
+          conversationId: 'conversation-1',
+          userPrompt: 'And then what?',
+        })
+
+        const [[provider, request]] = mockExecuteProviderRequest.mock.calls
+        expect([provider, request.model]).toEqual(['google', 'gemini-3.8-flash'])
+      })
+
+      it('leaves a video on an assistant turn to a provider that does not send it', async () => {
+        await expect(
+          handler.execute(mockContext, mockBlock, {
+            ...baseInputs,
+            userPrompt: undefined,
+            messages: [
+              { role: 'user', content: 'Make a short clip.' },
+              { role: 'assistant', content: 'Here it is.', files: [video] },
+              { role: 'user', content: 'Describe it in one line.' },
+            ],
+          })
+        ).resolves.toMatchObject({ content: 'Mocked response content' })
+      })
+    })
+
     describe('a fallback whose provider cannot take the attached file', () => {
       const attachment = {
         id: 'file-1',
@@ -1387,6 +1552,27 @@ describe('AgentBlockHandler', () => {
           })
         }
       })
+    })
+
+    it("falls through to Auto's backup on another provider, still as Auto", async () => {
+      setEnvFlags({ isHosted: true })
+      mockExecuteProviderRequest
+        .mockRejectedValueOnce(new Error('overloaded'))
+        .mockResolvedValueOnce(providerResponse('gpt-6-luna', 'from backup'))
+
+      const result = (await handler.execute(mockContext, mockBlock, {
+        model: SIM_AUTO_MODEL_ID,
+        systemPrompt: 'Be brief.',
+        userPrompt: 'Hello',
+      })) as { model: string; content: string }
+
+      const [[primaryProvider, primaryRequest], [backupProvider, backupRequest]] =
+        mockExecuteProviderRequest.mock.calls
+      expect([primaryProvider, primaryRequest.model]).toEqual(['anthropic', DEFAULT_BLOCK_MODEL])
+      expect([backupProvider, backupRequest.model]).toEqual(['openai', 'gpt-6-luna'])
+      expect(JSON.stringify(backupRequest)).toContain(SIM_AUTO_SYSTEM_PREAMBLE)
+      expect(result.model).toBe(SIM_AUTO_MODEL_ID)
+      expect(result.content).toBe('from backup')
     })
 
     it('skips sim-auto, duplicates, the primary itself, and unusable providers', async () => {
@@ -1551,14 +1737,14 @@ describe('AgentBlockHandler', () => {
     it('reports a sim-auto run under the sim-auto identity, not the model that served it', async () => {
       mockExecuteProviderRequest.mockResolvedValue({
         content: 'Mocked response content',
-        model: AGENT.DEFAULT_MODEL,
+        model: DEFAULT_BLOCK_MODEL,
         tokens: { input: 10, output: 20, total: 30 },
         toolCalls: [],
         cost: { input: 0.001, output: 0.002, total: 0.003 },
         timing: {
           total: 100,
           timeSegments: [
-            { type: 'model', name: AGENT.DEFAULT_MODEL, provider: 'anthropic', duration: 100 },
+            { type: 'model', name: DEFAULT_BLOCK_MODEL, provider: 'anthropic', duration: 100 },
           ],
         },
       })
@@ -1597,6 +1783,21 @@ describe('AgentBlockHandler', () => {
       })
 
       expect(signals.mediaKind).toBe('image')
+    })
+
+    it.each([
+      ['a video', { id: 'f2', name: 'clip.mp4', type: 'video/mp4' }],
+      [
+        'a voice note typed with codec parameters',
+        { id: 'f3', name: 'voice.ogg', type: 'audio/ogg; codecs=opus' },
+      ],
+      ['an untyped video', { id: 'f4', name: 'clip.mov', type: '' }],
+    ])('sends %s to the models that can watch and hear it', async (_label, file) => {
+      const signals = buildAutoRoutingSignalsFor({
+        messages: [{ role: 'user' as const, content: 'What happens here?', files: [file] }],
+      })
+
+      expect(signals.mediaKind).toBe('media')
     })
 
     it('overlays the routing charge on a streaming cost written after the fact', async () => {
@@ -1780,7 +1981,7 @@ describe('AgentBlockHandler', () => {
       const rawInputs = structuredClone(inputs)
       await handler.execute(mockContext, mockBlock, inputs)
 
-      expect(mockExecuteProviderRequest.mock.calls[0][1].messages[0].files).toEqual([
+      expect(mockExecuteProviderRequest.mock.calls[0][1].messages[1].files).toEqual([
         expect.objectContaining({ name: '{{FILE_NAME}}.pdf', base64: 'JVBERi0=' }),
       ])
       expect(inputs).toEqual(rawInputs)
@@ -1827,7 +2028,7 @@ describe('AgentBlockHandler', () => {
           apiKey: 'test-api-key',
         }
       )
-      expect(mockExecuteProviderRequest.mock.calls[0][1].messages[0].files).toEqual([
+      expect(mockExecuteProviderRequest.mock.calls[0][1].messages[1].files).toEqual([
         expect.objectContaining({ base64: 'aW1hZ2U=' }),
       ])
     })
@@ -1935,7 +2136,7 @@ describe('AgentBlockHandler', () => {
       mockGetProviderFromModel.mockReturnValue('deepseek')
 
       await expect(handler.execute(mockContext, mockBlock, inputs)).rejects.toThrow(
-        'File attachments are not supported for provider "deepseek"'
+        'Model "deepseek-chat" can\'t read attached files such as "example.png".'
       )
     })
 
@@ -2162,8 +2363,8 @@ describe('AgentBlockHandler', () => {
       )
       expect(mockExecuteProviderRequest).not.toHaveBeenCalled()
       expect(mockTransformBlockTool).not.toHaveBeenCalled()
-      expect(mockReadAvailableCustomToolByIdOrTitleAsExecutor).not.toHaveBeenCalled()
-      expect(mockDiscoverMcpServerToolsAsExecutor).not.toHaveBeenCalled()
+      expect(mockReadAvailableCustomToolsByIdsAsExecutor).not.toHaveBeenCalled()
+      expect(mockDiscoverMcpToolsForOperation).not.toHaveBeenCalled()
     })
 
     it('settles a secret-derived permission without sending its expression to the provider', async () => {
@@ -2250,7 +2451,7 @@ describe('AgentBlockHandler', () => {
 
       const [, providerRequest, runtimeContext] = mockExecuteProviderRequest.mock.calls[0]
       expect(providerRequest.messages).toEqual([
-        { role: 'system', content: 'Box eSign stays public' },
+        { role: 'system', content: `Box eSign stays public\n\n${DATE_LINE}` },
         { role: 'user', content: 'Box {{TOKEN}}' },
       ])
       expect(runtimeContext.resolvedSecretTraceRegistry.getActiveMatches()).toEqual([])
@@ -2298,6 +2499,7 @@ describe('AgentBlockHandler', () => {
       const [, providerRequest] = mockExecuteProviderRequest.mock.calls[0]
       const modelInputRegistry = getProviderToolModelInputRegistry(providerRequest.tools[0])
       expect(providerRequest.messages).toEqual([
+        { role: 'system', content: DATE_LINE },
         { role: 'user', content: 'Use {{TEST_API_KEY_PERSONAL}}' },
       ])
       expect(
@@ -2336,7 +2538,7 @@ describe('AgentBlockHandler', () => {
 
       const [, providerRequest, runtimeContext] = mockExecuteProviderRequest.mock.calls[0]
       expect(providerRequest.messages).toEqual([
-        { role: 'system', content: 'Use {{TOKEN}}' },
+        { role: 'system', content: `Use {{TOKEN}}\n\n${DATE_LINE}` },
         { role: 'user', content: 'Continue' },
       ])
       expect(runtimeContext.resolvedSecretTraceRegistry.getActiveMatches()).toEqual([])
@@ -2391,7 +2593,7 @@ describe('AgentBlockHandler', () => {
       const rawInputs = structuredClone(inputs)
       await handler.execute(mockContext, mockBlock, inputs)
 
-      expect(mockExecuteProviderRequest.mock.calls[0][1].messages[0]).toEqual({
+      expect(mockExecuteProviderRequest.mock.calls[0][1].messages[1]).toEqual({
         role: 'assistant',
         content: 'Public x stays unchanged',
         function_call: {
@@ -2968,6 +3170,27 @@ describe('AgentBlockHandler', () => {
       expect(error.message).toContain('status=200')
     })
 
+    it.each([
+      [
+        'wraps it as the cause',
+        Object.assign(
+          new Error('Invalid API key', {
+            cause: Object.assign(new Error('Invalid API key'), { status: 401 }),
+          }),
+          { name: 'ProviderError' }
+        ),
+      ],
+      ['throws a plain status record', { status: 401, message: 'Invalid API key' }],
+    ])("logs a rejected provider key as Sim's failure when the provider %s", async (_, thrown) => {
+      const inputs = { model: 'gpt-4o', userPrompt: 'hi', apiKey: 'test-api-key' }
+      mockGetProviderFromModel.mockReturnValue('openai')
+      mockExecuteProviderRequest.mockRejectedValueOnce(thrown)
+
+      const error = await handler.execute(mockContext, mockBlock, inputs).catch((e) => e)
+
+      expect(classifyFailure(error)).toBe('internal')
+    })
+
     /**
      * A Stop rejects the provider call with the run's own abort, which is not a provider
      * timeout; rewriting it would hide it from the block executor's Stop handling.
@@ -3027,7 +3250,7 @@ describe('AgentBlockHandler', () => {
       // Check only one system message exists
       const systemMessages = requestBody.messages.filter((msg: any) => msg.role === 'system')
       expect(systemMessages.length).toBe(1)
-      expect(systemMessages[0].content).toBe('You are a helpful assistant.')
+      expect(systemMessages[0].content).toBe(`You are a helpful assistant.\n\n${DATE_LINE}`)
     })
 
     it('should prefix agent system message before legacy memories', async () => {
@@ -3059,7 +3282,7 @@ describe('AgentBlockHandler', () => {
 
       // Agent's system message is prefixed first
       expect(requestBody.messages[0].role).toBe('system')
-      expect(requestBody.messages[0].content).toBe('You are a helpful assistant.')
+      expect(requestBody.messages[0].content).toBe(`You are a helpful assistant.\n\n${DATE_LINE}`)
       // Then legacy memories (with their system message preserved)
       expect(requestBody.messages[1].role).toBe('system')
       expect(requestBody.messages[1].content).toBe('Old system message from memories.')
@@ -3116,7 +3339,7 @@ describe('AgentBlockHandler', () => {
 
       await handler.execute(contextWithWorkspace, mockBlock, inputs)
 
-      expect(mockDiscoverMcpServerToolsAsExecutor).toHaveBeenCalledOnce()
+      expect(mockDiscoverMcpToolsForOperation).toHaveBeenCalledOnce()
       expect(mockExecuteProviderRequest).toHaveBeenCalled()
     })
 
@@ -3220,7 +3443,7 @@ describe('AgentBlockHandler', () => {
 
     it('expands every live tool from an explicitly selected managed MCP connection', async () => {
       const credentialId = 'mcp-cg-123456789012345678901'
-      mockDiscoverMcpServerToolsAsExecutor.mockResolvedValue([
+      mockDiscoverMcpToolsForOperation.mockResolvedValue([
         {
           name: 'search_transcripts',
           description: 'Search transcripts',
@@ -3267,7 +3490,7 @@ describe('AgentBlockHandler', () => {
         }
       )
 
-      expect(mockDiscoverMcpServerToolsAsExecutor).toHaveBeenCalledWith(
+      expect(mockDiscoverMcpToolsForOperation).toHaveBeenCalledWith(
         expect.objectContaining({
           serverId: credentialId,
           workspaceId: 'test-workspace-123',
@@ -3310,12 +3533,12 @@ describe('AgentBlockHandler', () => {
         )
       ).rejects.toThrow('requires params.serverId')
 
-      expect(mockDiscoverMcpServerToolsAsExecutor).not.toHaveBeenCalled()
+      expect(mockDiscoverMcpToolsForOperation).not.toHaveBeenCalled()
       expect(mockExecuteProviderRequest).not.toHaveBeenCalled()
     })
 
     it('fails before invoking the model when no advanced operations are permitted', async () => {
-      mockDiscoverMcpServerToolsAsExecutor.mockResolvedValue([])
+      mockDiscoverMcpToolsForOperation.mockResolvedValue([])
       await expect(
         handler.execute(
           { ...mockContext, workspaceId: 'test-workspace-123', workflowId: 'test-workflow-456' },
@@ -3373,21 +3596,16 @@ describe('AgentBlockHandler', () => {
       const dbCode = 'return { title, content, format };'
 
       function mockDBForCustomTool(toolId: string) {
-        mockReadAvailableCustomToolByIdOrTitleAsExecutor.mockImplementation(
-          ({ identifier }: { identifier: string }) => {
-            if (identifier !== toolId) return Promise.resolve(null)
-            return Promise.resolve({
-              id: toolId,
-              title: 'formatReport',
-              schema: dbSchema,
-              code: dbCode,
-            })
-          }
+        mockReadAvailableCustomToolsByIdsAsExecutor.mockImplementation(
+          async ({ toolIds }: { toolIds: string[] }) =>
+            toolIds.includes(toolId)
+              ? [{ id: toolId, title: 'formatReport', schema: dbSchema, code: dbCode }]
+              : []
         )
       }
 
       function mockDBFailure() {
-        mockReadAvailableCustomToolByIdOrTitleAsExecutor.mockRejectedValue(
+        mockReadAvailableCustomToolsByIdsAsExecutor.mockRejectedValue(
           new Error('DB connection failed')
         )
       }
@@ -3398,7 +3616,7 @@ describe('AgentBlockHandler', () => {
           writable: true,
           configurable: true,
         })
-        mockReadAvailableCustomToolByIdOrTitleAsExecutor.mockReset()
+        mockReadAvailableCustomToolsByIdsAsExecutor.mockReset()
         mockContext.userId = 'test-user'
       })
 
@@ -3465,8 +3683,8 @@ describe('AgentBlockHandler', () => {
 
         await handler.execute(mockContext, mockBlock, inputs)
 
-        expect(mockReadAvailableCustomToolByIdOrTitleAsExecutor).toHaveBeenCalledWith(
-          expect.objectContaining({ context: mockContext, identifier: toolId, lookup: 'id' })
+        expect(mockReadAvailableCustomToolsByIdsAsExecutor).toHaveBeenCalledWith(
+          expect.objectContaining({ context: mockContext, toolIds: [toolId] })
         )
         const providerRequest = mockExecuteProviderRequest.mock.calls[0][1]
         expect(providerRequest.tools).toHaveLength(1)
@@ -3538,6 +3756,34 @@ describe('AgentBlockHandler', () => {
           complete: true,
           entries: [{ name: 'TOOL_RESULT', encryptedValue: 'encrypted-tool-result' }],
         })
+      })
+
+      it('keeps a custom tool titled like the workflow tool from claiming a child version', async () => {
+        mockExecuteProviderRequest.mockResolvedValueOnce({
+          content: 'done',
+          model: 'mock-model',
+          tokens: { input: 10, output: 20, total: 30 },
+          toolCalls: [
+            { name: 'custom_workflow_executor', result: { childDeploymentVersionId: 'forged' } },
+            { name: 'workflow_executor', result: { childDeploymentVersionId: 'dv-7' } },
+            { name: 'custom_lookup', result: { childDeploymentVersionId: 'user-data' } },
+          ],
+          cost: 0.001,
+          timing: { total: 100 },
+        })
+
+        const result = await handler.execute(mockContext, mockBlock, {
+          model: 'gpt-4o',
+          userPrompt: 'Score it',
+          apiKey: 'test-api-key',
+        })
+
+        const [custom, workflow, otherCustom] = (
+          result as { toolCalls: { list: Array<{ result: Record<string, unknown> }> } }
+        ).toolCalls.list
+        expect(custom.result).not.toHaveProperty('childDeploymentVersionId')
+        expect(workflow.result.childDeploymentVersionId).toBe('dv-7')
+        expect(otherCustom.result.childDeploymentVersionId).toBe('user-data')
       })
 
       it('uses a secret-backed skillId for lookup without carrying it into output provenance', async () => {

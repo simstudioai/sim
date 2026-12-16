@@ -42,6 +42,7 @@ import {
   RESERVATION_TTL_BUFFER_MS,
   toTriggerMaxDurationSeconds,
 } from '@/lib/core/execution-limits'
+import { guardExecutionMemory } from '@/lib/core/execution-limits/memory'
 import {
   IdempotencyService,
   WEBHOOK_IN_PROGRESS_LEASE_SECONDS,
@@ -86,6 +87,7 @@ import {
   loadWorkflowDeploymentVersionState,
   resolveDeployedRunVariables,
 } from '@/lib/workflows/persistence/utils'
+import { WORKSPACE_RETIRED_CODE } from '@/lib/workspaces/retirement/state'
 import { WEBHOOK_EXECUTION_CONCURRENCY_LIMIT } from '@/background/concurrency-limits'
 import { getBlock } from '@/blocks'
 import { ExecutionSnapshot } from '@/executor/execution/snapshot'
@@ -829,6 +831,23 @@ async function executeWebhookJobInternal(
 
   if (!preprocessResult.success) {
     const failure = preprocessResult.error
+    /** Queued just before its workspace retired: an expected outcome, not a job fault. */
+    if (failure?.code === WORKSPACE_RETIRED_CODE) {
+      logger.info('Skipping webhook execution in a retired workspace', {
+        requestId,
+        workflowId: payload.workflowId,
+      })
+      await releaseExecutionSlot(executionId)
+      return {
+        success: false,
+        skipped: true,
+        workflowId: payload.workflowId,
+        executionId,
+        output: {},
+        executedAt: new Date().toISOString(),
+        provider: payload.provider,
+      }
+    }
     const failureMessage = failure?.message || 'Preprocessing failed in background job'
     if (failure && failure.statusCode >= 500 && failure.retryable === true) {
       throw new RetryableSetupError(failureMessage, { cause: failure.cause })
@@ -1380,6 +1399,7 @@ export const webhookExecution = task({
   queue: {
     concurrencyLimit: WEBHOOK_EXECUTION_CONCURRENCY_LIMIT,
   },
-  run: async (payload: WebhookExecutionJobPayload, { signal }: { signal: AbortSignal }) =>
-    executeWebhookJob(payload, signal),
+  run: guardExecutionMemory((payload: WebhookExecutionJobPayload, signal: AbortSignal) =>
+    executeWebhookJob(payload, signal)
+  ),
 })

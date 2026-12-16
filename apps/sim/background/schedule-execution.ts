@@ -16,6 +16,7 @@ import {
   assertBillingAttributionSnapshot,
   type BillingAttributionSnapshot,
 } from '@/lib/billing/core/attribution'
+import { isHostedKeyPaidPlanFailure } from '@/lib/billing/core/hosted-key-access'
 import { classifyTransientAdmissionFailure } from '@/lib/core/admission/transient-failure'
 import type { AsyncExecutionCorrelation } from '@/lib/core/async-jobs/types'
 import {
@@ -29,6 +30,7 @@ import {
   getExecutionDeadlineAt,
   getTimeoutErrorMessage,
 } from '@/lib/core/execution-limits'
+import { guardExecutionMemory } from '@/lib/core/execution-limits/memory'
 import type { DbOrTx } from '@/lib/db/types'
 import { preprocessExecution } from '@/lib/execution/preprocessing'
 import { LoggingSession } from '@/lib/logs/execution/logging-session'
@@ -41,7 +43,10 @@ import {
   loadDeployedWorkflowState,
   resolveDeployedRunVariables,
 } from '@/lib/workflows/persistence/utils'
-import { notifyScheduleAutoDisabled } from '@/lib/workflows/schedules/disable-notifications'
+import {
+  notifyScheduleAutoDisabled,
+  type ScheduleDisableSnapshot,
+} from '@/lib/workflows/schedules/disable-notifications'
 import type { ScheduleDisableReason } from '@/lib/workflows/schedules/disable-reasons'
 import {
   SCHEDULE_EXECUTION_CONCURRENCY_LIMIT,
@@ -55,6 +60,7 @@ import {
   getScheduleTimeValues,
   getSubBlockValue,
 } from '@/lib/workflows/schedules/utils'
+import { WORKSPACE_RETIRED_CODE } from '@/lib/workspaces/retirement/state'
 import { ExecutionSnapshot } from '@/executor/execution/snapshot'
 import type { ExecutionMetadata } from '@/executor/execution/types'
 import { hasExecutionResult } from '@/executor/utils/errors'
@@ -64,16 +70,24 @@ const logger = createLogger('ScheduleExecution')
 
 type WorkflowRecord = typeof workflow.$inferSelect
 type WorkflowScheduleInsert = typeof workflowSchedule.$inferInsert
-type WorkflowScheduleUpdate = Partial<Omit<WorkflowScheduleInsert, 'failedCount' | 'status'>> & {
+type WorkflowScheduleUpdate = Partial<
+  Omit<WorkflowScheduleInsert, 'failedCount' | 'status' | 'disabledReason'>
+> & {
   failedCount?: WorkflowScheduleInsert['failedCount'] | SQL
   status?: WorkflowScheduleInsert['status'] | SQL
+  disabledReason?: ScheduleDisableReason | null | SQL
 }
 type ExecutionCoreResult = Awaited<ReturnType<typeof executeWorkflowCore>>
 
-/** Result of a guarded schedule UPDATE. `status` is the row's value after the write. */
+/**
+ * Result of a guarded schedule UPDATE. `status` is the row's value after the
+ * write; `disabled` is set only when a disable-capable write turned the row off,
+ * and holds the values that write left for the notification to report.
+ */
 type ScheduleUpdateOutcome = {
   updated: boolean
   status: string | null
+  disabled: ScheduleDisableSnapshot | null
 }
 
 function incrementScheduleFailedCount(): SQL {
@@ -82,6 +96,24 @@ function incrementScheduleFailedCount(): SQL {
 
 function scheduleStatusAfterFailedCountIncrement(): SQL {
   return sql`CASE WHEN COALESCE(${workflowSchedule.failedCount}, 0) + 1 >= ${MAX_CONSECUTIVE_FAILURES} THEN 'disabled' ELSE 'active' END`
+}
+
+/**
+ * The `disabledReason` write that goes with a disable-capable update: the reason
+ * when the update disables the row outright, a matching `CASE` when the status
+ * is itself computed (the failure threshold), and nothing when it never disables.
+ */
+function disabledReasonWrite(
+  status: WorkflowScheduleUpdate['status'],
+  reason: ScheduleDisableReason
+): Pick<WorkflowScheduleUpdate, 'disabledReason'> {
+  if (status === 'disabled') return { disabledReason: reason }
+  if (typeof status === 'object') {
+    return {
+      disabledReason: sql`CASE WHEN (${status}) = 'disabled' THEN ${reason} ELSE NULL END`,
+    }
+  }
+  return {}
 }
 
 function resetScheduleInfraRetryCount(): Pick<WorkflowScheduleUpdate, 'infraRetryCount'> {
@@ -98,7 +130,8 @@ function resetScheduleInfraRetryCount(): Pick<WorkflowScheduleUpdate, 'infraRetr
  */
 export function buildScheduleFailureUpdate(
   now: Date,
-  nextRunAt: Date | null
+  nextRunAt: Date | null,
+  options: { disable?: boolean } = {}
 ): WorkflowScheduleUpdate {
   return {
     updatedAt: now,
@@ -106,9 +139,38 @@ export function buildScheduleFailureUpdate(
     nextRunAt,
     failedCount: incrementScheduleFailedCount(),
     lastFailedAt: now,
-    status: scheduleStatusAfterFailedCountIncrement(),
+    status: options.disable ? 'disabled' : scheduleStatusAfterFailedCountIncrement(),
     ...resetScheduleInfraRetryCount(),
   }
+}
+
+/**
+ * Records a scheduled run that failed. A run refused Sim's hosted key because its payer is on the
+ * free plan fails the same way every time until the payer adds a key or upgrades, so it disables
+ * the schedule at once instead of after {@link MAX_CONSECUTIVE_FAILURES} identical failures.
+ * Disabling notifies the workspace with the reason.
+ */
+export async function applyScheduleRunFailureUpdate(params: {
+  scheduleId: string
+  now: Date
+  nextRunAt: Date | null
+  expectedLastQueuedAt: Date | null
+  requestId: string
+  context: string
+  failureMessage: string | null | undefined
+}): Promise<{ updated: boolean; disabled: boolean }> {
+  const needsPaidPlan = isHostedKeyPaidPlanFailure(params.failureMessage)
+  const outcome = await applyScheduleUpdate(
+    params.scheduleId,
+    buildScheduleFailureUpdate(params.now, params.nextRunAt, { disable: needsPaidPlan }),
+    params.requestId,
+    params.context,
+    {
+      expectedLastQueuedAt: params.expectedLastQueuedAt,
+      disableReason: needsPaidPlan ? 'paid_plan_required' : 'consecutive_failures',
+    }
+  )
+  return { updated: outcome.updated, disabled: outcome.status === 'disabled' }
 }
 
 type RunWorkflowResult =
@@ -154,7 +216,10 @@ export function classifyScheduleExecutionResult(
 ): 'success' | 'cancelled' | 'failure' {
   if (persistedStatus === 'cancelled') return 'cancelled'
   if (executionResult.success) return 'success'
-  if (executionResult.status === 'cancelled' && !timedOut) return 'cancelled'
+  // A stop the log finalized as failed (memory guard) is a failure, not a user cancellation.
+  if (executionResult.status === 'cancelled' && !timedOut && persistedStatus !== 'failed') {
+    return 'cancelled'
+  }
   return 'failure'
 }
 
@@ -197,9 +262,10 @@ async function applyScheduleUpdate(
   options: {
     expectedLastQueuedAt?: Date | null
     /**
-     * Set at call sites that can transition the row to `disabled`. Presence both
-     * opts the site into the auto-disable email and adds a `status <> 'disabled'`
-     * guard, so the transition fires exactly once per disable.
+     * Set at call sites that can transition the row to `disabled`. Presence
+     * records the reason on the row in the same write, opts the site into the
+     * auto-disable notification, and adds a `status <> 'disabled'` guard, so the
+     * transition fires exactly once per disable.
      */
     disableReason?: ScheduleDisableReason
     /** Required inside a transaction, where mail must wait for commit. */
@@ -235,7 +301,11 @@ async function applyScheduleUpdate(
 
     const updatedRows = await (options.executor ?? db)
       .update(workflowSchedule)
-      .set(updates)
+      .set(
+        options.disableReason
+          ? { ...updates, ...disabledReasonWrite(updates.status, options.disableReason) }
+          : updates
+      )
       .where(
         and(
           eq(workflowSchedule.id, scheduleId),
@@ -245,21 +315,34 @@ async function applyScheduleUpdate(
           notAlreadyDisabled
         )
       )
-      .returning({ id: workflowSchedule.id, status: workflowSchedule.status })
+      .returning({
+        id: workflowSchedule.id,
+        status: workflowSchedule.status,
+        failedCount: workflowSchedule.failedCount,
+        updatedAt: workflowSchedule.updatedAt,
+      })
 
     const row = updatedRows[0]
-    outcome = { updated: Boolean(row), status: row?.status ?? null }
+    outcome = {
+      updated: Boolean(row),
+      status: row?.status ?? null,
+      disabled:
+        options.disableReason && row?.status === 'disabled'
+          ? { failedCount: row.failedCount, disabledAt: row.updatedAt }
+          : null,
+    }
   } catch (error) {
     logger.error(context, error, { requestId, cause: describeError(error) })
     throw error
   }
 
   // Outside the try: a mail failure must never surface as a schedule-tick fault.
-  if (options.disableReason && !options.deferNotification && outcome.status === 'disabled') {
+  if (options.disableReason && !options.deferNotification && outcome.disabled) {
     await notifyScheduleAutoDisabled({
       scheduleId,
       reason: options.disableReason,
       requestId,
+      snapshot: outcome.disabled,
     })
   }
 
@@ -335,9 +418,9 @@ export async function applyScheduleCancellationUpdate(params: {
 
 /**
  * Applies {@link buildScheduleFailureUpdate} through the same guarded write the
- * trigger.dev path uses, and reports whether the row just transitioned to
- * `disabled`. Callers own the notification so an in-transaction caller can defer
- * it until after commit.
+ * trigger.dev path uses. `disabled` is the write's snapshot when the row just
+ * transitioned to `disabled`, else null. Callers own the notification (passing
+ * that snapshot) so an in-transaction caller can defer it until after commit.
  */
 export async function applyScheduleFailureUpdate(params: {
   scheduleId: string
@@ -347,7 +430,7 @@ export async function applyScheduleFailureUpdate(params: {
   requestId: string
   context: string
   executor?: DbOrTx
-}): Promise<{ updated: boolean; disabled: boolean }> {
+}): Promise<{ updated: boolean; disabled: ScheduleDisableSnapshot | null }> {
   const { scheduleId, now, nextRunAt, expectedLastQueuedAt, requestId, context, executor } = params
 
   const outcome = await applyScheduleUpdate(
@@ -363,7 +446,7 @@ export async function applyScheduleFailureUpdate(params: {
     }
   )
 
-  return { updated: outcome.updated, disabled: outcome.status === 'disabled' }
+  return { updated: outcome.updated, disabled: outcome.disabled }
 }
 
 function getScheduleClaimedAt(payload: ScheduleExecutionPayload): Date | null {
@@ -979,6 +1062,15 @@ export async function executeScheduleJob(
             return
           }
 
+          /** A retired workspace's schedule keeps its state and resumes if the workspace is restored. */
+          if (preprocessingError.code === WORKSPACE_RETIRED_CODE) {
+            await releaseClaim(
+              now,
+              `Failed to release schedule ${payload.scheduleId} in a retired workspace`
+            )
+            return
+          }
+
           switch (statusCode) {
             case 401: {
               logger.warn('Authentication error during preprocessing, disabling schedule', {
@@ -1050,6 +1142,33 @@ export async function executeScheduleJob(
             }
 
             case 402: {
+              const nextRunAt =
+                (await calculateNextRunFromDeployment(payload, requestId)) ??
+                new Date(now.getTime() + 60 * 60 * 1000)
+
+              /**
+               * A billing block (failed payment, dispute) lifts as soon as billing is settled,
+               * so it never counts toward auto-disable: the schedule keeps its cadence and
+               * runs again once the payer is unblocked.
+               */
+              if (preprocessingError.billingBlocked) {
+                logger.warn('Billing blocked, skipping run without counting a failure', {
+                  requestId,
+                  scheduleId: payload.scheduleId,
+                  nextRunAt: nextRunAt.toISOString(),
+                })
+                await updateClaimedSchedule(
+                  {
+                    updatedAt: now,
+                    nextRunAt,
+                    lastQueuedAt: null,
+                    ...resetScheduleInfraRetryCount(),
+                  },
+                  `Error updating schedule ${payload.scheduleId} after billing block`
+                )
+                return
+              }
+
               /**
                * Usage limits are a billing state, not a broken workflow, but they only
                * clear on billing-period rollover or upgrade. Keep retrying at the normal
@@ -1057,9 +1176,6 @@ export async function executeScheduleJob(
                * abandoned over-limit schedule eventually stops instead of running forever.
                * A successful run resets failedCount, so transient overages self-heal.
                */
-              const nextRunAt =
-                (await calculateNextRunFromDeployment(payload, requestId)) ??
-                new Date(now.getTime() + 60 * 60 * 1000)
               logger.warn('Usage limit exceeded, counting as failed run', {
                 requestId,
                 scheduleId: payload.scheduleId,
@@ -1192,11 +1308,15 @@ export async function executeScheduleJob(
 
           const nextRunAt = calculateNextRunTime(payload, executionResult.blocks)
 
-          await updateClaimedSchedule(
-            buildScheduleFailureUpdate(now, nextRunAt),
-            `Error updating schedule ${payload.scheduleId} after failure`,
-            'consecutive_failures'
-          )
+          await applyScheduleRunFailureUpdate({
+            scheduleId: payload.scheduleId,
+            now,
+            nextRunAt,
+            expectedLastQueuedAt: claimedAt,
+            requestId,
+            context: `Error updating schedule ${payload.scheduleId} after failure`,
+            failureMessage: executionResult.executionResult.error,
+          })
         } catch (error: unknown) {
           logger.error(
             `Error executing scheduled workflow ${payload.workflowId}`,
@@ -1206,11 +1326,15 @@ export async function executeScheduleJob(
 
           const nextRunAt = await determineNextRunAfterError(payload, now, requestId)
 
-          await updateClaimedSchedule(
-            buildScheduleFailureUpdate(now, nextRunAt),
-            `Error updating schedule ${payload.scheduleId} after execution error`,
-            'consecutive_failures'
-          )
+          await applyScheduleRunFailureUpdate({
+            scheduleId: payload.scheduleId,
+            now,
+            nextRunAt,
+            expectedLastQueuedAt: claimedAt,
+            requestId,
+            context: `Error updating schedule ${payload.scheduleId} after execution error`,
+            failureMessage: toError(error).message,
+          })
         }
       } catch (error: unknown) {
         try {
@@ -1229,8 +1353,8 @@ export async function executeScheduleJob(
           )
         } catch (recoveryError: unknown) {
           // A secondary failure during error recovery (e.g. a transient DB blip while
-          // releasing the claim or scheduling an infra retry) must not fault the run. The
-          // claim expires on its TTL and the next tick re-claims the schedule. Record the
+          // releasing the claim or scheduling an infra retry) must not fault the run. A
+          // tick re-examines the held claim after the claim recheck window. Record the
           // exception on the span so it stays visible in traces without faulting the run.
           logger.error(
             `Failed to recover schedule ${payload.scheduleId} after error`,
@@ -1257,8 +1381,9 @@ export const scheduleExecutionTaskOptions = {
     name: SCHEDULE_EXECUTION_QUEUE_NAME,
     concurrencyLimit: SCHEDULE_EXECUTION_CONCURRENCY_LIMIT,
   },
-  run: async (payload: ScheduleExecutionPayload, { signal }: { signal: AbortSignal }) =>
-    executeScheduleJob(payload, signal),
+  run: guardExecutionMemory((payload: ScheduleExecutionPayload, signal: AbortSignal) =>
+    executeScheduleJob(payload, signal)
+  ),
 }
 
 export const scheduleExecution = task(scheduleExecutionTaskOptions)

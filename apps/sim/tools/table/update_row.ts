@@ -1,7 +1,7 @@
 import { selectTableRowSecretProvenance } from '@/lib/table/secret-provenance-selection'
 import { enrichTableToolSchema } from '@/tools/schema-enrichers'
 import { TABLE_ID_PARAM } from '@/tools/table/params'
-import { tableSuccess } from '@/tools/table/response'
+import { placeholderRow, tableSuccess } from '@/tools/table/response'
 import {
   IGNORED_COLUMNS_OUTPUT,
   type TableRowUpdateParams,
@@ -15,6 +15,7 @@ export const tableUpdateRowTool: InternalToolConfig<TableRowUpdateParams, TableR
   description:
     'Update an existing row in a table. Supports partial updates - only include the fields you want to change. IMPORTANT: You must use the "data" parameter (not "values", "row", "fields", or other variations) to specify the fields to update.',
   version: '1.0.0',
+  effect: 'write',
 
   toolEnrichment: {
     dependsOn: 'tableId',
@@ -57,6 +58,15 @@ export const tableUpdateRowTool: InternalToolConfig<TableRowUpdateParams, TableR
       }
     },
   },
+
+  /**
+   * A dry run's placeholder is the row named, holding only the fields the call patches: its other
+   * columns are stored state the request cannot know.
+   */
+  dryRunOutput: (params) => ({
+    row: placeholderRow(params.data, 0, params.rowId),
+    ignoredColumns: [],
+  }),
 
   transformResponse: async (response): Promise<TableRowWriteResponse> => {
     const result = await response.json()

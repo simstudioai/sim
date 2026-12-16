@@ -1,5 +1,10 @@
 import { DEFAULT_DISPLAY_VALUE, SERVICENOW_TABLES } from '@/tools/servicenow/constants'
-import { authParams, listParams, recordListOutputs } from '@/tools/servicenow/params'
+import {
+  authParams,
+  listParams,
+  recordListOutputs,
+  SERVICENOW_TOOL_BASE,
+} from '@/tools/servicenow/params'
 import type {
   ServiceNowListRequestedItemsParams,
   ServiceNowRecordListResponse,
@@ -12,7 +17,6 @@ import {
   transformRecordListResponse,
   withQueryString,
 } from '@/tools/servicenow/utils'
-import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
 export const listRequestedItemsTool: ToolConfig<
@@ -24,7 +28,8 @@ export const listRequestedItemsTool: ToolConfig<
   description:
     'List requested items (RITMs) from the ServiceNow Requested Item [sc_req_item] table, optionally scoped to a parent request or a catalog item. To scope by requester, pass an encoded query against the parent request, for example "request.requested_for=<sys_id>".',
   version: '1.0.0',
-  oauth: SERVICENOW_CREDENTIAL_OAUTH,
+  effect: 'read',
+  ...SERVICENOW_TOOL_BASE,
 
   params: {
     ...authParams,

@@ -29,13 +29,13 @@ You need workspace **Admin** access and permission to deploy chats. Configure a 
 | **Include thinking** | Provider-exposed reasoning, off by default |
 | **Include tool calls** | Tool names and lifecycle status, off by default |
 
-The event policies are independent. Custom clients need `X-Sim-Stream-Protocol: agent-events-v1` to receive their frames; the hosted UI sends it. Public chat removes tool arguments and results from its tool-call metadata. See [Agent stream events](/workflows/deployment/agent-events).
+The event policies are independent. Custom clients need `X-Sim-Stream-Protocol: agent-events-v1` to receive their frames; Sim's chat page sends it. Public chat removes tool arguments and results from its tool-call metadata. See [Agent stream events](/workflows/deployment/agent-events).
 
 ### Output selection
 
 The picker groups fields by block. Agent fields include `content`, `model`, `tokens`, `toolCalls`, `providerTiming`, and `cost`; a successful structured response can expose different fields. Choose the values your chat should show, rather than every available field.
 
-The hosted client also negotiates structured output frames for non-text values such as file metadata. That is separate from the thinking/tool policies.
+Sim's chat page also negotiates structured output frames for non-text values such as file metadata. That is separate from the thinking/tool policies.
 
 ## Access control
 
@@ -52,7 +52,7 @@ Public access allows anonymous people to run the workflow. Review what its input
 
 For **Password**, set and share the password with intended callers. For **Email**, add individual addresses such as `user@example.com` or domains such as `@example.com` to **Allowed emails**.
 
-OTP codes expire after 15 minutes. The hosted UI uses a 30-second resend countdown; server request limits still apply. Verification creates an authentication cookie for subsequent chat requests.
+OTP codes expire after 15 minutes. Sim's chat page uses a 30-second resend countdown; server request limits still apply. Verification creates an authentication cookie for subsequent chat requests.
 
 For **SSO**, configure the identity provider and allowed addresses/domains. See [SSO](/platform/enterprise/sso) for setup and capability requirements.
 
@@ -126,6 +126,8 @@ Your site's Content Security Policy must permit the chat origin in `frame-src`. 
 
 The TypeScript example collects raw SSE for inspection. Use the [reference parser](/workflows/deployment/agent-events#reference-client) to render answer text, honor `chunk_reset`, and handle terminal results/errors. Without the protocol header, answer chunks contain settled final-turn text.
 
+A page on another website can send this request, but it runs without the visitor's chat sign-in, so password, email and SSO chats refuse it.
+
 ### With file uploads
 
 Send file metadata and a base64 data URL:
@@ -136,7 +138,7 @@ curl -N -X POST 'https://www.sim.ai/api/chat/your-slug' \
   -d '{"input":"What does this document say?","files":[{"name":"report.pdf","type":"application/pdf","size":1048576,"data":"data:application/pdf;base64,..."}]}'
 ```
 
-Replace the illustrative data URL with the actual file contents. A request accepts at most 15 files, and each file's encoded `data` field is limited to 14,680,064 characters. The selected model and upload policy can impose additional limits.
+Replace the illustrative data URL with the actual file contents. A request accepts at most 15 files, and each file's encoded `data` value, including its data URL prefix, is limited to 14 MiB of text, which fits a file of about 10.5 MiB. The selected model and upload policy can impose additional limits.
 
 ### Protected chats
 

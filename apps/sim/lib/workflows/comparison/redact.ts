@@ -4,10 +4,7 @@ import { sanitizeWorkflowForSharing } from '@/lib/workflows/credentials/extracto
 import { getBlock } from '@/blocks/registry'
 import type { BlockState, WorkflowState } from '@/stores/workflows/workflow/types'
 
-export type ComparisonValue =
-  | { kind: 'unset' }
-  | { kind: 'redacted' }
-  | { kind: 'value'; value: unknown }
+type ComparisonValue = { kind: 'unset' } | { kind: 'redacted' } | { kind: 'value'; value: unknown }
 
 interface PublicFieldChange {
   field: string

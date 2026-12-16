@@ -1,4 +1,4 @@
-import { Body, Container, Font, Head, Html, Img, Preview, Section } from '@react-email/components'
+import { Body, Container, Font, Head, Html, Img, Preview, Text } from '@react-email/components'
 import { baseStyles } from '@/components/emails/_styles'
 import { EmailFooter } from '@/components/emails/components/email-footer'
 import { getBaseUrl } from '@/lib/core/utils/urls'
@@ -19,8 +19,10 @@ interface EmailLayoutProps {
   preview: string
   /** Email content to render inside the layout */
   children: React.ReactNode
-  /** Optional: hide footer for internal emails */
-  hideFooter?: boolean
+  /** Greets the recipient by name. Blank or absent greets them without one. */
+  recipientName?: string
+  /** Who the email is from, when it is a person rather than the team. */
+  signOff?: React.ReactNode
   /**
    * Whether to show unsubscribe link in footer.
    * Set to false for transactional emails where unsubscribe doesn't apply.
@@ -29,13 +31,14 @@ interface EmailLayoutProps {
 }
 
 /**
- * Shared email layout wrapper providing consistent structure.
- * Includes Html, Head, Body, Container with logo header, and Footer.
+ * The shell every branded email shares: one plain column with the logo, greeting,
+ * message, sign-off, and footer. Templates supply only the message.
  */
 export function EmailLayout({
   preview,
   children,
-  hideFooter = false,
+  recipientName,
+  signOff = 'The Sim team',
   showUnsubscribe,
 }: EmailLayoutProps) {
   const baseUrl = getBaseUrl()
@@ -45,38 +48,40 @@ export function EmailLayout({
       <Head>
         {/*
           `fallbackFontFamily` only accepts react-email's fixed union, so it
-          cannot express the platform's full chain (`system-ui`, `Segoe UI`,
+          cannot express the full chain (`system-ui`, `Segoe UI`,
           `Roboto`, …) — this is the closest allowed subset. The complete chain
           lives on `typography.fontFamily`, which is applied inline to every
           element and is what clients that strip `@font-face` actually use.
         */}
         <Font
-          fontFamily='Season Sans'
+          fontFamily='Geist'
           fallbackFontFamily={['Helvetica', 'Arial', 'sans-serif']}
           webFont={{
-            url: `${baseUrl}/brand/fonts/SeasonSansUprightsVF.woff2`,
+            url: `${baseUrl}/brand/fonts/geist-variable.woff2`,
             format: 'woff2',
           }}
-          fontWeight='300 800'
+          fontWeight='100 900'
           fontStyle='normal'
         />
       </Head>
       <Preview>{preview}</Preview>
       <Body style={baseStyles.main}>
         <Container style={baseStyles.container}>
-          <Section style={baseStyles.header}>
-            <Img
-              src={`${baseUrl}/brand/color/email/wordmark.png`}
-              alt='Sim'
-              {...WORDMARK_SIZE}
-              style={{ display: 'block' }}
-            />
-          </Section>
-
-          <Section style={baseStyles.content}>{children}</Section>
+          <Img
+            src={`${baseUrl}/brand/color/email/wordmark.png`}
+            alt='Sim'
+            {...WORDMARK_SIZE}
+            style={baseStyles.logo}
+          />
+          <Text style={baseStyles.paragraph}>{recipientName ? `Hi ${recipientName},` : 'Hi,'}</Text>
+          {children}
+          <Text style={baseStyles.paragraph}>
+            Best,
+            <br />
+            {signOff}
+          </Text>
+          <EmailFooter baseUrl={baseUrl} showUnsubscribe={showUnsubscribe} />
         </Container>
-
-        {!hideFooter && <EmailFooter baseUrl={baseUrl} showUnsubscribe={showUnsubscribe} />}
       </Body>
     </Html>
   )

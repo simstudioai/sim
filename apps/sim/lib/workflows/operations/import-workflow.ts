@@ -121,7 +121,7 @@ export type ImportWorkflowResult =
  * knowledge-base selections are empty. Saying so in the response is what keeps
  * that from being discovered at the first failed run.
  */
-export function describeStrippedWorkspaceBindings(state: WorkflowState): string[] {
+function describeStrippedWorkspaceBindings(state: WorkflowState): string[] {
   return collectStrippedWorkspaceBindings(state).map(
     ({ blockName, field }) => `${blockName}: ${field} was stripped by export; set it before running`
   )

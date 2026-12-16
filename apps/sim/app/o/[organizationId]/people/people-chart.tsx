@@ -21,9 +21,9 @@ import { ChevronLeft, ChevronRight, Search } from '@sim/emcn/icons'
 import { useQueryStates } from 'nuqs'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import { isApiClientError } from '@/lib/api/client/errors'
+import { CHART_REPORTS_PAGE_SIZE } from '@/lib/api/contracts/people'
 import { ChartCanvas } from '@/app/o/[organizationId]/people/chart-canvas'
 import { ChartEmptyState } from '@/app/o/[organizationId]/people/chart-empty-state'
-import { LoadingStatus } from '@/app/o/[organizationId]/people/loading-status'
 import {
   peopleParsers,
   peopleUrlKeys,
@@ -69,9 +69,7 @@ function FindPerson({ organizationId, onSelect, rootsLabel }: FindPersonProps) {
       dropdownWidth={300}
       align='start'
       onChange={onSelect}
-      emptyMessage={
-        rootsLabel && !search ? 'No top-level teams with reporting lines yet' : 'No matching people'
-      }
+      emptyMessage={rootsLabel && !search ? 'No teams with reporting lines yet' : 'No people found'}
     />
   )
 }
@@ -100,8 +98,9 @@ export function PeopleChart({ organizationId, viewSwitch, onImport, onSync }: Pe
   const { organization } = useOrganizationContext()
   const [origin, setView] = useQueryStates(peopleParsers, peopleUrlKeys)
   const { focus, page } = origin
-  const size = useIsMobile() ? 1 : 4
-  const chart = usePeopleChart(organizationId, focus, Math.max(1, Math.min(page, 1_000_000)), size)
+  const size = CHART_REPORTS_PAGE_SIZE
+  const columns = useIsMobile() ? 1 : 4
+  const chart = usePeopleChart(organizationId, focus, Math.max(1, Math.min(page, 1_000_000)))
   const notFound = isApiClientError(chart.error) && chart.error.status === 404
   const refused = isApiClientError(chart.error) && chart.error.status < 500
   // A transient refresh failure keeps the chart on screen; a refusal replaces it.
@@ -217,14 +216,20 @@ export function PeopleChart({ organizationId, viewSwitch, onImport, onSync }: Pe
             </h2>
           </ReportingPath>
           <ChartCanvas
-            key={`${branch.person.memberId}/${branch.page}/${size}`}
+            key={`${branch.person.memberId}/${branch.page}/${columns}`}
             organizationId={organizationId}
             branch={branch}
+            columns={columns}
             profileQuery={profileQuery}
             onFocus={focusPerson}
           />
           <div
-            className='flex shrink-0 flex-wrap items-center justify-between gap-2 border-[var(--border)] border-t px-4 py-2 text-[var(--text-secondary)] text-small'
+            // The chart's frame shows the count for a single page of reports; this still announces it.
+            className={
+              branch.totalReports > 0 && branch.totalReports <= size
+                ? 'sr-only'
+                : 'flex shrink-0 flex-wrap items-center justify-between gap-2 border-[var(--border)] border-t px-4 py-2 text-[var(--text-secondary)] text-small'
+            }
             aria-live='polite'
           >
             <span>
@@ -235,9 +240,7 @@ export function PeopleChart({ organizationId, viewSwitch, onImport, onSync }: Pe
             {branch.totalReports > size && (
               <div className='flex items-center gap-2'>
                 <span className='tabular-nums'>
-                  {size === 1
-                    ? branch.page
-                    : `${(branch.page - 1) * size + 1}–${(branch.page - 1) * size + branch.reports.length}`}{' '}
+                  {`${(branch.page - 1) * size + 1}–${(branch.page - 1) * size + branch.reports.length}`}{' '}
                   of {branch.totalReports}
                 </span>
                 <Button
@@ -282,9 +285,7 @@ export function PeopleChart({ organizationId, viewSwitch, onImport, onSync }: Pe
         ) : (
           <ResourceLoadError message={chart.error.message} onRetry={() => void chart.refetch()} />
         )
-      ) : (
-        <LoadingStatus>Loading org chart…</LoadingStatus>
-      )}
+      ) : null}
     </>
   )
 }

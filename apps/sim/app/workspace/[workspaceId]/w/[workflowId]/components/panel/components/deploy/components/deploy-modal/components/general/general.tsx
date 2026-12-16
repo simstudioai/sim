@@ -16,6 +16,7 @@ import {
   Tooltip,
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
+import { getErrorMessage } from '@sim/utils/errors'
 import type { WorkflowDeploymentVersionResponse } from '@/lib/workflows/persistence/utils'
 import {
   type ComparePair,
@@ -50,7 +51,7 @@ interface GeneralDeployProps {
   deployReadiness: DeployReadiness
   onPromoteToLive: (version: number) => Promise<void>
   onLoadDeploymentComplete: () => void
-  onLoadDeploymentBlocked: (message: string) => void
+  onLoadDeploymentError: (message: string | null) => void
 }
 
 type PreviewMode = 'active' | 'selected'
@@ -69,7 +70,7 @@ export function GeneralDeploy({
   deployReadiness,
   onPromoteToLive,
   onLoadDeploymentComplete,
-  onLoadDeploymentBlocked,
+  onLoadDeploymentError,
 }: GeneralDeployProps) {
   const expandedPreviewDescriptionId = useId()
   const [comparePair, setComparePair] = useState<ComparePair | null>(null)
@@ -129,7 +130,7 @@ export function GeneralDeploy({
         setVersionToLoad(null)
         return
       }
-      onLoadDeploymentBlocked(deployReadiness.tooltip)
+      onLoadDeploymentError(deployReadiness.tooltip)
       return
     }
     if (
@@ -143,12 +144,15 @@ export function GeneralDeploy({
 
     setShowLoadDialog(false)
     setVersionToLoad(null)
+    onLoadDeploymentError(null)
 
     try {
       await revertMutation.mutateAsync({ workflowId: target.workflowId, version: target.version })
       onLoadDeploymentComplete()
     } catch (error) {
+      if (useWorkflowRegistry.getState().activeWorkflowId !== target.workflowId) return
       logger.error('Failed to load deployment:', error)
+      onLoadDeploymentError(getErrorMessage(error, `Failed to load v${target.version}`))
     }
   }
 
@@ -216,7 +220,7 @@ export function GeneralDeploy({
             <Label className='block truncate pl-0.5 text-small'>
               {previewMode === 'selected' && selectedVersionInfo
                 ? formatVersionLabel(selectedVersionInfo.version, selectedVersionInfo.name)
-                : 'Live Workflow'}
+                : 'Live workflow'}
             </Label>
             <div className={cn('absolute top-[-5px] right-0', !showToggle && 'invisible')}>
               <ChipButtonGroup
@@ -296,10 +300,10 @@ export function GeneralDeploy({
       <ChipConfirmModal
         open={showLoadDialog}
         onOpenChange={setShowLoadDialog}
-        srTitle='Load Deployment'
-        title='Load Deployment'
+        srTitle='Load deployment'
+        title='Load deployment'
         text={[
-          'Are you sure you want to load ',
+          'Load ',
           {
             text: versionToLoadInfo
               ? formatVersionLabel(versionToLoadInfo.version, versionToLoadInfo.name)
@@ -308,7 +312,7 @@ export function GeneralDeploy({
           },
           '? ',
           {
-            text: 'This will replace your current workflow with the deployed version.',
+            text: 'This will replace your current workflow.',
             error: true,
           },
         ]}
@@ -325,14 +329,14 @@ export function GeneralDeploy({
         srTitle='Promote to live'
         title='Promote to live'
         text={[
-          'Are you sure you want to promote ',
+          'Promote ',
           {
             text: versionToPromoteInfo
               ? formatVersionLabel(versionToPromoteInfo.version, versionToPromoteInfo.name)
               : `v${versionToPromote?.version}`,
             bold: true,
           },
-          ' to live? This version will become the active deployment and serve all API requests.',
+          ' to live? It will become the active deployment and serve all API requests.',
         ]}
         confirm={{
           label: 'Promote to live',
@@ -370,7 +374,7 @@ export function GeneralDeploy({
           <ChipModalHeader onClose={() => setShowExpandedPreview(false)}>
             {previewMode === 'selected' && selectedVersionInfo
               ? formatVersionLabel(selectedVersionInfo.version, selectedVersionInfo.name)
-              : 'Live Workflow'}
+              : 'Live workflow'}
           </ChipModalHeader>
           <ChipModalBody fullBleed>
             <p id={expandedPreviewDescriptionId} className='sr-only'>

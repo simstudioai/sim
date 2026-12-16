@@ -82,14 +82,6 @@ describe('Generic Secrets storage and isolation', () => {
     })
     expect(encryptionMockFns.mockDecryptSecret).not.toHaveBeenCalled()
   })
-  it('returns encrypted provenance alongside only the selected plaintext', async () => {
-    source()
-    values()
-    expect(await materializeSecrets(scope, ['TOKEN'])).toEqual({
-      envVars: { TOKEN: 'private' },
-      catalogEntries: [{ name: 'TOKEN', plaintext: 'private', encryptedValue: 'cipher:private' }],
-    })
-  })
   it('bounds ciphertext before loading it', async () => {
     source()
     queueTableRows(organizationSecret, [{ count: 1, bytes: 2 * 1024 * 1024 }])

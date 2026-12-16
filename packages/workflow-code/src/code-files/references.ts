@@ -1,10 +1,9 @@
 import { parse } from '@babel/parser'
 import type { Node } from '@babel/types'
 import { utf8ByteLength } from '@sim/utils/paste'
-import { childNodes, literalText } from '../babel'
+import { childNodes, literalText, sdkImports } from '../babel'
 import { bracketDepthOverflow, PARSER_OPTIONS } from '../compile/parse'
 import { SOURCE_LIMITS } from '../limits'
-import { SDK_MODULE } from '../sdk'
 
 /** The SDK export a function block's code file is read through. */
 const CODE_FILE_EXPORT = 'codeFile'
@@ -27,19 +26,11 @@ export function codeFileReferences(text: string): string[] {
     return []
   }
 
-  const callees = new Set<string>()
-  for (const statement of program.type === 'Program' ? program.body : []) {
-    if (statement.type !== 'ImportDeclaration') continue
-    if (statement.source.value !== SDK_MODULE || statement.importKind === 'type') continue
-    for (const specifier of statement.specifiers) {
-      if (specifier.type !== 'ImportSpecifier' || specifier.importKind === 'type') continue
-      const imported =
-        specifier.imported.type === 'Identifier'
-          ? specifier.imported.name
-          : specifier.imported.value
-      if (imported === CODE_FILE_EXPORT) callees.add(specifier.local.name)
-    }
-  }
+  const callees = new Set(
+    sdkImports(program.type === 'Program' ? program.body : [])
+      .filter(({ imported }) => imported === CODE_FILE_EXPORT)
+      .map(({ local }) => local)
+  )
   if (callees.size === 0) return []
 
   const paths = new Set<string>()

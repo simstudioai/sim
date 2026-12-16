@@ -238,17 +238,21 @@ export function AuthSection({ title, children, className, description }: AuthSec
 
 interface AuthLegalProps {
   action: string
+  /** Terms of Service page. */
+  termsHref: string
+  /** Privacy Policy page. */
+  privacyHref: string
 }
-/** Links the host's `/terms` and `/privacy` pages, opening them separately without losing form state. */
-export function AuthLegal({ action }: AuthLegalProps) {
+/** Links the Terms of Service and Privacy Policy, opening them separately without losing form state. */
+export function AuthLegal({ action, termsHref, privacyHref }: AuthLegalProps) {
   return (
     <p className={styles.legal}>
       By {action}, you agree to our{' '}
-      <a href='/terms' target='_blank' rel='noopener noreferrer'>
+      <a href={termsHref} target='_blank' rel='noopener noreferrer'>
         Terms of Service
       </a>{' '}
       and{' '}
-      <a href='/privacy' target='_blank' rel='noopener noreferrer'>
+      <a href={privacyHref} target='_blank' rel='noopener noreferrer'>
         Privacy&nbsp;Policy
       </a>
       .

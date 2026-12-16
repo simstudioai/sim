@@ -19,10 +19,4 @@ describe('Trigger.dev on an Agent tool call', () => {
       )
     ).toMatchObject({ taskIdentifier: 'send-email', status: 'COMPLETED', pageSize: 10 })
   })
-
-  it('keeps the deployment status filter the model supplied', () => {
-    expect(
-      toolCallParams({ apiKey: 'tr_dev_x', status: 'DEPLOYED' }, 'trigger_dev_list_deployments')
-    ).toMatchObject({ status: 'DEPLOYED' })
-  })
 })

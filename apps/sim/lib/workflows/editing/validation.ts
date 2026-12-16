@@ -8,7 +8,11 @@ import {
   isCanonicalPair,
   resolveCanonicalMode,
 } from '@sim/workflow-code/catalog/canonical-index'
-import { isHosted as isHostedDeployment } from '@/lib/core/config/env-flags'
+import {
+  getAllowedModelProvidersFromEnv,
+  isHosted as isHostedDeployment,
+} from '@/lib/core/config/env-flags'
+import { isOllamaAvailable } from '@/lib/core/utils/urls'
 import { isIntegrationDeploymentAvailableForVisibility } from '@/lib/integrations/availability.server'
 import { mcpOperationPolicySchema } from '@/lib/mcp/operation-policy'
 import { MCP_SERVER_ADVANCED_TOOL_TYPE } from '@/lib/mcp/shared'
@@ -40,15 +44,18 @@ import {
 import { validateToolBindingAuthoring } from '@/lib/workflows/tool-input/authoring'
 import { getBlock } from '@/blocks/registry'
 import type { SubBlockConfig } from '@/blocks/types'
-import { MODEL_OPTION_SOURCES } from '@/blocks/utils'
+import { getAgentModelOptions, MODEL_OPTION_SOURCES } from '@/blocks/utils'
 import { overlayVisibility } from '@/blocks/visibility/context'
 import { BlockType, EDGE, normalizeName } from '@/executor/constants'
+import { hiddenModelReason } from '@/providers/model-visibility'
 import {
+  findProviderFromModel,
   getHostedModels,
   isAutoModel,
   isCustomModelId,
   isEvaluationModel,
   isKnownModelId,
+  OLLAMA_MODEL_NAME,
   suggestModelIdsForUnknownModel,
 } from '@/providers/models'
 import { isPiByokOnlyMode } from '@/providers/pi-providers'
@@ -155,6 +162,11 @@ function withCanonicalNamesResolved(
     if (member !== undefined) resolved[member] = value
   }
   return resolved
+}
+
+/** Why a `hideFromCopilot` field refuses a write: it is server-managed lifecycle configuration. */
+export function serverManagedFieldError(field: string, blockType: string): string {
+  return `Field "${field}" on block type "${blockType}" is server-managed and cannot be set by Copilot`
 }
 
 /**
@@ -289,7 +301,7 @@ export function validateInputsForBlock(
         blockType,
         field: key,
         value,
-        error: `Field "${key}" on block type "${blockType}" is server-managed and cannot be set by Copilot`,
+        error: serverManagedFieldError(key, blockType),
       })
       continue
     }
@@ -314,7 +326,8 @@ export function validateInputsForBlock(
       value,
       key,
       blockType,
-      blockId
+      blockId,
+      existingValues[key]
     )
     if (validationResult.valid) {
       validatedInputs[key] = validationResult.value
@@ -536,13 +549,33 @@ function validateRouterRouteEntry(route: unknown, index: number): string | null 
 }
 
 /**
+ * The model ids a field's saved value names (the value itself, or each fallback row's model),
+ * which stay writable once `ALLOWED_MODEL_PROVIDERS` hides them. Empty when the allowlist is
+ * unset, so validation without one is exactly what it was.
+ */
+function savedModelIds(savedValue: unknown): ReadonlySet<string> {
+  if (getAllowedModelProvidersFromEnv() === null) return new Set()
+  if (typeof savedValue === 'string') return new Set([savedValue.trim()])
+  if (!Array.isArray(savedValue)) return new Set()
+  return new Set(
+    savedValue.flatMap((row: unknown) =>
+      isPlainRecord(row) && typeof row.model === 'string' ? [row.model.trim()] : []
+    )
+  )
+}
+
+/**
  * Validates one fallback-model row. Returns an error string or null when valid.
  *
  * Refuses rather than repairs: an unknown model, sim-auto, or a raw key is an
  * authoring mistake the caller must see. A missing React-key `id` is the one
  * thing filled in, since it carries no meaning.
  */
-function validateFallbackModelEntry(item: any, index: number): string | null {
+function validateFallbackModelEntry(
+  item: any,
+  index: number,
+  savedModels: ReadonlySet<string>
+): string | null {
   const where = `fallbackModels[${index}]`
   if (item === null || typeof item !== 'object' || Array.isArray(item)) {
     return `${where} must be an object { model, apiKey? }`
@@ -557,12 +590,14 @@ function validateFallbackModelEntry(item: any, index: number): string | null {
   if (isEvaluationModel(model)) {
     return `${where}: ${model} is an evaluation model and cannot serve as a chat fallback`
   }
-  if (!isKnownModelId(model) && !isCustomModelId(model)) {
+  if (!isRunnableModelId(model) && !savedModels.has(model)) {
     const suggestions = suggestModelIdsForUnknownModel(model)
     const suggestionText =
       suggestions.length > 0 ? ` Valid options include: ${suggestions.join(', ')}.` : ''
     return `${where}: unknown model id "${model}".${suggestionText}`
   }
+  const hidden = hiddenModelError(model, savedModels)
+  if (hidden) return `${where}: ${hidden}`
   if (item.apiKey !== undefined && item.apiKey !== null && item.apiKey !== '') {
     if (!isWholeEnvVarReference(item.apiKey)) {
       return `${where}.apiKey must be a whole {{ENV_VAR}} reference; put the key in an environment variable instead of pasting it`
@@ -582,6 +617,38 @@ function validateFallbackModelEntry(item: any, index: number): string | null {
   return null
 }
 
+/**
+ * Whether Sim can run `model`: a catalogued or namespaced id, or a local Ollama name. An id no
+ * provider claims runs on Ollama (`getProviderFromModel`'s default), so wherever an Ollama server
+ * is reachable an Ollama-shaped name may be a locally installed model. The server cannot list
+ * what is installed, so a mistyped name of that shape fails at execution instead. sim-auto is
+ * never one: it never reaches a provider as itself.
+ */
+function isRunnableModelId(model: string): boolean {
+  if (isKnownModelId(model) || isCustomModelId(model)) return true
+  return (
+    !isAutoModel(model) &&
+    OLLAMA_MODEL_NAME.test(model) &&
+    findProviderFromModel(model) === null &&
+    isOllamaAvailable()
+  )
+}
+
+/**
+ * The refusal for writing a model the deployment keeps out of its pickers, or null when it offers
+ * it. With an allowlist set, a model the field already holds (`savedModels`) is exempt, here and
+ * from the runnable-id check, so a saved workflow that names a model the deployment has since hidden (an Ollama name
+ * once Ollama is no longer allowed, say) can still be edited and re-saved; it is refused when it
+ * runs, as before.
+ */
+function hiddenModelError(model: string, savedModels: ReadonlySet<string>): string | null {
+  if (savedModels.has(model)) return null
+  const reason = hiddenModelReason(model)
+  return reason
+    ? `Model "${model}" is not available: ${reason}. Use a model from the field's options instead.`
+    : null
+}
+
 /** A file object as the file-upload editor stores it: at least its name and serve path. */
 function isStoredFile(value: unknown): boolean {
   return isPlainRecord(value) && Boolean(value.name) && Boolean(value.path)
@@ -596,9 +663,12 @@ export function validateValueForSubBlockType(
   value: any,
   fieldName: string,
   blockType: string,
-  blockId: string
+  blockId: string,
+  /** The field's saved value, when the caller has it; a model it already names is not refused. */
+  savedValue?: unknown
 ): ValueValidationResult {
   const { type } = subBlockConfig
+  const savedModels = savedModelIds(savedValue)
 
   // Handle null/undefined - allow clearing fields
   if (value === null || value === undefined) {
@@ -863,7 +933,7 @@ export function validateValueForSubBlockType(
         }
       }
       const fallbackErrors = value
-        .map((item, index) => validateFallbackModelEntry(item, index))
+        .map((item, index) => validateFallbackModelEntry(item, index, savedModels))
         .filter((err): err is string => err !== null)
       if (fallbackErrors.length > 0) {
         return {
@@ -996,15 +1066,11 @@ export function validateValueForSubBlockType(
         if (containsReference(trimmed)) {
           return { valid: true, value: trimmed }
         }
-        // sim-auto is valid only where the source offers Auto, which it does on hosted Sim
-        // only; writes of it anywhere else are rejected as unknown.
-        if (isAutoModel(trimmed) && modelSource.auto && isHostedDeployment) {
-          return { valid: true, value: trimmed.toLowerCase() }
-        }
-        if (trimmed !== '' && !isKnownModelId(trimmed) && !isCustomModelId(trimmed)) {
-          const suggestions = suggestModelIdsForUnknownModel(trimmed)
-          const suggestionText =
-            suggestions.length > 0 ? ` Valid options include: ${suggestions.join(', ')}.` : ''
+        // sim-auto is valid only where the source offers Auto, which it does on hosted Sim only.
+        if (isAutoModel(trimmed)) {
+          if (modelSource.auto && isHostedDeployment) {
+            return { valid: true, value: trimmed.toLowerCase() }
+          }
           return {
             valid: false,
             error: {
@@ -1012,11 +1078,60 @@ export function validateValueForSubBlockType(
               blockType,
               field: fieldName,
               value,
-              error: `Unknown model id "${trimmed}" for block "${blockType}". Read components/blocks/${blockType}.json (the model.options array) for valid ids; prefer entries with recommended: true and avoid deprecated: true. For user-configured models, use a supported provider namespace, e.g. "azure/my-deployment", "azure-anthropic/my-deployment", "bedrock/my-inference-profile", "vertex/my-model", "ollama/llama3.1:8b", or "openrouter/provider/model".${suggestionText}`,
+              error: `Block "${blockType}" does not offer Auto ("sim-auto")${modelSource.auto ? ' on a self-hosted deployment' : ''}; set model to a concrete model id from components/blocks/${blockType}.json (the model.options array).`,
             },
           }
         }
+        if (trimmed !== '' && !isRunnableModelId(trimmed) && !savedModels.has(trimmed)) {
+          const suggestions = suggestModelIdsForUnknownModel(trimmed)
+          const suggestionText =
+            suggestions.length > 0 ? ` Valid options include: ${suggestions.join(', ')}.` : ''
+          const namespaceExamples = [
+            'azure/my-deployment',
+            'azure-anthropic/my-deployment',
+            'bedrock/my-inference-profile',
+            'vertex/my-model',
+            ...(isOllamaAvailable() ? ['ollama/llama3.1:8b'] : []),
+          ]
+            .map((example) => `"${example}"`)
+            .join(', ')
+          return {
+            valid: false,
+            error: {
+              blockId,
+              blockType,
+              field: fieldName,
+              value,
+              error: `Unknown model id "${trimmed}" for block "${blockType}". Read components/blocks/${blockType}.json (the model.options array) for valid ids; prefer entries with recommended: true and avoid deprecated: true. For user-configured models, use a supported provider namespace, e.g. ${namespaceExamples}, or "openrouter/provider/model".${suggestionText}`,
+            },
+          }
+        }
+        const hidden = trimmed === '' ? null : hiddenModelError(trimmed, savedModels)
+        if (hidden) {
+          return {
+            valid: false,
+            error: { blockId, blockType, field: fieldName, value, error: hidden },
+          }
+        }
         return { valid: true, value: trimmed }
+      }
+
+      /**
+       * The agent's model field also takes free-typed ids (Bedrock inference profiles,
+       * fine-tunes), so only a model the deployment hides is refused there.
+       */
+      if (fieldName === 'model' && subBlockConfig.options === getAgentModelOptions) {
+        const trimmed = typeof value === 'string' ? value.trim() : ''
+        const hidden =
+          trimmed === '' || containsReference(trimmed)
+            ? null
+            : hiddenModelError(trimmed, savedModels)
+        if (hidden) {
+          return {
+            valid: false,
+            error: { blockId, blockType, field: fieldName, value, error: hidden },
+          }
+        }
       }
 
       if (typeof value !== 'string' && typeof value !== 'number') {
@@ -1571,7 +1686,7 @@ export async function collectUnresolvedReferences(
   return references
 }
 
-export interface AgentToolReference {
+interface AgentToolReference {
   blockId: string
   blockName?: string
   blockType: 'agent'

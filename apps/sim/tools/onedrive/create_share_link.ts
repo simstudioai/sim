@@ -1,12 +1,13 @@
 import type { OneDriveShareLinkResponse, OneDriveToolParams } from '@/tools/onedrive/types'
+import { DRIVE_ID_PARAM, driveItemUrl, requireItemId } from '@/tools/onedrive/utils'
 import type { ToolConfig } from '@/tools/types'
-import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const createShareLinkTool: ToolConfig<OneDriveToolParams, OneDriveShareLinkResponse> = {
   id: 'onedrive_create_share_link',
   name: 'Create OneDrive Sharing Link',
   description: 'Create a view or edit sharing link for a OneDrive file or folder',
   version: '1.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -20,6 +21,7 @@ export const createShareLinkTool: ToolConfig<OneDriveToolParams, OneDriveShareLi
       visibility: 'hidden',
       description: 'The access token for the OneDrive API',
     },
+    driveId: DRIVE_ID_PARAM,
     fileId: {
       type: 'string',
       required: true,
@@ -30,14 +32,15 @@ export const createShareLinkTool: ToolConfig<OneDriveToolParams, OneDriveShareLi
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Type of link to create: "view" (read-only), "edit" (read-write), or "embed"',
+      description:
+        'Type of link to create: "view" (read-only), "edit" (read-write), or "embed" (embeddable; OneDrive personal only)',
     },
     linkScope: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
       description:
-        'Who can use the link: "anonymous" (anyone), "organization" (tenant members), or "users" (specific people)',
+        'Who can use the link: "anonymous" (anyone, if the admin allows it), "organization" (people in your organization; OneDrive for work or school and SharePoint only), or "users" (specific people). Omit to use the organization default',
     },
     expirationDateTime: {
       type: 'string',
@@ -49,8 +52,7 @@ export const createShareLinkTool: ToolConfig<OneDriveToolParams, OneDriveShareLi
   },
 
   request: {
-    url: (params) =>
-      `https://graph.microsoft.com/v1.0/me/drive/items/${safeUrlPathSegment(params.fileId ?? '', 'fileId')}/createLink`,
+    url: (params) => `${driveItemUrl(params.driveId, requireItemId(params.fileId))}/createLink`,
     method: 'POST',
     headers: (params) => ({
       Authorization: `Bearer ${params.accessToken}`,

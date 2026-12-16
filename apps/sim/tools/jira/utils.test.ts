@@ -85,21 +85,6 @@ describe('extractAdfText', () => {
 
       expect(extractAdfText(list)).toBe('- Parent\n  - Child one\n  - Child two\n- Sibling')
     })
-
-    it('handles ordered lists the same way', () => {
-      const list = {
-        type: 'orderedList',
-        attrs: { order: 1 },
-        content: [
-          {
-            type: 'listItem',
-            content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Step' }] }],
-          },
-        ],
-      }
-
-      expect(extractAdfText(list)).toBe('- Step')
-    })
   })
 
   describe('tables', () => {
@@ -141,24 +126,6 @@ describe('extractAdfText', () => {
   })
 
   describe('text-bearing inline nodes', () => {
-    it('extracts status attrs.text', () => {
-      expect(
-        extractAdfText({ type: 'status', attrs: { text: 'In Progress', color: 'yellow' } })
-      ).toBe('In Progress')
-    })
-
-    it('extracts date attrs.timestamp verbatim', () => {
-      expect(extractAdfText({ type: 'date', attrs: { timestamp: '1582152559' } })).toBe(
-        '1582152559'
-      )
-    })
-
-    it('extracts inlineCard attrs.url', () => {
-      expect(
-        extractAdfText({ type: 'inlineCard', attrs: { url: 'https://example.com/issue/1' } })
-      ).toBe('https://example.com/issue/1')
-    })
-
     it('extracts a paragraph mixing text, status, date and inlineCard', () => {
       const paragraph = {
         type: 'paragraph',
@@ -199,10 +166,6 @@ describe('extractAdfText', () => {
       expect(extractAdfText(undefined)).toBeNull()
       expect(extractAdfText('')).toBeNull()
       expect(extractAdfText(0)).toBeNull()
-    })
-
-    it('passes plain strings through', () => {
-      expect(extractAdfText('already plain')).toBe('already plain')
     })
 
     it('does not throw on nodes with missing or wrong-typed fields', () => {

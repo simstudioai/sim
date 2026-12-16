@@ -213,8 +213,7 @@ describe('time-pause resume admission', () => {
       pausedExecutionId: 'paused-1',
       contextId: 'context-1',
       reason: 'Usage admission unavailable',
-      retryAt: expect.any(Date),
-      retryable: true,
+      failure: 'transient',
     })
     expect(setNextResumeAtMock).not.toHaveBeenCalled()
     expect(legacySizeRowsLimitMock).not.toHaveBeenCalled()
@@ -242,8 +241,7 @@ describe('time-pause resume admission', () => {
       pausedExecutionId: 'paused-1',
       contextId: 'context-1',
       reason: 'Usage limit requires intervention',
-      retryAt: null,
-      retryable: false,
+      failure: 'permanent',
     })
   })
 
@@ -372,9 +370,8 @@ describe('time-pause resume admission', () => {
     expect(setAutomaticResumeWaitingMock).toHaveBeenCalledWith({
       pausedExecutionId: 'paused-1',
       contextId: 'context-1',
-      reason: 'Snapshot JSON is invalid',
-      retryAt: null,
-      retryable: false,
+      reason: 'Legacy paused execution snapshot could not be read',
+      failure: 'permanent',
     })
   })
 
@@ -410,8 +407,7 @@ describe('time-pause resume admission', () => {
         pausedExecutionId: 'paused-1',
         contextId: 'context-1',
         reason: expect.stringContaining('16 MiB automatic-resume safety limit'),
-        retryAt: null,
-        retryable: false,
+        failure: 'permanent',
       })
     )
   })

@@ -6,7 +6,7 @@ import {
   type SupabaseIntrospectResponse,
   type SupabaseTableSchema,
 } from '@/tools/supabase/types'
-import { supabaseBaseUrl } from '@/tools/supabase/utils'
+import { supabaseAuthHeaders, supabaseBaseUrl } from '@/tools/supabase/utils'
 import type { ToolConfig } from '@/tools/types'
 
 /**
@@ -29,6 +29,7 @@ export const introspectTool: ToolConfig<SupabaseIntrospectParams, SupabaseIntros
   description:
     'Introspect Supabase database schema from its OpenAPI spec to get table and column structures, primary keys, and foreign keys',
   version: '1.0.0',
+  effect: 'read',
   oauth: SUPABASE_CREDENTIAL_OAUTH,
 
   params: {
@@ -49,7 +50,7 @@ export const introspectTool: ToolConfig<SupabaseIntrospectParams, SupabaseIntros
       type: 'string',
       required: true,
       visibility: 'user-only',
-      description: 'Your Supabase service role secret key',
+      description: 'Your Supabase secret key (sb_secret_...) or legacy service_role key',
     },
   },
 
@@ -57,8 +58,7 @@ export const introspectTool: ToolConfig<SupabaseIntrospectParams, SupabaseIntros
     url: (params) => `${supabaseBaseUrl(params.projectId)}/rest/v1/`,
     method: 'GET',
     headers: (params) => ({
-      apikey: params.apiKey,
-      Authorization: `Bearer ${params.apiKey}`,
+      ...supabaseAuthHeaders(params.apiKey),
       Accept: 'application/openapi+json',
       ...(params.schema ? { 'Accept-Profile': params.schema } : {}),
     }),

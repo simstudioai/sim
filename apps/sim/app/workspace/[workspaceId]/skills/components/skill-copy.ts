@@ -6,7 +6,7 @@
  */
 
 export const SKILL_NAME_PLACEHOLDER = 'my-skill-name'
-export const SKILL_NAME_HINT = 'Lowercase letters, numbers, and hyphens (e.g. my-skill)'
+export const SKILL_NAME_HINT = 'Lowercase letters, numbers, and hyphens'
 export const SKILL_DESCRIPTION_PLACEHOLDER = 'What this skill does and when to use it...'
 export const SKILL_CONTENT_PLACEHOLDER = 'Skill instructions in markdown...'
 

@@ -1,3 +1,4 @@
+import { ENTERPRISE_OWNER_CLAIM_EVENT_TYPE } from '@sim/db/legacy-owner-claim-offers'
 import { ADMIN_INVITATION_OPERATION_EVENT_TYPE } from '@/lib/admin/invitation-operation-event'
 import { ADMIN_MEMBER_OPERATION_EVENT_TYPE } from '@/lib/admin/member-operation-event'
 import {
@@ -11,17 +12,23 @@ import {
   ENTERPRISE_PROVISION_EVENT_TYPE,
   ENTERPRISE_WORKSPACE_MOVE_EVENT_TYPE,
 } from '@/lib/billing/enterprise-outbox-events'
-import {
-  ENTERPRISE_OWNER_ACTIVATION_EVENT_TYPE,
-  ENTERPRISE_OWNER_CLAIM_EVENT_TYPE,
-} from '@/lib/billing/enterprise-owner-claim-events'
+import { ENTERPRISE_OWNER_ACTIVATION_EVENT_TYPE } from '@/lib/billing/enterprise-owner-claim-events'
+import { SUBSCRIPTION_OFFER_EMAIL_EVENT_TYPE } from '@/lib/billing/issued-subscriptions/offers/events'
 import { MEMBER_BILLING_RECONCILIATION_EVENT_TYPE } from '@/lib/billing/organizations/membership-reconciliation-event'
+import {
+  SPONSORED_TEAM_ISSUE_EVENT_TYPE,
+  SPONSORSHIP_END_EVENT_TYPE,
+  SPONSORSHIP_SYNC_EVENT_TYPE,
+} from '@/lib/billing/sponsorships/constants'
+import { USAGE_PERIOD_RESTATEMENT_EVENT_TYPE } from '@/lib/billing/usage-period-restatement-event'
 import { OUTBOX_EVENT_TYPES } from '@/lib/billing/webhooks/outbox-events'
 import {
   CHAT_BACKEND_CLEANUP_EVENT,
   CHAT_INLINE_IMAGE_CLEANUP_EVENT,
 } from '@/lib/cleanup/chat-backend-cleanup-event'
 import type { LazyOutboxHandlerGroup } from '@/lib/core/outbox/service'
+import { CONNECTION_REQUEST_EMAIL_EVENT } from '@/lib/credential-groups/connection-request-event'
+import { CONNECTION_RECONNECT_NOTICE_EVENT } from '@/lib/credentials/reconnect-notice-event'
 import { EXECUTION_REMOVAL_STOP_EVENT } from '@/lib/execution/removal-stop-event'
 import { DIRECT_GRANT_EMAIL_EVENT_TYPE } from '@/lib/invitations/direct-grant-event'
 import { SLACK_SEARCH_TURN_EVENT } from '@/lib/knowledge/application/slack-search/turn-event'
@@ -42,8 +49,17 @@ import {
 } from '@/lib/knowledge/documents/processing-events'
 import { KNOWLEDGE_DOCUMENT_RECOVERY_OUTBOX_EVENT } from '@/lib/knowledge/documents/processing-recovery-event'
 import { KNOWLEDGE_STORAGE_CLEANUP_EVENT } from '@/lib/knowledge/documents/storage-cleanup-event'
+import { UNUSED_DOCUMENT_DIGEST_EVENT } from '@/lib/knowledge/documents/unused-review-event'
+import { MEETING_SUMMARY_EVENT } from '@/lib/meetings/summary/event'
+import { MEETING_USAGE_EVENT } from '@/lib/meetings/usage-event'
 import { INBOX_CLEANUP_EVENT } from '@/lib/mothership/inbox/cleanup-event'
 import { MEMORY_CLEANUP_EVENT } from '@/lib/mothership/memories/cleanup-event'
+import {
+  ORGANIZATION_WEBHOOK_DISABLED_NOTICE_EVENT,
+  ORGANIZATION_WEBHOOK_DRAIN_EVENT,
+  ORGANIZATION_WEBHOOK_FANOUT_EVENT,
+} from '@/lib/organization-webhooks/events'
+import { INACTIVE_WORKSPACE_REPORT_EVENT } from '@/lib/organizations/inactive-workspace-report-event'
 import { ORGANIZATION_RESOURCE_CLEANUP_EVENT } from '@/lib/organizations/resource-cleanup-event'
 import {
   PROJECT_FILE_DOCUMENT_RETIRE_EVENT,
@@ -61,6 +77,10 @@ import {
 import { WORKFLOW_DEPLOYMENT_OUTBOX_EVENTS } from '@/lib/workflows/deployment-outbox-events'
 import { MIGRATED_INVITATION_EMAIL_EVENT_TYPE } from '@/lib/workspaces/admin-move-event'
 import {
+  MEMBER_WORKSPACE_BACKFILL_EVENT,
+  MEMBER_WORKSPACE_ENSURE_EVENT,
+} from '@/lib/workspaces/member-workspaces/events'
+import {
   WORKSPACE_MCP_CHANGED_EVENT,
   WORKSPACE_OPERATION_OBSERVE_EVENT,
   WORKSPACE_WORKFLOWS_CHANGED_EVENT,
@@ -69,6 +89,7 @@ import {
   PERMISSION_ACCESS_REQUEST_CREATED_EVENT,
   PERMISSION_ACCESS_REQUEST_DECIDED_EVENT,
   PERMISSION_ACCESS_REQUEST_NOTIFY_ADMIN_EVENT,
+  PERMISSION_ACCESS_REQUEST_NOTIFY_FILER_EVENT,
 } from '@/ee/access-requests/lib/notification-events'
 import { FORK_CONTENT_COPY_EVENT } from '@/ee/workspace-forking/application/content-outbox-event'
 
@@ -111,6 +132,15 @@ export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
     },
   },
   {
+    events: [MEMBER_WORKSPACE_ENSURE_EVENT, MEMBER_WORKSPACE_BACKFILL_EVENT],
+    load: async () => {
+      const { memberWorkspaceOutboxHandlers } = await import(
+        '@/lib/workspaces/member-workspaces/outbox'
+      )
+      return memberWorkspaceOutboxHandlers
+    },
+  },
+  {
     events: [ADMIN_MEMBER_OPERATION_EVENT_TYPE],
     load: async () => {
       const { adminMemberOperationOutboxHandlers } = await import('@/lib/admin/member-operation')
@@ -149,12 +179,47 @@ export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
     },
   },
   {
+    events: [USAGE_PERIOD_RESTATEMENT_EVENT_TYPE],
+    load: async () => {
+      const { usagePeriodRestatementOutboxHandlers } = await import(
+        '@/lib/billing/usage-period-restatement'
+      )
+      return usagePeriodRestatementOutboxHandlers
+    },
+  },
+  {
+    events: [SPONSORED_TEAM_ISSUE_EVENT_TYPE],
+    load: async () => {
+      const { sponsoredTeamOutboxHandlers } = await import('@/lib/billing/sponsorships/team-issue')
+      return sponsoredTeamOutboxHandlers
+    },
+  },
+  {
+    events: [SUBSCRIPTION_OFFER_EMAIL_EVENT_TYPE],
+    load: async () => {
+      const { subscriptionOfferOutboxHandlers } = await import(
+        '@/lib/billing/issued-subscriptions/offers/issue'
+      )
+      return subscriptionOfferOutboxHandlers
+    },
+  },
+  {
+    events: [SPONSORSHIP_SYNC_EVENT_TYPE, SPONSORSHIP_END_EVENT_TYPE],
+    load: async () => {
+      const { sponsorshipLifecycleOutboxHandlers } = await import(
+        '@/lib/billing/sponsorships/lifecycle'
+      )
+      return sponsorshipLifecycleOutboxHandlers
+    },
+  },
+  {
+    // Owner-claim events the previous release queued; remove in SIM-941 once none are pending.
     events: [ENTERPRISE_OWNER_CLAIM_EVENT_TYPE, ENTERPRISE_OWNER_ACTIVATION_EVENT_TYPE],
     load: async () => {
-      const { enterpriseOwnerClaimOutboxHandlers } = await import(
-        '@/lib/billing/enterprise-owner-claim'
+      const { legacyOwnerClaimOutboxHandlers } = await import(
+        '@/lib/billing/issued-subscriptions/offers/legacy-owner-claim'
       )
-      return enterpriseOwnerClaimOutboxHandlers
+      return legacyOwnerClaimOutboxHandlers
     },
   },
   {
@@ -171,6 +236,24 @@ export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
     load: async () => {
       const { invitationMigrationOutboxHandlers } = await import('@/lib/workspaces/admin-move')
       return invitationMigrationOutboxHandlers
+    },
+  },
+  {
+    events: [CONNECTION_REQUEST_EMAIL_EVENT],
+    load: async () => {
+      const { credentialGroupConnectionRequestOutboxHandlers } = await import(
+        '@/lib/credential-groups/connection-request-email'
+      )
+      return credentialGroupConnectionRequestOutboxHandlers
+    },
+  },
+  {
+    events: [CONNECTION_RECONNECT_NOTICE_EVENT],
+    load: async () => {
+      const { connectionReconnectNoticeOutboxHandlers } = await import(
+        '@/lib/credentials/reconnect-notices'
+      )
+      return connectionReconnectNoticeOutboxHandlers
     },
   },
   {
@@ -202,6 +285,37 @@ export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
     },
   },
   {
+    events: [
+      ORGANIZATION_WEBHOOK_FANOUT_EVENT,
+      ORGANIZATION_WEBHOOK_DRAIN_EVENT,
+      ORGANIZATION_WEBHOOK_DISABLED_NOTICE_EVENT,
+    ],
+    load: async () => {
+      const { organizationWebhookOutboxHandlers } = await import(
+        '@/lib/organization-webhooks/outbox'
+      )
+      return organizationWebhookOutboxHandlers
+    },
+  },
+  {
+    events: [INACTIVE_WORKSPACE_REPORT_EVENT],
+    load: async () => {
+      const { inactiveWorkspaceReportOutboxHandlers } = await import(
+        '@/lib/organizations/inactive-workspace-report'
+      )
+      return inactiveWorkspaceReportOutboxHandlers
+    },
+  },
+  {
+    events: [UNUSED_DOCUMENT_DIGEST_EVENT],
+    load: async () => {
+      const { unusedDocumentReviewOutboxHandlers } = await import(
+        '@/lib/knowledge/documents/unused-review'
+      )
+      return unusedDocumentReviewOutboxHandlers
+    },
+  },
+  {
     events: [ORGANIZATION_RESOURCE_CLEANUP_EVENT],
     load: async () => {
       const { organizationResourceCleanupOutboxHandlers } = await import(
@@ -217,6 +331,13 @@ export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
         '@/lib/cleanup/chat-backend-cleanup-outbox'
       )
       return chatBackendCleanupOutboxHandlers
+    },
+  },
+  {
+    events: [MEETING_USAGE_EVENT],
+    load: async () => {
+      const { meetingUsageOutboxHandlers } = await import('@/lib/meetings/billing')
+      return meetingUsageOutboxHandlers
     },
   },
   {
@@ -238,6 +359,7 @@ export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
       PERMISSION_ACCESS_REQUEST_CREATED_EVENT,
       PERMISSION_ACCESS_REQUEST_NOTIFY_ADMIN_EVENT,
       PERMISSION_ACCESS_REQUEST_DECIDED_EVENT,
+      PERMISSION_ACCESS_REQUEST_NOTIFY_FILER_EVENT,
     ],
     load: async () => {
       const { permissionAccessRequestOutboxHandlers } = await import(
@@ -305,6 +427,13 @@ export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
         '@/lib/workspaces/operations/outbox'
       )
       return workspaceOperationOutboxHandlers
+    },
+  },
+  {
+    events: [MEETING_SUMMARY_EVENT],
+    load: async () => {
+      const { meetingSummaryOutboxHandlers } = await import('@/lib/meetings/summary/outbox')
+      return meetingSummaryOutboxHandlers
     },
   },
   {

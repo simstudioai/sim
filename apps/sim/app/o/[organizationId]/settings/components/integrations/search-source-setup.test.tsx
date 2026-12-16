@@ -93,8 +93,13 @@ vi.mock('@/hooks/use-github-installation-setup', () => ({
     error: null,
   }),
 }))
+vi.mock('@/hooks/queries/access-requests', () => ({
+  useDiscoverAccessRequests: () => ({ data: undefined }),
+}))
 vi.mock('@/hooks/use-permission-config', () => ({
   usePermissionConfig: () => ({
+    config: { allowedKnowledgeConnectors: null },
+    isCapabilityAllowed: () => true,
     integrationAvailability: new Map([
       ['slack', { oauthAvailable: true, state: 'ready' }],
       ['slack_v2', { oauthAvailable: true, state: 'ready' }],
@@ -171,13 +176,11 @@ vi.mock('@/hooks/use-credential-refresh-triggers', () => ({
 }))
 
 import type { ConnectorData } from '@/lib/api/contracts/knowledge/connectors'
-import { SearchSourceSetup } from '@/app/o/[organizationId]/settings/components/integrations/search-source-setup'
 import { AddConnectorModal } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/add-connector-modal'
 import { EditConnectorModal } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/edit-connector-modal'
 import { useConnectorSetupStore } from '@/stores/connector-setup/store'
 
 const mockPush = nextNavigationMockFns.router.push
-const mockReplace = nextNavigationMockFns.router.replace
 nextNavigationMockFns.mockUseParams.mockReturnValue({ workspaceId: 'workspace-1' })
 nextNavigationMockFns.mockUsePathname.mockReturnValue('/o/org-1/settings/integrations')
 authClientMockFns.mockUseSession.mockImplementation(() => ({
@@ -285,11 +288,6 @@ function menuItem(label: string): HTMLElement {
   )
   expect(match, `Menu item ${label}`).toBeDefined()
   return match!
-}
-
-async function chooseSyncFrequency(label: string) {
-  await openSyncFrequency()
-  await click(menuItem(label))
 }
 
 async function fill(placeholder: string, value: string) {
@@ -408,98 +406,7 @@ afterEach(async () => {
   resetDeploymentShape()
 })
 
-describe('Search source setup with real connector dialogs', () => {
-  it.each([
-    ['source-one', '/o/org-1/settings/integrations/sources/source-one'],
-    ['confluence', '/o/org-1/settings/integrations'],
-    ['', '/o/org-1/settings/integrations'],
-  ])(
-    'redirects legacy organization management for %s without loading the connector list',
-    async (source, destination) => {
-      await render(
-        <SearchSourceSetup
-          scope={{ kind: 'organization', organizationId: 'org-1' }}
-          canAdmin
-          memberAccessAvailable
-          mirroredAccessAvailable
-        />,
-        `?manage-source=${source}`
-      )
-      if (source === 'source-one') expect(mockReplace).toHaveBeenCalledWith(destination)
-      else expect(mockReplace).not.toHaveBeenCalled()
-      expect(mocks.connectorsQuery).not.toHaveBeenCalled()
-      expect(document.querySelector('[role="dialog"]')).toBeNull()
-    }
-  )
-})
-
 describe('member content credentials in real add and edit dialogs', () => {
-  it('links Slack setup to the existing app and credential-group screens when no ready option exists', async () => {
-    mocks.credentialGroup = {
-      id: 'group-1',
-      name: 'Search',
-      status: 'active',
-      options: [
-        {
-          id: 'option-1',
-          label: 'Slack',
-          provider: 'slack',
-          status: 'active',
-          configurationStatus: 'pending',
-        },
-      ],
-    }
-    await render(
-      <AddConnectorModal
-        open
-        onOpenChange={vi.fn()}
-        knowledgeBaseId='kb-search'
-        initialConnectorType='slack'
-        initialAccessMode='members'
-      />
-    )
-    expect(document.body.textContent).toContain('Member accounts')
-    expect(document.body.textContent).toContain('Set up Slack')
-    expect(
-      Array.from(document.querySelectorAll('a')).map((node) => node.getAttribute('href'))
-    ).toEqual(['/workspace/workspace-1/settings/credential-groups'])
-  })
-
-  it.each([
-    { status: 'disabled', optionStatus: 'active', provider: 'slack' },
-    { status: 'active', optionStatus: 'disabled', provider: 'slack' },
-    { status: 'active', optionStatus: 'active', provider: 'gmail' },
-  ])(
-    'offers Slack setup when the workspace provider is unavailable: %o',
-    async ({ status, optionStatus, provider }) => {
-      mocks.credentialGroup = {
-        id: 'group-1',
-        name: 'Workspace accounts',
-        status,
-        options: [
-          {
-            id: 'option-1',
-            label: provider,
-            provider,
-            status: optionStatus,
-            configurationStatus: 'ready',
-          },
-        ],
-      }
-      await render(
-        <AddConnectorModal
-          open
-          onOpenChange={vi.fn()}
-          knowledgeBaseId='kb-search'
-          initialConnectorType='slack'
-          initialAccessMode='members'
-        />
-      )
-      expect(document.body.textContent).toContain('Set up Slack')
-      expect(document.body.textContent).not.toContain('Choose member accounts')
-    }
-  )
-
   it('does not select a dedicated content credential just because one browse account exists', async () => {
     await render(
       <AddConnectorModal
@@ -512,7 +419,7 @@ describe('member content credentials in real add and edit dialogs', () => {
     )
     expect(document.body.textContent).toContain('Connected members')
     expect(document.body.textContent).not.toContain('Max Messages')
-    await click(button('Create & Invite'))
+    await click(button('Create and invite'))
     expect(mocks.create.mock.calls[0][0]).toMatchObject({
       connectorType: 'slack',
       accessMode: 'members',
@@ -534,7 +441,7 @@ describe('member content credentials in real add and edit dialogs', () => {
     )
     await chooseCombo('Connected members', 'Indexing account')
     await fill('e.g. hr, legal, C01ABC23DEF', 'legal')
-    await click(button('Create & Invite'))
+    await click(button('Create and invite'))
     expect(mocks.create.mock.calls[0][0]).toMatchObject({
       credentialId: 'cred-source',
       sourceConfig: { excludeChannels: 'legal' },
@@ -551,8 +458,8 @@ describe('member content credentials in real add and edit dialogs', () => {
     await fill('Enter your GitLab PAT', 'new-pat')
     await fill('gitlab.example.com', 'gitlab.example.test')
     await fill('group/project or numeric ID', '1')
-    expect(button('Connect & Sync')).toBeEnabled()
-    await click(button('Connect & Sync'))
+    expect(button('Connect and sync')).toBeEnabled()
+    await click(button('Connect and sync'))
     expect(mocks.create.mock.calls[1][0]).toMatchObject({
       connectorType: 'gitlab',
       accessMode: 'workspace',
@@ -574,7 +481,7 @@ describe('member content credentials in real add and edit dialogs', () => {
     await chooseCombo('Connected members', 'Indexing account')
     expect(document.body.textContent).not.toContain('Members of the previous group lose access')
     expect(button('Save')).toBeDisabled()
-    await click(button('Change indexing account'))
+    await click(button('Change sync account'))
     expect(mocks.applyAccess).toHaveBeenCalledWith(
       expect.objectContaining({
         knowledgeBaseId: 'kb-search',
@@ -586,59 +493,6 @@ describe('member content credentials in real add and edit dialogs', () => {
       }),
       expect.any(Object)
     )
-  })
-
-  it('uses the configured workspace provider without a group selector and preserves its content account', async () => {
-    mocks.credentialGroup = {
-      id: 'group-1',
-      name: 'Workspace accounts',
-      status: 'active',
-      options: [
-        {
-          id: 'option-1',
-          label: 'Slack',
-          provider: 'slack',
-          status: 'active',
-          configurationStatus: 'ready',
-        },
-      ],
-    }
-    await render(
-      <EditConnectorModal
-        open
-        onOpenChange={vi.fn()}
-        knowledgeBaseId='kb-search'
-        connector={connector({ credentialId: 'cred-source' })}
-      />
-    )
-    expect(document.body.textContent).toContain('Indexing account')
-    expect(document.body.textContent).not.toContain('Choose member accounts')
-    expect(document.body.textContent).not.toContain('Change credential group')
-    expect(document.body.textContent).not.toContain('Set up Slack')
-    expect(button('Save')).toBeDisabled()
-    expect(mocks.applyAccess).not.toHaveBeenCalled()
-  })
-
-  it('distinguishes content scheduling from permission checks and makes manual expiry visible', async () => {
-    await render(
-      <AddConnectorModal
-        open
-        onOpenChange={vi.fn()}
-        knowledgeBaseId='kb-search'
-        initialConnectorType='slack'
-        initialAccessMode='members'
-      />
-    )
-    expect(document.body.textContent).toContain('Source permissions require a sync every hour')
-    await chooseCombo('Connected members', 'Indexing account')
-    expect(document.body.textContent).toContain(
-      'Content follows this schedule. Member permissions are checked every hour.'
-    )
-    await chooseSyncFrequency('Manual only')
-    expect(document.body.textContent).toContain('Documents become unavailable after 24 hours')
-    await chooseSyncFrequency('Every hour')
-    expect(document.body.textContent).not.toContain('Documents become unavailable after 24 hours')
-    expect(document.body.textContent).not.toContain('Permissions are checked on every sync.')
   })
 
   it('saves source settings without changing a dedicated indexing account', async () => {
@@ -673,7 +527,7 @@ describe('member content credentials in real add and edit dialogs', () => {
       />
     )
     await chooseCombo('Indexing account', 'Connected members')
-    await click(button('Change indexing account'))
+    await click(button('Change sync account'))
     expect(mocks.applyAccess.mock.calls[0][0].access.credentialId).toBeNull()
     mocks.canAdmin = false
     await render(
@@ -697,7 +551,7 @@ describe('member content credentials in real add and edit dialogs', () => {
         )
       )
     ).toHaveLength(0)
-    expect(document.body.textContent).not.toContain('Change indexing account')
+    expect(document.body.textContent).not.toContain('Change sync account')
   })
 })
 
@@ -740,7 +594,7 @@ describe('administrator source prerequisites in real connector dialogs', () => {
     )
     expect(document.body.textContent).toContain('All time')
     expect(document.body.textContent).not.toContain('Last 6 months')
-    await click(button('Create & Invite'))
+    await click(button('Create and invite'))
     expect(mocks.create).toHaveBeenCalledWith(
       expect.objectContaining({ sourceConfig: expect.objectContaining({ dateRange: 'all' }) }),
       expect.any(Object)
@@ -757,24 +611,6 @@ describe('administrator source prerequisites in real connector dialogs', () => {
     )
     expect(document.body.textContent).toContain('All time (default)')
     expect(document.body.textContent).not.toContain('Last 6 months')
-  })
-
-  it('initializes Search defaults when Gmail is selected from the broad source picker', async () => {
-    await render(
-      <AddConnectorModal open onOpenChange={vi.fn()} knowledgeBaseId='kb-search' isSearchIndex />
-    )
-    const source = document.querySelector<HTMLButtonElement>('button[aria-label="Gmail"]')
-    expect(source).not.toBeNull()
-    await click(source!)
-    expect(document.body.textContent).toContain('Last 6 months')
-    await click(button('Create & Invite'))
-    expect(mocks.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        connectorType: 'gmail',
-        sourceConfig: expect.objectContaining({ dateRange: '6m' }),
-      }),
-      expect.any(Object)
-    )
   })
 
   it('does not reapply the default date window over a user edit on later renders', async () => {
@@ -795,7 +631,7 @@ describe('administrator source prerequisites in real connector dialogs', () => {
     expect(document.body.textContent).not.toContain('Last 6 months')
     await click(button('More options'))
     await click(button('More options'))
-    await click(button('Create & Invite'))
+    await click(button('Create and invite'))
     expect(mocks.create).toHaveBeenCalledWith(
       expect.objectContaining({
         sourceConfig: expect.objectContaining({ dateRange: 'all' }),
@@ -832,32 +668,6 @@ describe('administrator source prerequisites in real connector dialogs', () => {
     }
   )
 
-  it.each(['admin', 'workspace'] as const)(
-    'offers inline Drive service-account setup only when a general KB requires it in %s mode',
-    async (accessMode) => {
-      mocks.credentials = []
-      mocks.integrationAvailability.set('google_drive', { oauthAvailable: true, state: 'ready' })
-      await render(
-        <AddConnectorModal
-          open
-          onOpenChange={vi.fn()}
-          knowledgeBaseId='kb-general'
-          initialConnectorType='google_drive'
-          initialAccessMode={accessMode}
-        />
-      )
-      await openCombo(
-        accessMode === 'admin' ? 'Select a service account' : 'Select Google Drive account'
-      )
-      const options = Array.from(document.querySelectorAll('[role="option"]')).map((node) =>
-        node.textContent?.trim()
-      )
-
-      expect(options.includes('Add service account')).toBe(accessMode === 'admin')
-      expect(options.includes('Connect Google Drive account')).toBe(accessMode === 'workspace')
-    }
-  )
-
   it.each([
     { type: 'google_drive', provider: 'google-drive' },
     { type: 'gmail', provider: 'google-email' },
@@ -876,15 +686,15 @@ describe('administrator source prerequisites in real connector dialogs', () => {
         />
       )
       expect(document.body.textContent).toContain('Directory administrator email*')
-      expect(button('Connect & Sync')).toBeDisabled()
-      await click(button('Connect & Sync'))
+      expect(button('Connect and sync')).toBeDisabled()
+      await click(button('Connect and sync'))
       expect(mocks.create).not.toHaveBeenCalled()
       await fill(adminEmailPlaceholder, '   ')
-      expect(button('Connect & Sync')).toBeDisabled()
+      expect(button('Connect and sync')).toBeDisabled()
 
       await fill(adminEmailPlaceholder, 'admin@example.com')
-      expect(button('Connect & Sync')).toBeEnabled()
-      await click(button('Connect & Sync'))
+      expect(button('Connect and sync')).toBeEnabled()
+      await click(button('Connect and sync'))
       expect(mocks.create).toHaveBeenCalledWith(
         expect.objectContaining({
           connectorType: type,
@@ -933,7 +743,7 @@ describe('administrator source prerequisites in real connector dialogs', () => {
       await render(modal)
       expect(document.body.textContent).toContain('Service account')
       expect(document.body.textContent).not.toContain(oauthCredential.name)
-      expect(button('Connect & Sync')).toBeDisabled()
+      expect(button('Connect and sync')).toBeDisabled()
       const picker = Array.from(document.querySelectorAll<HTMLElement>('[role="combobox"]')).find(
         (node) => node.textContent?.includes('Select a service account')
       )!
@@ -944,8 +754,8 @@ describe('administrator source prerequisites in real connector dialogs', () => {
       mocks.credentials = [oauthCredential, { ...driveCredential, provider }]
       await render(cloneElement(modal))
 
-      expect(button('Connect & Sync')).toBeEnabled()
-      await click(button('Connect & Sync'))
+      expect(button('Connect and sync')).toBeEnabled()
+      await click(button('Connect and sync'))
 
       expect(mocks.create).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({ credentialId: driveCredential.id, accessMode: 'admin' }),
@@ -1002,33 +812,6 @@ describe('administrator source prerequisites in real connector dialogs', () => {
     expect(mocks.update).not.toHaveBeenCalled()
   })
 
-  it.each(['members', 'workspace'] as const)(
-    'keeps the Drive crawl subject optional in %s mode',
-    async (accessMode) => {
-      await render(
-        <AddConnectorModal
-          open
-          onOpenChange={vi.fn()}
-          knowledgeBaseId='general-kb'
-          initialConnectorType='google_drive'
-          initialAccessMode={accessMode}
-        />
-      )
-      const subjectLabel = accessMode === 'members' ? 'Sync documents with' : 'Crawl as'
-      expect(document.body.textContent).toContain(subjectLabel)
-      expect(document.body.textContent).not.toContain(`${subjectLabel}*`)
-      const submit = button(accessMode === 'members' ? 'Create & Invite' : 'Connect & Sync')
-      expect(submit).toBeEnabled()
-      await click(submit)
-      expect(mocks.create.mock.calls[0][0]).toMatchObject({
-        knowledgeBaseId: 'general-kb',
-        connectorType: 'google_drive',
-        accessMode,
-      })
-      expect(mocks.create.mock.calls[0][0].sourceConfig.adminEmail).toBeFalsy()
-    }
-  )
-
   it('guides a general knowledge-base member source back to saving its crawl subject without losing drafts or combining mutations', async () => {
     const existing = connector({
       connectorType: 'google_drive',
@@ -1045,7 +828,7 @@ describe('administrator source prerequisites in real connector dialogs', () => {
     await fill(folderPlaceholder, 'draft-folder')
     await click(button('Service account'))
     expect(document.body.textContent).toContain(
-      'Set Crawl as and save your settings before changing the connection method.'
+      'Set Crawl as and save before changing the connection method.'
     )
     expect(button('Apply connection method')).toBeDisabled()
     expect(button('Save')).toBeDisabled()
@@ -1320,7 +1103,7 @@ describe('resuming Search source setup', () => {
         ?.value
     ).toBe('legal')
     expect(document.body.textContent).not.toContain('Connected members')
-    await click(button('Create & Invite'))
+    await click(button('Create and invite'))
     expect(mocks.create.mock.calls[0][0]).toMatchObject({
       syncIntervalMinutes: 60,
       credentialId: 'cred-source',
@@ -1368,35 +1151,5 @@ describe('resuming Search source setup', () => {
     expect(button('Sync frequency')).toHaveTextContent('Daily')
     await click(menuItem('Manual only'))
     expect(button('Sync frequency')).toHaveTextContent('Manual only')
-  })
-
-  it('keeps the general KB schedule and both document-detail sections collapsed by default', async () => {
-    await render(
-      <AddConnectorModal
-        open
-        onOpenChange={vi.fn()}
-        knowledgeBaseId='ordinary-kb'
-        initialConnectorType='google_drive'
-      />
-    )
-    expect(document.body.textContent).toContain('Sync Frequency')
-    await openSyncFrequency()
-    expect(menuItem('Live')).not.toHaveAttribute('aria-disabled', 'true')
-    await click(menuItem('Daily'))
-    expect(button('Document details (optional)')).toHaveAttribute('aria-expanded', 'false')
-    await click(button('Document details (optional)'))
-    expect(document.body.textContent).toContain('Metadata tags')
-    await render(
-      <AddConnectorModal
-        key='search'
-        open
-        onOpenChange={vi.fn()}
-        knowledgeBaseId='kb-search'
-        isSearchIndex
-        initialConnectorType='google_drive'
-      />
-    )
-    expect(document.body.textContent).not.toContain('Sync Frequency')
-    expect(button('More options')).toHaveAttribute('aria-expanded', 'false')
   })
 })

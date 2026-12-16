@@ -125,7 +125,7 @@ function recentAttempts(contents: WebContents, key: string, windowMs: number): n
 }
 
 /** Untrusted page or server text, reduced to one bounded display line. */
-function displayText(value: unknown, maxLength = MAX_DISPLAY_TEXT_LENGTH): string {
+export function displayText(value: unknown, maxLength = MAX_DISPLAY_TEXT_LENGTH): string {
   if (typeof value !== 'string') return ''
   return truncate(
     value.replace(UNTRUSTED_TEXT_CONTROLS, ' ').replace(/\s+/g, ' ').trim(),

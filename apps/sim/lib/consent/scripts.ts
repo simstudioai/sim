@@ -1,6 +1,5 @@
 import { ahrefsAnalytics } from '@c15t/scripts/ahrefs-analytics'
 import { gtag } from '@c15t/scripts/google-tag'
-import { xPixel } from '@c15t/scripts/x-pixel'
 import { getGooglePageLocation, updateGooglePageContext } from '@/lib/consent/google-context'
 import { isPathOrDescendant } from '@/lib/navigation/paths'
 
@@ -19,9 +18,7 @@ export const GOOGLE_ANALYTICS_ID = 'G-QB9D67TBHR' as const
  * visitor who accepts measurement but declines marketing gets a cookieless
  * ping rather than conversion tracking.
  */
-export const GOOGLE_ADS_ID = 'AW-17916292239' as const
-export const X_PIXEL_ID = 'q5xbl' as const
-export const X_DEMO_BOOKED_EVENT_ID = 'tw-q5xbl-q5xbn' as const
+const GOOGLE_ADS_ID = 'AW-17916292239' as const
 
 const AHREFS_ANALYTICS_KEY = 'WJ9yWTBAiQKZAE/2TyU/yA' as const
 
@@ -43,8 +40,10 @@ const GLOBAL_CONSENT_SCRIPTS = [
       if (!pageLocation) return
 
       window.dataLayer ||= []
-      window.gtag ||= (...args: unknown[]) => {
-        window.dataLayer.push(args)
+      // biome-ignore lint/complexity/useArrowFunction: gtag.js reads only each call's own `arguments` object, as in Google's snippet; an arrow has none
+      window.gtag ||= function () {
+        // biome-ignore lint/complexity/noArguments: an array (rest parameters) is ignored by gtag.js
+        window.dataLayer.push(arguments)
       }
       updateGooglePageContext(window.location.href, document.referrer)
       initializeGoogleAnalytics?.(info)
@@ -67,6 +66,3 @@ export function getGlobalConsentScripts() {
     typeof window !== 'undefined' && getGooglePageLocation(window.location.href) !== undefined
   return GLOBAL_CONSENT_SCRIPTS.filter((script) => script.id !== 'gtag' || googleEnabled)
 }
-
-/** Marketing-page integrations that should not load on a direct workspace visit. */
-export const X_PIXEL_SCRIPT = xPixel({ pixelId: X_PIXEL_ID })

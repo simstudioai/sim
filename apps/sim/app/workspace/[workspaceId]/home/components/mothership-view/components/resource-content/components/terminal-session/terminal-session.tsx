@@ -21,6 +21,7 @@ import { useTheme } from 'next-themes'
 import { useContextMenu } from '@/hooks/use-context-menu'
 import '@xterm/xterm/css/xterm.css'
 import type { TerminalTabsState } from '@sim/terminal-protocol'
+import { formatShortcut } from '@/lib/core/utils/platform'
 import { getDesktopBridge } from '@/lib/desktop'
 import {
   loadDesktopTerminalAppearance,
@@ -158,7 +159,7 @@ function handleTerminalLocalShortcut(event: KeyboardEvent, clear: () => void): b
 }
 
 /** Scales xterm's 12px actual size without constraining shortcut-created rungs. */
-export function terminalFontSizeForZoom(zoom: number): number {
+function terminalFontSizeForZoom(zoom: number): number {
   return (TERMINAL_BASE_FONT_SIZE * zoom) / 100
 }
 
@@ -186,7 +187,7 @@ export function terminalSelectionSnapshot(
 }
 
 /** Human-readable chip label for the selected terminal buffer rows. */
-export function terminalSelectionLabel(selection: TerminalSelectionSnapshot): string {
+function terminalSelectionLabel(selection: TerminalSelectionSnapshot): string {
   return selection.startLine === selection.endLine
     ? `Terminal (L${selection.startLine})`
     : `Terminal (L${selection.startLine}-${selection.endLine})`
@@ -575,24 +576,24 @@ const TerminalView = memo(function TerminalView({
       }
       if (result === 'too-large') {
         toast.warning('Paste is too large for the terminal', {
-          description: `Paste up to ${formatPasteLimit(PASTE_LIMITS.TERMINAL_BYTES)} at once, or send the content through a file.`,
+          description: `Paste up to ${formatPasteLimit(PASTE_LIMITS.TERMINAL_BYTES)} at once, or use a file.`,
         })
         return
       }
-      toast.error('Could not paste from the clipboard. Press ⌘V to paste.')
+      toast.error(`Failed to paste. Press ${formatShortcut('V')} to paste.`)
     })()
   }
 
   const newTab = useCallback(() => {
     void openTerminal(undefined, scopeId).catch(() => {
-      toast.error('Could not open a new terminal. Please try again.')
+      toast.error('Failed to open a terminal. Try again.')
     })
   }, [scopeId])
 
   async function closeThisTerminal() {
     if (!(await confirmTerminalClose([terminalId]))) return
     void closeTerminal(terminalId, scopeId).catch(() => {
-      toast.error('Could not close that terminal. Please try again.')
+      toast.error('Failed to close the terminal. Try again.')
     })
   }
 
@@ -699,7 +700,7 @@ export function TerminalSession({ visible, scopeId }: TerminalSessionProps) {
         typeof theme === 'string'
           ? bridge.settings.setTerminalTheme(theme)
           : (bridge.terminalThemes?.selectProfile(theme.id) ?? Promise.resolve(undefined)),
-      'Could not update terminal appearance',
+      'Failed to update terminal theme',
       (preferences) => setAppearanceTheme(preferences.terminalTheme)
     )
   // Stable so the memoized TerminalView can bail out; recomputing the bridge

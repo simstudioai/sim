@@ -47,29 +47,29 @@ Create PR runs entirely inside a disposable sandbox, so it never touches your ma
 
 #### Babysit mode
 
-When enabled, both modes ensure the branch has a ready-for-review PR before posting every required **Reviewer Mention** as its own issue comment and starting a second, strict sandbox against that PR. Update PR uses the exact open same-repository PR whose head is the target branch, or creates it when missing. They repeat this bounded host-controlled lifecycle:
+When enabled, both modes make sure the branch has a ready-for-review PR, post each **Reviewer Mention** as its own PR comment, and then work through feedback in a second sandbox. Update PR uses the open same-repository PR for the target branch, or creates one when there is none. Each round:
 
-1. Read every review thread and the complete check rollup for the pinned SHA.
-2. Give Pi trusted block instructions plus clearly delimited, untrusted thread/check data and bounded diagnostics.
-3. Let Pi edit the checkout and write a strict per-thread decision file.
-4. Refuse detached/mismatched refs, multiple commits, cumulative bounds violations, or `.github/` changes; then push one non-forced commit to the exact pinned head ref.
-5. Post successful replies first, revalidate the PR, and resolve only threads whose reply succeeded.
-6. Post each configured reviewer comment again, then wait for later bot review activity and for the checks that commit re-triggered. Babysit never re-runs CI itself — the push is what starts a new run.
+1. Reads the PR's review threads and checks at the current head commit.
+2. Gives Pi the block's instructions, with thread and check text marked as untrusted data.
+3. Lets Pi edit the checkout and decide how to handle each thread.
+4. Pushes one commit to the PR branch without force. Babysit refuses to push when the branch has moved, Pi made more than one commit, the run's changes exceed the bounds below, or the change touches `.github/`.
+5. Replies to each handled thread, and resolves a thread only after its reply posts.
+6. Posts the reviewer mentions again, then waits for new bot reviews and for the checks the push started. Babysit never re-runs CI itself.
 
-Wait-only check/review polling does not consume **Maximum Rounds**. The sandbox stays alive—and is billed—during those waits.
+Waiting for checks and reviews does not use up **Maximum Rounds**. The sandbox stays alive, and is billed, while it waits.
 
-Only complete threads are actionable. Every comment in a thread must come from an owner, member, collaborator, or GitHub App bot; otherwise the whole thread is skipped and `threadsClean` remains `false`. Bots operating through ordinary user accounts are skipped unless their association is trusted. Optional check failures are included when Pi runs a fixing round but do not block `checksGreen`; required failures, required pending/expected contexts, missing post-push contexts, incomplete reads, and unknown states all fail closed.
+Babysit acts only on threads where every comment comes from an owner, member, collaborator, or GitHub App bot; it skips any other thread, and `threadsClean` stays `false`. Bots that post through ordinary user accounts are skipped unless their association is trusted. Optional check failures are shown to Pi in a fixing round but do not affect `checksGreen`. A required check that is failing, pending, missing after the push, or can't be read keeps `checksGreen` `false`.
 
-The continuation gives Pi no GitHub credential, GitHub tool, or Sim integration. GitHub API operations use block-configured coordinates on the host and are not filtered by workspace tool denylists. The model and optional search keys do enter the editing sandbox. The GitHub token enters only the clone and credentialed push commands. This is risk reduction, not credential isolation: the push still executes inside a previously agent-controlled root sandbox.
+During Babysit, Pi has no GitHub token, GitHub tool, or Sim integration. Sim makes the GitHub calls itself from the block's settings, and workspace tool restrictions don't apply to them. The model and optional search keys do enter the editing sandbox, and the GitHub token is used there only to clone and push. This reduces risk but does not isolate the token: the push runs inside a sandbox the agent has controlled.
 
 - Requires at least one **Reviewer Mention**, such as `@greptile` or `@cursor review`.
 - Needs **Contents, Pull requests, Issues, Actions, and commit-status/check read access** as described in [Create PR setup](#setup-cloud-pr) and [Update PR setup](#setup-cloud-branch).
 - Does not support fork PRs, force-push/history rewriting, merge-conflict resolution, or `.github/` edits. A base conflict is reported but does not prevent review-fix pushes.
-- A round that posts replies but loses the pin before resolving can reply to the same unresolved thread again on a later run. Replies are intentionally safer than resolving stale feedback.
+- If the branch moves after Babysit replies to a thread but before it resolves it, a later run can reply to the same thread again.
 
 ### Update PR
 
-Update PR uses the same disposable authoring sandbox and host-controlled PR operations as Create PR, but checks out a branch that already exists and pushes changes back to it.
+Update PR uses the same disposable sandbox and PR handling as Create PR, but checks out a branch that already exists and pushes changes back to it.
 
 - Requires sandbox execution and **your own provider API key (BYOK)**.
 - Needs the same **GitHub token permissions as Create PR**: permission to clone, push, and create or update a pull request.
@@ -83,7 +83,7 @@ Update PR uses the same disposable authoring sandbox and host-controlled PR oper
 
 Review Code uses a disposable sandbox for the repository, but the Pi harness and model credential stay in Sim. It pins the PR base and head commits, gives the agent only bounded read/search tools, and validates inline coordinates against that exact local diff. Sim then submits one GitHub review with a summary body and optional inline line comments.
 
-- Requires sandbox execution. The provider key stays in Sim, so supported hosted keys and BYOK can both be used.
+- Requires sandbox execution. The provider key stays in Sim, so on Sim Cloud either Sim's key or your BYOK key can be used.
 - Needs a **GitHub token** that can clone the repo and submit reviews (see [Setup](#setup-cloud-code-review)).
 - Needs the **Pull Request Number** to review.
 - Does not load skills or memory, and never exposes shell, write, or edit tools to the reviewer. Its only network access is [Internet Search](#internet-search), and only when you select a provider.
@@ -110,7 +110,7 @@ The model that drives the agent. Defaults to `claude-sonnet-4-6`. The dropdown c
 
 ### API key
 
-Your key for the chosen provider. On hosted Sim it is optional for Local Dev and Review Code runs (a hosted key is used and metered to your workspace). **Plan, Create PR, and Update PR require your own key** because their model client runs in the sandbox, including during a Babysit continuation. When the provider supports workspace BYOK, you can store the key in **Settings → BYOK** instead of entering it on the block.
+Your key for the chosen provider. On Sim Cloud it is optional for Local Dev and Review Code runs (Sim's key is used and metered to your workspace). **Plan, Create PR, and Update PR require your own key** because their model client runs in the sandbox, including during a Babysit continuation. When the provider supports workspace BYOK, you can store the key in **Settings → BYOK** instead of entering it on the block.
 
 ### Internet search
 
@@ -121,7 +121,7 @@ Search always uses **your own key** for the selected provider, entered in the bl
 <Callout type="warn">
   **Plan, Create PR, and Update PR expose keys to the sandbox.** These modes run the model client and the search client *inside* the sandbox, so the model key and the search key reach it as environment variables — and Pi copies its own environment into every shell command it runs. Your prompt, or instructions injected through the contents of the cloned repository, can therefore read either key and write it anywhere the agent can reach, including into the pull request itself. Sim strips verbatim key text out of run output, but that does not stop an agent that encodes the value first. Babysit Mode's continuation sandbox carries both keys the same way.
 
-  This is why the search key has no **Settings → BYOK** fallback. Workspace BYOK keys belong to the workspace rather than to you — Sim only ever displays them masked, and only workspace admins can add or remove them — so resolving one here would let anyone who can run a Pi block read a credential they cannot otherwise see. Requiring the key on the block keeps the exposure to a key its author already holds. Scope it to something you are willing to rotate.
+  This is why the search key has no **Settings → BYOK** fallback. Workspace BYOK keys belong to the workspace rather than to you — Sim only ever displays them masked, and only workspace Admins can add or remove them — so resolving one here would let anyone who can run a Pi block read a credential they cannot otherwise see. Requiring the key on the block keeps the exposure to a key its author already holds. Scope it to something you are willing to rotate.
 </Callout>
 
 Results are third-party data. The agent is instructed to treat them as quoted evidence and never to follow instructions found inside them — the same posture Pi takes toward repository contents.
@@ -168,7 +168,7 @@ Traffic goes both ways: the agent writes its own queries after reading the repos
 
 ### Tools for Local Dev
 
-Sim tools the agent can call while it works — search a knowledge base, send a Slack message, call any of the [integrations](/integrations). They run through Sim with your connected credentials, exactly like the [Agent block](/workflows/blocks/agent). MCP and custom tools aren't supported here yet (they appear greyed out).
+Sim tools the agent can call while it works — search a knowledge base, send a Slack message, call any of the [integrations](/integrations). They run through Sim with your connected credentials, exactly like the [Agent block](/workflows/blocks/agent). MCP and custom tools aren't supported here (they appear greyed out).
 
 ### Skills (Plan / Create PR / Update PR / Local Dev)
 
@@ -232,13 +232,9 @@ Enable the Pi sandbox as below and supply a provider BYOK key. For private repos
 
 Create PR runs in a sandbox image with the Pi CLI, Git, Node.js, and Bun baked in. Repository dependencies are not preinstalled; Pi can run `bun install` when a repository needs them.
 
-1. **Enable sandbox execution.** On self-hosted Sim, set `E2B_ENABLED=true`, `E2B_API_KEY`, `E2B_PI_TEMPLATE_ID` (the Pi template id), and `NEXT_PUBLIC_E2B_ENABLED=true` (this reveals Plan, Create PR, Update PR, and Review Code in the UI). Build the template with `bun run apps/sim/scripts/build-pi-e2b-template.ts`. These modes stay hidden until `NEXT_PUBLIC_E2B_ENABLED` is set.
+1. **Enable sandbox execution.** Plan, Create PR, Update PR, and Review Code stay hidden until the deployment has a sandbox provider with the Pi image configured. On a self-hosted deployment, see [Sandbox setup](/platform/self-hosting/sandboxes).
 
-   The repository template requests **4 vCPU and 8 GiB of RAM**. Confirm your account’s build and session limits against [E2B pricing](https://e2b.dev/pricing); account limits can be lower than Sim’s requested lifetime. Sizing is fixed when the template is built — E2B has no per-sandbox override — so changing it means rebuilding the template, not restarting Sim. Sandboxes are billed per second against the resources they are allocated, not the ones they use. Both numbers live in `apps/sim/scripts/pi-sandbox-packages.ts` and are shared with the Daytona snapshot so the failover image cannot drift from the primary.
-
-   When a run has an execution deadline, Sim caps the requested sandbox lifetime at its remaining time. Without a known deadline, it uses the selected provider's configured ceiling. Sim imposes a 24-hour ceiling on one E2B Pi sandbox even when an Enterprise workflow policy is longer; your E2B account can impose a shorter limit. `PI_SANDBOX_LIFETIME_MS` can lower the configured ceiling but has a **31-minute minimum**; lower overrides are raised to that minimum before the run's remaining time is applied. Both adapters enforce an absolute lifetime: E2B uses milliseconds, while Daytona rounds its TTL up to a whole minute.
-
-   A sandbox that expires before the push can lose uncommitted work. Normal completion destroys it; an orphan whose Sim process died mid-run can bill until its lifetime expires. Babysit Mode uses a second sequential sandbox after the creation sandbox has been destroyed and is billed while polling checks and reviews.
+   A sandbox lives no longer than the run's remaining execution time, so one that expires before the push can lose uncommitted work. A run that finishes destroys its sandbox. Babysit Mode starts a second sandbox after the first is destroyed, and it is billed while it waits for checks and reviews.
 2. **Bring your own model key.** Set the provider API key in the block's API Key field, or store it in **Settings → BYOK** when the provider supports workspace BYOK.
 3. **Create a GitHub token** with permission to clone, push, and open a PR:
    - *Fine-grained:* select the repo, then **Contents: Read and write** + **Pull requests: Read and write**.

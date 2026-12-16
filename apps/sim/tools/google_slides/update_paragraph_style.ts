@@ -5,6 +5,7 @@ import {
   buildCellLocation,
   buildTextRange,
   presentationUrl,
+  resolveUpdateFieldMask,
 } from '@/tools/google_slides/utils'
 import type { ToolConfig } from '@/tools/types'
 
@@ -51,6 +52,7 @@ export const updateParagraphStyleTool: ToolConfig<
   description:
     'Update paragraph styling — alignment, line spacing, indents, space above/below — for text in a shape or table cell.',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: { required: true, provider: 'google-drive' },
 
@@ -232,7 +234,7 @@ export const updateParagraphStyleTool: ToolConfig<
         }
       }
 
-      const fields = params.fields?.trim() || (fieldList.length > 0 ? fieldList.join(',') : '*')
+      const fields = resolveUpdateFieldMask(params.fields, fieldList, style)
 
       const updateRequest: Record<string, unknown> = {
         objectId,

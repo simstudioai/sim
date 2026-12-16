@@ -32,6 +32,7 @@ describe('viewer account enrollment', () => {
     issue.mockResolvedValue({
       enrollment: { id: 'enrollment' },
       invitationLink: 'https://sim.test/enroll/token',
+      invitationToken: 'token',
     })
     await createViewerCredentialGroupEnrollment(input)
     expect(issue).toHaveBeenCalledWith(

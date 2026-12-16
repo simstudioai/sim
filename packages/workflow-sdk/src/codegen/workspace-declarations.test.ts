@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { typecheckSdkDirectory } from '../../test/typecheck-project'
+import { loadFixtureCatalog, typecheckSdkDirectory } from '../../test/typecheck-project'
+import { generateSdkTypes } from './generate'
 import { generateWorkspaceTypes } from './workspace'
 
 /** The modules a workspace directory declares, as the CLI lays it out. */
@@ -77,6 +78,31 @@ export default defineKnowledgeBase({
     expect(output).toContain('knowledge/bad/knowledge.ts')
     expect(output).toContain(`'"paragraph"' is not assignable`)
     expect(output).not.toContain('knowledge/good/knowledge.ts')
+  }, 120_000)
+
+  it('type a workspace file by its path where a file-upload field takes one', () => {
+    const slack = generateSdkTypes(loadFixtureCatalog()).find(
+      (generated) => generated.path === 'blocks/slack_v2.d.ts'
+    )
+    if (!slack) throw new Error('The fixture catalog has no slack_v2 block')
+    const output = typecheckSdkDirectory(
+      {
+        '.sim/sdk/workspace.d.ts': generateWorkspaceTypes({ files: ['moved/a.txt'] }).text,
+        '.sim/sdk/blocks/slack_v2.d.ts': slack.text,
+        'workflows/w/check.ts': `import { credential, file, slack } from '@sim/workflow-sdk'
+export const send = slack.sendMessage('Send', {
+  credential: credential('slack'),
+  channel: 'C0SUPPORT',
+  text: 'report',
+  files: [file('moved/a.txt')],
+})
+export const unknown = file('moved/b.txt')
+`,
+      },
+      ['workflows/*/*.ts']
+    )
+    expect(output).toContain(`'"moved/b.txt"' is not assignable`)
+    expect(output.split('\n').filter((line) => line.includes('error TS'))).toHaveLength(1)
   }, 120_000)
 
   it('type MCP tool names per server, any name for a server it could not list', () => {

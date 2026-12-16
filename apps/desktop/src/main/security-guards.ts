@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import type { WebContents, WebFrameMain } from 'electron'
 import { app } from 'electron'
+import { openAppLinkWithConsent } from '@/main/app-links'
 import {
   handleBrowserLogin,
   handleSelectClientCertificate,
@@ -8,7 +9,12 @@ import {
 } from '@/main/browser-agent/page-prompts'
 import { isAgentWebContents } from '@/main/browser-agent/registry'
 import { trackInputActivity } from '@/main/input-activity'
-import { classifyNavigation, openExternalSafe } from '@/main/navigation'
+import {
+  classifyNavigation,
+  type LoginHandoffIntent,
+  loginHandoffIntent,
+  openExternalSafe,
+} from '@/main/navigation'
 import { scrubUrl } from '@/main/observability'
 
 const logger = createLogger('DesktopSecurityGuards')
@@ -18,7 +24,7 @@ export interface GuardDeps {
   isPackaged: boolean
   allowHttpLocalhost: () => boolean
   isPopupContents: (contents: WebContents) => boolean
-  onLoginHandoff: () => void
+  onLoginHandoff: (intent: LoginHandoffIntent) => void
   onConnectIntercept: (contents: WebContents) => void
 }
 
@@ -36,7 +42,8 @@ export interface GuardDeps {
 export function attachNavigationGuards(contents: WebContents, deps: GuardDeps): void {
   const handle = (
     event: { preventDefault(): void; isMainFrame?: boolean; initiator?: WebFrameMain | null },
-    url: string
+    url: string,
+    isRedirect: boolean
   ) => {
     if (isAgentWebContents(contents)) {
       const hasAllowedAgentBrowserScheme = /^https?:/i.test(url)
@@ -48,9 +55,11 @@ export function attachNavigationGuards(contents: WebContents, deps: GuardDeps): 
       }
       return
     }
+    const appOrigin = deps.appOrigin()
+    const currentUrl = contents.getURL()
     const action = classifyNavigation(url, {
-      appOrigin: deps.appOrigin(),
-      currentUrl: contents.getURL(),
+      appOrigin,
+      currentUrl,
       isPopup: deps.isPopupContents(contents),
     })
     switch (action) {
@@ -58,11 +67,15 @@ export function attachNavigationGuards(contents: WebContents, deps: GuardDeps): 
         return
       case 'external':
         event.preventDefault()
-        void openExternalSafe(url, deps.allowHttpLocalhost())
+        void openExternalSafe(url, deps.allowHttpLocalhost(), { allowHttp: !isRedirect })
+        return
+      case 'app-link':
+        event.preventDefault()
+        void openAppLinkWithConsent(url, contents)
         return
       case 'idp-system-login':
         event.preventDefault()
-        deps.onLoginHandoff()
+        deps.onLoginHandoff(loginHandoffIntent(currentUrl, url, appOrigin))
         return
       case 'idp-system-connect':
         event.preventDefault()
@@ -73,8 +86,8 @@ export function attachNavigationGuards(contents: WebContents, deps: GuardDeps): 
         logger.warn('Denied navigation', { url: scrubUrl(url) })
     }
   }
-  contents.on('will-navigate', handle)
-  contents.on('will-redirect', handle)
+  contents.on('will-navigate', (event, url) => handle(event, url, false))
+  contents.on('will-redirect', (event, url) => handle(event, url, true))
 }
 
 /**

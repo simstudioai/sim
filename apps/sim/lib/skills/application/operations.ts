@@ -147,5 +147,3 @@ export const skillOperations = {
     ...HUMAN_HTTP_SKILL_EDITOR_POLICY,
   }),
 } as const
-
-export type SkillOperation = (typeof skillOperations)[keyof typeof skillOperations]

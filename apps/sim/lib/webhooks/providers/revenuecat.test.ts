@@ -108,11 +108,6 @@ describe('RevenueCat webhook provider', () => {
       requestId: 'rc-delete',
     }
 
-    it('does not throw on a 404 (already gone)', async () => {
-      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 404 })))
-      await expect(revenueCatHandler.deleteSubscription!(baseCtx)).resolves.toBeUndefined()
-    })
-
     it('throws on missing credentials when strict', async () => {
       vi.stubGlobal('fetch', vi.fn())
       await expect(

@@ -48,6 +48,7 @@ export const forkChat = defineAuthorizedChatUseCase({
   operation: defineWorkspaceOperation({
     id: 'mothership.chats.fork',
     minimumRole: 'read',
+    mutates: true,
     workspaceApiKey: 'deny',
     capability: 'none',
     principalKinds: ['session'],

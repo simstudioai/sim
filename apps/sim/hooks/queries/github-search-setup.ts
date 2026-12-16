@@ -22,7 +22,7 @@ export function isGitHubSetupTerminalError(error: unknown): boolean {
   )
 }
 
-export const githubSearchSetupKeys = {
+const githubSearchSetupKeys = {
   all: ['github-search-setup'] as const,
   details: () => [...githubSearchSetupKeys.all, 'detail'] as const,
   detail: (scope?: GitHubSearchSetupScope) =>

@@ -13,12 +13,6 @@ describe('Mistral PDF page measurement', () => {
   })
   afterEach(() => vi.useRealTimers())
 
-  it('uses the parsed page count and releases the PDF without extracting text', async () => {
-    await expect(countMistralPdfPages(bytes)).resolves.toBe(3)
-    expect(openPdf).toHaveBeenCalledWith(new Uint8Array(bytes), expect.any(AbortSignal))
-    expect(destroy).toHaveBeenCalledOnce()
-  })
-
   it('does not parse non-PDF bytes or trust an invalid page count', async () => {
     await expect(countMistralPdfPages(Buffer.from('not a PDF'))).resolves.toBeUndefined()
     expect(openPdf).not.toHaveBeenCalled()

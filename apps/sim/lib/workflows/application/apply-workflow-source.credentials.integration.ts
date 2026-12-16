@@ -18,7 +18,7 @@ import {
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
-import { featureFlagsMock, featureFlagsMockFns } from '@sim/testing/mocks/feature-flags.mock'
+import { featureFlagsMock } from '@sim/testing/mocks/feature-flags.mock'
 import { realtimeNotifyMock } from '@sim/testing/mocks/realtime-notify.mock'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
@@ -173,9 +173,6 @@ async function storedCredential(workflowId: string, mailId: string) {
 }
 
 beforeAll(async () => {
-  featureFlagsMockFns.mockIsFeatureEnabled.mockImplementation(
-    async (flag: string) => flag === 'workflow-code'
-  )
   const now = new Date()
   await db.insert(user).values(
     [ownerId, readerId].map((id) => ({

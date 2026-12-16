@@ -170,18 +170,6 @@ describe('Ramp client credential exchange', () => {
     }
   )
 
-  it('renews using the reported lifetime without requiring a business lookup', async () => {
-    mockFetch.mockImplementation(async (input) => {
-      expect(String(input)).toBe('https://api.ramp.com/developer/v1/token')
-      return jsonResponse({ ...TOKEN, expires_in: 73 })
-    })
-
-    const result = await mintRampServiceAccountToken(FIELDS, { skipIdentity: true })
-
-    expect(result.expiresInSeconds).toBe(73)
-    expect(result.identity).toBeUndefined()
-  })
-
   it.each([0, -1, '864000', null, undefined, 1.5])(
     'rejects an unusable token lifetime (%s)',
     async (expiresIn) => {
@@ -247,19 +235,6 @@ describe('Ramp client credential exchange', () => {
       status: 502,
     })
   })
-
-  it.each(['token', 'business'])(
-    'rejects malformed %s JSON as a provider failure',
-    async (step) => {
-      if (step === 'business') mockFetch.mockResolvedValueOnce(jsonResponse(TOKEN))
-      mockFetch.mockResolvedValueOnce(new Response('<html>gateway error</html>'))
-
-      await expect(mintRampServiceAccountToken(FIELDS)).rejects.toMatchObject({
-        code: 'provider_unavailable',
-        status: 502,
-      })
-    }
-  )
 
   it('does not connect a business without a stable identity', async () => {
     mockFetch

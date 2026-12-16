@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftTeamsGetMessageParams,
   MicrosoftTeamsReadResponse,
@@ -14,7 +15,8 @@ export const getMessageTool: ToolConfig<
   name: 'Get Microsoft Teams Message',
   description: 'Get a specific message from a Microsoft Teams chat or channel',
   version: '1.0',
-  assistant: { effect: 'read', version: 1 },
+  effect: 'read',
+  assistant: { version: 1 },
   errorExtractor: 'nested-error-object',
   oauth: {
     required: true,
@@ -140,11 +142,13 @@ export const getMessageTool: ToolConfig<
       if (params.teamId && params.channelId) {
         const teamId = safeUrlPathSegment(params.teamId, 'Team ID')
         const channelId = safeUrlPathSegment(params.channelId, 'Channel ID')
-        return `https://graph.microsoft.com/v1.0/teams/${teamId}/channels/${channelId}/messages/${messageId}`
+        return microsoftGraphUrl(
+          `/v1.0/teams/${teamId}/channels/${channelId}/messages/${messageId}`
+        )
       }
       if (params.chatId) {
         const chatId = safeUrlPathSegment(params.chatId, 'Chat ID')
-        return `https://graph.microsoft.com/v1.0/chats/${chatId}/messages/${messageId}`
+        return microsoftGraphUrl(`/v1.0/chats/${chatId}/messages/${messageId}`)
       }
 
       throw new Error('Either (teamId and channelId) or chatId is required')

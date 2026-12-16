@@ -4,24 +4,18 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { cn, pageHeadingClassName, toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { useQueryClient } from '@tanstack/react-query'
+import dynamic from 'next/dynamic'
 import { useParams } from 'next/navigation'
-import { usePostHog } from 'posthog-js/react'
-import { requestJson } from '@/lib/api/client/request'
-import { createWorkflowContract } from '@/lib/api/contracts'
-import {
-  LandingPromptStorage,
-  type LandingWorkflowSeed,
-  LandingWorkflowSeedStorage,
-  MothershipHandoffStorage,
-} from '@/lib/core/utils/browser-storage'
+import { LandingPromptStorage, MothershipHandoffStorage } from '@/lib/core/utils/browser-storage'
 import {
   addMothershipContexts,
   MOTHERSHIP_SEND_MESSAGE_EVENT,
   type MothershipSendMessageDetail,
 } from '@/lib/mothership/events'
 import { captureEvent } from '@/lib/posthog/client'
-import { persistImportedWorkflow } from '@/lib/workflows/operations/import-export'
+import { ChatPlanNotice } from '@/app/workspace/[workspaceId]/home/components/chat-plan-notice'
 import { ChatResourcePanel } from '@/app/workspace/[workspaceId]/home/components/chat-resource-panel'
+import { MothershipChatSkeleton } from '@/app/workspace/[workspaceId]/home/components/mothership-chat/components'
 import { RESOURCE_HEADER_CLASSES } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-tabs/resource-tab-controls'
 import { SuggestedActions } from '@/app/workspace/[workspaceId]/home/components/suggested-actions'
 import { HomeFallback } from '@/app/workspace/[workspaceId]/home/home-fallback'
@@ -39,14 +33,9 @@ import { useFeatureFlag } from '@/app/workspace/[workspaceId]/providers/feature-
 import { PermissionAccessBoundary } from '@/ee/access-requests/components/permission-access-boundary'
 import { useMarkMothershipChatRead } from '@/hooks/queries/mothership-chats'
 import { useOAuthReturnRouter } from '@/hooks/use-oauth-return'
+import { usePostHog } from '@/hooks/use-posthog'
 import type { ChatContext } from '@/stores/panel'
-import {
-  ChatSurfaceProvider,
-  CreditsChip,
-  MothershipChat,
-  UserInput,
-  type UserInputHandle,
-} from './components'
+import { ChatSurfaceProvider, CreditsChip, UserInput, type UserInputHandle } from './components'
 import { getMothershipUseChatOptions, useChat } from './hooks'
 import type {
   FileAttachmentForApi,
@@ -56,6 +45,25 @@ import type {
 } from './types'
 
 const logger = createLogger('Home')
+
+/**
+ * The conversation view renders every message's markdown, code and diagrams, none of which a
+ * new chat's empty state shows, so it loads on demand. Focusing or hovering the composer starts
+ * the download before the first message is sent; an existing chat shows the history skeleton,
+ * at the conversation's own inset, until it arrives.
+ */
+const loadMothershipChat = () =>
+  import('@/app/workspace/[workspaceId]/home/components/mothership-chat/mothership-chat')
+const MothershipChat = dynamic(() => loadMothershipChat().then((m) => m.MothershipChat), {
+  loading: () => (
+    <div className='mt-[var(--workspace-content-title-bar-inset)] min-h-0 flex-1 overflow-hidden px-3 pt-4 md:px-6'>
+      <MothershipChatSkeleton />
+    </div>
+  ),
+})
+const prefetchMothershipChat = () => {
+  loadMothershipChat().catch(() => {})
+}
 
 interface HomeProps {
   chatId?: string
@@ -91,59 +99,16 @@ function HomeContent({ chatId, userName, userId }: HomeProps) {
 
   const [isInputEntering, setIsInputEntering] = useState(false)
 
-  const createWorkflowFromLandingSeed = useCallback(
-    async (seed: LandingWorkflowSeed) => {
-      try {
-        const result = await persistImportedWorkflow({
-          content: seed.workflowJson,
-          filename: `${seed.workflowName}.json`,
-          workspaceId,
-          nameOverride: seed.workflowName,
-          descriptionOverride: seed.workflowDescription || undefined,
-          createWorkflow: async ({ name, description, workspaceId }) => {
-            return requestJson(createWorkflowContract, {
-              body: {
-                name,
-                description,
-                workspaceId,
-                deduplicate: true,
-              },
-            })
-          },
-        })
-
-        if (result?.workflowId) {
-          window.location.href = `/workspace/${workspaceId}/w/${result.workflowId}`
-          return
-        }
-
-        logger.warn('Landing workflow seed did not produce a workflow', {
-          templateId: seed.templateId,
-        })
-      } catch (error) {
-        logger.error('Error creating workflow from landing workflow seed:', error)
-      }
-    },
-    [workspaceId]
-  )
-
   useEffect(() => {
     if (hasCheckedLandingStorageRef.current) return
     hasCheckedLandingStorageRef.current = true
-
-    const workflowSeed = LandingWorkflowSeedStorage.consume()
-    if (workflowSeed) {
-      logger.info('Retrieved landing page workflow seed, creating workflow in workspace')
-      void createWorkflowFromLandingSeed(workflowSeed)
-      return
-    }
 
     const prompt = LandingPromptStorage.consume()
     if (prompt) {
       logger.info('Retrieved landing page prompt, populating home input')
       setInitialPrompt(prompt)
     }
-  }, [createWorkflowFromLandingSeed])
+  }, [])
 
   const wasSendingRef = useRef(false)
 
@@ -391,8 +356,8 @@ function HomeContent({ chatId, userName, userId }: HomeProps) {
     // The chip looks clickable, so refusing silently reads as a broken button.
     toast.error(
       resolved === null
-        ? `Couldn't find "${ref.title}" in this workspace`
-        : `Couldn't open "${ref.title}" — check your connection and try again`
+        ? `"${ref.title}" was not found in this workspace`
+        : `Failed to open "${ref.title}". Check your connection and try again.`
     )
     logger.warn('Ignored a resource chip that did not resolve', {
       type: ref.type,
@@ -441,7 +406,13 @@ function HomeContent({ chatId, userName, userId }: HomeProps) {
               <h1 className={cn(pageHeadingClassName, 'mb-7 max-w-chat')}>
                 What should we get done{firstName ? `, ${firstName}` : ''}?
               </h1>
-              <div ref={initialViewInputRef} className='relative w-full max-w-chat'>
+              <ChatPlanNotice />
+              <div
+                ref={initialViewInputRef}
+                className='relative w-full max-w-chat'
+                onFocus={prefetchMothershipChat}
+                onPointerEnter={prefetchMothershipChat}
+              >
                 <ChatSurfaceProvider
                   userId={userId}
                   onContextAdd={handleContextAdd}

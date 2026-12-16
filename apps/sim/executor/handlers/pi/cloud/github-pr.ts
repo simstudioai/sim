@@ -66,7 +66,7 @@ function requiredSha(record: Record<string, unknown>, field: string, context: st
   return value
 }
 
-export function parsePullRequestSnapshot(value: unknown): PullRequestSnapshot {
+function parsePullRequestSnapshot(value: unknown): PullRequestSnapshot {
   if (!isRecordLike(value)) throw new Error(`${PULL_REQUEST_RESPONSE_CONTEXT} must be an object`)
 
   const head = requiredRecord(value, 'head', PULL_REQUEST_RESPONSE_CONTEXT)

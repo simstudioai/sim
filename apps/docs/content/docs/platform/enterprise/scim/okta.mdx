@@ -11,7 +11,7 @@ Connect an Okta SCIM 2.0 integration to create, update, and deactivate Sim organ
 
 ## Before you start
 
-- On Sim Cloud, use an Enterprise organization. Use an organization owner or admin account to configure provisioning.
+- On Sim Cloud, use an Enterprise organization. Use an organization owner or **Admin** account to configure provisioning.
 - [Verify each provisioned email domain](/platform/enterprise/verified-domains).
 - Use an Okta administrator with access to application provisioning.
 - Make the Sim deployment reachable by Okta over HTTPS. Self-hosted deployments must meet the [SCIM rollout requirements](/platform/enterprise/scim#deployment-and-upgrades).
@@ -112,13 +112,13 @@ For example, use `Sim users` to assign the app and `Finance` as the pushed group
 
 1. Under **Push Groups → Find groups by name**, select the group.
 2. Leave **Push group memberships immediately** enabled. For a new downstream group, save with **Create Group** selected.
-3. In Sim, open **Single sign-on → Provisioning → Group mappings**. Add a **Workspace** mapping at the intended level and a **Permission group** mapping to the policy created above. A permission-group mapping alone does not grant workspace access. You can also map the organization admin role when that is intended.
+3. In Sim, open **Single sign-on → Provisioning → Group mappings**. Add a **Workspace** mapping at the intended level and a **Permission group** mapping to the policy created above. A permission-group mapping alone does not grant workspace access. You can also map the organization **Admin** role when that is intended.
 4. To match policies automatically, enable **Provisioning rules → Manage rules → Match permission groups by name**. The pushed name must exactly match an existing non-default Sim permission group, including case. Select **Reconcile now** for groups already synced. Workspace access still needs its own mapping or existing grant.
 5. Confirm a test member gains workspace access and the expected policy restrictions. Remove it from the pushed group while keeping its app assignment, then verify both directory-grant withdrawal and the [fallback policy](/platform/enterprise/scim#how-access-is-withdrawn) on any workspace it can still access. Add it back and verify access returns without another account being created.
 
 <Image src="/static/enterprise/okta/group-push.png" alt="Header Auth Test App Group Push selecting an engineering group and Create Group for the downstream group" width={1001} height={927} maxWidth="xl" className="mx-auto h-auto w-full" />
 
-With **Lock managed membership** enabled, Sim blocks manual invitations and grants for provisioned members. Read [How access is withdrawn](/platform/enterprise/scim#how-access-is-withdrawn) before mapping groups that overlap existing manual access.
+With **Lock managed membership** enabled, Sim blocks manual grants for provisioned members on workspaces their groups are mapped to. Read [How access is withdrawn](/platform/enterprise/scim#how-access-is-withdrawn) before mapping groups that overlap existing manual access.
 
 ## Rotate a token
 

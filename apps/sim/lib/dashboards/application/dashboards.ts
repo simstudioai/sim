@@ -18,7 +18,7 @@ const authorizationOptions = {
   delegation: { audience: 'sim:workspaces', isWithinScope: () => true },
 } as const
 
-export function dashboardRecord(row: DashboardRow) {
+function dashboardRecord(row: DashboardRow) {
   return {
     id: row.id,
     type: 'dashboard' as const,

@@ -1,0 +1,32 @@
+{
+  "namespace": "autodeskDataModel",
+  "methods": {
+    "aec_custom_query": "revitCustomGraphQlQuery",
+    "aec_get_distinct_property_values": "revitGetDistinctPropertyValues",
+    "aec_get_distinct_property_values_by_id": "revitGetDistinctPropertyValuesById",
+    "aec_get_element": "revitGetElement",
+    "aec_list_element_groups": "revitListElementGroups",
+    "aec_list_hubs": "revitListHubs",
+    "aec_list_projects": "revitListProjects",
+    "aec_list_property_definitions": "revitListPropertyDefinitions",
+    "aec_list_referencing_elements": "revitListReferencingElements",
+    "aec_query_elements": "revitQueryElements",
+    "aec_query_project_elements": "revitQueryProjectElements",
+    "mfg_custom_query": "fusionCustomGraphQlQuery",
+    "mfg_get_assembly": "fusionGetAssembly",
+    "mfg_get_bom": "fusionGetBom",
+    "mfg_get_component": "fusionGetComponent",
+    "mfg_get_design": "fusionGetDesign",
+    "mfg_get_physical_properties": "fusionGetPhysicalProperties",
+    "mfg_list_folders": "fusionListFolders",
+    "mfg_list_hubs": "fusionListHubs",
+    "mfg_list_items": "fusionListItems",
+    "mfg_list_projects": "fusionListProjects",
+    "mfg_search": "fusionSearch"
+  },
+  "paramAliases": {
+    "action": {
+      "oauthCredential": "credential"
+    }
+  }
+}

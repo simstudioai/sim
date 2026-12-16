@@ -1,10 +1,6 @@
 import { z } from 'zod'
 import { athenaConnectionSchema } from '@/lib/api/contracts/tools/aws/athena-shared'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
 const StopQuerySchema = athenaConnectionSchema.extend({
@@ -24,6 +20,4 @@ export const awsAthenaStopQueryContract = defineRouteContract({
   body: StopQuerySchema,
   response: { mode: 'json', schema: StopQueryResponseSchema },
 })
-export type AwsAthenaStopQueryRequest = ContractBodyInput<typeof awsAthenaStopQueryContract>
 export type AwsAthenaStopQueryBody = ContractBody<typeof awsAthenaStopQueryContract>
-export type AwsAthenaStopQueryResponse = ContractJsonResponse<typeof awsAthenaStopQueryContract>

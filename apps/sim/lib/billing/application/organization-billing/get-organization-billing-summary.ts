@@ -1,27 +1,49 @@
 import { db, dbReplica } from '@sim/db'
-import { organization, subscription as subscriptionTable } from '@sim/db/schema'
-import { desc, eq } from 'drizzle-orm'
+import {
+  enterpriseSeatTrueUp,
+  organization,
+  subscriptionSponsorship,
+  subscription as subscriptionTable,
+} from '@sim/db/schema'
+import { createLogger } from '@sim/logger'
+import { getErrorMessage, getPostgresErrorCode } from '@sim/utils/errors'
+import { and, desc, eq, getTableColumns, gt, isNull } from 'drizzle-orm'
 import { defineAuthorizedOrganizationBillingUseCase } from '@/lib/billing/application/organization-billing/authorized-organization-billing-use-case'
 import { organizationBillingOperations } from '@/lib/billing/application/organization-billing/operations'
-import { getOrganizationSubscription, getPlanPricing } from '@/lib/billing/core/billing'
+import { readPooledOrgUsageWithinBudget } from '@/lib/billing/calculations/usage-monitor'
+import { getOrganizationSubscription } from '@/lib/billing/core/billing'
+import { getOrganizationBillingPolicy } from '@/lib/billing/core/billing-policy'
 import {
   getOrganizationBillingBlockState,
   getUpgradeWorkspaceId,
 } from '@/lib/billing/core/payer-context'
-import { resolveSubscriptionUsagePeriodOrDefault } from '@/lib/billing/core/reporting-period'
-import { resolveBillingInterval } from '@/lib/billing/core/subscription'
-import { getBillingPeriodUsageCost } from '@/lib/billing/core/usage-log'
-import { computeWeeklyRefreshConsumed } from '@/lib/billing/credits/weekly-refresh'
-import { isEnterprise, isPaid } from '@/lib/billing/plan-helpers'
 import {
+  type ResolvedUsagePeriod,
+  resolveSubscriptionUsagePeriodOrDefault,
+} from '@/lib/billing/core/reporting-period'
+import type { UsageLimitSubscription } from '@/lib/billing/core/usage'
+import { isPaid } from '@/lib/billing/plan-helpers'
+import { billingPolicy, sponsoredSeatCount } from '@/lib/billing/subscriptions/policy'
+import {
+  type EnterpriseSelfServeTerms,
   getEffectiveSeats,
-  getSubscriptionWeeklyRefreshDollars,
+  getEnterpriseSelfServeTerms,
+  getOrgIncludedUsageDollars,
+  resolveBillingInterval,
 } from '@/lib/billing/subscriptions/utils'
 import { toDecimal, toNumber } from '@/lib/billing/utils/decimal'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { isTimeoutOrTransientDatabaseReadError } from '@/lib/db/read-retry'
+
+const logger = createLogger('OrganizationBillingSummary')
 
 export interface OrganizationBillingSummaryInput {
   organizationId: string
+  /**
+   * False for a caller that reads the usage total elsewhere: the summary then skips its ledger sum
+   * and reports `totalCurrentUsage` as `null`.
+   */
+  includeUsage?: boolean
 }
 
 export interface OrganizationBillingSummaryResult {
@@ -33,7 +55,8 @@ export interface OrganizationBillingSummaryResult {
   billingInterval: 'month' | 'year'
   cancelAtPeriodEnd: boolean
   totalSeats: number
-  totalCurrentUsage: number
+  /** Null when the period's usage was not read within {@link readPooledOrgUsageWithinBudget}'s budget. */
+  totalCurrentUsage: number | null
   totalUsageLimit: number
   minimumBillingAmount: number
   billingPeriodEnd: string | null
@@ -42,10 +65,67 @@ export interface OrganizationBillingSummaryResult {
   blockedByOrgOwner: boolean
   upgradeWorkspaceId: string | null
   userRole: 'admin' | 'owner'
+  /** Whether a live sponsorship governs the organization now; false once it ended or continued. */
+  sponsored: boolean
+  /** The contract terms when the organization's Enterprise contract is self-serve, else null. */
+  enterpriseSelfServe:
+    | (EnterpriseSelfServeTerms & {
+        /** The most seats past the contract so far in the open true-up window. */
+        peakExtraSeats: number
+      })
+    | null
+}
+
+/**
+ * The open true-up window's peak seats past the contract and the rate it bills them at, or null
+ * before its first sample.
+ */
+async function getOpenTrueUpWindow(subscriptionId: string) {
+  const [window] = await dbReplica
+    .select({
+      peakExtraSeats: enterpriseSeatTrueUp.peakExtraSeats,
+      seatPriceCents: enterpriseSeatTrueUp.seatPriceCents,
+    })
+    .from(enterpriseSeatTrueUp)
+    .where(
+      and(
+        eq(enterpriseSeatTrueUp.subscriptionId, subscriptionId),
+        isNull(enterpriseSeatTrueUp.billedAt),
+        // A closed window awaiting the hourly sweep is not the open one.
+        gt(enterpriseSeatTrueUp.windowEnd, new Date())
+      )
+    )
+    .orderBy(desc(enterpriseSeatTrueUp.windowStart))
+    .limit(1)
+  return window ?? null
 }
 
 function roundCurrency(value: number): number {
   return Math.round(value * 100) / 100
+}
+
+/**
+ * The organization's pooled usage for the period, or `null` when it is not read within budget or
+ * fails with a temporary database error. Usage is the only figure here that sums the ledger, so a
+ * payer too large to sum in time costs the summary this one figure instead of failing it. A
+ * permanent error is rethrown, so it never hides behind usage that is always unknown.
+ */
+async function readPooledUsageOrUnknown(
+  organizationId: string,
+  subscription: UsageLimitSubscription,
+  billingPeriod: ResolvedUsagePeriod
+): Promise<number | null> {
+  try {
+    return await readPooledOrgUsageWithinBudget(organizationId, subscription, billingPeriod)
+  } catch (error) {
+    if (!isTimeoutOrTransientDatabaseReadError(error)) throw error
+    logger.warn('Organization usage was not read within the billing summary budget', {
+      organizationId,
+      code: getPostgresErrorCode(error),
+      error: getErrorMessage(error),
+    })
+    return null
+  }
 }
 
 /**
@@ -56,7 +136,7 @@ function roundCurrency(value: number): number {
 export const getOrganizationBillingSummary = defineAuthorizedOrganizationBillingUseCase({
   operation: organizationBillingOperations.read,
   organizationId: (input: OrganizationBillingSummaryInput) => input.organizationId,
-  async execute({ context }): Promise<OrganizationBillingSummaryResult> {
+  async execute({ input, context }): Promise<OrganizationBillingSummaryResult> {
     const { organizationId, actorUserId, userRole } = context
     const [
       organizationRows,
@@ -64,6 +144,7 @@ export const getOrganizationBillingSummary = defineAuthorizedOrganizationBilling
       latestSubscriptionRows,
       billingStatus,
       upgradeWorkspaceId,
+      governing,
     ] = await Promise.all([
       db
         .select({
@@ -79,13 +160,19 @@ export const getOrganizationBillingSummary = defineAuthorizedOrganizationBilling
         onError: 'throw',
       }),
       db
-        .select()
+        .select({ ...getTableColumns(subscriptionTable), sponsorship: subscriptionSponsorship })
         .from(subscriptionTable)
+        .leftJoin(
+          subscriptionSponsorship,
+          eq(subscriptionSponsorship.subscriptionId, subscriptionTable.id)
+        )
         .where(eq(subscriptionTable.referenceId, organizationId))
         .orderBy(desc(subscriptionTable.periodStart), desc(subscriptionTable.id))
         .limit(1),
       getOrganizationBillingBlockState(organizationId, actorUserId, db),
       getUpgradeWorkspaceId({ type: 'organization', id: organizationId }, db),
+      // A sponsorship governs only while it is live: never an ended or continued one.
+      getOrganizationBillingPolicy(db, organizationId),
     ])
 
     const organizationRecord = organizationRows[0]
@@ -108,44 +195,43 @@ export const getOrganizationBillingSummary = defineAuthorizedOrganizationBilling
       ? resolveSubscriptionUsagePeriodOrDefault(entitledSubscription)
       : null
 
-    const weeklyRefreshDollars = getSubscriptionWeeklyRefreshDollars(entitledSubscription)
-    const [ledgerUsage, weeklyRefreshConsumed] = billingPeriod
-      ? await Promise.all([
-          getBillingPeriodUsageCost(
-            { type: 'organization', id: organizationId },
-            billingPeriod,
-            undefined,
-            dbReplica
-          ),
-          entitledSubscription && weeklyRefreshDollars > 0 && entitledSubscription.periodStart
-            ? computeWeeklyRefreshConsumed(
-                {
-                  billingEntity: { type: 'organization', id: organizationId },
-                  periodStart: entitledSubscription.periodStart,
-                  periodEnd: entitledSubscription.periodEnd ?? null,
-                  weeklyRefreshDollars,
-                  seats: entitledSubscription.seats || 1,
-                },
-                dbReplica
-              )
-            : Promise.resolve(0),
-        ])
-      : [0, 0]
-
-    const totalCurrentUsage = Math.max(0, ledgerUsage - weeklyRefreshConsumed)
-    const { basePrice: pricePerSeat } = getPlanPricing(entitledSubscription?.plan ?? 'free')
-    const licensedSeats = entitledSubscription?.seats || 1
     const totalSeats = entitledSubscription ? getEffectiveSeats(entitledSubscription) : 0
     const configuredLimit =
       entitledSubscription && organizationRecord.orgUsageLimit
         ? toNumber(toDecimal(organizationRecord.orgUsageLimit))
         : null
-    const minimumBillingAmount =
-      entitledSubscription && isEnterprise(entitledSubscription.plan)
+    const selfServeTerms = entitledSubscription
+      ? getEnterpriseSelfServeTerms(entitledSubscription)
+      : null
+    const [totalCurrentUsage, openWindow] = await Promise.all([
+      input.includeUsage === false
+        ? null
+        : entitledSubscription && billingPeriod
+          ? readPooledUsageOrUnknown(organizationId, entitledSubscription, billingPeriod)
+          : 0,
+      entitledSubscription && selfServeTerms ? getOpenTrueUpWindow(entitledSubscription.id) : null,
+    ])
+    // The open window bills at the rate it opened with, which a mid-window change does not move.
+    const enterpriseSelfServe = selfServeTerms
+      ? {
+          ...selfServeTerms,
+          seatPriceCents: openWindow?.seatPriceCents ?? selfServeTerms.seatPriceCents,
+          peakExtraSeats: openWindow?.peakExtraSeats ?? 0,
+        }
+      : null
+    // A hard-capped subscription (contract Enterprise or sponsored pilot) includes exactly its
+    // configured limit; a sponsored Team includes its allowance, and its credit sits on top.
+    const minimumBillingAmount = !entitledSubscription
+      ? 0
+      : billingPolicy(entitledSubscription, entitledSubscription.sponsorship).enterprise ===
+          'contract'
         ? (configuredLimit ?? 0)
-        : entitledSubscription
-          ? licensedSeats * pricePerSeat
-          : 0
+        : getOrgIncludedUsageDollars({
+            ...entitledSubscription,
+            seats:
+              sponsoredSeatCount(entitledSubscription, entitledSubscription.sponsorship) ??
+              entitledSubscription.seats,
+          })
     const totalUsageLimit =
       configuredLimit === null
         ? minimumBillingAmount
@@ -159,7 +245,7 @@ export const getOrganizationBillingSummary = defineAuthorizedOrganizationBilling
       billingInterval: resolveBillingInterval(displayedSubscription),
       cancelAtPeriodEnd: displayedSubscription?.cancelAtPeriodEnd ?? false,
       totalSeats,
-      totalCurrentUsage: roundCurrency(totalCurrentUsage),
+      totalCurrentUsage: totalCurrentUsage === null ? null : roundCurrency(totalCurrentUsage),
       totalUsageLimit: roundCurrency(totalUsageLimit),
       minimumBillingAmount: roundCurrency(minimumBillingAmount),
       billingPeriodEnd:
@@ -167,6 +253,8 @@ export const getOrganizationBillingSummary = defineAuthorizedOrganizationBilling
       ...billingStatus,
       upgradeWorkspaceId,
       userRole,
+      sponsored: governing.policy.sponsorship !== null,
+      enterpriseSelfServe,
     }
   },
 })

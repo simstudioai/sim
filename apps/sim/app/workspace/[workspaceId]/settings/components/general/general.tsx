@@ -31,6 +31,7 @@ import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { DeleteAccountModal } from '@/app/workspace/[workspaceId]/settings/components/general/components/delete-account-modal'
 import { PrivacyView } from '@/app/workspace/[workspaceId]/settings/components/general/components/privacy-view'
+import { TwoFactorSettings } from '@/app/workspace/[workspaceId]/settings/components/general/components/two-factor-settings'
 import {
   generalViewParam,
   generalViewUrlKeys,
@@ -606,6 +607,7 @@ export function General() {
         {!isAuthDisabled && (
           <SettingsSection label='Account'>
             <div className='flex flex-col gap-4'>
+              <TwoFactorSettings />
               <div className='flex items-center justify-between'>
                 <Label>Authorized apps</Label>
                 <Chip onClick={() => setView('authorized-apps')}>Manage</Chip>

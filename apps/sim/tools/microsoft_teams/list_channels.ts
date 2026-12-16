@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftTeamsListChannelsResponse,
   MicrosoftTeamsToolParams,
@@ -13,7 +14,8 @@ export const listChannelsTool: ToolConfig<
   name: 'List Microsoft Teams Channels',
   description: 'List all channels in a Microsoft Teams team',
   version: '1.0',
-  assistant: { effect: 'read', version: 1 },
+  effect: 'read',
+  assistant: { version: 1 },
   errorExtractor: 'nested-error-object',
   oauth: {
     required: true,
@@ -51,7 +53,7 @@ export const listChannelsTool: ToolConfig<
       if (!teamId) {
         throw new Error('Team ID is required')
       }
-      return `https://graph.microsoft.com/v1.0/teams/${safeUrlPathSegment(teamId, 'Team ID')}/channels`
+      return microsoftGraphUrl(`/v1.0/teams/${safeUrlPathSegment(teamId, 'Team ID')}/channels`)
     },
     method: 'GET',
     headers: (params) => {

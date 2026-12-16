@@ -4,26 +4,21 @@
  *
  * @packageDocumentation
  */
+
+import { isTruthyEnv } from '@sim/utils/coerce'
 import {
   IMMUTABLE_DAYTONA_SNAPSHOT_REF_ERROR,
   IMMUTABLE_E2B_TEMPLATE_REF_ERROR,
   isImmutableDaytonaSnapshotRef,
   isImmutableE2BTemplateRef,
   isValidSandboxReleaseGeneration,
+  type SANDBOX_PROVIDER_IDS,
   SANDBOX_RELEASE_GENERATION_ERROR,
 } from '@sim/utils/sandbox-references'
+import { DEPLOYMENT_SETTINGS } from './deployment-settings'
+import { isMicrosoftCloudId, MICROSOFT_CLOUD_IDS } from './microsoft-clouds'
 
 export type EnvCapabilityValue = string | number | boolean | null | undefined
-
-export const CORE_CONFIGURATION_KEYS = [
-  'DATABASE_URL',
-  'BETTER_AUTH_SECRET',
-  'BETTER_AUTH_URL',
-  'NEXT_PUBLIC_APP_URL',
-  'ENCRYPTION_KEY',
-  'INTERNAL_API_SECRET',
-  'REDIS_URL',
-] as const
 
 export type EnvCapabilityValues =
   | ReadonlyMap<string, EnvCapabilityValue>
@@ -38,6 +33,8 @@ type EnvValueValidation =
     }
   | {
       kind: 'json-object'
+      /** `object-array` accepts a JSON array whose every entry is such an object. */
+      shape?: 'object' | 'object-array'
       requiredStringFields?: readonly string[]
       message: string
     }
@@ -56,6 +53,11 @@ type EnvValueValidation =
     }
   | {
       kind: 'sandbox-release-generation'
+      message: string
+    }
+  | {
+      /** An on value by the shared flag rule, {@link isTruthyEnv}. */
+      kind: 'truthy'
       message: string
     }
   | {
@@ -205,11 +207,7 @@ function hasValue(values: EnvCapabilityValues, key: string): boolean {
 }
 
 function isTruthyValue(values: EnvCapabilityValues, key: string): boolean {
-  const value = readValue(values, key)
-  if (value === true || value === 1) return true
-  if (typeof value !== 'string') return false
-  const normalized = value.toLowerCase()
-  return normalized === 'true' || normalized === '1'
+  return isTruthyEnv(readValue(values, key))
 }
 
 /** Returns whether an environment field contains a usable configuration value. */
@@ -375,13 +373,17 @@ function isValidEnvCapabilityFieldValue(
   if (validation.kind === 'json-object') {
     try {
       const parsed: unknown = JSON.parse(serialized)
-      if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return false
-      return (validation.requiredStringFields ?? []).every(
-        (field) =>
-          field in parsed &&
-          typeof (parsed as Record<string, unknown>)[field] === 'string' &&
-          ((parsed as Record<string, unknown>)[field] as string).length > 0
-      )
+      const entries = validation.shape === 'object-array' ? parsed : [parsed]
+      if (!Array.isArray(entries)) return false
+      return entries.every((entry: unknown) => {
+        if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) return false
+        return (validation.requiredStringFields ?? []).every(
+          (field) =>
+            field in entry &&
+            typeof (entry as Record<string, unknown>)[field] === 'string' &&
+            ((entry as Record<string, unknown>)[field] as string).length > 0
+        )
+      })
     } catch {
       return false
     }
@@ -398,6 +400,9 @@ function isValidEnvCapabilityFieldValue(
   }
   if (validation.kind === 'sandbox-release-generation') {
     return isValidSandboxReleaseGeneration(serialized)
+  }
+  if (validation.kind === 'truthy') {
+    return isTruthyEnv(serialized)
   }
   try {
     const parsed = new URL(serialized)
@@ -1043,6 +1048,7 @@ export const STORAGE_CAPABILITY = defineCapability({
       requires: allOf(envField('AWS_REGION'), envField('S3_BUCKET_NAME')),
       pairedFields: [['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY']],
       optionalFields: [
+        envField('S3_EXECUTION_FILES_BUCKET_NAME'),
         envField('S3_ENDPOINT', {
           validation: {
             kind: 'url',
@@ -1072,6 +1078,157 @@ export const STORAGE_CAPABILITY = defineCapability({
   ],
 } as const)
 
+/**
+ * A Kubernetes resource quantity (`resource.Quantity`): a signed decimal (`1`, `0.5`, `.5`, `5.`)
+ * with an optional binary suffix (`Ki` to `Ei`), decimal SI suffix (`n` to `E`), or decimal
+ * exponent (`1e3`).
+ */
+const KUBERNETES_QUANTITY_PATTERN =
+  /^([+-]?(?:\d+(?:\.\d*)?|\.\d+))(?:([eE][+-]?\d+)|(Ki|Mi|Gi|Ti|Pi|Ei|n|u|m|k|M|G|T|P|E))?$/
+
+const KUBERNETES_QUANTITY_SUFFIXES: Readonly<Record<string, number>> = {
+  n: 1e-9,
+  u: 1e-6,
+  m: 1e-3,
+  k: 1e3,
+  M: 1e6,
+  G: 1e9,
+  T: 1e12,
+  P: 1e15,
+  E: 1e18,
+  Ki: 2 ** 10,
+  Mi: 2 ** 20,
+  Gi: 2 ** 30,
+  Ti: 2 ** 40,
+  Pi: 2 ** 50,
+  Ei: 2 ** 60,
+}
+
+/** A Kubernetes quantity's value in its base unit (cores or bytes), or null when it is not one. */
+export function kubernetesQuantityValue(quantity: string): number | null {
+  const match = KUBERNETES_QUANTITY_PATTERN.exec(quantity)
+  if (!match) return null
+  const [, mantissa, exponent = '', suffix] = match
+  const value =
+    Number(`${mantissa}${exponent}`) * (suffix ? KUBERNETES_QUANTITY_SUFFIXES[suffix] : 1)
+  return Number.isFinite(value) ? value : null
+}
+
+/** A namespace name as Kubernetes accepts it: a DNS-1123 label of at most 63 characters. */
+export const KUBERNETES_NAMESPACE_PATTERN = /^(?=.{1,63}$)[a-z0-9]([-a-z0-9]*[a-z0-9])?$/
+/** Values of `SANDBOX_K8S_NETWORK_GATE`; `enforce` is the default inside the cluster. */
+export const KUBERNETES_NETWORK_GATE_MODES = ['enforce', 'ingress', 'off'] as const
+/** A RuntimeClass name: a DNS-1123 subdomain, as the API server requires. */
+export const KUBERNETES_RUNTIME_CLASS_PATTERN =
+  /^(?=.{1,253}$)[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$/
+
+const KUBERNETES_QUANTITY_KEYS = [
+  'SANDBOX_K8S_CPU',
+  'SANDBOX_K8S_MEMORY',
+  'SANDBOX_K8S_EPHEMERAL_STORAGE',
+] as const
+const TOLERATION_OPERATORS = new Set(['Exists', 'Equal'])
+const TOLERATION_EFFECTS = new Set(['NoSchedule', 'PreferNoSchedule', 'NoExecute'])
+
+function parsedJson(values: EnvCapabilityValues, key: string): unknown {
+  try {
+    return JSON.parse(String(readValue(values, key)))
+  } catch {
+    return undefined
+  }
+}
+
+/** A toleration the provider accepts: each field it reads has the type and value it expects. */
+function isValidToleration(entry: unknown): boolean {
+  if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) return false
+  const { key, operator, value, effect, tolerationSeconds } = entry as Record<string, unknown>
+  return (
+    (key === undefined || typeof key === 'string') &&
+    (value === undefined || typeof value === 'string') &&
+    (operator === undefined || TOLERATION_OPERATORS.has(String(operator))) &&
+    (effect === undefined || TOLERATION_EFFECTS.has(String(effect))) &&
+    (tolerationSeconds === undefined || Number.isInteger(tolerationSeconds))
+  )
+}
+
+/**
+ * The Kubernetes settings the provider would refuse at its first sandbox request, reported up
+ * front: a Trigger.dev deployment (its workers cannot reach sandbox pods or the cluster API), a
+ * non-positive or malformed resource quantity, and a node selector or toleration of the wrong
+ * shape.
+ */
+/**
+ * The RuntimeClass, one way to satisfy the provider's isolation requirement. It is also checked
+ * on its own in {@link kubernetesSandboxIssues}: with `SANDBOX_K8S_ALLOW_UNISOLATED` the other
+ * branch satisfies the requirement, yet the provider still puts a set RuntimeClass on its pods.
+ */
+const KUBERNETES_RUNTIME_CLASS_FIELD = envField('SANDBOX_K8S_RUNTIME_CLASS', {
+  validation: {
+    kind: 'pattern',
+    pattern: KUBERNETES_RUNTIME_CLASS_PATTERN,
+    message:
+      'must be a DNS-1123 subdomain: at most 253 lowercase letters, digits, hyphens, or dots, starting and ending with a letter or digit',
+  },
+})
+
+function kubernetesSandboxIssues(
+  values: EnvCapabilityValues
+): readonly EnvProviderValidationIssue[] {
+  const issues: EnvProviderValidationIssue[] = inspectField(
+    KUBERNETES_RUNTIME_CLASS_FIELD,
+    values
+  ).invalidDetails.map((message) => ({
+    kind: 'invalid',
+    fields: [KUBERNETES_RUNTIME_CLASS_FIELD.key],
+    message,
+  }))
+  if (isTruthyValue(values, 'TRIGGER_DEV_ENABLED')) {
+    issues.push({
+      kind: 'invalid',
+      fields: ['TRIGGER_DEV_ENABLED'],
+      message:
+        'Kubernetes sandboxes run only in the Sim app, which Trigger.dev workers cannot reach them from; unset TRIGGER_DEV_ENABLED so executions run on the database-backed job queue',
+    })
+  }
+  for (const key of KUBERNETES_QUANTITY_KEYS) {
+    if (!hasValue(values, key)) continue
+    const quantity = kubernetesQuantityValue(String(readValue(values, key)).trim())
+    if (quantity === null || quantity <= 0) {
+      issues.push({
+        kind: 'invalid',
+        fields: [key],
+        message: `${key} must be a positive Kubernetes quantity, such as 1, 500m, or 2Gi`,
+      })
+    }
+  }
+  if (hasValue(values, 'SANDBOX_K8S_NODE_SELECTOR')) {
+    const selector = parsedJson(values, 'SANDBOX_K8S_NODE_SELECTOR')
+    if (
+      typeof selector === 'object' &&
+      selector !== null &&
+      Object.values(selector).some((label) => typeof label !== 'string')
+    ) {
+      issues.push({
+        kind: 'invalid',
+        fields: ['SANDBOX_K8S_NODE_SELECTOR'],
+        message: 'SANDBOX_K8S_NODE_SELECTOR must map each node label key to a string value',
+      })
+    }
+  }
+  if (hasValue(values, 'SANDBOX_K8S_TOLERATIONS')) {
+    const tolerations = parsedJson(values, 'SANDBOX_K8S_TOLERATIONS')
+    if (Array.isArray(tolerations) && !tolerations.every(isValidToleration)) {
+      issues.push({
+        kind: 'invalid',
+        fields: ['SANDBOX_K8S_TOLERATIONS'],
+        message:
+          'SANDBOX_K8S_TOLERATIONS entries need string key and value, operator Exists or Equal, effect NoSchedule, PreferNoSchedule, or NoExecute, and integer tolerationSeconds',
+      })
+    }
+  }
+  return issues
+}
+
 export const SANDBOX_CAPABILITY = defineCapability({
   strategy: 'selected',
   id: 'sandbox',
@@ -1099,7 +1256,6 @@ export const SANDBOX_CAPABILITY = defineCapability({
           },
         })
       ),
-      optionalFields: [envField('NEXT_PUBLIC_E2B_ENABLED')],
     },
     {
       id: 'daytona',
@@ -1117,10 +1273,168 @@ export const SANDBOX_CAPABILITY = defineCapability({
           },
         })
       ),
-      optionalFields: [envField('NEXT_PUBLIC_E2B_ENABLED')],
+    },
+    {
+      id: 'kubernetes',
+      label: 'Kubernetes',
+      activation: {
+        mode: 'any-present',
+        keys: ['SANDBOX_K8S_RUNTIME_CLASS', 'SANDBOX_K8S_ALLOW_UNISOLATED'],
+      },
+      // Fails closed on isolation: a sandbox pod needs an isolating RuntimeClass (gVisor, Kata,
+      // a microVM) unless the operator explicitly accepts sharing the node kernel. Every image
+      // the Function and Pi kinds need defaults to the release's published refs.
+      requires: anyOf(
+        KUBERNETES_RUNTIME_CLASS_FIELD,
+        envField('SANDBOX_K8S_ALLOW_UNISOLATED', {
+          validation: {
+            kind: 'truthy',
+            message: 'must be true to run sandboxes without SANDBOX_K8S_RUNTIME_CLASS',
+          },
+        })
+      ),
+      optionalFields: [
+        envField('SANDBOX_K8S_NAMESPACE', {
+          validation: {
+            kind: 'pattern',
+            pattern: KUBERNETES_NAMESPACE_PATTERN,
+            message:
+              'must be a DNS-1123 label: at most 63 lowercase letters, digits, or hyphens, starting and ending with a letter or digit',
+          },
+        }),
+        envField('SANDBOX_K8S_NETWORK_GATE', {
+          validation: {
+            kind: 'pattern',
+            pattern: new RegExp(`^(?:${KUBERNETES_NETWORK_GATE_MODES.join('|')})$`),
+            message: `must be one of ${KUBERNETES_NETWORK_GATE_MODES.join(', ')}`,
+          },
+        }),
+        envField('SANDBOX_K8S_AGENT_IMAGE'),
+        envField('SANDBOX_K8S_FUNCTION_IMAGE'),
+        envField('SANDBOX_K8S_PI_IMAGE'),
+        envField('SANDBOX_K8S_IMAGE_REGISTRY'),
+        envField('SANDBOX_K8S_CPU'),
+        envField('SANDBOX_K8S_MEMORY'),
+        envField('SANDBOX_K8S_EPHEMERAL_STORAGE'),
+        envField('SANDBOX_K8S_NODE_SELECTOR', {
+          validation: {
+            kind: 'json-object',
+            message: 'must be a JSON object of node label keys to values',
+          },
+        }),
+        envField('SANDBOX_K8S_TOLERATIONS', {
+          validation: {
+            kind: 'json-object',
+            shape: 'object-array',
+            message: 'must be a JSON array of toleration objects',
+          },
+        }),
+        envField('SANDBOX_K8S_IMAGE_PULL_SECRET'),
+        envField('SANDBOX_K8S_TRUSTED_RUNTIME_HANDLERS'),
+      ],
+      validate: kubernetesSandboxIssues,
     },
   ],
 } as const)
+
+/** The inspection of the provider a selected capability resolved to, if it declares one. */
+export function selectedProviderInspection<TDeclaredId extends string>(
+  inspection: SelectedCapabilityInspection<string, TDeclaredId>
+): ProviderInspection<TDeclaredId> | undefined {
+  return inspection.providers.find((provider) => provider.id === inspection.providerId)
+}
+
+/**
+ * Sandbox kinds that run on a dedicated image beyond the Function base. Each is
+ * optional: a deployment configures its image separately, and the feature that
+ * needs it stays off until it does.
+ */
+type DedicatedSandboxImageKind = 'mothership' | 'doc' | 'pi'
+
+/**
+ * `unknown` when `SANDBOX_PROVIDER_IDS` (which validates `SANDBOX_PROVIDER` and types the
+ * adapters) and {@link SANDBOX_CAPABILITY} declare the same providers; otherwise a type with
+ * an unsatisfiable property, so adding an id to only one list fails the table below.
+ */
+type SandboxProviderListsMatch = [(typeof SANDBOX_PROVIDER_IDS)[number]] extends [
+  DeclaredProviderId<typeof SANDBOX_CAPABILITY>,
+]
+  ? [DeclaredProviderId<typeof SANDBOX_CAPABILITY>] extends [(typeof SANDBOX_PROVIDER_IDS)[number]]
+    ? unknown
+    : { sandboxCapabilityProviderMissingFromSandboxProviderIds: never }
+  : { sandboxProviderIdMissingFromSandboxCapability: never }
+
+/**
+ * What each provider needs, on top of its own activation, to serve each
+ * dedicated image kind. Keyed by every declared {@link SANDBOX_CAPABILITY}
+ * provider, so a new provider does not type-check until it states what it
+ * can run.
+ *
+ * E2B's Pi entry is empty on purpose: Pi cloud has always shown whenever E2B is
+ * enabled, and the adapter reports a missing `E2B_PI_TEMPLATE_ID` when the
+ * sandbox is created. Kubernetes's is empty because its Pi image defaults to the
+ * release's published ref; Mothership and doc images are private, so they have
+ * no default.
+ */
+const SANDBOX_IMAGE_KIND_REQUIREMENTS = {
+  e2b: {
+    mothership: allOf(envField('E2B_API_KEY'), envField('MOTHERSHIP_E2B_TEMPLATE_ID')),
+    doc: allOf(envField('E2B_API_KEY'), envField('MOTHERSHIP_E2B_DOC_TEMPLATE_ID')),
+    pi: allOf(),
+  },
+  daytona: {
+    mothership: allOf(envField('DAYTONA_API_KEY'), envField('DAYTONA_SHELL_SNAPSHOT_ID')),
+    doc: allOf(envField('DAYTONA_API_KEY'), envField('DAYTONA_DOC_SNAPSHOT_ID')),
+    pi: allOf(envField('DAYTONA_API_KEY'), envField('DAYTONA_PI_SNAPSHOT_ID')),
+  },
+  kubernetes: {
+    mothership: envField('SANDBOX_K8S_MOTHERSHIP_IMAGE'),
+    doc: envField('SANDBOX_K8S_DOC_IMAGE'),
+    pi: allOf(),
+  },
+} as const satisfies Record<
+  DeclaredProviderId<typeof SANDBOX_CAPABILITY>,
+  Record<DedicatedSandboxImageKind, EnvRequirement>
+> &
+  SandboxProviderListsMatch
+
+/**
+ * Each provider's settings that only the Function image reads. An invalid one
+ * leaves the provider's dedicated images usable; any other invalid setting (a
+ * Kubernetes resource quantity, node selector, or isolation choice, which every
+ * pod uses) makes the provider unusable for every kind.
+ */
+const SANDBOX_FUNCTION_IMAGE_FIELDS = {
+  e2b: ['E2B_FUNCTION_TEMPLATE_ID', 'E2B_FUNCTION_TEMPLATE_GENERATION'],
+  daytona: ['DAYTONA_FUNCTION_SNAPSHOT_ID'],
+  kubernetes: [],
+} as const satisfies Record<DeclaredProviderId<typeof SANDBOX_CAPABILITY>, readonly string[]>
+
+/**
+ * Whether the selected sandbox provider can serve `kind` with this environment.
+ *
+ * `function` is the selected provider being fully configured, credential and
+ * immutable Function base included. A dedicated image kind needs the selected
+ * provider to be active with no invalid setting beyond its Function-image ones
+ * ({@link SANDBOX_FUNCTION_IMAGE_FIELDS}), plus that kind's own requirements,
+ * because the Function and dedicated images have separate release and rollout
+ * lifecycles.
+ */
+export function isSandboxKindAvailable(
+  values: EnvCapabilityValues,
+  kind: 'function' | DedicatedSandboxImageKind
+): boolean {
+  const selected = selectedProviderInspection(inspectCapability(SANDBOX_CAPABILITY, values))
+  if (!selected) return false
+  if (kind === 'function') return selected.state === 'ready'
+  return (
+    selected.active &&
+    selected.invalidFields.every((field) =>
+      (SANDBOX_FUNCTION_IMAGE_FIELDS[selected.id] as readonly string[]).includes(field)
+    ) &&
+    inspectRequirement(SANDBOX_IMAGE_KIND_REQUIREMENTS[selected.id][kind], values).ready
+  )
+}
 
 export const ASYNC_JOBS_CAPABILITY = defineCapability({
   strategy: 'selected',
@@ -1145,6 +1459,20 @@ export const ASYNC_JOBS_CAPABILITY = defineCapability({
 const REDIS_URL_PROTOCOLS = ['redis:', 'rediss:'] as const
 
 /**
+ * Whether `url` reaches Redis over `rediss://` at a bare IPv4 address. Certificate hostname
+ * verification cannot match an IP, so such a client must send `REDIS_TLS_SERVERNAME` as its
+ * TLS server name.
+ */
+export function redisUrlNeedsTlsServername(url: string): boolean {
+  try {
+    const parsed = new URL(url)
+    return parsed.protocol === 'rediss:' && /^\d{1,3}(\.\d{1,3}){3}$/.test(parsed.hostname)
+  } catch {
+    return false
+  }
+}
+
+/**
  * Validates the required Redis configuration: REDIS_URL must be a `redis://` or
  * `rediss://` URL, and a `rediss://` URL targeting a bare IPv4 address needs
  * REDIS_TLS_SERVERNAME, because certificate hostname verification cannot match
@@ -1161,11 +1489,7 @@ export function getRedisConfigurationError(values: EnvCapabilityValues): string 
   if (!(REDIS_URL_PROTOCOLS as readonly string[]).includes(redisUrl.protocol)) {
     return 'REDIS_URL must be a valid redis:// or rediss:// URL'
   }
-  if (
-    redisUrl.protocol === 'rediss:' &&
-    /^\d+\.\d+\.\d+\.\d+$/.test(redisUrl.hostname) &&
-    !hasValue(values, 'REDIS_TLS_SERVERNAME')
-  ) {
+  if (redisUrlNeedsTlsServername(redisUrl.href) && !hasValue(values, 'REDIS_TLS_SERVERNAME')) {
     return 'REDIS_TLS_SERVERNAME is required for rediss:// IP addresses'
   }
   return null
@@ -1208,6 +1532,66 @@ export const OCR_CAPABILITY = defineCapability({
 } as const)
 
 /**
+ * `ALLOWED_MODEL_PROVIDERS`: the model provider ids (`bedrock`, `azure-openai`, …) a deployment
+ * limits itself to, trimmed and lowercased, or `null` when the setting is unset or lists no id,
+ * which allows every provider. An id that names no provider stays in the list and matches
+ * nothing, so a list of unknown ids allows no provider at all rather than every one.
+ */
+export function parseAllowedModelProviders(raw: EnvCapabilityValue): string[] | null {
+  if (typeof raw !== 'string') return null
+  const ids = raw
+    .split(',')
+    .map((id) => id.trim().toLowerCase())
+    .filter(Boolean)
+  return ids.length > 0 ? ids : null
+}
+
+/**
+ * The model provider id `ALLOWED_MODEL_PROVIDERS` names each embedding provider by. Gemini
+ * embeddings use the `google` provider's key; Cohere serves only embeddings, so `cohere` is an
+ * id the allowlist takes for them alone.
+ */
+export const EMBEDDING_PROVIDER_ALLOWLIST_IDS = {
+  openai: 'openai',
+  'azure-openai': 'azure-openai',
+  openrouter: 'openrouter',
+  gemini: 'google',
+  cohere: 'cohere',
+  mistral: 'mistral',
+  ollama: 'ollama',
+  bedrock: 'bedrock',
+} as const
+
+type AllowlistedEmbeddingProvider = keyof typeof EMBEDDING_PROVIDER_ALLOWLIST_IDS
+
+/** Whether a parsed `ALLOWED_MODEL_PROVIDERS` lets `provider` serve embeddings. */
+export function isEmbeddingProviderAllowed(
+  provider: AllowlistedEmbeddingProvider,
+  allowed: readonly string[] | null
+): boolean {
+  return allowed === null || allowed.includes(EMBEDDING_PROVIDER_ALLOWLIST_IDS[provider])
+}
+
+/**
+ * Reports a knowledge-embedding provider `ALLOWED_MODEL_PROVIDERS` leaves out, so setup status
+ * shows the same refusal the runtime gives rather than a provider that reads as ready.
+ */
+function validateEmbeddingProviderAllowed(
+  provider: AllowlistedEmbeddingProvider,
+  values: EnvCapabilityValues
+): readonly EnvProviderValidationIssue[] {
+  const allowed = parseAllowedModelProviders(readValue(values, 'ALLOWED_MODEL_PROVIDERS'))
+  if (isEmbeddingProviderAllowed(provider, allowed)) return []
+  return [
+    {
+      kind: 'invalid',
+      fields: ['ALLOWED_MODEL_PROVIDERS'],
+      message: `ALLOWED_MODEL_PROVIDERS does not include ${EMBEDDING_PROVIDER_ALLOWLIST_IDS[provider]}`,
+    },
+  ]
+}
+
+/**
  * Model families a knowledge base can be indexed with.
  *
  * `KB_EMBEDDING_MODEL` names a model rather than a provider, so the family is
@@ -1228,7 +1612,7 @@ export const OCR_CAPABILITY = defineCapability({
  * import. `apps/sim/lib/embeddings/knowledge-embedding-family.test.ts` pins the
  * two together, including for ids the runtime rejects.
  */
-export type KnowledgeEmbeddingFamily = 'openai' | 'gemini' | 'ollama'
+export type KnowledgeEmbeddingFamily = 'openai' | 'gemini' | 'ollama' | 'bedrock'
 
 const OLLAMA_EMBEDDING_MODEL_PREFIX = 'ollama/'
 
@@ -1241,10 +1625,14 @@ const KB_EMBEDDING_MODEL_WIDTHS: Readonly<Record<string, readonly number[]>> = {
   'text-embedding-3-small': [1536, 1024, 768],
   'text-embedding-3-large': [3072, 1536, 1024, 768],
   'gemini-embedding-001': [3072, 1536, 768],
+  'amazon.titan-embed-text-v2:0': [1024],
 }
 
 /** Knowledge-base-eligible Gemini model ids, as the app catalog defines them. */
 const GEMINI_KB_EMBEDDING_MODELS: readonly string[] = ['gemini-embedding-001']
+
+/** Knowledge-base-eligible Bedrock model ids, as the app catalog defines them. */
+const BEDROCK_KB_EMBEDDING_MODELS: readonly string[] = ['amazon.titan-embed-text-v2:0']
 
 /**
  * Rejects a width the *selected model* cannot emit, which the per-field pattern
@@ -1257,11 +1645,21 @@ function validateEmbeddingModelWidth(
   values: EnvCapabilityValues
 ): readonly EnvProviderValidationIssue[] {
   const model = String(readValue(values, 'KB_EMBEDDING_MODEL') ?? '')
+  const widths = Object.hasOwn(KB_EMBEDDING_MODEL_WIDTHS, model)
+    ? KB_EMBEDDING_MODEL_WIDTHS[model]
+    : undefined
+  /** The runtime refuses to create a base on an id it does not know, so it is reported here too. */
+  if (hasValue(values, 'KB_EMBEDDING_MODEL') && !widths) {
+    return [
+      {
+        kind: 'invalid',
+        fields: ['KB_EMBEDDING_MODEL'],
+        message: `KB_EMBEDDING_MODEL must be one of ${Object.keys(KB_EMBEDDING_MODEL_WIDTHS).join(', ')}, or ollama/<model>`,
+      },
+    ]
+  }
   const rawWidth = readValue(values, 'EMBEDDING_OUTPUT_DIMS')
-  if (!hasValue(values, 'EMBEDDING_OUTPUT_DIMS')) return []
-
-  const widths = KB_EMBEDDING_MODEL_WIDTHS[model]
-  if (!widths) return []
+  if (!hasValue(values, 'EMBEDDING_OUTPUT_DIMS') || !widths) return []
   if (widths.includes(Number(String(rawWidth).trim()))) return []
   return [
     {
@@ -1283,6 +1681,7 @@ export function knowledgeEmbeddingFamily(values: EnvCapabilityValues): Knowledge
     return model.length > OLLAMA_EMBEDDING_MODEL_PREFIX.length ? 'ollama' : 'openai'
   }
   if (GEMINI_KB_EMBEDDING_MODELS.includes(model)) return 'gemini'
+  if (BEDROCK_KB_EMBEDDING_MODELS.includes(model)) return 'bedrock'
   return 'openai'
 }
 
@@ -1313,6 +1712,7 @@ function embeddingOutputDimsField(widths: readonly number[]) {
 const OPENAI_EMBEDDING_WIDTHS = [768, 1024, 1536, 3072] as const
 const GEMINI_EMBEDDING_WIDTHS = [768, 1536, 3072] as const
 const OLLAMA_EMBEDDING_WIDTHS = [384, 768, 1024, 1536, 3072] as const
+const BEDROCK_EMBEDDING_WIDTHS = [1024] as const
 
 /**
  * Which credential serves knowledge-base embeddings.
@@ -1353,7 +1753,10 @@ export const KNOWLEDGE_EMBEDDINGS_CAPABILITY = defineCapability({
         envField('KB_EMBEDDING_MODEL'),
         embeddingOutputDimsField(OPENAI_EMBEDDING_WIDTHS),
       ],
-      validate: validateEmbeddingModelWidth,
+      validate: (values) => [
+        ...validateEmbeddingModelWidth(values),
+        ...validateEmbeddingProviderAllowed('azure-openai', values),
+      ],
     },
     {
       id: 'openai',
@@ -1373,7 +1776,10 @@ export const KNOWLEDGE_EMBEDDINGS_CAPABILITY = defineCapability({
         envField('KB_EMBEDDING_MODEL'),
         embeddingOutputDimsField(OPENAI_EMBEDDING_WIDTHS),
       ],
-      validate: validateEmbeddingModelWidth,
+      validate: (values) => [
+        ...validateEmbeddingModelWidth(values),
+        ...validateEmbeddingProviderAllowed('openai', values),
+      ],
     },
     {
       id: 'openrouter',
@@ -1390,7 +1796,10 @@ export const KNOWLEDGE_EMBEDDINGS_CAPABILITY = defineCapability({
         envField('KB_EMBEDDING_MODEL'),
         embeddingOutputDimsField(OPENAI_EMBEDDING_WIDTHS),
       ],
-      validate: validateEmbeddingModelWidth,
+      validate: (values) => [
+        ...validateEmbeddingModelWidth(values),
+        ...validateEmbeddingProviderAllowed('openrouter', values),
+      ],
     },
     {
       id: 'gemini',
@@ -1410,7 +1819,10 @@ export const KNOWLEDGE_EMBEDDINGS_CAPABILITY = defineCapability({
         envField('KB_EMBEDDING_MODEL')
       ),
       optionalFields: [embeddingOutputDimsField(GEMINI_EMBEDDING_WIDTHS)],
-      validate: validateEmbeddingModelWidth,
+      validate: (values) => [
+        ...validateEmbeddingModelWidth(values),
+        ...validateEmbeddingProviderAllowed('gemini', values),
+      ],
     },
     {
       /**
@@ -1444,6 +1856,41 @@ export const KNOWLEDGE_EMBEDDINGS_CAPABILITY = defineCapability({
         })
       ),
       optionalFields: [embeddingOutputDimsField(OLLAMA_EMBEDDING_WIDTHS)],
+      validate: (values) => validateEmbeddingProviderAllowed('ollama', values),
+    },
+    {
+      /**
+       * Signs with the deployment's own AWS credentials (workload identity,
+       * environment keys, or the task role), which no environment field can
+       * prove. What a field can state is that the operator lends them to
+       * Bedrock calls: the app refuses keyless Bedrock calls, these included,
+       * without `BEDROCK_USE_DEPLOYMENT_CREDENTIALS`. The deprecated
+       * `NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS` alias still works at runtime
+       * but is not offered here, so status points operators at the new name.
+       * The Region defaults to `AWS_BEDROCK_REGION`, else a GovCloud
+       * `AWS_REGION`, else us-east-1.
+       */
+      id: 'bedrock',
+      label: 'AWS Bedrock',
+      activation: { mode: 'any-present', keys: ['KB_EMBEDDING_MODEL'] },
+      activeWhen: embeddingFamilyIs('bedrock'),
+      requires: allOf(
+        envField('KB_EMBEDDING_MODEL'),
+        envField('BEDROCK_USE_DEPLOYMENT_CREDENTIALS', {
+          validation: {
+            kind: 'truthy',
+            message: 'must be true so Titan may sign with the deployment AWS credentials',
+          },
+        })
+      ),
+      optionalFields: [
+        envField('AWS_BEDROCK_REGION'),
+        embeddingOutputDimsField(BEDROCK_EMBEDDING_WIDTHS),
+      ],
+      validate: (values) => [
+        ...validateEmbeddingModelWidth(values),
+        ...validateEmbeddingProviderAllowed('bedrock', values),
+      ],
     },
   ],
 } as const)
@@ -1472,6 +1919,7 @@ export const OAUTH_CLIENT_CAPABILITIES = {
   reddit: ['REDDIT_CLIENT_ID', 'REDDIT_CLIENT_SECRET'],
   ramp: ['RAMP_CLIENT_ID', 'RAMP_CLIENT_SECRET'],
   helpscout: ['HELPSCOUT_CLIENT_ID', 'HELPSCOUT_CLIENT_SECRET'],
+  autodesk: ['AUTODESK_CLIENT_ID', 'AUTODESK_CLIENT_SECRET'],
   wealthbox: ['WEALTHBOX_CLIENT_ID', 'WEALTHBOX_CLIENT_SECRET'],
   webflow: ['WEBFLOW_CLIENT_ID', 'WEBFLOW_CLIENT_SECRET'],
   asana: ['ASANA_CLIENT_ID', 'ASANA_CLIENT_SECRET'],
@@ -1481,6 +1929,7 @@ export const OAUTH_CLIENT_CAPABILITIES = {
   linkedin: ['LINKEDIN_CLIENT_ID', 'LINKEDIN_CLIENT_SECRET'],
   instagram: ['INSTAGRAM_CLIENT_ID', 'INSTAGRAM_CLIENT_SECRET'],
   salesforce: ['SALESFORCE_CLIENT_ID', 'SALESFORCE_CLIENT_SECRET'],
+  bamboohr: ['BAMBOOHR_CLIENT_ID', 'BAMBOOHR_CLIENT_SECRET'],
   shopify: ['SHOPIFY_CLIENT_ID', 'SHOPIFY_CLIENT_SECRET'],
   zoom: ['ZOOM_CLIENT_ID', 'ZOOM_CLIENT_SECRET'],
   'zoom-mcp': ['ZOOM_MCP_CLIENT_ID', 'ZOOM_MCP_CLIENT_SECRET'],
@@ -1534,14 +1983,17 @@ export const LLM_KEY_POOLS = {
  */
 export const DEPLOYMENT_CONFIGURATION_KEYS: readonly string[] = [
   ...new Set([
-    ...CORE_CONFIGURATION_KEYS,
+    ...DEPLOYMENT_SETTINGS.map((setting) => setting.key),
     ...ENV_CAPABILITIES.flatMap(capabilityKeys),
     'REDIS_TLS_SERVERNAME',
+    'MICROSOFT_CLOUD',
+    'MICROSOFT_TENANT_ID',
     'COPILOT_API_KEY',
     'EMAIL_VERIFICATION_ENABLED',
     'NEXT_PUBLIC_CHAT_DISABLED',
-    'NEXT_PUBLIC_E2B_ENABLED',
     'SIM_AGENT_API_URL',
+    'ALLOWED_MODEL_PROVIDERS',
+    'DEFAULT_MODEL',
     ...Object.values(LLM_KEY_POOLS).flatMap((pool) => [
       ...pool.keys,
       ...('fallbackKey' in pool ? [pool.fallbackKey] : []),
@@ -1577,6 +2029,7 @@ const GOOGLE_OAUTH_SERVICES = new Set([
   'google-groups',
   'google-meet',
   'google-chat',
+  'google-workspace-admin',
   'vertex-ai',
 ])
 
@@ -1589,11 +2042,75 @@ const MICROSOFT_OAUTH_SERVICES = new Set([
   'microsoft-dataverse',
   'microsoft-excel',
   'microsoft-intune',
+  'microsoft-onenote',
   'microsoft-teams',
   'microsoft-planner',
   'microsoft-powerbi',
   'microsoft-word',
 ])
+
+/**
+ * Microsoft services whose APIs are not Microsoft Graph and which Sim reaches only at their global
+ * hosts (Power BI at `api.powerbi.com`; Dataverse and Dynamics 365 at `*.dynamics.com`). Their
+ * national-cloud hosts differ, so they are offered only when `MICROSOFT_CLOUD` is `global`.
+ */
+const MICROSOFT_GLOBAL_CLOUD_ONLY_SERVICES: Readonly<Record<string, string>> = {
+  'microsoft-powerbi': 'Power BI',
+  'microsoft-dataverse': 'Dataverse and Dynamics 365',
+}
+
+/** A tenant GUID, or a verified domain such as `contoso.onmicrosoft.com`. */
+const MICROSOFT_TENANT_ID_PATTERN =
+  /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63})$/i
+
+function readTrimmed(values: EnvCapabilityValues, key: string): string {
+  const value = readValue(values, key)
+  return typeof value === 'string' ? value.trim() : ''
+}
+
+/** Why `MICROSOFT_CLOUD` is unusable, or `null` when it is a known cloud or unset (`global`). */
+export function getMicrosoftCloudProblem(values: EnvCapabilityValues): string | null {
+  const cloud = readTrimmed(values, 'MICROSOFT_CLOUD')
+  if (!cloud || isMicrosoftCloudId(cloud)) return null
+  return `MICROSOFT_CLOUD must be one of ${MICROSOFT_CLOUD_IDS.join(', ')}; got "${cloud}"`
+}
+
+/** Why `MICROSOFT_TENANT_ID` is unusable, or `null` when it is a tenant GUID, a domain, or unset. */
+export function getMicrosoftTenantProblem(values: EnvCapabilityValues): string | null {
+  const tenant = readTrimmed(values, 'MICROSOFT_TENANT_ID')
+  if (!tenant || MICROSOFT_TENANT_ID_PATTERN.test(tenant)) return null
+  return 'MICROSOFT_TENANT_ID must be a tenant ID (a GUID) or a verified domain such as contoso.onmicrosoft.com'
+}
+
+/**
+ * Why `MICROSOFT_CLOUD` or `MICROSOFT_TENANT_ID` is unusable, or `null` when both are valid or
+ * unset. Member Microsoft connections are off while either is invalid.
+ */
+export function getMicrosoftConfigurationProblem(values: EnvCapabilityValues): string | null {
+  return getMicrosoftCloudProblem(values) ?? getMicrosoftTenantProblem(values)
+}
+
+/**
+ * Why a deployment cannot offer an OAuth service whose client is otherwise configured, or `null`
+ * when nothing stands in the way: invalid Microsoft settings turn off every Microsoft service, and
+ * a Microsoft service Sim reaches only in the global cloud is off when `MICROSOFT_CLOUD` names a
+ * national cloud.
+ */
+export function getOAuthServiceCloudRestriction(
+  serviceId: string,
+  values: EnvCapabilityValues
+): string | null {
+  const normalized = serviceId.toLowerCase().replace(/_/g, '-')
+  if (MICROSOFT_OAUTH_SERVICES.has(normalized)) {
+    const problem = getMicrosoftConfigurationProblem(values)
+    if (problem) return `Microsoft connections are off: ${problem}`
+  }
+  const label = MICROSOFT_GLOBAL_CLOUD_ONLY_SERVICES[normalized]
+  if (!label) return null
+  const configured = readTrimmed(values, 'MICROSOFT_CLOUD')
+  if (!configured || configured === 'global') return null
+  return `${label} is not available in this deployment: Sim supports it only in Microsoft's global cloud, and MICROSOFT_CLOUD is ${configured}.`
+}
 
 export function resolveOAuthClientCapabilityId(serviceId: string): OAuthClientCapabilityId | null {
   const normalized = serviceId.toLowerCase().replace(/_/g, '-')
@@ -1625,6 +2142,8 @@ export interface OAuthClientCapabilityInspection {
   state: ProviderConfigurationState
   missingFields: readonly string[]
   setupCommand: string
+  /** Set when the service is unavailable for a reason configuring its client cannot fix. */
+  unavailableReason?: string
 }
 
 function readOAuthClientFieldValue(values: EnvCapabilityValues, key: string): string | null {
@@ -1637,6 +2156,15 @@ export function inspectOAuthClientCapability(
   providerId: string,
   values: EnvCapabilityValues
 ): OAuthClientCapabilityInspection {
+  const unavailableReason = getOAuthServiceCloudRestriction(providerId, values)
+  if (unavailableReason) {
+    return {
+      state: 'absent',
+      missingFields: [],
+      setupCommand: `npx sim-setup add integration ${providerId}`,
+      unavailableReason,
+    }
+  }
   const capabilityId = resolveOAuthClientCapabilityId(providerId)
   const fields = capabilityId ? OAUTH_CLIENT_CAPABILITIES[capabilityId] : null
   if (!fields) {
@@ -1668,6 +2196,9 @@ export function requireOAuthClientCapability(
   values: EnvCapabilityValues
 ): ConfiguredOAuthClient {
   const inspection = inspectOAuthClientCapability(providerId, values)
+  if (inspection.unavailableReason) {
+    throw new EnvCapabilityConfigurationError('oauth', inspection.unavailableReason)
+  }
   if (inspection.state !== 'ready') {
     const detail =
       inspection.state === 'partial' || inspection.state === 'invalid'

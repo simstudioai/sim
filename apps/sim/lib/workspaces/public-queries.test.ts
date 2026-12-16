@@ -99,7 +99,10 @@ describe('queryPublicWorkspaceMembers', () => {
       },
     ])
 
-    const page = await queryPublicWorkspaceMembers('workspace-1', { limit: 10 })
+    const page = await queryPublicWorkspaceMembers('workspace-1', {
+      limit: 10,
+      includeInheritedAdmins: true,
+    })
 
     expect(page?.members).toEqual([
       {
@@ -158,7 +161,10 @@ describe('queryPublicWorkspaceMembers', () => {
       },
     ])
 
-    const page = await queryPublicWorkspaceMembers('workspace-1', { limit: 10 })
+    const page = await queryPublicWorkspaceMembers('workspace-1', {
+      limit: 10,
+      includeInheritedAdmins: true,
+    })
 
     expect(page?.members.map(({ email, isExternal }) => ({ email, isExternal }))).toEqual([
       { email: 'ada@example.com', isExternal: false },

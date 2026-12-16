@@ -16,8 +16,10 @@ import { prefetchQueryOnIntent } from '@/hooks/queries/utils/prefetch-query-on-i
 import { workflowMcpServersQueryOptions } from '@/hooks/queries/workflow-mcp-servers'
 
 /**
- * Each code-split section's module, shared by its `dynamic()` body and the navigation-intent
- * warmer so a section's chunk can start loading on hover or press rather than after its route.
+ * Every code-split section's module (all but the eagerly imported `general`), shared by its
+ * `dynamic()` body and the navigation-intent warmer so a section's chunk can start loading on
+ * hover or press rather than after its route. Complete by type: a new section fails compilation
+ * until it is registered here.
  */
 export const SECTION_MODULES = {
   admin: () => import('@/app/workspace/[workspaceId]/settings/components/admin/admin'),
@@ -58,7 +60,7 @@ export const SECTION_MODULES = {
   desktop: () => import('@/app/workspace/[workspaceId]/settings/components/desktop/desktop'),
   browser: () => import('@/app/workspace/[workspaceId]/settings/components/browser/browser'),
   terminal: () => import('@/app/workspace/[workspaceId]/settings/components/terminal/terminal'),
-} satisfies Partial<Record<SettingsSection, () => Promise<unknown>>>
+} satisfies Record<Exclude<SettingsSection, 'general'>, () => Promise<unknown>>
 
 /** Each section's first-content queries. */
 const SETTINGS_QUERY_WARMERS: Partial<
@@ -108,6 +110,6 @@ export function warmSettingsSection(
   section: SettingsSection
 ): void {
   // A failed warm is not an error: the section's own load reports it if the navigation happens.
-  SECTION_MODULES[section as keyof typeof SECTION_MODULES]?.().catch(() => {})
+  if (section !== 'general') SECTION_MODULES[section]().catch(() => {})
   SETTINGS_QUERY_WARMERS[section]?.(queryClient, context)
 }

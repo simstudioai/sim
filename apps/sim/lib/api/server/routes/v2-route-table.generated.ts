@@ -495,6 +495,18 @@ export const V2_ROUTES: readonly V2RouteEntry[] = [
       ),
   },
   {
+    pattern: '/api/v2/organizations/{organizationId}/search/sources/discoveries',
+    load: () =>
+      import('@/app/api/v2/organizations/[organizationId]/search/sources/discoveries/route'),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/search/sources/discoveries/{discoveryId}',
+    load: () =>
+      import(
+        '@/app/api/v2/organizations/[organizationId]/search/sources/discoveries/[discoveryId]/route'
+      ),
+  },
+  {
     pattern: '/api/v2/organizations/{organizationId}/search/sources/prepare',
     load: () => import('@/app/api/v2/organizations/[organizationId]/search/sources/prepare/route'),
   },
@@ -519,6 +531,10 @@ export const V2_ROUTES: readonly V2RouteEntry[] = [
       ),
   },
   {
+    pattern: '/api/v2/organizations/{organizationId}/usage-limits/default',
+    load: () => import('@/app/api/v2/organizations/[organizationId]/usage-limits/default/route'),
+  },
+  {
     pattern: '/api/v2/organizations/{organizationId}/usage/breakdown',
     load: () => import('@/app/api/v2/organizations/[organizationId]/usage/breakdown/route'),
   },
@@ -529,6 +545,34 @@ export const V2_ROUTES: readonly V2RouteEntry[] = [
   {
     pattern: '/api/v2/organizations/{organizationId}/usage/summary',
     load: () => import('@/app/api/v2/organizations/[organizationId]/usage/summary/route'),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/webhooks',
+    load: () => import('@/app/api/v2/organizations/[organizationId]/webhooks/route'),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/webhooks/{webhookId}',
+    load: () => import('@/app/api/v2/organizations/[organizationId]/webhooks/[webhookId]/route'),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/webhooks/{webhookId}/deliveries',
+    load: () =>
+      import('@/app/api/v2/organizations/[organizationId]/webhooks/[webhookId]/deliveries/route'),
+  },
+  {
+    pattern:
+      '/api/v2/organizations/{organizationId}/webhooks/{webhookId}/deliveries/{deliveryId}/redeliver',
+    load: () =>
+      import(
+        '@/app/api/v2/organizations/[organizationId]/webhooks/[webhookId]/deliveries/[deliveryId]/redeliver/route'
+      ),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/webhooks/{webhookId}/rotate-secret',
+    load: () =>
+      import(
+        '@/app/api/v2/organizations/[organizationId]/webhooks/[webhookId]/rotate-secret/route'
+      ),
   },
   {
     pattern: '/api/v2/organizations/{organizationId}/workspaces',

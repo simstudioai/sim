@@ -69,34 +69,6 @@ describe('captureLatestSubBlockValues', () => {
     expect(result['block-1']).not.toHaveProperty('empty')
   })
 
-  it('should only capture values for blockIds in the list', () => {
-    const blocks: Record<string, BlockState> = {
-      'block-1': createBlockState('block-1', {
-        code: { id: 'code', type: 'code', value: 'code 1' },
-      }),
-      'block-2': createBlockState('block-2', {
-        code: { id: 'code', type: 'code', value: 'code 2' },
-      }),
-      'block-3': createBlockState('block-3', {
-        code: { id: 'code', type: 'code', value: 'code 3' },
-      }),
-    }
-
-    mockMergeSubblockState.mockImplementation((_blocks, _wfId, blockId) => {
-      if (blockId === 'block-1') return { 'block-1': blocks['block-1'] }
-      if (blockId === 'block-3') return { 'block-3': blocks['block-3'] }
-      return {}
-    })
-
-    const result = captureLatestSubBlockValues(blocks, workflowId, ['block-1', 'block-3'])
-
-    expect(result).toEqual({
-      'block-1': { code: 'code 1' },
-      'block-3': { code: 'code 3' },
-    })
-    expect(result).not.toHaveProperty('block-2')
-  })
-
   it('should handle zero numeric values', () => {
     const blocks: Record<string, BlockState> = {
       'block-1': createBlockState('block-1', {

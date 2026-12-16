@@ -8,12 +8,13 @@ import { discoverAccessRequests } from '@/ee/access-requests/lib/application/req
 
 function cursorFilters(
   params: { organizationId: string },
-  query: { search?: string; targetKind?: string; state?: string }
+  query: { search?: string; targetKind?: string; state?: string; forUserId?: string }
 ) {
   return cursorScopeKey(cursorRoute(v2DiscoverOrganizationAccessRequestsContract, params), {
     search: query.search,
     targetKind: query.targetKind,
     state: query.state,
+    forUserId: query.forUserId,
   })
 }
 

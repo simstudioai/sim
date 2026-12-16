@@ -10,12 +10,12 @@ import { catalogBlock, catalogBlockTypes, catalogBuildersOfType } from '../catal
 export const HINTS = {
   let: 'Use const; blocks are immutable declarations.',
   nonBuilderConst:
-    'Only blocks can be named. Inline the value, or declare a workflow variable and use vars.x.',
+    "Only blocks and consts of literals or SDK templates can be named; write this value where it's used, or read a workflow variable as vars.x.",
   destructuring: 'Bind the block and use blk.field.',
   helpers:
     "Helpers aren't supported in workflow files; put logic in a function block with code: codeFile('./functions/x.js').",
   controlFlow:
-    "Control flow can't create blocks. Use condition()/router() for branching and loop()/parallel() for iteration.",
+    "Control flow can't create blocks. Use condition()/router() for branching and loop.forEach()/loop.for() or parallel() for iteration.",
   spread: 'Write each field explicitly.',
   computedKey: 'Use a literal key.',
   expressions: "Expressions aren't evaluated. Use t`` to build strings, or js`` for a condition.",
@@ -27,6 +27,7 @@ export const HINTS = {
   elementAccess: "Use a literal key: blk['key'] or blk[0].",
   otherImport:
     "Only '@sim/workflow-sdk' is importable; reference function files with codeFile('./functions/x.js').",
+  topLevelValue: "Only a const of literals can be named here; write this value where it's used.",
   extraStatement:
     'A workflow file holds imports and one export default workflow(...); move this inside the workflow body or delete it.',
   namedExport: 'Only export default workflow(...) is allowed; remove this export.',
@@ -278,6 +279,7 @@ const LISTED_BUILDERS = 15
 /**
  * The hint for a builder path no catalog builder has, from most to least specific: the builder a
  * block's or builder's other spelling names (`humanInTheLoop` → `human`, with a `catalog`), the
+ * builders under a path written short (`trigger.slack` → `trigger.slack.oauth`), the
  * builder a common other name stands for (`http.request` → `api`), a builder of the same namespace whose method differs only by a synonymous verb (`postMessage` → `sendMessage`),
  * the closest path by edit distance, the one builder of the namespace whose method starts with the
  * written one, the namespace's builders listed (those it starts first), else the closest namespace.
@@ -290,6 +292,13 @@ export function suggestBuilder(
   const named = catalog ? builderNamedLike(catalog, written, paths) : []
   if (named.length > 0) {
     return `Did you mean ${named.length === 1 ? named[0] : `one of ${named.slice(0, LISTED_BUILDERS).join(', ')}`}?`
+  }
+  const under = paths.filter((path) => path.startsWith(`${written}.`))
+  if (under.length === 1) return `Did you mean ${under[0]}?`
+  if (under.length > 1) {
+    const more =
+      under.length > LISTED_BUILDERS ? `, and ${under.length - LISTED_BUILDERS} more` : ''
+    return `${written} has: ${under.slice(0, LISTED_BUILDERS).join(', ')}${more}.`
   }
   const alias = BUILDER_ALIASES[(written.split('.')[0] ?? written).toLowerCase()]
   if (alias !== undefined && paths.includes(alias)) return `Did you mean ${alias}?`

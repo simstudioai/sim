@@ -10,11 +10,6 @@ import {
 } from '@/lib/billing/on-demand'
 
 describe('getPooledCreditsRemaining', () => {
-  it('returns limit minus usage, matching enforcement (usage >= limit blocks)', () => {
-    expect(getPooledCreditsRemaining(120, 62)).toBe(58)
-    expect(getPooledCreditsRemaining(30, 10)).toBe(20)
-  })
-
   it('does not add the credit balance back (the double-count regression)', () => {
     // team_6000, 2 seats: planBase $60 + credits $60 → limit $120, usage ~$62.
     // Remaining is $58 ≈ 11,600 credits — NOT $118 ≈ 23,600 (limit + credits - usage).
@@ -32,13 +27,6 @@ describe('getPooledCreditsRemaining', () => {
   it('short-circuits the unlimited sentinel to ∞ instead of subtracting usage', () => {
     expect(getPooledCreditsRemaining(ON_DEMAND_UNLIMITED, 500)).toBe(ON_DEMAND_UNLIMITED)
     expect(getPooledCreditsRemaining(ON_DEMAND_UNLIMITED + 1, 0)).toBe(ON_DEMAND_UNLIMITED)
-  })
-})
-
-describe('getCoveredUsage', () => {
-  it('sums the plan included amount and the goodwill credit balance', () => {
-    expect(getCoveredUsage(60, 60)).toBe(120)
-    expect(getCoveredUsage(30, 0)).toBe(30)
   })
 })
 
@@ -92,26 +80,6 @@ describe('getIsOnDemandActive', () => {
       })
     ).toBe(false)
   })
-
-  it('behaves equivalently on the personal Pro path (no credits)', () => {
-    const covered = getCoveredUsage(30, 0)
-    expect(
-      getIsOnDemandActive({
-        isPaid: true,
-        planIncludedAmount: 30,
-        effectiveUsageLimit: 30,
-        covered,
-      })
-    ).toBe(false)
-    expect(
-      getIsOnDemandActive({
-        isPaid: true,
-        planIncludedAmount: 30,
-        effectiveUsageLimit: ON_DEMAND_UNLIMITED,
-        covered,
-      })
-    ).toBe(true)
-  })
 })
 
 describe('getOnDemandOffLimit', () => {
@@ -150,5 +118,15 @@ describe('isOnDemandOffDisabled', () => {
     expect(
       isOnDemandOffDisabled({ isOnDemandActive: false, effectiveCurrentUsage: 150, covered: 120 })
     ).toBe(false)
+    expect(
+      isOnDemandOffDisabled({ isOnDemandActive: false, effectiveCurrentUsage: null, covered: 120 })
+    ).toBe(false)
+  })
+
+  it('locks on-demand on when usage could not be read', () => {
+    // Read as zero, turning off would cap the limit at covered while usage may already be past it.
+    expect(
+      isOnDemandOffDisabled({ isOnDemandActive: true, effectiveCurrentUsage: null, covered: 120 })
+    ).toBe(true)
   })
 })

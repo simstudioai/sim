@@ -10,6 +10,11 @@ import {
   workspaceIdSchema,
 } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
+import {
+  deprecatedDryRunResponseField,
+  deprecatedRequestName,
+  foldDeprecatedName,
+} from '@/lib/api/contracts/v2/deprecated-names'
 import { v2DataResponse } from '@/lib/api/contracts/v2/shared'
 import {
   provenanceGitShaSchema,
@@ -115,7 +120,7 @@ const baseResourceSchema = z
         z.string(),
         z.object({
           id: z.string().describe('Stored id of the binary file.'),
-          rev: z.union([z.number().int(), z.string()]).describe('Content revision as last read.'),
+          rev: z.string().describe('Content revision as last read.'),
           sha256: sha256Schema,
         })
       )
@@ -237,15 +242,20 @@ export const v2GetWorkspaceSourceContract = defineRouteContract({
   response: { mode: 'json', schema: v2DataResponse(readDataSchema) },
 })
 
-const applyQuerySchema = z
-  .object({
-    dryRun: booleanQueryFlagSchema
-      .optional()
-      .describe(
-        'Plan, check and authorize every change without writing. Findings, errors included, come back in `diagnostics` with a `200`.'
-      ),
-  })
-  .strict()
+const applyQuerySchema = foldDeprecatedName(
+  z
+    .object({
+      dry: booleanQueryFlagSchema
+        .optional()
+        .describe(
+          'Plan, check and authorize every change without writing. Findings, errors included, come back in `diagnostics` with a `200`.'
+        ),
+      dryRun: deprecatedRequestName('dry', booleanQueryFlagSchema.optional()),
+    })
+    .strict(),
+  'dryRun',
+  'dry'
+)
 
 const applyBodySchema = z
   .object({
@@ -262,7 +272,7 @@ const applyBodySchema = z
       )
       .optional()
       .describe(
-        'Binary files by path, with the SHA-256 and size of their bytes. Their bytes must be staged first: `sim workspaces source apply` stages them, or upload them to `POST /api/v2/workspaces/{workspaceId}/source/blobs` (not available over MCP). An apply with any missing is refused with `E_BLOB_MISSING` and writes nothing.'
+        'Binary files by path, with the SHA-256 and size of their bytes. Their bytes must be staged first: `sim workspaces source apply` stages them, or upload them with Stage Workspace Source Blobs (not available over MCP). An apply with any missing is refused with `E_BLOB_MISSING` and writes nothing.'
       ),
     base: baseSchema.optional(),
     kinds: z
@@ -299,7 +309,8 @@ const applyBodySchema = z
 const applyDataSchema = z
   .object({
     workspaceId: z.string().describe('Workspace id.'),
-    dryRun: z.boolean().describe('True when nothing was written because `dryRun` was set.'),
+    dry: z.boolean().describe('True when nothing was written because `dry` was set.'),
+    dryRun: deprecatedDryRunResponseField,
     plan: z.array(changeSchema).describe('Every planned change, no-ops included, in apply order.'),
     refuses: z
       .boolean()

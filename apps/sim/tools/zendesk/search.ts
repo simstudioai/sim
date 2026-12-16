@@ -64,6 +64,7 @@ export const zendeskSearchTool: ToolConfig<ZendeskSearchParams, ZendeskSearchRes
   name: 'Search Zendesk',
   description: 'Unified search across tickets, users, and organizations in Zendesk',
   version: '1.0.0',
+  effect: 'read',
 
   oauth: ZENDESK_CREDENTIAL_OAUTH,
 
@@ -104,7 +105,7 @@ export const zendeskSearchTool: ToolConfig<ZendeskSearchParams, ZendeskSearchRes
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Results per page as a number string (default: "100", max: "100")',
+      description: 'Results per page as a number string (max: "1000"; Zendesk recommends "100")',
     },
     pageAfter: {
       type: 'string',

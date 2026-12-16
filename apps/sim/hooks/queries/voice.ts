@@ -5,7 +5,7 @@ import { getVoiceSettingsContract } from '@/lib/api/contracts'
 /**
  * Query key factory for voice capability queries
  */
-export const voiceSettingsKeys = {
+const voiceSettingsKeys = {
   all: ['voiceSettings'] as const,
   settings: () => [...voiceSettingsKeys.all, 'settings'] as const,
 }
@@ -15,7 +15,7 @@ export const voiceSettingsKeys = {
  * configured, which is read from env at request time and so cannot change
  * within a session.
  */
-export const VOICE_SETTINGS_STALE_TIME = Number.POSITIVE_INFINITY
+const VOICE_SETTINGS_STALE_TIME = Number.POSITIVE_INFINITY
 
 async function fetchSttAvailable(signal?: AbortSignal): Promise<boolean> {
   const data = await requestJson(getVoiceSettingsContract, { signal })

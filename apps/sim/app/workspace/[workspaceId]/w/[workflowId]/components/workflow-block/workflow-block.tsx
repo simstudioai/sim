@@ -31,7 +31,6 @@ import {
   useUpdateNodeInternals,
 } from '@xyflow/react'
 import { isEqual } from 'es-toolkit'
-import { usePostHog } from 'posthog-js/react'
 import { useStoreWithEqualityFn } from 'zustand/traditional'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { getBaseUrl } from '@/lib/core/utils/urls'
@@ -56,6 +55,7 @@ import { resolveSelectedTriggerId } from '@/lib/workflows/blocks/canvas-trigger-
 import { resolveCanvasCodePreview } from '@/lib/workflows/blocks/code-preview'
 import { calculateWorkflowBlockDimensions } from '@/lib/workflows/blocks/deterministic-dimensions'
 import { getConditionRows, getRouterRows } from '@/lib/workflows/dynamic-handle-topology'
+import { describeScheduleDisable } from '@/lib/workflows/schedules/disable-reasons'
 import { getDependsOnFields } from '@/lib/workflows/subblocks/dependencies'
 import {
   getDisplayValue,
@@ -109,6 +109,7 @@ import {
   SELECTOR_TYPES_HYDRATION_REQUIRED,
   type SubBlockConfig,
 } from '@/blocks/types'
+import { BlockType } from '@/executor/constants'
 import { useKnowledgeBase } from '@/hooks/kb/use-knowledge'
 import { useCustomTools } from '@/hooks/queries/custom-tools'
 import { useDeployWorkflow } from '@/hooks/queries/deployments'
@@ -120,9 +121,11 @@ import { useReactivateSchedule, useScheduleInfo } from '@/hooks/queries/schedule
 import { useSkills } from '@/hooks/queries/skills'
 import { useTablesList } from '@/hooks/queries/tables'
 import { useWorkflowMap } from '@/hooks/queries/workflows'
+import { usePostHog } from '@/hooks/use-posthog'
 import { useReactiveConditions } from '@/hooks/use-reactive-conditions'
 import { useSelectorDisplayName } from '@/hooks/use-selector-display-name'
-import { getModelSunsetStatus } from '@/providers/models'
+import { getModelSuccessor, getModelSunsetStatus } from '@/providers/models'
+import { getPiModelSuccessor } from '@/providers/pi-successor'
 import { useIsCurrentWorkflowExecuting } from '@/stores/execution'
 import { usePanelEditorStore, usePanelStore } from '@/stores/panel'
 import { useVariablesStore } from '@/stores/variables/store'
@@ -251,6 +254,16 @@ function getBlockSunset(
   if (typeof model === 'string') {
     const modelStatus = getModelSunsetStatus(model)
     if (modelStatus === 'deprecated') {
+      const successor =
+        config.type === BlockType.PI ? getPiModelSuccessor(model) : getModelSuccessor(model)
+      if (successor) {
+        return {
+          status: 'deprecated',
+          kind: 'model',
+          tooltip: `${model} was retired and now runs on ${successor}. Click to switch models`,
+          prompt: `The "${name}" block uses "${model}", which the provider has retired; it now runs on "${successor}" instead. Switch the block to "${successor}" or another current equivalent model.`,
+        }
+      }
       return {
         status: 'deprecated',
         kind: 'model',
@@ -696,7 +709,7 @@ export const WorkflowBlock = memo(function WorkflowBlock({
     isDisabled: isWebhookDisabled,
     webhookId,
     reactivateWebhook,
-  } = useWebhookInfo(id, currentWorkflowId)
+  } = useWebhookInfo(id, currentWorkflowId, workspaceId)
 
   const { scheduleInfo, isLoading: isLoadingScheduleInfo } = useScheduleInfo(
     currentWorkflowId,
@@ -1307,6 +1320,11 @@ export const WorkflowBlock = memo(function WorkflowBlock({
       onFixSunset={onFixSunset}
       shouldShowScheduleBadge={shouldShowScheduleBadge}
       scheduleIsDisabled={Boolean(scheduleInfo?.isDisabled)}
+      scheduleDisabledReason={
+        scheduleInfo?.disabledReason
+          ? describeScheduleDisable(scheduleInfo.disabledReason)
+          : undefined
+      }
       onReactivateSchedule={() => {
         if (scheduleInfo?.id) {
           reactivateSchedule(scheduleInfo.id)
@@ -1319,11 +1337,9 @@ export const WorkflowBlock = memo(function WorkflowBlock({
       isWebhookConfigured={isWebhookConfigured}
       isWebhookDisabled={isWebhookDisabled}
       webhookId={webhookId}
-      onReactivateWebhook={() => {
-        if (webhookId) {
-          reactivateWebhook(webhookId)
-        }
-      }}
+      onReactivateWebhook={
+        webhookId && reactivateWebhook ? () => void reactivateWebhook(webhookId) : undefined
+      }
       onSelect={handleClick}
       contentRef={contentRef}
       actionBar={

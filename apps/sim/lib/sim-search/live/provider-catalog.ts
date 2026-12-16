@@ -74,6 +74,11 @@ export const LIVE_SEARCH_PROVIDER_CATALOG = {
     credentialProviderIds: ['linear'],
     modes: ['member'],
   },
+  airtable: {
+    origin: 'https://api.airtable.com',
+    credentialProviderIds: ['airtable'],
+    modes: ['member'],
+  },
   lucid: {
     origin: 'https://mcp.lucid.app',
     credentialProviderIds: ['mcp:lucid'],
@@ -117,6 +122,10 @@ export type LiveSearchProviderId = keyof typeof LIVE_SEARCH_PROVIDER_CATALOG
 export const LIVE_SEARCH_PROVIDER_IDS = Object.keys(
   LIVE_SEARCH_PROVIDER_CATALOG
 ) as LiveSearchProviderId[]
+
+export function isLiveSearchProviderId(value: string | undefined): value is LiveSearchProviderId {
+  return value !== undefined && Object.hasOwn(LIVE_SEARCH_PROVIDER_CATALOG, value)
+}
 
 export function liveSearchProviderForCredential(
   credentialProviderId: string

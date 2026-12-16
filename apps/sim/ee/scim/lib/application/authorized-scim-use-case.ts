@@ -37,7 +37,7 @@ export interface ScimUseCaseArgs<I> {
   request?: OrchestrationRequestContext
 }
 
-export interface ScimUseCaseResultArgs<I, R> extends ScimUseCaseArgs<I> {
+interface ScimUseCaseResultArgs<I, R> extends ScimUseCaseArgs<I> {
   result: R
 }
 

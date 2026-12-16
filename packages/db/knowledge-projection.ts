@@ -144,7 +144,7 @@ export function isCurrentSyncEmbeddingSearchSource(prosrc: string): boolean {
   )
 }
 
-export type KnowledgeProjection = 'embedding_search'
+type KnowledgeProjection = 'embedding_search'
 
 /** Active vector projections that mirror document access for legacy synchronous writers. */
 export const SOURCE_ACL_PROJECTIONS = ['embedding_search'] as const

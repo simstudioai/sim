@@ -7,23 +7,15 @@ import type { PredicateNode, TablePredicateInput } from '@/lib/table/types'
 
 export const ANALYTICS_MAX_ROWS = 500
 export const ANALYTICS_MAX_ROW_BYTES = 8192
-export const analyticsFieldSchema = z
+const analyticsFieldSchema = z
   .string()
   .min(1)
   .max(128)
   .regex(/^[a-zA-Z_][a-zA-Z0-9_]*$/)
-export const analyticsBucketSchema = z.enum([
-  'auto',
-  'minute',
-  'hour',
-  'day',
-  'week',
-  'month',
-  'year',
-])
+const analyticsBucketSchema = z.enum(['auto', 'minute', 'hour', 'day', 'week', 'month', 'year'])
 
 /** Shares the table predicate grammar without importing HTTP contracts into the domain. */
-export const analyticsFilterSchema = z
+const analyticsFilterSchema = z
   .custom<TablePredicateInput>()
   .superRefine((value, ctx) => {
     try {
@@ -44,7 +36,7 @@ export const analyticsFilterSchema = z
   })
   .transform(normalizeTablePredicate)
 
-export const analyticsMeasureSchema = z.discriminatedUnion('op', [
+const analyticsMeasureSchema = z.discriminatedUnion('op', [
   z
     .object({
       op: z.enum(['count', 'countDistinct', 'sum', 'avg', 'min', 'max']),

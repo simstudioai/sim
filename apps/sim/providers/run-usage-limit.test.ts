@@ -148,11 +148,11 @@ describe('run usage limit', () => {
         return { content: '', model: request.model }
       } catch (error) {
         if (isConversationContextError(error)) throw error
-        throw new ProviderError(getErrorMessage(error), {
-          startTime: '',
-          endTime: '',
-          duration: 0,
-        })
+        throw new ProviderError(
+          getErrorMessage(error),
+          { startTime: '', endTime: '', duration: 0 },
+          { cause: error }
+        )
       }
     })
 
@@ -505,6 +505,29 @@ describe('run usage limit', () => {
     await prepareConversationGeneration(request, 'anthropic', { messages: [] })
 
     expect(mockCheckExecutionUsageLimits).not.toHaveBeenCalled()
+  })
+
+  it('stops a paid-plan payer recorded with strict cap enforcement', async () => {
+    const run = startRun()
+    run.metadata.billingAttribution = {
+      ...attribution,
+      payerSubscription: {
+        id: 'sub',
+        referenceId: 'org',
+        plan: 'team_6000',
+        status: 'active',
+        seats: 3,
+        periodStart: null,
+        periodEnd: null,
+        capEnforcement: 'strict',
+      },
+    }
+    const request = startRequest(run)
+    await modelStep(request, 1, 1)
+
+    await expect(
+      prepareConversationGeneration(request, 'anthropic', { messages: [] })
+    ).rejects.toThrow('usage limit')
   })
 
   it('reads no usage once the run is cancelled', async () => {

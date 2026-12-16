@@ -14,7 +14,7 @@ import { ssoKeys } from '@/ee/sso/hooks/sso'
 
 export type DomainsResponse = OrganizationDomains
 
-export const DOMAINS_STALE_TIME = 60 * 1000
+const DOMAINS_STALE_TIME = 60 * 1000
 
 export const domainKeys = {
   all: ['orgDomains'] as const,

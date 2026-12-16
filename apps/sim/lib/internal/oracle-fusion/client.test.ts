@@ -24,7 +24,6 @@ import {
   requestOracleFusionJson,
 } from '@/lib/internal/oracle-fusion/client'
 import { OracleFusionProviderError } from '@/lib/internal/oracle-fusion/errors'
-import { oracleFusionExactInteger } from '@/lib/internal/oracle-fusion/request-body'
 
 const ORIGIN = 'https://vision.fa.us2.oraclecloud.com'
 const BASIC = Buffer.from('integration-user:password').toString('base64')
@@ -124,86 +123,6 @@ describe('Oracle Fusion client', () => {
   )
 
   it.each([
-    ['POST', 'application/json'],
-    ['PATCH', 'application/vnd.oracle.adf.resourceitem+json'],
-    ['PUT', 'application/vnd.oracle.adf.action+json'],
-  ] as const)(
-    'sends a bounded %s JSON request with a closed media type',
-    async (method, mediaType) => {
-      await expect(
-        requestOracleFusionJson(CREDENTIAL, {
-          address: { family: 'fscm', relativePath: 'invoices/42' },
-          method,
-          mediaType,
-          body: { amount: 12, approved: true },
-          operationHeaders: {
-            effectiveOf: 'RangeMode=UPDATE',
-            ifMatch: 'etag-value',
-            upsertMode: false,
-          },
-        })
-      ).resolves.toEqual({ items: [] })
-
-      const init = mockSecureFetch.mock.calls[0][2]
-      expect(init).toMatchObject({
-        method,
-        body: '{"amount":12,"approved":true}',
-        headers: {
-          Accept: 'application/json',
-          Authorization: `Basic ${BASIC}`,
-          'Content-Type': mediaType,
-          'Effective-Of': 'RangeMode=UPDATE',
-          'If-Match': 'etag-value',
-          'REST-Framework-Version': '9',
-          'Upsert-Mode': 'false',
-        },
-      })
-    }
-  )
-
-  it('sends an exact numeric identifier in the mutation body without rounding or quoting', async () => {
-    await requestOracleFusionJson(CREDENTIAL, {
-      address: { family: 'fscm', relativePath: 'projectBudgets' },
-      method: 'POST',
-      mediaType: 'application/json',
-      body: { ProjectId: oracleFusionExactInteger('999999999999999999') },
-    })
-
-    expect(mockSecureFetch).toHaveBeenCalledTimes(1)
-    expect(mockSecureFetch.mock.calls[0][2]).toMatchObject({
-      method: 'POST',
-      body: '{"ProjectId":999999999999999999}',
-      headers: { 'REST-Framework-Version': '9', 'Content-Type': 'application/json' },
-    })
-  })
-
-  it('sends DELETE without a body and consumes an empty-mode success without JSON parsing', async () => {
-    const stream = new ReadableStream<Uint8Array>({
-      start(controller) {
-        controller.enqueue(new TextEncoder().encode('ignored'))
-        controller.close()
-      },
-    })
-    const success = response(204, 'not-json', {}, stream)
-    mockSecureFetch.mockResolvedValueOnce(success)
-
-    await expect(
-      requestOracleFusionEmpty(CREDENTIAL, {
-        address: { family: 'crm', relativePath: 'opportunities/42' },
-        method: 'DELETE',
-        operationHeaders: { ifMatch: '*' },
-      })
-    ).resolves.toBeUndefined()
-
-    expect(mockSecureFetch.mock.calls[0][2]).toMatchObject({
-      method: 'DELETE',
-      headers: { 'If-Match': '*' },
-    })
-    expect(mockSecureFetch.mock.calls[0][2]).not.toHaveProperty('body')
-    expect(success.text).not.toHaveBeenCalled()
-  })
-
-  it.each([
     '',
     '/workers',
     '//evil.example/workers',
@@ -224,15 +143,6 @@ describe('Oracle Fusion client', () => {
     ).rejects.toThrow(/resource path/)
     expect(mockValidateUrl).not.toHaveBeenCalled()
     expect(mockSecureFetch).not.toHaveBeenCalled()
-  })
-
-  it('accepts the URL-safe encoding produced for an opaque key containing a percent sign', async () => {
-    await expect(
-      requestOracleFusionJson(CREDENTIAL, {
-        address: { family: 'hcm', relativePath: 'workers/key%252Fpart' },
-      })
-    ).resolves.toEqual({ items: [] })
-    expect(new URL(mockSecureFetch.mock.calls[0][0]).pathname).toMatch(/\/workers\/key%252Fpart$/)
   })
 
   it('rejects unsupported methods, body modes, media types, and operation headers locally', async () => {

@@ -18,6 +18,7 @@ import { FileOwnerContext } from "./file-owner";
 
 import { z } from "zod";
 import { AssistantImage, AssistantSearch, AssistantSearchLevel } from "./assistant";
+import { ChatPolicy } from "./chat-policy";
 import { IntegrationCatalogContext } from "./integration-catalog";
 import { ResourceAddress } from "./resources";
 import { SimConnection } from "./sim-transport";
@@ -106,6 +107,8 @@ export type ModelSelection = z.infer<typeof ModelSelectionSchema>;
 
 /** Desktop capabilities and bounded session hints, supplied by Sim for this turn. */
 export const DesktopContextSchema = z.object({
+  /** The desktop host OS; absent from builds that predate Windows support, which means macOS. */
+  platform: z.enum(["darwin", "win32", "linux"]).optional(),
   localFiles: z.boolean().optional(),
   computerUse: z.boolean().default(false),
   computerUseAppCommands: z.boolean().default(false),
@@ -119,6 +122,8 @@ export const DesktopContextSchema = z.object({
         running: z.string().max(1024).optional(),
         interactive: z.boolean().optional(),
         active: z.boolean().optional(),
+        /** The short shell kind, e.g. "zsh", "bash", "pwsh", "powershell" or "cmd". */
+        shell: z.string().max(32).optional(),
       }),
     )
     .max(20)
@@ -147,7 +152,8 @@ export const ENTITLEMENTS = {
   dashboards: "dashboards",
   tests: "tests",
   changelog: "changelog",
-  workflowCode: "workflow-code",
+  people: "people",
+  myActivity: "my-activity",
 } as const;
 export type Entitlement = (typeof ENTITLEMENTS)[keyof typeof ENTITLEMENTS];
 export const Entitlements = z.array(z.string().min(1).max(64)).max(32);
@@ -178,6 +184,8 @@ export const ChatPayloadSchema = z
     assistantFast: z.boolean().optional(),
     assistantSearchLevel: AssistantSearchLevel.optional(),
     assistantImages: z.array(AssistantImage).max(5).optional(),
+    /** Restricts an Assistant chat; nothing that would widen it may come with it. */
+    chatPolicy: ChatPolicy.optional(),
     /** Workflow-scoped chats (the workflow-page copilot): the agent anchors to this workflow. */
     workflowId: z.string().optional(),
     integrationCatalog: IntegrationCatalogContext.optional(),
@@ -251,6 +259,17 @@ export const ChatPayloadSchema = z
         code: "custom",
         message: "Search level cannot include another model selection or Fast flag",
       });
+    if (
+      value.chatPolicy &&
+      (value.mode !== "assistant" ||
+        value.context.length > 0 ||
+        value.assistantImages?.length ||
+        value.integrationCatalog)
+    )
+      ctx.addIssue({
+        code: "custom",
+        message: "A restricted chat takes Assistant turns without attachments or integrations",
+      });
     if (value.assistantFast !== undefined && value.mode !== "assistant")
       ctx.addIssue({ code: "custom", message: "Fast Search requires Assistant mode" });
     if (value.assistantFast && value.modelSelection)
@@ -271,27 +290,36 @@ export const ChatPayloadSchema = z
       ctx.addIssue({ code: "custom", message: "Assistant context requires Assistant mode" });
   });
 
+// The stream fields mothership-stream-v1 payloads share. Each is `?: T | undefined`, so
+// `.optional()`; the stream file spreads these shapes into its payload schemas.
+
 /** A pause or terminal acknowledges all preceding activity only after the receiver handles it. */
-export interface StreamActivityCheckpoint {
-  activityReceipt?: StreamActivityReceipt | undefined;
-}
+export const StreamActivityCheckpointSchema = z.object({
+  activityReceipt: ActivityReceiptSchema.optional(),
+});
+export type StreamActivityCheckpoint = z.infer<typeof StreamActivityCheckpointSchema>;
 
 /** Main-assistant text position within this run, measured in UTF-16 code units. */
-export interface StreamTextPosition {
-  textOffset?: number | undefined;
-}
+export const StreamTextPositionSchema = z.object({
+  textOffset: z.number().int().nonnegative().safe().optional(),
+});
+export type StreamTextPosition = z.infer<typeof StreamTextPositionSchema>;
 
 /** Successful completion states the complete main-answer size, including any replayed prefix. */
-export interface StreamTextCompletion {
-  textLength?: number | undefined;
-}
+export const StreamTextCompletionSchema = z.object({
+  textLength: z.number().int().nonnegative().safe().optional(),
+});
+export type StreamTextCompletion = z.infer<typeof StreamTextCompletionSchema>;
 
-/** Replayed tool activity is presentation only; it never authorizes execution or approval. */
-export interface StreamToolReplay {
-  replay?: true | undefined;
-  /** Requested operation target, authorized independently by Sim. */
-  workspaceId?: string | undefined;
-}
+/**
+ * Replayed tool activity is presentation only; it never authorizes execution or approval.
+ * `workspaceId` is the requested operation target, authorized independently by Sim.
+ */
+export const StreamToolReplaySchema = z.object({
+  replay: z.literal(true).optional(),
+  workspaceId: z.string().optional(),
+});
+export type StreamToolReplay = z.infer<typeof StreamToolReplaySchema>;
 
 /**
  * How long the worker waits for one handed tool call's result, measured from the hand-off.
@@ -299,19 +327,17 @@ export interface StreamToolReplay {
  * re-run inherits what remains) and settles the call, cancellation included, by
  * `deadlineMs - TOOL_DEADLINE_SETTLE_MARGIN_MS`: approval wait, pickup, execution and lease
  * extensions all fit inside it. Sim policy may only end a call sooner. Absent = the
- * receiver's own bounds.
+ * receiver's own bounds. `waitTimeoutMs`, for a workflow tool (`run_workflow`,
+ * `run_workflow_until_block`, `run_from_block`, `run_block`) on a Sim that declares
+ * {@link WORKFLOW_TOOL_WAIT_TIMEOUT_CAPABILITY}: how long Sim waits for the call's run to
+ * settle once it starts waiting on it. A run still going then keeps going and the call settles
+ * with a {@link WorkflowToolRunningResult}. Absent = held until the run settles.
  */
-export interface StreamToolDeadline {
-  deadlineMs?: number | undefined;
-  /**
-   * For a workflow tool (`run_workflow`, `run_workflow_until_block`, `run_from_block`,
-   * `run_block`) on a Sim that declares {@link WORKFLOW_TOOL_WAIT_TIMEOUT_CAPABILITY}: how long
-   * Sim waits for the call's run to settle once it starts waiting on it. A run still going then
-   * keeps going and the call settles with a {@link WorkflowToolRunningResult}. Absent = held
-   * until the run settles.
-   */
-  waitTimeoutMs?: number | undefined;
-}
+export const StreamToolDeadlineSchema = z.object({
+  deadlineMs: z.number().int().positive().optional(),
+  waitTimeoutMs: z.number().int().positive().optional(),
+});
+export type StreamToolDeadline = z.infer<typeof StreamToolDeadlineSchema>;
 
 /**
  * Room between Sim settling a call and the worker's own bound for it: Sim's resume-gate
@@ -379,6 +405,7 @@ export interface ChatRequest extends StreamResponseReceipt {
   assistantFast?: boolean | undefined;
   assistantSearchLevel?: AssistantSearchLevel | undefined;
   assistantImages?: AssistantImage[] | undefined;
+  chatPolicy?: ChatPolicy | undefined;
   /** Workflow-scoped chats (the workflow-page copilot): the agent anchors to this workflow. */
   workflowId?: string | undefined;
   /** Authorized discovery selectors; schemas stay in Sim's catalog. */
@@ -474,7 +501,7 @@ export type AbortRequest = z.infer<typeof AbortRequest>;
  * durable log for a reader whose cursor fell off sim's replay ring. Read-only: the owner,
  * its emitter, its lease and its parked calls are untouched. The SSE leg restores what
  * the receipt lacks, follows the log, and ends with `complete` at a terminal or with one
- * `run` frame of kind `replay_end` otherwise.
+ * `MothershipStreamV1ReplayEndEnvelope` (mothership-stream-v1.ts) otherwise.
  */
 export const StreamReplayRequest = z.strictObject({
   streamId: z.uuid(),
@@ -484,23 +511,6 @@ export const StreamReplayRequest = z.strictObject({
   ...ResponseReceiptSchema.shape,
 });
 export type StreamReplayRequest = z.infer<typeof StreamReplayRequest>;
-
-/**
- * A replay leg that ended before the run's terminal. `parked`: the run waits on tool
- * results the owner's leg handed sim. `cap`: the connection reached its length cap;
- * replay again. `stalled`: no instance drives the run (stale heartbeat, not parked);
- * replay again later, once a takeover can have resumed it.
- * `textLength` is the main text this leg's log reached — diagnostic only. A later
- * replay sends sim's OWN received length as `receivedTextChars`, never this value: the
- * log trails live text, and resending from the durable end is what exposes divergence.
- * Replayed tool activity is presentation only (`replay: true`) and never authorizes
- * execution.
- */
-export interface StreamReplayEnd extends StreamTextCompletion {
-  kind: "replay_end";
-  reason: "parked" | "cap" | "stalled";
-  textLength: number;
-}
 
 /** Accepted Stop intent is distinct from an observed terminal worker run. */
 export interface AbortResponse {

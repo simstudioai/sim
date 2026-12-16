@@ -22,20 +22,6 @@ export interface ContextMenuPosition {
 export type SortDirection = 'asc' | 'desc'
 
 /**
- * Status type for console entries
- */
-export type EntryStatus = 'error' | 'info'
-
-/**
- * Block information for filters
- */
-export interface BlockInfo {
-  blockId: string
-  blockName: string
-  blockType: string
-}
-
-/**
  * Common row styling classes for terminal components.
  *
  * A log row IS a chip — it renders `chipVariants` rather than restating it, so

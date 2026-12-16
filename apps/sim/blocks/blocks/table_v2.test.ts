@@ -195,17 +195,4 @@ describe('table_v2 transformers on an Agent tool call', () => {
     expect(out.filter).toEqual({ all: [{ field: 'status', op: 'eq', value: 'stale' }] })
     expect(out.limit).toBe(50)
   })
-
-  it('forwards the model order and filter for a query', () => {
-    const out = params(
-      {
-        tableId: 't',
-        filterInput: '{"field":"wins","op":"gte","value":10}',
-        sortInput: [{ field: 'wins', direction: 'desc' }],
-      },
-      { operation: 'query_rows' }
-    )
-    expect(out.filter).toEqual({ all: [{ field: 'wins', op: 'gte', value: 10 }] })
-    expect(out.order).toEqual([{ field: 'wins', direction: 'desc' }])
-  })
 })

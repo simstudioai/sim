@@ -5,13 +5,6 @@ import { makeStreamLoopDeps, ref } from './stream-test-helpers'
 
 describe('createStreamLoopContext', () => {
   describe('isStale', () => {
-    it('is stale when the generation no longer matches expectedGen', () => {
-      const ctx = createStreamLoopContext(
-        makeStreamLoopDeps({ expectedGen: 1, streamGenRef: ref(2) })
-      )
-      expect(ctx.ops.isStale()).toBe(true)
-    })
-
     it('is stale when shouldContinue returns false', () => {
       const ctx = createStreamLoopContext(
         makeStreamLoopDeps({

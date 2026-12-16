@@ -573,5 +573,3 @@ export async function maskPIIBatch(
 
   return result
 }
-
-export { type PIIEntityType, SUPPORTED_PII_ENTITIES } from '@/lib/guardrails/pii-entities'

@@ -11,56 +11,10 @@ vi.mock('@/lib/billing/core/attribution', () => billingAttributionMock)
 
 afterAll(resetEnvironmentUtilsMock)
 
-import {
-  resolveBackgroundWebhookEnv,
-  resolveWebhookProviderConfig,
-} from '@/lib/webhooks/env-resolver'
+import { resolveBackgroundWebhookEnv } from '@/lib/webhooks/env-resolver'
 
 const mockGetWorkspaceBilledAccountUserId =
   billingAttributionMockFns.mockGetWorkspaceBilledAccountUserId
-
-describe('webhook env resolver', () => {
-  beforeEach(() => {
-    mockGetEffectiveDecryptedEnv.mockResolvedValue({
-      SLACK_BOT_TOKEN: 'xoxb-resolved',
-      SLACK_HOST: 'files.slack.com',
-    })
-  })
-
-  it('reports only successful substitutions when resolving with a prepared environment', async () => {
-    const onResolved = vi.fn()
-
-    const result = await resolveWebhookProviderConfig(
-      {
-        exact: '{{SLACK_BOT_TOKEN}}',
-        embedded: 'https://{{ SLACK_HOST }}/files',
-        missing: '{{MISSING_SECRET}}',
-        directLiteral: 'xoxb-resolved',
-      },
-      'user-1',
-      'workspace-1',
-      {
-        envVars: {
-          SLACK_BOT_TOKEN: 'xoxb-resolved',
-          SLACK_HOST: 'files.slack.com',
-        },
-        onResolved,
-      }
-    )
-
-    expect(result).toEqual({
-      exact: 'xoxb-resolved',
-      embedded: 'https://files.slack.com/files',
-      missing: '{{MISSING_SECRET}}',
-      directLiteral: 'xoxb-resolved',
-    })
-    expect(onResolved.mock.calls).toEqual([
-      ['SLACK_BOT_TOKEN', 'xoxb-resolved'],
-      ['SLACK_HOST', 'files.slack.com'],
-    ])
-    expect(mockGetEffectiveDecryptedEnv).not.toHaveBeenCalled()
-  })
-})
 
 /**
  * An inbound delivery or a provider URL-validation challenge has no caller, so

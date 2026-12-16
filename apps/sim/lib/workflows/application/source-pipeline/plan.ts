@@ -1,7 +1,7 @@
 import type { Principal } from '@sim/auth/principal'
 import type {
   BlockCatalog,
-  ResourceKind,
+  EnvReference,
   SourceBase,
   SourceFingerprint,
   WorkflowLockV1,
@@ -9,6 +9,7 @@ import type {
 import { diagnostic } from '@sim/workflow-code/diagnostics'
 import { isEqual } from 'es-toolkit'
 import { withCatalogBlockScope } from '@/lib/catalog/application/context'
+import { loadChildResults } from '@/lib/workflows/application/source-child-results'
 import { assertCreateNameFree } from '@/lib/workflows/application/source-commit'
 import { emptyDiffSummary, type SourceDiffSummary } from '@/lib/workflows/application/source-diff'
 import {
@@ -112,15 +113,13 @@ export interface SourcePlanSummary {
   diff: SourceDiffSummary
   /** What the source references, as the compiler read it; empty when it did not compile. */
   references: readonly SourceReference[]
-  envReferences: readonly string[]
+  envReferences: readonly EnvReference[]
   /** Whether a graph no-op still changes source meta (idents, order or comments). */
   sourceMetaChanged: boolean
   /** The workflow's name after the write; absent for a refusal. */
   workflowName?: string
   /** Each block of the planned graph, by id; absent for a refusal. */
   blocks?: ReadonlyArray<{ id: string; name: string }>
-  /** The id the plan resolved for a resource the source names by key, or null. */
-  resolveId(kind: ResourceKind, key: string): string | null
 }
 
 /** The {@link SourcePlanSummary} of a plan or a refusal. */
@@ -132,7 +131,6 @@ export function summarizePlan(outcome: PlannedSource | RefusedSource): SourcePla
       references: outcome.compiledReferences?.references ?? [],
       envReferences: outcome.compiledReferences?.envReferences ?? [],
       sourceMetaChanged: false,
-      resolveId: () => null,
     }
   }
   const { plan } = outcome
@@ -144,7 +142,6 @@ export function summarizePlan(outcome: PlannedSource | RefusedSource): SourcePla
     sourceMetaChanged: outcome.noop?.sourceMetaChanged ?? false,
     workflowName: plan.meta.name,
     blocks: Object.values(plan.blocks).map(({ id, name }) => ({ id, name })),
-    resolveId: (kind, key) => plan.resources.toId(kind, key),
   }
 }
 
@@ -264,6 +261,13 @@ export async function planSource(
       })
     }
 
+    const childScope = {
+      workspaceId: scope.workspaceId,
+      workspaceOrganizationId: scope.workspaceOrganizationId,
+      gate: loaded.gate,
+      memo: options.loads ? (options.loads.childResults ??= new Map()) : new Map(),
+      ...(options.loads?.childSources ? { submitted: options.loads.childSources } : {}),
+    }
     const evaluation = await evaluateSource({
       principal,
       scope,
@@ -272,10 +276,11 @@ export async function planSource(
       storedSourceMeta: loaded.storedSourceMeta,
       catalog,
       envNames: new Set(loaded.envNames),
-      createdBy: loaded.createdBy,
+      createdBy: loaded.scope.subjectUserId,
       files: submission.files,
       lock: submission.lock,
       ...(submission.pendingResources ? { pendingResources: submission.pendingResources } : {}),
+      loadChildResults: (keys) => loadChildResults(childScope, keys),
       ...(target.kind === 'existing'
         ? { base: target.base, allowDelete: target.allowDelete }
         : { create: target.create }),
@@ -327,10 +332,10 @@ function printNoop(planned: PlannedSource): NonNullable<PlannedSource['noop']> {
           workflow: { ...storedCanonical.canonical.workflow, meta: plan.meta },
         }
       : storedCanonical.canonical
-  const printed = printPlanned(planned, stored.state, plan.sourceMeta, lockless)
+  const printed = printPlanned(planned, stored.state, plan.sourceMeta, { lockless })
   const before = isEqual(plan.sourceMeta, storedSourceMeta)
     ? printed
-    : printPlanned(planned, stored.state, storedSourceMeta, lockless)
+    : printPlanned(planned, stored.state, storedSourceMeta, { lockless })
   return {
     printed,
     sourceMetaChanged: !isEqual(printed.files, before.files) || !isEqual(printed.lock, before.lock),

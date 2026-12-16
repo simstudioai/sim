@@ -6104,6 +6104,7 @@
         "type": "string",
         "enum": [
           "INSUFFICIENT_WORKSPACE_ROLE",
+          "WORKSPACE_RETIRED",
           "PERSONAL_API_KEYS_DISABLED",
           "WORKSPACE_KEY_OPERATION_NOT_PERMITTED",
           "PRINCIPAL_KIND_NOT_PERMITTED",
@@ -6130,8 +6131,7 @@
           "INTEGRATION_NOT_ALLOWED",
           "INSUFFICIENT_SCOPE",
           "READ_ONLY_API_KEY",
-          "SCIM_MANAGED_MEMBERSHIP",
-          "FEATURE_NOT_ENABLED"
+          "SCIM_MANAGED_MEMBERSHIP"
         ],
         "title": "Forbidden detail code",
         "description": "Stable cause code for an actionable `403` response."
@@ -8443,6 +8443,19 @@
             "format": "date-time",
             "examples": ["2025-06-18T16:45:00Z"]
           },
+          "lastUsedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ISO 8601 timestamp when the document content was last returned to a person or an agent (a search hit, a chunk, or its original file), updated at most once a day; null if not since tracking began.",
+            "format": "date-time",
+            "examples": ["2025-07-02T09:15:00Z"]
+          },
           "tags": {
             "type": "object",
             "propertyNames": {
@@ -8486,6 +8499,7 @@
           "characterCount",
           "enabled",
           "createdAt",
+          "lastUsedAt",
           "tags"
         ],
         "additionalProperties": false,
@@ -8673,6 +8687,19 @@
             "description": "ISO 8601 timestamp when the document was uploaded, or null.",
             "format": "date-time",
             "examples": ["2025-06-18T16:45:00Z"]
+          },
+          "lastUsedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ISO 8601 timestamp when the document content was last returned to a person or an agent (a search hit, a chunk, or its original file), updated at most once a day; null if not since tracking began.",
+            "format": "date-time",
+            "examples": ["2025-07-02T09:15:00Z"]
           }
         },
         "required": [
@@ -8686,7 +8713,8 @@
           "tokenCount",
           "characterCount",
           "enabled",
-          "createdAt"
+          "createdAt",
+          "lastUsedAt"
         ],
         "additionalProperties": false,
         "title": "Knowledge document summary",
@@ -9066,6 +9094,19 @@
             "format": "date-time",
             "examples": ["2025-06-18T16:45:00Z"]
           },
+          "lastUsedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ISO 8601 timestamp when the document content was last returned to a person or an agent (a search hit, a chunk, or its original file), updated at most once a day; null if not since tracking began.",
+            "format": "date-time",
+            "examples": ["2025-07-02T09:15:00Z"]
+          },
           "tags": {
             "type": "object",
             "propertyNames": {
@@ -9179,6 +9220,7 @@
           "characterCount",
           "enabled",
           "createdAt",
+          "lastUsedAt",
           "tags",
           "processingError",
           "processingStartedAt",

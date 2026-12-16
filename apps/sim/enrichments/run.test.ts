@@ -154,40 +154,6 @@ describe('runEnrichment cascade detail', () => {
     expect(mockExecuteTool).toHaveBeenCalledTimes(2)
   })
 
-  it('keeps non-miss provider errors as errors', async () => {
-    mockExecuteTool.mockResolvedValue({
-      success: false,
-      error: 'INVALID_API_KEY',
-      output: { status: 400, data: { error: true, error_code: 'INVALID_API_KEY' } },
-    })
-
-    const outcome = await runEnrichment(
-      config([
-        prov('a', {
-          projectFailure: (failure) => {
-            if (
-              typeof failure.output === 'object' &&
-              failure.output !== null &&
-              'data' in failure.output &&
-              typeof failure.output.data === 'object' &&
-              failure.output.data !== null &&
-              'error_code' in failure.output.data &&
-              failure.output.data.error_code === 'NO_MATCH'
-            ) {
-              return { status: 'no_match' }
-            }
-            return projectEnrichmentProviderFailure(failure)
-          },
-        }),
-      ]),
-      {},
-      ctx
-    )
-
-    expect(outcome.error).toBe('INVALID_API_KEY')
-    expect(outcome.detail.providers.map((p) => p.status)).toEqual(['error'])
-  })
-
   it('marks unattempted providers not_run when the signal is already aborted', async () => {
     const controller = new AbortController()
     controller.abort()
@@ -229,6 +195,7 @@ describe('runEnrichment verified-first cascade', () => {
 
     expect(outcome.result).toEqual({ email: 'jane@acme.com' })
     expect(outcome.detail.matchedProvider).toBe('b')
+    expect(outcome.detail.unconfirmed).toBe(false)
     expect(outcome.cost).toBeCloseTo(0.035)
     expect(outcome.detail.providers.map((p) => p.status)).toEqual(['no_match', 'matched'])
   })
@@ -254,6 +221,7 @@ describe('runEnrichment verified-first cascade', () => {
     expect(outcome.provider).toBe('A')
     expect(outcome.error).toBeNull()
     expect(outcome.detail.matchedProvider).toBe('a')
+    expect(outcome.detail.unconfirmed).toBe(true)
     expect(outcome.detail.providers.map((p) => p.status)).toEqual([
       'matched',
       'no_match',

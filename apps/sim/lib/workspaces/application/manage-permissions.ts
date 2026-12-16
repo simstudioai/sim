@@ -15,7 +15,7 @@ import {
   reconcileWorkspacePermissionCredentials,
   updateWorkspacePermissionRecords,
 } from '@/lib/workspaces/permissions/management-store'
-import { getWorkspacePermissionsForViewer } from '@/lib/workspaces/permissions/utils'
+import { getWorkspacePermissionsForViewer } from '@/lib/workspaces/permissions/viewer'
 import { getPublicWorkspaceMember } from '@/lib/workspaces/public-queries'
 
 export interface ReadWorkspacePermissionsInput {

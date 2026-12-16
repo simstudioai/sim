@@ -40,8 +40,6 @@ const FILE_SHARE_FIELDS: ColumnSpec[] = [
 
 const TABLE_NAME_HELP = 'Identifier: letters, numbers, and underscores; cannot start with a number'
 const TABLE_FILTER_HELP =
-  'Predicate: {"all":[{"field":"status","op":"eq","value":"active"}]}; groups use all/any. Operators: eq, ne, gt, gte, lt, lte, in, nin, contains, ncontains, startsWith, endsWith, like, ilike, nlike, nilike, isEmpty, isNotEmpty, isNull, isNotNull'
-const TABLE_READ_FILTER_HELP =
   'Condition: {"field":"status","op":"eq","value":"active"}. Groups: {"all":[{"field":"status","op":"eq","value":"active"}]} or {"any":[{"field":"status","op":"eq","value":"active"}]}; group entries may also be nested groups. Operators: eq, ne, gt, gte, lt, lte, in, nin, contains, ncontains, startsWith, endsWith, like, ilike, nlike, nilike, isEmpty, isNotEmpty, isNull, isNotNull'
 const TABLE_SORT_HELP =
   'Ordered sort keys: [{"field":"createdAt","direction":"desc"}] (direction: asc or desc)'
@@ -69,7 +67,11 @@ Edges:
   connections maps a source handle to its targets: {"source":"<id>"}, {"source":["<a>","<b>"]},
   or {"source":{"block":"<id>","handle":"<target handle>"}}; "success" is an alias of "source".
   An add's connections create the new block's edges. An edit's connections REPLACE every
-  outgoing edge of that block, on every handle: list again each edge to keep.
+  outgoing edge of that block, on every handle: list again each edge to keep; {} removes them all.
+  Moving a block into or out of a loop or parallel (parentId) removes each of its existing edges
+  that would cross the container's boundary, atomic or not, and names them in warnings. Edges the
+  batch itself asks for across a boundary are refused. Wire into the body from loop-start-source
+  and onward from loop-end-source (parallel-start-source, parallel-end-source).
   To remove one edge, edit its source block with
   {"removeEdges":[{"targetBlockId":"<id>","sourceHandle":"source"}]} (sourceHandle defaults to
   "source").
@@ -82,12 +84,14 @@ Source handles:
   parallel-start-source, parallel-end-source  the same for a parallel
 Renames:
   An edit's {"name":"New name"} also rewrites every <old key.field> reference to the block, in
-  other blocks' inputs and in a loop's or parallel's collection and condition.
+  other blocks' inputs and in a loop's or parallel's collection and condition. Edits run after the
+  batch's adds, so a block added in the same batch is rewritten too.
 Inputs:
   inputs takes the field ids \`sim blocks get <type>\` lists (inputSchema, operationInputSchema),
   or the name a pair of them shares (inputDefinitions: tableId for tableSelector and
   manualTableId; a string goes to the typed field). Add the type it answers with: \`blocks get
-  table\` answers table_v2, and an add of legacy table is refused.
+  table\` answers table_v2, and an add of legacy table is refused. An edit's inputs replace each
+  field they name whole (a responseFormat schema too) and keep the fields they do not name.
   conditions (condition): [{"title":"if","value":"<start.n> > 3"},{"title":"else if","value":"…"},
   {"title":"else","value":""}]; the last entry is the else. Each entry's id comes from its
   position (<block id>-if, <block id>-else-if-0, …, <block id>-else): an id you pass is replaced.
@@ -96,14 +100,16 @@ Inputs:
 Block settings, beside inputs in an add's or edit's params:
   "retry":{"enabled":true,"maxTries":3,"waitBetweenTriesMs":1000} retries a failed block; null
   clears it. An api block's retries input repeats the request after a timeout, reset, 429 or
-  5xx, not when the host does not resolve or refuses the connection; "retry" covers that.
+  5xx, not when the host does not resolve or refuses the connection; "retry" covers that. They
+  nest: every try of "retry" runs the request with its retries.
 Outputs:
   A block that fails outputs {"error":"<message>"}: connect its error handle and read
   <name.error> there (without one, the run fails). A Function's error leads with the line and
   code that threw; its <name.errorMessage> is the thrown message alone, the one to reply with.
   A Workflow block's result is the child's
   output; a child ending in a Response block gives {data, status, headers}, so read
-  <call.result.data.x>.
+  <call.result.data.x>. A Table block's row holds its cells under data: read a cell as
+  <name.row.data.column> (<name.rows[0].data.column>).
 References:
   Inside a loop or parallel body read <loop.currentItem> and <loop.index>, or
   <parallel.currentItem> and <parallel.index>; after it, <name.results>. A reference to a block
@@ -120,7 +126,7 @@ Run logs:
 const BLOCK_DETAIL_GUIDE = `
 Reading it for \`sim workflows operations apply\`:
   id                    the type to add: \`blocks get table\` answers table_v2 (an add of legacy
-                        table is refused)
+                        table is refused); \`note\` says so when it is not the type asked for
   inputSchema           the field ids inputs takes; operationInputSchema, an operation's own
   inputDefinitions      the block's inputs by name; one a pair of fields shares (tableId for
                         tableSelector and manualTableId) is accepted in place of the pair
@@ -166,6 +172,12 @@ const KNOWLEDGE_BASE_PATH_ARGUMENT = { knowledgeBaseId: 'knowledgeBaseId' } as c
  * workspace it already sends.
  */
 const TRANSFER_TOKEN_OMITTED = { 'upload-token': { omit: true } } as const
+/**
+ * A `workflowId` request field, spelled `--workflow` like every other flag naming a workflow.
+ * Commands that derived `--workflow-id` from the field name shipped that spelling, so it still
+ * works, with the rename warning.
+ */
+const WORKFLOW_FLAG = { name: 'workflow', renamedFrom: ['workflow-id'] } as const
 const WORKFLOW_RUN_SCOPE = {
   workflowId: {
     name: 'workflow',
@@ -189,7 +201,7 @@ const TARGET_FOLDER_PATH_FLAG = {
  * catch, and nothing about that failure would point back here.
  */
 const LOG_LIST_FILTER_FLAGS = {
-  workflowIds: { name: 'workflow', list: true, hiddenAliases: ['workflow-ids'] },
+  workflowIds: { name: 'workflow', list: true, hiddenAliases: ['workflow-ids', 'workflow-id'] },
   folderPaths: FOLDER_PATHS_FLAG,
   triggers: { name: 'trigger', list: true },
 } as const
@@ -298,7 +310,8 @@ export const CLI_CONTRACT: CliContract = {
       "List credit usage events (an OAuth login or personal API key reports only your events; a workspace API key reports every member's in aggregate, unattributed)",
     flags: {
       source: {
-        describe: 'Filter by usage source; sim-chat combines Sim agent and workspace Chat usage',
+        describe:
+          'Filter by usage source; sim-chat combines Sim agent and workspace Chat usage, and mcp_copilot is Sim Chat used through MCP',
       },
       period: { describe: 'Billing period' },
       startDate: { describe: 'Custom period start (ISO 8601)' },
@@ -307,7 +320,7 @@ export const CLI_CONTRACT: CliContract = {
     // Which ledger answered: a user credential reports only the calling user's
     // events, a workspace key the whole workspace. The difference was silent —
     // same workspace, same window, same flags, a strictly smaller result.
-    pageNote: { path: 'scope', label: 'scope' },
+    pageNote: { field: 'scope', label: 'scope' },
     columns: [
       { header: 'at', path: 'createdAt', format: 'timestamp' },
       { header: 'workspace', path: 'workspaceId' },
@@ -331,6 +344,11 @@ export const CLI_CONTRACT: CliContract = {
       filter: { json: true, describe: TABLE_FILTER_HELP },
     },
     confirm: 'This deletes every matching row and cannot be undone.',
+    confirmListed: {
+      field: 'rowIds',
+      text: (count) =>
+        `This deletes ${count === null ? 'the listed rows' : count === 1 ? 'this row' : `these ${count} rows`} and cannot be undone.`,
+    },
   },
   updateRowsByFilter: {
     command: 'tables rows batch-update',
@@ -537,6 +555,9 @@ export const CLI_CONTRACT: CliContract = {
       { header: 'remaining columns', path: 'columns', format: 'count' },
     ],
   },
+  updateWorkflowGroup: {
+    flags: { workflowId: WORKFLOW_FLAG },
+  },
   // Fields whose type misdescribes their meaning
   // `z.string()` that the route splits on commas. No generator can infer this.
   listLogs: {
@@ -590,7 +611,7 @@ export const CLI_CONTRACT: CliContract = {
       includeWorkflowState: {
         embeddedRequestDefault: 'false',
         describe:
-          'Include the saved workflow snapshot (default: true; Sim’s in-app agent leaves it out unless this flag is passed). Set false to omit block configuration from a log read. Other run fields are unchanged.',
+          'Include the saved workflow snapshot (default: true, or false when the Sim agent runs the command). Set false to omit block configuration from a log read. Other run fields are unchanged.',
       },
     },
     fields: [
@@ -617,6 +638,9 @@ export const CLI_CONTRACT: CliContract = {
   getMeta: {
     command: 'meta status',
     describe: 'Show API availability and the calling credential’s type and expiry',
+  },
+  listChatDeployments: {
+    flags: { workflowId: WORKFLOW_FLAG },
   },
   getWorkflowChatDeployment: {
     command: 'workflows chat status',
@@ -655,6 +679,7 @@ export const CLI_CONTRACT: CliContract = {
   },
   deployWorkflowMcpTool: {
     flags: {
+      workflowId: WORKFLOW_FLAG,
       parameterDescriptions: { json: true, describe: MCP_PARAMETER_DESCRIPTIONS_HELP },
     },
   },
@@ -708,6 +733,8 @@ export const CLI_CONTRACT: CliContract = {
   getWorkflowSource: {
     command: 'workflows source get',
     describe: 'Show a workflow’s draft as TypeScript source with its identity lock',
+    // `workflow-source-get.ts` resolves a name to its id before the request.
+    pathArgumentNames: { workflowId: 'workflow' },
   },
   /** `workflows source apply --dir <dir>` reads and writes a source directory by hand. */
   applyWorkflowSource: { hidden: true },
@@ -719,7 +746,14 @@ export const CLI_CONTRACT: CliContract = {
     command: 'workflows source catalog',
     describe: 'Show the block catalog workflow source is checked against',
     profileWorkspacePath: true,
-    flags: { 'if-none-match': { omit: true } },
+    flags: {
+      'if-none-match': { omit: true },
+      workflowId: {
+        ...WORKFLOW_FLAG,
+        describe:
+          'Workflow id, or its exact name: adds every block type already placed in it, the ones the caller could not add marked `addable: false`',
+      },
+    },
   },
   /** `workflows source create --dir <dir>` reads and writes a source directory by hand. */
   createWorkflowFromSource: { hidden: true },
@@ -736,7 +770,7 @@ export const CLI_CONTRACT: CliContract = {
     command: 'workflows source resources',
     profileWorkspacePath: true,
     describe:
-      'List the tables, knowledge bases, credentials, workflows, skills, custom tools, MCP servers and env names source can name',
+      'List the tables, knowledge bases, credentials, workflows, skills, custom tools, MCP servers, files and env names source can name',
   },
   replaceWorkflowState: {
     command: 'workflows state replace',
@@ -750,7 +784,12 @@ export const CLI_CONTRACT: CliContract = {
     confirm:
       'This edits the draft graph: the batch adds, edits, or deletes blocks and their edges as written.',
     flags: {
-      operations: { json: true, describe: WORKFLOW_OPERATIONS_HELP },
+      dry: { hiddenAliases: ['dry-run'] },
+      operations: {
+        json: true,
+        describe: WORKFLOW_OPERATIONS_HELP,
+        example: `'[{"operation_type":"edit","block_id":"<id>","params":{"name":"New name"}}]'`,
+      },
       setBlockEnabled: { json: true, describe: WORKFLOW_SET_BLOCK_ENABLED_HELP },
     },
   },
@@ -890,7 +929,7 @@ export const CLI_CONTRACT: CliContract = {
         describe:
           'Include per-workflow-group run outcomes on every row. Off by default. Each request above 2 MiB of run state returns 413; request fewer rows or omit run state. CLI --limit 0 still fetches bounded pages.',
       },
-      predicate: { name: 'filter', json: true, describe: TABLE_READ_FILTER_HELP },
+      predicate: { name: 'filter', json: true, describe: TABLE_FILTER_HELP },
       sort: { json: true, describe: TABLE_SORT_HELP },
     },
     // A row's cells live under `data`; without this the table showed an id and
@@ -917,10 +956,7 @@ export const CLI_CONTRACT: CliContract = {
     flags: {
       name: { describe: TABLE_NAME_HELP },
       folderPath: FOLDER_PATH_FLAG,
-      schema: {
-        json: true,
-        describe: 'Table schema: {"columns":[{"name":"email","type":"string"}]}',
-      },
+      schema: { json: true },
     },
   },
   updateTable: {
@@ -1077,19 +1113,20 @@ blocks you add from it.`,
   updateCustomTool: { flags: { schema: { json: true, describe: CUSTOM_TOOL_SCHEMA_HELP } } },
   // A dependency set is typed one specifier at a time or pasted from a
   // requirements file, so each list takes space-separated values or `@path`
-  // with one entry per line rather than a JSON array. The package lists are
+  // with one entry per line; a specifier holds commas (`requests>=2,<3`), so
+  // the dependency lists keep them (`listValues: 'text'`). The package lists are
   // manifests: a requirements file carries blank lines and `#` comments, which
   // the API ignores, so the reader drops them instead of refusing the file.
   createSandbox: {
     flags: {
-      dependencies: { list: true, manifest: true },
+      dependencies: { list: true, manifest: true, listValues: 'text' },
       cliTools: { list: true },
       systemPackages: { list: true, manifest: true },
     },
   },
   updateSandbox: {
     flags: {
-      dependencies: { list: true, manifest: true },
+      dependencies: { list: true, manifest: true, listValues: 'text' },
       cliTools: { list: true },
       systemPackages: { list: true, manifest: true },
     },
@@ -1118,7 +1155,7 @@ blocks you add from it.`,
   },
   listFiles: {
     flags: {
-      folderPath: FOLDER_PATH_FLAG,
+      folderPath: { ...FOLDER_PATH_FLAG, hiddenAliases: ['path'] },
       // The same server-side string union as the four folder deletes, and the
       // one place the terminal override was missed: `--recursive` alone read
       // as "argument missing" and only `--recursive yes` worked, on the flag
@@ -1223,6 +1260,7 @@ blocks you add from it.`,
       fileReferences: {
         name: 'file',
         list: true,
+        listValues: 'fileReferences',
         describe: 'Workspace file ID or canonical files/<folder>/<name> path (repeatable)',
       },
     },
@@ -1297,6 +1335,50 @@ blocks you add from it.`,
     command: 'workspaces access-requests cancel',
     profileWorkspacePath: true,
   },
+  listOrganizationWebhooks: {
+    command: 'organizations webhooks list',
+    pathFlags: ORGANIZATION_FLAG,
+    columns: [
+      { header: 'id' },
+      { header: 'url' },
+      { header: 'enabled', format: 'bool' },
+      { header: 'failing', path: 'failingSince', format: 'timestamp' },
+      { header: 'created', path: 'createdAt', format: 'timestamp' },
+    ],
+  },
+  createOrganizationWebhook: {
+    command: 'organizations webhooks create',
+    pathFlags: ORGANIZATION_FLAG,
+  },
+  getOrganizationWebhook: { command: 'organizations webhooks get', pathFlags: ORGANIZATION_FLAG },
+  updateOrganizationWebhook: {
+    command: 'organizations webhooks update',
+    pathFlags: ORGANIZATION_FLAG,
+  },
+  deleteOrganizationWebhook: {
+    command: 'organizations webhooks delete',
+    pathFlags: ORGANIZATION_FLAG,
+    confirm: 'This deletes the endpoint and its delivery history. Pending deliveries are not sent.',
+  },
+  rotateOrganizationWebhookSecret: {
+    command: 'organizations webhooks rotate-secret',
+    pathFlags: ORGANIZATION_FLAG,
+  },
+  listOrganizationWebhookDeliveries: {
+    command: 'organizations webhooks deliveries list',
+    pathFlags: ORGANIZATION_FLAG,
+    columns: [
+      { header: 'id' },
+      { header: 'event', path: 'eventType' },
+      { header: 'status' },
+      { header: 'attempts' },
+      { header: 'created', path: 'createdAt', format: 'timestamp' },
+    ],
+  },
+  redeliverOrganizationWebhook: {
+    command: 'organizations webhooks deliveries redeliver',
+    pathFlags: ORGANIZATION_FLAG,
+  },
   discoverOrganizationAccessRequests: {
     command: 'organizations access-requests discover',
     pathFlags: ORGANIZATION_FLAG,
@@ -1368,6 +1450,14 @@ blocks you add from it.`,
     command: 'organizations members usage-limit update',
     pathFlags: ORGANIZATION_FLAG,
   },
+  getOrganizationDefaultMemberUsageLimit: {
+    command: 'organizations usage-limits default get',
+    pathFlags: ORGANIZATION_FLAG,
+  },
+  updateOrganizationDefaultMemberUsageLimit: {
+    command: 'organizations usage-limits default set',
+    pathFlags: ORGANIZATION_FLAG,
+  },
   getOrganizationUsageSummary: {
     command: 'organizations usage summary',
     pathFlags: ORGANIZATION_FLAG,
@@ -1418,6 +1508,14 @@ blocks you add from it.`,
   },
   getSearchSourcePermissions: {
     command: 'organizations search sources permissions get',
+    pathFlags: ORGANIZATION_FLAG,
+  },
+  startSearchSourceDiscovery: {
+    command: 'organizations search sources discoveries start',
+    pathFlags: ORGANIZATION_FLAG,
+  },
+  getSearchSourceDiscovery: {
+    command: 'organizations search sources discoveries get',
     pathFlags: ORGANIZATION_FLAG,
   },
   createSourcePermissionImport: {
@@ -1502,9 +1600,21 @@ blocks you add from it.`,
     confirm: 'This removes the domain claim and revokes verified SSO authority for its providers.',
   },
   listOrganizationWorkspaces: {
-    command: 'organizations workspaces',
+    command: 'organizations workspaces list',
+    // `organizations workspaces` shipped as this list before the group gained
+    // create, so naming the group still lists.
+    defaultSubcommand: true,
     pathFlags: ORGANIZATION_FLAG,
-    columns: [{ header: 'id' }, { header: 'name' }],
+    columns: [
+      { header: 'id' },
+      { header: 'name' },
+      { header: 'kind' },
+      { header: 'member', path: 'member.email' },
+    ],
+  },
+  createOrganizationWorkspace: {
+    command: 'organizations workspaces create',
+    pathFlags: ORGANIZATION_FLAG,
   },
   listOrganizationMembers: {
     command: 'organizations members list',
@@ -1734,6 +1844,10 @@ blocks you add from it.`,
       { header: 'user', path: 'userId' },
     ],
   },
+  setWorkspaceMember: {
+    command: 'workspaces members set',
+    profileWorkspacePath: true,
+  },
   updateWorkspaceMember: {
     command: 'workspaces members update',
     profileWorkspacePath: true,
@@ -1786,7 +1900,7 @@ blocks you add from it.`,
       fileIds: {
         list: true,
         trailing: true,
-        fileReferences: true,
+        listValues: 'fileReferences',
         hiddenAliases: ['ids', 'paths'],
       },
     },
@@ -1930,7 +2044,7 @@ blocks you add from it.`,
     command: 'tables dispatches cancel',
     describe: 'Cancel a running dispatch',
     confirm:
-      'This stops the dispatch. Cells already handed to the queue keep running — use `tables cancel-runs` to stop those.',
+      'This stops the dispatch. Cells already scheduled to run still run — use `tables cancel-runs` to stop those.',
   },
   replaceWorkflowChatDeployment: {
     command: 'workflows chat publish',
@@ -2217,7 +2331,7 @@ blocks you add from it.`,
         name: 'filter',
         renamedFrom: ['predicate'],
         json: true,
-        describe: TABLE_READ_FILTER_HELP,
+        describe: TABLE_FILTER_HELP,
       },
     },
   },
@@ -2320,16 +2434,27 @@ blocks you add from it.`,
   // Documents, not records
   // The payload is the artifact: `sim workflows export <id> > wf.json` has to
   // produce something `sim workflows import` accepts back.
+  //
+  // Workspace bindings are kept by default, unlike the API's sharing-safe default:
+  // a CLI caller reads the export in the workspace it came from, and a table block
+  // printed with its tableId cleared sent agents to a second command to learn what
+  // the block was bound to. The ids are non-secret and readable by anyone the export
+  // route admits; credentials are cleared either way.
   exportWorkflow: {
     describe: 'Print a workflow as a portable JSON document',
     helpText: `
-Workspace bindings (a table, a child workflow, a knowledge base) print as null unless
---include-workspace-bindings, and credentials always do: that is the export, not an unset block.
-To read what a block is set to, use \`sim workflows outline\` or \`sim workflows state get\`.`,
+A table, child workflow, knowledge base or other workspace binding prints as its id; a credential
+always prints as null. For a copy to share outside this workspace, pass
+--no-include-workspace-bindings to clear the bindings too.`,
     flags: {
       includeReferences: {
         boolean: true,
         describe: 'Include non-secret resource identities for mapped import',
+      },
+      includeWorkspaceBindings: {
+        requestDefault: 'true',
+        describe:
+          'Keep table, knowledge base, document, folder, channel and other workspace bindings. On by default; --no-include-workspace-bindings clears them for a copy to share outside this workspace. Credentials are cleared either way',
       },
     },
     document: true,
@@ -2372,7 +2497,7 @@ To read what a block is set to, use \`sim workflows outline\` or \`sim workflows
   // `workflows execute create` and `workflows cancel create`.
   executeWorkflow: {
     command: 'workflows run',
-    describe: 'Run a deployed workflow or execute saved state manually',
+    describe: 'Run a deployed workflow, or its saved draft',
     flags: {
       async: { boolean: true, describe: 'Queue the run and return immediately' },
       executionTimeoutSeconds: {
@@ -2380,15 +2505,16 @@ To read what a block is set to, use \`sim workflows outline\` or \`sim workflows
           "Maximum duration of the run in seconds, capped by the plan's execution timeout. Requires --async or --wait-timeout",
       },
       input: { json: true, describe: 'Trigger input as JSON' },
-      run: {
-        hidden: true,
-        describe: 'Low-level workflow state and entry-point selection',
-      },
+      // Built from --deployment-version, --draft, --trigger, --sample, --from-block,
+      // --source-run, --stop-after, --dry, --allow and --mock by `workflow-run-follow.ts`, so a
+      // run is selected one way only.
+      run: { omit: true },
       // `workflows runs get` takes the same names (`workflow-run-get.ts` resolves
       // them against the draft graph), which is why both describes name theirs.
       selectedOutputs: {
         name: 'select-output',
         list: true,
+        listValues: 'text',
         describe:
           'Return blockName.path values (e.g. agent_1.content), or childWorkflowId.blockName.path for a child workflow (applies to every invocation) — in blockOutputs on a sync run, or from the streamed result with --follow; missing paths are omitted. Not available with --async',
       },
@@ -2440,6 +2566,7 @@ To read what a block is set to, use \`sim workflows outline\` or \`sim workflows
       selectedOutputs: {
         name: 'select-output',
         list: true,
+        listValues: 'text',
         describe:
           'Include blockName.path or blockId.path values (e.g. agent_1.content) in JSON or YAML output; names resolve against the workflow’s current blocks, and missing paths are omitted',
       },
@@ -2460,6 +2587,7 @@ To read what a block is set to, use \`sim workflows outline\` or \`sim workflows
       { header: 'blocked on', path: 'paused.blockedOnBlockId' },
       { header: 'pause points', path: 'paused.pausePointCount' },
       { header: 'next', path: 'next' },
+      { header: 'next note', path: 'nextNote' },
       { header: 'error', path: 'error.message' },
     ],
   },

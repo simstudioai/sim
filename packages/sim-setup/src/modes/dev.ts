@@ -2,10 +2,21 @@ import { spawnSync } from 'node:child_process'
 import path from 'node:path'
 import { truncate } from '@sim/utils/string'
 import { EMAIL_SETUP, JOBS_SETUP, STORAGE_SETUP } from '../capability-config'
-import { promptCapabilitySetup, stageCapabilitySetupTransition } from '../capability-setup'
+import {
+  type EnvCapabilitySetupTransition,
+  promptCapabilitySetup,
+  stageCapabilitySetupTransition,
+} from '../capability-setup'
 import { resolveDatabase } from '../db'
 import { type Detection, exposedManagedContainers, LOOPBACK_HOST } from '../detect'
-import { ROOT, readEnvFile, reconcileEnvValues, writeEnvValues } from '../env-files'
+import {
+  ROOT,
+  readEnvFile,
+  reconcileEnvValues,
+  SECRET_KEYS,
+  SHARED_KEYS,
+  writeEnvValues,
+} from '../env-files'
 import { SetupError } from '../errors'
 import { pgProbe } from '../probes'
 import * as p from '../prompter'
@@ -75,26 +86,30 @@ export async function runDevMode(
   const dsn = await resolveDatabase(detection, sim.vars.get('DATABASE_URL'))
   const secrets = collectSecrets(sim)
 
-  const shared = {
+  const base: Record<string, string> = {
     DATABASE_URL: dsn,
-    BETTER_AUTH_SECRET: secrets.BETTER_AUTH_SECRET,
-    INTERNAL_API_SECRET: secrets.INTERNAL_API_SECRET,
-    BETTER_AUTH_URL: APP_URL,
     NEXT_PUBLIC_APP_URL: APP_URL,
+    ...secrets,
   }
-  writeEnvValues('sim', {
-    ...shared,
-    ENCRYPTION_KEY: secrets.ENCRYPTION_KEY,
-    API_ENCRYPTION_KEY: secrets.API_ENCRYPTION_KEY,
-  })
-  writeEnvValues('realtime', shared)
+  writeEnvValues('sim', base)
+  writeEnvValues(
+    'realtime',
+    Object.fromEntries(SHARED_KEYS.filter((key) => key in base).map((key) => [key, base[key]]))
+  )
   writeEnvValues('db', { DATABASE_URL: dsn })
   p.log.step('Wrote apps/sim/.env, apps/realtime/.env, packages/db/.env (shared subset mirrored)')
+  const notMirrored = SECRET_KEYS.filter((key) => SHARED_KEYS.includes(key) && !(key in base))
+  if (notMirrored.length > 0) {
+    p.log.warn(
+      `Copy ${notMirrored.join(', ')}, and the variables it uses, from apps/sim/.env to apps/realtime/.env by hand.`
+    )
+  }
   await runMigrations(dsn)
 
   const simAfter = readEnvFile('sim')
   const values: Record<string, string> = {}
   const remove = new Set<string>()
+  let realtimeAuth: EnvCapabilitySetupTransition | null = null
   // Before the key is minted: a half-set override mints against one environment
   // and validates against the other, and warning afterwards is too late — the
   // bad key is already stored, and the next run offers to keep it.
@@ -102,7 +117,7 @@ export async function runDevMode(
   const copilotKey = await promptCopilotKey(simAfter.vars.get('COPILOT_API_KEY'))
   if (copilotKey) values.COPILOT_API_KEY = copilotKey
   Object.assign(values, chatFlagValues(copilotKey))
-  Object.assign(values, await promptLlmKeys(detection, !quick))
+  Object.assign(values, await promptLlmKeys(detection, !quick, 'development'))
 
   // Redis is required: quick adopts or starts one with no questions, custom
   // walks the where-should-it-live ladder.
@@ -114,7 +129,7 @@ export async function runDevMode(
 
   const stagedVars = new Map(simAfter.vars)
   for (const [key, value] of Object.entries(values)) stagedVars.set(key, value)
-  const embeddings = await promptKnowledgeEmbeddings(stagedVars, { containerized: false })
+  const embeddings = await promptKnowledgeEmbeddings(stagedVars, { deployment: 'development' })
   if (embeddings) {
     stageCapabilitySetupTransition(stagedVars, values, remove, embeddings)
   }
@@ -122,21 +137,33 @@ export async function runDevMode(
   if (!quick) {
     for (const setup of [JOBS_SETUP, STORAGE_SETUP, EMAIL_SETUP] as const) {
       const transition = await promptCapabilitySetup(setup, stagedVars, {
-        containerized: false,
+        deployment: 'development',
       })
       stageCapabilitySetupTransition(stagedVars, values, remove, transition)
     }
-    Object.assign(values, await promptSignInProviders(stagedVars, APP_URL))
+    stageCapabilitySetupTransition(
+      stagedVars,
+      values,
+      remove,
+      await promptSignInProviders(stagedVars, APP_URL)
+    )
     const security = await promptSecurity(simAfter.vars)
-    Object.assign(values, security.sim)
-    if (Object.keys(security.mirrorToRealtime).length > 0) {
-      writeEnvValues('realtime', security.mirrorToRealtime)
-    }
-    Object.assign(values, await promptUnlocks(simAfter.vars))
+    stageCapabilitySetupTransition(stagedVars, values, remove, security.sim)
+    realtimeAuth = security.realtime
+    stageCapabilitySetupTransition(stagedVars, values, remove, await promptUnlocks(simAfter.vars))
   }
   for (const key of Object.keys(values)) remove.delete(key)
+  // Realtime must never be looser than the app: it turns auth back on before the app's file is
+  // written, and off only after it, so a run stopped between the two writes stays safe.
+  const realtimeTightens = realtimeAuth?.remove.includes('DISABLE_AUTH') ?? false
+  if (realtimeAuth && realtimeTightens) {
+    reconcileEnvValues('realtime', realtimeAuth.remove, realtimeAuth.values)
+  }
   if (remove.size > 0 || Object.keys(values).length > 0) {
     reconcileEnvValues('sim', [...remove], values)
+  }
+  if (realtimeAuth && !realtimeTightens) {
+    reconcileEnvValues('realtime', realtimeAuth.remove, realtimeAuth.values)
   }
 
   let script = 'dev:full'

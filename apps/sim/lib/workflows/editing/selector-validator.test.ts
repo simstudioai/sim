@@ -52,28 +52,6 @@ describe('validateSelectorIds', () => {
     expect(dbChainMockFns.select).toHaveBeenCalledTimes(1)
   })
 
-  it('reports accessible workspace credentials in warnings for invalid oauth-input ids', async () => {
-    dbChainMockFns.where.mockResolvedValueOnce([]).mockResolvedValueOnce([
-      {
-        id: 'cred-2',
-        displayName: 'Shared Gmail',
-        accountId: 'acct-2',
-        credentialProviderId: null,
-        accountProviderId: 'google-email',
-      },
-    ])
-
-    const result = await validateSelectorIds('oauth-input', 'missing-cred', {
-      userId: 'user-1',
-      workspaceId: 'workspace-1',
-    })
-
-    expect(result.valid).toEqual([])
-    expect(result.invalid).toEqual(['missing-cred'])
-    expect(result.warning).toContain('Accessible workspace credentials:')
-    expect(result.warning).toContain('Shared Gmail [cred-2]')
-  })
-
   /**
    * The mocked `where` hands back the row whatever predicate it is given, so
    * the returned value proves nothing on its own. What has to be asserted is

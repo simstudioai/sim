@@ -37,8 +37,8 @@ const mocks = {
   ...hoisted,
   getOrganizationSubscription: billingCoreMockFns.mockGetOrganizationSubscription,
   getOrgUsageLimit: billingUsageMockFns.mockGetOrgUsageLimit,
-  authorizeOrganizationOperation:
-    organizationAuthorizationMockFns.mockAuthorizeOrganizationOperation,
+  authorizeOrganizationAuthority:
+    organizationAuthorizationMockFns.mockAuthorizeOrganizationAuthority,
   isOrganizationFeatureEntitled: billingSubscriptionMockFns.mockIsOrganizationFeatureEntitled,
 }
 
@@ -57,7 +57,7 @@ function run(input: Partial<Parameters<typeof getOrganizationUsageOverview.execu
 describe('getOrganizationUsageOverview', () => {
   beforeEach(() => {
     setEnvFlags({ isBillingEnabled: true, isHosted: true })
-    mocks.authorizeOrganizationOperation.mockResolvedValue(true)
+    mocks.authorizeOrganizationAuthority.mockResolvedValue(true)
     mocks.isOrganizationFeatureEntitled.mockResolvedValue(true)
     mocks.getOrganizationSubscription.mockResolvedValue({
       plan: 'enterprise',

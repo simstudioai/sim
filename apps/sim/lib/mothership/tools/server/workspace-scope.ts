@@ -1,4 +1,9 @@
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { requireTrustedCopilotExecutionContext } from '@/lib/mothership/auth/application-delegation'
+import {
+  assertServerToolNotAborted,
+  type ServerToolContext,
+} from '@/lib/mothership/tools/server/base-tool'
 
 interface CopilotWorkspaceScopeContext {
   workspaceId?: string
@@ -22,4 +27,19 @@ export function requireCopilotWorkspace(
     )
   }
   return context.workspaceId
+}
+
+/**
+ * Returns the trusted invocation's workspace. An input workspace id that names another workspace
+ * reads as not found, so a tool cannot probe workspaces outside its invocation.
+ */
+export function requireInvocationWorkspace(
+  input: { workspaceId?: string },
+  context?: ServerToolContext
+): string {
+  const trusted = requireTrustedCopilotExecutionContext(context)
+  if (input.workspaceId && input.workspaceId !== trusted.workspaceId)
+    throw new OrchestrationError('not_found', 'Workspace not found in this invocation')
+  assertServerToolNotAborted(context)
+  return trusted.workspaceId
 }

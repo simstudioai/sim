@@ -2,16 +2,21 @@
 
 import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Music } from '@sim/emcn/icons'
+import { generateShortId } from '@sim/utils/id'
 import dynamic from 'next/dynamic'
 import type { FileDownloadSource } from '@/lib/uploads/client/download'
-import {
-  MAX_TEXT_PREVIEW_BYTES,
-  TEXT_PREVIEW_SIZE_MESSAGE,
-} from '@/lib/uploads/client/text-content'
+import { TEXT_PREVIEW_SIZE_MESSAGE } from '@/lib/uploads/client/text-content'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
 import { resolveMediaMimeType } from '@/lib/uploads/utils/file'
 import {
-  useReresolveFileRecord,
+  isCsvStreamOnly,
+  isMarkdownFile,
+  isTextEditable,
+  type PreviewMode,
+  resolvePreviewType,
+} from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-capabilities'
+import { useStoredBytesProbe } from '@/app/workspace/[workspaceId]/files/components/file-viewer/use-stored-bytes-probe'
+import {
   useWorkspaceFileBinary,
   useWorkspaceFileContent,
   useWorkspaceImageDimensionsAdapter,
@@ -24,13 +29,13 @@ import {
 } from '@/hooks/use-file-content-source'
 import { CsvTablePreview } from './csv-table-preview'
 import { DocxPreview } from './docx-preview'
-import { resolveFileCategory } from './file-category'
+import { type FileCategory, resolveFileCategory } from './file-category'
 import { ImagePreview } from './image-preview'
-import type { PdfDocumentSource } from './pdf-viewer'
 import { PptxPreview } from './pptx-preview'
-import { PreviewPanel, resolvePreviewType } from './preview-panel'
+import { PreviewPanel } from './preview-panel'
 import {
   PREVIEW_LOADING_OVERLAY,
+  PreviewEmpty,
   PreviewError,
   PreviewErrorBoundary,
   PreviewLoadingFrame,
@@ -50,54 +55,13 @@ const RichMarkdownEditor = dynamic(
   { ssr: false, loading: () => <PreviewLoadingFrame className='flex flex-1 flex-col' /> }
 )
 
-/**
- * CSVs at or below this size load fully into the editor (editable, with an inline preview).
- * Larger CSVs would OOM the browser on `response.text()`, so they render a read-only,
- * server-streamed preview of the first rows instead (see {@link CsvTablePreview}).
- */
-const CSV_INLINE_EDIT_MAX_BYTES = 5 * 1024 * 1024
-
-export function isTextEditable(file: {
-  type: string
-  name: string
-  size?: number | null
-}): boolean {
-  return (
-    resolveFileCategory(file.type, file.name) === 'text-editable' &&
-    (file.size ?? 0) <= MAX_TEXT_PREVIEW_BYTES
-  )
-}
-
-export function isPreviewable(file: { type: string; name: string; size?: number | null }): boolean {
-  return resolvePreviewType(file.type, file.name) !== null && isTextEditable(file)
-}
-
-/**
- * Markdown files render in the inline rich editor ({@link RichMarkdownEditor}) rather than
- * the raw Monaco editor. Toolbars use this to hide the raw/split/preview mode controls,
- * which don't apply to the single-surface editor.
- */
-export function isMarkdownFile(file: { type: string; name: string }): boolean {
-  return resolvePreviewType(file.type, file.name) === 'markdown'
-}
-
-/**
- * A CSV larger than {@link CSV_INLINE_EDIT_MAX_BYTES} is shown as a streamed, read-only preview —
- * the editor would OOM loading the whole file. The viewer renders {@link CsvTablePreview} for it,
- * and toolbars use this to hide the edit/split/save controls (there is no editor to switch to).
- */
-export function isCsvStreamOnly(file: {
-  type: string | null
-  name: string
-  size?: number | null
-}): boolean {
-  return (
-    resolvePreviewType(file.type, file.name) === 'csv' &&
-    (file.size ?? 0) > CSV_INLINE_EDIT_MAX_BYTES
-  )
-}
-
-export type PreviewMode = 'editor' | 'split' | 'preview'
+/** Formats whose viewer renders the fetched bytes, so a file holding none never renders. */
+const DOCUMENT_CATEGORIES: ReadonlySet<FileCategory> = new Set<FileCategory>([
+  'pdf-previewable',
+  'docx-previewable',
+  'pptx-previewable',
+  'xlsx-previewable',
+])
 
 interface FileViewerProps {
   file: WorkspaceFileRecord
@@ -278,12 +242,21 @@ function FileViewerContent({
     )
   }
 
-  if (category === 'iframe-previewable') {
-    return <IframePreview key={file.id} file={file} workspaceId={workspaceId} />
+  /**
+   * Settled before the viewer mounts, so one that measures its container on mount never mounts
+   * without it. A file the agent is writing, or has not stored yet (no key), keeps its viewer's
+   * loading state.
+   */
+  if (DOCUMENT_CATEGORIES.has(category) && file.size === 0 && file.key && !isAgentEditing) {
+    return <PreviewEmpty />
+  }
+
+  if (category === 'pdf-previewable') {
+    return <PdfPreview key={file.id} file={file} workspaceId={workspaceId} />
   }
 
   if (category === 'image-previewable') {
-    return <ImagePreview key={file.key} file={file} />
+    return <ImagePreview key={file.key} file={file} workspaceId={workspaceId} />
   }
 
   if (category === 'audio-previewable') {
@@ -358,7 +331,7 @@ const ReadOnlyTextPreview = memo(function ReadOnlyTextPreview({
   )
 })
 
-const IframePreview = memo(function IframePreview({
+const PdfPreview = memo(function PdfPreview({
   file,
   workspaceId,
 }: {
@@ -367,21 +340,19 @@ const IframePreview = memo(function IframePreview({
 }) {
   const preview = useDocPreviewBinary(workspaceId, file)
 
-  const bufferSource = useMemo<PdfDocumentSource | null>(
-    () => (preview.data ? { kind: 'buffer', buffer: preview.data } : null),
-    [preview.data]
-  )
+  /** One id per buffer: new bytes remount the viewer and clear a caught error, equal bytes do not. */
+  const bufferId = useMemo(() => generateShortId(), [preview.data])
 
   const error = resolvePreviewError(preview.error, null)
   if (error) return <PreviewError label='PDF' error={error} />
 
-  if (!bufferSource) {
+  if (!preview.data) {
     return <div className='relative flex flex-1 overflow-hidden'>{PREVIEW_LOADING_OVERLAY}</div>
   }
 
   return (
-    <PreviewErrorBoundary key={`${file.id}:${preview.dataUpdatedAt}`} label='PDF'>
-      <PdfViewerCore source={bufferSource} filename={file.name} />
+    <PreviewErrorBoundary key={bufferId} label='PDF'>
+      <PdfViewerCore buffer={preview.data} filename={file.name} />
     </PreviewErrorBoundary>
   )
 })
@@ -445,26 +416,15 @@ function StreamedMediaPlayer({
   const [status, setStatus] = useState<'loading' | 'ready' | 'unplayable' | 'unavailable'>(
     'loading'
   )
-  const reresolveRecord = useReresolveFileRecord(workspaceId, file.id)
+  const probeStoredBytes = useStoredBytesProbe({ workspaceId, fileId: file.id })
   const diagnosing = useRef(false)
 
-  /**
-   * A media element reports only that it failed, not why, so the URL is asked directly for its
-   * first byte, which opens storage. A 404 means the key was replaced; the record is re-resolved,
-   * and a moved key re-renders this preview at the new URL. Bytes that are there but would not play
-   * are the browser's format support.
-   */
+  /** Bytes that are there but would not play are the browser's format support. */
   const handleError = useCallback(async () => {
     if (diagnosing.current) return
     diagnosing.current = true
-    // boundary-raw-fetch: ranged probe of the binary serve path, which has no contract
-    const probe = await fetch(src, { headers: { Range: 'bytes=0-0' }, cache: 'no-store' }).catch(
-      () => null
-    )
-    await probe?.body?.cancel()
-    if (probe?.status === 404) await reresolveRecord()
-    setStatus(probe?.ok ? 'unplayable' : 'unavailable')
-  }, [src, reresolveRecord])
+    setStatus((await probeStoredBytes(src)) ? 'unplayable' : 'unavailable')
+  }, [src, probeStoredBytes])
 
   /**
    * The element starts loading as soon as it is in the document, which can be before hydration
@@ -484,7 +444,7 @@ function StreamedMediaPlayer({
     return (
       <UnsupportedPreview
         name={file.name}
-        reason={`This ${kind} can't be played in your browser. Use the download button to view it.`}
+        reason={`This ${kind} cannot be played in your browser. Download it instead.`}
       />
     )
   }

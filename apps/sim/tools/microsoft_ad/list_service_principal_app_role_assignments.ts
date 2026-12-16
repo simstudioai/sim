@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftAdListAppRoleAssignmentsResponse,
   MicrosoftAdListServicePrincipalAppRoleAssignmentsParams,
@@ -16,6 +17,7 @@ export const listServicePrincipalAppRoleAssignmentsTool: ToolConfig<
   description:
     'List every user, group, and service principal assigned to an application, by reading the app role assignments on its service principal. Recently granted or removed assignments can take time to appear.',
   version: '1.0.0',
+  effect: 'read',
   errorExtractor: 'nested-error-object',
   oauth: {
     required: true,
@@ -55,7 +57,9 @@ export const listServicePrincipalAppRoleAssignmentsTool: ToolConfig<
         return assertGraphNextPageUrlForCollection(params.nextLink, ['appRoleAssignedTo'])
       const servicePrincipalId = params.servicePrincipalId?.trim()
       if (!servicePrincipalId) throw new Error('Service principal ID is required')
-      const base = `https://graph.microsoft.com/v1.0/servicePrincipals/${safeUrlPathSegment(servicePrincipalId, 'servicePrincipalId')}/appRoleAssignedTo`
+      const base = microsoftGraphUrl(
+        `/v1.0/servicePrincipals/${safeUrlPathSegment(servicePrincipalId, 'servicePrincipalId')}/appRoleAssignedTo`
+      )
       return params.filter ? `${base}?$filter=${encodeURIComponent(params.filter)}` : base
     },
     method: 'GET',

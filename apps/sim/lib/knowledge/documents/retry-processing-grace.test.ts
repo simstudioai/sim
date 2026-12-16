@@ -5,12 +5,14 @@ import {
   resetDbChainMock,
   schemaMock,
 } from '@sim/testing'
+import { knowledgeProcessingOutboxEventMock } from '@sim/testing/mocks/knowledge-processing-outbox-event.mock'
 import { uploadsMock } from '@sim/testing/mocks/uploads.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/lib/knowledge/documents/processing-outbox-event', () => ({
-  enqueueKnowledgeDocumentProcessing: vi.fn(),
-}))
+vi.mock(
+  '@/lib/knowledge/documents/processing-outbox-event',
+  () => knowledgeProcessingOutboxEventMock
+)
 vi.mock('@/lib/uploads', () => uploadsMock)
 vi.mock('@/connectors/registry.server', () => ({ CONNECTOR_REGISTRY: {} }))
 
@@ -53,21 +55,6 @@ const BILLING_ATTRIBUTION: BillingAttributionSnapshot = {
     source: 'default',
   },
   payerSubscription: null,
-}
-
-/**
- * Runs the requeue and returns the values it wrote. Dispatch runs after the
- * reset transaction and needs infrastructure this test does not stand up, so a
- * throw from it is expected and irrelevant to the reset itself.
- */
-async function _captureRequeueValues(): Promise<Record<string, unknown>> {
-  await retryDocumentProcessing('kb-1', 'doc-1', DOC_DATA, 'req-1', undefined).catch(() => {})
-
-  const resetCall = dbChainMockFns.set.mock.calls.find(
-    (call) => (call[0] as Record<string, unknown> | undefined)?.processingStatus === 'pending'
-  )
-  expect(resetCall).toBeDefined()
-  return resetCall?.[0] as Record<string, unknown>
 }
 
 describe('processDocumentsWithQueue dispatch stamp', () => {

@@ -12,13 +12,14 @@ import {
   runWorkflow,
   slack,
   t,
+  table,
   trigger,
   workflow,
 } from '@sim/workflow-sdk'
 
 // An example to copy from, not a workflow of yours: `lookup-order`, `linear`, `ops-slack`,
 // `enrich-lead` and ANTHROPIC_API_KEY stand in for this workspace's resources
-// (.sim/sdk/workspace.d.ts; `sim workflows source resources` lists the real keys).
+// (.sim/sdk/workspace.d.ts types the real keys).
 export default workflow(
   'Cookbook: agents and subflows',
   { description: 'Router, agent tools, a child workflow and a parallel fan-out.' },
@@ -38,9 +39,9 @@ export default workflow(
       },
     })
 
-    // Agent tools: a workspace custom tool, one tool of an MCP server, an integration operation
-    // (<service>.tool.<operation>; the params given here are fixed, the model fills the rest) and
-    // another workflow.
+    // Agent tools: a workspace custom tool, one tool of an MCP server, an integration or built-in
+    // operation (<service>.tool.<operation>, also table.tool.*, knowledge.tool.*, file.tool.*; the
+    // params given here are fixed, the model fills the rest) and another workflow.
     const support = agent('Support Agent', {
       model: 'claude-sonnet-4-6',
       apiKey: env.ANTHROPIC_API_KEY,
@@ -52,6 +53,7 @@ export default workflow(
         customTool('lookup-order'),
         mcp('linear').tool('create_issue'),
         slack.tool.sendMessage({ credential: credential('ops-slack'), channel: 'support-urgent' }),
+        table.tool.queryRows({ tableId: table('orders') }),
         childWorkflow('enrich-lead').asTool(),
       ],
     })
@@ -64,10 +66,10 @@ export default workflow(
       inputMapping: { email: start.email },
     })
 
-    // Parallel: one branch per item, run at once. p.currentItem is the item and p.index its
-    // position; each.results lists every branch's output once all finish. (loop.forEach is the
-    // sequential form.) In a function code file inside the body, the same values are
-    // $ref.parallel.currentItem and $ref.parallel.index.
+    // Parallel: one branch per item, run at once (loop.forEach is the sequential form).
+    // p.currentItem is the item and p.index its position; once all finish, each.results[i] lists
+    // branch i's body-block outputs (one block: each.results[i][0]). In a function code file
+    // inside the body, the same values are $ref.parallel.currentItem and $ref.parallel.index.
     const each = parallel.collection('Each Domain', { collection: start.domains }, (p) => {
       const brief = agent('Company Brief', {
         model: 'claude-sonnet-4-6',

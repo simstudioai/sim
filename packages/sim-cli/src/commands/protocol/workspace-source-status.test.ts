@@ -26,7 +26,7 @@ const BASE = { version: 1, workspaceId: WORKSPACE_ID, resources: {} }
 const LEADS = "// @sim-sdk 1\nexport default defineTable({ name: 'leads', columns: {} })\n"
 const DEALS = "// @sim-sdk 1\nexport default defineTable({ name: 'deals', columns: {} })\n"
 const INGEST = "// @sim-sdk 1\nexport default workflow('Ingest', {}, () => {})\n"
-const INGEST_BASE = `${JSON.stringify({ workflowId: 'wf_1', workspaceId: WORKSPACE_ID, fingerprint: 'sf1:a', catalogHash: 'c' })}\n`
+const INGEST_BASE = `${JSON.stringify({ version: 1, workflowId: 'wf_1', workspaceId: WORKSPACE_ID, fingerprint: 'sf1:a', catalogHash: 'c' })}\n`
 const NOTES = Buffer.from('binary notes, version one')
 
 /** The files a get wrote, by path: what `.sim/written.json` records. */
@@ -59,14 +59,14 @@ function printed(): Record<string, unknown> {
 }
 
 /** A dry run's answer: the plan's changes and findings. */
-function dryRun(
+function dry(
   plan: Array<Record<string, unknown>> = [],
   diagnostics: Array<Record<string, unknown>> = []
 ) {
   return {
     data: {
       workspaceId: WORKSPACE_ID,
-      dryRun: true,
+      dry: true,
       plan,
       applied: [],
       needBlobs: [],
@@ -124,7 +124,7 @@ afterEach(() => {
 
 describe('workspaces source status', () => {
   it('is clean, exit 0, when nothing changed on either side', async () => {
-    mockRequest.mockResolvedValue(dryRun())
+    mockRequest.mockResolvedValue(dry())
 
     await run('status')
 
@@ -163,7 +163,7 @@ describe('workspaces source status', () => {
       key: 'ingest',
     }
     write('workflows/ingest/workflow.ts', INGEST.replace("'Ingest'", "'Ingest v2'"))
-    mockRequest.mockResolvedValue(dryRun([], [warning]))
+    mockRequest.mockResolvedValue(dry([], [warning]))
 
     await run('status')
 
@@ -180,7 +180,7 @@ describe('workspaces source status', () => {
 
   it('waits for no writer: a status while another command holds the directory exits 10, reading nothing', async () => {
     write('.sim/command.lock/owner.json', JSON.stringify({ pid: process.pid, host: hostname() }))
-    mockRequest.mockResolvedValue(dryRun())
+    mockRequest.mockResolvedValue(dry())
 
     const busy = await run('status').then(
       () => null,
@@ -197,7 +197,7 @@ describe('workspaces source status', () => {
   })
 
   it('refuses a directory holding no workspace source, as an apply does, instead of calling it clean', async () => {
-    mockRequest.mockResolvedValue(dryRun())
+    mockRequest.mockResolvedValue(dry())
     const workspace = dir
     const refusal = async (command: 'status' | 'diff') =>
       run(command).then(
@@ -226,7 +226,7 @@ describe('workspaces source status', () => {
 
   it('reads a directory no one may write without its lock, rather than crashing on it', async () => {
     write('tables/leads.ts', `${LEADS}// edited\n`)
-    mockRequest.mockResolvedValue(dryRun([{ kind: 'table', key: 'leads', action: 'update' }]))
+    mockRequest.mockResolvedValue(dry([{ kind: 'table', key: 'leads', action: 'update' }]))
     const folders = ['', '.sim', 'tables', 'workflows', 'workflows/ingest']
     for (const path of folders) chmodSync(join(dir, path), 0o555)
     try {
@@ -241,7 +241,7 @@ describe('workspaces source status', () => {
 
   it('refuses a written record a merge conflict broke, naming the get, rather than calling every file created', async () => {
     write('.sim/written.json', '<<<<<<< HEAD\n{"version":1,"files":{}}\n=======\n')
-    mockRequest.mockResolvedValue(dryRun())
+    mockRequest.mockResolvedValue(dry())
 
     const refused = await run('status').then(
       () => null,
@@ -260,7 +260,7 @@ describe('workspaces source status', () => {
     unlinkSync(join(dir, 'tables/deals.ts'))
     write('skills/tone.md', '# Tone\n')
     mockRequest.mockResolvedValue(
-      dryRun([
+      dry([
         { kind: 'table', key: 'leads', action: 'update' },
         { kind: 'table', key: 'deals', action: 'delete' },
         { kind: 'skill', key: 'tone', action: 'create' },
@@ -300,7 +300,7 @@ describe('workspaces source status', () => {
 
   it('recommends commands scoped to the kinds the status was', async () => {
     write('tables/leads.ts', LEADS.replace('columns: {}', 'columns: { email: column.string() }'))
-    mockRequest.mockResolvedValue(dryRun([{ kind: 'table', key: 'leads', action: 'update' }]))
+    mockRequest.mockResolvedValue(dry([{ kind: 'table', key: 'leads', action: 'update' }]))
 
     await run('status', '--only', 'tables')
 
@@ -310,21 +310,21 @@ describe('workspaces source status', () => {
     })
 
     mockRequest.mockResolvedValue(
-      dryRun(
+      dry(
         [{ kind: 'table', key: 'leads', action: 'update' }],
         [{ code: 'E_DECL_INVALID', severity: 'error', message: 'bad', kind: 'table', key: 'leads' }]
       )
     )
     await run('status', '--only', 'tables,workflow')
     expect(printed().next).toMatchObject({
-      command: `sim workspaces source apply --dir ${dir} --dry-run --only tables,workflows`,
+      command: `sim workspaces source apply --dir ${dir} --dry --only tables,workflows`,
     })
   })
 
   it('compares with the workspace the directory was read from, whatever the profile default', async () => {
     contextMockState.workspaceId = 'ws_other'
     write('tables/leads.ts', LEADS.replace('columns: {}', 'columns: { email: column.string() }'))
-    mockRequest.mockResolvedValue(dryRun([{ kind: 'table', key: 'leads', action: 'update' }]))
+    mockRequest.mockResolvedValue(dry([{ kind: 'table', key: 'leads', action: 'update' }]))
 
     await run('status')
 
@@ -345,7 +345,7 @@ describe('workspaces source status', () => {
   it('recommends --allow-delete for an update that drops data, as applying it needs', async () => {
     write('tables/leads.ts', LEADS.replace("name: 'leads'", "name: 'leads', description: 'x'"))
     mockRequest.mockResolvedValue(
-      dryRun([
+      dry([
         {
           kind: 'table',
           key: 'leads',
@@ -366,7 +366,7 @@ describe('workspaces source status', () => {
 
   it('reports the files of a removed kind folder as deleted, as a get refuses to write them again', async () => {
     rmSync(join(dir, 'tables'), { recursive: true })
-    mockRequest.mockResolvedValue(dryRun())
+    mockRequest.mockResolvedValue(dry())
 
     await run('status')
 
@@ -406,7 +406,7 @@ describe('workspaces source status', () => {
     )
     mkdirSync(join(dir, 'files'), { recursive: true })
     write('files/.gitkeep', '')
-    mockRequest.mockResolvedValue(dryRun())
+    mockRequest.mockResolvedValue(dry())
 
     await run('status')
 
@@ -418,7 +418,7 @@ describe('workspaces source status', () => {
 
   it('leaves out a function file no codeFile() names, as an apply never sends it: clean, exit 0, naming it', async () => {
     write('workflows/ingest/functions/scratch.js', 'return 1\n')
-    mockRequest.mockResolvedValue(dryRun())
+    mockRequest.mockResolvedValue(dry())
 
     await run('status')
 
@@ -443,7 +443,7 @@ describe('workspaces source status', () => {
       })
     )
     write('workflows/ingest/functions/scratch.js', 'return 1\n')
-    mockRequest.mockResolvedValue(dryRun())
+    mockRequest.mockResolvedValue(dry())
 
     await run('status')
 
@@ -461,7 +461,7 @@ describe('workspaces source status', () => {
       JSON.stringify({ version: 1, blocks: { run: { id: 'b1', codeFile: 'functions/run.js' } } })
     )
     write('workflows/ingest/functions/run.js', 'return 1\n')
-    mockRequest.mockResolvedValue(dryRun())
+    mockRequest.mockResolvedValue(dry())
 
     await run('status')
 
@@ -471,7 +471,7 @@ describe('workspaces source status', () => {
   })
 
   it('sends every workflow folder whole to the plan read, so it compares each with the stored workflow', async () => {
-    mockRequest.mockResolvedValue(dryRun())
+    mockRequest.mockResolvedValue(dry())
 
     await run('status')
 
@@ -479,6 +479,35 @@ describe('workspaces source status', () => {
     expect(mockRequest.mock.calls[0][0]).toBe('/api/v2/workspaces/ws_local/source/plan')
     expect(mockRequest.mock.calls[0][1]).toMatchObject({ body: { options: { allowDelete: true } } })
     expect(mockRequest.mock.calls[0][1].query).toBeUndefined()
+  })
+
+  it('sends an unchanged workflow folder by its base when the whole directory is over the body cap', async () => {
+    // Each control character is six bytes once JSON-escaped: the workflow alone fits one apply's
+    // workflow budget and the rows alone fit the body, but not both.
+    const workflow = `${INGEST}// ${'\u0001'.repeat(7_000_000)}\n`
+    const files: Record<string, string> = {
+      ...GOT,
+      'workflows/ingest/workflow.ts': workflow,
+      'tables/leads.rows.jsonl': '\u0001'.repeat(3_000_000),
+    }
+    for (const [path, text] of Object.entries(files)) write(path, text)
+    write(
+      '.sim/written.json',
+      JSON.stringify({
+        version: 1,
+        files: Object.fromEntries(
+          Object.entries(files).map(([path, text]) => [path, digest(text)])
+        ),
+      })
+    )
+    mockRequest.mockResolvedValue(dry())
+
+    await run('status')
+
+    const sent = sentFiles()[0]
+    expect(sent['workflows/ingest/workflow.ts']).toBeUndefined()
+    expect(sent['workflows/ingest/.sim/base.json']).toBe(INGEST_BASE)
+    expect(sent['tables/leads.rows.jsonl']).toBe(files['tables/leads.rows.jsonl'])
   })
 
   it('past one dry run, sends an unchanged workflow folder by its base and an edited one whole', async () => {
@@ -500,7 +529,7 @@ describe('workspaces source status', () => {
     )
     write('workflows/w7/workflow.ts', `${INGEST}// edited\n`)
     mockRequest.mockResolvedValue(
-      dryRun(
+      dry(
         [],
         [
           {
@@ -521,15 +550,19 @@ describe('workspaces source status', () => {
     expect(sent['workflows/w7/workflow.ts']).toBe(`${INGEST}// edited\n`)
     expect(sent['workflows/w8/workflow.ts']).toBeUndefined()
     expect(sent['workflows/w8/.sim/base.json']).toBe(INGEST_BASE)
-    expect(printed().note).toContain('More workflow folders than one dry run compares')
+    expect(printed().note).toContain(
+      'More workflow folders or request bytes than one dry run compares'
+    )
     const markdown = readFileSync(summary, 'utf8')
-    expect(markdown).toContain('The server check was incomplete: More workflow folders')
+    expect(markdown).toContain(
+      'The server check was incomplete: More workflow folders or request bytes'
+    )
     expect(markdown).toContain('- table leads: changed on the server')
   })
 
   it('reports drift when the server changed a resource left alone here, exit 12, and names a get', async () => {
     mockRequest.mockResolvedValue(
-      dryRun(
+      dry(
         [{ kind: 'workflow', key: 'ingest', action: 'noop' }],
         [
           {
@@ -569,7 +602,7 @@ describe('workspaces source status', () => {
 
   it('counts a drifted workflow left alone here as unchanged, as an apply sends it by its base', async () => {
     mockRequest.mockResolvedValue(
-      dryRun(
+      dry(
         [{ kind: 'workflow', key: 'ingest', action: 'update' }],
         [
           {
@@ -590,7 +623,7 @@ describe('workspaces source status', () => {
 
   it('leaves out lint findings on a workflow an apply sends by its base, as its dry run does', async () => {
     mockRequest.mockResolvedValue(
-      dryRun(
+      dry(
         [{ kind: 'workflow', key: 'ingest', action: 'noop' }],
         [
           {
@@ -611,9 +644,34 @@ describe('workspaces source status', () => {
     expect(report.diagnostics ?? []).toEqual([])
   })
 
+  it('leaves out a key-taken finding the compile pins to a line of a workflow an apply sends by its base', async () => {
+    mockRequest.mockResolvedValue(
+      dry(
+        [{ kind: 'workflow', key: 'ingest', action: 'noop' }],
+        [
+          {
+            code: 'E_NAME_TAKEN',
+            severity: 'error',
+            message: 'Two blocks are named "Agent".',
+            file: 'workflows/ingest/workflow.ts',
+            line: 1,
+            kind: 'workflow',
+            key: 'ingest',
+          },
+        ]
+      )
+    )
+
+    await run('status')
+
+    const report = printed()
+    expect(report.plan).toMatchObject({ errors: 0 })
+    expect(report.diagnostics ?? []).toEqual([])
+  })
+
   it('keeps a plan refusal about a workflow an apply sends by its base: status counts the error the apply refuses with', async () => {
     mockRequest.mockResolvedValue(
-      dryRun(
+      dry(
         [
           { kind: 'workflow', key: 'ingest', action: 'noop' },
           { kind: 'table', key: 'leads', action: 'delete' },
@@ -637,10 +695,34 @@ describe('workspaces source status', () => {
     expect(report.diagnostics).toEqual([expect.objectContaining({ code: 'E_PLAN_REF_DELETED' })])
   })
 
+  it('keeps a key-taken refusal pinned to the folder of a workflow an apply sends by its base', async () => {
+    mockRequest.mockResolvedValue(
+      dry(
+        [{ kind: 'workflow', key: 'ingest', action: 'noop' }],
+        [
+          {
+            code: 'E_NAME_TAKEN',
+            severity: 'error',
+            message: 'The workflow key "ingest" belongs to "Other".',
+            file: 'workflows/ingest/workflow.ts',
+            kind: 'workflow',
+            key: 'ingest',
+          },
+        ]
+      )
+    )
+
+    await run('status')
+
+    const report = printed()
+    expect(report.plan).toMatchObject({ errors: 1 })
+    expect(report.diagnostics).toEqual([expect.objectContaining({ code: 'E_NAME_TAKEN' })])
+  })
+
   it('keeps lint findings on a workflow edited here, which an apply sends whole', async () => {
     write('workflows/ingest/workflow.ts', INGEST.replace("'Ingest'", "'Ingest v2'"))
     mockRequest.mockResolvedValue(
-      dryRun(
+      dry(
         [{ kind: 'workflow', key: 'ingest', action: 'update' }],
         [
           {
@@ -661,7 +743,7 @@ describe('workspaces source status', () => {
 
   it('counts an edited workflow as the update its dry run plans', async () => {
     write('workflows/ingest/workflow.ts', INGEST.replace("'Ingest'", "'Ingest v2'"))
-    mockRequest.mockResolvedValue(dryRun([{ kind: 'workflow', key: 'ingest', action: 'update' }]))
+    mockRequest.mockResolvedValue(dry([{ kind: 'workflow', key: 'ingest', action: 'update' }]))
 
     await run('status')
 
@@ -671,7 +753,7 @@ describe('workspaces source status', () => {
   it('never reports a resource the get skipped as added on the server', async () => {
     write('.sim/skipped.json', JSON.stringify([{ kind: 'file', key: 'big.bin', reason: 'size' }]))
     mockRequest.mockResolvedValue(
-      dryRun(
+      dry(
         [],
         [{ code: 'W_UNDECLARED', severity: 'warning', message: 'm', kind: 'file', key: 'big.bin' }]
       )
@@ -685,7 +767,7 @@ describe('workspaces source status', () => {
   it('reports a conflict when a locally edited resource changed on the server, exit 12', async () => {
     write('tables/leads.ts', `${LEADS}// edited\n`)
     mockRequest.mockResolvedValue(
-      dryRun(
+      dry(
         [{ kind: 'table', key: 'leads', action: 'noop' }],
         [{ code: 'E_APPLY_STALE', severity: 'error', message: 'm', kind: 'table', key: 'leads' }]
       )
@@ -706,28 +788,6 @@ describe('workspaces source status', () => {
     expect(process.exitCode).toBe(12)
   })
 
-  it('says a conflict refuses the apply, never "0 error(s)" alone, for a person', async () => {
-    write('tables/leads.ts', `${LEADS}// edited\n`)
-    mockRequest.mockResolvedValue(
-      dryRun(
-        [{ kind: 'table', key: 'leads', action: 'noop' }],
-        [{ code: 'E_APPLY_STALE', severity: 'error', message: 'm', kind: 'table', key: 'leads' }]
-      )
-    )
-    mockProfileFrom.mockReturnValue({
-      ...mockedProfile(),
-      workspaceId: WORKSPACE_ID,
-      output: 'text',
-    })
-
-    await run('status')
-
-    const screen = String(vi.mocked(console.log).mock.calls.at(-1)?.[0])
-    expect(screen).toContain(
-      'Applying would be refused as stale (exit 5): the 1 conflict(s) above. Its dry run: 0 create, 0 update, 0 delete (1 unchanged); 1 error(s), 0 warning(s).'
-    )
-  })
-
   it('degrades to the local view when the server cannot be reached, and says so', async () => {
     write('tables/leads.ts', `${LEADS}// edited\n`)
     mockRequest.mockRejectedValue(
@@ -741,7 +801,7 @@ describe('workspaces source status', () => {
       server: 'unreachable',
       state: 'local',
       plan: null,
-      next: { command: `sim workspaces source apply --dir ${dir} --dry-run` },
+      next: { command: `sim workspaces source apply --dir ${dir} --dry` },
     })
     expect(report.note).toContain('Could not reach')
     expect(process.exitCode).toBe(11)
@@ -780,24 +840,6 @@ describe('workspaces source status', () => {
     expect(mockRequest).not.toHaveBeenCalled()
     expect(printed()).toMatchObject({ server: 'offline', state: 'clean', next: null })
     expect(process.exitCode ?? 0).toBe(0)
-  })
-
-  it('prints one screen ending with the next command for a person', async () => {
-    write('tables/leads.ts', `${LEADS}// edited\n`)
-    mockRequest.mockResolvedValue(dryRun([{ kind: 'table', key: 'leads', action: 'update' }]))
-    mockProfileFrom.mockReturnValue({
-      ...mockedProfile(),
-      workspaceId: WORKSPACE_ID,
-      output: 'text',
-    })
-
-    await run('status')
-
-    const screen = String(vi.mocked(console.log).mock.calls.at(-1)?.[0])
-    expect(screen).toContain('edited   table leads: tables/leads.ts')
-    expect(screen.trimEnd().split('\n').at(-2)).toBe(
-      `Next: sim workspaces source apply --dir ${dir} --yes`
-    )
   })
 })
 

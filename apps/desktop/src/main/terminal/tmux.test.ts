@@ -7,6 +7,7 @@ import {
   awaitRun,
   closeRunPane,
   isDescendantOf,
+  isTmuxUnavailable,
   listPanes,
   parseFormatLines,
   pollRun,
@@ -408,6 +409,32 @@ function fakeTmux(options: { exec?: boolean } = {}) {
     },
   }
 }
+
+describe('finding the tmux binary', () => {
+  const dirs: string[] = []
+
+  afterEach(() => {
+    for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+  })
+
+  it('finds tmux once it is installed, after a lookup that came up empty', async () => {
+    isTmuxUnavailable({ PATH: '/nonexistent' })
+    const tmux = fakeTmux()
+    dirs.push(tmux.dir)
+
+    await listPanes('work', tmux.env)
+
+    expect(tmux.read().formats).toHaveLength(1)
+  })
+
+  const homebrewTmux = ['/opt/homebrew/bin/tmux', '/usr/local/bin/tmux'].some(existsSync)
+  it.skipIf(!homebrewTmux)(
+    'finds a Homebrew tmux when the app was opened from Finder, without it on PATH',
+    () => {
+      expect(isTmuxUnavailable({ PATH: '/usr/bin:/bin:/usr/sbin:/sbin' })).toBe(false)
+    }
+  )
+})
 
 describe("listing a session's panes", () => {
   const dirs: string[] = []

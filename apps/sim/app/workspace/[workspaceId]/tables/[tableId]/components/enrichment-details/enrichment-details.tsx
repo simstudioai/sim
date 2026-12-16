@@ -18,13 +18,14 @@ import { MAX_LOG_DETAILS_WIDTH_RATIO, MIN_LOG_DETAILS_WIDTH } from '@/stores/log
 
 type EnrichmentDetailsTab = 'result' | 'cascade'
 
-type ResultStatus = 'matched' | 'no_match' | 'error' | 'not_run' | 'cancelled'
+type ResultStatus = 'matched' | 'unconfirmed' | 'no_match' | 'error' | 'not_run' | 'cancelled'
 
 const RESULT_STATUS_CONFIG: Record<
   ResultStatus,
   { variant: React.ComponentProps<typeof Badge>['variant']; label: string }
 > = {
   matched: { variant: 'green', label: 'Matched' },
+  unconfirmed: { variant: 'amber', label: 'Unconfirmed' },
   no_match: { variant: 'gray', label: 'No match' },
   error: { variant: 'red', label: 'Error' },
   not_run: { variant: 'gray', label: 'Not run' },
@@ -83,7 +84,7 @@ function didRun(p: EnrichmentProviderOutcome): boolean {
  */
 function deriveResultStatus(detail: EnrichmentRunDetail): ResultStatus {
   if (detail.aborted) return 'cancelled'
-  if (detail.matchedProvider) return 'matched'
+  if (detail.matchedProvider) return detail.unconfirmed ? 'unconfirmed' : 'matched'
   const ran = detail.providers.filter(didRun)
   if (ran.length === 0) return 'not_run'
   if (ran.every((p) => p.status === 'error')) return 'error'
@@ -157,13 +158,11 @@ function EnrichmentDetailsContent({
 
       {isLoading ? (
         <div className='flex h-full items-center justify-center px-4 text-center'>
-          <span className='text-[var(--text-tertiary)] text-sm'>Loading…</span>
+          <span className='text-[var(--text-tertiary)] text-sm'>Loading...</span>
         </div>
       ) : !detail ? (
         <div className='flex h-full items-center justify-center px-4 text-center'>
-          <span className='text-[var(--text-tertiary)] text-sm'>
-            No enrichment details for this run
-          </span>
+          <span className='text-[var(--text-tertiary)] text-sm'>No details for this run</span>
         </div>
       ) : activeTab === 'result' ? (
         <div className='mt-4 min-h-0 flex-1 overflow-y-auto'>
@@ -350,7 +349,7 @@ export function EnrichmentDetails({
       {rowId && groupId && (
         <div className='flex h-full flex-col px-3.5 pt-3'>
           <div className='flex items-center justify-between'>
-            <h2 className='text-[var(--text-primary)] text-sm'>Enrichment Details</h2>
+            <h2 className='text-[var(--text-primary)] text-sm'>Enrichment details</h2>
             <Button variant='ghost' iconPadding='sm' onClick={onClose} aria-label='Close'>
               <X className='size-[14px]' />
             </Button>

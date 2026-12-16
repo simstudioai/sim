@@ -11,7 +11,7 @@ import {
 import { ProviderCapacityContinuationExhaustedError } from '@/lib/knowledge/documents/processing-provider-deferral'
 
 export const MAX_PROVIDER_CONTINUATION_ATTEMPTS = 48
-export const MAX_PROCESSING_CONTINUATION_SLICES = 512
+const MAX_PROCESSING_CONTINUATION_SLICES = 512
 export const MAX_PROVIDER_CONTINUATION_AGE_MS = 24 * 60 * 60 * 1000
 const MAX_PROVIDER_CONTINUATION_DELAY_MS = 60 * 60 * 1000
 /**
@@ -26,7 +26,7 @@ const ADMISSION_RETRY_MAX_MS = 60_000
 const ADMISSION_RETRY_DEFAULT_MS = 15_000
 
 /** Server-stated waits are a lower bound, including when they exceed the ordinary polling cap. */
-export function resolveProviderContinuationDelayMs(attempt: number, retryAfterMs?: number): number {
+function resolveProviderContinuationDelayMs(attempt: number, retryAfterMs?: number): number {
   return Math.max(
     Math.min(
       backoffWithJitter(Math.max(attempt, 1), null, {
@@ -46,7 +46,7 @@ export function resolveProviderContinuationDelayMs(attempt: number, retryAfterMs
  * wait, clamped, with jitter so the documents it turned away do not return in
  * lockstep. Provider-side throttling keeps {@link resolveProviderContinuationDelayMs}.
  */
-export function resolveAdmissionContinuationDelayMs(retryAfterMs?: number): number {
+function resolveAdmissionContinuationDelayMs(retryAfterMs?: number): number {
   const stated =
     retryAfterMs !== undefined && Number.isFinite(retryAfterMs) && retryAfterMs > 0
       ? retryAfterMs

@@ -11,7 +11,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/stores/workflows/registry/store', () => workflowRegistryStoreMock)
 vi.mock('next/navigation', () => nextNavigationMock)
-vi.mock('posthog-js/react', () => ({ usePostHog: () => null }))
 vi.mock('@/hooks/queries/workspace', () => ({ useWorkspacesWithMetadata: () => ({}) }))
 
 import { WorkflowScopeSync } from '@/app/workspace/[workspaceId]/providers/workspace-scope-sync'

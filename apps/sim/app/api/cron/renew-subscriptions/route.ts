@@ -1,8 +1,9 @@
 import { db } from '@sim/db'
 import { webhook as webhookTable, workflow as workflowTable } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
+import { getErrorMessage } from '@sim/utils/errors'
 import { generateShortId } from '@sim/utils/id'
-import { and, eq, or } from 'drizzle-orm'
+import { and, eq, inArray, or } from 'drizzle-orm'
 import { type NextRequest, NextResponse } from 'next/server'
 import { verifyCronAuth } from '@/lib/auth/internal'
 import { acquireLock, releaseLock } from '@/lib/core/config/redis'
@@ -10,15 +11,28 @@ import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
 import { runDetached } from '@/lib/core/utils/background'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
-import { refreshAccessTokenIfNeeded } from '@/lib/oauth/credential-service'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import { deliverableWebhookPredicate } from '@/lib/webhooks/delivery-predicate'
-import { getCredentialOwner, getNotificationUrl } from '@/lib/webhooks/provider-subscription-utils'
+import {
+  resolveBackgroundWebhookEnv,
+  resolveWebhookRecordProviderConfig,
+} from '@/lib/webhooks/env-resolver'
+import { mergedProviderConfigSql } from '@/lib/webhooks/provider-config-merge'
+import {
+  getCredentialAccessToken,
+  getNotificationUrl,
+} from '@/lib/webhooks/provider-subscription-utils'
+import { getProviderHandler, listRenewableProviders } from '@/lib/webhooks/providers'
 
-const logger = createLogger('TeamsSubscriptionRenewal')
+const logger = createLogger('WebhookSubscriptionRenewal')
 
+/** Kept from when this job renewed only Teams, so a rolling deploy never runs two jobs at once. */
 const LOCK_KEY = 'teams-subscription-renewal-lock'
-/** Lock TTL in seconds — generous enough to cover the Graph API renewal loop. */
+/** Lock TTL in seconds — generous enough to cover the provider renewal loop. */
 const LOCK_TTL_SECONDS = 300
+
+/** Renewals in flight at once, so a run with many due webhooks fits inside the lock TTL. */
+const RENEWAL_CONCURRENCY = 10
 
 /** Microsoft Graph subscriptions are hard-capped at ~3 days. */
 const MAX_LIFETIME_MINUTES = 4230
@@ -44,7 +58,7 @@ async function recreateSubscription(
   const notificationUrl = getNotificationUrl(webhook)
   const expirationDateTime = new Date(Date.now() + MAX_LIFETIME_MINUTES * 60 * 1000).toISOString()
 
-  const res = await outboundFetch('https://graph.microsoft.com/v1.0/subscriptions', {
+  const res = await outboundFetch(microsoftGraphUrl('/v1.0/subscriptions'), {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${accessToken}`,
@@ -96,20 +110,9 @@ async function renewSubscription(
     return false
   }
 
-  const credentialOwner = await getCredentialOwner(credentialId, requestId)
-  if (!credentialOwner) {
-    logger.error(`Credential owner not found for credential ${credentialId}`)
-    return false
-  }
-
-  const accessToken = await refreshAccessTokenIfNeeded(
-    credentialOwner.accountId,
-    credentialOwner.userId,
-    requestId
-  )
-
+  const accessToken = await getCredentialAccessToken(credentialId, requestId)
   if (!accessToken) {
-    logger.error(`Failed to get access token for webhook ${webhook.id}`)
+    logger.error('Failed to get access token for webhook', { webhookId: webhook.id })
     return false
   }
 
@@ -118,7 +121,7 @@ async function renewSubscription(
   ).toISOString()
 
   const res = await outboundFetch(
-    `https://graph.microsoft.com/v1.0/subscriptions/${externalSubscriptionId}`,
+    microsoftGraphUrl(`/v1.0/subscriptions/${encodeURIComponent(externalSubscriptionId)}`),
     {
       method: 'PATCH',
       headers: {
@@ -155,15 +158,17 @@ async function renewSubscription(
     newExpiration = payload.expirationDateTime as string
   }
 
-  const updatedConfig = {
-    ...config,
-    ...(newSubscriptionId ? { externalSubscriptionId: newSubscriptionId } : {}),
-    subscriptionExpiration: newExpiration,
-  }
-
+  // Merge only the renewed fields: `config` has `{{VAR}}` references resolved, which must not
+  // replace the stored references.
   await db
     .update(webhookTable)
-    .set({ providerConfig: updatedConfig, updatedAt: new Date() })
+    .set({
+      providerConfig: mergedProviderConfigSql({
+        ...(newSubscriptionId ? { externalSubscriptionId: newSubscriptionId } : {}),
+        subscriptionExpiration: newExpiration,
+      }),
+      updatedAt: new Date(),
+    })
     .where(eq(webhookTable.id, webhook.id))
 
   logger.info(
@@ -173,10 +178,28 @@ async function renewSubscription(
 }
 
 /**
- * Renews Microsoft Teams chat subscriptions that are close to expiring.
+ * The webhook with `{{VAR}}` references in its config resolved the way delivery resolves them,
+ * for provider API calls. Renewals persist only the fields they change, never this copy.
+ */
+async function resolveForRenewal(
+  webhook: typeof webhookTable.$inferSelect,
+  userId: string,
+  workspaceId: string | null
+) {
+  const envVars = await resolveBackgroundWebhookEnv(userId, workspaceId ?? undefined)
+  return resolveWebhookRecordProviderConfig(webhook, userId, workspaceId ?? undefined, {
+    envVars,
+  })
+}
+
+/**
+ * Renews provider subscriptions that are close to expiring: Microsoft Teams chat
+ * subscriptions (Graph expires them after ~3 days) and every provider whose handler declares
+ * a `renewal` hook (Airtable webhooks: disabled 7 days after the last refresh, and their
+ * notifications switched off after repeated failed pings).
  *
- * Teams subscriptions expire after ~3 days and must be renewed. Runs detached
- * from the HTTP response so the cron caller does not wait for the Graph API loop.
+ * Due renewals run {@link RENEWAL_CONCURRENCY} at a time. Runs detached from the HTTP
+ * response so the cron caller does not wait for the provider API loop.
  */
 async function renewExpiringSubscriptions(): Promise<{
   checked: number
@@ -184,7 +207,7 @@ async function renewExpiringSubscriptions(): Promise<{
   failed: number
   total: number
 }> {
-  logger.info('Starting Teams subscription renewal job')
+  logger.info('Starting webhook subscription renewal job')
 
   let totalRenewed = 0
   let totalFailed = 0
@@ -194,6 +217,7 @@ async function renewExpiringSubscriptions(): Promise<{
     .select({
       webhook: webhookTable,
       workspaceId: workflowTable.workspaceId,
+      userId: workflowTable.userId,
     })
     .from(webhookTable)
     .innerJoin(workflowTable, eq(webhookTable.workflowId, workflowTable.id))
@@ -202,47 +226,85 @@ async function renewExpiringSubscriptions(): Promise<{
         deliverableWebhookPredicate(webhookTable, 'active_only'),
         or(
           eq(webhookTable.provider, 'microsoft-teams'),
-          eq(webhookTable.provider, 'microsoftteams')
+          eq(webhookTable.provider, 'microsoftteams'),
+          inArray(webhookTable.provider, listRenewableProviders())
         )
       )
     )
 
-  logger.info(
-    `Found ${webhooksWithWorkflows.length} active Teams webhooks, checking for expiring subscriptions`
-  )
+  logger.info('Checking active renewable webhooks for expiring subscriptions', {
+    webhookCount: webhooksWithWorkflows.length,
+  })
 
   /** Renew any subscription expiring within the next 48 hours. */
   const renewalThreshold = new Date(Date.now() + 48 * 60 * 60 * 1000)
 
-  for (const { webhook, workspaceId } of webhooksWithWorkflows) {
+  const running: Promise<void>[] = []
+  const now = Date.now()
+
+  for (const { webhook, workspaceId, userId } of webhooksWithWorkflows) {
     const config = (webhook.providerConfig as Record<string, any>) || {}
+    const renewal = webhook.provider ? getProviderHandler(webhook.provider).renewal : undefined
 
-    if (config.triggerId !== 'microsoftteams_chat_subscription') continue
+    let renew: () => Promise<boolean>
+    if (renewal) {
+      if (!renewal.isDue(config, now)) continue
+      renew = async () =>
+        renewal.renew({
+          webhook: await resolveForRenewal(webhook, userId, workspaceId),
+          requestId: `renewal-${webhook.id}`,
+        })
+    } else {
+      if (config.triggerId !== 'microsoftteams_chat_subscription') continue
 
-    const expirationStr = config.subscriptionExpiration as string | undefined
-    if (!expirationStr) continue
+      const expirationStr = config.subscriptionExpiration as string | undefined
+      if (!expirationStr) continue
 
-    const expiresAt = new Date(expirationStr)
-    if (expiresAt > renewalThreshold) continue
+      const expiresAt = new Date(expirationStr)
+      if (expiresAt > renewalThreshold) continue
+
+      renew = async () => {
+        const resolved = await resolveForRenewal(webhook, userId, workspaceId)
+        return renewSubscription(webhook, resolved.providerConfig ?? {}, expiresAt)
+      }
+    }
 
     totalChecked++
 
-    try {
-      const renew = () => renewSubscription(webhook, config, expiresAt)
-      const renewed = workspaceId
-        ? await withResourceOutboundScope({ workspaceId }, renew, { includeArchived: true })
-        : await renew()
-      if (renewed) totalRenewed++
-      else totalFailed++
-    } catch (error) {
-      logger.error(`Error renewing subscription for webhook ${webhook.id}:`, error)
-      totalFailed++
+    const task: Promise<void> = (
+      workspaceId
+        ? withResourceOutboundScope({ workspaceId }, renew, { includeArchived: true })
+        : renew()
+    )
+      .then((renewed) => {
+        if (renewed) totalRenewed++
+        else totalFailed++
+      })
+      .catch((error) => {
+        logger.error('Error renewing webhook subscription', {
+          webhookId: webhook.id,
+          error: getErrorMessage(error),
+        })
+        totalFailed++
+      })
+      .finally(() => {
+        const index = running.indexOf(task)
+        if (index !== -1) running.splice(index, 1)
+      })
+    running.push(task)
+
+    if (running.length >= RENEWAL_CONCURRENCY) {
+      await Promise.race(running)
     }
   }
 
-  logger.info(
-    `Teams subscription renewal job completed. Checked: ${totalChecked}, Renewed: ${totalRenewed}, Failed: ${totalFailed}`
-  )
+  await Promise.allSettled(running)
+
+  logger.info('Webhook subscription renewal job completed', {
+    checked: totalChecked,
+    renewed: totalRenewed,
+    failed: totalFailed,
+  })
 
   return {
     checked: totalChecked,
@@ -253,14 +315,14 @@ async function renewExpiringSubscriptions(): Promise<{
 }
 
 /**
- * Cron endpoint to renew Microsoft Teams chat subscriptions before they expire.
+ * Cron endpoint to renew Teams subscriptions and Airtable webhooks before they expire.
  * Configured in helm/sim/values.yaml under cronjobs.jobs.renewSubscriptions.
  *
  * Acknowledges the cron call immediately and renews subscriptions in the
  * background; a Redis lock prevents overlapping runs.
  */
 export const GET = withRouteHandler(async (request: NextRequest) => {
-  const authError = verifyCronAuth(request, 'Teams subscription renewal')
+  const authError = verifyCronAuth(request, 'Webhook subscription renewal')
   if (authError) {
     return authError
   }
@@ -276,7 +338,7 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
     )
   }
 
-  runDetached('teams-subscription-renewal', async () => {
+  runDetached('webhook-subscription-renewal', async () => {
     try {
       await renewExpiringSubscriptions()
     } finally {
@@ -285,7 +347,7 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
   })
 
   return NextResponse.json(
-    { success: true, message: 'Teams subscription renewal started', status: 'started' },
+    { success: true, message: 'Webhook subscription renewal started', status: 'started' },
     { status: 202 }
   )
 })

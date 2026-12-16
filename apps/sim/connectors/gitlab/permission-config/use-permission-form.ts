@@ -12,6 +12,7 @@ import {
   GITLAB_CSV_MAX_BYTES,
   type GitLabCsvKind,
 } from '@/connectors/gitlab/permission-config/types'
+import type { DiscoveryWait } from '@/hooks/queries/kb/connectors'
 
 interface SelectedFile {
   upload?: { filename: string; content: string }
@@ -22,6 +23,7 @@ interface SelectedFile {
 
 /** PATs and uploaded content stay in ephemeral component state, never in persisted setup drafts. */
 export function useGitLabPermissionForm(initial?: GitLabPermissionData) {
+  const [discovery, setDiscovery] = useState<DiscoveryWait | null>(null)
   const generations = useRef({ userMapping: 0, projectPermissions: 0 })
   const [saved, setSaved] = useState(initial)
   const [mode, setMode] = useState<GitLabPermissionUploadInput['mode']>(
@@ -82,6 +84,7 @@ export function useGitLabPermissionForm(initial?: GitLabPermissionData) {
   const reset = useCallback((next?: GitLabPermissionData) => {
     generations.current.userMapping++
     generations.current.projectPermissions++
+    setDiscovery(null)
     setFiles({})
     setApiKey('')
     setSaved(next)
@@ -90,6 +93,8 @@ export function useGitLabPermissionForm(initial?: GitLabPermissionData) {
   return {
     mode,
     setMode,
+    discovery,
+    setDiscovery,
     saved,
     files,
     apiKey,

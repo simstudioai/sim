@@ -1,4 +1,1 @@
-export {
-  SubBlockInputController,
-  type SubBlockInputControllerProps,
-} from './sub-block-input-controller'
+export { SubBlockInputController } from './sub-block-input-controller'

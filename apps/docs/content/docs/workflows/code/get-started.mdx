@@ -7,9 +7,8 @@ This walks through one change end to end: read a workflow as a file, edit it, ch
 
 ## Before you start
 
-- Workflows as code is [enabled](/workflows/code) for your workspace. Where it is not, step 2 answers `403`.
 - The Sim CLI is installed and you are signed in with a default workspace. See [Your first command](/cli#your-first-command).
-- Optional: Bun, for the type-check in step 4.
+- Optional: npm (Node.js), which the type check in step 4 uses once to install TypeScript; without it `check` reports `W_TYPES_UNCHECKED` and the compile still runs.
 
 ## 1. Find the workflow ID
 
@@ -33,10 +32,9 @@ Open `workflow.ts` and change one value, such as an agent's `model` or a message
 
 ```bash
 sim workflows source check --dir ./support-triage
-bunx -p typescript@7.0.2 tsc -p ./support-triage
 ```
 
-`check` compiles the file on your machine, and `tsc` type-checks it. Each problem prints with its line, the code around it, and a hint.
+`check` compiles the file on your machine and type-checks it. Each problem prints with its line, the code around it, and a hint. The first check installs the TypeScript release the declarations are built for, once.
 
 ## 5. See what changed
 
@@ -50,7 +48,7 @@ sim workflows source diff --dir ./support-triage
 ## 6. Save the draft
 
 ```bash
-sim workflows source apply --dir ./support-triage --dry-run
+sim workflows source apply --dir ./support-triage --dry
 sim workflows source apply --dir ./support-triage --yes
 ```
 

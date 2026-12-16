@@ -81,14 +81,21 @@ function resolvePath(
   }
 }
 
-/** The dispatched request's headers: inherited context, the verified credential, and caller-settable contract headers. */
+/**
+ * The dispatched request's headers: inherited context, the verified credential, caller-settable
+ * contract headers, and the body's type and length, so a route that reserves room for a body
+ * before reading it reserves what this one holds.
+ */
 function buildHeaders(
   call: McpOperationCall,
   context: McpDispatchContext,
-  hasBody: boolean
+  body: string | undefined
 ): Headers | { error: string } {
   const headers = new Headers({ accept: 'application/json', [CLIENT_INFO_HEADER]: 'mcp' })
-  if (hasBody) headers.set('content-type', 'application/json')
+  if (body !== undefined) {
+    headers.set('content-type', 'application/json')
+    headers.set('content-length', String(new TextEncoder().encode(body).byteLength))
+  }
   for (const name of INHERITED_HEADERS) {
     const value = context.inbound.headers.get(name)
     if (value) headers.set(name, value)
@@ -208,7 +215,8 @@ export async function dispatchMcpRequest(
         'Streaming is not supported over MCP. Omit stream to wait for the result, or set async: true and poll getWorkflowRun.',
     }
   }
-  const headers = buildHeaders(call, context, hasBody)
+  const body = hasBody ? JSON.stringify(call.body ?? {}) : undefined
+  const headers = buildHeaders(call, context, body)
   if ('error' in headers) return { rejected: headers.error }
 
   const route = await handler()
@@ -219,7 +227,7 @@ export async function dispatchMcpRequest(
   const request = new NextRequest(url, {
     method: contract.method,
     headers,
-    body: hasBody ? JSON.stringify(call.body ?? {}) : undefined,
+    body,
     signal: context.signal,
   })
   const response = await withOAuthAccessTokenAudience(context.audience, () =>

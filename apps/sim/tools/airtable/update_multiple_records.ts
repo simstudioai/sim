@@ -2,6 +2,8 @@ import type {
   AirtableUpdateMultipleParams,
   AirtableUpdateMultipleResponse,
 } from '@/tools/airtable/types'
+import { airtableTableUrl, placeholderRecords } from '@/tools/airtable/utils'
+import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { ToolConfig } from '@/tools/types'
 
 export const airtableUpdateMultipleRecordsTool: ToolConfig<
@@ -12,6 +14,8 @@ export const airtableUpdateMultipleRecordsTool: ToolConfig<
   name: 'Airtable Update Multiple Records',
   description: 'Update multiple existing records in an Airtable table',
   version: '1.0.0',
+  effect: 'write',
+  errorExtractor: ErrorExtractorId.AIRTABLE_ERRORS,
 
   oauth: {
     required: true,
@@ -52,8 +56,7 @@ export const airtableUpdateMultipleRecordsTool: ToolConfig<
   },
 
   request: {
-    url: (params) =>
-      `https://api.airtable.com/v0/${params.baseId?.trim()}/${params.tableId?.trim()}`,
+    url: airtableTableUrl,
     method: 'PATCH',
     headers: (params) => ({
       Authorization: `Bearer ${params.accessToken}`,
@@ -64,6 +67,15 @@ export const airtableUpdateMultipleRecordsTool: ToolConfig<
       ...(params.typecast != null ? { typecast: params.typecast } : {}),
     }),
   },
+
+  /** A dry run's placeholder holds the records the call updates, with the fields it writes. */
+  dryRunOutput: (params) => ({
+    records: placeholderRecords(params.records),
+    metadata: {
+      recordCount: params.records.length,
+      updatedRecordIds: params.records.map((record) => record.id),
+    },
+  }),
 
   transformResponse: async (response) => {
     const data = await response.json()

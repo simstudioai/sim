@@ -28,6 +28,38 @@ function rule(overrides: Partial<FilterRule>): FilterRule {
   }
 }
 
+describe('string column operands', () => {
+  const columns: ColumnDefinition[] = [
+    { id: 'col_code', name: 'Code', type: 'string' },
+    { id: 'col_count', name: 'Count', type: 'number' },
+  ]
+
+  it('preserves leading zeros for a string column referenced by id', () => {
+    const rules = [rule({ column: 'col_code', value: '00123' })]
+    expect(filterRulesToFilter(rules, columns)).toEqual({ col_code: '00123' })
+    expect(filterRulesToPredicate(rules, columns)).toEqual({
+      all: [{ field: 'col_code', op: 'eq', value: '00123' }],
+    })
+  })
+
+  it('keeps list members as strings when referenced by display name', () => {
+    const rules = [rule({ column: 'Code', operator: 'in', value: '001, true, null' })]
+    const values = ['001', 'true', 'null']
+    expect(filterRulesToFilter(rules, columns)).toEqual({ Code: { $in: values } })
+    expect(filterRulesToPredicate(rules, columns)).toEqual({
+      all: [{ field: 'Code', op: 'in', value: values }],
+    })
+  })
+
+  it('still converts numeric values on number columns', () => {
+    const rules = [rule({ column: 'Count', value: '123' })]
+    expect(filterRulesToFilter(rules, columns)).toEqual({ Count: 123 })
+    expect(filterRulesToPredicate(rules, columns)).toEqual({
+      all: [{ field: 'Count', op: 'eq', value: 123 }],
+    })
+  })
+})
+
 describe('filterRulesToFilter', () => {
   it('serializes isEmpty / isNotEmpty to $empty without a value', () => {
     expect(filterRulesToFilter([rule({ column: 'phone', operator: 'isEmpty' })])).toEqual({

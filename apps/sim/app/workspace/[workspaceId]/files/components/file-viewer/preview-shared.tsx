@@ -30,7 +30,7 @@ export const UnsupportedPreview = memo(function UnsupportedPreview({
         Preview not available{reason ? '' : ext ? ` for .${ext} files` : ' for this file'}
       </p>
       <p className='text-[var(--text-muted)] text-small'>
-        {reason ?? 'Use the download button to view this file'}
+        {reason ?? 'Download this file to view it'}
       </p>
     </div>
   )
@@ -41,6 +41,15 @@ export function PreviewError({ label, error }: { label: string; error: string })
     <div className='flex flex-1 flex-col items-center justify-center gap-[8px]'>
       <p className='text-[14px] text-[var(--text-primary)]'>Failed to preview {label}</p>
       <p className='text-[var(--text-muted)] text-small'>{error}</p>
+    </div>
+  )
+}
+
+/** Shown in place of a preview whose file holds no content. */
+export function PreviewEmpty() {
+  return (
+    <div className='flex min-h-0 flex-1 items-center justify-center p-6'>
+      <p className='text-[var(--text-muted)] text-small'>No data to display</p>
     </div>
   )
 }
@@ -63,7 +72,7 @@ interface PreviewErrorBoundaryState {
  * and replacing the whole workspace view.
  *
  * Callers must `key` this boundary by the identity of the rendered content
- * (e.g. file id + data version) — the error state resets only via remount, so
+ * (the fetched buffer, not its version) — the error state resets only via remount, so
  * keying the child alone would leave a tripped boundary stuck on the fallback.
  */
 export class PreviewErrorBoundary extends Component<
@@ -109,7 +118,7 @@ export function resolvePreviewError(
   // legacy file with no artifact. Give a clear, actionable message instead of a
   // generic fetch error.
   if (fetchError?.name === 'DocNotReadyError') {
-    return "Couldn't generate this document preview. Re-run the file generation to rebuild it."
+    return 'Failed to generate this preview. Generate the file again.'
   }
   if (fetchError) return fetchError.message
   return renderError

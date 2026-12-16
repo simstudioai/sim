@@ -13,6 +13,7 @@ import {
   requiredNumber,
   requiredString,
 } from '@/tools/github/response-parsers'
+import { githubRestHeaders } from '@/tools/github/rest'
 import type {
   GitHubPullRequestBranch,
   GitHubPullRequestFile,
@@ -168,11 +169,7 @@ async function fetchPullRequestFiles(
     const response = await outboundFetch(
       `https://api.github.com/repos/${githubRepoPath(params.owner, params.repo)}/pulls/${pullNumber}/files?per_page=${PULL_REQUEST_FILES_PER_PAGE}&page=${page}`,
       {
-        headers: {
-          Accept: 'application/vnd.github+json',
-          Authorization: `Bearer ${params.apiKey}`,
-          'X-GitHub-Api-Version': '2022-11-28',
-        },
+        headers: githubRestHeaders(params),
         signal,
       }
     )
@@ -243,6 +240,7 @@ export const prTool: ToolConfig<PROperationParams, PullRequestResponse> = {
   name: 'GitHub PR Reader',
   description: 'Fetch PR details including diff and files changed',
   version: '1.0.0',
+  effect: 'read',
   oauth: GITHUB_CREDENTIAL_OAUTH,
 
   params: PR_PARAMS,
@@ -251,10 +249,7 @@ export const prTool: ToolConfig<PROperationParams, PullRequestResponse> = {
     url: (params) =>
       `https://api.github.com/repos/${githubRepoPath(params.owner, params.repo)}/pulls/${githubPathSegment(params.pullNumber, 'pullNumber')}`,
     method: 'GET',
-    headers: (params) => ({
-      Accept: 'application/vnd.github.v3+json',
-      Authorization: `Bearer ${params.apiKey}`,
-    }),
+    headers: githubRestHeaders,
   },
 
   transformResponse: async (response, params, context) => {
@@ -354,6 +349,7 @@ export const prV2Tool: ToolConfig<PRV2OperationParams, PullRequestV2Response> = 
   name: prTool.name,
   description: prTool.description,
   version: '2.0.0',
+  effect: 'read',
   oauth: GITHUB_CREDENTIAL_OAUTH,
   params: {
     ...PR_PARAMS,

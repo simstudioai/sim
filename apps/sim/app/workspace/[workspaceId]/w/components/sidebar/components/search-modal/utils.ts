@@ -55,7 +55,7 @@ export interface TaskItem {
  * A {@link TaskItem} that lives in a folder tree, so the row can show which
  * folder it came from — a name is only unique within its folder.
  */
-export interface FolderedItem extends TaskItem {
+interface FolderedItem extends TaskItem {
   /** Owning folder names, root first. */
   folderPath?: string[]
 }
@@ -110,7 +110,7 @@ export type PageActionContext =
   | 'logsDashboard'
 
 /** Where an {@link ActionItem} (a verb) is available. */
-export type ActionContext = 'global' | PageActionContext
+type ActionContext = 'global' | PageActionContext
 
 /**
  * An action is a verb the palette can run directly (create, import, toggle),
@@ -120,6 +120,8 @@ export type ActionContext = 'global' | PageActionContext
  */
 export interface ActionItem {
   id: string
+  /** `false` leaves the action out, as its page does. */
+  allowed?: boolean
   name: string
   /** Extra terms folded into the search value (e.g. "new add"). */
   keywords?: string

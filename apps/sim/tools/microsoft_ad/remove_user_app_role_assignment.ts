@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftAdRemoveUserAppRoleAssignmentParams,
   MicrosoftAdRemoveUserAppRoleAssignmentResponse,
@@ -14,6 +15,7 @@ export const removeUserAppRoleAssignmentTool: ToolConfig<
   description:
     "Revoke an application role assignment from a user, removing their access to that application. Takes the assignment's own ID, not the app role ID.",
   version: '1.0.0',
+  effect: 'write',
   errorExtractor: 'nested-error-object',
   oauth: {
     required: true,
@@ -46,7 +48,9 @@ export const removeUserAppRoleAssignmentTool: ToolConfig<
       const appRoleAssignmentId = params.appRoleAssignmentId?.trim()
       if (!userId) throw new Error('User ID is required')
       if (!appRoleAssignmentId) throw new Error('App role assignment ID is required')
-      return `https://graph.microsoft.com/v1.0/users/${safeUrlPathSegment(userId, 'userId')}/appRoleAssignments/${safeUrlPathSegment(appRoleAssignmentId, 'appRoleAssignmentId')}`
+      return microsoftGraphUrl(
+        `/v1.0/users/${safeUrlPathSegment(userId, 'userId')}/appRoleAssignments/${safeUrlPathSegment(appRoleAssignmentId, 'appRoleAssignmentId')}`
+      )
     },
     method: 'DELETE',
     headers: (params) => ({

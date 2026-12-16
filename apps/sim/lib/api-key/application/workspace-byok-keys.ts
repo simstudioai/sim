@@ -44,6 +44,7 @@ export const listWorkspaceByokKeys = defineAuthorizedWorkspaceUseCase({
         id: workspaceBYOKKeys.id,
         providerId: workspaceBYOKKeys.providerId,
         encryptedApiKey: workspaceBYOKKeys.encryptedApiKey,
+        baseUrl: workspaceBYOKKeys.baseUrl,
         name: workspaceBYOKKeys.name,
         createdBy: workspaceBYOKKeys.createdBy,
         createdAt: workspaceBYOKKeys.createdAt,

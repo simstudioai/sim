@@ -102,7 +102,7 @@ describe('mistakes from the blind DX trial, against the real catalog', () => {
     const cycle = only(result, 'E_EDGE_CYCLE')
     expect(cycle?.span.line).toBe(27)
     expect(cycle?.hint).toBe(
-      'Remove this edge from Notify back to Ask, and repeat work with loop() or parallel() around the blocks instead.'
+      'Remove this edge from Notify back to Ask, and repeat work with loop.forEach()/loop.for() or parallel() around the blocks instead.'
     )
   })
 
@@ -145,5 +145,19 @@ export default workflow('Sync', {}, () => {
     expect(only(result, 'W_LITERAL_SECRET')?.hint).toBe(
       "Save the token as a workspace credential and write credential: credential('<key>'), so the token never sits in the workflow."
     )
+  })
+
+  it("names a table row's members when a cell is read off the row instead of its data", () => {
+    const result = compile(
+      probe('text: t`Answer: ${ask.content}`', 'text: t`Tier: ${save.row.tier}`')
+    )
+    expect(findings(result)).toEqual(['W_UNKNOWN_OUTPUT_PATH 21: Save has no output row.tier.'])
+    expect(only(result, 'W_UNKNOWN_OUTPUT_PATH')?.hint).toBe(
+      'row holds: id, data, position, orderKey, executions, createdAt, updatedAt.'
+    )
+    const cell = compile(
+      probe('text: t`Answer: ${ask.content}`', 'text: t`Tier: ${save.row.data.tier}`')
+    )
+    expect(findings(cell)).toEqual([])
   })
 })

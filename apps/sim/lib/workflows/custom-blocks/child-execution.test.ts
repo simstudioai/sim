@@ -20,8 +20,6 @@ import {
   admitCustomBlockChildExecution,
   CustomBlockAdmissionError,
   createChildCancellationSignal,
-  trackChildRun,
-  waitForChildRuns,
 } from '@/lib/workflows/custom-blocks/child-execution'
 import { isBoundarySafeError } from '@/executor/errors/boundary'
 
@@ -63,14 +61,6 @@ describe('admitCustomBlockChildExecution', () => {
 
     expect(error.message).not.toContain('Account frozen')
     expect(error.message).not.toContain('support')
-  })
-
-  it('takes no concurrency reservation', async () => {
-    mockCheckAttributedUsageLimits.mockResolvedValue({ isExceeded: false })
-
-    await admitCustomBlockChildExecution(attribution)
-
-    expect(mockCheckAttributedUsageLimits).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -148,52 +138,5 @@ describe('createChildCancellationSignal durable backstop', () => {
     await expect(createChildCancellationSignal({ parentExecutionId: 'parent-1' })).rejects.toThrow(
       'redis down'
     )
-  })
-})
-
-describe('child run tracking', () => {
-  it('waits for a child the engine abandoned mid-execution', async () => {
-    // The scenario this exists for: the parent cancelled, so at drain time the
-    // child has NOT finished. Registration must already have happened.
-    let settle: () => void = () => {}
-    let finished = false
-    const childRun = new Promise<void>((resolve) => {
-      settle = resolve
-    }).then(() => {
-      finished = true
-    })
-
-    trackChildRun('invoker-1', childRun)
-
-    const drained = waitForChildRuns('invoker-1')
-    expect(finished).toBe(false)
-    settle()
-    await drained
-
-    expect(finished).toBe(true)
-  })
-
-  it('gives up on a hung child rather than wedging the invoking run', async () => {
-    vi.useFakeTimers()
-    try {
-      // Never settles — an unbounded drain would hang the parent forever.
-      trackChildRun('invoker-hung', new Promise<void>(() => {}))
-
-      const drained = waitForChildRuns('invoker-hung')
-      await vi.advanceTimersByTimeAsync(10_000)
-
-      await expect(drained).resolves.toBeUndefined()
-    } finally {
-      vi.useRealTimers()
-    }
-  })
-
-  it('releases its entry so a run that never drains cannot leak', async () => {
-    const childRun = Promise.resolve()
-    trackChildRun('invoker-3', childRun)
-    await childRun
-    await Promise.resolve()
-
-    await expect(waitForChildRuns('invoker-3')).resolves.toBeUndefined()
   })
 })

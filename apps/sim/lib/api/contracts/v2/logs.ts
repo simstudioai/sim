@@ -173,7 +173,7 @@ const v2LogWorkflowSummarySchema = z.object({
   deleted: z.boolean().describe('Whether the workflow has been deleted.'),
 })
 
-export const v2LogListItemSchema = z
+const v2LogListItemSchema = z
   .object({
     /**
      * Which sequence the row came from.
@@ -261,13 +261,13 @@ export const v2LogDetailSchema = z
           .string()
           .nullable()
           .describe(
-            "The error the block recorded, or null when its span carries none (a withheld or compacted trace). A Function block's leads with the line and code that threw."
+            "The error the block recorded, or null when its span carries none (a withheld or compacted trace). A Function block's error leads with the line and code that threw."
           ),
         errorMessage: z
           .string()
           .nullable()
           .describe(
-            "A Function block's thrown message alone, which is the text to reply with; null for any other block."
+            "The failed block's declared `errorMessage` output (Function blocks today): the thrown message alone, which is the text to reply with. Null for any other block."
           ),
       })
       .nullable()
@@ -360,7 +360,7 @@ export const v2LogDetailSchema = z
 
 export type V2LogDetail = z.output<typeof v2LogDetailSchema>
 
-export const v2LogParamsSchema = z.object({
+const v2LogParamsSchema = z.object({
   runId: runIdSchema.describe('Unique workflow run identifier.'),
 })
 

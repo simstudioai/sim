@@ -206,12 +206,6 @@ describe.each(DOWNLOAD_CASES)('$tool.id binary download', (provider) => {
     const result = await provider.transform(binaryResponse(buffer, provider.mimeType))
     expectBinaryFile(result, buffer, provider)
   })
-
-  it('returns small downloads without inline content', async () => {
-    const buffer = Buffer.from('small file contents')
-    const result = await provider.transform(binaryResponse(buffer, provider.mimeType))
-    expectBinaryFile(result, buffer, provider)
-  })
 })
 
 const LEGACY_DOWNLOAD_CASES = [

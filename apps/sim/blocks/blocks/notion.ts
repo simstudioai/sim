@@ -228,6 +228,17 @@ export const NotionBlock: BlockConfig = {
       required: true,
     },
     {
+      id: 'dataSourceId',
+      title: 'Data Source ID',
+      type: 'short-input',
+      placeholder: 'Only for a database with more than one data source',
+      mode: 'advanced',
+      condition: {
+        field: 'operation',
+        value: ['notion_read_database', 'notion_query_database', 'notion_add_database_row'],
+      },
+    },
+    {
       id: 'parentSelector',
       title: 'Parent Page',
       type: 'file-selector',
@@ -743,6 +754,10 @@ export const NotionBlock: BlockConfig = {
     title: { type: 'string', description: 'Page title' },
     // Query database inputs
     databaseId: { type: 'string', description: 'Database identifier' },
+    dataSourceId: {
+      type: 'string',
+      description: 'Data source of a database that has more than one',
+    },
     filter: { type: 'string', description: 'Filter criteria' },
     sorts: { type: 'string', description: 'Sort criteria' },
     pageSize: { type: 'number', description: 'Page size limit' },
@@ -882,8 +897,11 @@ export const NotionBlock: BlockConfig = {
     },
     type: {
       type: 'string',
-      description: 'Block type',
-      condition: { field: 'operation', value: ['notion_retrieve_block', 'notion_update_block'] },
+      description: 'Block type, or user type (person or bot)',
+      condition: {
+        field: 'operation',
+        value: ['notion_retrieve_block', 'notion_update_block', 'notion_retrieve_user'],
+      },
     },
     block: {
       type: 'json',
@@ -1165,8 +1183,11 @@ export const NotionV2Block: BlockConfig = {
     // Block retrieve/update/delete outputs
     type: {
       type: 'string',
-      description: 'Block type',
-      condition: { field: 'operation', value: ['notion_retrieve_block', 'notion_update_block'] },
+      description: 'Block type, or user type (person or bot)',
+      condition: {
+        field: 'operation',
+        value: ['notion_retrieve_block', 'notion_update_block', 'notion_retrieve_user'],
+      },
     },
     block: {
       type: 'json',

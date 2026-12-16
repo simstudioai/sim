@@ -8,6 +8,7 @@ export const jsmGetRequestsTool: InternalToolConfig<JsmGetRequestsParams, JsmGet
     name: 'JSM Get Requests',
     description: 'Get multiple service requests from Jira Service Management',
     version: '1.0.0',
+    effect: 'read',
 
     oauth: {
       required: true,
@@ -44,7 +45,7 @@ export const jsmGetRequestsTool: InternalToolConfig<JsmGetRequestsParams, JsmGet
         required: false,
         visibility: 'user-or-llm',
         description:
-          'Filter by ownership: OWNED_REQUESTS, PARTICIPATED_REQUESTS, APPROVER, ORGANIZATION (with organizationId), ALL_ORGANIZATIONS, ALL_REQUESTS',
+          'Filter by ownership: ALL_REQUESTS (created, participated in, organizations and approvals), OWNED_REQUESTS, PARTICIPATED_REQUESTS, APPROVER, ORGANIZATION (with organizationId), or ALL_ORGANIZATIONS. Omit for requests the user created, participates in, or that belong to their organizations.',
       },
       requestStatus: {
         type: 'string',

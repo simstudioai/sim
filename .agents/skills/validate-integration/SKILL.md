@@ -6,11 +6,7 @@ argument-hint: <service-name> [api-docs-url]
 
 # Validate Integration Skill
 
-You are an expert auditor for Sim integrations. Your job is to thoroughly validate that an existing integration is correct, complete, and follows all conventions.
-
-## Your Task
-
-When the user asks you to validate an integration:
+Validate that an existing integration is correct, complete, and follows Sim conventions:
 1. Read the service's API documentation (via WebFetch or Context7)
 2. Read every tool, the block, and registry entries
 3. Cross-reference everything against the API docs and Sim conventions
@@ -45,13 +41,10 @@ primitive, and the shared context builder. Selector provider logic runs only ser
 
 ## Step 2: Pull API Documentation
 
-Fetch the official API docs for the service. This is the **source of truth** for:
-- Endpoint URLs, HTTP methods, and auth headers
-- Required vs optional parameters
-- Parameter types and allowed values
-- Response shapes and field names
-- Pagination patterns (which param name, which response field)
-- Rate limits and error formats
+Fetch the official API docs for the service. They are the **source of truth** for endpoint URLs,
+HTTP methods, auth headers, required vs optional parameters, parameter types and allowed values,
+response shapes and field names, pagination patterns (which param name, which response field), rate
+limits, and error formats.
 
 ### Hard Rule: No Guessed Response Schemas
 
@@ -76,6 +69,12 @@ For **every** tool file, check:
 - [ ] Tool `name` is human-readable (e.g., `'X Create Tweet'`)
 - [ ] Tool `description` is a concise one-liner describing what it does
 - [ ] Tool `version` is set (`'1.0.0'` or `'2.0.0'` for V2)
+
+### Effect
+- [ ] Every tool declares `effect`, and the label matches the API docs, not the name (rules: `add-tools` → Declaring the effect)
+- [ ] Any `// tool-effect: <reason>` sits on a genuine verb/label exception, and `bun run check:tool-effects` passes
+- [ ] A dry run (`sim workflows run <workflowId> --dry --input '{…}'` on a workflow using the block) lists every write operation in `sideEffects.stubbed` (at most 50 entries; the rest are counted in `sideEffects.omitted.stubbed`) with the request the API docs expect where `request` is not `null`, and every read runs for real; a write absent from `stubbed` counts only if its block ran (not on an untaken branch or `--mock`ed) (rules: `add-tools` → Declaring the effect)
+- [ ] A write's `dryRunOutput`, where it declares one, echoes only what its request determines, provider-assigned ids as `dryRunId(kind, n)`, and shares any param normalisation with the request builder through a named helper (rules: `add-tools` → Declaring the effect)
 
 ### Params
 - [ ] All required API params are marked `required: true`
@@ -144,41 +143,19 @@ execution path proving that the exact field reaches an AI model. If the evidence
 leave the integration unchanged; do not infer a model boundary merely from natural-language,
 search, extraction, or "AI-powered" marketing terminology.
 
-- [ ] AI-consumed text/structured fields use `request.modelInput` with `mode: 'project'` and a
-      minimal exact selector; nested/JSON-string adapters preserve shape through `applyProjected`
-- [ ] Ordinary external URLs, domains, resource IDs, and control fields retain normal request
-      semantics unless the exact field is proven model-visible; an AI-backed provider or later model
-      processing of the referenced resource is not sufficient evidence
-- [ ] Serialized content proven to be sent directly to an external model is selected by
-      `request.modelInput`, projected before the existing formatter parses it, and has deterministic
-      formatter behavior when a whole-value placeholder is invalid for the serialized grammar
-- [ ] Actual inline/raw AI-consumed bytes owned by a registered in-process operation use
-      `operation.modelInput` with `privateInputPaths` (or `mode: 'private-provenance'`), and the
-      operation calls `validateOpaqueModelInputProvenance` before model egress; storage keys, paths, signed URLs,
-      and ordinary remote URLs are not treated as byte provenance, while tracked stored bytes are
-      authorized independently at the owning model-egress boundary
-- [ ] Persisted workspace-file contents are checked with the shared provenance guard only when
-      their bytes or decoded content cross into a model/tool-result boundary; ordinary file APIs
-      remain unchanged. Unsupported secret-bearing file paths are rejected at `file_write`
-- [ ] Sim-owned durable writes and internal execution handoffs that can enter workflows/models use
-      field-scoped `operation.secretProvenance`; the owning operation validates the exact selection
-      and scope, strip private metadata, and persist, import, or propagate it at the owning boundary
-- [ ] Private provenance is never attached to external URLs; registered in-process operations
-      preserve it through `operation.modelInput` / `operation.secretProvenance`, while proven
-      model-visible external fields use request projection and other external inputs remain unchanged
+- [ ] AI-consumed text/structured fields use `request.modelInput` with `mode: 'project'` and a minimal exact selector; nested/JSON-string adapters preserve shape through `applyProjected`
+- [ ] Ordinary external URLs, domains, resource IDs, and control fields retain normal request semantics unless the exact field is proven model-visible; an AI-backed provider or later model processing of the referenced resource is not sufficient evidence
+- [ ] Serialized content proven to be sent directly to an external model is selected by `request.modelInput`, projected before the existing formatter parses it, and has deterministic formatter behavior when a whole-value placeholder is invalid for the serialized grammar
+- [ ] Actual inline/raw AI-consumed bytes owned by a registered in-process operation use `operation.modelInput` with `privateInputPaths` (or `mode: 'private-provenance'`), and the operation calls `validateOpaqueModelInputProvenance` before model egress; storage keys, paths, signed URLs, and ordinary remote URLs are not treated as byte provenance, while tracked stored bytes are authorized independently at the owning model-egress boundary
+- [ ] Persisted workspace-file contents are checked with the shared provenance guard only when their bytes or decoded content cross into a model/tool-result boundary; ordinary file APIs remain unchanged. Unsupported secret-bearing file paths are rejected at `file_write`
+- [ ] Sim-owned durable writes and internal execution handoffs that can enter workflows/models use field-scoped `operation.secretProvenance`; the owning operation validates the exact selection and scope, strip private metadata, and persist, import, or propagate it at the owning boundary
+- [ ] Private provenance is never attached to external URLs; registered in-process operations preserve it through `operation.modelInput` / `operation.secretProvenance`, while proven model-visible external fields use request projection and other external inputs remain unchanged
 - [ ] No tool performs raw secret plaintext/source substitution or serializes plaintext provenance
-- [ ] No `transformResponse` or tool-local helper blanket-sanitizes ordinary third-party results;
-      only execution-scoped, activated Sim provenance is projected at shared model/log boundaries
-- [ ] Private headers/envelopes are produced and stripped by the shared tool executor, never
-      hand-rolled or returned as functional output
-- [ ] Every added provenance hook has a concrete Sim `{{...}}` resolution path and a later
-      persistence/model/log crossing; there is no generic handling for arbitrary filenames,
-      metadata, provider results, or API payloads
-- [ ] Diagnostic projection is applied only to values carrying execution-scoped provenance;
-      ordinary provider responses, filenames, URLs, and errors are unchanged
-- [ ] Tests cover named `{{NAME}}` projection, unproven identical public text, nested and serialized
-      shape handling, unchanged ordinary external inputs, malformed/incomplete metadata, headerless
-      legacy requests, metadata stripping, and durable legacy/stale/scope cases when applicable
+- [ ] No `transformResponse` or tool-local helper blanket-sanitizes ordinary third-party results; only execution-scoped, activated Sim provenance is projected at shared model/log boundaries
+- [ ] Private headers/envelopes are produced and stripped by the shared tool executor, never hand-rolled or returned as functional output
+- [ ] Every added provenance hook has a concrete Sim `{{...}}` resolution path and a later persistence/model/log crossing; there is no generic handling for arbitrary filenames, metadata, provider results, or API payloads
+- [ ] Diagnostic projection is applied only to values carrying execution-scoped provenance; ordinary provider responses, filenames, URLs, and errors are unchanged
+- [ ] Tests cover named `{{NAME}}` projection, unproven identical public text, nested and serialized shape handling, unchanged ordinary external inputs, malformed/incomplete metadata, headerless legacy requests, metadata stripping, and durable legacy/stale/scope cases when applicable
 
 Treat a missing or bypassed model, durable, or internal-execution provenance boundary as
 **critical**. Do not fix it with a tool-specific string replacer or by sanitizing every provider
@@ -218,28 +195,13 @@ For **each tool** in `tools.access`:
   - True/false → `switch` (a Yes/No `dropdown` only when the tool needs a third "unset" state)
   - Credentials → `oauth-input` with correct `serviceId`
   - Every tool with a `credential`/`oauthCredential` param declares `oauth: { required: true, provider }` matching that `serviceId`, plus `credentialKind: 'service-account'` when only service accounts are supported
-- [ ] In a new block or credential-only successor, a pasted key, token, or token + host comes from a
-      saved token credential (add-integration → Token credentials), not an inline `password` field
-      (legacy blocks keep theirs); a successor changes its legacy block only by `hideFromToolbar`
-      and `sunset`, and its picker sits under the operation
-- [ ] For a token-credential integration, every tool in `tools.access` declares the service's
-      `tokenCredentialOAuth` policy, every
-      param that decides the request host is mapped, and the stored domain is in the form the tools
-      build URLs from (`check-block-registry.ts origin/staging` passes)
-- [ ] A non-successor token block's tools declare `oauth: { required: true, provider,
-      credentialKind: 'service-account' }` and pin every host or account param in
-      `authoritativeParams` (`check-block-registry` enforces this for every block with a
-      saved-credential picker)
-- [ ] A keyless provider appears in every table in `lib/credentials/workload-identity/audiences.ts`
-      and in `MIXED_MODE_PROVIDERS` (`prepare-workload-identity.ts`), and the provider catalog
-      shows `keyless` only when the deployment can sign tokens
-- [ ] The `tokenCheckValidator` request uses the tools' host and auth, its normalizers refuse
-      anything that could steer the host or path, and a fake key is rejected without a valid
-      scoped key being refused
+- [ ] In a new block or credential-only successor, a pasted key, token, or token + host comes from a saved token credential (add-integration → Token credentials), not an inline `password` field (legacy blocks keep theirs); a successor changes its legacy block only by `hideFromToolbar` and `sunset`, and its picker sits under the operation
+- [ ] For a token-credential integration, every tool in `tools.access` declares the service's `tokenCredentialOAuth` policy, every param that decides the request host is mapped, and the stored domain is in the form the tools build URLs from (`check-block-registry.ts origin/staging` passes)
+- [ ] A non-successor token block's tools declare `oauth: { required: true, provider, credentialKind: 'service-account' }` and pin every host or account param in `authoritativeParams` (`check-block-registry` enforces this for every block with a saved-credential picker)
+- [ ] A keyless provider appears in every table in `lib/credentials/workload-identity/audiences.ts` and in `MIXED_MODE_PROVIDERS` (`prepare-workload-identity.ts`), and the provider catalog shows `keyless` only when the deployment can sign tokens
+- [ ] The `tokenCheckValidator` request uses the tools' host and auth, its normalizers refuse anything that could steer the host or path, and a fake key is rejected without a valid scoped key being refused
 - [ ] Dropdown `value: () => 'default'` is set for dropdowns with a sensible default
-- [ ] Every `short-input`, `long-input`, `code`, and selector subBlock has a `placeholder` — including
-      password fields (`Enter your API key`). Formatted values show the shape
-      (`2023-01-01T00:00:00Z`); optional fields with a server default name it. See add-integration → Step 3
+- [ ] Every `short-input`, `long-input`, `code`, and selector subBlock has a `placeholder` — including password fields (`Enter your API key`). Formatted values show the shape (`2023-01-01T00:00:00Z`); optional fields with a server default name it. See add-integration → Step 3
 
 ### Advanced Mode
 - [ ] Optional, rarely-used fields are set to `mode: 'advanced'`:
@@ -306,19 +268,13 @@ For **each tool** in `tools.access`:
 
 ### Dynamic Selectors
 
-- [ ] Every remote `selectorKey` is classified in the browser-safe manifest and has exactly one
-      server attachment
-- [ ] The manifest allowlists the minimal active `dependsOn` context and matches list/search/detail,
-      pagination, scope, and stale-time behavior
-- [ ] Canonical basic/advanced and trigger/action modes project only their active values; exact
-      `{{KEY}}` references remain unresolved in the browser
+- [ ] Every remote `selectorKey` is classified in the browser-safe manifest and has exactly one server attachment
+- [ ] The manifest allowlists the minimal active `dependsOn` context and matches list/search/detail, pagination, scope, and stale-time behavior
+- [ ] Canonical basic/advanced and trigger/action modes project only their active values; exact `{{KEY}}` references remain unresolved in the browser
 - [ ] Stored credentials are bound to the actor, workspace, and trusted provider/service
-- [ ] Each attachment declares and enforces a `fixed`, `credential-bound`, or explicitly reviewed
-      `user-controlled` destination policy
-- [ ] Provider results are explicitly projected to safe option fields; secrets, tokens, credential
-      IDs, context values, and raw upstream errors do not enter responses, logs, or query keys
-- [ ] No selector provider module, provider fetch, or OAuth-token request runs in the browser, and no
-      selector-only provider route remains
+- [ ] Each attachment declares and enforces a `fixed`, `credential-bound`, or explicitly reviewed `user-controlled` destination policy
+- [ ] Provider results are explicitly projected to safe option fields; secrets, tokens, credential IDs, context values, and raw upstream errors do not enter responses, logs, or query keys
+- [ ] No selector provider module, provider fetch, or OAuth-token request runs in the browser, and no selector-only provider route remains
 
 ## Step 5: Validate OAuth Scopes (if OAuth service)
 
@@ -334,7 +290,10 @@ Scopes are centralized — the single source of truth is `OAUTH_PROVIDERS` in `l
 ## Step 6: Validate Deployment Availability (if OAuth service)
 
 The deployment UI and setup CLI do not infer OAuth client fields from scopes. They resolve the
-block's generated `oauthServiceId` through the shared deployment capability catalog.
+block's generated `oauthServiceId` through the shared deployment capability catalog. Two kinds of
+service need no capability (`resolveOAuthIntegrationAvailability` in `packages/deployment-config/src/integration-availability.ts`):
+one in `CREDENTIAL_CONFIGURED_OAUTH_SERVICE_IDS` (such as QuickBooks), and one with service-account
+metadata and no `deploymentRequirement`.
 
 - [ ] The visible integration block has exactly one distinct `oauth-input.serviceId`
 - [ ] `resolveOAuthClientCapabilityId(serviceId)` returns the intended provider capability
@@ -343,11 +302,8 @@ block's generated `oauthServiceId` through the shared deployment capability cata
 - [ ] Every capability field has the correct `text` or `secret` entry in `OAUTH_CLIENT_SETUP_FIELDS`; no CLI naming heuristic is required
 - [ ] Shared Google/Microsoft service IDs resolve to their provider capability rather than duplicate entries
 - [ ] `npx sim-setup add integration <capabilityId>` is the command emitted by availability; the CLI has only the exhaustive input-mode projection, not a second runtime provider definition
-- [ ] If the canonical OAuth service declares `serviceAccountProviderId`,
-      the generated `SERVICE_ACCOUNT_PROVIDER_BY_OAUTH_SERVICE_ID[serviceId]` has the same provider ID
-- [ ] The service-account `deploymentRequirement` matches how that credential actually works:
-      omitted for an independent path, `'oauth-client'` when it needs the OAuth client fields, or
-      `'preview-gated'` when controlled by a preview block
+- [ ] If the canonical OAuth service declares `serviceAccountProviderId`, the generated `SERVICE_ACCOUNT_PROVIDER_BY_OAUTH_SERVICE_ID[serviceId]` has the same provider ID
+- [ ] The service-account `deploymentRequirement` matches how that credential actually works: omitted for an independent path, `'oauth-client'` when it needs the OAuth client fields, or `'preview-gated'` when controlled by a preview block
 
 Treat a missing capability as **critical**: runtime availability intentionally throws instead of
 silently exposing an unusable integration.
@@ -367,21 +323,12 @@ If any tool lists, searches, exports, imports, downloads, uploads, paginates, ba
 - [ ] List/search tools expose API limits and do not auto-fetch every page into memory
 - [ ] Transform logic does not build unbounded arrays, maps, sets, or `Promise.all` fan-outs
 - [ ] File and HTTP body reads use explicit byte caps or existing stream-limit helpers
-- [ ] Internal file results reach `createInternalToolFileResult` / `createInternalToolFilesResult`
-      before JSON serialization; external raw downloads explicitly use `request.responseType: 'binary'`
-      and return a buffered `output.file`. Provider base64 JSON needs separate handling
-- [ ] Transforms retain stored `UserFile` identity/access fields, and tests cover a >10 MiB file
-      crossing executor admission without another upload. New file outputs contain references only,
-      without inline content aliases; preserve legacy versions when removing existing inline fields
-- [ ] Scan every file-producing path, including attachment fetches inside `transformResponse`, URL
-      descriptors, export operations, and old/new block versions; checking download-named tools alone
-      misses late reads that occur after the first response admission
-- [ ] Late attachment reads share a per-call byte budget, bound actual streamed bytes independently
-      of provider size metadata, and forward `ToolResponseContext.signal` through every fetch/read
-- [ ] Both workflow and Copilot tests produce compact `UserFile` outputs; nested message attachment
-      aliases reference the same stored files, with no duplicate upload or raw bytes left behind
-- [ ] New output contracts omit redundant copies of file name, MIME type, size, URL, and success;
-      retained provider metadata has a distinct purpose, and types match the stored-file runtime shape
+- [ ] Internal file results reach `createInternalToolFileResult` / `createInternalToolFilesResult` before JSON serialization; external raw downloads explicitly use `request.responseType: 'binary'` and return a buffered `output.file`. Provider base64 JSON needs separate handling
+- [ ] Transforms retain stored `UserFile` identity/access fields, and tests cover a >10 MiB file crossing executor admission without another upload. New file outputs contain references only, without inline content aliases; preserve legacy versions when removing existing inline fields
+- [ ] Scan every file-producing path, including attachment fetches inside `transformResponse`, URL descriptors, export operations, and old/new block versions; checking download-named tools alone misses late reads that occur after the first response admission
+- [ ] Late attachment reads share a per-call byte budget, bound actual streamed bytes independently of provider size metadata, and forward `ToolResponseContext.signal` through every fetch/read
+- [ ] Both workflow and Copilot tests produce compact `UserFile` outputs; nested message attachment aliases reference the same stored files, with no duplicate upload or raw bytes left behind
+- [ ] New output contracts omit redundant copies of file name, MIME type, size, URL, and success; retained provider metadata has a distinct purpose, and types match the stored-file runtime shape
 - [ ] Large result payloads are summarized, paginated, referenced, or capped rather than raw-dumped
 - [ ] Pagination and download tests cover caps, early stop behavior, or partial-result preservation when relevant
 
@@ -395,47 +342,16 @@ If any tool lists, searches, exports, imports, downloads, uploads, paginates, ba
 
 ### Report Format
 
-Group findings by severity:
+Group findings by severity, each with the file and what to change:
 
-**Critical** (will cause runtime errors or incorrect behavior):
-- Wrong endpoint URL or HTTP method
-- Missing required params or wrong `required` flag
-- Incorrect response field mapping (accessing wrong path in response)
-- Missing error handling that would cause crashes
-- Tool ID mismatch between tool file, registry, and block `tools.access`
-- OAuth scopes missing in `lib/auth/connectors/providers.ts` that tools need
-- OAuth integration `serviceId` missing from the deployment capability catalog
-- Capability references an env field absent from the runtime env schema
-- Service-account metadata disagrees with the canonical OAuth service configuration
-- `tools.config.tool` returning wrong tool ID for an operation
-- Type coercions in `tools.config.tool` instead of `tools.config.params`
-- Proven model-visible request fields bypass the shared projection or private-provenance boundary
-- Opaque model input is downloaded or sent before provenance and workspace-file checks
-- A Sim-owned durable sink or internal execution handoff drops encrypted provenance or breaks
-  legacy headerless/`NULL` data
-- A tool substitutes secret plaintext into source, leaks private metadata, or generically sanitizes
-  unrelated third-party results
-- A selector resolves shared secret plaintext in the browser, lacks credential provider binding or
-  destination enforcement, or returns provider payloads or protected values across the selector
-  boundary
+- **Critical**: will cause runtime errors or incorrect behavior. A missing or bypassed model,
+  durable, or internal-execution provenance boundary and a missing deployment capability are always
+  critical.
+- **Warning**: follows conventions incorrectly or has usability issues.
+- **Suggestion**: minor improvements.
 
-**Warning** (follows conventions incorrectly or has usability issues):
-- Optional field not set to `mode: 'advanced'`
-- Missing `wandConfig` on timestamp/complex fields
-- Wrong `visibility` on params (e.g., `'hidden'` instead of `'user-or-llm'`)
-- Missing `optional: true` on nullable outputs
-- Opaque `type: 'json'` without property descriptions
-- Missing `.trim()` on ID fields in request URLs
-- Missing `?? null` on nullable response fields
-- Block condition array missing an operation that uses that field
-- Hardcoded scope arrays instead of using `getScopesForService()` / `getCanonicalScopesForProvider()`
-- Missing scope description in `SCOPE_DESCRIPTIONS` within `lib/oauth/utils.ts`
-
-**Suggestion** (minor improvements):
-- Better description text
-- Inconsistent naming across tools
-- Missing `longDescription` or `docsLink`
-- Pagination fields that could benefit from `wandConfig`
+Before writing the report, read `references/report-format.md` for the catalog of findings that
+belong in each tier.
 
 ### Fix All Issues
 
@@ -454,23 +370,13 @@ bun run check:audits                 # every audit CI enforces, including check:
 bun run apps/sim/scripts/check-block-registry.ts origin/staging  # block ↔ tool param coverage (CI, not in check:audits)
 ```
 
-- **`generate:tool-metadata`** — required whenever a tool's `outputs`, `params`, or descriptions change. CI enforces this with `bun run check:tool-metadata`, which fails with *"Generated tool metadata is stale"*. This is the easiest gate to miss, because nothing in the tool file hints that a generated artifact mirrors it.
-- **`generate:docs`** — required whenever block metadata changes (`bgColor`, `name`, `description`, operations, outputs). Regenerates the integration `.mdx`, `packages/deployment-config/src/integrations.json`, and the docs copy of `components/icons.tsx`.
-- **`generate:deployment-config`** — required for OAuth or service-account changes. Regenerates provider-ID facts from the canonical OAuth registry and integration catalog; special deployment requirements remain handwritten policy.
-- **`check:integration-catalog`** — loads the executable block registry, derives visible integration
-  deployment fields, and compares them with the committed catalog. It catches missing/unexpected
-  entries and stale auth/service IDs without loading the executable registry in client code.
-- **`check:docs`** — check mode of `generate:docs`: renders every generated docs artifact in
-  memory and fails listing any committed file that differs. Runs in CI via `check:audits`.
+Which change needs which generator (`generate:tool-metadata` for tool metadata such as `outputs`/`params`/descriptions,
+`generate:docs` after it and for block metadata, `generate:deployment-config` for OAuth or service-account changes)
+and what each check catches: read `references/derived-artifacts.md` before regenerating.
 
-**Always diff the regen output before committing — but commit all of it.** These generators rewrite
-every file they own, so they also true up drift that accumulated on the base branch (pages whose
-source changed without a regen). That catch-up is correct output, not a regression: `check:docs`
-fails CI on any page left stale, so reverting swept-in hunks with `git checkout --` reintroduces the
-failure. Review the diff to confirm each hunk is explained by a real source change (yours or an
-upstream PR that skipped regeneration), and investigate anything that looks like content loss — a
-page losing a section usually means its source block moved or a generator input broke, not that the
-hunk should be reverted.
+**Always diff the regen output before committing — but commit all of it.** The generators also true
+up drift already on the base branch; reverting those hunks fails `check:docs`. Investigate a hunk
+that looks like content loss instead of reverting it (details in `references/derived-artifacts.md`).
 
 The integration's page must carry a `{/* MANUAL-CONTENT-START:intro */}` section directly under
 `<BlockInfoCard />`. If it is missing, write one using the template in add-integration → Step 8, and
@@ -495,36 +401,15 @@ After fixing, confirm:
 
 ## Checklist Summary
 
-- [ ] Read ALL tool files, block, types, index, and registries
-- [ ] Pulled and read official API documentation
-- [ ] Validated every tool's ID, params, request, response, outputs, and types against API docs
-- [ ] Validated block ↔ tool alignment (every tool param has a subBlock, every condition is correct)
-- [ ] Validated advanced mode on optional/rarely-used fields
-- [ ] Validated every text-entry and selector subBlock has a `placeholder`
-- [ ] Validated wandConfig on timestamps and complex inputs
-- [ ] Validated tools.config mapping, tool selector, and type coercions
-- [ ] Validated block outputs match what tools return, with typed JSON where possible
-- [ ] Validated OAuth scopes use centralized utilities (getScopesForService, getCanonicalScopesForProvider) — no hardcoded arrays
-- [ ] Validated scope descriptions exist in `SCOPE_DESCRIPTIONS` within `lib/oauth/utils.ts` for all scopes
-- [ ] Validated OAuth `serviceId` resolves to the intended `OAUTH_CLIENT_CAPABILITIES` entry and all capability fields exist in the env schema
-- [ ] Validated service-account projection and deployment requirement against the canonical OAuth service config
-- [ ] Regenerated deployment config when block/OAuth metadata changed and ran both catalog checks
-- [ ] Validated pagination consistency across tools and block
-- [ ] Validated memory load safety using `.agents/skills/memory-load-check/SKILL.md` when tools list/search/download/import/export/batch data
-- [ ] Validated error handling (error checks, meaningful messages)
-- [ ] Validated registry entries (tools and block, alphabetical, correct imports)
-- [ ] Validated model-visible/opaque inputs and Sim-durable/internal-execution provenance at their
-      owning boundaries
-- [ ] Confirmed legacy persisted data keeps working and tracked invalid provenance fails closed
-- [ ] Confirmed ordinary third-party results remain unchanged absent activated Sim provenance
+The step checklists above are the full list; this is the final pass before you finish a round.
+
+- [ ] Read every file in Step 1 and the official API docs; unknown response schemas reported to the user, not guessed
+- [ ] Completed the Step 3–9 checklists for every tool and the block, including OAuth scopes and deployment availability for OAuth services, every dynamic selector through the shared manifest, server attachment, and `selectors.execute` boundary, and memory load safety (`.agents/skills/memory-load-check/SKILL.md`) when tools list/search/download/import/export/batch data
+- [ ] Confirmed legacy persisted data keeps working, tracked invalid provenance fails closed, and ordinary third-party results remain unchanged absent activated Sim provenance
 - [ ] Validated `{Service}BlockMeta` exported with at least 7 templates
-- [ ] Validated every dynamic selector through the shared manifest, server attachment, and
-      `selectors.execute` boundary
-- [ ] Reported all issues grouped by severity
-- [ ] Fixed all critical and warning issues
-- [ ] Ran `bun run generate:tool-metadata` if any tool outputs/params changed, and confirmed `bun run check:tool-metadata` passes
-- [ ] Ran `bun run generate:docs` if any block metadata changed, and committed the full generated diff — including stale-page catch-up for other integrations (`bun run check:docs` fails CI on reverted generator output)
+- [ ] Reported all issues grouped by severity, and fixed all critical and warning issues
+- [ ] Ran `bun run generate:tool-metadata` if any tool metadata changed (outputs, params, descriptions, effect, …), and confirmed `bun run check:tool-metadata` passes
+- [ ] Ran `bun run generate:docs` if any block or tool metadata changed, and committed the full generated diff — including stale-page catch-up for other integrations (`bun run check:docs` fails CI on reverted generator output)
+- [ ] Regenerated deployment config when block/OAuth metadata changed and ran both catalog checks
 - [ ] Validated the docs page has an accurate `MANUAL-CONTENT-START:intro` section
-- [ ] Ran `bun run lint` after fixes
-- [ ] Verified TypeScript compiles clean
-- [ ] Verified added tests fail without their fix
+- [ ] Every Validation Output item passes, including `bun run lint`, a clean TypeScript compile, and added tests that fail without their fix

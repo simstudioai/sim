@@ -125,6 +125,7 @@ export async function createSchedulesForDeploy(
           nextRunAt,
           timezone,
           status: 'active',
+          disabledReason: null,
           failedCount: 0,
           infraRetryCount: 0,
         }
@@ -138,6 +139,7 @@ export async function createSchedulesForDeploy(
           nextRunAt,
           timezone,
           status: 'active',
+          disabledReason: null,
           failedCount: 0,
           infraRetryCount: 0,
         }

@@ -231,6 +231,16 @@
   },
   {
     "method": "POST",
+    "path": "/api/v2/organizations/[organizationId]/search/sources/discoveries",
+    "operation": "knowledge.search.sources.discovery.start"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/organizations/[organizationId]/search/sources/discoveries/[discoveryId]",
+    "operation": "knowledge.search.sources.discovery.read"
+  },
+  {
+    "method": "POST",
     "path": "/api/v2/organizations/[organizationId]/search/sources/prepare",
     "operation": "knowledge.search.sources.prepare"
   },
@@ -271,6 +281,16 @@
   },
   {
     "method": "GET",
+    "path": "/api/v2/organizations/[organizationId]/usage-limits/default",
+    "operation": "organization_default_member_usage_limit.read"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v2/organizations/[organizationId]/usage-limits/default",
+    "operation": "organization_default_member_usage_limit.update"
+  },
+  {
+    "method": "GET",
     "path": "/api/v2/organizations/[organizationId]/usage/breakdown",
     "operation": "organization_usage.breakdown.read"
   },
@@ -286,8 +306,53 @@
   },
   {
     "method": "GET",
+    "path": "/api/v2/organizations/[organizationId]/webhooks",
+    "operation": "organizations.webhooks.list"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/organizations/[organizationId]/webhooks",
+    "operation": "organizations.webhooks.create"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/organizations/[organizationId]/webhooks/[webhookId]",
+    "operation": "organizations.webhooks.read"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v2/organizations/[organizationId]/webhooks/[webhookId]",
+    "operation": "organizations.webhooks.update"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v2/organizations/[organizationId]/webhooks/[webhookId]",
+    "operation": "organizations.webhooks.delete"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/organizations/[organizationId]/webhooks/[webhookId]/deliveries",
+    "operation": "organizations.webhooks.deliveries.list"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/organizations/[organizationId]/webhooks/[webhookId]/deliveries/[deliveryId]/redeliver",
+    "operation": "organizations.webhooks.deliveries.redeliver"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/organizations/[organizationId]/webhooks/[webhookId]/rotate-secret",
+    "operation": "organizations.webhooks.rotate_secret"
+  },
+  {
+    "method": "GET",
     "path": "/api/v2/organizations/[organizationId]/workspaces",
     "operation": "organizations.workspaces.list"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/organizations/[organizationId]/workspaces",
+    "operation": "organizations.workspaces.create"
   },
   {
     "method": "GET",
@@ -323,6 +388,11 @@
     "method": "GET",
     "path": "/api/v2/workspaces",
     "operation": "workspaces.list_public"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v2/workspaces/[workspaceId]/members/[userId]",
+    "operation": "workspaces.members.set"
   },
   {
     "method": "GET",

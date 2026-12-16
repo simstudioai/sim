@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { recordStorageKeyUse } from '@/lib/content-use/record'
 import { reportDurableSecretProvenanceUnrecorded } from '@/lib/execution/durable-secret-provenance-telemetry'
 import { resolveStoredFileProvenanceSource } from '@/lib/execution/payloads/file-secret-provenance'
 import {
@@ -35,7 +36,7 @@ export const MOUNT_URL_TTL_SECONDS = 1800
  * enforces it on the transferred bytes so the pre-check and the backstop can
  * never drift apart.
  */
-export const MOUNT_URL_MAX_BYTES = MAX_SANDBOX_URL_MOUNT_BYTES
+const MOUNT_URL_MAX_BYTES = MAX_SANDBOX_URL_MOUNT_BYTES
 
 /**
  * Aggregate ceiling across all URL mounts in one request. Rejects an oversized
@@ -85,7 +86,7 @@ export interface SandboxMountSource {
   readInline(maxBytes: number): Promise<SandboxInlineMountPayload>
 }
 
-export interface SandboxInlineMountPayload {
+interface SandboxInlineMountPayload {
   content: string
   encoding?: 'base64'
   /** Decoded length, which is what the buffered budget counts. */
@@ -136,6 +137,7 @@ export async function pushSandboxFileMount(
       source.storageContext,
       MOUNT_URL_TTL_SECONDS
     )
+    recordStorageKeyUse(source.storageContext, source.key)
     /**
      * Granted exactly what it was charged, so the aggregate stays honest without a
      * stat round-trip per file. Charging the recorded size while permitting the

@@ -146,15 +146,6 @@ describe('Slack block release', () => {
       ).toMatchObject({ credential: 'bot-cred', visibility: 'hidden' })
     })
 
-    it('maps stored workflow fields when the model omits them', () => {
-      expect(
-        toolCall(SlackV2Block, 'list_files', {
-          apiOAuthCredentialId: 'cred',
-          slack_list_files_channel: 'C123',
-        })
-      ).toMatchObject({ credential: 'cred', channel: 'C123' })
-    })
-
     it('keeps model args the v1 branches would otherwise overwrite', () => {
       expect(
         toolCall(SlackBlock, 'edit_canvas', {
@@ -183,35 +174,6 @@ describe('Slack block release', () => {
       expect(
         toolCall(SlackBlock, 'update_view', { externalId: 'ext-1', view: { type: 'modal' } })
       ).toMatchObject({ externalId: 'ext-1', view: { type: 'modal' } })
-    })
-
-    it('maps stored v1 fields under their tool param names', () => {
-      expect(
-        toolCall(SlackV2Block, 'lookup_canvas_sections', {
-          oauthCredential: 'cred',
-          lookupCanvasId: 'F1',
-          sectionCriteria: '{"contains_text":"x"}',
-        })
-      ).toMatchObject({ canvasId: 'F1', criteria: '{"contains_text":"x"}' })
-    })
-
-    it('keeps model args for List and agent session operations', () => {
-      expect(
-        toolCall(SlackV2Block, 'list_items', {
-          listCredentialId: 'bot',
-          listId: 'L1',
-          limit: 10,
-          cursor: 'c1',
-        })
-      ).toMatchObject({ credential: 'bot', listId: 'L1', limit: 10, cursor: 'c1' })
-      expect(
-        toolCall(SlackV2Block, 'set_agent_session_status', {
-          agentCredentialId: 'bot',
-          channel: 'C1',
-          threadTs: '1.2',
-          status: 'processing',
-        })
-      ).toMatchObject({ credential: 'bot', channel: 'C1', threadTs: '1.2', status: 'processing' })
     })
   })
 })

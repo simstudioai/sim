@@ -3,9 +3,12 @@ import { dbChainMockFns, resetDbChainMock } from '@sim/testing'
 import { mothershipAgentUrlMock } from '@sim/testing/mocks/mothership-agent-url.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({ authorize: vi.fn() }))
+const mocks = vi.hoisted(() => ({ authorize: vi.fn(), isWithheld: vi.fn() }))
 vi.mock('@/lib/users/application/preferences-authorization', () => ({
   authorizeAccountPreferences: mocks.authorize,
+}))
+vi.mock('@/lib/permission-groups/user-scope.server', () => ({
+  isCapabilityWithheldForUser: mocks.isWithheld,
 }))
 vi.mock('@/lib/mothership/server/agent-url', () => mothershipAgentUrlMock)
 
@@ -30,6 +33,7 @@ describe('account preference mutations', () => {
   beforeEach(() => {
     resetDbChainMock()
     mocks.authorize.mockResolvedValue('actor')
+    mocks.isWithheld.mockResolvedValue(false)
   })
   it.each([
     'superUserModeEnabled',
@@ -53,7 +57,29 @@ describe('account preference mutations', () => {
       principal: delegated,
       input: { timezone: 'UTC' },
     })
-    const conflict = dbChainMockFns.onConflictDoUpdate.mock.calls[0][0]
-    expect(conflict.set).toEqual({ timezone: 'UTC', updatedAt: expect.any(Date) })
+    expect(dbChainMockFns.onConflictDoUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ set: { timezone: 'UTC', updatedAt: expect.any(Date) } })
+    )
+  })
+  it('refuses turning browser telemetry on when the organization turned it off', async () => {
+    mocks.isWithheld.mockResolvedValue(true)
+    await expect(
+      updateCurrentUserPreferences.execute({
+        principal: delegated,
+        input: { telemetryEnabled: true },
+      })
+    ).rejects.toMatchObject({ capability: 'telemetry.browser' })
+    expect(mocks.isWithheld).toHaveBeenCalledWith('actor', 'telemetry.browser')
+    expect(dbChainMockFns.insert).not.toHaveBeenCalled()
+  })
+  it('lets a member turn browser telemetry off when the organization turned it off', async () => {
+    mocks.isWithheld.mockResolvedValue(true)
+    await updateCurrentUserPreferences.execute({
+      principal: delegated,
+      input: { telemetryEnabled: false },
+    })
+    expect(dbChainMockFns.onConflictDoUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ set: { telemetryEnabled: false, updatedAt: expect.any(Date) } })
+    )
   })
 })

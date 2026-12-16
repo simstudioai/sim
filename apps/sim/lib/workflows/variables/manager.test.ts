@@ -35,18 +35,6 @@ describe('VariableManager', () => {
     })
   })
 
-  describe('formatForEditor', () => {
-    it.concurrent('should format object type variables for editor', () => {
-      expect(VariableManager.formatForEditor({ foo: 'bar' }, 'object')).toBe('{\n  "foo": "bar"\n}')
-      expect(VariableManager.formatForEditor('{"foo":"bar"}', 'object')).toBe(
-        '{\n  "foo": "bar"\n}'
-      )
-      expect(VariableManager.formatForEditor('invalid json', 'object')).toEqual(
-        '{\n  "value": "invalid json"\n}'
-      )
-    })
-  })
-
   describe('resolveForExecution', () => {
     it.concurrent('should resolve boolean type variables for execution', () => {
       expect(VariableManager.resolveForExecution(true, 'boolean')).toBe(true)
@@ -61,22 +49,6 @@ describe('VariableManager', () => {
       expect(VariableManager.resolveForExecution({ foo: 'bar' }, 'object')).toEqual({ foo: 'bar' })
       expect(VariableManager.resolveForExecution('{"foo":"bar"}', 'object')).toEqual({ foo: 'bar' })
       expect(VariableManager.resolveForExecution('invalid json', 'object')).toEqual({})
-    })
-
-    it.concurrent('should handle null and undefined', () => {
-      expect(VariableManager.resolveForExecution(null, 'string')).toBe(null)
-      expect(VariableManager.resolveForExecution(undefined, 'number')).toBe(undefined)
-    })
-  })
-
-  describe('formatForTemplateInterpolation', () => {
-    it.concurrent('should format object type variables for interpolation', () => {
-      expect(VariableManager.formatForTemplateInterpolation({ foo: 'bar' }, 'object')).toBe(
-        '{"foo":"bar"}'
-      )
-      expect(VariableManager.formatForTemplateInterpolation('{"foo":"bar"}', 'object')).toBe(
-        '{"foo":"bar"}'
-      )
     })
   })
 

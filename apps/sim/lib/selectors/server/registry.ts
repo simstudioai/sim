@@ -3,6 +3,8 @@ import { internalSelectorAttachments } from '@/lib/selectors/server/internal'
 import { airtableSelectorAttachments } from '@/lib/selectors/server/providers/airtable'
 import { asanaSelectorAttachments } from '@/lib/selectors/server/providers/asana'
 import { attioSelectorAttachments } from '@/lib/selectors/server/providers/attio'
+import { autodeskSelectorAttachments } from '@/lib/selectors/server/providers/autodesk'
+import { autodeskFormaSelectorAttachments } from '@/lib/selectors/server/providers/autodesk-forma'
 import { bigQuerySelectorAttachments } from '@/lib/selectors/server/providers/bigquery'
 import { bitbucketSelectorAttachments } from '@/lib/selectors/server/providers/bitbucket'
 import { calcomSelectorAttachments } from '@/lib/selectors/server/providers/calcom'
@@ -29,9 +31,11 @@ import { microsoftSelectorAttachments } from '@/lib/selectors/server/providers/m
 import { mondaySelectorAttachments } from '@/lib/selectors/server/providers/monday'
 import { netsuiteSelectorAttachments } from '@/lib/selectors/server/providers/netsuite'
 import { notionSelectorAttachments } from '@/lib/selectors/server/providers/notion'
+import { palantirFoundrySelectorAttachments } from '@/lib/selectors/server/providers/palantir-foundry'
 import { pipedriveSelectorAttachments } from '@/lib/selectors/server/providers/pipedrive'
 import { planetScaleSelectorAttachments } from '@/lib/selectors/server/providers/planetscale'
 import { powerBISelectorAttachments } from '@/lib/selectors/server/providers/powerbi'
+import { qualysSelectorAttachments } from '@/lib/selectors/server/providers/qualys'
 import { sharepointSelectorAttachments } from '@/lib/selectors/server/providers/sharepoint'
 import { slackSelectorAttachments } from '@/lib/selectors/server/providers/slack'
 import { snowflakeSelectorAttachments } from '@/lib/selectors/server/providers/snowflake'
@@ -50,6 +54,8 @@ export const serverSelectorRegistry = {
   ...airtableSelectorAttachments,
   ...asanaSelectorAttachments,
   ...attioSelectorAttachments,
+  ...autodeskSelectorAttachments,
+  ...autodeskFormaSelectorAttachments,
   ...bigQuerySelectorAttachments,
   ...bitbucketSelectorAttachments,
   ...calcomSelectorAttachments,
@@ -72,6 +78,8 @@ export const serverSelectorRegistry = {
   ...microsoftSelectorAttachments,
   ...mondaySelectorAttachments,
   ...netsuiteSelectorAttachments,
+  ...palantirFoundrySelectorAttachments,
+  ...qualysSelectorAttachments,
   ...notionSelectorAttachments,
   ...pipedriveSelectorAttachments,
   ...planetScaleSelectorAttachments,

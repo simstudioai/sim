@@ -22,7 +22,7 @@ export interface StableFlagOptions {
  * `onChange` fires whenever the smoothed flag flips. `setValue` is idempotent — it
  * is safe to feed it the same value repeatedly (e.g. from React effect re-runs).
  */
-export function createStableFlagController(
+function createStableFlagController(
   onChange: (active: boolean) => void,
   { delayMs = 0, minVisibleMs = 0 }: StableFlagOptions = {}
 ) {

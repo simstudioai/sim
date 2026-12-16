@@ -1,10 +1,9 @@
-export { resolveFileCategory } from './file-category'
-export type { PreviewMode } from './file-viewer'
 export {
-  FileViewer,
   isCsvStreamOnly,
   isMarkdownFile,
   isPreviewable,
-  isTextEditable,
-} from './file-viewer'
-export { PreviewPanel, RICH_PREVIEWABLE_EXTENSIONS, resolvePreviewType } from './preview-panel'
+  type PreviewMode,
+  RICH_PREVIEWABLE_EXTENSIONS,
+} from './file-capabilities'
+export { resolveFileCategory } from './file-category'
+export { FileViewer } from './file-viewer'

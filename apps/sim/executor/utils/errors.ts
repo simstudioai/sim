@@ -167,7 +167,7 @@ function isRecordedThrown(value: unknown): value is object {
 }
 
 /** How a block failure's message names its block: `Block name: message`. */
-function blockErrorPrefix(blockName: string): string {
+export function blockErrorPrefix(blockName: string): string {
   return `${blockName}: `
 }
 

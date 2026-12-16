@@ -1,7 +1,12 @@
 import { UptimeRobotIcon } from '@/components/icons'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
-import { normalizeFileInput, withSavedCredential } from '@/blocks/utils'
+import {
+  NO_CHANGE_OPTION,
+  noChangeOptionsUnless,
+  normalizeFileInput,
+  withSavedCredential,
+} from '@/blocks/utils'
 
 /** Incidents narrow by monitor id or by monitor name — whichever the user filled. */
 const INCIDENT_MONITOR_FIELD = ['monitorId', 'monitorName'] as const
@@ -238,10 +243,14 @@ export const UptimeRobotBlock: BlockConfig = {
       id: 'keywordType',
       title: 'Keyword Type',
       type: 'dropdown',
-      options: [
-        { label: 'Alert when keyword exists', id: 'ALERT_EXISTS' },
-        { label: 'Alert when keyword does not exist', id: 'ALERT_NOT_EXISTS' },
-      ],
+      dependsOn: ['operation'],
+      options: noChangeOptionsUnless(
+        ['create_monitor'],
+        [
+          { label: 'Alert when keyword exists', id: 'ALERT_EXISTS' },
+          { label: 'Alert when keyword does not exist', id: 'ALERT_NOT_EXISTS' },
+        ]
+      ),
       mode: 'advanced',
       condition: { field: 'operation', value: MONITOR_EDIT_OPS },
     },
@@ -257,10 +266,14 @@ export const UptimeRobotBlock: BlockConfig = {
       id: 'keywordCaseType',
       title: 'Keyword Case Sensitivity',
       type: 'dropdown',
-      options: [
-        { label: 'Case-sensitive', id: '0' },
-        { label: 'Case-insensitive', id: '1' },
-      ],
+      dependsOn: ['operation'],
+      options: noChangeOptionsUnless(
+        ['create_monitor'],
+        [
+          { label: 'Case-sensitive', id: '0' },
+          { label: 'Case-insensitive', id: '1' },
+        ]
+      ),
       mode: 'advanced',
       condition: { field: 'operation', value: MONITOR_EDIT_OPS },
     },
@@ -268,15 +281,19 @@ export const UptimeRobotBlock: BlockConfig = {
       id: 'httpMethodType',
       title: 'HTTP Method',
       type: 'dropdown',
-      options: [
-        { label: 'HEAD', id: 'HEAD' },
-        { label: 'GET', id: 'GET' },
-        { label: 'POST', id: 'POST' },
-        { label: 'PUT', id: 'PUT' },
-        { label: 'PATCH', id: 'PATCH' },
-        { label: 'DELETE', id: 'DELETE' },
-        { label: 'OPTIONS', id: 'OPTIONS' },
-      ],
+      dependsOn: ['operation'],
+      options: noChangeOptionsUnless(
+        ['create_monitor'],
+        [
+          { label: 'HEAD', id: 'HEAD' },
+          { label: 'GET', id: 'GET' },
+          { label: 'POST', id: 'POST' },
+          { label: 'PUT', id: 'PUT' },
+          { label: 'PATCH', id: 'PATCH' },
+          { label: 'DELETE', id: 'DELETE' },
+          { label: 'OPTIONS', id: 'OPTIONS' },
+        ]
+      ),
       mode: 'advanced',
       condition: { field: 'operation', value: MONITOR_EDIT_OPS },
     },
@@ -284,12 +301,16 @@ export const UptimeRobotBlock: BlockConfig = {
       id: 'authType',
       title: 'Authentication Type',
       type: 'dropdown',
-      options: [
-        { label: 'None', id: 'NONE' },
-        { label: 'HTTP Basic', id: 'HTTP_BASIC' },
-        { label: 'Digest', id: 'DIGEST' },
-        { label: 'Bearer', id: 'BEARER' },
-      ],
+      dependsOn: ['operation'],
+      options: noChangeOptionsUnless(
+        ['create_monitor'],
+        [
+          { label: 'None', id: 'NONE' },
+          { label: 'HTTP Basic', id: 'HTTP_BASIC' },
+          { label: 'Digest', id: 'DIGEST' },
+          { label: 'Bearer', id: 'BEARER' },
+        ]
+      ),
       mode: 'advanced',
       condition: { field: 'operation', value: MONITOR_EDIT_OPS },
     },
@@ -491,12 +512,16 @@ export const UptimeRobotBlock: BlockConfig = {
       id: 'maintenanceInterval',
       title: 'Recurrence',
       type: 'dropdown',
-      options: [
-        { label: 'Once', id: 'once' },
-        { label: 'Daily', id: 'daily' },
-        { label: 'Weekly', id: 'weekly' },
-        { label: 'Monthly', id: 'monthly' },
-      ],
+      dependsOn: ['operation'],
+      options: noChangeOptionsUnless(
+        ['create_maintenance_window'],
+        [
+          { label: 'Once', id: 'once' },
+          { label: 'Daily', id: 'daily' },
+          { label: 'Weekly', id: 'weekly' },
+          { label: 'Monthly', id: 'monthly' },
+        ]
+      ),
       condition: { field: 'operation', value: MAINTENANCE_EDIT_OPS },
       required: { field: 'operation', value: 'create_maintenance_window' },
     },
@@ -545,6 +570,7 @@ export const UptimeRobotBlock: BlockConfig = {
       title: 'Status',
       type: 'dropdown',
       options: [
+        NO_CHANGE_OPTION,
         { label: 'Active', id: 'active' },
         { label: 'Paused', id: 'paused' },
       ],
@@ -599,10 +625,14 @@ export const UptimeRobotBlock: BlockConfig = {
       id: 'pspStatus',
       title: 'Status',
       type: 'dropdown',
-      options: [
-        { label: 'Enabled (published)', id: 'ENABLED' },
-        { label: 'Paused (unpublished)', id: 'PAUSED' },
-      ],
+      dependsOn: ['operation'],
+      options: noChangeOptionsUnless(
+        ['create_psp'],
+        [
+          { label: 'Enabled (published)', id: 'ENABLED' },
+          { label: 'Paused (unpublished)', id: 'PAUSED' },
+        ]
+      ),
       mode: 'advanced',
       condition: { field: 'operation', value: PSP_EDIT_OPS },
     },

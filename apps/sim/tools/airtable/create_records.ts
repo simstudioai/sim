@@ -1,4 +1,6 @@
 import type { AirtableCreateParams, AirtableCreateResponse } from '@/tools/airtable/types'
+import { airtableTableUrl, placeholderRecords } from '@/tools/airtable/utils'
+import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { ToolConfig } from '@/tools/types'
 
 export const airtableCreateRecordsTool: ToolConfig<AirtableCreateParams, AirtableCreateResponse> = {
@@ -6,6 +8,8 @@ export const airtableCreateRecordsTool: ToolConfig<AirtableCreateParams, Airtabl
   name: 'Airtable Create Records',
   description: 'Write new records to an Airtable table',
   version: '1.0.0',
+  effect: 'write',
+  errorExtractor: ErrorExtractorId.AIRTABLE_ERRORS,
 
   oauth: {
     required: true,
@@ -47,8 +51,7 @@ export const airtableCreateRecordsTool: ToolConfig<AirtableCreateParams, Airtabl
   },
 
   request: {
-    url: (params) =>
-      `https://api.airtable.com/v0/${params.baseId?.trim()}/${params.tableId?.trim()}`,
+    url: airtableTableUrl,
     method: 'POST',
     headers: (params) => ({
       Authorization: `Bearer ${params.accessToken}`,
@@ -59,6 +62,12 @@ export const airtableCreateRecordsTool: ToolConfig<AirtableCreateParams, Airtabl
       ...(params.typecast != null ? { typecast: params.typecast } : {}),
     }),
   },
+
+  /** A dry run's placeholder holds the records the call creates, their ids placeholders. */
+  dryRunOutput: (params) => ({
+    records: placeholderRecords(params.records),
+    metadata: { recordCount: params.records.length },
+  }),
 
   transformResponse: async (response) => {
     const data = await response.json()

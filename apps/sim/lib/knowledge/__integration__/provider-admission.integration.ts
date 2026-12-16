@@ -2,6 +2,14 @@ import { readTestRedisUrl } from '@sim/db/testing/test-infrastructure'
 import { generateId } from '@sim/utils/id'
 import Redis from 'ioredis'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { env } from '@/lib/core/config/env'
+import { getRedisClient } from '@/lib/core/config/redis'
+import {
+  ProviderAdmissionTimeoutError,
+  type ProviderIdentity,
+  recordProviderCooldown,
+  waitForProviderAdmission,
+} from '@/lib/core/rate-limiter/provider-admission'
 import type { RateLimitStorageAdapter } from '@/lib/core/rate-limiter/storage/adapter'
 import { RedisTokenBucket } from '@/lib/core/rate-limiter/storage/redis-token-bucket'
 
@@ -240,6 +248,103 @@ describe('Redis provider admission', () => {
       expect(await first.consumeTokens(key, 1, { ...config, maxTokens: 2 })).toMatchObject({
         allowed: false,
       })
+    })
+  })
+
+  describe('per-provider embedding defaults', () => {
+    const storage = new RedisTokenBucket(getRedisClient())
+    const originalBudgets = {
+      KB_CONFIG_EMBEDDING_REQUESTS_PER_MINUTE: env.KB_CONFIG_EMBEDDING_REQUESTS_PER_MINUTE,
+      KB_CONFIG_EMBEDDING_TOKENS_PER_MINUTE: env.KB_CONFIG_EMBEDDING_TOKENS_PER_MINUTE,
+    }
+    let identities: ProviderIdentity[]
+
+    function embeddingIdentity(providerId: string): ProviderIdentity {
+      const identity = {
+        providerId,
+        credentialFingerprint: generateId(),
+        operation: 'embedding' as const,
+      }
+      identities.push(identity)
+      return identity
+    }
+
+    function bucketKeys(identity: ProviderIdentity): string[] {
+      const key = `provider:embedding:${identity.providerId}:${identity.credentialFingerprint}`
+      return ['requests', 'tokens', 'bulk:requests', 'bulk:tokens', 'cooldown', 'quota'].map(
+        (suffix) => `${key}:${suffix}`
+      )
+    }
+
+    beforeEach(() => {
+      identities = []
+      Object.assign(env, {
+        KB_CONFIG_EMBEDDING_REQUESTS_PER_MINUTE: undefined,
+        KB_CONFIG_EMBEDDING_TOKENS_PER_MINUTE: undefined,
+      })
+    })
+
+    afterEach(async () => {
+      Object.assign(env, originalBudgets)
+      for (const identity of identities) {
+        for (const key of bucketKeys(identity)) await storage.resetBucket(key)
+      }
+    })
+
+    it('admits a local Ollama burst far beyond the cloud default, through the shared pauses only', async () => {
+      const identity = embeddingIdentity('ollama')
+      const burst = await Promise.allSettled(
+        Array.from({ length: 200 }, () =>
+          waitForProviderAdmission({ ...identity, inputTokens: 50, maxWaitMs: 5000 })
+        )
+      )
+      /** The old shared default admitted a burst of 64, then 10 a second: about 114 in this window. */
+      expect(burst.filter((result) => result.status === 'fulfilled')).toHaveLength(200)
+      expect(
+        await getRedisClient().exists(...bucketKeys(identity).map((key) => `ratelimit:tb:${key}`))
+      ).toBe(0)
+
+      await recordProviderCooldown(identity, 60_000)
+      await expect(
+        waitForProviderAdmission({ ...identity, inputTokens: 50, maxWaitMs: 500 })
+      ).rejects.toMatchObject({ name: 'ProviderAdmissionTimeoutError' })
+
+      const exhausted = embeddingIdentity('ollama')
+      await recordProviderCooldown(exhausted, 60_000, true)
+      await expect(
+        waitForProviderAdmission({ ...exhausted, inputTokens: 50, maxWaitMs: 500 })
+      ).rejects.toMatchObject({ name: 'ProviderQuotaExhaustedError' })
+    })
+
+    it('holds Bedrock to its own token default, below the shared cloud default', async () => {
+      const identity = embeddingIdentity('bedrock')
+      await waitForProviderAdmission({ ...identity, inputTokens: 300_000, maxWaitMs: 1000 })
+      const error = await waitForProviderAdmission({
+        ...identity,
+        inputTokens: 300_000,
+        maxWaitMs: 1000,
+      }).catch((reason: unknown) => reason)
+      if (!(error instanceof ProviderAdmissionTimeoutError)) {
+        throw new Error('Expected the second Bedrock reservation to wait for the token refill')
+      }
+      /** 300,000 tokens refill at 5,000 a second, so the reservation needs most of a minute. */
+      expect(error.retryAfterMs).toBeGreaterThan(50_000)
+    })
+
+    it('lets an explicit env budget replace the provider default', async () => {
+      Object.assign(env, { KB_CONFIG_EMBEDDING_TOKENS_PER_MINUTE: '1000' })
+      const ollama = embeddingIdentity('ollama')
+      await waitForProviderAdmission({ ...ollama, inputTokens: 1000, maxWaitMs: 500 })
+      await expect(
+        waitForProviderAdmission({ ...ollama, inputTokens: 1000, maxWaitMs: 500 })
+      ).rejects.toMatchObject({ name: 'ProviderAdmissionTimeoutError' })
+      await expect(
+        waitForProviderAdmission({
+          ...embeddingIdentity('bedrock'),
+          inputTokens: 2000,
+          maxWaitMs: 500,
+        })
+      ).rejects.toThrow('exceeds the configured per-credential token budget')
     })
   })
 })

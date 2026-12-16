@@ -1,15 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import {
-  CredentialGroupOAuthError,
-  CredentialGroupProviderConfigurationError,
-} from '@/lib/credential-groups/provider-adapter'
+import { CredentialGroupOAuthError } from '@/lib/credential-groups/provider-adapter'
 import {
   internalCredentialErrorPolicy,
   internalPersonalCredentialConnectionErrorPolicy,
 } from '@/lib/credentials/api/route-policies'
 import { CredentialProviderOperationError } from '@/lib/credentials/application/crud'
 import {
-  OAuthDisconnectLimitError,
   OAuthDisconnectPartialFailureError,
   OAuthProviderRevocationError,
 } from '@/lib/credentials/oauth-accounts'
@@ -55,14 +51,6 @@ describe('internalCredentialErrorPolicy', () => {
     })
   })
 
-  it('renders a disconnect size limit as a caller-fixable 400', () => {
-    const response = project(new OAuthDisconnectLimitError('Too many linked accounts'))
-
-    expect(response?.status).toBe(400)
-    expect(response?.headers).toBeUndefined()
-    expect(response?.body).toEqual({ error: 'Too many linked accounts' })
-  })
-
   it('keeps a later revocation outage retryable after an earlier account was deleted', () => {
     const revocation = new OAuthProviderRevocationError(
       'QuickBooks',
@@ -79,18 +67,6 @@ describe('internalCredentialErrorPolicy', () => {
 })
 
 describe('personal account connection errors', () => {
-  it('keeps account setup instructions actionable', () => {
-    const response = internalPersonalCredentialConnectionErrorPolicy.project(
-      new CredentialGroupProviderConfigurationError('private configuration detail')
-    )
-    expect(response).toMatchObject({
-      status: 409,
-      body: {
-        error: 'Ask an organization admin to configure this integration in organization settings',
-      },
-    })
-  })
-
   it('does not expose upstream transport details', () => {
     const response = internalPersonalCredentialConnectionErrorPolicy.project(
       new CredentialGroupOAuthError('upstream credential response', 502)

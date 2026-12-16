@@ -25,6 +25,7 @@ vi.mock('@/lib/billing/core/attribution', () => billingAttributionMock)
 import {
   cleanupExternalWebhook,
   createExternalWebhookSubscription,
+  hasWebhookConfigChanged,
 } from '@/lib/webhooks/provider-subscriptions'
 
 const mockGetWorkspaceBilledAccountUserId =
@@ -227,5 +228,31 @@ describe('cleanupExternalWebhook', () => {
       })
     )
     expect(webhook.providerConfig.apiKey).toBe('{{CALENDLY_API_KEY}}')
+  })
+})
+
+describe('hasWebhookConfigChanged', () => {
+  it('treats a Gmail trigger whose poll saved held progress as unchanged on redeploy', () => {
+    const deployed = { labelIds: ['INBOX'], historyId: '100' }
+    const polled = {
+      ...deployed,
+      partialRecord: { historyId: '100', deliveredIds: ['m-a'] },
+    }
+
+    expect(hasWebhookConfigChanged(polled, deployed)).toBe(false)
+  })
+
+  it('keeps an Airtable webhook that has received pings when nothing the user set changed', () => {
+    const deployed = { baseId: 'appAAAAAAAAAAAAAA', tableId: 'tblAAAAAAAAAAAAAA' }
+    const pinged = { ...deployed, externalWebhookCursor: 42, macSecret: 'c2VjcmV0' }
+
+    expect(hasWebhookConfigChanged(pinged, deployed)).toBe(false)
+  })
+
+  it('recreates an Airtable webhook when Include Full Record Data is toggled', () => {
+    const deployed = { baseId: 'appAAAAAAAAAAAAAA', includeCellValues: false }
+    const pinged = { ...deployed, externalWebhookCursor: 42, macSecret: 'c2VjcmV0' }
+
+    expect(hasWebhookConfigChanged(pinged, { ...deployed, includeCellValues: true })).toBe(true)
   })
 })

@@ -6,7 +6,7 @@ import { memo } from 'react'
  * retain unchanged line HTML instead of replacing every token in the fence.
  * This accepts only Prism's generated spans, never raw code or arbitrary HTML.
  */
-export function splitHighlightedLines(html: string): string[] {
+function splitHighlightedLines(html: string): string[] {
   const lines: string[] = []
   const openSpans: string[] = []
   let line = ''

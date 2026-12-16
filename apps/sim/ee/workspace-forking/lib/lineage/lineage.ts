@@ -23,7 +23,7 @@ export interface ForkEdge {
  * The parent workspace id a fork was created from, or null when the workspace
  * is not a fork (or has been archived).
  */
-export async function getForkParentId(workspaceId: string): Promise<string | null> {
+async function getForkParentId(workspaceId: string): Promise<string | null> {
   const [row] = await db
     .select({ parentId: workspace.forkedFromWorkspaceId })
     .from(workspace)

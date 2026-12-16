@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftTeamsReactionParams,
   MicrosoftTeamsReactionResponse,
@@ -13,6 +14,7 @@ export const setReactionTool: ToolConfig<
   name: 'Add Reaction to Microsoft Teams Message',
   description: 'Add an emoji reaction to a message in Microsoft Teams',
   version: '1.0',
+  effect: 'write',
   errorExtractor: 'nested-error-object',
   oauth: {
     required: true,
@@ -77,11 +79,15 @@ export const setReactionTool: ToolConfig<
       if (params.teamId && params.channelId) {
         const teamId = params.teamId.trim()
         const channelId = params.channelId.trim()
-        return `https://graph.microsoft.com/v1.0/teams/${safeUrlPathSegment(teamId, 'Team ID')}/channels/${safeUrlPathSegment(channelId, 'Channel ID')}/messages/${safeUrlPathSegment(messageId, 'Message ID')}/setReaction`
+        return microsoftGraphUrl(
+          `/v1.0/teams/${safeUrlPathSegment(teamId, 'Team ID')}/channels/${safeUrlPathSegment(channelId, 'Channel ID')}/messages/${safeUrlPathSegment(messageId, 'Message ID')}/setReaction`
+        )
       }
       if (params.chatId) {
         const chatId = params.chatId.trim()
-        return `https://graph.microsoft.com/v1.0/chats/${safeUrlPathSegment(chatId, 'Chat ID')}/messages/${safeUrlPathSegment(messageId, 'Message ID')}/setReaction`
+        return microsoftGraphUrl(
+          `/v1.0/chats/${safeUrlPathSegment(chatId, 'Chat ID')}/messages/${safeUrlPathSegment(messageId, 'Message ID')}/setReaction`
+        )
       }
 
       throw new Error('Either (teamId and channelId) or chatId is required')

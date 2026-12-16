@@ -15,9 +15,9 @@ export const airtableWebhookTrigger: TriggerConfig = {
       id: 'triggerCredentials',
       title: 'Credentials',
       type: 'oauth-input',
-      description: 'This trigger requires airtable credentials to access your account.',
+      description: 'Airtable account that can manage webhooks and read records in the base.',
       serviceId: 'airtable',
-      requiredScopes: [],
+      requiredScopes: ['webhook:manage', 'data.records:read'],
       required: true,
       mode: 'trigger',
     },
@@ -43,7 +43,8 @@ export const airtableWebhookTrigger: TriggerConfig = {
       id: 'includeCellValues',
       title: 'Include Full Record Data',
       type: 'switch',
-      description: 'Enable to receive the complete record data in the payload, not just changes.',
+      description:
+        'Enable to receive the complete record data in the payload, not just changes. Changing this recreates the Airtable webhook when you redeploy.',
       defaultValue: false,
       mode: 'trigger',
     },
@@ -77,6 +78,15 @@ export const airtableWebhookTrigger: TriggerConfig = {
         properties: {
           timestamp: { type: 'string', description: 'Timestamp of the change' },
           baseTransactionNumber: { type: 'number', description: 'Transaction number' },
+          error: {
+            type: 'boolean',
+            description:
+              'True when Airtable reports the webhook can no longer deliver changes (it is then disabled)',
+          },
+          code: {
+            type: 'string',
+            description: 'Error code when error is true (e.g., INVALID_FILTERS, INVALID_HOOK)',
+          },
         },
       },
     },
@@ -115,27 +125,17 @@ export const airtableWebhookTrigger: TriggerConfig = {
         },
         changedTablesById: {
           type: 'object',
-          description: 'Tables that were changed (keyed by table ID)',
-          properties: {
-            changedRecordsById: {
-              type: 'object',
-              description: 'Changed records keyed by record ID',
-              properties: {
-                current: {
-                  type: 'object',
-                  description: 'Current state of the record',
-                  properties: {
-                    cellValuesByFieldId: {
-                      type: 'object',
-                      description: 'Cell values keyed by field ID',
-                    },
-                  },
-                },
-              },
-            },
-            createdRecordsById: { type: 'object', description: 'Created records by ID' },
-            destroyedRecordIds: { type: 'array', description: 'Array of destroyed record IDs' },
-          },
+          description:
+            'Changes keyed by table ID. Each entry can hold createdRecordsById, changedRecordsById (with current and previous cellValuesByFieldId), and destroyedRecordIds.',
+        },
+        error: {
+          type: 'boolean',
+          description:
+            'True when Airtable reports the webhook can no longer deliver changes (it is then disabled)',
+        },
+        code: {
+          type: 'string',
+          description: 'Error code when error is true (e.g., INVALID_FILTERS, INVALID_HOOK)',
         },
       },
     },
@@ -152,7 +152,20 @@ export const airtableWebhookTrigger: TriggerConfig = {
             type: 'string',
             description: 'Type of consolidated change: created or updated',
           },
-          cellValuesByFieldId: { type: 'object', description: 'Cell values by field ID' },
+          changedFields: {
+            type: 'object',
+            description:
+              'Cell values keyed by field ID: the changed fields, plus the unchanged ones when Include Full Record Data is on',
+          },
+          previousFields: {
+            type: 'object',
+            description:
+              'Previous values of the changed fields keyed by field ID, for updated records',
+          },
+          cellValuesByFieldId: {
+            type: 'object',
+            description: 'Not populated; use changedFields.',
+          },
         },
       },
     },

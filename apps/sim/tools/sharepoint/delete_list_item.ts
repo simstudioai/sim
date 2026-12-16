@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   SharepointDeleteListItemResponse,
   SharepointToolParams,
@@ -13,6 +14,7 @@ export const deleteListItemTool: ToolConfig<
   name: 'Delete SharePoint List Item',
   description: 'Delete an item from a SharePoint list',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -36,7 +38,8 @@ export const deleteListItemTool: ToolConfig<
       type: 'string',
       required: false,
       visibility: 'hidden',
-      description: 'The ID of the SharePoint site (internal use)',
+      description:
+        'The ID of the SharePoint site, set by the block from the selected or entered site',
     },
     listId: {
       type: 'string',
@@ -62,7 +65,9 @@ export const deleteListItemTool: ToolConfig<
       if (!itemId) throw new Error('itemId must be provided')
       const listSegment = graphPathSegment(listId, 'listId')
       const itemSegment = graphPathSegment(itemId, 'itemId')
-      return `https://graph.microsoft.com/v1.0/sites/${graphPathSegment(siteId, 'siteId')}/lists/${listSegment}/items/${itemSegment}`
+      return microsoftGraphUrl(
+        `/v1.0/sites/${graphPathSegment(siteId, 'siteId')}/lists/${listSegment}/items/${itemSegment}`
+      )
     },
     method: 'DELETE',
     headers: (params) => ({

@@ -21,22 +21,18 @@ import {
 import { getWorkflowSourceContract, type WorkflowSource } from '@/lib/api/contracts/workflow-source'
 
 /**
- * The read-only Code tab in the workflow editor, in a real browser against two local apps built
- * from the same production build and sharing one disposable database: one with the
- * `workflow-code` flag on (`WORKFLOW_CODE=true`, with its realtime server, so canvas edits persist
- * and `workflow-updated` reaches the page) and one with it off. SQL seeds the user, workspace,
- * session and personal API key; the workflow is built through the v2 routes.
+ * The read-only Code tab in the workflow editor, in a real browser against a local app (with its
+ * realtime server, so canvas edits persist and `workflow-updated` reaches the page) and a
+ * disposable database. SQL seeds the user, workspace, session and personal API key; the workflow
+ * is built through the v2 routes.
  *
- * - Flag off: the Code tab is absent, and a persisted `activeTab: 'code'` falls back to the toolbar.
- * - Flag on: the editor shows the draft's source and ignores typing; disabling a block on the canvas
- *   and applying source through `POST /api/v2/workflows/{id}/source` each refresh it; dragging
- *   a block does not.
- * - A failed source read shows the error state.
- * - The flag turning off while the tab is open: the page's next read is answered by the flag-off
- *   app (the real 403), and the tab shows the error state.
+ * - The editor shows the draft's source and ignores typing; disabling a block on the canvas and
+ *   applying source through `POST /api/v2/workflows/{id}/source` each refresh it; dragging a block
+ *   does not.
+ * - A failed source read shows the error state, on the first read and on a refresh while the tab
+ *   is open.
  *
  *   WORKFLOW_CODE_UI_E2E_BASE_URL=http://127.0.0.1:3028 \
- *   WORKFLOW_CODE_UI_E2E_FLAG_OFF_BASE_URL=http://127.0.0.1:3030 \
  *   WORKFLOW_CODE_UI_E2E_DATABASE_URL=postgres://…/sim_test \
  *   WORKFLOW_CODE_UI_E2E_AUTH_SECRET=… \
  *   WORKFLOW_CODE_UI_E2E_REPORT_PATH=/tmp/workflow-code-ui-report.json \
@@ -65,8 +61,6 @@ function loopbackOrigin(name: string): URL {
 }
 
 const baseUrl = loopbackOrigin('WORKFLOW_CODE_UI_E2E_BASE_URL')
-const flagOffUrl = loopbackOrigin('WORKFLOW_CODE_UI_E2E_FLAG_OFF_BASE_URL')
-assert.notEqual(baseUrl.origin, flagOffUrl.origin, 'The flag-off app must be a separate app')
 const databaseUrl = assertDisposableTestDatabaseUrl(
   requiredEnvironment('WORKFLOW_CODE_UI_E2E_DATABASE_URL')
 )
@@ -292,23 +286,23 @@ async function toggleScoreBlock(page: Page, action: 'Disable' | 'Enable') {
   await block.getByRole('button', { name: action, exact: true }).click()
 }
 
-async function visitWorkflow(page: Page, origin: URL) {
-  await page.goto(new URL(`/workspace/${workspaceId}/w/${workflowId}`, origin).href, {
+async function visitWorkflow(page: Page) {
+  await page.goto(new URL(`/workspace/${workspaceId}/w/${workflowId}`, baseUrl).href, {
     waitUntil: 'domcontentloaded',
     timeout: PAGE_LOAD_TIMEOUT_MS,
   })
   await expect(workflowPanel(page)).toBeVisible({ timeout: PAGE_LOAD_TIMEOUT_MS })
 }
 
-/** A page in a fresh browser context signed in to `origin`. */
-async function signedInPage(origin: URL): Promise<Page> {
+/** A page in a fresh browser context signed in to the app. */
+async function signedInPage(): Promise<Page> {
   assert(browser, 'The browser must be launched first')
   const context = await browser.newContext({
     viewport: { width: 1440, height: 1000 },
     permissions: ['clipboard-read', 'clipboard-write'],
   })
   await context.addCookies([
-    { name: 'better-auth.session_token', value: cookie, url: origin.origin },
+    { name: 'better-auth.session_token', value: cookie, url: baseUrl.origin },
   ])
   const page = await context.newPage()
   page.setDefaultTimeout(60_000)
@@ -323,63 +317,32 @@ try {
     createWorkflow()
   )
 
-  const offPage = await signedInPage(flagOffUrl)
-  await offPage.addInitScript(() => {
-    localStorage.setItem(
-      'panel-state',
-      JSON.stringify({ state: { activeTab: 'code' }, version: 0 })
-    )
-  })
-  await check(
-    'flag off: no Code tab, and a persisted Code tab falls back to the toolbar',
-    offPage,
-    async () => {
-      await visitWorkflow(offPage, flagOffUrl)
-      const panel = workflowPanel(offPage)
-      await expect(panel.locator('[data-tab-button="toolbar"]')).toBeVisible()
-      await expect(panel.locator('[data-tab-button="code"]')).toHaveCount(0)
-      await expect(panel.locator('[data-tab-content="code"]')).toHaveCount(0)
-      await expect(panel.locator('[data-tab-content="toolbar"]')).toBeVisible()
-      const persisted = await offPage.evaluate(() => localStorage.getItem('panel-state'))
-      assert.equal(
-        persisted && JSON.parse(persisted).state.activeTab,
-        'code',
-        'The persisted tab stays code; only the rendered tab falls back'
-      )
-    }
-  )
-  await offPage.context().close()
-
-  const page = await signedInPage(baseUrl)
+  const page = await signedInPage()
   let shown = await serverSource()
 
-  await check(
-    'flag on: the Code tab shows the draft source in a read-only editor',
-    page,
-    async () => {
-      await visitWorkflow(page, baseUrl)
-      await openCodeTab(page)
-      const editor = codeTab(page).locator('[data-code-editor][data-read-only]')
-      await expect(editor).toBeVisible()
-      await expect.poll(async () => compact(await editorText(page))).toBe(compact(entryFile(shown)))
-      assert(entryFile(shown).includes(SCORE_CODE), 'The inline source carries the function code')
-      await codeTab(page).locator('[data-code-editor] [data-content] [data-line]').first().click()
-      await expect.poll(() => editorHasFocus(page)).toBe(true)
-      await page.keyboard.type('typed into a read-only view')
-      await page.keyboard.press('Enter')
-      await page.keyboard.press('Backspace')
-      await page.evaluate(() => navigator.clipboard.writeText('pasted into a read-only view'))
-      await page.keyboard.press('ControlOrMeta+v')
-      // The editor paints edits on the next animation frame; two frames cover any queued render.
-      await page.evaluate(
-        () =>
-          new Promise<void>((done) =>
-            requestAnimationFrame(() => requestAnimationFrame(() => done()))
-          )
-      )
-      assert.equal(compact(await editorText(page)), compact(entryFile(shown)))
-    }
-  )
+  await check('the Code tab shows the draft source in a read-only editor', page, async () => {
+    await visitWorkflow(page)
+    await openCodeTab(page)
+    const editor = codeTab(page).locator('[data-code-editor][data-read-only]')
+    await expect(editor).toBeVisible()
+    await expect.poll(async () => compact(await editorText(page))).toBe(compact(entryFile(shown)))
+    assert(entryFile(shown).includes(SCORE_CODE), 'The inline source carries the function code')
+    await codeTab(page).locator('[data-code-editor] [data-content] [data-line]').first().click()
+    await expect.poll(() => editorHasFocus(page)).toBe(true)
+    await page.keyboard.type('typed into a read-only view')
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Backspace')
+    await page.evaluate(() => navigator.clipboard.writeText('pasted into a read-only view'))
+    await page.keyboard.press('ControlOrMeta+v')
+    // The editor paints edits on the next animation frame; two frames cover any queued render.
+    await page.evaluate(
+      () =>
+        new Promise<void>((done) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => done()))
+        )
+    )
+    assert.equal(compact(await editorText(page)), compact(entryFile(shown)))
+  })
 
   await check('disabling a block on the canvas refreshes the code', page, async () => {
     await toggleScoreBlock(page, 'Disable')
@@ -435,18 +398,15 @@ try {
   })
 
   await check(
-    'the flag turning off while the tab is open shows the error state',
+    'a refused source read while the tab is open shows the error state',
     page,
     async () => {
-      await page.route(isSourceRead, async (route) => {
-        const target = new URL(route.request().url())
-        target.protocol = flagOffUrl.protocol
-        target.host = flagOffUrl.host
-        await route.fulfill({ response: await route.fetch({ url: target.href }) })
-      })
+      await page.route(isSourceRead, (route) =>
+        route.fulfill({ status: 403, json: { error: 'Forbidden' } })
+      )
       const refused = page.waitForResponse((response) => isSourceRead(response.url()))
       await toggleScoreBlock(page, 'Enable')
-      assert.equal((await refused).status(), 403, 'The flag-off app refuses the source read')
+      await refused
       await expect(codeTab(page).getByTestId('workflow-code-error')).toBeVisible()
       await expect(codeTab(page).locator('[data-code-editor]')).toHaveCount(0)
       await page.unroute(isSourceRead)
@@ -454,10 +414,10 @@ try {
   )
   await page.context().close()
 
-  const failingPage = await signedInPage(baseUrl)
+  const failingPage = await signedInPage()
   await failingPage.route(isSourceRead, (route) => route.abort('failed'))
   await check('a failed source read shows the error state', failingPage, async () => {
-    await visitWorkflow(failingPage, baseUrl)
+    await visitWorkflow(failingPage)
     await openCodeTab(failingPage)
     await expect(codeTab(failingPage).getByTestId('workflow-code-error')).toBeVisible()
     await expect(codeTab(failingPage).locator('[data-code-editor]')).toHaveCount(0)
@@ -488,7 +448,7 @@ try {
           startedAt,
           finishedAt: new Date().toISOString(),
           status: process.exitCode ? 'failed' : 'passed',
-          transport: 'Chromium against two local Next.js apps (flag on and off) and PostgreSQL',
+          transport: 'Chromium against a local Next.js app and PostgreSQL',
           checks,
           requests,
         },

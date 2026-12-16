@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftAdGetGroupParams,
   MicrosoftAdGetGroupResponse,
@@ -11,6 +12,7 @@ export const getGroupTool: ToolConfig<MicrosoftAdGetGroupParams, MicrosoftAdGetG
   name: 'Get Azure AD Group',
   description: 'Get a group by ID from Azure AD (Microsoft Entra ID)',
   version: '1.0.0',
+  effect: 'read',
   errorExtractor: 'nested-error-object',
   oauth: {
     required: true,
@@ -34,7 +36,9 @@ export const getGroupTool: ToolConfig<MicrosoftAdGetGroupParams, MicrosoftAdGetG
     url: (params) => {
       const groupId = params.groupId?.trim()
       if (!groupId) throw new Error('Group ID is required')
-      return `https://graph.microsoft.com/v1.0/groups/${safeUrlPathSegment(groupId, 'groupId')}?$select=id,displayName,description,mail,mailEnabled,mailNickname,securityEnabled,groupTypes,visibility,createdDateTime`
+      return microsoftGraphUrl(
+        `/v1.0/groups/${safeUrlPathSegment(groupId, 'groupId')}?$select=id,displayName,description,mail,mailEnabled,mailNickname,securityEnabled,groupTypes,visibility,createdDateTime`
+      )
     },
     method: 'GET',
     headers: (params) => ({

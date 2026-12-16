@@ -46,7 +46,9 @@ export function subBlockEditorDefault(subBlock: CatalogSubBlock): EditorDefault 
  * state it, and a block created from source keeps the value `MaterializeHooks.initBlock` computed,
  * exactly as a canvas-created block does.
  */
-export function mintsFreshValue(subBlock: CatalogSubBlock): boolean {
+export function mintsFreshValue(
+  subBlock: Pick<CatalogSubBlock, 'hidden' | 'readOnly' | 'valueDefault'>
+): boolean {
   if (subBlock.hidden || subBlock.readOnly) return false
   const thunk = subBlock.valueDefault
   return thunk !== undefined && 'computed' in thunk && thunk.initial === undefined

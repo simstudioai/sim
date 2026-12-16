@@ -29,10 +29,10 @@ import {
  * human.
  */
 
-export const V2_WORKFLOW_MCP_SERVER_NAME_MAX = 255
-export const V2_WORKFLOW_MCP_SERVER_DESCRIPTION_MAX = 2000
-export const V2_WORKFLOW_MCP_TOOL_NAME_MAX = 128
-export const V2_WORKFLOW_MCP_TOOL_DESCRIPTION_MAX = 2000
+const V2_WORKFLOW_MCP_SERVER_NAME_MAX = 255
+const V2_WORKFLOW_MCP_SERVER_DESCRIPTION_MAX = 2000
+const V2_WORKFLOW_MCP_TOOL_NAME_MAX = 128
+const V2_WORKFLOW_MCP_TOOL_DESCRIPTION_MAX = 2000
 
 /**
  * Mirrors `MAX_MCP_PARAMETER_DESCRIPTION_OVERRIDES` in
@@ -40,9 +40,9 @@ export const V2_WORKFLOW_MCP_TOOL_DESCRIPTION_MAX = 2000
  * a domain validation error. Bounding it at the contract too turns that into a
  * `400` naming the field rather than a domain refusal the caller has to read.
  */
-export const V2_WORKFLOW_MCP_PARAMETER_DESCRIPTIONS_MAX = 100
+const V2_WORKFLOW_MCP_PARAMETER_DESCRIPTIONS_MAX = 100
 
-export const v2WorkflowMcpServerParamsSchema = z
+const v2WorkflowMcpServerParamsSchema = z
   .object({
     serverId: nonEmptyIdSchema.describe('Unique workflow-MCP server identifier.'),
   })
@@ -51,9 +51,8 @@ export const v2WorkflowMcpServerParamsSchema = z
     title: 'Workflow MCP server path parameters',
     description: 'Workflow-MCP server selected by the request path.',
   })
-export type V2WorkflowMcpServerParams = z.output<typeof v2WorkflowMcpServerParamsSchema>
 
-export const v2WorkflowMcpToolParamsSchema = v2WorkflowMcpServerParamsSchema
+const v2WorkflowMcpToolParamsSchema = v2WorkflowMcpServerParamsSchema
   .extend({
     workflowId: workflowIdSchema.describe('Workflow registered as an MCP tool on this server.'),
   })
@@ -63,7 +62,6 @@ export const v2WorkflowMcpToolParamsSchema = v2WorkflowMcpServerParamsSchema
     description:
       'Server and workflow selected by the request path. A workflow appears at most once per server, so the pair identifies the tool.',
   })
-export type V2WorkflowMcpToolParams = z.output<typeof v2WorkflowMcpToolParamsSchema>
 
 export const v2WorkflowMcpServerSchema = z
   .object({
@@ -119,10 +117,9 @@ export const v2WorkflowMcpServerListItemSchema = v2WorkflowMcpServerSchema
   })
 export type V2WorkflowMcpServerListItem = z.output<typeof v2WorkflowMcpServerListItemSchema>
 
-export const v2WorkflowMcpServerSortFields = ['name', 'createdAt', 'updatedAt'] as const
-export type V2WorkflowMcpServerSortBy = (typeof v2WorkflowMcpServerSortFields)[number]
+const v2WorkflowMcpServerSortFields = ['name', 'createdAt', 'updatedAt'] as const
 
-export const v2ListWorkflowMcpServersQuerySchema = z
+const v2ListWorkflowMcpServersQuerySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace whose workflow MCP servers to list.'),
     ...v2SortFields(v2WorkflowMcpServerSortFields, { sortBy: 'createdAt', sortOrder: 'desc' }),
@@ -134,9 +131,8 @@ export const v2ListWorkflowMcpServersQuerySchema = z
     title: 'List workflow MCP servers query',
     description: 'Workspace scope, ordering, and pagination for workflow MCP servers.',
   })
-export type V2ListWorkflowMcpServersQuery = z.output<typeof v2ListWorkflowMcpServersQuerySchema>
 
-export const v2CreateWorkflowMcpServerBodySchema = z
+const v2CreateWorkflowMcpServerBodySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe(
       'Workspace in which to create the workflow MCP server.'
@@ -188,14 +184,13 @@ export const v2CreateWorkflowMcpServerBodySchema = z
       },
     ],
   })
-export type V2CreateWorkflowMcpServerBody = z.input<typeof v2CreateWorkflowMcpServerBodySchema>
 
 /**
  * Merge-patch shaped: an omitted key is unchanged, and `description: null`
  * clears the description. At least one key is required, so a body that would
  * change nothing is a `400` rather than a `200` that did nothing.
  */
-export const v2UpdateWorkflowMcpServerBodySchema = z
+const v2UpdateWorkflowMcpServerBodySchema = z
   .object({
     name: v2CreateWorkflowMcpServerBodySchema.shape.name.optional(),
     description: z
@@ -230,9 +225,8 @@ export const v2UpdateWorkflowMcpServerBodySchema = z
       'Server fields to change. Omitted fields remain unchanged; `description: null` clears the description.',
     examples: [{ isPublic: true }],
   })
-export type V2UpdateWorkflowMcpServerBody = z.input<typeof v2UpdateWorkflowMcpServerBodySchema>
 
-export const v2DeleteWorkflowMcpServerDataSchema = z
+const v2DeleteWorkflowMcpServerDataSchema = z
   .object({
     id: z.string().describe('Identifier of the deleted workflow MCP server.'),
     deleted: z.literal(true).describe('Whether the workflow MCP server was deleted.'),
@@ -242,7 +236,6 @@ export const v2DeleteWorkflowMcpServerDataSchema = z
     title: 'Delete workflow MCP server result',
     description: 'Workflow MCP server deletion acknowledgement.',
   })
-export type V2DeleteWorkflowMcpServerData = z.output<typeof v2DeleteWorkflowMcpServerDataSchema>
 
 export const v2WorkflowMcpToolSchema = z
   .object({
@@ -278,7 +271,7 @@ export const v2WorkflowMcpToolSchema = z
   })
 export type V2WorkflowMcpTool = z.output<typeof v2WorkflowMcpToolSchema>
 
-export const v2DeployWorkflowMcpToolBodySchema = z
+const v2DeployWorkflowMcpToolBodySchema = z
   .object({
     workflowId: workflowIdSchema.describe(
       'Workflow to expose as an MCP tool. It must already be deployed.'
@@ -341,9 +334,8 @@ export const v2DeployWorkflowMcpToolBodySchema = z
     description: 'The deployed workflow and tool metadata presented to MCP clients.',
     examples: [{ workflowId: '3b1f7c92-8d4e-4a6b-9c0d-5e2f8a714b36', toolName: 'triage_ticket' }],
   })
-export type V2DeployWorkflowMcpToolBody = z.input<typeof v2DeployWorkflowMcpToolBodySchema>
 
-export const v2UndeployWorkflowMcpToolDataSchema = z
+const v2UndeployWorkflowMcpToolDataSchema = z
   .object({
     id: z.string().describe('Identifier of the removed tool.'),
     serverId: z.string().describe('Server the tool was removed from.'),
@@ -355,7 +347,6 @@ export const v2UndeployWorkflowMcpToolDataSchema = z
     title: 'Undeploy workflow MCP tool result',
     description: 'Tool removal acknowledgement.',
   })
-export type V2UndeployWorkflowMcpToolData = z.output<typeof v2UndeployWorkflowMcpToolDataSchema>
 
 export const v2ListWorkflowMcpServersContract = defineRouteContract({
   method: 'GET',
@@ -391,12 +382,11 @@ export const v2CreateWorkflowMcpServerContract = defineRouteContract({
   },
 })
 
-export const v2WorkflowMcpToolStatusSchema = z
+const v2WorkflowMcpToolStatusSchema = z
   .enum(['active', 'inactive'])
   .describe(
     'Whether MCP clients can call the tool. Undeploying its workflow archives the registration as `inactive`; it cannot be called and its name stays reserved. Redeploying the workflow makes it `active` again. Undeploying an inactive MCP tool permanently removes its registration.'
   )
-export type V2WorkflowMcpToolStatus = z.output<typeof v2WorkflowMcpToolStatusSchema>
 
 /**
  * A published tool as a read returns it.

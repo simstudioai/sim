@@ -17,7 +17,12 @@ vi.mock('@/lib/core/config/redis', async (importOriginal) => ({
   getRedisClient: () => redisClient.current,
 }))
 
-import { MAX_OTP_ATTEMPTS, storeOTP } from '@/lib/core/security/otp'
+import {
+  MAX_OTP_ATTEMPTS,
+  OTP_VERIFY_IP_RATE_LIMIT,
+  storeOTP,
+  verifyOTP,
+} from '@/lib/core/security/otp'
 import { PUT } from '@/app/api/chat/[identifier]/otp/route'
 
 const redisUrl = readTestRedisUrl()
@@ -29,15 +34,18 @@ const identifier = `otp-${chatId}`
 const email = `${generateId()}@otp.invalid`
 const CODE = '246810'
 const NEWER_CODE = '135791'
-const NO_CODE = 'No verification code found, request a new one'
-const INVALID = 'Invalid verification code'
-const LOCKED = 'Too many failed attempts. Please request a new code.'
+const FAILED = 'Invalid or expired verification code'
+const REJECTED = { status: 400, error: FAILED, cookie: null }
 
-async function verify(otp: string) {
+async function verify(
+  otp: string,
+  { address = email, ip }: { address?: string; ip?: string } = {}
+) {
   const request = createMockRequest({
     method: 'PUT',
     url: `/api/chat/${identifier}/otp`,
-    body: { email, otp },
+    headers: ip ? { 'x-forwarded-for': ip } : {},
+    body: { email: address, otp },
   })
   const response = await PUT(request, createRouteContext({ identifier }))
   const body = (await response.json()) as { error?: string; message?: string }
@@ -101,6 +109,7 @@ describe('chat OTP verification', () => {
       await redisClient.current.connect()
     })
     beforeEach(async () => {
+      await redisClient.current?.flushdb()
       await storeOTP('chat', chatId, email, CODE)
     })
     afterEach(async () => {
@@ -111,39 +120,52 @@ describe('chat OTP verification', () => {
         .where(eq(chat.id, chatId))
     })
 
-    it.each([
-      {
-        rejection: 'the chat no longer uses email auth',
-        change: { authType: 'public' },
-        response: { status: 400, error: 'This chat does not use email authentication' },
-      },
-      {
-        rejection: 'the email is no longer allowed',
-        change: { allowedEmails: ['someone-else@otp.invalid'] },
-        response: { status: 403, error: 'Email not authorized' },
-      },
-    ])('rejects without spending the code when $rejection', async ({ change, response }) => {
-      await db.update(chat).set(change).where(eq(chat.id, chatId))
+    it('rejects without spending the code when the chat no longer uses email auth', async () => {
+      await db.update(chat).set({ authType: 'public' }).where(eq(chat.id, chatId))
       for (let attempt = 0; attempt < MAX_OTP_ATTEMPTS; attempt++) {
-        expect(await verify(CODE)).toMatchObject({ ...response, cookie: null })
+        expect(await verify(CODE)).toMatchObject({
+          status: 400,
+          error: 'This chat does not use email authentication',
+          cookie: null,
+        })
       }
-      await db
-        .update(chat)
-        .set({ authType: 'email', allowedEmails: [email] })
-        .where(eq(chat.id, chatId))
+      await db.update(chat).set({ authType: 'email' }).where(eq(chat.id, chatId))
       expect(await verify(CODE)).toMatchObject({ status: 200 })
     })
 
-    it('compares at most the attempt limit of guesses however many arrive concurrently', async () => {
-      const results = await Promise.all(wrongGuesses(30).map(verify))
+    it('spends but never accepts a correct code once the email leaves the allow-list', async () => {
+      await db
+        .update(chat)
+        .set({ allowedEmails: ['someone-else@otp.invalid'] })
+        .where(eq(chat.id, chatId))
+      expect(await verify(CODE)).toMatchObject(REJECTED)
+      await db
+        .update(chat)
+        .set({ allowedEmails: [email] })
+        .where(eq(chat.id, chatId))
+      expect(await verify(CODE)).toMatchObject(REJECTED)
+    })
 
-      const compared = results.filter((result) => result.error !== NO_CODE)
-      expect(compared).toHaveLength(MAX_OTP_ATTEMPTS)
-      expect(compared.filter((result) => result.error === INVALID)).toHaveLength(
-        MAX_OTP_ATTEMPTS - 1
+    it('compares at most the attempt limit of guesses however many clients send them concurrently', async () => {
+      const results = await Promise.all(
+        wrongGuesses(30).map((guess, index) =>
+          verifyOTP('chat', chatId, email, guess, `198.51.100.${index}`)
+        )
       )
-      expect(compared.filter((result) => result.error === LOCKED)).toHaveLength(1)
-      expect(await verify(CODE)).toMatchObject({ status: 400, error: NO_CODE, cookie: null })
+
+      expect(results.filter((result) => result === 'invalid')).toHaveLength(MAX_OTP_ATTEMPTS - 1)
+      expect(results.filter((result) => result === 'locked')).toHaveLength(1)
+      expect(await verify(CODE)).toMatchObject(REJECTED)
+    })
+
+    it('answers an allow-listed email exactly like an unlisted one on every failure', async () => {
+      const unlisted = `${generateId()}@elsewhere.invalid`
+      const unlistedAnswer = await verify('000000', { address: unlisted })
+
+      expect(unlistedAnswer).toEqual(REJECTED)
+      for (const [index, guess] of wrongGuesses(MAX_OTP_ATTEMPTS + 1).entries()) {
+        expect(await verify(guess, { ip: `192.0.2.${index}` })).toEqual(unlistedAnswer)
+      }
     })
 
     it('lets only one of several concurrent correct submissions succeed', async () => {
@@ -167,31 +189,57 @@ describe('chat OTP verification', () => {
         return evaluate(...args)
       })
 
-      expect(await verify(CODE)).toMatchObject({ status: 400, error: NO_CODE, cookie: null })
+      expect(await verify(CODE)).toMatchObject(REJECTED)
       expect(await verify(NEWER_CODE)).toMatchObject({ status: 200 })
+    })
+
+    it.each([
+      ['one address', () => '203.0.113.1'],
+      ['rotating addresses in one IPv6 /64', (index: number) => `2001:db8::${index + 1}`],
+      ['no resolvable address', () => undefined],
+    ])('never lets a client with %s spend a code others can still use', async (_, ipFor) => {
+      for (const [index, guess] of wrongGuesses(MAX_OTP_ATTEMPTS * 2).entries()) {
+        expect(await verify(guess, { ip: ipFor(index) })).toEqual(REJECTED)
+      }
+      expect(await verify(CODE, { ip: ipFor(0) })).toEqual(REJECTED)
+      expect(await verify(CODE, { ip: '203.0.113.2' })).toMatchObject({ status: 200 })
+    })
+
+    it('gives a client a fresh share of attempts on a newly issued code', async () => {
+      for (const guess of wrongGuesses(MAX_OTP_ATTEMPTS)) await verify(guess, { ip: '203.0.113.3' })
+      await storeOTP('chat', chatId, email, NEWER_CODE)
+      expect(await verify(NEWER_CODE, { ip: '203.0.113.3' })).toMatchObject({ status: 200 })
+    })
+
+    it('throttles a flooding client without throttling anyone else', async () => {
+      for (let sent = 0; sent < OTP_VERIFY_IP_RATE_LIMIT.maxTokens; sent++) {
+        expect(await verify('000000', { ip: '203.0.113.5' })).toEqual(REJECTED)
+      }
+      expect(await verify('000000', { ip: '203.0.113.5' })).toMatchObject({ status: 429 })
+      expect(await verify(CODE, { ip: '203.0.113.6' })).toMatchObject({ status: 200 })
     })
 
     it('treats a code with no expiry as expired', async () => {
       const key = `otp:${email}:${chatId}`
       await redisClient.current?.set(key, `${CODE}:${MAX_OTP_ATTEMPTS - 1}`)
-      expect(await verify(CODE)).toMatchObject({ status: 400, error: NO_CODE, cookie: null })
+      expect(await verify(CODE)).toMatchObject(REJECTED)
       expect(await redisClient.current?.exists(key)).toBe(0)
     })
 
     it('accepts the correct code on the last remaining attempt and mints the auth cookie', async () => {
-      for (const guess of wrongGuesses(MAX_OTP_ATTEMPTS - 1)) {
-        expect(await verify(guess)).toMatchObject({ status: 400, error: INVALID })
+      for (const [index, guess] of wrongGuesses(MAX_OTP_ATTEMPTS - 1).entries()) {
+        expect(await verify(guess, { ip: `192.0.2.${index}` })).toMatchObject(REJECTED)
       }
       const accepted = await verify(CODE)
       expect(accepted.status).toBe(200)
       expect(accepted.cookie).toContain(`chat_auth_${chatId}=`)
-      expect(await verify(CODE)).toMatchObject({ status: 400, error: NO_CODE })
+      expect(await verify(CODE)).toMatchObject(REJECTED)
     })
 
     it('keeps the code expiry when a failed attempt is recorded', async () => {
       const key = `otp:${email}:${chatId}`
       await redisClient.current?.pexpire(key, 900)
-      expect(await verify('999999')).toMatchObject({ status: 400, error: INVALID })
+      expect(await verify('999999')).toMatchObject(REJECTED)
       const ttl = await redisClient.current?.pttl(key)
       expect(ttl).toBeGreaterThan(0)
       expect(ttl).toBeLessThanOrEqual(900)

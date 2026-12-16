@@ -11,7 +11,7 @@ import {
 } from '@/lib/api/contracts/auth'
 import { organizationKeys } from '@/hooks/queries/organization'
 
-export const SSO_PROVIDERS_STALE_TIME = 5 * 60 * 1000
+const SSO_PROVIDERS_STALE_TIME = 5 * 60 * 1000
 
 /**
  * Query key factories for SSO-related queries

@@ -24,13 +24,13 @@ import {
   useDeleteSelection,
   useDeleteWorkflow,
   useDuplicateSelection,
-  useDuplicateWorkflow,
   useExportSelection,
   useExportWorkflow,
 } from '@/app/workspace/[workspaceId]/w/hooks'
 import { useFolderMap } from '@/hooks/queries/folders'
 import { getFolderMap } from '@/hooks/queries/utils/folder-cache'
 import {
+  canDuplicateAny,
   isFolderOrAncestorLocked,
   isWorkflowEffectivelyLocked,
 } from '@/hooks/queries/utils/folder-tree'
@@ -82,6 +82,7 @@ export const WorkflowItem = memo(function WorkflowItem({
   const [deleteItemType, setDeleteItemType] = useState<'workflow' | 'mixed'>('workflow')
   const [deleteModalNames, setDeleteModalNames] = useState<string | string[]>('')
   const [canDeleteSelection, setCanDeleteSelection] = useState(true)
+  const [canDuplicateSelection, setCanDuplicateSelection] = useState(true)
 
   const capturedSelectionRef = useRef<{
     workflowIds: string[]
@@ -138,7 +139,6 @@ export const WorkflowItem = memo(function WorkflowItem({
     }
   }, [handleDeleteSelection, handleDeleteWorkflows])
 
-  const { handleDuplicateWorkflow: duplicateWorkflows } = useDuplicateWorkflow({ workspaceId })
   const { isDuplicating: isDuplicatingSelection, handleDuplicateSelection } = useDuplicateSelection(
     { workspaceId }
   )
@@ -149,15 +149,9 @@ export const WorkflowItem = memo(function WorkflowItem({
   const handleDuplicate = useCallback(() => {
     if (!capturedSelectionRef.current) return
 
-    const { isMixed, workflowIds, folderIds } = capturedSelectionRef.current
-
-    if (isMixed) {
-      handleDuplicateSelection(workflowIds, folderIds)
-    } else {
-      if (workflowIds.length === 0) return
-      duplicateWorkflows(workflowIds)
-    }
-  }, [duplicateWorkflows, handleDuplicateSelection])
+    const { workflowIds, folderIds } = capturedSelectionRef.current
+    handleDuplicateSelection(workflowIds, folderIds)
+  }, [handleDuplicateSelection])
 
   const handleExport = useCallback(() => {
     if (!capturedSelectionRef.current) return
@@ -247,6 +241,13 @@ export const WorkflowItem = memo(function WorkflowItem({
     const canDeleteAllFolders =
       folderIds.length === 0 || folderIds.every((id) => canDeleteFolder(id))
     setCanDeleteSelection(canDeleteAllWorkflows && canDeleteAllFolders)
+    setCanDuplicateSelection(
+      canDuplicateAny(
+        workflows.filter((w) => finalWorkflowSelection.has(w.id)),
+        folderIds,
+        folderMap
+      )
+    )
   }, [workflow.id, canDeleteWorkflows, canDeleteFolder])
 
   const handleContextMenu = useCallback(
@@ -489,9 +490,14 @@ export const WorkflowItem = memo(function WorkflowItem({
         showOpenInNewTab={!isMixedSelection && selectedWorkflows.size <= 1}
         showRename={!isMixedSelection && selectedWorkflows.size <= 1}
         showDuplicate={true}
+        duplicateLockReason={
+          canDuplicateSelection ? undefined : 'Unlock the containing folder to duplicate'
+        }
         showExport={true}
         disableRename={!userPermissions.canEdit || effectiveLocked}
-        disableDuplicate={!userPermissions.canEdit || isDuplicatingSelection}
+        disableDuplicate={
+          !userPermissions.canEdit || isDuplicatingSelection || !canDuplicateSelection
+        }
         disableExport={!userPermissions.canEdit}
         showDelete={userPermissions.canEdit}
         disableDelete={!canDeleteSelection || effectiveLocked}

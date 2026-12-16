@@ -3,11 +3,7 @@ import {
   athenaConnectionSchema,
   athenaQueryExecutionDetailsShape,
 } from '@/lib/api/contracts/tools/aws/athena-shared'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
 const GetQueryExecutionSchema = athenaConnectionSchema.extend({
@@ -43,10 +39,4 @@ export const awsAthenaGetQueryExecutionContract = defineRouteContract({
   body: GetQueryExecutionSchema,
   response: { mode: 'json', schema: GetQueryExecutionResponseSchema },
 })
-export type AwsAthenaGetQueryExecutionRequest = ContractBodyInput<
-  typeof awsAthenaGetQueryExecutionContract
->
 export type AwsAthenaGetQueryExecutionBody = ContractBody<typeof awsAthenaGetQueryExecutionContract>
-export type AwsAthenaGetQueryExecutionResponse = ContractJsonResponse<
-  typeof awsAthenaGetQueryExecutionContract
->

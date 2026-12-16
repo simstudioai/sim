@@ -28,7 +28,7 @@ function createInitialWorkflowRegistryState(): Record<string, unknown> {
  * The state starts from the real initial data slice plus the actions below.
  *
  * Action defaults: `mockSetActiveWorkflow`/`mockLoadWorkflowState` resolve `undefined`,
- * `mockPreparePasteData` returns `null`, `mockHasClipboard` returns `false`, the rest are no-ops.
+ * `mockHasClipboard` returns `false`, the rest are no-ops; `mockOnWorkflowScopeReset` registers nothing.
  * Call {@link resetWorkflowRegistryMockState} (e.g. in `beforeEach`) to restore the initial state
  * after a test called `setState`.
  *
@@ -46,13 +46,11 @@ export const workflowRegistryStoreMockFns = {
   mockSwitchToWorkspace: vi.fn((_id: string): void => {}),
   mockMarkWorkflowCreating: vi.fn((_workflowId: string): void => {}),
   mockMarkWorkflowCreated: vi.fn((_workflowId: string | null): void => {}),
-  mockCopyBlocks: vi.fn((_blockIds: string[]): void => {}),
-  mockPreparePasteData: vi.fn((_positionOffset?: { x: number; y: number }): unknown => null),
   mockHasClipboard: vi.fn((): boolean => false),
   mockClearClipboard: vi.fn((): void => {}),
   mockSetPendingSelection: vi.fn((_blockIds: string[]): void => {}),
   mockClearPendingSelection: vi.fn((): void => {}),
-  mockLogout: vi.fn((): void => {}),
+  mockOnWorkflowScopeReset: vi.fn((_store: string, _reset: () => void): void => {}),
   mockUseWorkflowRegistry: vi.fn(
     (selector?: (state: Record<string, unknown>) => unknown): unknown =>
       selector ? selector(registryState) : registryState
@@ -88,13 +86,10 @@ function createRegistryState(): Record<string, unknown> {
     switchToWorkspace: fns.mockSwitchToWorkspace,
     markWorkflowCreating: fns.mockMarkWorkflowCreating,
     markWorkflowCreated: fns.mockMarkWorkflowCreated,
-    copyBlocks: fns.mockCopyBlocks,
-    preparePasteData: fns.mockPreparePasteData,
     hasClipboard: fns.mockHasClipboard,
     clearClipboard: fns.mockClearClipboard,
     setPendingSelection: fns.mockSetPendingSelection,
     clearPendingSelection: fns.mockClearPendingSelection,
-    logout: fns.mockLogout,
   }
 }
 
@@ -125,4 +120,5 @@ export const workflowRegistryStoreMock = {
     setState: workflowRegistryStoreMockFns.mockSetState,
     subscribe: workflowRegistryStoreMockFns.mockSubscribe,
   }),
+  onWorkflowScopeReset: workflowRegistryStoreMockFns.mockOnWorkflowScopeReset,
 }

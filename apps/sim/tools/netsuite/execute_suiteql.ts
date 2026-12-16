@@ -11,6 +11,7 @@ export const netsuiteExecuteSuiteQLTool: InternalToolConfig<
   name: 'NetSuite Execute SuiteQL',
   description: 'Execute one page of a SuiteQL query through SuiteTalk REST web services.',
   version: '1.0.0',
+  effect: 'read',
   oauth: NETSUITE_OAUTH,
   params: {
     ...netsuiteAuthParamFields,
@@ -44,7 +45,7 @@ export const netsuiteExecuteSuiteQLTool: InternalToolConfig<
     status: { type: 'number', description: 'HTTP status returned by NetSuite' },
     data: {
       type: 'json',
-      description: 'One documented NetSuite collection page',
+      description: 'One page of NetSuite results',
       nullable: true,
       properties: {
         links: {

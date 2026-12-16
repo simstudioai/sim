@@ -93,7 +93,7 @@ function spaceKeyBatches(spaceKeys: string[]): string[][] {
  * space lookup with an empty result rather than a 403 when the caller cannot
  * see the space, so this is also what a member without access observes.
  */
-export class ConfluenceSpaceNotFoundError extends Error {
+class ConfluenceSpaceNotFoundError extends Error {
   constructor(readonly spaceKey: string) {
     super(`Space "${spaceKey}" not found`)
     this.name = 'ConfluenceSpaceNotFoundError'
@@ -342,7 +342,7 @@ const STORAGE_NOISE_SELECTOR = [
 export const DYNAMIC_CONTENT_SKIP_REASON =
   'Page only contains dynamic content (child lists, includes, or app macros) that Search cannot index'
 
-export interface ConfluenceStorageText {
+interface ConfluenceStorageText {
   text: string
   /** True when at least one non-local macro or app node was removed. */
   droppedDynamicContent: boolean
@@ -353,7 +353,7 @@ export interface ConfluenceStorageText {
  * resource. Read authored storage text and known local macro bodies only;
  * inclusion and third-party macros may render differently for each reader.
  */
-export function extractConfluenceStorageText(storage: string): ConfluenceStorageText {
+function extractConfluenceStorageText(storage: string): ConfluenceStorageText {
   const $ = loadStorageBody(storage)
   let droppedDynamicContent = false
 
@@ -437,7 +437,7 @@ export function escapeCql(value: string): string {
  * removes only documents absent from the listing). Items with no status field
  * are kept — only an explicit non-current status excludes a result.
  */
-export function isCurrentContent(item: Record<string, unknown>): boolean {
+function isCurrentContent(item: Record<string, unknown>): boolean {
   return item.status == null || item.status === 'current'
 }
 
@@ -461,7 +461,7 @@ function buildSpaceClause(spaceKeys: string[]): string {
  * a page can report; labels beyond the cap are paginated behind
  * `labels._links` and are deliberately not followed.
  */
-export function readIncludedLabels(page: Record<string, unknown>): string[] {
+function readIncludedLabels(page: Record<string, unknown>): string[] {
   const wrapper = page.labels as Record<string, unknown> | undefined
   const results = (wrapper?.results as Record<string, unknown>[] | undefined) ?? []
   return results.map((label) => String(label.name ?? '')).filter(Boolean)

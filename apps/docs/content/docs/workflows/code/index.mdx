@@ -3,13 +3,9 @@ title: Workflows as code
 description: Read and edit workflows and whole workspaces as TypeScript files, check them before saving, and review changes as diffs.
 ---
 
-import { Callout } from '@/components/ui/callout'
-
 Every workflow can be read and written as one TypeScript file, and a whole workspace as a directory of files. The file and the workflow builder show the same workflow: edit either one and the other follows. Use it to review agent changes as a diff, keep workflows in git, or let a coding agent such as Claude Code build and change them for you.
 
-<Callout type="info">
-Workflows as code is in preview. When it is enabled, the workflow builder shows a read-only **Code** tab and the [CLI](/cli) gains the `sim workflows source` and `sim workspaces source` commands. On a self-hosted deployment, set [`WORKFLOW_CODE`](/platform/self-hosting/environment-variables#preview-features). On Sim Cloud it is enabled per organization, workspace or user. Where it is off, the **Code** tab is not shown and a source command answers `403` with "Workflows as code is in preview and not enabled for this workspace".
-</Callout>
+The workflow builder shows the file in a read-only **Code** tab, and the [CLI](/cli) reads and saves it with the `sim workflows source` and `sim workspaces source` commands.
 
 ## Workflow or workspace
 
@@ -20,14 +16,14 @@ The file states what the workflow runs: its blocks, their settings, the connecti
 
 ## The loop
 
-Both commands follow the same five steps:
+Both commands follow the same loop (shown for a workflow):
 
 ```bash
 sim workflows source get <workflowId> --dir ./support-triage
 # edit ./support-triage/workflow.ts
 sim workflows source check --dir ./support-triage
 sim workflows source status --dir ./support-triage
-sim workflows source apply --dir ./support-triage --dry-run
+sim workflows source apply --dir ./support-triage --dry
 sim workflows source apply --dir ./support-triage --yes
 ```
 
@@ -44,7 +40,7 @@ sim workflows source apply --dir ./support-triage --yes
 
 ## For coding agents [#for-coding-agents]
 
-Claude Code, Cursor, Codex and other coding agents work from a directory that `get` writes. `get` prints a summary with the edit loop and writes the primer and full guide to `.sim/AGENTS.md`. See [Use with coding agents](/workflows/code/coding-agents).
+Claude Code, Cursor, Codex and other coding agents work from a directory that `get` writes. `get` prints a summary with the edit loop and writes the primer and a reference to `.sim/AGENTS.md`; the rest of the guide to `.sim/GUIDE-advanced.md`. See [Use with coding agents](/workflows/code/coding-agents).
 
 ## Related docs
 
@@ -52,6 +48,9 @@ Claude Code, Cursor, Codex and other coding agents work from a directory that `g
 - [Edit a workflow](/workflows/code/edit)
 - [Manage a workspace as code](/workflows/code/workspace)
 - [Run in CI](/workflows/code/ci)
+- [Bring existing workflows into code](/workflows/code/adopt)
+- [Troubleshooting](/workflows/code/troubleshooting)
+- [How it works](/workflows/code/how-it-works)
 - [File syntax](/workflows/code/syntax)
 - [Exit codes](/workflows/code/exit-codes), [diagnostic codes](/workflows/code/diagnostics) and [limits](/workflows/code/limits)
 - [CLI workflow commands](/cli/workflows#workflows-as-code) and [workspace commands](/cli/workspaces#workspace-as-code)

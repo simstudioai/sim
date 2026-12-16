@@ -808,6 +808,40 @@ const schemas = {
     approvalId: requiredString('Approval ID'),
     comment: requiredString('Comment', 10_000),
   }),
+  sailpoint_disable_account: operationSchema('sailpoint_disable_account', {
+    id: requiredString('Account ID'),
+    forceProvisioning: z.boolean().optional(),
+  }),
+  sailpoint_enable_account: operationSchema('sailpoint_enable_account', {
+    id: requiredString('Account ID'),
+    forceProvisioning: z.boolean().optional(),
+  }),
+  sailpoint_unlock_account: operationSchema('sailpoint_unlock_account', {
+    id: requiredString('Account ID'),
+    forceProvisioning: z.boolean().optional(),
+    unlockIdnAccount: z.boolean().optional(),
+  }),
+  sailpoint_remove_account: operationSchema('sailpoint_remove_account', {
+    id: requiredString('Account ID'),
+  }),
+  sailpoint_disable_identity: operationSchema('sailpoint_disable_identity', {
+    id: requiredString('Identity ID'),
+  }),
+  sailpoint_enable_identity: operationSchema('sailpoint_enable_identity', {
+    id: requiredString('Identity ID'),
+  }),
+  sailpoint_list_identity_profiles: operationSchema('sailpoint_list_identity_profiles', {
+    ...listFields(),
+  }),
+  sailpoint_list_lifecycle_states: operationSchema('sailpoint_list_lifecycle_states', {
+    identityProfileId: requiredString('Identity profile ID'),
+    sorters: optionalString(),
+    ...pagination(),
+  }),
+  sailpoint_set_lifecycle_state: operationSchema('sailpoint_set_lifecycle_state', {
+    identityId: requiredString('Identity ID'),
+    lifecycleStateId: requiredString('Lifecycle state ID'),
+  }),
   sailpoint_get_task_status: operationSchema('sailpoint_get_task_status', {
     id: requiredString('Task ID'),
   }),
@@ -822,7 +856,7 @@ const schemas = {
   }),
 } as const
 
-export type SailPointOperationId = keyof typeof schemas
+type SailPointOperationId = keyof typeof schemas
 
 export const SAILPOINT_OPERATION_IDS = Object.freeze(Object.keys(schemas) as SailPointOperationId[])
 

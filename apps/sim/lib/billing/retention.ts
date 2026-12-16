@@ -10,7 +10,7 @@ import {
 } from '@/lib/guardrails/pii-entities'
 
 /** Resolved policy for one redaction stage. */
-export interface EffectivePiiStage {
+interface EffectivePiiStage {
   enabled: boolean
   /** Presidio entity types to mask. Empty = redact all detected PII. */
   entityTypes: string[]
@@ -125,6 +125,7 @@ export type RetentionHoursKey =
   | 'softDeleteRetentionHours'
   | 'taskCleanupHours'
   | 'fileVersionRetentionHours'
+  | 'unusedDocumentReviewHours'
 
 interface PiiRedactionRulesLike {
   rules?: Array<{ workspaceId?: string | null }> | null

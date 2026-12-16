@@ -1,14 +1,28 @@
 import { toError } from '@sim/utils/errors'
+import {
+  DATA_SOURCE_ID_PARAM,
+  databaseLookupResponse,
+  isDataSourceCall,
+  type NotionDatabaseLookupResponse,
+  notionDatabaseUrl,
+  notionDataSourceHeaders,
+  notionDataSourceUrl,
+  runOnDataSource,
+} from '@/tools/notion/data-source'
 import type { NotionQueryDatabaseParams, NotionResponse } from '@/tools/notion/types'
 import { DATABASE_QUERY_RESULTS_OUTPUT, PAGINATION_OUTPUT_PROPERTIES } from '@/tools/notion/types'
 import { clampNotionPageSize, extractTitle, formatPropertyValue } from '@/tools/notion/utils'
 import type { ToolConfig } from '@/tools/types'
 
-export const notionQueryDatabaseTool: ToolConfig<NotionQueryDatabaseParams, NotionResponse> = {
+export const notionQueryDatabaseTool: ToolConfig<
+  NotionQueryDatabaseParams,
+  NotionResponse | NotionDatabaseLookupResponse
+> = {
   id: 'notion_query_database',
   name: 'Query Notion Database',
   description: 'Query and filter Notion database entries with advanced filtering',
   version: '1.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -28,6 +42,7 @@ export const notionQueryDatabaseTool: ToolConfig<NotionQueryDatabaseParams, Noti
       visibility: 'user-or-llm',
       description: 'The UUID of the Notion database to query',
     },
+    dataSourceId: DATA_SOURCE_ID_PARAM,
     filter: {
       type: 'string',
       required: false,
@@ -55,25 +70,16 @@ export const notionQueryDatabaseTool: ToolConfig<NotionQueryDatabaseParams, Noti
   },
 
   request: {
-    url: (params: NotionQueryDatabaseParams) => {
-      return `https://api.notion.com/v1/databases/${params.databaseId.trim()}/query`
-    },
-    method: 'POST',
-    headers: (params: NotionQueryDatabaseParams) => {
-      if (!params.accessToken) {
-        throw new Error('Access token is required')
-      }
-
-      return {
-        Authorization: `Bearer ${params.accessToken}`,
-        'Notion-Version': '2022-06-28',
-        'Content-Type': 'application/json',
-      }
-    },
+    url: (params: NotionQueryDatabaseParams) =>
+      isDataSourceCall(params)
+        ? notionDataSourceUrl(params.resolvedDataSourceId, '/query')
+        : notionDatabaseUrl(params.databaseId),
+    method: (params: NotionQueryDatabaseParams) => (isDataSourceCall(params) ? 'POST' : 'GET'),
+    headers: notionDataSourceHeaders,
     body: (params: NotionQueryDatabaseParams) => {
-      const body: any = {}
+      if (!isDataSourceCall(params)) return undefined
+      const body: Record<string, unknown> = {}
 
-      // Add filter if provided
       if (params.filter) {
         try {
           body.filter = JSON.parse(params.filter)
@@ -82,7 +88,6 @@ export const notionQueryDatabaseTool: ToolConfig<NotionQueryDatabaseParams, Noti
         }
       }
 
-      // Add sorts if provided
       if (params.sorts) {
         try {
           body.sorts = JSON.parse(params.sorts)
@@ -91,13 +96,11 @@ export const notionQueryDatabaseTool: ToolConfig<NotionQueryDatabaseParams, Noti
         }
       }
 
-      // Add page size if provided
       const pageSize = clampNotionPageSize(params.pageSize)
       if (pageSize != null) {
         body.page_size = pageSize
       }
 
-      // Add pagination cursor if provided
       if (params.startCursor) {
         body.start_cursor = params.startCursor.trim()
       }
@@ -106,8 +109,9 @@ export const notionQueryDatabaseTool: ToolConfig<NotionQueryDatabaseParams, Noti
     },
   },
 
-  transformResponse: async (response: Response) => {
+  transformResponse: async (response: Response, params) => {
     const data = await response.json()
+    if (!isDataSourceCall(params)) return databaseLookupResponse(data)
     const results = data.results || []
 
     // Format the results into readable content
@@ -139,6 +143,8 @@ export const notionQueryDatabaseTool: ToolConfig<NotionQueryDatabaseParams, Noti
       },
     }
   },
+
+  postProcess: runOnDataSource('notion_query_database'),
 
   outputs: {
     content: {
@@ -172,18 +178,20 @@ interface NotionQueryDatabaseV2Response {
 
 export const notionQueryDatabaseV2Tool: ToolConfig<
   NotionQueryDatabaseParams,
-  NotionQueryDatabaseV2Response
+  NotionQueryDatabaseV2Response | NotionDatabaseLookupResponse
 > = {
   id: 'notion_query_database_v2',
   name: 'Query Notion Database',
   description: 'Query and filter Notion database entries with advanced filtering',
   version: '2.0.0',
+  effect: 'read',
   oauth: notionQueryDatabaseTool.oauth,
   params: notionQueryDatabaseTool.params,
   request: notionQueryDatabaseTool.request,
 
-  transformResponse: async (response: Response) => {
+  transformResponse: async (response: Response, params) => {
     const data = await response.json()
+    if (!isDataSourceCall(params)) return databaseLookupResponse(data)
     const results = data.results || []
 
     return {
@@ -196,6 +204,8 @@ export const notionQueryDatabaseV2Tool: ToolConfig<
       },
     }
   },
+
+  postProcess: runOnDataSource('notion_query_database_v2'),
 
   outputs: {
     results: DATABASE_QUERY_RESULTS_OUTPUT,

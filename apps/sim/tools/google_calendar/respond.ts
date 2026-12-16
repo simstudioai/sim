@@ -1,4 +1,5 @@
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
+import { readGoogleCalendarFailure } from '@/tools/google_calendar/errors'
 import {
   CALENDAR_API_BASE,
   type CalendarAttendee,
@@ -79,8 +80,9 @@ async function respondToEvent(
   })
 
   if (!patchResponse.ok) {
-    const errorData = await patchResponse.json().catch(() => null)
-    throw new Error(errorData?.error?.message || 'Failed to respond to calendar event')
+    throw new Error(
+      await readGoogleCalendarFailure(patchResponse, 'Failed to respond to calendar event')
+    )
   }
 
   const data: GoogleCalendarApiEventResponse = await patchResponse.json()
@@ -106,6 +108,8 @@ export const respondTool: ToolConfig<GoogleCalendarRespondParams, GoogleCalendar
   description:
     'RSVP to a Google Calendar event (accept, decline, or tentative) as the connected account. Only your own response changes; other guests are left untouched.',
   version: '1.0.0',
+  // tool-effect: the GET reads the event; transformResponse then PATCHes the response status
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -227,6 +231,8 @@ export const respondV2Tool: ToolConfig<
   description:
     'RSVP to a Google Calendar event (accept, decline, or tentative) as the connected account. Only your own response changes; other guests are left untouched.',
   version: '2.0.0',
+  // tool-effect: the GET reads the event; transformResponse then PATCHes the response status
+  effect: 'write',
   oauth: respondTool.oauth,
   params: respondTool.params,
   request: respondTool.request,

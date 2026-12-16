@@ -3,6 +3,8 @@ import type {
   BlockCatalog,
   CanonicalWorkflow,
   CanonicalWorkflowMeta,
+  ChildResultFields,
+  EnvReference,
   LockIdentity,
   ResourceKeyResolver,
   ResourceKind,
@@ -43,7 +45,7 @@ export interface SourceEvaluationInput {
   /** Env names the subject's runs resolve, for `env('…')` checks. */
   envNames: ReadonlySet<string>
   /** Attribution for resource keys a submitted reference allocates. */
-  createdBy: string | null
+  createdBy: string
   files: Record<string, string>
   lock: WorkflowLockV1
   /** Where and when the source was read, its fingerprint already matched; absent for a create. */
@@ -62,6 +64,12 @@ export interface SourceEvaluationInput {
    * created in the same apply resolves instead of failing `E_MAT_UNKNOWN_RESOURCE`.
    */
   pendingResources?: readonly PendingResource[]
+  /**
+   * Reads the typed result fields of the child workflows the source calls, by key
+   * (`loadChildResults`), which type a call's `<call.result.data.<field>>`. Absent, those
+   * references are untyped.
+   */
+  loadChildResults?: (keys: readonly string[]) => Promise<ReadonlyMap<string, ChildResultFields>>
 }
 
 /**
@@ -70,7 +78,7 @@ export interface SourceEvaluationInput {
  */
 export interface SourceReference extends ResourceKeyRef {
   member?: string
-  /** Where the entry file writes the reference, for an MCP tool: the agent's `tools`. */
+  /** Where the source writes the reference: the block param that holds it, else the block. */
   span?: SourceSpan
 }
 
@@ -81,6 +89,11 @@ export interface PendingResource {
   id: string
   /** `id` stands in for a resource the apply has yet to create, not one it stores already. */
   placeholder?: boolean
+  /**
+   * The apply moves the stored resource `id` to `key` (a renamed workflow folder), so source
+   * names and prints it by `key`, not the key it is stored under.
+   */
+  moved?: boolean
   /** The name the apply writes it under, which a workflow's stored reference repeats (a skill). */
   name?: string
   /**
@@ -126,8 +139,10 @@ export interface SourcePlan {
   resources: ResourceKeyResolver
   /** Every resource the submitted source names by key, as the compiler read it. */
   references: SourceReference[]
-  /** Every env name the submitted source reads, as the compiler read it. */
-  envReferences: string[]
+  /** Every env name the submitted source reads, and where, as the compiler read it. */
+  envReferences: EnvReference[]
+  /** The child result fields the compile typed with, which every print of the plan types with. */
+  childResults?: ReadonlyMap<string, ChildResultFields>
 }
 
 /** What the submitted source references, as the compiler read it. */

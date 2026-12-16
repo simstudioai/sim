@@ -10,6 +10,7 @@ import {
   resourceScopeFromOwner,
 } from '@/lib/core/resource-scope'
 import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
+import type { PinnedConnectionPool } from '@/lib/core/security/input-validation.server'
 import { ORGANIZATION_VIEWER_ACCOUNT_LIMIT } from '@/lib/credential-groups/limits'
 import { filterWorkspaceAccountCredentials } from '@/lib/credentials/application/workspace-account-visibility'
 import { resolveManagedOAuthToken } from '@/lib/credentials/managed-oauth'
@@ -112,29 +113,37 @@ export async function listLiveAccounts(
         ]
       : []
   })
+  /**
+   * Metadata for every candidate is fetched in one batch while visibility is decided, and read
+   * only for visible ones; a fresh binding check still precedes token resolution. It is awaited
+   * last, so a failure deciding visibility still wins.
+   */
+  const metadata = candidates.length
+    ? (async () =>
+        db
+          .select({
+            id: credential.id,
+            grantedScopes: credential.grantedScopes,
+            scope: account.scope,
+            revokedAt: credential.revokedAt,
+          })
+          .from(credential)
+          .leftJoin(account, eq(account.id, credential.accountId))
+          .where(
+            inArray(
+              credential.id,
+              candidates.map((row) => row.id)
+            )
+          ))()
+    : undefined
+  metadata?.catch(() => {})
   const [visible, mcp, admin] = await Promise.all([
     workspaceContext ? filterWorkspaceAccountCredentials(workspaceContext, candidates) : candidates,
     listManagedMcpSearchAccounts(owner, userId, denied),
     denied.has('gitlab') ? [] : listAdminGitLabAccounts(owner, userId),
   ])
-  if (visible.length === 0) return [...mcp, ...admin]
-  // Metadata is fetched in one batch; a fresh binding check still precedes token resolution.
-  const rows = await db
-    .select({
-      id: credential.id,
-      grantedScopes: credential.grantedScopes,
-      scope: account.scope,
-      revokedAt: credential.revokedAt,
-    })
-    .from(credential)
-    .leftJoin(account, eq(account.id, credential.accountId))
-    .where(
-      inArray(
-        credential.id,
-        visible.map((row) => row.id)
-      )
-    )
-  const byId = new Map(rows.map((row) => [row.id, row]))
+  if (!metadata || visible.length === 0) return [...mcp, ...admin]
+  const byId = new Map((await metadata).map((row) => [row.id, row]))
   return [
     ...mcp,
     ...admin,
@@ -179,7 +188,9 @@ export async function resolveListedLiveAccount(
   owner: ResourceOwner,
   userId: string,
   current: LiveAccount,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  /** The search's connection pool, reused by the account's identity check; owned by the caller. */
+  pool?: PinnedConnectionPool
 ) {
   if (current.type === 'admin_source') return resolveAdminGitLabAccount(owner, current)
   if (current.type === 'managed_mcp') return { account: current, accessToken: '', mcp: true }
@@ -219,28 +230,41 @@ export async function resolveListedLiveAccount(
       : undefined
   let connectionBinding: string | undefined
   if (current.type === 'service_account') {
+    /** Cancels the provider identity read when the member lookup fails first. */
+    const abandoned = new AbortController()
+    const api = createNativeClient({
+      origin,
+      credentialHeaders,
+      accessToken: token.accessToken,
+      signal: AbortSignal.any([
+        ...(signal ? [signal] : []),
+        AbortSignal.timeout(10_000),
+        abandoned.signal,
+      ]),
+      pool,
+    })
+    /** Read beside the member lookup and awaited after it, so a lookup failure still wins. */
+    const identityRead = (async () =>
+      object(
+        await api.json(
+          current.provider === 'jama'
+            ? '/rest/v1/users/current'
+            : current.provider === 'flow'
+              ? '/users/me'
+              : '/apis/v1/whoami'
+        )
+      ))()
+    identityRead.catch(() => {})
     const [person] = await db
       .select({ email: user.email, verified: user.emailVerified })
       .from(user)
       .where(eq(user.id, userId))
       .limit(1)
-    const api = createNativeClient({
-      origin,
-      credentialHeaders,
-      accessToken: token.accessToken,
-      signal: signal
-        ? AbortSignal.any([signal, AbortSignal.timeout(10_000)])
-        : AbortSignal.timeout(10_000),
-    })
-    const response = object(
-      await api.json(
-        current.provider === 'jama'
-          ? '/rest/v1/users/current'
-          : current.provider === 'flow'
-            ? '/users/me'
-            : '/apis/v1/whoami'
-      )
-    )
+      .catch((error: unknown) => {
+        abandoned.abort()
+        throw error
+      })
+    const response = await identityRead
     const identity = current.provider === 'jama' ? object(response.data) : response
     if (current.provider === 'jama' || current.provider === 'flow') {
       const subject = string(identity.id)

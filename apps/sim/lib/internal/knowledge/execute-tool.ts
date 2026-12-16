@@ -142,6 +142,7 @@ export const executeKnowledgeTool: InternalToolOperationHandler = async (request
     signal?.throwIfAborted()
     const context = {
       principal,
+      governedUserId: request.context.governedUserId,
       headers: request.headers,
       signal,
     }

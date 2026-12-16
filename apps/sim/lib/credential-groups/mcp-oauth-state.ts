@@ -10,7 +10,7 @@ import {
 } from '@/lib/credential-groups/oauth-intent'
 
 const MCP_OAUTH_ATTEMPT_TTL_MS = 10 * 60 * 1000
-const MCP_OAUTH_ATTEMPT_VERSION = 4 as const
+const MCP_OAUTH_ATTEMPT_VERSION = 5 as const
 const MCP_OAUTH_STATE_PREFIX = 'mcp_cg_'
 
 const CONSUME_SCRIPT = `
@@ -34,7 +34,7 @@ return #keys
 interface StoredCredentialGroupMcpOAuthAttempt {
   completionId?: string
   connectionIntent?: CredentialGroupConnectionIntent
-  returnTo?: 'integrations'
+  origin?: 'integrations'
   oauthConfigVersion: number
   configurationFingerprint?: string
   userId: string
@@ -53,7 +53,7 @@ interface StoredCredentialGroupMcpOAuthAttempt {
 export interface CredentialGroupMcpOAuthAttempt {
   completionId?: string
   connectionIntent?: CredentialGroupConnectionIntent
-  returnTo?: 'integrations'
+  origin?: 'integrations'
   oauthConfigVersion: number
   configurationFingerprint?: string
   userId: string
@@ -90,7 +90,7 @@ function isStoredAttempt(value: unknown): value is StoredCredentialGroupMcpOAuth
         /^[a-f0-9]{64}$/.test(candidate.configurationFingerprint))) &&
     (candidate.completionId === undefined ||
       (typeof candidate.completionId === 'string' && isValidUuid(candidate.completionId))) &&
-    (candidate.returnTo === undefined || candidate.returnTo === 'integrations') &&
+    (candidate.origin === undefined || candidate.origin === 'integrations') &&
     (candidate.connectionIntent === undefined ||
       credentialGroupConnectionIntentSchema.safeParse(candidate.connectionIntent).success) &&
     typeof candidate.userId === 'string' &&
@@ -120,7 +120,7 @@ export function isCredentialGroupMcpOAuthState(state: string): boolean {
 export async function createCredentialGroupMcpOAuthAttempt(params: {
   completionId?: string
   connectionIntent?: CredentialGroupConnectionIntent
-  returnTo?: 'integrations'
+  origin?: 'integrations'
   oauthConfigVersion: number
   configurationFingerprint?: string
   userId: string
@@ -149,7 +149,7 @@ export async function createCredentialGroupMcpOAuthAttempt(params: {
     version: MCP_OAUTH_ATTEMPT_VERSION,
     completionId: params.completionId,
     connectionIntent: params.connectionIntent,
-    returnTo: params.returnTo,
+    origin: params.origin,
     oauthConfigVersion: params.oauthConfigVersion,
     configurationFingerprint: params.configurationFingerprint,
     userId: params.userId,
@@ -194,7 +194,7 @@ export async function consumeCredentialGroupMcpOAuthAttempt(
     state,
     completionId: parsed.completionId,
     connectionIntent: parsed.connectionIntent,
-    returnTo: parsed.returnTo,
+    origin: parsed.origin,
     oauthConfigVersion: parsed.oauthConfigVersion,
     configurationFingerprint: parsed.configurationFingerprint,
     userId: parsed.userId,

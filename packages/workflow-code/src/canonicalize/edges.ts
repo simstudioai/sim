@@ -1,13 +1,14 @@
 import { compareStrings } from '@sim/utils/string'
 import {
   type BlockState,
-  getWorkflowEdgeScopeDropReason,
+  getWorkflowEdgeDropKind,
   normalizeWorkflowEdgeSourceHandle,
   parseWorkflowSourceHandle,
   type WorkflowBranchKind,
 } from '@sim/workflow-types/workflow'
 import type { Edge } from '@xyflow/react'
 import { edgeTupleKey, portKey } from '../anchors'
+import { catalogBlock, isTriggerTarget } from '../catalog/view'
 import { diagnostic } from '../diagnostics/factory'
 import type { BranchKey, CanonicalEdge, Port } from '../model'
 import type { CanonContext } from './context'
@@ -40,13 +41,21 @@ function sourcePort(
   return key === undefined ? { kind: 'raw', handle: parsed.handle } : { kind: 'branch', key }
 }
 
+/** How `W_CANON_EDGE_DROPPED` names each kind of edge a save drops between existing blocks. */
+const DROPPED_EDGE_DESCRIPTIONS = {
+  annotation_only: 'touches a note',
+  trigger_target: 'goes into a trigger',
+  scope: 'crosses a loop or parallel boundary',
+} as const
+
 /**
  * Edges by `(from, port, to)`. Handles heal on read
  * (side-anchored ids and `''` collapse, `normalizeWorkflowEdgeSourceHandle`); `condition-<rowId>` /
  * `router-<rowId>` become branch ports, `<kind>-start-source` / `-end-source` subflow ports, and
- * anything else a `raw` port with `W_CANON_RAW_HANDLE`. An edge to or from a missing block is
- * dropped (`W_CANON_DANGLING_EDGE`); a scope violation is kept and reported as an error
- * (`E_CANON_EDGE_SCOPE`). Duplicate tuples collapse to one.
+ * anything else a `raw` port with `W_CANON_RAW_HANDLE`. The edges every save drops are left out,
+ * so the model holds what the workflow keeps: one to or from a missing block
+ * (`W_CANON_DANGLING_EDGE`), and one to or from a note, into a trigger or across a loop or
+ * parallel boundary (`W_CANON_EDGE_DROPPED`). Duplicate tuples collapse to one.
  *
  * Returns the edges sorted plus the ids of blocks an error edge leaves (`errorPort`).
  */
@@ -60,11 +69,13 @@ export function canonicalEdges(
   const errorSourceIds = new Set<string>()
 
   for (const edge of edges) {
-    const source = inputs.blocks[edge.source]
-    const target = inputs.blocks[edge.target]
     const from = context.keyById.get(edge.source)
     const to = context.keyById.get(edge.target)
-    if (!source || !target || from === undefined || to === undefined) {
+    const dropKind = getWorkflowEdgeDropKind(edge, inputs.blocks, (block) =>
+      isTriggerTarget(block, catalogBlock(context.catalog, block.type))
+    )
+    const source = inputs.blocks[edge.source]
+    if (dropKind === 'missing_block' || !source || from === undefined || to === undefined) {
       context.diagnostics.push(
         diagnostic(
           'W_CANON_DANGLING_EDGE',
@@ -72,6 +83,16 @@ export function canonicalEdges(
           {
             ...(from !== undefined ? { blockKey: from } : {}),
           }
+        )
+      )
+      continue
+    }
+    if (dropKind) {
+      context.diagnostics.push(
+        diagnostic(
+          'W_CANON_EDGE_DROPPED',
+          `Edge ${from} -> ${to} ${DROPPED_EDGE_DESCRIPTIONS[dropKind]}; every save drops such an edge, so the source leaves it out`,
+          { blockKey: from }
         )
       )
       continue
@@ -94,15 +115,6 @@ export function canonicalEdges(
         )
       )
     }
-    const scopeProblem = getWorkflowEdgeScopeDropReason(edge, inputs.blocks)
-    if (scopeProblem) {
-      context.diagnostics.push(
-        diagnostic('E_CANON_EDGE_SCOPE', `Edge ${from} -> ${to}: ${scopeProblem}`, {
-          blockKey: from,
-        })
-      )
-    }
-
     result.push({ from, port, to })
   }
 

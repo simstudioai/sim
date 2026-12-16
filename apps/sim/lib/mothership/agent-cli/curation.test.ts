@@ -1,3 +1,4 @@
+import { envFlagsMockFns, resetEnvFlagsMock, resetEnvMock, setEnv } from '@sim/testing'
 import { permissionCheckMock } from '@sim/testing/mocks/permission-check.mock'
 import { permissionGroupsResolveMockFns } from '@sim/testing/mocks/permission-groups-resolve.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -5,6 +6,7 @@ import { mothershipBlockDetailSchema } from '@/lib/api/contracts/mothership-cata
 import { type V2BlockDetail, v2BlockDetailSchema } from '@/lib/api/contracts/v2/catalog'
 import { curateBlockDetail } from '@/lib/mothership/agent-cli/curation'
 import { inputFormatValueSchema } from '@/lib/workflows/input-format-schema'
+import { PI_DEFAULT_MODEL } from '@/providers/default-model'
 import { PROVIDER_DEFINITIONS } from '@/providers/models'
 
 permissionGroupsResolveMockFns.mockGetUserPermissionConfig.mockImplementation(
@@ -12,7 +14,14 @@ permissionGroupsResolveMockFns.mockGetUserPermissionConfig.mockImplementation(
 )
 
 const { permissionConfig, denied } = vi.hoisted(() => ({
-  permissionConfig: { current: null as { deniedTools?: string[] } | null },
+  permissionConfig: {
+    current: null as {
+      deniedTools?: string[]
+      deniedModels?: string[]
+      allowedModelProviders?: string[]
+      defaultAgentModel?: string
+    } | null,
+  },
   denied: {
     current: {
       needsProjection: new Map<string, ReadonlySet<string>>(),
@@ -56,6 +65,7 @@ function blockDetail(): V2BlockDetail {
     },
     tools: ['slack_send', 'slack_canvas'].map((id) => ({
       id,
+      effect: 'write',
       name: id,
       description: '',
       hostedApiKey: 'none',
@@ -177,6 +187,103 @@ describe('curateBlockDetail', () => {
     }
     expect(field.options!.at(-1)).toEqual({ id: 'private-local-model' })
     expect(v2BlockDetailSchema.parse(detail)).toEqual(original)
+  })
+
+  describe("a new block's model default", () => {
+    const agentWithAutoDefault = () => ({
+      ...blockDetail(),
+      id: 'agent',
+      inputSchema: [
+        {
+          id: 'model',
+          type: 'combobox',
+          defaultValue: 'sim-auto',
+          options: [{ id: 'sim-auto' }, { id: 'claude-sonnet-5-5' }, { id: 'gpt-6.2-sol' }],
+        },
+      ],
+    })
+    const defaultFor = async () => {
+      const result = await curateBlockDetail(ok(JSON.stringify(agentWithAutoDefault())), viewer)
+      return JSON.parse(result.stdout).inputSchema[0].defaultValue
+    }
+
+    it('stays on Auto for a viewer without a group policy', async () => {
+      expect(await defaultFor()).toBe('sim-auto')
+    })
+
+    it("follows the viewer's group Agent default, as block creation does", async () => {
+      permissionConfig.current = { defaultAgentModel: 'gpt-6.2-sol' }
+      expect(await defaultFor()).toBe('gpt-6.2-sol')
+    })
+
+    it('drops to the declared default for a group that denies Auto', async () => {
+      permissionConfig.current = { deniedModels: ['sim-auto'] }
+      expect(await defaultFor()).toBe('claude-sonnet-5-5')
+    })
+
+    it("publishes the deployment's DEFAULT_MODEL where the built-in default would start", async () => {
+      setEnv({ DEFAULT_MODEL: 'bedrock/anthropic.claude-sonnet-5-5' })
+      try {
+        const selfHosted = agentWithAutoDefault()
+        selfHosted.inputSchema[0].defaultValue = 'claude-sonnet-5-5'
+        const result = await curateBlockDetail(ok(JSON.stringify(selfHosted)), viewer)
+        expect(JSON.parse(result.stdout).inputSchema[0].defaultValue).toBe(
+          'bedrock/anthropic.claude-sonnet-5-5'
+        )
+
+        permissionConfig.current = { deniedModels: ['sim-auto'] }
+        expect(await defaultFor()).toBe('bedrock/anthropic.claude-sonnet-5-5')
+      } finally {
+        resetEnvMock()
+      }
+    })
+
+    it('drops a denied block-specific default to the built-in one, not DEFAULT_MODEL', async () => {
+      setEnv({ DEFAULT_MODEL: 'bedrock/anthropic.claude-sonnet-5-5' })
+      permissionConfig.current = { deniedModels: ['claude-sonnet-4-6'] }
+      try {
+        const pi = agentWithAutoDefault()
+        pi.id = 'pi'
+        pi.inputSchema[0].defaultValue = 'claude-sonnet-4-6'
+        const result = await curateBlockDetail(ok(JSON.stringify(pi)), viewer)
+        expect(JSON.parse(result.stdout).inputSchema[0].defaultValue).toBe('claude-sonnet-5-5')
+      } finally {
+        resetEnvMock()
+      }
+    })
+
+    it('publishes a Pi model of the one provider the group allows', async () => {
+      permissionConfig.current = { allowedModelProviders: ['openai'] }
+      const pi = agentWithAutoDefault()
+      pi.id = 'pi'
+      pi.inputSchema[0].defaultValue = PI_DEFAULT_MODEL
+      const result = await curateBlockDetail(ok(JSON.stringify(pi)), viewer)
+      expect(JSON.parse(result.stdout).inputSchema[0].defaultValue).toMatch(/^gpt-/)
+    })
+
+    it('publishes no Pi default when the group allows no model Pi can run', async () => {
+      permissionConfig.current = { allowedModelProviders: ['bedrock'] }
+      const pi = agentWithAutoDefault()
+      pi.id = 'pi'
+      pi.inputSchema[0].defaultValue = PI_DEFAULT_MODEL
+      const result = await curateBlockDetail(ok(JSON.stringify(pi)), viewer)
+      expect(JSON.parse(result.stdout).inputSchema[0]).not.toHaveProperty('defaultValue')
+    })
+
+    it("publishes a Pi model of an allowed provider when the deployment hides Pi's own default", async () => {
+      envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReturnValue(['openai'])
+      try {
+        const pi = agentWithAutoDefault()
+        pi.id = 'pi'
+        pi.inputSchema[0].defaultValue = PI_DEFAULT_MODEL
+        const result = await curateBlockDetail(ok(JSON.stringify(pi)), viewer)
+        expect(JSON.parse(result.stdout).inputSchema[0].defaultValue).toBe(
+          PROVIDER_DEFINITIONS.openai.defaultModel
+        )
+      } finally {
+        resetEnvFlagsMock()
+      }
+    })
   })
 
   it('applies denied operation projection before adding model hints', async () => {

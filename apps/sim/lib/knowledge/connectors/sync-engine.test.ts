@@ -210,16 +210,6 @@ describe('classifyExternalDoc', () => {
       )
     ).toEqual({ type: 'skip', existingId: 'doc-1' })
   })
-
-  it('forces re-hydration of an unchanged deferred doc when forceRehydrate is set', async () => {
-    const { classifyExternalDoc } = await import('@/lib/knowledge/connectors/sync-primitives')
-    const deferred = { ...base, content: '', contentDeferred: true }
-    // Same hash → normally unchanged, but forceRehydrate promotes it to update.
-    expect(classifyExternalDoc(deferred, { id: 'doc-1', contentHash: 'h1' }, true)).toEqual({
-      type: 'update',
-      existingId: 'doc-1',
-    })
-  })
 })
 
 describe('connector content replacement processing state', () => {
@@ -1001,33 +991,6 @@ describe('mergeHydratedSkippedDocument', () => {
   })
 })
 
-describe('requireHydratedListedDocument', () => {
-  it('turns ambiguous null hydration into a sync failure instead of a silent drop', async () => {
-    const { requireHydratedListedDocument } = await import(
-      '@/lib/knowledge/connectors/sync-primitives'
-    )
-
-    expect(() => requireHydratedListedDocument(null, 'listed-1')).toThrow(
-      'Connector returned no content for listed document listed-1'
-    )
-  })
-})
-
-describe('recordUnverifiedExistingRefresh', () => {
-  it('keeps last-known-good content while holding the incremental watermark', async () => {
-    const { recordUnverifiedExistingRefresh } = await import(
-      '@/lib/knowledge/connectors/sync-primitives'
-    )
-    const result = { docsFailed: 0 }
-    const failedExternalIds = new Set<string>()
-
-    recordUnverifiedExistingRefresh(result, failedExternalIds, 'existing-1')
-
-    expect(result).toEqual({ docsFailed: 1 })
-    expect(failedExternalIds).toEqual(new Set(['existing-1']))
-  })
-})
-
 describe('isStuckDocumentSweepEligible', () => {
   const now = new Date('2026-08-20T12:00:00.000Z')
   const minutesBefore = (minutes: number) => new Date(now.getTime() - minutes * 60 * 1000)
@@ -1391,7 +1354,6 @@ describe('buildSyncCapacityUpdate', () => {
 
 describe('buildSyncTransientRetryUpdate', () => {
   const now = new Date('2026-08-20T00:00:00.000Z')
-  const _minutesAfter = (mins: number) => now.getTime() + mins * 60 * 1000
 
   it('keeps the error visible without advancing the auto-disable counter', async () => {
     const update = buildSyncTransientRetryUpdate(
@@ -1806,24 +1768,6 @@ describe('writeTerminalConnectorState', () => {
           node.right === 'run-a'
       )
     ).toBe(true)
-  })
-})
-
-describe('markSyncSuperseded', () => {
-  const result = {
-    docsAdded: 3,
-    docsUpdated: 1,
-    docsDeleted: 0,
-    docsUnchanged: 2,
-    docsFailed: 0,
-  }
-
-  it('flags a discarded run so the task wrapper does not report it as clean', async () => {
-    const { markSyncSuperseded, SUPERSEDED_SYNC_ERROR } = await import(
-      '@/lib/knowledge/connectors/sync-engine'
-    )
-
-    expect(markSyncSuperseded(result).skipReason).toBe(SUPERSEDED_SYNC_ERROR)
   })
 })
 

@@ -1,9 +1,5 @@
 import { z } from 'zod'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
 const S3CreateBucketSchema = z.object({
@@ -29,6 +25,4 @@ export const awsS3CreateBucketContract = defineRouteContract({
   body: S3CreateBucketSchema,
   response: { mode: 'json', schema: S3CreateBucketResponseSchema },
 })
-export type AwsS3CreateBucketRequest = ContractBodyInput<typeof awsS3CreateBucketContract>
 export type AwsS3CreateBucketBody = ContractBody<typeof awsS3CreateBucketContract>
-export type AwsS3CreateBucketResponse = ContractJsonResponse<typeof awsS3CreateBucketContract>

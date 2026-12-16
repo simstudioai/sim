@@ -11,7 +11,7 @@ import {
 import { asOrchestrationError, statusForOrchestrationError } from '@/lib/core/orchestration/types'
 import { MANAGED_MCP_DELEGATION_AUDIENCE } from '@/lib/credentials/application/authorization'
 import { ManagedMcpCredentialError } from '@/lib/credentials/managed-mcp'
-import { createExecutorPrincipalFromExecutionContext } from '@/lib/internal/principals/executor'
+import { resolveMcpOperationPrincipal } from '@/lib/internal/mcp/principal'
 import {
   classifyInternalToolIdentityFault,
   internalToolIdentityFaultMessage,
@@ -27,6 +27,7 @@ import {
   McpToolsNotAllowedError,
 } from '@/lib/mcp/application/execute-tool'
 import { McpOauthRedirectRequired } from '@/lib/mcp/oauth'
+import { parseMcpToolArguments } from '@/lib/mcp/tool-arguments'
 import { McpOauthAuthorizationRequiredError } from '@/lib/mcp/types'
 import {
   categorizeError,
@@ -45,42 +46,6 @@ import {
 } from '@/executor/utils/resolved-secret-trace-registry'
 
 const logger = createLogger('McpInternalOperation')
-
-const MCP_SYSTEM_PARAMETERS = new Set([
-  'operationPolicy',
-  'serverId',
-  'serverUrl',
-  'toolName',
-  'serverName',
-  '_context',
-  'envVars',
-  'workflowVariables',
-  'blockData',
-  'blockNameMapping',
-  '_toolSchema',
-])
-
-function parseArguments(input: unknown): Record<string, unknown> | null {
-  if (!isPlainRecord(input)) return null
-  if (!Object.hasOwn(input, 'arguments')) {
-    return Object.fromEntries(
-      Object.entries(input).filter(([name]) => !MCP_SYSTEM_PARAMETERS.has(name))
-    )
-  }
-
-  const value = input.arguments
-  if (typeof value !== 'string') return isPlainRecord(value) ? value : null
-  try {
-    const parsed: unknown = JSON.parse(value)
-    return isPlainRecord(parsed) ? parsed : null
-  } catch (error) {
-    logger.warn('Failed to parse MCP arguments JSON', {
-      errorName: error instanceof Error ? error.name : 'UnknownError',
-      argumentsLength: value.length,
-    })
-    return null
-  }
-}
 
 async function createResponse(
   body: Record<string, unknown>,
@@ -157,7 +122,7 @@ export const executeMcpTool: InternalToolOperationHandler = async (request) => {
       { status: 400 }
     )
   }
-  const args = parseArguments(request.input)
+  const args = parseMcpToolArguments(request.input)
   if (!args)
     return Response.json({ success: false, error: 'Invalid request format' }, { status: 400 })
 
@@ -183,11 +148,7 @@ export const executeMcpTool: InternalToolOperationHandler = async (request) => {
               createDelegationId: (context) => `copilot-tool:${context.toolCallId}`,
             }
           )
-        : await createExecutorPrincipalFromExecutionContext({
-            context: request.context,
-            audience,
-            resourceScope,
-          })
+        : await resolveMcpOperationPrincipal(request.context, audience, resourceScope)
     request.signal?.throwIfAborted()
     const subject = resolvePrincipalSubject(principal)
     provenance =
@@ -211,6 +172,7 @@ export const executeMcpTool: InternalToolOperationHandler = async (request) => {
       callChain: request.context.callChain,
       timeoutMs,
       signal: request.signal,
+      checkOnly: request.context.checkOnly,
     }
     let result: ExecuteMcpToolResult
     if (target.kind === 'shared_server') {
@@ -230,12 +192,15 @@ export const executeMcpTool: InternalToolOperationHandler = async (request) => {
       result = await executeManagedMcpToolUseCase.execute({ principal, input })
     }
     request.signal?.throwIfAborted()
+    /** A checked call's output is what the check learned, for the executor's placeholder. */
     const body =
-      request.toolId === 'mcp_run_operation'
-        ? result
-        : result.success
-          ? { success: true, data: { success: true, output: result.output } }
-          : { success: false, error: result.error }
+      'checked' in result
+        ? { success: true, output: result }
+        : request.toolId === 'mcp_run_operation'
+          ? result
+          : result.success
+            ? { success: true, data: { success: true, output: result.output } }
+            : { success: false, error: result.error }
     return createResponse(
       body,
       result.success ? 200 : 400,

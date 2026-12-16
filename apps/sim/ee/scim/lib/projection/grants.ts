@@ -78,7 +78,7 @@ export function resolveDesiredGrants(rows: readonly MappingRow[]): ProjectionGra
   return [...byKey.values()]
 }
 
-export interface GrantApplication {
+interface GrantApplication {
   grant: ProjectionGrant
   /** Provenance retained even when the actual access has drifted away. */
   previousGrant?: ProjectionGrant

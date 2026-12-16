@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftAdListSubscribedSkusParams,
   MicrosoftAdListSubscribedSkusResponse,
@@ -15,6 +16,7 @@ export const listSubscribedSkusTool: ToolConfig<
   description:
     'List the subscription SKUs the tenant owns, including how many license units are prepaid and how many are consumed',
   version: '1.0.0',
+  effect: 'read',
   errorExtractor: 'nested-error-object',
   oauth: {
     required: true,
@@ -29,7 +31,7 @@ export const listSubscribedSkusTool: ToolConfig<
     },
   },
   request: {
-    url: 'https://graph.microsoft.com/v1.0/subscribedSkus',
+    url: () => microsoftGraphUrl('/v1.0/subscribedSkus'),
     method: 'GET',
     headers: (params) => ({
       Authorization: `Bearer ${params.accessToken}`,

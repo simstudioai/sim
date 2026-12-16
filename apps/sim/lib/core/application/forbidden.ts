@@ -25,6 +25,8 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 export const FORBIDDEN_DETAIL_CODES = [
   /** The caller's workspace role is below the operation's `minimumRole`. */
   'INSUFFICIENT_WORKSPACE_ROLE',
+  /** The workspace is retired and read-only; an organization admin can transfer or delete it. */
+  'WORKSPACE_RETIRED',
   /** The workspace's organization has disabled personal API keys. */
   'PERSONAL_API_KEYS_DISABLED',
   /** The operation is not delegable to a workspace-scoped API key. */
@@ -79,8 +81,6 @@ export const FORBIDDEN_DETAIL_CODES = [
   'READ_ONLY_API_KEY',
   /** The organization's identity provider owns this membership, so Sim will not change it. */
   'SCIM_MANAGED_MEMBERSHIP',
-  /** The operation's feature is not rolled out to this workspace, its organization or the caller. */
-  'FEATURE_NOT_ENABLED',
 ] as const
 
 export type ForbiddenDetailCode = (typeof FORBIDDEN_DETAIL_CODES)[number]

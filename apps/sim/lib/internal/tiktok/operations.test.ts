@@ -3,7 +3,6 @@ import {
   filesAuthorizationMockFns,
 } from '@sim/testing/mocks/files-authorization.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { PayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
 
 const mocks = vi.hoisted(() => ({
   computeTikTokChunkPlan: vi.fn(() => ({ chunkSize: 10_000_000, totalChunkCount: 2 })),
@@ -88,27 +87,6 @@ describe('executeTikTokUploadVideoDraft', () => {
       mimeType: 'video/mp4',
       requestId: 'request-1',
       signal: controller.signal,
-    })
-  })
-
-  it('returns 413 when the stored object exceeds the relay limit', async () => {
-    mocks.getStoredVideoSize.mockRejectedValue(
-      new PayloadSizeLimitError({
-        label: 'TikTok video upload',
-        maxBytes: 250 * 1024 * 1024,
-        observedBytes: 251 * 1024 * 1024,
-      })
-    )
-
-    const response = await executeTikTokUploadVideoDraft(
-      { accessToken: 'access-token', file: FILE },
-      { userId: 'user-1', requestId: 'request-1' }
-    )
-
-    expect(response.status).toBe(413)
-    await expect(response.json()).resolves.toEqual({
-      success: false,
-      error: 'Video exceeds the 250MB limit for file uploads.',
     })
   })
 

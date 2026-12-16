@@ -69,7 +69,7 @@ function shouldSerializeSubBlock(
   // would let a non-UI writer (copilot, YAML import) set an invisible secret
   // scope that the executor's env inlining does not honor.
   if (isToolInputOnlySubBlock(subBlockConfig)) return false
-  if (isSubBlockHidden(subBlockConfig)) return false
+  if (isSubBlockHidden(subBlockConfig, { values })) return false
 
   // `trigger-advanced` is a trigger-mode field too - the advanced twin of a
   // `trigger` selector - so it must be excluded from tool-mode serialization for
@@ -263,10 +263,18 @@ export class Serializer {
 
     // Validate required fields that only users can provide (before execution starts)
     if (options.validateRequired) {
-      const { missingRequiredFields } = collectBlockFieldIssues(block, blockConfig, params)
+      const { missingRequiredFields, missingCredentialFields } = collectBlockFieldIssues(
+        block,
+        blockConfig,
+        params
+      )
       if (missingRequiredFields.length > 0) {
         const blockName = block.name || blockConfig.name || 'Block'
-        throw new MissingRequiredFieldsError(blockName, missingRequiredFields)
+        throw new MissingRequiredFieldsError(
+          blockName,
+          missingRequiredFields,
+          missingCredentialFields
+        )
       }
     }
 
@@ -484,6 +492,11 @@ export interface InactiveModeValue {
 
 export interface BlockFieldIssues {
   missingRequiredFields: string[]
+  /**
+   * The entries of `missingRequiredFields` that pick an account (an `oauth-input`, or any member
+   * of its canonical group such as a manual credential ID field).
+   */
+  missingCredentialFields: string[]
   inactiveModeValues: InactiveModeValue[]
 }
 
@@ -505,7 +518,7 @@ export interface BlockFieldIssueOptions {
 /**
  * Select the tool id for a block given its resolved params.
  */
-export function selectToolId(blockConfig: any, params: Record<string, any>): string {
+function selectToolId(blockConfig: any, params: Record<string, any>): string {
   try {
     return blockConfig.tools.config?.tool
       ? blockConfig.tools.config.tool(params)
@@ -682,6 +695,24 @@ function classifyCanonicalKind(
 }
 
 /**
+ * Whether a sub-block picks an account: an `oauth-input`, or a member of a canonical group that
+ * holds one (the manual credential ID field shares the picker's canonical param).
+ */
+function isCredentialField(
+  blockConfig: { subBlocks?: SubBlockConfig[] },
+  subBlockConfig: SubBlockConfig | undefined,
+  canonicalIndex: ReturnType<typeof buildCanonicalIndex>
+): boolean {
+  if (!subBlockConfig) return false
+  if (subBlockConfig.type === 'oauth-input') return true
+  const canonicalId = canonicalIndex.canonicalIdBySubBlockId[subBlockConfig.id]
+  const group = canonicalId ? canonicalIndex.groupsById[canonicalId] : undefined
+  if (!group) return false
+  const memberIds = [group.basicId, ...group.advancedIds].filter(Boolean) as string[]
+  return classifyCanonicalKind(blockConfig, memberIds) === 'credential'
+}
+
+/**
  * Non-throwing analysis of a block's required fields and canonical-mode value
  * placement. `serializeBlock` wraps this and throws on missing required fields
  * (execution ground truth); the copilot workflow lint consumes the structured
@@ -695,23 +726,30 @@ export function collectBlockFieldIssues(
 ): BlockFieldIssues {
   // Disabled blocks and trigger-mode blocks are not validated (mirrors runtime).
   if (block.enabled === false) {
-    return { missingRequiredFields: [], inactiveModeValues: [] }
+    return { missingRequiredFields: [], missingCredentialFields: [], inactiveModeValues: [] }
   }
   if (
     block.triggerMode === true ||
     blockConfig.category === 'triggers' ||
     params.triggerMode === true
   ) {
-    return { missingRequiredFields: [], inactiveModeValues: [] }
+    return { missingRequiredFields: [], missingCredentialFields: [], inactiveModeValues: [] }
   }
 
   const missingFields: string[] = []
+  const missingCredentialFields: string[] = []
   const displayAdvancedOptions = block.advancedMode ?? false
   const isTriggerContext = block.triggerMode ?? false
   const isTriggerCategory = blockConfig.category === 'triggers'
   // canonical-index-unscoped: same filter-then-resolve ordering as `extractBlockParams`, and a
   // trigger-mode block returns above before reaching here at all.
   const canonicalIndex = buildCanonicalIndex(blockConfig.subBlocks || [])
+  const recordMissing = (displayName: string, config: SubBlockConfig | undefined) => {
+    missingFields.push(displayName)
+    if (isCredentialField(blockConfig, config, canonicalIndex)) {
+      missingCredentialFields.push(displayName)
+    }
+  }
   const canonicalModeOverrides = block.data?.canonicalModes
   const allValues = withCanonicalModes(buildSubBlockValues(block.subBlocks), canonicalModeOverrides)
 
@@ -783,8 +821,7 @@ export function collectBlockFieldIssues(
               canonicalModeOverrides
             )
           )
-          const displayName = activeConfig?.title || paramId
-          missingFields.push(displayName)
+          recordMissing(activeConfig?.title || paramId, activeConfig)
         }
       }
     })
@@ -834,7 +871,7 @@ export function collectBlockFieldIssues(
     const canonicalId = canonicalIndex.canonicalIdBySubBlockId[subBlockConfig.id]
     const fieldValue = canonicalId ? params[canonicalId] : params[subBlockConfig.id]
     if (fieldValue === undefined || fieldValue === null || fieldValue === '') {
-      missingFields.push(subBlockConfig.title || subBlockConfig.id)
+      recordMissing(subBlockConfig.title || subBlockConfig.id, subBlockConfig)
     }
   })
 
@@ -863,5 +900,5 @@ export function collectBlockFieldIssues(
     }
   }
 
-  return { missingRequiredFields: missingFields, inactiveModeValues }
+  return { missingRequiredFields: missingFields, missingCredentialFields, inactiveModeValues }
 }

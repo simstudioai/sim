@@ -14,8 +14,10 @@ workflow.
 
 **Defaults.** An omitted param is the editor default canvas creation writes, so a block written
 with no params is stored as a canvas-created one. `null` as a whole param means stored-absent (no
-default fills it). The printer omits a value equal to the default and writes `null` for an active
-field that has a default but no stored value.
+default fills it). A value Sim mints when the block is created (`mintsFreshValue`: a webhook
+token) is kept when source leaves it out; `null` clears it, and on a new block creates it without
+one. The printer omits a value equal to the default and writes `null` for an active field that has
+a default but no stored value.
 
 ## File
 
@@ -30,8 +32,7 @@ export default workflow('Name', { description: '…', variables: { … } }, ({ v
 })
 ```
 
-- Line 1 is `// @sim-sdk N`. Missing: `E_SDK_HEADER`. `N` above the server's major: `E_SDK_MAJOR`.
-  `N` below `OLDEST_SDK_MAJOR` (`sdk.ts`): `E_SDK_MAJOR_OLD`.
+- Line 1 is `// @sim-sdk N`. Missing: `E_SDK_HEADER`. `N` other than the server's major: `E_SDK_MAJOR`.
 - Imports: named imports from `'@sim/workflow-sdk'` only (aliases allowed). Anything else is
   `E_UNSUPPORTED_SYNTAX`.
 - Exactly one `export default workflow(name, options?, body)` (`E_WORKFLOW_EXPORT`). `options` is
@@ -40,7 +41,8 @@ export default workflow('Name', { description: '…', variables: { … } }, ({ v
 - Variables: `variables: { <key>: { name?, type, value } }`. The property key is the variable key;
   `name` is written only when it differs, and must normalize to the key
   (`E_VARIABLE_NAME_MISMATCH`). `type` is `string | number | boolean | object | array | plain`;
-  `value` is plain JSON. Both are required. The stored key is the property key normalized
+  `value` is plain JSON, or `stored()` for a value holding a detected credential (see `stored()`).
+  Both are required. The stored key is the property key normalized
   (lowercased, spaces and dots removed), and `vars.<key as written>` resolves through it.
 - The body holds block declarations and wiring statements. No other statements, no helpers, no
   loops, no conditionals, no imports of your own.
@@ -51,6 +53,24 @@ export default workflow('Name', { description: '…', variables: { … } }, ({ v
   dotted catalog path: `agent`, `slack.sendMessage`, `table.insertRow`, `trigger.gmail.poller`,
   `legacy.<path>` for hidden legacy versions. An unknown path is `E_UNKNOWN_BUILDER` with a
   did-you-mean.
+- A `const` holding only literals compiles as that value written at each read of it, and the
+  declaration is dropped: the printed source writes the value there. A literal is a string, a
+  number (`-1` too), a boolean, `null`, a backtick string or SDK template (`t`, `js`, `py`, `sh`,
+  `json`, `md`, aliases too) with no `${}`, or arrays and objects of those (plain keys, no
+  spread); `as const`, `satisfies T` and a `: T` annotation are ignored. In a body (not at the top
+  level, which sees no block), an SDK template's `${}` may also read outputs
+  (`` const ask = t`Answer ${start.question}` ``); anywhere, it may read a literal const declared
+  above it, or a field of one (`` t`${H.url}/v1` ``). Every declarator of the statement must qualify,
+  and its name, a template's tag and each name its `${}` reads must be bound only once in the file
+  (no other declaration, param or import, in any scope). A field read of an object or array const
+  (`H.url`, `H['a-b']`, `L[0]`, `H.auth.header`) compiles as the value written there; a field it
+  does not hold (`L.length` too), a key that is not a literal, `?.` or a call is
+  `E_UNSUPPORTED_SYNTAX` at the read. Inside a template's `${}`, only a string, backtick string or
+  unsigned number is spliced, as text; a read of any other there is `E_UNSUPPORTED_SYNTAX` at the
+  read. The compile stops after reporting refused reads. A comment on its own line above the
+  declaration, after it on its last line, or inside it moves to the nearest anchor
+  (`W_COMMENT_MOVED`). Any other value const is `E_UNSUPPORTED_SYNTAX`, with a hint saying why a
+  const of literals was not written in place, and each read of it `E_UNKNOWN_IDENTIFIER`.
 - `block(type, 'Name', params?, meta?)` writes any type: unknown, legacy, custom, or a block that
   does not fit a builder. With a catalog type, params are checked against its fields; without one,
   they are kept verbatim.
@@ -85,10 +105,11 @@ export default workflow('Name', { description: '…', variables: { … } }, ({ v
 - A pinned param (`operation`, or a builder's `fixed` entry) is `E_FIXED_PARAM`; the compiler adds
   pinned values.
 - A param not visible under the block's values is `W_FIELD_NOT_APPLICABLE`, naming the value that
-  hides it: it never runs, so apply keeps the stored value (preserved state) and the written-back
-  source drops the line. A required field left
-  empty (or `todo()`) is `W_REQUIRED_MISSING`. A value whose JSON type differs from the field's is
-  `W_VALUE_KIND`; it is never coerced.
+  hides it, as is a basic-only field (`mode: 'basic'`, no canonical pair) on a block with
+  `advancedMode`, which the serializer never sends: it never runs, so apply keeps the stored value
+  (preserved state) and the written-back source drops the line. A required field left empty
+  (omitted, `''`, or `todo()`) is `W_REQUIRED_MISSING`. A value whose JSON type differs from the
+  field's is `W_VALUE_KIND`; it is never coerced.
 
 ### Pair mode
 
@@ -136,7 +157,10 @@ round-trip such a block but never introduce one; renaming the block retires the 
 
 - Literals, objects, arrays, `-number`. Nested `null` is kept. A plain object with a `$sim` key is
   data and compiles to `{ $sim: 'literal', value }`.
-- Strings: `'…'`, untagged templates without `${}`, and tagged templates (cooked text):
+- Strings: `'…'`, untagged templates without `${}`, and tagged templates. A `t` template reads
+  like a JS string (cooked: `\n` is a newline); the code and markup tags read their text as
+  written (raw), unescaping only `` \` `` and `\${`, so `` js`/\s+/` `` stores `/\s+/`. The printer
+  writes what raw text cannot hold (CR, invisible characters) as `${'…'}`:
 
   | Tag | For |
   |---|---|
@@ -155,7 +179,7 @@ round-trip such a block but never introduce one; renaming the block retires the 
 | `credential('key')` | A saved credential (`credential`) |
 | `table('key')` | A workspace table (`table`); the table block's operations live on `table.*` |
 | `knowledgeBase('key')` | A knowledge base (`knowledge-base`) |
-| `file('path')` | A workspace file (`file`); the file block's operations live on `file.*` |
+| `file('folder/name.pdf')` | A workspace file by folder path and name (`file`), as a file-upload field's value or list item; the file block's operations live on `file.*` |
 | `folder('key')` | A workspace folder (`file-folder`) |
 | `childWorkflow('key')` | A workflow, for `runWorkflow` and similar (`workflow`); `.asTool()` in a `tools` list |
 | `customTool('key', { usageControl?, usageControlExpression? })` | A custom tool; in a `tools` list, the picker's reference |
@@ -169,16 +193,23 @@ round-trip such a block but never introduce one; renaming the block retires the 
 | `env.X` | `{{X}}` |
 | `block(…)`, `edge(…)` | A generic block; a raw edge (see "Wiring") |
 
-Keys are the workspace's persisted resource keys; `.sim/sdk/workspace.d.ts` lists them. A key with
+Keys are the workspace's persisted resource keys, except `file()`, which takes the file's folder
+path and name; `.sim/sdk/workspace.d.ts` lists them. A key with
 no live resource is `E_MAT_UNKNOWN_RESOURCE` on apply.
 
 ### `stored()`
 
-The printer writes `stored()` for literal text in a `password` field (a secret is never printed;
-`{{ENV}}` and references print as themselves), in params and tool params alike. It compiles to the
+The printer writes `stored()` for literal text in a `password` field and for a value holding a
+detected credential (`secrets.ts`; `{{ENV}}` and references print as themselves), in params, tool
+params and workflow variable values alike. A secret the detector does not recognize outside a
+password field prints as written. It compiles to the
 value `CompileInput.stored` (the stored workflow the file continues) holds for the same block key,
 type and param, a pair's members and mode included. A new block, another type or an empty field is
-`E_STORED_VALUE_MISSING`; inside a value it is `E_UNSUPPORTED_SYNTAX`.
+`E_STORED_VALUE_MISSING`; inside a value it is `E_UNSUPPORTED_SYNTAX`. A variable's
+`value: stored()` compiles to the stored workflow's variable of the same key, and is
+`E_STORED_VALUE_MISSING` when there is none. A code field (a Function's code) holding a detected credential prints
+whole as `stored()`, so source can neither show nor edit it until the key moves into a workspace
+secret the code reads as `{{NAME}}`; its `W_LITERAL_SECRET` says so.
 
 A tool's `stored()` takes the value of the stored tool it continues, matched by identity: the one
 stored tool of the same type and operation whose params agree with every param the source writes.
@@ -222,8 +253,8 @@ reordered tool never takes another tool's secret.
 A JSON code field (subBlock type `code`: `responseFormat`, table row `data`, a response body)
 written as an object or array literal compiles to `JSON.stringify(value, null, 2)` text. Each bare
 reference is stored by its output type: quoted (`"<a.b>"`) when the catalog or the workflow types it
-`string`, bare (`<a.b>`) otherwise, because the executor splices a string raw and any other value as
-JSON. A Function `result` field its JavaScript certainly returns as text (`return { tier: 'gold' }`) is
+`string`, bare (`<a.b>`) otherwise, because the executor splices a bare string as JSON when it reads
+as JSON (`12345` becomes a number) and a quoted one always as text. A Function `result` field its JavaScript certainly returns as text (`return { tier: 'gold' }`) is
 quoted too, and one it returns as a non-string (`return { total: a + b }`) is bare; so is the whole
 `result` when every `return` is text (`return new Date().toISOString()`) or none is. A reference
 nothing types, including a whole Function `result` or HTTP `data` its code or response may make
@@ -232,7 +263,10 @@ nor, against a stored workflow, for a field the source left as stored. A templat
 string, which is how a value becomes text on purpose. A resource (`table('x')`, `credential()`,
 `file()`) or `raw(node)` is not data, so inside the literal it is `E_UNSUPPORTED_SYNTAX`. The printer writes a field's text back as the
 literal only when serializing that literal gives the same bytes; otherwise the text prints as a
-template.
+template. A stored quoted token prints as the bare reference only when a declaration (the catalog,
+a variable's type, an input or response format) types it `string`; one typed only by what a
+Function's code or a child workflow returns prints as `` t`${ref}` ``, so an edit to that code never
+changes how an unedited field stores it.
 
 ### Structured fields
 
@@ -242,8 +276,10 @@ template.
   pass through. The printer writes a list the record cannot carry (an integer-like or repeated name,
   an unknown key) as `raw([…])`.
 - Tools (`valueKind: 'tools'`): an array of
-  - `ns.tool.method(params, options?)` (`slack.tool.sendMessage(…)`): an integration operation (a
-    `tools`-category block's namespaced builder, outside trigger mode). Any other builder as a tool
+  - `ns.tool.method(params, options?)` (`slack.tool.sendMessage(…)`, `table.tool.queryRows(…)`):
+    an agent-tool operation (the namespaced builder, outside trigger mode, of a `tools`-category
+    block or a built-in one the catalog marks `agentTool` (Table, Knowledge, File), hidden legacy
+    versions included). Any other builder as a tool
     (`api.tool(…)`, `trigger.gmail.tool.poller(…)`) is `E_UNKNOWN_BUILDER`. Params are checked like
     a block's: one the tool type does not have is `E_UNKNOWN_PARAM`, one of another operation
     `W_FIELD_NOT_APPLICABLE`, a literal secret `W_LITERAL_SECRET`;
@@ -280,7 +316,10 @@ template.
 `E_CODE_FILE_MISSING`. JavaScript files use `$ref.block.path` for `<block.path>` and `$env.NAME` for
 `{{NAME}}`, rewritten back on compile; Python and shell files are verbatim, so they write
 `<block.path>` and `{{NAME}}` themselves, and a `$ref` or `$env` in one is
-`W_CODE_FILE_REF_SYNTAX` (the apply refuses it in a file the edit changed). A `<block.path>` tag in
+`W_CODE_FILE_REF_SYNTAX` (the apply refuses it in a file the edit changed). The run substitutes a
+tag in a Python file as a Python literal, so a tag between quotes of its own (`"<start.country>"`)
+gets its quotes twice: `W_CODE_FILE_REF_QUOTED`; write it unquoted (a file's `.path` is spliced raw,
+so it stays quoted). A `<block.path>` tag in
 any code file (a JavaScript string included) is checked like a `$ref` chain. `$ref` names a block by
 its key (`$ref.triageagent.content`), not its ident; a chain that names no block or variable is
 `W_UNRESOLVED_REF` at the file location (the hint names the key when the head is an ident or a
@@ -349,7 +388,9 @@ stored handle and compiles with `W_SUBFLOW_HANDLE_SCOPE`.
 Refused: `.to()` on a condition or router (`E_NO_DEFAULT_OUTPUT`), an unknown branch
 (`E_UNKNOWN_BRANCH`), an edge into a trigger (`E_TARGET_TRIGGER`), `onError` on a block with no
 error port (`E_ERROR_PORT_UNSUPPORTED`), an edge to or from a note (`E_EDGE_NOTE`), an edge across
-subflow scopes (`E_EDGE_SCOPE`) and a repeated edge (`E_DUPLICATE_EDGE`).
+subflow scopes (`E_EDGE_SCOPE`) and a repeated edge (`E_DUPLICATE_EDGE`). A stored edge into a
+trigger, to or from a note, or across subflow scopes never prints: every save drops it, so
+`source get` leaves it out with `W_CANON_EDGE_DROPPED` and the next write removes it.
 
 ## Comments
 
@@ -384,11 +425,10 @@ Errors refuse the whole apply. Warnings are saved as written; info is informatio
 | `E_NUMBER_NOT_FINITE` | A number literal too large to store (`1e999` reads as `Infinity`). |
 | `W_NUMBER_PRECISION` | A number literal whose digits a number cannot hold; write it as a string. |
 | `E_SDK_HEADER` | Line 1 is not `// @sim-sdk N`. |
-| `E_SDK_MAJOR` | The header's major is newer than the server supports. |
-| `E_SDK_MAJOR_OLD` | The header's major is older than the oldest the server reads. |
+| `E_SDK_MAJOR` | The header's major is not the one the server reads. |
 | `E_UNSUPPORTED_SYNTAX` | A construct outside this grammar; the hint names the supported form. |
 | `E_WORKFLOW_EXPORT` | Not exactly one `export default workflow(…)`. |
-| `E_LIMIT_EXCEEDED` | Over the block, edge, total-byte, depth or `codeFile()` reference cap (`SOURCE_LIMITS`). Apply answers 413. |
+| `E_LIMIT_EXCEEDED` | Over the block, edge, total-byte, depth or `codeFile()` reference cap. Apply answers 413. |
 | `E_TOO_MANY_ERRORS` | The compile stopped after 100 errors; fix those and compile again to see the rest. |
 | `I_FINDINGS_TRUNCATED` | 100 warnings, or 20 of one code, were listed and the rest omitted, so a flood of one finding never hides another. A finding repeated at the same place is listed once. Infos are capped apart (100, the rest dropped), so they never displace a warning, and errors are never displaced by either. An answer that merges findings from several stages is capped the same way as a whole; when that cuts it, it ends in one `I_FINDINGS_TRUNCATED` counting what it left out, in place of the stages' own. |
 | `E_DUPLICATE_NAME` | Two blocks normalize to one key. |
@@ -399,7 +439,7 @@ Errors refuse the whole apply. Warnings are saved as written; info is informatio
 | `E_LOOKALIKE_NAME` | Two block names whose keys differ only by Unicode normalization (NFC vs NFD), or a block name with a word that mixes Latin letters with Cyrillic, Greek, Armenian or Cherokee ones (`Сlaude`); the message names the code point. |
 | `W_LOOKALIKE_NAME` | A look-alike pair the stored workflow already holds, kept so it round-trips. |
 | `W_SUSPICIOUS_CHARACTER` | A block or workflow name holds a bidi control or zero-width character. |
-| `E_UNKNOWN_IDENTIFIER` | An identifier that names nothing in scope; the hint has a did-you-mean, says to write the value for a const refused for holding one, and points `process.env` at `env.NAME`. |
+| `E_UNKNOWN_IDENTIFIER` | An identifier that names nothing in scope; the hint has a did-you-mean, says why a const refused for holding a value was not written in place (or to write the value), and points `process.env` at `env.NAME`. |
 | `E_OUT_OF_SCOPE` | A ref or wiring into a sibling subflow's child. |
 | `E_UNKNOWN_VARIABLE` | `vars.x` names no declared variable. |
 | `E_DUPLICATE_VARIABLE` | Two variables with one key. |
@@ -425,15 +465,17 @@ Errors refuse the whole apply. Warnings are saved as written; info is informatio
 | `E_BRANCH_KEY_COLLIDES` | A branch key equal to an output name, `to` or `onError`. |
 | `E_BRANCH_ELSE_LAST` | Two or more condition rows that do not end with `else`. |
 | `W_RAW_HANDLE` | `edge()` with a handle kept verbatim. |
-| `W_SUBFLOW_HANDLE_SCOPE` | `edge()` from a loop or parallel's start handle to a block outside it (the executor runs it as the container's exit), or from another of its handles into its own child. The canvas never draws one; stored ones print this way so they round-trip. |
-| `E_EDGE_CYCLE` | Wiring that closes a cycle among enabled blocks, a self-loop included: no block on it ever runs. Framed at the edge back to a block declared earlier, the one to remove; repeat work with `loop()`/`parallel()`. |
+| `W_SUBFLOW_HANDLE_SCOPE` | `edge()` from a loop or parallel's start handle to a block outside it (a run treats it as the container's exit), or from another of its handles into its own child. The canvas never draws one; stored ones print this way so they round-trip. |
+| `E_EDGE_CYCLE` | Wiring that closes a cycle among enabled blocks, a self-loop included: no block on it ever runs. Framed at the edge back to a block declared earlier, the one to remove; repeat work with `loop.forEach()`/`loop.for()` or `parallel()`. |
 | `W_EDGE_CYCLE` | A cycle the stored workflow already holds, kept so it round-trips; none of it runs. An offline check reports it for a cycle among blocks the lock binds, which an apply keeps only if the stored workflow holds every edge of it. |
-| `W_BRANCH_UNWIRED` | A condition or router branch no edge leaves, so a run that takes it ends there; the hint names the wiring. Not reported for a branch the stored workflow already leaves unwired. |
-| `E_UNKNOWN_BUILDER` | A builder path the catalog does not have, a bare builder-shaped call (`apii('Name', …)`) nothing binds, or a namespace the SDK lacks or the file did not import; `hint` names the builder a common other name stands for (`http.request` → `api`), then prefers a synonymous verb (`postMessage` → `sendMessage`), then the closest path, then the namespace's builders. |
+| `W_BRANCH_UNWIRED` | A condition or router branch no edge leaves, so a run that takes it ends there and completes: right for an `else` that should do nothing, so it is never more than a warning; the hint names the wiring. Not reported for a branch the stored workflow already leaves unwired. |
+| `W_BODY_UNWIRED` | A loop or parallel with blocks inside but no edge from its start, so a run that reaches it fails; the hint names `p.to(<block>)`. |
+| `W_GUARDRAILS_UNHANDLED` | A guardrails block no error edge leaves: a failed check leaves only through the error port, so the run ends there with no output (a condition on `.passed` never runs); the hint names `check.onError(<block>)`. Not reported for a block the stored workflow already holds without one. |
+| `E_UNKNOWN_BUILDER` | A builder path the catalog does not have, a bare builder-shaped call (`apii('Name', …)`) nothing binds, or a namespace the SDK lacks or the file did not import; `hint` names the builders under a path written short (`trigger.slack` → `trigger.slack.oauth`), then the builder a common other name stands for (`http.request` → `api`), then prefers a synonymous verb (`postMessage` → `sendMessage`), then the closest path, then the namespace's builders. |
 | `E_UNKNOWN_PARAM` | A param the block does not have; the hint has a did-you-mean, or for block meta written there (`retry`, `disabled`, `locked`, `errorPort`) the third argument that takes it. |
 | `E_FIXED_PARAM` | A param the builder already pins. |
-| `W_FIELD_NOT_APPLICABLE` | A param not visible under the block's values; apply keeps the stored value and the written-back source drops it. |
-| `W_REQUIRED_MISSING` | A required field left empty, including `todo()`; not repeated for a field an `E_UNKNOWN_PARAM` did-you-mean names, or one written with a value that failed to compile. |
+| `W_FIELD_NOT_APPLICABLE` | A param not visible under the block's values, or a basic-only field on a block with `advancedMode`; apply keeps the stored value and the written-back source drops it. |
+| `W_REQUIRED_MISSING` | A required field left empty, including `''` and `todo()`; not repeated for a field an `E_UNKNOWN_PARAM` did-you-mean names, or one written with a value that failed to compile. |
 | `W_UNKNOWN_OPTION` | A dropdown value none of its options names; `hint` lists them. |
 | `E_UNKNOWN_OPERATION` | An `operation` the block does not offer; `hint` lists them. A retired one the stored block holds is `W_UNKNOWN_OPTION`. |
 | `W_UNKNOWN_MODEL` | A `model` the catalog does not list (kept: custom models are free text). |
@@ -441,9 +483,9 @@ Errors refuse the whole apply. Warnings are saved as written; info is informatio
 | `I_SCHEDULE_UTC` | A schedule created from source with no `timezone`, which runs in UTC (the editor would have seeded the viewer's zone). |
 | `E_STORED_VALUE_MISSING` | `stored()` where the stored workflow holds no value. |
 | `W_VALUE_KIND` | A value whose JSON type differs from the field's. |
-| `W_OUT_OF_RANGE` | A literal slider value outside the catalog `min`/`max`, off its `step`, or fractional where it takes whole numbers; kept as written, and the executor forwards it unclamped. |
+| `W_OUT_OF_RANGE` | A literal slider value outside the catalog `min`/`max`, off its `step`, or fractional where it takes whole numbers; kept as written, and runs use it unclamped. |
 | `W_TABLE_FILTER_SHAPE` | A literal table filter the runtime refuses: the legacy `$` operator grammar, or predicate and builder rows mixed. |
-| `W_LITERAL_SECRET` | A password field (an API key, a token) holding literal text instead of an env reference, or any field holding a detected credential (a token format, an `Authorization` header, a credential-named property or query parameter); get prints it as `stored()`. For a literal token in a credential field, the hint says `credential('<key>')`. |
+| `W_LITERAL_SECRET` | A password field (an API key, a token) holding literal text instead of an env reference, or any field or workflow variable holding a detected credential (a token format, an `Authorization` header, a credential-named property or query parameter); get prints it as `stored()`. A value Sim minted at creation (a webhook token) is not reported. For a literal token in a credential field, the hint says `credential('<key>')`. On a code field (a Function's code) get hides the whole code, and the hint says how to make it editable: store the key as a workspace secret and read it in the code as `{{NAME}}` (`$env.NAME` in a JavaScript code file). |
 | `W_SUBFLOW_COUNT` | A loop or parallel count, or a parallel batch size, the runtime replaces or clamps. |
 | `W_UNKNOWN_OUTPUT_PATH` | A ref path the block's outputs do not have; the hint has a did-you-mean or lists the outputs. |
 | `W_OUTPUT_PATH_UNDECLARED` | A path the block does not declare that the run still accepts: an undeclared `inputFormat` input, or `x.error` with no error edge. Never refused. |
@@ -456,6 +498,7 @@ Errors refuse the whole apply. Warnings are saved as written; info is informatio
 | `E_CODE_FILE_PATH` | A code file path outside the directory, or with the wrong extension. |
 | `W_CODE_FILE_INLINED` | Print: the code could not round-trip through a file and was inlined. |
 | `W_CODE_FILE_REF_SYNTAX` | `$ref.key.path` or `$env.NAME` in a Python or shell code file, which runs as text; the hint names the `<key.path>` or `{{NAME}}` form. Refused as `E_APPLY_CODE_FILE_REF_SYNTAX` in a file the edit changed. |
+| `W_CODE_FILE_REF_QUOTED` | A `<key.path>` tag between quotes of its own in a Python code file (`"<start.country>"`): the run substitutes it as a Python literal, so a string value arrives with its quotes in it. Remove the quotes. A file's path (`open('<start.file.path>')`), spliced raw, is not reported. |
 | `W_UNRESOLVED_REF` | Print: a stored `<x.y>` token that resolves to nothing. Compile: a code file `$ref` chain that does. Either is kept as text. |
 | `W_FORWARD_REF_LITERALIZED` | Print: a ref in a cycle printed as text. |
 | `W_COMMENT_MOVED` | A comment hoisted to the nearest anchor. |
@@ -484,16 +527,16 @@ Errors refuse the whole apply. Warnings are saved as written; info is informatio
 | Code | Meaning |
 |---|---|
 | `E_CANON_LEGACY_NAME_COLLISION` | Two stored names normalize alike; the loser is keyed `key~n`. |
-| `E_CANON_EDGE_SCOPE` | A stored edge crosses subflow scopes. |
 | `W_CANON_RESERVED_NAME` | A stored name normalizes to a reserved key. |
 | `W_CANON_DANGLING_EDGE` | A stored edge to a missing block; dropped. |
+| `W_CANON_EDGE_DROPPED` | A stored edge every save drops (to or from a note, into a trigger, or across a loop or parallel boundary); left out of the source, and the next write removes it. |
 | `W_CANON_DANGLING_PARENT` | A parent that does not exist; the block is placed at the root and the raw parent kept. |
 | `W_CANON_RAW_HANDLE` | An unknown edge handle, kept as a raw port. |
 | `W_CANON_UNKNOWN_BLOCK_TYPE` | A type the catalog does not have; params kept. |
 | `W_CANON_UNRESOLVED_ID` | A resource id with no key; kept verbatim. |
 | `W_CANON_TITLE_OVERRIDE` | A branch title that differs from its positional title. |
-| `W_CANON_SUBFLOW_REPAIRED` | A loop or parallel config the loader would repair. |
-| `W_CANON_SUBBLOCK_TYPE_DRIFT` | A stored subBlock type differs from the catalog's. |
+| `W_CANON_SUBFLOW_REPAIRED` | A loop or parallel config that Sim repairs when it loads the workflow. |
+| `W_CANON_SUBBLOCK_TYPE_DRIFT` | A stored field's type differs from the catalog's. |
 | `W_CANON_UNDECODABLE_JSON` | A stored JSON-text field that does not parse, kept as text; or a branch list that is not rows with distinct ids, kept verbatim. |
 
 **Materialize** (binding the compiled workflow to stored ids)
@@ -545,3 +588,10 @@ Errors refuse the whole apply. Warnings are saved as written; info is informatio
 | `E_WORKFLOW_META_INVALID` | The `workflow('…')` name is empty or over 255 characters, or its description is over 50,000 characters: limits the workflow API holds every workflow to. |
 | `E_APPLY_INVALID_SCHEDULE` | An added or changed schedule whose cron, timezone or interval deploy would refuse. |
 | `W_TABLE_UNKNOWN_COLUMN` | A table row write whose data names a key that is not a column of the table; the run drops it. The hint names the nearest column. |
+
+**Type check** (`source check` only)
+
+| Code | Meaning |
+|---|---|
+| `E_TYPE` | TypeScript (the release the declarations are built for) reported an error; the message starts with its `TS` code. A type error is left out on a line the compile already reports an error on, and in a file still as the last get or apply wrote it when that file had the same error then (against the declarations as that get or apply left them). |
+| `W_TYPES_UNCHECKED` | The type check did not run: TypeScript could not be installed (offline, or no `npm`) or did not start. The other findings stand; pass `--no-types` to skip it. |

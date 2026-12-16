@@ -5,8 +5,10 @@ import type { InternalToolConfig } from '@/tools/types'
 export const deleteUserTool: InternalToolConfig<IAMDeleteUserParams, IAMDeleteUserResponse> = {
   id: 'iam_delete_user',
   name: 'IAM Delete User',
-  description: 'Delete an IAM user',
+  description:
+    'Delete an IAM user. AWS refuses the call until the user has no console password, access keys, signing certificates, SSH public keys, service-specific credentials, MFA devices, inline or attached policies, or group memberships',
   version: '1.0.0',
+  effect: 'write',
   oauth: AWS_CREDENTIAL_OAUTH,
 
   params: {

@@ -24,9 +24,11 @@ import {
   truncateSelectionText,
 } from '@/lib/mothership/chat/selection-context'
 import type { FileDownloadSource } from '@/lib/uploads/client/download'
+import { type FileTextEncoding, restoreByteOrderMark } from '@/lib/uploads/client/text-content'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
 import { inter } from '@/app/_styles/fonts/inter/inter'
 import { FindBar } from '@/app/workspace/[workspaceId]/components/find-bar/find-bar'
+import { FileEncodingNotice } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-encoding-notice'
 import { FileSaveConflict } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-save-conflict'
 import { PreviewLoadingFrame } from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-shared'
 import {
@@ -92,7 +94,7 @@ import '@sim/emcn/components/code/code.css'
 import '@/app/workspace/[workspaceId]/files/components/file-viewer/document-table.css'
 import '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/rich-markdown-editor.css'
 
-const PLACEHOLDER = "Write something, or press '/' for commands…"
+const PLACEHOLDER = "Write something, or press '/' for commands..."
 
 const EXTENSIONS = createMarkdownEditorExtensions({
   placeholder: PLACEHOLDER,
@@ -105,13 +107,13 @@ const STREAM_REPARSE_THROTTLE_MS = 120
 
 function warnRichMarkdownPasteLimit(reason?: 'paste' | 'formatting') {
   if (reason === 'formatting') {
-    toast.warning('Pasted text kept without automatic formatting', {
-      description: 'Adding that formatting would exceed the rich-text editing limit.',
+    toast.warning('Pasted without automatic formatting', {
+      description: 'The formatted text would be too large for this editor.',
     })
     return
   }
-  toast.warning('Paste is too large for rich-text editing', {
-    description: `Rich-text editing supports up to ${PASTE_RENDER_THRESHOLDS.ENHANCED_TEXT_CHARACTERS.toLocaleString()} characters. Use the source editor for larger documents.`,
+  toast.warning('Paste is too large', {
+    description: `This editor supports up to ${PASTE_RENDER_THRESHOLDS.ENHANCED_TEXT_CHARACTERS.toLocaleString()} characters. Use the source editor for larger documents.`,
   })
 }
 
@@ -363,6 +365,7 @@ function RichMarkdownSurface({
     reloadLatestContent,
     downloadDraft,
     acceptedBaselineContent,
+    encoding,
   } = useEditableFileContent({
     file,
     workspaceId,
@@ -393,8 +396,17 @@ function RichMarkdownSurface({
     )
   }
 
+  /** The shared document is saved as UTF-8 by the relay, so an unsupported file must not join one. */
+  const isUnsupportedEncoding = encoding === 'unsupported'
+  const collaborationMode = isUnsupportedEncoding
+    ? 'unsupported'
+    : collaborationDeclined
+      ? 'local'
+      : collaborationGeneration
+
   return (
     <>
+      {canEdit && isUnsupportedEncoding && <FileEncodingNotice />}
       {hasConflict && (
         <FileSaveConflict
           isReloading={isReloading}
@@ -403,7 +415,7 @@ function RichMarkdownSurface({
         />
       )}
       <LoadedRichMarkdownEditor
-        key={`${file.id}:${previewContextKey ?? ''}:${collaborationDeclined ? 'local' : collaborationGeneration}`}
+        key={`${file.id}:${previewContextKey ?? ''}:${collaborationMode}`}
         recoveringCollaboration={collaborationGeneration > 0}
         onWriteAccessLost={resetCollaboration}
         onReadOnlyJoinRejected={declineCollaboration}
@@ -411,8 +423,9 @@ function RichMarkdownSurface({
         workspaceId={workspaceId}
         content={content}
         acceptedBaselineContent={acceptedBaselineContent}
+        encoding={encoding}
         isStreaming={isStreamInteractionLocked}
-        canEdit={canEdit}
+        canEdit={canEdit && !isUnsupportedEncoding}
         userId={userId}
         userName={userName}
         autoFocus={autoFocus}
@@ -420,7 +433,7 @@ function RichMarkdownSurface({
         streamOperation={streamOperation}
         disableStreamingAutoScroll={disableStreamingAutoScroll}
         disableTagging={disableTagging}
-        collaborative={collaborative && !collaborationDeclined}
+        collaborative={collaborative && !collaborationDeclined && !isUnsupportedEncoding}
         onChange={setDraftContent}
         onSaveShortcut={saveImmediately}
         downloadSourceRef={downloadSourceRef}
@@ -443,6 +456,8 @@ interface LoadedRichMarkdownEditorProps {
   content: string
   /** Accepted external baseline, excluding local serialization echoes and own save acknowledgements. */
   acceptedBaselineContent?: string
+  /** How the stored file is encoded; `content` never carries its byte order mark. */
+  encoding?: FileTextEncoding
   /** True while agent output is streaming in: the editor renders it read-only and syncs each chunk. */
   isStreaming: boolean
   canEdit: boolean
@@ -499,6 +514,7 @@ export function LoadedRichMarkdownEditor({
   workspaceId,
   content,
   acceptedBaselineContent,
+  encoding,
   isStreaming,
   canEdit,
   userId,
@@ -718,7 +734,7 @@ export function LoadedRichMarkdownEditor({
         if (editor.isDestroyed || !editor.isEditable || batch.controller.signal.aborted) break
         const anchor = anchors[index]
         if (!anchor || findImageUpload(editor, anchor) === null) continue
-        batch.toastId = toast.info(`Uploading "${image.name}"…`, { duration: 0 })
+        batch.toastId = toast.info(`Uploading "${image.name}"...`, { duration: 0 })
         const result = await uploadFile
           .mutateAsync({
             workspaceId,
@@ -739,7 +755,7 @@ export function LoadedRichMarkdownEditor({
             fallback ? resolveImageFileFallback(fallback, result.file.url) : undefined
           )
           if (!inserted && !editor.isDestroyed) {
-            toast.info('The image was uploaded to the workspace but was not inserted.')
+            toast.info('The image was uploaded but not inserted.')
           }
         } else {
           removeImageUpload(editor, anchor)
@@ -1422,14 +1438,17 @@ export function LoadedRichMarkdownEditor({
   useImperativeHandle<FileDownloadSource | null, FileDownloadSource | null>(
     downloadSourceRef,
     () =>
-      editor && canExportSnapshot
+      editor && canExportSnapshot && encoding !== 'unsupported'
         ? {
             fileId: file.id,
             workspaceId,
             getContent: () => {
               if (editor.isDestroyed) return null
-              if (showPlaceholder) return placeholder?.markdown ?? null
+              if (showPlaceholder) {
+                return placeholder ? restoreByteOrderMark(placeholder.markdown, encoding) : null
+              }
               if (collaborationEnabled) {
+                /** The shared frontmatter already carries the byte order mark. */
                 return applyFrontmatter(
                   saveFrontmatterResolverRef.current(),
                   postProcessSerializedMarkdown(editor.getMarkdown())
@@ -1437,7 +1456,10 @@ export function LoadedRichMarkdownEditor({
               }
               /** Preserve unsupported source syntax and the displayed frame of a held rewrite. */
               if (lastSyncedBodyRef.current === null) return null
-              return applyFrontmatter(lastSyncedFrontmatterRef.current, lastSyncedBodyRef.current)
+              return restoreByteOrderMark(
+                applyFrontmatter(lastSyncedFrontmatterRef.current, lastSyncedBodyRef.current),
+                encoding
+              )
             },
           }
         : null,
@@ -1449,6 +1471,7 @@ export function LoadedRichMarkdownEditor({
       placeholder,
       collaborationEnabled,
       canExportSnapshot,
+      encoding,
     ]
   )
 
@@ -1493,9 +1516,7 @@ export function LoadedRichMarkdownEditor({
           role='status'
           className='flex items-center gap-2 border-[var(--border)] border-b px-4 py-2 text-[var(--text-muted)] text-small'
         >
-          <p className='flex-1'>
-            This document needs source editing to preserve its content or handle its size.
-          </p>
+          <p className='flex-1'>Edit this document as source because of its size or content.</p>
           <Chip onClick={onEditSource}>Edit source</Chip>
         </div>
       )}
@@ -1505,7 +1526,7 @@ export function LoadedRichMarkdownEditor({
           aria-live='polite'
           className='border-[var(--border)] border-b px-4 py-2 text-[var(--text-muted)] text-small'
         >
-          Reconnecting…
+          Reconnecting...
         </div>
       )}
       {showCollabFailure && (

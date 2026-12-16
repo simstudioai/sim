@@ -3,7 +3,12 @@ import type {
   SupabaseStorageCreateSignedUploadUrlParams,
   SupabaseStorageCreateSignedUploadUrlResponse,
 } from '@/tools/supabase/types'
-import { encodeStoragePath, encodeStorageSegment, supabaseBaseUrl } from '@/tools/supabase/utils'
+import {
+  encodeStoragePath,
+  encodeStorageSegment,
+  supabaseAuthHeaders,
+  supabaseBaseUrl,
+} from '@/tools/supabase/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const storageCreateSignedUploadUrlTool: ToolConfig<
@@ -15,6 +20,7 @@ export const storageCreateSignedUploadUrlTool: ToolConfig<
   description:
     'Create a temporary signed URL a client can use to upload directly to a Supabase storage bucket',
   version: '1.0.0',
+  effect: 'write',
   oauth: SUPABASE_CREDENTIAL_OAUTH,
 
   params: {
@@ -46,7 +52,7 @@ export const storageCreateSignedUploadUrlTool: ToolConfig<
       type: 'string',
       required: true,
       visibility: 'user-only',
-      description: 'Your Supabase service role secret key',
+      description: 'Your Supabase secret key (sb_secret_...) or legacy service_role key',
     },
   },
 
@@ -58,8 +64,7 @@ export const storageCreateSignedUploadUrlTool: ToolConfig<
     },
     method: 'POST',
     headers: (params) => ({
-      apikey: params.apiKey,
-      Authorization: `Bearer ${params.apiKey}`,
+      ...supabaseAuthHeaders(params.apiKey),
       'Content-Type': 'application/json',
       ...(params.upsert ? { 'x-upsert': 'true' } : {}),
     }),

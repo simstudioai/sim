@@ -12,7 +12,7 @@ const logger = createLogger('DesktopTelemetryPolicy')
  * would otherwise pollute web analytics as untagged pageviews. First-party
  * product analytics (same-origin /ingest) is untouched.
  */
-export const BLOCKED_ANALYTICS_HOSTS: readonly string[] = [
+const BLOCKED_ANALYTICS_HOSTS: readonly string[] = [
   'googletagmanager.com',
   'google-analytics.com',
   'analytics.google.com',

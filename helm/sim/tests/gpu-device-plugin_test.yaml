@@ -1,0 +1,34 @@
+suite: NVIDIA device plugin — pod hardening and config rollout
+release:
+  name: t
+  namespace: sim
+templates:
+  - gpu-device-plugin.yaml
+defaults: &defaults
+  ollama.enabled: true
+  ollama.gpu.enabled: true
+
+tests:
+  - it: does not mount a ServiceAccount token and runs under the RuntimeDefault seccomp profile
+    set:
+      <<: *defaults
+    documentSelector:
+      path: kind
+      value: DaemonSet
+    asserts:
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+      - equal:
+          path: spec.template.spec.securityContext.seccompProfile.type
+          value: RuntimeDefault
+
+  - it: plugin pod hashes its config, so a config change rolls the pod
+    set:
+      <<: *defaults
+    documentSelector:
+      path: kind
+      value: DaemonSet
+    asserts:
+      - exists:
+          path: spec.template.metadata.annotations["checksum/config"]

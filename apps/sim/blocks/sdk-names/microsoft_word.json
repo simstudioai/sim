@@ -4,6 +4,7 @@
     "append": "appendContent",
     "create": "createDocument",
     "create_from_template": "createFromTemplate",
+    "download": "downloadDocument",
     "export_pdf": "exportAsPdf",
     "list": "listDocuments",
     "read": "readDocument",

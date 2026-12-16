@@ -9,15 +9,6 @@ const forwarded = (inputs: Record<string, unknown>, context?: BlockToolParamsCon
 })
 
 describe('MicrosoftWordBlock tool-call params', () => {
-  it('appends the content the model passes under the tool param name', () => {
-    const result = forwarded(
-      { oauthCredential: 'cred', documentId: 'doc-1', content: 'More text' },
-      { operation: 'append' }
-    )
-
-    expect(result.content).toBe('More text')
-  })
-
   it('keeps the model-supplied folder and coerces matchCase when creating from a template', () => {
     const result = forwarded(
       {

@@ -10,7 +10,6 @@ import {
   userTableDefinitions,
   workflow,
   workflowMcpServer,
-  workflowMcpTool,
   workspace,
   workspaceFiles,
 } from '@sim/db/schema'
@@ -26,15 +25,16 @@ import {
   archiveProjectWithLastEnvironment,
   lockWorkspaceProjectExclusive,
 } from '@/lib/projects/membership'
-import { archiveWorkflowsInTransaction, finishWorkflowArchive } from '@/lib/workflows/lifecycle'
+import {
+  ARCHIVE_NOTIFICATION_CONCURRENCY,
+  archiveWorkflowBatchInTransaction,
+  finishWorkflowArchive,
+  WORKFLOW_ARCHIVE_BATCH_SIZE,
+} from '@/lib/workflows/lifecycle'
 import { getWorkspaceWithOwner } from '@/lib/workspaces/permissions/utils'
+import { cancelPendingAccessRequestsTx } from '@/ee/access-requests/lib/filing'
 
 const logger = createLogger('WorkspaceLifecycle')
-
-/** Bounds each batched workflow archive statement's parameter list. */
-const WORKFLOW_ARCHIVE_BATCH_SIZE = 1_000
-/** Bounds concurrent post-commit notifications and provider cleanup. */
-const ARCHIVE_NOTIFICATION_CONCURRENCY = 8
 
 /** What an environment archive must announce once its transaction commits. */
 export interface EnvironmentArchiveEffects {
@@ -51,6 +51,11 @@ export interface EnvironmentArchiveEffects {
 interface ArchiveWorkspaceOptions {
   requestId: string
   expectedOwnerId?: string
+  /**
+   * Archives only a workspace retired before this time, so a concurrent restore wins and a
+   * workspace retired again since it was read keeps its full retention window.
+   */
+  retiredBefore?: Date
   /**
    * Starts delivering the Stop the archive committed for its live Chat runs, before the slower
    * post-commit cleanup. Injected because this module sits in page graphs that must not load
@@ -83,12 +88,18 @@ export async function archiveWorkspace(
     const owningProject = await lockWorkspaceProjectExclusive(tx, workspaceId)
     /** Waits out in-flight workflow creation and restore, so their rows are archived too. */
     const [current] = await tx
-      .select({ ownerId: workspace.ownerId })
+      .select({ ownerId: workspace.ownerId, retiredAt: workspace.retiredAt })
       .from(workspace)
       .where(eq(workspace.id, workspaceId))
       .for('no key update')
     if (!current) return null
     if (options.expectedOwnerId && current.ownerId !== options.expectedOwnerId) return null
+    if (
+      options.retiredBefore &&
+      !(current.retiredAt && current.retiredAt < options.retiredBefore)
+    ) {
+      return null
+    }
     const projectArchived =
       owningProject !== null &&
       (await archiveProjectWithLastEnvironment(tx, owningProject.id, workspaceId, now))
@@ -133,18 +144,7 @@ export async function archiveEnvironmentInTransaction(
     active.map((row) => row.id),
     WORKFLOW_ARCHIVE_BATCH_SIZE
   )) {
-    const tools = await tx
-      .select({ workflowId: workflowMcpTool.workflowId, serverId: workflowMcpTool.serverId })
-      .from(workflowMcpTool)
-      .where(and(inArray(workflowMcpTool.workflowId, batch), isNull(workflowMcpTool.archivedAt)))
-    const serverIdsByWorkflow = new Map<string, string[]>()
-    for (const tool of tools) {
-      const serverIds = serverIdsByWorkflow.get(tool.workflowId)
-      if (serverIds) serverIds.push(tool.serverId)
-      else serverIdsByWorkflow.set(tool.workflowId, [tool.serverId])
-    }
-    await archiveWorkflowsInTransaction(tx, batch, now)
-    for (const id of batch) workflows.push({ id, serverIds: serverIdsByWorkflow.get(id) ?? [] })
+    workflows.push(...(await archiveWorkflowBatchInTransaction(tx, batch, now)))
   }
   const serverIds = await archiveWorkspaceRecordsInTransaction(tx, workspaceId, now)
   const stoppedRuns = await stopLiveRunsTx(tx, { workspaceId })
@@ -271,6 +271,11 @@ async function archiveWorkspaceRecordsInTransaction(
           )`
       )
     )
+
+  await cancelPendingAccessRequestsTx(tx, {
+    workspaceIds: [workspaceId],
+    reason: 'The workspace was deleted.',
+  })
 
   await tx
     .delete(apiKey)

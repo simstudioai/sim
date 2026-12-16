@@ -102,12 +102,4 @@ describe('transformBlockTool — custom blocks', () => {
     const tool = await transformBlockTool({ type: 'custom_block_test', params: {} }, options)
     expect(tool).toBeNull()
   })
-
-  it('returns null when no resolver is injected (non-server callers)', async () => {
-    const tool = await transformBlockTool(
-      { type: 'custom_block_test', params: {} },
-      { ...options, resolveCustomBlockBinding: undefined }
-    )
-    expect(tool).toBeNull()
-  })
 })

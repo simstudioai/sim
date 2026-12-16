@@ -2,6 +2,7 @@ import { Command } from 'commander'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { V2_OPERATIONS, type V2OperationName } from '../generated/v2-api'
 import { buildGeneratedCommands } from '../runtime/build'
+import { deriveCommandPath } from '../runtime/derive'
 import { flagNameFor, flagSpecFor } from '../runtime/request'
 import type { OperationSpec } from '../runtime/types'
 import { CLI_CONTRACT } from './commands'
@@ -55,18 +56,6 @@ function leafPaths(options: { includeHidden?: boolean } = {}): string[] {
   return paths
 }
 
-function commandAt(...names: string[]): Command {
-  let current: Command | undefined
-  let candidates: readonly Command[] = buildGeneratedCommands()
-  for (const name of names) {
-    current = candidates.find((command) => command.name() === name)
-    if (!current) throw new Error(`Missing command ${names.join(' ')}`)
-    candidates = current.commands
-  }
-  if (!current) throw new Error('No command requested')
-  return current
-}
-
 describe('the command tree', () => {
   it('registers every command name exactly once', () => {
     // Commander resolves a duplicate name to the first registered match, so a
@@ -75,6 +64,33 @@ describe('the command tree', () => {
     // single-document one.
     const paths = leafPaths()
     expect(paths.length).toBe(new Set(paths).size)
+  })
+
+  it('files a command acting on one member of a sub-collection under that sub-collection', () => {
+    // `organizations webhooks redeliver` acted on one delivery, beside the
+    // `organizations webhooks deliveries` group that lists them, so the same
+    // noun was reached by two different paths.
+    const commandPaths = (Object.keys(V2_OPERATIONS) as V2OperationName[])
+      .filter((operation) => !CLI_CONTRACT[operation]?.hidden)
+      .map((operation) => ({
+        segments: CLI_CONTRACT[operation]?.command?.split(' ') ?? deriveCommandPath(operation),
+        route: V2_OPERATIONS[operation].path,
+      }))
+    const groups = new Set(
+      commandPaths.flatMap(({ segments }) =>
+        segments.slice(1, -1).map((_, index) => segments.slice(0, index + 2).join(' '))
+      )
+    )
+    const misfiled = commandPaths.flatMap(({ segments, route }) => {
+      const parent = segments.slice(0, -1).join(' ')
+      return [...groups]
+        .filter(
+          (group) => group.startsWith(`${parent} `) && !group.slice(parent.length + 1).includes(' ')
+        )
+        .filter((group) => route.includes(`/${group.slice(parent.length + 1)}/[`))
+        .map((group) => `sim ${segments.join(' ')} belongs under sim ${group}`)
+    })
+    expect(misfiled).toEqual([])
   })
 
   it('spells one concept with one flag name across the contract', () => {
@@ -217,20 +233,6 @@ describe('confirm gates say what is actually at stake', () => {
     expect(CLI_CONTRACT.activateWorkflowVersion?.confirm).toBeTruthy()
   })
 })
-
-/**
- * Help text as one line.
- *
- * Commander wraps a description to the terminal width, so a phrase this file
- * asserts on can straddle a newline and several spaces of indent — which makes
- * a `not.toContain` on a wrapped phrase pass whether or not the phrase is
- * there.
- */
-function _flatHelp(...names: string[]): string {
-  return commandAt(...names)
-    .helpInformation()
-    .replace(/\s+/g, ' ')
-}
 
 describe('the import cancel refuses through commander, not just in the contract', () => {
   beforeEach(() => {

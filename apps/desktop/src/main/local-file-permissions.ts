@@ -1,12 +1,18 @@
-import { lstat, realpath, stat } from 'node:fs/promises'
+import { lstat, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { isDesktopScopeId } from '@sim/desktop-bridge'
 import type { BrowserWindow } from 'electron'
 import { showShellDialog } from '@/main/dialogs'
 import type { LocalFileAuthorization } from '@/main/local-files'
-import type { LocalFileAccess, LocalFilesystemService } from '@/main/local-filesystem'
-import { openNativeFile } from '@/main/native-directory'
+import {
+  displayPath,
+  type LocalFileAccess,
+  type LocalFilesystemService,
+} from '@/main/local-filesystem'
+import { localRealpath } from '@/main/local-realpath'
+import { openNativeFile, readVolumeId } from '@/main/native-directory'
+import { resolveWin32NativePath } from '@/main/win32-path'
 
 const MAX_PENDING_REQUESTS = 32
 
@@ -25,11 +31,21 @@ interface PendingFolderDecision {
   decision: Promise<void>
 }
 
-function nativePath(value: unknown): string {
+/**
+ * Lexically resolves a model-supplied path without touching the filesystem. On
+ * Windows it refuses a path that is itself a share; a link inside the path is
+ * left to {@link localRealpath}, which callers resolve it with.
+ */
+export function nativePath(
+  value: unknown,
+  platform: NodeJS.Platform = process.platform,
+  home: () => string = homedir
+): string {
   if (typeof value !== 'string' || value.length > 4096 || value.includes('\0'))
     throw new Error('A native absolute path or ~/ path is required.')
+  if (platform === 'win32') return resolveWin32NativePath(value, home())
   const path =
-    value === '~' ? homedir() : value.startsWith('~/') ? join(homedir(), value.slice(2)) : value
+    value === '~' ? home() : value.startsWith('~/') ? join(home(), value.slice(2)) : value
   if (!isAbsolute(path)) throw new Error('Use an absolute path or ~/ path.')
   return resolve(path)
 }
@@ -70,7 +86,7 @@ export class LocalFilePermissions {
           !isDesktopScopeId(authorization.args.folderId)))
     )
       throw new Error('A valid destination workspace and folder are required for imports.')
-    const path = await realpath(nativePath(authorization.args.path))
+    const path = await localRealpath(nativePath(authorization.args.path))
     if (this.fullFileAccess()) {
       return this.unrestrictedAccess(path, context)
     }
@@ -79,7 +95,9 @@ export class LocalFilePermissions {
     const info = await stat(path)
     if (!info.isFile() && !info.isDirectory())
       throw new Error('The path is not a regular file or directory.')
-    const folder = info.isDirectory() ? path : dirname(path)
+    // A remembered folder now on a different device is allowed again as a whole, keeping its grant.
+    const folder =
+      this.filesystem.unconfirmedRootFor(path) ?? (info.isDirectory() ? path : dirname(path))
     const key = JSON.stringify([context.generation, context.origin, folder])
     let pending = this.pending.get(key)
     if (pending?.controller.signal.aborted) pending = undefined
@@ -120,7 +138,7 @@ export class LocalFilePermissions {
     return this.authorizedAccess(
       {
         path,
-        resolve: realpath,
+        resolve: (requested) => localRealpath(requested),
         open: (requested, directory = false) =>
           openNativeFile(folder, relative(folder, requested), identity, directory),
       },
@@ -182,17 +200,14 @@ export class LocalFilePermissions {
     if (this.fullFileAccess() || (await this.filesystem.nativeAccess(folder))) return
     const root = await lstat(folder, { bigint: true })
     if (!root.isDirectory()) throw new Error('The folder is no longer available.')
-    const displayedPath = JSON.stringify(folder).replace(
-      /\p{Bidi_Control}/gu,
-      (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}`
-    )
+    const identity = { dev: root.dev, ino: root.ino, volume: await readVolumeId(folder) }
     signal.throwIfAborted()
     const parent = await context.parent()
     await this.currentContext(contexts, signal)
     const options = {
       signal,
       title: 'Allow access to this folder?',
-      message: displayedPath,
+      message: displayPath(folder),
       detail: `Sim can read and import files from this folder and its subfolders across chats on ${context.origin}.\n\nManage access in File → Folder Access.`,
       buttons: [
         'Allow folder',
@@ -226,7 +241,7 @@ export class LocalFilePermissions {
       }
       if (result.response !== 0) throw new Error('The user did not allow this local file access.')
       const current = await this.currentContext(contexts, signal)
-      await this.filesystem.grantDirectory({ path: folder }, current.generation, root)
+      await this.filesystem.grantDirectory({ path: folder }, current.generation, identity)
       return
     }
   }

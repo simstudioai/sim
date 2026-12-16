@@ -157,6 +157,23 @@ try {
       redirect: 'error',
       signal: AbortSignal.timeout(180_000),
     })
+  const discover = (token: string, expectedRevision: number) =>
+    fetch(new URL('discoveries', new URL(sourcePath, base)), {
+      method: 'POST',
+      headers: { 'X-API-Key': token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sourceId: source, expectedRevision }),
+      redirect: 'error',
+      signal: AbortSignal.timeout(30_000),
+    })
+  const projectDiscovery = await discover(adminKey, 1)
+  assert.equal(projectDiscovery.status, 200, await projectDiscovery.clone().text())
+  assert.deepEqual((await projectDiscovery.json()).data, { status: 'ready', projects: 0 })
+  assert.equal((await discover(memberKey, 1)).status, 403)
+  assert.equal((await discover(workspaceKey, 1)).status, 403)
+  assert.equal((await discover(adminKey, 2)).status, 409)
+  checks.push(
+    'Project uploads skip enumeration after verifying an admin credential and the current revision'
+  )
   const sourceResponse = await sourceRequest(adminKey)
   assert.equal(sourceResponse.status, 200)
   const sourceText = await sourceResponse.text()
@@ -300,6 +317,16 @@ try {
     userMapping: { filename: 'users.csv', parts: 1, rowCount: 3 },
     projectPermissions: { filename: 'projects.csv', parts: 2, rowCount: 2 },
   }
+  assert.equal(
+    (
+      await importRequest('', 'POST', {
+        ...manifest,
+        projectPermissions: { ...manifest.projectPermissions, format: 'project-readers' },
+      })
+    ).status,
+    400,
+    'A single-project source must reject group reader lists before reserving an import'
+  )
   for (const field of ['userMapping', 'projectPermissions'] as const) {
     for (const counts of [
       { parts: 2, rowCount: 1 },

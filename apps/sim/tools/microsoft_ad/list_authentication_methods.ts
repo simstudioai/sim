@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftAdListAuthenticationMethodsParams,
   MicrosoftAdListAuthenticationMethodsResponse,
@@ -15,6 +16,7 @@ export const listAuthenticationMethodsTool: ToolConfig<
   description:
     'List the authentication methods a user has registered, such as passwords, phone numbers, FIDO2 keys, and authenticator apps',
   version: '1.0.0',
+  effect: 'read',
   errorExtractor: 'nested-error-object',
   oauth: {
     required: true,
@@ -38,7 +40,9 @@ export const listAuthenticationMethodsTool: ToolConfig<
     url: (params) => {
       const userId = params.userId?.trim()
       if (!userId) throw new Error('User ID is required')
-      return `https://graph.microsoft.com/v1.0/users/${safeUrlPathSegment(userId, 'userId')}/authentication/methods`
+      return microsoftGraphUrl(
+        `/v1.0/users/${safeUrlPathSegment(userId, 'userId')}/authentication/methods`
+      )
     },
     method: 'GET',
     headers: (params) => ({

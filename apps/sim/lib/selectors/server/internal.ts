@@ -1,3 +1,4 @@
+import { isModelProviderHidden } from '@/lib/core/config/model-providers'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { getWorkspaceOrganizationAccounts } from '@/lib/credential-groups/application/workspace-organization-accounts'
 import { listInternalCredentials } from '@/lib/credentials/application/crud'
@@ -29,7 +30,7 @@ import {
 import { readTableUseCase } from '@/lib/table/application/tables'
 import { getColumnId } from '@/lib/table/column-keys'
 import { listWorkflows } from '@/lib/workflows/application/list-workflows'
-import { filterBlacklistedModels, isProviderBlacklisted } from '@/providers/utils'
+import { filterBlacklistedModels } from '@/providers/utils'
 
 const WORKFLOW_PAGE_SIZE = 250
 const MAX_WORKFLOWS = 10_000
@@ -344,7 +345,7 @@ export const internalSelectorAttachments = {
     destination: 'fixed',
     async execute(args: ExecuteServerSelectorArgs) {
       if (!args.workspaceId) throw new SelectorContextUnavailableError()
-      if (isProviderBlacklisted('ollama')) return listSelectorResult([])
+      if (isModelProviderHidden('ollama')) return listSelectorResult([])
       const models = await fetchOllamaEmbeddingModelCatalog(args.signal)
       return listSelectorResult(
         filterBlacklistedModels(models.map((model) => model.id)).map((id) => {
@@ -366,7 +367,7 @@ export const internalSelectorAttachments = {
     destination: 'fixed',
     async execute(args: ExecuteServerSelectorArgs) {
       if (!args.workspaceId) throw new SelectorContextUnavailableError()
-      if (isProviderBlacklisted('openrouter')) return listSelectorResult([])
+      if (isModelProviderHidden('openrouter')) return listSelectorResult([])
       const models = filterBlacklistedModels(
         (await fetchOpenRouterEmbeddingModelCatalog(args.signal)).map((model) => model.id)
       )

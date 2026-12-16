@@ -35,12 +35,12 @@ export interface UpdateWorkflowInput {
   sortOrder?: number
 }
 
-export interface UpdateWorkflowPolicyInput extends UpdateWorkflowInput {
+interface UpdateWorkflowPolicyInput extends UpdateWorkflowInput {
   locked?: boolean
   forkSyncExcluded?: boolean
 }
 
-export type AppliedWorkflowUpdate =
+type AppliedWorkflowUpdate =
   | 'name'
   | 'description'
   | 'folder'

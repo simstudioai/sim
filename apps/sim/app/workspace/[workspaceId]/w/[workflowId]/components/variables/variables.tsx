@@ -137,7 +137,7 @@ function VariableHeader({
         aria-label={`Delete ${variable.name || `variable ${index + 1}`}`}
       >
         <Trash style={{ width: `${ICON_SIZE}px`, height: `${ICON_SIZE}px` }} />
-        <span className='sr-only'>Delete Variable</span>
+        <span className='sr-only'>Delete variable</span>
       </Button>
     </div>
   )
@@ -472,7 +472,7 @@ export function Variables({ readOnly = false }: VariablesProps) {
               handleAddVariable()
             }}
             disabled={readOnly}
-            aria-label='Add new variable'
+            aria-label='Add variable'
           >
             <Plus style={{ width: `${HEADER_ICON_SIZE}px`, height: `${HEADER_ICON_SIZE}px` }} />
           </Button>

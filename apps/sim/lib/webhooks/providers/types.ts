@@ -97,7 +97,7 @@ export interface PollingConfigContext {
 }
 
 /** Context for provider-owned routing/config resolution during deployment. */
-export interface DeploymentConfigContext {
+interface DeploymentConfigContext {
   credentialId?: string
   providerConfig: Record<string, unknown>
   requestId: string
@@ -105,11 +105,18 @@ export interface DeploymentConfigContext {
 }
 
 /** Provider-owned updates to the canonical webhook registration. */
-export interface DeploymentConfigResult {
+interface DeploymentConfigResult {
   provider?: string
   providerConfigUpdates?: Record<string, unknown>
   triggerPath?: string | null
   routingKey?: string | null
+}
+
+/** Context for renewing an expiring external subscription from the renewal cron. */
+export interface RenewalContext {
+  /** The webhook row, its `providerConfig` with `{{VAR}}` references resolved. */
+  webhook: { id: string; path: string | null; providerConfig: Record<string, unknown> }
+  requestId: string
 }
 
 /**
@@ -215,6 +222,23 @@ export interface WebhookProviderHandler {
 
   /** Create an external webhook subscription (e.g., register with Telegram, Airtable, etc.). */
   createSubscription?(ctx: SubscriptionContext): Promise<SubscriptionResult | undefined>
+
+  /**
+   * Whether `createSubscription` registers a subscription for this config. Declare it when the
+   * provider also has a manual mode where the user types a field its subscription would issue
+   * (`webhookSecret`, `signingSecret`, `secretToken` or `eventTypes`); defaults to true.
+   */
+  createsSubscription?(providerConfig: Readonly<Record<string, unknown>>): boolean
+
+  /**
+   * Keep a subscription the provider expires alive. The renew-subscriptions cron calls `isDue`
+   * with the stored config, then `renew` for each due webhook; `renew` resolves true when the
+   * subscription is live again and persists only provider-managed fields.
+   */
+  renewal?: {
+    isDue(providerConfig: Record<string, unknown>, now: number): boolean
+    renew(ctx: RenewalContext): Promise<boolean>
+  }
 
   /** Activate a prepared subscription only after its provider-managed credentials are durable. */
   activateSubscription?(ctx: SubscriptionContext): Promise<void>

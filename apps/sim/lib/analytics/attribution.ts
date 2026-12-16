@@ -68,7 +68,15 @@ const INTERMEDIARY_REFERRER_HOSTS = new Set([
 const HOSTNAME_PATTERN = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/
 
 /** Sign-in surfaces an identity provider redirects back to, never an acquisition landing page. */
-const AUTH_PATH_ROOTS = ['/login', '/signup', '/sso', '/verify', '/reset-password', '/oauth']
+const AUTH_PATH_ROOTS = [
+  '/login',
+  '/signup',
+  '/sso',
+  '/verify',
+  '/two-factor',
+  '/reset-password',
+  '/oauth',
+]
 
 type CampaignParameter = (typeof CAMPAIGN_PARAMETERS)[number]
 type ClickIdParameter = (typeof CLICK_ID_PARAMETERS)[number]

@@ -37,19 +37,27 @@
       "task": "ci:e2e-browser-extension"
     },
     {
+      "group": "browser-extension-capture",
+      "task": "ci:e2e-browser-extension"
+    },
+    {
       "group": "browser-extension-access",
       "task": "ci:e2e-browser-extension"
     },
     {
-      "group": "seo",
-      "task": "ci:e2e-seo"
+      "group": "public-routes",
+      "task": "ci:e2e-public-routes"
     },
     {
       "group": "project-files",
       "task": "ci:e2e-project-files"
     },
     {
-      "group": "markdown-viewer",
+      "group": "markdown-viewer-chromium",
+      "task": "ci:e2e-markdown-viewer"
+    },
+    {
+      "group": "markdown-viewer-webkit",
       "task": "ci:e2e-markdown-viewer"
     },
     {

@@ -34,7 +34,7 @@ export interface PrewarmOptions {
  * migration can; a superuser installs it once. Without it the projection warms only as searches
  * touch it, which is what a bulk operation leaves behind.
  */
-export async function pgPrewarmInstalled(session: PrewarmSession): Promise<boolean> {
+async function pgPrewarmInstalled(session: PrewarmSession): Promise<boolean> {
   const rows = await session.unsafe("SELECT 1 FROM pg_extension WHERE extname = 'pg_prewarm'")
   return rows.length > 0
 }
@@ -43,7 +43,7 @@ export async function pgPrewarmInstalled(session: PrewarmSession): Promise<boole
  * Reads one relation into the operating system's cache. `read` mode leaves shared buffers to the
  * workload, where `buffer` mode would evict them wholesale to make room.
  */
-export async function prewarmRelation(
+async function prewarmRelation(
   session: PrewarmSession,
   relation: string
 ): Promise<PrewarmedRelation> {

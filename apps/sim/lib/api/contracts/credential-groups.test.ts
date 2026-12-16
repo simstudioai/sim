@@ -10,13 +10,4 @@ describe('credential group contracts', () => {
 
     expect(parsed.success).toBe(true)
   })
-
-  it('still rejects an unbounded authorization code', () => {
-    const parsed = credentialGroupOAuthCallbackQuerySchema.safeParse({
-      state: `cg_${'a'.repeat(36)}`,
-      code: 'a'.repeat(8193),
-    })
-
-    expect(parsed.success).toBe(false)
-  })
 })

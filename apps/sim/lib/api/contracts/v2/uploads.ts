@@ -38,7 +38,7 @@ export const v2OptionalUploadTokenHeadersSchema = z.object({
 const TRANSFER_STEP_CONTRACT =
   'Upload bytes with `PUT` and exactly the supplied headers; never construct or modify the signed URL. Treat any `2xx` as success. Sim-hosted URLs return an empty `204` and v2 JSON errors. Object-storage URLs may return `200` or `201` and provider-specific errors, often XML.'
 
-export const v2PutUploadTransferSchema = z
+const v2PutUploadTransferSchema = z
   .object({
     method: z.literal('put').describe('Upload strategy discriminator.'),
     url: z
@@ -60,7 +60,7 @@ export const v2PutUploadTransferSchema = z
   })
 export type V2PutUploadTransfer = z.output<typeof v2PutUploadTransferSchema>
 
-export const v2MultipartUploadTransferSchema = z
+const v2MultipartUploadTransferSchema = z
   .object({
     method: z.literal('multipart').describe('Upload strategy discriminator.'),
     partSize: z
@@ -93,7 +93,7 @@ export const v2PartUrlsBodySchema = z
   })
   .strict()
 
-export const v2UploadPartUrlSchema = z
+const v2UploadPartUrlSchema = z
   .object({
     partNumber: z.number().int().min(1).describe('Multipart part number.'),
     url: z

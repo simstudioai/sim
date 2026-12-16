@@ -25,6 +25,8 @@ import {
 import { startUnattendedTurn } from '@/lib/mothership/request/lifecycle/unattended'
 import type { TurnSecretAuthority } from '@/lib/mothership/secret-mount-policy'
 import { notifyScheduleAutoDisabled } from '@/lib/workflows/schedules/disable-notifications'
+import type { ScheduleDisableReason } from '@/lib/workflows/schedules/disable-reasons'
+import { isWorkspaceRetired, WORKSPACE_RETIRED_MESSAGE } from '@/lib/workspaces/retirement/state'
 
 const logger = createLogger('MothershipJobDispatch')
 
@@ -57,10 +59,14 @@ function jobSecretAuthority(run: JobRun, userId: string): TurnSecretAuthority {
   }
 }
 
-async function block(run: JobRun, summary: string): Promise<JobDispatchOutcome> {
+async function block(
+  run: JobRun,
+  summary: string,
+  reason: ScheduleDisableReason
+): Promise<JobDispatchOutcome> {
   await endUnstartedJobRun(run.executionId, 'blocked', summary)
-  if (await disableJob(run.scheduleId)) {
-    await notifyScheduleAutoDisabled({ scheduleId: run.scheduleId, reason: 'authorization_error' })
+  if (await disableJob(run.scheduleId, reason)) {
+    await notifyScheduleAutoDisabled({ scheduleId: run.scheduleId, reason })
   }
   return 'blocked'
 }
@@ -97,9 +103,18 @@ async function dispatchQueuedOccurrence(executionId: string): Promise<JobDispatc
   const run = await loadJobRun(executionId)
   if (!run || run.status !== 'queued' || !run.occurrenceAt) return 'not_queued'
   const { userId, workspaceId, chatId } = run
-  if (!userId || !workspaceId || !chatId) return block(run, 'The job has no owner or chat.')
+  if (!userId || !workspaceId || !chatId)
+    return block(run, 'The job has no owner or chat.', 'invalid_schedule')
   if (run.archivedAt || run.scheduleStatus === 'disabled') {
     await endUnstartedJobRun(executionId, 'blocked', 'The job was turned off before this run.')
+    return 'blocked'
+  }
+  /**
+   * Ends this occurrence without counting a failure. The job stays as it was, so its later
+   * occurrences run once the workspace is restored.
+   */
+  if (await isWorkspaceRetired(workspaceId)) {
+    await endUnstartedJobRun(executionId, 'blocked', WORKSPACE_RETIRED_MESSAGE)
     return 'blocked'
   }
 
@@ -149,7 +164,11 @@ async function dispatchQueuedOccurrence(executionId: string): Promise<JobDispatc
   } catch (error) {
     const code = asOrchestrationError(error)?.code
     if (code === 'forbidden' || code === 'not_found') {
-      return block(run, 'The job owner can no longer run it in this workspace.')
+      return block(
+        run,
+        'The job owner can no longer run it in this workspace.',
+        'authorization_error'
+      )
     }
     return retryDispatch(run, getErrorMessage(error))
   }

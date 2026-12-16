@@ -5,6 +5,7 @@
  * missing or unreadable.
  */
 
+import { apiKeyByokMock, apiKeyByokMockFns } from '@sim/testing/mocks/api-key-byok.mock'
 import { authInternalMock, authInternalMockFns } from '@sim/testing/mocks/auth-internal.mock'
 import { fileParsersMock, fileParsersMockFns } from '@sim/testing/mocks/file-parsers.mock'
 import {
@@ -28,6 +29,7 @@ vi.mock('@/lib/core/rate-limiter/provider-admission', () => ({
   waitForProviderAdmission: vi.fn().mockResolvedValue(undefined),
 }))
 
+vi.mock('@/lib/api-key/byok', () => apiKeyByokMock)
 vi.mock('@/lib/auth/internal', () => authInternalMock)
 vi.mock('@/lib/file-parsers', () => fileParsersMock)
 vi.mock('@/lib/uploads/utils/file.server', () => fileUtilsServerMock)
@@ -67,14 +69,20 @@ function ocrPages(count: number, markdown = 'Recognised page') {
   return Array.from({ length: count }, () => ({ markdown }))
 }
 
-function parse(signal?: AbortSignal) {
+function parse(signal?: AbortSignal, workspaceId?: string) {
   return runWithKnowledgeModelInputProvenance(
     undefined,
     () =>
-      processDocument(PDF_URL, 'Contract.pdf', 'application/pdf', 1024, 200, 1, {
-        userId: 'user-1',
-        signal,
-      }),
+      processDocument(
+        PDF_URL,
+        'Contract.pdf',
+        'application/pdf',
+        1024,
+        200,
+        1,
+        { userId: 'user-1', signal },
+        workspaceId
+      ),
     { opaqueInputSafe: true }
   )
 }
@@ -243,28 +251,6 @@ describe('PDF OCR triage', () => {
   })
 
   /**
-   * The case a length check alone cannot see: a CID-keyed font with no Unicode map
-   * yields plenty of characters, none of them words.
-   */
-  it('falls through to OCR when the text layer is raw CID escapes', async () => {
-    mockParseBuffer.mockResolvedValue({ content: '/31 /8 /18 /12 /44 '.repeat(60), metadata: {} })
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(
-        JSON.stringify({ pages: [{ markdown: 'Recognised' }], usage_info: { pages_processed: 1 } }),
-        {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        }
-      )
-    )
-    vi.stubGlobal('fetch', fetchMock)
-
-    const result = await parse()
-
-    expect(result.metadata.processingMethod).toBe('mistral-ocr')
-  })
-
-  /**
    * The parser re-routes by sniffed bytes, so an HTML error page saved as `.pdf`
    * comes back as decoded text that would pass the text-layer check. It is not a
    * PDF and OCR would fail on it terminally, so it must be rejected up front.
@@ -311,6 +297,50 @@ describe('PDF OCR triage', () => {
     expect(error).toBeInstanceOf(PermanentDocumentProcessingError)
     expect(error).toMatchObject({ code: 'document_complexity_limit' })
   })
+
+  /**
+   * A refused customer key cannot recover by retrying: only the customer can fix
+   * the key or its billing. Retrying spends attempts and raises error alerts for
+   * days. The platform key, a server error, and Sim's own authorization stay
+   * retryable, because those are ours to fix and must keep alerting.
+   */
+  it.each([
+    { key: 'workspace', status: 401, source: 'provider', terminal: true },
+    { key: 'workspace', status: 402, source: 'provider', terminal: true },
+    { key: 'workspace', status: 403, source: 'provider', terminal: true },
+    { key: 'workspace', status: 500, source: 'provider', terminal: false },
+    { key: 'workspace', status: 401, source: 'operation', terminal: false },
+    { key: 'platform', status: 402, source: 'provider', terminal: false },
+  ] as const)(
+    'ends OCR at once only when Mistral refuses a customer key: $key key, $source $status',
+    async ({ key, status, source, terminal }) => {
+      mockParseBuffer.mockResolvedValue({ content: '', metadata: {} })
+      apiKeyByokMockFns.mockGetBYOKKey.mockResolvedValue(
+        key === 'workspace'
+          ? { apiKey: 'workspace-key', isBYOK: true, scope: 'workspace', baseUrl: null }
+          : null
+      )
+      mockExecuteMistralParse.mockRejectedValue(
+        new MistralOperationError(status, { success: false }, undefined, source)
+      )
+
+      const error = await parse(undefined, 'workspace-1').catch((caught: unknown) => caught)
+
+      expect(error).toMatchObject(
+        terminal
+          ? {
+              name: 'OcrRequestRejectedError',
+              code: 'ocr_credentials_rejected',
+              status,
+            }
+          : { name: 'APIError', status }
+      )
+      expect(mockExecuteMistralParse).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ isBYOK: key === 'workspace' })
+      )
+    }
+  )
 })
 
 describe('Azure OCR chunking', () => {

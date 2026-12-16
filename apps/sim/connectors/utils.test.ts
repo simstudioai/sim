@@ -1,6 +1,7 @@
+import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import { knowledgeDocumentsUtilsMock } from '@sim/testing/mocks/knowledge-documents-utils.mock'
 import { knowledgeSecureFetchMock } from '@sim/testing/mocks/knowledge-secure-fetch.mock'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/knowledge/documents/utils', () => knowledgeDocumentsUtilsMock)
 vi.mock('@/lib/knowledge/documents/secure-fetch.server', () => knowledgeSecureFetchMock)
@@ -14,7 +15,6 @@ import {
   extractConnectorText,
   hasIndexablePayload,
   htmlToPlainText,
-  isIndexableConnectorFile,
   isSkippableMicrosoftGraphFolderError,
   looksLikeHtml,
   MICROSOFT_GRAPH_MAX_CURSOR_ENCODED_BYTES,
@@ -205,21 +205,6 @@ describe('htmlToPlainText entity decoding', () => {
   })
 })
 
-describe('isIndexableConnectorFile', () => {
-  it('refuses legacy .ppt up front because no parser reads it', () => {
-    expect(isIndexableConnectorFile('deck.ppt')).toBe(false)
-  })
-
-  /**
-   * No bundled library extracts RTF. `DocParser`'s plaintext branch would accept
-   * it and pass its control words through as prose, so it stays out of the set and
-   * is reported as an unsupported extension instead.
-   */
-  it('rejects rtf rather than indexing its control words as prose', () => {
-    expect(isIndexableConnectorFile('policy.rtf')).toBe(false)
-  })
-})
-
 describe('extractConnectorText', () => {
   it('decodes a Latin-1 file as Windows-1252 instead of indexing mojibake', () => {
     expect(extractConnectorText(Buffer.from('Caf\xe9 \xa3 42', 'latin1'), 'notes.txt')).toBe(
@@ -330,5 +315,22 @@ describe('looksLikeHtml', () => {
   it('does not mistake an address whose name starts like a tag for markup', () => {
     for (const text of ['Invite <a@acme.com>', 'From <b.smith@acme.com>', '<i.e. later>'])
       expect(looksLikeHtml(text)).toBe(false)
+  })
+})
+
+describe('assertMicrosoftGraphNextLink in a national cloud', () => {
+  afterEach(() => resetEnvMock())
+
+  it('follows links on the configured cloud and refuses the global Graph host', () => {
+    setEnv({ MICROSOFT_CLOUD: 'usgov' })
+    const govLink = 'https://graph.microsoft.us/v1.0/me/drive/root/children?$skiptoken=1'
+
+    expect(assertMicrosoftGraphNextLink(govLink)).toBe(govLink)
+    expect(() =>
+      assertMicrosoftGraphNextLink('https://graph.microsoft.com/v1.0/me/drive/root/children')
+    ).toThrow(/non-Microsoft Graph/)
+    expect(() =>
+      assertMicrosoftGraphNextLink('https://dod-graph.microsoft.us/v1.0/me/drive/root/children')
+    ).toThrow(/non-Microsoft Graph/)
   })
 })

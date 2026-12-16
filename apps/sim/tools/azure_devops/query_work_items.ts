@@ -19,6 +19,7 @@ export const queryWorkItemsTool: ToolConfig<QueryWorkItemsParams, QueryWorkItems
   description:
     'Execute a WIQL query to search for work items in Azure DevOps and return full field details. Supports flat queries and link queries (FROM WorkItemLinks). Use the top parameter to limit results.',
   version: '1.0.0',
+  effect: 'read',
   oauth: AZURE_DEVOPS_CREDENTIAL_OAUTH,
 
   params: {
@@ -141,10 +142,11 @@ export const queryWorkItemsTool: ToolConfig<QueryWorkItemsParams, QueryWorkItems
       type: 'object',
       description: 'Work items metadata',
       properties: {
-        count: { type: 'number', description: 'Number of work items returned (after hydration)' },
+        count: { type: 'number', description: 'Number of work items returned with their fields' },
         totalMatched: {
           type: 'number',
-          description: 'Total number of work items matched by the WIQL query before hydration',
+          description:
+            'Total number of work items matched by the WIQL query, which can exceed the number returned',
           optional: true,
         },
         workItemRelations: {

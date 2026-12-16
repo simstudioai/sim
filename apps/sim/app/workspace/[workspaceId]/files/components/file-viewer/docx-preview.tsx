@@ -4,12 +4,16 @@ import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { bindPreviewWheelZoom, cn } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
-import { sanitizeRenderedHyperlinks, stripEmbeddedFrames } from '@/lib/core/security/url-safety'
 import { assertOoxmlPreviewWithinLimits } from '@/lib/file-parsers/ooxml-preview-guard'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
-import { PREVIEW_LOADING_OVERLAY, PreviewError, resolvePreviewError } from './preview-shared'
-import { PreviewToolbar } from './preview-toolbar'
-import { useDocPreviewBinary } from './use-doc-preview-binary'
+import {
+  PREVIEW_LOADING_OVERLAY,
+  PreviewError,
+  resolvePreviewError,
+} from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-shared'
+import { PreviewToolbar } from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-toolbar'
+import { renderDocx } from '@/app/workspace/[workspaceId]/files/components/file-viewer/render-docx'
+import { useDocPreviewBinary } from '@/app/workspace/[workspaceId]/files/components/file-viewer/use-doc-preview-binary'
 
 const logger = createLogger('DocxPreview')
 
@@ -73,6 +77,7 @@ export const DocxPreview = memo(function DocxPreview({
   const containerRef = useRef<HTMLDivElement>(null)
   const scrollContainerRef = useRef<HTMLDivElement>(null)
   const zoomPercentRef = useRef(100)
+  const releaseShownRef = useRef(() => {})
   const preview = useDocPreviewBinary(workspaceId, file)
   const fileData = preview.data
   const [renderError, setRenderError] = useState<string | null>(null)
@@ -202,27 +207,24 @@ export const DocxPreview = memo(function DocxPreview({
       try {
         setRendering(true)
         await assertOoxmlPreviewWithinLimits(data)
-        const { renderAsync } = await import('docx-preview')
-        if (cancelled || !containerRef.current) return
-        setRenderError(null)
-        containerRef.current.innerHTML = ''
-        await renderAsync(data, containerRef.current, undefined, {
-          inWrapper: true,
-          ignoreWidth: false,
-          ignoreHeight: false,
-          renderAltChunks: false,
-        })
-        if (!cancelled && containerRef.current) {
-          sanitizeRenderedHyperlinks(containerRef.current)
-          stripEmbeddedFrames(containerRef.current)
-          applyPostRenderStyling()
-          setHasRenderedPreview(true)
-          setDocumentRenderVersion((version) => version + 1)
+        if (cancelled) return
+        const rendered = await renderDocx(data)
+        if (cancelled || !containerRef.current) {
+          rendered.release()
+          return
         }
+        containerRef.current.replaceChildren(rendered.content)
+        releaseShownRef.current()
+        releaseShownRef.current = rendered.release
+        setRenderError(null)
+        applyPostRenderStyling()
+        setHasRenderedPreview(true)
+        setDocumentRenderVersion((version) => version + 1)
       } catch (err) {
         if (!cancelled) {
           const msg = toError(err).message || 'Failed to render document'
           logger.error('DOCX render failed', { error: msg })
+          releaseShownRef.current()
           setRenderError(msg)
         }
       } finally {
@@ -237,6 +239,8 @@ export const DocxPreview = memo(function DocxPreview({
       cancelled = true
     }
   }, [fileData, applyPostRenderStyling])
+
+  useEffect(() => () => releaseShownRef.current(), [])
 
   const error = resolvePreviewError(preview.error, renderError)
   if (error) return <PreviewError label='document' error={error} />

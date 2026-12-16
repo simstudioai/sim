@@ -1,6 +1,8 @@
 import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import { toolsMock } from '@sim/testing/mocks/tools.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { compileCodePlaceholders } from '@/lib/execution/code-placeholders'
+import { CodeLanguage } from '@/lib/execution/languages'
 import { BlockType } from '@/executor/constants'
 import { DAGBuilder } from '@/executor/dag/builder'
 import { EdgeManager } from '@/executor/execution/edge-manager'
@@ -217,9 +219,36 @@ describe('ConditionBlockHandler', () => {
     await handler.execute(mockContext, mockBlock, { conditions: JSON.stringify(conditions) })
 
     const [, toolParams] = mockExecuteTool.mock.calls[0]
-    expect(toolParams.code).toContain('{{OPENAI_API_KEY}}')
+    expect(toolParams.code).not.toContain('{{OPENAI_API_KEY}}')
     expect(toolParams.secretScope).toBe('selected')
     expect(toolParams.mountedSecrets).toEqual([])
+  })
+
+  it('keeps a placeholder in the source output as data when the author mounts that secret', async () => {
+    mockExecuteTool.mockResolvedValueOnce(matchedAt(0))
+    blockStates.set('source-block-1', {
+      output: { text: '{{OPENAI_API_KEY}}' },
+      executed: true,
+      executionTime: 0,
+    } as BlockState)
+    const conditions = [
+      { id: 'cond1', title: 'if', value: `'{{OPENAI_API_KEY}}' === context.text` },
+      { id: 'cond2', title: 'else if', value: `context.text === '{' + '{OPENAI_API_KEY}}'` },
+      { id: 'else1', title: 'else', value: '' },
+    ]
+
+    await handler.execute(mockContext, mockBlock, { conditions: JSON.stringify(conditions) })
+
+    const [, toolParams] = mockExecuteTool.mock.calls[0]
+    expect(toolParams.mountedSecrets).toEqual(['OPENAI_API_KEY'])
+    const compiled = await compileCodePlaceholders({
+      code: toolParams.code as string,
+      language: CodeLanguage.JavaScript,
+      environmentVariables: { OPENAI_API_KEY: 'sk-secret' },
+    })
+    const bindings = Object.fromEntries(compiled.bindings.map((b) => [b.name, b.value]))
+    const run = new Function(...Object.keys(bindings), compiled.code)
+    expect(run(...Object.values(bindings))).toEqual({ matchedIndex: 1 })
   })
 
   it('keeps the whole environment for a condition that reads the environment directly', async () => {
@@ -547,21 +576,6 @@ describe('ConditionBlockHandler', () => {
     expect(mockContext.decisions.condition.has(mockBlock.id)).toBe(false)
   })
 
-  it('falls back to else path when loop context data is unavailable', async () => {
-    mockExecuteTool.mockResolvedValueOnce(noMatch())
-
-    const conditions = [
-      { id: 'cond1', title: 'if', value: 'context.item === "apple"' },
-      { id: 'else1', title: 'else', value: '' },
-    ]
-    const inputs = { conditions: JSON.stringify(conditions) }
-
-    const result = await handler.execute(mockContext, mockBlock, inputs)
-
-    expect(mockContext.decisions.condition.get(mockBlock.id)).toBe('else1')
-    expect(result).toMatchObject({ selectedOption: 'else1' })
-  })
-
   describe('Batched evaluation', () => {
     const manyConditions = [
       { id: 'cond1', title: 'if', value: 'context.value === 1' },
@@ -757,80 +771,6 @@ describe('ConditionBlockHandler', () => {
 
       expect(mockContext.decisions.condition.get('virtual-block-123')).toBe('cond1')
       expect(mockContext.decisions.condition.has(mockBlock.id)).toBe(false)
-    })
-  })
-
-  describe('Parallel branch handling', () => {
-    it('should find correct source block output in parallel branch context', async () => {
-      mockExecuteTool.mockResolvedValueOnce(matchedAt(0))
-
-      const parallelConditionBlock: SerializedBlock = {
-        id: 'cond-block-1₍1₎',
-        metadata: { id: 'condition', name: 'Condition' },
-        position: { x: 0, y: 0 },
-        config: {},
-      }
-
-      const parallelWorkflow: SerializedWorkflow = {
-        blocks: [
-          {
-            id: 'agent-block-1',
-            metadata: { id: 'agent', name: 'Agent' },
-            position: { x: 0, y: 0 },
-            config: {},
-          },
-          {
-            id: 'cond-block-1',
-            metadata: { id: 'condition', name: 'Condition' },
-            position: { x: 100, y: 0 },
-            config: {},
-          },
-          {
-            id: 'target-block-1',
-            metadata: { id: 'api', name: 'Target' },
-            position: { x: 200, y: 0 },
-            config: {},
-          },
-        ],
-        connections: [
-          { source: 'agent-block-1', target: 'cond-block-1' },
-          { source: 'cond-block-1', target: 'target-block-1', sourceHandle: 'condition-cond1' },
-        ],
-        loops: [],
-        parallels: [],
-      }
-
-      const parallelBlockStates = new Map<string, BlockState>([
-        ['agent-block-1₍0₎', { output: { value: 10 }, executed: true }],
-        ['agent-block-1₍1₎', { output: { value: 25 }, executed: true }],
-        ['agent-block-1₍2₎', { output: { value: 5 }, executed: true }],
-      ])
-
-      const parallelContext: ExecutionContext = {
-        workflowId: 'test-workflow-id',
-        workspaceId: 'test-workspace-id',
-        workflow: parallelWorkflow,
-        blockStates: parallelBlockStates,
-        executedBlocks: new Set(parallelBlockStates.keys()),
-        blockLogs: [],
-        completedBlocks: new Set(),
-        decisions: {
-          router: new Map(),
-          condition: new Map(),
-        },
-        environmentVariables: {},
-        workflowVariables: {},
-      }
-
-      const conditions = [
-        { id: 'cond1', title: 'if', value: 'context.value > 20' },
-        { id: 'else1', title: 'else', value: '' },
-      ]
-      const inputs = { conditions: JSON.stringify(conditions) }
-
-      const result = await handler.execute(parallelContext, parallelConditionBlock, inputs)
-
-      expect(result).toMatchObject({ conditionResult: true, selectedOption: 'cond1' })
     })
   })
 })

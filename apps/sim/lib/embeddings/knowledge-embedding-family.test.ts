@@ -47,11 +47,10 @@ describe('knowledgeEmbeddingFamily', () => {
   })
 
   /**
-   * The classifier decides which credential the CLI reports as serving knowledge
-   * embeddings; the runtime decides which one actually gets used. An id the
-   * runtime rejects falls back to the default model, so the classifier has to
-   * call it that family too — otherwise a deployment holding only the credential
-   * it names passes its status check and fails every embedding call.
+   * The runtime refuses to create a knowledge base on an id it does not accept,
+   * so setup status must report the same id as invalid rather than configured.
+   * The classifier still names the default family for it, so the credentials it
+   * reports against stay the ones the default model would use.
    */
   it('agrees with the runtime on ids the runtime does not accept', () => {
     const defaultFamily = getEmbeddingModelInfo(DEFAULT_EMBEDDING_MODEL).provider
@@ -70,6 +69,11 @@ describe('knowledgeEmbeddingFamily', () => {
     for (const model of rejected) {
       expect(isKbEmbeddingModel(model), `${model} must not be a KB model`).toBe(false)
       expect(knowledgeEmbeddingFamily({ KB_EMBEDDING_MODEL: model }), model).toBe(defaultFamily)
+      const invalid = inspectCapability(KNOWLEDGE_EMBEDDINGS_CAPABILITY, {
+        KB_EMBEDDING_MODEL: model,
+        OPENAI_API_KEY: 'k',
+      }).providers.flatMap((provider) => provider.invalidFields)
+      expect(invalid.includes('KB_EMBEDDING_MODEL'), model).toBe(model.trim() !== '')
     }
     expect(knowledgeEmbeddingFamily({})).toBe(defaultFamily)
   })

@@ -10,7 +10,8 @@ export const revalidate = 0
 /**
  * POST /api/v2/workspaces/[workspaceId]/source/blobs/missing — which of the listed binary files
  * the caller has not staged, so a client stages only those (and a resumed apply none it already
- * sent). The ones staged are renewed. Shares the staging budget.
+ * sent). Asking renews nothing: a blob that expires within the restage margin is reported
+ * missing. Shares the staging budget.
  */
 export const POST = defineV2JsonRoute({
   contract: v2FindMissingWorkspaceSourceBlobsContract,

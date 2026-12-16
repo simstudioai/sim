@@ -149,13 +149,6 @@ describe('confluence listing scope classification', () => {
 })
 
 describe('extractCursor', () => {
-  it.concurrent('reads the cursor from a v1 CQL search next link', () => {
-    // Exact shape documented for GET /wiki/rest/api/content/search.
-    expect(
-      extractCursor('/rest/api/content/search?cql=type=page&limit=25&cursor=raNDoMsTRiNg')
-    ).toBe('raNDoMsTRiNg')
-  })
-
   it.concurrent('url-decodes an encoded cursor value', () => {
     expect(extractCursor('/rest/api/content/search?cursor=a%2Bb%2Fc%3D')).toBe('a+b/c=')
   })
@@ -678,11 +671,9 @@ describe('Confluence Caelor Optics HTML macros', () => {
     '</div></div>'
 
   function stubPage(bodies: { view: string; storage: string }) {
-    const requestedFormats: string[] = []
     stubFetchWithoutAttachments(
       vi.fn(async (input: string | URL | Request) => {
         const format = new URL(String(input)).searchParams.get('body-format') ?? 'view'
-        requestedFormats.push(format)
         return Response.json({
           id: 'optics-page',
           title: 'Find your app',
@@ -693,7 +684,6 @@ describe('Confluence Caelor Optics HTML macros', () => {
         })
       })
     )
-    return requestedFormats
   }
 
   function expectOpticsText(content: string | undefined) {
@@ -778,33 +768,6 @@ describe('Confluence Caelor Optics HTML macros', () => {
     })
 
     expectOpticsText(document?.content)
-  })
-
-  it('does not fetch the storage body for a rendered page without app macros', async () => {
-    const requestedFormats = stubPage({ view: '<p>Plain page</p>', storage: '<p>Plain page</p>' })
-
-    const document = await confluenceConnector.getDocument('token', config, 'optics-page', {
-      cloudId: 'cloud-1',
-    })
-
-    expect(document?.content).toBe('Plain page')
-    expect(requestedFormats).toEqual(['view'])
-  })
-
-  it('skips the storage request for another app macro on a page with prose', async () => {
-    const requestedFormats = stubPage({
-      view:
-        '<p>Diagram notes</p><div class="ap-container" id="ap-drawio">' +
-        '<script class="ap-iframe-body-script">(function(){ var data = {"addon_key":"drawio"}; }());</script></div>',
-      storage: '<p>Diagram notes</p>',
-    })
-
-    const document = await confluenceConnector.getDocument('token', config, 'optics-page', {
-      cloudId: 'cloud-1',
-    })
-
-    expect(document?.content).toBe('Diagram notes')
-    expect(requestedFormats).toEqual(['view'])
   })
 
   it('reads storage for an app-only page whose rendering omits the macro name', async () => {

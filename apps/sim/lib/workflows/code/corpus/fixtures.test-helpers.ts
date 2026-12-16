@@ -34,7 +34,8 @@ import {
   generateRegistryCorpus,
 } from '@/lib/workflows/code/corpus'
 import { workflowStateArbitrary } from '@/lib/workflows/code/corpus/proof'
-import { CORPUS_SKILL } from '@/lib/workflows/code/corpus/values'
+import { CORPUS_SKILL, CORPUS_WORKSPACE_UPLOAD } from '@/lib/workflows/code/corpus/values'
+import { resourceKeyResolver } from '@/lib/workflows/code/resource-resolver'
 import type { WorkflowState } from '@/stores/workflows/workflow/types'
 
 interface FixtureState {
@@ -43,7 +44,10 @@ interface FixtureState {
   state: WorkflowState
 }
 
-const LANDING_TEMPLATES_DIR = path.resolve(process.cwd(), 'public/landing-page-templates')
+const LANDING_TEMPLATES_DIR = path.resolve(
+  process.cwd(),
+  'lib/workflows/code/corpus/__fixtures__/templates'
+)
 
 /**
  * Reads exported workflow files (`{ version, exportedAt, state }` or a bare state) from a directory.
@@ -75,7 +79,7 @@ function toWorkflowState(parsed: unknown, file: string): WorkflowState {
   return { ...state, loops: state.loops ?? {}, parallels: state.parallels ?? {} }
 }
 
-/** The 11 landing-page templates in `public/landing-page-templates`. */
+/** The 11 templates the old landing page showcased, kept as fixtures in `__fixtures__/templates`. */
 function loadLandingTemplateStates(): FixtureState[] {
   return loadWorkflowStatesFromDirectory(LANDING_TEMPLATES_DIR, 'landing-template')
 }
@@ -116,17 +120,20 @@ function inCorpusWorkspace(value: string): boolean {
 }
 
 /**
- * The workspace the round-trip harness resolves resources in: every resource the corpus stores
- * (`corpus-*`: credentials, tables, knowledge bases, workflows, skills…) under a key equal to its
- * id, so selector fields print as `credential('…')`, `table('…')` and the like and write back
- * through the resolver. A deleted resource (`*-deleted`) and any id from outside the corpus stay
- * unresolved, as they would in a workspace that lacks them.
+ * The workspace the round-trip harness resolves resources in, through the server's own
+ * `resourceKeyResolver`: every resource the corpus stores (`corpus-*`: credentials, tables,
+ * knowledge bases, workflows, skills…) under a key equal to its id, so selector fields print as
+ * `credential('…')`, `table('…')` and the like and write back through the resolver, and the one
+ * workspace file corpus uploads pick ({@link CORPUS_WORKSPACE_UPLOAD}), named by its path. A deleted
+ * resource (`*-deleted`) and any id from outside the corpus stay unresolved, as they would in a
+ * workspace that lacks them.
  */
-export const CORPUS_RESOURCES: ResourceKeyResolver = {
-  toKey: (_kind, id) => (inCorpusWorkspace(id) ? id : null),
-  toId: (_kind, key) => (inCorpusWorkspace(key) ? key : null),
-  nameOf: (kind, id) => (kind === 'skill' && id === CORPUS_SKILL.id ? CORPUS_SKILL.name : null),
-}
+export const CORPUS_RESOURCES: ResourceKeyResolver = resourceKeyResolver({
+  keyOf: (_kind, id) => (inCorpusWorkspace(id) ? id : null),
+  idOf: (_kind, key) => (inCorpusWorkspace(key) ? key : null),
+  skillName: (id) => (id === CORPUS_SKILL.id ? CORPUS_SKILL.name : null),
+  files: [CORPUS_WORKSPACE_UPLOAD],
+})
 
 export interface ProofSubject {
   id: string
@@ -201,25 +208,29 @@ export function sampleCorpus(
 const CASES_PER_BLOCK_TYPE = 3
 const FUZZ_RUNS = 50
 
+/** A generated corpus case as a proof subject, in the shape the normalized tables store. */
+export function caseSubject(corpusCase: CorpusCase): ProofSubject {
+  return {
+    id: corpusCase.id,
+    blockTypes: corpusCase.blockTypes,
+    state: persistedShape(corpusCase.state),
+    ...(corpusCase.unknownTypes && { unknownTypes: true as const }),
+  }
+}
+
 /**
  * Every workflow a corpus property runs against: the generated registry corpus (sampled unless
  * `ROUNDTRIP_CORPUS_FULL=1`), the landing templates, the `@sim/testing` states, redacted production
  * states from `ROUNDTRIP_CORPUS_EXTRA_DIR`, and fast-check workflows, each in the shape the
  * normalized tables store.
  */
-export function corpusSubjects(): ProofSubject[] {
-  const generated = generateRegistryCorpus()
+export function corpusSubjects(generated = generateRegistryCorpus()): ProofSubject[] {
   const extraDir = process.env.ROUNDTRIP_CORPUS_EXTRA_DIR
   const corpus: ProofSubject[] = (
     process.env.ROUNDTRIP_CORPUS_FULL === '1'
       ? generated
       : sampleCorpus(generated, { perType: CASES_PER_BLOCK_TYPE })
-  ).map((corpusCase) => ({
-    id: corpusCase.id,
-    blockTypes: corpusCase.blockTypes,
-    state: persistedShape(corpusCase.state),
-    ...(corpusCase.unknownTypes && { unknownTypes: true as const }),
-  }))
+  ).map(caseSubject)
   return [
     ...corpus,
     ...loadLandingTemplateStates().map(fixtureSubject),

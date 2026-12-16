@@ -15,7 +15,6 @@ import { databricksConnector } from '@/connectors/databricks/databricks'
 
 const TOKEN = 'dapi-personal-access-token'
 const HOST = 'dbc-1234abcd-5678.cloud.databricks.com'
-const _ORIGIN = `https://${HOST}`
 
 const NOTEBOOK_CONFIG = { workspaceHost: HOST, contentType: 'notebooks', rootPath: '/Shared' }
 const QUERY_CONFIG = { workspaceHost: HOST, contentType: 'queries' }
@@ -24,10 +23,6 @@ const fetchMock = vi.fn()
 
 function dir(path: string) {
   return { object_type: 'DIRECTORY', path, object_id: path.length }
-}
-
-function _repo(path: string) {
-  return { object_type: 'REPO', path, object_id: path.length }
 }
 
 function notebook(path: string, modifiedAt?: number) {

@@ -1,6 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { generateId, generateShortId, isValidUuid } from '@sim/utils/id'
-import { isRecordLike, sortObjectKeysDeep } from '@sim/utils/object'
+import { isRecordLike } from '@sim/utils/object'
 import { buildCanonicalIndex, isCanonicalPair } from '@sim/workflow-code/catalog/canonical-index'
 import {
   type BlockRetryConfig,
@@ -11,6 +11,7 @@ import {
   type WorkflowState,
   wouldCreateCycle,
 } from '@sim/workflow-types/workflow'
+import { isHosted } from '@/lib/core/config/env-flags'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
 import { resolveAvailableAgentDefaultModel } from '@/lib/permission-groups/model-access.server'
 import type { SeedValueGate } from '@/lib/permission-groups/operation-access'
@@ -28,6 +29,8 @@ import { applyAgentToolUsageControlModes } from '@/lib/workflows/tool-input/usag
 import { hasTriggerCapability } from '@/lib/workflows/triggers/utils'
 import { getBlock } from '@/blocks/registry'
 import type { BlockConfig, SubBlockConfig, SubBlockType } from '@/blocks/types'
+import { offersAutoModel } from '@/blocks/utils'
+import { SIM_AUTO_MODEL_ID } from '@/providers/models'
 import { TRIGGER_RUNTIME_SUBBLOCK_IDS } from '@/triggers/constants'
 import type { EditWorkflowOperation, SkippedItem, ValidationError } from './types'
 import { logSkippedItem } from './types'
@@ -266,11 +269,19 @@ export function createBlockFromParams(
           params.type === 'agent' && subBlock.id === 'model'
             ? resolveAvailableAgentDefaultModel(permissionConfig)
             : null
+        // Only Auto is seeded: the executor already runs an empty model field on the deployment's default model.
+        const autoDefault =
+          isHosted &&
+          offersAutoModel(subBlock) &&
+          isSeededValueAllowed(subBlock.id, SIM_AUTO_MODEL_ID)
+            ? SIM_AUTO_MODEL_ID
+            : null
         blockState.subBlocks[subBlock.id] = {
           id: subBlock.id,
           type: subBlock.type,
           value:
             agentDefault ??
+            autoDefault ??
             resolveSeededSubBlockValue(subBlock, writtenValues, isSeededValueAllowed),
         }
       } else {
@@ -651,9 +662,9 @@ export function applyEditedBranchRows(
 }
 
 /**
- * Normalize responseFormat to ensure consistent storage
- * Handles both string (JSON) and object formats
- * Returns pretty-printed JSON for better UI readability
+ * Normalizes a responseFormat, given as JSON text or an object, to pretty-printed JSON text.
+ * Keys keep the order the author wrote: structured outputs generate properties in schema
+ * order, so reordering them changes what the model writes first.
  */
 export function normalizeResponseFormat(value: any): string {
   try {
@@ -668,11 +679,8 @@ export function normalizeResponseFormat(value: any): string {
       obj = JSON.parse(trimmed)
     }
 
-    // If it's an object, stringify it with consistent formatting
     if (obj && typeof obj === 'object') {
-      // Return pretty-printed with 2-space indentation for UI readability
-      // The sanitizer will normalize it to minified format for comparison
-      return JSON.stringify(sortObjectKeysDeep(obj), null, 2)
+      return JSON.stringify(obj, null, 2)
     }
 
     return String(value)

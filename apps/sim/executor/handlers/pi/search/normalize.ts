@@ -108,7 +108,7 @@ export interface PiSearchResult {
 }
 
 /** The exact JSON both adapters emit as the tool result text. */
-export interface PiSearchEnvelope {
+interface PiSearchEnvelope {
   results: PiSearchResult[]
   message?: string
 }
@@ -224,7 +224,7 @@ function usableUrl(value: unknown): string | undefined {
  * on its own — and `publishedDate` is omitted rather than set to `undefined`, which is what keeps
  * the two adapters' `JSON.stringify` output byte-identical.
  */
-export function buildPiSearchResult(fields: {
+function buildPiSearchResult(fields: {
   title: unknown
   url: unknown
   snippet: unknown

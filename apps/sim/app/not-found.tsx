@@ -1,7 +1,7 @@
 import { StatusPageContent } from '@sim/emcn'
 import type { Metadata } from 'next'
+import { LogoShell } from '@/components/logo-shell'
 import { ReturnHomeLink } from '@/components/status-page/return-home-link'
-import { LogoShell } from '@/app/(landing)/components/logo-shell'
 
 export const metadata: Metadata = {
   title: 'Page Not Found',
@@ -11,10 +11,7 @@ export const metadata: Metadata = {
 export default function NotFound() {
   return (
     <LogoShell center theme='inherit'>
-      <StatusPageContent
-        title='Page not found'
-        description="The page you're looking for doesn't exist or has been moved."
-      >
+      <StatusPageContent title='Page not found' description="It doesn't exist or has been moved.">
         <ReturnHomeLink />
       </StatusPageContent>
     </LogoShell>

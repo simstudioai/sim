@@ -13,7 +13,13 @@ import {
   DEFAULT_MAX_ERROR_BODY_BYTES,
   readResponseTextWithLimit,
 } from '@/lib/core/utils/stream-limits'
+import {
+  microsoftConfigurationError,
+  microsoftOAuthEndpoints,
+} from '@/lib/credentials/microsoft-endpoints'
 import { APOLLO_TOKEN_URL } from '@/lib/oauth/apollo'
+import { getBambooHRTokenUrl, parseBambooHRAccountId } from '@/lib/oauth/bamboohr'
+import { getBambooHRRedirectUri } from '@/lib/oauth/bamboohr-token.server'
 import { getDocusignOAuthUrl } from '@/lib/oauth/docusign'
 import {
   GITHUB_TOKEN_URL,
@@ -35,6 +41,7 @@ import type { QuickBooksOAuthClientConfig } from '@/lib/oauth/quickbooks-client-
 import { QUICKBOOKS_TOKEN_URL } from '@/lib/oauth/quickbooks-constants'
 import { isCredentialRevocationError } from '@/lib/oauth/refresh-error-codes'
 import { SALESFORCE_LOGIN_HOSTS } from '@/lib/oauth/salesforce'
+import { AUTODESK_TOKEN_URL } from '@/tools/autodesk/shared'
 import { REDDIT_USER_AGENT } from '@/tools/reddit/constants'
 
 const logger = createLogger('OAuth')
@@ -67,6 +74,8 @@ interface ProviderAuthConfig {
    * TikTok requires `client_key` instead.
    */
   clientIdParamName?: string
+  /** Body params the provider requires beyond the standard refresh grant. */
+  extraBodyParams?: Record<string, string>
   /** Greenhouse requires grant parameters in the query string, with credentials in Basic auth. */
   refreshParamsInQuery?: boolean
 }
@@ -88,7 +97,8 @@ function getConfiguredClientCredentials<const TCapabilityId extends OAuthClientC
  */
 function getProviderAuthConfig(
   provider: string,
-  clientOverride?: Pick<QuickBooksOAuthClientConfig, 'clientId' | 'clientSecret'>
+  clientOverride?: Pick<QuickBooksOAuthClientConfig, 'clientId' | 'clientSecret'>,
+  providerAccountId?: string | null
 ): ProviderAuthConfig {
   if (clientOverride && provider !== 'quickbooks') {
     throw new Error(`OAuth client override is not supported for provider ${provider}`)
@@ -264,8 +274,12 @@ function getProviderAuthConfig(
         'MICROSOFT_CLIENT_ID',
         'MICROSOFT_CLIENT_SECRET'
       )
+      const configurationError = microsoftConfigurationError()
+      if (configurationError) {
+        throw new Error(`OAuth client microsoft is misconfigured: ${configurationError}`)
+      }
       return {
-        tokenEndpoint: 'https://login.microsoftonline.com/common/oauth2/v2.0/token',
+        tokenEndpoint: microsoftOAuthEndpoints('common').tokenUrl,
         clientId,
         clientSecret,
         useBasicAuth: false,
@@ -418,6 +432,22 @@ function getProviderAuthConfig(
         supportsRefreshTokenRotation: true,
       }
     }
+    case 'autodesk': {
+      const { clientId, clientSecret } = getConfiguredClientCredentials(
+        'autodesk',
+        'AUTODESK_CLIENT_ID',
+        'AUTODESK_CLIENT_SECRET'
+      )
+      // APS wants a confidential client's credentials in Basic auth only, and every refresh
+      // returns a new single-use refresh token (valid 15 days) that replaces the old one.
+      return {
+        tokenEndpoint: AUTODESK_TOKEN_URL,
+        clientId,
+        clientSecret,
+        useBasicAuth: true,
+        supportsRefreshTokenRotation: true,
+      }
+    }
     case 'wealthbox': {
       const { clientId, clientSecret } = getConfiguredClientCredentials(
         'wealthbox',
@@ -562,6 +592,22 @@ function getProviderAuthConfig(
         supportsRefreshTokenRotation: true,
       }
     }
+    case 'bamboohr': {
+      const { clientId, clientSecret } = getConfiguredClientCredentials(
+        'bamboohr',
+        'BAMBOOHR_CLIENT_ID',
+        'BAMBOOHR_CLIENT_SECRET'
+      )
+      return {
+        tokenEndpoint: getBambooHRTokenUrl(parseBambooHRAccountId(providerAccountId)),
+        clientId,
+        clientSecret,
+        useBasicAuth: false,
+        useJsonBody: true,
+        extraBodyParams: { redirect_uri: getBambooHRRedirectUri() },
+        supportsRefreshTokenRotation: true,
+      }
+    }
     case 'shopify':
       throw new Error('Shopify refresh requires its persisted installation context')
     case 'zoom': {
@@ -697,6 +743,7 @@ function buildAuthRequest(
 
   const bodyParams: Record<string, string> = {
     grant_type: 'refresh_token',
+    ...config.extraBodyParams,
   }
 
   // Handle refresh token placement
@@ -853,6 +900,13 @@ async function refreshInstagramLongLivedToken(
   }
 }
 
+interface RefreshOAuthTokenOptions {
+  /** The connection's own OAuth client, for a provider whose client is per connection. */
+  clientOverride?: Pick<QuickBooksOAuthClientConfig, 'clientId' | 'clientSecret'>
+  /** The stored `account.accountId`, for a provider whose token endpoint is per tenant. */
+  providerAccountId?: string | null
+}
+
 /**
  * Exchanges a stored refresh token at its provider's token endpoint. The request
  * leaves through the current outbound scope, so an organization with a dedicated
@@ -863,13 +917,13 @@ async function refreshInstagramLongLivedToken(
 export async function refreshOAuthToken(
   providerId: string,
   refreshToken: string,
-  clientOverride?: Pick<QuickBooksOAuthClientConfig, 'clientId' | 'clientSecret'>
+  { clientOverride, providerAccountId }: RefreshOAuthTokenOptions = {}
 ): Promise<RefreshTokenResult> {
   const exactSecrets = [refreshToken]
   try {
     const provider = getBaseProviderForService(providerId)
 
-    const config = getProviderAuthConfig(provider, clientOverride)
+    const config = getProviderAuthConfig(provider, clientOverride, providerAccountId)
     if (config.clientSecret) exactSecrets.push(config.clientSecret)
 
     if (config.refreshStrategy === 'instagram_long_lived') {

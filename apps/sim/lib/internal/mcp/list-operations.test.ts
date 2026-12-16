@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { discover } = vi.hoisted(() => ({ discover: vi.fn() }))
-vi.mock('@/lib/internal/mcp/discover-tools', () => ({ discoverMcpServerToolsAsExecutor: discover }))
+vi.mock('@/lib/internal/mcp/discover-tools', () => ({ discoverMcpToolsForOperation: discover }))
 
 import { listMcpOperations } from '@/lib/internal/mcp/list-operations'
 
@@ -57,20 +57,6 @@ describe('List MCP operations', () => {
       context,
       serverId: 'connection-1',
     })
-  })
-
-  it('publishes the reply schema an operation declares, and none for one that declares none', async () => {
-    const outputSchema = { type: 'object', properties: { ok: { type: 'boolean' } } }
-    discover.mockResolvedValue([
-      { name: 'add_note', serverId: 'server-1', inputSchema: { type: 'object' }, outputSchema },
-      { name: 'on_call', serverId: 'server-1', inputSchema: { type: 'object' } },
-    ])
-    const response = await listMcpOperations({ ...call, input: { server: 'server-1' } })
-    const { output } = await response.json()
-    expect(output.operations).toEqual([
-      { name: 'add_note', description: '', inputSchema: { type: 'object' }, outputSchema },
-      { name: 'on_call', description: '', inputSchema: { type: 'object' } },
-    ])
   })
 
   it('rejects an empty resolved server without selecting a credential', async () => {

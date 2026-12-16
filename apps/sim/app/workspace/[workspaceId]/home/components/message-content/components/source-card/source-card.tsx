@@ -96,7 +96,7 @@ function SourceActions({ source, onSummarize }: SourceActionsProps) {
         )}
         <DropdownMenuItem
           onSelect={async () => {
-            if (!(await copy(source.url))) toast.error('Unable to copy link')
+            if (!(await copy(source.url))) toast.error('Failed to copy link')
           }}
         >
           <LinkIcon className='size-[14px]' />

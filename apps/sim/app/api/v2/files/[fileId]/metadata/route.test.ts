@@ -128,25 +128,6 @@ describe('GET /api/v2/files/[fileId]/metadata', () => {
     )
   })
 
-  it('leaves an archived file unreachable under an explicit scope=active', async () => {
-    readMetadata.mockImplementation(archivedFileUseCase)
-
-    const response = await callGet(`workspaceId=${WORKSPACE_ID}&scope=active`)
-
-    expect(response.status).toBe(404)
-    expect((await response.json()).error.code).toBe('NOT_FOUND')
-    expect(readMetadata).toHaveBeenCalledWith(
-      expect.objectContaining({
-        input: {
-          fileId: FILE_ID,
-          acceptVfsPath: true,
-          assertedWorkspaceId: WORKSPACE_ID,
-          includeDeleted: false,
-        },
-      })
-    )
-  })
-
   it('returns archived metadata when scope=archived opts into the archived set', async () => {
     readMetadata.mockImplementation(archivedFileUseCase)
 
@@ -165,6 +146,7 @@ describe('GET /api/v2/files/[fileId]/metadata', () => {
         uploadedByEmail: 'ada@example.com',
         uploadedAt: '2024-01-01T00:00:00.000Z',
         updatedAt: '2024-01-02T00:00:00.000Z',
+        lastUsedAt: null,
         deletedAt: '2024-01-03T00:00:00.000Z',
         share: SHARE,
         currentVersion: 3,

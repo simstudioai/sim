@@ -13,16 +13,34 @@ const args = process.argv.slice(2)
 if (args.some((argument) => argument !== '--computer-use') || args.length > 1) {
   throw new Error('Usage: bun run scripts/build-native.ts [--computer-use]')
 }
+if (process.platform === 'win32') {
+  // Windows opens local files through Node fs (win32-native-files.ts) and has
+  // no Help search, so neither module is needed.
+  logger.info('Skipping native desktop modules on Windows: local files use Node fs there')
+  process.exit(0)
+}
 if (process.platform !== 'darwin' && process.platform !== 'linux') {
   throw new Error('Native desktop modules require macOS or Linux.')
 }
 const includeDirectory = nodeIncludeDirectory()
 const outputDirectory = 'dist/native'
 mkdirSync(outputDirectory, { recursive: true })
-const modules = [
-  { name: 'directory', source: 'native/directory.cc', appKit: false },
+const modules: { name: string; source: string; frameworks: string[] }[] = [
+  { name: 'directory', source: 'native/directory.cc', frameworks: [] },
   ...(process.platform === 'darwin'
-    ? [{ name: 'help-search', source: 'native/help-search.mm', appKit: true }]
+    ? [
+        {
+          name: 'help-search',
+          source: 'native/help-search.mm',
+          frameworks: ['AppKit', 'Foundation'],
+        },
+        { name: 'keychain', source: 'native/keychain.mm', frameworks: ['Security', 'Foundation'] },
+        {
+          name: 'audio-use',
+          source: 'native/audio-use.mm',
+          frameworks: ['CoreAudio', 'Foundation'],
+        },
+      ]
     : []),
 ]
 for (const module of modules) {
@@ -61,8 +79,12 @@ for (const module of modules) {
         : ['-shared', '-fPIC']),
       '-I',
       includeDirectory,
-      ...(module.appKit
-        ? ['-fobjc-arc', '-fblocks', '-framework', 'AppKit', '-framework', 'Foundation']
+      ...(module.frameworks.length > 0
+        ? [
+            '-fobjc-arc',
+            '-fblocks',
+            ...module.frameworks.flatMap((framework) => ['-framework', framework]),
+          ]
         : []),
       '-o',
       output,

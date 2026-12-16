@@ -26,12 +26,7 @@ import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { isRecordLike } from '@sim/utils/object'
 import type { Json } from '@sim/workflow-code'
 import { normalizeWorkflowBlockName } from '@sim/workflow-types/workflow'
-import {
-  type BaseResource,
-  fingerprintOf,
-  resourceAddress,
-  type WorkspaceDiagnosticCode,
-} from '@sim/workspace-code'
+import { type BaseResource, fingerprintOf, resourceAddress } from '@sim/workspace-code'
 import {
   type ChatDecl,
   type DeploymentDecl,
@@ -220,18 +215,6 @@ function declaredPasswordEnv(decl: DeploymentDecl): string | undefined {
   return auth.password === 'stored' ? undefined : auth.password.env
 }
 
-function deploymentFinding(
-  key: string,
-  code: WorkspaceDiagnosticCode,
-  message: string,
-  hint?: string
-) {
-  return kindFinding('deployment', key, code, message, {
-    file: deploymentDeclarationPath(key),
-    ...(hint ? { hint } : {}),
-  })
-}
-
 /** The live workflow bound to `key`, by id, or `undefined`. */
 async function workflowIdByKey(ctx: SourceContext, key: string): Promise<string | undefined> {
   const ids = await resolveIds(ctx.workspace.workspaceId, [{ kind: 'workflow', key }])
@@ -285,11 +268,12 @@ async function checkChat(
     (await isChatIdentifierHeldElsewhere(chat.identifier, options.workflowId))
   ) {
     change.diagnostics.push(
-      deploymentFinding(
+      kindFinding(
+        'deployment',
         key,
         'E_DEPLOY_CHAT_IDENTIFIER',
         `Another chat already serves at "${chat.identifier}".`,
-        'Choose another chat identifier.'
+        { hint: 'Choose another chat identifier.' }
       )
     )
   }
@@ -297,11 +281,12 @@ async function checkChat(
     if (auth.password === 'stored') {
       if (!options.storedPassword) {
         change.diagnostics.push(
-          deploymentFinding(
+          kindFinding(
+            'deployment',
             key,
             'E_DEPLOY_SECRET',
             '`stored()` keeps a stored chat password, but this chat has none.',
-            'Set the password from a secret: `auth: { password: env.NAME }`.'
+            { hint: 'Set the password from a secret: `auth: { password: env.NAME }`.' }
           )
         )
       }
@@ -313,11 +298,12 @@ async function checkChat(
       )
       if (value === undefined) {
         change.diagnostics.push(
-          deploymentFinding(
+          kindFinding(
+            'deployment',
             key,
             'E_DEPLOY_SECRET',
             `The secret ${auth.password.env} is not set for this workspace or you.`,
-            `Set it first: \`sim secrets set ${auth.password.env}\`.`
+            { hint: `Set it first: \`sim secrets set ${auth.password.env}\`.` }
           )
         )
       }
@@ -337,22 +323,32 @@ async function checkChat(
   for (const output of outputs) {
     if (blocks.has(normalizeWorkflowBlockName(output.block))) continue
     change.diagnostics.push(
-      deploymentFinding(
+      kindFinding(
+        'deployment',
         key,
         'E_DEPLOY_CHAT_OUTPUT',
         `The chat output names block "${output.block}", which ${where('workflow', key)} does not have.`,
-        'Name a block of the workflow by its name.'
+        { hint: 'Name a block of the workflow by its name.' }
       )
     )
   }
 }
 
+/** The stored draft's blocks of workflow `workflowId`, as an edit's `blocks`: id to normalized name. */
+async function draftBlocks(
+  ctx: PlanContext,
+  workflowId: string
+): Promise<ReadonlyMap<string, string>> {
+  const { nameOf } = await readBlockNames(ctx, workflowId)
+  return new Map([...nameOf].map(([id, name]) => [id, normalizeWorkflowBlockName(name)]))
+}
+
 /**
- * Checks a chat this apply keeps unchanged against the graph an edit leaves: the chat stores its
- * outputs by block id, so an edit that deletes a block and adds one under the same name leaves
- * it answering from a block that no longer exists. Every output whose block is still there is
- * fine. One whose block is gone is re-created when exactly one block of the edited graph has its
- * name: counted, so the chat is written again, its outputs resolved to that block. When several
+ * Checks a chat this apply keeps unchanged against the draft going live (the graph an edit leaves,
+ * or a stored draft an earlier edit left): the chat stores its outputs by block id, so an edit
+ * that deletes a block and adds one under the same name leaves it answering from a block that no
+ * longer exists. Every output whose block is still there is fine. One whose block is gone is
+ * re-created when exactly one block of that draft has its name: counted, so the chat is written again, its outputs resolved to that block. When several
  * share it, it refuses (`E_DEPLOY_CHAT_OUTPUT`). A kept chat declares the names it stores, so one
  * no block has is refused by {@link checkChat}'s name check, which runs as well; both before
  * anything goes live.
@@ -373,11 +369,12 @@ function checkKeptOutputs(
     }
     if (matches === 0) continue
     change.diagnostics.push(
-      deploymentFinding(
+      kindFinding(
+        'deployment',
         change.key,
         'E_DEPLOY_CHAT_OUTPUT',
         `The chat answers from block "${output.block}", which this edit re-creates, and ${matches} blocks of ${where('workflow', change.key)} now share its name.`,
-        'Give the chat output block a name no other block has.'
+        { hint: 'Give the chat output block a name no other block has.' }
       )
     )
   }
@@ -416,15 +413,18 @@ async function vouchedDraft(
 
 /** `W_DEPLOY_DRAFT_NOT_SOURCE`: the draft of workflow `key` holds edits the directory does not. */
 function draftNotSourceFinding(key: string, declared: boolean) {
-  return deploymentFinding(
+  return kindFinding(
+    'deployment',
     key,
     'W_DEPLOY_DRAFT_NOT_SOURCE',
     declared
       ? `${where('workflow', key)}'s draft holds edits ${workflowFolder(key)}/ does not (made outside source), so this apply does not deploy it; the live version keeps running.`
       : `${where('workflow', key)}'s draft differs from its live version, and this directory does not declare the workflow, so this apply does not deploy it; the live version keeps running.`,
-    declared
-      ? `To deploy those edits, get them into the directory (\`sim workspaces source get\` into a fresh directory) and apply, or deploy from the editor. To drop them, edit ${workflowFolder(key)}/ and apply.`
-      : `Add ${workflowFolder(key)}/ to deploy what it declares, or deploy from the editor.`
+    {
+      hint: declared
+        ? `To deploy those edits, get them into the directory (\`sim workspaces source get\` into a fresh directory) and apply, or deploy from the editor. To drop them, edit ${workflowFolder(key)}/ and apply.`
+        : `Add ${workflowFolder(key)}/ to deploy what it declares, or deploy from the editor.`,
+    }
   )
 }
 
@@ -449,20 +449,24 @@ async function planLiveDraft(
   const { key, workflowChange } = facts
   if (decl.live !== 'draft') {
     next.diagnostics.push(
-      deploymentFinding(
+      kindFinding(
+        'deployment',
         key,
         'I_DEPLOY_DRAFT_NOT_LIVE',
         `${where('workflow', key)}'s draft differs from its live version, which keeps running: the deployment is pinned.`,
-        "Set `live: 'draft'` to deploy the draft with this apply."
+        { hint: "Set `live: 'draft'` to deploy the draft with this apply." }
       )
     )
     if (detail.chat === 'replace') {
       next.diagnostics.push(
-        deploymentFinding(
+        kindFinding(
+          'deployment',
           key,
           'E_DEPLOY_PINNED_CHAT',
           'Writing the chat deploys the draft, which this pinned deployment keeps out of the live version.',
-          "Set `live: 'draft'`, or leave the chat as it is until the draft should go live."
+          {
+            hint: "Set `live: 'draft'`, or leave the chat as it is until the draft should go live.",
+          }
         )
       )
     }
@@ -484,14 +488,24 @@ async function planLiveDraft(
   next.diagnostics.push(draftNotSourceFinding(key, workflowChange !== undefined))
   if (detail.chat === 'replace') {
     next.diagnostics.push(
-      deploymentFinding(
+      kindFinding(
+        'deployment',
         key,
         'E_DEPLOY_DRAFT_NOT_SOURCE_CHAT',
         'Writing the chat deploys the draft, which holds edits this directory does not declare.',
-        `Get those edits into ${workflowFolder(key)}/ first, or leave the chat as it is.`
+        { hint: `Get those edits into ${workflowFolder(key)}/ first, or leave the chat as it is.` }
       )
     )
   }
+}
+
+/**
+ * Whether this apply's write of a workflow changes its draft: a create, or an update that does
+ * more than move the workflow's key (a renamed folder).
+ */
+function editsDraft(change: PlannedChange<'workflow'> | undefined): boolean {
+  if (change?.action !== 'update') return change?.action === 'create'
+  return change.renamedFrom === undefined || (change.fields ?? []).some((field) => field !== 'key')
 }
 
 /** Plans one declared deployment against the workflow under the same key. */
@@ -522,16 +536,19 @@ async function planDeployment(
     (creating ? undefined : await workflowIdByKey(ctx, key))
   if (!workflowId && !creating) {
     change.diagnostics.push(
-      deploymentFinding(
+      kindFinding(
+        'deployment',
         key,
         'E_DEPLOY_WORKFLOW',
         `${deploymentDeclarationPath(key)} deploys workflow "${key}", which this workspace does not hold.`,
-        `Name a workflow by its folder key (workflows/<key>/), or add ${where('workflow', key)}/.`
+        {
+          hint: `Name a workflow by its folder key (workflows/<key>/), or add ${where('workflow', key)}/.`,
+        }
       )
     )
     return change
   }
-  const draftEdited = workflowChange?.action === 'update' || creating
+  const draftEdited = editsDraft(workflowChange)
   const base = ctx.base?.resources[resourceAddress('deployment', key)]
   const basePasswordEnv = passwordEnvOf(base)
   const resolved = resolveDeclared({
@@ -606,15 +623,15 @@ async function planDeployment(
     }
   }
   if (next.action === 'noop') return next
-  if (
-    state?.chat &&
-    decl.chat &&
-    detail.chat === undefined &&
-    detail.deploy &&
-    draftEdited &&
-    workflowChange?.blocks
-  ) {
-    if (checkKeptOutputs(next, state.chat.outputs, workflowChange.blocks) > 0) {
+  // A kept chat going live with a new draft: the one this apply's edit leaves, or a stored draft
+  // that differs from the live version (an earlier apply's edit, deployed now).
+  if (state?.chat && decl.chat && detail.chat === undefined && detail.deploy) {
+    const blocks = draftEdited
+      ? workflowChange?.blocks
+      : workflowId
+        ? await draftBlocks(ctx, workflowId)
+        : undefined
+    if (blocks && checkKeptOutputs(next, state.chat.outputs, blocks) > 0) {
       detail.chat = 'replace'
       next.fields = [...(next.fields ?? []), 'chat outputs']
     }
@@ -630,9 +647,9 @@ async function planDeployment(
       }),
     }
   }
-  // A chat the apply keeps goes live with the edited draft all the same.
-  const publishesEditedDraft = detail.deploy && draftEdited
-  if (decl.chat && (writesChat || publishesEditedDraft)) {
+  // A chat the apply keeps goes live with the published draft all the same, edited by this apply
+  // or an earlier one: its outputs must name blocks that draft has.
+  if (decl.chat && (writesChat || detail.deploy)) {
     await checkChat(next, decl.chat, ctx, {
       workflowId,
       writesChat,
@@ -719,7 +736,8 @@ async function outputConfigs(
   if (missing.length > 0) {
     throw new WorkspaceSourceRejectedError(
       missing.map((output) =>
-        deploymentFinding(
+        kindFinding(
+          'deployment',
           key,
           'E_DEPLOY_CHAT_OUTPUT',
           `The chat output names block "${output.block}", which ${where('workflow', key)} does not have.`
@@ -854,7 +872,9 @@ export const deploymentAdapter: KindAdapter<'deployment', ListedDeployment> = {
     return bindStored<ListedDeployment>(ctx, 'workflow', records, { allocate })
   },
 
-  async plan(desired, listed, ctx) {
+  async plan(desired, listedAtLoad, planCtx) {
+    const renames = workflowRenames(planCtx.planned, desired)
+    const { listed, ctx } = underRenames(listedAtLoad, planCtx, renames)
     const stored = await readNeeded(listed, desired, ctx)
     const changes: DeploymentChange[] = []
     for (const [key, decl] of desired) changes.push(await planDeployment(key, decl, stored, ctx))
@@ -880,7 +900,8 @@ export const deploymentAdapter: KindAdapter<'deployment', ListedDeployment> = {
         refused.message = `${deploymentDeclarationPath(change.key)} is removed; undeploying "${record.name}" stops ${describeStops(counts)}, and needs --allow-delete.`
       }
     }
-    return [...changes, ...undeclared]
+    const movedFrom = new Map([...renames].map(([from, to]) => [to, from]))
+    return [...changes, ...undeclared].map((change) => movedWith(change, movedFrom, ctx))
   },
 
   async authorize(change, ctx) {
@@ -1027,6 +1048,78 @@ export const deploymentAdapter: KindAdapter<'deployment', ListedDeployment> = {
 }
 
 /**
+ * The workflow keys this apply moves (renamed folders), old key to new. A rename whose old key a
+ * deployment file still declares is refused for that file (`checkRenamesInUse`), so the
+ * deployments stay planned under the keys they hold.
+ */
+function workflowRenames(
+  planned: readonly PlannedChange[],
+  desired: ReadonlyMap<string, unknown>
+): Map<string, string> {
+  return new Map(
+    planned.flatMap((change) =>
+      change.kind === 'workflow' &&
+      change.renamedFrom !== undefined &&
+      !desired.has(change.renamedFrom)
+        ? [[change.renamedFrom, change.key] as const]
+        : []
+    )
+  )
+}
+
+/**
+ * The listed deployments and the plan context as they stand once this apply's workflow renames
+ * move their keys: a renamed workflow's deployment, and its root base entry, are planned under
+ * the new key. So `deployments/<new>.ts` keeps the deployment as it is, rather than deploying it
+ * anew while the deployment under the old key is undeployed.
+ */
+function underRenames(
+  listed: StoredSet<ListedDeployment>,
+  ctx: PlanContext,
+  renames: ReadonlyMap<string, string>
+): { listed: StoredSet<ListedDeployment>; ctx: PlanContext } {
+  if (renames.size === 0) return { listed, ctx }
+  const bound = new Map(
+    [...listed.bound].map(([key, record]) => {
+      const moved = renames.get(key) ?? key
+      return [moved, { ...record, key: moved }] as const
+    })
+  )
+  if (!ctx.base) return { listed: { bound, unbound: listed.unbound }, ctx }
+  const resources = { ...ctx.base.resources }
+  for (const [from, to] of renames) {
+    const entry = resources[resourceAddress('deployment', from)]
+    if (!entry) continue
+    delete resources[resourceAddress('deployment', from)]
+    resources[resourceAddress('deployment', to)] = entry
+  }
+  return {
+    listed: { bound, unbound: listed.unbound },
+    ctx: { ...ctx, base: { ...ctx.base, resources } },
+  }
+}
+
+/**
+ * A deployment change under a renamed workflow's new key (`movedFrom`: new key to old), moved with
+ * it: the apply drops the base entry under the old key, and a no-op records the entry under the
+ * new one.
+ */
+function movedWith(
+  change: DeploymentChange,
+  movedFrom: ReadonlyMap<string, string>,
+  ctx: PlanContext
+): DeploymentChange {
+  const from = movedFrom.get(change.key)
+  if (from === undefined) return change
+  const entry = ctx.base?.resources[resourceAddress('deployment', change.key)]
+  return {
+    ...change,
+    renamedFrom: from,
+    ...(change.action === 'noop' && !change.base && entry ? { base: entry } : {}),
+  }
+}
+
+/**
  * The listed deployments a plan reads the settings of: those the directory declares and those the
  * base records, which a plan may update, adopt or undeploy. The rest stay unread (`null`): the plan
  * only says they are kept. A workflow undeployed since the listing drops out, as if never listed.
@@ -1085,12 +1178,15 @@ export async function warnDeployedDraftChanges(
       .filter((change) => change.kind === 'deployment' && change.decl)
       .map((change) => change.key)
   )
+  // A renamed folder whose deployment file still has the old key is refused for that file.
   const edited = changes.filter(
     (change) =>
       change.kind === 'workflow' &&
       change.action === 'update' &&
+      editsDraft(change) &&
       change.storedId !== undefined &&
-      !declared.has(change.key)
+      !declared.has(change.key) &&
+      !(change.renamedFrom !== undefined && declared.has(change.renamedFrom))
   )
   if (edited.length === 0) return
   const deployedIds = new Set((await listDeployedWorkflows(ctx)).map((workflow) => workflow.id))

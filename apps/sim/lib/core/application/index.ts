@@ -1,18 +1,14 @@
 export { principalAuditSource } from '@/lib/core/application/audit-source'
 export {
-  type AuthorizedWorkspaceResourceUseCaseContext,
   type AuthorizedWorkspaceUseCaseContext,
   type AuthorizedWorkspaceUseCaseDefinition,
-  type AuthorizedWorkspaceUseCaseResultContext,
   type AuthorizingUseCase,
   defineAuthorizedWorkspaceUseCase,
   recordProjectedUseCaseAuditEntries,
   type WorkspaceUseCaseAuditEntry,
   type WorkspaceUseCaseAuditRollup,
 } from '@/lib/core/application/authorized-workspace-use-case'
-export { isOperationFeatureEnabled } from '@/lib/core/application/feature-availability'
 export {
-  FORBIDDEN_DETAIL_CODES,
   type ForbiddenDetailCode,
   ForbiddenOperationError,
   forbiddenErrorDetails,
@@ -27,16 +23,9 @@ export {
 export {
   type ApplicationOperation,
   assertOperationCapability,
-  assertOperationOAuthPolicy,
   assertOperationPrincipal,
   defineOperation,
-  type OAuthOperationPolicy,
-  type OperationDeclarableCapability,
   type OperationUseCase,
-  type PrincipalKind,
-  type PrincipalScopedOperation,
-  type PrincipalWideCapability,
-  type UndelegatedPrincipalKind,
 } from '@/lib/core/application/operation'
 export type {
   WorkspaceAuthorizationContext,
@@ -54,7 +43,6 @@ export {
   PrincipalKindAuthorizationError,
   requireAllowedWorkspacePrincipal,
   requireCurrentHumanRole,
-  requirePersonalApiKeysAllowed,
   requireUserCredentialCapabilities,
   WorkspaceApiKeyAuthorizationError,
   WorkspaceApiKeyScopeAuthorizationError,

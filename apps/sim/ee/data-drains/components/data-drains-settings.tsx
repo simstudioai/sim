@@ -142,7 +142,7 @@ export function DataDrainsSettings({ organizationId }: DataDrainsSettingsProps) 
           )}
         </div>
       ) : (
-        <SettingsEmptyState>Click "Create drain" above to get started</SettingsEmptyState>
+        <SettingsEmptyState>No data drains yet</SettingsEmptyState>
       )}
     </SettingsPanel>
   )

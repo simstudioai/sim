@@ -11,7 +11,6 @@ import {
 } from '@/lib/internal/mssql/operations'
 import {
   mssqlDeleteInputSchema,
-  mssqlExecuteInputSchema,
   mssqlInsertInputSchema,
   mssqlIntrospectInputSchema,
   mssqlQueryInputSchema,
@@ -64,7 +63,7 @@ export const executeMssqlTool: InternalToolOperationHandler = async ({ toolId, i
       )
     case 'mssql_execute':
       return executeOperation(
-        mssqlExecuteInputSchema,
+        mssqlQueryInputSchema,
         input,
         executeMssqlStatement,
         'Microsoft SQL Server execute failed',

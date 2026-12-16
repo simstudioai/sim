@@ -7,7 +7,7 @@ import type { OutputProperty, ToolResponse } from '@/tools/types'
 
 /**
  * Output definition for project items returned by the Hex API.
- * The status field is an object with a name property (e.g., { name: "PUBLISHED" }).
+ * The status field is an object naming one of the workspace's status labels.
  * The type field is a ProjectTypeApiEnum (PROJECT or COMPONENT).
  */
 export const HEX_PROJECT_OUTPUT_PROPERTIES = {
@@ -20,7 +20,7 @@ export const HEX_PROJECT_OUTPUT_PROPERTIES = {
     properties: {
       name: {
         type: 'string',
-        description: 'Status name (e.g., PUBLISHED, DRAFT)',
+        description: 'Workspace status name',
       },
     },
   },

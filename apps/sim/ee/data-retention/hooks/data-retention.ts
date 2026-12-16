@@ -5,17 +5,15 @@ import { requestJson } from '@/lib/api/client/request'
 import {
   getOrganizationDataRetentionContract,
   type OrganizationDataRetention,
-  type OrganizationRetentionValues,
   type UpdateOrganizationDataRetentionBody,
   updateOrganizationDataRetentionContract,
 } from '@/lib/api/contracts/organization'
 
-export const DATA_RETENTION_STALE_TIME = 60 * 1000
+const DATA_RETENTION_STALE_TIME = 60 * 1000
 
-export type RetentionValues = OrganizationRetentionValues
 export type DataRetentionResponse = OrganizationDataRetention
 
-export const dataRetentionKeys = {
+const dataRetentionKeys = {
   all: ['dataRetention'] as const,
   settings: (orgId: string) => [...dataRetentionKeys.all, 'settings', orgId] as const,
 }

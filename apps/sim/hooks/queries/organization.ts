@@ -1,3 +1,5 @@
+import { toast } from '@sim/emcn'
+import { getErrorMessage } from '@sim/utils/errors'
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import { ApiClientError } from '@/lib/api/client/errors'
@@ -12,6 +14,7 @@ import {
   createOrganizationContract,
   getMemberRemovalImpactContract,
   getOrganizationContract,
+  getOrganizationDefaultMemberUsageLimitContract,
   getOrganizationMemberUsageLimitContract,
   getOrganizationRosterContract,
   type OrganizationBillingSummary,
@@ -19,16 +22,16 @@ import {
   type OrganizationRoster,
   type RemovalImpactCredential,
   type RosterMember,
-  type RosterPendingInvitation,
-  type RosterWorkspaceAccess,
   removeOrganizationMemberContract,
   transferOwnershipContract,
   updateOrganizationContract,
+  updateOrganizationDefaultMemberUsageLimitContract,
   updateOrganizationMemberRoleContract,
   updateOrganizationMemberUsageLimitContract,
   updateOrganizationUsageLimitContract,
 } from '@/lib/api/contracts/organization'
 import { client } from '@/lib/auth/client'
+import { accessRequestKeys } from '@/hooks/queries/utils/access-request-keys'
 import { workspaceCredentialKeys } from '@/hooks/queries/utils/credential-keys'
 import { organizationKeys } from '@/hooks/queries/utils/organization-keys'
 import { organizationUsageKeys } from '@/hooks/queries/utils/organization-usage-keys'
@@ -37,15 +40,15 @@ import { workspaceKeys } from '@/hooks/queries/workspace'
 
 const invitationListsKey = ['invitations', 'list'] as const
 
-export const ORGANIZATION_ROSTER_STALE_TIME = 30 * 1000
-export const ORGANIZATION_DETAIL_STALE_TIME = 30 * 1000
-export const ORGANIZATION_MEMBER_USAGE_LIMIT_STALE_TIME = 30 * 1000
+const ORGANIZATION_ROSTER_STALE_TIME = 30 * 1000
+const ORGANIZATION_DETAIL_STALE_TIME = 30 * 1000
+const ORGANIZATION_MEMBER_USAGE_LIMIT_STALE_TIME = 30 * 1000
 /**
  * Zero: removal impact is a consent disclosure, so every dialog open must
  * refetch — a cached list may omit credentials added moments ago, and the
  * dialog holds its confirm on `isFetching` until fresh data lands.
  */
-export const ORGANIZATION_REMOVAL_IMPACT_STALE_TIME = 0
+const ORGANIZATION_REMOVAL_IMPACT_STALE_TIME = 0
 
 export { organizationKeys }
 
@@ -70,7 +73,7 @@ export function useOrganizationSummary(
   })
 }
 
-export type { OrganizationRoster, RosterMember, RosterPendingInvitation, RosterWorkspaceAccess }
+export type { OrganizationRoster, RosterMember }
 
 async function fetchOrganizationRoster(
   orgId: string,
@@ -320,6 +323,9 @@ export function useUpdateOrganizationMemberRole() {
         body: { role },
       })
     },
+    onError: (error) => {
+      toast.error('Failed to update role', { description: getErrorMessage(error, 'Try again.') })
+    },
     onSettled: (_data, _error, variables) => {
       queryClient.invalidateQueries({
         queryKey: organizationKeys.detail(variables.orgId),
@@ -381,6 +387,63 @@ export function useUpdateOrganizationMemberUsageLimit() {
   })
 }
 
+/**
+ * The organization's default member credit cap (credits), read while its modal is open.
+ * Refetched on every open, since the modal seeds an editable draft from it.
+ */
+export function useOrganizationDefaultMemberUsageLimit(orgId: string) {
+  return useQuery({
+    queryKey: organizationKeys.defaultMemberUsageLimit(orgId),
+    queryFn: async ({ signal }) => {
+      const response = await requestJson(getOrganizationDefaultMemberUsageLimitContract, {
+        params: { id: orgId },
+        signal,
+      })
+      return response.data
+    },
+    enabled: Boolean(orgId),
+    staleTime: ORGANIZATION_MEMBER_USAGE_LIMIT_STALE_TIME,
+    refetchOnMount: 'always',
+    /** A background refetch would remount the modal's form and drop an edit in progress. */
+    refetchOnWindowFocus: false,
+  })
+}
+
+interface UpdateDefaultMemberUsageLimitParams {
+  orgId: string
+  creditLimit: ContractBodyInput<
+    typeof updateOrganizationDefaultMemberUsageLimitContract
+  >['creditLimit']
+}
+
+/**
+ * Every member on the default changes with it, so member caps refetch too, and so do open
+ * access-request previews, whose fingerprint includes the default.
+ */
+export function useUpdateOrganizationDefaultMemberUsageLimit() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async ({ orgId, creditLimit }: UpdateDefaultMemberUsageLimitParams) => {
+      return requestJson(updateOrganizationDefaultMemberUsageLimitContract, {
+        params: { id: orgId },
+        body: { creditLimit },
+      })
+    },
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({
+        queryKey: organizationKeys.defaultMemberUsageLimit(variables.orgId),
+      })
+      queryClient.invalidateQueries({
+        queryKey: organizationKeys.memberUsageLimits(variables.orgId),
+      })
+      queryClient.invalidateQueries({
+        queryKey: accessRequestKeys.organizationDetails(variables.orgId),
+      })
+    },
+  })
+}
+
 type TransferOwnershipParams = {
   orgId: string
 } & ContractBodyInput<typeof transferOwnershipContract>
@@ -430,6 +493,11 @@ export function useUpdateInvitation() {
         body: { role, grants },
       })
     },
+    onError: (error) => {
+      toast.error('Failed to update invitation', {
+        description: getErrorMessage(error, 'Try again.'),
+      })
+    },
     onSettled: (_data, _error, variables) => {
       queryClient.invalidateQueries({
         queryKey: organizationKeys.detail(variables.orgId),
@@ -463,6 +531,11 @@ export function useCancelInvitation() {
         query: {},
       })
     },
+    onError: (error) => {
+      toast.error('Failed to revoke invitation', {
+        description: getErrorMessage(error, 'Try again.'),
+      })
+    },
     onSettled: (_data, _error, variables) => {
       queryClient.invalidateQueries({
         queryKey: organizationKeys.detail(variables.orgId),
@@ -494,6 +567,11 @@ export function useResendInvitation() {
     mutationFn: async ({ invitationId }: ResendInvitationParams) => {
       return requestJson(resendInvitationContract, {
         params: { id: invitationId },
+      })
+    },
+    onError: (error) => {
+      toast.error('Failed to resend invitation', {
+        description: getErrorMessage(error, 'Try again.'),
       })
     },
     onSettled: (_data, _error, variables) => {

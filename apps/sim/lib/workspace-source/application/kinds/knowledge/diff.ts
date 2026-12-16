@@ -16,6 +16,7 @@ import {
   type KnowledgeBaseDecl,
   type KnowledgeChunkingDecl,
   type KnowledgeDocDecl,
+  knowledgeDocPath,
   resolvedChunking,
 } from '@sim/workspace-code/kinds/knowledge'
 import { WORKSPACE_SOURCE_LIMITS } from '@sim/workspace-code/limits'
@@ -108,10 +109,16 @@ export function checkWrites(
     const typeError = validateFileType(name, '')
     if (typeError) {
       diagnostics.push(
-        kindFinding(KIND, key, 'E_KB_DOC_NAME', `docs/${name}: ${typeError.message}`)
+        kindFinding(KIND, key, 'E_KB_DOC_NAME', `docs/${name}: ${typeError.message}`, {
+          file: knowledgeDocPath(key, name),
+        })
       )
     } else if (doc.size === 0) {
-      diagnostics.push(kindFinding(KIND, key, 'E_KB_DOC_EMPTY', `docs/${name} is empty.`))
+      diagnostics.push(
+        kindFinding(KIND, key, 'E_KB_DOC_EMPTY', `docs/${name} is empty.`, {
+          file: knowledgeDocPath(key, name),
+        })
+      )
     }
   }
   return diagnostics
@@ -148,6 +155,8 @@ export async function hashDocs(
           documentId: doc.id,
           assertedWorkspaceId: ctx.workspace.workspaceId,
           maxBytes: WORKSPACE_SOURCE_LIMITS.maxBlobBytes,
+          // Hashing an original to diff it is not a use of the document.
+          recordUse: false,
         },
       })
       return original.sourceAvailable ? original.sha256 : null
@@ -287,6 +296,7 @@ export async function diffKnowledgeBase(input: {
           `Several stored documents are named "${name}", so docs/${name} cannot tell which one it is.`,
           {
             hint: 'Delete or rename the duplicates in the knowledge base, then get and apply again.',
+            file: knowledgeDocPath(key, name),
           }
         )
       )
@@ -307,7 +317,7 @@ export async function diffKnowledgeBase(input: {
           key,
           'W_KB_DOC_UNCHECKED',
           `docs/${name} was not compared with the stored document (this request reached its download budget, or the stored bytes could not be read), so it is left as it is.`,
-          { hint: 'Apply again to compare it.' }
+          { hint: 'Apply again to compare it.', file: knowledgeDocPath(key, name) }
         )
       )
       continue
@@ -345,7 +355,8 @@ export async function diffKnowledgeBase(input: {
           KIND,
           key,
           'W_UNDECLARED',
-          `Document "${name}" is in the knowledge base but not in docs/; it is kept.`
+          `Document "${name}" is in the knowledge base but not in docs/; it is kept.`,
+          { file: knowledgeDocPath(key, name) }
         )
       )
     } else if (ctx.allowDelete) {
@@ -358,7 +369,10 @@ export async function diffKnowledgeBase(input: {
           key,
           'E_APPLY_DELETE_NOT_ALLOWED',
           `docs/${name} is no longer declared; deleting the stored document needs --allow-delete.`,
-          { hint: 'Pass --allow-delete to delete it, or restore the file to keep it.' }
+          {
+            hint: 'Pass --allow-delete to delete it, or restore the file to keep it.',
+            file: knowledgeDocPath(key, name),
+          }
         )
       )
     }

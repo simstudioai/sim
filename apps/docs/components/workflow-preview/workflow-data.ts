@@ -67,7 +67,7 @@ export interface PreviewWorkflow {
 
 export type PreviewNode = DocsBlockNodeType | DocsContainerNodeType
 
-export interface PreviewEdgeData extends Record<string, unknown> {
+interface PreviewEdgeData extends Record<string, unknown> {
   animate: boolean
   delay: number
 }

@@ -26,9 +26,9 @@ const DEFAULT_SOURCES = ['examples', 'negative']
 
 /**
  * Writes the types generated from the fixture catalog and workspace into `outDir`, plus a
- * `tsconfig.json` that checks the workflow files under `sources` (directories of `test/`; by
- * default the example workflows and the negative fixtures) against them, with `skipLibCheck` off
- * so the generated `.d.ts` are checked too.
+ * `tsconfig.json` that checks the workflow files under `sources` (directories of `test/`, or
+ * absolute directories; by default the example workflows and the negative fixtures) against
+ * them, with `skipLibCheck` off so the generated `.d.ts` are checked too.
  */
 export function writeTypecheckProject(
   outDir: string,
@@ -60,7 +60,7 @@ export function writeTypecheckProject(
         },
         include: [
           path.join(outDir, 'types', '**', '*.d.ts'),
-          ...sources.map((source) => path.join(testRoot, source, '**', '*.ts')),
+          ...sources.map((source) => path.join(path.resolve(testRoot, source), '**', '*.ts')),
         ],
       },
       null,

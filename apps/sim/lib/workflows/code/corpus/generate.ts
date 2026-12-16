@@ -17,14 +17,16 @@
  *   stored text, agent MCP and workflow-as-tool entries, and stored types the registry does not
  *   know (retired and custom blocks), which must still print and compile.
  *
- * {@link generateRejectedCorpus} holds the stored shapes source cannot express: each must fail to
- * compile with its named diagnostic instead of round-tripping.
+ * {@link generateDroppedEdgeCorpus} holds the stored edges every save drops (`validateEdges`): source
+ * leaves each out, and writing one anew fails to compile with its named diagnostic.
  *
  * Deterministic: each case draws from a PRNG seeded by `(seed, case id)`, so the corpus is the
  * same on every machine and adding a block does not reshuffle the others.
  */
 
+import { isTriggerTarget } from '@sim/workflow-code/catalog/view'
 import { normalizeWorkflowBlockName } from '@sim/workflow-types/workflow'
+import { MCP_SERVER_ADVANCED_TOOL_TYPE } from '@/lib/mcp/shared'
 import {
   type BlockFixture,
   buildBlockFixture,
@@ -35,15 +37,18 @@ import {
 } from '@/lib/workflows/code/corpus/blocks'
 import { createSeededRandom, type SeededRandom } from '@/lib/workflows/code/corpus/random'
 import {
+  CORPUS_DELETED_UPLOAD,
   CORPUS_START_NAME,
   CORPUS_TEXT,
   CORPUS_VARIABLE_NAME,
+  CORPUS_WORKSPACE_UPLOAD,
   resolveOptions,
 } from '@/lib/workflows/code/corpus/values'
 import { hasTriggerCapability } from '@/lib/workflows/triggers/utils'
 import { getBlockRegistry } from '@/blocks/registry'
 import type { BlockConfig } from '@/blocks/types'
 import type { BlockState, Loop, Parallel, WorkflowState } from '@/stores/workflows/workflow/types'
+import { getToolIdForOperation } from '@/tools/params'
 
 type CorpusCaseKind =
   | 'operation'
@@ -61,6 +66,8 @@ type CorpusCaseKind =
   | 'crlf-text'
   | 'agent-tools'
   | 'legacy-scalars'
+  | 'stored-shapes'
+  | 'stored-uploads'
 
 export interface CorpusCase {
   /** Stable and unique: `<kind>:<block type>:<detail>`. */
@@ -78,9 +85,12 @@ export interface CorpusCase {
    * A stored shape the editor's write-time validators refuse but real workflows hold:
    * `implicit-branch-handle` is an edge on `condition-<blockId>-if` while the rows were never
    * persisted. `legacy-scalar-text` is a switch or slider holding the text registry defaults once
-   * seeded (`'true'`, `'0.7'`), which the switch validator now refuses.
+   * seeded (`'true'`, `'0.7'`), which the switch validator now refuses. `legacy-stored-value` is a
+   * value the editor no longer writes in that shape but stored workflows hold (`storedShapeCases`).
    */
-  storedQuirk?: 'implicit-branch-handle' | 'legacy-scalar-text'
+  storedQuirk?: 'implicit-branch-handle' | 'legacy-scalar-text' | 'legacy-stored-value'
+  /** Set on `stored-uploads` cases: the upload field holding the picked workspace file. */
+  upload?: { blockId: string; subBlockId: string }
 }
 
 interface CorpusOptions {
@@ -134,9 +144,11 @@ class CaseBuilder {
     return block.id
   }
 
-  connect(source: string, target: string, sourceHandle = 'source') {
+  /** Adds an edge and returns its id. */
+  connect(source: string, target: string, sourceHandle = 'source'): string {
+    const id = this.newId()
     this.edges.push({
-      id: this.newId(),
+      id,
       source,
       target,
       sourceHandle,
@@ -144,6 +156,7 @@ class CaseBuilder {
       type: 'default',
       data: {},
     })
+    return id
   }
 
   build(
@@ -184,7 +197,7 @@ function operationsOf(config: BlockConfig): string[] {
   return (resolveOptions(operation, {}) ?? []).map((option) => option.id)
 }
 
-function startBlock(builder: CaseBuilder, registry: Registry, inputFormat?: unknown[]): string {
+function startBlock(builder: CaseBuilder, registry: Registry, inputFormat?: unknown): string {
   const config = registry.byType.get('start_trigger')
   if (!config) throw new Error('The registry has no start_trigger block')
   const fixture = buildBlockFixture({
@@ -200,7 +213,7 @@ function startBlock(builder: CaseBuilder, registry: Registry, inputFormat?: unkn
     position: { x: 0, y: 0 },
   })
   const inputFormatState = fixture.block.subBlocks.inputFormat
-  if (inputFormat && inputFormatState) {
+  if (inputFormat !== undefined && inputFormatState) {
     inputFormatState.value = inputFormat as typeof inputFormatState.value
   }
   return builder.add(fixture.block)
@@ -243,11 +256,6 @@ function subject(
   return fixture
 }
 
-/** Whether nothing may connect into blocks of this config in this mode. */
-function isTriggerOnly(config: BlockConfig, triggerMode: boolean): boolean {
-  return triggerMode || config.category === 'triggers'
-}
-
 function canConnect(config: BlockConfig): boolean {
   return config.type !== 'note'
 }
@@ -281,7 +289,11 @@ function blockCases(config: BlockConfig, registry: Registry, seed: number): Corp
     // The Start block is single-instance: a start_trigger subject is the case's only Start.
     const start = type === 'start_trigger' ? null : startBlock(builder, registry)
     const { block } = subject(builder, registry, config, options)
-    if (start && !isTriggerOnly(config, options.triggerMode ?? false) && canConnect(config)) {
+    if (
+      start &&
+      !isTriggerTarget({ type: config.type, triggerMode: options.triggerMode }, config) &&
+      canConnect(config)
+    ) {
       builder.connect(start, block.id)
     }
     after?.(builder, block.id)
@@ -887,16 +899,23 @@ function crlfCases(registry: Registry, seed: number): CorpusCase[] {
 
 /**
  * Agent tool entries the editor's tool picker writes (tool-input.tsx): an MCP server tool with its
- * input schema snapshot, a deployed workflow as a tool (`workflow_input`), a block operation as a
- * tool (Slack send to a picked channel) and a workspace custom tool by id.
+ * input schema snapshot, a whole MCP server with an operation policy, a deployed workflow as a tool
+ * (`workflow_input`), a block operation as a tool (Slack send to a picked channel), one whose
+ * params repeat its operation, a workspace custom tool by id, and an inline custom tool. A Sim Chat
+ * block takes the MCP bindings.
  */
 function agentToolCases(registry: Registry, seed: number): CorpusCase[] {
   const agent = registry.byType.get('agent')
   if (!agent) return []
-  const toolCase = (detail: string, makeTools: (b: CaseBuilder) => unknown[]) => {
-    const builder = new CaseBuilder(seed, `agent-tools:agent:${detail}`)
+  const mothership = registry.byType.get('mothership')
+  const toolCase = (
+    detail: string,
+    makeTools: (b: CaseBuilder) => unknown[],
+    host: BlockConfig = agent
+  ) => {
+    const builder = new CaseBuilder(seed, `agent-tools:${host.type}:${detail}`)
     const start = startBlock(builder, registry)
-    const { block } = subject(builder, registry, agent, { name: 'Agent' })
+    const { block } = subject(builder, registry, host, { name: host.name })
     const tools = block.subBlocks.tools
     if (tools) tools.value = makeTools(builder) as typeof tools.value
     builder.connect(start, block.id)
@@ -934,17 +953,62 @@ function agentToolCases(registry: Registry, seed: number): CorpusCase[] {
     isExpanded: false,
     usageControl: 'auto',
   })
+  const mcpServerTool = (serverId: string) => ({
+    type: MCP_SERVER_ADVANCED_TOOL_TYPE,
+    operationPolicy: { mode: 'allow', operations: [] },
+    params: { serverId },
+    isExpanded: false,
+    usageControl: 'auto',
+  })
   const builderTool = () => ({
     type: 'slack_v2',
     title: 'Slack',
+    toolId: getToolIdForOperation('slack_v2', 'send', registry.byType.get('slack_v2')),
     operation: 'send',
     params: { channel: 'corpus-pick-1', text: CORPUS_TEXT },
     isExpanded: false,
     usageControl: 'auto',
   })
+  // Stored tool entries can also hold the operation in params, beside the entry's own operation.
+  const operationInParamsTool = () => ({
+    type: 'postgresql',
+    operation: 'query',
+    usageControl: 'auto',
+    isExpanded: true,
+    params: {
+      operation: 'query',
+      host: 'db.example.com',
+      port: '5432',
+      database: 'db',
+      username: 'reader',
+      password: '{{PG_PASSWORD}}',
+      ssl: 'preferred',
+    },
+  })
   const customTool = () => ({
     type: 'custom-tool',
     customToolId: 'corpus-custom-tool',
+    usageControl: 'auto',
+  })
+  const inlineCustomTool = () => ({
+    type: 'custom-tool',
+    title: 'lookup_order',
+    toolId: 'custom-lookup_order',
+    params: {},
+    isExpanded: false,
+    schema: {
+      type: 'function',
+      function: {
+        name: 'lookup_order',
+        description: 'Look up an order',
+        parameters: {
+          type: 'object',
+          properties: { orderId: { type: 'string', description: 'The order id' } },
+          required: ['orderId'],
+        },
+      },
+    },
+    code: 'return { orderId }',
     usageControl: 'auto',
   })
   return [
@@ -952,13 +1016,137 @@ function agentToolCases(registry: Registry, seed: number): CorpusCase[] {
     toolCase('workflow-input', (b) => [workflowTool(b)]),
     toolCase('mcp-and-workflow-input', (b) => [mcpTool(b), workflowTool(b)]),
     toolCase('builder-and-custom', () => [builderTool(), customTool()]),
+    toolCase('params-repeat-operation', () => [operationInParamsTool()]),
+    toolCase('custom', () => [customTool()]),
+    toolCase('inline-custom', () => [inlineCustomTool()]),
+    toolCase('mcp-server', (b) => [mcpServerTool(b.newId())]),
     toolCase('every-kind', (b) => [
       builderTool(),
       customTool(),
       mcpTool(b, 'corpus-mcp-server'),
       workflowTool(b, 'corpus-workflow'),
     ]),
+    ...(mothership
+      ? [
+          toolCase(
+            'mcp-and-server',
+            (b) => [mcpTool(b, 'corpus-mcp-server'), mcpServerTool('corpus-mcp-server-all')],
+            mothership
+          ),
+        ]
+      : []),
   ]
+}
+
+/**
+ * Values stored workflows hold in shapes the editor no longer writes, each of which an unchanged
+ * `source get` → `source apply` must leave byte-identical: condition rows in the retired native
+ * `{ id, next, label, expression }` shape and an empty-string branch value (neither lifts into
+ * branches), an inputFormat holding a pasted schema object or its JSON text instead of a field
+ * list, a JSON code field holding a native object or array instead of JSON text, and a code param
+ * the builder's type leaves out (printed under `meta.extra`) in files mode.
+ */
+function storedShapeCases(registry: Registry, seed: number): CorpusCase[] {
+  const cases: CorpusCase[] = []
+  const at = (type: string) => registry.byType.get(type)
+  const fn = at('function')
+  const quirk = { storedQuirk: 'legacy-stored-value' } as const
+  const setValue = (block: BlockState, id: string, value: unknown) => {
+    const subBlock = block.subBlocks[id]
+    if (!subBlock) throw new Error(`The ${block.type} fixture has no ${id} subBlock`)
+    subBlock.value = value as typeof subBlock.value
+  }
+
+  const condition = at('condition')
+  if (condition && fn) {
+    const builder = new CaseBuilder(seed, 'stored-shapes:condition:native-legacy-rows')
+    const start = startBlock(builder, registry)
+    const { block } = subject(builder, registry, condition, { name: 'Check' })
+    builder.connect(start, block.id)
+    const target = subject(builder, registry, fn, { name: 'Big' })
+    const rowIds = [builder.newId(), builder.newId()]
+    setValue(block, 'conditions', [
+      { id: rowIds[0], next: target.block.id, label: 'is big', expression: '<start.input> > 5' },
+      { id: rowIds[1], next: target.block.id, label: 'else', expression: 'true' },
+    ])
+    builder.connect(block.id, target.block.id, `condition-${rowIds[0]}`)
+    cases.push(builder.build('stored-shapes', quirk))
+  }
+  for (const [type, param] of [
+    ['condition', 'conditions'],
+    ['router_v2', 'routes'],
+  ] as const) {
+    const config = at(type)
+    if (!config) continue
+    for (const [detail, value] of [
+      ['empty-string-branches', ''],
+      ['empty-list-branches', []],
+      ['empty-list-text-branches', '[]'],
+    ] as const) {
+      const builder = new CaseBuilder(seed, `stored-shapes:${type}:${detail}`)
+      const start = startBlock(builder, registry)
+      const { block } = subject(builder, registry, config, { name: 'Decide' })
+      builder.connect(start, block.id)
+      setValue(block, param, value)
+      cases.push(builder.build('stored-shapes', quirk))
+    }
+  }
+
+  const pastedSchema = {
+    name: 'order_event',
+    type: 'object',
+    schema: { type: 'object', properties: { event: { type: 'string' } } },
+    description: 'incoming',
+  }
+  for (const [detail, value] of [
+    ['input-format-schema-object', pastedSchema],
+    ['input-format-object-text', JSON.stringify(pastedSchema, null, 2)],
+  ] as const) {
+    const builder = new CaseBuilder(seed, `stored-shapes:start_trigger:${detail}`)
+    startBlock(builder, registry, value)
+    cases.push(builder.build('stored-shapes', quirk))
+  }
+
+  for (const [type, param, value, extra] of [
+    ['api', 'body', { query: '<start.input>', count: 1, tags: ['a', 'b'] }, { method: 'POST' }],
+    ['api', 'body', ['<start.input>', 2], { method: 'POST' }],
+    ['response', 'data', { answer: '<start.input>', ok: true }, { dataMode: 'json' }],
+  ] as const) {
+    const config = at(type)
+    if (!config) continue
+    const shape = Array.isArray(value) ? 'array' : 'object'
+    const builder = new CaseBuilder(seed, `stored-shapes:${type}:native-json-${shape}`)
+    const start = startBlock(builder, registry)
+    const { block } = subject(builder, registry, config)
+    for (const [id, text] of Object.entries(extra)) setValue(block, id, text)
+    setValue(block, param, value)
+    builder.connect(start, block.id)
+    cases.push(builder.build('stored-shapes', quirk))
+  }
+
+  const apollo = at('apollo')
+  if (apollo) {
+    const builder = new CaseBuilder(seed, 'stored-shapes:apollo:extra-code-param')
+    const start = startBlock(builder, registry)
+    const id = builder.newId()
+    builder.add({
+      id,
+      type: 'apollo',
+      name: 'Apollo',
+      position: builder.nextPosition(),
+      subBlocks: {
+        operation: { id: 'operation', type: 'dropdown', value: 'organization_search' },
+        apiKey: { id: 'apiKey', type: 'short-input', value: CORPUS_TEXT },
+        person_titles: { id: 'person_titles', type: 'code', value: '["CEO", "CTO"]' },
+      },
+      outputs: {},
+      enabled: true,
+    })
+    builder.connect(start, id)
+    cases.push(builder.build('stored-shapes'))
+  }
+
+  return cases
 }
 
 /** A switch or slider value as registry defaults once seeded it: `'true'`, `'0.7'`, `'1.0'`. */
@@ -1096,36 +1284,157 @@ export function generateRegistryCorpus(options: CorpusOptions = {}): CorpusCase[
     ...crlfCases(registry, seed),
     ...agentToolCases(registry, seed),
     ...legacyScalarCases(configs, registry, seed),
+    ...storedShapeCases(registry, seed),
     ...unknownTypeCases(registry, seed),
   ]
 }
 
-/** A stored shape source cannot express: print and compile must fail with `code`. */
-interface RejectedCase {
+/**
+ * Stored workflows whose print leaves out a value creation mints per block (`mintsFreshValue`: a
+ * webhook token stored `null`), so applying the print as a new workflow mints one and applying it
+ * again must keep it. Serializing such a workflow mints a fresh value per call, so execution
+ * parity cannot judge it; only the re-apply property runs these.
+ */
+export function generateReapplyCorpus(options: CorpusOptions = {}): CorpusCase[] {
+  const seed = options.seed ?? DEFAULT_CORPUS_SEED
+  const { registry } = buildRegistry(options)
+  const webhook = registry.byType.get('generic_webhook')
+  if (!webhook) return []
+  return [true, false].map((requireAuth) => {
+    const builder = new CaseBuilder(
+      seed,
+      `reapply:generic_webhook:minted-token${requireAuth ? '-require-auth' : ''}`
+    )
+    const id = builder.newId()
+    const switchValue: unknown = requireAuth
+    builder.add({
+      id,
+      type: 'generic_webhook',
+      name: 'Webhook',
+      position: builder.nextPosition(),
+      subBlocks: {
+        token: { id: 'token', type: 'short-input', value: null },
+        requireAuth: {
+          id: 'requireAuth',
+          type: 'switch',
+          value: switchValue as BlockState['subBlocks'][string]['value'],
+        },
+      },
+      outputs: {},
+      enabled: true,
+      triggerMode: true,
+    })
+    return builder.build('trigger', {}, { withVariable: false })
+  })
+}
+
+/**
+ * The registry corpus's file-upload fields holding workspace files instead of files uploaded in
+ * place: for each block type and upload field, the first registry case that fills it, with a
+ * single upload holding {@link CORPUS_WORKSPACE_UPLOAD} and a multiple one also holding
+ * {@link CORPUS_DELETED_UPLOAD}, which stays verbatim beside it.
+ */
+export function generateStoredUploadCorpus(cases: CorpusCase[]): CorpusCase[] {
+  const seen = new Set<string>()
+  const uploads: CorpusCase[] = []
+  for (const corpusCase of cases) {
+    for (const block of Object.values(corpusCase.state.blocks)) {
+      for (const [subBlockId, subBlock] of Object.entries(block.subBlocks ?? {})) {
+        const id = `stored-uploads:${block.type}:${subBlockId}`
+        if (subBlock?.type !== 'file-upload' || subBlock.value == null || seen.has(id)) continue
+        seen.add(id)
+        const state = structuredClone(corpusCase.state)
+        const value: unknown = Array.isArray(subBlock.value)
+          ? [CORPUS_WORKSPACE_UPLOAD, CORPUS_DELETED_UPLOAD]
+          : CORPUS_WORKSPACE_UPLOAD
+        state.blocks[block.id].subBlocks[subBlockId].value = value as typeof subBlock.value
+        uploads.push({
+          ...corpusCase,
+          id,
+          kind: 'stored-uploads',
+          state,
+          upload: { blockId: block.id, subBlockId },
+        })
+      }
+    }
+  }
+  return uploads
+}
+
+/** A stored edge every save drops (`validateEdges`), which source must leave out. */
+interface DroppedEdgeCase {
   id: string
-  /** The diagnostic compile must report. */
-  code: string
+  /** The compile error the same edge gets when source writes it anew. */
+  code: 'E_EDGE_SCOPE' | 'E_TARGET_TRIGGER' | 'E_EDGE_NOTE'
+  /** The id of the dropped edge in `state.edges`. */
+  edgeId: string
   state: WorkflowState
 }
 
 /**
- * Stored shapes the round trip must reject rather than reproduce. An error edge from a loop child
- * to a block outside the loop crosses a subflow scope, which source has no way to write
- * (`E_EDGE_SCOPE`).
+ * One stored edge of each kind a save drops besides a dangling one: an error edge from a loop
+ * child to a block outside the loop (`E_EDGE_SCOPE`), an edge into the Start trigger and one into
+ * the legacy starter block (`E_TARGET_TRIGGER`), and an edge out of a note (`E_EDGE_NOTE`).
  */
-export function generateRejectedCorpus(options: CorpusOptions = {}): RejectedCase[] {
+export function generateDroppedEdgeCorpus(options: CorpusOptions = {}): DroppedEdgeCase[] {
   const seed = options.seed ?? DEFAULT_CORPUS_SEED
   const { registry } = buildRegistry(options)
   const fn = registry.byType.get('function')
-  if (!fn) return []
-  const builder = new CaseBuilder(seed, 'reject:loop:child-error-edge-out')
-  const start = startBlock(builder, registry)
-  const loop = containerBlock(builder, { kind: 'loop', loopType: 'for' }, 'Loop')
-  builder.connect(start, loop)
-  const child = subject(builder, registry, fn, { name: 'Body', parentId: loop })
-  builder.connect(loop, child.block.id, 'loop-start-source')
-  const outside = subject(builder, registry, fn, { name: 'Outside Handler' })
-  builder.connect(child.block.id, outside.block.id, 'error')
-  const { state } = builder.build('subflow')
-  return [{ id: builder.id, code: 'E_EDGE_SCOPE', state }]
+  const note = registry.byType.get('note')
+  const starter = registry.byType.get('starter')
+  if (!fn || !note || !starter) return []
+  const cases: DroppedEdgeCase[] = []
+
+  const scope = new CaseBuilder(seed, 'dropped:loop:child-error-edge-out')
+  const loop = containerBlock(scope, { kind: 'loop', loopType: 'for' }, 'Loop')
+  scope.connect(startBlock(scope, registry), loop)
+  const child = subject(scope, registry, fn, { name: 'Body', parentId: loop })
+  scope.connect(loop, child.block.id, 'loop-start-source')
+  const outside = subject(scope, registry, fn, { name: 'Outside Handler' })
+  const scopeEdge = scope.connect(child.block.id, outside.block.id, 'error')
+  cases.push({
+    id: scope.id,
+    code: 'E_EDGE_SCOPE',
+    edgeId: scopeEdge,
+    state: scope.build('subflow').state,
+  })
+
+  const trigger = new CaseBuilder(seed, 'dropped:trigger:edge-into-start')
+  const start = startBlock(trigger, registry)
+  const step = subject(trigger, registry, fn, { name: 'Step' })
+  trigger.connect(start, step.block.id)
+  const triggerEdge = trigger.connect(step.block.id, start)
+  cases.push({
+    id: trigger.id,
+    code: 'E_TARGET_TRIGGER',
+    edgeId: triggerEdge,
+    state: trigger.build('shape').state,
+  })
+
+  const legacy = new CaseBuilder(seed, 'dropped:trigger:edge-into-legacy-starter')
+  const legacyStart = subject(legacy, registry, starter, { name: CORPUS_START_NAME })
+  const legacyStep = subject(legacy, registry, fn, { name: 'Step' })
+  legacy.connect(legacyStart.block.id, legacyStep.block.id)
+  const legacyEdge = legacy.connect(legacyStep.block.id, legacyStart.block.id)
+  cases.push({
+    id: legacy.id,
+    code: 'E_TARGET_TRIGGER',
+    edgeId: legacyEdge,
+    state: legacy.build('shape').state,
+  })
+
+  const annotated = new CaseBuilder(seed, 'dropped:note:edge-out-of-note')
+  const noteStart = startBlock(annotated, registry)
+  const noted = subject(annotated, registry, fn, { name: 'Step' })
+  annotated.connect(noteStart, noted.block.id)
+  const memo = subject(annotated, registry, note, { name: 'Memo' })
+  const noteEdge = annotated.connect(memo.block.id, noted.block.id)
+  cases.push({
+    id: annotated.id,
+    code: 'E_EDGE_NOTE',
+    edgeId: noteEdge,
+    state: annotated.build('shape').state,
+  })
+
+  return cases
 }

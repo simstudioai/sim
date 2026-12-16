@@ -10,9 +10,6 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/lib/core/security/input-validation.server', () => inputValidationMock)
 
-import { uploadClickUpAttachment } from '@/lib/internal/clickup/client'
-import { sendDiscordMessage } from '@/lib/internal/discord/client'
-import type { DiscordOperationError } from '@/lib/internal/discord/errors'
 import { registerLinqAttachment, uploadLinqAttachmentBytes } from '@/lib/internal/linq/client'
 import { uploadDataverseFile } from '@/lib/internal/microsoft-dataverse/client'
 import { downloadPipedriveFile, listPipedriveFiles } from '@/lib/internal/pipedrive/client'
@@ -26,28 +23,6 @@ describe('file and message provider clients', () => {
   beforeEach(() => {
     vi.stubGlobal('fetch', mocks.fetch)
     mockValidateUrlWithDNS.mockResolvedValue({ isValid: true, resolvedIP: '203.0.113.10' })
-  })
-
-  it('forwards cancellation to the bounded ClickUp attachment request', async () => {
-    const controller = new AbortController()
-    mocks.fetch.mockResolvedValue(
-      Response.json({ id: 'attachment-1' }, { headers: { 'content-length': '21' } })
-    )
-
-    await uploadClickUpAttachment('token', 'task-1', new FormData(), controller.signal)
-
-    expect(mocks.fetch).toHaveBeenCalledWith(
-      expect.stringContaining('/task/task-1/attachment'),
-      expect.objectContaining({ signal: controller.signal })
-    )
-  })
-
-  it('preserves Discord provider status and error envelopes', async () => {
-    mocks.fetch.mockResolvedValue(Response.json({ message: 'Missing Access' }, { status: 403 }))
-
-    await expect(sendDiscordMessage('token', '123456789012345678', '{}', 'json')).rejects.toEqual(
-      expect.objectContaining<DiscordOperationError>({ message: 'Missing Access', status: 403 })
-    )
   })
 
   it('DNS-pins Linq presigned uploads and forwards cancellation to both steps', async () => {

@@ -3,6 +3,7 @@ import type { Principal } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { ssoDomain, ssoProvider } from '@sim/db/schema'
 import { ssoProviderDomainKey } from '@sim/db/sso-primary-provider'
+import { isTruthyEnv } from '@sim/utils/coerce'
 import { getPostgresErrorCode } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { normalizeSSODomain } from '@sim/utils/sso-domain'
@@ -27,7 +28,7 @@ import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/mem
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import { authorizeOrganizationOperation } from '@/lib/core/application/organization-authorization'
 import type { OrganizationOperation } from '@/lib/core/application/organization-operation'
-import { env, isTruthy } from '@/lib/core/config/env'
+import { env } from '@/lib/core/config/env'
 import { isBillingEnabled, isHosted } from '@/lib/core/config/env-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbTransaction } from '@/lib/db/types'
@@ -80,7 +81,7 @@ function domainConflict(): never {
   )
 }
 function requiresDomainDnsVerification(): boolean {
-  return isHosted || !isTruthy(env.SSO_SKIP_DOMAIN_VERIFICATION)
+  return isHosted || !isTruthyEnv(env.SSO_SKIP_DOMAIN_VERIFICATION)
 }
 function providersOnDomain(organizationId: string, domain: string) {
   return and(

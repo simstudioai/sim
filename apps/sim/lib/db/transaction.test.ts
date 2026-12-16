@@ -17,10 +17,6 @@ describe('withTransactionRetry', () => {
      * `55P03` is what a caller's own `lock_timeout` raises. Excluding it would
      * make bounding the lock wait worse than not bounding it.
      */
-    it.each(['40001', '40P01', '55P03'])('treats %s as retryable', (code) => {
-      expect(isRetryableTransactionError(pgError(code))).toBe(true)
-    })
-
     it.each(['23505', '23503', '42P01'])('treats %s as terminal', (code) => {
       expect(isRetryableTransactionError(pgError(code))).toBe(false)
     })

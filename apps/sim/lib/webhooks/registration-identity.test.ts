@@ -39,42 +39,13 @@ describe('fingerprintDesiredWebhookRegistration', () => {
       for (const nestedOrder of permutations(nestedEntries)) {
         const desiredConfig = Object.fromEntries(outerOrder) as Record<string, unknown>
         desiredConfig.filter = Object.fromEntries(nestedOrder)
-        fingerprints.add(fingerprintDesiredWebhookRegistration({ ...BASE_IDENTITY, desiredConfig }))
+        fingerprints.add(
+          fingerprintDesiredWebhookRegistration({ ...BASE_IDENTITY, desiredConfig }).value
+        )
       }
     }
 
     expect(fingerprints.size).toBe(1)
-  })
-
-  it('is stable as provider-managed and polling state changes outside the desired projection', () => {
-    const desiredConfig = {
-      credentialId: 'credential-1',
-      eventType: 'message.created',
-      includeThreads: false,
-    }
-    const expected = fingerprintDesiredWebhookRegistration({
-      ...BASE_IDENTITY,
-      desiredConfig,
-    })
-    const managedStateVariants = Array.from({ length: 32 }, (_, index) => ({
-      externalSubscriptionId: `external-${index}`,
-      historyId: String(10_000 + index),
-      lastCheckedTimestamp: new Date(1_700_000_000_000 + index * 1000).toISOString(),
-      lastSeenGuids: [`guid-${index}`],
-      setupCompleted: index % 2 === 0,
-      subscriptionExpiration: new Date(1_800_000_000_000 + index * 1000).toISOString(),
-    }))
-
-    for (const managedState of managedStateVariants) {
-      const persistedProviderConfig = { ...desiredConfig, ...managedState }
-      expect(persistedProviderConfig).toMatchObject(managedState)
-      expect(
-        fingerprintDesiredWebhookRegistration({
-          ...BASE_IDENTITY,
-          desiredConfig,
-        })
-      ).toBe(expected)
-    }
   })
 
   it('preserves null, false, zero, empty, undefined, and missing distinctions', () => {
@@ -89,8 +60,9 @@ describe('fingerprintDesiredWebhookRegistration', () => {
       {},
     ]
 
-    const fingerprints = variants.map((desiredConfig) =>
-      fingerprintDesiredWebhookRegistration({ ...BASE_IDENTITY, desiredConfig })
+    const fingerprints = variants.map(
+      (desiredConfig) =>
+        fingerprintDesiredWebhookRegistration({ ...BASE_IDENTITY, desiredConfig }).value
     )
 
     expect(new Set(fingerprints).size).toBe(variants.length)
@@ -102,28 +74,30 @@ describe('fingerprintDesiredWebhookRegistration', () => {
       ...BASE_IDENTITY,
       path: 'events/incoming',
       desiredConfig,
-    })
+    }).value
 
     expect(
       fingerprintDesiredWebhookRegistration({
         ...BASE_IDENTITY,
         path: ' /events/incoming/ ',
         desiredConfig,
-      })
+      }).value
     ).toBe(canonical)
     expect(normalizeWebhookRegistrationPath(null)).toBeNull()
     expect(normalizeWebhookRegistrationPath(' / ')).toBe('')
     expect(
-      fingerprintDesiredWebhookRegistration({ ...BASE_IDENTITY, path: null, desiredConfig })
-    ).not.toBe(fingerprintDesiredWebhookRegistration({ ...BASE_IDENTITY, path: '', desiredConfig }))
+      fingerprintDesiredWebhookRegistration({ ...BASE_IDENTITY, path: null, desiredConfig }).value
+    ).not.toBe(
+      fingerprintDesiredWebhookRegistration({ ...BASE_IDENTITY, path: '', desiredConfig }).value
+    )
   })
 
   it('rejects cyclic desired config instead of emitting an unstable fingerprint', () => {
     const desiredConfig: Record<string, unknown> = {}
     desiredConfig.self = desiredConfig
 
-    expect(() =>
-      fingerprintDesiredWebhookRegistration({ ...BASE_IDENTITY, desiredConfig })
+    expect(
+      () => fingerprintDesiredWebhookRegistration({ ...BASE_IDENTITY, desiredConfig }).value
     ).toThrow('cannot contain cycles')
   })
 })

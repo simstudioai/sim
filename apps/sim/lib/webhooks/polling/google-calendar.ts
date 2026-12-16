@@ -13,6 +13,9 @@ import {
   isUncountedPollFailure,
   markWebhookFailed,
   markWebhookSuccess,
+  PollFetchError,
+  readPollRetryAfterMs,
+  recordPollSourceFailure,
   resolveOAuthCredential,
   skipUncountedPollFailure,
   throwIfAdmissionRefused,
@@ -115,6 +118,7 @@ export const googleCalendarPollingHandler: PollingProviderHandler = {
   async pollWebhook(ctx: PollWebhookContext): Promise<PollOutcome> {
     const { webhookData, workflowData, requestId, logger } = ctx
     const webhookId = webhookData.id
+    const pollStartedAt = Date.now()
 
     try {
       const accessToken = await resolveOAuthCredential(webhookData, 'google-calendar', requestId)
@@ -188,8 +192,13 @@ export const googleCalendarPollingHandler: PollingProviderHandler = {
     } catch (error) {
       const skipped = skipUncountedPollFailure(error, logger, webhookId)
       if (skipped) return skipped
-      logger.error(`Error processing Google Calendar webhook ${webhookId}:`, error)
-      await markWebhookFailed(webhookId, logger)
+      await recordPollSourceFailure(
+        webhookData,
+        pollStartedAt,
+        error,
+        `Error processing Google Calendar webhook ${webhookId}:`,
+        logger
+      )
       return 'failure'
     }
   },
@@ -234,8 +243,10 @@ async function fetchChangedEvents(
       const errorData = await response.json().catch(() => ({}))
 
       if (status === 403 || status === 429) {
-        throw new Error(
-          `Calendar API rate limit (${status}) — skipping to retry next poll cycle: ${JSON.stringify(errorData)}`
+        throw new PollFetchError(
+          `Calendar API error ${status}: ${JSON.stringify(errorData)}`,
+          status,
+          readPollRetryAfterMs(response.headers.get('retry-after'), '')
         )
       }
 

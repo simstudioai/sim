@@ -7,6 +7,7 @@ import { requestJson } from '@/lib/api/client/request'
 import { createDesktopHandoffTokenContract } from '@/lib/api/contracts/desktop-auth'
 import { buildDesktopAuthPath, buildLoopbackUrl } from '@/app/desktop/auth/validation'
 import { DesktopHandoffShell } from '@/app/desktop/components/desktop-handoff-shell'
+import { SwitchAccount } from '@/app/desktop/connect/switch-account'
 
 interface AuthorizeHandoffProps {
   state: string
@@ -53,11 +54,16 @@ export function AuthorizeHandoff({ state, port, email }: AuthorizeHandoffProps) 
 
   return (
     <DesktopHandoffShell
-      detail={<AuthIdentity email={email} />}
+      detail={
+        <AuthIdentity
+          email={email}
+          action={<SwitchAccount returnTo={buildDesktopAuthPath(state, port)} variant='ghost' />}
+        />
+      }
       title='Sign in to Sim Desktop'
       description={
         status === 'error'
-          ? (errorMessage ?? 'Something went wrong signing in the desktop app. Try again.')
+          ? (errorMessage ?? 'Failed to sign in to the desktop app. Try again.')
           : `The Sim desktop app on this computer will be signed in as ${email}.`
       }
     >
@@ -68,7 +74,7 @@ export function AuthorizeHandoff({ state, port, email }: AuthorizeHandoffProps) 
           disabled={status === 'working'}
           onClick={() => void authorize()}
         >
-          {status === 'working' ? 'Signing in…' : status === 'error' ? 'Try again' : 'Continue'}
+          {status === 'working' ? 'Signing in...' : status === 'error' ? 'Try again' : 'Continue'}
         </Chip>
       }
     </DesktopHandoffShell>

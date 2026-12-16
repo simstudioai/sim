@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type { SharepointGetListItemResponse, SharepointToolParams } from '@/tools/sharepoint/types'
 import {
   graphPathSegment,
@@ -12,6 +13,7 @@ export const getListItemTool: ToolConfig<SharepointToolParams, SharepointGetList
   name: 'Get SharePoint List Item',
   description: 'Get a single item (with field values) from a SharePoint list',
   version: '1.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -35,7 +37,8 @@ export const getListItemTool: ToolConfig<SharepointToolParams, SharepointGetList
       type: 'string',
       required: false,
       visibility: 'hidden',
-      description: 'The ID of the SharePoint site (internal use)',
+      description:
+        'The ID of the SharePoint site, set by the block from the selected or entered site',
     },
     listId: {
       type: 'string',
@@ -69,7 +72,9 @@ export const getListItemTool: ToolConfig<SharepointToolParams, SharepointGetList
       const listSegment = graphPathSegment(listId, 'listId')
       const itemSegment = graphPathSegment(itemId, 'itemId')
       const url = new URL(
-        `https://graph.microsoft.com/v1.0/sites/${graphPathSegment(siteId, 'siteId')}/lists/${listSegment}/items/${itemSegment}`
+        microsoftGraphUrl(
+          `/v1.0/sites/${graphPathSegment(siteId, 'siteId')}/lists/${listSegment}/items/${itemSegment}`
+        )
       )
       const selectFields = optionalTrim(params.selectFields)
       url.searchParams.set('$expand', selectFields ? `fields($select=${selectFields})` : 'fields')

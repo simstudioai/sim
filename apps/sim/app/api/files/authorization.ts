@@ -22,14 +22,6 @@ import { getUserEntityPermissions } from '@/lib/workspaces/permissions/utils'
 
 const logger = createLogger('FileAuthorization')
 
-/** Thrown by utility functions when file access is denied, so route handlers can return 404. */
-export class FileAccessDeniedError extends Error {
-  constructor() {
-    super('File not found')
-    this.name = 'FileAccessDeniedError'
-  }
-}
-
 type WorkspacePermission = 'read' | 'write' | 'admin'
 
 /**

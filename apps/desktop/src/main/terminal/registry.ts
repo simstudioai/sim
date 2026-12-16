@@ -27,7 +27,7 @@ import { recordedRunState, stopRecordedRun } from '@/main/terminal/tmux'
 const RECORDED_RUN_GRACE_MS = 2_000
 
 /** Native PTYs and their headless xterm buffers are process-wide resources. */
-export const MAX_TERMINALS_PER_PROCESS = 48
+const MAX_TERMINALS_PER_PROCESS = 48
 
 /** Live terminal events tagged with the chat scope that owns their service. */
 export interface ScopedTerminalSink {
@@ -313,12 +313,12 @@ export class TerminalRegistry {
               terminalId
             )
           },
-          async (running) => {
+          async (running, shell) => {
             if (!ownerWindow || ownerWindow.isDestroyed()) return false
             const { response } = await showShellDialog(ownerWindow, {
               type: 'warning',
               title: 'Close running terminal?',
-              message: `${describeRunningCommand(running)} is still running.`,
+              message: `${describeRunningCommand(running, shell)} is still running.`,
               detail: 'Closing this terminal will stop the process.',
               buttons: ['Close Terminal', 'Cancel'],
               primaryVariant: 'destructive',

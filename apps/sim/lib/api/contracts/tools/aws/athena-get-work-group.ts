@@ -4,11 +4,7 @@ import {
   athenaEngineVersionSchema,
   athenaWorkGroupSchema,
 } from '@/lib/api/contracts/tools/aws/athena-shared'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
 const GetWorkGroupSchema = athenaConnectionSchema.extend({
@@ -44,8 +40,4 @@ export const awsAthenaGetWorkGroupContract = defineRouteContract({
   body: GetWorkGroupSchema,
   response: { mode: 'json', schema: GetWorkGroupResponseSchema },
 })
-export type AwsAthenaGetWorkGroupRequest = ContractBodyInput<typeof awsAthenaGetWorkGroupContract>
 export type AwsAthenaGetWorkGroupBody = ContractBody<typeof awsAthenaGetWorkGroupContract>
-export type AwsAthenaGetWorkGroupResponse = ContractJsonResponse<
-  typeof awsAthenaGetWorkGroupContract
->

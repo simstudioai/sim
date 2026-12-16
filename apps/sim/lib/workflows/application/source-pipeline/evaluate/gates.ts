@@ -7,11 +7,18 @@ import { diffGraphs, type SourceGraph } from '@/lib/workflows/code/apply/graph-d
 import { findLiveTriggerRemovals } from '@/lib/workflows/code/apply/live-triggers'
 import { findLockedBlockRefusals } from '@/lib/workflows/code/apply/locked'
 import { findInvalidSchedules } from '@/lib/workflows/code/apply/schedules'
+import { validateEdges } from '@/stores/workflows/workflow/edge-validation'
 
 /** The gates phase's result: the graph diff and every gate's findings. */
 export interface GatedGraph {
-  /** The stored graph. */
+  /**
+   * The stored graph as every save keeps it: without the edges `validateEdges` drops, which the
+   * source never holds (`W_CANON_DANGLING_EDGE`, `W_CANON_EDGE_DROPPED`), so their absence from
+   * the materialized graph is no change for a gate to judge.
+   */
   storedGraph: SourceGraph
+  /** The stored edges every save drops, which `storedGraph` leaves out. */
+  droppedStoredEdges: WorkflowState['edges']
   graphDiff: ReturnType<typeof diffGraphs>
   /** The materialized blocks, with every hosted key a gate drops cleared. */
   blocks: Record<string, BlockState>
@@ -33,7 +40,9 @@ export async function gateSourceGraph(
   const { state } = input.stored
   const { materialized, keyOf, permissionConfig } = resolved
 
-  const storedGraph: SourceGraph = { blocks: state.blocks, edges: state.edges }
+  const validated = validateEdges(state.edges, state.blocks)
+  const storedGraph: SourceGraph = { blocks: state.blocks, edges: validated.valid }
+  const droppedStoredEdges = validated.dropped.map(({ edge }) => edge)
   let blocks = materialized.state.blocks
   const edges = materialized.state.edges
   const graphDiff = diffGraphs(storedGraph, { blocks, edges })
@@ -78,5 +87,5 @@ export async function gateSourceGraph(
     }
   }
 
-  return { storedGraph, graphDiff, blocks, edges, gateFindings }
+  return { storedGraph, droppedStoredEdges, graphDiff, blocks, edges, gateFindings }
 }

@@ -1,5 +1,6 @@
 import type { Principal } from '@sim/auth/principal'
 import type { BrowserKnownSession } from '@sim/browser-protocol'
+import type { DesktopPlatform } from '@sim/desktop-bridge'
 import { createLogger } from '@sim/logger'
 import { isPermissionType, permissionSatisfies } from '@sim/platform-authz/predicates'
 import { toError } from '@sim/utils/errors'
@@ -29,6 +30,7 @@ import {
 } from '@/lib/mothership/assistant/tool-policy'
 import { getBlockVisibilityForCopilot } from '@/lib/mothership/block-visibility'
 import type { AssistantImageContent } from '@/lib/mothership/chat/assistant-images'
+import { ASSISTANT_CONTEXT_KINDS } from '@/lib/mothership/chat/context-limits'
 import { buildUploadedFileContext } from '@/lib/mothership/chat/upload-context'
 import { buildWorkspaceInventory } from '@/lib/mothership/chat/workspace-inventory'
 import { computeEntitlements } from '@/lib/mothership/entitlements'
@@ -97,6 +99,8 @@ interface BuildPayloadParams {
   browser?: boolean
   terminalCapable?: boolean
   computerUse?: boolean
+  /** The desktop shell's operating system, so commands and paths are written for it. */
+  desktopPlatform?: DesktopPlatform
   computerUseAppCommands?: boolean
   terminals?: Array<{
     id: string
@@ -104,6 +108,7 @@ interface BuildPayloadParams {
     running?: string
     interactive?: boolean
     active?: boolean
+    shell?: string
   }>
   browserSessions?: BrowserKnownSession[]
 }
@@ -335,7 +340,7 @@ async function buildIntegrationToolSchemaVariant(
         ...(options.personalAccountsOnly && toolConfig.assistant
           ? {
               assistant: {
-                effect: toolConfig.assistant.effect,
+                effect: toolConfig.effect,
                 version: toolConfig.assistant.version,
               },
             }
@@ -463,7 +468,7 @@ export async function buildCopilotRequestPayload(params: BuildPayloadParams): Pr
 
   const allContexts = isAssistant
     ? [
-        ...(contexts ?? []).filter((context) => context.type === 'browser_page'),
+        ...(contexts ?? []).filter((context) => ASSISTANT_CONTEXT_KINDS.has(context.type)),
         ...(params.workspaceContext
           ? [
               {
@@ -510,13 +515,12 @@ export async function buildCopilotRequestPayload(params: BuildPayloadParams): Pr
     !isAssistant && params.principal && params.workspaceId
       ? await buildWorkspaceInventory(params.principal, params.workspaceId)
       : undefined
-  const entitlements = isAssistant
-    ? []
-    : await computeEntitlements({
-        principal: params.principal,
-        workspaceId: params.workspaceId,
-        organizationId: params.organizationId,
-      })
+  const entitlements = await computeEntitlements({
+    principal: params.principal,
+    workspaceId: params.workspaceId,
+    organizationId: params.organizationId,
+    assistant: isAssistant,
+  })
   return {
     entitlements,
     message,
@@ -555,6 +559,7 @@ export async function buildCopilotRequestPayload(params: BuildPayloadParams): Pr
             browser: params.browser === true,
             terminal: params.terminalCapable === true,
             computerUse,
+            ...(params.desktopPlatform ? { platform: params.desktopPlatform } : {}),
             computerUseAppCommands: computerUse && params.computerUseAppCommands === true,
             terminals: params.terminalCapable ? (params.terminals ?? []).slice(0, 20) : [],
             browserSessions: params.browser ? (params.browserSessions ?? []).slice(0, 20) : [],

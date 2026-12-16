@@ -19,7 +19,7 @@ import { mcpKeys } from '@/hooks/queries/utils/mcp-keys'
 
 const logger = createLogger('useMcpTools')
 
-export interface McpToolForUI {
+interface McpToolForUI {
   id: string
   name: string
   description?: string

@@ -1,5 +1,6 @@
 import type { BlockVisibilityState } from '@/lib/core/config/block-visibility'
 import type { IsToolAllowed } from '@/lib/permission-groups/operation-access'
+import { OrganizationBlock } from '@/blocks/blocks/organization'
 import { BLOCK_REGISTRY } from '@/blocks/registry-maps'
 import { isHiddenUnder } from '@/blocks/visibility/context'
 import { tools as toolRegistry } from '@/tools/registry'
@@ -35,9 +36,16 @@ export interface ExposedIntegrationTool extends ExposedIntegrationToolOwner {
 let cached: ExposedIntegrationTool[] | null = null
 
 /**
+ * Blocks whose tools are not third-party integrations. Organization Search acts as a workflow
+ * run's person under an executor delegation, so it cannot run outside a workflow, and the agent
+ * already has its own native organization tools.
+ */
+const NON_INTEGRATION_BLOCK_TYPES: ReadonlySet<string> = new Set([OrganizationBlock.type])
+
+/**
  * Returns the UNGATED universe of integration tools exposable to the copilot
  * agent: the latest version of each operation owned by a non-`hideFromToolbar`
- * block — INCLUDING unreleased `preview` blocks.
+ * integration block — INCLUDING unreleased `preview` blocks.
  *
  * Deliberately sourced from the raw `BLOCK_REGISTRY` (never the visibility-
  * projected `getAllBlocks`) so this process-global memo is deterministic and
@@ -57,7 +65,7 @@ export function getExposedIntegrationTools(): ExposedIntegrationTool[] {
   // version-stripped base name) to that block's service directory + type.
   const toolToBlocks = new Map<string, ExposedIntegrationToolOwner[]>()
   for (const block of Object.values(BLOCK_REGISTRY)) {
-    if (block.hideFromToolbar) continue
+    if (block.hideFromToolbar || NON_INTEGRATION_BLOCK_TYPES.has(block.type)) continue
     if (!block.tools?.access) continue
     const service = stripVersionSuffix(block.type)
     const owner = { service, blockType: block.type, preview: block.preview }

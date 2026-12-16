@@ -79,7 +79,6 @@ postgresql:
     existingSecret:
       enabled: true
       name: sim-postgres-secret
-      passwordKey: POSTGRES_PASSWORD
 ```
 
 **The chart cannot introspect your Secret.** If you forget a required key, the pod will fail at runtime with `CreateContainerConfigError: secret key "X" not found`. The required keys are: `BETTER_AUTH_SECRET`, `ENCRYPTION_KEY`, `INTERNAL_API_SECRET`, plus `CRON_SECRET` when cronjobs are enabled.

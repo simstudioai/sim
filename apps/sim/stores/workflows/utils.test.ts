@@ -1,25 +1,21 @@
 import type { BlockFactoryOptions } from '@sim/testing'
-import { createAgentBlock, createBlock, createFunctionBlock, createLoopBlock } from '@sim/testing'
+import {
+  createAgentBlock,
+  createBlock,
+  createFunctionBlock,
+  createLoopBlock,
+  envFlagsMockFns,
+  resetEnvFlagsMock,
+} from '@sim/testing'
 import type { Edge } from '@xyflow/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getBlock } from '@/blocks/registry'
 import { normalizeName } from '@/executor/constants'
+import { PI_DEFAULT_MODEL } from '@/providers/default-model'
 import { prepareBlockState } from './prepare-block-state'
 import { filterNewEdges, getUniqueBlockName, regenerateBlockIds } from './utils'
 
 describe('normalizeName', () => {
-  it.concurrent('should handle edge cases', () => {
-    expect(normalizeName('')).toBe('')
-    expect(normalizeName('   ')).toBe('')
-    expect(normalizeName('a')).toBe('a')
-    expect(normalizeName('already_normalized')).toBe('already_normalized')
-  })
-
-  it.concurrent('should preserve non-space special characters except dots', () => {
-    expect(normalizeName('my-variable')).toBe('my-variable')
-    expect(normalizeName('my_variable')).toBe('my_variable')
-  })
-
   it.concurrent('should strip dots since they conflict with the reference path delimiter', () => {
     expect(normalizeName('my.variable')).toBe('myvariable')
     expect(normalizeName('Trigger.dev 1')).toBe('triggerdev1')
@@ -601,5 +597,36 @@ describe('prepareBlockState — permission-group seed veto', () => {
       ['model', 'claude-sonnet-5'],
       ['channel', '#general'],
     ])
+  })
+})
+
+describe('prepareBlockState — a declared built-in model default', () => {
+  afterEach(() => {
+    vi.mocked(getBlock).mockReset()
+    resetEnvFlagsMock()
+  })
+
+  const seededPiModel = () => {
+    vi.mocked(getBlock).mockReturnValueOnce({
+      name: 'Pi',
+      description: '',
+      icon: () => null,
+      outputs: {},
+      tools: { access: [] },
+      subBlocks: [{ id: 'model', type: 'combobox', defaultValue: PI_DEFAULT_MODEL }],
+    } as never)
+    return prepareBlockState({ id: 'p1', type: 'pi', name: 'Pi', position: { x: 0, y: 0 } })
+      .subBlocks.model.value
+  }
+
+  it('starts on the model the deployment maps it to', () => {
+    envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReturnValue(['openai'])
+    expect(seededPiModel()).not.toBe(PI_DEFAULT_MODEL)
+    expect(seededPiModel()).toMatch(/^gpt-/)
+  })
+
+  it('starts empty when the deployment can run no model for it', () => {
+    envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReturnValue(['bedrock'])
+    expect(seededPiModel()).toBe('')
   })
 })

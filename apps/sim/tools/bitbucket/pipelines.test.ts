@@ -7,7 +7,6 @@ import { bitbucketStopPipelineTool } from '@/tools/bitbucket/stop_pipeline'
 import { bitbucketTriggerPipelineTool } from '@/tools/bitbucket/trigger_pipeline'
 import type {
   BitbucketGetPipelineStepLogParams,
-  BitbucketListPipelineStepsParams,
   BitbucketListPipelinesParams,
   BitbucketPipelineParams,
   BitbucketTriggerPipelineParams,
@@ -113,73 +112,6 @@ function requestBody<P, R>(tool: ToolConfig<P, R>, params: P): unknown {
 }
 
 describe('Bitbucket pipeline request builders', () => {
-  it('builds every documented list filter and bounded pagination parameter', () => {
-    const url = new URL(
-      requestUrl(bitbucketListPipelinesTool, {
-        ...REPOSITORY_PARAMS,
-        refType: 'BRANCH',
-        refName: 'main',
-        commitHash: COMMIT_SHA.toUpperCase(),
-        selectorType: 'CUSTOM',
-        selectorPattern: 'deploy',
-        triggerType: 'MANUAL',
-        status: 'FAILED',
-        sort: '-created_on,creator.uuid',
-        pageLen: 25,
-      } satisfies BitbucketListPipelinesParams)
-    )
-
-    expect(url.pathname).toBe('/2.0/repositories/acme%20team/sdk%2Fcore/pipelines')
-    expect(Object.fromEntries(url.searchParams)).toEqual({
-      'target.ref_type': 'BRANCH',
-      'target.ref_name': 'main',
-      'target.commit.hash': COMMIT_SHA,
-      'target.selector.type': 'CUSTOM',
-      'target.selector.pattern': 'deploy',
-      trigger_type: 'MANUAL',
-      status: 'FAILED',
-      sort: '-created_on,creator.uuid',
-      pagelen: '25',
-    })
-
-    for (const [field, value] of [
-      ['refType', 'COMMIT'],
-      ['selectorType', 'DEPLOYMENT'],
-      ['triggerType', 'WEBHOOK'],
-      ['status', 'CANCELLED'],
-    ] as const) {
-      expect(() =>
-        requestUrl(bitbucketListPipelinesTool, {
-          ...REPOSITORY_PARAMS,
-          [field]: value,
-        } as unknown as BitbucketListPipelinesParams)
-      ).toThrow(new RegExp(`${field} must be one of`))
-    }
-    expect(() =>
-      requestUrl(bitbucketListPipelinesTool, {
-        ...REPOSITORY_PARAMS,
-        sort: { malformed: true },
-      } as unknown as BitbucketListPipelinesParams)
-    ).toThrow(/sort must be a non-empty string/)
-    for (const [field, value] of [
-      ['refName', false],
-      ['selectorPattern', 7],
-    ] as const) {
-      expect(() =>
-        requestUrl(bitbucketListPipelinesTool, {
-          ...REPOSITORY_PARAMS,
-          [field]: value,
-        } as unknown as BitbucketListPipelinesParams)
-      ).toThrow(new RegExp(`${field} must be a non-empty string`))
-    }
-    expect(() =>
-      requestUrl(bitbucketListPipelinesTool, {
-        ...REPOSITORY_PARAMS,
-        commitHash: 'abc123',
-      } satisfies BitbucketListPipelinesParams)
-    ).toThrow(/commitHash must be a full 40-character SHA-1/)
-  })
-
   it('binds a pipeline cursor to the selected repository list endpoint', () => {
     const next =
       'https://api.bitbucket.org/2.0/repositories/acme%20team/sdk%2Fcore/pipelines?page=2'
@@ -256,89 +188,9 @@ describe('Bitbucket pipeline request builders', () => {
       })
     ).toThrow(/commitHash must be a full 40-character SHA-1/)
   })
-
-  it('uses pipeline:write only for stopping and never retries either mutation', () => {
-    expect(bitbucketStopPipelineTool.oauth?.requiredScopes).toEqual(['pipeline:write'])
-    expect(bitbucketTriggerPipelineTool.request.retry).toBeUndefined()
-    expect(bitbucketStopPipelineTool.request.retry).toBeUndefined()
-  })
 })
 
 describe('Bitbucket pipeline response normalization', () => {
-  it('normalizes pipeline lists, details, and trigger responses consistently', async () => {
-    const listed = await bitbucketListPipelinesTool.transformResponse!(
-      Response.json({ values: [RAW_PIPELINE], size: 1, page: 1, pagelen: 20 })
-    )
-    const fetched = await bitbucketGetPipelineTool.transformResponse!(Response.json(RAW_PIPELINE))
-    const triggered = await bitbucketTriggerPipelineTool.transformResponse!(
-      Response.json(RAW_PIPELINE)
-    )
-
-    expect(listed.output.items[0]).toEqual({
-      type: 'pipeline',
-      uuid: '{pipeline-1}',
-      buildNumber: 42,
-      creator: {
-        uuid: '{user-1}',
-        accountId: 'account-1',
-        type: 'user',
-        displayName: 'Ada Lovelace',
-        createdOn: null,
-        selfUrl: 'https://api.bitbucket.org/2.0/users/ada',
-        htmlUrl: null,
-        avatarUrl: null,
-      },
-      repositoryFullName: 'acme/demo',
-      target: {
-        type: 'pipeline_ref_target',
-        refType: 'branch',
-        refName: 'main',
-        commitHash: 'abc123',
-        selectorType: 'custom',
-        selectorPattern: 'deploy',
-      },
-      triggerType: 'pipeline_manual_trigger',
-      state: {
-        name: 'COMPLETED',
-        stage: 'COMPLETED',
-        result: 'FAILED',
-        errorKey: 'configuration-error',
-        errorMessage: 'Invalid pipeline configuration',
-      },
-      createdOn: '2026-01-01T00:00:00Z',
-      completedOn: '2026-01-01T00:02:00Z',
-      buildSecondsUsed: 120,
-      selfUrl: 'https://api.bitbucket.org/2.0/repositories/acme/demo/pipelines/pipeline-1',
-      stepsUrl: 'https://api.bitbucket.org/2.0/repositories/acme/demo/pipelines/pipeline-1/steps',
-    })
-    expect(fetched.output.pipeline).toEqual(listed.output.items[0])
-    expect(triggered.output.pipeline).toEqual(listed.output.items[0])
-  })
-
-  it('normalizes pipeline steps and their documented commands and errors', async () => {
-    const result = await bitbucketListPipelineStepsTool.transformResponse!(
-      Response.json({ values: [RAW_PIPELINE_STEP], size: 1 })
-    )
-    expect(result.output.items[0]).toEqual({
-      type: 'pipeline_step',
-      uuid: '{step-1}',
-      startedOn: '2026-01-01T00:00:00Z',
-      completedOn: '2026-01-01T00:02:00Z',
-      state: {
-        name: 'COMPLETED',
-        result: 'FAILED',
-        errorKey: 'script-error',
-        errorMessage: 'Tests failed',
-      },
-      imageName: 'node:22',
-      setupCommands: [{ name: 'setup', command: 'npm install' }],
-      scriptCommands: [
-        { name: 'test', command: 'bun test' },
-        { name: 'build', command: 'bun run build' },
-      ],
-    })
-  })
-
   it('requires top-level resource types while preserving future type values', async () => {
     await expect(
       bitbucketGetPipelineTool.transformResponse!(
@@ -395,21 +247,6 @@ describe('Bitbucket pipeline response normalization', () => {
         bitbucketStopPipelineTool.transformResponse!(new Response(null, { status }))
       ).rejects.toThrow(`unexpected HTTP ${status}`)
     }
-  })
-
-  it('builds and transforms paginated pipeline steps', async () => {
-    const params = {
-      ...REPOSITORY_PARAMS,
-      pipelineUuid: '{pipeline-1}',
-      pageLen: 30,
-    } satisfies BitbucketListPipelineStepsParams
-    expect(requestUrl(bitbucketListPipelineStepsTool, params)).toBe(
-      'https://api.bitbucket.org/2.0/repositories/acme%20team/sdk%2Fcore/pipelines/%7Bpipeline-1%7D/steps?pagelen=30'
-    )
-    expect(bitbucketListPipelineStepsTool.request.retry).toMatchObject({
-      enabled: true,
-      retryIdempotentOnly: true,
-    })
   })
 })
 

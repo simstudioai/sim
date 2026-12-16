@@ -1,6 +1,4 @@
-import { createElement } from 'react'
 import { authClientMock } from '@sim/testing/mocks/auth-client.mock'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { toDisplayMessage } from '@/lib/mothership/chat/display-message'
 import { buildEffectiveChatTranscript } from '@/lib/mothership/chat/effective-transcript'
@@ -12,7 +10,6 @@ import type { MothershipStreamV1StreamScope } from '@/lib/mothership/generated/m
 import { createStreamingContext } from '@/lib/mothership/request/context/request-context'
 import { handleSpanEvent } from '@/lib/mothership/request/handlers/span'
 import { parsePersistedStreamEventEnvelope } from '@/lib/mothership/request/session/contract'
-import { AgentGroup } from '@/app/workspace/[workspaceId]/home/components/message-content/components/agent-group/agent-group'
 import { parseBlocks } from '@/app/workspace/[workspaceId]/home/components/message-content/message-content'
 import {
   createTurnModel,
@@ -202,28 +199,5 @@ describe('child failure transcript boundaries', () => {
     expect(restored.nodes.get('sibling')).toMatchObject({ status: 'success' })
     expect(context.errors).toEqual([])
     expect(context.streamComplete).toBe(false)
-  })
-  it('shows a failed empty child and its error without requiring expansion', () => {
-    const markup = renderToStaticMarkup(
-      createElement(AgentGroup, {
-        agentName: 'task',
-        agentLabel: 'Inspect report',
-        items: [],
-        error: failure,
-      })
-    )
-    expect(markup).toContain('Inspect report')
-    expect(markup).not.toContain('Inspect report — Failed')
-    expect(markup).toContain(failure)
-    expect(markup).not.toContain('<button')
-    const sibling = renderToStaticMarkup(
-      createElement(AgentGroup, {
-        agentName: 'task',
-        agentLabel: 'Check tables',
-        items: [{ type: 'text', content: 'Tables checked.' }],
-      })
-    )
-    expect(sibling).not.toContain('Failed')
-    expect(sibling).not.toContain(failure)
   })
 })

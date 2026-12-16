@@ -1,5 +1,5 @@
 export { Avatar, AvatarFallback, AvatarImage } from './avatar/avatar'
-export { Badge, type BadgeProps, badgeVariants } from './badge/badge'
+export { Badge, badgeVariants } from './badge/badge'
 export { Banner } from './banner/banner'
 export { BulkActionButton } from './bulk-action-button/bulk-action-button'
 export { Button } from './button/button'
@@ -8,15 +8,12 @@ export { ChipChevronDown } from './chip/chevron'
 export {
   Chip,
   ChipLink,
-  type ChipLinkProps,
   type ChipProps,
   chipVariants,
-  TRIGGER_BORDER_CLASS,
 } from './chip/chip'
 export {
   cellIconNodeClass,
   chipActiveSurfaceClass,
-  chipBorderShadowRing,
   chipContentGap,
   chipContentIconClass,
   chipContentLabelClass,
@@ -38,11 +35,7 @@ export {
 export { ChipCombobox } from './chip-combobox/chip-combobox'
 export { ChipCopyInput } from './chip-copy-input/chip-copy-input'
 export { ChipDatePicker } from './chip-date-picker/chip-date-picker'
-export {
-  ChipDropdown,
-  type ChipDropdownOption,
-  type ChipDropdownProps,
-} from './chip-dropdown/chip-dropdown'
+export { ChipDropdown, type ChipDropdownOption } from './chip-dropdown/chip-dropdown'
 export { ChipEmailsInput } from './chip-emails-input/chip-emails-input'
 export { ChipInput } from './chip-input/chip-input'
 export {
@@ -81,6 +74,7 @@ export {
   Combobox,
   type ComboboxOption,
   type ComboboxOptionGroup,
+  OptionDetail,
 } from './combobox/combobox'
 export { ComposerActionButton } from './composer-action-button/composer-action-button'
 export { DetailsPanel } from './details-panel/details-panel'
@@ -119,8 +113,6 @@ export {
   Modal,
   ModalClose,
   ModalContent,
-  ModalDescription,
-  ModalTitle,
   ModalTrigger,
   NATIVE_SURFACE_OCCLUSION_PREPARE_EVENT,
   type NativeSurfaceOcclusionPrepareDetail,
@@ -156,10 +148,7 @@ export { Skeleton } from './skeleton/skeleton'
 export { Slider } from './slider/slider'
 export {
   LogoPage,
-  PAGE_CONTENT_WIDTH,
-  PAGE_GUTTER,
   StatusPageContent,
-  type StatusPageContentProps,
 } from './status-page/status-page'
 export { Switch } from './switch/switch'
 export { TabStripAction } from './tab-strip/action'

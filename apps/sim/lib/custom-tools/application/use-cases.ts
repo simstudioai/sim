@@ -19,6 +19,7 @@ import {
   type CustomToolSortBy,
   deleteWorkspaceCustomTool,
   getAvailableCustomTool,
+  getAvailableCustomToolsByIds,
   getWorkspaceCustomTool,
   getWorkspaceCustomToolByTitle,
   listCustomTools,
@@ -150,6 +151,30 @@ export const readAvailableCustomToolByIdOrTitleUseCase = defineAuthorizedWorkspa
       lookup: input.lookup,
     })
     return { tool }
+  },
+})
+
+export interface ReadAvailableCustomToolsByIdsInput {
+  workspaceId: string
+  toolIds: string[]
+}
+
+/**
+ * {@link readAvailableCustomToolByIdOrTitleUseCase} by id for every tool one caller needs,
+ * authorized once and read in at most two statements. Ids that resolve to no tool are absent.
+ */
+export const readAvailableCustomToolsByIdsUseCase = defineAuthorizedWorkspaceUseCase({
+  operation: customToolOperations.readAvailableByIdOrTitle,
+  resolveContext: ({ input }: { input: ReadAvailableCustomToolsByIdsInput }) =>
+    resolveWorkspaceContext(input.workspaceId),
+  authorizationOptions,
+  async execute({ principal, input, context }) {
+    const tools = await getAvailableCustomToolsByIds({
+      ids: input.toolIds,
+      userId: requireCustomToolUserId(principal),
+      workspaceId: context.workspaceId,
+    })
+    return { tools }
   },
 })
 

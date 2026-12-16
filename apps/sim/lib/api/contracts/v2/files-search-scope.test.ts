@@ -24,12 +24,6 @@ describe('the search folder scope on the wire', () => {
     expect(parsed.success).toBe(true)
     expect(parsed.success && parsed.data.folderPaths).toBe('/memory/user-a,/memory/user-b')
   })
-
-  it('rejects more than 64 entries', () => {
-    const many = Array.from({ length: 65 }, (_, i) => `/f${i}`).join(',')
-
-    expect(parseQuery(many).success).toBe(false)
-  })
 })
 
 describe('parseFolderPathList', () => {

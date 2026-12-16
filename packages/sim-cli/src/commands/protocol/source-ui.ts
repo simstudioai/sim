@@ -5,14 +5,19 @@
  */
 import { relative } from 'node:path'
 import { isRecordLike, toRecord } from '@sim/utils/object'
-import { boundFindingText, type RefusalClass } from '@sim/workflow-code/diagnostics'
+import {
+  boundFindingText,
+  type RefusalClass,
+  SOURCE_REFUSAL_CODES,
+} from '@sim/workflow-code/diagnostics'
 import { SOURCE_LOCK_FILE } from '@sim/workflow-code/limits'
 import { type FlatDiagnostic, refusalClass } from '@sim/workspace-code'
 import type { Command } from 'commander'
 import { annotationLine, annotationPath, printAnnotations } from '#sim-cli/output/github-actions'
 import { printError } from '#sim-cli/output/io'
+import type { NextStep } from '#sim-cli/output/next-step'
 import { askLine } from '#sim-cli/terminal/line-input'
-import type { OutputFormat } from '../../config/index'
+import { isMachineFormat, type OutputFormat } from '../../config/index'
 import { embedStore, setSoftExitCode } from '../../embed-context'
 import {
   SOURCE_BUSY_EXIT_CODE,
@@ -81,6 +86,13 @@ function formatDiagnostic(diagnostic: Diagnostic): string {
   return lines.join('\n')
 }
 
+/** A finding as one line, without its frame or hint: where it is, its code and its message. */
+export function findingLine(diagnostic: Diagnostic): string {
+  return safeOneLine(
+    formatDiagnostic({ ...boundFindingText(diagnostic), frame: undefined, hint: undefined })
+  )
+}
+
 /** How many other locations a collapsed line lists before counting the rest. */
 const COLLAPSED_LOCATIONS = 8
 
@@ -91,18 +103,47 @@ function locationOf(diagnostic: Diagnostic): string {
     .trim()
 }
 
+/** Whether a code frame line is the caret line under a marked one: `    |    ^^^^`. */
+const CARET_LINE = /^\s*\|\s*\^/
+
 /**
- * Prints a write's findings on stderr for a person: every error with its location, frame and
- * hint; the first warning of each code the same way, and the rest of that code on one line
- * listing where they are, each with its own message when it differs from the first (one fix
- * usually serves them all, and twenty frames of the same warning buried the errors); each info
- * code folded into one line.
+ * A code frame cut to the lines it marks (`>`) and their carets: the lines around them are in the
+ * file the location names, and each finding's frame repeated them.
  */
-function printDiagnostics(diagnostics: readonly Diagnostic[]): void {
+function markedFrame(frame: string): string {
+  const lines = frame.split('\n')
+  const marked = (line: string | undefined) => line?.trimStart().startsWith('>') ?? false
+  const kept = lines.filter(
+    (line, index) => marked(line) || (CARET_LINE.test(line) && marked(lines[index - 1]))
+  )
+  return kept.length > 0 ? kept.join('\n') : frame
+}
+
+/**
+ * Prints a write's findings on stderr for a person: every error with its location, the marked
+ * line of its frame and its hint, a hint already printed for the same code (`hints`, shared by
+ * every print of one command) left out; the first
+ * warning of each code the same way, and the rest of that code on one line listing where they
+ * are, each with its own message when it differs from the first (one fix usually serves them
+ * all, and twenty frames of the same warning buried the errors); each info code folded into one
+ * line.
+ */
+function printDiagnostics(
+  diagnostics: readonly Diagnostic[],
+  hints: Set<string> = new Set()
+): void {
   const groups = new Map<string, Diagnostic[]>()
+  const compact = (diagnostic: Diagnostic): Diagnostic => ({
+    ...diagnostic,
+    frame: diagnostic.frame === undefined ? undefined : markedFrame(diagnostic.frame),
+    hint:
+      diagnostic.hint !== undefined && fresh(hints, `${diagnostic.code}\0${diagnostic.hint}`)
+        ? diagnostic.hint
+        : undefined,
+  })
   for (const diagnostic of diagnostics) {
     if (diagnostic.severity === 'error') {
-      printError(formatDiagnostic(diagnostic))
+      printError(formatDiagnostic(compact(diagnostic)))
       continue
     }
     const key = `${diagnostic.severity}:${diagnostic.code}`
@@ -119,7 +160,7 @@ function printDiagnostics(diagnostics: readonly Diagnostic[]): void {
       )
       continue
     }
-    printError(formatDiagnostic(first))
+    printError(formatDiagnostic(compact(first)))
     if (rest.length === 0) continue
     // A collapsed finding saying something else than the first keeps its words beside its place.
     const listed = rest
@@ -140,11 +181,6 @@ function printDiagnostics(diagnostics: readonly Diagnostic[]): void {
 /** A finding in a source command's `--output json` (or `yaml`) result: the frame stays human-only. */
 type ResultDiagnostic = Omit<FlatDiagnostic, 'frame' | 'code'> & { code: Diagnostic['code'] }
 
-/** Whether `format` prints one machine document on stdout rather than lines for a person. */
-export function isMachine(format: OutputFormat): boolean {
-  return format === 'json' || format === 'yaml'
-}
-
 /**
  * The `diagnostics` a source command's result carries in a machine format, so the one document on
  * stdout holds every finding: errors and warnings, and info only with `verbose` (a new workflow
@@ -156,7 +192,7 @@ function resultDiagnostics(
   diagnostics: readonly Diagnostic[],
   verbose = false
 ): { diagnostics?: ResultDiagnostic[] } {
-  if (!isMachine(format)) return {}
+  if (!isMachineFormat(format)) return {}
   const hidden = (finding: Diagnostic) =>
     !verbose && finding.severity === 'info' && finding.code !== 'I_FINDINGS_TRUNCATED'
   const hiddenCount = diagnostics.filter(hidden).length
@@ -233,12 +269,43 @@ function findingAnnotation(diagnostic: Diagnostic, dir: string | undefined): str
  */
 const QUIET_INFO_CODES: ReadonlySet<Diagnostic['code']> = new Set(['I_MAT_NEEDS_LAYOUT'])
 
+/** The compiler's message on a password field holding a literal secret, naming the param. */
+const LITERAL_PASSWORD = /^(\S+) holds a literal secret instead of an env reference/
+
+/** The compiler's message on code holding a detected credential, which get hides whole. */
+const LITERAL_IN_CODE = /prints the whole code as stored\(\)/
+
+const SECRETS_SET =
+  '`sim secrets set NAME --scope workspace --value @-` with the value piped from a file or variable, never typed into the command'
+
+/**
+ * A finding with the CLI's own next step in its hint: a literal secret in a password field (a
+ * webhook token, an API key) or in code names the commands that store it and the reference that
+ * reads it, so the fix is one command and one edit, not a lookup.
+ */
+function withCliHint(diagnostic: Diagnostic): Diagnostic {
+  if (diagnostic.code !== 'W_LITERAL_SECRET') return diagnostic
+  if (LITERAL_IN_CODE.test(diagnostic.message)) {
+    return {
+      ...diagnostic,
+      hint: `${diagnostic.hint ?? ''} Store it with ${SECRETS_SET}.`.trim(),
+    }
+  }
+  const param = LITERAL_PASSWORD.exec(diagnostic.message)?.[1]
+  if (param === undefined) return diagnostic
+  return {
+    ...diagnostic,
+    hint: `Store the value as a secret, never in the file: ${SECRETS_SET}, then write ${param}: env.NAME (import env from '@sim/workflow-sdk'). A check passes a name set since the get; the apply checks it against the workspace.`,
+  }
+}
+
 /**
  * The {@link FindingsOutput} of `format`; `verbose` keeps info findings in a machine result, and
  * the {@link QUIET_INFO_CODES} in a display one. In a GitHub Actions step every error and warning
  * is also annotated at its file under the source directory `dir`, whatever the format. It is
- * the CLI's output edge, where each finding's message and hint are cut (`boundFindingText`): a
- * finding an offline check made is as long as its source made it until here.
+ * the CLI's output edge, where a finding gets the CLI's hint (`withCliHint`) and each message
+ * and hint is cut (`boundFindingText`): a finding an offline check made is as long as its source
+ * made it until here.
  */
 export function findingsOutput(
   format: OutputFormat,
@@ -246,7 +313,8 @@ export function findingsOutput(
   dir?: string
 ): FindingsOutput {
   const printed = new Set<string>()
-  const machine = isMachine(format)
+  const hints = new Set<string>()
+  const machine = isMachineFormat(format)
   return {
     machine,
     print(diagnostics) {
@@ -256,14 +324,14 @@ export function findingsOutput(
             (verbose || !QUIET_INFO_CODES.has(diagnostic.code)) &&
             fresh(printed, findingKey(diagnostic))
         )
-        .map((diagnostic) => boundFindingText(diagnostic))
-      if (!machine) printDiagnostics(unseen)
+        .map((diagnostic) => boundFindingText(withCliHint(diagnostic)))
+      if (!machine) printDiagnostics(unseen, hints)
       printAnnotations(unseen.flatMap((diagnostic) => findingAnnotation(diagnostic, dir)))
     },
     result: (diagnostics) =>
       resultDiagnostics(
         format,
-        diagnostics.map((diagnostic) => boundFindingText(diagnostic)),
+        diagnostics.map((diagnostic) => boundFindingText(withCliHint(diagnostic))),
         verbose
       ),
   }
@@ -336,7 +404,7 @@ export function errorBullets(errors: ReadonlyArray<Diagnostic>): string[] {
 /** The first line of a summary file for `dir`: stable per directory (every character outside `A-Za-z0-9._/` percent-encoded, so two names never share one and no `--` ends the comment). */
 export function summaryMarker(dir: string): string {
   const name = relative(process.cwd(), dir) || '.'
-  const encoded = name.replace(/[^A-Za-z0-9._/]/g, (char) =>
+  const encoded = name.replace(/[^A-Za-z0-9._/]/gu, (char) =>
     [...Buffer.from(char)]
       .map((byte) => `%${byte.toString(16).toUpperCase().padStart(2, '0')}`)
       .join('')
@@ -360,10 +428,10 @@ export async function confirm(question: string): Promise<boolean> {
 }
 
 /** The exit status of each `409` the server tells apart by `details.code`; any other exits 1. */
-const CONFLICT_EXIT_CODES: Readonly<Record<string, number>> = {
-  SOURCE_STALE: SOURCE_STALE_EXIT_CODE,
-  SOURCE_BUSY: SOURCE_BUSY_EXIT_CODE,
-}
+const CONFLICT_EXIT_CODES: ReadonlyMap<string, number> = new Map([
+  [SOURCE_REFUSAL_CODES.stale, SOURCE_STALE_EXIT_CODE],
+  [SOURCE_REFUSAL_CODES.busy, SOURCE_BUSY_EXIT_CODE],
+])
 
 /**
  * The exit status of a refused write. A `409` is stale only when the server says so
@@ -373,7 +441,7 @@ const CONFLICT_EXIT_CODES: Readonly<Record<string, number>> = {
  */
 function refusalExitCode(error: SimApiError, detailCode: unknown): number {
   if (error.status === 409) {
-    return typeof detailCode === 'string' ? (CONFLICT_EXIT_CODES[detailCode] ?? 1) : 1
+    return typeof detailCode === 'string' ? (CONFLICT_EXIT_CODES.get(detailCode) ?? 1) : 1
   }
   return REFUSAL_EXIT_CODES[error.status] ?? error.exitCode
 }
@@ -402,34 +470,51 @@ const DETAILS_REFERENCE = / See details\.diagnostics\.$/
  * refusal's details with each finding as a success result carries it ({@link resultDiagnostics});
  * a display format prints the findings once, above the error, and `verbose` keeps info findings in
  * the machine document as it does in a result. `ifAnswerLost` is the next step for a write whose
- * answer never came back, appended to its message.
+ * answer never came back, appended to its message; `ifStale` the one for a stale refusal
+ * (`SOURCE_STALE`), appended to its message and kept as `details.next`.
  */
 export function printRefusal(
   error: unknown,
   format: OutputFormat,
-  options: { ifAnswerLost?: string; verbose?: boolean } = {}
+  options: {
+    ifAnswerLost?: string
+    verbose?: boolean
+    /** The `--folder` a create named, which the server answers "Folder not found" for. */
+    folder?: string
+    ifStale?: NextStep
+  } = {}
 ): never {
-  const { ifAnswerLost, verbose = false } = options
+  const { ifAnswerLost, verbose = false, folder, ifStale } = options
   if (!(error instanceof SimApiError)) throw error
   const details = toRecord(error.details)
   const diagnostics = details.diagnostics
   const printed = isDiagnosticList(diagnostics)
-  const machine = isMachine(format)
+  const machine = isMachineFormat(format)
   if (printed && !machine) printDiagnostics(diagnostics)
   const message = machine
     ? error.message
     : error.message.replace(DETAILS_REFERENCE, printed ? ' Each finding is printed above.' : '')
-  const nameTaken = error.status === 409 && details.code === 'SOURCE_NAME_TAKEN'
+  const nameTaken = error.status === 409 && details.code === SOURCE_REFUSAL_CODES.nameTaken
+  const folderMissing = folder !== undefined && /\bfolder not found\b/i.test(error.message)
+  const staleNext =
+    error.status === 409 && details.code === SOURCE_REFUSAL_CODES.stale ? ifStale : undefined
   const hint = nameTaken
     ? 'Pass --name to create it under another name, or apply to that workflow.'
-    : ifAnswerLost && answerLost(error)
-      ? ifAnswerLost
-      : null
+    : folderMissing
+      ? `Create it with \`sim workflows folders create ${shellWord(folder)}\`, then create the workflow again.`
+      : staleNext
+        ? `${staleNext.reason} Next: \`${staleNext.command}\``
+        : ifAnswerLost && answerLost(error)
+          ? ifAnswerLost
+          : null
+  const kept = printed ? refusalDetails(format, details, diagnostics, verbose) : error.details
   throw new SimApiError(
-    hint ? `${message} ${hint}` : message,
+    hint
+      ? `${folderMissing && !/[.!?]$/.test(message) ? `${message}.` : message} ${hint}`
+      : message,
     error.status,
     error.code,
-    printed ? refusalDetails(format, details, diagnostics, verbose) : error.details,
+    staleNext ? { ...toRecord(kept), next: staleNext } : kept,
     refusalExitCode(error, details.code),
     error.requestId
   )
@@ -447,16 +532,16 @@ function refusalDetails(
 }
 
 /**
- * How a source write proceeds: `dry-run` checks only; `write` writes at once (`--yes`); `ask`
+ * How a source write proceeds: `dry` checks only; `write` writes at once (`--yes`); `ask`
  * previews and asks on a terminal; `plan` (no `--yes` and no terminal to ask) previews, prints the
  * plan and stops with {@link SOURCE_PLANNED_EXIT_CODE}, so an agent's edit loop sees the plan
  * without a separate dry run and applies it with `--yes`.
  */
-export type WriteMode = 'dry-run' | 'write' | 'ask' | 'plan'
+export type WriteMode = 'dry' | 'write' | 'ask' | 'plan'
 
-/** The {@link WriteMode} of a write's `--dry-run` and `--yes` flags, here. */
-export function writeMode(options: { dryRun?: boolean; yes?: boolean }): WriteMode {
-  if (options.dryRun) return 'dry-run'
+/** The {@link WriteMode} of a write's `--dry` and `--yes` flags, here. */
+export function writeMode(options: { dry?: boolean; yes?: boolean }): WriteMode {
+  if (options.dry) return 'dry'
   if (options.yes) return 'write'
   return canPrompt() ? 'ask' : 'plan'
 }

@@ -26,6 +26,7 @@ import {
   updateRunStatus,
 } from '@/lib/mothership/async-runs/repository'
 import type { CopilotResourceAdmission } from '@/lib/mothership/auth/application-delegation'
+import { loadChatPolicy, restrictTurn } from '@/lib/mothership/chat/policy'
 import {
   CLIENT_TOOL_RESULT_TIMEOUT_MS,
   TOOL_WATCHDOG_RESUME_GRACE_MS,
@@ -96,6 +97,7 @@ import {
 import { getMothershipBaseURL } from '@/lib/mothership/server/agent-url'
 import { prepareExecutionContext } from '@/lib/mothership/tools/handlers/context'
 import { getSimConnection } from '@/lib/mothership/transport/connection'
+import type { MemberActivitySurface } from '@/lib/organizations/member-activity/record'
 import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
 import { filterModelSafeWorkspaceFileAttachments } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
 import { appendUnavailableAttachmentNotice } from '@/lib/uploads/utils/model-input'
@@ -289,6 +291,11 @@ export interface CopilotLifecycleOptions extends OrchestratorOptions {
   copilotResourceAdmission?: CopilotResourceAdmission
   /** Trusted entry point for Search metering; never read from model arguments. */
   searchSurface?: 'copilot' | 'slack'
+  /**
+   * Trusted: the person's use this turn counts as, so its searches count the integrations they
+   * reach toward the same adoption; unset for runs that are not a person's own turn.
+   */
+  memberActivitySurface?: MemberActivitySurface
   mcpBlockId?: string
   executorDelegationOrigin?: ExecutorDelegationOrigin
   userId: string
@@ -395,6 +402,11 @@ export async function runCopilotLifecycle(
     workerRoute = '/api/copilot',
   } = options
   const isContinuation = Boolean(options.recovery) || workerRoute === '/api/tools/resume'
+  /** A turn's own request knows its chat's policy; a resume or wake reads it. */
+  const known = options.executionContext?.chatPolicy
+  const chatPolicy = known !== undefined ? known : chatId ? await loadChatPolicy(chatId) : null
+  if (chatPolicy && workerRoute !== '/api/tools/resume')
+    requestPayload = restrictTurn(chatPolicy, requestPayload)
   const payloadMode = nonBlankString(requestPayload.mode)
   const requestMode = options.recovery
     ? payloadMode
@@ -498,11 +510,13 @@ export async function runCopilotLifecycle(
     execContext.secretMountPolicy = secretAuthority.secretMountPolicy
     execContext.secretActorUserId = secretAuthority.secretActorUserId
     execContext.benchmark = options.benchmark
+    execContext.chatPolicy = chatPolicy
     if (lifecycleOptions.copilotResourceAdmission)
       execContext.copilotResourceAdmission = lifecycleOptions.copilotResourceAdmission
     if (options.recovery?.userTimezone) execContext.userTimezone = options.recovery.userTimezone
     execContext.requestMode = requestMode
     execContext.searchSurface = lifecycleOptions.searchSurface ?? 'copilot'
+    execContext.memberActivitySurface = lifecycleOptions.memberActivitySurface
     if (lifecycleOptions.mcpBlockId) {
       execContext.mcpBlockId = lifecycleOptions.mcpBlockId
       execContext.executorDelegationOrigin = lifecycleOptions.executorDelegationOrigin

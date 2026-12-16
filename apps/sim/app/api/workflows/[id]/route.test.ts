@@ -64,7 +64,7 @@ import {
   NoWorkspaceAccessError,
   WorkspaceApiKeyScopeAuthorizationError,
 } from '@/lib/core/application'
-import { DELETE, GET, PUT } from '@/app/api/workflows/[id]/route'
+import { PUT } from '@/app/api/workflows/[id]/route'
 
 apiServerRoutesMockFns.mockConcealCrossTenantResourceError.mockImplementation(
   concealCrossTenantResourceError
@@ -88,31 +88,6 @@ describe('/api/workflows/[id] application adapters', () => {
       workspaceId: 'workspace-1',
       changes: ['locked'],
     })
-  })
-
-  it('binds GET and DELETE directly to fixed application use cases', () => {
-    expect(GET).toMatchObject({
-      operation: { id: 'workflows.read' },
-      useCase: { operation: { id: 'workflows.read' } },
-    })
-    expect(Reflect.get(GET, 'mapInput')({ params: { id: 'workflow-1' } })).toEqual({
-      workflowId: 'workflow-1',
-      state: 'draft',
-    })
-
-    expect(DELETE).toMatchObject({
-      operation: { id: 'workflows.delete' },
-      useCase: { operation: { id: 'workflows.delete' } },
-    })
-    expect(Reflect.get(DELETE, 'mapInput')({ params: { id: 'workflow-1' } })).toEqual({
-      workflowId: 'workflow-1',
-    })
-
-    for (const handler of [GET, DELETE]) {
-      expect(Reflect.get(handler, 'errorPolicy')).toMatchObject({
-        kind: 'conceal-workflow-authorization',
-      })
-    }
   })
 
   it.each([

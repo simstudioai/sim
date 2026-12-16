@@ -144,16 +144,6 @@ describe('readSoftGateUsageCost', () => {
     expect(mockGetBillingPeriodUsageCost).toHaveBeenCalledTimes(2)
   })
 
-  it('serves reporting windows from the cache', async () => {
-    const org = freshOrg()
-    mockGetBillingPeriodUsageCost.mockResolvedValue(10)
-
-    await readSoftGateUsageCost(org, REPORTING)
-    await readSoftGateUsageCost(org, REPORTING)
-
-    expect(mockGetBillingPeriodUsageCost).toHaveBeenCalledTimes(1)
-  })
-
   it.each([
     ['stripe', STRIPE],
     ['default', { ...STRIPE, source: 'default' as const }],

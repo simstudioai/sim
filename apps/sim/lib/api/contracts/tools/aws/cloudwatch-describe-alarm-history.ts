@@ -1,9 +1,5 @@
 import { z } from 'zod'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import { validateAwsRegion } from '@/lib/core/security/input-validation'
 
@@ -64,12 +60,6 @@ export const awsCloudwatchDescribeAlarmHistoryContract = defineRouteContract({
   body: DescribeAlarmHistorySchema,
   response: { mode: 'json', schema: DescribeAlarmHistoryResponseSchema },
 })
-export type AwsCloudwatchDescribeAlarmHistoryRequest = ContractBodyInput<
-  typeof awsCloudwatchDescribeAlarmHistoryContract
->
 export type AwsCloudwatchDescribeAlarmHistoryBody = ContractBody<
-  typeof awsCloudwatchDescribeAlarmHistoryContract
->
-export type AwsCloudwatchDescribeAlarmHistoryResponse = ContractJsonResponse<
   typeof awsCloudwatchDescribeAlarmHistoryContract
 >

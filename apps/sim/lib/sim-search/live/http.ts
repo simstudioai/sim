@@ -1,3 +1,4 @@
+import { OutboundAdmissionError } from '@/lib/core/network/admission'
 import {
   type PinnedConnectionPool,
   secureFetchWithValidation,
@@ -8,6 +9,7 @@ import {
 } from '@/lib/knowledge/search/diagnostics'
 import type { NativeClient, NativeRequestOptions } from '@/lib/sim-search/live/types'
 import {
+  isGoogleDownloadPolicyReason,
   isGoogleQuotaReason,
   safeGoogleErrorReasons,
 } from '@/connectors/google-workspace/api-errors'
@@ -125,22 +127,33 @@ export function createNativeClient(input: {
             : {}),
           acceptCompressed: true,
           connectionPool: input.pool,
+        }).catch((error: unknown) => {
+          if (error instanceof OutboundAdmissionError)
+            throw new NativeSearchError(
+              error.status === 429 ? 'rate_limited' : 'unavailable',
+              error.message,
+              Math.ceil(error.retryAfterMs / 1000),
+              undefined,
+              'outbound_admission'
+            )
+          throw error
         })
         record({ httpStatus: response.status })
         if (!response.ok) {
           /** Reading the small error body also returns a pooled connection for reuse. */
           let quotaExceeded = false
+          let downloadRestricted = false
           if (response.status === 403 && url.hostname.endsWith('.googleapis.com')) {
             const body = await response.json().catch(() => null)
-            quotaExceeded = isGoogleQuotaError(body)
             const error = object(object(body).error)
-            record({
-              providerReasons: safeGoogleErrorReasons(
-                [...array(error.errors), ...array(error.details)].map((entry) =>
-                  string(entry.reason)
-                )
-              ),
-            })
+            const reasons = [...array(error.errors), ...array(error.details)].map((entry) =>
+              string(entry.reason)
+            )
+            // Google reports quota exhaustion in the body, without other providers' rate-limit headers.
+            quotaExceeded =
+              error.status === 'RESOURCE_EXHAUSTED' || reasons.some(isGoogleQuotaReason)
+            downloadRestricted = reasons.some(isGoogleDownloadPolicyReason)
+            record({ providerReasons: safeGoogleErrorReasons(reasons) })
           } else await response.text().catch(() => '')
           if (
             response.status === 429 ||
@@ -160,6 +173,14 @@ export function createNativeClient(input: {
               'provider_rate_limited'
             )
           }
+          if (downloadRestricted)
+            throw new NativeSearchError(
+              'unavailable',
+              'The file owner has disabled downloading for viewers. Open the source.',
+              undefined,
+              response.status,
+              'provider_policy'
+            )
           if (response.status === 401 || response.status === 403)
             throw new NativeSearchError(
               'reconnect',
@@ -253,20 +274,6 @@ export function withJsonMemo(client: NativeClient): NativeClient {
   }
 }
 
-/**
- * Google reports quota exhaustion as a 403 whose body names the reason, without the rate-limit
- * headers other providers send. Only the reason codes are read; the body is never surfaced.
- */
-function isGoogleQuotaError(body: unknown): boolean {
-  const error = object(object(body).error)
-  return (
-    error.status === 'RESOURCE_EXHAUSTED' ||
-    [...array(error.errors), ...array(error.details)].some((entry) =>
-      isGoogleQuotaReason(string(entry.reason))
-    )
-  )
-}
-
 /** Only extract typed fields from untrusted provider JSON. */
 export function object(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -287,3 +294,6 @@ export function textContent(value: unknown): string {
   return string(node.text) || textContent(node.content)
 }
 export const segment = (value: string) => encodeURIComponent(value)
+
+/** Whether a reference names a git commit by its full or abbreviated SHA. */
+export const isCommitSha = (value: string) => /^[\da-f]{7,40}$/i.test(value)

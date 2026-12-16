@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftAdListUsersParams,
   MicrosoftAdListUsersResponse,
@@ -17,6 +18,7 @@ export const listUsersTool: ToolConfig<MicrosoftAdListUsersParams, MicrosoftAdLi
   name: 'List Azure AD Users',
   description: 'List users in Azure AD (Microsoft Entra ID)',
   version: '1.0.0',
+  effect: 'read',
   errorExtractor: 'nested-error-object',
   oauth: {
     required: true,
@@ -67,7 +69,7 @@ export const listUsersTool: ToolConfig<MicrosoftAdListUsersParams, MicrosoftAdLi
         queryParts.push(`$search=${encodeURIComponent(`"displayName:${term}" OR "mail:${term}"`)}`)
       }
       if (usesGraphAdvancedQuery(params)) queryParts.push('$count=true')
-      return `https://graph.microsoft.com/v1.0/users?${queryParts.join('&')}`
+      return microsoftGraphUrl(`/v1.0/users?${queryParts.join('&')}`)
     },
     method: 'GET',
     headers: (params) => graphCollectionHeaders(params),

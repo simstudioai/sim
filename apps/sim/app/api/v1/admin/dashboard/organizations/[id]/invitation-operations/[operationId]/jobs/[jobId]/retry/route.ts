@@ -1,42 +1,17 @@
-import { getErrorMessage } from '@sim/utils/errors'
-import { retryAdminInvitationOperationJob } from '@/lib/admin/invitation-operation'
+import { retryInvitationOperationJobUseCase } from '@/lib/admin/dashboard-invitations'
 import { adminDashboardRetryInvitationOperationJobContract } from '@/lib/api/contracts/v1/admin/dashboard'
-import { parseRequest } from '@/lib/api/server'
-import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
-import { withAdminAuthParams } from '@/app/api/v1/admin/middleware'
-import {
-  adminBadRequestResponse,
-  adminValidationErrorResponse,
-  singleResponse,
-} from '@/app/api/v1/admin/responses'
+import { adminDashboardErrorPolicy, adminRoute } from '@/lib/api/server/admin'
+import { defineInternalJsonRoute } from '@/lib/api/server/routes'
 
-interface RouteParams {
-  id: string
-  operationId: string
-  jobId: string
-}
-
-export const POST = withRouteHandler(
-  withAdminAuthParams<RouteParams>(async (request, context) => {
-    const parsed = await parseRequest(
-      adminDashboardRetryInvitationOperationJobContract,
-      request,
-      context,
-      { validationErrorResponse: adminValidationErrorResponse }
-    )
-    if (!parsed.success) return parsed.response
-    try {
-      return singleResponse(
-        await retryAdminInvitationOperationJob(
-          parsed.data.params.id,
-          parsed.data.params.operationId,
-          parsed.data.params.jobId
-        )
-      )
-    } catch (error) {
-      return adminBadRequestResponse(
-        getErrorMessage(error, 'Failed to retry invitation operation job')
-      )
-    }
-  })
-)
+export const POST = defineInternalJsonRoute({
+  ...adminRoute,
+  contract: adminDashboardRetryInvitationOperationJobContract,
+  operation: retryInvitationOperationJobUseCase.operation,
+  useCase: retryInvitationOperationJobUseCase,
+  errorPolicy: adminDashboardErrorPolicy('Failed to retry invitation operation job'),
+  mapInput: ({ params }) => ({
+    organizationId: params.id,
+    operationId: params.operationId,
+    jobId: params.jobId,
+  }),
+})

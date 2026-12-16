@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   CleanedOutlookFolder,
   OutlookListFoldersParams,
@@ -24,7 +25,8 @@ export const outlookListFoldersTool: ToolConfig<
   name: 'Outlook List Folders',
   description: 'List mail folders in the root of the Outlook mailbox',
   version: '1.0.0',
-  assistant: { effect: 'read', version: 1 },
+  effect: 'read',
+  assistant: { version: 1 },
 
   oauth: {
     required: true,
@@ -61,7 +63,7 @@ export const outlookListFoldersTool: ToolConfig<
       if (params.includeHiddenFolders) {
         query.set('includeHiddenFolders', 'true')
       }
-      return `https://graph.microsoft.com/v1.0/me/mailFolders?${query.toString()}`
+      return microsoftGraphUrl(`/v1.0/me/mailFolders?${query.toString()}`)
     },
     method: 'GET',
     headers: (params) => {

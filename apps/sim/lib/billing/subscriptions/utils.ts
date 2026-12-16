@@ -1,3 +1,4 @@
+import { toRecord } from '@sim/utils/object'
 import {
   DEFAULT_ENTERPRISE_TIER_COST_LIMIT,
   DEFAULT_FREE_CREDITS,
@@ -6,13 +7,13 @@ import {
   PRO_TRIAL_USAGE_LIMIT_DOLLARS,
 } from '@/lib/billing/constants'
 import { CREDIT_MULTIPLIER } from '@/lib/billing/credits/conversion'
+import { configuredEnterpriseUsageCredits } from '@/lib/billing/enterprise-credit-limits'
 import {
   getPlanTierCredits,
   getPlanWeeklyRefreshDollars,
   isEnterprise,
   isFree,
   isOrgPlan,
-  isPaid,
   isPro,
   isTeam,
 } from '@/lib/billing/plan-helpers'
@@ -72,13 +73,97 @@ export function formatTrialEndDate(trialEnd: Date): string {
 }
 
 /**
- * Whether spend past the usage limit is billed as overage: a paid plan outside its trial. Every
- * other payer's limit is a hard cap.
+ * Whether Enterprise subscription metadata opts the contract into self-serve billing. Self-serve
+ * overage closes on Stripe billing periods and seats past the contract are billed at its seat
+ * rate, so metadata that still carries a reporting-period anchor, or has no seat rate, fails
+ * closed to the hard-capped contract until an admin fixes it.
  */
-export function billsOverage(
-  subscription: { plan?: string | null; status?: string | null } | null | undefined
+export function isSelfServeEnterpriseMetadata(metadata: unknown): boolean {
+  const terms = parseEnterpriseSubscriptionMetadata(metadata)
+  return (
+    terms?.selfServe === true &&
+    terms.seatPriceCents !== undefined &&
+    terms.reportingPeriodAnchorDate === undefined
+  )
+}
+
+/** Whether a subscription is an Enterprise contract opted into self-serve billing. */
+export function isEnterpriseSelfServe(
+  subscription: { plan?: string | null; metadata?: unknown } | null | undefined
 ): boolean {
-  return isPaid(subscription?.plan) && !isTrialingSubscription(subscription)
+  return isEnterprise(subscription?.plan) && isSelfServeEnterpriseMetadata(subscription?.metadata)
+}
+
+/** The subscription fields that decide an organization's included usage. */
+export interface OrgAllowanceInput extends PlanPricingInput {
+  seats?: number | null
+  periodStart?: Date | null
+  allowancePeriodStart?: Date | null
+  allowanceSeatMonths?: number | string | null
+}
+
+/**
+ * Seat-months an annual Team period includes: the prorated count the hourly reconcile keeps for
+ * this period, or every seat for all twelve months until it has recorded one.
+ */
+function getAnnualSeatMonths(subscription: OrgAllowanceInput): number {
+  const recordedForThisPeriod =
+    subscription.allowanceSeatMonths != null &&
+    subscription.allowancePeriodStart != null &&
+    subscription.periodStart != null &&
+    subscription.allowancePeriodStart.getTime() === subscription.periodStart.getTime()
+  return recordedForThisPeriod
+    ? Number(subscription.allowanceSeatMonths)
+    : (subscription.seats || 1) * 12
+}
+
+/**
+ * The usage an organization subscription includes each period, in dollars, before overage: the
+ * Enterprise contract allowance, or the plan's base price per seat. An annual Team period counts
+ * seat-months ({@link getAnnualSeatMonths}), so a seat added late includes only the months left.
+ */
+export function getOrgIncludedUsageDollars(subscription: OrgAllowanceInput): number {
+  if (isEnterprise(subscription.plan)) {
+    const metadata = parseEnterpriseSubscriptionMetadata(subscription.metadata)
+    if (!metadata) return 0
+    return (
+      configuredEnterpriseUsageCredits(
+        toRecord(subscription.metadata).usageLimitCredits,
+        metadata.invoiceAmountUsd
+      ) / CREDIT_MULTIPLIER
+    )
+  }
+  if (resolveBillingInterval(subscription) === 'year') {
+    const monthly = getPlanPricing({ ...subscription, billingInterval: 'month', metadata: null })
+    // Fractional seat-months price to the cent, the precision every limit is stored and edited in.
+    return Math.round(getAnnualSeatMonths(subscription) * monthly.basePrice * 100) / 100
+  }
+  return (subscription.seats || 1) * getPlanPricing(subscription).basePrice
+}
+
+/** What a self-serve Enterprise contract commits to, for the surfaces that explain its billing. */
+export interface EnterpriseSelfServeTerms {
+  /** Seats the contract price covers; members past it are trued up. */
+  contractSeats: number
+  /** The rate for each seat past the contract, in cents per seat per month. */
+  seatPriceCents: number
+  /** Usage the contract includes each billing period, in dollars, before overage. */
+  includedUsage: number
+}
+
+/** A subscription's self-serve Enterprise terms, or null when it is not a self-serve contract. */
+export function getEnterpriseSelfServeTerms(subscription: {
+  plan?: string | null
+  seats?: number | null
+  metadata?: unknown
+}): EnterpriseSelfServeTerms | null {
+  if (!isEnterpriseSelfServe(subscription)) return null
+  const metadata = parseEnterpriseSubscriptionMetadata(subscription.metadata)
+  return {
+    contractSeats: metadata?.seats ?? 0,
+    seatPriceCents: metadata?.seatPriceCents ?? 0,
+    includedUsage: getOrgIncludedUsageDollars(subscription),
+  }
 }
 
 /**
@@ -139,21 +224,21 @@ export function getFreeTierAllowance(freeTierEligible: boolean): number {
 /**
  * Get the pro tier limit from env or fallback to default
  */
-export function getProTierLimit(): number {
+function getProTierLimit(): number {
   return envNumber(env.PRO_TIER_COST_LIMIT, DEFAULT_PRO_TIER_COST_LIMIT)
 }
 
 /**
  * Get the team tier limit per seat from env or fallback to default
  */
-export function getTeamTierLimitPerSeat(): number {
+function getTeamTierLimitPerSeat(): number {
   return envNumber(env.TEAM_TIER_COST_LIMIT, DEFAULT_TEAM_TIER_COST_LIMIT)
 }
 
 /**
  * Get the enterprise tier limit per seat from env or fallback to default
  */
-export function getEnterpriseTierLimitPerSeat(): number {
+function getEnterpriseTierLimitPerSeat(): number {
   return envNumber(env.ENTERPRISE_TIER_COST_LIMIT, DEFAULT_ENTERPRISE_TIER_COST_LIMIT)
 }
 
@@ -241,11 +326,7 @@ export function getPerUserMinimumLimit(subscription: any, freeTierEligible: bool
 
   if (isTrialingSubscription(subscription)) return PRO_TRIAL_USAGE_LIMIT_DOLLARS
 
-  if (isPro(subscription.plan)) {
-    const tierCredits = getPlanTierCredits(subscription.plan)
-    if (tierCredits > 0) return tierCredits / CREDIT_MULTIPLIER
-    return getProTierLimit()
-  }
+  if (isPro(subscription.plan)) return getPlanPricing(subscription).basePrice
 
   if (isOrgPlan(subscription.plan)) {
     return 0
@@ -255,36 +336,48 @@ export function getPerUserMinimumLimit(subscription: any, freeTierEligible: bool
 }
 
 /**
- * Check if a user can edit their usage limits based on their subscription
- * Free, trialing, and Enterprise plans cannot edit limits
- * Pro and Team plans can increase their limits
- * @param subscription The subscription object
- * @returns Whether the user can edit their usage limits
+ * Resolves a subscription's effective billing interval. Prefers the Stripe-synced
+ * `billingInterval` column — the only source populated on enterprise/manual
+ * subscriptions, which skip the checkout flow that writes the metadata value — and
+ * falls back to `metadata.billingInterval` (the column is often null on
+ * checkout-created subs), defaulting to monthly. Where both are set they agree.
  */
-export function canEditUsageLimit(subscription: any): boolean {
-  if (!subscription || !hasUsableSubscriptionStatus(subscription.status)) {
-    return false // Free plan users cannot edit limits
-  }
+export function resolveBillingInterval(
+  sub: { billingInterval?: string | null; metadata?: unknown } | null | undefined
+): 'month' | 'year' {
+  const column = sub?.billingInterval
+  if (column === 'year' || column === 'month') return column
+  return toRecord(sub?.metadata).billingInterval === 'year' ? 'year' : 'month'
+}
 
-  if (isTrialingSubscription(subscription)) return false
-
-  // Only Pro and Team plans can edit limits
-  // Enterprise has a fixed, administrator-controlled contract-period limit.
-  return isPro(subscription.plan) || isTeam(subscription.plan)
+/** The billing fields that decide a plan's included usage per period. */
+export interface PlanPricingInput {
+  plan?: string | null
+  billingInterval?: string | null
+  metadata?: unknown
 }
 
 /**
- * Get pricing info for a plan. Supports both legacy names (`'pro'`, `'team'`)
- * and new credit-tier names (`'pro_4000'`, `'team_8000'`).
+ * A plan's included usage per seat for one billing period, in dollars. Supports both legacy names
+ * (`'pro'`, `'team'`) and credit-tier names (`'pro_6000'`, `'team_25000'`).
+ *
+ * An annual Pro or Team plan includes twelve months of credits, pooled across its yearly billing
+ * period, since its usage window is that whole year. Enterprise contracts set their own allowance.
  */
-export function getPlanPricing(plan: string): { basePrice: number } {
+export function getPlanPricing(subscription: PlanPricingInput): { basePrice: number } {
+  const plan = subscription.plan ?? ''
   if (isFree(plan)) return { basePrice: 0 }
   if (isEnterprise(plan)) return { basePrice: getEnterpriseTierLimitPerSeat() }
 
   if (isPro(plan) || isTeam(plan)) {
     const tierCredits = getPlanTierCredits(plan)
-    if (tierCredits > 0) return { basePrice: tierCredits / CREDIT_MULTIPLIER }
-    return { basePrice: isPro(plan) ? getProTierLimit() : getTeamTierLimitPerSeat() }
+    const monthly =
+      tierCredits > 0
+        ? tierCredits / CREDIT_MULTIPLIER
+        : isPro(plan)
+          ? getProTierLimit()
+          : getTeamTierLimitPerSeat()
+    return { basePrice: resolveBillingInterval(subscription) === 'year' ? monthly * 12 : monthly }
   }
 
   return { basePrice: 0 }

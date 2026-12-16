@@ -1,9 +1,5 @@
 import { z } from 'zod'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import { validateAwsRegion } from '@/lib/core/security/input-validation'
 
@@ -44,10 +40,4 @@ export const awsCloudtrailCancelQueryContract = defineRouteContract({
   body: CancelQuerySchema,
   response: { mode: 'json', schema: CancelQueryResponseSchema },
 })
-export type AwsCloudtrailCancelQueryRequest = ContractBodyInput<
-  typeof awsCloudtrailCancelQueryContract
->
 export type AwsCloudtrailCancelQueryBody = ContractBody<typeof awsCloudtrailCancelQueryContract>
-export type AwsCloudtrailCancelQueryResponse = ContractJsonResponse<
-  typeof awsCloudtrailCancelQueryContract
->

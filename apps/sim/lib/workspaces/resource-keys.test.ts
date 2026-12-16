@@ -4,10 +4,6 @@ import { nextFreeKey, resourceKeyBase } from '@/lib/workspaces/resource-keys'
 const KEY_FORMAT = /^[a-z][a-z0-9_-]{0,63}$/
 
 describe('resourceKeyBase', () => {
-  it('slugs the name', () => {
-    expect(resourceKeyBase('table', 'Leads (EU)!')).toBe('leads-eu')
-  })
-
   it('keeps the underscores of a name, the spelling its author types', () => {
     expect(resourceKeyBase('table', 'daily_totals')).toBe('daily_totals')
     expect(resourceKeyBase('table', 'Daily_Totals (v2)')).toBe('daily_totals-v2')

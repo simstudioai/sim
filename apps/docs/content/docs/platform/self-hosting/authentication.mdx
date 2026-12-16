@@ -5,27 +5,26 @@ description: Configure sign-in, registration, SSO, and Sim OAuth access
 
 import { Callout } from '@/components/ui/callout'
 
-Configure the deployment's public origin and shared session secret before choosing login providers or restricting registration.
-
 ## Required configuration
 
 ```text
 BETTER_AUTH_SECRET=<openssl rand -hex 32>
-BETTER_AUTH_URL=https://sim.yourdomain.com
 NEXT_PUBLIC_APP_URL=https://sim.yourdomain.com
 ```
 
-Replace the secret placeholder with the output of `openssl rand -hex 32`. Use your exact public origin, including scheme, with no trailing slash. Production Compose derives `BETTER_AUTH_URL` from `NEXT_PUBLIC_APP_URL`; see [Docker](/platform/self-hosting/docker).
+Use your exact public origin, including scheme, with no trailing slash. See [Secrets](/platform/self-hosting/security#secrets) for generating the secret.
 
 <Callout type="warn">
-  The app and realtime services must use the same `BETTER_AUTH_SECRET`. They share database sessions; a mismatch prevents authenticated socket connections. An incorrect public origin can cause rejected sign-in or redirect loops.
+  The app and realtime must use the same `BETTER_AUTH_SECRET`. They share database sessions; a mismatch prevents authenticated socket connections. An incorrect public origin can cause rejected sign-in or redirect loops.
 </Callout>
 
-If the deployment serves additional origins, list them explicitly:
+List any additional origins the deployment serves; the app and realtime trust them:
 
 ```bash
 TRUSTED_ORIGINS=https://www.example.com,https://app.example.com
 ```
+
+Each entry must be a full `http://` or `https://` origin; other entries are ignored with a warning.
 
 ## Email and password
 
@@ -35,7 +34,7 @@ Email/password sign-in and signup are enabled by default. To require email verif
 EMAIL_VERIFICATION_ENABLED=true
 ```
 
-Verification is enforced only when a mail provider is configured. Test [email delivery](/platform/self-hosting/email) before requiring verification: a configured provider that cannot deliver still prevents new accounts from completing verification. Without a provider, verification is not enforced and invitations and password-reset mail are not delivered.
+Verification is enforced only when a mail provider is configured; without one, no mail is sent (see [Email](/platform/self-hosting/email)). Test delivery before requiring verification: a configured provider that cannot deliver still prevents new accounts from completing verification.
 
 ## Social login
 
@@ -47,7 +46,7 @@ These providers sign members in to Sim itself. Integration account connections u
 | GitHub | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | `https://<host>/api/auth/callback/github` |
 | Microsoft | `MICROSOFT_CLIENT_ID` / `MICROSOFT_CLIENT_SECRET` | `https://<host>/api/auth/callback/microsoft` |
 
-Set both credentials to make a provider available on the login page. Microsoft is registered only when both values are present.
+Set both credentials to make a provider available on the login page. Microsoft is registered only when both values are present. With `MICROSOFT_TENANT_ID` set, Microsoft login signs in at that tenant, so only its accounts can sign in; see [single-tenant apps](/platform/self-hosting/integrations-oauth#microsoft-single-tenant). Microsoft login is available only in Microsoft's global cloud: when `MICROSOFT_CLOUD` names a national cloud, it is turned off and members sign in with [SSO](/platform/enterprise/sso) or another method.
 
 To keep credentials for integrations while disabling the corresponding login method:
 
@@ -82,13 +81,13 @@ In the `closed` modes, existing accounts can still sign in, including to accept 
 | `EMAIL_PASSWORD_SIGNUP_ENABLED=false` (or `NEXT_PUBLIC_EMAIL_PASSWORD_SIGNUP_ENABLED=false`) | `no-email` |
 | `DISABLE_REGISTRATION=true` with `EMAIL_PASSWORD_SIGNUP_ENABLED=false` | `closed-no-email` |
 
-`NEXT_PUBLIC_EMAIL_PASSWORD_SIGNUP_ENABLED=false` used to only hide the email form in the browser. It now also turns off email/password and email OTP sign-in on the server for every account, existing ones included; set `REGISTRATION_MODE` explicitly to choose the behavior you want.
+`NEXT_PUBLIC_EMAIL_PASSWORD_SIGNUP_ENABLED=false` does more than hide the email form in the browser: it turns off email/password and email OTP sign-in on the server for every account, existing ones included. Set `REGISTRATION_MODE` explicitly to choose the behavior you want.
 
 The other sign-in controls:
 
 | Variable | Effect |
 | --- | --- |
-| `ALLOWED_LOGIN_DOMAINS` | Comma-separated email domain allowlist, such as `acme.com,acme.co.uk`. Applies to email/password and email OTP sign-in as well as email signup. |
+| `ALLOWED_LOGIN_DOMAINS` | Comma-separated email domain allowlist, such as `acme.com,acme.co.uk`. Applies to every signup and sign-in method, including social login and SSO. Subdomains must be listed separately. |
 | `ALLOWED_LOGIN_EMAILS` | Comma-separated address allowlist. An address or its domain may satisfy the allowlists. |
 | `BLOCKED_SIGNUP_DOMAINS` | Comma-separated blocked domains. Blocks signup, sign-in, and executions for addresses in those domains, including subdomains. |
 | `BLOCKED_EMAILS` | Comma-separated banned addresses. Blocks signup, sign-in, and executions. |
@@ -96,7 +95,7 @@ The other sign-in controls:
 | `BLOCKED_EMAIL_MX_HOSTS` | MX-host substrings to reject when MX validation is enabled. |
 
 <Callout type="warn">
-  Email allowlists do not filter first-time Google, GitHub, or Microsoft sign-in. To restrict social access, disable login providers you have not vetted or restrict membership through your identity provider and use SSO. MX validation applies only to email/password signup, not sign-in or email OTP. The `closed` registration modes and the blocked-domain/address controls also cover social accounts.
+  The allowlists are checked when an account is created and at each sign-in. Adding or narrowing one does not end sessions that are already open. Include the email domains of your SSO users, or they cannot sign in. The check trusts the address the sign-in method reports, so turn on email verification for password signup, and disable Microsoft login unless your app registration is limited to your own tenant and `MICROSOFT_TENANT_ID` names it. MX validation applies only to email/password signup, not sign-in or email OTP.
 </Callout>
 
 For example, an installation using SSO while allowing existing company email accounts to sign in can set:
@@ -107,11 +106,11 @@ REGISTRATION_MODE=no-email-signup
 SSO_ENABLED=true
 ```
 
-This does not restrict enabled social providers to `acme.com`. Configure or disable those login methods separately.
+This also restricts SSO and any enabled social provider to `acme.com` addresses.
 
 ## SSO (SAML and OIDC)
 
-For a standard billing-disabled self-hosted deployment, enable the enterprise suite:
+On a billing-disabled deployment, enable the enterprise suite:
 
 ```bash
 ENTERPRISE_ENABLED=true
@@ -123,7 +122,7 @@ Or enable SSO alone:
 SSO_ENABLED=true
 ```
 
-Restart the app after changing either. Register providers under **Settings → Organization → Single sign-on**. A provider can belong to an organization or be registered without one.
+Apply the change by recreating the containers on Compose (`npx sim-setup start`, or `docker compose -f docker-compose.prod.yml up -d`) or with `helm upgrade` on Kubernetes. Register providers under **Settings → Organization → Single sign-on**. A provider can belong to an organization or be registered without one.
 
 Most other enterprise features read settings from the organization that owns a workspace. Set `INSTANCE_ORG_NAME` to place new members in one organization, or provision organizations through the Admin API. See [SSO](/platform/enterprise/sso) and [Self-hosted enterprise features](/platform/enterprise/self-hosted) for provider setup, organization patterns, and billing-enabled behavior.
 
@@ -179,6 +178,8 @@ Apply database migrations before a new app version. When upgrading from a versio
 DISABLE_AUTH=true
 ```
 
+`DISABLE_AUTH` accepts `true`, `1`, `yes`, or `on`, in any case. Every on/off setting reads values the same way: those four mean on, and `false`, `0`, `no`, and `off` mean off.
+
 Requests use a shared anonymous session.
 
 <Callout type="error">
@@ -189,15 +190,13 @@ Requests use a shared anonymous session.
 
 | Variable | Effect |
 | --- | --- |
-| `DISABLE_INVITATIONS=true` / `NEXT_PUBLIC_DISABLE_INVITATIONS=true` | Disable workspace invitations globally. |
-| `DISABLE_PUBLIC_API=true` / `NEXT_PUBLIC_DISABLE_PUBLIC_API=true` | Disable the public API globally. |
+| `DISABLE_INVITATIONS=true` | Disable workspace invitations globally. |
+| `DISABLE_PUBLIC_API=true` | Disable the public API globally. |
 | `ADMIN_API_KEY` | Enables Admin API GitOps operations and organization provisioning. |
-
-Set both server and `NEXT_PUBLIC_` flags where a pair is listed. The server flag enforces the restriction; its counterpart controls the UI.
 
 ## Verify authentication
 
-Sign out and sign back in at the public origin, then open a workflow in two browser windows and confirm edits propagate. Test each enabled login method. If verification is required, create a test account and confirm the message arrives and the verification succeeds. Use [Verify your install](/platform/self-hosting/verify) for deployment checks.
+Test each enabled login method at the public origin. If verification is required, create a test account and confirm the message arrives and verification succeeds. For the rest, see [Verify your install](/platform/self-hosting/verify).
 
 ## Related docs
 

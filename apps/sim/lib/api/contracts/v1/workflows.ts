@@ -12,15 +12,13 @@ import {
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import { workflowIdParamsSchema, workflowStateSchema } from '@/lib/api/contracts/workflows'
 
-export const v1ListWorkflowsQuerySchema = z.object({
+const v1ListWorkflowsQuerySchema = z.object({
   workspaceId: workspaceIdSchema,
   folderId: z.string().optional(),
   deployedOnly: booleanQueryFlagSchema.optional().default(false),
   limit: z.coerce.number().min(1).max(100).optional().default(50),
   cursor: z.string().optional(),
 })
-
-export type V1ListWorkflowsQuery = z.output<typeof v1ListWorkflowsQuerySchema>
 
 /**
  * Generic wrapper used by v1 admin workflow list/detail responses. `data` is
@@ -73,8 +71,6 @@ export const v1DeployWorkflowBodySchema = z.object({
   description: deploymentVersionMetadataFieldsSchema.shape.description,
 })
 
-export type V1DeployWorkflowBody = z.input<typeof v1DeployWorkflowBodySchema>
-
 /**
  * Optional rollback target accepted by the v1 rollback endpoint. When
  * `version` is omitted the route rolls back to the deployment version that
@@ -84,8 +80,6 @@ export type V1DeployWorkflowBody = z.input<typeof v1DeployWorkflowBodySchema>
 export const v1RollbackWorkflowBodySchema = z.object({
   version: versionNumberSchema.optional(),
 })
-
-export type V1RollbackWorkflowBody = z.input<typeof v1RollbackWorkflowBodySchema>
 
 const v1DeploymentStateSchema = z.object({
   id: z.string(),
@@ -108,19 +102,13 @@ const v1DeploymentLifecycleSchema = v1DeploymentStateSchema.extend({
   latestDeploymentAttempt: deploymentOperationSummarySchema.nullable(),
 })
 
-export const v1DeployWorkflowDataSchema = v1DeploymentLifecycleSchema.extend({
+const v1DeployWorkflowDataSchema = v1DeploymentLifecycleSchema.extend({
   version: z.number().optional(),
 })
 
-export type V1DeployWorkflowData = z.output<typeof v1DeployWorkflowDataSchema>
-
-export const v1RollbackWorkflowDataSchema = v1DeploymentLifecycleSchema.extend({
+const v1RollbackWorkflowDataSchema = v1DeploymentLifecycleSchema.extend({
   version: z.number(),
 })
-
-export type V1RollbackWorkflowData = z.output<typeof v1RollbackWorkflowDataSchema>
-
-export type V1UndeployWorkflowData = z.output<typeof v1DeploymentStateSchema>
 
 const withV1Limits = <T extends z.ZodType>(data: T) =>
   z.object({
@@ -176,7 +164,7 @@ const v1WorkflowExportVariableSchema = z.object({
  * (credentials stripped, `{{ENV_VAR}}` references preserved), while admin
  * exports are raw for backup/restore.
  */
-export const v1WorkflowExportStateSchema = workflowStateSchema
+const v1WorkflowExportStateSchema = workflowStateSchema
   /**
    * `sanitizeForExport` builds its payload from `{blocks, edges, loops,
    * parallels, metadata, variables}` only, so these three are structurally
@@ -209,8 +197,6 @@ export const v1WorkflowExportPayloadSchema = z.object({
   }),
   state: v1WorkflowExportStateSchema,
 })
-
-export type V1WorkflowExportPayload = z.output<typeof v1WorkflowExportPayloadSchema>
 
 export const v1ExportWorkflowContract = defineRouteContract({
   method: 'GET',
@@ -269,15 +255,13 @@ export const v1ImportWorkflowBodySchema = z.object({
   ),
 })
 
-export type V1ImportWorkflowBody = z.input<typeof v1ImportWorkflowBodySchema>
-
 /**
  * Created workflow, shaped as the subset of the v1 workflow resource that is
  * knowable at import time (an imported workflow is never deployed and has no
  * run history), so callers can feed it straight back into
  * `GET /api/v1/workflows/{id}`.
  */
-export const v1ImportWorkflowDataSchema = z.object({
+const v1ImportWorkflowDataSchema = z.object({
   id: z.string(),
   name: z.string(),
   description: z.string().nullable(),

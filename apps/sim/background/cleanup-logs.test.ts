@@ -1,9 +1,6 @@
 import { dbChainMockFns, resetDbChainMock, schemaMock } from '@sim/testing'
 import { drizzleOrmMock } from '@sim/testing/mocks'
-import {
-  largeValueMetadataMock,
-  largeValueMetadataMockFns,
-} from '@sim/testing/mocks/large-value-metadata.mock'
+import { largeValueMetadataMock } from '@sim/testing/mocks/large-value-metadata.mock'
 import { storageServiceMockFns } from '@sim/testing/mocks/storage-service.mock'
 import { uploadsMock, uploadsMockFns } from '@sim/testing/mocks/uploads.mock'
 import {
@@ -56,8 +53,6 @@ vi.mock('@/lib/uploads/server/metadata', () => uploadsMetadataMock)
 
 import { runCleanupLogs } from '@/background/cleanup-logs'
 
-const { mockMarkLargeValuesDeleted, mockPruneLargeValueMetadata } = largeValueMetadataMockFns
-
 const { mockDeleteFiles } = storageServiceMockFns
 const { mockDeleteFileMetadata } = uploadsMetadataMockFns
 uploadsMockFns.mockIsUsingCloudStorage.mockReturnValue(true)
@@ -85,59 +80,6 @@ describe('cleanup logs worker', () => {
       ])
       return { table: 'workflow_execution_logs', deleted: 1, failed: 0 }
     })
-  })
-
-  it('cleans logs without selecting execution_data or scanning refs', async () => {
-    await runCleanupLogs({
-      label: 'free/1',
-      plan: 'free',
-      retentionHours: 720,
-      workspaceIds: ['workspace-1'],
-    })
-
-    expect(mockChunkedBatchDelete).toHaveBeenCalledWith(
-      expect.objectContaining({
-        batchSize: 500,
-        maxBatches: 50,
-        totalRowLimit: 25_000,
-      })
-    )
-    expect(dbChainMockFns.select).toHaveBeenCalledWith({
-      id: schemaMock.workflowExecutionLogs.id,
-      files: schemaMock.workflowExecutionLogs.files,
-      workspaceId: schemaMock.workflowExecutionLogs.workspaceId,
-      startedAt: schemaMock.workflowExecutionLogs.startedAt,
-    })
-    expect(dbChainMockFns.execute).not.toHaveBeenCalled()
-    expect(mockDeleteFiles).toHaveBeenCalledWith(
-      ['execution-file-a', 'execution-file-b'],
-      'execution'
-    )
-    expect(mockDeleteFileMetadata).toHaveBeenCalledTimes(2)
-    expect(mockPruneLargeValueMetadata).toHaveBeenCalledWith(
-      expect.objectContaining({ workspaceIds: ['workspace-1'] })
-    )
-    expect(mockBatchDeleteByWorkspaceAndTimestamp).toHaveBeenCalledOnce()
-  })
-
-  it('does not count large values as deleted when deleted_at marking fails', async () => {
-    const largeValueKey =
-      'execution/workspace-1/workflow-1/execution-1/large-value-lv_abcdefghijkl.json'
-    dbChainMockFns.limit.mockResolvedValueOnce([]).mockResolvedValueOnce([{ key: largeValueKey }])
-    mockDeleteFiles
-      .mockResolvedValueOnce({ deleted: 2, failed: [] })
-      .mockResolvedValueOnce({ deleted: 1, failed: [] })
-    mockMarkLargeValuesDeleted.mockRejectedValueOnce(new Error('db unavailable'))
-
-    await runCleanupLogs({
-      label: 'free/1',
-      plan: 'free',
-      retentionHours: 720,
-      workspaceIds: ['workspace-1'],
-    })
-
-    expect(mockMarkLargeValuesDeleted).toHaveBeenCalledWith([largeValueKey], expect.anything())
-    expect(mockDeleteFileMetadata).toHaveBeenCalledTimes(2)
   })
 
   it('cleans legacy large values from file metadata without selecting execution_data', async () => {

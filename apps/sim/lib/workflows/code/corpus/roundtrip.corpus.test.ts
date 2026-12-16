@@ -33,9 +33,15 @@ import {
   printWorkflow,
 } from '@sim/workflow-code'
 import { registryCatalog as catalog } from '@/lib/workflows/code/catalog/registry-catalog.test-helpers'
-import { generateRejectedCorpus } from '@/lib/workflows/code/corpus'
+import {
+  generateDroppedEdgeCorpus,
+  generateReapplyCorpus,
+  generateRegistryCorpus,
+  generateStoredUploadCorpus,
+} from '@/lib/workflows/code/corpus'
 import {
   CORPUS_RESOURCES,
+  caseSubject,
   corpusBudgetMs,
   corpusSubjects,
   type ProofSubject,
@@ -47,14 +53,18 @@ import {
   assertNoopIdentity,
   createProofReport,
   executionParity,
+  findDifferences,
   idempotence,
   type OracleResult,
   type ProofProperty,
   reportPathVariable,
 } from '@/lib/workflows/code/corpus/proof'
+import { CORPUS_WORKSPACE_UPLOAD } from '@/lib/workflows/code/corpus/values'
 import { createMaterializeHooks } from '@/lib/workflows/code/materialize-hooks'
 import { hasWorkflowChanged } from '@/lib/workflows/comparison/compare'
+import { workspaceFileSourcePath } from '@/lib/workspace-files/folder-display-path'
 import { Serializer } from '@/serializer'
+import { validateEdges } from '@/stores/workflows/workflow/edge-validation'
 import type { WorkflowState } from '@/stores/workflows/workflow/types'
 
 const SUITE = 'roundtrip-corpus'
@@ -71,7 +81,19 @@ const hooks = createMaterializeHooks()
 /** Properties that serialize the original, which an unknown block type makes throw. */
 const SERIALIZING_PROPERTIES: ReadonlySet<ProofProperty> = new Set(['P2', 'O2'])
 
-const subjects: ProofSubject[] = corpusSubjects()
+const registryCorpus = generateRegistryCorpus()
+
+/** Upload fields holding a picked workspace file, one per block type and field. */
+const uploadCases = generateStoredUploadCorpus(registryCorpus)
+const uploadSubjects: ProofSubject[] = uploadCases.map(caseSubject)
+
+const subjects: ProofSubject[] = [...corpusSubjects(registryCorpus), ...uploadSubjects]
+
+/** The `file(...)` path of the workspace file the upload subjects pick. */
+const CORPUS_FILE_PATH = workspaceFileSourcePath(CORPUS_WORKSPACE_UPLOAD)
+
+/** Subjects only the re-apply property judges (`generateReapplyCorpus`). */
+const reapplySubjects: ProofSubject[] = generateReapplyCorpus().map(caseSubject)
 
 /** Cases the registry corpus generates from one block's declarations, every value one it can hold. */
 const REGISTRY_CASE = /^(operation|trigger|standalone-advanced|error-edge):/
@@ -334,14 +356,19 @@ describe(`round-trip corpus (${subjects.length} workflows)`, () => {
     'applies printed source as a new workflow, then re-applies it as a no-op',
     () => {
       const notNoop: string[] = []
+      const reapplyIds = new Set(reapplySubjects.map((subject) => subject.id))
+      const refusedReapply: string[] = []
       let applied = 0
-      for (const subject of subjects) {
+      for (const subject of [...subjects, ...reapplySubjects]) {
         if (subject.unknownTypes) continue
         const [entry, ...codeFiles] = sourceRun(subject).printed.files
         const files = new Map(codeFiles.map((file) => [file.path, file.text]))
         const first = compileWorkflow({ entry, files, catalog, sdkMajor: catalog.sdkMajor })
         // `stored()` keeps a value only a stored workflow holds; a fresh apply refuses it.
-        if (!first.workflow || first.diagnostics.some((d) => d.severity === 'error')) continue
+        if (!first.workflow || first.diagnostics.some((d) => d.severity === 'error')) {
+          if (reapplyIds.has(subject.id)) refusedReapply.push(subject.id)
+          continue
+        }
         applied++
         const stored = materialized(first.workflow)
         const base = canonicalize(stored, {
@@ -373,15 +400,97 @@ describe(`round-trip corpus (${subjects.length} workflows)`, () => {
         if (!diff.noop || !identity.ok) notNoop.push(subject.id)
       }
       expect(applied).toBeGreaterThan(subjects.length / 2)
+      expect([...reapplyIds].sort(compareStrings)).toEqual([
+        'reapply:generic_webhook:minted-token',
+        'reapply:generic_webhook:minted-token-require-auth',
+      ])
+      expect(refusedReapply).toEqual([])
       expect(notNoop).toEqual([])
     },
     corpusBudgetMs(subjects.length, PROPERTY_BUDGET_MS)
   )
 
-  it.each(generateRejectedCorpus())('rejects $id with $code instead of round-tripping', (c) => {
+  it('writes a picked workspace file back as the object the picker stored', () => {
+    expect(uploadSubjects.map((subject) => subject.id)).toContain(
+      'stored-uploads:agent:attachmentFiles'
+    )
+    const failures: string[] = []
+    uploadCases.forEach(({ upload }, index) => {
+      const subject = uploadSubjects[index]
+      if (!upload) throw new Error(`${subject.id} names no upload field`)
+      if (!sourceRun(subject).printed.files[0].text.includes(`file('${CORPUS_FILE_PATH}')`)) {
+        failures.push(`${subject.id}: not printed as file()`)
+        return
+      }
+      const created = materialized(compiledOrThrow(sourceRun(subject).compiled))
+      const storedBlock = subject.state.blocks[upload.blockId]
+      const createdBlock = Object.values(created.blocks).find(
+        (block) => block.name === storedBlock.name
+      )
+      const stored = storedBlock.subBlocks[upload.subBlockId].value
+      const written = createdBlock?.subBlocks[upload.subBlockId]?.value
+      const differences = findDifferences(stored, written)
+      if (differences.length > 0) failures.push(`${subject.id}: ${JSON.stringify(differences)}`)
+    })
+    expect(failures).toEqual([])
+  })
+
+  describe.each(generateDroppedEdgeCorpus())('a stored edge every save drops: $id', (c) => {
     const subject: ProofSubject = { id: c.id, blockTypes: [], state: c.state }
-    const codes = sourceRun(subject).compiled.diagnostics.map((d) => d.code)
-    expect(codes).toContain(c.code)
+    const kept = { ...c.state, edges: c.state.edges.filter((edge) => edge.id !== c.edgeId) }
+
+    it('is left out of the source with a warning, so an unchanged apply is a no-op', () => {
+      const read = canonicalize(c.state, {
+        catalog,
+        meta: { name: c.id, description: null },
+        resources: CORPUS_RESOURCES,
+      })
+      expect(read.diagnostics.map((d) => d.code)).toContain('W_CANON_EDGE_DROPPED')
+      expect(validateEdges(c.state.edges, c.state.blocks).valid).toEqual(kept.edges)
+      const run = sourceRun(subject)
+      expect(assertNoErrors(run.compiled.diagnostics)).toEqual({ ok: true, oracle: 'P4' })
+      const compiled = compiledOrThrow(run.compiled)
+      const written = materialize(compiled, null, {
+        catalog,
+        hooks,
+        prev: c.state,
+        resources: CORPUS_RESOURCES,
+        lockFreshness: 'none',
+      })
+      expect(
+        diffCanonical(run.canonical, { ...written.workflow, meta: run.canonical.meta }, new Map())
+          .noop
+      ).toBe(true)
+      expect(assertNoopIdentity({ original: kept, materialized: written.state }).ok).toBe(true)
+    })
+
+    it('is refused with $code when source writes it anew', () => {
+      const stored = sourceRun(subject).canonical
+      const { identity } = canonicalize(c.state, {
+        catalog,
+        meta: stored.meta,
+        resources: CORPUS_RESOURCES,
+      })
+      const keyOf = (id: string) =>
+        Object.entries(identity.blocks).find(([, block]) => block.id === id)?.[0] ?? id
+      const edge = c.state.edges.find((candidate) => candidate.id === c.edgeId)
+      if (!edge) throw new Error(`${c.id} has no edge ${c.edgeId}`)
+      const written: CanonicalWorkflow = {
+        ...stored,
+        edges: [
+          ...stored.edges,
+          {
+            from: keyOf(edge.source),
+            port: edge.sourceHandle === 'error' ? { kind: 'error' } : { kind: 'out' },
+            to: keyOf(edge.target),
+          },
+        ],
+      }
+      const codes = compileFiles(printText(written, 'inline'), stored).diagnostics.map(
+        (d) => d.code
+      )
+      expect(codes).toContain(c.code)
+    })
   })
 
   it('writes the report when a report path is set', () => {

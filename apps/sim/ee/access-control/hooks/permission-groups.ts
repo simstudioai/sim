@@ -1,6 +1,12 @@
 'use client'
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { isApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import {
@@ -37,16 +43,25 @@ export type {
   UserPermissionConfig,
 }
 
+export interface PermissionGroupList {
+  groups: PermissionGroup[]
+  /** Config keys of features this organization is not offered. */
+  unavailableFeatures: string[]
+}
+
 export function usePermissionGroups(organizationId?: string, enabled = true) {
-  return useQuery<PermissionGroup[]>({
+  return useQuery<PermissionGroupList>({
     queryKey: permissionGroupKeys.list(organizationId),
     queryFn: async ({ signal }) => {
-      if (!organizationId) return []
+      if (!organizationId) return { groups: [], unavailableFeatures: [] }
       const data = await requestJson(listPermissionGroupsContract, {
         params: { id: organizationId },
         signal,
       })
-      return data.permissionGroups ?? []
+      return {
+        groups: data.permissionGroups ?? [],
+        unavailableFeatures: data.unavailableFeatures ?? [],
+      }
     },
     enabled: Boolean(organizationId) && enabled,
     staleTime: PERMISSION_GROUPS_STALE_TIME,
@@ -78,12 +93,47 @@ export function useOrganizationWorkspaces(organizationId?: string, enabled = tru
       if (!organizationId) return []
       const data = await requestJson(listOrganizationWorkspacesContract, {
         params: { id: organizationId },
+        query: {},
         signal,
       })
       return data.workspaces
     },
     enabled: Boolean(organizationId) && enabled,
     staleTime: PERMISSION_GROUPS_STALE_TIME,
+  })
+}
+
+/** Workspaces per page of the permission-group workspace picker. */
+const WORKSPACE_PICKER_PAGE_SIZE = 50
+
+/**
+ * Pages of the organization's live workspaces whose name matches `search`, for the
+ * permission-group workspace picker. Pass `enabled: false` while the picker is closed so it
+ * reads only once opened.
+ */
+export function useOrganizationWorkspacePicker(
+  organizationId: string,
+  search: string,
+  { enabled }: { enabled: boolean }
+) {
+  return useInfiniteQuery({
+    queryKey: permissionGroupKeys.orgWorkspaceSearch(organizationId, search),
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ signal, pageParam }) =>
+      requestJson(listOrganizationWorkspacesContract, {
+        params: { id: organizationId },
+        query: {
+          search: search || undefined,
+          limit: WORKSPACE_PICKER_PAGE_SIZE,
+          cursor: pageParam,
+          includeArchived: false,
+        },
+        signal,
+      }),
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
+    enabled: Boolean(organizationId) && enabled,
+    staleTime: PERMISSION_GROUPS_STALE_TIME,
+    placeholderData: keepPreviousData,
   })
 }
 

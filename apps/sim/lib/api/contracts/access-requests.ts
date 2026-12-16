@@ -12,10 +12,13 @@ import {
   ACCESS_REQUEST_MAX_SEARCH_LENGTH,
 } from '@/ee/access-requests/lib/constants'
 import {
+  requestableAccessRequestTargetSchema,
+  storedAccessRequestContextSchema,
   storedAccessRequestDecisionSchema,
   storedAccessRequestPolicyChangeSchema,
-  storedAccessRequestPolicyValueSchema,
   storedAccessRequestTargetSchema,
+  workspaceMembershipChangeSchema,
+  workspacePermissionSchema,
 } from '@/ee/access-requests/lib/schemas'
 import {
   ACCESS_REQUEST_TARGET_KINDS,
@@ -31,7 +34,7 @@ export const ACCESS_REQUEST_STATUSES = [
 ] as const
 
 const ACCESS_REQUEST_PAGE_SIZE = 50
-export const ACCESS_REQUEST_MAX_PAGE_SIZE = 100
+const ACCESS_REQUEST_MAX_PAGE_SIZE = 100
 
 const requestIdSchema = z
   .string()
@@ -46,10 +49,13 @@ const usageLimitSchema = z
   .positive()
   .max(Number.MAX_SAFE_INTEGER)
 
-export const accessRequestTargetSchema = storedAccessRequestTargetSchema
+/** A target a member can discover and request. */
+const accessRequestTargetSchema = requestableAccessRequestTargetSchema
 export type AccessRequestTarget = z.output<typeof accessRequestTargetSchema>
+/** A stored request's target, which may also be one another flow filed. */
+export type AccessRequestRecordTarget = z.output<typeof storedAccessRequestTargetSchema>
 
-export const accessRequestScopeSchema = z.discriminatedUnion('kind', [
+const accessRequestScopeSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('workspace'), workspaceId: workspaceIdSchema }).strict(),
   z.object({ kind: z.literal('organization'), organizationId: organizationIdSchema }).strict(),
 ]) satisfies z.ZodType<DomainAccessRequestScope>
@@ -73,7 +79,7 @@ const discoveryShape = {
   state: z.enum(['allowed', 'requestable', 'unavailable']).optional(),
 }
 
-export const discoverAccessRequestsQuerySchema = z.discriminatedUnion('kind', [
+const discoverAccessRequestsQuerySchema = z.discriminatedUnion('kind', [
   z
     .object({ kind: z.literal('workspace'), workspaceId: workspaceIdSchema, ...discoveryShape })
     .strict(),
@@ -86,9 +92,8 @@ export const discoverAccessRequestsQuerySchema = z.discriminatedUnion('kind', [
     .strict(),
 ])
 export type DiscoverAccessRequestsQuery = z.input<typeof discoverAccessRequestsQuerySchema>
-export type ParsedDiscoverAccessRequestsQuery = z.output<typeof discoverAccessRequestsQuerySchema>
 
-export const listMyAccessRequestsQuerySchema = z.discriminatedUnion('kind', [
+const listMyAccessRequestsQuerySchema = z.discriminatedUnion('kind', [
   z
     .object({
       kind: z.literal('workspace'),
@@ -106,7 +111,6 @@ export const listMyAccessRequestsQuerySchema = z.discriminatedUnion('kind', [
     })
     .strict(),
 ])
-export type ListMyAccessRequestsQuery = z.input<typeof listMyAccessRequestsQuerySchema>
 
 export const createAccessRequestBodySchema = z
   .object({
@@ -118,23 +122,16 @@ export const createAccessRequestBodySchema = z
 export type CreateAccessRequestBody = z.input<typeof createAccessRequestBodySchema>
 
 export const accessRequestParamsSchema = z.object({ requestId: requestIdSchema })
-export type AccessRequestParams = z.input<typeof accessRequestParamsSchema>
 
-export const cancelAccessRequestBodySchema = z.object({ scope: accessRequestScopeSchema }).strict()
-export type CancelAccessRequestBody = z.input<typeof cancelAccessRequestBodySchema>
+const cancelAccessRequestBodySchema = z.object({ scope: accessRequestScopeSchema }).strict()
 
-export const organizationAccessRequestParamsSchema = z.object({
+const organizationAccessRequestParamsSchema = z.object({
   id: organizationIdSchema,
 })
-export type OrganizationAccessRequestParams = z.input<typeof organizationAccessRequestParamsSchema>
 
-export const organizationAccessRequestDetailParamsSchema =
-  organizationAccessRequestParamsSchema.extend({
-    requestId: requestIdSchema,
-  })
-export type OrganizationAccessRequestDetailParams = z.input<
-  typeof organizationAccessRequestDetailParamsSchema
->
+const organizationAccessRequestDetailParamsSchema = organizationAccessRequestParamsSchema.extend({
+  requestId: requestIdSchema,
+})
 
 export const listOrganizationAccessRequestsQuerySchema = z
   .object({
@@ -143,9 +140,6 @@ export const listOrganizationAccessRequestsQuerySchema = z
     status: z.enum(ACCESS_REQUEST_STATUSES).optional(),
   })
   .strict()
-export type ListOrganizationAccessRequestsQuery = z.input<
-  typeof listOrganizationAccessRequestsQuerySchema
->
 
 export const resolveAccessRequestBodySchema = z.discriminatedUnion('action', [
   z
@@ -156,6 +150,11 @@ export const resolveAccessRequestBodySchema = z.discriminatedUnion('action', [
         'expectedFingerprint is required; preview the request before applying it'
       ),
       newLimitCredits: usageLimitSchema.optional(),
+      permission: workspacePermissionSchema
+        .optional()
+        .describe(
+          'For a workspace membership request: the permission to grant, at most the one requested. Omit to grant the requested permission.'
+        ),
     })
     .strict(),
   z
@@ -171,8 +170,18 @@ export const resolveAccessRequestBodySchema = z.discriminatedUnion('action', [
 export type ResolveAccessRequestBody = z.input<typeof resolveAccessRequestBodySchema>
 
 export const accessRequestSettingsSchema = z.object({ allowRequests: z.boolean() }).strict()
-export type AccessRequestSettings = z.output<typeof accessRequestSettingsSchema>
-export type UpdateAccessRequestSettingsBody = z.input<typeof accessRequestSettingsSchema>
+
+/** A person or organization API key that filed or decided a request. */
+function accessRequestPartySchema(kindDescription: string, nameDescription: string) {
+  return z.object({
+    kind: z.enum(['user', 'organization_api_key']).describe(kindDescription),
+    id: z
+      .string()
+      .nullable()
+      .describe('User or organization API key identifier; null once it has been deleted.'),
+    name: z.string().describe(nameDescription),
+  })
+}
 
 export const accessRequestRecordSchema = z.object({
   id: requestIdSchema.describe('Access request identifier.'),
@@ -180,8 +189,8 @@ export const accessRequestRecordSchema = z.object({
   workspaceId: workspaceIdSchema
     .nullable()
     .describe('Workspace where access was requested; null for an organization-level request.'),
-  target: accessRequestTargetSchema.describe(
-    'The requested feature, integration, model, tool, authentication mode, or member credit cap.'
+  target: storedAccessRequestTargetSchema.describe(
+    'The requested feature, integration, model, tool, authentication mode, member credit cap, or workspace membership.'
   ),
   targetLabel: z.string().min(1).max(512).describe('Human-readable name of the requested access.'),
   reason: reasonSchema.describe('Reason supplied by the requester.'),
@@ -198,7 +207,7 @@ export const accessRequestRecordSchema = z.object({
     .string()
     .nullable()
     .describe(
-      'Name of the governing group when the request was submitted; null for credit-cap requests.'
+      'Name of the governing group when the request was submitted; null for credit-cap and workspace membership requests.'
     ),
   requester: z
     .object({
@@ -206,7 +215,24 @@ export const accessRequestRecordSchema = z.object({
       name: z.string().nullable().describe('Requester display name.'),
       email: z.string().max(320).describe('Requester email address.'),
     })
-    .describe('User who submitted the request.'),
+    .describe('User the request is for.'),
+  filedBy: accessRequestPartySchema(
+    'Whether an organization owner or admin, or an organization API key, filed it.',
+    'Name of the user or key when the request was filed.'
+  )
+    .nullable()
+    .describe('Who filed the request for the requester; null when the requester filed it.'),
+  decidedBy: accessRequestPartySchema(
+    'Whether a person (an organization owner or admin, or the requester or filer cancelling it) or an organization API key decided it.',
+    'Name of the user or key when the request was decided.'
+  )
+    .nullable()
+    .describe(
+      'Who decided the request; null while pending, when it closed on its own (such as by expiry), and for requests decided before Sim recorded deciders.'
+    ),
+  context: storedAccessRequestContextSchema
+    .nullable()
+    .describe('The request context the filer recorded; null when none was given.'),
 })
 export type AccessRequestRecord = z.output<typeof accessRequestRecordSchema>
 export type AccessRequestStatus = AccessRequestRecord['status']
@@ -230,30 +256,24 @@ export const accessRequestDiscoveryEntrySchema = z.object({
 })
 export type AccessRequestDiscoveryEntry = z.output<typeof accessRequestDiscoveryEntrySchema>
 
-export const discoverAccessRequestsResponseSchema = z.object({
+const discoverAccessRequestsResponseSchema = z.object({
   enabled: z.boolean(),
   organizationId: organizationIdSchema.nullable(),
   entries: z.array(accessRequestDiscoveryEntrySchema).max(ACCESS_REQUEST_MAX_PAGE_SIZE),
   total: z.number().int().nonnegative(),
   hasMore: z.boolean(),
 })
-export type DiscoverAccessRequestsResponse = z.output<typeof discoverAccessRequestsResponseSchema>
 
-export const accessRequestListResponseSchema = z.object({
+const accessRequestListResponseSchema = z.object({
   requests: z.array(accessRequestRecordSchema).max(ACCESS_REQUEST_MAX_PAGE_SIZE),
   total: z.number().int().nonnegative(),
   hasMore: z.boolean(),
 })
-export type AccessRequestListResponse = z.output<typeof accessRequestListResponseSchema>
 
-export const accessRequestResponseSchema = z.object({ request: accessRequestRecordSchema })
-export type AccessRequestResponse = z.output<typeof accessRequestResponseSchema>
+const accessRequestResponseSchema = z.object({ request: accessRequestRecordSchema })
 
-export const accessRequestPolicyValueSchema = storedAccessRequestPolicyValueSchema
-export const accessRequestPolicyChangeSchema = storedAccessRequestPolicyChangeSchema
+const accessRequestPolicyChangeSchema = storedAccessRequestPolicyChangeSchema
 export type AccessRequestPolicyChange = z.output<typeof accessRequestPolicyChangeSchema>
-export const accessRequestDecisionSchema = storedAccessRequestDecisionSchema
-export type AccessRequestDecision = z.output<typeof accessRequestDecisionSchema>
 
 const previewShape = {
   newLimitCredits: z
@@ -303,6 +323,17 @@ export const accessRequestPreviewResponseSchema = z.discriminatedUnion('resoluti
       .max(Number.MAX_SAFE_INTEGER)
       .nullable()
       .describe('Current member credit cap. Approval requires a higher newLimitCredits.'),
+  }),
+  z.object({
+    ...previewShape,
+    resolutionKind: z
+      .literal('workspace_membership')
+      .describe('Approval adds the requester to one workspace.'),
+    group: z.null().describe('Membership requests do not change a permission group.'),
+    currentLimitCredits: z.null().describe('Not applicable to membership requests.'),
+    membership: workspaceMembershipChangeSchema.describe(
+      'The workspace, the permission asked for, and the requester’s current permission there.'
+    ),
   }),
 ])
 export type AccessRequestPreviewResponse = z.output<typeof accessRequestPreviewResponseSchema>

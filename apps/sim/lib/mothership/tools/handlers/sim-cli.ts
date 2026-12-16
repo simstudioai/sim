@@ -51,6 +51,7 @@ export async function executeSimCli(
       boundWorkflowExecutionId: context.boundWorkflowExecutionId,
       requestMode: context.requestMode,
       searchSurface: context.searchSurface,
+      memberActivitySurface: context.memberActivitySurface,
       assistantSearch: context.assistantSearch,
       billingAttribution: context.billingAttribution,
       executionId: context.executionId,

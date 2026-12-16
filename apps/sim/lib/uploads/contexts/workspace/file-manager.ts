@@ -13,6 +13,7 @@ import {
   user,
   type WorkspaceFileRow,
   workspace,
+  workspaceFileLastUsed,
   workspaceFiles,
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
@@ -220,6 +221,8 @@ export interface WorkspaceFileRecord {
    * read) always populates it from the NOT NULL column.
    */
   contentUpdatedAt?: Date | null
+  /** When the content was last returned to a person or an agent, at most once a day (`lib/content-use`). */
+  lastUsedAt?: Date | null
   /** Pass-through to `downloadFile` when not default `workspace` (e.g. chat mothership uploads). */
   storageContext?: 'workspace' | 'mothership'
   /**
@@ -291,7 +294,7 @@ const WORKSPACE_KEY_PATTERN = /^workspace\/([a-f0-9-]{36})\/(\d+)-([a-z0-9]+)-(.
  * Check if a key matches workspace file pattern
  * Format: workspace/{workspaceId}/{timestamp}-{random}-{filename}
  */
-export function matchesWorkspaceFilePattern(key: string): boolean {
+function matchesWorkspaceFilePattern(key: string): boolean {
   if (!key || key.startsWith('/api/') || key.startsWith('http')) {
     return false
   }
@@ -767,9 +770,6 @@ export async function commitFileCreateInTx(
   return inserted
 }
 
-/** Writes that commit with a new workspace file: run in its create transaction, given its id. */
-export type WorkspaceFileCreateHook = (tx: DbTransaction, fileId: string) => Promise<void>
-
 /**
  * Upload a file to workspace-scoped storage
  */
@@ -785,11 +785,6 @@ export async function uploadWorkspaceFile(
     exactName?: boolean
     secretProvenance?: WorkspaceFileSecretProvenance
     notifyWorkspaceChange?: boolean
-    /**
-     * Runs inside the create's transaction once the file row is inserted, so what it writes
-     * commits or rolls back with the file.
-     */
-    withinCreate?: WorkspaceFileCreateHook
   }
 ): Promise<UploadedWorkspaceFileRecord> {
   logger.info(`Uploading workspace file: ${fileName} for workspace ${workspaceId}`)
@@ -867,7 +862,6 @@ export async function uploadWorkspaceFile(
           secretProvenance: options?.secretProvenance,
         })
         const usage = await accounting.mutation.applyDelta(effectiveBuffer.length)
-        await options?.withinCreate?.(tx, inserted.id)
         return { inserted, updatedUsage: usage, billing: accounting.billing }
       })
 
@@ -1269,7 +1263,7 @@ export function suffixedName(name: string, n: number): string {
 const MAX_CHAT_DISPLAY_NAME_RETRIES = 1000
 
 /** Postgres constraint name for the partial unique index on `(chat_id, display_name)`. */
-export const CHAT_DISPLAY_NAME_INDEX = 'workspace_files_chat_display_name_unique'
+const CHAT_DISPLAY_NAME_INDEX = 'workspace_files_chat_display_name_unique'
 
 /**
  * The first `suffixedName(fileName, n)` free in the chat under {@link CHAT_DISPLAY_NAME_INDEX}.
@@ -1315,7 +1309,7 @@ async function nextFreeChatDisplayName(
  * it addresses another workspace, or it already has a `workspace_files` record
  * the caller does not own as an active chat upload.
  */
-export class WorkspaceFileKeyOwnershipError extends Error {
+class WorkspaceFileKeyOwnershipError extends Error {
   readonly code = 'KEY_NOT_OWNED' as const
   constructor(key: string) {
     super(`Storage key is not available for a chat attachment: ${key}`)
@@ -1541,7 +1535,7 @@ export async function trackChatUpload(
 /**
  * Check if a file with the same name already exists in workspace
  */
-export async function fileExistsInWorkspace(
+async function fileExistsInWorkspace(
   workspaceId: string,
   fileName: string,
   folderId?: string | null
@@ -1594,6 +1588,7 @@ export function mapFileRecord<const O extends EditableFileOwner>(
     uploadedAt: file.uploadedAt,
     updatedAt: file.updatedAt,
     contentUpdatedAt: file.contentUpdatedAt,
+    lastUsedAt: file.lastUsedAt,
   }
 }
 
@@ -1635,7 +1630,7 @@ function mapChatUploadRecord(file: WorkspaceFileRow, workspaceId: string): Works
 }
 
 async function mapSingleWorkspaceFileRecord(
-  file: WorkspaceFileRow,
+  file: WorkspaceFileRow & WithLastUsed,
   workspaceId: string
 ): Promise<WorkspaceFileRecord> {
   if (file.context === 'mothership') {
@@ -1780,6 +1775,12 @@ function workspaceFileScopeCondition(
     : and(...base, isNull(workspaceFiles.deletedAt))
 }
 
+/** When the file's content was last used (`workspace_file_last_used`), read by primary key. */
+const fileLastUsedAt = sql<Date | null>`(SELECT ${workspaceFileLastUsed.lastUsedAt}
+  FROM ${workspaceFileLastUsed} WHERE ${workspaceFileLastUsed.fileId} = ${workspaceFiles.id})`.mapWith(
+  workspaceFileLastUsed.lastUsedAt
+)
+
 /**
  * The columns {@link mapWorkspaceFileRecord} reads. These list reads are workspace-wide,
  * so `select()` would ship five unprojected columns for every row of the scan.
@@ -1801,8 +1802,31 @@ const workspaceFileListColumns = {
   contentUpdatedAt: workspaceFiles.contentUpdatedAt,
 } as const
 
+/**
+ * When each of these files' content was last used, by primary key, for a page whose own query
+ * cannot carry the per-row read.
+ */
+export async function readFileLastUsedAt(
+  fileIds: readonly string[],
+  client: DbOrTx = db
+): Promise<Map<string, Date>> {
+  if (fileIds.length === 0) return new Map()
+  const rows = await client
+    .select({ fileId: workspaceFileLastUsed.fileId, lastUsedAt: workspaceFileLastUsed.lastUsedAt })
+    .from(workspaceFileLastUsed)
+    .where(inArray(workspaceFileLastUsed.fileId, [...fileIds]))
+  return new Map(rows.map((row) => [row.fileId, row.lastUsedAt]))
+}
+
+/** The listing columns plus `lastUsedAt`, for the listings that present it. */
+const presentedWorkspaceFileColumns = { ...workspaceFileListColumns, lastUsedAt: fileLastUsedAt }
+
+/** When the file's content was last used, read only by the queries that present it. */
+type WithLastUsed = { lastUsedAt?: Date | null }
+
 /** A row carrying exactly the columns {@link mapWorkspaceFileRecord} needs; a full row satisfies it. */
-type WorkspaceFileListRow = Pick<WorkspaceFileRow, keyof typeof workspaceFileListColumns>
+type WorkspaceFileListRow = Pick<WorkspaceFileRow, keyof typeof workspaceFileListColumns> &
+  WithLastUsed
 
 /** Resolves `folderPath` for a page of rows, reading the folder tree only if any row needs it. */
 async function hydrateWorkspaceFilePaths(
@@ -1832,7 +1856,7 @@ export async function listWorkspaceFiles(
 ): Promise<WorkspaceFileRecord[]> {
   try {
     const files = await db
-      .select(workspaceFileListColumns)
+      .select(presentedWorkspaceFileColumns)
       .from(workspaceFiles)
       .where(workspaceFileScopeCondition(workspaceId, options?.scope ?? 'active'))
       .orderBy(workspaceFiles.uploadedAt, workspaceFiles.id)
@@ -1859,7 +1883,7 @@ function workspaceFilePageColumns(sortBy: WorkspaceFileSortBy) {
   const column =
     sortBy === 'uploadedAt' || sortBy === 'updatedAt' ? TIMESTAMP_SORT_COLUMNS[sortBy] : null
   return {
-    ...workspaceFileListColumns,
+    ...presentedWorkspaceFileColumns,
     timestampCursor: column ? preciseTimestampText(column) : sql<string>`''`,
   }
 }
@@ -2139,7 +2163,15 @@ async function readComputedSortPage(
     .where(resumeCondition(keys, options.after, options.sortOrder))
     .orderBy(...keysetOrderBy(keys, options.sortOrder))
     .limit(options.limit + 1)
-  return cutPage(keys, rows, options.limit)
+  const cut = cutPage(keys, rows, options.limit)
+  const lastUsed = await readFileLastUsedAt(
+    cut.page.map((row) => row.id),
+    client
+  )
+  return {
+    ...cut,
+    page: cut.page.map((row) => ({ ...row, lastUsedAt: lastUsed.get(row.id) ?? null })),
+  }
 }
 
 function normalizeWorkspaceFileReferenceSegments(fileReference: string): string[] {
@@ -2495,23 +2527,30 @@ async function listWorkspaceFileCandidates(
 }
 
 /**
- * Live workspace files by id, by storage key, and by reference (resolved as
+ * Live workspace files by id, by storage key, by exact name in any folder (`names`, taken as
+ * written rather than as a VFS path), and by reference (resolved as
  * {@link findListedWorkspaceFiles} resolves it), from one read and one folder-path hydration.
  * `files` holds each match once, oldest upload first. Another workspace's ids and keys, deleted
  * files, chat uploads, and owned files never match.
  */
 export async function lookupActiveWorkspaceFiles(
   workspaceId: string,
-  lookup: { ids: readonly string[]; keys: readonly string[]; references: readonly string[] }
+  lookup: {
+    ids: readonly string[]
+    keys: readonly string[]
+    names?: readonly string[]
+    references: readonly string[]
+  }
 ): Promise<{ files: WorkspaceFileRecord[]; references: Map<string, WorkspaceFileRecord | null> }> {
-  if (lookup.ids.length + lookup.keys.length + lookup.references.length === 0) {
+  const names = new Set(lookup.names)
+  if (lookup.ids.length + lookup.keys.length + names.size + lookup.references.length === 0) {
     return { files: [], references: new Map() }
   }
   const byReference = referenceCandidates(lookup.references)
   const candidates = await listWorkspaceFileCandidates(workspaceId, {
     ids: [...lookup.ids, ...byReference.ids],
     keys: lookup.keys,
-    leafNames: byReference.leafNames,
+    leafNames: [...byReference.leafNames, ...[...names].map(normalizeDisplaySegment)],
   })
   const references = resolveListedReferences(candidates, lookup.references)
   const ids = new Set(lookup.ids)
@@ -2519,7 +2558,8 @@ export async function lookupActiveWorkspaceFiles(
   const resolved = new Set([...references.values()].map((file) => file?.id))
   return {
     files: candidates.filter(
-      (file) => ids.has(file.id) || keys.has(file.key) || resolved.has(file.id)
+      (file) =>
+        ids.has(file.id) || keys.has(file.key) || names.has(file.name) || resolved.has(file.id)
     ),
     references,
   }
@@ -2812,7 +2852,12 @@ export async function loadActiveWorkspaceContext(
 export async function getWorkspaceFile(
   workspaceId: string,
   fileId: string,
-  options?: WorkspaceFileLookupOptions & { includeDeleted?: boolean; throwOnError?: boolean }
+  options?: WorkspaceFileLookupOptions & {
+    includeDeleted?: boolean
+    throwOnError?: boolean
+    /** Also read when the content was last used, for a read that presents it. */
+    includeLastUsed?: boolean
+  }
 ): Promise<WorkspaceFileRecord | null> {
   try {
     const { includeDeleted = false } = options ?? {}
@@ -2829,9 +2874,13 @@ export async function getWorkspaceFile(
       )
       .limit(1)
 
-    if (files.length === 0) return null
+    const [row] = files
+    if (!row) return null
+    const lastUsedAt = options?.includeLastUsed
+      ? ((await readFileLastUsedAt([row.id])).get(row.id) ?? null)
+      : undefined
 
-    return mapSingleWorkspaceFileRecord(files[0], workspaceId)
+    return mapSingleWorkspaceFileRecord({ ...row, lastUsedAt }, workspaceId)
   } catch (error) {
     logger.error(`Failed to get workspace file ${fileId}:`, error)
     if (options?.throwOnError) throw error
@@ -2852,6 +2901,7 @@ export async function getWorkspaceFileWithCurrentVersion(
     .select({
       file: workspaceFiles,
       currentVersion: currentWorkspaceFileVersionNumberSql(),
+      lastUsedAt: fileLastUsedAt,
     })
     .from(workspaceFiles)
     .where(
@@ -2867,7 +2917,10 @@ export async function getWorkspaceFileWithCurrentVersion(
     .limit(1)
   if (!row) return null
   return {
-    ...(await mapSingleWorkspaceFileRecord(row.file, workspaceId)),
+    ...(await mapSingleWorkspaceFileRecord(
+      { ...row.file, lastUsedAt: row.lastUsedAt },
+      workspaceId
+    )),
     currentVersion: row.currentVersion,
   }
 }
@@ -2915,6 +2968,7 @@ export async function fetchServableWorkspaceFileBuffer(
 ): Promise<ServableFile> {
   const { downloadServableFileFromStorage } = await import('@/lib/uploads/utils/file.server')
 
+  // Callers that return these bytes record the use by file id; ingestion and copies record none.
   return downloadServableFileFromStorage(
     {
       id: fileRecord.id,
@@ -2927,7 +2981,7 @@ export async function fetchServableWorkspaceFileBuffer(
     },
     options.requestId ?? generateRequestId(),
     logger,
-    options
+    { ...options, recordUse: false }
   )
 }
 
@@ -3500,20 +3554,6 @@ export async function purgeCreatedWorkspaceFile(params: {
     reason: 'archive rollback',
   })
   return true
-}
-
-/**
- * Restore a soft-deleted workspace file.
- */
-export interface PermanentlyDeleteWorkspaceFileResult {
-  /** The record as it stood before its row was removed. */
-  file: WorkspaceFileRecord
-  /**
-   * Whether the stored object was removed. `false` means the row is gone but
-   * the object outlived it and is now an orphan for the storage sweep, which is
-   * a recoverable state; the reverse never happens by construction.
-   */
-  objectDeleted: boolean
 }
 
 export async function restoreWorkspaceFile(workspaceId: string, fileId: string): Promise<void> {

@@ -1,8 +1,8 @@
 import { cache } from 'react'
 import { db } from '@sim/db'
-import { member, organization, subscription, user } from '@sim/db/schema'
+import { member, organization, subscription, subscriptionSponsorship, user } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { and, eq, inArray, sql } from 'drizzle-orm'
+import { and, eq, getTableColumns, inArray, sql } from 'drizzle-orm'
 import { PRO_TRIAL_USAGE_LIMIT_DOLLARS } from '@/lib/billing/constants'
 import { getEffectiveBillingStatus, isOrganizationBillingBlocked } from '@/lib/billing/core/access'
 import {
@@ -28,11 +28,13 @@ import {
   hasUsableSubscriptionAccess,
   USABLE_SUBSCRIPTION_STATUSES,
 } from '@/lib/billing/subscriptions/utils'
-import { env } from '@/lib/core/config/env'
+import type { TrialRefusal } from '@/lib/billing/trial'
 import {
   isAccessControlEnabled,
   isBillingEnabled,
   isHosted,
+  isInboxConfigured,
+  isInboxDeploymentEntitled,
   isInboxEnabled,
   isSandboxDeploymentEntitled,
   isSandboxesEnabled,
@@ -44,50 +46,24 @@ const logger = createLogger('SubscriptionCore')
 
 export { getHighestPriorityPersonalSubscription, getHighestPrioritySubscription }
 
-export interface SubscriptionMetadata {
-  billingInterval?: 'month' | 'year'
-  [key: string]: unknown
-}
-
 export interface HasPaidSubscriptionOptions {
   onError?: 'assume-active' | 'throw'
 }
 
 /**
- * Extract the billing interval from subscription metadata, defaulting to 'month'.
- */
-export function getBillingInterval(
-  metadata: SubscriptionMetadata | null | undefined
-): 'month' | 'year' {
-  return metadata?.billingInterval === 'year' ? 'year' : 'month'
-}
-
-/**
- * Resolves a subscription's effective billing interval. Prefers the Stripe-synced
- * `billingInterval` column — the only source populated on enterprise/manual
- * subscriptions, which skip the checkout flow that writes the metadata value — and
- * falls back to `metadata.billingInterval` (the column is often null on
- * checkout-created subs), defaulting to monthly. Where both are set they agree.
- */
-export function resolveBillingInterval(
-  sub: { billingInterval?: string | null; metadata?: unknown } | null | undefined
-): 'month' | 'year' {
-  const column = sub?.billingInterval
-  if (column === 'year' || column === 'month') return column
-  return getBillingInterval((sub?.metadata ?? null) as SubscriptionMetadata | null)
-}
-
-/**
- * Merge a `billingInterval` value into a subscription's metadata JSON column.
+ * Write a subscription's billing interval to both places `resolveBillingInterval` reads: the column
+ * it prefers and the metadata fallback, so neither can contradict the other after a switch.
  */
 export async function writeBillingInterval(
   subscriptionId: string,
-  interval: 'month' | 'year'
+  interval: 'month' | 'year',
+  executor: DbOrTx = db
 ): Promise<void> {
   const patch = JSON.stringify({ billingInterval: interval })
-  await db
+  await executor
     .update(subscription)
     .set({
+      billingInterval: interval,
       metadata: sql`(COALESCE(metadata::jsonb, '{}'::jsonb) || ${patch}::jsonb)::json`,
     })
     .where(eq(subscription.id, subscriptionId))
@@ -188,8 +164,12 @@ export async function getOrganizationSubscriptionUsable(
   } = options
   try {
     const [orgSub] = await executor
-      .select()
+      .select({ ...getTableColumns(subscription), sponsorship: subscriptionSponsorship })
       .from(subscription)
+      .leftJoin(
+        subscriptionSponsorship,
+        eq(subscriptionSponsorship.subscriptionId, subscription.id)
+      )
       .where(
         and(
           eq(subscription.referenceId, organizationId),
@@ -326,30 +306,6 @@ export async function isProPlan(userId: string): Promise<boolean> {
 }
 
 /**
- * Check if user is on Team plan (direct or via organization)
- */
-export async function isTeamPlan(userId: string): Promise<boolean> {
-  try {
-    if (!isBillingEnabled) {
-      return true
-    }
-
-    const subscription = await getHighestPrioritySubscription(userId)
-    const isTeam =
-      subscription && (checkTeamPlan(subscription) || checkEnterprisePlan(subscription))
-
-    if (isTeam) {
-      logger.info('User has team-level plan', { userId, plan: subscription.plan })
-    }
-
-    return !!isTeam
-  } catch (error) {
-    logger.error('Error checking team plan status', { error, userId })
-    return false
-  }
-}
-
-/**
  * Check if user is on Enterprise plan (direct or via organization)
  */
 export async function isEnterprisePlan(userId: string): Promise<boolean> {
@@ -368,61 +324,6 @@ export async function isEnterprisePlan(userId: string): Promise<boolean> {
     return !!isEnterprise
   } catch (error) {
     logger.error('Error checking enterprise plan status', { error, userId })
-    return false
-  }
-}
-
-/**
- * Check if user is an admin or owner of an enterprise organization
- * Returns true if:
- * - User is a member of an enterprise organization AND
- * - User's role in that organization is 'owner' or 'admin'
- *
- * In non-production environments, returns true for convenience.
- */
-export async function isEnterpriseOrgAdminOrOwner(userId: string): Promise<boolean> {
-  try {
-    if (!isBillingEnabled) {
-      return true
-    }
-
-    const [memberRecord] = await db
-      .select({
-        organizationId: member.organizationId,
-        role: member.role,
-      })
-      .from(member)
-      .where(eq(member.userId, userId))
-      .limit(1)
-
-    if (!memberRecord) {
-      return false
-    }
-
-    if (memberRecord.role !== 'owner' && memberRecord.role !== 'admin') {
-      return false
-    }
-
-    const billingStatus = await getEffectiveBillingStatus(userId)
-    if (billingStatus.billingBlocked) {
-      return false
-    }
-
-    const orgSub = await getOrganizationSubscriptionUsable(memberRecord.organizationId)
-
-    const isEnterprise = orgSub && checkEnterprisePlan(orgSub)
-
-    if (isEnterprise) {
-      logger.info('User is enterprise org admin/owner', {
-        userId,
-        organizationId: memberRecord.organizationId,
-        role: memberRecord.role,
-      })
-    }
-
-    return !!isEnterprise
-  } catch (error) {
-    logger.error('Error checking enterprise org admin/owner status', { error, userId })
     return false
   }
 }
@@ -772,21 +673,21 @@ const hasMaxTierWorkspaceAccess = cache(
  * the workspace's organization, or its billed account for personal workspaces,
  * is on a Max or enterprise plan.
  *
- * Always false without `COPILOT_API_KEY` — inbox tasks are executed by the
- * mothership and answered with a link to the resulting chat, so neither half
- * works without it. That check comes first because inbox defaults on for
- * self-hosted deployments without billing, which would otherwise hand every one
- * of them a broken Inbox.
+ * Always false unless {@link isInboxConfigured} (`COPILOT_API_KEY` and
+ * `AGENTMAIL_API_KEY`): inbox tasks are executed by the mothership and mail goes
+ * through AgentMail, so nothing works without both. That check comes first because
+ * inbox defaults on for self-hosted deployments without billing, which would
+ * otherwise hand every one of them a broken Inbox.
  *
  * Otherwise returns true if:
- * - on self-hosted deployments, inbox resolves on (`INBOX_ENABLED`, the
- *   enterprise switch, or the billing-off default), OR
+ * - on self-hosted deployments, inbox is available (`INBOX_ENABLED`, the
+ *   enterprise switch, or the billing-off default, with `AGENTMAIL_API_KEY` set), OR
  * - the workspace belongs to an organization on a Max/enterprise plan (org-mode), OR
  * - the billed user has an individual Max/enterprise subscription (personal workspace).
  */
 export async function hasWorkspaceInboxAccess(workspaceId: string): Promise<boolean> {
   try {
-    if (!env.COPILOT_API_KEY) return false
+    if (!isInboxConfigured) return false
     if (!isHosted && isInboxEnabled) return true
     return await hasMaxTierWorkspaceAccess(workspaceId)
   } catch (error) {
@@ -812,9 +713,10 @@ export async function hasWorkspaceInboxGraceAccess(workspaceId: string): Promise
     /*
      * Billing-free deployments always retain: turning `INBOX_ENABLED` off stops
      * use through {@link hasWorkspaceInboxAccess}, but must not let the
-     * reconcile sweep destroy provisioned AgentMail resources.
+     * reconcile sweep destroy provisioned AgentMail resources. Entitlement, not
+     * availability, so a missing key never reads as a reason to tear down.
      */
-    if (!isHosted && (isInboxEnabled || !isBillingEnabled)) return true
+    if (!isHosted && (isInboxDeploymentEntitled || !isBillingEnabled)) return true
 
     return await hasWorkspaceTierAccess(workspaceId, isMaxTier, {
       intent: 'retention',
@@ -912,7 +814,7 @@ export async function hasWorkspaceSandboxRetentionAccess(
  */
 export async function sendPlanWelcomeEmail(
   subscription: any,
-  options: { trialEnd?: Date | null } = {}
+  options: { trialEnd?: Date | null; trialRefusal?: TrialRefusal } = {}
 ): Promise<void> {
   try {
     const subPlan = subscription.plan
@@ -946,6 +848,7 @@ export async function sendPlanWelcomeEmail(
           userName: users[0].name || undefined,
           loginLink: `${baseUrl}/login`,
           trial,
+          trialRefusal: options.trialRefusal,
         })
 
         await sendEmail({

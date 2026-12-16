@@ -6,6 +6,8 @@ import { generateShortId } from '@sim/utils/id'
 import { eq } from 'drizzle-orm'
 import type { AuditActionType, AuditResourceTypeValue } from './types'
 
+/** The audit actor id every Admin API action records; it has no user row and reads as "Admin API". */
+export const ADMIN_API_ACTOR_ID = 'admin-api'
 const logger = createLogger('AuditLog')
 const clientIpResolver = createClientIpResolver(process.env.AUTH_TRUSTED_PROXIES)
 
@@ -148,11 +150,15 @@ export async function insertDeferredAuditEntry(
  * operation is reported as recovered, while the primary-key conflict turns a
  * retry into an authoritative no-op instead of a duplicate audit row.
  */
-export async function recordAuditOnce(id: string, params: AuditLogParams): Promise<void> {
+export async function recordAuditOnce(
+  id: string,
+  params: AuditLogParams,
+  executor: Pick<typeof db, 'insert' | 'select'> = db
+): Promise<void> {
   if (!id.trim()) throw new Error('Idempotent audit ID must not be empty')
 
-  const actor = await resolveAuditActor(params)
-  await db
+  const actor = await resolveAuditActor(params, executor)
+  await executor
     .insert(auditLog)
     .values(buildAuditRow(params, actor, ambientSurface(), id))
     .onConflictDoNothing({ target: auditLog.id })
@@ -184,7 +190,10 @@ async function insertAuditLog(params: AuditLogParams): Promise<void> {
   await db.insert(auditLog).values(buildAuditRow(params, actor, ambientSurface()))
 }
 
-async function resolveAuditActor(params: AuditLogParams): Promise<{
+async function resolveAuditActor(
+  params: AuditLogParams,
+  executor: Pick<typeof db, 'select'> = db
+): Promise<{
   actorId: string | null
   actorName?: string | null
   actorEmail?: string | null
@@ -201,7 +210,7 @@ async function resolveAuditActor(params: AuditLogParams): Promise<{
 
   if (actorName === undefined && actorEmail === undefined && actorId) {
     try {
-      const [row] = await db
+      const [row] = await executor
         .select({ name: user.name, email: user.email })
         .from(user)
         .where(eq(user.id, actorId))
@@ -210,14 +219,14 @@ async function resolveAuditActor(params: AuditLogParams): Promise<{
         actorName = row.name ?? undefined
         actorEmail = row.email ?? undefined
       } else {
-        actorName = actorId === 'admin-api' ? 'Admin API' : 'System'
+        actorName = actorId === ADMIN_API_ACTOR_ID ? 'Admin API' : 'System'
         actorId = null
       }
     } catch (error) {
       // Couldn't confirm the user exists — null the FK so the insert can't violate
       // it (system actor like 'admin-api', or a deleted user); the label remains.
       logger.warn('Failed to resolve actor info', { error, actorId })
-      actorName = actorId === 'admin-api' ? 'Admin API' : 'System'
+      actorName = actorId === ADMIN_API_ACTOR_ID ? 'Admin API' : 'System'
       actorId = null
     }
   }

@@ -211,7 +211,12 @@ export function createInMemoryStripe() {
       }
     }
     if (params.metadata) {
-      const metadata = { ...current.metadata, ...params.metadata }
+      // Stripe unsets a metadata key written as an empty string.
+      const metadata = Object.fromEntries(
+        Object.entries({ ...current.metadata, ...params.metadata }).filter(
+          ([, value]) => value !== ''
+        )
+      )
       if (JSON.stringify(metadata) !== JSON.stringify(current.metadata)) {
         previousAttributes.metadata = current.metadata
         next.metadata = metadata
@@ -343,9 +348,13 @@ export function createInMemoryStripe() {
           metadata?: Record<string, string>
           /** `send_invoice` subscriptions get Stripe's `days_until_due` of 30. */
           collectionMethod?: Stripe.Subscription.CollectionMethod
+          /** When the current 30-day period started; omitted, it starts now. */
+          currentPeriodStart?: Date
         }
     ) {
-      const now = Math.floor(Date.now() / 1000)
+      const periodStart = Math.floor(
+        (subscription.currentPeriodStart?.getTime() ?? Date.now()) / 1000
+      )
       subscriptions.set(subscription.id, {
         id: subscription.id,
         object: 'subscription',
@@ -368,8 +377,8 @@ export function createInMemoryStripe() {
             {
               id: `si_${subscription.id}`,
               quantity: subscription.quantity ?? 1,
-              current_period_start: now,
-              current_period_end: now + 30 * 24 * 60 * 60,
+              current_period_start: periodStart,
+              current_period_end: periodStart + 30 * 24 * 60 * 60,
               price: {
                 id: subscription.priceId ?? `price_${subscription.id}`,
                 currency: 'usd',

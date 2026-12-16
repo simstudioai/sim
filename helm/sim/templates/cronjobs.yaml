@@ -1,4 +1,5 @@
-{{- if .Values.cronjobs.enabled }}
+{{- /* Every job calls the app Service, which renders only with app.enabled. */}}
+{{- if and .Values.app.enabled .Values.cronjobs.enabled }}
 {{- range $jobKey, $jobConfig := .Values.cronjobs.jobs }}
 {{- if $jobConfig.enabled }}
 ---
@@ -8,8 +9,7 @@ metadata:
   name: {{ include "sim.cronjobName" (dict "root" $ "jobName" $jobConfig.name) }}
   namespace: {{ $.Release.Namespace }}
   labels:
-    {{- include "sim.labels" $ | nindent 4 }}
-    app.kubernetes.io/component: cronjob-{{ $jobConfig.name }}
+    {{- include "sim.componentLabels" (dict "ctx" $ "component" (printf "cronjob-%s" $jobConfig.name)) | nindent 4 }}
 spec:
   schedule: {{ $jobConfig.schedule | quote }}
   concurrencyPolicy: {{ $jobConfig.concurrencyPolicy | default "Forbid" }}
@@ -27,8 +27,7 @@ spec:
       template:
         metadata:
           labels:
-            {{- include "sim.selectorLabels" $ | nindent 12 }}
-            app.kubernetes.io/component: cronjob-{{ $jobConfig.name }}
+            {{- include "sim.componentSelectorLabels" (dict "ctx" $ "component" (printf "cronjob-%s" $jobConfig.name)) | nindent 12 }}
             # Stable group label so NetworkPolicy can allow all cron pods → app
             # without enumerating each job's component value.
             simstudio.ai/component-group: cronjob

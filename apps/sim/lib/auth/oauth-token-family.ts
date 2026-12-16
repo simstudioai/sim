@@ -29,9 +29,13 @@ import {
 } from '@/lib/billing/organizations/membership'
 import { env } from '@/lib/core/config/env'
 import { capabilityRefusal } from '@/lib/permission-groups/capabilities'
-import { isEntitledOrganizationCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
+import { capabilityDeniedBy } from '@/lib/permission-groups/capability-assertions'
 import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
-import { isOrganizationPermissionRegimeActive } from '@/lib/permission-groups/resolve.server'
+import { isOAuthClientDenied } from '@/lib/permission-groups/oauth-client-access'
+import {
+  getEntitledOrganizationPermissionConfig,
+  isOrganizationPermissionRegimeActive,
+} from '@/lib/permission-groups/resolve.server'
 
 const logger = createLogger('OAuthTokenFamily')
 
@@ -421,11 +425,15 @@ export async function rotateOAuthRefreshToken(
       return protocolError('invalid_grant', 'Refresh token grant reached its rotation limit.')
     }
 
-    /** permission-group-enforced: oauth_apps.use — serialize the current policy with admin updates before consuming the token. */
+    /** permission-group-enforced: oauth_apps.use, oauth_apps.client — serialize the current policy with admin updates before consuming the token. */
     if (organizationId && permissionRegimeActive) {
       await acquirePermissionGroupOrgLock(tx, organizationId, { lockTimeoutAlreadyBounded: true })
-      if (await isEntitledOrganizationCapabilityWithheld(organizationId, 'oauth_apps.use', tx)) {
+      const config = await getEntitledOrganizationPermissionConfig(organizationId, tx)
+      if (capabilityDeniedBy('oauth_apps.use', config)) {
         return protocolError('invalid_grant', capabilityRefusal('oauth_apps.use'))
+      }
+      if (await isOAuthClientDenied(config, lockedClient.clientId, tx)) {
+        return protocolError('invalid_grant', capabilityRefusal('oauth_apps.client'))
       }
     }
 

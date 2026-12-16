@@ -121,7 +121,6 @@ import {
   dispatchResolvedWebhookTarget,
   findAllWebhooksForPath,
   handleProviderChallenges,
-  handleWebhookEventFilter,
   parseWebhookBody,
   processPolledWebhookEvent,
   verifyProviderAuth,
@@ -257,27 +256,6 @@ describe('findAllWebhooksForPath cross-tenant collision', () => {
     expect(results).toHaveLength(2)
     expect(results.every((r) => r.webhook.workflowId === 'victim-workflow')).toBe(true)
     expect(results.map((r) => r.webhook.id).sort()).toEqual(['victim-wh-a', 'victim-wh-b'])
-  })
-})
-
-describe('handleWebhookEventFilter', () => {
-  it('returns an ignore response when a provider event does not match', async () => {
-    mockProviderHandler.current = {
-      matchEvent: vi.fn().mockResolvedValue(false),
-    }
-
-    const response = await handleWebhookEventFilter(
-      makeWebhookRecord({ provider: 'gmail' }),
-      makeWorkflowRecord({}),
-      { event: 'message.received' },
-      createMockRequest('POST', { event: 'message.received' }),
-      'request-1'
-    )
-
-    expect(response?.status).toBe(200)
-    await expect(response?.json()).resolves.toMatchObject({
-      message: 'Event type does not match trigger configuration. Ignoring.',
-    })
   })
 })
 
@@ -515,6 +493,38 @@ describe('deterministic admission rejections', () => {
       success: false,
       statusCode: 402,
       code: ADMISSION_REJECTION_CODE.USAGE_LIMIT_EXCEEDED,
+    })
+  })
+
+  it.each([
+    {
+      refusal: 'headroom held by runs in flight',
+      error: {
+        message: 'This billing account has no guaranteed base-charge headroom.',
+        statusCode: 402,
+        code: ADMISSION_ERROR_CODE.RESERVATION_PAYER_HEADROOM,
+        retryable: false,
+      },
+    },
+    {
+      refusal: 'an unreadable usage ledger',
+      error: { message: 'Usage limit check unavailable', statusCode: 402, retryable: true },
+    },
+  ])('hands a poller the code and retry verdict of $refusal', async ({ error }) => {
+    mockPreprocessExecution.mockResolvedValueOnce({ success: false, error })
+
+    const result = await processPolledWebhookEvent(
+      makeWebhookRecord({ provider: 'gmail' }),
+      makeWorkflowRecord({}),
+      { email: {} },
+      'request-1'
+    )
+
+    expect(result).toMatchObject({
+      success: false,
+      statusCode: error.statusCode,
+      retryable: error.retryable,
+      ...('code' in error ? { code: error.code } : {}),
     })
   })
 })
@@ -873,5 +883,37 @@ describe('verifyProviderAuth env-referenced secrets', () => {
     mockResolveBackgroundWebhookEnv.mockRejectedValue(new Error('Access denied to workspace'))
 
     expect((await deliver(PLACEHOLDER))?.status).toBe(500)
+  })
+  describe('a sealed secret that did not open', () => {
+    const UNOPENED = `enc:v1:00000000:${'0'.repeat(24)}::${'0'.repeat(32)}`
+    /** Like Telegram's handler: a token outside its own format is treated as no token at all. */
+    const skipsAuthWithoutAWellFormedToken = vi.fn(
+      ({
+        request,
+        providerConfig,
+      }: {
+        request: Request
+        providerConfig: Record<string, unknown>
+      }) => {
+        const token = providerConfig.secretToken
+        if (typeof token !== 'string' || !/^[A-Za-z0-9_-]+$/.test(token)) return null
+        return request.headers.get('authorization') === `Bearer ${token}`
+          ? null
+          : new NextResponse('Unauthorized', { status: 401 })
+      }
+    )
+
+    beforeEach(() => {
+      mockProviderHandler.current = { verifyAuth: skipsAuthWithoutAWellFormedToken }
+    })
+
+    it('rejects instead of treating the envelope as an absent secret', async () => {
+      expect((await deliver('anything', { secretToken: UNOPENED }))?.status).toBe(401)
+    })
+
+    it('ignores an envelope in a field auth never reads', async () => {
+      const providerConfig = { secretToken: 'well-formed', note: UNOPENED }
+      await expect(deliver('well-formed', providerConfig)).resolves.toBeNull()
+    })
   })
 })

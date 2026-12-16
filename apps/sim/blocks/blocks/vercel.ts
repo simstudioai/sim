@@ -4,6 +4,8 @@ import { AuthMode, IntegrationType } from '@/blocks/types'
 import {
   isToolCall,
   mapperOperation,
+  NO_CHANGE_OPTION,
+  noChangeOptionsUnless,
   parseOptionalBooleanInput,
   withSavedCredential,
 } from '@/blocks/utils'
@@ -791,12 +793,16 @@ export const VercelBlock: BlockConfig = {
       id: 'envType',
       title: 'Variable Type',
       type: 'dropdown',
-      options: [
-        { label: 'Plain', id: 'plain' },
-        { label: 'Encrypted', id: 'encrypted' },
-        { label: 'Sensitive', id: 'sensitive' },
-        { label: 'System', id: 'system' },
-      ],
+      dependsOn: ['operation'],
+      options: noChangeOptionsUnless(
+        ['create_env_var'],
+        [
+          { label: 'Plain', id: 'plain' },
+          { label: 'Encrypted', id: 'encrypted' },
+          { label: 'Sensitive', id: 'sensitive' },
+          { label: 'System', id: 'system' },
+        ]
+      ),
       condition: { field: 'operation', value: ['create_env_var', 'update_env_var'] },
       mode: 'advanced',
     },
@@ -1365,6 +1371,7 @@ export const VercelBlock: BlockConfig = {
       title: 'Status',
       type: 'dropdown',
       options: [
+        NO_CHANGE_OPTION,
         { label: 'Running', id: 'running' },
         { label: 'Completed', id: 'completed' },
       ],
@@ -1375,6 +1382,7 @@ export const VercelBlock: BlockConfig = {
       title: 'Conclusion',
       type: 'dropdown',
       options: [
+        NO_CHANGE_OPTION,
         { label: 'Succeeded', id: 'succeeded' },
         { label: 'Failed', id: 'failed' },
         { label: 'Canceled', id: 'canceled' },
@@ -2181,8 +2189,11 @@ export const VercelBlock: BlockConfig = {
     },
     events: {
       type: 'array',
-      description: 'Deployment build log events',
-      condition: { field: 'operation', value: 'get_deployment_events' },
+      description: 'Deployment build log events, or the events a webhook subscribes to',
+      condition: {
+        field: 'operation',
+        value: ['get_deployment_events', 'create_webhook', 'get_webhook'],
+      },
     },
     files: {
       type: 'array',
@@ -2209,10 +2220,16 @@ export const VercelBlock: BlockConfig = {
     },
     url: {
       type: 'string',
-      description: 'Deployment URL',
+      description: 'Deployment or webhook URL',
       condition: {
         field: 'operation',
-        value: ['get_deployment', 'create_deployment', 'cancel_deployment'],
+        value: [
+          'get_deployment',
+          'create_deployment',
+          'cancel_deployment',
+          'create_webhook',
+          'get_webhook',
+        ],
       },
     },
     state: {
@@ -2243,10 +2260,16 @@ export const VercelBlock: BlockConfig = {
     },
     verified: {
       type: 'boolean',
-      description: 'Whether the project domain is verified',
+      description: 'Whether the domain is verified',
       condition: {
         field: 'operation',
-        value: ['add_project_domain', 'update_project_domain', 'verify_project_domain'],
+        value: [
+          'add_domain',
+          'get_domain',
+          'add_project_domain',
+          'update_project_domain',
+          'verify_project_domain',
+        ],
       },
     },
     promoted: {

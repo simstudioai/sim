@@ -46,6 +46,6 @@ export const GET = withRouteHandler(async (request) => {
       },
     })
   } catch {
-    return createCredentialGroupCompletionRedirect('unavailable')
+    return createCredentialGroupCompletionRedirect({ oauth: 'unavailable' })
   }
 })

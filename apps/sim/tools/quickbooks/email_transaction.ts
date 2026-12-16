@@ -23,6 +23,7 @@ export const quickbooksEmailTransactionTool: ToolConfig<
   description:
     'Send a supported QuickBooks transaction by email. This causes an external email and Intuit limits sandbox email delivery.',
   version: '1.0.0',
+  effect: 'write',
   params: {
     accessToken: {
       type: 'string',
@@ -61,12 +62,6 @@ export const quickbooksEmailTransactionTool: ToolConfig<
       description:
         'Required for Customer Payments; otherwise an optional single recipient override',
     },
-    confirmSend: {
-      type: 'boolean',
-      required: true,
-      visibility: 'user-only',
-      description: 'Explicit confirmation that an external email should be sent',
-    },
   },
   oauth: {
     required: true,
@@ -77,8 +72,6 @@ export const quickbooksEmailTransactionTool: ToolConfig<
   errorExtractor: ErrorExtractorId.QUICKBOOKS_FAULT,
   request: {
     url: (params) => {
-      if (params.confirmSend !== true)
-        throw new Error('Confirm sending before emailing a QuickBooks transaction')
       const { resource } = getQuickBooksDocumentTransaction(params.transactionType)
       const id = requiredQuickBooksString(params.transactionId, 'transactionId')
       const recipient = validateQuickBooksRecipient(params.recipient)

@@ -87,6 +87,20 @@ export function JamaIcon(props: JamaIconProps) {
   )
 }
 
+export function JamfIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...props} viewBox='0 0 24 24' fill='none' xmlns='http://www.w3.org/2000/svg'>
+      <path
+        d='M4 5h12v3M4 5v9h8M2 18h10M15 10h6v9h-6z'
+        stroke='currentColor'
+        strokeWidth='1.75'
+        strokeLinecap='round'
+        strokeLinejoin='round'
+      />
+    </svg>
+  )
+}
+
 interface LucidIconProps extends SVGProps<SVGSVGElement> {}
 
 export function LucidIcon(props: LucidIconProps) {
@@ -555,27 +569,6 @@ export function NotificationsIcon(props: SVGProps<SVGSVGElement>) {
   )
 }
 
-export function MailIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg
-      {...props}
-      width='30'
-      height='24'
-      viewBox='0 0 30 24'
-      fill='none'
-      xmlns='http://www.w3.org/2000/svg'
-    >
-      <path
-        d='M2.36 5.83L11.77 12.11C13.07 12.97 13.71 13.4 14.42 13.57C15.04 13.72 15.68 13.72 16.3 13.57C17 13.4 17.65 12.97 18.95 12.11L28.36 5.83M8.83 21.72H21.89C24.15 21.72 25.28 21.72 26.15 21.28C26.91 20.89 27.53 20.27 27.92 19.51C28.36 18.65 28.36 17.52 28.36 15.25V7.97C28.36 5.71 28.36 4.57 27.92 3.71C27.53 2.95 26.91 2.33 26.15 1.94C25.28 1.5 24.15 1.5 21.89 1.5H8.83C6.56 1.5 5.43 1.5 4.57 1.94C3.81 2.33 3.19 2.95 2.8 3.71C2.36 4.57 2.36 5.71 2.36 7.97V15.25C2.36 17.52 2.36 18.65 2.8 19.51C3.19 20.27 3.8 20.89 4.57 21.28C5.43 21.72 6.56 21.72 8.83 21.72Z'
-        stroke='currentColor'
-        strokeWidth='2.5'
-        strokeLinecap='round'
-        strokeLinejoin='round'
-      />
-    </svg>
-  )
-}
-
 export function InstantlyIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg {...props} viewBox='0 0 766.8 766.8' xmlns='http://www.w3.org/2000/svg'>
@@ -862,6 +855,73 @@ export function SlackMonoIcon(props: SVGProps<SVGSVGElement>) {
   )
 }
 
+export function FreshserviceIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...props} viewBox='20 264 603 114' fill='none' xmlns='http://www.w3.org/2000/svg'>
+      <path
+        d='M155.4 268.7c-13.8 0-18.7 9.6-18.7 18.6v5.5h-2.9c-2.1 0-3.8 1.7-3.8 3.8s1.7 3.8 3.8 3.8h2.9v38c0 2.2 1.8 4 4 4s4-1.8 4-4v-38h8.8c2.1 0 3.8-1.7 3.8-3.8s-1.7-3.8-3.8-3.8h-8.8v-5.5c0-5 1.9-11 10.7-11 2.1 0 3.8-1.7 3.8-3.8s-1.6-3.8-3.8-3.8'
+        fill='currentColor'
+      />
+      <path
+        d='M186.7 291.6c-5.9 0-11 2.4-13.9 6.5V296c0-2.2-1.8-4-4-4s-4 1.8-4 4v42.4c0 2.2 1.8 4 4 4s4-1.8 4-4V315c0-9.8 5.2-15.6 13.9-15.6 2.1 0 3.9-1.7 3.9-3.9-.1-2.2-1.8-3.9-3.9-3.9'
+        fill='currentColor'
+      />
+      <path
+        d='M235.6 312.4c0-2.3-.4-8.2-3.8-13.2q-5.4-7.8-16.8-7.8c-14.1 0-22.2 9.4-22.2 25.7 0 16.9 8 25.8 23.2 25.8 10.2 0 15.7-5 16.7-6 .7-.7 1.3-1.5 1.3-2.9 0-2-1.6-3.7-3.7-3.7-1.1 0-1.6.3-2.3.8-2.9 2.2-6.3 4.4-12.1 4.4-9.1 0-14.9-6-15.1-15.7h29.8c5-.1 5-4.5 5-7.4M215 298.7c8.2 0 12.5 4.7 12.7 13.8H201c.9-8.9 5.8-13.8 14-13.8'
+        fill='currentColor'
+      />
+      <path
+        d='M262.6 313c-6-2.1-11.1-3.8-11.1-8.3 0-4.9 5.4-5.6 8.6-5.6 5.8 0 8.7 2 10.9 4.2.8.7 1.6 1.1 2.7 1.1 2 0 3.7-1.6 3.7-3.7 0-1.1-.5-1.8-.9-2.4-3.4-4.5-9.2-6.9-16.4-6.9-10.3 0-16.6 5.1-16.6 13.3 0 10 8.8 13 16.5 15.6 5.9 2 10.9 3.7 10.9 8 0 5.9-6.5 6.8-10.4 6.8-5.3 0-9.5-1.6-12.8-4.9-1-1-2.1-1.2-2.8-1.2-2 0-3.7 1.7-3.7 3.7 0 .9.2 1.5.9 2.4 3 3.9 9.9 7.8 18.4 7.8 11.5 0 18.4-5.4 18.4-14.4 0-9.8-8.6-12.8-16.3-15.5'
+        fill='currentColor'
+      />
+      <path
+        d='M310.1 291.4c-5.5 0-10.5 2.2-13.2 5.7v-27.2c0-2.2-1.8-4-4-4s-4 1.8-4 4v68.5c0 2.2 1.8 4 4 4s4-1.8 4-4v-25.8c0-9.3 4.5-14 13.2-14 8.4 0 11.9 3.8 11.9 13.2v26.5c0 2.2 1.8 4 4 4s4-1.8 4-4v-27.9c0-12.6-6.7-19-19.9-19'
+        fill='currentColor'
+      />
+      <path
+        d='M359.2 313c-6-2.1-11.1-3.8-11.1-8.3 0-4.9 5.4-5.6 8.6-5.6 5.8 0 8.7 2 10.9 4.2.7.7 1.6 1.1 2.7 1.1 2 0 3.7-1.6 3.7-3.7 0-1.1-.5-1.8-.9-2.4-3.4-4.5-9.2-6.9-16.4-6.9-10.3 0-16.6 5.1-16.6 13.3 0 10 8.8 13 16.5 15.6 5.9 2 10.9 3.7 10.9 8 0 5.9-6.5 6.8-10.4 6.8-5.3 0-9.5-1.6-12.8-4.9-1-1-2.1-1.2-2.8-1.2-2 0-3.7 1.7-3.7 3.7 0 .9.2 1.5.9 2.4 3 3.9 9.9 7.8 18.4 7.8 11.5 0 18.4-5.4 18.4-14.4 0-9.8-8.7-12.8-16.3-15.5'
+        fill='currentColor'
+      />
+      <path
+        d='M425.1 312.4c0-2.3-.4-8.2-3.8-13.2q-5.4-7.8-16.8-7.8c-14.1 0-22.2 9.4-22.2 25.7 0 16.9 8 25.8 23.2 25.8 10.2 0 15.7-5 16.7-6 .7-.7 1.3-1.5 1.3-2.9 0-2-1.6-3.7-3.7-3.7-1 0-1.5.2-2.3.8-2.9 2.2-6.3 4.4-12.1 4.4-9.1 0-14.9-6-15.1-15.7h29.8c5-.1 5-4.5 5-7.4m-20.6-13.7c8.2 0 12.5 4.7 12.7 13.8h-26.7c.8-8.9 5.8-13.8 14-13.8'
+        fill='currentColor'
+      />
+      <path
+        d='M455.9 291.6c-5.9 0-11 2.4-13.9 6.5V296c0-2.2-1.8-4-4-4s-4 1.8-4 4v42.4c0 2.2 1.8 4 4 4s4-1.8 4-4V315c0-9.8 5.2-15.6 13.9-15.6 2.1 0 3.9-1.7 3.9-3.9s-1.7-3.9-3.9-3.9'
+        fill='currentColor'
+      />
+      <path
+        d='M504.6 292c-1.8 0-3.1.9-3.7 2.6l-14.1 34.5-14.1-34.5c-.9-2.1-2.5-2.6-3.7-2.6-2.2 0-4 1.8-4 4 0 .7.2 1.2.3 1.5l.1.2 17.7 42.2c.7 1.6 2.1 2.5 3.7 2.5s3-.9 3.7-2.5l17.8-42.2.1-.2c.1-.3.3-.8.3-1.5-.1-2.3-1.9-4-4.1-4'
+        fill='currentColor'
+      />
+      <path
+        d='M519.6 274c-3.1 0-4.6 1.6-4.6 4.8 0 2.8 1.8 4.6 4.6 4.6s4.6-1.8 4.6-4.6c0-3.1-1.5-4.8-4.6-4.8'
+        fill='currentColor'
+      />
+      <path
+        d='M519.6 292c-2.2 0-4 1.8-4 4v42.4c0 2.2 1.8 4 4 4s4-1.8 4-4V296c0-2.3-1.8-4-4-4'
+        fill='currentColor'
+      />
+      <path
+        d='M569 330.3c-.9 0-1.5.2-2.4.9-2.3 1.7-5.9 4.3-11.7 4.3-9.5 0-14.1-6-14.1-18.4q0-18.3 14.1-18.3c6.7 0 9.3 3 10.8 4.7.9 1 1.8 1.5 3 1.5 2.1 0 3.7-1.6 3.7-3.7 0-.9-.2-1.5-.9-2.4-.9-1.2-6-7.5-16.6-7.5-14.5 0-22.2 8.9-22.2 25.7 0 16.9 7.7 25.8 22.2 25.8 9.1 0 14.4-4.4 16.2-5.8 1.1-1 1.6-1.9 1.6-3.1 0-2-1.7-3.7-3.7-3.7'
+        fill='currentColor'
+      />
+      <path
+        d='M616.4 330.3c-1 0-1.5.2-2.3.8-2.9 2.2-6.3 4.4-12.1 4.4-9.1 0-14.9-6-15.1-15.7h29.8c4.8 0 4.8-4.4 4.8-7.3 0-2.3-.4-8.2-3.8-13.2q-5.4-7.8-16.8-7.8c-14.1 0-22.2 9.4-22.2 25.7 0 16.9 8 25.8 23.2 25.8 10.2 0 15.7-5 16.7-6 .7-.7 1.3-1.5 1.3-2.9.1-2.1-1.5-3.8-3.5-3.8m-15.5-31.6c8.2 0 12.5 4.7 12.7 13.8h-26.7c.8-8.9 5.8-13.8 14-13.8'
+        fill='currentColor'
+      />
+      <path
+        d='M68.5 376.1c-25.9 0-47-21-47-47 0-25.9 21-47 47-47h35.2c6.5 0 11.7 5.3 11.7 11.7V329c0 26.1-21 47.1-46.9 47.1'
+        fill='#08c7fb'
+      />
+      <path
+        d='M67.8 352.4c.6.4 1.4.3 1.8-.3l14.8-20.6 3.4-4.8c.8-1.1 0-2.7-1.4-2.7H64.2l5.5-16.6c.2-.5 0-1.1-.5-1.5-.6-.4-1.4-.3-1.8.3l-14.8 20.6-3.4 4.8c-.8 1.1 0 2.7 1.4 2.7h22.3l-5.5 16.6c-.3.5-.1 1.1.4 1.5'
+        fill='#fff'
+      />
+    </svg>
+  )
+}
+
 export function GammaIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg {...props} viewBox='-14 0 192 192' fill='none' xmlns='http://www.w3.org/2000/svg'>
@@ -879,34 +939,6 @@ export function GithubIcon(props: SVGProps<SVGSVGElement>) {
       <path
         d='M13 0C11.29 0 9.6 0.34 8.03 0.99C6.45 1.64 5.01 2.6 3.81 3.81C1.37 6.25 0 9.55 0 13C0 18.75 3.73 23.62 8.89 25.35C9.54 25.45 9.75 25.05 9.75 24.7V22.5C6.15 23.28 5.38 20.76 5.38 20.76C4.78 19.25 3.94 18.85 3.94 18.85C2.76 18.04 4.03 18.07 4.03 18.07C5.33 18.16 6.02 19.41 6.02 19.41C7.15 21.39 9.06 20.8 9.8 20.49C9.92 19.64 10.26 19.07 10.62 18.75C7.74 18.42 4.71 17.3 4.71 12.35C4.71 10.91 5.2 9.75 6.05 8.83C5.92 8.5 5.46 7.15 6.18 5.4C6.18 5.4 7.27 5.04 9.75 6.72C10.78 6.44 11.9 6.29 13 6.29C14.11 6.29 15.22 6.44 16.25 6.72C18.73 5.04 19.83 5.4 19.83 5.4C20.54 7.15 20.09 8.5 19.95 8.83C20.8 9.75 21.29 10.91 21.29 12.35C21.29 17.32 18.25 18.41 15.35 18.73C15.82 19.14 16.25 19.93 16.25 21.14V24.7C16.25 25.05 16.46 25.47 17.12 25.35C22.28 23.61 26 18.75 26 13C26 11.29 25.66 9.6 25.01 8.03C24.36 6.45 23.4 5.01 22.19 3.81C20.99 2.6 19.55 1.64 17.97 0.99C16.4 0.34 14.71 0 13 0Z'
         fill='currentColor'
-      />
-    </svg>
-  )
-}
-
-export function GithubOutlineIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg
-      {...props}
-      width='24'
-      height='24'
-      viewBox='0 0 24 24'
-      fill='none'
-      xmlns='http://www.w3.org/2000/svg'
-    >
-      <path
-        d='M15 21C15 21 15 18.73 15 18C15 17.37 15.15 16.04 14.5 15.5C15.89 15.37 16.98 14.92 18 14C19.02 13.08 19.5 11.69 19.5 9.5C19.5 8 19.25 7 18.5 6C18.79 5.22 18.84 4 18.5 3C16.94 3 15.53 4.07 15 4.5C14.61 4.4 13.67 4 12 4C10.33 4 9.39 4.4 9 4.5C8.47 4.07 7.06 3 5.5 3C5.16 4 5.21 5.22 5.5 6C4.75 7 4.5 8 4.5 9.5C4.5 11.69 4.98 13.08 6 14C7.02 14.92 8.11 15.37 9.5 15.5C8.85 16.04 9 17.37 9 18C9 18.73 9 21 9 21'
-        stroke='currentColor'
-        strokeWidth='2'
-        strokeLinecap='round'
-        strokeLinejoin='round'
-      />
-      <path
-        d='M9 19C7.59 19 6.16 18.44 5.31 17.81C4.47 17.18 4.22 16.15 3 15.5'
-        stroke='currentColor'
-        strokeWidth='2'
-        strokeLinecap='round'
-        strokeLinejoin='round'
       />
     </svg>
   )
@@ -1794,144 +1826,6 @@ export function PineconeIcon(props: SVGProps<SVGSVGElement>) {
   )
 }
 
-export function LangChainIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg {...props} viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'>
-      <path
-        fill='#7FC8FF'
-        d='M7.531 15.976a7.534 7.534 0 000-10.651L2.206 0A7.537 7.537 0 000 5.326c0 1.996.794 3.913 2.206 5.325l5.325 5.325zM18.674 16.469a7.535 7.535 0 00-10.65 0l5.325 5.325a7.536 7.536 0 0010.651 0l-5.326-5.325zM2.218 21.782a7.536 7.536 0 005.326 2.206v-7.531H.012c0 1.996.795 3.914 2.206 5.325zM20.73 8.595a7.534 7.534 0 00-10.651.001l5.325 5.326 5.326-5.327z'
-      />
-    </svg>
-  )
-}
-
-export function CrewAIIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg {...props} viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'>
-      <path
-        fill='currentColor'
-        d='M12.482.18C7.161 1.319 1.478 9.069 1.426 15.372c-.051 5.527 3.1 8.68 8.68 8.627 6.716-.05 14.259-6.87 12.09-10.9-.672-1.292-1.396-1.344-2.687-.207-1.602 1.395-1.654.31-.207-2.893 1.757-3.98 1.705-5.322-.31-7.544C17.03.388 14.962-.388 12.482.181Zm5.322 2.068c2.273 2.015 2.376 4.236.465 8.42-1.395 3.1-2.17 3.515-3.824 1.86-1.24-1.24-1.343-3.46-.258-6.044 1.137-2.635.982-3.1-.568-1.653-3.72 3.358-6.458 9.765-5.424 12.503.464 1.189.825 1.395 2.737 1.395 2.79 0 6.303-1.705 7.957-3.926 1.756-2.274 2.79-2.274 2.79-.052 0 3.875-6.459 8.627-11.625 8.627-6.251 0-9.351-4.752-7.491-11.47.878-2.995 4.443-7.904 7.077-9.66 3.255-2.17 5.684-2.17 8.164 0z'
-      />
-    </svg>
-  )
-}
-
-export function DustIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg {...props} viewBox='0 0 460 460' xmlns='http://www.w3.org/2000/svg'>
-      <image
-        href='data:image/jpeg;base64,/9j/2wBDAAQEBAQFBAUGBgUHCAcIBwoKCQkKChALDAsMCxAYDxEPDxEPGBUZFRMVGRUmHhoaHiYsJSMlLDUvLzVDP0NXV3X/2wBDAQQEBAQFBAUGBgUHCAcIBwoKCQkKChALDAsMCxAYDxEPDxEPGBUZFRMVGRUmHhoaHiYsJSMlLDUvLzVDP0NXV3X/wgARCACAAIADASIAAhEBAxEB/8QAHAABAAIDAQEBAAAAAAAAAAAAAAcIAQIGCQQF/8QAHAEBAAIDAQEBAAAAAAAAAAAAAAUGAQMHBAgC/9oADAMBAAIQAxAAAACoY93nAAAAAAAA/d6XeV42BiXvf3bSwu3zz4r178/Nk3xCWMwHeYmSywibm59imUrsdi6cmAkWV4oleGqq0tWrS1nfIfF9p8tSs9Hs2L+m1fQNa1lDNa4pvVU2SrMBi4cfAkWV4olaGqubS1Zs/Wd8lQRtRDRZruTh5Y3g6JZJufPzWJbpvNCQIJ/VZDMQBnOv0ZxOXaZz3LmurZ6tGrYY13M6w7MkO1yWjEclvYHV9r29v5KFqn0diVrrtKMdBWLxzFzcyft899RhbhpOpn1Onz9HHELDGhXpUCzFvvOyVJWBt+qB+d6PJ2NSfr+OHsPo9tV3PzV1uTaZy1EvXaSFzggAAAAAAAAP/8QARhAAAQMCAwEJCwkHBQAAAAAAAQIDBAAFBgcREhAXICFRVHOTsggUMTI0NkFScZGSExYiMDM1YXSzGENQU1VWchUjQmKU/9oACAEBAAE/AP4FYrC/eHX0NPttltAUSsE66nT0VvdXDn8f4VVvd3Dn8f4VVZ+53xXebIi4wrpbTtqcSGnC42foHTw6GsW5d4wwmsf6vanGWlHRMhBDrCj0idwZeXDn0f4VVvd3Dn0f4VVvd3Dn0f4VVvd3Dn0f4VVvd3Dn0f4VVfbC/Z3WEOvNuFxBUCgEaaHT08HLryy4dCjtbuVvmZD6eR26mQ4k2K9GlMNvMOpKXGnEhaFpPoINZ2ZTjBtzZn21KzZ5jmiAeMxnf5RPYoeAcHMTyyB0K+1wcuvLLh0KO1u5W+ZkPp5Hb3MxMOMYiwVfLa4jUuRFra5UvNDbQfeKSdUp9g4OYnlkDoV9rg5deWXDoUdrdyt8zIfTyO3uTpLUWDLkOnRtlhxxf+KElRqHl7g2XEjyW475Q80h1P8Avq8VwBQrezwjzZ/r1VvZ4R5s/wBeqt7PCPNn+vVW9nhHmz/XqrugrPZ7PiK0RICFJPeCnHQpZX47hCeDl15ZcOhR2t3K3zMh9PI7e5n/AI5Zw/gt+3Mujv8AuqFMNp9KWfA65WRGNWb9g9iA66DOtiEsOJ9KmRxNL4EmTHix3n33UtstIUtxxR0ShKRqVH8BWYuLDirGFzugBDC1huOD6GGvoo4OXXllw6FHarUcorUcorLWVFjYHiOPyGmkB6RqpxYQPH5VVjnP3BmHmXmbe+i63AAhLTCtWUHlcdrE+Jr1ia8yLpdHy7Id/DRCEDwIQPQkVhrEl4w3eI9ztr5akNco1StJ8KFj0pNYJz1whf2Wmp7ybZP8Cmnzoyro3aYlxZDYcZfacQfApCwoe8Vf8d4QsDC3LjeYrRT+7Cw46TyBCNSazTzpn4sQu221pyLadr6YV9rJ6TkR/wBeECR4CRW0vlV76wvhGJb4rT0lsOy1pBUV8Yb1/wCKQaKUlOyUgjkI1FbCPUT7q2Eeqn3VsI9VPurYR6ifdSQEjRIAHIOKvk29ddhPuFbCPVT7qzNAE63aAfYL7XCiOIblx1r8RLqFK9gIJoKSobSSCDxg8oP1OZ3l1t6Bfa4OFMFYixU/KZtMZt1bDaVuBbqWtEqOg8at4jMz+mRv/Y1WGcCZmQo7cSfaGVtIGjbqZjRUkchBPHVzwziC3RlPu219xCRqrvcB9QH+KOOlY8w0kkGQ8CCQQWVggihj7DPOXepXQwzeCPsUdYK+bN5/ko6wVfYz1itrk6ekNx0KQlSknbOqzoOIV8/sMc5d6ldfP7DHOXepXWOL3brtKhLiOKWltpSVaoKeMn8eD3NH31iP8ix+pwO6IwdCiOwMQRGUtmS8WJYTxBTmm0hyk+Mn2ikeIn2Dczn8wZ35iL+oPqO5o++sRfkWP1OB3SOIoot9psaFgvrf76eHqIQClHxE0nxk+0UjxE+wbmc/mDO/MRf1B9Rl5mHMwVMnvx4DMoymUNkOLUgJCFbWo2a/aXvf9uQevcr9pe9/25B69yrn3R2LJEctw7ZAiLP736bxHsCqn3CdcZr8uZJcfkPLKnHXDtKUTQ4iKGft3A+44nXLrf8Arv8A0OH1y6xbmzccSWN62vWuOyhxxtZWhxSiPk1bX8G//8QAOhEAAQMDAAQJCAsAAAAAAAAAAQIDBAAFEQYQIUESFRYxNFFxktEHMDJSU1STsRMXGCJCQ2FzkbLT/9oACAECAQE/APMyZLzbxSkjGBuq63ebGjJW2tOfpANqQdmDVm0iTNcDD6Qh0+iR6Kq5R3b2ye4K5R3b2ye4Ks15uEme2064CghWRwQOYa5vSFdgq/8AQk/uj5GmVrQ82tB+8lQI7RXJm4+sz3j4VyYuPrM94+FWixzIs5t5xTfBAVzEk7Rrm9IV2Cr8CYaAB+aPkasNhkPPtvvtlDSCFAK2FZ8KIrBoDWkAqAJxt56hwosRhDTLaUpAG7af1NYHVWB1CsDqrSsDiV/Z+JH9hrjQ2nWgok5yai3m4RmEtBaVhIwkrGSAOzFPaX3dpaklEfuK8a+0Jpx7ravguf6VoX5UNIr1aXJUlmGFiQpsBCFAYAB3qPXVw0luE6Kth1DIQogngpIOw53k64stlpkJUTnJ3VxhG6z/ABUh0uuKVivq60r9zR8ZHjWgtnn2mzOR5jYQ4ZK1gBQVsKUjd5v/xAA1EQACAQMBAwgHCQAAAAAAAAABAgMABAURBhAxEiE0QVFxkrEWIjBUc5PRFzIzNVJTYaHS/9oACAEDAQE/APY31/cw3LIjAKAOodYrG3lxPOVkYEcgngKIobB7Ne7SfNavQPZr3aT5rVtVsnhMfhZ7m3hdZVZACXJ4sBvynTX7l8qw3Sm+Gdw2sxZAPIn8I+telmM/RP4R9a2u2gsbvBzwRrKHZo9OUoA5mB7d+U6Y/cvlWG6U3wzRNY7IxtGscjAOBoCeumkjVdS6gdpNZO+WchEPqKePad55gTU9xNPKzyMST/W/U1g/zKLuby33uSuILhkUJoAOI7RU0cUspcoF1OpC8wNW2Ex88KuGmGvEcofSvsu2e/fvPGv+az2xuKsL4QxSXBUxBvWYE6kn+KtcPa206yo0hYa8SOvffWNzLcs6KCCB1jsoYq8J+4PEKtIBBCqa6kcTQ2pw2n4zeA1tDfW17frLAxKCJV5wRzgn2f8A/9k='
-        width='460'
-        height='460'
-      />
-    </svg>
-  )
-}
-
-export function DifyIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg {...props} viewBox='12 13.5 38 38' fill='none' xmlns='http://www.w3.org/2000/svg'>
-      <path
-        fill='#0033FF'
-        d='M23.146 22.63c2.59 0 3.546-1.588 3.546-3.547s-.956-3.548-3.546-3.548-3.546 1.587-3.546 3.546c0 1.96.958 3.547 3.546 3.547v.001Z'
-      />
-      <path
-        fill='#0033FF'
-        d='M35.56 23.389v2.28h-5.827v5.068h5.827v12.667h-9.627V25.668H13.267v5.067h7.094v12.667H12v5.068h38v-5.068h-8.867V30.735H50v-5.067h-8.867V20.6H50v-5.066h-6.587c-4.33 0-7.853 3.523-7.853 7.854Z'
-      />
-    </svg>
-  )
-}
-
-export function RelevanceAIIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg {...props} viewBox='0 0 134 135' fill='none' xmlns='http://www.w3.org/2000/svg'>
-      <path
-        fill='#C7D2FE'
-        d='M89.26 89.884c24.644 0 44.622-19.978 44.622-44.623 0-24.644-19.978-44.623-44.623-44.623-24.644 0-44.623 19.979-44.623 44.623 0 24.645 19.979 44.623 44.623 44.623Z'
-      />
-      <path
-        fill='#4F46E5'
-        d='M32.573 45.261h-4.096C12.746 45.261 0 58.02 0 73.738v32.305c0 15.731 12.746 28.477 28.477 28.477h32.305c15.731 0 28.477-12.746 28.477-28.477v-4.096c-31.248 0-56.672-25.425-56.672-56.673l-.014-.013Z'
-      />
-      <path
-        fill='#818CF8'
-        d='M89.26 89.897V73.751c0-15.731-12.746-28.477-28.478-28.477H44.636c0 24.648 19.976 44.623 44.623 44.623Z'
-      />
-    </svg>
-  )
-}
-
-export function OpenClawIcon(props: SVGProps<SVGSVGElement>) {
-  const id = useId()
-  const gid = (name: string) => `openclaw_${name}_${id}`
-
-  return (
-    <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512' {...props}>
-      <linearGradient
-        id={gid('a')}
-        x1='-694.696'
-        x2='-690.195'
-        y1='793.943'
-        y2='789.442'
-        gradientTransform='matrix(90 0 0 -100 62582 79427)'
-        gradientUnits='userSpaceOnUse'
-      >
-        <stop offset='0' stopColor='#ff4d4d' />
-        <stop offset='1' stopColor='#991b1b' />
-      </linearGradient>
-      <path
-        fill={`url(#${gid('a')})`}
-        d='M256 39.3c-135 0-202.5 112.5-202.5 202.5s67.5 180 135 202.5v45h45v-45s22.5 9 45 0v45h45v-45c67.5-22.5 135-112.5 135-202.5S391 39.3 256 39.3'
-      />
-      <linearGradient
-        id={gid('b')}
-        x1='-672.565'
-        x2='-668.064'
-        y1='777.351'
-        y2='772.849'
-        gradientTransform='matrix(23.0719 0 0 -21.7808 15519.697 17119.95)'
-        gradientUnits='userSpaceOnUse'
-      >
-        <stop offset='0' stopColor='#ff4d4d' />
-        <stop offset='1' stopColor='#991b1b' />
-      </linearGradient>
-      <path
-        fill={`url(#${gid('b')})`}
-        d='M76 196.8c-67.5-22.5-90 22.5-67.5 67.5s67.5 22.5 90-22.5c13.5-31.5 0-45-22.5-45'
-      />
-      <linearGradient
-        id={gid('c')}
-        x1='-658.669'
-        x2='-654.168'
-        y1='777.486'
-        y2='772.985'
-        gradientTransform='matrix(23.0719 0 0 -21.7808 15610.38 17119.95)'
-        gradientUnits='userSpaceOnUse'
-      >
-        <stop offset='0' stopColor='#ff4d4d' />
-        <stop offset='1' stopColor='#991b1b' />
-      </linearGradient>
-      <path
-        fill={`url(#${gid('c')})`}
-        d='M436 196.8c67.5-22.5 90 22.5 67.5 67.5s-67.5 22.5-90-22.5c-13.5-31.5 0-45 22.5-45'
-      />
-      <path
-        fill='#ff4d4d'
-        d='M188.5 66.3c-1.2 0-2.3-.4-3.2-1.3-27.8-27.8-49.3-38.5-62-30.8-2.1 1.3-4.9.6-6.2-1.5s-.6-4.9 1.5-6.2c17.2-10.3 41.1.2 73 32.2 1.8 1.8 1.8 4.6 0 6.4-.8.7-2 1.2-3.1 1.2M326.7 65c27.8-27.8 49.3-38.5 62-30.8 2.1 1.3 4.9.6 6.2-1.5s.6-4.9-1.5-6.2c-17.2-10.3-41.1.2-73 32.2-1.8 1.8-1.8 4.6 0 6.4.9.9 2 1.3 3.2 1.3s2.2-.6 3.1-1.4'
-      />
-      <path
-        fill='#050810'
-        d='M188.5 124.8c14.9 0 27 12.1 27 27s-12.1 27-27 27-27-12.1-27-27 12.1-27 27-27m135 0c14.9 0 27 12.1 27 27s-12.1 27-27 27-27-12.1-27-27 12.1-27 27-27'
-      />
-      <path
-        fill='#00e5cc'
-        d='M193 138.3c5 0 9 4 9 9s-4 9-9 9-9-4-9-9 4-9 9-9m135 0c5 0 9 4 9 9s-4 9-9 9-9-4-9-9 4-9 9-9'
-      />
-    </svg>
-  )
-}
-
 export function OpenAIIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg
@@ -2226,6 +2120,24 @@ export function GoogleCalendarIcon(props: SVGProps<SVGSVGElement>) {
           />
         </g>
       </g>
+    </svg>
+  )
+}
+
+/**
+ * Placeholder for Google Workspace admin: a neutral person-with-gear line drawing, not a
+ * Google mark. Replace it with the official artwork before the block leaves preview.
+ */
+export function GoogleWorkspaceAdminIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...props} viewBox='0 0 24 24' fill='none' xmlns='http://www.w3.org/2000/svg'>
+      <path
+        d='M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c0-3.6 2.9-6 6.5-6 1.2 0 2.3.3 3.2.8M18 14v1.2M18 20.8V22M21.5 18h-1.2M15.7 18h-1.2M20.5 15.5l-.9.9M16.4 19.6l-.9.9M20.5 20.5l-.9-.9M16.4 16.4l-.9-.9M18 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4z'
+        stroke='currentColor'
+        strokeWidth='1.75'
+        strokeLinecap='round'
+        strokeLinejoin='round'
+      />
     </svg>
   )
 }
@@ -3839,118 +3751,53 @@ export function IntuneIcon(props: SVGProps<SVGSVGElement>) {
   )
 }
 
-export function RampIcon(props: SVGProps<SVGSVGElement>) {
+export function IruIcon(props: SVGProps<SVGSVGElement>) {
   return (
-    <svg {...props} viewBox='0 0 69.5 59' fill='currentColor' xmlns='http://www.w3.org/2000/svg'>
-      <path d='M69.5,58.7V59l-37.9,0v-0.3c5.5-3.1,9.2-6.2,12.6-9.5h15.6L69.5,58.7z M60.2,9.4L50.6,0h-0.3c0,0,0.2,17.5-16,33.5C18.5,49.1,0,49.2,0,49.2v0.3L9.8,59c0,0,18.3,0.2,34.4-15.7C60.3,27.6,60.2,9.4,60.2,9.4z' />
+    <svg {...props} viewBox='0 0 467 179' fill='none' xmlns='http://www.w3.org/2000/svg'>
+      <path
+        d='M0 2.603v25.115a2.603 2.603 0 0 0 2.603 2.602h26.161a2.603 2.603 0 0 0 2.603-2.602V2.603A2.603 2.603 0 0 0 28.764 0H2.604A2.603 2.603 0 0 0 0 2.603'
+        fill='currentColor'
+      />
+      <path
+        d='M2.603 175.511A2.6 2.6 0 0 1 0 172.909V42.722a2.603 2.603 0 0 1 2.603-2.602H28.37a2.603 2.603 0 0 1 2.603 2.602V172.91a2.6 2.6 0 0 1-2.603 2.602z'
+        fill='currentColor'
+      />
+      <path
+        d='M51.214 175.492a2.603 2.603 0 0 1-2.602-2.603V42.723a2.603 2.603 0 0 1 2.602-2.603h24.593a2.603 2.603 0 0 1 2.602 2.603v16.056c0 .87.705 1.574 1.574 1.574.63 0 1.198-.378 1.458-.953 5.597-12.386 16.685-22.415 41.81-20.434 1.329.105 2.338 1.227 2.338 2.559v20.848c0 1.565-1.375 2.771-2.932 2.624-25.711-2.437-43.071 6.495-43.071 38.615v69.277a2.603 2.603 0 0 1-2.603 2.603z'
+        fill='currentColor'
+      />
+      <path
+        d='M262.471 40.13a2.6 2.6 0 0 1 2.602 2.603v129.799a2.603 2.603 0 0 1-2.603 2.603h-24.592a2.604 2.604 0 0 1-2.603-2.603v-13.119a1.66 1.66 0 0 0-1.66-1.66c-.59 0-1.133.313-1.444.816-4.857 7.856-16.069 19.441-40.939 19.441-29.928 0-49.401-16.729-49.401-48.225V42.733a2.6 2.6 0 0 1 2.602-2.603h25.769a2.603 2.603 0 0 1 2.603 2.603v85.222c0 18.166 10.716 26.661 26.922 26.661 18.428 0 34.372-11.239 34.372-36.594v-75.29a2.603 2.603 0 0 1 2.603-2.602z'
+        fill='currentColor'
+      />
+      <path
+        d='M386.247 2.005c44.532 0 80.461 35.179 80.461 78.365a77 77 0 0 1-.524 9.023c-.643 5.474-5.749 9.582-12.078 9.582H318.389c-6.329 0-11.435-4.109-12.079-9.582a77 77 0 0 1-.528-9.023c0-43.186 35.934-78.365 80.465-78.365'
+        fill='currentColor'
+      />
+      <path
+        d='M434.441 106.785c1.553.001 2.71 1.152 2.801 2.471 1.737 25.377-5.792 42.22-16.289 52.84-10.598 10.719-24.57 15.449-36.198 15.886-8.539.32-14.417-2.34-17.665-5.968-3.19-3.565-4.305-8.559-2.441-14.15 1.065-3.193 3.135-5.296 6.622-7.211 3.726-2.045 8.445-3.568 14.674-5.904 7.652-2.869 12.976-6.262 17.136-11.017 4.076-4.659 6.811-10.385 9.707-17.369 2.405-5.795 7.958-9.577 14.138-9.578z'
+        fill='currentColor'
+      />
+      <path
+        d='M440.809 144.539c.686-1.928 2.848-2.999 4.469-2.557 2.815.769 5.857 1.638 8.637 2.673 2.837 1.055 5.094 2.175 6.518 3.321 6.6 5.312 7.602 13.003 4.86 19.38-2.764 6.427-9.236 11.255-17.587 10.592-6.012-.478-13.213-2.34-19.298-4.422-1.555-.532-2.16-1.514-2.29-2.66-.152-1.325.35-3.16 1.852-4.791 5.304-5.758 9.768-12.894 12.839-21.536'
+        fill='currentColor'
+      />
+      <path
+        d='M404.466 106.79c1.798.001 3.038 1.841 2.368 3.502-3.255 8.067-5.658 13.411-8.959 17.497-3.172 3.924-7.374 6.908-14.666 9.642-5.683 2.131-11.315 3.97-15.693 6.373-4.616 2.534-8.405 5.973-10.278 11.593q-.403 1.207-.683 2.415c-.637 2.762-1.329 5.342-2.368 7.507-1.024 2.131-2.254 3.581-3.803 4.409-14.131 7.547-25.23 9.384-32.623 7.704-3.626-.824-6.345-2.487-8.258-4.74-1.922-2.263-3.226-5.357-3.61-9.354-.58-6.057 1.182-9.92 3.601-12.508 2.543-2.72 6.14-4.367 9.612-5.23 29.451-7.32 46.537-24.18 54.125-36.073 1.13-1.771 2.853-2.737 4.473-2.737z'
+        fill='currentColor'
+      />
+      <path
+        d='M360.098 106.785c1.502 0 2.496.75 2.926 1.513.377.671.44 1.509-.327 2.445-5.108 6.226-12.869 13.267-23.715 19.027-1.192.632-2.21.497-2.866.129-.637-.359-1.229-1.101-1.263-2.385-.115-4.438.013-10.448.644-18.129.118-1.433 1.341-2.599 2.888-2.6z'
+        fill='currentColor'
+      />
     </svg>
   )
 }
 
-export function MicrosoftCopilotIcon(props: SVGProps<SVGSVGElement>) {
-  const id = useId()
-  const gid = (name: string) => `mscopilot_${name}_${id}`
-
+export function RampIcon(props: SVGProps<SVGSVGElement>) {
   return (
-    <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 23.3 512.1 465.4' {...props}>
-      <radialGradient
-        id={gid('a')}
-        cx='-79.674'
-        cy='645.551'
-        r='11.637'
-        gradientTransform='matrix(-10.9605 -13.3892 -12.5901 10.3064 7673.291 -7504.614)'
-        gradientUnits='userSpaceOnUse'
-      >
-        <stop offset='.096' stopColor='#00aeff' />
-        <stop offset='.773' stopColor='#2253ce' />
-        <stop offset='1' stopColor='#0736c4' />
-      </radialGradient>
-      <path
-        fill={`url(#${gid('a')})`}
-        d='M374 62c-6.7-22.9-27.8-38.7-51.7-38.7h-15.7c-26 0-48.3 18.6-53 44.2l-26.9 146.8 6.7-22.9c6.7-23 27.8-38.8 51.7-38.8h91.4l38.3 14.9 36.9-14.9H441c-23.9 0-45-15.8-51.7-38.7z'
-      />
-      <radialGradient
-        id={gid('b')}
-        cx='-20.581'
-        cy='641.788'
-        r='11.637'
-        gradientTransform='matrix(9.8803 12.5737 12.1968 -9.5842 -7518.271 6768.395)'
-        gradientUnits='userSpaceOnUse'
-      >
-        <stop offset='0' stopColor='#ffb657' />
-        <stop offset='.634' stopColor='#ff5f3d' />
-        <stop offset='.923' stopColor='#c02b3c' />
-      </radialGradient>
-      <path
-        fill={`url(#${gid('b')})`}
-        d='M143.5 449.8c6.7 23 27.8 38.9 51.8 38.9h33.4c29.2 0 53.1-23.3 53.9-52.5l3.6-141.5-7.6 26c-6.7 23-27.8 38.7-51.7 38.7h-92.2l-32.9-17.8-35.6 17.8h10.6c24 0 45.1 15.9 51.8 38.9z'
-      />
-      <linearGradient
-        id={gid('c')}
-        x1='151.476'
-        x2='178.106'
-        y1='452.543'
-        y2='144.451'
-        gradientTransform='matrix(1 0 0 -1 0 514)'
-        gradientUnits='userSpaceOnUse'
-      >
-        <stop offset='.156' stopColor='#0d91e1' />
-        <stop offset='.487' stopColor='#52b471' />
-        <stop offset='.652' stopColor='#98bd42' />
-        <stop offset='.937' stopColor='#ffc800' />
-      </linearGradient>
-      <path
-        fill={`url(#${gid('c')})`}
-        d='M320 23.3H133.4C80 23.3 48 93.7 26.7 164.2 1.4 247.7-31.6 359.4 64 359.4h80.6c24.1 0 45.2-15.9 51.8-39.1 14-49 38.6-134.5 57.9-199.6 9.8-33.1 18-61.5 30.5-79.2 7.1-9.9 18.8-18.2 35.2-18.2'
-      />
-      <linearGradient
-        id={gid('d')}
-        x1='154.129'
-        x2='168.669'
-        y1='491.116'
-        y2='155.012'
-        gradientTransform='matrix(1 0 0 -1 0 514)'
-        gradientUnits='userSpaceOnUse'
-      >
-        <stop offset='0' stopColor='#3dcbff' />
-        <stop offset='.247' stopColor='#0588f7' stopOpacity='0' />
-      </linearGradient>
-      <path
-        fill={`url(#${gid('d')})`}
-        d='M320 23.3H133.4C80 23.3 48 93.7 26.7 164.2 1.4 247.7-31.6 359.4 64 359.4h80.6c24.1 0 45.2-15.9 51.8-39.1 14-49 38.6-134.5 57.9-199.6 9.8-33.1 18-61.5 30.5-79.2 7.1-9.9 18.8-18.2 35.2-18.2'
-      />
-      <radialGradient
-        id={gid('e')}
-        cx='-46.943'
-        cy='664.318'
-        r='11.637'
-        gradientTransform='matrix(-12.6711 36.2357 43.4092 15.1796 -28974.764 -8263.428)'
-        gradientUnits='userSpaceOnUse'
-      >
-        <stop offset='.066' stopColor='#8c48ff' />
-        <stop offset='.5' stopColor='#f2598a' />
-        <stop offset='.896' stopColor='#ffb152' />
-      </radialGradient>
-      <path
-        fill={`url(#${gid('e')})`}
-        d='M192 488.7h186.7c53.3 0 85.3-70.5 106.7-141 25.3-83.5 58.3-195.2-37.3-195.2h-80.6c-24.1 0-45.2 15.9-51.8 39.1-14 49-38.6 134.6-57.9 199.7-9.8 33.1-18 61.5-30.5 79.2-7.2 9.9-18.9 18.2-35.3 18.2'
-      />
-      <linearGradient
-        id={gid('f')}
-        x1='352.459'
-        x2='352.268'
-        y1='382.231'
-        y2='290.663'
-        gradientTransform='matrix(1 0 0 -1 0 514)'
-        gradientUnits='userSpaceOnUse'
-      >
-        <stop offset='.058' stopColor='#f8adfa' />
-        <stop offset='.708' stopColor='#a86edd' stopOpacity='0' />
-      </linearGradient>
-      <path
-        fill={`url(#${gid('f')})`}
-        d='M192 488.7h186.7c53.3 0 85.3-70.5 106.7-141 25.3-83.5 58.3-195.2-37.3-195.2h-80.6c-24.1 0-45.2 15.9-51.8 39.1-14 49-38.6 134.6-57.9 199.7-9.8 33.1-18 61.5-30.5 79.2-7.2 9.9-18.9 18.2-35.3 18.2'
-      />
+    <svg {...props} viewBox='0 0 69.5 59' fill='currentColor' xmlns='http://www.w3.org/2000/svg'>
+      <path d='M69.5,58.7V59l-37.9,0v-0.3c5.5-3.1,9.2-6.2,12.6-9.5h15.6L69.5,58.7z M60.2,9.4L50.6,0h-0.3c0,0,0.2,17.5-16,33.5C18.5,49.1,0,49.2,0,49.2v0.3L9.8,59c0,0,18.3,0.2,34.4-15.7C60.3,27.6,60.2,9.4,60.2,9.4z' />
     </svg>
   )
 }
@@ -4255,6 +4102,30 @@ export function PackageSearchIcon(props: SVGProps<SVGSVGElement>) {
       <line x1='12' x2='12' y1='22' y2='12' />
       <circle cx='18.5' cy='15.5' r='2.5' />
       <path d='M20.27 17.27 22 19' />
+    </svg>
+  )
+}
+export function OrganizationSearchIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      {...props}
+      xmlns='http://www.w3.org/2000/svg'
+      width='24'
+      height='24'
+      viewBox='0 0 24 24'
+      fill='none'
+      stroke='currentColor'
+      strokeWidth='1.5'
+      strokeLinecap='round'
+      strokeLinejoin='round'
+    >
+      <path d='M12 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v5' />
+      <path d='M7 7h1' />
+      <path d='M11 7h1' />
+      <path d='M7 11h1' />
+      <path d='M7 15h1' />
+      <circle cx='17' cy='16' r='3' />
+      <path d='m21 20-1.9-1.9' />
     </svg>
   )
 }
@@ -4874,23 +4745,7 @@ export function WealthboxIcon(props: SVGProps<SVGSVGElement>) {
   )
 }
 
-export function WebhookIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg
-      {...props}
-      fill='currentColor'
-      width='800px'
-      height='800px'
-      viewBox='0 0 24 24'
-      xmlns='http://www.w3.org/2000/svg'
-    >
-      <path d='M17.97 7A4.97 4.97 0 0 0 18 6.5a5.5 5.5 0 1 0-8.67 4.49L7.18 15.11A2.43 2.43 0 0 0 6.5 15 2.5 2.5 0 1 0 9 17.5a2.36 2.36 0 0 0-.93-1.92l2.58-4.94-.41-.241A4.5 4.5 0 1 1 17 6.5a4.8 4.8 0 0 1-.22.45zM6.5 19a1.5 1.5 0 1 1 1.5-1.5A1.52 1.52 0 0 1 6.5 19zM18.5 12a5.74 5.74 0 0 0-1.45.157l-2.74-3.94A2.41 2.41 0 0 0 15 6.5a2.54 2.54 0 1 0-1.52 2.28l3.17 4.56.36-.13A4.27 4.27 0 0 1 18.5 13a4.5 4.5 0 1 1-.008 9h-.006a4.68 4.68 0 0 1-3.12-1.35l-.703.71A5.65 5.65 0 0 0 18.49 23h.011a5.5 5.5 0 0 0 0-11zM11 6.5A1.5 1.5 0 1 1 12.5 8 1.51 1.51 0 0 1 11 6.5zM18.5 20a2.5 2.5 0 1 0-2.45-3h-5.05l-.3.5A4.55 4.55 0 0 1 6.5 22 4.53 4.53 0 0 1 2 17.5a4.6 4.6 0 0 1 3.15-4.37l-.296-.954A5.61 5.61 0 0 0 1 17.5 5.53 5.53 0 0 0 6.5 23a5.57 5.57 0 0 0 5.48-5h4.08a2.49 2.49 0 0 0 2.44 2zm0-4a1.5 1.5 0 1 1-1.5 1.5 1.51 1.51 0 0 1 1.5-1.5z' />
-      <path fill='none' d='M0 0h24v24H0z' />
-    </svg>
-  )
-}
-
-export function ScheduleIcon(props: SVGProps<SVGSVGElement>) {
+export function WebsiteIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg
       {...props}
@@ -4904,10 +4759,25 @@ export function ScheduleIcon(props: SVGProps<SVGSVGElement>) {
       strokeLinecap='round'
       strokeLinejoin='round'
     >
-      <path d='M8 2v4' />
-      <path d='M16 2v4' />
-      <rect width='18' height='18' x='3' y='4' rx='2' />
-      <path d='M3 10h18' />
+      <circle cx='12' cy='12' r='10' />
+      <path d='M2 12h20' />
+      <path d='M12 2a15 15 0 0 1 4 10 15 15 0 0 1-4 10 15 15 0 0 1-4-10 15 15 0 0 1 4-10z' />
+    </svg>
+  )
+}
+
+export function WebhookIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      {...props}
+      fill='currentColor'
+      width='800px'
+      height='800px'
+      viewBox='0 0 24 24'
+      xmlns='http://www.w3.org/2000/svg'
+    >
+      <path d='M17.97 7A4.97 4.97 0 0 0 18 6.5a5.5 5.5 0 1 0-8.67 4.49L7.18 15.11A2.43 2.43 0 0 0 6.5 15 2.5 2.5 0 1 0 9 17.5a2.36 2.36 0 0 0-.93-1.92l2.58-4.94-.41-.241A4.5 4.5 0 1 1 17 6.5a4.8 4.8 0 0 1-.22.45zM6.5 19a1.5 1.5 0 1 1 1.5-1.5A1.52 1.52 0 0 1 6.5 19zM18.5 12a5.74 5.74 0 0 0-1.45.157l-2.74-3.94A2.41 2.41 0 0 0 15 6.5a2.54 2.54 0 1 0-1.52 2.28l3.17 4.56.36-.13A4.27 4.27 0 0 1 18.5 13a4.5 4.5 0 1 1-.008 9h-.006a4.68 4.68 0 0 1-3.12-1.35l-.703.71A5.65 5.65 0 0 0 18.49 23h.011a5.5 5.5 0 0 0 0-11zM11 6.5A1.5 1.5 0 1 1 12.5 8 1.51 1.51 0 0 1 11 6.5zM18.5 20a2.5 2.5 0 1 0-2.45-3h-5.05l-.3.5A4.55 4.55 0 0 1 6.5 22 4.53 4.53 0 0 1 2 17.5a4.6 4.6 0 0 1 3.15-4.37l-.296-.954A5.61 5.61 0 0 0 1 17.5 5.53 5.53 0 0 0 6.5 23a5.57 5.57 0 0 0 5.48-5h4.08a2.49 2.49 0 0 0 2.44 2zm0-4a1.5 1.5 0 1 1-1.5 1.5 1.51 1.51 0 0 1 1.5-1.5z' />
+      <path fill='none' d='M0 0h24v24H0z' />
     </svg>
   )
 }
@@ -5559,6 +5429,127 @@ export function PowerBIIcon(props: SVGProps<SVGSVGElement>) {
   )
 }
 
+export function MicrosoftOneNoteIcon(props: SVGProps<SVGSVGElement>) {
+  const id = useId()
+  const bodyId = `onenote_body_${id}`
+  const pageId = `onenote_page_${id}`
+  const topId = `onenote_top_${id}`
+  const topGlowId = `onenote_top_glow_${id}`
+  const tileId = `onenote_tile_${id}`
+  const tileGlowId = `onenote_tile_glow_${id}`
+
+  return (
+    <svg {...props} viewBox='60 90 525 540' xmlns='http://www.w3.org/2000/svg'>
+      <defs>
+        <radialGradient
+          id={bodyId}
+          gradientUnits='userSpaceOnUse'
+          cx='0'
+          cy='0'
+          fx='0'
+          fy='0'
+          r='1'
+          gradientTransform='matrix(713.599491,0,0,300.721493,571.881008,630)'
+        >
+          <stop offset='0.158518' stopColor='#a931d8' />
+          <stop offset='0.565784' stopColor='#6e1996' />
+        </radialGradient>
+        <linearGradient
+          id={pageId}
+          gradientUnits='userSpaceOnUse'
+          x1='45.284199'
+          y1='22.7516'
+          x2='28.0128'
+          y2='14.0218'
+          gradientTransform='matrix(15,0,0,15,0,0)'
+        >
+          <stop offset='0.216532' stopColor='#ca59f7' />
+          <stop offset='0.888362' stopColor='#691a90' />
+        </linearGradient>
+        <linearGradient
+          id={topId}
+          gradientUnits='userSpaceOnUse'
+          x1='40.326599'
+          y1='13.7643'
+          x2='9.00672'
+          y2='13.7643'
+          gradientTransform='matrix(15,0,0,15,0,0)'
+        >
+          <stop offset='0.807408' stopColor='#de66ff' />
+          <stop offset='1' stopColor='#fcb1ff' />
+        </linearGradient>
+        <radialGradient
+          id={topGlowId}
+          gradientUnits='userSpaceOnUse'
+          cx='0'
+          cy='0'
+          fx='0'
+          fy='0'
+          r='1'
+          gradientTransform='matrix(-226.2125,369.391196,-649.520316,-397.76155,617.366982,62.964449)'
+        >
+          <stop offset='0' stopColor='#ffc7a3' />
+          <stop offset='0.830508' stopColor='#de67fd' stopOpacity='0' />
+        </radialGradient>
+        <radialGradient
+          id={tileId}
+          gradientUnits='userSpaceOnUse'
+          cx='0'
+          cy='0'
+          fx='0'
+          fy='0'
+          r='1'
+          gradientTransform='matrix(239.999814,239.999814,-239.999814,239.999814,60,345)'
+        >
+          <stop offset='0.071875' stopColor='#ac13eb' />
+          <stop offset='0.878742' stopColor='#580087' />
+        </radialGradient>
+        <radialGradient
+          id={tileGlowId}
+          gradientUnits='userSpaceOnUse'
+          cx='0'
+          cy='0'
+          fx='0'
+          fy='0'
+          r='1'
+          gradientTransform='matrix(0.000000000000010287,167.999997,-193.499994,0.000000000000011848,180,488.999977)'
+        >
+          <stop offset='0.584821' stopColor='#841fb0' stopOpacity='0' />
+          <stop offset='0.968712' stopColor='#d373fc' stopOpacity='0.8' />
+        </radialGradient>
+      </defs>
+      <path
+        fill={`url(#${bodyId})`}
+        d='M 135 503.18 C 135 448.957 178.957 405 233.184 405 L 585 405 L 585 580.898 C 585 608.016 563.016 629.996 535.898 629.988 L 227.023 629.914 C 176.199 629.902 135 588.699 135 537.871 Z M 135 503.18'
+      />
+      <path
+        fill={`url(#${pageId})`}
+        d='M 374.992 217.5 L 584.992 210 L 584.992 400.91 C 584.992 428.023 563.016 450 535.902 450 L 374.992 450 Z M 374.992 217.5'
+      />
+      <path
+        fill={`url(#${topId})`}
+        d='M 135.078 179.98 C 135.086 130.281 175.379 90 225.078 90 C 327.512 90 430.105 90 532.5 90 C 561.496 90 585 113.504 585 142.5 L 585 217.5 C 585 246.496 561.496 270 532.5 270 L 487.5 270 C 458.504 270 435 293.504 435 322.5 L 435 397.5 C 435 426.496 411.496 450 382.5 450 L 225 450 C 175.297 450 135 490.293 135 540 Z M 135.078 179.98'
+      />
+      <path
+        fill={`url(#${topGlowId})`}
+        d='M 135.078 179.98 C 135.086 130.281 175.379 90 225.078 90 C 327.512 90 430.105 90 532.5 90 C 561.496 90 585 113.504 585 142.5 L 585 217.5 C 585 246.496 561.496 270 532.5 270 L 487.5 270 C 458.504 270 435 293.504 435 322.5 L 435 397.5 C 435 426.496 411.496 450 382.5 450 L 225 450 C 175.297 450 135 490.293 135 540 Z M 135.078 179.98'
+      />
+      <path
+        fill={`url(#${tileId})`}
+        d='M 108.75 345 L 251.25 345 C 278.176 345 300 366.824 300 393.75 L 300 536.25 C 300 563.176 278.176 585 251.25 585 L 108.75 585 C 81.824 585 60 563.176 60 536.25 L 60 393.75 C 60 366.824 81.824 345 108.75 345 Z M 108.75 345'
+      />
+      <path
+        fill={`url(#${tileGlowId})`}
+        d='M 108.75 345 L 251.25 345 C 278.176 345 300 366.824 300 393.75 L 300 536.25 C 300 563.176 278.176 585 251.25 585 L 108.75 585 C 81.824 585 60 563.176 60 536.25 L 60 393.75 C 60 366.824 81.824 345 108.75 345 Z M 108.75 345'
+      />
+      <path
+        fill='#ffffff'
+        d='M 241.656 533.57 L 210.492 533.57 L 154 448.934 C 152.406 446.383 151.066 444.184 149.984 442.336 C 148.898 440.422 148.07 438.828 147.5 437.555 L 147.117 437.555 C 147.242 439.977 147.34 443.035 147.402 446.734 C 147.465 450.434 147.5 454.766 147.5 459.738 L 147.5 533.57 L 118.344 533.57 L 118.344 396.43 L 151.609 396.43 L 206 478.391 C 207.148 480.238 208.262 482.121 209.348 484.031 C 210.492 485.883 211.547 487.73 212.5 489.578 L 212.883 489.578 C 212.754 487.984 212.66 485.625 212.598 482.504 C 212.531 479.316 212.5 475.395 212.5 470.738 L 212.5 396.43 L 241.656 396.43 Z M 241.656 533.57'
+      />
+    </svg>
+  )
+}
+
 export function MicrosoftPlannerIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg {...props} viewBox='0 0 24 24' fill='none' xmlns='http://www.w3.org/2000/svg'>
@@ -5573,6 +5564,17 @@ export function MicrosoftPlannerIcon(props: SVGProps<SVGSVGElement>) {
       <path
         d='M4.52 15.74C5.55 16.77 7.22 16.77 8.26 15.74L15.74 8.26C16.77 7.22 18.45 7.22 19.48 8.26L23.22 12C24.26 13.03 24.26 14.71 23.22 15.74L15.74 23.22C14.71 24.26 13.03 24.26 12 23.22L4.52 15.74Z'
         fill='#2B7CD3'
+      />
+    </svg>
+  )
+}
+
+export function PalantirIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...props} viewBox='0 0 24 24' fill='none' xmlns='http://www.w3.org/2000/svg'>
+      <path
+        fill='currentColor'
+        d='M20.147 18L12 21.178 3.853 18 2.5 20.343 12 24l9.5-3.657L20.147 18zM12 0a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19zm0 16.078a6.568 6.568 0 1 1 0-13.136 6.568 6.568 0 0 1 0 13.136z'
       />
     </svg>
   )
@@ -6317,6 +6319,17 @@ export function AttioIcon(props: SVGProps<SVGSVGElement>) {
     <svg {...props} xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60.9 50' fill='currentColor'>
       <path d='M60.3,34.8l-5.1-8.1c0,0,0,0,0,0L54.7,26c-0.8-1.2-2.1-1.9-3.5-1.9L43,24L42.5,25l-9.8,15.7l-0.5,0.9l4.1,6.6c0.8,1.2,2.1,1.9,3.5,1.9h11.5c1.4,0,2.8-0.7,3.5-1.9l0.4-0.6c0,0,0,0,0,0l5.1-8.2C61.1,37.9,61.1,36.2,60.3,34.8L60.3,34.8z M58.7,38.3l-5.1,8.2c0,0,0,0.1-0.1,0.1c-0.2,0.2-0.4,0.2-0.5,0.2c-0.1,0-0.4,0-0.6-0.3l-5.1-8.2c-0.1-0.1-0.1-0.2-0.2-0.3c0-0.1-0.1-0.2-0.1-0.3c-0.1-0.4-0.1-0.8,0-1.3c0.1-0.2,0.1-0.4,0.3-0.6l5.1-8.1c0,0,0,0,0,0c0.1-0.2,0.3-0.3,0.4-0.3c0.1,0,0.1,0,0.1,0c0,0,0,0,0.1,0c0.1,0,0.4,0,0.6,0.3l5.1,8.1C59.2,36.6,59.2,37.5,58.7,38.3L58.7,38.3z' />
       <path d='M45.2,15.1c0.8-1.3,0.8-3.1,0-4.4l-5.1-8.1l-0.4-0.7C38.9,0.7,37.6,0,36.2,0H24.7c-1.4,0-2.7,0.7-3.5,1.9L0.6,34.9C0.2,35.5,0,36.3,0,37c0,0.8,0.2,1.5,0.6,2.2l5.5,8.8C6.9,49.3,8.2,50,9.7,50h11.5c1.4,0,2.8-0.7,3.5-1.9l0.4-0.7c0,0,0,0,0,0c0,0,0,0,0,0l4.1-6.6l12.1-19.4L45.2,15.1L45.2,15.1z M44,13c0,0.4-0.1,0.8-0.4,1.2L23.5,46.4c-0.2,0.3-0.5,0.3-0.6,0.3c-0.1,0-0.4,0-0.6-0.3l-5.1-8.2c-0.5-0.7-0.5-1.7,0-2.4L37.4,3.6c0.2-0.3,0.5-0.3,0.6-0.3c0.1,0,0.4,0,0.6,0.3l5.1,8.1C43.9,12.1,44,12.5,44,13z' />
+    </svg>
+  )
+}
+
+export function AutodeskIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...props} viewBox='0.35 -1.55 14.17 14.17' fill='none' xmlns='http://www.w3.org/2000/svg'>
+      <path
+        fill='currentColor'
+        d='M 9,0.682 0.348,6.06 v 4.32 h 0.075 L 9.098,4.979 h 4.502 c 0.139,0 0.266,0.11 0.266,0.266 0,0.127 -0.058,0.179 -0.127,0.22 L 9.48,8.021 C 9.202,8.188 9.104,8.518 9.104,8.767 l -0.006,1.614 H 14.514 V 1.018 c 0,-0.179 -0.139,-0.336 -0.347,-0.336 z'
+      />
     </svg>
   )
 }
@@ -8215,6 +8228,30 @@ export function DowndetectorIcon(props: SVGProps<SVGSVGElement>) {
   )
 }
 
+export function DuoIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...props} viewBox='0 0 1332.52 429.933' fill='none' xmlns='http://www.w3.org/2000/svg'>
+      <path
+        d='M214.961 429.935H0V225.72h429.656c-5.602 113.726-99.58 204.214-214.694 204.214'
+        fill='#7bcd54'
+      />
+      <path
+        d='M214.961.012H0v204.212h429.656C424.053 90.499 330.075.012 214.96.012m902.835 0c-115.114 0-209.092 90.487-214.692 204.212h429.387C1326.889 90.499 1232.91.012 1117.796.012'
+        fill='#63c43f'
+      />
+      <path
+        d='M1117.796 429.935c-115.114 0-209.092-90.488-214.692-204.214h429.387c-5.602 113.726-99.58 204.214-214.695 204.214'
+        fill='#7bcd54'
+      />
+      <path
+        d='M451.418.012v214.961c0 115.115 90.487 209.092 204.214 214.693V.012z'
+        fill='#63c43f'
+      />
+      <path d='M881.34 429.935H677.128V.012h204.214z' fill='#7bcd54' />
+    </svg>
+  )
+}
+
 export function DuckDuckGoIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg {...props} xmlns='http://www.w3.org/2000/svg' viewBox='-108 -108 216 216'>
@@ -9557,6 +9594,25 @@ export function OnePasswordIcon(props: SVGProps<SVGSVGElement>) {
   )
 }
 
+export function QualysIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...props} viewBox='0 0 933.884 293.111' fill='none' xmlns='http://www.w3.org/2000/svg'>
+      <path
+        d='M123.073 0c80.158 0 120.462 42.888 120.462 42.888s4.608 31.746 1.667 95.667c-4.443 96.56-122.1 154.55-122.111 154.556S5.425 235.115.981 138.555C-1.96 74.634 2.648 42.888 2.648 42.888S42.916 0 123.073 0'
+        fill='#ed2e26'
+      />
+      <path
+        d='M394.178 75.824a70.586 70.586 0 0 0-70.506 70.506c0 23.533 9.89 44.5 28.6 60.641 17.522 15.113 42.649 25.532 71.66 30.36 4.149-2.279 11.994-9.969 14.492-15.236-21.375-3.687-31.178-7.346-31.178-7.346a40.7 40.7 0 0 0 8.23-1.652c28.556-8.009 49.489-36.214 49.208-66.766-.357-38.876-31.628-70.507-70.506-70.507m0 120.714a50.208 50.208 0 1 1 50.209-50.208 50.265 50.265 0 0 1-50.209 50.208m521.31-6.71a11.29 11.29 0 0 1 15.377 0 11.587 11.587 0 0 1 0 15.6 11.3 11.3 0 0 1-15.377 0 11.587 11.587 0 0 1 0-15.6m1.556 14.095a8.97 8.97 0 0 0 12.264 0 9.54 9.54 0 0 0 0-12.609 9.025 9.025 0 0 0-12.264 0 9.544 9.544 0 0 0 0 12.609m10.708-9.106a3.56 3.56 0 0 1-2.654 3.568l3.066 4.806h-2.381l-2.791-4.668h-1.418v4.668h-2.014v-11.9h4.393a3.92 3.92 0 0 1 2.747.963 3.3 3.3 0 0 1 1.052 2.562zm-6.178-1.65v3.479h2.106a2.06 2.06 0 0 0 1.44-.481 1.62 1.62 0 0 0 .526-1.258q0-1.738-1.966-1.739zm-137.487-14.443-23.814-63.187h-21.219l34.746 88.2s-15.371 36.539-15.365 36.536c10.113 0 21.176-.714 25.5-11.37 10.152-24.993 45.505-113.365 45.505-113.365h-21.221zm-79.594 31.522s19.7-.365 19.7-13.729V76.484h-19.7zm-40.847-82.27c-5.485-7.649-16.2-15.073-31.971-15.073-26.92 0-47.221 20.937-47.221 48.7 0 12.977 4.437 25.036 12.494 33.955 8.715 9.649 20.724 14.748 34.727 14.748 13.567 0 25.184-5.534 31.971-15.014v14.951s19.7-.312 19.7-13.719v-80.99h-19.7zm-29.5 63.789c-11.908 0-29.72-7.947-30-29.839v-.157c0-17.288 12.754-30.325 29.666-30.325 12.633 0 22.9 6.6 27.487 17.711a27.3 27.3 0 0 1 2.509 12.733 32.6 32.6 0 0 1-3.023 12.869c-4.633 10.65-14.595 17.008-26.641 17.008zm-85.578-24.891c0 15.9-8.26 24.745-23.244 24.891-15.2 0-22.587-8.627-22.587-26.373v-49.855h-19.695v53.806c0 7.767 1.309 18.842 7.548 27.506 6.375 8.854 16.452 13.382 29.945 13.459h.553c16.138 0 24.448-7.315 28.468-13v12.934s18.707-.319 18.707-13.062v-81.643h-19.7zm328.093-13.909c-10.235-4.424-17.676-8.25-17.545-14.185.087-3.927 5.259-7.687 10.637-7.5 5.756.2 10.023 4.168 12.4 7.344 0 0 10.76-9.2 12.062-10.183a30.16 30.16 0 0 0-25.661-14.657 27.317 27.317 0 0 0-28.054 26.48c-.285 12.937 7.292 18.276 17.23 23.913l16.357 9.2c3.774 2.639 5.554 4.609 5.464 8.669-.14 6.362-5.461 10.486-12.352 10.893-5.069.3-9.232-2.631-13.176-6.759-7.677-8.034-19.46-4.172-23.065-3.01 7.5 17.24 21.68 27.279 35.849 27.591 17.844.393 32.118-12.777 32.5-29.983.174-8.286-3.456-18.578-22.646-27.813'
+        fill='currentColor'
+      />
+      <path
+        d='M62.924 126.929c0-34.142 26.991-61.918 60.167-61.918a60.285 60.285 0 0 1 60.217 60.217c0 26.507-22.786 48.316-40.348 59.523 6.813 3.887 21.849 7.969 36.245 9.289a86.9 86.9 0 0 0 33.843-68.811 89.957 89.957 0 1 0-179.913 0c0 29.958 12.474 56.571 36.072 76.964 22.063 19.065 54.336 31.791 91.081 37.816 7.96-4.4 21.576-17.387 26.681-24.99-30.688-3.947-59.732-11.431-79.2-21.645-29.757-15.609-44.845-37.964-44.845-66.445'
+        fill='#fff'
+      />
+    </svg>
+  )
+}
+
 export function VantaIcon(props: SVGProps<SVGSVGElement>) {
   const id = useId()
   const clipId = `vanta_clip_${id}`
@@ -10042,149 +10098,6 @@ export function EnrowIcon(props: SVGProps<SVGSVGElement>) {
 
 // Competitor brand logos (sourced via Context.dev brand-intelligence API, 2026-07-02)
 
-export function N8nIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg {...props} viewBox='0 0 64 64' xmlns='http://www.w3.org/2000/svg'>
-      <image
-        href='data:image/jpeg;base64,/9j/2wBDAAQEBAQFBAUGBgUHCAcIBwoKCQkKChALDAsMCxAYDxEPDxEPGBUZFRMVGRUmHhoaHiYsJSMlLDUvLzVDP0NXV3X/2wBDAQQEBAQFBAUGBgUHCAcIBwoKCQkKChALDAsMCxAYDxEPDxEPGBUZFRMVGRUmHhoaHiYsJSMlLDUvLzVDP0NXV3X/wgARCABAAEADASIAAhEBAxEB/8QAGwABAQACAwEAAAAAAAAAAAAAAAYEBwECBQP/xAAbAQEAAwEAAwAAAAAAAAAAAAAAAgQFAQMGCP/aAAwDAQACEAMQAAAA6ij9MAAACs7Xk19kTz9c+1c8KcbP3EPHTVkm5ZusvXSWftP09M3MsuK+Z4vagSAAA//EAC8QAAEDAwMCBAMJAAAAAAAAAAIBAwQFBhIAERMUURAVITEWQEEXICIyMzRSYpH/2gAIAQEAAT8A+Volv1KsyjZigiYBm44a4gA9yXVdtmpUVWFkcZtPIqtPNFkBbe/jb9tx58OXPnT0hwI5CBu45kpl7CKalWBUimQUpp9ZDloitShH8ApvsufbUmxoTrEwaTVxnTIn68dG9l9F2XDvpgHLStliU9AZ80mPkgjJDJQZD+uqffjU+PPp1ZaaZiymkDmisoBAqLv6onumrjq1GGi06jUt119mO646T7g45Ef0FPG37lZp0SXBmQRmQZCiRtZYKhj7EK6mX7U+tgnTw6OJEREZiiW4qm+65999S76ijHmeV0gIMuX+4kI5kvr6rh21EJbttuPBdqLI1OJIJWykHjm0f0QtLbVo+d/DXSSut4d+t5F2zxz/ACfx062rbrgKqKokqf59/wC0S5ui4OZrPi4+fjTmw7ZfJ//EABwRAQACAgMBAAAAAAAAAAAAAAEAAhEhEyAyUf/aAAgBAgEBPwDoCuCcd4UqataWDOoKbJyW+wvR9Hb/xAAmEQABAgQEBwEAAAAAAAAAAAABAgMABBEhBRIiMRMVICNBUWEy/9oACAEDAQE/AOiammZZriOmgsLAkkk0AAEc+wrR39/h03pq9Q/i0+6y8uSlkrbSrIHa1JoaEhI3jC3pt2TSuYFF5j4ykgGxI8RNSrMy0W3RUWO5BBBqCCI5Fhnb7H5+m966vcTeD4i2siTfo0VKIRmKOGtV623HyEhWUV6f/9k='
-        width='64'
-        height='64'
-      />
-    </svg>
-  )
-}
-
-export function ZapierIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg {...props} viewBox='0 0 64 64' xmlns='http://www.w3.org/2000/svg'>
-      <image
-        href='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAeFBMVEX/TwD/+/f/bUP/el///vv/SwH/RQX/////SAL/TQH/PwT/7uf/TA3/nnL/Txz/lnT/xrX/nHv/WBv/k2f/593/pYj/Wib/Zjz/9e//rZP/RBP/imL/e0z/inT/zrz/tpz/Ug//ajH/vKn/ZC7/2Mr/b0//4Nb/lIH492dsAAAACXBIWXMAAAsTAAALEwEAmpwYAAAB70lEQVRYw+2UXc+jIBBGBRkGlCpS8Ltqtdr//w8XWrNpu5vNJr16E8+Vihx5ZoQoOjg4ODj4aUgh5Ffzp8KZbwzihOjEN4Icsfm3QMLOM7CA57MogpBeTnkRIsDbyFumie6YCMzadauCyFTXCWgXZyDLqjJ+IUt36qifaGilVFW+GKAnOz3vN0RkuuQxqVfHEG8lvzBWCOVqP0KaiecsrTRxyasAGWOEMexNiszWDMckRjKTGsPlBbFICkSrb4inJMda+6q8CCITx/Gqw9eWecjVNUWbxcjq83KuMc2CQFm0ZdIOuKkcGRl0x9/+FM79q4MBSLKyNIOfFSPOCXCNrPKCnDIc/GdmJGVoCufw3gbV+PcnkJOzoRbsITiJSPjn61PgM/rqkDoIuo+uQjZ6aysj7pA1l8v2XEHDIz4j0iCoCOqK0mq5+gh4fhdI4/O7NssyFRaflPYhYLZqqxTrcq/BliVJV1Dxp4DffRfsZq3tfORh3NKHgKTpLWWof3fh5kaCN/4XgcOde+xz4thgHVbgfNewpsndC4RqwhCmfVB9CICedijvR52r5dypUETjhpkCXM/nK0i1jloXy377UUSxAxHwVshwHwScty08tkeY4Ida8dwg8B9bMP5yD8uy7xf55TkGx2l+cHBw8LP4BYXHI776pyNDAAAAAElFTkSuQmCC'
-        width='64'
-        height='64'
-      />
-    </svg>
-  )
-}
-
-export function MakeIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg {...props} viewBox='0 0 64 64' xmlns='http://www.w3.org/2000/svg'>
-      <image
-        href='data:image/jpeg;base64,/9j/2wBDAAQEBAQFBAUGBgUHCAcIBwoKCQkKChALDAsMCxAYDxEPDxEPGBUZFRMVGRUmHhoaHiYsJSMlLDUvLzVDP0NXV3X/2wBDAQQEBAQFBAUGBgUHCAcIBwoKCQkKChALDAsMCxAYDxEPDxEPGBUZFRMVGRUmHhoaHiYsJSMlLDUvLzVDP0NXV3X/wgARCABAAEADASIAAhEBAxEB/8QAHQAAAQQDAQEAAAAAAAAAAAAAAAQFBgcBAwgCCf/EABsBAAICAwEAAAAAAAAAAAAAAAQHAwYAAQUI/9oADAMBAAIQAxAAAAChwPZzYAzreVAshJ8KNqoQ+Kht6HFuWS9Tw9B06s3if2zxovmd5dUDubcCv2grQnp3clac7z9UVx+6s+dHUAsvLCDGptM6EAWmuGcGYrVtaiAp2VNCgM//xAA2EAABAwMCAgQMBwEAAAAAAAACAQMEAAURBhIHIQgQEyAiMTI0NkJhcXN1gbEUFSMzgpGz0v/aAAgBAQABPwDuImaAKFqha7gpmmw9lAFAFA318HeGDGtJtwOcTzcCO1s3trgleP8A5q48ALja9UWaMc4H7ZMmo0rg+A8KYU1Tb7krVnR4tltts64Qb4623HYN5W3wQ+QJnG4cUx0brSrDZLfZeVBFX9MKuMBIN0nRELckeS61uxjPZko5oA6mWXXnm2mwU3DNBAU5qSlyRErhtpFvSuj7fbtqdsgdpIJPWePmVW27rqbi5MRlzMLT8Qm0x4ilSPBJfoiKlcc7ssDQExtDwct1qOP8iyVR/NGvhD9q1H6TXv5jK/0Km06uj7o0rzqz80fbzEtmD9hPn5CfSuJWrg0rpG4XHKdvs7OMK+s6fIa6ONqNrSlwujyqTtwnGSmvjIWuVdJK8IUuwWsD8hHJLg+/wAqP5mz8IftWo/Sa9/MZX+hU2vVoDitqPReWYosvwjc3uR3ExlV5ZE05otcV+KZ64etosxnY0SM3lWjJFVXj8Zcq4c8ebVp2wW6zzLK92UYFHtmDQlPK53KBYriVq6NqjWUu5Rd/4XY0DKGm0toDTHSG0OkdsVan5QET9mrrObm3i4ym0VAflvOhlOeHDUkz/dAfcRcUB0DlAdA73UXFAdC7Qu1//8QAJREAAQQCAQMEAwAAAAAAAAAAAgEDBBEABQYSITEQEyJhMpGx/9oACAECAQE/AMvDOvGG7hkICRL+KZL5rupG22rsSQow22ipFS0pPiJJ9quHyvlAayK6uxco3XBH4jaoCD5WvvI7xnEjmRWRNCRfrOUx9pJ0kpiB0+8Y9Pda7L5rD4duIvDybbiEUqRIQ3xRUsWw8Jm841sw0WgZZiOGYA6bqIPcSOlpcjNGEKOJJRC0P89SbvDavP/EACURAAIBBAEDBAMAAAAAAAAAAAEDAgAEBRExEBIhFBVRYSIyQf/aAAgBAwEBPwDote6Wmidc1LL3c7m5mqelRgfv6o5fKwtEs9TL8mSA8D+aq0HelZPJiKyK7hlpOKf3I18eK9rul4swgrbZzBmPgCr7FXZx2OWtMpSiJGYA4MtGrM9qFg8iI6rZqltr/9k='
-        width='64'
-        height='64'
-      />
-    </svg>
-  )
-}
-
-export function GumloopIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg {...props} viewBox='0 0 64 64' xmlns='http://www.w3.org/2000/svg'>
-      <image
-        href='data:image/png;base64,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'
-        width='64'
-        height='64'
-      />
-    </svg>
-  )
-}
-
-export function WorkatoIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg {...props} viewBox='0 0 64 64' xmlns='http://www.w3.org/2000/svg'>
-      <image
-        href='data:image/png;base64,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'
-        width='64'
-        height='64'
-      />
-    </svg>
-  )
-}
-
-export function PipedreamIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg {...props} viewBox='0 0 64 64' xmlns='http://www.w3.org/2000/svg'>
-      <image
-        href='data:image/jpeg;base64,/9j/2wBDAAQEBAQFBAUGBgUHCAcIBwoKCQkKChALDAsMCxAYDxEPDxEPGBUZFRMVGRUmHhoaHiYsJSMlLDUvLzVDP0NXV3X/2wBDAQQEBAQFBAUGBgUHCAcIBwoKCQkKChALDAsMCxAYDxEPDxEPGBUZFRMVGRUmHhoaHiYsJSMlLDUvLzVDP0NXV3X/wgARCABAAEADASIAAhEBAxEB/8QAGQABAQEBAQEAAAAAAAAAAAAAAAcGCAUB/8QAHAEAAQQDAQAAAAAAAAAAAAAAAwABBAcCBQYI/9oADAMBAAIQAxAAAACrZ813nQun0vSwp03JVjPtBnwucBg9Q4DfxeZbPvVbnHqBLkAQ6nBN1DPqD5U66MZS/JkGGqyAiVWaDPufoGV5JnuwHzo0Dn//xAAxEAABAwMCBAQCCwAAAAAAAAACAQMEBQYRABITICExBzZRdBBBFBUWMlJhcXORobH/2gAIAQEAAT8AuG4Z1XnOuOOnwd6o23nAiKdlx689vXDOo85pxt0+DuRHG85EhXv09fjbdk29MokGS9FUnXWBIl4h91T0zqleGVMYdM5rhSE3rsBFURQc9M47ro7HtYxUVpraJjuORXV52X9TYkxSI4pFtVC6k2q9sr6ctn+WaV7YNX5d1YhVUoERxGRABIjTqRZ1ZV5VZ6rswpsjjNvbkEi7iWM6r8IZlFnsEmd7B4/XGUXls/yzSvbhrxF81SP2mtWtn7R0vHf6QOn8Iw5ntsXls/yxS/bBq/bSrEqqLOiM8cDARIRXBCo/6mrGs+qMVVudNjq0DKFsEu5EqY/hNXTUQgUCc8Soi8IgD8yLonLZ3lmle2DVRven0ytPwZjRiIoBC6KbkVCT5pp/xDtZtvcMonFx90Gyz/aauu7ZNdeEUFW4ra5Bv5qv4i5bZum34tBpzL1RZBwGBQhVeqLq950SdcL78Z4XG1bBEIVynROW4benUic6240fB3KrbmMior26+vPb1vTqxNabbaPg70VxzGBEU74X11//xAAbEQEAAwEBAQEAAAAAAAAAAAABAAIRAxASYf/aAAgBAgEBPwBVdYcLoMtxsEFHTzopyM/Jxs2o76lXmFmfVKUwdfERxluraoZ4CuE//8QAIxEAAgMAAgICAgMAAAAAAAAAAQIDBBEABQYSEDETISIycf/aAAgBAwEBPwCxYmsTNLK7M7tpJ5F4b2siQOpjKyru7/UHnZeI9nRrmYmORF+/QnQOVrM1aZJYmZWVtBHB987+1YreM1GhlZCViBIOHPXnidma701pLDtJhZdY6cI436Zv94PscuwddY6KnHcl/HGVjx9zG9eTdh03SdRLBUsLLJJuYQx9iM058WK81eZopUZXRsIPOw8js3evhpvFGFT1wjd/iM+K9eaxMkUSszM2ADn/2Q=='
-        width='64'
-        height='64'
-      />
-    </svg>
-  )
-}
-
-export function TinesIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg {...props} viewBox='0 0 64 64' xmlns='http://www.w3.org/2000/svg'>
-      <image
-        href='data:image/jpeg;base64,/9j/2wBDAAQEBAQFBAUGBgUHCAcIBwoKCQkKChALDAsMCxAYDxEPDxEPGBUZFRMVGRUmHhoaHiYsJSMlLDUvLzVDP0NXV3X/2wBDAQQEBAQFBAUGBgUHCAcIBwoKCQkKChALDAsMCxAYDxEPDxEPGBUZFRMVGRUmHhoaHiYsJSMlLDUvLzVDP0NXV3X/wgARCABAAEADASIAAhEBAxEB/8QAGwABAAIDAQEAAAAAAAAAAAAAAAMGBAUHCAH/xAAZAQEBAQEBAQAAAAAAAAAAAAAAAgYBAwf/2gAMAwEAAhADEAAAANkPtHsJ5QJ4AKAdE291oWL5kajPvp5vG06B6QoODt8XONfqVqDnX02lAJ4Ep4ACn//EACsQAAEEAQMBBwQDAAAAAAAAAAIBAwQFEgAGEQcUIDFBcZHSITAyYSJCgf/aAAgBAQABPwD7YRZJjkEd0k8lQFXRxZIDkbDoonmoKid7aFdXxqudfz43aAYMWorC+Dry6Pd3Uw1yar3mwX8QCEuKJ+uUXQ7u6mNrk7XvONp+QHCVBVP8RNbvrq+VVwr+BF7OEgyaksJ4NPJ3RG229surjV1W5JnGGakjWYtGf8iIv39eE0U/q0SquFinowPx0E/q2JIuFivqwPx0Q2u4dl2saxq3I04Az5VvAXTBORNPbhe6JWu4dl1cmutHI04Aw4R3AXTBOCEvblNHA6tCvGdkvo+Py0EDq0pImdknq+Py0RWu3tl2sixtHJM4ww4V3MWjNOBAffle7tCxr5NXNoZ8rs4PmLsaR5NPJo9o9TAXFqwecbT8TCauK+6poNo9TDLF6webb/sZzVxT2Vdbvsa+LVwaCBK7QDBk7JfTwceXvBKkgOIPuiieSGqaOVKMVE33SRfJTVfuf//EACARAAICAQQDAQAAAAAAAAAAAAECAwQTABAhQhEyUTH/2gAIAQIBAT8A0zqvs3jSurered1mFuexKwqsMhCZn6j4ummFSevKorKMgD4X6njld1hFSexExqqMhKZk6nnhtNCLdivEpqsMgL4U6j627Irfq6VFX1Xb/8QAFhEAAwAAAAAAAAAAAAAAAAAAIDAx/9oACAEDAQE/AEw//9k='
-        width='64'
-        height='64'
-      />
-    </svg>
-  )
-}
-
-export function StackAIIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg {...props} viewBox='0 0 64 64' xmlns='http://www.w3.org/2000/svg'>
-      <image
-        href='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAb1BMVEXq6ur///8dHR34+Pj4+Pj29vbv7+/5+fn6+vr5+fkVFRUZGRkbGxsSEhL9/f07OztdXV3Hx8dvb2/z8/OcnJzX19eMjIxFRUXm5uYpKSkJCQlTU1OxsbGWlpYgICAzMzOnp6e+vr55eXnQ0NCDg4NO4BifAAAACnRSTlMC////pDgYnDOpo35o7wAAAAlwSFlzAAAWJQAAFiUBSVIk8AAAAjFJREFUWMPd19maqyAMAGCVzjdtCIq7uGv7/s94qFtdaPXgzczk0g9/QUkMhmEYXxeiFbcvo4tv29QM+7u73zwRUrjaZwD7atzMU3ExyDmA/HmABFkWJfpAEzMAVtW2HpB4CJYMCtldAyCFALT6gLJN/hdoYqDWFPh2HW+AcfaveLcONRBWDK11QNkcBgq2ud1CZPwwEDHF80s4ATzfQK0/g/4bhFQXAKvbBboAQub2n0YPQKsYRmgCkE2bQxPwfifggRKIyTEg5LNMegER0Lg5APiRmGfyCMgERwvQS/aA3Flmcg+QoE9wBFGQT0DIKV1l4RNws6k8UViuYwGsZj8CSVsuFrVYxxxwHUUdQtGuL8t11CrAd8BSBALdXKPlXQG424FyxWqSBYcAZLFXboub8JxjAIjINx2qKO9FegCgwEPZwsR0W9zMYB9A5uRdD7QAxl/c/gywfPjmBqBDcdsHEPOxC5sBwMexuwCtiAqYts8+4PgqIP85gPoz3hG3gF+pgEdaf06mCfBbUACNKENVOjdT2o9A7qSienVK+VDcgBXqgjIVnh4IOTAeJo/R7QASiNTJ35U0Wfq651GHmH4xjrwP7hNws9R6+B+Kat9doQibOB23s2nXXUmFKGkpW/Va27Le9XcoKOOzkUkruwQsRbrp9hQ/FtlhMpDJuBwp3w8Mncb+ry1seeRv++6Yu+faffvPnlgu54CbcTVPHjxPH33PH77l8f+md/y/PI///wDLITuKXvkL/wAAAABJRU5ErkJggg=='
-        width='64'
-        height='64'
-      />
-    </svg>
-  )
-}
-
-export function VellumIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg {...props} viewBox='0 0 64 64' xmlns='http://www.w3.org/2000/svg'>
-      <image
-        href='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAMFBMVEVMaXFAKGpAKGpBKGlAKGlAKGlCKGs/KGlAKGhAKGhAJ2lAJ2lAKGlAJ2hAKGlCKWznhT2tAAAADnRSTlMAIvYHwecS1aBNg246XcGn3E4AAAAJcEhZcwAAdhwAAHYcAafCeOoAAAEWSURBVFjD7dVJEoMgEAVQkEERlfvfNqXQ0BKUqbJIFX8XSOCFoSFkZGRk5DeR1IXFPQx65OsA2+Syxj0r9GzvBG6OM0ZEE0nhOnjmPyj7vcPoe7uGdpUZgAFhvq2CnAsBiLDj1r0UgAgcEdicaHxKajJVDsCzfe9NCSAQwo5vyXXJExZoWZI78xzY84naz3SqAqBNX9oAgSAuAhXpw/lGgIN/XakVALL8Vq/oSvnRdE1ZQD/SD/ezjDAzv6m6qjL5hVOqCRAInOP1rCG4wwOpBfjT41INiAmC1ld4TGgAnBW+D4AJTQBMmJoAgRAqSy3B9AGgljYDoJq3AyyhA2AJufc89851AU5CF+B8ZDjpy76RkZF/yAe+ahj8mUUtOgAAAABJRU5ErkJggg=='
-        width='64'
-        height='64'
-      />
-    </svg>
-  )
-}
-
-export function RetoolIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg {...props} viewBox='0 0 128 128' fill='none' xmlns='http://www.w3.org/2000/svg'>
-      <path
-        fill='#242424'
-        d='M80.64 15.67C80.64 12.91 78.4 10.67 75.64 10.67H18.97C16.21 10.67 13.97 12.91 13.97 15.67V39C13.97 41.76 16.21 44 18.97 44H75.64C78.4 44 80.64 46.24 80.64 49V55.67C80.64 58.43 78.4 60.67 75.64 60.67H38.97C36.21 60.67 33.97 62.91 33.97 65.67V89C33.97 91.76 36.21 94 38.97 94H75.64C78.4 94 80.64 96.24 80.64 99V112.33C80.64 115.1 82.88 117.33 85.64 117.33H108.97C111.74 117.33 113.97 115.1 113.97 112.33V89C113.97 86.24 111.74 84 108.97 84H85.64C82.88 84 80.64 81.76 80.64 79V72.33C80.64 69.57 82.88 67.33 85.64 67.33H108.97C111.74 67.33 113.97 65.1 113.97 62.33V39C113.97 36.24 111.74 34 108.97 34H85.64C82.88 34 80.64 31.76 80.64 29V15.67Z'
-      />
-    </svg>
-  )
-}
-
-export function LangflowIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg {...props} viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'>
-      <image
-        href='data:image/png;base64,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'
-        width='200'
-        height='200'
-      />
-    </svg>
-  )
-}
-
-export function FlowiseIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg {...props} viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'>
-      <image
-        href='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAMAAAD04JH5AAABUFBMVEWZ6fMEAggCAgsHAwwBBBIDAxYUCR5ktfZubv0BAw8KAxASCyIQBxYQCBoTDCYDAQUNCBgPBhMUBxoFAxsVDisEAC4KBhQFADQPCR4EACglBTkHFUoeBjUOAxUGAzo1DkozCkQrAzsWBSwGDkUWBjQXDy8FCEAEAiIaEDMQAyEcBC8wBEAUCjsVBCcLAh0ODUMeEjgcDDwRFEglFEIhEz0MBz2Y5/A4EVBtbfsXD0EuDT9js/Rzc/8jATQpFEUcFEUeCCoyEkUkCjMmDD4rCzkZByM0GE1ovP+c7/cQAiYsF0krTWZpv/9RkccXIkVFP6A3G1JLR6yP2eUqNVI+bpouOmULHi8aetEyaYASQXRwcP8XZrFjtPVaWM42ucsUU5EpjJw9MIQwpbZSiKwcKllA3O891OY+yNqAwc9qqrtiY+UYc8VWVMVWntpOye44idIVZaFJAAAACXBIWXMAAAsSAAALEgHS3X78AAAN2UlEQVR42qWZa1cayRaGGxpwaMBuJSIqagyEBFQMKjF4N8yoBENuBjHmeEtibmfO//946l67uqubxmxdayaZteZ56t27iu7CeEvq8PAVqt01VOvr68+ePXuK6vHjB6hGUaVSqTyqTCbjpJ30mKfQX6XTDq0MrgSvf3Dtk3qJ6m9Um5ubB6gOUSGyAfm7BC/5XCAlBdKodAKC76h8bLD/D+cTAWDABQ6JAOYHCmR8BRBfCUCTwMt9F59FYKgNYHwgMKom4OgTcPGxwDj6oQY0ARkBMKACsgFrHj4UyPhFkBYCgj+Oy5uAEEAKhwdMQOXzBoAAYALEwD8BJpDhfCJAEnipJCDH0GAD4NMAISD4mgjc+bsFYAc8PTAOvQHoBFKcr+vBAIH9/X3PNsAG8/NSwMN3j0BCSSA9IIHxce8MVGUEiP/wgBkYjA8mkAegCiQUAaCQBlvA8RfYr8oZECfB/OGGEcznp0ACR5CAAmnAF4cQliB/4W0B5YspfIgzIAkI/pqrAWIPsARQaQTcfCftFVjGfGow/XKaG3gEYABBAsJAlleA9AEK7FdZBFRgkRjMz89vGGwA3TsA7IFRzk9k9AZOWsXPUgHUs0QK4ZdJAtVqQQqwCKiATwPUTQgFxgMCUATGKxUuUK1yg2lksEAFiIGx692BTz0BMIFxOt6+fIqf5QKVRKWyjOvRI8IvFDCfDcHiIjLwEfAGQAXY5hpP41+f9WP87GxmlnSgohXABgtU4CEWAHhlAOEEqAIiBfK5kMPl5BxnVhQJoJLPoxZQviow/fcCFlikCaz5NsA9goqB2Iw5Vk5O4GdraTKDFZaAFCiQFmCBhUXWAwNsQG0APgK4MoCfy82Ccmo1vUCBJNBa2GQCD7GAtwGuAISAaqDgUY0BgUyN8ttQACtMkybQBBapwLoSwGNNACk/Puu/40oArb9WqxB+m+BBBGQEUARSYD1wAMAe8F1/xDQttbBFzeEWFUWgABJY5AIDAtAJiPmzcl9v3rwLqJtXbWpQkEOwIHqABXQDqONDA5G/9fjdp+3gevGGJuAnQPH69asCKn8MLT5nOf/dfjGg/tq+Wa6WFIFpvg/RNnzmvwEG8ZFA5OMnRAiuF59+7T0qlUoFJQJxEKnzx/i6LQCOYsQnw4YE3m0P4mODm7afwIZeAKzfKyD4Fu3AYIHtN1igJPiyARtYAOADGiAMJN/Kmfn/3EMA8jeMp0/d6+cdSGkTIP2/v4A6AFIA4P0aQAXA+u8rQALgfCbgy3cLpFUBaxgBXQOowGNN/0d9+GOAb5m2NZyAOIMEXwqo69fwE3L9phlBZeZGe19/fQoroG0AFoDrfzB4/WOmbVv5Xvfr+dXFxe+zF+EElgsqHwg8Dtf/BOObptNF6LOzs9+/L67Oz38NIbCjBEAF3hpD5D+WtszeOYJfXF2dd3v5nBV2Bt4te/kgARc+gO+c/z67OO+OojbgITDDbkMsoOW/xQIPwqyfDuDV2UXXQXD6BGJapjOUwAI4glgASECLdw8gwZtfz64c2yTbgNQwAvoGoBnQ8xOaAbSci4t8RNBJhRXYn96BR4AU2DDU9o9q8HwD2N2zc1vBDyOgfAbAIVQ+/3X7PzFOL8asyPlZ1y1ghfw4xgmAI4AMwbwQ8LRfNwDoBLxCHXDx7ZAPJFVXA2QGhnv3+RxAqPVoBEzTLfB18EGEHsl2d+QZCBWwgMRrNsA4WL+Z/31lm556t/3XgIfST9ssAMYXBhv4xwjAI3pC8K1ITyNgRTJvXgQ/l3/6dVPdUQWAAxVIAX4qD/F8ANHs2T20CTwBWGbk6cebNwF109rf2QHvQozPZ9EA+Dy5kM3n8/IBCF8I0QZYegF0LEVtXlFUyWQyFovH0asieTNDl3TVnZ0d/iYiHbiBIZaO8dAAXzcmMmz56AGACkRAmeS/WAgXj2dx1Z6gauOi76TkZQThSQDCQOnChgH4AE+v2dKmlUH/iu5e0Auwic4hU3kfRx9JJIIYUaAS5I1UKKAXMswnAXgUaAZMQC5e3AlnEmOpzulrUFv/vlbqy+kHyo/FZQhQoMoEFmQtqpPABfT87uujkyNQI0dqnZyMnDrRGBRgNwM+AXjawATySvEb7/To65MtpT5/3nLV55PTqJtfo3wQwA77JAQKmH7wcP6ACOS1AuNW52hrZEB9HtnqRT0d8Ars8HdyfDmELinBFBj5hD6AjPVlsMDI1lHHjrsDqKgTwPk8BXxRTC9K8VWpofAd0IH06zACJ6dAIOvuwI6oaXY9hi7ICJ5dlx+gBADdkeu/lwAPgFyNkQCqCh8Z4NpsbfLvrRQB7IC/GfwjgYoqQKsgDaY5/4AKHBiw9SgD9sULfgYeWqAGBOgIoLvBHXoYktuxFk2AOuxSBYPACR/Ra/LWe0gBMIIVEQBqQaEAL0ZoDzZbrd3NXdYDIyP6rl67j40Nm4BGgF2PFvgNYasFpmB3lwpkpECWC8zil8D7JODqgLgiJgZ19MN6sNtCXxMc7EoBJ6N873MfATUATwJ19APGgBhAAYVP7uCssAJZbwDaBAp1VK1WnfLX1ojBK8O7fnwHav2ZgLifxglUZQKoCXWaAOajKdjFAmkFTy6/yYvfEAKePYDw1KAkLwhJAjiE9dYaNdh9RQXY1z7iq4+cdU8B+A0BVighfpUZoATwb71Vr69jPG0BFqDfO83OgkedYQWyWgHSBYxnGbAA1lEE62vc4JVBvvhC3/OofPy4GVIgkvV0gAqU8A9JAEuQAApCYa1FDagA/oLh3gJRRaC9DBPABpRfL5VkAnUQgcG+ZlH45HnbDvc80JcCFTWBR4xOq45/uANoguHhC4HTEAKfRz5Gs54OeBIoFZZKS/X6Es+gvhcgQPkR0+6iBX4Oxm8d/ZtSnoWUGSzBCKDBHgpgb32PKPgKoDeR/snRSOBD6cgRDkDpQLstDiI2hQxfLy0xfBNlQPF7a3IGZtUBxC8+dqTz7wh69uZ1BP9A/mLr9YekegyKV4K2ewZQAMIA81FhBU8CQgDdhdm286Ejq/+/Lx21utmo4LvXX1IDwD/UoIl/cQJYQQjgr1/UAPDLZsSG1bu7ttWKsg9i/A/yNiqeittT5Hei3RY5LOGiU9BsNvdIBHtUQL0Bl3x8G4n/QF+D7d73azuG3335qwj9HI4n888+BFS31CYREPwSxa83aRNQEQFL5UsBUfhvnMtb/gKelO9jsXz/x/vnAfX+R5+snyo0iUBzT5RBG+DlR1z8iJ27vcxFkoJP38rjqZ/Hx0ZgHR9/oXRaTWIgHAwv3xtAhBhErr/3bLdA8vQYLzOAj/7rcX9iiY1As6ngsYClaUDE0wA0CXb/rksFwBjkfxw/NwbU8+MfMAFVwbA0Ai46F+h86+AphCOQ7A7EY4H3Xyclf4nim34JyAAi4pcKdO/6tsrPJjtGCAHj+UfWg6YMoLmK8KtqAoDP1i0aEIlE7dTlbSz6ZwJSYZUGsGpo+GzNtugFN0BTGPnTBEQEWGF1VSsgmw/40Sgegr56FN0ngWZzBcGbq7jUFri2oLp8JBC1e5eXPTsWu4/A5FKDCqzwFhA+SMBzBPBZkAJJFMFtz7aTHD9cAo2lxsrSCl4/wTMFw3MEiC0QAXjMxwrX3y773Tj7QzIWj3aOwybAAkBFurDKynAHoK5bFUCnUOfy2/fb637nQ7eHajQevgUoggYWaGKHlVWXgMTri+GTSbvXub68u/v27e7u+/fLy9uf4WcAtaDRWGngJqAAVjQCZiA/Ss+gqJ3M9z50+v3r6+vb28vvz8MLYAW6fncCZrAAa7n4IE7yGYjnn4RuAebj9VMFEQBLIIgf5ZVMKh+EeBNkww9hgxqw9btnwPQ3iOoE+BNRLTZcAsKAN2FmYAKB/GEOIt4CJYIZPgOeBKJuPOO7HgnDCrwXLWjI9c9g/owRFEDUK6AkgJ6HQz8PNNxDUMQOpAVyD0R94HwHeAWy4Z6Ifs7xALhBkXZgxp1A1KeSSb1ALdY/fj6ojOM+D6AB8Ig+QwTEBEQjA+iaBLL5L8cD68tcA45AUQaAZgA/5BF+NDpw+S4B8lqczXZ+vg+qHz87k3NzQqFMFIrFGVYGOtiogBlGIOYWQAbx7INnXd/aa0xOCD7bBMXi6soMDYAIDAjAmwDgZ7NPQE2JmmA1OTk51xAC5TITQAkUZQIBAkn2IejXAf5tpYc8KWqOliKwglvAhpDOQKjVawVqcOkTiE8UJvGPh48EyuUinYCimAH6fw5D1+wB3oGpKebQpuufEAJcgfFXykVayhDq+clkNIxAFnSArZ9GQBTmZAZlGgBJAM6ATwBJv/WrAur6wfDxAOaoQGOO4DUJyP9/YPheflwGAPFTbr5MoCxGAAyBkYwBgaS+YjGJdwvA/TcxxVsgJ0DlF3kA7hmgBkk/AcjXtEAmMDXhJzBXVhXgOTCoAvguAWCgjsBceY7hywpebsMAfEzB6wR05583AaZQLOp2wQAFDV/TgYkpzQRwgbKSQBEcRGFaMKADnk0IQ1ADEAkMIRAQQFa/B7zHAE/A04EBAu72gxtK5ZPQk8CkfwJl/204ePl6gaknri3g3QUcD0ZAbsMABV+8PoGAEZiTBmV3C4IUgvlZuH7tOeg6BsBRqCRAFKgGOXX1y4d8YvDEfxPIIXSNgG4bAoOgwlTdCGgmwPtRBBIo+yQQG5r/RBVQR2DCZxOUfVswmB+L62dwyjeBOTgD7m3IBP4PoiJ9Sd9N+yEAAAAASUVORK5CYII='
-        width='200'
-        height='200'
-      />
-    </svg>
-  )
-}
-
 export function JotformIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg
@@ -10209,6 +10122,21 @@ export function JotformIcon(props: SVGProps<SVGSVGElement>) {
       <path
         fill='#FF6100'
         d='M243.108 376.686C226.498 360.185 226.498 333.43 243.108 316.929L379.414 181.511C396.024 165.009 422.953 165.009 439.563 181.511C456.173 198.012 456.173 224.766 439.563 241.268L303.256 376.686C286.647 393.187 259.717 393.187 243.108 376.686Z'
+      />
+    </svg>
+  )
+}
+
+export function JumpCloudIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...props} viewBox='0 0 600 95.119' fill='none' xmlns='http://www.w3.org/2000/svg'>
+      <path
+        d='M167.627 58.455a22.705 22.705 0 0 1-22.707 22.707h-6.243c-.651-7.57-8.461-14.005-19.501-16.994a19.72 19.72 0 0 0 4.394-21.52 19.72 19.72 0 0 0-18.243-12.235 19.718 19.718 0 0 0-13.848 33.755 34.3 34.3 0 0 0-14.246 7.231 34.3 34.3 0 0 0-8.268-3.398 16.874 16.874 0 1 0-23.623 0C36.64 70.41 30.3 75.232 28.95 81.065h-6.243a22.731 22.731 0 0 1 0-45.438c2.89.01 5.753.567 8.437 1.64A22.66 22.66 0 0 1 51.85 24.08h1.64a29.601 29.601 0 0 1 54.429-9.642 24.1 24.1 0 0 1 21.003 3.439 24.11 24.11 0 0 1 10.092 18.738 22.66 22.66 0 0 1 28.613 21.935zM198.963 78.8V40.232h-11.787v40.23c0 2.7-.868 4.509-3.543 4.509-.931.008-1.86-.08-2.772-.266l-.531 10.149q1.892.313 3.809.361c10.944-.096 14.921-6.436 14.921-16.415zm35.049 2.41h11.523V40.04h-11.716v22.9a7.93 7.93 0 0 1-4.842 8.146 7.9 7.9 0 0 1-3.305.604c-4.339 0-6.243-2.845-6.243-7.111v-24.54h-11.788V67.88c0 8.943 4.002 14.463 11.788 14.463 6.508 0 11.546-4.17 13.884-12.052h.868zm31.65-22.9a8 8 0 0 1 .423-3.328 8 8 0 0 1 4.519-4.757 8 8 0 0 1 3.302-.593c4.243 0 6.243 2.869 6.243 7.04V81.21h11.788v-22.9a7.92 7.92 0 0 1 4.861-8.079 7.9 7.9 0 0 1 3.286-.599c4.339 0 6.244 2.869 6.244 7.04V81.21h11.883V53.32c0-8.942-4.073-14.462-12.052-14.462-6.774 0-11.45 4.242-13.692 12.293h-.964c-.506-7.714-4.074-12.294-11.354-12.294-6.508 0-11.449 4.147-13.788 12.053h-.867V39.894h-11.523v41.123h11.788zm100.591 2.41c0-14.149-5.134-21.694-14.15-21.694-6.58 0-11.088 4.34-13.258 11.522h-.771V40.135h-11.811V94.42h11.811V70.483h.675c2.097 7.232 6.508 12.053 13.354 12.053 8.943-.169 14.295-7.714 14.295-21.84zM346.39 71.979c-5.038 0-8.316-3.809-8.316-9.642v-3.23c0-5.882 3.206-9.642 8.413-9.642 5.616 0 8.147 3.567 8.147 11.112s-2.434 11.378-8.147 11.378zm53.248-15.162 10.92-2.097c-1.47-9.956-6.677-15.765-18.898-15.765-13.089 0-21.068 8.22-21.068 22.2 0 13.982 8.147 21.237 21.14 21.237 11.715 0 17.524-5.978 18.922-15.523l-10.847-2.604c-.868 4.243-2.868 7.81-8.147 7.81-6.075 0-9.016-4.242-9.016-11.546 0-7.786 3.375-11.257 8.847-11.257s7.207 3.085 8.244 7.52zm29.553-31.337H417.5v55.683h11.788zm27.769 56.888c13.089 0 21.068-8.244 21.068-21.694 0-13.451-8.244-21.695-21.068-21.695s-21.26 7.979-21.26 21.695c0 13.715 8.003 21.694 21.357 21.694zm0-33.554c6.509 0 9.353 4.242 9.353 11.69 0 7.45-2.772 11.812-9.353 11.812s-9.377-4.338-9.377-11.811 2.869-11.691 9.377-11.691m53.851 32.349h11.522V40.039h-11.859v22.9a7.96 7.96 0 0 1-4.864 8.146 8 8 0 0 1-3.308.604c-4.315 0-6.243-2.845-6.243-7.111v-24.54h-11.788V67.88c0 8.943 4.002 14.463 11.788 14.463 6.508 0 11.546-4.17 13.884-12.052h.868zm46.041 0h11.787V25.479h-11.811v24.973h-.772c-2.169-7.231-6.604-11.522-13.185-11.522-9.015 0-14.222 7.713-14.222 22.008 0 13.884 5.207 21.43 14.053 21.43 6.846 0 11.354-4.822 13.427-12.053h.699zm-8.316-9.208c-5.81 0-8.341-3.64-8.341-11.016s2.604-11.354 8.244-11.354c5.207 0 8.413 3.809 8.413 9.811v3.254c-.024 5.665-3.375 9.305-8.316 9.305m-348.994-43.39a6.37 6.37 0 0 1-3.928 5.88 6.365 6.365 0 1 1 3.928-5.88'
+        fill='currentColor'
+      />
+      <path
+        d='M587.007 70.459v1.687h-3.254v8.461h-2.001v-8.46h-3.23v-1.688zm10.968 10.148-.361-5.978v-2.82h-.121c-.265.892-.554 2.097-.868 3.013l-1.808 5.64h-2.097l-1.832-5.785-.699-2.868h-.12v2.82l-.386 5.978h-1.928l.747-10.148h3.013l1.76 4.966c.217.771.409 1.518.675 2.579.265-.94.482-1.808.723-2.555l1.759-4.99h2.893l.796 10.148z'
+        fill='currentColor'
       />
     </svg>
   )
@@ -10462,6 +10390,17 @@ export function PlanetScaleIcon(props: SVGProps<SVGSVGElement>) {
       />
       <path
         d='M454 227.078L227.078 454C352.385 453.958 453.958 352.385 454 227.078Z'
+        fill='currentColor'
+      />
+    </svg>
+  )
+}
+
+export function BambooHRIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...props} viewBox='0 0 133.5 105' fill='none' xmlns='http://www.w3.org/2000/svg'>
+      <path
+        d='M97.5 32.3c19.3 0 36 16.6 36 35.8 0 20.8-16 36.9-37.2 36.9-19.2 0-35.9-13.4-35.9-35V0h11.1v42.8l1.3-1.4c4.9-4.7 11.8-9.1 24.7-9.1m-1.1 62.6c15.8 0 25.8-11.1 25.8-25.8 0-13.5-9.5-26.4-25.5-26.4-16.1 0-26 12-26 26.7-.1 14.6 11.7 25.5 25.7 25.5M38.2 8.5c8.3 8.7 9.2 13.5 12.1 22l4.9 16s-4.9-.9-8.9-1.5c-4.6-.7-6.7-1.4-12.6-3.8S22.5 33 17.3 26.5C12.2 20.1 0 9.9 0 9.9s3.8.2 7.6 1.2c3.1.8 11.3 3.4 19.7 7.7 1.9 1 2.9 1.6 4.7 2.7 2.8 1.7 5.7 4.3 8.5 7.1 3.3 3.3 6.2 6 8.7 9C46.5 32.7 39.5 15 25.9.4c-1.3-1.5 9.4 5.1 12.3 8.1'
         fill='currentColor'
       />
     </svg>

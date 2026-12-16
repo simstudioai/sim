@@ -5,11 +5,13 @@ import { isRecordLike, omit } from '@sim/utils/object'
 import { assertKnownSizeWithinLimit } from '@/lib/core/utils/stream-limits'
 import { isLargeValueRef } from '@/lib/execution/payloads/large-value-ref'
 import { MAX_TRACE_ARCHIVE_BYTES } from '@/lib/execution/payloads/limits'
+import { assertDurableLargeValueSize } from '@/lib/execution/payloads/materialization.server'
 import {
   materializeLargeValueRef,
   storeExecutionTraceArchive,
 } from '@/lib/execution/payloads/store'
 import { FunctionalOutputsUnavailableError } from '@/lib/logs/execution/functional-outputs'
+import { getJsonByteSize } from '@/lib/logs/execution/json-byte-size'
 import { projectTraceSpansForSecrets } from '@/lib/logs/execution/trace-secret-projection'
 import { traceSpansHaveHandledErrors } from '@/lib/logs/execution/trace-spans/handled-errors'
 import type { TraceSpan } from '@/lib/logs/types'
@@ -97,6 +99,8 @@ export interface TraceStoreReadContext {
 export interface DisplayExecutionDataWithBlockOutputs {
   executionData: Record<string, unknown>
   blockOutputs: Map<string, unknown>
+  /** The requested blocks a dry run answered, or a call of which it answered, with a placeholder. */
+  placeholderBlockIds: Set<string>
 }
 
 /**
@@ -257,7 +261,11 @@ export function copyTraceSpansWithoutCosts(spans?: TraceSpan[]): TraceSpan[] | u
 export async function externalizeExecutionData(
   executionData: Record<string, unknown>,
   context: TraceStoreWriteContext,
-  options: { throwOnError?: boolean } = {}
+  options: {
+    throwOnError?: boolean
+    /** Exact JSON size the caller already measured, which spares a second walk of the data. */
+    measuredBytes?: number
+  } = {}
 ): Promise<Record<string, unknown>> {
   const { workspaceId, workflowId, executionId, userId } = context
   // workspaceId/workflowId build the storage key and can be null for
@@ -272,6 +280,12 @@ export async function externalizeExecutionData(
   }
 
   try {
+    // Measured before stringifying: an archive over the limit is refused by the store anyway,
+    // and building its string first can take several times its size in memory.
+    assertDurableLargeValueSize(
+      options.measuredBytes ?? getJsonByteSize(executionData, MAX_TRACE_ARCHIVE_BYTES) ?? 0,
+      MAX_TRACE_ARCHIVE_BYTES
+    )
     const json = JSON.stringify(executionData)
     const size = Buffer.byteLength(json, 'utf8')
 
@@ -440,7 +454,7 @@ export async function materializeExecutionDataForDisplayWithBlockOutputs(
   const materialized = await materializeExecutionData(executionData, context)
   const displayData = await projectExecutionDataForDisplay(materialized, context)
   if (blockIds.length === 0) {
-    return { executionData: displayData, blockOutputs: new Map() }
+    return { executionData: displayData, blockOutputs: new Map(), placeholderBlockIds: new Set() }
   }
 
   const executionState = readRecord(materialized.executionState)
@@ -449,7 +463,7 @@ export async function materializeExecutionDataForDisplayWithBlockOutputs(
     if (materialized.executionDataTruncated === true) {
       throw new FunctionalOutputsUnavailableError()
     }
-    return { executionData: displayData, blockOutputs: new Map() }
+    return { executionData: displayData, blockOutputs: new Map(), placeholderBlockIds: new Set() }
   }
 
   const runImport = await importStoredDisplayEnvelope(
@@ -460,11 +474,13 @@ export async function materializeExecutionDataForDisplayWithBlockOutputs(
   const provenanceFaults = new Map<string, StoredDisplayFault>()
   if (runImport.fault) provenanceFaults.set('run', runImport.fault)
   const blockOutputs = new Map<string, unknown>()
+  const placeholderBlockIds = new Set<string>()
   const projectionStore = createReadOnlyProjectionStore(context)
 
   for (const blockId of new Set(blockIds)) {
     const blockState = readRecord(blockStates[blockId])
     if (!blockState || blockState.output === undefined) continue
+    if (blockState.answeredWithPlaceholder === true) placeholderBlockIds.add(blockId)
 
     let registry = runImport.registry
     if (Object.hasOwn(blockState, RESOLVED_SECRET_PROVENANCE_KEY)) {
@@ -502,7 +518,7 @@ export async function materializeExecutionDataForDisplayWithBlockOutputs(
   }
   reportStoredDisplayProvenanceFaults('traceStore.blockOutputs', context, provenanceFaults)
 
-  return { executionData: displayData, blockOutputs }
+  return { executionData: displayData, blockOutputs, placeholderBlockIds }
 }
 
 function readRecord(value: unknown): Record<string, unknown> | undefined {

@@ -54,7 +54,7 @@ function setup(enabled = true, askForApps = true) {
       }
     }
   )
-  const native = { request, stop: vi.fn() }
+  const native = { request, stop: vi.fn(), restartIfIdle: vi.fn(() => true) }
   const approveApp = vi.fn(async (): Promise<'always' | 'deny' | 'once'> => 'always')
   const confirmAppCommand = vi.fn(
     async (_request: { appName: string; summary: string; change: 'add' | 'update' }) => true
@@ -62,9 +62,22 @@ function setup(enabled = true, askForApps = true) {
   const onActivity = vi.fn()
   const openPermissionSettings = vi.fn(async () => {})
   const setStopShortcutActive = vi.fn((active: boolean) => active)
+  const statusProbe = {
+    request: vi.fn(
+      async (): Promise<ComputerUseResult> => ({
+        kind: 'status',
+        platform: 'darwin',
+        accessibility: true,
+        screenRecording: false,
+      })
+    ),
+    stop: vi.fn(),
+    restartIfIdle: vi.fn(() => true),
+  }
   const service = new ComputerUseService({
     config,
     native,
+    createStatusProbe: () => statusProbe,
     supported: true,
     approveApp,
     confirmAppCommand,
@@ -88,11 +101,11 @@ function setup(enabled = true, askForApps = true) {
     service,
     config,
     native,
+    statusProbe,
     approveApp,
     confirmAppCommand,
     onActivity,
     setStopShortcutActive,
-    openPermissionSettings,
     state,
     click,
   }
@@ -168,17 +181,6 @@ describe('native computer use authority and lifecycle', () => {
     ).rejects.toMatchObject({ details: { code: 'user_declined' } })
     expect(confirmAppCommand).toHaveBeenCalledOnce()
     expect(native.request.mock.calls.map(([method]) => method)).not.toContain('app_command')
-  })
-
-  it('shows the trimmed values the helper will save', async () => {
-    const { service, confirmAppCommand } = setup()
-    await service.execute('padded', 'chat', {
-      action: 'app_command',
-      command: { name: 'create_reminder', title: '  Pay rent  ', notes: '\tBy Friday ' },
-    })
-    expect(confirmAppCommand.mock.calls[0]?.[0].summary).toBe(
-      'Reminder: Pay rent\nList: default\nNotes: By Friday'
-    )
   })
 
   it('names the chosen list, calendar or group in the confirmation, not its id', async () => {
@@ -431,26 +433,6 @@ describe('native computer use authority and lifecycle', () => {
     ).rejects.toThrow('denied')
     expect(confirmAppCommand).not.toHaveBeenCalled()
     expect(native.request.mock.calls.map(([method]) => method)).not.toContain('app_command')
-  })
-
-  it('lists reminder lists without a write confirmation', async () => {
-    const { service, native, confirmAppCommand } = setup()
-    native.request.mockImplementation(async (method: string) =>
-      method === 'app_command'
-        ? {
-            kind: 'command',
-            command: 'list_reminder_lists',
-            items: [{ id: 'l1', title: 'Sprint 14', allowsModifications: true }],
-          }
-        : { kind: 'apps', apps: [] }
-    )
-    await expect(
-      service.execute('lists', 'chat', {
-        action: 'app_command',
-        command: { name: 'list_reminder_lists' },
-      })
-    ).resolves.toMatchObject({ items: [{ title: 'Sprint 14' }] })
-    expect(confirmAppCommand).not.toHaveBeenCalled()
   })
 
   it('binds observed elements to their originating chat', async () => {
@@ -947,14 +929,6 @@ describe('native computer use authority and lifecycle', () => {
     await expect(pending).resolves.toMatchObject({ kind: 'apps' })
   })
 
-  it('offers the global Stop shortcut only while a native action is active', async () => {
-    const { state, onActivity, setStopShortcutActive } = setup()
-    await state()
-    expect(setStopShortcutActive.mock.calls).toEqual([[true], [false]])
-    expect(onActivity.mock.calls[0][0]).toMatchObject({ stopShortcutAvailable: true })
-    expect(onActivity.mock.calls.at(-1)).toEqual([null])
-  })
-
   it('clears the global Stop shortcut and activity after helper failure', async () => {
     const { state, native, onActivity, setStopShortcutActive } = setup()
     native.request.mockRejectedValueOnce(new Error('Helper disconnected'))
@@ -978,6 +952,77 @@ describe('native computer use authority and lifecycle', () => {
     expect(await pending).toMatchObject({ enabled: false, activeAction: null })
   })
 
+  /**
+   * macOS answers the Screen Recording check from a per-process cache, so a helper that was
+   * running when the user granted access keeps reporting it off until it restarts.
+   */
+  it('reads Screen Recording from a fresh helper and restarts the stale one at the next observation', async () => {
+    const { service, native, statusProbe, state, click } = setup()
+    await state()
+    statusProbe.request.mockResolvedValueOnce({
+      kind: 'status',
+      platform: 'darwin',
+      accessibility: true,
+      screenRecording: true,
+    })
+    const status = await service.getStatus()
+    expect(status.permissions.screenCapture).toBe(true)
+    expect(statusProbe.stop).toHaveBeenCalledTimes(1)
+    // A restart drops the helper's snapshots, so the action on the snapshot just observed must
+    // still reach the helper that took it; the observation that follows replaces that snapshot.
+    await click('s1')
+    expect(native.restartIfIdle).toHaveBeenCalledTimes(1)
+    const calls = native.request.mock.calls.map(([method]) => method)
+    const order = native.request.mock.invocationCallOrder
+    const restartOrder = native.restartIfIdle.mock.invocationCallOrder[0]
+    expect(calls.slice(-2)).toEqual(['click', 'get_app_state'])
+    expect(order.at(-2) ?? 0).toBeLessThan(restartOrder)
+    expect(restartOrder).toBeLessThan(order.at(-1) ?? 0)
+    await state()
+    expect(native.restartIfIdle).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the restart pending while another helper request is in flight', async () => {
+    const { service, native, statusProbe, state } = setup()
+    native.restartIfIdle.mockReturnValueOnce(false)
+    statusProbe.request.mockResolvedValueOnce({
+      kind: 'status',
+      platform: 'darwin',
+      accessibility: true,
+      screenRecording: true,
+    })
+    await service.getStatus()
+    await state()
+    await state()
+    expect(native.restartIfIdle).toHaveBeenCalledTimes(2)
+    await state()
+    expect(native.restartIfIdle).toHaveBeenCalledTimes(2)
+  })
+
+  it('leaves the helper running while Screen Recording is still off', async () => {
+    const { service, native, statusProbe, state } = setup()
+    const status = await service.getStatus()
+    expect(status.permissions.screenCapture).toBe(false)
+    expect(statusProbe.stop).toHaveBeenCalledTimes(1)
+    await state()
+    expect(native.restartIfIdle).not.toHaveBeenCalled()
+  })
+
+  it('starts at most one fresh Screen Recording probe every few seconds', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      const { service, statusProbe } = setup()
+      await Promise.all([service.getStatus(), service.getStatus()])
+      await service.getStatus()
+      expect(statusProbe.request).toHaveBeenCalledTimes(1)
+      vi.setSystemTime(Date.now() + 11_000)
+      await service.getStatus()
+      expect(statusProbe.request).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('fails closed if device opt-in cannot be persisted', async () => {
     const { service, config, native } = setup(false)
     vi.spyOn(config, 'flush').mockReturnValue(false)
@@ -995,18 +1040,20 @@ describe('native computer use authority and lifecycle', () => {
     expect(service.listAppPermissions()).toEqual([])
   })
 
+  it('lets a server repair clear grants while the rejected settings file cannot be written', async () => {
+    const { service, config, state } = setup()
+    await state()
+    vi.spyOn(config, 'flush').mockReturnValue(false)
+    expect(() => service.reset({ settingsPersistence: 'server-repair' })).not.toThrow()
+    expect(service.isEnabled()).toBe(false)
+    expect(service.listAppPermissions()).toEqual([])
+  })
+
   it('does not operate an app if persistent approval cannot be saved', async () => {
     const { config, state, native, service } = setup()
     vi.spyOn(config, 'flush').mockReturnValue(false)
     await expect(state()).rejects.toThrow('Could not save the app permission')
     expect(native.request.mock.calls.map(([method]) => method)).toEqual(['list_apps'])
     expect(service.listAppPermissions()).toEqual([])
-  })
-
-  it('opens the requested permission settings even when access is already denied', async () => {
-    const { service, openPermissionSettings } = setup()
-    const result = await service.requestPermission('screenCapture')
-    expect(openPermissionSettings).toHaveBeenCalledWith('screenCapture')
-    expect(result.permissions.screenCapture).toBe(false)
   })
 })

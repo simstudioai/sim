@@ -11,7 +11,11 @@ import { generateShortId } from '@sim/utils/id'
 import { toRecord } from '@sim/utils/object'
 import { NextResponse } from 'next/server'
 import type { ParsedFunctionExecuteBody } from '@/lib/api/contracts'
-import { isMothershipSandboxEnabled, isRemoteSandboxEnabled } from '@/lib/core/config/env-flags'
+import {
+  isHosted,
+  isMothershipSandboxEnabled,
+  isRemoteSandboxEnabled,
+} from '@/lib/core/config/env-flags'
 import {
   createTimeoutAbortController,
   isTimeoutAbortReason,
@@ -82,6 +86,8 @@ import {
   executeShellInSandbox,
   SIM_RESULT_PREFIX,
 } from '@/lib/execution/remote-sandbox'
+import { findSandboxCapacityError } from '@/lib/execution/remote-sandbox/capacity-error'
+import { SELF_HOSTED_SANDBOX_DOCS_URL } from '@/lib/execution/remote-sandbox/docs'
 import { isBinarySandboxPath } from '@/lib/execution/remote-sandbox/encoding'
 import { sandboxSessionInputProvenance } from '@/lib/execution/remote-sandbox/observer'
 import {
@@ -152,6 +158,7 @@ import {
   type ResolvedSecretTraceProvenanceV1,
   ResolvedSecretTraceRegistry,
 } from '@/executor/utils/resolved-secret-trace-registry'
+import type { CodeNetwork } from '@/tools/side-effects'
 
 const TEXT_OUTPUT_MIME_TYPES = new Set(Object.values(FORMAT_TO_CONTENT_TYPE))
 
@@ -569,10 +576,13 @@ function extractEnhancedError(
 }
 
 /**
- * A leading absolute file path a sandbox puts before a JavaScript error's message
- * (`/home/user/index.js: Unexpected token`).
+ * The path of the code file a remote sandbox runs (`.sim-function-<id>.mjs`, under its working
+ * directory), which a JavaScript error puts before its message
+ * (`/home/user/.sim-function-abc.mjs: Unexpected token`). Matched by that name alone, so a thrown
+ * message that starts with any other path (`/static/app.js: not found`) stays intact.
  */
-const SANDBOX_FILE_PATH_PREFIX = /^(?:file:\/\/)?\/\S*:\s*/
+const SANDBOX_FILE_PATH_PREFIX =
+  /^(?:file:\/\/)?(?:\S*\/)?\.sim-function-[\w-]+\.(?:mjs|cjs|py):\s*/
 
 /**
  * The type label a sandbox error leads with, when a message follows: `ValueError: invalid phone`,
@@ -1003,6 +1013,11 @@ function cleanStdout(stdout: string): string {
  * representation instead of `[object Object]`. `null`/`undefined` become an empty
  * string to match POSIX env semantics.
  */
+/** Where a self-hosted operator sets up the sandbox a refused run needs; nothing on Sim Cloud. */
+function sandboxSetupHint(): string {
+  return isHosted ? '' : ` See ${SELF_HOSTED_SANDBOX_DOCS_URL}`
+}
+
 function serializeForShellEnv(value: unknown, nullValue = ''): string {
   if (value === null || value === undefined) return nullValue
   if (typeof value === 'string') return value
@@ -2259,6 +2274,8 @@ export interface TrustedFunctionExecutionAuth {
   principal: DelegatedPrincipal | OrganizationDelegatedPrincipal
   sandboxProfile?: 'mothership'
   resolvedSecretTraceRegistry?: ResolvedSecretTraceRegistry
+  /** The run's side-effect policy for this code: told of a remote sandbox, deciding each isolate `fetch`. */
+  codeNetwork?: CodeNetwork
 }
 
 /** Executes the Function protocol after the application operation authorizes its principal. */
@@ -2641,19 +2658,19 @@ export async function executeFunctionRequest(
 
     if (lang === CodeLanguage.Shell && !remoteSandboxEnabled) {
       throw new Error(
-        'Shell execution requires a remote code sandbox to be enabled. Please contact your administrator to enable it.'
+        `Shell execution requires a remote code sandbox to be enabled. Please contact your administrator to enable it.${sandboxSetupHint()}`
       )
     }
 
     if (lang === CodeLanguage.Python && !remoteSandboxEnabled) {
       throw new Error(
-        'Python execution requires a remote code sandbox to be enabled. Please contact your administrator to enable it, or use JavaScript instead.'
+        `Python execution requires a remote code sandbox to be enabled. Please contact your administrator to enable it, or use JavaScript instead.${sandboxSetupHint()}`
       )
     }
 
     if (lang === CodeLanguage.JavaScript && hasImports && !remoteSandboxEnabled) {
       throw new Error(
-        'JavaScript code with import statements requires a remote code sandbox to be enabled. Please remove the import statements, or contact your administrator to enable it.'
+        `JavaScript code with import statements requires a remote code sandbox to be enabled. Please remove the import statements, or contact your administrator to enable it.${sandboxSetupHint()}`
       )
     }
 
@@ -2750,6 +2767,7 @@ export async function executeFunctionRequest(
       )
     }
     const { sandboxFiles: userFileMounts, manifest: mountManifest } = resolvedMounts
+    if (useRemoteSandbox || lang === CodeLanguage.Shell) auth.codeNetwork?.ranInRemoteSandbox()
     const activeRouteContext = routeContext
     const mothershipSession = admittedSession
       ? {
@@ -3284,7 +3302,11 @@ export async function executeFunctionRequest(
         ownerKey: `user:${auth.attributedUserId}`,
         ownerWeight: 1,
       },
-      { brokers: createFunctionRuntimeBrokers(routeContext), signal: executionSignal }
+      {
+        brokers: createFunctionRuntimeBrokers(routeContext),
+        signal: executionSignal,
+        fetchPolicy: auth.codeNetwork?.fetchPolicy,
+      }
     )
 
     const executionTime = Date.now() - startTime
@@ -3335,6 +3357,7 @@ export async function executeFunctionRequest(
         logger.error('Function execution failed in isolated-vm', {
           requestId,
           executionTime,
+          error: ivmError.message,
           hasStack: Boolean(ivmError.stack),
           line: enhancedError.line,
           column: enhancedError.column,
@@ -3513,6 +3536,23 @@ export async function executeFunctionRequest(
         ? functionJsonResponse(indeterminateResponse, routeContext, { status: 503 })
         : appendPrivateResolvedSecretNames(
             NextResponse.json(indeterminateResponse, { status: 503 }),
+            includePrivateResolvedSecretNames ? [] : null,
+            privateResolvedSecretNamesMetadataType
+          )
+    }
+
+    // Reported as is: the crash heuristic below would read its "deadline" as an OOM or time-limit kill.
+    const capacityError = findSandboxCapacityError(error)
+    if (capacityError) {
+      const capacityResponse = {
+        success: false,
+        error: capacityError.message,
+        output: { result: null, stdout: cleanStdout(stdout), executionTime },
+      }
+      return routeContext
+        ? functionJsonResponse(capacityResponse, routeContext, { status: 503 })
+        : appendPrivateResolvedSecretNames(
+            NextResponse.json(capacityResponse, { status: 503 }),
             includePrivateResolvedSecretNames ? [] : null,
             privateResolvedSecretNamesMetadataType
           )

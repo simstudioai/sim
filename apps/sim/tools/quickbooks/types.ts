@@ -605,7 +605,6 @@ export interface QuickBooksEmailTransactionParams extends QuickBooksAuthParams {
   transactionType: QuickBooksDocumentTransactionType
   transactionId: string
   recipient?: string
-  confirmSend: boolean
 }
 
 export interface QuickBooksDownloadTransactionPdfParams extends QuickBooksAuthParams {
@@ -735,7 +734,6 @@ export interface QuickBooksDepositLineInput {
 
 export interface QuickBooksCreateJournalEntryParams extends QuickBooksAuthParams {
   lines: QuickBooksJournalLineInput[]
-  confirmPosting: boolean
   currencyCode?: string
   globalTaxCalculation?: QuickBooksGlobalTaxCalculation
   transactionDate?: string
@@ -747,7 +745,6 @@ export interface QuickBooksCreateJournalEntryParams extends QuickBooksAuthParams
 export interface QuickBooksUpdateJournalEntryParams extends QuickBooksAuthParams {
   journalEntryId: string
   syncToken: string
-  confirmPosting: boolean
   transactionDate?: string
   documentNumber?: string
   privateNote?: string
@@ -1028,7 +1025,6 @@ export interface QuickBooksUpdateCustomerPaymentParams
 export interface QuickBooksVoidTransactionParams extends QuickBooksAuthParams {
   transactionId: string
   syncToken: string
-  confirmVoid: boolean
 }
 
 export type QuickBooksActiveStatus = 'unchanged' | 'active' | 'inactive'

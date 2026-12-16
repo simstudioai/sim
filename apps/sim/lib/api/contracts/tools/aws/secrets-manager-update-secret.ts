@@ -1,9 +1,5 @@
 import { z } from 'zod'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
 const UpdateSecretSchema = z.object({
@@ -29,12 +25,6 @@ export const awsSecretsManagerUpdateSecretContract = defineRouteContract({
   body: UpdateSecretSchema,
   response: { mode: 'json', schema: UpdateSecretResponseSchema },
 })
-export type AwsSecretsManagerUpdateSecretRequest = ContractBodyInput<
-  typeof awsSecretsManagerUpdateSecretContract
->
 export type AwsSecretsManagerUpdateSecretBody = ContractBody<
-  typeof awsSecretsManagerUpdateSecretContract
->
-export type AwsSecretsManagerUpdateSecretResponse = ContractJsonResponse<
   typeof awsSecretsManagerUpdateSecretContract
 >

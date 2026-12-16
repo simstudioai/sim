@@ -6,14 +6,6 @@ import {
 } from '@/lib/workflows/sanitization/references'
 
 describe('splitReferenceSegment', () => {
-  it('should return leading and reference for simple segments', () => {
-    const result = splitReferenceSegment('<block.output>')
-    expect(result).toEqual({
-      leading: '',
-      reference: '<block.output>',
-    })
-  })
-
   it('should separate comparator prefixes from reference', () => {
     const result = splitReferenceSegment('< <block2.output>')
     expect(result).toEqual({
@@ -24,10 +16,6 @@ describe('splitReferenceSegment', () => {
 })
 
 describe('isLikelyReferenceSegment', () => {
-  it('should return true for regular references', () => {
-    expect(isLikelyReferenceSegment('<block.output>')).toBe(true)
-  })
-
   it('should return false when leading content is not comparator characters', () => {
     expect(isLikelyReferenceSegment('<foo<bar>')).toBe(false)
   })

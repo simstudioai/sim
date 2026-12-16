@@ -14,7 +14,7 @@ import { db } from '@sim/db'
 import { user, userStats, workspaceSourceStagedBlob } from '@sim/db/schema'
 import { sha256Hex } from '@sim/security/hash'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
-import { featureFlagsMock, featureFlagsMockFns } from '@sim/testing/mocks/feature-flags.mock'
+import { featureFlagsMock } from '@sim/testing/mocks/feature-flags.mock'
 import { posthogServerMock } from '@sim/testing/mocks/posthog-server.mock'
 import { realtimeNotifyMock } from '@sim/testing/mocks/realtime-notify.mock'
 import {
@@ -211,9 +211,6 @@ async function failure(promise: Promise<unknown>): Promise<unknown> {
 beforeAll(async () => {
   storageRoot = mkdtempSync(path.join(tmpdir(), 'sim-workspace-source-staging-'))
   setUploadDirServer(storageRoot)
-  featureFlagsMockFns.mockIsFeatureEnabled.mockImplementation(
-    async (flag: string) => flag === 'workflow-code'
-  )
   const now = new Date()
   await db.insert(user).values(
     [ownerId, writerId, readerId, payerId, applierId, renewerId].map((id) => ({

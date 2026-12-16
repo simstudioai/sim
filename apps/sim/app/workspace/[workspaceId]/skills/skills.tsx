@@ -123,9 +123,7 @@ export function Skills() {
                 </div>
               </SettingsSection>
             ) : showNoResults ? (
-              <SettingsEmptyState variant='inline'>
-                No skills found matching “{searchTerm}”
-              </SettingsEmptyState>
+              <SettingsEmptyState variant='inline'>No skills found</SettingsEmptyState>
             ) : null}
           </div>
         </div>

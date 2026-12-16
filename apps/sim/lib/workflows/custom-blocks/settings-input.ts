@@ -44,7 +44,7 @@ const exposedOutputWriteSchema = exposedOutputSchema.extend({
  * never data:/blob:/other schemes an admin could smuggle into shared metadata.
  * Shared with the copilot publish_custom_block handler's pass-through branch.
  */
-export function isAllowedCustomBlockIconUrl(value: string): boolean {
+function isAllowedCustomBlockIconUrl(value: string): boolean {
   return value.startsWith('https://') || value.startsWith('/api/files/serve/')
 }
 

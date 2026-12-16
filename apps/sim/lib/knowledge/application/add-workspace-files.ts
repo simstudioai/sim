@@ -64,7 +64,7 @@ interface AddedWorkspaceFileDocument {
   fileSize: number
 }
 
-export interface AddWorkspaceFilesToKnowledgeBaseResult {
+interface AddWorkspaceFilesToKnowledgeBaseResult {
   knowledgeBaseId: string
   knowledgeBaseName: string
   added: AddedWorkspaceFileDocument[]

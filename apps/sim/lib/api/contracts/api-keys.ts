@@ -1,3 +1,7 @@
+import {
+  ORGANIZATION_API_KEY_SCOPES,
+  type OrganizationApiKeyScope,
+} from '@sim/db/organization-api-key-scopes'
 import { z } from 'zod'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
@@ -18,11 +22,11 @@ const apiKeyMetadataSchema = z.object({
   createdBy: z.string().nullable().optional(),
 })
 
-export const apiKeyListItemSchema = apiKeyMetadataSchema.extend({
+const apiKeyListItemSchema = apiKeyMetadataSchema.extend({
   displayKey: z.string(),
 })
 
-export const apiKeySchema = apiKeyMetadataSchema.extend({
+const apiKeySchema = apiKeyMetadataSchema.extend({
   key: z.string(),
   displayKey: z.string().optional(),
 })
@@ -37,24 +41,24 @@ export type CreatedApiKey = z.output<typeof apiKeySchema>
  */
 const apiKeyExpiresAtInputSchema = z.iso.datetime({ offset: true }).nullable().optional()
 
-export const createApiKeyBodySchema = z.object({
+const createApiKeyBodySchema = z.object({
   name: z.string().trim().min(1, 'Name is required'),
   source: z.enum(['settings', 'deploy_modal']).optional(),
   access: apiKeyAccessSchema.default('write'),
   expiresAt: apiKeyExpiresAtInputSchema,
 })
 
-export const createPersonalApiKeyBodySchema = createApiKeyBodySchema.pick({
+const createPersonalApiKeyBodySchema = createApiKeyBodySchema.pick({
   name: true,
   access: true,
   expiresAt: true,
 })
 
-export const apiKeyIdParamsSchema = z.object({
+const apiKeyIdParamsSchema = z.object({
   id: z.string({ error: 'API key ID is required' }).min(1, 'API key ID is required'),
 })
 
-export const workspaceApiKeyParamsSchema = z.object({
+const workspaceApiKeyParamsSchema = z.object({
   id: z.string().min(1),
 })
 
@@ -67,7 +71,7 @@ export const updateWorkspaceApiKeyBodySchema = z.object({
   name: z.string().min(1, 'Name is required'),
 })
 
-export const deleteWorkspaceApiKeysBodySchema = z.object({
+const deleteWorkspaceApiKeysBodySchema = z.object({
   keys: z.array(z.string()).min(1),
 })
 
@@ -170,4 +174,64 @@ export const deleteWorkspaceApiKeysContract = defineRouteContract({
       deletedCount: z.number(),
     }),
   },
+})
+
+const organizationApiKeyScopeSchema = z.enum(ORGANIZATION_API_KEY_SCOPES)
+
+/** The known scopes in a stored value: a retired or malformed one grants nothing. */
+export function parseOrganizationApiKeyScopes(value: unknown): OrganizationApiKeyScope[] {
+  return Array.isArray(value)
+    ? value.filter((scope) => organizationApiKeyScopeSchema.safeParse(scope).success)
+    : []
+}
+
+const organizationApiKeySchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  displayKey: z.string(),
+  scopes: z.array(organizationApiKeyScopeSchema),
+  lastUsed: z.string().nullable(),
+  createdAt: z.string(),
+  expiresAt: z.string().nullable(),
+  createdBy: z.string().nullable(),
+})
+
+export type OrganizationApiKey = z.output<typeof organizationApiKeySchema>
+
+const organizationApiKeyParamsSchema = z.object({ id: z.string().min(1) })
+
+export const listOrganizationApiKeysContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/organizations/[id]/api-keys',
+  params: organizationApiKeyParamsSchema,
+  response: {
+    mode: 'json',
+    schema: z.object({ keys: z.array(organizationApiKeySchema) }),
+  },
+})
+
+export const createOrganizationApiKeyContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/organizations/[id]/api-keys',
+  params: organizationApiKeyParamsSchema,
+  body: z.object({
+    name: z.string().trim().min(1, 'Name is required').max(100),
+    scopes: z
+      .array(organizationApiKeyScopeSchema)
+      .min(1, 'Choose at least one scope')
+      .refine((scopes) => new Set(scopes).size === scopes.length, 'Scopes must be distinct'),
+    expiresAt: apiKeyExpiresAtInputSchema,
+  }),
+  response: {
+    mode: 'json',
+    /** `key` appears here and nowhere else; only its hash is stored. */
+    schema: z.object({ key: organizationApiKeySchema.extend({ key: z.string() }) }),
+  },
+})
+
+export const deleteOrganizationApiKeyContract = defineRouteContract({
+  method: 'DELETE',
+  path: '/api/organizations/[id]/api-keys/[keyId]',
+  params: organizationApiKeyParamsSchema.extend({ keyId: z.string().min(1) }),
+  response: { mode: 'json', schema: z.object({ success: z.literal(true) }) },
 })

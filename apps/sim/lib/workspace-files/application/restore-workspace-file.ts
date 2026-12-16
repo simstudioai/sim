@@ -15,12 +15,12 @@ import { fileOperations } from '@/lib/workspace-files/application/operations'
 
 const logger = createLogger('RestoreWorkspaceFile')
 
-export interface RestoreWorkspaceFileInput {
+interface RestoreWorkspaceFileInput {
   fileId: string
   assertedWorkspaceId?: string
 }
 
-export interface RestoreWorkspaceFileResult {
+interface RestoreWorkspaceFileResult {
   restored: true
   /**
    * The file as it exists after the restore. Restore is not a pure undo — it

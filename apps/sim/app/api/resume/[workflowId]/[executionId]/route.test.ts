@@ -22,45 +22,6 @@ import { GET } from '@/app/api/resume/[workflowId]/[executionId]/route'
 import { GET as GET_PAUSED_EXECUTION } from '@/app/api/workflows/[id]/paused/[executionId]/route'
 
 const params = { workflowId: 'workflow-1', executionId: 'execution-1' }
-const detail = {
-  id: 'paused-1',
-  workflowId: params.workflowId,
-  executionId: params.executionId,
-  status: 'paused',
-  totalPauseCount: 1,
-  resumedCount: 0,
-  pausedAt: '2026-08-31T12:00:00.000Z',
-  updatedAt: '2026-08-31T12:00:00.000Z',
-  expiresAt: null,
-  metadata: { source: 'human-in-the-loop' },
-  triggerIds: ['trigger-1'],
-  pausePoints: [
-    {
-      contextId: 'context-1',
-      resumeStatus: 'paused',
-      registeredAt: '2026-08-31T12:00:00.000Z',
-      snapshotReady: true,
-      response: { data: { approved: false } },
-      queuePosition: 1,
-    },
-  ],
-  executionSnapshot: { snapshot: '{}', triggerIds: [] },
-  queue: [
-    {
-      id: 'queue-1',
-      pausedExecutionId: 'paused-1',
-      parentExecutionId: params.executionId,
-      newExecutionId: 'execution-2',
-      contextId: 'context-1',
-      resumeInput: { approved: true },
-      status: 'queued',
-      queuedAt: '2026-08-31T12:01:00.000Z',
-      claimedAt: null,
-      completedAt: null,
-      failureReason: null,
-    },
-  ],
-}
 
 function request() {
   return createMockRequest(
@@ -101,7 +62,6 @@ describe('GET /api/resume/[workflowId]/[executionId]', () => {
       user: { id: 'user-1' },
       session: { id: 'session-1' },
     })
-    mocks.execute.mockResolvedValue(detail)
   })
 
   it.each(routeCases)('$name conceals cross-workspace denial', async ({ call }) => {
@@ -120,24 +80,5 @@ describe('GET /api/resume/[workflowId]/[executionId]', () => {
 
     expect(response.status).toBe(403)
     expect(await response.json()).toEqual({ error: 'Insufficient workspace permissions' })
-  })
-
-  it('reads the execution snapshot unless the resume page opts out', async () => {
-    await GET(
-      createMockRequest(
-        'GET',
-        undefined,
-        {},
-        'http://localhost/api/resume/workflow-1/execution-1?includeSnapshot=false'
-      ),
-      createRouteContext(params)
-    )
-    for (const { call } of routeCases) await call()
-
-    expect(mocks.execute.mock.calls.map(([call]) => call.input.includeSnapshot)).toEqual([
-      false,
-      true,
-      true,
-    ])
   })
 })

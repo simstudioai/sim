@@ -127,8 +127,8 @@ async function syncFromAppSecret(environment: string, deployedEnv: Record<string
  * in `docker/app.Dockerfile`: `isolated-vm` 6.x loads its Node 24 (ABI 137)
  * prebuild. The image is pinned by its multi-arch index digest.
  */
-const NODE_VERSION = '24.22.1'
-const NODE_IMAGE = `node:${NODE_VERSION}-bookworm-slim@sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c`
+const NODE_VERSION = '24.22.3'
+const NODE_IMAGE = `node:${NODE_VERSION}-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530`
 
 /**
  * Tasks run on Bun, but the `bun-1.4` image ships no `node`, and the
@@ -229,11 +229,21 @@ export default defineConfig({
     markInsideTriggerRun()
     const { reportAccountTokenSealing } = await import('@sim/db/sealed-text')
     reportAccountTokenSealing()
+    const { reportWorkflowSecretSealing } = await import('@sim/db/sealed-json')
+    reportWorkflowSecretSealing()
     const { prepareTriggerAttempt } = await import('./lib/core/config/trigger-attempt')
     await prepareTriggerAttempt()
   },
   ...(grafanaTelemetry ? { telemetry: grafanaTelemetry } : {}),
   build: {
+    /**
+     * Every native or WebAssembly package the bundle reaches is listed in `external` instead.
+     * Auto-detection runs a JavaScript module resolution for every bare import on esbuild's
+     * single plugin thread, which took about five of the deploy's seven minutes; with it off and
+     * the two packages it found added below, the bundle is byte-identical. A new native or
+     * WebAssembly dependency of a task must be added here: bundled, it can fail at run time.
+     */
+    autoDetectExternal: false,
     external: [
       'isolated-vm',
       '@earendil-works/pi-ai',
@@ -245,12 +255,19 @@ export default defineConfig({
       'e2b',
       '@e2b/code-interpreter',
       '@daytona/sdk',
+      // Loaded only by the Kubernetes sandbox provider, which refuses to run inside a worker
+      // before importing it; external so its lazy chunk stays out of the worker bundle.
+      '@kubernetes/client-node',
       // pdf.js resolves its worker via a runtime-relative dynamic import that
       // breaks inside the worker bundle; it must load from node_modules.
       'pdfjs-dist',
       '@napi-rs/canvas',
       // Native libvips binding; knowledge processing reads and downscales images with it.
       'sharp',
+      // WebAssembly core of the 1Password SDK.
+      '@1password/sdk-core',
+      // Optional native addon `ws` loads when it is installed.
+      'bufferutil',
     ],
     extensions: [
       nodeBinary(),

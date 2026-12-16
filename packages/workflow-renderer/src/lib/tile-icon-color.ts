@@ -5,8 +5,8 @@ import { perceivedBackgroundBrightness } from '@sim/utils/color'
  *
  * The single source of truth for which tiles are light: the canvas renders with it
  * and the app's `@/blocks/icon-color` builds its Tailwind classes on it, so the two
- * can never disagree. It imports only `@sim/utils/color`, keeping the landing
- * bundle that reaches it through `@/blocks/icon-color` light.
+ * can never disagree. It imports only `@sim/utils/color`, keeping any bundle that
+ * reaches it through `@/blocks/icon-color` light.
  *
  * Block icons are increasingly drawn with `fill='currentColor'`, so a tile must
  * give them a foreground that contrasts the (fixed, non-theme) brand

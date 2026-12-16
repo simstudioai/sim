@@ -35,8 +35,6 @@ Ask Sim to build workflows, research a topic, create files, query tables, or act
 
 For questions about connected sources, open **Search → Assistant** in the organization view. Use the **Search** tab to browse results. See [Sim Search](/search).
 
-**Plan** helps research needs and develop a solution before implementation. It appears only for eligible platform administrators with **Super admin mode** enabled on a deployment that enables this capability. An organization Admin role alone does not enable it.
-
 For example:
 
 - "Build a lead enrichment workflow that scores inbound signups and writes the results to the leads table."
@@ -44,7 +42,7 @@ For example:
 - "Create a workflow that takes a contract PDF, extracts key terms, and emails a summary to legal."
 - "Add a daily schedule to the prospect workflow and deploy it. At 8am America/New_York, find new high-fit prospects and post them to #outbound in Slack."
 
-Chat can work across accessible resources. When you open Sim inside a workflow, that conversation is scoped to the workflow. In the organization view, **Home** requires permission to create organization workspaces; each action in an existing workspace still checks its access and enabled capabilities. Available actions depend on your role, connected accounts, workspace settings, and organization policy. Planning a solution does not by itself authorize deploying it or sending messages.
+Chat can work across accessible resources. When you open Sim inside a workflow, that conversation is scoped to the workflow. In the organization view, **Home** requires permission to create organization workspaces; each action in an existing workspace still checks its access and enabled capabilities. Available actions depend on your role, connected accounts, workspace settings, and organization policy.
 
 ## Add context [#adding-context]
 
@@ -76,7 +74,11 @@ When native Mac app control is available in Sim Desktop, Chat also shows the act
 
 Reading a resource does not grant permission to edit or execute it. Workspace writes and runs require the relevant access, and organization policies can restrict individual capabilities.
 
-Chat can mask tracked secret values or withhold stored files, table rows, and knowledge content it cannot safely check before it reaches the model. This check is separate from workspace access and tool approval. A resource can remain available in your workspace even when its content is unavailable to Chat.
+Chat can mask tracked secret values, and it can withhold stored files, table rows, and knowledge base content it cannot safely check. This check is separate from workspace access and tool approval:
+
+- A resource can remain available in your workspace even when its content is unavailable to Chat. Open it directly to see the stored data.
+- Counts and totals can still describe the full stored data, so a shorter answer does not prove every match was shown.
+- A write can be saved even when its result is withheld from Chat. Check the resource before repeating the change.
 
 When tool permissions require a decision, review the action and choose **Allow** or **Skip**. **Don't ask again** offers **For this chat** and **For every chat**, subject to policy. Approval does not expand your underlying resource access.
 

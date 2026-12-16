@@ -4,6 +4,7 @@ import { isRecordLike } from '@sim/utils/object'
 import { utf8ByteLength } from '@sim/utils/paste'
 import {
   findWorkflowReferenceTokens,
+  isFilePathReference,
   isLikelyWorkflowReferenceSegment,
 } from '@sim/utils/workflow-references'
 import {
@@ -16,7 +17,7 @@ import {
   type WorkflowBranchKind,
 } from '@sim/workflow-types/workflow'
 import { encodeAnchor } from '../anchors'
-import { babelErrorShape } from '../babel'
+import { babelErrorShape, babelMessage } from '../babel'
 import { isBranchExtraField } from '../canonicalize/branches'
 import {
   DEFAULT_LOOP_ITERATIONS,
@@ -25,8 +26,13 @@ import {
   SUBFLOW_DATA_KEYS,
 } from '../canonicalize/subflows'
 import { REFERENCE_CANDIDATE } from '../canonicalize/values'
-import { canonicalActivityInputs, isInactive, withStoredValue } from '../catalog/activity'
-import { editorDefaults } from '../catalog/defaults'
+import {
+  basicOnlyHidden,
+  canonicalActivityInputs,
+  isInactive,
+  withStoredValue,
+} from '../catalog/activity'
+import { editorDefaults, mintsFreshValue } from '../catalog/defaults'
 import {
   builderPins,
   buildFieldIndex,
@@ -34,6 +40,7 @@ import {
   declarationFor,
   type FieldIndex,
   isModalPair,
+  isModelField,
   isWrittenInSource,
   memberFor,
   typedForBuilder,
@@ -44,6 +51,7 @@ import {
   type CodeFileLanguage,
   type CodeFileRef,
   codeFileLanguage,
+  codeFileRefs,
   fromCodeFile,
 } from '../code-files'
 import { isIdentifierName, LOOP_PROPERTIES, parseStoredPath } from '../code-files/ref-path'
@@ -70,7 +78,7 @@ import {
 } from '../model'
 import { getOwn, setOwn } from '../records'
 import { BLOCK_META_KEYS, RESPONSE_BODY_KEYS, SDK_RESOURCE_CALLS } from '../sdk'
-import { holdsSecret, literalSecretFinding } from '../secrets'
+import { holdsSecret, literalSecretFinding, type SecretField, secretFieldOf } from '../secrets'
 import { structuredCodec } from '../structured'
 import { checkStorableText } from './characters'
 import {
@@ -78,13 +86,14 @@ import {
   type CompileContext,
   catalogBlockOf,
   EDGE_METHODS,
+  lockBinds,
   type ResolvedBuilder,
   rangeOf,
   recordSpan,
   unsupported,
 } from './context'
 import { closest, didYouMean } from './hints'
-import { babelMessage, bracketDepthOverflow } from './parse'
+import { bracketDepthOverflow } from './parse'
 import type { Range } from './report'
 import { compileToolList } from './tools'
 import {
@@ -428,9 +437,10 @@ function parseCodeFile(
   if (ctx.codeFiles.bytes > limits.maxTotalBytes) {
     // Reported once, on the file that crosses the cap; each file after it is skipped silently.
     if (before > limits.maxTotalBytes) return null
+    const total = before + utf8ByteLength(text)
     ctx.reporter.report(
       'E_LIMIT_EXCEEDED',
-      `The workflow and its code files total more than ${limits.maxTotalBytes} bytes.`,
+      `The workflow and its code files total ${total} bytes with ${path}; the limit is ${limits.maxTotalBytes}.`,
       at,
       { hint: 'Share one code file between blocks, or shorten the code.', blockKey: decl.key }
     )
@@ -461,7 +471,8 @@ function parseCodeFile(
     return null
   }
   if (language !== 'javascript') reportScriptRefSyntax(ctx, path, text, language, decl.key)
-  const refs = [...back.refs, ...referenceTags(text)].sort((a, b) => a.start - b.start)
+  const refs = codeFileRefs(back.refs, text)
+  if (language === 'python') reportQuotedScriptRefs(ctx, path, text, refs, decl.key)
   if (refs.length > 0) ctx.codeFiles.chains.push({ path, blockKey: decl.key, refs })
   return back.code
 }
@@ -522,30 +533,37 @@ function reportScriptRefSyntax(
   }
 }
 
-/** The name inside a `{{NAME}}` env token a run substitutes; other `{{…}}` text is left alone. */
-const ENV_TOKEN_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
-
 /**
- * The `<key.path>` references a code file writes as text, found by the runtime's own scanner (a
- * JavaScript string, a Python or shell line): the run resolves each one, so compile checks them as
- * it checks a `$ref` chain. A token with no path (`<b>` in HTML text) is no reference.
+ * `W_CODE_FILE_REF_QUOTED` on each `<key.path>` tag a Python file writes between quotes of its own
+ * (`"<start.country>"`, `'<start.country>'`): the run substitutes a tag as a Python literal (inside
+ * a string, as its JSON text), so the value arrives with its quotes in it. A tag inside longer text
+ * (a JSON body a string builds) reads that JSON text on purpose, a file's path is spliced raw
+ * (`isFilePathReference`), and a shell file quotes a tag in quotes correctly, so none is reported.
  */
-function referenceTags(text: string): CodeFileRef[] {
-  const tags: CodeFileRef[] = []
-  for (const token of findWorkflowReferenceTokens(text)) {
-    if (token.kind === 'environment') {
-      const name = token.value.slice(2, -2).trim()
-      if (ENV_TOKEN_NAME.test(name)) {
-        tags.push({ kind: 'env', name, start: token.start, end: token.end })
+function reportQuotedScriptRefs(
+  ctx: CompileContext,
+  path: string,
+  text: string,
+  refs: readonly CodeFileRef[],
+  blockKey: BlockKey
+): void {
+  for (const ref of refs) {
+    if (ref.kind !== 'ref' || !ref.tag) continue
+    const quote = text[ref.start - 1]
+    if ((quote !== '"' && quote !== "'") || text[ref.end] !== quote) continue
+    const tag = text.slice(ref.start, ref.end)
+    // A file's path is spliced raw into its quotes: `open('<start.file.path>')` is right.
+    if (isFilePathReference(tag)) continue
+    ctx.reporter.report(
+      'W_CODE_FILE_REF_QUOTED',
+      `${quote}${tag}${quote} quotes a reference the run already substitutes as a Python literal, so a string value arrives with its quotes in it.`,
+      { file: path, start: ref.start - 1, end: ref.end + 1 },
+      {
+        hint: `References are substituted as language literals: remove the quotes and write ${tag}.`,
+        blockKey,
       }
-      continue
-    }
-    if (token.kind !== 'workflow') continue
-    const segments = parseStoredPath(token.value.slice(1, -1))
-    if (!segments || segments.length < 2) continue
-    tags.push({ kind: 'ref', segments, start: token.start, end: token.end, tag: true })
+    )
   }
-  return tags
 }
 
 interface WrittenParam {
@@ -563,7 +581,7 @@ function reportLiteralSecret(
   ctx: CompileContext,
   blockKey: BlockKey,
   entry: Pick<WrittenParam, 'property' | 'param'>,
-  field: Pick<CatalogSubBlock, 'password' | 'resourceKind'>
+  field: SecretField
 ): void {
   const { message, hint } = literalSecretFinding(entry.param, field)
   ctx.reporter.report('W_LITERAL_SECRET', message, rangeOf(ctx, entry.property), {
@@ -785,19 +803,36 @@ function pairMode(field: Extract<CatalogField, { kind: 'pair' }>, value: Compile
   return derivedMember?.type === 'code' && otherMember.type !== 'code' ? other : derived
 }
 
+/** What `keepStored` reads of a member: its id, and the traits that decide `W_LITERAL_SECRET`. */
+type StoredMember = Pick<
+  CatalogSubBlock,
+  'id' | 'password' | 'hidden' | 'readOnly' | 'valueDefault'
+> &
+  Partial<Pick<CatalogSubBlock, 'valueKind' | 'canonicalParamId' | 'resourceKind'>>
+
 /**
  * `stored()`: the param keeps what the stored block holds (`CompileInput.stored`), a pair its
  * members and mode, without the value ever appearing in source. Only a block the stored workflow
- * already has under this key and type, holding a value for the param, can keep one.
+ * already has under this key and type, holding a value for the param, can keep one. Under
+ * `CompileInput.storedUnread` a block the lock binds may be such a block, which only the server
+ * can tell, so its param is left out unread (neither refused nor defaulted, nor required). A kept
+ * value creation minted (`mintsFreshValue`: a webhook token) is no `W_LITERAL_SECRET`: Sim wrote
+ * it, not the source.
  */
 function keepStored(
   ctx: CompileContext,
-  state: Pick<BlockState, 'decl' | 'params' | 'modes' | 'unset'>,
-  members: ReadonlyArray<{ id: SubBlockId; password?: boolean }>,
+  state: Pick<BlockState, 'decl' | 'params' | 'modes' | 'unset'> &
+    Partial<Pick<BlockState, 'explained'>>,
+  members: ReadonlyArray<StoredMember>,
   property: ObjectProperty,
   field: CatalogField | null
 ): void {
   const { decl, params, modes } = state
+  if (!ctx.stored && lockBinds(ctx, decl)) {
+    for (const member of members) state.unset.add(member.id)
+    if (field) state.explained?.add(field.name)
+    return
+  }
   const stored = ctx.stored ? getOwn(ctx.stored.blocks, decl.key) : undefined
   const name = field?.name ?? members[0]?.id ?? ''
   const type =
@@ -821,12 +856,28 @@ function keepStored(
     const param = getOwn(stored.params, member.id)
     if (param) setOwn(params, member.id, param)
     else state.unset.add(member.id)
-    if (param?.kind === 'value' && holdsSecret(member, param.value)) {
-      reportLiteralSecret(ctx, decl.key, { property, param: name }, member)
+    if (param?.kind === 'value' && !mintsFreshValue(member) && holdsSecret(member, param.value)) {
+      reportLiteralSecret(ctx, decl.key, { property, param: name }, secretFieldOf(member, members))
     }
   }
   const mode = field && isModalPair(field) ? getOwn(stored.modes, field.param) : undefined
   if (field && mode) setOwn(modes, field.param, mode)
+}
+
+/** The stored block `decl` continues, when it exists with the same type. */
+function storedBlockOf(ctx: CompileContext, decl: BlockDecl): CanonicalBlock | undefined {
+  const stored = ctx.stored ? getOwn(ctx.stored.blocks, decl.key) : undefined
+  return stored && stored.type === catalogBlockOf(decl)?.type ? stored : undefined
+}
+
+/** The stored param `id` of the block `decl` continues, when the stored block has the same type. */
+function storedParamOf(
+  ctx: CompileContext,
+  decl: BlockDecl,
+  id: SubBlockId
+): CanonicalParam | undefined {
+  const stored = storedBlockOf(ctx, decl)
+  return stored ? getOwn(stored.params, id) : undefined
 }
 
 /** Compiles one catalog param into its member subBlock (`pairMode` picks a pair's member). */
@@ -840,12 +891,8 @@ function compileField(
   const firstSub = field.kind === 'single' ? field.sub : field.members[0]
   const site = fieldSite(state.site, firstSub)
   if (firstSub?.valueKind === 'tools') {
-    const storedBlock = ctx.stored ? getOwn(ctx.stored.blocks, decl.key) : undefined
-    const storedParam = storedBlock ? getOwn(storedBlock.params, firstSub.id) : undefined
-    const storedTools =
-      storedBlock?.type === catalogBlockOf(decl)?.type && storedParam?.kind === 'tools'
-        ? storedParam.tools
-        : []
+    const storedParam = storedParamOf(ctx, decl, firstSub.id)
+    const storedTools = storedParam?.kind === 'tools' ? storedParam.tools : []
     const tools = compileToolList(ctx, property.value, site, storedTools)
     if (tools) setOwn(params, firstSub.id, { kind: 'tools', tools })
     return
@@ -858,7 +905,12 @@ function compileField(
         : field.kind === 'single'
           ? field.sub
           : undefined
-    if (jsonTarget?.type === 'code') {
+    // A field stored as a native object or array keeps that encoding: it compiles as a plain
+    // value below, not as JSON text, so an unchanged print writes nothing.
+    const stored = jsonTarget && storedParamOf(ctx, decl, jsonTarget.id)
+    const storedNative =
+      stored?.kind === 'value' && stored.value !== null && typeof stored.value === 'object'
+    if (jsonTarget?.type === 'code' && !storedNative) {
       const value = compileJsonField(ctx, property.value, site, params, jsonTarget.id)
       if (value === undefined) return
       if (mode && isModalPair(field)) setOwn(modes, field.param, mode)
@@ -875,8 +927,18 @@ function compileField(
   const compiled = compileValue(ctx, property.value, site)
   if (!compiled) return
   if (compiled.kind === 'absent' || compiled.kind === 'todo') {
-    for (const member of field.kind === 'pair' ? field.members : [field.sub])
+    for (const member of field.kind === 'pair' ? field.members : [field.sub]) {
       state.unset.add(member.id)
+      // Leaving out a field creation mints keeps the stored value; a written `null` stores null
+      // on a new block and clears a stored value (none stored: nothing to write, still a no-op).
+      if (
+        compiled.kind === 'absent' &&
+        mintsFreshValue(member) &&
+        (!storedBlockOf(ctx, decl) || storedParamOf(ctx, decl, member.id) !== undefined)
+      ) {
+        setOwn(params, member.id, { kind: 'value', value: null })
+      }
+    }
     if (compiled.kind === 'todo') state.todos.set(field.name, property)
     return
   }
@@ -1084,13 +1146,22 @@ function compileWrittenParams(
     recordSpan(ctx, { kind: 'param', block: decl.key, param: name }, property)
     if (branchField && key === branchField.subBlockId) {
       if (property.value.type !== 'ObjectExpression') {
-        unsupported(
-          ctx,
-          property.value,
-          'Branches are an object literal.',
-          'Write { if: js`...`, else: true }.',
-          decl.key
-        )
+        // `raw(v)`: a stored branch value that does not lift into rows, kept verbatim.
+        const compiled =
+          property.value.type === 'CallExpression'
+            ? compileValue(ctx, property.value, site)
+            : undefined
+        if (compiled?.kind === 'value' && compiled.form === 'raw') {
+          setOwn(params, key, { kind: 'value', value: compiled.value })
+        } else if (compiled !== null) {
+          unsupported(
+            ctx,
+            property.value,
+            'Branches are an object literal, or raw(value) for a stored value kept verbatim.',
+            'Write { if: js`...`, else: true }.',
+            decl.key
+          )
+        }
         continue
       }
       const rows = objectEntries(ctx, property.value, (duplicate, name) => {
@@ -1229,6 +1300,11 @@ function compileBlockBranches(
               state.site
             ),
     }
+  }
+  // Source writes a stored empty list and a never-persisted list alike (no entries), so an
+  // unchanged print keeps the stored empty list instead of overwriting it with `null`.
+  if (branches?.rows === null && storedBlockOf(ctx, state.decl)?.branches?.rows?.length === 0) {
+    branches = { kind: branches.kind, rows: [] }
   }
   if (branches) {
     applyBranchMeta(ctx, branches.rows, state.meta.branches, state.site)
@@ -1490,7 +1566,7 @@ function unknownOption(
 ): { value: string; ids: string[] } | null {
   const options = sub.options
   if (!Array.isArray(options) || options.length === 0) return null
-  const isModel = sub.id === 'model' && sub.type === 'combobox'
+  const isModel = isModelField(sub)
   if (sub.type !== 'dropdown' && !isModel) return null
   const ids = options.map((option) => option.id)
   const known = new Set(ids)
@@ -1537,7 +1613,7 @@ function checkOption(
     )
     return
   }
-  if (sub.id === 'model' && sub.type === 'combobox') {
+  if (isModelField(sub)) {
     ctx.reporter.report(
       'W_UNKNOWN_MODEL',
       `${unknown.value} is not a model the catalog lists; it is kept as written.`,
@@ -1558,22 +1634,6 @@ function checkOption(
     at,
     { hint: listed, blockKey: decl.key, param: entry.param }
   )
-}
-
-/**
- * The traits a literal-secret finding reads for a written param: the subBlock the value landed in,
- * marked a credential when it is the manual member of a pair whose picker takes a saved credential
- * (`credential: 'xoxb-…'` lands in `manualCredential`, but the fix is `credential('<key>')`).
- */
-function secretFieldOf(
-  index: FieldIndex,
-  param: string,
-  sub: CatalogSubBlock
-): Pick<CatalogSubBlock, 'password' | 'resourceKind'> {
-  const field = index.fields.get(param) ?? index.aliased.get(param)
-  const credentialPair =
-    field?.kind === 'pair' && field.members.some((member) => member.resourceKind === 'credential')
-  return credentialPair ? { password: sub.password, resourceKind: 'credential' } : sub
 }
 
 /** How far a value may sit off a slider step and still count as on it (floating-point error). */
@@ -1661,7 +1721,18 @@ function checkFields(ctx: CompileContext, index: FieldIndex, state: BlockState):
   for (const entry of state.written) {
     const sub = declarationFor(index, entry.target, lookup)
     if (!sub) continue
-    if (!isVisible(sub, values)) {
+    if (basicOnlyHidden(sub, state.meta.advancedMode)) {
+      ctx.reporter.report(
+        'W_FIELD_NOT_APPLICABLE',
+        notApplicableMessage(entry.param, 'basic mode only, and the block sets advancedMode'),
+        rangeOf(ctx, entry.property),
+        {
+          hint: `Remove ${entry.param}, or drop advancedMode so it runs.`,
+          blockKey: decl.key,
+          param: entry.param,
+        }
+      )
+    } else if (!isVisible(sub, values)) {
       ctx.reporter.report(
         'W_FIELD_NOT_APPLICABLE',
         notApplicableMessage(entry.param, hiddenReason(sub, values)),
@@ -1683,7 +1754,7 @@ function checkFields(ctx: CompileContext, index: FieldIndex, state: BlockState):
       })
     }
     if (holdsSecret(sub, entry.value)) {
-      reportLiteralSecret(ctx, decl.key, entry, secretFieldOf(index, entry.param, sub))
+      reportLiteralSecret(ctx, decl.key, entry, secretFieldOf(sub, [...index.subBlocks.values()]))
     }
     if (entry.checked) checkOption(ctx, state, sub, entry)
     if (entry.checked && !valueKindMatches(sub, entry.value)) {
@@ -1708,7 +1779,12 @@ function checkFields(ctx: CompileContext, index: FieldIndex, state: BlockState):
       )
     }
   }
-  for (const field of missingRequiredFields(index, values, (id) => Object.hasOwn(params, id))) {
+  // A written `''` is missing to the runtime too (`collectBlockFieldIssues`).
+  const holdsValue = (id: SubBlockId) => {
+    const param = getOwn(params, id)
+    return param !== undefined && !(param.kind === 'value' && param.value === '')
+  }
+  for (const field of missingRequiredFields(index, values, holdsValue, state.meta.advancedMode)) {
     if (state.explained.has(field.name)) continue
     const todo = state.todos.get(field.name)
     ctx.reporter.report(
@@ -2046,16 +2122,6 @@ export function compileBlock(ctx: CompileContext, decl: BlockDecl): CompiledBloc
   return decl.builder.kind === 'container'
     ? compileContainer(ctx, decl)
     : compileRegularBlock(ctx, decl)
-}
-
-/** Whether the lock of an unread stored workflow binds `decl`, by key or by ident. */
-function lockBinds(ctx: CompileContext, decl: BlockDecl): boolean {
-  const lock = ctx.storedUnread
-  return (
-    lock !== undefined &&
-    (Object.hasOwn(lock.blocks, decl.key) ||
-      (decl.ident !== null && ctx.storedUnreadIdents.has(decl.ident)))
-  )
 }
 
 /**

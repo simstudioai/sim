@@ -14,6 +14,7 @@ vi.mock('@/lib/core/security/encryption', () => encryptionMock)
 import { buildSimToolSpecs } from '@/executor/handlers/pi/local/sim-tools'
 import type { ExecutionContext } from '@/executor/types'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
+import { ToolCallParamsError } from '@/providers/tool-params-error'
 
 const mockTransformBlockTool = providersUtilsMockFns.mockTransformBlockTool
 const mockExecuteTool = toolsMockFns.mockExecuteTool
@@ -42,6 +43,51 @@ describe('buildSimToolSpecs', () => {
     encryptionMockFns.mockDecryptSecret.mockReset()
   })
 
+  it("drops a model's value for a param the tool keeps from the model", async () => {
+    mockTransformBlockTool.mockResolvedValue({
+      id: 'slack_message',
+      name: 'Send Message',
+      description: 'Send a Slack message',
+      params: { channel: 'general' },
+      parameters: { type: 'object', properties: {} },
+      modelBlockedParams: ['botToken'],
+    })
+    mockExecuteTool.mockClear()
+    mockExecuteTool.mockResolvedValue({ success: true, output: {} })
+
+    const [spec] = await buildSimToolSpecs(executionContext(undefined), 'pi-1', [
+      { type: 'slack', operation: 'slack_message', usageControl: 'auto' },
+    ])
+    await spec.execute({ botToken: 'model-chosen' })
+
+    const [, params] = mockExecuteTool.mock.calls[0]
+    expect(params).toMatchObject({ channel: 'general' })
+    expect(params).not.toHaveProperty('botToken')
+  })
+
+  it('fails the call instead of running unmapped arguments', async () => {
+    mockTransformBlockTool.mockResolvedValue({
+      id: 'bitbucket_create_branch',
+      name: 'Create Branch',
+      description: 'Create a branch',
+      params: { branchName: 'release-pinned' },
+      parameters: { type: 'object', properties: {} },
+      paramsTransform: () => {
+        throw new Error('pageLen must be a positive integer')
+      },
+    })
+    mockExecuteTool.mockClear()
+
+    const [spec] = await buildSimToolSpecs(executionContext(undefined), 'pi-1', [
+      { type: 'bitbucket', operation: 'bitbucket_create_branch', usageControl: 'auto' },
+    ])
+
+    await expect(spec.execute({ name: 'model-branch', pageLen: '{bad' })).rejects.toThrow(
+      ToolCallParamsError
+    )
+    expect(mockExecuteTool).not.toHaveBeenCalled()
+  })
+
   it('aliases duplicate instances while executing each with its canonical id and bound params', async () => {
     mockTransformBlockTool
       .mockResolvedValueOnce({
@@ -60,7 +106,7 @@ describe('buildSimToolSpecs', () => {
       })
     mockExecuteTool.mockResolvedValue({ success: true, output: 'sent' })
 
-    const specs = await buildSimToolSpecs(executionContext(undefined), [
+    const specs = await buildSimToolSpecs(executionContext(undefined), 'pi-1', [
       { type: 'gmail', operation: 'send', usageControl: 'auto' },
       { type: 'gmail', operation: 'send', usageControl: 'auto' },
     ])
@@ -95,7 +141,7 @@ describe('buildSimToolSpecs', () => {
       resolvedSecretTraceRegistry: new ResolvedSecretTraceRegistry(),
     } as ExecutionContext
 
-    const [spec] = await buildSimToolSpecs(trustedCtx, [
+    const [spec] = await buildSimToolSpecs(trustedCtx, 'pi-1', [
       { type: 'exa', operation: 'exa_search', usageControl: 'auto' },
     ])
     // An attacker-influenced tool arg tries to spoof the execution context.
@@ -127,6 +173,7 @@ describe('buildSimToolSpecs', () => {
     const functionToolCost = { total: 0 }
     const [functionSpec, searchSpec] = await buildSimToolSpecs(
       executionContext(undefined),
+      'pi-1',
       [
         { type: 'function', operation: 'execute', usageControl: 'auto' },
         { type: 'exa', operation: 'exa_search', usageControl: 'auto' },
@@ -179,7 +226,7 @@ describe('buildSimToolSpecs', () => {
     ])
     registry.recordResolved('API_KEY', 'secret-value')
 
-    const [spec] = await buildSimToolSpecs(executionContext(registry), toolInput)
+    const [spec] = await buildSimToolSpecs(executionContext(registry), 'pi-1', toolInput)
 
     await expect(spec.execute({})).resolves.toEqual({
       text: JSON.stringify({ authorization: 'Bearer {{API_KEY}}' }),
@@ -216,7 +263,7 @@ describe('buildSimToolSpecs', () => {
     registry.recordResolvedAtInputPath('UNRELATED', 'Test', ['task'])
     registry.recordResolvedInputProjection(['task'], 'Test', '{{UNRELATED}}')
 
-    const [spec] = await buildSimToolSpecs(executionContext(registry), tools)
+    const [spec] = await buildSimToolSpecs(executionContext(registry), 'pi-1', tools)
 
     await expect(spec.execute({ query: 'pi' })).resolves.toEqual({
       text: JSON.stringify({ selected: '{{API_KEY}}', unrelated: 'Test' }),
@@ -236,7 +283,7 @@ describe('buildSimToolSpecs', () => {
     const registry = new ResolvedSecretTraceRegistry([
       { name: 'API_KEY', plaintext: 'secret-value', encryptedValue: 'ciphertext' },
     ])
-    const [spec] = await buildSimToolSpecs(executionContext(registry), toolInput)
+    const [spec] = await buildSimToolSpecs(executionContext(registry), 'pi-1', toolInput)
 
     mockExecuteTool.mockImplementationOnce(async (_toolId, _params, options) => {
       await options.resolvedSecretTraceRegistry.importProvenance(
@@ -283,7 +330,7 @@ describe('buildSimToolSpecs', () => {
     })
     const registry = new ResolvedSecretTraceRegistry()
     registry.markIncomplete('unspecified')
-    const [spec] = await buildSimToolSpecs(executionContext(registry), toolInput)
+    const [spec] = await buildSimToolSpecs(executionContext(registry), 'pi-1', toolInput)
 
     const result = await spec.execute({})
 

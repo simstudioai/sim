@@ -16,6 +16,7 @@ import {
 } from '@/lib/db/advisory-locks'
 import { textArrayLiteral } from '@/lib/db/arrays'
 import type { DbTransaction } from '@/lib/db/types'
+import { emitWorkspaceOrganizationChangeTx } from '@/lib/organization-webhooks/emit'
 import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
 import { ProjectConflictError } from '@/lib/projects/errors'
 
@@ -326,6 +327,7 @@ export async function splitForkProject(
  * Ownership changes include the complete Project; never silently split Project-wide
  * resources. Callers hold the organization mutation lock of every organization the
  * Projects leave, which serializes the permission-group edit with group mutations.
+ * A workspace whose organization changes announces its members to both organizations.
  */
 export async function transferWorkspaceProjects(
   tx: DbTransaction,
@@ -385,10 +387,19 @@ export async function transferWorkspaceProjects(
     ownerId: ownerId ?? row.ownerId,
     expectedCurrentOwner: { ownerId: row.ownerId, organizationId: row.organizationId },
   }))
-  await changeProjectAndWorkspaceStoragePayersInTx(tx, {
+  const { workspaces } = await changeProjectAndWorkspaceStoragePayersInTx(tx, {
     projectChanges,
     workspaceChanges: workspacePayerChanges,
   })
+  // The payer results follow the order of the changes they were given.
+  await emitWorkspaceOrganizationChangeTx(
+    tx,
+    workspaces.map(({ oldPayer, newPayer }, index) => ({
+      workspaceId: workspacePayerChanges[index].workspaceId,
+      fromOrganizationId: oldPayer.type === 'organization' ? oldPayer.id : null,
+      toOrganizationId: newPayer.type === 'organization' ? newPayer.id : null,
+    }))
+  )
 }
 
 /**

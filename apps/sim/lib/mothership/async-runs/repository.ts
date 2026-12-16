@@ -13,7 +13,6 @@ import {
   user,
   workflowExecutionLogs,
 } from '@sim/db/schema'
-import { createLogger } from '@sim/logger'
 import { filterUndefined, toRecordOrNull } from '@sim/utils/object'
 import { sanitizeValueForJsonb } from '@sim/utils/string'
 import {
@@ -92,7 +91,6 @@ import {
 } from '@/lib/mothership/tools/desktop-tools'
 import { chatSandboxSessionKey } from '@/lib/mothership/tools/sandbox-session-key'
 
-const logger = createLogger('CopilotAsyncRunsRepo')
 const WORKFLOW_EXECUTION_CLAIM_PREFIX = 'workflow:'
 export const TERMINAL_RUN_STATUSES: CopilotRunStatus[] = ['complete', 'error', 'cancelled']
 // Resolve the tracer lazily per-call to avoid capturing the NoOp tracer
@@ -684,6 +682,10 @@ export async function getRunSegment(runId: string) {
   )
 }
 
+/**
+ * Returns the call's row, creating it for `runId` when none exists. A call with no run (the
+ * run-less execute route) gets its existing row or `null`: nothing is created.
+ */
 export async function upsertAsyncToolCall(input: {
   runId?: string | null
   checkpointId?: string | null
@@ -740,14 +742,7 @@ export async function upsertAsyncToolCall(input: {
 
       const incomingStatus = input.status ?? 'pending'
       const effectiveRunId = input.runId ?? null
-      if (!effectiveRunId) {
-        logger.warn('upsertAsyncToolCall missing runId and no existing row', {
-          toolCallId: input.toolCallId,
-          toolName: input.toolName,
-          status: input.status ?? 'pending',
-        })
-        return null
-      }
+      if (!effectiveRunId) return null
 
       const now = new Date()
       const sealedContext = sanitizeValueForJsonb(input.sealedContext)
@@ -1532,9 +1527,15 @@ export async function recordSimSandboxProcess(
         ) {
           throw new Error('Sandbox command admission is closed or unavailable')
         }
-        const { id, sandboxId, sessionKey } = input.process
+        const { id, sandboxId, sessionKey, providerId } = input.process
         const entry = JSON.stringify({
-          [id]: { sandboxId, sessionKey, settled: false, ownerToken: input.ownerToken },
+          [id]: {
+            sandboxId,
+            sessionKey,
+            settled: false,
+            ownerToken: input.ownerToken,
+            ...(providerId ? { providerId } : {}),
+          },
         })
         const [row] = await tx
           .update(copilotAsyncToolCalls)
@@ -1617,7 +1618,15 @@ export async function getUnsettledStreamSandboxProcesses(
         Object.entries(processes).flatMap(([id, process]) =>
           process.settled
             ? []
-            : [{ id, sandboxId: process.sandboxId, sessionKey: process.sessionKey, toolCallId }]
+            : [
+                {
+                  id,
+                  sandboxId: process.sandboxId,
+                  sessionKey: process.sessionKey,
+                  ...(process.providerId ? { providerId: process.providerId } : {}),
+                  toolCallId,
+                },
+              ]
         )
       )
     }
@@ -1818,6 +1827,7 @@ export async function prepareWorkbenchAccess(
                 id,
                 sandboxId: process.sandboxId,
                 sessionKey: process.sessionKey,
+                ...(process.providerId ? { providerId: process.providerId } : {}),
                 toolCallId: row.toolCallId,
               },
             ]
@@ -1836,6 +1846,33 @@ export async function prepareWorkbenchAccess(
       processes,
     }
   })
+}
+
+/**
+ * Whether another tool execution in the owner's chat may still hold a live workbench handle:
+ * started, neither settled nor revoked, and still leased. A handler that has lost its lease has
+ * aborted its own work. Workflow tools never touch the workbench.
+ */
+export async function hasOtherLiveWorkbenchExecution(
+  owner: SimToolExecutionOwner
+): Promise<boolean> {
+  const rows = await db
+    .select({ executableName: copilotAsyncToolCalls.executableName })
+    .from(copilotAsyncToolCalls)
+    .innerJoin(copilotRuns, eq(copilotAsyncToolCalls.runId, copilotRuns.id))
+    .where(
+      and(
+        sql`${copilotRuns.chatId} = (SELECT owned.chat_id FROM ${copilotRuns} owned WHERE owned.id = ${owner.runId}::uuid AND owned.user_id = ${owner.userId})`,
+        eq(copilotRuns.userId, owner.userId),
+        ne(copilotAsyncToolCalls.toolCallId, owner.toolCallId),
+        isNotNull(copilotAsyncToolCalls.executionStartedAt),
+        isNull(copilotAsyncToolCalls.executionSettledAt),
+        isNull(copilotAsyncToolCalls.executionRevokedAt),
+        isNull(copilotAsyncToolCalls.clientWorkflowExecutionId),
+        sql`${copilotAsyncToolCalls.executionLeaseExpiresAt} > clock_timestamp()`
+      )
+    )
+  return rows.some((row) => !(row.executableName && isWorkflowToolName(row.executableName)))
 }
 
 /** A missing/pre-versioned run is not a proof of quiescence. */

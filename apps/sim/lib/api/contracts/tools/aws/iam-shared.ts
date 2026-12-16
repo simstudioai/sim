@@ -39,9 +39,9 @@ export const iamRegionSchema = z
     message: 'Invalid AWS region format (e.g., us-east-1, eu-west-2)',
   })
 
-export const iamAccessKeyIdSchema = z.string().min(1, 'AWS access key ID is required')
+const iamAccessKeyIdSchema = z.string().min(1, 'AWS access key ID is required')
 
-export const iamSecretAccessKeySchema = z.string().min(1, 'AWS secret access key is required')
+const iamSecretAccessKeySchema = z.string().min(1, 'AWS secret access key is required')
 
 /** The credential slice every IAM tool contract carries. */
 export const iamConnectionShape = {
@@ -50,14 +50,14 @@ export const iamConnectionShape = {
   secretAccessKey: iamSecretAccessKeySchema,
 }
 
-/** `UserName` where AWS documents 1-64: CreateUser, AttachUserPolicy, DetachUserPolicy, ListAttachedUserPolicies. */
+/** `UserName` where AWS documents 1-64: CreateUser, Attach/DetachUserPolicy, ListAttachedUserPolicies, DeleteLoginProfile, the SSH key and service-specific credential actions. */
 export const iamUserName64Schema = z
   .string()
   .min(1, 'User name cannot be empty')
   .max(64, 'User name cannot exceed 64 characters')
   .regex(IAM_NAME_PATTERN, 'User name may contain only letters, digits, and _+=,.@-')
 
-/** `UserName` where AWS documents 1-128: GetUser, DeleteUser, the access-key actions, group membership. */
+/** `UserName` where AWS documents 1-128: GetUser, DeleteUser, the access-key, group, MFA, inline-policy, and signing-certificate actions. */
 export const iamUserName128Schema = z
   .string()
   .min(1, 'User name cannot be empty')
@@ -133,6 +133,43 @@ export const iamAccessKeyIdentifierSchema = z
   .max(128, 'Access key ID cannot exceed 128 characters')
   .regex(ACCESS_KEY_ID_PATTERN, 'Access key ID may contain only letters, digits, and underscores')
 
+/** `SerialNumber` on DeactivateMFADevice and DeleteVirtualMFADevice: 9-256; a virtual device's serial is its ARN. */
+export const iamMfaSerialNumberSchema = z
+  .string()
+  .min(9, 'MFA serial number must be at least 9 characters')
+  .max(256, 'MFA serial number cannot exceed 256 characters')
+  .regex(
+    /^[\w+=/:,.@-]+$/,
+    'MFA serial number may contain only letters, digits, and _+=/:,.@- (a virtual device uses its ARN)'
+  )
+
+/** Inline `PolicyName` on DeleteUserPolicy: 1-128. */
+export const iamInlinePolicyNameSchema = z
+  .string()
+  .min(1, 'Policy name cannot be empty')
+  .max(128, 'Policy name cannot exceed 128 characters')
+  .regex(IAM_NAME_PATTERN, 'Policy name may contain only letters, digits, and _+=,.@-')
+
+function iamCredentialIdentifierSchema(label: string, minLength: number) {
+  return z
+    .string()
+    .min(minLength, `${label} must be at least ${minLength} characters`)
+    .max(128, `${label} cannot exceed 128 characters`)
+    .regex(ACCESS_KEY_ID_PATTERN, `${label} may contain only letters, digits, and underscores`)
+}
+
+/** `CertificateId` on DeleteSigningCertificate: 24-128 word characters. */
+export const iamSigningCertificateIdSchema = iamCredentialIdentifierSchema('Certificate ID', 24)
+
+/** `SSHPublicKeyId` on DeleteSSHPublicKey: 20-128 word characters. */
+export const iamSshPublicKeyIdSchema = iamCredentialIdentifierSchema('SSH public key ID', 20)
+
+/** `ServiceSpecificCredentialId` on DeleteServiceSpecificCredential: 20-128 word characters. */
+export const iamServiceSpecificCredentialIdSchema = iamCredentialIdentifierSchema(
+  'Service-specific credential ID',
+  20
+)
+
 /** `MaxItems` is documented as 1-1000 on every paginated IAM action. */
 export const iamMaxItemsSchema = z
   .number()
@@ -155,7 +192,7 @@ export const iamAccessKeyStatusSchema = z.enum(['Active', 'Inactive'], {
   message: 'Access key status must be either Active or Inactive',
 })
 
-export const iamContextKeyTypeSchema = z.enum(
+const iamContextKeyTypeSchema = z.enum(
   [
     'binary',
     'binaryList',
@@ -245,7 +282,7 @@ export const iamResourceArnsSchema = z
     }
   })
 
-export const iamContextEntrySchema = z.object({
+const iamContextEntrySchema = z.object({
   contextKeyName: z
     .string()
     .min(5, 'Context key name must be at least 5 characters (e.g., aws:SourceIp)')

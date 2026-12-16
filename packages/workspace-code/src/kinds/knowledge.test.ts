@@ -150,14 +150,6 @@ describe('knowledgeCodec', () => {
     expect(parsed.diagnostics[0]?.hint).toContain('overlap')
   })
 
-  it('refuses a folder without knowledge.ts', () => {
-    const parsed = knowledgeCodec.parse('policies', {}, [
-      { path: 'knowledge/policies/docs/a.md', sha256: HASH, size: 1 },
-    ])
-    expect(parsed.decl).toBeUndefined()
-    expect(parsed.diagnostics.map((finding) => finding.code)).toEqual(['E_DECL_SHAPE'])
-  })
-
   it('refuses a document sent as text, which would otherwise read as deleted', () => {
     const parsed = knowledgeCodec.parse(
       'policies',

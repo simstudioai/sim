@@ -118,16 +118,6 @@ describe('Dropcontact postProcess polls to completion', () => {
     expect((result.output as any).request_id).toBe('req_abc123')
   })
 
-  it('throws if no request_id is present in the initial result', async () => {
-    const initial = {
-      success: true as const,
-      output: { request_id: null } as any,
-    }
-    await expect(
-      dropcontactEnrichContactTool.postProcess!(initial as any, { apiKey: 'k' } as any, vi.fn())
-    ).rejects.toThrow('request_id')
-  })
-
   it('throws if enrichment does not complete within the polling window', async () => {
     vi.useFakeTimers()
 

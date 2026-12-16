@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm'
 import { LRUCache } from 'lru-cache'
 import { type MothershipEnvironment, mothershipEnvironmentSchema } from '@/lib/api/contracts/user'
 import { env } from '@/lib/core/config/env'
-import { SIM_AGENT_API_URL, SIM_AGENT_API_URL_DEFAULT } from '@/lib/mothership/constants'
+import { SIM_AGENT_API_URL } from '@/lib/mothership/constants'
 
 export interface GetMothershipBaseURLOptions {
   userId?: string | null
@@ -38,7 +38,7 @@ function getConfiguredEnvironmentUrl(environment: MothershipEnvironment): string
 
 function getDefaultMothershipBaseURL(fallbackUrl?: string | null): string {
   const fallback = typeof fallbackUrl === 'string' ? fallbackUrl : undefined
-  return normalizeUrl(fallback) ?? normalizeUrl(SIM_AGENT_API_URL) ?? SIM_AGENT_API_URL_DEFAULT
+  return normalizeUrl(fallback) ?? SIM_AGENT_API_URL
 }
 
 /**

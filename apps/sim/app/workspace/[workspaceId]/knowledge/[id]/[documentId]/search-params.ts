@@ -5,7 +5,7 @@ import { createSortParams } from '@/lib/url-state'
 const ENABLED_FILTERS = ['all', 'enabled', 'disabled'] as const
 
 /** Sortable chunk columns, matching the `Resource.Options` sort menu ids. */
-export const CHUNK_SORT_COLUMNS = ['index', 'tokens', 'status'] as const
+const CHUNK_SORT_COLUMNS = ['index', 'tokens', 'status'] as const
 
 /**
  * `sort` / `dir` follow the shared sort convention (see `useUrlSort`), in

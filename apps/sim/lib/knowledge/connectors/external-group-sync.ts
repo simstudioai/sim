@@ -33,6 +33,7 @@ import { getConnectorFailureDiagnostic } from '@/lib/knowledge/connectors/error'
 import { requiresConnectorIndexing } from '@/lib/knowledge/connectors/indexing-policy'
 import { RUNNABLE_CONNECTOR_STATUSES } from '@/lib/knowledge/connectors/sync-lock'
 import { isRateLimitError } from '@/lib/knowledge/documents/utils'
+import { workspaceNotRetired } from '@/lib/workspaces/retirement/state'
 import { CONNECTOR_REGISTRY } from '@/connectors/registry.server'
 import {
   ConnectorDirectoryError,
@@ -50,15 +51,15 @@ const logger = createLogger('ExternalGroupSync')
 
 /** Member rows written per statement while replacing a group's membership. */
 const MEMBER_WRITE_BATCH_SIZE = 500
-export const DIRECTORY_ERROR_PREFIX = 'Directory refresh failed: '
-export const DIRECTORY_WARNING_PREFIX = 'Directory refresh incomplete: '
+const DIRECTORY_ERROR_PREFIX = 'Directory refresh failed: '
+const DIRECTORY_WARNING_PREFIX = 'Directory refresh incomplete: '
 
 export type DirectoryRefreshResult =
   | { status: 'refreshed' | 'skipped' }
   | { status: 'partial'; notice: string }
 
 /** Directory workers replace only their notice, preserving content-sync diagnostics. */
-export function replaceDirectorySyncNotice(previous: string | null, notice: string | null) {
+function replaceDirectorySyncNotice(previous: string | null, notice: string | null) {
   const contentNotices = (previous ?? '')
     .split('\n')
     .filter(
@@ -586,7 +587,9 @@ export async function refreshConnectorDirectory(
         inArray(knowledgeConnector.status, RUNNABLE_CONNECTOR_STATUSES),
         isNull(knowledgeConnector.archivedAt),
         isNull(knowledgeConnector.deletedAt),
-        isNull(knowledgeBase.deletedAt)
+        isNull(knowledgeBase.deletedAt),
+        /** Queued before its workspace retired; nothing in a retired workspace syncs. */
+        workspaceNotRetired(knowledgeBase.workspaceId)
       )
     )
     .limit(1)

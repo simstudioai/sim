@@ -2,12 +2,16 @@ import { createLogger } from '@sim/logger'
 import { toStringOrNull } from '@sim/utils/coerce'
 import { isRecordLike, toRecord, toRecordOrNull } from '@sim/utils/object'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
+import { isMicrosoftGraphUrl, microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import {
   AttachmentDownloadBudget,
   readAttachmentJson,
   rethrowAttachmentDownloadError,
 } from '@/lib/uploads/utils/attachment-download-budget'
-import type { MicrosoftTeamsAttachment } from '@/tools/microsoft_teams/types'
+import type {
+  MicrosoftTeamsAttachment,
+  MicrosoftTeamsMessageSummary,
+} from '@/tools/microsoft_teams/types'
 import type { ToolFileData } from '@/tools/types'
 
 const logger = createLogger('MicrosoftTeamsUtils')
@@ -157,12 +161,15 @@ export function extractMessageDetails(message: unknown): TeamsMessageDetails {
   }
 }
 
-/** The `$skiptoken` carried by a Graph `@odata.nextLink`, or null on the last page. */
+/**
+ * The `$skiptoken` carried by a Graph `@odata.nextLink`, or null on the last page or when the link
+ * is not on the deployment's Graph origin.
+ */
 export function extractNextPageToken(nextLink: unknown): string | null {
   if (typeof nextLink !== 'string' || !nextLink) return null
+  if (!isMicrosoftGraphUrl(nextLink)) return null
   try {
     const url = new URL(nextLink)
-    if (url.origin !== 'https://graph.microsoft.com') return null
     return url.searchParams.get('$skiptoken') ?? url.searchParams.get('$skipToken')
   } catch {
     return null
@@ -268,7 +275,9 @@ export async function fetchHostedContentsForChatMessage(params: {
   budget?: AttachmentDownloadBudget
 }): Promise<ToolFileData[]> {
   return fetchHostedContents(
-    `https://graph.microsoft.com/v1.0/chats/${encodeURIComponent(params.chatId)}/messages/${encodeURIComponent(params.messageId)}/hostedContents`,
+    microsoftGraphUrl(
+      `/v1.0/chats/${encodeURIComponent(params.chatId)}/messages/${encodeURIComponent(params.messageId)}/hostedContents`
+    ),
     params.accessToken,
     params.budget ?? new AttachmentDownloadBudget()
   )
@@ -282,7 +291,9 @@ export async function fetchHostedContentsForChannelMessage(params: {
   budget?: AttachmentDownloadBudget
 }): Promise<ToolFileData[]> {
   return fetchHostedContents(
-    `https://graph.microsoft.com/v1.0/teams/${encodeURIComponent(params.teamId)}/channels/${encodeURIComponent(params.channelId)}/messages/${encodeURIComponent(params.messageId)}/hostedContents`,
+    microsoftGraphUrl(
+      `/v1.0/teams/${encodeURIComponent(params.teamId)}/channels/${encodeURIComponent(params.channelId)}/messages/${encodeURIComponent(params.messageId)}/hostedContents`
+    ),
     params.accessToken,
     params.budget ?? new AttachmentDownloadBudget()
   )
@@ -298,7 +309,7 @@ async function downloadReferenceAttachment(
   try {
     budget.signal?.throwIfAborted()
     const shareId = `u!${Buffer.from(attachment.contentUrl).toString('base64url')}`
-    const path = `https://graph.microsoft.com/v1.0/shares/${shareId}/driveItem`
+    const path = microsoftGraphUrl(`/v1.0/shares/${shareId}/driveItem`)
     const metadataResponse = await outboundFetch(`${path}?$select=name,size,file`, {
       headers: { Authorization: `Bearer ${accessToken}` },
       signal: budget.signal,
@@ -373,7 +384,7 @@ function parseMentions(content: string): ParsedMention[] {
 
 async function fetchChatMembers(chatId: string, accessToken: string): Promise<TeamMember[]> {
   const response = await outboundFetch(
-    `https://graph.microsoft.com/v1.0/chats/${encodeURIComponent(chatId)}/members`,
+    microsoftGraphUrl(`/v1.0/chats/${encodeURIComponent(chatId)}/members`),
     {
       headers: {
         Authorization: `Bearer ${accessToken}`,
@@ -400,7 +411,9 @@ async function fetchChannelMembers(
   accessToken: string
 ): Promise<TeamMember[]> {
   const response = await outboundFetch(
-    `https://graph.microsoft.com/v1.0/teams/${encodeURIComponent(teamId)}/channels/${encodeURIComponent(channelId)}/members`,
+    microsoftGraphUrl(
+      `/v1.0/teams/${encodeURIComponent(teamId)}/channels/${encodeURIComponent(channelId)}/members`
+    ),
     {
       headers: {
         Authorization: `Bearer ${accessToken}`,
@@ -556,5 +569,51 @@ export async function resolveMentionsForChannel(
     mentions,
     hasMentions: mentions.length > 0,
     updatedContent,
+  }
+}
+
+/** The display name of a message's sender, "System" for system events, else "Unknown". */
+export function senderName(message: unknown): string {
+  const data = toRecord(message)
+  const displayName = toRecord(toRecord(data.from).user).displayName
+  if (typeof displayName === 'string' && displayName) return displayName
+  if (data.messageType === 'systemEventMessage') return 'System'
+  return 'Unknown'
+}
+
+/** Summarizes raw Graph chatMessage objects, such as a thread's replies. */
+export function summarizeMessages(messages: unknown[]): MicrosoftTeamsMessageSummary[] {
+  return messages.map((message) => {
+    const data = toRecord(message)
+    return {
+      ...extractMessageDetails(data),
+      id: toStringOrNull(data.id) ?? '',
+      content: toStringOrNull(toRecord(data.body).content) || 'No content',
+      sender: senderName(data),
+      timestamp: toStringOrNull(data.createdDateTime) ?? '',
+      messageType: toStringOrNull(data.messageType) || 'message',
+      attachments: extractMessageAttachments(data),
+    }
+  })
+}
+
+/** The replies a channel read expanded onto a root message. */
+export function summarizeReplies(message: unknown): MicrosoftTeamsMessageSummary[] {
+  const replies = toRecord(message).replies
+  return Array.isArray(replies) ? summarizeMessages(replies) : []
+}
+
+/**
+ * A chat or channel member bound by Entra user ID or user principal name, which Graph accepts. A
+ * guest's UPN contains `#EXT#`: Graph takes guests with the `guest` role, and `#` is percent-encoded
+ * to keep it out of the URI fragment. A guest bound by user ID is sent as an owner.
+ */
+export function conversationMember(user: string) {
+  return {
+    '@odata.type': '#microsoft.graph.aadUserConversationMember',
+    roles: [user.toUpperCase().includes('#EXT#') ? 'guest' : 'owner'],
+    'user@odata.bind': microsoftGraphUrl(
+      `/v1.0/users('${user.replaceAll("'", "''").replaceAll('#', '%23')}')`
+    ),
   }
 }

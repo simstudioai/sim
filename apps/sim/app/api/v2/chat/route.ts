@@ -50,6 +50,7 @@ import { runHeadlessCopilotLifecycle } from '@/lib/mothership/request/lifecycle/
 import { requestExplicitStreamAbort } from '@/lib/mothership/request/session/explicit-abort'
 import type { OrchestratorResult, StreamEvent } from '@/lib/mothership/request/types'
 import { normalizeSecretMountPolicy } from '@/lib/mothership/secret-mount-policy'
+import { recordMemberActivity } from '@/lib/organizations/member-activity/record'
 import { CAPABILITY_RULES } from '@/lib/permission-groups/capabilities'
 import {
   capabilityRefusal,
@@ -383,6 +384,8 @@ export const POST = withRouteHandler(
         req.signal.addEventListener('abort', onAbort, { once: true })
       }
 
+      // Admitted and billed: the route takes only a person's own credential, so the turn is theirs.
+      recordMemberActivity({ userId, surface: 'agent', scope: { kind: 'workspace', workspaceId } })
       const runLifecycle = (onEvent?: (event: StreamEvent) => Promise<void>) =>
         runHeadlessCopilotLifecycle(requestPayload, {
           userId,

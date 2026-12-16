@@ -10,7 +10,8 @@ import { generateId } from '@sim/utils/id'
  * Runs the real-infrastructure test layer (`*.integration.ts`) locally: `bun run test:integration`.
  * Creates and removes its own Postgres and Redis containers, provisions the schema the way CI does,
  * and runs `vitest run --mode integration` in `packages/db`, `apps/sim`, and `apps/realtime` with `TEST_DATABASE_URL`
- * and `TEST_REDIS_URL`; it never reads an application DSN.
+ * and `TEST_REDIS_URL`; it never reads an application DSN. Each run clones the provisioned database
+ * once per Vitest worker (`packages/db/testing/worker-databases.ts`) and runs files in parallel.
  * Set INTEGRATION_DB_PROVISION=migrate to exercise the versioned SQL migration path.
  * Set KNOWLEDGE_SCALE_TEST=true for the opt-in scale suite; its JSON report is saved in tmpdir.
  * Optional positional `apps/sim` Vitest filename filters limit a diagnostic run (and skip
@@ -21,6 +22,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const container = `sim-integration-test-${generateId()}`
 const redisContainer = `${container}-redis`
 const database = 'sim_test'
+/** Matches the CI integration job's Postgres: one worker's pools can hold about 40 connections. */
+const INTEGRATION_MAX_CONNECTIONS = 500
 const provision = process.env.INTEGRATION_DB_PROVISION ?? 'push'
 if (provision !== 'push' && provision !== 'migrate')
   throw new Error('INTEGRATION_DB_PROVISION must be push or migrate')
@@ -74,6 +77,9 @@ try {
       '--publish',
       '127.0.0.1::5432',
       process.env.KNOWLEDGE_TEST_POSTGRES_IMAGE ?? 'pgvector/pgvector:pg17',
+      // Up to eight workers run files in parallel, each with its own connection pools.
+      '-c',
+      `max_connections=${INTEGRATION_MAX_CONNECTIONS}`,
       ...(searchPerformance
         ? ['-c', 'shared_buffers=256MB', '-c', 'work_mem=8MB', '-c', 'maintenance_work_mem=256MB']
         : []),
@@ -117,7 +123,8 @@ try {
   if (keepDatabase)
     logger.info('Retaining disposable benchmark database for follow-up measurements', {
       container,
-      databaseUrl,
+      /** The one worker's clone (`workerTestDatabaseUrl`), which holds the benchmark rows. */
+      databaseUrl: `${databaseUrl}_w1`,
     })
   run(
     'docker',
@@ -159,8 +166,9 @@ try {
     DATABASE_URL: databaseUrl,
     MIGRATION_DATABASE_URL: databaseUrl,
     TEST_DATABASE_URL: databaseUrl,
-    TEST_REDIS_URL: `redis://${redisEndpoint}/15`,
+    TEST_REDIS_URL: `redis://${redisEndpoint}/1`,
     ...(scale ? { KNOWLEDGE_SCALE_REPORT_FILE: scaleReportFile } : {}),
+    ...(keepDatabase ? { INTEGRATION_KEEP_WORKER_DATABASES: 'true' } : {}),
   }
   run('bun', ['run', `db:${provision}`], { cwd: path.join(root, 'packages/db'), env: environment })
   run(
@@ -170,6 +178,8 @@ try {
       'test',
       '--mode',
       'integration',
+      // A retained benchmark runs on one worker, so its rows are all in that worker's clone.
+      ...(keepDatabase ? ['--maxWorkers=1'] : []),
       ...(scale ? ['lib/knowledge/__integration__/scale.integration.ts'] : testFilters),
     ],
     {
@@ -177,7 +187,8 @@ try {
       env: environment,
     }
   )
-  if (!scale && testFilters.length === 0) {
+  // The other workspaces would re-clone the worker database a retained benchmark wrote to.
+  if (!scale && !keepDatabase && testFilters.length === 0) {
     run('bun', ['run', 'test', '--mode', 'integration'], {
       cwd: path.join(root, 'packages/db'),
       env: environment,
@@ -192,7 +203,9 @@ try {
       ? 'Opt-in knowledge scale measurements passed'
       : testFilters.length > 0
         ? 'Selected disposable integration tests passed'
-        : 'Integration tests passed against disposable PostgreSQL and Redis'
+        : keepDatabase
+          ? 'apps/sim integration tests passed; packages/db and apps/realtime skipped to keep the retained database'
+          : 'Integration tests passed against disposable PostgreSQL and Redis'
   )
   if (scale) logger.info('Scale query plans and measurements', { reportFile: scaleReportFile })
 } finally {

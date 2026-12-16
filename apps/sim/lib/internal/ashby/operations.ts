@@ -12,9 +12,14 @@ import {
   readResponseJsonWithLimit,
   readResponseTextWithLimit,
 } from '@/lib/core/utils/stream-limits'
-import type { AshbyUploadInput } from '@/lib/internal/ashby/schema'
+import type { AshbyDownloadInput, AshbyUploadInput } from '@/lib/internal/ashby/schema'
+import {
+  createInternalToolFileResult,
+  type InternalToolFileResult,
+} from '@/lib/internal/tool-operations/file-result'
 import { MAX_BUFFERED_TRANSFER_BYTES } from '@/lib/uploads/shared/types'
-import { processFilesToUserFiles } from '@/lib/uploads/utils/file'
+import { fetchExternalUrl } from '@/lib/uploads/utils/fetch-external-url.server'
+import { ensureFileNameExtension, processFilesToUserFiles } from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { docNotReadyResponse } from '@/lib/uploads/utils/servable-file-response'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
@@ -23,6 +28,7 @@ import { ashbyAuthHeaders, ashbyErrorMessage, mapCandidate } from '@/tools/ashby
 const logger = createLogger('AshbyFileUpload')
 const MAX_ASHBY_JSON_BYTES = 2 * 1024 * 1024
 const MAX_ASHBY_UPLOAD_BYTES = Math.min(MAX_BUFFERED_TRANSFER_BYTES, 25 * 1024 * 1024)
+const MAX_ASHBY_DOWNLOAD_BYTES = Math.min(MAX_BUFFERED_TRANSFER_BYTES, 10 * 1024 * 1024)
 
 interface Context {
   userId: string
@@ -32,6 +38,15 @@ interface Context {
 
 function failure(error: string, status: number): Response {
   return Response.json({ success: false, error }, { status })
+}
+
+class AshbyRequestError extends Error {
+  constructor(
+    message: string,
+    readonly status: number
+  ) {
+    super(message)
+  }
 }
 
 async function ashbyPost(
@@ -47,15 +62,82 @@ async function ashbyPost(
     body: JSON.stringify(body),
     signal,
   })
+  const fallback = `Ashby ${path} failed (HTTP ${response.status})`
   const data = await readResponseJsonWithLimit<unknown>(response, {
     maxBytes: MAX_ASHBY_JSON_BYTES,
     label: `Ashby ${path} response`,
     signal,
+  }).catch((error: unknown) => {
+    signal?.throwIfAborted()
+    if (!response.ok && !isPayloadSizeLimitError(error)) {
+      throw new AshbyRequestError(fallback, response.status)
+    }
+    throw error
   })
   if (!response.ok || !isRecordLike(data) || data.success !== true) {
-    throw new Error(ashbyErrorMessage(data, `Ashby ${path} failed (HTTP ${response.status})`))
+    throw new AshbyRequestError(ashbyErrorMessage(data, fallback), response.status)
   }
   return data.results
+}
+
+/** Resolve Ashby's temporary link within the tool boundary and hand the bytes to managed storage. */
+export async function executeAshbyDownload(
+  input: AshbyDownloadInput,
+  signal?: AbortSignal
+): Promise<InternalToolFileResult | Response> {
+  let result: unknown
+  try {
+    result = await ashbyPost(
+      input.apiKey,
+      'file.info',
+      { fileHandle: input.fileHandle },
+      undefined,
+      signal
+    )
+  } catch (error) {
+    signal?.throwIfAborted()
+    if (error instanceof AshbyRequestError) {
+      if (error.status === 429)
+        return failure('Ashby rate-limited the file lookup. Try again shortly.', 429)
+      if (error.status === 401 || error.status === 403) {
+        return failure('The Ashby credential cannot read this file.', error.status)
+      }
+      if (error.status === 400) return failure('Ashby rejected this file handle.', 400)
+      if (error.status === 404 || error.status === 200) {
+        return failure(
+          'Ashby could not resolve this file handle. Check that the file is still available.',
+          404
+        )
+      }
+    }
+    return failure('Could not look up the file in Ashby.', 502)
+  }
+  if (!isRecordLike(result) || typeof result.url !== 'string') {
+    return failure('Ashby did not return a file download URL', 502)
+  }
+  try {
+    const url = new URL(result.url)
+    if (url.protocol !== 'https:' || url.username || url.password) {
+      return failure('Ashby returned an invalid file download URL', 502)
+    }
+    const { buffer, filename, mimeType } = await fetchExternalUrl({
+      url: result.url,
+      maxDownloadBytes: MAX_ASHBY_DOWNLOAD_BYTES,
+      signal,
+    })
+    signal?.throwIfAborted()
+    if (buffer.length === 0) return failure('Ashby returned an empty file', 502)
+    const name = input.fileName ? ensureFileNameExtension(input.fileName, mimeType) : filename
+    return createInternalToolFileResult({ buffer, name, mimeType }, (file) => ({
+      success: true,
+      output: { file },
+    }))
+  } catch (error) {
+    signal?.throwIfAborted()
+    if (isPayloadSizeLimitError(error)) return failure('Ashby file exceeds the download limit', 413)
+    // Storage errors may contain the signed URL.
+    return failure('Could not transfer the file from Ashby storage.', 502)
+  }
 }
 
 export async function executeAshbyUpload(

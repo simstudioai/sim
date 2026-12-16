@@ -100,14 +100,6 @@ const WORKSPACE_CONNECTOR = {
   updatedAt: new Date('2026-09-01T00:00:00Z'),
 }
 
-const _MEMBERS_CONNECTOR = {
-  ...WORKSPACE_CONNECTOR,
-  credentialId: null,
-  accessMode: 'members',
-  credentialGroupId: 'group-1',
-  credentialGroupOptionId: 'option-1',
-}
-
 const BINDING = {
   credentialGroupId: 'group-1',
   credentialGroupOptionId: 'option-1',

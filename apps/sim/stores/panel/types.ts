@@ -120,6 +120,18 @@ export type ChatContext =
    */
   | { kind: 'browser_tab'; tabId: string; label: string; selection?: BrowserTextSelection }
   | { kind: 'terminal_tab'; terminalId: string; label: string; selection?: TerminalTextSelection }
+  /**
+   * An excerpt of an earlier message in this chat that the user is replying to.
+   * The composer shows it as a card above the prompt instead of an inline `@`
+   * token, and the message stores the excerpt so the quote survives a reload.
+   */
+  | {
+      kind: 'chat_quote'
+      label: string
+      text: string
+      sourceMessageId: string
+      sourceRole: 'user' | 'assistant'
+    }
   | { kind: 'slash_command'; command: string; label: string }
   | { kind: 'integration'; blockType: string; label: string }
   | ({ kind: 'skill'; skillId: string; label: string } & WorkspaceOwned)
@@ -129,3 +141,5 @@ export type ChatContext =
       label: string
       managedConnectorId?: ManagedMcpConnectorId
     }
+
+export type ChatQuoteContext = Extract<ChatContext, { kind: 'chat_quote' }>

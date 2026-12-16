@@ -15,7 +15,7 @@ interface OfficeParserModule {
  * the function on `default` — a mismatch here has silently degraded every
  * `.pptx`/`.doc` parse in production before.
  */
-export function resolveParseOfficeAsync(mod: OfficeParserModule): ParseOfficeAsync {
+function resolveParseOfficeAsync(mod: OfficeParserModule): ParseOfficeAsync {
   if (typeof mod.parseOfficeAsync === 'function') return mod.parseOfficeAsync
   if (typeof mod.default === 'function') return mod.default
   if (typeof mod.default?.parseOfficeAsync === 'function') return mod.default.parseOfficeAsync

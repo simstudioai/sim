@@ -1,17 +1,46 @@
-import { member, user } from '@sim/db/schema'
+import { member, session as sessionTable, user } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import type { Session } from 'better-auth'
 import { APIError } from 'better-auth/api'
 import { eq } from 'drizzle-orm'
-import { getAccessControlConfig, isEmailBlockedByAccessControl } from '@/lib/auth/access-control'
+import { getAccessControlConfig, isEmailAdmittedByAccessControl } from '@/lib/auth/access-control'
+import { ACCESS_RESTRICTED_ERROR_CODE, ACCESS_RESTRICTED_MESSAGE } from '@/lib/auth/constants'
 import { getAuthDatabase } from '@/lib/auth/database-context'
 import { clampExpiryForSession } from '@/lib/auth/session-policy'
 import { assertSsoRequirementSatisfied, satisfiesSsoRequirement } from '@/lib/auth/sso-policy'
+import { assertTwoFactorAllowsSession } from '@/lib/auth/two-factor/guard'
 
 const logger = createLogger('SessionHooks')
 
 /**
- * Rejects blocked accounts and applies membership policy using the adapter's current transaction.
+ * The least time between two slides of one session's expiry. Better Auth slides a session on any
+ * read once its expiry is under `expiresIn - updateAge` away, and a session policy's clamp keeps it
+ * there, so without this every read would rewrite the row and re-send the cookie. An hour keeps
+ * idle timeouts accurate to the hour and leaves daily-slid 30-day sessions unchanged.
+ */
+const SESSION_REFRESH_INTERVAL_MS = 60 * 60 * 1000
+
+/**
+ * Whether the session behind this token was created or slid within the refresh interval. It only
+ * spares a slide, so when it cannot tell it answers no and the request goes on as it would have.
+ */
+export async function wasSessionRefreshedRecently(token: string): Promise<boolean> {
+  try {
+    const [row] = await getAuthDatabase()
+      .select({ updatedAt: sessionTable.updatedAt })
+      .from(sessionTable)
+      .where(eq(sessionTable.token, token))
+      .limit(1)
+    return row !== undefined && Date.now() - row.updatedAt.getTime() < SESSION_REFRESH_INTERVAL_MS
+  } catch (error) {
+    logger.warn('Could not read when the session last slid', { error })
+    return false
+  }
+}
+
+/**
+ * Rejects accounts access control does not admit and applies membership policy using the adapter's
+ * current transaction.
  * `context` is the endpoint creating the session; its path is what tells an organization's sign-in
  * requirement whether this session came from the identity provider.
  */
@@ -34,12 +63,21 @@ export async function prepareSessionForCreation<T extends Session>(
     })
   }
 
-  if (isEmailBlockedByAccessControl(sessionUser?.email, accessControl)) {
-    logger.warn('Blocking session creation for blocked account', { userId: session.userId })
+  if (!isEmailAdmittedByAccessControl(sessionUser?.email, accessControl)) {
+    logger.warn('Blocking session creation for an account access control does not admit', {
+      userId: session.userId,
+    })
     throw new APIError('FORBIDDEN', {
-      message: 'Access restricted. Please contact your administrator.',
+      code: ACCESS_RESTRICTED_ERROR_CODE,
+      message: ACCESS_RESTRICTED_MESSAGE,
     })
   }
+
+  /**
+   * Before the membership fallback below, which admits a sign-in when its read fails: a two-factor
+   * state that cannot be read must refuse, never admit.
+   */
+  await assertTwoFactorAllowsSession(session.userId, context?.path, executor)
 
   /**
    * A membership that cannot be read is not a membership that does not exist, so a failed lookup

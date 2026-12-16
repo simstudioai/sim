@@ -3,11 +3,12 @@ import { mcpBinding, mcpToolId } from '../agent-tools'
 import { type CanonicalModeOverrides, scopeCanonicalModesForTool } from '../catalog/canonical-index'
 import type { BlockCatalog, CatalogSubBlock } from '../catalog/types'
 import { catalogBlock } from '../catalog/view'
+import { parseJsonContainer } from '../json-text'
 import { type BlockKey, type CanonicalTool, isUsageControl, type Json, type Value } from '../model'
-import { parseJsonContainer, setOwn } from '../records'
+import { setOwn } from '../records'
 import type { CanonContext } from './context'
 import { toolModes } from './modes'
-import { liftResourceId, liftResourceValue, toJson, toValue } from './values'
+import { liftResourceId, liftResourceValue, liftUploadValue, toJson, toValue } from './values'
 
 export type ToolParamShape = 'string' | 'number' | 'boolean' | 'json'
 
@@ -92,7 +93,9 @@ function liftTool(
     const lifted =
       subBlock?.valueKind === 'resource' && subBlock.resourceKind
         ? liftResourceValue(subBlock.resourceKind, decoded, context, location, subBlock.multiple)
-        : undefined
+        : subBlock?.valueKind === 'upload'
+          ? liftUploadValue(decoded, context)
+          : undefined
     setOwn(params, key, lifted ?? toValue(decoded, context))
   }
   const binding = mcpBinding(type, rawParams)

@@ -38,6 +38,7 @@ import {
   isWorkflowBlockType,
 } from '@/executor/constants'
 import type { DAGNode } from '@/executor/dag/builder'
+import { isChildWorkflowPauseError } from '@/executor/errors/child-pause'
 import { ChildWorkflowError } from '@/executor/errors/child-workflow-error'
 import { isRetryableBlockError, resolveBlockRetryPolicy } from '@/executor/execution/block-retry'
 import type {
@@ -74,6 +75,7 @@ import {
   getIterationContext,
 } from '@/executor/utils/iteration-context'
 import { isJSONString } from '@/executor/utils/json'
+import { mockOutputRefusal } from '@/executor/utils/mock-output'
 import { filterOutputForLog } from '@/executor/utils/output-filter'
 import { projectResolvedSecretDiagnosticError } from '@/executor/utils/resolved-secret-content-projection'
 import type {
@@ -93,6 +95,7 @@ import {
 import { createAgentStreamPump } from '@/providers/stream-pump'
 import { isRunAbortError } from '@/providers/streaming-tool-loop-shared'
 import type { SerializedBlock } from '@/serializer/types'
+import { redactSideEffectPayload } from '@/tools/side-effects'
 
 const logger = createLogger('BlockExecutor')
 
@@ -285,6 +288,15 @@ export class BlockExecutor {
     const testHooks = this.contextExtensions.testHooks
     const mockedBlockId = node.metadata.originalBlockId ?? block.id
     const isMocked = !isSentinel && testHooks?.mocksBlock(mockedBlockId) === true
+    const sideEffects = isSentinel || isMocked ? undefined : this.contextExtensions.sideEffects
+    const site = sideEffects && {
+      workflowId: blockCtx.workflowId,
+      blockId: mockedBlockId,
+      blockName: block.metadata?.name ?? mockedBlockId,
+      blockType: block.metadata?.id ?? '',
+      operation: typeof resolvedInputs.operation === 'string' ? resolvedInputs.operation : null,
+    }
+    const answeredBy = site && sideEffects?.answersBlock(site) ? sideEffects : undefined
     try {
       /**
        * Only the handler call is retried. A streaming handler returns before any
@@ -302,6 +314,19 @@ export class BlockExecutor {
             inputsForLog,
             inputDisplayRegistry
           )
+        }
+        if (answeredBy && site) {
+          return answeredBy.answerBlock({
+            ...site,
+            input: () =>
+              redactSideEffectPayload({
+                payload: blockLog?.input ?? {},
+                params: inputsForLog,
+                blockTypes: [site.blockType],
+                executionContext: blockCtx,
+                registry: inputDisplayRegistry,
+              }),
+          })
         }
         const invocationMetadata = retry ? { ...nodeMetadata, retry } : nodeMetadata
         return handler.executeWithNode
@@ -441,7 +466,13 @@ export class BlockExecutor {
       const stateOutput = outputForState as NormalizedBlockOutput
       const settledBlockRegistry = blockCtx.resolvedSecretTraceRegistry
       const stateProvenance = settledBlockRegistry?.exportCommittedProvenanceForValue(stateOutput)
-      this.setNodeOutput(node, stateOutput, duration, stateProvenance)
+      this.setNodeOutput(
+        node,
+        stateOutput,
+        duration,
+        stateProvenance,
+        site !== undefined && sideEffects?.answeredWithPlaceholder(site, stateOutput) === true
+      )
 
       if (!isSentinel && blockLog) {
         const childWorkflowInstanceId =
@@ -525,9 +556,16 @@ export class BlockExecutor {
     node: DAGNode,
     output: NormalizedBlockOutput,
     duration = 0,
-    resolvedSecretTraceProvenance?: ResolvedSecretTraceProvenanceV1
+    resolvedSecretTraceProvenance?: ResolvedSecretTraceProvenanceV1,
+    answeredWithPlaceholder = false
   ): void {
-    this.state.setBlockOutput(node.id, output, duration, resolvedSecretTraceProvenance)
+    this.state.setBlockOutput(
+      node.id,
+      output,
+      duration,
+      resolvedSecretTraceProvenance,
+      answeredWithPlaceholder
+    )
 
     const originalBlockId = node.metadata.originalBlockId
     const branchIndex = node.metadata.branchIndex
@@ -543,14 +581,16 @@ export class BlockExecutor {
           globalBranchNodeId,
           output,
           duration,
-          resolvedSecretTraceProvenance
+          resolvedSecretTraceProvenance,
+          answeredWithPlaceholder
         )
       }
       this.state.setBlockOutput(
         buildOuterBranchScopedId(originalBlockId, branchIndex),
         output,
         duration,
-        resolvedSecretTraceProvenance
+        resolvedSecretTraceProvenance,
+        answeredWithPlaceholder
       )
     }
   }
@@ -760,6 +800,9 @@ export class BlockExecutor {
         if (error.childWorkflowSnapshotId) {
           errorOutput.childWorkflowSnapshotId = error.childWorkflowSnapshotId
         }
+        if (error.childDeploymentVersionId) {
+          errorOutput.childDeploymentVersionId = error.childDeploymentVersionId
+        }
       }
       // A custom block's consumer gets a machine-readable failure class and an
       // opaque handle to the failed run — enough to branch on and to quote in a
@@ -868,7 +911,9 @@ export class BlockExecutor {
       )
     }
 
-    const hasErrorPort = this.hasErrorPortEdge(node)
+    // A refused pause fails its own run, or the caller would carry on past the approval. Only the
+    // pausing block throws this type itself; a block that called the workflow keeps its error port.
+    const hasErrorPort = this.hasErrorPortEdge(node) && !isChildWorkflowPauseError(error)
     if (hasErrorPort) {
       if (blockLog) {
         blockLog.errorHandled = true
@@ -979,8 +1024,11 @@ export class BlockExecutor {
     return { result: output }
   }
 
-  /** A test mock sees exactly what the block's execution log shows, never raw resolved secrets. */
-  private resolveMockedBlock(
+  /**
+   * A test mock sees exactly what the block's execution log shows, never raw resolved secrets,
+   * and answers with data only ({@link mockOutputRefusal}).
+   */
+  private async resolveMockedBlock(
     ctx: ExecutionContext,
     node: DAGNode,
     block: SerializedBlock,
@@ -994,7 +1042,7 @@ export class BlockExecutor {
     if (projection && !projection.complete) {
       throw new Error(`Mocked block "${blockName}" has inputs whose secrets cannot be redacted`)
     }
-    return testHooks.resolveMock(
+    const output = await testHooks.resolveMock(
       {
         blockId,
         blockName,
@@ -1006,6 +1054,9 @@ export class BlockExecutor {
       },
       ctx.abortSignal
     )
+    const refusal = mockOutputRefusal(`Mocked block "${blockName}"`, output)
+    if (refusal) throw new Error(refusal)
+    return output
   }
 
   /** Builds the log-facing input copy from resolver-recorded projections only. */

@@ -29,11 +29,11 @@ import { MEMBER_SYNC_STATUSES } from '@/lib/knowledge/types'
  * crawls once under an administrative credential and mirrors the source's own
  * permissions onto each document.
  */
-export const connectorAccessModeSchema = z.enum(CONNECTOR_ACCESS_MODES)
+const connectorAccessModeSchema = z.enum(CONNECTOR_ACCESS_MODES)
 export type ConnectorAccessMode = z.output<typeof connectorAccessModeSchema>
 
 /** The modes a caller may put a connector into. */
-export const connectorRequestedAccessModeSchema = connectorAccessModeSchema
+const connectorRequestedAccessModeSchema = connectorAccessModeSchema
 
 export const createConnectorBodySchema = z.object({
   connectorType: z.string().min(1),
@@ -46,7 +46,7 @@ export const createConnectorBodySchema = z.object({
 })
 export type CreateConnectorBody = z.input<typeof createConnectorBodySchema>
 
-export const updateConnectorAccessBodySchema = z.object({
+const updateConnectorAccessBodySchema = z.object({
   accessMode: connectorRequestedAccessModeSchema,
   /** Null removes dedicated content ingestion; omission preserves it in members mode. */
   credentialId: z.string().min(1).nullable().optional(),
@@ -64,15 +64,15 @@ export const updateConnectorBodySchema = z.object({
 })
 export type UpdateConnectorBody = z.input<typeof updateConnectorBodySchema>
 
-export const deleteConnectorQuerySchema = z.object({
+const deleteConnectorQuerySchema = z.object({
   /** Also hard-delete the documents the connector produced; kept by default. */
   deleteDocuments: booleanQueryFlagSchema.optional().default(false),
 })
 
-export const connectorDocumentFilterSchema = z.enum(['active', 'excluded', 'failed', 'skipped'])
+const connectorDocumentFilterSchema = z.enum(['active', 'excluded', 'failed', 'skipped'])
 export type ConnectorDocumentFilter = z.output<typeof connectorDocumentFilterSchema>
 
-export const connectorDocumentsQuerySchema = z.object({
+const connectorDocumentsQuerySchema = z.object({
   /** When present, selects the document set instead of the legacy inclusion flags. */
   filter: connectorDocumentFilterSchema.optional(),
   search: z.string().trim().max(MAX_KNOWLEDGE_CONNECTOR_DOCUMENT_SEARCH_LENGTH).optional(),
@@ -89,7 +89,7 @@ export const connectorDocumentsQuerySchema = z.object({
 })
 export type ConnectorDocumentsQuery = z.output<typeof connectorDocumentsQuerySchema>
 
-export const connectorDocumentsPatchBodySchema = z.object({
+const connectorDocumentsPatchBodySchema = z.object({
   operation: z.enum(['restore', 'exclude']),
   documentIds: z
     .array(z.string().min(1))
@@ -97,7 +97,7 @@ export const connectorDocumentsPatchBodySchema = z.object({
     .max(MAX_KNOWLEDGE_CONNECTOR_DOCUMENT_MUTATION_ITEMS),
 })
 
-export const VIEWER_CONNECTOR_MEMBERSHIPS = [
+const VIEWER_CONNECTOR_MEMBERSHIPS = [
   'connected',
   'needs_reauth',
   'invited',
@@ -105,7 +105,7 @@ export const VIEWER_CONNECTOR_MEMBERSHIPS = [
   'revoked',
   'unverified_email',
 ] as const
-export const viewerConnectorMembershipSchema = z.enum(VIEWER_CONNECTOR_MEMBERSHIPS)
+const viewerConnectorMembershipSchema = z.enum(VIEWER_CONNECTOR_MEMBERSHIPS)
 export type ViewerConnectorMembership = z.output<typeof viewerConnectorMembershipSchema>
 
 export const connectorDataSchema = z
@@ -155,10 +155,9 @@ export type ConnectorData = z.output<typeof connectorDataSchema>
  * (`syncing`, `error`, …) are a different vocabulary, and typing this as
  * `z.string()` is what let the UI branch on literals no producer ever wrote.
  */
-export const syncLogStatusSchema = z.enum(['started', 'completed', 'partial', 'failed'])
-export type SyncLogStatus = z.output<typeof syncLogStatusSchema>
+const syncLogStatusSchema = z.enum(['started', 'completed', 'partial', 'failed'])
 
-export const syncLogDataSchema = z
+const syncLogDataSchema = z
   .object({
     id: z.string(),
     connectorId: z.string(),
@@ -178,7 +177,7 @@ export const syncLogDataSchema = z
   .passthrough()
 export type SyncLogData = z.output<typeof syncLogDataSchema>
 
-export const memberSyncLogDataSchema = z
+const memberSyncLogDataSchema = z
   .object({
     id: z.string(),
     connectorId: z.string(),
@@ -211,7 +210,7 @@ export const memberSyncLogDataSchema = z
 export type MemberSyncLogData = z.output<typeof memberSyncLogDataSchema>
 
 /** How many of a members-mode connector's members are in each state. */
-export const connectorMemberSummarySchema = z.object({
+const connectorMemberSummarySchema = z.object({
   active: z.number().int().nonnegative(),
   suspended: z.number().int().nonnegative(),
   /** Active members whose last complete listing is older than the staleness window. */
@@ -226,7 +225,7 @@ export const connectorDetailDataSchema = connectorDataSchema.extend({
 })
 export type ConnectorDetailData = z.output<typeof connectorDetailDataSchema>
 
-export const connectorDocumentDataSchema = z
+const connectorDocumentDataSchema = z
   .object({
     id: z.string(),
     filename: z.string(),
@@ -241,9 +240,8 @@ export const connectorDocumentDataSchema = z
     processingError: z.string().nullable().default(null),
   })
   .passthrough()
-export type ConnectorDocumentData = z.output<typeof connectorDocumentDataSchema>
 
-export const connectorDocumentsDataSchema = z.object({
+const connectorDocumentsDataSchema = z.object({
   documents: z.array(connectorDocumentDataSchema),
   counts: z.object({
     active: z.number().int().nonnegative(),
@@ -309,7 +307,7 @@ export const updateKnowledgeConnectorAccessContract = defineRouteContract({
   },
 })
 
-export const startKnowledgeConnectorMemberEnrollmentDataSchema = z.object({
+const startKnowledgeConnectorMemberEnrollmentDataSchema = z.object({
   /** The viewer's invitation link or direct provider authorization URL. */
   url: z.string().url(),
 })
@@ -317,7 +315,7 @@ export type StartKnowledgeConnectorMemberEnrollmentData = z.output<
   typeof startKnowledgeConnectorMemberEnrollmentDataSchema
 >
 
-export const searchConnectionOAuthQuerySchema = z.object({
+const searchConnectionOAuthQuerySchema = z.object({
   oauthCompletionId: z.string().uuid().optional(),
 })
 export type SearchConnectionOAuthQuery = z.input<typeof searchConnectionOAuthQuerySchema>
@@ -346,7 +344,6 @@ const searchSourceSummaryFields = {
 }
 
 export const searchSourceSummarySchema = z.object(searchSourceSummaryFields)
-export type SearchSourceSummary = z.output<typeof searchSourceSummarySchema>
 export interface ViewerSearchSourceAccount {
   credentialId: string
   displayName: string
@@ -359,7 +356,7 @@ export const searchSourceCursorSchema = z.object({
   scope: z.string().min(1).max(64),
 })
 
-export const listSearchSourcesQuerySchema = resourceOwnerSchema.safeExtend({
+const listSearchSourcesQuerySchema = resourceOwnerSchema.safeExtend({
   cursor: z.string().min(1).max(1024).optional(),
   connectorType: z.string().trim().min(1, 'connectorType cannot be empty').max(100).optional(),
   excludeConnectorType: z
@@ -370,7 +367,6 @@ export const listSearchSourcesQuerySchema = resourceOwnerSchema.safeExtend({
     .optional(),
   search: z.string().trim().max(200).optional(),
 })
-export type ListSearchSourcesQuery = z.input<typeof listSearchSourcesQuerySchema>
 
 export const searchSourcePageSchema = z.object({
   sources: z.array(searchSourceSummarySchema).max(SEARCH_SOURCE_PAGE_SIZE),
@@ -385,7 +381,7 @@ export const listSearchSourcesContract = defineRouteContract({
   response: { mode: 'json', schema: successResponseSchema(searchSourcePageSchema) },
 })
 
-export const prepareSearchSourceBodySchema = resourceOwnerSchema.safeExtend({
+const prepareSearchSourceBodySchema = resourceOwnerSchema.safeExtend({
   connectorType: z.string().min(1, 'connectorType cannot be empty').max(100),
   accessMode: z.enum(['admin', 'members']).optional().default('admin'),
 })
@@ -418,7 +414,7 @@ export const deleteKnowledgeConnectorContract = defineRouteContract({
   },
 })
 
-export const triggerKnowledgeConnectorSyncQuerySchema = z.object({
+const triggerKnowledgeConnectorSyncQuerySchema = z.object({
   /**
    * Force re-hydration: for connectors whose rendered content can drift without a
    * hash change (e.g. Confluence transclusions), do a full listing and re-fetch +

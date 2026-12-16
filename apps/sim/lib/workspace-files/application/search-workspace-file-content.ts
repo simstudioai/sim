@@ -2,6 +2,7 @@ import { db } from '@sim/db'
 import { workspace } from '@sim/db/schema'
 import { getPostgresErrorCode } from '@sim/utils/errors'
 import { and, eq, isNull } from 'drizzle-orm'
+import { recordContentUse } from '@/lib/content-use/record'
 import { admitEach, mustClassifyContent } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { listFileFolders, loadActiveWorkspaceContext } from '@/lib/uploads/contexts/workspace'
@@ -24,6 +25,7 @@ import {
   searchFileIndex,
   toWorkspaceFileSearchResult,
 } from '@/lib/workspace-files/search/repository'
+import { hitFileIds } from '@/lib/workspace-files/search/used-files'
 
 export interface SearchWorkspaceFileContentInput {
   workspaceId: string
@@ -93,6 +95,7 @@ export const searchWorkspaceFileContent = defineAuthorizedWorkspaceFileUseCase({
             fileId: dependency.fileId,
             fileContext: dependency.context ?? '',
           })
+        recordContentUse({ fileIds: hitFileIds(result.sources, result.results) })
         return toWorkspaceFileSearchResult(result)
       }
       // One repeatable-read snapshot keeps the folder scope and file rows consistent with each other.
@@ -151,6 +154,12 @@ export const searchWorkspaceFileContent = defineAuthorizedWorkspaceFileUseCase({
                 text: '[Preview withheld: read or grep this file to inspect protected text.]',
               }
         )
+      recordContentUse({
+        fileIds: hitFileIds(
+          admitted,
+          results.filter((hit) => admittedIds.has(hit.fileId))
+        ),
+      })
       return toWorkspaceFileSearchResult({
         ...result,
         results,

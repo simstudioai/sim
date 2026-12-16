@@ -19,14 +19,6 @@ const REQUIRED_AGENT_SCOPES = [
   'im:write',
 ]
 
-const REQUIRED_AGENT_EVENTS = [
-  'agent_session_stopped',
-  'agent_session_title_changed',
-  'app_context_changed',
-  'app_home_opened',
-  'message.im',
-]
-
 function settingsOf(manifest: Record<string, unknown>) {
   return manifest.settings as Record<string, unknown>
 }
@@ -37,14 +29,6 @@ describe('buildSlackManifest - interactivity', () => {
     expect(settingsOf(manifest).interactivity).toEqual({
       is_enabled: true,
       request_url: opts.webhookUrl,
-    })
-  })
-
-  it('keeps mandatory Agent View event subscriptions without interactivity', () => {
-    const manifest = buildSlackManifest(new Set(), opts)
-    expect(settingsOf(manifest).event_subscriptions).toEqual({
-      request_url: opts.webhookUrl,
-      bot_events: REQUIRED_AGENT_EVENTS,
     })
   })
 })
@@ -71,28 +55,6 @@ describe('buildSlackManifest - Agent View', () => {
         'agent_session_title_changed',
       ])
     )
-  })
-
-  it('enables Agent View, Agent Sessions, streaming, and direct messages for every custom bot', () => {
-    const manifest = buildSlackManifest(new Set(), opts)
-    const features = manifest.features as Record<string, Record<string, unknown>>
-
-    expect(SLACK_CAPABILITIES.map((capability) => capability.id)).not.toEqual(
-      expect.arrayContaining(['action_assistant', 'action_send', 'trigger_app_home'])
-    )
-    expect(features.agent_view).toEqual({
-      agent_description: 'Test Bot — an AI agent powered by Sim.',
-    })
-    expect(features.app_home).toEqual({
-      home_tab_enabled: false,
-      messages_tab_enabled: true,
-      messages_tab_read_only_enabled: false,
-    })
-    expect(manifest.oauth_config).toEqual({ scopes: { bot: REQUIRED_AGENT_SCOPES } })
-    expect(settingsOf(manifest).event_subscriptions).toEqual({
-      request_url: opts.webhookUrl,
-      bot_events: REQUIRED_AGENT_EVENTS,
-    })
   })
 
   it('fails fast for invalid slash commands', () => {

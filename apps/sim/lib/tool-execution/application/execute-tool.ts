@@ -1,3 +1,4 @@
+import { AuditAction, AuditResourceType } from '@sim/audit'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
@@ -25,6 +26,7 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { getEffectiveDecryptedEnv } from '@/lib/environment/utils'
 import { durableSecretProvenanceFromRegistry } from '@/lib/execution/durable-secret-provenance'
 import { principalUserId } from '@/lib/integrations/principal-scope.server'
+import { TOOL_EXECUTION_DELEGATION_AUDIENCE } from '@/lib/tool-execution/application/authorization'
 import { toolExecutionOperations } from '@/lib/tool-execution/application/operations'
 import { isEnvVarReference } from '@/executor/constants'
 import { resolveEnvVarReferences } from '@/executor/utils/reference-validation'
@@ -36,7 +38,6 @@ import { getTool } from '@/tools/utils'
 const logger = createLogger('ExecuteToolUseCase')
 
 const DEFAULT_TIMEOUT_SECONDS = 120
-
 export interface ExecuteToolInput {
   workspaceId: string
   toolId: string
@@ -249,9 +250,11 @@ function assertRequiredCallerInputsPresent(
   tool: ExecutableToolConfig,
   toolId: string,
   params: Record<string, unknown>,
+  resolvedParams: Record<string, unknown>,
   hasCredential: boolean
 ): void {
-  const hostedKeyParam = hostedKeyParamFor(tool, params)
+  // Which provider a call selects can hide behind a {{VAR}}, so the key gate reads resolved values.
+  const hostedKeyParam = hostedKeyParamFor(tool, resolvedParams)
   // A saved credential fills these server-side; the caller does not pass them.
   const credentialSupplied = new Set(hasCredential ? tool.oauth?.credentialSuppliedParams : [])
 
@@ -298,13 +301,23 @@ function assertRequiredCallerInputsPresent(
  * under `enforceCredentialAccess`, injects a hosted API key where Sim supplies
  * one, applies the `deniedTools` denylist against the resolved id, and projects
  * secrets out of the result.
+ *
+ * Every call that dispatched is audited as `tool.executed`, reads included, so
+ * an admin can answer who read a mailbox or a repository through a coding agent,
+ * not only who changed something. `metadata.effect` separates reads from writes;
+ * a tool without a declared effect counts as a write, as it does everywhere else.
+ * A failed call is recorded too: a write the provider rejected may have partly
+ * applied, and one Sim refused inside the run, such as a tool the admin denied,
+ * is an attempt an admin needs to see. The error text is not kept, since a
+ * provider or parser error can echo the caller's input. Inputs and outputs are
+ * never copied into the entry; they can hold message bodies and secrets.
  */
 export const executeToolForCaller = defineAuthorizedWorkspaceUseCase({
   operation: toolExecutionOperations.execute,
   resolveContext: ({ input }: { input: ExecuteToolInput }) =>
     loadCatalogWorkspaceContext(input.workspaceId),
   authorizationOptions: {
-    delegation: { audience: 'sim:tool-execution', isWithinScope: () => true },
+    delegation: { audience: TOOL_EXECUTION_DELEGATION_AUDIENCE, isWithinScope: () => true },
   },
   execute: async ({ principal, input, context }): Promise<ExecuteToolResult> => {
     const gate = await resolveCatalogGate(principal, context)
@@ -355,12 +368,24 @@ export const executeToolForCaller = defineAuthorizedWorkspaceUseCase({
       ...input.input,
       ...(input.credentialId ? { [selector ?? 'credential']: input.credentialId } : {}),
     }
-    assertRequiredCallerInputsPresent(tool, toolId, callerParams, Boolean(input.credentialId))
-
     const userId = principalUserId(principal)
     if (!userId) {
       throw new OrchestrationError('forbidden', 'Tool execution requires an acting user')
     }
+
+    const resolvedCallerParams = await resolveUserOnlyReferences(
+      tool,
+      callerParams,
+      userId,
+      context.workspaceId
+    )
+    assertRequiredCallerInputsPresent(
+      tool,
+      toolId,
+      callerParams,
+      resolvedCallerParams,
+      Boolean(input.credentialId)
+    )
 
     // The executor authorizes credentials with no workflow, so only this ties the credential
     // to the workspace whose allowedIntegrations and deniedTools govern the call.
@@ -391,12 +416,7 @@ export const executeToolForCaller = defineAuthorizedWorkspaceUseCase({
      * has charged it. A BYOK workspace is gated too, since only the registry can
      * see that key — the same standing every workflow run is held to.
      */
-    if (
-      hostedKeyParamFor(
-        tool,
-        await resolveUserOnlyReferences(tool, callerParams, userId, context.workspaceId)
-      )
-    ) {
+    if (hostedKeyParamFor(tool, resolvedCallerParams)) {
       const usage = await checkExecutionUsageLimits(billingAttribution)
       if (usage.isExceeded) {
         throw new ToolUsageLimitExceededError(
@@ -500,6 +520,23 @@ export const executeToolForCaller = defineAuthorizedWorkspaceUseCase({
       status: result.success ? 'succeeded' : 'failed',
       output: result.output,
       error: result.success ? null : { message: result.error ?? `${toolId} did not succeed` },
+    }
+  },
+  projectAudit: ({ input, result }) => {
+    const tool = getTool(result.toolId)
+    const toolName = tool?.name ?? result.toolId
+    return {
+      action: AuditAction.TOOL_EXECUTED,
+      resourceType: AuditResourceType.TOOL,
+      resourceId: result.toolId,
+      resourceName: toolName,
+      description: `Ran ${toolName}${result.status === 'failed' ? ' (failed)' : ''}`,
+      metadata: {
+        toolId: result.toolId,
+        status: result.status,
+        effect: tool?.effect === 'read' ? 'read' : 'write',
+        ...(input.credentialId ? { credentialId: input.credentialId } : {}),
+      },
     }
   },
 })

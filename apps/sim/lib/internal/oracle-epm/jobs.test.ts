@@ -45,21 +45,6 @@ describe('pollOracleEpmJob', () => {
     expect(await pending).toEqual({ state: 'success', result: 42, attempts: 2 })
   })
 
-  it('returns child-owned terminal failures unchanged', async () => {
-    const failure = Object.freeze({ code: 'CHILD_FAILURE' })
-    await expect(
-      pollOracleEpmJob({
-        read: async () => ({ status: 'FAILED' }),
-        classify: () => ({ state: 'failure', error: failure }),
-        maxWaitMs: 1_000,
-        cleanupReserveMs: 10,
-        maxAttempts: 1,
-        initialDelayMs: 1,
-        maxDelayMs: 1,
-      })
-    ).resolves.toEqual({ state: 'failure', error: failure, attempts: 1 })
-  })
-
   it('rejects invalid classifier output and attempt exhaustion', async () => {
     await expect(
       pollOracleEpmJob({

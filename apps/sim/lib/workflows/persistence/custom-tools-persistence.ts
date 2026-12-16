@@ -48,7 +48,7 @@ function isCustomToolReference(tool: StoredCustomTool): boolean {
  * Only extracts tools with inline definitions (legacy format).
  * Reference-only tools (new format with customToolId) are skipped since they're already in the database.
  */
-export function extractCustomToolsFromWorkflowState(workflowState: any): CustomTool[] {
+function extractCustomToolsFromWorkflowState(workflowState: any): CustomTool[] {
   const customToolsMap = new Map<string, CustomTool>()
 
   if (!workflowState?.blocks) {

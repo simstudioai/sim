@@ -30,7 +30,7 @@ const accessRequestIdParser = createParser({
   serialize: String,
 })
 
-export const accessRequestSearchParams = {
+const accessRequestSearchParams = {
   view: parseAsStringLiteral(['requests', 'catalog'] as const).withDefault('requests'),
   search: accessRequestSearchParser,
   requestId: accessRequestIdParser,
@@ -41,6 +41,8 @@ export const accessRequestSearchParams = {
 export const accessRequestSettingsSearchParams = {
   ...accessRequestSearchParams,
   view: parseAsStringLiteral(['requests', 'catalog', 'review'] as const),
+  /** Narrows the catalog to one kind; absent shows every kind, so there is no default. */
+  kind: parseAsStringLiteral(['provider'] as const),
   'request-id': accessRequestIdParser,
 } as const
 

@@ -8,11 +8,7 @@ import {
   sqsConnectionFields,
   sqsQueueUrlField,
 } from '@/lib/api/contracts/tools/aws/sqs-shared'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
 const ChangeMessageVisibilityBatchSchema = z.object({
@@ -50,12 +46,6 @@ export const awsSqsChangeMessageVisibilityBatchContract = defineRouteContract({
   body: ChangeMessageVisibilityBatchSchema,
   response: { mode: 'json', schema: ChangeMessageVisibilityBatchResponseSchema },
 })
-export type AwsSqsChangeMessageVisibilityBatchRequest = ContractBodyInput<
-  typeof awsSqsChangeMessageVisibilityBatchContract
->
 export type AwsSqsChangeMessageVisibilityBatchBody = ContractBody<
-  typeof awsSqsChangeMessageVisibilityBatchContract
->
-export type AwsSqsChangeMessageVisibilityBatchResponse = ContractJsonResponse<
   typeof awsSqsChangeMessageVisibilityBatchContract
 >

@@ -40,7 +40,7 @@ const REGISTRATION_ERROR_COPY: Record<
   'no-subscription': {
     title: 'No active subscription found',
     description:
-      'AWS Marketplace has no active Sim subscription for this AWS account. Subscribe to Sim in AWS Marketplace, then choose Set up your account to return here.',
+      'This AWS account has no active Sim subscription. Subscribe in AWS Marketplace, then choose Set up your account.',
   },
   'not-started': {
     title: 'Your agreement has not started',
@@ -53,7 +53,7 @@ const REGISTRATION_ERROR_COPY: Record<
   },
   unavailable: {
     title: 'AWS Marketplace is not responding',
-    description: `We could not confirm your subscription with AWS. Try again in a few minutes: ${RESTART_FROM_AWS}`,
+    description: `Try again in a few minutes. ${RESTART_FROM_AWS}`,
   },
 }
 
@@ -162,7 +162,7 @@ export function AwsMarketplaceOnboarding({
   const linkLicense = useLinkAwsMarketplaceLicense()
   const registerToAccount = useRegisterAwsMarketplaceLicenseToAccount()
   const supportContact = <SupportContact />
-  const returnHome = { label: 'Return to Home', onClick: () => router.push('/') }
+  const returnHome = { label: 'Return home', onClick: () => router.push('/') }
 
   /** A revoked session's cookie would send `/login` straight to the app, losing the way back. */
   const goToAuth = async (path: '/login' | '/signup') => {
@@ -258,7 +258,7 @@ export function AwsMarketplaceOnboarding({
       <InviteLayout>
         <InviteStatusCard
           type='error'
-          title='Could not load your subscription'
+          title='Failed to load your subscription'
           description={claimQuery.error.message}
           details={supportContact}
           actions={[{ label: 'Try again', onClick: () => claimQuery.refetch() }, returnHome]}
@@ -278,7 +278,7 @@ export function AwsMarketplaceOnboarding({
         <InviteStatusCard
           type='warning'
           title='This subscription is already linked'
-          description='It is linked to an organization, and a subscription stays with one organization.'
+          description='A subscription can be linked to only one organization.'
           details={
             <div className='au:w-full au:space-y-2 au:text-center au:text-sm'>
               {claim.organizationId && (
@@ -474,7 +474,7 @@ function ClaimCard({
             </AuthField>
             {saveContact.isSuccess && claim.status === 'pending' && (
               <AuthFormMessage type='info'>
-                We saved your details. AWS is still confirming your subscription.
+                Details saved. AWS is still confirming your subscription.
               </AuthFormMessage>
             )}
             {(error ?? saveContact.error?.message) && (

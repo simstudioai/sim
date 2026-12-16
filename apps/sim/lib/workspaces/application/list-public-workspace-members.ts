@@ -1,7 +1,9 @@
+import { resolvePrincipalSubjectUserId } from '@sim/auth/principal'
 import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { loadActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 import { workspaceOperations } from '@/lib/workspaces/application/operations'
+import { canViewInheritedAdmins } from '@/lib/workspaces/permissions/viewer'
 import {
   queryPublicWorkspaceMembers,
   type WorkspaceMemberPage,
@@ -25,10 +27,14 @@ export const listPublicWorkspaceMembers = defineAuthorizedWorkspaceUseCase({
     return context
   },
   authorizationOptions: { delegation: { audience: 'sim:workspaces', isWithinScope: () => true } },
-  execute: async ({ input, context }): Promise<ListPublicWorkspaceMembersResult> => {
+  execute: async ({ principal, input, context }): Promise<ListPublicWorkspaceMembersResult> => {
     const page = await queryPublicWorkspaceMembers(context.workspaceId, {
       limit: input.limit,
       afterEmail: input.afterEmail,
+      includeInheritedAdmins: await canViewInheritedAdmins(
+        context.workspaceOrganizationId,
+        resolvePrincipalSubjectUserId(principal)
+      ),
     })
     if (!page) throw new OrchestrationError('not_found', 'Workspace not found')
     return { page }

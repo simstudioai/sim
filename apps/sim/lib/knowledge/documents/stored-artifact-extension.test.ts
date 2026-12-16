@@ -22,20 +22,10 @@ const mockDownload = fileUtilsServerMockFns.mockDownloadFileFromUrl
 
 const CONNECTOR_PDF_URL =
   '/api/files/serve/s3/kb%2F1786986883507-abc-Report.pdf.txt?context=knowledge-base'
-const _UPLOADED_PDF_URL =
-  '/api/files/serve/s3/kb%2F1786986883507-abc-Report.pdf?context=knowledge-base'
 
 describe('resolveStoredArtifactExtension', () => {
   it('reports txt for a connector document whose display name is a PDF', () => {
     expect(resolveStoredArtifactExtension(CONNECTOR_PDF_URL)).toBe('txt')
-  })
-
-  it('reports txt for a connector spreadsheet, which SheetJS would otherwise re-wrap', () => {
-    expect(
-      resolveStoredArtifactExtension(
-        '/api/files/serve/s3/kb%2F1-abc-Vendor_Spend.xlsx.txt?context=knowledge-base'
-      )
-    ).toBe('txt')
   })
 
   it('ignores URLs that are not served from our own storage', () => {

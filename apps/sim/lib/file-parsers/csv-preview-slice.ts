@@ -3,6 +3,8 @@ import { truncate } from '@sim/utils/string'
 import { CsvError, parse as parseCsvStream } from 'csv-parse'
 import { CSV_PREVIEW_MAX_ROWS } from '@/lib/api/contracts/workspace-file-table'
 import { assertKnownSizeWithinLimit, isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
+import { detectDelimiter } from '@/lib/file-parsers/csv-delimiter'
+import { CSV_PREVIEW_PARSE_OPTIONS } from '@/lib/file-parsers/csv-preview-options'
 import type { StorageContext } from '@/lib/uploads/config'
 import { downloadFileStream } from '@/lib/uploads/core/storage-service'
 
@@ -28,19 +30,6 @@ export interface CsvPreviewSlice {
    * rows, or at the byte or record-size budget.
    */
   truncated: boolean
-}
-
-/**
- * Detects the CSV delimiter from a header line by frequency. Mirrors the file viewer's
- * client-side heuristic (comma / tab / semicolon) so server-streamed previews match.
- */
-function detectDelimiter(line: string): string {
-  const commaCount = (line.match(/,/g) || []).length
-  const tabCount = (line.match(/\t/g) || []).length
-  const semiCount = (line.match(/;/g) || []).length
-  if (tabCount > commaCount && tabCount > semiCount) return '\t'
-  if (semiCount > commaCount) return ';'
-  return ','
 }
 
 function cell(value: unknown): string {
@@ -126,18 +115,11 @@ export async function getCsvPreviewSlice({
     let truncated = false
     let stopParsing = () => {}
     const csvParser = parseCsvStream({
-      columns: false,
-      skip_empty_lines: true,
-      trim: true,
-      relax_column_count: true,
-      relax_quotes: true,
-      skip_records_with_error: true,
+      ...CSV_PREVIEW_PARSE_OPTIONS,
       on_skip(error) {
         if (error?.code === 'CSV_MAX_RECORD_SIZE') throw error
       },
       max_record_size: MAX_RECORD_SIZE,
-      cast: false,
-      bom: true,
       delimiter,
       /**
        * Rows are kept as the parser produces them rather than read from its output buffer, so a

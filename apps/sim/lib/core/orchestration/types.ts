@@ -1,3 +1,4 @@
+import { OutboundAdmissionError } from '@/lib/core/network/admission'
 import { OutboundRoutingError } from '@/lib/core/network/routing'
 import { isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
 
@@ -125,6 +126,8 @@ export function asOrchestrationError(error: unknown): OrchestrationError | null 
   let current: unknown = error
   while (current instanceof Error) {
     if (current instanceof OrchestrationError) return current
+    if (current instanceof OutboundAdmissionError)
+      return new OrchestrationError('unavailable', current.message, { cause: current })
     if (isPayloadSizeLimitError(current))
       return new OrchestrationError('payload_too_large', current.message)
     if (current instanceof OutboundRoutingError && current.code !== 'MISSING_SCOPE')

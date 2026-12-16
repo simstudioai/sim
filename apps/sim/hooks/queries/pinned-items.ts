@@ -29,7 +29,7 @@ async function fetchPinnedItems(
   return pinnedItems
 }
 
-export function usePinnedItems(workspaceId?: string, resourceType?: PinnedResourceType) {
+function usePinnedItems(workspaceId?: string, resourceType?: PinnedResourceType) {
   return useQuery({
     queryKey: pinnedItemKeys.list(workspaceId, resourceType),
     queryFn: ({ signal }) => fetchPinnedItems(workspaceId as string, resourceType, signal),

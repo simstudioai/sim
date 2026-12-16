@@ -42,7 +42,7 @@ export function BenchmarkReference({
       const text = await file.text()
       onChange({ referenceSpec: text })
     } catch (error) {
-      toast.error(getErrorMessage(error, 'Could not import the reference'))
+      toast.error(getErrorMessage(error, 'Failed to import the reference'))
     }
   }
 
@@ -50,12 +50,11 @@ export function BenchmarkReference({
     <BenchmarkStep
       number={1}
       title='Prepare the reference'
-      description='Generate a reference from the completed workspace, or paste one from another client. Review the brief and the details to recover.'
       pending={stage === 'distill' || stage === 'redact'}
       action={
         <Chip disabled={busy || dirty} onClick={() => onRun('distill')}>
           {stage === 'distill'
-            ? 'Generating…'
+            ? 'Generating...'
             : referenceSpec
               ? 'Regenerate reference'
               : 'Generate reference'}
@@ -75,10 +74,6 @@ export function BenchmarkReference({
             rows={4}
             resizable
           />
-          <p className='text-[var(--text-muted)] text-small'>
-            The planner receives this request and discovers the details through the selected user’s
-            enterprise sources.
-          </p>
         </div>
         <div className='flex flex-col gap-1.5'>
           <div className='flex items-center justify-between gap-2'>
@@ -128,16 +123,13 @@ export function BenchmarkReference({
           </Chip>
           <Chip disabled={busy || dirty || !referenceSpec.trim()} onClick={() => onRun('redact')}>
             {stage === 'redact'
-              ? 'Redacting…'
+              ? 'Redacting...'
               : redactedSpec
                 ? 'Regenerate blanks with AI'
                 : 'Generate blanks with AI'}
           </Chip>
         </div>
       </div>
-      <p className='text-[var(--text-muted)] text-small'>
-        Let AI generate the redacted reference and answers, or paste your own JSON answer mapping.
-      </p>
       {jsonOpen && (
         <BenchmarkJson
           artifacts={artifacts}
@@ -156,8 +148,8 @@ export function BenchmarkReference({
             resizable
           />
           <p className='text-[var(--text-muted)] text-small'>
-            Each marker uses [[BLANK:id]], and its expected answer must restore the exact original
-            passage. Keep discoverable details and remove answers revealed elsewhere in the text.
+            Each [[BLANK:id]] answer must match the original text exactly. Remove answers revealed
+            elsewhere in the text.
           </p>
           <dl className='flex flex-col gap-3'>
             {blanks.map((blank) => (
@@ -169,16 +161,12 @@ export function BenchmarkReference({
               </div>
             ))}
           </dl>
-          <p className='text-[var(--text-muted)] text-small'>
-            Use Edit JSON to change markers and answers together. Changes are checked against the
-            original reference before applying.
-          </p>
         </fieldset>
       )}
       {dirty && (
         <div className='flex flex-wrap items-center gap-3'>
           <Chip variant='primary' disabled={busy} onClick={onSave}>
-            {saving ? 'Saving…' : 'Save changes'}
+            {saving ? 'Saving...' : 'Save changes'}
           </Chip>
           <p className='text-[var(--text-muted)] text-small'>
             {referenceDirty

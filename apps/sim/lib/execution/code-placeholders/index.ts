@@ -7,7 +7,6 @@ import { CodeLanguage } from '@/lib/execution/languages'
 
 export { CodePlaceholderCompileError } from '@/lib/execution/code-placeholders/shared'
 export type {
-  CodePlaceholderBinding,
   CodePlaceholderPrivateInput,
   CodePlaceholderRuntimeBinding,
   CompileCodePlaceholdersInput,

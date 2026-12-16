@@ -28,16 +28,4 @@ describe('v2 boolean query params', () => {
     expect(parseField('true')).toBe(true)
     expect(parseField('false')).toBe(false)
   })
-
-  it.each(cases)('%s accepts a real boolean and defaults to false', (field, schema) => {
-    const withBoolean = schema?.safeParse(
-      field === 'includeDeparted' ? { organizationId: 'org-1', [field]: true } : { [field]: true }
-    )
-    expect((withBoolean?.data as Record<string, unknown> | undefined)?.[field]).toBe(true)
-
-    const omitted = schema?.safeParse(
-      field === 'includeDeparted' ? { organizationId: 'org-1' } : {}
-    )
-    expect((omitted?.data as Record<string, unknown> | undefined)?.[field]).toBe(false)
-  })
 })

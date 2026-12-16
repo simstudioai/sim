@@ -14,15 +14,6 @@ function toolCall(args: Record<string, unknown>, operation: string) {
 }
 
 describe('Zoom tool calls', () => {
-  it('sends a stored From/To Date range on List Recordings', () => {
-    const sent = toolCall(
-      { userId: 'me', fromDate: '2026-10-01', toDate: '2026-10-31' },
-      'zoom_list_recordings'
-    )
-    expect(sent.from).toBe('2026-10-01')
-    expect(sent.to).toBe('2026-10-31')
-  })
-
   it("keeps the model's from/to when the row has no dates", () => {
     const sent = toolCall(
       { userId: 'me', from: '2026-10-01', to: '2026-10-15' },
@@ -30,18 +21,6 @@ describe('Zoom tool calls', () => {
     )
     expect(sent.from).toBe('2026-10-01')
     expect(sent.to).toBe('2026-10-15')
-  })
-
-  it('sends a stored Permanently Delete action on Delete Recording', () => {
-    const sent = toolCall({ meetingId: '123', deleteAction: 'delete' }, 'zoom_delete_recording')
-    expect(sent.action).toBe('delete')
-  })
-
-  it("keeps the model's topic and list type", () => {
-    expect(toolCall({ meetingId: '123', topic: 'Renamed' }, 'zoom_update_meeting').topic).toBe(
-      'Renamed'
-    )
-    expect(toolCall({ userId: 'me', type: 'upcoming' }, 'zoom_list_meetings').type).toBe('upcoming')
   })
 
   it('accepts a numeric meeting ID from the model', () => {

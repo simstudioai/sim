@@ -2,7 +2,7 @@ import sharp from 'sharp'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 
 export const MAX_VISION_OUTPUT_BYTES = 5 * 1024 * 1024
-export const MAX_VISION_GRID_DIMENSION = 2200
+const MAX_VISION_GRID_DIMENSION = 2200
 
 /** Validate a sandbox's exported image before decoding its bounded base64 payload. */
 export async function readSandboxJpeg(encoded: string | undefined): Promise<Buffer> {

@@ -5,6 +5,7 @@ export const functionExecutionOperations = {
   execute: defineWorkspaceOperation({
     id: 'function-executions.execute',
     minimumRole: 'read',
+    mutates: true,
     workspaceApiKey: 'deny',
     capability: 'none',
     contentDelivery: 'none',

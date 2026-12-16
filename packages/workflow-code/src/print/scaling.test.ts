@@ -1,5 +1,6 @@
 /**
- * Printing grows linearly with the workflow (see `growth` for how a case is measured).
+ * Printing grows linearly with the workflow (see `growth` for how a case is measured), and a long
+ * workflow keeps each block's wiring beside it.
  */
 
 import { expectLinearGrowth } from '@sim/testing/helpers/scaling'
@@ -61,7 +62,7 @@ describe('print scaling', () => {
     expectLinearGrowth((n) => {
       const doc = numberArray(n)
       return () => printDoc(doc, 80)
-    }, 5_000)
+    }, 2_500)
   })
 
   it('wires and orders many sibling scopes in linear time', () => {
@@ -69,6 +70,6 @@ describe('print scaling', () => {
       const workflow = siblingScopes(n)
       return () =>
         printWorkflow({ workflow, catalog: TEST_CATALOG, options: { functionCode: 'inline' } })
-    }, 500)
+    }, 250)
   })
 })

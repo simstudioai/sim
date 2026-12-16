@@ -1,7 +1,8 @@
 import { type Context, SpanStatusCode } from '@opentelemetry/api'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import { toRecordOrNull } from '@sim/utils/object'
+import { toArray, toRecordOrNull } from '@sim/utils/object'
+import type { UsageLimitScope } from '@/lib/billing/core/attribution'
 import { WORKER_STREAM_IDLE_TIMEOUT_MS } from '@/lib/mothership/constants'
 import { MothershipStreamV1EventType } from '@/lib/mothership/generated/mothership-stream-v1'
 import { CopilotSseCloseReason } from '@/lib/mothership/observability/trace-attribute-values'
@@ -17,12 +18,8 @@ import {
   flushThinkingBlock,
 } from '@/lib/mothership/request/handlers/types'
 import { getCopilotTracer } from '@/lib/mothership/request/otel'
-import {
-  AbortReason,
-  eventToStreamEvent,
-  hasAbortMarker,
-  parsePersistedStreamEventEnvelope,
-} from '@/lib/mothership/request/session'
+import { AbortReason, eventToStreamEvent, hasAbortMarker } from '@/lib/mothership/request/session'
+import { parseIngestedStreamEventEnvelope } from '@/lib/mothership/request/session/contract-shadow'
 import {
   forgetToolCallEvent,
   shouldSkipToolCallEvent,
@@ -70,6 +67,7 @@ export class CopilotBackendError extends Error {
 const BACKEND_UNAVAILABLE_MESSAGE =
   'The agent service is temporarily unavailable. Please try again.'
 const BACKEND_REJECTED_MESSAGE = 'The agent service could not process this request.'
+const BACKEND_OUTDATED_MESSAGE = 'This needs a newer version of Mothership.'
 
 /**
  * The request never reached a worker: the connection failed before any response
@@ -122,15 +120,21 @@ function backendErrorMessage(status: number, body: string): string {
   }
   // The worker puts its reason in `error`, or a code there and the reason in `message`.
   const record = toRecordOrNull(parsed)
+  // A field this Sim sends and the worker does not know: the worker is the older of the two.
+  if (toArray(record?.issues).some((issue) => String(issue).includes('Unrecognized key')))
+    return BACKEND_OUTDATED_MESSAGE
   const reason = record && 'message' in record ? record.message : record?.error
   return userFacingRejection(reason) ?? BACKEND_REJECTED_MESSAGE
 }
 
 export class BillingLimitError extends Error {
-  /** `member` when the actor hit the cap their organization set, so the card names who can raise it. */
+  /**
+   * `member` when the actor hit the cap their organization set, or `workspace` when the workspace
+   * spent its credit budget, so the card names who can raise it.
+   */
   constructor(
     public readonly userId: string,
-    public readonly scope?: 'actor' | 'payer' | 'member'
+    public readonly scope?: UsageLimitScope
   ) {
     super('Usage limit reached')
     this.name = 'BillingLimitError'
@@ -373,7 +377,7 @@ export async function runStreamLoop(
         }
 
         await options.assertControllerOwnership?.()
-        const parsedEvent = parsePersistedStreamEventEnvelope(raw)
+        const parsedEvent = parseIngestedStreamEventEnvelope(raw)
         if (!parsedEvent.ok) {
           const detail = [parsedEvent.message, ...(parsedEvent.errors ?? [])]
             .filter(Boolean)

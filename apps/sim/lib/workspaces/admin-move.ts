@@ -10,6 +10,7 @@ import {
   outboxEvent,
   permissions,
   subscription,
+  subscriptionSponsorship,
   user,
   workspace,
 } from '@sim/db/schema'
@@ -27,8 +28,7 @@ import {
 } from '@/lib/billing/subscriptions/utils'
 import {
   countPendingSeatInvitations,
-  planHasFixedSeatCap,
-  resolveSeatCapacity,
+  resolveSeatCap,
 } from '@/lib/billing/validation/seat-management'
 import {
   addOutboxEventSourceOperationId,
@@ -66,7 +66,10 @@ import {
   mergeInvitationRole,
   partitionInvitationGrantsForWorkspaceMove,
 } from '@/lib/workspaces/invitation-migration-plan'
+import { handOverRetiredWorkspacesTx } from '@/lib/workspaces/member-workspaces/handover'
 import { WORKSPACE_MODE } from '@/lib/workspaces/policy'
+import { WORKSPACE_LEFT_ORGANIZATION_REASON } from '@/ee/access-requests/lib/constants'
+import { cancelPendingAccessRequestsTx } from '@/ee/access-requests/lib/filing'
 
 const logger = createLogger('AdminWorkspaceMove')
 
@@ -114,6 +117,8 @@ export class WorkspaceMoveError extends Error {
       | 'workspace-owner-changed'
       | 'already-organization-workspace'
       | 'seat-capacity-exceeded'
+      | 'destination-not-entitled'
+      | 'destination-owner-changed'
       | 'invitation-volume-exceeded'
       | 'source-equals-destination'
       | 'destination-entitlement-downgrade'
@@ -126,7 +131,7 @@ export class WorkspaceMoveError extends Error {
   }
 }
 
-export interface WorkspaceMoveCandidate {
+interface WorkspaceMoveCandidate {
   id: string
   name: string
   ownerId: string
@@ -148,7 +153,7 @@ export interface WorkspaceMoveCandidate {
  * ownerless source must not block the move — moving out of it is the fix — so
  * every owner field is nullable.
  */
-export interface WorkspaceMoveSourceOrganization {
+interface WorkspaceMoveSourceOrganization {
   id: string
   name: string
   ownerId: string | null
@@ -160,7 +165,7 @@ export interface WorkspaceMoveSourceOrganization {
  * Everything the source organization loses or has cleaned up by the move, so an
  * admin can review the damage before confirming.
  */
-export interface WorkspaceMoveSourceImpact {
+interface WorkspaceMoveSourceImpact {
   /**
    * Source-org custom blocks bound to the moving workspace's workflows. These
    * are unpublished by the move — see the cross-org invariant in the module
@@ -208,7 +213,7 @@ export interface WorkspaceMoveSourceImpact {
 }
 
 /** Workspace secrets that travel with the move. Never carries secret material. */
-export interface WorkspaceMoveCredentialSummary {
+interface WorkspaceMoveCredentialSummary {
   items: Array<{
     id: string
     displayName: string
@@ -225,7 +230,7 @@ export interface WorkspaceMoveCredentialSummary {
   truncatedEnvironmentVariableKeys: number
 }
 
-export interface WorkspaceMoveEntitlements {
+interface WorkspaceMoveEntitlements {
   sourceIsEnterprise: boolean
   destinationIsEnterprise: boolean
   /** Non-empty when the destination cannot carry the source's entitlements. */
@@ -322,7 +327,7 @@ interface MoveTransactionResult {
   summary: WorkspaceMovePreflight
 }
 
-export const ADMIN_WORKSPACE_MOVE_OPERATION_EVENT_TYPE = 'admin.workspace-move-operation'
+const ADMIN_WORKSPACE_MOVE_OPERATION_EVENT_TYPE = 'admin.workspace-move-operation'
 
 interface AdminWorkspaceMoveOperationRequest {
   workspaceId: string
@@ -677,9 +682,15 @@ export async function getWorkspaceMovePreflight(
         id: subscription.id,
         plan: subscription.plan,
         status: subscription.status,
+        seats: subscription.seats,
         metadata: subscription.metadata,
+        sponsorship: subscriptionSponsorship,
       })
       .from(subscription)
+      .leftJoin(
+        subscriptionSponsorship,
+        eq(subscriptionSponsorship.subscriptionId, subscription.id)
+      )
       .where(
         and(
           eq(subscription.referenceId, destinationOrganizationId),
@@ -690,12 +701,11 @@ export async function getWorkspaceMovePreflight(
   ])
 
   const organizationSubscription = subscriptionRows[0]
-  const seatCapacity =
-    organizationSubscription &&
-    hasPaidSubscriptionStatus(organizationSubscription.status) &&
-    planHasFixedSeatCap(organizationSubscription.plan)
-      ? await resolveSeatCapacity(organizationSubscription)
+  const seatCap =
+    organizationSubscription && hasPaidSubscriptionStatus(organizationSubscription.status)
+      ? await resolveSeatCap(organizationSubscription)
       : null
+  const seatCapacity = seatCap?.kind === 'fixed' ? seatCap.seats : null
   const currentMembers = memberCountRows[0]?.value ?? 0
   const projectedPendingInternalSeats =
     seatCapacity === null
@@ -706,7 +716,7 @@ export async function getWorkspaceMovePreflight(
         })
   const warning =
     seatCapacity !== null && currentMembers + projectedPendingInternalSeats > seatCapacity
-      ? `This move is blocked: ${currentMembers} current member${currentMembers === 1 ? '' : 's'} plus ${projectedPendingInternalSeats} pending internal invitation reservation${projectedPendingInternalSeats === 1 ? '' : 's'} exceed the ${seatCapacity}-seat Enterprise capacity.`
+      ? `This move is blocked: ${currentMembers} current member${currentMembers === 1 ? '' : 's'} plus ${projectedPendingInternalSeats} pending internal invitation reservation${projectedPendingInternalSeats === 1 ? '' : 's'} exceed the organization's ${seatCapacity}-seat capacity.`
       : null
 
   const [sourceOrganization, entitlements, credentials, forkEdges, sourceImpact] =
@@ -987,6 +997,11 @@ export async function moveWorkspaceToOrganization(params: {
   durableOperationId?: string
   /** Reject a stale batch selection instead of moving a newly owned workspace. */
   expectedOwnerId?: string
+  /**
+   * Set by a deferred issuance move: the destination must still hold a paid subscription and
+   * still be owned by the user whose workspaces were selected, checked under the organization lock.
+   */
+  issuedDestination?: { ownerUserId: string }
 }): Promise<WorkspaceMovePreflight> {
   let candidateInvitationIds = await findInvitationMigrationLockIds(
     params.workspaceId,
@@ -1074,6 +1089,11 @@ export async function moveWorkspaceToOrganization(params: {
          * `FOR KEY SHARE` on it. See the module header of
          * `lib/billing/storage/tracking.ts`.
          */
+        /**
+         * Moving ends a retirement, so a departed member's leftovers are handed over first. Before
+         * the workspace row lock below, in the project-then-workspace order archiving takes.
+         */
+        await handOverRetiredWorkspacesTx(tx, [params.workspaceId])
         const [workspaceRow] = await tx
           .select({
             id: workspace.id,
@@ -1172,25 +1192,63 @@ export async function moveWorkspaceToOrganization(params: {
           } satisfies MoveTransactionResult
         }
 
-        const [enterpriseSubscription] = await tx
+        // Any plan whose seats are a fixed cap (Enterprise, or a sponsorship on any plan) must
+        // hold the people the moved workspace brings; seats that follow membership need no check.
+        const [destinationSubscription] = await tx
           .select({
             id: subscription.id,
             plan: subscription.plan,
             status: subscription.status,
+            seats: subscription.seats,
             metadata: subscription.metadata,
+            sponsorship: subscriptionSponsorship,
           })
           .from(subscription)
+          .leftJoin(
+            subscriptionSponsorship,
+            eq(subscriptionSponsorship.subscriptionId, subscription.id)
+          )
           .where(
             and(
               eq(subscription.referenceId, params.destinationOrganizationId),
-              eq(subscription.plan, 'enterprise'),
               inArray(subscription.status, ENTITLED_SUBSCRIPTION_STATUSES)
             )
           )
           .limit(1)
-        if (enterpriseSubscription && hasPaidSubscriptionStatus(enterpriseSubscription.status)) {
-          const [capacity, memberRows, movedWorkspaceInvitations] = await Promise.all([
-            resolveSeatCapacity(enterpriseSubscription, tx),
+        if (params.issuedDestination) {
+          if (
+            !destinationSubscription ||
+            !hasPaidSubscriptionStatus(destinationSubscription.status)
+          ) {
+            throw new WorkspaceMoveError(
+              'The organization no longer has an active subscription to move this workspace into',
+              'destination-not-entitled'
+            )
+          }
+          const [destinationOwner] = await tx
+            .select({ userId: member.userId })
+            .from(member)
+            .where(
+              and(
+                eq(member.organizationId, params.destinationOrganizationId),
+                eq(member.role, 'owner')
+              )
+            )
+            .limit(1)
+          if (destinationOwner?.userId !== params.issuedDestination.ownerUserId) {
+            throw new WorkspaceMoveError(
+              'The organization owner changed after this workspace was selected',
+              'destination-owner-changed'
+            )
+          }
+        }
+        const seatCap =
+          destinationSubscription && hasPaidSubscriptionStatus(destinationSubscription.status)
+            ? await resolveSeatCap(destinationSubscription, tx)
+            : null
+        // Only a fixed cap can refuse the move, so only it pays for counting seats.
+        if (seatCap?.kind === 'fixed') {
+          const [memberRows, movedWorkspaceInvitations] = await Promise.all([
             tx
               .select({ value: count() })
               .from(member)
@@ -1203,9 +1261,9 @@ export async function moveWorkspaceToOrganization(params: {
             executor: tx,
           })
           const currentMembers = memberRows[0]?.value ?? 0
-          if (currentMembers + projectedPendingSeats > capacity) {
+          if (currentMembers + projectedPendingSeats > seatCap.seats) {
             throw new WorkspaceMoveError(
-              `Moving this workspace would require ${currentMembers + projectedPendingSeats} occupied or reserved seats, above the ${capacity}-seat Enterprise capacity`,
+              `Moving this workspace would require ${currentMembers + projectedPendingSeats} occupied or reserved seats, above the organization's ${seatCap.seats}-seat capacity`,
               'seat-capacity-exceeded'
             )
           }
@@ -1344,6 +1402,12 @@ export async function moveWorkspaceToOrganization(params: {
               sourceOrganizationId,
             })
           : { detachedPermissionGroupIds: [] }
+        if (sourceOrganizationId)
+          await cancelPendingAccessRequestsTx(tx, {
+            organizationId: sourceOrganizationId,
+            workspaceIds: [params.workspaceId],
+            reason: WORKSPACE_LEFT_ORGANIZATION_REASON,
+          })
 
         await transferWorkspaceProjects(
           tx,
@@ -2040,7 +2104,7 @@ async function searchWorkspaceById(workspaceId: string): Promise<WorkspaceMoveCa
  * `changeWorkspaceStoragePayerInTx` an `expectedCurrentPayer` that cannot be
  * trusted, so it must be repaired before it can be moved.
  */
-export function describeWorkspaceMoveIneligibility(row: {
+function describeWorkspaceMoveIneligibility(row: {
   workspaceMode: string
   organizationId?: string | null
 }): string | null {
@@ -2660,6 +2724,7 @@ const sendMigratedInvitationLink: OutboxHandler<{
   const result = await sendInvitationEmail({
     invitationId: migrated.id,
     token: migrated.token,
+    expiresAt: migrated.expiresAt,
     kind: migrated.kind,
     email: migrated.email,
     inviterName: migrated.inviterName ?? migrated.inviterEmail ?? 'A workspace administrator',

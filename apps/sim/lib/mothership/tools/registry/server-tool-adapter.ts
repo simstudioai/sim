@@ -37,6 +37,7 @@ export function createServerToolHandler(toolId: string): ToolHandler {
         boundWorkflowExecutionId: context.boundWorkflowExecutionId,
         requestMode: context.requestMode,
         searchSurface: context.searchSurface,
+        memberActivitySurface: context.memberActivitySurface,
         assistantSearch: context.assistantSearch,
         billingAttribution: context.billingAttribution,
         userPermission: context.userPermission ?? undefined,

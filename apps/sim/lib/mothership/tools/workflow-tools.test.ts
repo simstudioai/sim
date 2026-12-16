@@ -60,15 +60,6 @@ describe('classifyWorkflowToolBinding', () => {
     expect(classify(overrides)).toEqual({ ok: false, rejection: expected })
   })
 
-  it('reports a finished call as the same conflict the execution claim uses', () => {
-    // The client already treats this status/code pair as benign on both the sync
-    // and async paths, so a duplicate stops rendering as a workflow failure.
-    expect(COPILOT_WORKFLOW_TOOL_BINDING_ERRORS.alreadySettled).toMatchObject({
-      statusCode: 409,
-      code: 'COPILOT_WORKFLOW_EXECUTION_CONFLICT',
-    })
-  })
-
   it('falls back to the run workflow only for rows persisted without a stamped target', () => {
     // Kept for the deploy window: in-flight tool calls created before the target
     // was stamped into args still resolve through the run.

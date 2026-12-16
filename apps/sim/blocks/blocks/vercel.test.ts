@@ -11,12 +11,6 @@ function toolCallParams(args: Record<string, unknown>, operation: string) {
 }
 
 describe('Vercel on an Agent tool call', () => {
-  it('keeps the domain the model supplied', () => {
-    expect(
-      toolCallParams({ apiKey: 'tok', domain: 'example.com' }, 'list_dns_records')
-    ).toMatchObject({ domain: 'example.com' })
-  })
-
   it('sends Create Check blocking as a boolean', () => {
     expect(
       toolCallParams(

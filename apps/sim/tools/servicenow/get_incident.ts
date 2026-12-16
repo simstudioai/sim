@@ -5,6 +5,7 @@ import {
   fieldsParam,
   recordIdentifierParams,
   recordOutputs,
+  SERVICENOW_TOOL_BASE,
 } from '@/tools/servicenow/params'
 import type {
   ServiceNowGetIncidentParams,
@@ -18,7 +19,6 @@ import {
   transformRecordResponse,
   withQueryString,
 } from '@/tools/servicenow/utils'
-import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
 export const getIncidentTool: ToolConfig<
@@ -30,7 +30,8 @@ export const getIncidentTool: ToolConfig<
   description:
     'Retrieve a single ServiceNow incident by number (e.g., INC0010001) or sys_id. Reference fields are returned with both their sys_id and their label by default.',
   version: '1.0.0',
-  oauth: SERVICENOW_CREDENTIAL_OAUTH,
+  effect: 'read',
+  ...SERVICENOW_TOOL_BASE,
 
   params: {
     ...authParams,

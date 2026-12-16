@@ -4,7 +4,7 @@ import {
   type SupabaseStorageCreateBucketParams,
   type SupabaseStorageCreateBucketResponse,
 } from '@/tools/supabase/types'
-import { supabaseBaseUrl } from '@/tools/supabase/utils'
+import { supabaseAuthHeaders, supabaseBaseUrl } from '@/tools/supabase/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const storageCreateBucketTool: ToolConfig<
@@ -15,6 +15,7 @@ export const storageCreateBucketTool: ToolConfig<
   name: 'Supabase Storage Create Bucket',
   description: 'Create a new storage bucket in Supabase',
   version: '1.0.0',
+  effect: 'write',
   oauth: SUPABASE_CREDENTIAL_OAUTH,
 
   params: {
@@ -52,7 +53,7 @@ export const storageCreateBucketTool: ToolConfig<
       type: 'string',
       required: true,
       visibility: 'user-only',
-      description: 'Your Supabase service role secret key',
+      description: 'Your Supabase secret key (sb_secret_...) or legacy service_role key',
     },
   },
 
@@ -62,8 +63,7 @@ export const storageCreateBucketTool: ToolConfig<
     },
     method: 'POST',
     headers: (params) => ({
-      apikey: params.apiKey,
-      Authorization: `Bearer ${params.apiKey}`,
+      ...supabaseAuthHeaders(params.apiKey),
       'Content-Type': 'application/json',
     }),
     body: (params) => {

@@ -4,7 +4,7 @@ import { generateId } from '@sim/utils/id'
 import { create } from 'zustand'
 import { devtools } from 'zustand/middleware'
 import { normalizeName } from '@/executor/constants'
-import { useOperationQueueStore } from '@/stores/operation-queue/store'
+import { provideOperationTargetCheck, useOperationQueueStore } from '@/stores/operation-queue/store'
 import type { Variable, VariablesStore } from '@/stores/variables/types'
 import { useSubBlockStore } from '@/stores/workflows/subblock/store'
 
@@ -246,4 +246,8 @@ export const useVariablesStore = create<VariablesStore>()(
       return Object.values(get().variables).filter((variable) => variable.workflowId === workflowId)
     },
   }))
+)
+
+provideOperationTargetCheck('variable', (variableId) =>
+  Boolean(useVariablesStore.getState().variables[variableId])
 )

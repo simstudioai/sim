@@ -1,12 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 
-const { mockExecuteSSHCommand } = vi.hoisted(() => ({
-  mockExecuteSSHCommand: vi.fn(),
-}))
-
 vi.mock('@/lib/internal/ssh/client', () => ({
   createSSHConnection: vi.fn(),
-  executeSSHCommand: mockExecuteSSHCommand,
+  executeSSHCommand: vi.fn(),
   escapeShellArg: (value: string) => value.replace(/'/g, "'\\''"),
   sanitizeCommand: (value: string) => value,
   sanitizePath: (value: string) => {
@@ -48,14 +44,6 @@ function getTool(repoPath: string, files: Record<string, string>, name: string) 
 }
 
 describe('buildSshToolSpecs', () => {
-  it('runs bash scoped to the repo directory', async () => {
-    mockExecuteSSHCommand.mockResolvedValue({ stdout: 'out', stderr: '', exitCode: 0 })
-    const bash = getTool('/repo', {}, 'bash')
-    const result = await bash.execute({ command: 'ls -la' })
-    expect(result).toEqual({ text: 'out', isError: false })
-    expect(mockExecuteSSHCommand).toHaveBeenCalledWith(expect.anything(), "cd '/repo' && ls -la")
-  })
-
   it('rejects path traversal and paths outside the repo', async () => {
     const read = getTool('/repo', {}, 'read')
     expect((await read.execute({ path: '../etc/passwd' })).isError).toBe(true)

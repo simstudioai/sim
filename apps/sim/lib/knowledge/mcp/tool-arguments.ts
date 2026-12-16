@@ -2,11 +2,17 @@ import { isRecordLike } from '@sim/utils/object'
 import type { z } from 'zod'
 import {
   chatSearchMcpSchema,
+  listMyActivityMcpSchema,
+  listMyChatHistoryMcpSchema,
   liveSearchMcpSchema,
   readLiveDocumentMcpSchema,
+  searchExpertsMcpSchema,
 } from '@/lib/api/contracts/knowledge/mcp'
 import { mcpToolCallParamsSchema } from '@/lib/api/contracts/mcp'
-import { liveSearchProviderSchema } from '@/lib/api/contracts/mothership-assistant-tools'
+import {
+  liveSearchProviderSchema,
+  searchPeopleInputSchema,
+} from '@/lib/api/contracts/mothership-assistant-tools'
 
 /** Search filters a client sometimes writes on each native query instead of on the search. */
 const SEARCH_FILTERS_ON_NATIVE_QUERIES = [
@@ -23,6 +29,10 @@ const TOOL_INPUT_SCHEMAS = new Map<string, z.ZodType>([
   ['search', liveSearchMcpSchema],
   ['read_document', readLiveDocumentMcpSchema],
   ['chat', chatSearchMcpSchema],
+  ['search_people', searchPeopleInputSchema],
+  ['list_my_chat_history', listMyChatHistoryMcpSchema],
+  ['search_experts', searchExpertsMcpSchema],
+  ['list_my_activity', listMyActivityMcpSchema],
 ])
 
 function readToolCall(message: Record<string, unknown>) {

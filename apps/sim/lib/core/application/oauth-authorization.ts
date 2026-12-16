@@ -109,6 +109,9 @@ function grantedApiScopes(principal: Principal): readonly string[] | undefined {
     case 'resource_delegated':
     case 'organization_delegated':
       return delegatedApiScopes()
+    /** Bounded by its own organization scopes instead, which admission and the organization funnel check. */
+    case 'organization_api_key':
+      return undefined
     default:
       return undefined
   }

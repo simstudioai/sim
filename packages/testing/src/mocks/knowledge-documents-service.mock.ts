@@ -25,8 +25,8 @@ export class MockConnectorSyncDeletionGuardError extends Error {
  * Controllable mock functions for `@/lib/knowledge/documents/service`.
  *
  * Defaults: `mockGetProcessingConfig` returns the real env-default config
- * (`{ maxConcurrentDocuments: 4, batchSize: 10, delayBetweenBatches: 200, delayBetweenDocuments: 100 }`).
- * Everything else is a bare `vi.fn()`.
+ * (`{ maxConcurrentDocuments: 4, batchSize: 10 }`), and `mockGetDocumentLastUsedAt` resolves
+ * `null` (a document not used yet). Everything else is a bare `vi.fn()`.
  *
  * @example
  * ```ts
@@ -39,12 +39,11 @@ export const knowledgeDocumentsServiceMockFns = {
   mockGetProcessingConfig: vi.fn(() => ({
     maxConcurrentDocuments: 4,
     batchSize: 10,
-    delayBetweenBatches: 200,
-    delayBetweenDocuments: 100,
   })),
   mockProcessDocumentsWithQueue: vi.fn(),
   mockProcessDocumentAsync: vi.fn(),
   mockCreateDocumentRecords: vi.fn(),
+  mockGetDocumentLastUsedAt: vi.fn().mockResolvedValue(null),
   mockGetDocuments: vi.fn(),
   mockGetKnowledgeDocument: vi.fn(),
   mockGetKnowledgeDocumentById: vi.fn(),
@@ -76,6 +75,7 @@ export const knowledgeDocumentsServiceMock = {
   processDocumentsWithQueue: knowledgeDocumentsServiceMockFns.mockProcessDocumentsWithQueue,
   processDocumentAsync: knowledgeDocumentsServiceMockFns.mockProcessDocumentAsync,
   createDocumentRecords: knowledgeDocumentsServiceMockFns.mockCreateDocumentRecords,
+  getDocumentLastUsedAt: knowledgeDocumentsServiceMockFns.mockGetDocumentLastUsedAt,
   getDocuments: knowledgeDocumentsServiceMockFns.mockGetDocuments,
   getKnowledgeDocument: knowledgeDocumentsServiceMockFns.mockGetKnowledgeDocument,
   getKnowledgeDocumentById: knowledgeDocumentsServiceMockFns.mockGetKnowledgeDocumentById,

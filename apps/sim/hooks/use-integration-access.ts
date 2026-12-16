@@ -60,7 +60,9 @@ export function useIntegrationAccessPolicy(
 ): IntegrationAccessPolicyState {
   const enabled = options?.enabled ?? true
   const blockOverlayVersion = useCustomBlockOverlayVersion()
-  const credentialGroupsEnabled = useOptionalWorkspaceHostContext()?.features?.credentialGroups
+  const hostFeatures = useOptionalWorkspaceHostContext()?.features
+  const credentialGroupsEnabled = hostFeatures?.credentialGroups
+  const organizationSearchEnabled = hostFeatures?.organizationSearch
   const {
     data: permissionData,
     isSuccess: isPermissionReady,
@@ -85,8 +87,15 @@ export function useIntegrationAccessPolicy(
         availability: availabilityData?.integrationAvailability ?? [],
         visibility: overlayVisibility(),
         credentialGroupsEnabled: credentialGroupsEnabled === true,
+        organizationSearchEnabled: organizationSearchEnabled === true,
       }),
-    [permissionData?.config, availabilityData, credentialGroupsEnabled, blockOverlayVersion]
+    [
+      permissionData?.config,
+      availabilityData,
+      credentialGroupsEnabled,
+      organizationSearchEnabled,
+      blockOverlayVersion,
+    ]
   )
 
   const oauthServiceAvailability = useMemo(

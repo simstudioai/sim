@@ -36,8 +36,8 @@ export function ProjectIssueRestrictions({
       label='Project Issues'
       headerAccessory={
         <Info side='top'>
-          For selected Projects, teammates governed by this group need access to every active
-          environment to use Issues.
+          People in this group need access to every active environment of a selected project to use
+          its Issues.
         </Info>
       }
       action={

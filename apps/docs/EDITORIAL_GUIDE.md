@@ -54,6 +54,36 @@ Give repeated detail one canonical owner:
 
 A link replaces repeated detail only after the owner contains it. Keep a concise prerequisite or consequence at the point where the reader needs it.
 
+## Write for the reader, not the implementation
+
+Describe what the reader sees, decides, or does, not how Sim produces it. A detail belongs on a user page only if it changes what the reader does or explains a result they will see. These rules apply to generated text too; fix it at its owner.
+
+- **Effects, not mechanisms.** Keep engine vocabulary off user pages: worker, queue, poller, lease, lock, claim, cursor, checkpoint, hash, reconciliation, listing, hydrate, admission, ledger, actor, principal, projection, mount, isolate, shard, transaction. Write the effect instead: "Sim keeps documents it couldn't confirm were deleted," not "an unsafe listing skips reconciliation."
+- **Vendors only where the reader chooses them.** Name a provider or model when the reader picks, configures, or pays for it (BYOK, model pickers, self-hosting variables). Don't name the model or service behind a built-in feature, or explain how Sim picks its key.
+- **No internal identifiers.** Leave out repository paths, module and function names, source or enum IDs, migration names, internal headers, sub-block IDs, and tool IDs. Use the visible UI label. API and CLI references keep wire values in code, and a legacy literal such as `mothership_block` gets a plain gloss.
+- **Limits as consequences.** Give the limit the reader hits, in reader units (MiB, minutes), and what to do about it. Omit retry counts, poll intervals, cache lifetimes, and internal budgets unless the reader can change them or sees them in an error.
+- **Operator detail stays on operator pages, and only what an operator can act on.** Self-hosting pages document the variables operators set and the services they run. Don't describe Sim Cloud's internals, Sim's own infrastructure or release process, or processes a self-hosted install doesn't run.
+- **No notes to ourselves.** No audit or verification notes ("unverified", "described as … by the contract"), contributor or test-harness instructions, rollout and migration history, or roadmap hints ("yet"). Describe the current product; skip changelog words such as "new", "existing", "now", "this release", and "v1".
+- **No build rationale.** Drop "because" and "so that" clauses about how Sim is built. Keep a reason only when it changes what the reader does.
+- **Fix the product, not the prose.** If a page has to explain a misleading label, a control that does nothing, or an output that is never set, fix or hide it in the product.
+- **One caveat, one place.** State a cross-cutting caveat on its canonical page and link to it elsewhere.
+- **Scannable tables.** Keep a table cell to two sentences; move conditions and exceptions to a list below the table.
+
+### Names
+
+| Use | Not |
+| --- | --- |
+| **Sim Cloud**, then **Cloud** | hosted Sim, Sim-hosted, sim.ai (in prose) |
+| self-hosted | on-prem, self-managed |
+| workspace **Admin**, organization **Admin** | workspace admin, organization administrator |
+| **Sim Search** | Organization Search |
+| knowledge base | KB, Knowledge Base (in prose) |
+| sign in (verb), sign-in (noun, adjective) | log in, login |
+| **Free** plan | Community |
+| credential (a saved account or key), connection (a knowledge base source) | either word for the other |
+
+Write settings paths exactly as the sidebar shows them, such as **Settings → Secrets**. Copy UI labels from the source; the product uses sentence case.
+
 ## Components and media
 
 - Fold useful FAQ answers into the section they explain. Keep a separate FAQ only for questions that cannot be organized coherently elsewhere.
@@ -97,4 +127,4 @@ Integration `MANUAL-CONTENT` regions are intentionally authored source: the gene
 
 ## Review checklist
 
-Read the complete page and its examples. Check every useful fact against the original before cutting or moving it. Confirm the opening, order, terminology, headings, and component choices follow this guide. Compile MDX, check internal links and anchors, regenerate affected references, and inspect representative rendered pages on desktop and a narrow viewport. Run the repository's required validation gates for source changes.
+Read the complete page and its examples, and check it against [Write for the reader, not the implementation](#write-for-the-reader-not-the-implementation). Check every useful fact against the original before cutting or moving it. Confirm the opening, order, terminology, headings, and component choices follow this guide. Compile MDX, check internal links and anchors, regenerate affected references, and inspect representative rendered pages on desktop and a narrow viewport. Run the repository's required validation gates for source changes.

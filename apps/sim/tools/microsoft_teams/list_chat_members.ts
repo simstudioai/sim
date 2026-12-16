@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftTeamsListMembersResponse,
   MicrosoftTeamsToolParams,
@@ -13,6 +14,7 @@ export const listChatMembersTool: ToolConfig<
   name: 'List Microsoft Teams Chat Members',
   description: 'List all members of a Microsoft Teams chat',
   version: '1.0',
+  effect: 'read',
   errorExtractor: 'nested-error-object',
   oauth: {
     required: true,
@@ -49,7 +51,7 @@ export const listChatMembersTool: ToolConfig<
       if (!chatId) {
         throw new Error('Chat ID is required')
       }
-      return `https://graph.microsoft.com/v1.0/chats/${safeUrlPathSegment(chatId, 'Chat ID')}/members`
+      return microsoftGraphUrl(`/v1.0/chats/${safeUrlPathSegment(chatId, 'Chat ID')}/members`)
     },
     method: 'GET',
     headers: (params) => {

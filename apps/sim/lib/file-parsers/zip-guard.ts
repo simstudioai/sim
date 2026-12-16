@@ -55,6 +55,13 @@ export interface OoxmlSizeLimits {
   maxCompressionRatio: number
   /** The ratio check only applies once the expanded size exceeds this floor, so small files are never flagged. */
   ratioCheckFloorBytes: number
+  /**
+   * Ceiling on the heap a DOM parser is estimated to hold for the markup of every entry (see
+   * {@link estimateMarkupBytes}); absent means no ceiling. That heap tracks the number of XML nodes
+   * and attributes, not bytes, so an entry well inside the size ceilings can still hold millions
+   * of one-character elements.
+   */
+  maxParsedMarkupBytes?: number
 }
 
 const ONE_HUNDRED_MEBIBYTES = 100 * 1024 * 1024
@@ -70,11 +77,63 @@ const ONE_HUNDRED_MEBIBYTES = 100 * 1024 * 1024
  * shared with the browser preview guard via {@link ./ooxml-limits}; the ratio
  * heuristic is server-only.
  */
-export const DEFAULT_OOXML_SIZE_LIMITS: OoxmlSizeLimits = {
+const DEFAULT_OOXML_SIZE_LIMITS: OoxmlSizeLimits = {
   maxTotalUncompressedBytes: MAX_OOXML_TOTAL_UNCOMPRESSED_BYTES,
   maxEntryUncompressedBytes: MAX_OOXML_ENTRY_UNCOMPRESSED_BYTES,
   maxCompressionRatio: 150,
   ratioCheckFloorBytes: ONE_HUNDRED_MEBIBYTES,
+}
+
+/**
+ * Limits for word-processing archives, which mammoth and officeparser expand into objects per XML
+ * node and attribute before any caller's budget runs. Every markup shape measured at this budget
+ * peaked under 1.7 GB, leaving the 4 GB indexing worker its headroom. Real Word XML carries one `<`
+ * per 12 to 24 bytes, so the budget admits roughly 12 MB of it, well over a thousand pages.
+ *
+ * Every entry is charged, media included: mammoth parses a part as XML whatever bytes precede its
+ * root element (a PNG signature included), so no sniff of an entry's content or name can tell which
+ * parts it will expand. Compressed media holds about one `<` and one `=` per 256 bytes, so media
+ * alone fills the budget only near the 150 MiB total ceiling.
+ */
+export const WORDPROCESSING_OOXML_LIMITS = {
+  ...DEFAULT_OOXML_SIZE_LIMITS,
+  maxParsedMarkupBytes: 2 * 1024 * 1024 * 1024,
+} satisfies OoxmlSizeLimits
+
+/**
+ * Upper bounds on mammoth's resident cost under Bun, per markup delimiter. Every `<` is charged,
+ * closing tags included, because each text node lies between two of them; the costliest shape
+ * (self-closing paragraphs) grew past 3 KiB per `<` at a million of them. Every attribute needs an
+ * `=`; attribute-heavy elements held under 0.4 KiB per `=`.
+ */
+const MARKUP_BYTES_PER_NODE = 3072
+const MARKUP_BYTES_PER_ATTRIBUTE = 512
+const NODE_DELIMITER = 0x3c
+const ATTRIBUTE_DELIMITER = 0x3d
+
+/** Estimated parse heap charged so far against a budget; charging stops once it is exceeded. */
+interface MarkupTally {
+  budget: number
+  bytes: number
+}
+
+function chargeDelimiters(
+  tally: MarkupTally,
+  content: Buffer,
+  delimiter: number,
+  costPerDelimiter: number
+): void {
+  let index = content.indexOf(delimiter)
+  while (index !== -1 && tally.bytes <= tally.budget) {
+    tally.bytes += costPerDelimiter
+    index = content.indexOf(delimiter, index + 1)
+  }
+}
+
+/** Adds an entry's estimated parse heap to the tally, stopping once it passes its budget. */
+function estimateMarkupBytes(tally: MarkupTally, content: Buffer): void {
+  chargeDelimiters(tally, content, NODE_DELIMITER, MARKUP_BYTES_PER_NODE)
+  chargeDelimiters(tally, content, ATTRIBUTE_DELIMITER, MARKUP_BYTES_PER_ATTRIBUTE)
 }
 
 /**
@@ -451,10 +510,17 @@ function sumDeclaredUncompressedSize(
  * that reads as STORED here but DEFLATE downstream would skip inflation
  * verification entirely.
  *
+ * When `markup` is given, every entry's estimated parse heap is added to it
+ * from the bytes this pass already holds, until the tally passes its `budget`.
+ *
  * Returns an error message when the archive is lying or is shaped in a way that
  * cannot be verified, and `null` when every entry checks out.
  */
-function findInflationMismatch(buffer: Buffer, location: CentralDirectoryLocation): string | null {
+function findInflationMismatch(
+  buffer: Buffer,
+  location: CentralDirectoryLocation,
+  markup?: MarkupTally
+): string | null {
   let cursor = location.offset
   let verified = 0
 
@@ -517,14 +583,17 @@ function findInflationMismatch(buffer: Buffer, location: CentralDirectoryLocatio
       if (uncompressedSize !== compressedSize) {
         return `stored entry declares ${uncompressedSize} bytes but holds ${compressedSize}`
       }
+      if (markup)
+        estimateMarkupBytes(markup, buffer.subarray(dataStart, dataStart + compressedSize))
     } else if (compressionMethod === COMPRESSION_METHOD_DEFLATE) {
       // The declared compressed size is untrusted too; clamp it to the buffer
       // and let the deflate stream's own end marker terminate the read.
       const dataEnd = Math.min(dataStart + compressedSize, buffer.length)
       try {
-        inflateRawSync(buffer.subarray(dataStart, dataEnd), {
+        const content = inflateRawSync(buffer.subarray(dataStart, dataEnd), {
           maxOutputLength: Math.max(uncompressedSize, 1),
         })
+        if (markup) estimateMarkupBytes(markup, content)
       } catch (error) {
         const code = (error as NodeJS.ErrnoException).code
         if (code === 'ERR_BUFFER_TOO_LARGE') {
@@ -724,7 +793,11 @@ export function assertOoxmlArchiveWithinLimits(
     )
   }
 
-  const mismatch = findInflationMismatch(buffer, location)
+  const markup =
+    limits.maxParsedMarkupBytes === undefined
+      ? undefined
+      : { budget: limits.maxParsedMarkupBytes, bytes: 0 }
+  const mismatch = findInflationMismatch(buffer, location, markup)
   if (mismatch) {
     logger.warn('Rejected OOXML archive: declared sizes do not match actual contents', {
       reason: mismatch,
@@ -732,5 +805,16 @@ export function assertOoxmlArchiveWithinLimits(
       compressedBytes: buffer.length,
     })
     throw new ArchiveIntegrityError(`Archive contents do not match declared sizes: ${mismatch}`)
+  }
+
+  if (markup && markup.bytes > markup.budget) {
+    logger.warn('Rejected OOXML archive: markup exceeds the parse budget', {
+      maxParsedMarkupBytes: markup.budget,
+      declaredTotalUncompressed: totalUncompressed,
+      compressedBytes: buffer.length,
+    })
+    throw new ZipBombError(
+      `Archive markup would take more than the maximum allowed ${markup.budget} bytes to parse`
+    )
   }
 }

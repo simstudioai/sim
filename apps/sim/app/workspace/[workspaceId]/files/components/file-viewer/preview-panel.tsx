@@ -1,12 +1,10 @@
 'use client'
 
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { toError } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
 import { useTheme } from 'next-themes'
 import '@sim/emcn/components/code/code.css'
-import { CSV_PREVIEW_MAX_ROWS } from '@/lib/api/contracts/workspace-file-table'
-import { getFileExtension } from '@/lib/uploads/utils/file'
-import { normalizeMimeType } from '@/lib/uploads/utils/mime'
 import {
   SIM_ARTIFACT_SHELL,
   SIM_ARTIFACT_STYLESHEET,
@@ -14,48 +12,22 @@ import {
   usesSimArtifactStyles,
 } from '@/lib/workspace-files/artifact-stylesheet'
 import { compileSimPage, isSimPageSource } from '@/lib/workspace-files/page-compile'
-import { useHorizontalWheelScroll } from '@/app/workspace/[workspaceId]/files/components/file-viewer/use-horizontal-wheel-scroll'
+import { ChartPreview } from '@/app/workspace/[workspaceId]/files/components/file-viewer/chart-preview'
+import {
+  CsvGridPreview,
+  readCsvPreviewRecords,
+  useCsvParse,
+} from '@/app/workspace/[workspaceId]/files/components/file-viewer/csv-grid-preview'
+import type { CsvImportFileDescriptor } from '@/app/workspace/[workspaceId]/files/components/file-viewer/csv-import'
+import { resolvePreviewType } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-capabilities'
+import { MermaidDiagram } from '@/app/workspace/[workspaceId]/files/components/file-viewer/mermaid-diagram'
+import {
+  PreviewError,
+  PreviewLoadingFrame,
+} from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-shared'
+import { useInlinedPreviewImages } from '@/app/workspace/[workspaceId]/files/components/file-viewer/use-inlined-preview-images'
+import { ZoomablePreview } from '@/app/workspace/[workspaceId]/files/components/file-viewer/zoomable-preview'
 import { useWorkspaceFileBinary } from '@/hooks/queries/workspace-files'
-import { ChartPreview } from './chart-preview'
-import { type CsvImportFileDescriptor, useCsvTruncationImport } from './csv-import'
-import { DataTable } from './data-table'
-import { MermaidDiagram } from './mermaid-diagram'
-import { ZoomablePreview } from './zoomable-preview'
-
-type PreviewType = 'markdown' | 'html' | 'csv' | 'svg' | 'mermaid' | 'chart' | null
-
-const PREVIEWABLE_MIME_TYPES: Record<string, PreviewType> = {
-  // Sim pages store an EXTENSIONLESS name — without this mapping the record
-  // type resolves to no preview at all and the viewer renders a blank pane
-  // (including the live compile-as-it-streams view).
-  'text/x-sim-page': 'html',
-  'text/markdown': 'markdown',
-  'text/html': 'html',
-  'text/csv': 'csv',
-  'image/svg+xml': 'svg',
-  'text/x-mermaid': 'mermaid',
-  'text/x-sim-chart': 'chart',
-}
-
-const PREVIEWABLE_EXTENSIONS: Record<string, PreviewType> = {
-  md: 'markdown',
-  html: 'html',
-  htm: 'html',
-  csv: 'csv',
-  svg: 'svg',
-  mmd: 'mermaid',
-  chart: 'chart',
-}
-
-/** All extensions that have a rich preview renderer. */
-export const RICH_PREVIEWABLE_EXTENSIONS = new Set(Object.keys(PREVIEWABLE_EXTENSIONS))
-
-export function resolvePreviewType(mimeType: string | null, filename: string): PreviewType {
-  mimeType = normalizeMimeType(mimeType)
-  if (mimeType && PREVIEWABLE_MIME_TYPES[mimeType]) return PREVIEWABLE_MIME_TYPES[mimeType]
-  const ext = getFileExtension(filename)
-  return PREVIEWABLE_EXTENSIONS[ext] ?? null
-}
 
 interface PreviewPanelProps {
   content: string
@@ -88,6 +60,7 @@ export const PreviewPanel = memo(function PreviewPanel({
   if (previewType === 'html')
     return (
       <HtmlPreview
+        key={fileId}
         content={content}
         isStreaming={isStreaming}
         workspaceId={workspaceId}
@@ -175,6 +148,17 @@ const HTML_PREVIEW_BOOTSTRAP = `<script>
     true
   )
 
+  /**
+   * Tells the host this document is alive: on load, since a check sent while it was loading is
+   * lost, and whenever the host asks. The host is captured now because the page's own scripts may
+   * declare a global named parent.
+   */
+  const host = parent
+  const reportAlive = () => host.postMessage({ __simPageAlive: true }, '*')
+  reportAlive()
+  window.addEventListener('message', (event) => {
+    if (event.source === host && event.data?.__simPagePing) reportAlive()
+  })
 })()
 </script>`
 
@@ -236,91 +220,31 @@ export function buildHtmlPreviewDocument(
   return `<!DOCTYPE html><html data-theme="${theme}"><head>${headInjection}</head><body>${content}</body></html>`
 }
 
-/**
- * Batches iframe content updates while an agent streams. Every content change
- * replaces the srcDoc (a full document reload), so applying each chunk as it
- * arrives would reload the page several times a second; ~2s batches keep the
- * growing page readable. Off-stream, the live value passes straight through.
- */
-function useStreamBatchedValue(value: string, streaming: boolean, intervalMs: number): string {
-  const [batched, setBatched] = useState(value)
-  const lastAppliedAtRef = useRef(0)
-  useEffect(() => {
-    if (!streaming) {
-      lastAppliedAtRef.current = 0
-      setBatched(value)
-      return
-    }
-    const elapsed = Date.now() - lastAppliedAtRef.current
-    if (elapsed >= intervalMs) {
-      lastAppliedAtRef.current = Date.now()
-      setBatched(value)
-      return
-    }
-    const timer = setTimeout(() => {
-      lastAppliedAtRef.current = Date.now()
-      setBatched(value)
-    }, intervalMs - elapsed)
-    return () => clearTimeout(timer)
-  }, [value, streaming, intervalMs])
-  return streaming ? batched : value
-}
+const STREAM_BATCH_MS = 2000
+const TYPING_DEBOUNCE_MS = 400
+
+/** How long the frame may take to answer before it is taken for dead and remounted. */
+const FRAME_REPLY_TIMEOUT_MS = 2000
 
 /**
- * The sandboxed frame carries no cookies, so a workspace image
- * (`/api/files/view/<id>`, what `![alt](sim:file/<id>)` compiles to) would
- * 401 inside it. The host fetches the bytes with its own session and hands
- * the frame blob: URLs, which the preview CSP already allows.
+ * Paces iframe content updates, since every one replaces the srcDoc (a full
+ * document reload). While an agent streams, ~2s batches keep the growing page
+ * readable; off-stream, an edit lands once typing pauses.
  */
-function useInlinedWorkspaceImages(content: string): string {
-  const [resolved, setResolved] = useState<Record<string, string>>({})
-  const cacheRef = useRef<Map<string, string> | null>(null)
-  cacheRef.current ??= new Map()
+function usePacedValue(value: string, streaming: boolean): string {
+  const [paced, setPaced] = useState(value)
+  const lastAppliedAtRef = useRef(0)
   useEffect(() => {
-    const cache = cacheRef.current
-    if (!cache) return
-    const urls = [...content.matchAll(/src="(\/api\/files\/view\/[^"]+)"/g)].map((m) => m[1])
-    const missing = [...new Set(urls)].filter((url) => !cache.has(url))
-    if (missing.length === 0) return
-    let cancelled = false
-    for (const url of missing) {
-      // boundary-raw-fetch: binary image bytes for the cookie-less sandboxed preview
-      fetch(url)
-        .then((response) => (response.ok ? response.blob() : null))
-        .then(
-          (blob) =>
-            new Promise<string | null>((resolve) => {
-              if (!blob) return resolve(null)
-              // data: URIs, NOT blob: URLs — blob URLs are origin-bound and
-              // the sandboxed frame's origin is opaque, so Chromium refuses
-              // to render a parent-origin blob inside it. data: is
-              // origin-independent and already allowed by the preview CSP.
-              const reader = new FileReader()
-              reader.onload = () =>
-                resolve(typeof reader.result === 'string' ? reader.result : null)
-              reader.onerror = () => resolve(null)
-              reader.readAsDataURL(blob)
-            })
-        )
-        .then((dataUri) => {
-          if (!dataUri || cancelled) return
-          cache.set(url, dataUri)
-          setResolved((prev) => ({ ...prev, [url]: dataUri }))
-        })
-        .catch(() => {})
-    }
-    return () => {
-      cancelled = true
-    }
-  }, [content])
-  return useMemo(
-    () =>
-      content.replace(/src="(\/api\/files\/view\/[^"]+)"/g, (match, url: string) => {
-        const blobUrl = cacheRef.current?.get(url) ?? resolved[url]
-        return blobUrl ? `src="${blobUrl}"` : match
-      }),
-    [content, resolved]
-  )
+    const delay = streaming
+      ? Math.max(0, STREAM_BATCH_MS - (Date.now() - lastAppliedAtRef.current))
+      : TYPING_DEBOUNCE_MS
+    const timer = setTimeout(() => {
+      lastAppliedAtRef.current = Date.now()
+      setPaced(value)
+    }, delay)
+    return () => clearTimeout(timer)
+  }, [value, streaming])
+  return paced
 }
 
 const HtmlPreview = memo(function HtmlPreview({
@@ -338,7 +262,7 @@ const HtmlPreview = memo(function HtmlPreview({
 }) {
   const { resolvedTheme } = useTheme()
   const router = useRouter()
-  const batchedContent = useStreamBatchedValue(content, isStreaming === true, 2000)
+  const pacedContent = usePacedValue(content, isStreaming === true)
   // A SAVED sim page prefers the server-compiled document — the pptx/docx
   // model: the serve route resolves chart references (reading a table's
   // CURRENT rows under the viewer's authorization) and inlines the chart
@@ -355,15 +279,15 @@ const HtmlPreview = memo(function HtmlPreview({
     [isSavedPage, served.data]
   )
   const builtContent = buildHtmlPreviewDocument(
-    servedHtml ?? batchedContent,
+    servedHtml ?? pacedContent,
     resolvedTheme === 'dark' ? 'dark' : 'light',
     workspaceId
   )
   // AFTER the build: workspace image srcs (/api/files/view/…) only exist in
   // the COMPILED document — the raw source says sim:file/… — so substituting
-  // the host-fetched blob: URLs must run on the built output, or the
+  // the host-fetched data: URIs must run on the built output, or the
   // sandboxed (cookie-less) frame 401s every image.
-  const wrappedContent = useInlinedWorkspaceImages(builtContent)
+  const wrappedContent = useInlinedPreviewImages(builtContent)
 
   const iframeRef = useRef<HTMLIFrameElement>(null)
 
@@ -398,14 +322,14 @@ const HtmlPreview = memo(function HtmlPreview({
   const containerRef = useRef<HTMLDivElement>(null)
   const [isRenderable, setIsRenderable] = useState(false)
   const [resumeNonce, setResumeNonce] = useState(0)
-  const pageWasHiddenRef = useRef(false)
 
   useEffect(() => {
     const container = containerRef.current
     if (!container) return
 
+    /** Never unset: a panel collapsed to zero width keeps its frame, and the reader's place in it. */
     const updateRenderability = (width: number, height: number) => {
-      setIsRenderable(width > 0 && height > 0)
+      if (width > 0 && height > 0) setIsRenderable(true)
     }
 
     const initialRect = container.getBoundingClientRect()
@@ -421,30 +345,42 @@ const HtmlPreview = memo(function HtmlPreview({
     return () => observer.disconnect()
   }, [])
 
+  /**
+   * A browser can drop a hidden tab's frame, leaving it blank on return. Only a frame that no
+   * longer answers is remounted, since a remount loses the reader's place.
+   */
   useEffect(() => {
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'hidden') {
-        pageWasHiddenRef.current = true
-        return
-      }
+    let replyTimer: ReturnType<typeof setTimeout> | undefined
 
-      if (document.visibilityState === 'visible' && pageWasHiddenRef.current) {
-        pageWasHiddenRef.current = false
-        setResumeNonce((nonce) => nonce + 1)
-      }
+    const handleVisibilityChange = () => {
+      clearTimeout(replyTimer)
+      const frameWindow = iframeRef.current?.contentWindow
+      if (document.visibilityState !== 'visible' || !frameWindow) return
+      frameWindow.postMessage({ __simPagePing: true }, '*')
+      replyTimer = setTimeout(() => setResumeNonce((nonce) => nonce + 1), FRAME_REPLY_TIMEOUT_MS)
+    }
+
+    const handleFrameReply = (event: MessageEvent) => {
+      if (event.source !== iframeRef.current?.contentWindow) return
+      const data = event.data as { __simPageAlive?: unknown } | null
+      if (data?.__simPageAlive === true) clearTimeout(replyTimer)
     }
 
     const handlePageShow = (event: PageTransitionEvent) => {
       if (event.persisted) {
+        clearTimeout(replyTimer)
         setResumeNonce((nonce) => nonce + 1)
       }
     }
 
     document.addEventListener('visibilitychange', handleVisibilityChange)
+    window.addEventListener('message', handleFrameReply)
     window.addEventListener('pageshow', handlePageShow)
 
     return () => {
+      clearTimeout(replyTimer)
       document.removeEventListener('visibilitychange', handleVisibilityChange)
+      window.removeEventListener('message', handleFrameReply)
       window.removeEventListener('pageshow', handlePageShow)
     }
   }, [])
@@ -518,83 +454,26 @@ const CsvPreview = memo(function CsvPreview({
   file: CsvImportFileDescriptor
   readOnly?: boolean
 }) {
-  const scrollRef = useHorizontalWheelScroll()
-  const { headers, rows, truncated } = useMemo(() => parseCsv(content), [content])
-  useCsvTruncationImport(workspaceId, file, truncated, readOnly)
+  const { parse, error: loadError } = useCsvParse()
+  const parsed = useMemo(() => {
+    if (!parse) return null
+    try {
+      return { records: readCsvPreviewRecords(parse, content), error: null }
+    } catch (err) {
+      return { records: [], error: toError(err).message }
+    }
+  }, [parse, content])
 
-  if (headers.length === 0) {
-    return (
-      <div className='flex min-h-0 flex-1 items-center justify-center p-6'>
-        <p className='text-[var(--text-muted)] text-small'>No data to display</p>
-      </div>
-    )
-  }
+  const error = loadError ?? parsed?.error
+  if (error) return <PreviewError label='CSV' error={error} />
+  if (!parsed) return <PreviewLoadingFrame className='min-h-0 flex-1' />
 
   return (
-    <div ref={scrollRef} className='min-h-0 flex-1 overflow-auto p-6'>
-      <DataTable headers={headers} rows={rows} />
-    </div>
+    <CsvGridPreview
+      records={parsed.records}
+      workspaceId={workspaceId}
+      file={file}
+      readOnly={readOnly}
+    />
   )
 })
-
-/**
- * Parses CSV text for the inline preview, capping at {@link CSV_PREVIEW_MAX_ROWS} rows so a
- * small-but-many-rows file doesn't render thousands of `<tr>`s. Slices before parsing so only
- * the capped rows are processed; `truncated` drives the "Import as a table" footer.
- */
-function parseCsv(text: string): { headers: string[]; rows: string[][]; truncated: boolean } {
-  const lines = text.split('\n').filter((line) => line.trim().length > 0)
-  if (lines.length === 0) return { headers: [], rows: [], truncated: false }
-
-  const delimiter = detectDelimiter(lines[0])
-  const headers = parseCsvLine(lines[0], delimiter)
-  const dataLines = lines.slice(1)
-  const truncated = dataLines.length > CSV_PREVIEW_MAX_ROWS
-  const rows = dataLines.slice(0, CSV_PREVIEW_MAX_ROWS).map((line) => parseCsvLine(line, delimiter))
-
-  return { headers, rows, truncated }
-}
-
-function detectDelimiter(line: string): string {
-  const commaCount = (line.match(/,/g) || []).length
-  const tabCount = (line.match(/\t/g) || []).length
-  const semiCount = (line.match(/;/g) || []).length
-  if (tabCount > commaCount && tabCount > semiCount) return '\t'
-  if (semiCount > commaCount) return ';'
-  return ','
-}
-
-function parseCsvLine(line: string, delimiter: string): string[] {
-  const fields: string[] = []
-  let current = ''
-  let inQuotes = false
-
-  for (let i = 0; i < line.length; i++) {
-    const char = line[i]
-
-    if (inQuotes) {
-      if (char === '"') {
-        if (i + 1 < line.length && line[i + 1] === '"') {
-          current += '"'
-          i++
-        } else {
-          inQuotes = false
-        }
-      } else {
-        current += char
-      }
-    } else {
-      if (char === '"') {
-        inQuotes = true
-      } else if (char === delimiter) {
-        fields.push(current.trim())
-        current = ''
-      } else {
-        current += char
-      }
-    }
-  }
-
-  fields.push(current.trim())
-  return fields
-}

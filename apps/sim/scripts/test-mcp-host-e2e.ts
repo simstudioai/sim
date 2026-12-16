@@ -6,8 +6,8 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { SIM_DOCS_URL } from '@sim/utils/site'
 
 /**
- * Exercises the public ownership challenge, host isolation, the RFC 9727 API catalog, the
- * app-wide JSON 404, and the Markdown 404 for `Accept: text/markdown` through a running local app.
+ * Exercises the public ownership challenge, host isolation, the RFC 9727 API catalog, and the
+ * app-wide HTML and JSON 404s through a running local app.
  */
 const logger = createLogger('McpHostE2E')
 const CHALLENGE_PATH = '/.well-known/openai-apps-challenge'
@@ -149,50 +149,6 @@ try {
     assert.equal(response.status, 200)
     assert.equal(body, '')
     assert.match(response.headers.get('link') ?? '', /rel="api-catalog"$/)
-  })
-
-  for (const path of ['/not-a-real-page', '/not-a-real/nested/page']) {
-    await check(`unknown page ${path} answers a Markdown client in Markdown`, async () => {
-      const { response, body } = await request(
-        path,
-        'python-requests/2.32.3',
-        baseUrl.host,
-        'GET',
-        MARKDOWN_ACCEPT
-      )
-      assert.equal(response.status, 404)
-      assert.equal(response.headers.get('content-type'), 'text/markdown; charset=utf-8')
-      assert.match(response.headers.get('vary') ?? '', /\bAccept\b/)
-      assert.match(response.headers.get('cache-control') ?? '', /\bno-store\b/)
-      assert.match(body, /^# Page not found\n/)
-      assert.match(body, /\/llms\.txt\)/)
-    })
-  }
-
-  for (const method of ['POST', 'OPTIONS']) {
-    await check(`an unknown page answers a Markdown ${method} in Markdown`, async () => {
-      const { response } = await request(
-        '/not-a-real-page',
-        'python-requests/2.32.3',
-        baseUrl.host,
-        method,
-        MARKDOWN_ACCEPT
-      )
-      assert.equal(response.status, 404)
-      assert.equal(response.headers.get('content-type'), 'text/markdown; charset=utf-8')
-    })
-  }
-
-  await check('a client that refuses Markdown with q=0 gets the HTML 404', async () => {
-    const { response } = await request(
-      '/not-a-real-page',
-      'python-requests/2.32.3',
-      baseUrl.host,
-      'GET',
-      'text/html, text/markdown;q=0'
-    )
-    assert.equal(response.status, 404)
-    assert.match(response.headers.get('content-type') ?? '', /^text\/html/)
   })
 
   await check('unknown page still answers a browser with the HTML 404', async () => {

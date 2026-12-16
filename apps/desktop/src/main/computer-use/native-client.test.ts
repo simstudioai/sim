@@ -1,4 +1,4 @@
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ComputerUseError } from '@sim/desktop-bridge'
@@ -22,7 +22,7 @@ function helper(body: string) {
   const reset = vi.fn()
   const client = new NativeComputerUseClient(executable, reset)
   clients.push(client)
-  return { client, reset }
+  return { client, reset, root }
 }
 
 const status = JSON.stringify({
@@ -116,6 +116,29 @@ describe('native computer use transport', () => {
     )
     chmodSync(executable, 0o700)
     await expect(client.request('status', {})).resolves.toMatchObject({ kind: 'status' })
+  })
+
+  /** A restart picks up permissions macOS caches per process, but must never cut off a request. */
+  it('restarts the helper only while no request is in flight', async () => {
+    const { client, reset, root } =
+      helper(`require('node:fs').appendFileSync(require('node:path').join(__dirname,'starts'),'x');
+      let held; ${reader}
+      const reply=()=>process.stdout.write(JSON.stringify({id:request.id,result:${status}})+'\\n');
+      if(request.method==='hold'){held=reply;return}
+      if(request.method==='release'){held();reply();return}
+      reply();
+    });`)
+    const starts = () => readFileSync(join(root, 'starts'), 'utf8').length
+    await client.request('status', {})
+    const holding = client.request('hold', {})
+    expect(client.restartIfIdle()).toBe(false)
+    await client.request('release', {})
+    await expect(holding).resolves.toEqual(JSON.parse(status))
+    expect(reset).not.toHaveBeenCalled()
+    expect(client.restartIfIdle()).toBe(true)
+    expect(reset).toHaveBeenCalledTimes(1)
+    await client.request('status', {})
+    expect(starts()).toBe(2)
   })
 
   it('rejects pending requests if the child exits', async () => {

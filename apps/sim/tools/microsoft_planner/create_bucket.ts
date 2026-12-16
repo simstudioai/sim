@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type {
   MicrosoftPlannerCreateBucketResponse,
@@ -16,6 +17,7 @@ export const createBucketTool: ToolConfig<
   name: 'Create Microsoft Planner Bucket',
   description: 'Create a new bucket in a Microsoft Planner plan',
   version: '1.0',
+  effect: 'write',
   errorExtractor: ErrorExtractorId.MICROSOFT_GRAPH_ERRORS,
 
   oauth: {
@@ -46,7 +48,7 @@ export const createBucketTool: ToolConfig<
   },
 
   request: {
-    url: () => 'https://graph.microsoft.com/v1.0/planner/buckets',
+    url: () => microsoftGraphUrl('/v1.0/planner/buckets'),
     method: 'POST',
     headers: (params) => {
       if (!params.accessToken) {

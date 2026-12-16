@@ -351,17 +351,6 @@ describe('a keyless Databricks connection with its own audience', () => {
     expect(fetch).not.toHaveBeenCalled()
     expect(hoisted.mint).not.toHaveBeenCalled()
   })
-
-  it('names the audience it sent when the policy does not trust it', async () => {
-    policyTrusting('sim-databricks')
-
-    await expect(
-      verifyAndEncryptDatabricksCredential(
-        JSON.stringify({ ...config, audience: ACCOUNT_ID }),
-        reconnectOwner
-      )
-    ).rejects.toThrow(ACCOUNT_ID)
-  })
 })
 
 describe('getting a keyless Databricks token for a run', () => {

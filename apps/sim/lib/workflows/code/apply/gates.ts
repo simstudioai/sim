@@ -28,7 +28,10 @@ import type {
   SkippedItemType,
   ValidationError,
 } from '@/lib/workflows/editing/types'
-import { preValidateCredentialInputs } from '@/lib/workflows/editing/validation'
+import {
+  preValidateCredentialInputs,
+  serverManagedFieldError,
+} from '@/lib/workflows/editing/validation'
 import { validateToolBindingAuthoring } from '@/lib/workflows/tool-input/authoring'
 import { getBlock } from '@/blocks/registry'
 
@@ -37,8 +40,8 @@ import { getBlock } from '@/blocks/registry'
  * operations. `BLOCK_GATES` (`editing/gates.ts`) is the one list both run: the engine withholds
  * what a gate refuses and applies the rest; source apply is atomic, so every refusal here is an
  * error diagnostic and nothing is written. The checks below that are not in that list (credential
- * reachability, the copilot tool-binding contract, enablement, the sandbox plan) call the
- * engine's own functions.
+ * reachability, the copilot tool-binding contract and server-managed fields, enablement, the
+ * sandbox plan) call the engine's own functions.
  *
  * Gates run on added and changed blocks only, as the engine runs them on the blocks an operation
  * names: a stored block the caller left alone is never refused for a policy that changed after
@@ -119,7 +122,10 @@ export interface GateSourceDiffArgs {
   /** The governed human subject: credential reachability is checked as this user. */
   subjectUserId: string
   workspaceId: string
-  /** Copilot writes are held to the internal tool-binding authoring contract. */
+  /**
+   * Copilot writes are held to the internal tool-binding authoring contract and may not set a
+   * `hideFromCopilot` field, as the editing engine refuses one.
+   */
   isCopilot: boolean
 }
 
@@ -410,6 +416,25 @@ export async function gateSourceDiff(args: GateSourceDiffArgs): Promise<SourceGa
     gateFieldValues(entry, toolInputFields, ctx, record)
 
     if (args.isCopilot) {
+      const invalidField = (field: string, message: string) =>
+        diagnostics.push({
+          code: 'E_APPLY_INVALID_SUBBLOCK_FIELD',
+          severity: 'error',
+          message,
+          ...located(block.id),
+          param: field,
+        })
+      const hiddenFields = new Set(
+        (getBlock(block.type)?.subBlocks ?? [])
+          .filter((subBlock) => subBlock.hideFromCopilot === true)
+          .map((subBlock) => subBlock.id)
+      )
+      for (const field of entry.changedFields) {
+        if (!hiddenFields.has(field)) continue
+        // A retype lists every kept value; one kept as stored is no write by Copilot.
+        if (isEqual(subBlockValue(entry.baseBlock, field), subBlockValue(block, field))) continue
+        invalidField(field, serverManagedFieldError(field, block.type))
+      }
       for (const field of toolInputFields) {
         if (!entry.changedFields.includes(field)) continue
         const error = validateToolBindingAuthoring(
@@ -417,15 +442,7 @@ export async function gateSourceDiff(args: GateSourceDiffArgs): Promise<SourceGa
           subBlockValue(block, field),
           subBlockValue(entry.baseBlock, field)
         )
-        if (error) {
-          diagnostics.push({
-            code: 'E_APPLY_INVALID_SUBBLOCK_FIELD',
-            severity: 'error',
-            message: error,
-            ...located(block.id),
-            param: field,
-          })
-        }
+        if (error) invalidField(field, error)
       }
     }
 

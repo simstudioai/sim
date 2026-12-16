@@ -1041,6 +1041,7 @@
         "type": "string",
         "enum": [
           "INSUFFICIENT_WORKSPACE_ROLE",
+          "WORKSPACE_RETIRED",
           "PERSONAL_API_KEYS_DISABLED",
           "WORKSPACE_KEY_OPERATION_NOT_PERMITTED",
           "PRINCIPAL_KIND_NOT_PERMITTED",
@@ -1067,8 +1068,7 @@
           "INTEGRATION_NOT_ALLOWED",
           "INSUFFICIENT_SCOPE",
           "READ_ONLY_API_KEY",
-          "SCIM_MANAGED_MEMBERSHIP",
-          "FEATURE_NOT_ENABLED"
+          "SCIM_MANAGED_MEMBERSHIP"
         ],
         "title": "Forbidden detail code",
         "description": "Stable cause code for an actionable `403` response."
@@ -1395,6 +1395,10 @@
             "type": "string",
             "description": "Workflow block associated with the span."
           },
+          "childDeploymentVersionId": {
+            "type": "string",
+            "description": "Deployment version of the child workflow this call ran, on a workflow block span or a workflow Agent tool span. Match it to the child workflow's versions list. Absent for draft children, custom blocks, failed Agent tool calls, and runs recorded before this field existed."
+          },
           "input": {
             "description": "Input captured for the traced operation."
           },
@@ -1680,7 +1684,7 @@
                         "type": "null"
                       }
                     ],
-                    "description": "The error the block recorded, or null when its span carries none (a withheld or compacted trace). A Function block's leads with the line and code that threw."
+                    "description": "The error the block recorded, or null when its span carries none (a withheld or compacted trace). A Function block's error leads with the line and code that threw."
                   },
                   "errorMessage": {
                     "anyOf": [
@@ -1691,7 +1695,7 @@
                         "type": "null"
                       }
                     ],
-                    "description": "A Function block's thrown message alone, which is the text to reply with; null for any other block."
+                    "description": "The failed block's declared `errorMessage` output (Function blocks today): the thrown message alone, which is the text to reply with. Null for any other block."
                   }
                 },
                 "required": ["blockId", "blockName", "blockType", "error", "errorMessage"],

@@ -51,8 +51,8 @@ export function SourcesResourceContent({ resource, chatId }: SourcesResourceCont
             (!persisted && history.data?.olderCursor && !history.data.olderMessagesFailed)
               ? 'Loading sources'
               : history.isError || (!persisted && history.data?.olderMessagesFailed)
-                ? 'Unable to load sources. Try reopening this conversation.'
-                : 'No cited sources are available for this response.'}
+                ? 'Failed to load sources. Reopen this chat to try again.'
+                : 'No sources for this response'}
           </p>
         )}
       </div>

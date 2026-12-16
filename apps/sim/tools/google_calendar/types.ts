@@ -36,7 +36,30 @@ export interface GoogleCalendarCreateParams extends BaseGoogleCalendarParams {
   transparency?: GoogleCalendarEventTransparency
   colorId?: string
   reminders?: string | GoogleCalendarReminderOverride[]
+  attachments?: string | GoogleCalendarAttachmentInput[]
+  eventType?: string
+  autoDeclineMode?: string
+  declineMessage?: string
+  chatStatus?: string
+  workingLocationType?: string
+  workingLocationLabel?: string
+  officeBuildingId?: string
+  officeFloorId?: string
+  officeFloorSectionId?: string
+  officeDeskId?: string
 }
+
+/** An attachment to set on an event: a file URL (Drive files use their webViewLink) plus optional metadata. */
+export interface GoogleCalendarAttachmentInput {
+  fileUrl: string
+  title?: string
+  mimeType?: string
+}
+
+export type GoogleCalendarAutoDeclineMode =
+  | 'declineNone'
+  | 'declineAllConflictingInvitations'
+  | 'declineOnlyNewConflictingInvitations'
 
 type GoogleCalendarEventVisibility = 'default' | 'public' | 'private' | 'confidential'
 type GoogleCalendarEventTransparency = 'opaque' | 'transparent'
@@ -57,6 +80,8 @@ export interface GoogleCalendarListParams extends BaseGoogleCalendarParams {
   showDeleted?: boolean
   timeZone?: string
   updatedMin?: string
+  eventTypes?: string | string[]
+  syncToken?: string
 }
 
 export interface GoogleCalendarGetParams extends BaseGoogleCalendarParams {
@@ -79,6 +104,7 @@ export interface GoogleCalendarUpdateParams extends BaseGoogleCalendarParams {
   transparency?: GoogleCalendarEventTransparency
   colorId?: string
   reminders?: string | GoogleCalendarReminderOverride[]
+  attachments?: string | GoogleCalendarAttachmentInput[]
 }
 
 export interface GoogleCalendarDeleteParams extends BaseGoogleCalendarParams {
@@ -299,6 +325,39 @@ export interface GoogleCalendarEventRequestBody {
     useDefault: boolean
     overrides?: GoogleCalendarReminderOverride[]
   }
+  attachments?: GoogleCalendarAttachmentInput[]
+  eventType?: 'default' | 'outOfOffice' | 'focusTime' | 'workingLocation'
+  outOfOfficeProperties?: {
+    autoDeclineMode?: GoogleCalendarAutoDeclineMode
+    declineMessage?: string
+  }
+  focusTimeProperties?: {
+    autoDeclineMode?: GoogleCalendarAutoDeclineMode
+    declineMessage?: string
+    chatStatus?: 'available' | 'doNotDisturb'
+  }
+  workingLocationProperties?: GoogleCalendarWorkingLocationProperties
+}
+
+/** Body for events.import: a default event identified by its iCalendar UID. */
+export interface GoogleCalendarImportEventRequestBody
+  extends Omit<GoogleCalendarEventRequestBody, 'summary' | 'conferenceData'> {
+  iCalUID: string
+  summary?: string
+  status?: 'confirmed' | 'tentative' | 'cancelled'
+}
+
+export interface GoogleCalendarWorkingLocationProperties {
+  type: 'homeOffice' | 'officeLocation' | 'customLocation'
+  homeOffice?: Record<string, never>
+  customLocation?: { label?: string }
+  officeLocation?: {
+    buildingId?: string
+    floorId?: string
+    floorSectionId?: string
+    deskId?: string
+    label?: string
+  }
 }
 
 export interface GoogleCalendarApiEventResponse {
@@ -460,4 +519,116 @@ export interface GoogleCalendarUnshareCalendarResponse extends ToolResponse {
       deleted: boolean
     }
   }
+}
+
+export interface GoogleCalendarGetColorsParams {
+  accessToken: string
+}
+
+interface GoogleCalendarColor {
+  id: string
+  background: string
+  foreground: string
+}
+
+export interface GoogleCalendarApiColorsResponse {
+  kind: string
+  updated: string
+  calendar?: Record<string, { background: string; foreground: string }>
+  event?: Record<string, { background: string; foreground: string }>
+}
+
+export interface GoogleCalendarGetColorsResponse extends ToolResponse {
+  output: {
+    updated: string | null
+    calendarColors: GoogleCalendarColor[]
+    eventColors: GoogleCalendarColor[]
+  }
+}
+
+export interface GoogleCalendarListSettingsParams {
+  accessToken: string
+  maxResults?: number
+  pageToken?: string
+  syncToken?: string
+}
+
+export interface GoogleCalendarApiSettingsResponse {
+  kind: string
+  etag: string
+  nextPageToken?: string
+  nextSyncToken?: string
+  items?: Array<{ kind: string; etag: string; id: string; value: string }>
+}
+
+export interface GoogleCalendarListSettingsResponse extends ToolResponse {
+  output: {
+    settings: Array<{ id: string; value: string }>
+    nextPageToken: string | null
+    nextSyncToken: string | null
+  }
+}
+
+export interface GoogleCalendarAddCalendarToListParams {
+  accessToken: string
+  calendarId: string
+  colorId?: string
+  backgroundColor?: string
+  foregroundColor?: string
+  hidden?: boolean
+  selected?: boolean
+  summaryOverride?: string
+}
+
+export interface GoogleCalendarApiCalendarListEntry {
+  id: string
+  summary: string
+  summaryOverride?: string
+  description?: string
+  location?: string
+  timeZone?: string
+  colorId?: string
+  backgroundColor?: string
+  foregroundColor?: string
+  hidden?: boolean
+  selected?: boolean
+  accessRole: string
+  primary?: boolean
+  dataOwner?: string
+}
+
+export interface GoogleCalendarAddCalendarToListResponse extends ToolResponse {
+  output: {
+    id: string
+    summary: string
+    summaryOverride: string | null
+    description: string | null
+    timeZone: string | null
+    accessRole: string
+    colorId: string | null
+    backgroundColor: string | null
+    foregroundColor: string | null
+    hidden: boolean | null
+    selected: boolean | null
+    primary: boolean | null
+    dataOwner: string | null
+  }
+}
+
+export interface GoogleCalendarImportEventParams extends BaseGoogleCalendarParams {
+  iCalUID: string
+  summary?: string
+  description?: string
+  location?: string
+  startDateTime: string
+  endDateTime: string
+  timeZone?: string
+  attendees?: string[]
+  recurrence?: string | string[]
+  status?: string
+  visibility?: GoogleCalendarEventVisibility
+  transparency?: GoogleCalendarEventTransparency
+  colorId?: string
+  reminders?: string | GoogleCalendarReminderOverride[]
+  attachments?: string | GoogleCalendarAttachmentInput[]
 }

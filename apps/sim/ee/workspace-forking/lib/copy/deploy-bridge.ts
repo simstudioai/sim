@@ -23,10 +23,10 @@ const logger = createLogger('WorkspaceForkDeployBridge')
  * entries 5000 - both lighter-weight than full states), and it bounds a pathological
  * workspace to a few hundred MB of transient state instead of an unbounded load.
  */
-export const MAX_FORK_DEPLOYED_WORKFLOWS = 1000
+const MAX_FORK_DEPLOYED_WORKFLOWS = 1000
 
 /** Aggregate serialized source state admitted before any graph materialization. */
-export const MAX_FORK_STATE_BYTES = 64 * 1024 * 1024
+const MAX_FORK_STATE_BYTES = 64 * 1024 * 1024
 
 export interface DeployedWorkflowSummary {
   id: string
@@ -121,7 +121,7 @@ export async function listForkExcludedDeployedWorkflows(
 }
 
 /** The active deployment version number for a workflow, or null when it has none. */
-export async function getActiveDeploymentVersionNumber(
+async function getActiveDeploymentVersionNumber(
   executor: DbOrTx,
   workflowId: string
 ): Promise<number | null> {
@@ -192,6 +192,7 @@ export async function loadSourceDeployedStates(sourceWorkspaceId: string): Promi
   if (deployedWorkflows.length > 0) {
     const [size] = await db
       .select({
+        // sealed-json-sql: a byte count of the stored form, never its values
         bytes: sql<string>`coalesce(sum(octet_length(${workflowDeploymentVersion.state}::text)), 0)`,
       })
       .from(workflowDeploymentVersion)
@@ -217,6 +218,7 @@ export async function loadSourceDeployedStates(sourceWorkspaceId: string): Promi
           id: workflowDeploymentVersion.id,
           workflowId: workflowDeploymentVersion.workflowId,
           version: workflowDeploymentVersion.version,
+          // sealed-json-sql: size and digest of the stored form, compared only to the stored form
           bytes: sql<number>`octet_length(${workflowDeploymentVersion.state}::text)`,
           digest: sql<string>`md5(${workflowDeploymentVersion.state}::text)`,
         })

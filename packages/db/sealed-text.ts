@@ -1,13 +1,13 @@
 import { createLogger } from '@sim/logger'
-import { isSealed, seal, sealingKeyId, unseal } from '@sim/security/encryption'
+import { isHexEncryptionKey, isSealed, seal, sealingKeyId, unseal } from '@sim/security/encryption'
+import { isFalsyEnv } from '@sim/utils/coerce'
 import { toRecord } from '@sim/utils/object'
-import { type SQL, sql } from 'drizzle-orm'
 import { type AnyPgColumn, customType } from 'drizzle-orm/pg-core'
 
 /** Operators read the key id and the sealing state from this report, so it logs at any configured level. */
 const reportLogger = createLogger('AccountTokenSealing', { enabled: true, logLevel: 'INFO' })
 
-const OPTED_OUT_REASON = 'ENCRYPT_ACCOUNT_TOKENS is false'
+const OPTED_OUT_REASON = 'ENCRYPT_ACCOUNT_TOKENS turns it off'
 const UNUSABLE_KEY_REASON = 'ENCRYPTION_KEY is not a 64-character hex key'
 
 let reportedUnusableKey = false
@@ -15,7 +15,7 @@ let reportedSealing = false
 
 function readEncryptionKeyOrNull(): Buffer | null {
   const hex = process.env.ENCRYPTION_KEY
-  return hex && /^[0-9a-f]{64}$/i.test(hex) ? Buffer.from(hex, 'hex') : null
+  return isHexEncryptionKey(hex) ? Buffer.from(hex, 'hex') : null
 }
 
 /** The deployment's `ENCRYPTION_KEY`; throws when it is not a 64-character hex string. */
@@ -26,14 +26,13 @@ export function readEncryptionKey(): Buffer {
 }
 
 function isWriteSealingOptedOut(): boolean {
-  const flag = process.env.ENCRYPT_ACCOUNT_TOKENS?.trim().toLowerCase()
-  return flag === 'false' || flag === '0'
+  return isFalsyEnv(process.env.ENCRYPT_ACCOUNT_TOKENS)
 }
 
 /**
  * Why this process writes account tokens unsealed, or null when it seals them. Sealing is on
  * whenever `ENCRYPTION_KEY` is a usable 64-character hex key, unless `ENCRYPT_ACCOUNT_TOKENS` opts
- * out with `false` or `0`.
+ * out with `false`, `0`, `no`, or `off`.
  */
 export function accountTokenSealingDisabledReason(): string | null {
   if (isWriteSealingOptedOut()) return OPTED_OUT_REASON
@@ -97,37 +96,37 @@ export function openText(stored: string, context: string): string {
   return isSealed(stored) ? unseal(stored, readEncryptionKey(), context) : stored
 }
 
+interface SealedTextOptions {
+  /**
+   * `false` stores writes as plaintext while reads still open sealed values. A column starts this
+   * way for one release, so every process that reads it (app, realtime, background workers) can
+   * open envelopes before any writer stores one.
+   */
+  sealWrites?: boolean
+}
+
 /**
  * A `text` column whose values are sealed at rest (see `seal` in `@sim/security/encryption`) and
  * bound to `<table>.<column>`, so a sealed value cannot be moved to another column. Drizzle reads
- * return plaintext. Never compare the column with `eq`: a bound parameter is sealed on
- * write-enabled processes and misses unsealed rows; use {@link sealedTextEquals}
- * (`check:sealed-columns` enforces both).
+ * return plaintext. Never compare the column in SQL: the same token can be stored in several forms.
+ * Select the row under a lock and compare the plaintext (`check:sealed-columns` enforces this).
  */
-export function sealedText(table: string, column: string) {
+export function sealedText(
+  table: string,
+  column: string,
+  { sealWrites = true }: SealedTextOptions = {}
+) {
   const context = `${table}.${column}`
   return customType<{ data: string; driverData: string; config: { context: string } }>({
     dataType() {
       return 'text'
     },
     toDriver(value) {
-      const key = isSealed(value) ? null : writeSealingKey()
+      const key = !sealWrites || isSealed(value) ? null : writeSealingKey()
       return key ? seal(value, key, context) : value
     },
     fromDriver(value) {
       return openText(value, context)
     },
   })(column, { context })
-}
-
-/**
- * Matches rows whose sealed-text `column` holds `plaintext`, stored sealed or not. Sealing is
- * deterministic, so equality stays a single atomic predicate. Without a usable key nothing can have
- * been sealed, so only the plaintext form is compared.
- */
-export function sealedTextEquals(column: AnyPgColumn, plaintext: string): SQL {
-  const key = readEncryptionKeyOrNull()
-  return key && !isSealed(plaintext)
-    ? sql`${column} IN (${plaintext}, ${seal(plaintext, key, sealedTextContext(column))})`
-    : sql`${column} = ${plaintext}`
 }

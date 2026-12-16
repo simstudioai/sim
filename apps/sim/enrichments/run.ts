@@ -200,7 +200,9 @@ export async function runEnrichment(
     }
   }
 
+  let unconfirmed = false
   if (!winner && fallback) {
+    unconfirmed = true
     winner = { result: fallback.result, label: fallback.label }
     matchedProvider = fallback.outcome.id
     fallback.outcome.status = 'matched'
@@ -234,6 +236,7 @@ export async function runEnrichment(
     durationMs: completedAt - startedAt,
     totalCost: cost,
     matchedProvider,
+    unconfirmed,
     aborted: Boolean(ctx.signal?.aborted),
     providers,
   }

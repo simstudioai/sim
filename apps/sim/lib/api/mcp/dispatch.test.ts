@@ -103,6 +103,21 @@ describe('dispatchMcpOperation', () => {
     expect(getOAuthAccessTokenAudience()).toEqual({})
   })
 
+  it('declares the length of the body it sends, so a route reserves only what it holds', async () => {
+    await dispatchMcpOperation(
+      {
+        operation: 'completeFileUpload',
+        params: { uploadId: 'up-1' },
+        body: { workspaceId: 'wörkspace-1' },
+        headers: { 'upload-token': 'token' },
+      },
+      context
+    )
+    const request = dispatched()
+    const sent = new Uint8Array(await request.arrayBuffer())
+    expect(request.headers.get('content-length')).toBe(String(sent.byteLength))
+  })
+
   it.each([
     [{ tableId: 't' }, 'Missing path parameter rowId.'],
     [{ tableId: 't', rowId: 'r', extra: 'x' }, 'Unknown path parameter extra'],

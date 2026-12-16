@@ -6,14 +6,7 @@ argument-hint: <service-name> [api-docs-url]
 
 # Add Tools Skill
 
-You are an expert at creating tool configurations for Sim integrations. Your job is to read API documentation and create properly structured tool files.
-
-## Your Task
-
-When the user asks you to create tools for a service:
-1. Use Context7 or WebFetch to read the service's API documentation
-2. Create the tools directory structure
-3. Generate properly typed tool configurations
+Read the service's API documentation (Context7 or WebFetch), then create the tools directory and properly typed tool configurations.
 
 ## Hard Rule: No Guessed Response Schemas
 
@@ -71,6 +64,7 @@ import type {
   {ServiceName}{Action}Params,
   {ServiceName}{Action}Response,
 } from '@/tools/{service}/types'
+import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
@@ -82,6 +76,8 @@ export const {serviceName}{Action}Tool: ToolConfig<
   name: '{Service} {Action}',         // Human readable
   description: 'Brief description',   // One sentence
   version: '1.0.0',
+  effect: 'write',                    // 'read' only if it changes nothing outside Sim (see Declaring the effect)
+  errorExtractor: ErrorExtractorId.NESTED_ERROR_OBJECT, // matches the API's error body (see Error messages)
 
   // Required whenever the tool takes a saved credential — browser OAuth or service account
   oauth: {
@@ -153,35 +149,72 @@ export const {serviceName}{Action}Tool: ToolConfig<
 
 ### In-process operation
 
-```typescript
-import type { InternalToolConfig } from '@/tools/types'
+Before writing an `InternalToolConfig` tool, read `references/in-process-operation.md`: it has the config template and the contract the registered handler must meet (typed `request.input`, trusted `request.context` only, forwarded `request.signal`, no URL or fetch fallback).
 
-export const {serviceName}{Action}Tool: InternalToolConfig<
-  {ServiceName}{Action}Params,
-  {ServiceName}{Action}Response
-> = {
-  id: '{service}_{action}',
-  name: '{Service} {Action}',
-  description: 'Brief description',
-  version: '1.0.0',
-  params: {
-    // Same canonical metadata as an external tool.
-  },
-  operation: {
-    input: (params) => ({
-      // Map resolved tool params into the typed semantic operation input.
-    }),
-  },
-  outputs: {
-    // Define each output field.
-  },
-}
-```
+## Declaring the effect
 
-The registered handler accepts `InternalToolOperationCall`, validates `request.input`, uses only
-trusted `request.context` for authority, forwards `request.signal`, and returns the same bounded
-`Response` contract expected by the tool executor. It has no URL, method, request headers, fetch
-fallback, or caller-controlled `_context` authority.
+Every tool declares `effect: 'read' | 'write'` (required by `ToolConfig`, so type-check fails a tool
+without one). It is public catalog metadata: Assistant applies its read or write policy by it, and
+`sim blocks get` and `sim workflows source params` show it to agents.
+Labelling a write `read` is the one unsafe mistake, so classify from the provider's documented
+semantics, never the name alone.
+
+`read` means the call changes nothing outside Sim: no create, update, delete, send, post, trigger,
+enqueue, consume, or mark-read; starts no asynchronous provider job or query execution (one with its own id that
+can keep running), even a short-lived one; a synchronous read-only query is fine; leaves no run, conversation, history item, or other resource in an account; no contact data revealed for credits; no external delivery. Usage billing for the call
+itself does not count. `write` is anything else.
+
+**Contact reveals:** revealing a person's contact data (email, phone) for credits is `write`: an
+email or phone finder, a person enrichment that returns an email or phone, and a domain search that
+lists people's emails are `write` even over GET (carry `// tool-effect:`). Company/firmographic
+lookups and verifications that only spend lookup credits are `read`: a company enrichment, a people
+search that returns no email or phone, and an email verifier.
+
+- `read`: GET/HEAD reads, and POST endpoints the docs define as search, query, list, get, lookup, or
+  verify; LLM, embedding, transcription, TTS, and media-generation calls that leave nothing in the
+  provider account; queries the server enforces as read-only (a read-only transaction or setting,
+  never a client-side screen alone).
+- `write`: an effect that depends on the params (a `method` param or function-valued
+  `request.method` that can pick PUT/PATCH/DELETE or a mutating POST, raw SQL or Cypher the server
+  does not restrict to reads, a generic RPC or command); a GET whose `transformResponse` or
+  `postProcess` then writes; a read that consumes or acknowledges (a queue receive, mark-as-read);
+  media generation, transcription, crawls, exports, and research or agent runs that leave a job,
+  run, asset, or history item in the provider account; a chat that keeps a conversation; a reveal
+  or enrichment that creates a resource or delivers to a webhook; anything that saves to the
+  workspace. When unsure, `write`.
+- PUT/PATCH/DELETE are `write`. A static GET/HEAD labelled `write`, or PUT/PATCH/DELETE labelled
+  `read`, fails the audit unless the `effect` line carries `// tool-effect: <reason>` on one of the
+  two lines above it; use it only for a genuine exception such as a GET that writes in `postProcess`.
+- A factory that builds tools from definitions takes `effect` per definition and passes it through.
+- Prove the labels with a dry run, against a test account or test resource (a `read` runs for real,
+  so a write mislabelled `read` is sent): put the block in a workflow and run
+  `sim workflows run <workflowId> --dry --input '{…}'`. Each `write` call must appear in the result's
+  `sideEffects.stubbed` with the request you expect (an HTTP tool's `method`, `url` and `body`, or an
+  in-process operation's input, credentials redacted), and each `read` must run for real and return
+  live data; a read listed there is labelled `write`, unless its entry has `reason: "placeholder"`
+  (it would have sent a stubbed write's placeholder id, so give it a real id). A write missing
+  from `stubbed` may not have been reached (an untaken branch, or a block answered by `--mock`),
+  so first confirm its block ran in the trace: a reached write is absent only when its block was
+  `--allow`ed and sent it for real, so a reached, unallowed write missing from `stubbed` is
+  labelled `read`. `stubbed` keeps at most
+  50 entries and counts the rest in `sideEffects.omitted.stubbed`, so a write past the cap is
+  counted, not missing: test one tool per run, or few enough to fit. An entry's `request` is `null`
+  when the run cannot vouch that no secret remains in it, or cannot build it once secrets are
+  masked (a URL that is wholly a secret); then check the tool label alone and compare the request
+  fields only on entries that carry one.
+- A dry run answers a `write` with a sample of its `outputs`. When downstream blocks read output the
+  request alone determines (a table write's `row.data`, a file write's requested name), declare a
+  pure `dryRunOutput(params)` returning just those fields; it gets params with secrets masked. It is
+  laid over the sample by the declared schema: field by field where an output declares `properties`,
+  item by item where an array declares `items` (undeclared fields are dropped), and whole anywhere
+  else, so return an undeclared shape (a `json` row) complete, with placeholders for what the request
+  cannot know. Never guess at what the provider or stored state would add (a collision suffix on a
+  file name, an id, a key resolved to an id, a default the provider picks): an id it would assign is
+  `dryRunId(kind, n)` from `@/tools/dry-run` (`dry_run_record_1`), and anything else is left out so
+  the sample stands. When the request builder normalises a param (parses a JSON string, builds rows
+  from objects), move that into a named helper the `body`/`operation.input` and the hook both call
+  (`appendSheetRows`, `parseHubSpotProperties`); never re-derive the request in the hook. Echoing a
+  secret is safe only because params arrive masked: never read credentials from anywhere else.
 
 ## Critical Rules for Parameters
 
@@ -218,193 +251,58 @@ service's official documentation or an unambiguous local execution path proves t
 field is consumed by an AI model. If that cannot be established, preserve existing tool behavior
 and leave the field unannotated.
 
-- **Ordinary provider/API input:** leave it unchanged. Explicit `{{...}}` references resolve and are
-  sent with their normal request semantics. A URL, domain, resource ID, control field, or opaque
-  payload is not model-visible merely because the provider is AI-backed or may process the
-  referenced resource later.
-- **Text or structured content consumed by an AI model:** declare `request.modelInput` for an
-  external provider request or `operation.modelInput` for an in-process operation, with
-  `mode: 'project'` and select only the exact model-visible fields. The shared executor replaces
-  activated Sim secrets with canonical `{{NAME}}` labels before request formatting. For nested or
-  JSON-string fields, use a small shared selector plus `applyProjected`; verify that selecting the
-  rebuilt params reproduces the projected selection.
-- **Serialized model content sent directly to an external provider:** include the serialized
-  top-level param in `request.modelInput`. Project the private copy before the existing request
-  formatter parses it; keep formatter behavior deterministic when a whole-value placeholder is not
-  valid in the serialized grammar. Do not introduce a second hard-rejection path.
-- **Opaque model input owned by an in-process operation** such as inline audio, image, video, or
-  document bytes: add `privateInputPaths` to the `mode: 'project'` operation model-input
-  declaration, or use `mode: 'private-provenance'` with `inputPaths` when there is no textual
-  projection (see the `modelInput` union in `apps/sim/tools/types.ts`). Do not select storage keys,
-  paths, signed URLs, or ordinary remote URLs as byte provenance; the owning operation must
-  authorize stored bytes independently at model egress. The operation must call
-  `validateOpaqueModelInputProvenance` before downloading or sending content to the model and must
-  apply the workspace-file provenance guard before reading a persisted workspace file.
-- **Sim-owned durable storage or internal execution handoff** that can later enter a workflow/model
-  (table cells, Agent memory, knowledge documents/chunks, workspace-file contents, or child-workflow
-  input): transport encrypted field-scoped provenance with `operation.secretProvenance`. The
-  operation validates the exact selection and trusted scope, then persists, imports, or propagates
-  it at the owning boundary. Preserve shared legacy behavior for rows/files whose provenance marker
-  is `NULL`; never invent a tool-local migration rule.
+Before implementing a field an AI model reads, or a tool that writes to Sim-owned storage (tables, Agent memory, knowledge documents, workspace files) or hands off to another workflow, read `references/resolved-secrets.md`: it has the rule for each field class (model-visible text, serialized model content, opaque in-process model input, Sim-owned durable storage or internal handoff), the hard rules, and the risks the tests must cover. In short:
 
-Hard rules:
-
-- Never substitute secret plaintext into source or serialize plaintext provenance.
-- Never hand-roll private provenance headers/envelopes; the shared `executeTool` boundary owns
-  transport and strips private metadata from functional results.
-- Never attach private provenance to an external URL. Project proven
-  model-visible external fields with `request.modelInput`; otherwise preserve ordinary request
-  semantics. Use a registered in-process operation when encrypted provenance must cross the
-  boundary.
-- Never sanitize arbitrary third-party tool results. Projection applies only to secrets activated
-  by Sim's resolved-secret provenance for that execution/tool call.
-- Do not add provenance merely because a value is persisted, returned by a tool, or appears in a
-  filename. Require a concrete Sim `{{...}}` resolution path and a later model/log boundary. If an
-  unsupported field can resolve a secret but does not justify durable tracking (for example a
-  `file_write` path), reject it at that exact ingress.
-- At diagnostic boundaries, project only values carrying execution-scoped provenance. Ordinary
-  provider responses, filenames, URLs, and errors remain unchanged when Sim did not resolve a
-  secret into them.
-
-Run the `test-audit` authoring gate, then cover these risks at the boundary that owns them: named projection, ordinary identical text without provenance, nested and
-serialized shape handling, unchanged ordinary external inputs, malformed/incomplete private metadata
-failing closed, headerless legacy requests, and absence of private metadata in the public tool result.
-For durable sinks, also cover legacy `NULL` markers, exact-empty new writes, tracked secret writes,
-stale/missing sidecars, and scope isolation.
+- An ordinary provider/API field (URL, domain, resource ID, control field, opaque payload) stays unchanged and unannotated, even when the provider is AI-backed.
+- Text or structured content proven to be consumed by an AI model is declared with `mode: 'project'` on `request.modelInput` (external) or `operation.modelInput` (in-process).
+- Opaque model bytes owned by an in-process operation (audio, image, video, document) use `privateInputPaths` or `mode: 'private-provenance'`, and the operation calls `validateOpaqueModelInputProvenance` before downloading or sending them to the model.
+- A value written to tables, Agent memory, knowledge documents, workspace files or child-workflow input carries `operation.secretProvenance` only when it has a concrete Sim `{{...}}` resolution path and can later reach a model or log boundary; persistence alone is not a reason. Keep the legacy behavior for rows/files whose provenance marker is `NULL`.
+- Never substitute secret plaintext into source, serialize plaintext provenance, hand-roll provenance headers/envelopes, attach private provenance to an external URL, or sanitize arbitrary third-party tool results.
 
 ## Critical Rules for Outputs
 
 ### File Downloads and Generated Files
 
-Internal operations return `createInternalToolFileResult` / `createInternalToolFilesResult` from
-`lib/internal/tool-operations/file-result.ts` with bounded Buffers and a callback that places the
-stored descriptors in the response. Their handlers preserve this result through dispatch, using
-`InternalToolOperationHandler<InternalToolOperationResult>`. Do not serialize file bytes as base64
-JSON: the executor's 10 MiB response cap runs before ordinary file postprocessing or large-value
-externalization. The shared executor stores files using trusted run or Copilot ownership.
-
-External endpoints that return raw binary files explicitly declare `request.responseType: 'binary'`
-and return `output.file` with `{ name, mimeType, data: buffer, size }` from `transformResponse`.
-The executor applies the bounded file-transfer budget and persists the descriptor. This opt-in is
-for raw binary responses, not provider JSON containing base64 or tools that fetch attachments later.
-Keep provider-specific limits and bounded reads; a file declaration is not permission to enlarge
-arbitrary JSON responses.
-
-Attachment readers that download files inside `transformResponse` need their own bounded reads:
-the first response cap does not cover subsequent fetches. Accept `ToolResponseContext` as the third
-transform argument, forward its `signal`, and share one `AttachmentDownloadBudget` across sequential
-downloads. Prefer raw provider endpoints over base64 metadata. Return the same file object in the
-declared `file` / `file[]` output and nested message associations; `FileToolProcessor` stores it once
-and replaces every alias with the same `UserFile` in both workflow and Copilot execution.
-
-When a transform receives an already-stored `UserFile`, return it unchanged (keep `id`, `key`, `url`,
-`context`, `type`, `name`, `size`). Building a new `{ name, mimeType, data, size }` object from it
-discards the stored reference; that shape is only for fresh raw-binary responses. File outputs do not
-need duplicate inline text/base64 aliases; the file system handles content materialization. When
-an existing tool explicitly exposes content aliases in its contract, preserve its legacy version and
-use the existing block/tool version pattern for a file-only output. Test a file over 10 MiB through
-executor admission, single persistence, trusted ownership, and the unchanged JSON cap. Avoid adding
-top-level filename, size, MIME type, URL, or success fields that merely repeat the canonical file or
-tool result; keep additional provider fields only when they convey distinct information.
+Before writing a tool that downloads, returns, or generates files (an internal operation's file result, `request.responseType: 'binary'`, attachment downloads in `transformResponse`, or a transform that receives a stored `UserFile`), read `references/file-outputs.md`. Never serialize file bytes as base64 JSON: the executor's 10 MiB response cap runs before file postprocessing.
 
 ### Output Types
 - `'string'`, `'number'`, `'boolean'` - Primitives
 - `'json'` - Complex objects (use this, NOT 'object')
 - `'array'` - Arrays with `items` property
 - `'object'` - Objects with `properties` property
-- `'file'` / `'file[]'` - Stored files; the executor persists them (see File Downloads above)
+- `'file'` / `'file[]'` - Stored files; the executor persists them (see `references/file-outputs.md`)
 
-### Optional Outputs
-Add `optional: true` for fields that may not exist in the response:
+### Nullable and Optional Outputs
+A field the API documents as `T | null`, which `transformResponse` maps with `?? null`, gets
+`nullable: true`: the workflow-code catalog reads it to tell callers the value can be `null`
+(`lib/workflows/code/catalog/project.ts`). `optional: true` is only for a field the response may omit.
 ```typescript
 closedAt: {
   type: 'string',
   description: 'When the issue was closed',
-  optional: true,
+  nullable: true,
 },
 ```
 
 ### Typed JSON Outputs
 
-When using `type: 'json'` and you know the object shape in advance, **always define the inner structure** using `properties` so downstream consumers know what fields are available:
-
-```typescript
-// BAD: Opaque json with no info about what's inside
-metadata: {
-  type: 'json',
-  description: 'Response metadata',
-},
-
-// GOOD: Define the known properties
-metadata: {
-  type: 'json',
-  description: 'Response metadata',
-  properties: {
-    id: { type: 'string', description: 'Unique ID' },
-    status: { type: 'string', description: 'Current status' },
-    count: { type: 'number', description: 'Total count' },
-  },
-},
-```
-
-For arrays of objects, define the item structure:
-```typescript
-items: {
-  type: 'array',
-  description: 'List of items',
-  items: {
-    type: 'object',
-    properties: {
-      id: { type: 'string', description: 'Item ID' },
-      name: { type: 'string', description: 'Item name' },
-    },
-  },
-},
-```
-
-Only use bare `type: 'json'` without `properties` when the shape is truly dynamic. Unknown is not the same as dynamic — see the Hard Rule above.
+When using `type: 'json'` and you know the object shape in advance, **always define the inner structure** using `properties` so downstream consumers know what fields are available; for arrays of objects, define the item structure under `items`. Only use bare `type: 'json'` without `properties` when the shape is truly dynamic. Unknown is not the same as dynamic — see the Hard Rule above.
 
 ## Critical Rules for transformResponse
 
-### Handle Nullable Fields
-Use `?? null` for fields that may be undefined:
-```typescript
-transformResponse: async (response: Response) => {
-  const data = await response.json()
-  return {
-    success: true,
-    output: {
-      id: data.id,
-      title: data.title,
-      body: data.body ?? null,           // May be undefined
-      assignee: data.assignee ?? null,   // May be undefined
-      labels: data.labels ?? [],         // Default to empty array
-      closedAt: data.closed_at ?? null,  // May be undefined
-    },
-  }
-}
-```
+- Use `?? null` for fields that may be undefined, and `?? []` for optional arrays.
+- Never output a raw JSON dump (`output: { data: data }`); extract meaningful fields, grouping related ones (for example `metadata: { createdAt, updatedAt }`).
 
-### Never Output Raw JSON Dumps
-DON'T do this:
-```typescript
-output: {
-  data: data,  // BAD - raw JSON dump
-}
-```
+For BAD/GOOD code of each rule, see `references/output-examples.md`.
 
-DO this instead - extract meaningful fields:
-```typescript
-output: {
-  id: data.id,
-  name: data.name,
-  status: data.status,
-  metadata: {
-    createdAt: data.created_at,
-    updatedAt: data.updated_at,
-  },
-}
-```
+## Error messages
+
+Set `errorExtractor` to the `ErrorExtractorId` from `@/tools/error-extractors` whose shape matches the
+API's documented error body: `NESTED_ERROR_OBJECT` for `{ error: { message } }` or `{ error: '…' }`,
+`STANDARD_MESSAGE` for `{ message }`, `OAUTH_ERROR_DESCRIPTION` for `{ error_description }`. Without
+one, every non-`explicitOnly` extractor is tried in order and can pick the wrong field. If none fits,
+add an entry and its id as the file header describes; if the provider echoes the credential in error
+bodies, give the entry a `redactData` (PitchBook) so it is not kept on `output.data`.
 
 ## Types File Pattern
 
@@ -439,7 +337,7 @@ Each response interface is imported by its tool's config: `ToolConfig<Params, Re
 export { serviceTool1 } from './{action1}'
 export { serviceTool2 } from './{action2}'
 
-// Export types
+// Export types (a barrel is the one place a relative re-export of siblings is allowed)
 export * from './types'
 ```
 
@@ -470,130 +368,7 @@ these are regenerated — and CI fails on stale artifacts. Commit the result. Se
 
 ## Wiring Tools into the Block (Required)
 
-After registering in `tools/registry.ts`, also update the block definition at `apps/sim/blocks/blocks/{service}.ts`: a tool is usable from the UI only once the block wires it.
-
-### 1. Add to `tools.access`
-
-```typescript
-tools: {
-  access: [
-    // existing tools...
-    'service_new_action',   // Add every new tool ID here
-  ],
-  config: { ... }
-}
-```
-
-### 2. Add operation dropdown options
-
-If the block uses an operation dropdown, add an option for each new tool:
-
-```typescript
-{
-  id: 'operation',
-  type: 'dropdown',
-  options: [
-    // existing options...
-    { label: 'New Action', id: 'new_action' },   // id maps to what tools.config.tool returns
-  ],
-}
-```
-
-### 3. Add subBlocks for new tool params
-
-For each new tool, add subBlocks covering all its required params (and optional ones where useful). Apply `condition` to show them only for the right operation, and mark required params with `required`:
-
-```typescript
-// Required param for new_action
-{
-  id: 'someParam',
-  title: 'Some Param',
-  type: 'short-input',
-  placeholder: 'e.g., value',
-  condition: { field: 'operation', value: 'new_action' },
-  required: { field: 'operation', value: 'new_action' },
-},
-// Optional param — put in advanced mode
-{
-  id: 'optionalParam',
-  title: 'Optional Param',
-  type: 'short-input',
-  condition: { field: 'operation', value: 'new_action' },
-  mode: 'advanced',
-},
-```
-
-### 4. Update `tools.config.tool`
-
-Ensure the tool selector returns the correct tool ID for every new operation. The simplest pattern:
-
-```typescript
-tool: (params) => `service_${params.operation}`,
-// If operation dropdown IDs already match tool IDs, this requires no change.
-```
-
-If the dropdown IDs differ from tool IDs, add explicit mappings:
-
-```typescript
-tool: (params) => {
-  const map: Record<string, string> = {
-    new_action: 'service_new_action',
-    // ...
-  }
-  return map[params.operation] ?? `service_${params.operation}`
-},
-```
-
-### 5. Update `tools.config.params`
-
-Add any type coercions needed for new params (runs at execution time, after variable resolution):
-
-```typescript
-params: (params) => {
-  const result: Record<string, unknown> = {}
-  if (params.limit != null && params.limit !== '') result.limit = Number(params.limit)
-  return result
-},
-```
-
-Name each subBlock (or its `canonicalParamId`) exactly after the tool param it fills. A required
-`user-only` param that is only renamed in `tools.config.params` fails
-`bun run apps/sim/scripts/check-block-registry.ts origin/staging`; remap only optional or `user-or-llm` params.
-
-### 6. Add new outputs
-
-Add any new fields returned by the new tools to the block `outputs`:
-
-```typescript
-outputs: {
-  // existing outputs...
-  newField: { type: 'string', description: 'Description of new field' },
-}
-```
-
-### 7. Add new inputs
-
-Add new subBlock param IDs to the block `inputs` section:
-
-```typescript
-inputs: {
-  // existing inputs...
-  someParam: { type: 'string', description: 'Param description' },
-  optionalParam: { type: 'string', description: 'Optional param description' },
-}
-```
-
-### Block wiring checklist
-
-- [ ] New tool IDs added to `tools.access`
-- [ ] Operation dropdown has an option for each new tool
-- [ ] SubBlocks cover all required params for each new tool
-- [ ] SubBlocks have correct `condition` (only show for the right operation)
-- [ ] Optional/rarely-used params set to `mode: 'advanced'`
-- [ ] `tools.config.tool` returns correct ID for every new operation
-- [ ] `tools.config.params` handles any ID remapping or type coercions
-- [ ] New outputs added to block `outputs`
-- [ ] New params added to block `inputs`
+After registering in `tools/registry.ts`, also update the block definition at `apps/sim/blocks/blocks/{service}.ts`: a tool is usable from the UI only once the block wires it. Read `references/block-wiring.md` and follow its seven steps and checklist (`tools.access`, operation dropdown, subBlocks, `tools.config.tool`, `tools.config.params`, outputs, inputs). Name each subBlock (or its `canonicalParamId`) exactly after the tool param it fills: a required `user-only` param renamed only in `tools.config.params` fails `bun run apps/sim/scripts/check-block-registry.ts origin/staging`.
 
 ## V2 Tool Pattern
 
@@ -606,6 +381,8 @@ If creating V2 tools (API-aligned outputs), use `_v2` suffix:
 ## Checklist Before Finishing
 
 - [ ] All tool IDs use snake_case
+- [ ] Every tool declares `effect`, classified by the rules in Declaring the effect, and
+      `bun run check:tool-effects` passes
 - [ ] Chose exactly one boundary: registered `InternalToolConfig.operation` or absolute external
       HTTP(S) `ToolConfig.request`
 - [ ] No tool request points to `/api/...`, constructs a URL back to Sim, or declares
@@ -614,7 +391,8 @@ If creating V2 tools (API-aligned outputs), use `_v2` suffix:
 - [ ] All params have explicit `required: true` or `required: false`
 - [ ] All params have appropriate `visibility`
 - [ ] All nullable response fields use `?? null`
-- [ ] All optional outputs have `optional: true`
+- [ ] `T | null` outputs have `nullable: true`; only fields the response may omit have `optional: true`
+- [ ] `errorExtractor` matches the API's error body
 - [ ] No raw JSON dumps in outputs
 - [ ] Types file has all interfaces
 - [ ] Index.ts exports all tools and re-exports types (`export * from './types'`)

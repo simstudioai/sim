@@ -360,6 +360,64 @@ export interface CrowdStrikePerformHostGroupActionResponse extends ToolResponse 
   }
 }
 
+export interface CrowdStrikeQueryHostsParams extends CrowdStrikeBaseParams {
+  filter?: string
+  limit?: number
+  offset?: number
+  sort?: string
+}
+
+export interface CrowdStrikeGetHostDetailsParams extends CrowdStrikeBaseParams {
+  deviceIds: string[]
+}
+
+export interface CrowdStrikeDevice {
+  deviceId: string | null
+  cid: string | null
+  hostname: string | null
+  status: string | null
+  platformName: string | null
+  osVersion: string | null
+  osProductName: string | null
+  productTypeDesc: string | null
+  agentVersion: string | null
+  localIp: string | null
+  externalIp: string | null
+  connectionIp: string | null
+  macAddress: string | null
+  machineDomain: string | null
+  ou: string[]
+  siteName: string | null
+  serialNumber: string | null
+  systemManufacturer: string | null
+  systemProductName: string | null
+  lastLoginUser: string | null
+  email: string | null
+  hostHiddenStatus: string | null
+  reducedFunctionalityMode: string | null
+  groups: string[]
+  tags: string[]
+  firstSeen: string | null
+  lastSeen: string | null
+  modifiedTimestamp: string | null
+}
+
+export interface CrowdStrikeQueryHostsResponse extends ToolResponse {
+  output: {
+    deviceIds: string[]
+    count: number
+    pagination: CrowdStrikePagination | null
+  }
+}
+
+export interface CrowdStrikeGetHostDetailsResponse extends ToolResponse {
+  output: {
+    devices: CrowdStrikeDevice[]
+    count: number
+    errors: CrowdStrikeApiError[]
+  }
+}
+
 export interface CrowdStrikeQueryIndicatorsParams extends CrowdStrikeBaseParams {
   filter?: string
   limit?: number

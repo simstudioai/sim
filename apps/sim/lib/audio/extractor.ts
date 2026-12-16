@@ -284,8 +284,3 @@ function getAudioCodec(format: string): string {
 export function isVideoFile(mimeType: string): boolean {
   return mimeType.startsWith('video/')
 }
-
-/** Check whether a MIME type represents audio. */
-export function isAudioFile(mimeType: string): boolean {
-  return mimeType.startsWith('audio/')
-}

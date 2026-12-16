@@ -27,6 +27,7 @@ export const jiraUpdateCommentTool: ToolConfig<JiraUpdateCommentParams, JiraUpda
     name: 'Jira Update Comment',
     description: 'Update an existing comment on a Jira issue',
     version: '1.0.0',
+    effect: 'write',
 
     oauth: {
       required: true,
@@ -69,7 +70,7 @@ export const jiraUpdateCommentTool: ToolConfig<JiraUpdateCommentParams, JiraUpda
         required: false,
         visibility: 'user-or-llm',
         description:
-          'Restrict comment visibility. Object with "type" ("role" or "group") and "value" (role/group name).',
+          'Restrict comment visibility. Object with "type" ("role" or "group") and "value" (role/group name). Not allowed on a child comment, which inherits visibility from its parent.',
       },
       cloudId: {
         type: 'string',

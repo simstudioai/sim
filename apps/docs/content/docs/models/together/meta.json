@@ -1,0 +1,19 @@
+{
+  "title": "Together AI",
+  "pages": [
+    "moonshotai-kimi-k3-1-pro",
+    "minimaxai-minimax-m3-1-flash",
+    "deepseek-ai-deepseek-v4-1-flash-1017",
+    "deepseek-ai-deepseek-v4-1-flash",
+    "zai-org-glm-5-3",
+    "zai-org-glm-5-3-flash"
+  ],
+  "labels": {
+    "moonshotai-kimi-k3-1-pro": "Moonshot AI Kimi K3.1 Pro",
+    "minimaxai-minimax-m3-1-flash": "MiniMaxAI MiniMax M3.1 Flash",
+    "deepseek-ai-deepseek-v4-1-flash-1017": "DeepSeek AI DeepSeek V4.1 Flash 1017",
+    "deepseek-ai-deepseek-v4-1-flash": "DeepSeek AI DeepSeek V4.1 Flash",
+    "zai-org-glm-5-3": "Zai Org GLM 5.3",
+    "zai-org-glm-5-3-flash": "Zai Org GLM 5.3 Flash"
+  }
+}

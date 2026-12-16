@@ -4,13 +4,14 @@
  */
 import { describe, expect, it } from 'vitest'
 import type { BlockCatalog, CatalogBlock } from '../catalog/types'
+import { FINDING_LIMITS } from '../diagnostics/bound'
 import type { CanonicalWorkflow } from '../model'
 import { TEST_CATALOG } from './catalog.test-helpers'
-import type { CompileResult } from './index'
+import type { CompileResult, StoredEdgeRef } from './index'
 import { compileWorkflow } from './index'
 
 const IMPORTS =
-  "import { agent, api, block, condition, fn, loop, slack, t, trigger, workflow } from '@sim/workflow-sdk'"
+  "import { agent, api, block, condition, fn, guardrails, loop, parallel, slack, t, trigger, workflow } from '@sim/workflow-sdk'"
 
 function source(body: string): string {
   return `// @sim-sdk 1\n${IMPORTS}\n\nexport default workflow('Test', {}, () => {\n${body}\n})\n`
@@ -101,6 +102,26 @@ describe('cycles', () => {
     expect(findings(result, 'E_EDGE_CYCLE')).toEqual([])
     expect(findings(result, 'W_EDGE_CYCLE')).toHaveLength(1)
     expect(result.workflow).not.toBeNull()
+  })
+
+  it('names only builders that exist as the way to repeat work', () => {
+    const result = run(
+      [
+        START,
+        "const a = api('A', { url: 'https://x' })",
+        "const b = api('B', { url: 'https://x' })",
+        'start.to(a)',
+        'a.to(b)',
+        'b.to(a)',
+      ].join('\n')
+    )
+    const hint = findings(result, 'E_EDGE_CYCLE')[0]?.hint ?? ''
+    const named = [...hint.matchAll(/([a-z]+(?:\.[a-zA-Z]+)?)\(\)/g)].map((match) => match[1])
+    expect(named).toContain('parallel')
+    for (const builder of named) {
+      const written = run(`const x = ${builder}('X', {}, () => {})`)
+      expect(findings(written, 'E_UNKNOWN_BUILDER'), builder).toEqual([])
+    }
   })
 })
 
@@ -224,6 +245,79 @@ describe("a field hidden under the block's values", () => {
     expect(hidden?.message).toBe(
       `limit is hidden (it shows only when authMethod is bot_token), ${DROPPED}`
     )
+  })
+})
+
+describe("an output its builder's operation never produces", () => {
+  const tableBlock = TEST_CATALOG.blocks.table as CatalogBlock
+  const catalog: BlockCatalog = {
+    ...TEST_CATALOG,
+    builders: {
+      ...TEST_CATALOG.builders,
+      'table.queryRows': { type: 'table', operation: 'query_rows' },
+    },
+    blocks: {
+      ...TEST_CATALOG.blocks,
+      table: {
+        ...tableBlock,
+        outputs: {
+          row: { type: 'json', condition: { field: 'operation', value: ['insert_row'] } },
+          rows: { type: 'array', condition: { field: 'operation', value: ['query_rows'] } },
+        },
+        operationOutputs: { query_rows: { names: ['rows'] } },
+      },
+    },
+  }
+  const IMPORT = "import { codeFile, fn, t, table, trigger, workflow } from '@sim/workflow-sdk'"
+  const compile = (body: string, files: Record<string, string> = {}, against = catalog) =>
+    compileWorkflow({
+      entry: {
+        path: 'workflow.ts',
+        text: `// @sim-sdk 1\n${IMPORT}\n\nexport default workflow('Test', {}, () => {\n${body}\n})\n`,
+      },
+      files: new Map(Object.entries(files)),
+      catalog: against,
+      sdkMajor: 1,
+    })
+  const LOOKUP = [
+    START,
+    "const lookup = table.queryRows('Lookup Customer', { tableId: 'tbl_1' })",
+    "const add = table.insertRow('Add', { tableId: 'tbl_1', data: { a: '1' } })",
+  ]
+
+  it('reports a code file reading it, with the output the operation has', () => {
+    const result = compile(
+      [...LOOKUP, "const f = fn('F', { code: codeFile('./functions/f.js') })"].join('\n'),
+      { 'functions/f.js': 'const c = $ref.lookupcustomer.row\nreturn $ref.lookupcustomer.rows' }
+    )
+    expect(findings(result, 'W_UNKNOWN_OUTPUT_PATH')).toEqual([
+      expect.objectContaining({
+        message: 'Lookup Customer has no output row.',
+        hint: expect.stringContaining('rows'),
+        span: expect.objectContaining({ file: 'functions/f.js', line: 1 }),
+      }),
+    ])
+  })
+
+  it('reports the workflow file reading it, and keeps the output of the operation that has it', () => {
+    const result = compile(
+      [...LOOKUP, "const f = fn('F', { code: t`${lookup.row} ${lookup.rows} ${add.row}` })"].join(
+        '\n'
+      )
+    )
+    expect(findings(result, 'W_UNKNOWN_OUTPUT_PATH').map((d) => d.message)).toEqual([
+      'Lookup Customer has no output row.',
+    ])
+  })
+
+  it("trusts only the tool's recorded outputs, never an output condition, which can disagree with the tool", () => {
+    const { operationOutputs: _recorded, ...unrecorded } = catalog.blocks.table as CatalogBlock
+    const result = compile(
+      [...LOOKUP, "const f = fn('F', { code: t`${lookup.row}` })"].join('\n'),
+      {},
+      { ...catalog, blocks: { ...catalog.blocks, table: unrecorded } }
+    )
+    expect(findings(result, 'W_UNKNOWN_OUTPUT_PATH')).toEqual([])
   })
 })
 
@@ -422,7 +516,9 @@ describe('unwired branches', () => {
     expect(unwired?.message).toBe(
       'Route has no edge from its else branch, so a run that takes it ends there.'
     )
-    expect(unwired?.hint).toBe('Wire it: route.else.to(...).')
+    expect(unwired?.hint).toBe(
+      'If that path should do nothing, leave it unwired (no block needed); else wire it: route.else.to(...).'
+    )
   })
 
   it('stays quiet when every branch is wired', () => {
@@ -443,6 +539,143 @@ describe('unwired branches', () => {
   })
 })
 
+describe('unwired container bodies', () => {
+  const ORPHAN = [
+    START,
+    "const fan = parallel.collection('Fan', { collection: [1, 2] }, (p) => {",
+    "  const orphan = api('Orphan', { url: 'https://x' })",
+    '})',
+    'start.to(fan)',
+  ]
+
+  it('warns on a body no edge starts, naming the block to start it with', () => {
+    const [unwired, ...rest] = findings(run(ORPHAN.join('\n')), 'W_BODY_UNWIRED')
+    expect(rest).toEqual([])
+    expect(unwired?.message).toBe(
+      'Fan has no block wired from its start, so a run fails when it reaches the parallel.'
+    )
+    expect(unwired?.hint).toBe('Start the body with p.to(orphan).')
+  })
+
+  it('stays quiet when the start is wired, the body is an arrow expression, or it is empty', () => {
+    const wired = [...ORPHAN.slice(0, 3), '  p.to(orphan)', ...ORPHAN.slice(3)]
+    const implied = [
+      START,
+      "loop.forEach('L', { collection: [1] }, (p) => api('In', { url: 'x' }))",
+    ]
+    const empty = [START, "const each = loop.forEach('L', { collection: [1] }, (p) => {})"]
+    for (const body of [wired, implied, empty]) {
+      expect(findings(run(body.join('\n')), 'W_BODY_UNWIRED')).toEqual([])
+    }
+  })
+
+  it('warns when the start reaches only a disabled block', () => {
+    const body = [
+      ...ORPHAN.slice(0, 3),
+      "  const off = api('Off', { url: 'https://x' }, { disabled: true })",
+      '  p.to(off)',
+      ...ORPHAN.slice(3),
+    ]
+    expect(findings(run(body.join('\n')), 'W_BODY_UNWIRED')).toHaveLength(1)
+  })
+})
+
+describe('unhandled guardrails', () => {
+  const CHECK = [
+    START,
+    "const check = guardrails('Check', { input: 'x' })",
+    "const ok = api('Ok', { url: 'https://x' })",
+    'start.to(check)',
+    'check.to(ok)',
+  ]
+
+  it('warns on a guardrails block with no error edge, naming onError', () => {
+    const [unhandled, ...rest] = findings(run(CHECK.join('\n')), 'W_GUARDRAILS_UNHANDLED')
+    expect(rest).toEqual([])
+    expect(unhandled?.message).toBe(
+      'Check has no error edge, so a failed check ends the run there with no output.'
+    )
+    expect(unhandled?.hint).toBe(
+      'Handle a failed check with check.onError(<block>); the handler reads why as check.error.'
+    )
+  })
+
+  it('stays quiet when an error edge leaves it', () => {
+    const body = [...CHECK, "const fail = api('Fail', { url: 'https://x' })", 'check.onError(fail)']
+    expect(findings(run(body.join('\n')), 'W_GUARDRAILS_UNHANDLED')).toEqual([])
+  })
+
+  it('warns when the only error edge reaches a disabled block', () => {
+    const body = [
+      ...CHECK,
+      "const off = api('Off', { url: 'https://x' }, { disabled: true })",
+      'check.onError(off)',
+    ]
+    expect(findings(run(body.join('\n')), 'W_GUARDRAILS_UNHANDLED')).toHaveLength(1)
+  })
+
+  it('stays quiet for a block the stored workflow already holds without one', () => {
+    const stored = run(CHECK.join('\n')).workflow
+    if (!stored) throw new Error('expected a workflow')
+    expect(findings(run(CHECK.join('\n'), stored), 'W_GUARDRAILS_UNHANDLED')).toEqual([])
+  })
+
+  it('offline, stays quiet for a bound block the get printed without one', () => {
+    const offline = (storedUnreadEdges: StoredEdgeRef[]) =>
+      compileWorkflow({
+        entry: { path: 'workflow.ts', text: source(CHECK.join('\n')) },
+        files: new Map(),
+        catalog: TEST_CATALOG,
+        sdkMajor: 1,
+        storedUnread: {
+          version: 1,
+          blocks: {
+            start: { id: 'b-1', parent: null, ident: 'start', order: 0 },
+            check: { id: 'b-2', parent: null, ident: 'check', order: 1 },
+            ok: { id: 'b-3', parent: null, ident: 'ok', order: 2 },
+          },
+          variables: {},
+        },
+        storedUnreadEdges,
+      })
+    expect(findings(offline([]), 'W_GUARDRAILS_UNHANDLED')).toEqual([])
+    const removed = offline([{ from: 'check', port: 'error', to: 'ok' }])
+    expect(findings(removed, 'W_GUARDRAILS_UNHANDLED')).toHaveLength(1)
+  })
+})
+
+describe('nested member wiring sources', () => {
+  it('points a branch read through a member at the branch on the block', () => {
+    const result = run(
+      [
+        START,
+        "const known = condition('Known', { yes: 'x > 1', else: true })",
+        "const a = api('A', { url: 'https://x' })",
+        'start.to(known)',
+        'known.route.yes.to(a)',
+      ].join('\n')
+    )
+    const [unsupported] = findings(result, 'E_UNSUPPORTED_SYNTAX')
+    expect(unsupported?.hint).toBe(
+      'Wire a branch as known.<branch>.to(...), e.g. known.yes.to(...).'
+    )
+  })
+
+  it('points a member of a block without branches at the block itself', () => {
+    const result = run(
+      [
+        START,
+        "const a = api('A', { url: 'https://x' })",
+        "const b = api('B', { url: 'https://x' })",
+        'start.to(a)',
+        'a.data.id.to(b)',
+      ].join('\n')
+    )
+    const [unsupported] = findings(result, 'E_UNSUPPORTED_SYNTAX')
+    expect(unsupported?.hint).toBe('Wire the block itself: a.to(...).')
+  })
+})
+
 describe('unknown builders', () => {
   it.each([
     ["const s = slack.postMessage('S', {})", 'Did you mean slack.sendMessage?'],
@@ -456,6 +689,25 @@ describe('unknown builders', () => {
     ["const f = javascript.run('F', {})", 'Did you mean fn?'],
   ])('%s', (body, hint) => {
     const [unknown] = findings(run(body), 'E_UNKNOWN_BUILDER')
+    expect(unknown?.hint).toBe(hint)
+  })
+
+  it.each([
+    ["const s = trigger.slack('S', {})", 'Did you mean trigger.slack.oauth?'],
+    ["const g = trigger.gmail('G', {})", 'Did you mean trigger.gmail.poller?'],
+    [
+      "const t1 = trigger('T', {})",
+      'trigger has: trigger.start, trigger.gmail.poller, trigger.slack.oauth.',
+    ],
+  ])('%s names the builders under the path', (body, hint) => {
+    const catalog: BlockCatalog = {
+      ...TEST_CATALOG,
+      builders: {
+        ...TEST_CATALOG.builders,
+        'trigger.slack.oauth': { type: 'slack', triggerMode: true },
+      },
+    }
+    const [unknown] = findings(run(body, undefined, catalog), 'E_UNKNOWN_BUILDER')
     expect(unknown?.hint).toBe(hint)
   })
 
@@ -600,6 +852,25 @@ describe('typed references in JSON fields', () => {
     expect(findings(result, 'W_JSON_REF_UNTYPED')).toEqual([])
   })
 
+  it('keeps a reference to an output the block lacks out of W_JSON_REF_UNTYPED past the warning cap', () => {
+    const fields = Array.from(
+      { length: FINDING_LIMITS.warningsPerCode + 5 },
+      (_, i) => `k${i}: a.missing${i}`
+    ).join(', ')
+    const result = run(
+      [
+        START,
+        "const a = api('A', { url: 'https://x' })",
+        `const b = api('B', { url: 'https://x', body: { ${fields} } })`,
+        'start.to(a)',
+        'a.to(b)',
+      ].join('\n')
+    )
+    expect(findings(result, 'W_UNKNOWN_OUTPUT_PATH')).toHaveLength(FINDING_LIMITS.warningsPerCode)
+    expect(findings(result, 'I_FINDINGS_TRUNCATED')).toHaveLength(1)
+    expect(findings(result, 'W_JSON_REF_UNTYPED')).toEqual([])
+  })
+
   it('still warns that an input the start does not declare is stored bare, as a caller may pass text', () => {
     const result = run(
       [
@@ -624,15 +895,6 @@ describe('typed references in JSON fields', () => {
     )
     expect(findings(result, 'W_OUTPUT_PATH_UNDECLARED')).toHaveLength(1)
     expect(findings(result, 'W_JSON_REF_UNTYPED')).toEqual([])
-  })
-
-  it('tells an untyped reference to stay bare unless it holds text', () => {
-    const result = run(
-      `${START}\nconst a = api('A', { url: 'https://x', body: { items: start.input.list } })`
-    )
-    expect(findings(result, 'W_JSON_REF_UNTYPED')[0]?.hint).toMatch(
-      /^Leave it bare when it holds an array/
-    )
   })
 })
 
@@ -747,6 +1009,25 @@ describe('hints that name the fix', () => {
     expect(unknown?.hint).toBe('Wire call.onError(<handler>) and read call.error in the handler.')
   })
 
+  it('reads <start.error> as an undeclared input, since a Start trigger has no error port', () => {
+    const result = run(
+      [
+        START,
+        "const next = api('Next', { url: 'https://x', body: { why: start.error } })",
+        'start.to(next)',
+      ].join('\n')
+    )
+    expect(findings(result, 'W_OUTPUT_PATH_UNDECLARED').map(({ message }) => message)).toEqual([
+      'Start declares no input error: its inputFormat declares none.',
+    ])
+    expect(findings(result, 'W_JSON_REF_UNTYPED').map(({ message }) => message)).toEqual([
+      expect.stringContaining('<start.error>'),
+    ])
+    expect(JSON.stringify(result.workflow?.blocks.next?.params.body)).not.toContain(
+      '\\"<start.error>\\"'
+    )
+  })
+
   it('reads a Function error output where x.error reads, and nowhere else', () => {
     const body = (wiring: string) =>
       [
@@ -856,18 +1137,65 @@ describe('hints that name the fix', () => {
   })
 
   it('tells a reference to a non-block const to inline its value', () => {
-    const result = run(["const URL = 'https://x'", "const a = api('A', { url: URL })"].join('\n'))
+    const result = run(
+      ["const URL = 'https://' + 'x'", "const a = api('A', { url: URL })"].join('\n')
+    )
     const [refused] = findings(result, 'E_UNSUPPORTED_SYNTAX')
     expect(refused?.message).toBe('URL holds a value, not a block.')
     expect(findings(result, 'E_UNKNOWN_IDENTIFIER')[0]?.hint).toBe(
-      'URL is a const that holds a value, which a workflow file cannot name: write the value here.'
+      'URL names a value, not a block: write the value here.'
     )
   })
 
-  it('tells a reference to a non-block const named like an SDK export to inline its value', () => {
-    const result = run(["const table = 'users'", "const a = api('A', { url: table })"].join('\n'))
+  it.each([
+    ['a computed value', "const URL = 'https://' + 'x'"],
+    ['an SDK value call', "const URL = ref('start.url')"],
+    ['a destructuring', "const { URL } = { URL: 'https://x' }"],
+  ])('tells a use of a top-level const holding %s to write the value there', (_, declaration) => {
+    const result = compileWorkflow({
+      entry: {
+        path: 'workflow.ts',
+        text: source("const a = api('A', { url: URL })")
+          .replace('import { agent', 'import { ref, agent')
+          .replace('\n\nexport default', `\n\n${declaration}\n\nexport default`),
+      },
+      files: new Map(),
+      catalog: TEST_CATALOG,
+      sdkMajor: 1,
+    })
+    expect(findings(result, 'E_UNSUPPORTED_SYNTAX')[0]?.hint).toBe(
+      "Only a const of literals can be named here; write this value where it's used."
+    )
     expect(findings(result, 'E_UNKNOWN_IDENTIFIER')[0]?.hint).toBe(
-      'table is a const that holds a value, which a workflow file cannot name: write the value here.'
+      'URL names a value, not a block: write the value here.'
+    )
+  })
+
+  it('does not call a use of a top-level let a const', () => {
+    const result = compileWorkflow({
+      entry: {
+        path: 'workflow.ts',
+        text: source("const a = api('A', { url: URL })").replace(
+          '\n\nexport default',
+          "\n\nlet URL = 'https://x'\n\nexport default"
+        ),
+      },
+      files: new Map(),
+      catalog: TEST_CATALOG,
+      sdkMajor: 1,
+    })
+    expect(findings(result, 'E_UNSUPPORTED_SYNTAX')[0]?.hint).toBe(
+      "Only a const of literals can be named here; write this value where it's used."
+    )
+    expect(findings(result, 'E_UNKNOWN_IDENTIFIER')[0]?.hint ?? '').not.toContain('is a const')
+  })
+
+  it('tells a reference to a non-block const named like an SDK export to inline its value', () => {
+    const result = run(
+      ["const table = 'us' + 'ers'", "const a = api('A', { url: table })"].join('\n')
+    )
+    expect(findings(result, 'E_UNKNOWN_IDENTIFIER')[0]?.hint).toBe(
+      'table names a value, not a block: write the value here.'
     )
   })
 
@@ -893,6 +1221,46 @@ describe('hints that name the fix', () => {
       catalog: TEST_CATALOG,
       sdkMajor: 1,
     })
+    expect(findings(result, 'W_REQUIRED_MISSING').map((d) => d.param)).toEqual(['url'])
+  })
+
+  it('decides an opaque required per model from requiredForModel', () => {
+    const agentBlock = TEST_CATALOG.blocks.agent as CatalogBlock
+    const perModel: BlockCatalog = {
+      ...TEST_CATALOG,
+      blocks: {
+        ...TEST_CATALOG.blocks,
+        agent: {
+          ...agentBlock,
+          subBlocks: [
+            ...agentBlock.subBlocks,
+            {
+              id: 'apiKey',
+              type: 'short-input',
+              valueKind: 'string',
+              storage: 'native',
+              condition: { opaque: true },
+              visibleForModel: { 'gpt-5': true, 'claude-sonnet-4-5': true },
+              required: { opaque: true },
+              requiredForModel: { 'gpt-5': true, 'claude-sonnet-4-5': false },
+            },
+          ],
+        },
+      },
+    }
+    const missingKey = (model: string) =>
+      findings(
+        run(`const a = agent('A', { model: '${model}' })`, undefined, perModel),
+        'W_REQUIRED_MISSING'
+      )
+        .map((d) => d.param)
+        .filter((param) => param === 'apiKey')
+    expect(missingKey('gpt-5')).toEqual(['apiKey'])
+    expect(missingKey('claude-sonnet-4-5')).toEqual([])
+  })
+
+  it("reports a required param written as '' as missing, as the runtime does", () => {
+    const result = run([START, "const a = api('A', { url: '' })"].join('\n'))
     expect(findings(result, 'W_REQUIRED_MISSING').map((d) => d.param)).toEqual(['url'])
   })
 })

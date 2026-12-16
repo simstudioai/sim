@@ -65,10 +65,12 @@ export const MICROSOFT_APP_SERVICE_ACCOUNT_PROVIDER_ID = 'microsoft-app-service-
 
 export type OAuthProvider =
   | 'qdrant'
+  | 'iru'
   | 'railway'
   | 'cbinsights'
   | 'splunk'
   | 'kalshi'
+  | 'duo'
   | 'amplitude'
   | 'aws'
   | 'databricks'
@@ -78,6 +80,8 @@ export type OAuthProvider =
   | 'mssql'
   | 'oracle-epm'
   | 'oracle-fusion'
+  | 'oracle-p6'
+  | 'palantir-foundry'
   | 'github-repositories'
   | 'greenhouse'
   | 'github-app-installation'
@@ -95,6 +99,7 @@ export type OAuthProvider =
   | 'google-forms'
   | 'google-groups'
   | 'google-meet'
+  | 'google-workspace-admin'
   | 'google-chat'
   | 'vertex-ai'
   | 'x'
@@ -112,6 +117,7 @@ export type OAuthProvider =
   | 'microsoft-dataverse'
   | 'microsoft-excel'
   | 'microsoft-intune'
+  | 'microsoft-onenote'
   | 'microsoft-planner'
   | 'microsoft-powerbi'
   | 'azure-data-explorer'
@@ -133,12 +139,14 @@ export type OAuthProvider =
   | 'quickbooks'
   | 'ramp'
   | 'helpscout'
+  | 'autodesk'
   | 'fivetran'
   | 'zoominfo'
   | 'sailpoint'
   | 'datadog'
   | 'crowdstrike'
   | 'vanta'
+  | 'qualys'
   | 'hubspot'
   | 'harmonic'
   | 'monaco'
@@ -152,6 +160,7 @@ export type OAuthProvider =
   | 'supabase'
   | 'infisical'
   | 'okta'
+  | 'jumpcloud'
   | 'devin'
   | 'emailbison'
   | 'upstash'
@@ -191,6 +200,7 @@ export type OAuthProvider =
   | 'pulse'
   | 'intercom'
   | 'fireflies'
+  | 'freshservice'
   | 'extend'
   | 'dub'
   | 'cursor'
@@ -248,6 +258,7 @@ export type OAuthProvider =
   | 'salesforce'
   | 'linkedin'
   | 'instagram'
+  | 'bamboohr'
   | 'shopify'
   | 'zoom'
   | 'wordpress'
@@ -259,14 +270,17 @@ export type OAuthProvider =
 
 export type OAuthService =
   | 'qdrant'
+  | 'iru'
   | 'railway'
   | 'cbinsights'
   | 'splunk'
   | 'kalshi'
+  | 'duo'
   | 'amplitude'
   | 'aws'
   | 'databricks'
   | 'jama'
+  | 'jamf'
   | 'flow'
   | 'oracledb'
   | 'postgresql'
@@ -274,6 +288,8 @@ export type OAuthService =
   | 'mssql'
   | 'oracle-epm'
   | 'oracle-fusion'
+  | 'oracle-p6'
+  | 'palantir-foundry'
   | 'oci'
   | 'github-repositories'
   | 'greenhouse'
@@ -291,6 +307,7 @@ export type OAuthService =
   | 'google-forms'
   | 'google-groups'
   | 'google-meet'
+  | 'google-workspace-admin'
   | 'google-chat'
   | 'vertex-ai'
   | 'x'
@@ -307,6 +324,7 @@ export type OAuthService =
   | 'microsoft-dataverse'
   | 'microsoft-excel'
   | 'microsoft-intune'
+  | 'microsoft-onenote'
   | 'microsoft-teams'
   | 'microsoft-planner'
   | 'microsoft-powerbi'
@@ -328,12 +346,14 @@ export type OAuthService =
   | 'quickbooks'
   | 'ramp'
   | 'helpscout'
+  | 'autodesk'
   | 'fivetran'
   | 'zoominfo'
   | 'sailpoint'
   | 'datadog'
   | 'crowdstrike'
   | 'vanta'
+  | 'qualys'
   | 'hubspot'
   | 'harmonic'
   | 'monaco'
@@ -347,6 +367,7 @@ export type OAuthService =
   | 'supabase'
   | 'infisical'
   | 'okta'
+  | 'jumpcloud'
   | 'devin'
   | 'emailbison'
   | 'upstash'
@@ -387,6 +408,7 @@ export type OAuthService =
   | 'pulse'
   | 'intercom'
   | 'fireflies'
+  | 'freshservice'
   | 'extend'
   | 'dub'
   | 'cursor'
@@ -444,6 +466,7 @@ export type OAuthService =
   | 'salesforce'
   | 'linkedin'
   | 'instagram'
+  | 'bamboohr'
   | 'shopify'
   | 'zoom'
   | 'wordpress'
@@ -467,7 +490,7 @@ export interface OAuthProviderConfig {
 
 export type OAuthAuthType = 'oauth' | 'service_account'
 
-export interface OAuthClientConfigurationField {
+interface OAuthClientConfigurationField {
   id: 'clientId' | 'clientSecret' | 'environment' | 'webhookVerifierToken'
   label: string
   placeholder: string
@@ -485,6 +508,11 @@ export interface OAuthServiceConfig {
   scopes: string[]
   /** Operation fallback scopes; consent may request additional capabilities used by explicit tools. */
   defaultToolScopes?: string[]
+  /**
+   * Scopes only some tools need. Consent requests the ones also listed in `scopes`, but a
+   * connection without them stays valid, so adding one never asks connected accounts to reconnect.
+   */
+  optionalScopes?: string[]
   authType?: OAuthAuthType
   serviceAccountProviderId?: string
   /**

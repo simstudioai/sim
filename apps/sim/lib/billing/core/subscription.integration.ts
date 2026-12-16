@@ -23,6 +23,7 @@ vi.mock('@/lib/core/config/env-flags', () => ({
   isHosted: true,
   isBillingEnabled: true,
   isAccessControlEnabled: false,
+  isInboxDeploymentEntitled: false,
   isInboxEnabled: false,
   isSandboxDeploymentEntitled: false,
   isSandboxesEnabled: false,
@@ -55,9 +56,11 @@ describe('enterprise BYOK entitlement', () => {
 
   beforeEach(async () => {
     await admin`CREATE TABLE subscription (LIKE public.subscription)`
+    await admin`CREATE TABLE subscription_sponsorship (LIKE public.subscription_sponsorship)`
   })
 
   afterEach(async () => {
+    await admin`DROP TABLE IF EXISTS subscription_sponsorship`
     await admin`DROP TABLE IF EXISTS subscription`
   })
 

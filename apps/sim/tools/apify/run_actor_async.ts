@@ -133,8 +133,9 @@ export const apifyRunActorAsyncTool: ToolConfig<RunActorParams, RunActorResult> 
   id: 'apify_run_actor_async',
   name: 'APIFY Run Actor (Async)',
   description:
-    'Start an APIFY Actor run and poll it within the same workflow step until completion or the polling deadline',
+    'Start an Apify Actor run and wait for it to finish within the same workflow step, for up to five minutes by default',
   version: '1.0.0',
+  effect: 'write',
   oauth: APIFY_CREDENTIAL_OAUTH,
 
   params: {

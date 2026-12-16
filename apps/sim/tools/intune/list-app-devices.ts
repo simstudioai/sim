@@ -19,6 +19,7 @@ export const intuneListAppDevicesTool: ToolConfig<
   name: 'Microsoft Intune List App Devices',
   description: 'Read one page of managed devices that have a detected application installed',
   version: '1.0.0',
+  effect: 'read',
   oauth: { required: true, provider: 'microsoft-intune' },
   params: {
     ...INTUNE_AUTH_PARAMS,
@@ -33,7 +34,11 @@ export const intuneListAppDevicesTool: ToolConfig<
   request: {
     url: (params) =>
       buildIntuneCollectionUrl(
-        buildIntuneResourcePath('detectedApps', params.detectedAppId, 'managedDevices'),
+        buildIntuneResourcePath(
+          'deviceManagement/detectedApps',
+          params.detectedAppId,
+          'managedDevices'
+        ),
         params
       ),
     method: 'GET',
@@ -44,7 +49,11 @@ export const intuneListAppDevicesTool: ToolConfig<
     if (!params) throw new Error('Microsoft Intune request parameters are required')
     const page = await readIntunePage(
       response,
-      buildIntuneResourcePath('detectedApps', params.detectedAppId, 'managedDevices'),
+      buildIntuneResourcePath(
+        'deviceManagement/detectedApps',
+        params.detectedAppId,
+        'managedDevices'
+      ),
       mapIntuneManagedDevice,
       context
     )

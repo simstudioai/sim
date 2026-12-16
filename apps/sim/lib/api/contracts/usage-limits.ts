@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
-export const storageUsageSchema = z
+const storageUsageSchema = z
   .object({
     usedBytes: z.number(),
     limitBytes: z.number(),
@@ -9,7 +9,7 @@ export const storageUsageSchema = z
   })
   .strict()
 
-export const usageLimitRateStatusSchema = z
+const usageLimitRateStatusSchema = z
   .object({
     isLimited: z.boolean(),
     requestsPerMinute: z.number(),
@@ -19,7 +19,7 @@ export const usageLimitRateStatusSchema = z
   })
   .strict()
 
-export const usageLimitsResponseSchema = z
+const usageLimitsResponseSchema = z
   .object({
     success: z.literal(true),
     rateLimit: z
@@ -41,8 +41,6 @@ export const usageLimitsResponseSchema = z
   .strict()
 
 export const usageLimitsRequestSchema = z.object({}).strict()
-
-export type UsageLimitsResponse = z.output<typeof usageLimitsResponseSchema>
 
 export const getUsageLimitsContract = defineRouteContract({
   method: 'GET',

@@ -1,5 +1,6 @@
+import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import { exportJWK, generateKeyPair, SignJWT } from 'jose'
-import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   createAtlassianManagedOAuthConnector,
   getManagedOAuthConnectorPolicy,
@@ -353,13 +354,6 @@ describe('userinfo-backed managed OAuth connectors', () => {
     })
   })
 
-  it.each(['notion', 'clickup', 'calcom'])(
-    'declares %s scopeless so an empty scope policy is not read as a misconfiguration',
-    (providerId) => {
-      expect(policyFor(providerId).scopeless).toBe(true)
-    }
-  )
-
   it('requires PKCE and refresh-token persistence for Monday OAuth 2.1', () => {
     expect(policyFor('monday')).toMatchObject({
       pkce: true,
@@ -490,7 +484,8 @@ describe('Microsoft managed OAuth connector', () => {
 
   async function signIdToken(
     claims: Record<string, unknown>,
-    audience: string = CLIENT_ID
+    audience: string = CLIENT_ID,
+    loginOrigin = 'https://login.microsoftonline.com'
   ): Promise<string> {
     return new SignJWT({
       oid: 'oid-1',
@@ -502,20 +497,23 @@ describe('Microsoft managed OAuth connector', () => {
       ...claims,
     })
       .setProtectedHeader({ alg: 'RS256', kid: 'kid-1' })
-      .setIssuer(`https://login.microsoftonline.com/${TENANT_ID}/v2.0`)
+      .setIssuer(`${loginOrigin}/${TENANT_ID}/v2.0`)
       .setAudience(audience)
       .setIssuedAt()
       .setExpirationTime('5m')
       .sign(privateKey)
   }
 
-  function stubMicrosoft(userInfoSubject = 'pairwise-1'): ReturnType<typeof vi.fn> {
+  function stubMicrosoft(
+    userInfoSubject = 'pairwise-1',
+    cloud = { login: 'https://login.microsoftonline.com', graph: 'https://graph.microsoft.com' }
+  ): ReturnType<typeof vi.fn> {
     const fetchMock = vi.fn(async (input: string | URL | Request) => {
       const url = String(input)
-      if (url.startsWith('https://login.microsoftonline.com/common/discovery/v2.0/keys')) {
+      if (url.startsWith(`${cloud.login}/common/discovery/v2.0/keys`)) {
         return json(jwks)
       }
-      if (url === 'https://graph.microsoft.com/oidc/userinfo') return json({ sub: userInfoSubject })
+      if (url === `${cloud.graph}/oidc/userinfo`) return json({ sub: userInfoSubject })
       throw new Error(`Unexpected fetch: ${url}`)
     })
     vi.stubGlobal('fetch', fetchMock)
@@ -662,6 +660,57 @@ describe('Microsoft managed OAuth connector', () => {
         clientId: CLIENT_ID,
       })
     ).rejects.toThrow('Microsoft returned an identity token without an email')
+  })
+
+  describe('in a GCC High deployment', () => {
+    const GCC_HIGH = {
+      login: 'https://login.microsoftonline.us',
+      graph: 'https://graph.microsoft.us',
+    }
+
+    beforeEach(() => setEnv({ MICROSOFT_CLOUD: 'usgov' }))
+    afterEach(resetEnvMock)
+
+    it('verifies against the US Government keys, issuer, and userinfo', async () => {
+      const fetchMock = stubMicrosoft('pairwise-1', GCC_HIGH)
+
+      const identity = await policyFor('outlook').verifyIdentity({
+        tokens: {
+          tokenType: 'Bearer',
+          accessToken: 'access-1',
+          idToken: await signIdToken({}, CLIENT_ID, GCC_HIGH.login),
+        },
+        clientId: CLIENT_ID,
+      })
+
+      expect(identity).toMatchObject({ providerSubjectId: 'oid-1', providerTenantId: TENANT_ID })
+      expect(fetchMock).toHaveBeenCalledWith(
+        'https://graph.microsoft.us/oidc/userinfo',
+        expect.objectContaining({
+          headers: expect.objectContaining({ Authorization: 'Bearer access-1' }),
+        })
+      )
+    })
+
+    it('rejects an id token issued by the global cloud', async () => {
+      stubMicrosoft('pairwise-1', GCC_HIGH)
+
+      await expect(
+        policyFor('outlook').verifyIdentity({
+          tokens: { tokenType: 'Bearer', accessToken: 'access-1', idToken: await signIdToken({}) },
+          clientId: CLIENT_ID,
+        })
+      ).rejects.toThrow('Microsoft returned an invalid identity token')
+    })
+
+    it('reads scopes qualified by the US Government Graph', () => {
+      expect(
+        policyFor('onedrive').hasRequiredScopes(
+          ['https://graph.microsoft.us/Files.Read'],
+          ['Files.Read']
+        )
+      ).toBe(true)
+    })
   })
 
   it('compares scopes by name regardless of case or resource prefix', () => {

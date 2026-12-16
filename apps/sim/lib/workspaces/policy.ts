@@ -1,18 +1,27 @@
 import { db } from '@sim/db'
-import { member, type WorkspaceMode, workspace } from '@sim/db/schema'
+import { member, organization, type WorkspaceMode, workspace } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
 import { and, count, eq, isNull } from 'drizzle-orm'
 import type { OrganizationRole } from '@/lib/api/contracts/primitives'
-import { getOrganizationSubscription } from '@/lib/billing/core/billing'
-import { getHighestPrioritySubscription } from '@/lib/billing/core/plan'
+import {
+  getOrganizationSubscription,
+  getOrganizationSubscriptionsByIds,
+} from '@/lib/billing/core/billing'
+import {
+  getHighestPrioritySubscription,
+  getHighestPrioritySubscriptionsByUser,
+} from '@/lib/billing/core/plan'
 import {
   acquireOrganizationUserMutationLocks,
   getUserOrganization,
 } from '@/lib/billing/organizations/membership'
 import type { PlanCategory } from '@/lib/billing/plan-helpers'
 import { getPlanType, isEnterprise, isMaxTier, isPro, isTeam } from '@/lib/billing/plan-helpers'
-import { hasUsableSubscriptionStatus } from '@/lib/billing/subscriptions/utils'
+import {
+  hasUsableSubscriptionStatus,
+  isTrialingSubscription,
+} from '@/lib/billing/subscriptions/utils'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import {
@@ -45,6 +54,32 @@ function organizationWorkspaceCreationRoleAllowed(role: string | null | undefine
   return Boolean(role) && (!isBillingEnabled || isOrgAdminRole(role))
 }
 
+/** Member workspaces are Enterprise only; other organization workspaces need Team or Enterprise. */
+function subscriptionHoldsOrganizationWorkspaces(
+  subscription: Awaited<ReturnType<typeof getOrganizationSubscription>>,
+  { memberWorkspace }: { memberWorkspace: boolean }
+): boolean {
+  return Boolean(
+    subscription &&
+      hasUsableSubscriptionStatus(subscription.status) &&
+      (memberWorkspace
+        ? isEnterprise(subscription.plan)
+        : isTeam(subscription.plan) || isEnterprise(subscription.plan))
+  )
+}
+
+/**
+ * Whether an organization's plan lets it hold workspaces, for a preflight with a clear refusal.
+ * The creation lock checks the plan again, under the subscription row lock.
+ */
+export async function isOrganizationWorkspacePlanActive(organizationId: string): Promise<boolean> {
+  if (!isBillingEnabled) return true
+  return subscriptionHoldsOrganizationWorkspaces(
+    await getOrganizationSubscription(organizationId, { onError: 'throw' }),
+    { memberWorkspace: false }
+  )
+}
+
 export const WORKSPACE_MODE = {
   PERSONAL: 'personal',
   ORGANIZATION: 'organization',
@@ -57,11 +92,6 @@ interface WorkspaceOwnershipState {
   billedAccountUserId: string
   ownerId: string
 }
-
-export {
-  CONTACT_OWNER_TO_UPGRADE_REASON,
-  UPGRADE_TO_INVITE_REASON,
-} from '@/lib/workspaces/policy-constants'
 
 export interface WorkspaceInvitePolicy {
   allowed: boolean
@@ -131,8 +161,8 @@ export interface WorkspaceCreationPolicy {
 
 /**
  * The acting user's row is gone, so no workspace can reference it. Reached
- * when a request still carrying a cached session cookie arrives after the
- * account was deleted; the caller should answer as unauthenticated.
+ * when the account is deleted while a request it authenticated is still in
+ * flight; the caller should answer as unauthenticated.
  */
 export class WorkspaceOwnerMissingError extends Error {
   constructor(userId: string) {
@@ -231,11 +261,18 @@ export async function lockWorkspaceCreationContext(
     organizationId,
     observedOrganizationId,
     governingPermissionGroupOrganizationId,
+    grant,
   }: {
     userId: string
     organizationId: string | null
     observedOrganizationId: string | null
     governingPermissionGroupOrganizationId: string | null
+    /**
+     * The organization authorizes this creation, so the member's role is not checked: `member` is
+     * the member workspace its setting gives every member, `managed` one it created through its
+     * API.
+     */
+    grant?: 'member' | 'managed'
   }
 ): Promise<{ billedAccountUserId: string }> {
   await acquireOrganizationUserMutationLocks(tx, {
@@ -253,7 +290,10 @@ export async function lockWorkspaceCreationContext(
   let billedAccountUserId = userId
   if (organizationId) {
     if (isBillingEnabled) {
-      if (!currentMembership || !organizationWorkspaceCreationRoleAllowed(currentMembership.role)) {
+      if (
+        !currentMembership ||
+        (!grant && !organizationWorkspaceCreationRoleAllowed(currentMembership.role))
+      ) {
         throw new WorkspaceCreationContextChangedError()
       }
       const currentSubscription = await getOrganizationSubscription(organizationId, {
@@ -262,12 +302,21 @@ export async function lockWorkspaceCreationContext(
         forUpdate: true,
       })
       if (
-        !currentSubscription ||
-        !hasUsableSubscriptionStatus(currentSubscription.status) ||
-        (!isTeam(currentSubscription.plan) && !isEnterprise(currentSubscription.plan))
+        !subscriptionHoldsOrganizationWorkspaces(currentSubscription, {
+          memberWorkspace: grant === 'member',
+        })
       ) {
         throw new WorkspaceCreationContextChangedError()
       }
+    }
+
+    if (grant === 'member') {
+      const [settings] = await tx
+        .select({ enabled: organization.memberWorkspacesEnabled })
+        .from(organization)
+        .where(eq(organization.id, organizationId))
+        .limit(1)
+      if (!settings?.enabled) throw new WorkspaceCreationContextChangedError()
     }
 
     const currentOwnerId = await getOrganizationOwnerId(organizationId, tx)
@@ -425,20 +474,37 @@ async function resolveBilledPlanCategory(
   return getInvitePlanCategoryForUser(workspaceState.billedAccountUserId, executor)
 }
 
+/** `'free'` unless the organization's subscription is usable, so lapsed orgs are blocked. */
+function organizationInvitePlanCategory(
+  orgSub: { status: string | null; plan: string | null } | null
+): PlanCategory {
+  if (!orgSub || !hasUsableSubscriptionStatus(orgSub.status)) return 'free'
+  return getPlanType(orgSub.plan)
+}
+
+/** `'free'` unless the user has a usable paid subscription; a trial cannot take on seats yet. */
+function userInvitePlanCategory(
+  sub: { status: string | null; plan: string | null } | null
+): PlanCategory {
+  if (!sub || !hasUsableSubscriptionStatus(sub.status) || isTrialingSubscription(sub)) {
+    return 'free'
+  }
+  return getPlanType(sub.plan)
+}
+
 /**
  * Resolve the invite-governing plan category for an organization from its
- * subscription. Exposed so bulk callers can batch by unique organization id.
- * Returns `'free'` when there is no usable subscription so lapsed orgs are
- * blocked consistently with accept-time provisioning.
+ * subscription. Returns `'free'` when there is no usable subscription so lapsed
+ * orgs are blocked consistently with accept-time provisioning.
  */
 export async function getInvitePlanCategoryForOrganization(
   organizationId: string,
   executor: DbOrTx = db
 ): Promise<PlanCategory> {
   try {
-    const orgSub = await getOrganizationSubscription(organizationId, { executor })
-    if (!orgSub || !hasUsableSubscriptionStatus(orgSub.status)) return 'free'
-    return getPlanType(orgSub.plan)
+    return organizationInvitePlanCategory(
+      await getOrganizationSubscription(organizationId, { executor })
+    )
   } catch (error) {
     logger.error('Failed to resolve organization subscription for invite policy', {
       organizationId,
@@ -450,20 +516,43 @@ export async function getInvitePlanCategoryForOrganization(
 
 /**
  * Resolve the invite-governing plan category for a single billed account
- * user. Exposed so bulk callers can batch by unique user id. Returns
- * `'free'` when there is no usable paid subscription.
+ * user. Returns `'free'` when there is no usable paid subscription.
  */
 export async function getInvitePlanCategoryForUser(
   userId: string,
   executor: DbOrTx = db
 ): Promise<PlanCategory> {
   try {
-    const sub = await getHighestPrioritySubscription(userId, { executor })
-    if (!sub || !hasUsableSubscriptionStatus(sub.status)) return 'free'
-    return getPlanType(sub.plan)
+    return userInvitePlanCategory(await getHighestPrioritySubscription(userId, { executor }))
   } catch (error) {
     logger.error('Failed to resolve subscription for invite policy', { userId, error })
     return 'free'
+  }
+}
+
+/**
+ * {@link getInvitePlanCategoryForUser} for many billed account users and
+ * {@link getInvitePlanCategoryForOrganization} for many organizations, in three
+ * statements however many there are. Anything unresolved is `'free'`.
+ */
+export async function getInvitePlanCategories(input: {
+  billedUserIds: readonly string[]
+  organizationIds: readonly string[]
+}): Promise<{
+  byBilledUser: Map<string, PlanCategory>
+  byOrganization: Map<string, PlanCategory>
+}> {
+  const [userSubs, orgSubs] = await Promise.all([
+    getHighestPrioritySubscriptionsByUser(input.billedUserIds),
+    getOrganizationSubscriptionsByIds(input.organizationIds),
+  ])
+  return {
+    byBilledUser: new Map(
+      Array.from(userSubs, ([userId, sub]) => [userId, userInvitePlanCategory(sub)])
+    ),
+    byOrganization: new Map(
+      Array.from(orgSubs, ([orgId, sub]) => [orgId, organizationInvitePlanCategory(sub)])
+    ),
   }
 }
 

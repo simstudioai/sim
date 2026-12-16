@@ -1,22 +1,43 @@
+import type { Principal } from '@sim/auth/principal'
+import { createLogger } from '@sim/logger'
+import { getErrorMessage } from '@sim/utils/errors'
 import { v2ReadFileTextContract, v2ReadFileTextQuerySchema } from '@/lib/api/contracts/v2/files'
+import { ContentRefusedError } from '@/lib/core/application'
 import { readOriginalKnowledgeDocument } from '@/lib/knowledge/application/read-original-document'
 import { enginePrincipal } from '@/lib/mothership/agent-cli/engine-principal'
 import { fileReadFailure, readFileVisual } from '@/lib/mothership/agent-cli/engines/file-view'
 import {
+  observeMedia,
+  understandableMediaKind,
+  withMediaReason,
+} from '@/lib/mothership/agent-cli/engines/observe-media'
+import {
   isDefaultVisualMediaType,
   observePrivateFile,
+  presentObservedMedia,
 } from '@/lib/mothership/agent-cli/engines/observe-private-file'
 import {
   isScratchReference,
   readScratchFile,
 } from '@/lib/mothership/agent-cli/engines/scratch-file-read'
-import { type AgentCliEngine, agentCliFail, agentCliOk } from '@/lib/mothership/agent-cli/types'
+import {
+  type AgentCliEngine,
+  type AgentCliRuntime,
+  agentCliFail,
+  agentCliOk,
+} from '@/lib/mothership/agent-cli/types'
 import { readChatAttachment } from '@/lib/mothership/chat/application/read-attachment'
-import { workspaceFileVfsPath } from '@/lib/uploads/contexts/workspace/file-manager'
+import {
+  type WorkspaceFileRecord,
+  workspaceFileVfsPath,
+} from '@/lib/uploads/contexts/workspace/file-manager'
 import { observedMediaType } from '@/lib/uploads/utils/file'
 import { fileOperations } from '@/lib/workspace-files/application/operations'
+import { readWorkspaceFileArtifact } from '@/lib/workspace-files/application/read-workspace-file-artifact'
 import { resolveWorkspaceFileReference } from '@/lib/workspace-files/application/resolve-workspace-file-reference'
 import { workspaceFileTextFormat } from '@/lib/workspace-files/text-format'
+
+const logger = createLogger('FileRead')
 
 /** One agent read selects the usable representation after canonical authorization. */
 export const fileReadCommand: AgentCliEngine = {
@@ -86,7 +107,7 @@ export const fileReadCommand: AgentCliEngine = {
           },
           flags,
           query.data,
-          runtime.signal
+          runtime
         )
       }
       if (isScratchReference(reference))
@@ -106,11 +127,12 @@ export const fileReadCommand: AgentCliEngine = {
             signal: runtime.signal,
           },
         })
+        /** An organization chat's attachment uses no workspace's BYOK key; only the chat's payer. */
         return observePrivateFile(
           { ...attachment, path: reference, source: 'upload' },
           flags,
           query.data,
-          runtime.signal
+          { billingAttribution: runtime.billingAttribution, signal: runtime.signal }
         )
       }
       const file = await resolveWorkspaceFileReference({
@@ -152,29 +174,86 @@ export const fileReadCommand: AgentCliEngine = {
         return agentCliFail(
           'This file has no text decoder. Omit the line range to read its available representation.'
         )
+      const resources = [
+        {
+          op: 'upsert' as const,
+          readOnly: true as const,
+          resource: { type: 'file' as const, id: file.id, title: file.name },
+        },
+      ]
+      const metadata = {
+        fileId: file.id,
+        name: file.name,
+        path: workspaceFileVfsPath(file),
+        type: file.type,
+      }
+      const mediaKind = understandableMediaKind(type)
+      const principal = runtime.principal
+      const media = mediaKind
+        ? await observeMedia(
+            {
+              size: file.size,
+              type,
+              load: () => loadWorkspaceMedia(principal, file, runtime),
+              maxBytes: query.data.maxBytes,
+            },
+            mediaKind,
+            runtime
+          )
+        : null
+      if (media?.ok) {
+        return { ...presentObservedMedia(metadata, file.size, media), resources }
+      }
       return {
         ...agentCliOk(
           JSON.stringify({
-            fileId: file.id,
-            name: file.name,
-            path: workspaceFileVfsPath(file),
-            type: file.type,
+            ...metadata,
             representation: 'binary',
             bytes: file.size,
             contentAvailable: false,
-            note: 'Content was not inspected: this file has no model-readable decoder. Mount its path using run_code inputs.files[].path to process the original bytes.',
+            note: withMediaReason(
+              media,
+              'Content was not inspected: this file has no model-readable decoder. Mount its path using run_code inputs.files[].path to process the original bytes.'
+            ),
           })
         ),
-        resources: [
-          {
-            op: 'upsert',
-            readOnly: true,
-            resource: { type: 'file', id: file.id, title: file.name },
-          },
-        ],
+        resources,
       }
     } catch (error) {
       return fileReadFailure(error)
     }
   },
+}
+
+/**
+ * A workspace audio or video file's bytes, through the same opaque admission as a visual read.
+ * `null` when they may not leave for a provider or cannot be read: the read stays binary, as it
+ * was before media could be observed.
+ */
+async function loadWorkspaceMedia(
+  principal: Principal,
+  file: WorkspaceFileRecord,
+  runtime: AgentCliRuntime
+): Promise<Buffer | null> {
+  try {
+    const { buffer } = await readWorkspaceFileArtifact.execute({
+      principal,
+      input: {
+        workspaceId: runtime.workspaceId,
+        reference: file.id,
+        maxBytes: file.size,
+        ...(runtime.chatId !== undefined ? { chatId: runtime.chatId } : {}),
+      },
+    })
+    return buffer
+  } catch (error) {
+    runtime.signal?.throwIfAborted()
+    if (!(error instanceof ContentRefusedError)) {
+      logger.warn('Workspace media could not be loaded for observation', {
+        fileId: file.id,
+        error: getErrorMessage(error),
+      })
+    }
+    return null
+  }
 }

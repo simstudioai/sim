@@ -10,7 +10,7 @@ const optionalString = z.string().optional()
  * (max 255 chars). Used as a `superRefine` so multiple
  * methods (POST/PUT/DELETE) on `/api/tools/confluence/page` can share it.
  */
-export function refineConfluencePageId(data: { pageId: string }, ctx: z.RefinementCtx): void {
+function refineConfluencePageId(data: { pageId: string }, ctx: z.RefinementCtx): void {
   const validation = validateAlphanumericId(data.pageId, 'pageId', 255)
   if (!validation.isValid) {
     ctx.addIssue({
@@ -21,14 +21,14 @@ export function refineConfluencePageId(data: { pageId: string }, ctx: z.Refineme
   }
 }
 
-export const confluencePageBaseSchema = z.object({
+const confluencePageBaseSchema = z.object({
   domain: z.string().min(1, 'Domain is required'),
   accessToken: z.string().min(1, 'Access token is required'),
   cloudId: optionalString,
   pageId: z.string().min(1, 'Page ID is required'),
 })
 
-export const confluencePageBodySchema = confluencePageBaseSchema.superRefine(refineConfluencePageId)
+const confluencePageBodySchema = confluencePageBaseSchema.superRefine(refineConfluencePageId)
 
 /** Body schema for `PUT /api/tools/confluence/page`. */
 export const confluenceUpdatePageBodySchema = confluencePageBaseSchema
@@ -56,7 +56,7 @@ const confluencePageScopedSchema = confluenceBaseSchema.extend({
   pageId: z.string({ error: 'Page ID is required' }).min(1, 'Page ID is required'),
 })
 
-export const confluenceSpaceScopedSchema = confluenceBaseSchema.extend({
+const confluenceSpaceScopedSchema = confluenceBaseSchema.extend({
   spaceId: z.string({ error: 'Space ID is required' }).min(1, 'Space ID is required'),
 })
 
@@ -87,122 +87,120 @@ function addAlphanumericIdIssue(
 const confluenceCommentScopedBaseSchema = confluenceBaseSchema.extend({
   commentId: z.string().min(1, 'Comment ID is required'),
 })
-export const confluenceCommentScopedSchema = confluenceCommentScopedBaseSchema.superRefine(
-  (data, ctx) => addAlphanumericIdIssue(data, 'commentId', 'comment ID', ctx)
+const confluenceCommentScopedSchema = confluenceCommentScopedBaseSchema.superRefine((data, ctx) =>
+  addAlphanumericIdIssue(data, 'commentId', 'comment ID', ctx)
 )
 
 const confluenceBlogPostScopedBaseSchema = confluenceBaseSchema.extend({
   blogPostId: z.string({ error: 'Blog post ID is required' }).min(1, 'Blog post ID is required'),
 })
-export const confluenceBlogPostScopedSchema = confluenceBlogPostScopedBaseSchema.superRefine(
-  (data, ctx) => addAlphanumericIdIssue(data, 'blogPostId', 'blog post ID', ctx)
+const confluenceBlogPostScopedSchema = confluenceBlogPostScopedBaseSchema.superRefine((data, ctx) =>
+  addAlphanumericIdIssue(data, 'blogPostId', 'blog post ID', ctx)
 )
 
-export const confluenceDeleteAttachmentBodySchema = confluenceBaseSchema.extend({
+const confluenceDeleteAttachmentBodySchema = confluenceBaseSchema.extend({
   attachmentId: z
     .string({ error: 'Attachment ID is required' })
     .min(1, 'Attachment ID is required'),
 })
 
-export const confluenceListAttachmentsQuerySchema = confluencePageScopedSchema.extend({
+const confluenceListAttachmentsQuerySchema = confluencePageScopedSchema.extend({
   limit: z.string().optional().default('50'),
   cursor: z.string().optional(),
 })
 
-export const confluenceCreateCommentBodySchema = confluencePageScopedSchema.extend({
+const confluenceCreateCommentBodySchema = confluencePageScopedSchema.extend({
   comment: z.string({ error: 'Comment is required' }).min(1, 'Comment is required'),
   parentCommentId: z.string().optional(),
 })
 
-export const confluenceListCommentsQuerySchema = confluencePageScopedSchema.extend({
+const confluenceListCommentsQuerySchema = confluencePageScopedSchema.extend({
   limit: z.string().optional().default('25'),
   bodyFormat: z.string().optional().default('storage'),
   cursor: z.string().optional(),
   commentType: z.enum(['footer', 'inline']).optional(),
 })
 
-export const confluenceUpdateCommentBodySchema = confluenceCommentScopedBaseSchema
+const confluenceUpdateCommentBodySchema = confluenceCommentScopedBaseSchema
   .extend({
     comment: z.string().min(1, 'Comment is required'),
   })
   .superRefine((data, ctx) => addAlphanumericIdIssue(data, 'commentId', 'comment ID', ctx))
 
-export const confluenceCreatePageBodySchema = confluenceSpaceScopedSchema.extend({
+const confluenceCreatePageBodySchema = confluenceSpaceScopedSchema.extend({
   title: z.string({ error: 'Title is required' }).min(1, 'Title is required'),
   content: z.string({ error: 'Content is required' }).min(1, 'Content is required'),
   parentId: z.string().optional(),
 })
 
-export const confluenceLabelMutationBodySchema = confluencePageScopedSchema.extend({
+const confluenceLabelMutationBodySchema = confluencePageScopedSchema.extend({
   labelName: z.string({ error: 'Label name is required' }).min(1, 'Label name is required'),
   prefix: z.string().optional(),
 })
 
-export const confluenceListLabelsQuerySchema = confluencePageScopedSchema.extend({
+const confluenceListLabelsQuerySchema = confluencePageScopedSchema.extend({
   limit: z.string().optional().default('25'),
   cursor: z.string().optional(),
 })
 
-export const confluenceListPagePropertiesQuerySchema = confluencePageScopedSchema.extend({
+const confluenceListPagePropertiesQuerySchema = confluencePageScopedSchema.extend({
   limit: z.string().optional().default('50'),
   cursor: z.string().optional(),
 })
 
-export const confluenceCreatePagePropertyBodySchema = confluencePageScopedSchema.extend({
+const confluenceCreatePagePropertyBodySchema = confluencePageScopedSchema.extend({
   key: z.string({ error: 'Property key is required' }).min(1, 'Property key is required'),
   value: z.unknown(),
 })
 
-export const confluenceUpdatePagePropertyBodySchema = confluenceCreatePagePropertyBodySchema.extend(
-  {
-    propertyId: z.string({ error: 'Property ID is required' }).min(1, 'Property ID is required'),
-    versionNumber: z.number().min(1).optional(),
-  }
-)
+const confluenceUpdatePagePropertyBodySchema = confluenceCreatePagePropertyBodySchema.extend({
+  propertyId: z.string({ error: 'Property ID is required' }).min(1, 'Property ID is required'),
+  versionNumber: z.number().min(1).optional(),
+})
 
-export const confluenceDeletePagePropertyBodySchema = confluencePageScopedSchema.extend({
+const confluenceDeletePagePropertyBodySchema = confluencePageScopedSchema.extend({
   propertyId: z.string({ error: 'Property ID is required' }).min(1, 'Property ID is required'),
 })
 
-export const confluenceGetSpaceQuerySchema = confluenceSpaceScopedSchema
-export const confluenceCreateSpaceBodySchema = confluenceBaseSchema.extend({
+const confluenceGetSpaceQuerySchema = confluenceSpaceScopedSchema
+const confluenceCreateSpaceBodySchema = confluenceBaseSchema.extend({
   name: z.string({ error: 'Space name is required' }).min(1, 'Space name is required'),
   key: z.string({ error: 'Space key is required' }).min(1, 'Space key is required'),
   description: z.string().optional(),
 })
-export const confluenceUpdateSpaceBodySchema = confluenceSpaceScopedSchema.extend({
+const confluenceUpdateSpaceBodySchema = confluenceSpaceScopedSchema.extend({
   name: z.string().optional(),
   description: z.string().optional(),
 })
-export const confluencePageChildrenBodySchema = confluencePageScopedSchema.extend({
+const confluencePageChildrenBodySchema = confluencePageScopedSchema.extend({
   limit: z.number().optional().default(50),
   cursor: z.string().optional(),
 })
 
-export const confluencePageAncestorsBodySchema = confluencePageScopedSchema.extend({
+const confluencePageAncestorsBodySchema = confluencePageScopedSchema.extend({
   limit: z.number().optional().default(25),
 })
 
-export const confluencePageVersionsBodySchema = confluencePageScopedSchema.extend({
+const confluencePageVersionsBodySchema = confluencePageScopedSchema.extend({
   versionNumber: z.union([z.string(), z.number()]).optional(),
   limit: z.number().optional().default(50),
   cursor: z.string().optional(),
 })
 
-export const confluencePagesByLabelQuerySchema = confluenceBaseSchema.extend({
+const confluencePagesByLabelQuerySchema = confluenceBaseSchema.extend({
   labelId: z.string({ error: 'Label ID is required' }).min(1, 'Label ID is required'),
   limit: z.string().optional().default('50'),
   cursor: z.string().optional(),
 })
 
-export const confluenceSearchBodySchema = confluenceBaseSchema.extend({
+const confluenceSearchBodySchema = confluenceBaseSchema.extend({
   query: z.string({ error: 'Search query is required' }).min(1, 'Search query is required'),
   limit: z.number().optional().default(25),
   cql: z.string().optional(),
   cursor: z.string().optional(),
 })
 
-export const confluenceSearchInSpaceBodySchema = confluenceBaseSchema.extend({
+const confluenceSearchInSpaceBodySchema = confluenceBaseSchema.extend({
   spaceKey: z.string({ error: 'Space key is required' }).min(1, 'Space key is required'),
   query: z.string().optional(),
   limit: z.number().optional().default(25),
@@ -210,31 +208,31 @@ export const confluenceSearchInSpaceBodySchema = confluenceBaseSchema.extend({
   cursor: z.string().optional(),
 })
 
-export const confluenceSpaceBlogPostsBodySchema = confluenceSpaceScopedSchema.extend({
+const confluenceSpaceBlogPostsBodySchema = confluenceSpaceScopedSchema.extend({
   limit: z.number().optional().default(25),
   status: z.string().optional(),
   bodyFormat: z.string().optional(),
   cursor: z.string().optional(),
 })
 
-export const confluenceSpaceLabelsQuerySchema = confluenceSpaceScopedSchema.extend({
+const confluenceSpaceLabelsQuerySchema = confluenceSpaceScopedSchema.extend({
   limit: z.string().optional().default('25'),
   cursor: z.string().optional(),
 })
 
-export const confluenceSpacePagesBodySchema = confluenceSpaceScopedSchema.extend({
+const confluenceSpacePagesBodySchema = confluenceSpaceScopedSchema.extend({
   limit: z.number().optional().default(50),
   status: z.string().optional(),
   bodyFormat: z.string().optional(),
   cursor: z.string().optional(),
 })
 
-export const confluenceSpacePermissionsBodySchema = confluenceSpaceScopedSchema.extend({
+const confluenceSpacePermissionsBodySchema = confluenceSpaceScopedSchema.extend({
   limit: z.number().optional().default(50),
   cursor: z.string().optional(),
 })
 
-export const confluenceSpacePropertiesBodySchema = confluenceSpaceScopedSchema.extend({
+const confluenceSpacePropertiesBodySchema = confluenceSpaceScopedSchema.extend({
   action: z.string().optional(),
   key: z.string().optional(),
   value: z.unknown().optional(),
@@ -243,12 +241,12 @@ export const confluenceSpacePropertiesBodySchema = confluenceSpaceScopedSchema.e
   cursor: z.string().optional(),
 })
 
-export const confluenceListSpacesQuerySchema = confluenceBaseSchema.extend({
+const confluenceListSpacesQuerySchema = confluenceBaseSchema.extend({
   limit: z.string().optional().default('25'),
   cursor: z.string().optional(),
 })
 
-export const confluenceTasksBodySchema = confluenceBaseSchema.extend({
+const confluenceTasksBodySchema = confluenceBaseSchema.extend({
   action: z.string().optional(),
   taskId: z.string().optional(),
   status: z.string().optional(),
@@ -259,41 +257,41 @@ export const confluenceTasksBodySchema = confluenceBaseSchema.extend({
   cursor: z.string().optional(),
 })
 
-export const confluenceUploadAttachmentBodySchema = confluencePageScopedSchema.extend({
+const confluenceUploadAttachmentBodySchema = confluencePageScopedSchema.extend({
   file: z.unknown().refine((value) => Boolean(value), { message: 'File is required' }),
   fileName: z.string().optional(),
   comment: z.string().optional(),
 })
 
-export const confluenceUserBodySchema = confluenceBaseSchema.extend({
+const confluenceUserBodySchema = confluenceBaseSchema.extend({
   accountId: z.string({ error: 'Account ID is required' }).min(1, 'Account ID is required'),
 })
 
-export const confluenceGetBlogPostBodySchema = confluenceBlogPostScopedBaseSchema
+const confluenceGetBlogPostBodySchema = confluenceBlogPostScopedBaseSchema
   .extend({
     bodyFormat: z.string().optional(),
   })
   .superRefine((data, ctx) => addAlphanumericIdIssue(data, 'blogPostId', 'blog post ID', ctx))
 
-export const confluenceCreateBlogPostBodySchema = confluenceSpaceScopedSchema.extend({
+const confluenceCreateBlogPostBodySchema = confluenceSpaceScopedSchema.extend({
   title: z.string({ error: 'Title is required' }).min(1, 'Title is required'),
   content: z.string({ error: 'Content is required' }).min(1, 'Content is required'),
   status: z.enum(['current', 'draft']).optional(),
 })
 
-export const confluenceBlogPostOperationBodySchema = z.union([
+const confluenceBlogPostOperationBodySchema = z.union([
   confluenceCreateBlogPostBodySchema,
   confluenceGetBlogPostBodySchema,
 ])
 
-export const confluenceListBlogPostsQuerySchema = confluenceBaseSchema.extend({
+const confluenceListBlogPostsQuerySchema = confluenceBaseSchema.extend({
   limit: z.string().optional().default('25'),
   status: z.string().optional(),
   sort: z.string().optional(),
   cursor: z.string().optional(),
 })
 
-export const confluenceUpdateBlogPostBodySchema = confluenceBlogPostScopedBaseSchema
+const confluenceUpdateBlogPostBodySchema = confluenceBlogPostScopedBaseSchema
   .extend({
     title: z.string().optional(),
     content: z.string().optional(),
@@ -543,9 +541,6 @@ export type ConfluenceListPagePropertiesQuery = ContractQuery<
 >
 export type ConfluenceCreatePagePropertyBody = ContractBody<
   typeof confluenceCreatePagePropertyContract
->
-export type ConfluenceUpdatePagePropertyBody = ContractBody<
-  typeof confluenceUpdatePagePropertyContract
 >
 export type ConfluenceDeletePagePropertyBody = ContractBody<
   typeof confluenceDeletePagePropertyContract

@@ -1,3 +1,4 @@
+import type { FolderExportData } from '@/lib/workflows/operations/import-export'
 import type { FolderTreeNode, WorkflowFolder } from '@/stores/folders/types'
 
 export function buildFolderTree(
@@ -100,4 +101,63 @@ export function getFolderPathNames(
   if (!folderId) return undefined
   const names = getFolderPath(folders, folderId).map((folder) => folder.name)
   return names.length > 0 ? names : undefined
+}
+
+interface CollectedWorkflow {
+  id: string
+  folderId: string | null
+}
+
+/**
+ * Recursively collects all workflows within a folder and its subfolders, in workflow order then
+ * subfolder order.
+ */
+export function collectWorkflowsInFolder(
+  folderId: string,
+  workflows: ReadonlyArray<{ id: string; folderId?: string | null }>,
+  folders: ReadonlyArray<{ id: string; parentId: string | null }>
+): CollectedWorkflow[] {
+  const collectedWorkflows: CollectedWorkflow[] = []
+
+  for (const workflow of workflows) {
+    if (workflow.folderId === folderId) {
+      collectedWorkflows.push({ id: workflow.id, folderId: workflow.folderId ?? null })
+    }
+  }
+
+  for (const folder of folders) {
+    if (folder.parentId === folderId) {
+      const childWorkflows = collectWorkflowsInFolder(folder.id, workflows, folders)
+      collectedWorkflows.push(...childWorkflows)
+    }
+  }
+
+  return collectedWorkflows
+}
+
+/**
+ * The selected folders and everything under them, as a tree whose roots are the selected folders.
+ * One selected along with a folder above it stays where it is inside that folder.
+ */
+export function collectSelectedFolders(
+  selectedFolderIds: string[],
+  folders: Record<string, WorkflowFolder>
+): FolderExportData[] {
+  const selected = new Set(selectedFolderIds)
+  const collected: FolderExportData[] = []
+
+  function collect(folder: WorkflowFolder, parentId: string | null) {
+    collected.push({ id: folder.id, name: folder.name, parentId })
+    for (const child of getChildFolders(folders, folder.id)) collect(child, folder.id)
+  }
+
+  for (const folderId of selectedFolderIds) {
+    const folder = getFolderById(folders, folderId)
+    if (!folder) continue
+    const ancestors = folderAncestorChain(folder.parentId, (id) => folders[id])
+    if (ancestors.some((ancestor) => selected.has(ancestor.id))) continue
+    collect(folder, null)
+  }
+
+  return collected
 }

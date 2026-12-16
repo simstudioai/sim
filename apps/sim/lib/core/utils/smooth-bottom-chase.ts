@@ -10,7 +10,7 @@
 export const SMOOTH_CHASE_RATE = 0.16
 
 /** Gap (px) below which the chase parks until new growth reopens it. */
-export const CHASE_REST_GAP = 0.5
+const CHASE_REST_GAP = 0.5
 
 export interface SmoothBottomChaseTarget {
   /** Current scroll offset. */

@@ -1,7 +1,8 @@
 import { db } from '@sim/db'
 import { member, permissions, user, workspace } from '@sim/db/schema'
 import { ORG_ADMIN_ROLES, type PermissionType } from '@sim/platform-authz/workspace'
-import { and, asc, eq, gt, inArray, isNull, sql } from 'drizzle-orm'
+import { compareStrings } from '@sim/utils/string'
+import { and, asc, eq, exists, gt, inArray, isNull, sql } from 'drizzle-orm'
 
 export interface PublicWorkspaceDetail {
   id: string
@@ -28,6 +29,8 @@ interface QueryWorkspaceMembersOptions {
   afterEmail?: string
   /** Restricts both member sources to one user, for a single-member read. */
   userId?: string
+  /** `false` drops organization admins with no grant in the workspace; see `canViewInheritedAdmins`. */
+  includeInheritedAdmins: boolean
 }
 
 export interface WorkspaceMemberPage {
@@ -180,6 +183,22 @@ export async function queryPublicWorkspaceMembers(
         WHERE ${member.userId} = ${user.id}
       )`
 
+  /** Filtered in SQL because each source is cut to one page: withheld admins must not use it up. */
+  const orgAdminGrantFilter = options.includeInheritedAdmins
+    ? undefined
+    : exists(
+        db
+          .select({ found: sql`1` })
+          .from(permissions)
+          .where(
+            and(
+              eq(permissions.userId, user.id),
+              eq(permissions.entityType, 'workspace'),
+              eq(permissions.entityId, workspaceId)
+            )
+          )
+      )
+
   const explicitPromise = db
     .select({
       userId: user.id,
@@ -218,6 +237,7 @@ export async function queryPublicWorkspaceMembers(
           and(
             eq(member.organizationId, workspaceRow.organizationId),
             inArray(member.role, [...ORG_ADMIN_ROLES]),
+            orgAdminGrantFilter,
             emailCursor,
             userFilter
           )
@@ -264,7 +284,7 @@ export async function queryPublicWorkspaceMembers(
   }
 
   const sorted = Array.from(byUserId.values()).sort((left, right) =>
-    left.email < right.email ? -1 : left.email > right.email ? 1 : 0
+    compareStrings(left.email, right.email)
   )
   const hasMore = sorted.length > options.limit
   const members = sorted.slice(0, options.limit)
@@ -284,6 +304,10 @@ export async function getPublicWorkspaceMember(
   workspaceId: string,
   userId: string
 ): Promise<WorkspaceMemberRow | null> {
-  const page = await queryPublicWorkspaceMembers(workspaceId, { limit: 1, userId })
+  const page = await queryPublicWorkspaceMembers(workspaceId, {
+    limit: 1,
+    userId,
+    includeInheritedAdmins: true,
+  })
   return page?.members[0] ?? null
 }

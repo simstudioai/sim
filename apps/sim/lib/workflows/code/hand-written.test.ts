@@ -27,6 +27,7 @@ import { generateRegistryCorpus } from '@/lib/workflows/code/corpus'
 import { CORPUS_RESOURCES } from '@/lib/workflows/code/corpus/fixtures.test-helpers'
 import { createMaterializeHooks } from '@/lib/workflows/code/materialize-hooks'
 import { typeCheckAgainstSdk, writeSdkTypes } from '@/lib/workflows/code/sdk-typecheck.test-helpers'
+import { validateToolBindingAuthoring } from '@/lib/workflows/tool-input/authoring'
 
 const hooks = createMaterializeHooks()
 
@@ -105,12 +106,16 @@ function applyTwice(text: string) {
 }
 
 /** One stored block canonicalized, printed and compiled back against what it continues. */
-function printAndCompile(type: string, values: Record<string, unknown>) {
+function printAndCompile(
+  type: string,
+  values: Record<string, unknown>,
+  options: { advancedMode?: boolean } = {}
+) {
   const subBlocks = Object.fromEntries(
     Object.entries(values).map(([id, value]) => [id, { id, type: 'short-input', value }])
   )
   const state: WorkflowState = {
-    blocks: { b1: createBlock({ id: 'b1', type, name: 'Block', subBlocks } as never) },
+    blocks: { b1: createBlock({ id: 'b1', type, name: 'Block', subBlocks, ...options } as never) },
     edges: [],
     loops: {},
     parallels: {},
@@ -122,7 +127,12 @@ function printAndCompile(type: string, values: Record<string, unknown>) {
   }).workflow
   const text = printWorkflow({ workflow: canonical, catalog, options: { functionCode: 'inline' } })
     .files[0].text
-  return { text, diagnostics: compile(text, canonical).diagnostics }
+  return { text, canonical, diagnostics: compile(text, canonical).diagnostics }
+}
+
+/** The params a compile's diagnostics of `code` name. */
+function paramsOf(diagnostics: ReadonlyArray<{ code: string; param?: string }>, code: string) {
+  return diagnostics.filter((d) => d.code === code).map((d) => d.param)
 }
 
 describe('hand-written source over the real catalog', () => {
@@ -234,6 +244,122 @@ export default workflow('Chat', {}, () => {
     expect(compile(text).diagnostics).toEqual([])
   }, 120_000)
 
+  it('treats a basic-only field as never running on a block in advanced mode', () => {
+    const { text, canonical, diagnostics } = printAndCompile(
+      'sailpoint_v2',
+      { operation: 'sailpoint_search_aggregate', aggregationType: 'SAILPOINT' },
+      { advancedMode: true }
+    )
+    expect(text).not.toContain('aggregations:')
+    expect(paramsOf(diagnostics, 'W_REQUIRED_MISSING')).not.toContain('aggregations')
+    const written = text.replace(
+      "aggregationType: 'SAILPOINT',",
+      "aggregationType: 'SAILPOINT',\n        aggregations: { name: 'department' },"
+    )
+    expect(written).not.toBe(text)
+    expect(paramsOf(compile(written, canonical).diagnostics, 'W_FIELD_NOT_APPLICABLE')).toEqual([
+      'aggregations',
+    ])
+  }, 120_000)
+
+  it('still asks self-hosted Sim for the API key of a tool hosted Sim supplies the key for', () => {
+    const text = `${HEADER}import { exa, t, trigger, workflow } from '@sim/workflow-sdk'
+export default workflow('Search', {}, () => {
+  const start = trigger.start('Start', { inputFormat: { q: 'string' } })
+  exa.search('Find', { query: t\`\${start.q}\` })
+})
+`
+    expect(paramsOf(compile(text).diagnostics, 'W_REQUIRED_MISSING')).toEqual(['apiKey'])
+  })
+
+  it('compiles an api block that leaves method out, which the SDK types as optional', () => {
+    const text = `${HEADER}import { api, trigger, workflow } from '@sim/workflow-sdk'
+export default workflow('Lookup', {}, () => {
+  trigger.start('Start', {})
+  api('Lookup', { url: 'https://example.com' })
+})
+`
+    const { diagnostics } = compile(text)
+    expect(paramsOf(diagnostics, 'W_REQUIRED_MISSING')).toEqual([])
+  })
+
+  it('types and compiles OneDrive calls that leave out the link type and file type the tools default', () => {
+    const text = `${HEADER}import { credential, onedrive, trigger, workflow } from '@sim/workflow-sdk'
+export default workflow('Share', {}, () => {
+  trigger.start('Start', {})
+  onedrive.createFile('Create', {
+    credential: credential('drive'),
+    fileName: 'notes.txt',
+    content: 'hello',
+  })
+  onedrive.createSharingLink('Share', {
+    credential: credential('drive'),
+    shareLinkFileId: 'file-1',
+  })
+})
+`
+    expect(typeCheck('onedrive-defaults', text)).toBe('')
+    const compiled = compile(text)
+    expect(compiled.diagnostics.filter((d) => d.severity !== 'info')).toEqual([])
+    if (!compiled.workflow) throw new Error('OneDrive source did not compile')
+    const stored = materialize(compiled.workflow, null, {
+      catalog,
+      hooks,
+      resources: RESOURCES,
+      lockFreshness: 'none',
+    }).state
+    const byName = new Map(Object.values(stored.blocks).map((block) => [block.name, block]))
+    const created = byName.get('Create')?.subBlocks
+    expect([created?.mimeType?.value, created?.content?.value]).toEqual(['text/plain', 'hello'])
+    expect(byName.get('Share')?.subBlocks.linkType?.value).toBe('view')
+  }, 120_000)
+
+  it('keeps a credential in a workflow variable out of the file and compiles it back', () => {
+    const key = ['sk-proj-', 'abcdefghijklmnopqrstuvwxyz', '123456'].join('')
+    const text = `${HEADER}import { trigger, workflow } from '@sim/workflow-sdk'
+export default workflow('Keys', { variables: { apiKey: { type: 'string', value: '${key}' } } }, () => {
+  trigger.start('Start', {})
+})
+`
+    const run = applyTwice(text)
+    expect(run.first.diagnostics.map((d) => d.code)).toEqual(['W_LITERAL_SECRET'])
+    expect(run.readBack).not.toContain(key)
+    expect(run.readBack).toContain('value: stored()')
+    const again = compile(run.readBack, run.canonical)
+    expect(again.diagnostics.filter((d) => d.severity === 'error')).toEqual([])
+    expect(again.workflow?.variables).toEqual(run.canonical.variables)
+    expect(compile(run.readBack).diagnostics.map((d) => d.code)).toContain('E_STORED_VALUE_MISSING')
+    const offline = (variables: Record<string, string>) =>
+      compileWorkflow({
+        entry: { path: 'workflow.ts', text: run.readBack },
+        files: new Map(),
+        catalog,
+        sdkMajor: catalog.sdkMajor,
+        storedUnread: { version: 1, blocks: {}, variables },
+      }).diagnostics.filter((d) => d.code === 'E_STORED_VALUE_MISSING')
+    expect(offline({ apikey: 'var-1' })).toEqual([])
+    expect(offline({ other: 'var-1' })).toHaveLength(1)
+  }, 120_000)
+
+  it('never warns about the webhook token Sim mints, on apply or read-back', () => {
+    const text = `${HEADER}import { trigger, workflow } from '@sim/workflow-sdk'
+export default workflow('Hook', {}, () => {
+  trigger.webhook('Hook', {})
+})
+`
+    const run = applyTwice(text)
+    expect(run.readBack).toContain('token: stored()')
+    const printed = printWorkflow({
+      workflow: run.canonical,
+      catalog,
+      options: { functionCode: 'inline' },
+    })
+    expect(paramsOf(printed.diagnostics, 'W_LITERAL_SECRET')).toEqual([])
+    expect(paramsOf(compile(run.readBack, run.canonical).diagnostics, 'W_LITERAL_SECRET')).toEqual(
+      []
+    )
+  }, 120_000)
+
   it('reads a stored uploaded file back as source that type-checks and compiles clean', () => {
     const file = { name: 'a.txt', path: '/api/files/serve/a.txt', size: 3, type: 'text/plain' }
     const { text, diagnostics } = printAndCompile('agent', {
@@ -280,4 +406,31 @@ export default workflow('Nightly', {}, () => {
     expect(entry.text).not.toContain('modes:')
     expect(typeCheck('every-tool', entry.text)).toBe('')
   }, 120_000)
+})
+
+describe('an agent tool added in source', () => {
+  it.each([
+    ['a child workflow', "childWorkflow('enrich').asTool()"],
+    ['an MCP tool', "mcp('docs').tool('search_docs')"],
+    ['a saved custom tool', "customTool('lookup')"],
+  ])('stores %s in a shape the copilot authoring check accepts', (_, form) => {
+    const text = `${HEADER}import { agent, childWorkflow, customTool, mcp, trigger, workflow } from '@sim/workflow-sdk'
+
+export default workflow('Tools', () => {
+  const start = trigger.start('Start', { inputFormat: {} })
+  const helper = agent('Helper', { model: 'claude-sonnet-4-6', messages: [{ role: 'user', content: 'hi' }], tools: [${form}] })
+  start.to(helper)
+})
+`
+    const compiled = compile(text)
+    if (!compiled.workflow) throw new Error(compiled.diagnostics.map((d) => d.message).join('; '))
+    const stored = materialize(compiled.workflow, null, {
+      catalog,
+      hooks,
+      resources: RESOURCES,
+      lockFreshness: 'none',
+    }).state
+    const helper = Object.values(stored.blocks).find((block) => block.type === 'agent')
+    expect(validateToolBindingAuthoring('agent', helper?.subBlocks.tools?.value)).toBeUndefined()
+  })
 })

@@ -169,17 +169,25 @@ describe('client credential token refresh after a failed mint', () => {
       }
     )
 
-  /** Resolves with fake timers running, so an in-mint retry pause elapses without real waiting. */
+  /**
+   * Resolves with fake timers running, so an in-mint retry pause elapses without real waiting.
+   * Runs timers only until this call settles: other work in the worker may keep rescheduling one.
+   */
   async function resolveFor(
     credentialId: string,
     providerId: string = RAMP_SERVICE_ACCOUNT_PROVIDER_ID
   ) {
     queueTableRows(credential, [storedCredential])
-    const outcome = resolveServiceAccountToken(credentialId, providerId).then(
-      (value) => ({ value }),
-      (error: unknown) => ({ error })
-    )
-    await vi.runAllTimersAsync()
+    let settled = false
+    const outcome = resolveServiceAccountToken(credentialId, providerId)
+      .then(
+        (value) => ({ value }),
+        (error: unknown) => ({ error })
+      )
+      .finally(() => {
+        settled = true
+      })
+    while (!settled) await vi.advanceTimersToNextTimerAsync()
     return outcome
   }
 

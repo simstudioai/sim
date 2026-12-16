@@ -5,9 +5,14 @@ import {
 } from '@sim/testing/mocks/mothership-organization-chats.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { listIntegrations, liveAccounts } = vi.hoisted(() => ({
+const { accountWorkspaces, listIntegrations, liveAccounts } = vi.hoisted(() => ({
   liveAccounts: vi.fn(),
   listIntegrations: vi.fn(),
+  accountWorkspaces: vi.fn(),
+}))
+
+vi.mock('@/lib/credentials/application/organization-account-workspaces', () => ({
+  listOrganizationAccountWorkspaces: { execute: accountWorkspaces },
 }))
 
 vi.mock('@/lib/sim-search/live/application', () => ({
@@ -72,33 +77,6 @@ describe('loadCopilotSearchIntegrations', () => {
     )
   })
 
-  it('includes exact live connection targets alongside current provider search accounts', async () => {
-    const target = {
-      type: 'link',
-      provider: 'slack',
-      connectorType: 'slack',
-      connectionMode: 'live',
-      optionId: 'slack-option',
-    }
-    listIntegrations.mockResolvedValue({
-      ...emptyPage,
-      available: [{ name: 'Slack', description: '', target }],
-    })
-    liveAccounts.mockResolvedValue({
-      backend: 'live',
-      accounts: [],
-      guidance: 'Search current sources',
-    })
-    const result = JSON.parse(await loadCopilotSearchIntegrations(context))
-    expect(result).toMatchObject({ backend: 'live', accounts: [], available: [{ target }] })
-    expect(result.connectionGuidance).toContain('<credential>')
-    expect(result).not.toHaveProperty('connectionPath')
-    expect(listIntegrations).toHaveBeenCalledWith({
-      principal: authorizeChat.mock.calls[0][0].principal,
-      input: { organizationId: 'org-1' },
-    })
-  })
-
   it('does not read inventory when private-chat authorization fails', async () => {
     authorizeChat.mockRejectedValueOnce(new Error('Chat belongs to another person'))
     await expect(loadCopilotSearchIntegrations(context)).rejects.toThrow(
@@ -119,6 +97,84 @@ describe('loadCopilotSearchIntegrations', () => {
       ],
     })
     await expect(loadCopilotSearchIntegrations(context)).rejects.toThrow('prompt size limit')
+  })
+
+  it('keeps workspace-usable accounts but drops their workspace lists when they would overflow the prompt', async () => {
+    const accounts = Array.from({ length: 5 }, (_, index) => ({
+      credentialId: `account-${index}`,
+      displayName: `Account ${index}`,
+      status: 'connected' as const,
+      action: { type: 'link' as const, provider: 'jira', connectorType: 'jira' },
+    }))
+    listIntegrations.mockResolvedValueOnce({
+      ...emptyPage,
+      connections: [
+        {
+          name: 'Jira',
+          providerId: 'jira',
+          connectorType: 'jira',
+          description: '',
+          accounts,
+          connectionStatus: 'connected',
+          action: null,
+        },
+      ],
+    })
+    const manyWorkspaces = Array.from({ length: 2000 }, (_, index) =>
+      `workspace-${index}`.padEnd(36, '0')
+    )
+    accountWorkspaces.mockResolvedValueOnce(
+      new Map([
+        ...accounts.slice(0, 4).map((account) => [account.credentialId, manyWorkspaces] as const),
+        ['account-4', []],
+      ])
+    )
+    const inventory = JSON.parse(
+      await loadCopilotSearchIntegrations({ ...context, actionAccountScope: 'workspace' })
+    )
+    expect(inventory.actionAccounts).toEqual(
+      ['account-0', 'account-1', 'account-2', 'account-3'].map((credentialId) => ({
+        credentialId,
+        providerId: 'jira',
+        displayName: expect.any(String),
+        status: 'connected',
+      }))
+    )
+    expect(inventory.connectionGuidance).not.toContain('workspaceIds')
+    expect(inventory.connectionGuidance).toContain('Access settings allow its provider')
+    expect(inventory.connectionGuidance).toContain("a workspace's own credentials are not limited")
+    expect(inventory.connectionGuidance).toContain('credentialId only from actionAccounts')
+  })
+
+  it('offers an agent turn no action account when their workspaces cannot be read', async () => {
+    listIntegrations.mockResolvedValueOnce({
+      ...emptyPage,
+      connections: [
+        {
+          name: 'Jira',
+          providerId: 'jira',
+          connectorType: 'jira',
+          description: '',
+          accounts: [
+            {
+              credentialId: 'account-0',
+              displayName: 'Account 0',
+              status: 'connected',
+              action: { type: 'link', provider: 'jira', connectorType: 'jira' },
+            },
+          ],
+          connectionStatus: 'connected',
+          action: null,
+        },
+      ],
+    })
+    accountWorkspaces.mockRejectedValueOnce(new Error('Policy unavailable'))
+    const inventory = JSON.parse(
+      await loadCopilotSearchIntegrations({ ...context, actionAccountScope: 'workspace' })
+    )
+    expect(inventory.actionAccounts).toEqual([])
+    expect(inventory.connections).toHaveLength(1)
+    expect(inventory.connectionGuidance).toContain('credentialId only from actionAccounts')
   })
 
   it('stops loading when the turn is cancelled between pages', async () => {

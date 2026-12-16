@@ -42,6 +42,16 @@ export interface JsonErrorResponseDescriptor {
   headers?: HeadersInit
 }
 
+/**
+ * Room a route holds for a request's body from before it is read until the request is answered:
+ * `release` frees it, however the request ends, and a body not read within `readDeadlineMs` is
+ * refused so a stalled upload cannot keep it.
+ */
+export interface BodyReservation {
+  release(): void
+  readDeadlineMs: number
+}
+
 export interface JsonRouteDefinition<
   C extends JsonApiRouteContract,
   O extends ApplicationOperation,

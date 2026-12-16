@@ -200,7 +200,7 @@ export function isStorageEnforcementEnabled(): boolean {
  * Get storage limits from environment variables with fallback to constants
  * Returns limits in bytes
  */
-export function getStorageLimits() {
+function getStorageLimits() {
   return {
     free: gbToBytes(
       Number.parseInt(getEnv('FREE_STORAGE_LIMIT_GB') || String(DEFAULT_FREE_STORAGE_LIMIT_GB))

@@ -39,7 +39,7 @@ export const RunStatusControl = memo(function RunStatusControl({
         )}
       </div>
       <Chip leftIcon={Square} mobileIconOnly onClick={onStopAll} disabled={isStopping}>
-        {isStopping ? 'Stopping…' : 'Stop all'}
+        {isStopping ? 'Stopping...' : 'Stop all'}
       </Chip>
     </div>
   )

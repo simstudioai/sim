@@ -81,6 +81,7 @@ export const chatContextSchema = z
       'terminal_tab',
       'workspace',
       'project',
+      'chat_quote',
     ]),
     label: z.string().max(MAX_CHAT_CONTEXT_LABEL_LENGTH),
     snapshot: pageSnapshotSchema.optional(),
@@ -114,9 +115,24 @@ export const chatContextSchema = z
     rowIds: z.array(z.string()).max(MAX_TABLE_SELECTION_ROWS).optional(),
     columnIds: z.array(z.string()).max(MAX_TABLE_SELECTION_COLUMNS).optional(),
     selection: z.union([BrowserTextSelectionSchema, TerminalTextSelectionSchema]).optional(),
+    sourceMessageId: z.string().min(1).max(200).optional(),
+    sourceRole: z.enum(['user', 'assistant']).optional(),
   })
   .superRefine(
-    ({ kind, snapshot, selection, workspaceId, projectId, owner }, refinementContext) => {
+    (
+      {
+        kind,
+        snapshot,
+        selection,
+        workspaceId,
+        projectId,
+        owner,
+        text,
+        sourceMessageId,
+        sourceRole,
+      },
+      refinementContext
+    ) => {
       if ((kind === 'browser_page') !== (snapshot !== undefined)) {
         refinementContext.addIssue({
           code: 'custom',
@@ -145,6 +161,22 @@ export const chatContextSchema = z
           path: ['owner'],
           message: 'File owner conflicts with the context target',
         })
+      if (kind === 'chat_quote' && !text?.trim()) {
+        refinementContext.addIssue({
+          code: 'custom',
+          message: 'A chat quote requires the quoted text',
+          path: ['text'],
+        })
+      }
+      const hasQuoteSource = sourceMessageId !== undefined && sourceRole !== undefined
+      const hasAnyQuoteSource = sourceMessageId !== undefined || sourceRole !== undefined
+      if (kind === 'chat_quote' ? !hasQuoteSource : hasAnyQuoteSource) {
+        refinementContext.addIssue({
+          code: 'custom',
+          message: 'sourceMessageId and sourceRole are required only for a chat quote',
+          path: ['sourceMessageId'],
+        })
+      }
       if (kind === 'workspace' && !workspaceId) {
         refinementContext.addIssue({
           code: 'custom',

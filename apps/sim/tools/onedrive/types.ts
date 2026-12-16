@@ -172,8 +172,86 @@ export interface OneDriveGetDriveInfoResponse extends ToolResponse {
   }
 }
 
+/** A delta entry for a deleted item, which Graph returns without its full metadata. */
+interface OneDriveDeletedItem {
+  id: string
+  name: string | null
+  deleted: true
+  parentReference: OneDriveParentReference | null
+}
+
+export interface OneDriveChangesResponse extends ToolResponse {
+  output: {
+    items: Array<(OneDriveFile & { deleted: false }) | OneDriveDeletedItem>
+    nextPageToken?: string
+    deltaLink?: string
+  }
+}
+
+interface OneDriveVersion {
+  id: string
+  lastModifiedDateTime: string | null
+  size: number | null
+  lastModifiedBy: OneDriveIdentity | null
+}
+
+export interface OneDriveListVersionsResponse extends ToolResponse {
+  output: {
+    versions: OneDriveVersion[]
+    nextPageToken?: string
+  }
+}
+
+export interface OneDrivePrincipal {
+  kind: 'user' | 'siteUser' | 'group' | 'siteGroup' | 'application' | 'device'
+  id: string | null
+  displayName: string | null
+  email: string | null
+}
+
+export interface OneDrivePermission {
+  id: string
+  roles: string[]
+  linkType: string | null
+  linkScope: string | null
+  linkWebUrl: string | null
+  grantedTo: OneDrivePrincipal | null
+  grantedToEmail: string | null
+  grantedToIdentities: OneDrivePrincipal[]
+  invitationEmail: string | null
+  inheritedFromId: string | null
+  expirationDateTime: string | null
+  hasPassword: boolean | null
+  error: string | null
+}
+
+export interface OneDrivePermissionsResponse extends ToolResponse {
+  output: {
+    permissions: OneDrivePermission[]
+    nextPageToken?: string
+  }
+}
+
+export interface OneDriveItemActionResponse extends ToolResponse {
+  output: {
+    fileId: string
+    done: boolean
+  }
+}
+
+export interface OneDriveCopyStatusResponse extends ToolResponse {
+  output: {
+    status: string
+    percentageComplete: number | null
+    resourceId: string | null
+    failureReason: string | null
+  }
+}
+
 export interface OneDriveToolParams {
   accessToken: string
+  driveId?: string
+  destinationDriveId?: string
   folderId?: string
   folderName?: string
   fileId?: string
@@ -200,4 +278,20 @@ export interface OneDriveToolParams {
   linkScope?: 'anonymous' | 'organization' | 'users'
   expirationDateTime?: string
   conflictBehavior?: 'fail' | 'replace' | 'rename'
+  // Changes (delta) parameters
+  changeToken?: string
+  // Version parameters
+  versionId?: string
+  // Permission parameters
+  permissionId?: string
+  recipients?: string
+  roles?: 'read' | 'write'
+  requireSignIn?: boolean
+  sendInvitation?: boolean
+  message?: string
+  // Copy status parameters
+  monitorUrl?: string
+  // Check-in parameters
+  comment?: string
+  checkInAs?: 'published'
 }

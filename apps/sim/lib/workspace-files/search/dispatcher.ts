@@ -120,7 +120,7 @@ export interface WorkspaceFileSearchDispatchResult {
   lockAcquired: boolean
 }
 
-export function shouldUseWorkspaceFileSearchTrigger(
+function shouldUseWorkspaceFileSearchTrigger(
   triggerDevEnabled: boolean,
   insideTriggerRun: boolean
 ): boolean {
@@ -492,6 +492,8 @@ async function reconcileOwnerDependencies(
           buildId: null,
           dispatchedAt: null,
           handoffExpiresAt: null,
+          buildStartedAt: null,
+          abandonedBuilds: 0,
           failureReason: null,
           lineCount: 0,
           chunkCount: 0,

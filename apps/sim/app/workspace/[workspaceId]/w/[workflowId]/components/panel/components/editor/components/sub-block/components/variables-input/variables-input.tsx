@@ -336,16 +336,17 @@ export function VariablesInput({
     return (
       <div className='flex flex-col items-center justify-center rounded-md border border-border/40 bg-muted/20 py-8 text-center'>
         <FileText className='mb-3 size-10 text-muted-foreground/40' />
-        <p className='mb-1 text-foreground text-sm'>No variable assignments defined</p>
-        <p className='text-muted-foreground text-xs'>
-          Add variables in the Variables panel to get started
-        </p>
+        <p className='text-foreground text-sm'>No variables set</p>
       </div>
     )
   }
 
   if (!isPreview && hasNoWorkflowVariables && assignments.length === 0) {
-    return <p className='text-[var(--text-muted)] text-sm'>No variables available</p>
+    return (
+      <p className='text-[var(--text-muted)] text-sm'>
+        No variables yet. Add them in the Variables panel.
+      </p>
+    )
   }
 
   return (
@@ -424,7 +425,7 @@ export function VariablesInput({
                       className='h-auto p-0'
                     >
                       <Plus className='size-[14px]' />
-                      <span className='sr-only'>Add Variable</span>
+                      <span className='sr-only'>Add variable</span>
                     </Button>
                     <Button
                       variant='ghost'
@@ -436,7 +437,7 @@ export function VariablesInput({
                       className='h-auto p-0 text-[var(--text-error)] hover-hover:text-[var(--text-error)]'
                     >
                       <Trash className='size-[14px]' />
-                      <span className='sr-only'>Delete Variable</span>
+                      <span className='sr-only'>Delete variable</span>
                     </Button>
                   </div>
                 </div>

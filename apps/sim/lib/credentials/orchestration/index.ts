@@ -20,7 +20,7 @@ import {
   SlackManagedUsersError,
   verifySlackCustomBotAppIdentity,
 } from '@/lib/credential-groups/slack-managed-users'
-import { getCredentialActorContext } from '@/lib/credentials/access'
+import { getCredentialActorContext, lockCredentialForAdminWrite } from '@/lib/credentials/access'
 import { AtlassianValidationError } from '@/lib/credentials/atlassian-service-account'
 import {
   getClientCredentialAccountDescriptor,
@@ -74,15 +74,12 @@ import {
 const logger = createLogger('CredentialOrchestration')
 type CredentialRow = typeof credential.$inferSelect
 
-export { deleteConnectionCredential } from '@/lib/credentials/deletion'
 export {
   type CreateServiceAccountCredentialParams,
   createCredentialRecord,
   createServiceAccountCredential,
   isProviderOutageCode,
   type PerformCreateCredentialParams,
-  type PerformCreateCredentialResult,
-  performCreateCredential,
   statusForCredentialOrchestrationError,
 } from './credential-create'
 
@@ -260,7 +257,10 @@ export type UpdateCredentialRecordParams = Omit<
   'userId' | 'actorName' | 'actorEmail' | 'allowedTypes' | 'reason' | 'request'
 > & {
   credential: CredentialRow
-  /** The person saving the change; binds owner-scoped secrets such as a keyless subject. */
+  /**
+   * The person saving the change. Binds owner-scoped secrets such as a keyless subject, and must
+   * still be an admin of a workspace secret when its write lands.
+   */
   actorUserId: string
 }
 
@@ -572,6 +572,29 @@ export async function updateCredentialRecord(
       } catch (error) {
         if (error instanceof KeylessCredentialRefusedError) return keylessFailure(error)
         throw error
+      }
+    } else if (params.credential.type === 'env_workspace') {
+      // A workspace secret's admins change when the first value is saved under a name someone
+      // else reserved, so its admin is re-checked under the lock that hand-over takes.
+      const actorAccess = await db.transaction(async (tx) => {
+        const access = await lockCredentialForAdminWrite(tx, {
+          credentialId: params.credentialId,
+          userId: params.actorUserId,
+        })
+        if (access === 'admin') {
+          await tx.update(credential).set(updates).where(eq(credential.id, params.credentialId))
+        }
+        return access
+      })
+      if (actorAccess === 'not_found') {
+        return { success: false, error: 'Credential not found', errorCode: 'not_found' }
+      }
+      if (actorAccess === 'not_admin') {
+        return {
+          success: false,
+          error: 'Credential admin permission required',
+          errorCode: 'forbidden',
+        }
       }
     } else {
       await db.update(credential).set(updates).where(eq(credential.id, params.credentialId))

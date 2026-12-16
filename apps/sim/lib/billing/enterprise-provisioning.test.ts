@@ -39,7 +39,7 @@ vi.mock('@sim/utils/id', () => idMock)
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
 vi.mock('@/lib/billing/organizations/identity-lock', () => billingIdentityLockMock)
 vi.mock('@/lib/billing/stripe-client', () => stripeClientMock)
-vi.mock('@/lib/billing/webhooks/enterprise-reconciliation-lease', () => ({
+vi.mock('@/lib/billing/stripe-lease', () => ({
   withEnterpriseReconciliationLease: vi.fn(async (_id: string, operation: () => Promise<unknown>) =>
     operation()
   ),
@@ -53,7 +53,6 @@ vi.mock('@/lib/invitations/send', () => invitationsSendMock)
 
 import {
   buildEnterpriseProvisioningRequestKey,
-  computeEnterpriseIssuanceRequiredSeats,
   decideEnterpriseProvisioningIssue,
   decideEnterpriseProvisioningRetry,
   getEnterpriseIssuancePreflight,
@@ -276,18 +275,6 @@ function context() {
 }
 
 describe('Enterprise issuance serialization decisions', () => {
-  it('reserves seats only for invitations that do not already occupy or reserve one', () => {
-    expect(
-      computeEnterpriseIssuanceRequiredSeats({
-        memberSeats: 4,
-        pendingSeats: 2,
-        invitationEmails: ['member@example.com', 'pending@example.com', 'new@example.com'],
-        existingMemberEmails: new Set(['member@example.com']),
-        pendingInvitationEmails: new Set(['pending@example.com']),
-      })
-    ).toBe(7)
-  })
-
   it('includes the configured or invoice-defaulted usage limit in the request key', () => {
     const input = {
       ownerUserId: 'owner-1',
@@ -398,6 +385,7 @@ function arrangeWorkerReads(
   queueTableRows(schemaMock.member, [{ value: 1 }])
   queueTableRows(schemaMock.subscription, localSubscriptions)
   queueTableRows(schemaMock.subscription, finalLocalSubscriptions)
+  queueTableRows(schemaMock.member, [{ userId: 'owner-1' }])
   queueTableRows(schemaMock.member, [{ value: finalMemberCount }])
 }
 
@@ -694,7 +682,7 @@ describe('Enterprise creation invitations', () => {
       )
     ).resolves.toEqual({
       outcome: 'deferred',
-      reason: 'Waiting for the Enterprise workspace sweep before sending invitations',
+      reason: 'Waiting for the workspace sweep before sending invitations',
       consumeAttempt: false,
     })
 

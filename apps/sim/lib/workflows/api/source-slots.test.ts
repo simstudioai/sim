@@ -1,10 +1,19 @@
 /**
  * @vitest-environment node
  */
-import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
+import { PrincipalSubjectUserRequiredError } from '@sim/auth/principal'
+import {
+  createExecutorPrincipal,
+  createSessionPrincipal,
+} from '@sim/testing/factories/principal.factory'
+import { createMockRequest } from '@sim/testing/mocks/request.mock'
 import { generateId } from '@sim/utils/id'
 import { describe, expect, it } from 'vitest'
-import { renderSourceSlotBusy, withSourceSlot } from '@/lib/workflows/api/source-slots'
+import {
+  renderSourceSlotBusy,
+  reserveWorkspaceSourceBody,
+  withSourceSlot,
+} from '@/lib/workflows/api/source-slots'
 import { workspaceSourceOperations } from '@/lib/workspace-source/application/operations'
 
 const principal = createSessionPrincipal({ userId: generateId(), sessionId: generateId() })
@@ -72,5 +81,19 @@ describe('withSourceSlot', () => {
 
     for (let finished = 0; finished < 4; finished += 1) plans.finishOne()
     await expect(Promise.all(planning)).resolves.toHaveLength(4)
+  })
+})
+
+describe('reserveWorkspaceSourceBody', () => {
+  it('refuses a caller with no person or workspace key behind it rather than pooling every such caller', () => {
+    const request = createMockRequest({
+      method: 'POST',
+      url: 'https://sim.test/api/v2/workspaces/ws-1/source/plan',
+      headers: { 'content-length': '2' },
+    })
+    const reserve = reserveWorkspaceSourceBody('plan')
+    expect(() =>
+      reserve({ request, principal: createExecutorPrincipal({ subjectUserId: undefined }) })
+    ).toThrow(PrincipalSubjectUserRequiredError)
   })
 })

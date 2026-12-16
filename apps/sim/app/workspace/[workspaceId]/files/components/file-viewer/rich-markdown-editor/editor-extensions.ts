@@ -50,7 +50,7 @@ const FileCollaborationCaret = CollaborationCaret.extend({
 
 /** Live collaboration binding for the editor. When present, the editor's history
  * is Yjs-backed and remote carets/selection render via CollaborationCaret. */
-export interface EditorCollaboration {
+interface EditorCollaboration {
   doc: Y.Doc
   awareness: Awareness
   user: { name: string; color: string }

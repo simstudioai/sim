@@ -7,6 +7,7 @@ import {
 } from '@sim/realtime-protocol/rooms'
 import { createClient, type RedisClientType } from 'redis'
 import type { Server } from 'socket.io'
+import { redisTlsSocketOptions } from '@/config/redis-tls'
 import { filterVisiblePresence } from '@/rooms/presence-visibility'
 import type { IRoomManager, UserPresence, UserSession } from '@/rooms/types'
 
@@ -169,9 +170,12 @@ export class RedisRoomManager implements IRoomManager {
   private removeRoomScriptSha: string | null = null
   private updateActivityScriptSha: string | null = null
 
-  constructor(io: Server, redisUrl: string) {
+  constructor(io: Server, redisUrl: string, redisTlsServername?: string) {
     this._io = io
-    this.redis = createClient({ url: redisUrl })
+    this.redis = createClient({
+      url: redisUrl,
+      socket: redisTlsSocketOptions(redisUrl, redisTlsServername),
+    })
 
     this.redis.on('error', (err) => {
       logger.error('Redis client error:', err)

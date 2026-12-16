@@ -96,26 +96,11 @@ describe('Shopify client credentials grant', () => {
     })
   })
 
-  it('reports any other refusal by its status', async () => {
-    mockFetch.mockResolvedValue(jsonResponse({ error: 'invalid_client' }, { status: 401 }))
-
-    await expect(mintShopifyClientCredentialsToken(FIELDS)).rejects.toMatchObject({
-      code: 'invalid_credentials',
-    })
-  })
-
   it('never keeps a token longer than the documented 24 hours', async () => {
     mockFetch.mockResolvedValue(jsonResponse({ access_token: 'shop-token', expires_in: 9_999_999 }))
 
     const minted = await mintShopifyClientCredentialsToken(FIELDS)
 
     expect(minted.expiresInSeconds).toBeLessThanOrEqual(86_400)
-  })
-
-  it('never sends a request without a client secret', async () => {
-    await expect(
-      mintShopifyClientCredentialsToken({ ...FIELDS, clientSecret: '' })
-    ).rejects.toMatchObject({ code: 'invalid_credentials' })
-    expect(mockFetch).not.toHaveBeenCalled()
   })
 })

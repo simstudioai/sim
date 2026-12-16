@@ -1,5 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
+import { isFilePathReference } from '@sim/utils/workflow-references'
+import { JSON_TEXT_CONTAINER_TYPES } from '@sim/workflow-code/json-text'
 import { isUserFileWithMetadata } from '@/lib/core/utils/user-file'
 import { mergeLargeValueKeys } from '@/lib/execution/payloads/access-keys'
 import { isLargeArrayManifest } from '@/lib/execution/payloads/large-array-manifest-metadata'
@@ -22,8 +24,9 @@ import type { ExecutionContext, UserFile } from '@/executor/types'
 import {
   escapeInertStringContent,
   formatInertStringLiteral,
+  type InertStringOptions,
 } from '@/executor/utils/code-formatting'
-import { isJSONString } from '@/executor/utils/json'
+import { isJSONString, mayBeJsonText } from '@/executor/utils/json'
 import { createEnvVarPattern, createReferencePattern } from '@/executor/utils/reference-validation'
 import { BlockResolver } from '@/executor/variables/resolvers/block'
 import { EnvResolver } from '@/executor/variables/resolvers/env'
@@ -132,6 +135,51 @@ async function replaceEnvVarsAsync(
 }
 
 /**
+ * Records the spans of the substituted text that references filled with run data, so the
+ * `{{NAME}}` pass that follows expands only placeholders the author wrote in one piece. An empty
+ * substitution is kept as a zero-width span, so a placeholder assembled around it is refused too.
+ * Substitutions must be recorded in template order, as {@link replaceValidReferencesAsync} makes them.
+ */
+function createRunDataSpanTracker() {
+  const spans: Array<[start: number, end: number]> = []
+  let shift = 0
+  return {
+    record(templateIndex: number, match: string, replacement: string, authored: boolean): void {
+      const start = templateIndex + shift
+      if (!authored && replacement !== match) {
+        spans.push([start, start + replacement.length])
+      }
+      shift += replacement.length - match.length
+    },
+    overlaps(start: number, end: number): boolean {
+      return spans.some(([spanStart, spanEnd]) => spanStart < end && start < spanEnd)
+    },
+  }
+}
+
+interface TrackedReference {
+  context: ResolutionContext
+  provenance: { containsResolvedSecret: boolean; authoredWorkflowVariable: boolean }
+}
+
+/** Derives a context that records what the resolvers report while resolving one reference. */
+function trackReference(resolutionContext: ResolutionContext): TrackedReference {
+  const provenance = { containsResolvedSecret: false, authoredWorkflowVariable: false }
+  return {
+    provenance,
+    context: {
+      ...resolutionContext,
+      onResolvedSecretReference: () => {
+        provenance.containsResolvedSecret = true
+      },
+      onAuthoredWorkflowVariable: () => {
+        provenance.authoredWorkflowVariable = true
+      },
+    },
+  }
+}
+
+/**
  * Whether `value` already reads as the content of a JSON string literal: no bare quote or control
  * character, and every backslash starts a valid escape. Such a value cannot close the string, and
  * workflows built before references were escaped (an env var holding a key with literal `\n`
@@ -147,20 +195,38 @@ function isJsonStringContent(value: string): boolean {
 }
 
 /**
+ * Whether string `value` already reads as one JSON value (`42`, `true`, `{"a": 1}`, `"quoted"`).
+ * A bare reference in JSON text has always spliced its string as written, and workflows rely on a
+ * string holding JSON (an agent's JSON answer, a numeric env var) landing as that value.
+ */
+function isJsonValueText(value: string): boolean {
+  const trimmed = value.trim()
+  if (!mayBeJsonText(trimmed)) return false
+  try {
+    JSON.parse(trimmed)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
  * Splices placeholder values into `text`. When `text` is JSON, a value landing inside one of its
  * string literals that would break the literal becomes escaped string content, so it cannot close
- * the string; a value that is already valid string content is spliced as written. Placeholders
+ * the string; a value that is already valid string content is spliced as written. A string value
+ * landing outside a string literal becomes a JSON string unless it already reads as one JSON
+ * value, so `{"error": <check.message>}` stays JSON whatever the message holds. Placeholders
  * must arrive in ascending offset order: the lexer resumes where the previous one stopped, then
  * skips the placeholder itself, so characters inside its own text never toggle the state.
  */
 function placeholderSplicer(
   text: string,
   jsonText: boolean | undefined
-): (value: string, start: number, end: number) => string {
+): (value: string, start: number, end: number, isString: boolean) => string {
   if (!jsonText) return (value) => value
   let position = 0
   let inString = false
-  return (value, start, end) => {
+  return (value, start, end, isString) => {
     while (position < start) {
       const char = text[position]
       if (inString && char === '\\') {
@@ -171,7 +237,10 @@ function placeholderSplicer(
       position++
     }
     position = Math.max(position, end)
-    return inString && !isJsonStringContent(value) ? JSON.stringify(value).slice(1, -1) : value
+    if (inString) {
+      return isJsonStringContent(value) ? value : JSON.stringify(value).slice(1, -1)
+    }
+    return isString && !isJsonValueText(value) ? JSON.stringify(value) : value
   }
 }
 
@@ -301,16 +370,19 @@ interface TemplateResolutionOptions {
   jsonText?: boolean
 }
 
-/** Whether `key` is a block input the editor stores as JSON text (a JSON code field). */
-function isJsonCodeInput(block: SerializedBlock | undefined, key: string): boolean {
+/**
+ * Whether `key` is a block input that may hold JSON text: a JSON code field, or a container field
+ * (`JSON_TEXT_CONTAINER_TYPES`) whose runtime parses text and objects alike.
+ */
+function isJsonTextInput(block: SerializedBlock | undefined, key: string): boolean {
   const blockType = block?.metadata?.id
   if (!blockType) return false
   return (
     getBlock(blockType)?.subBlocks.some(
       (subBlock) =>
-        subBlock.type === 'code' &&
-        subBlock.language === 'json' &&
-        (subBlock.id === key || subBlock.canonicalParamId === key)
+        (subBlock.id === key || subBlock.canonicalParamId === key) &&
+        ((subBlock.type === 'code' && subBlock.language === 'json') ||
+          JSON_TEXT_CONTAINER_TYPES.has(subBlock.type))
     ) ?? false
   )
 }
@@ -495,7 +567,7 @@ export class VariableResolver {
       resolved[key] = await this.resolveValue(ctx, currentNodeId, value, undefined, block, {
         allowLargeValueRefs: this.canResolveInputToLargeValueRef(block, key),
         inputPath: [key],
-        jsonText: typeof value === 'string' && isJSONString(value) && isJsonCodeInput(block, key),
+        jsonText: typeof value === 'string' && isJSONString(value) && isJsonTextInput(block, key),
       })
     }
     return resolved
@@ -729,7 +801,8 @@ export class VariableResolver {
           return replacement
         }
 
-        const resolved = await this.resolveReference(match, resolutionContext)
+        const { context: referenceContext, provenance } = trackReference(resolutionContext)
+        const resolved = await this.resolveReference(match, referenceContext)
         if (resolved === undefined) {
           displayResult += match
           return match
@@ -778,7 +851,9 @@ export class VariableResolver {
           throw getNestedLargeValueMaterializationError()
         }
 
-        if (this.canInlineResolvedCodeLiteral(effectiveValue, match)) {
+        if (
+          this.canInlineResolvedCodeLiteral(effectiveValue, provenance.authoredWorkflowVariable)
+        ) {
           const replacement = this.blockResolver.formatValueForBlock(
             effectiveValue,
             BlockType.FUNCTION,
@@ -837,10 +912,10 @@ export class VariableResolver {
     matchIndex: number,
     contextVarAccumulator: Record<string, unknown>
   ): Promise<{ replacement: string; display: string } | null> {
-    const parts = parseReferencePath(reference)
-    if (parts.length < 3 || parts.at(-1) !== 'path') {
+    if (!isFilePathReference(reference)) {
       return null
     }
+    const parts = parseReferencePath(reference)
 
     const fileReference = `${REFERENCE.START}${parts.slice(0, -1).join(REFERENCE.PATH_DELIMITER)}${REFERENCE.END}`
     const file = await this.resolveReference(fileReference, context)
@@ -1068,18 +1143,16 @@ export class VariableResolver {
    * is what let a runtime-assigned variable or loop item carrying trigger data close the
    * string it landed in and run as code.
    *
-   * The placeholder case is admitted only for a workflow variable, never for a loop item or
-   * any other run value. Whoever supplies the text picks which secret the compiler expands
-   * into the generated source, so that choice stays with the surface an author configures.
+   * The placeholder case is admitted only for a workflow variable's author-stored value, never
+   * for a loop item, a value the Variables block assigned during the run, or any other run
+   * value. Whoever supplies the text picks which secret the compiler expands into the
+   * generated source, so that choice stays with the surface an author configures.
    */
-  private canInlineResolvedCodeLiteral(value: unknown, reference: string): boolean {
+  private canInlineResolvedCodeLiteral(value: unknown, authoredWorkflowVariable: boolean): boolean {
     if (value === null || typeof value === 'number' || typeof value === 'boolean') {
       return true
     }
-    if (typeof value !== 'string') {
-      return false
-    }
-    if (parseReferencePath(reference)[0] !== REFERENCE.PREFIX.VARIABLE) {
+    if (typeof value !== 'string' || !authoredWorkflowVariable) {
       return false
     }
     return createEnvVarPattern().test(value) && !/['"`$\\\n\r\u2028\u2029]/.test(value)
@@ -1841,21 +1914,17 @@ export class VariableResolver {
     const spliceReference = placeholderSplicer(template, options.jsonText)
     let projectedReferenceResult = ''
     let projectedReferenceCursor = 0
-    let result = await replaceValidReferencesAsync(template, async (match, index) => {
-      if (replacementError) return match
-
+    const runDataSpans = createRunDataSpanTracker()
+    const resolveReferenceText = async (
+      match: string,
+      index: number,
+      { context, provenance }: TrackedReference
+    ): Promise<string> => {
       projectedReferenceResult += template.slice(projectedReferenceCursor, index)
       projectedReferenceCursor = index + match.length
-      let containsResolvedSecret = false
-      const referenceContext: ResolutionContext = {
-        ...resolutionContext,
-        onResolvedSecretReference: () => {
-          containsResolvedSecret = true
-        },
-      }
 
       try {
-        const resolved = await this.resolveReference(match, referenceContext)
+        const resolved = await this.resolveReference(match, context)
         if (resolved === undefined) {
           projectedReferenceResult += match
           return match
@@ -1867,19 +1936,30 @@ export class VariableResolver {
             projectedReferenceResult += formatted
             return formatted
           }
-          projectedReferenceResult += ''
           return ''
         }
 
         const raw = this.blockResolver.formatValueForBlock(resolved, blockType, language)
-        const formatted = spliceReference(raw, index, index + match.length)
-        projectedReferenceResult += containsResolvedSecret ? match : formatted
+        const formatted = spliceReference(
+          raw,
+          index,
+          index + match.length,
+          typeof resolved === 'string'
+        )
+        projectedReferenceResult += provenance.containsResolvedSecret ? match : formatted
         return formatted
       } catch (error) {
         replacementError = toError(error)
         projectedReferenceResult += match
         return match
       }
+    }
+    let result = await replaceValidReferencesAsync(template, async (match, index) => {
+      if (replacementError) return match
+      const reference = trackReference(resolutionContext)
+      const replacement = await resolveReferenceText(match, index, reference)
+      runDataSpans.record(index, match, replacement, reference.provenance.authoredWorkflowVariable)
+      return replacement
     })
     projectedReferenceResult += template.slice(projectedReferenceCursor)
 
@@ -1889,9 +1969,10 @@ export class VariableResolver {
 
     const spliceEnvVar = placeholderSplicer(result, options.jsonText)
     result = await replaceEnvVarsAsync(result, async (match, index) => {
+      if (runDataSpans.overlaps(index, index + match.length)) return match
       const resolved = await this.resolveReference(match, resolutionContext)
       if (typeof resolved !== 'string') return match
-      return spliceEnvVar(resolved, index, index + match.length)
+      return spliceEnvVar(resolved, index, index + match.length, true)
     })
     ctx.resolvedSecretTraceRegistry?.recordResolvedInputProjection(
       options.inputPath,
@@ -1926,13 +2007,7 @@ export class VariableResolver {
 
       projectedReferenceResult += template.slice(projectedReferenceCursor, index)
       projectedReferenceCursor = index + match.length
-      let containsResolvedSecret = false
-      const referenceContext: ResolutionContext = {
-        ...resolutionContext,
-        onResolvedSecretReference: () => {
-          containsResolvedSecret = true
-        },
-      }
+      const { context: referenceContext, provenance } = trackReference(resolutionContext)
 
       try {
         const resolved = await this.resolveReference(match, referenceContext)
@@ -1947,17 +2022,21 @@ export class VariableResolver {
         }
 
         if (typeof resolved === 'string') {
-          const formatted = formatInertStringLiteral(resolved)
-          projectedReferenceResult += containsResolvedSecret ? match : formatted
+          const formatted = formatInertStringLiteral(resolved, "'", {
+            keepEnvPlaceholders: provenance.authoredWorkflowVariable,
+          })
+          projectedReferenceResult += provenance.containsResolvedSecret ? match : formatted
           return formatted
         }
         if (typeof resolved === 'object' && resolved !== null) {
-          const formatted = this.formatConditionJson(resolved, scan, index)
-          projectedReferenceResult += containsResolvedSecret ? match : formatted
+          const formatted = this.formatConditionJson(resolved, scan, index, {
+            keepEnvPlaceholders: provenance.authoredWorkflowVariable,
+          })
+          projectedReferenceResult += provenance.containsResolvedSecret ? match : formatted
           return formatted
         }
         const formatted = String(resolved)
-        projectedReferenceResult += containsResolvedSecret ? match : formatted
+        projectedReferenceResult += provenance.containsResolvedSecret ? match : formatted
         return formatted
       } catch (error) {
         replacementError = toError(error)
@@ -1999,8 +2078,13 @@ export class VariableResolver {
    * surrounding context wrongly, and a quote inside a regex literal is enough to do that.
    * Splicing raw JSON would make that heuristic load-bearing for injection.
    */
-  private formatConditionJson(value: object, scan: CodeTemplateScan, matchIndex: number): string {
-    const escaped = escapeInertStringContent(JSON.stringify(value))
+  private formatConditionJson(
+    value: object,
+    scan: CodeTemplateScan,
+    matchIndex: number,
+    options: InertStringOptions
+  ): string {
+    const escaped = escapeInertStringContent(JSON.stringify(value), options)
     const quoteContext = this.getCodeStringQuoteContext(scan, matchIndex, 'javascript')
     return quoteContext === null ? `JSON.parse('${escaped}')` : escaped
   }

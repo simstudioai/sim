@@ -106,19 +106,6 @@ describe('microsoftTeamsHandler verifyAuth (outgoing webhook HMAC)', () => {
     expect(res).toBeNull()
   })
 
-  it('rejects a request with an invalid HMAC signature', async () => {
-    const rawBody = JSON.stringify({ type: 'message', text: 'hi' })
-    const res = await microsoftTeamsHandler.verifyAuth!({
-      webhook: { id: WEBHOOK_ID },
-      workflow: {},
-      request: makeRequest(rawBody),
-      rawBody,
-      requestId: 'test-req',
-      providerConfig: { ...outgoingWebhookConfig, hmacSecret: undefined },
-    })
-    expect(res?.status).toBe(401)
-  })
-
   it('fails closed when no HMAC secret is configured for an outgoing webhook trigger', async () => {
     const rawBody = JSON.stringify({ type: 'message', text: 'hi' })
     const res = await runVerifyAuth(rawBody, { triggerId: 'microsoftteams_webhook' })

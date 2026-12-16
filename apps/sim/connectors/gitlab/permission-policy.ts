@@ -15,7 +15,7 @@ export interface GitLabSourcePolicy {
   plannerCanReadCode: boolean
 }
 
-export class GitLabUnsupportedPermissionPolicyError extends Error {
+class GitLabUnsupportedPermissionPolicyError extends Error {
   constructor(reason: string) {
     super(`GitLab source permissions cannot be mirrored: ${reason}`)
     this.name = 'GitLabUnsupportedPermissionPolicyError'
@@ -98,6 +98,8 @@ function validateGroupPolicy(group: Record<string, unknown>): void {
  * persistent email/group tokens, so such sources fail explicitly. Call once per
  * sync snapshot and during setup; never persist this result across sync runs.
  *
+ * `project` may be a pending read: instance settings are checked while it loads.
+ *
  * APIs: /application/settings, /version and /groups/:id (with_projects=false).
  * Planner repository access changed in 18.7: https://docs.gitlab.com/user/permissions/.
  */
@@ -136,8 +138,12 @@ export async function discoverGitLabPermissionPolicy(
       unsupported('the source policy exceeded its size limit')
     return body
   }
-  const version = parseVersion(await read('/version'))
-  const settings = await read('/application/settings')
+  const versionRead = read('/version')
+  const settingsRead = read('/application/settings')
+  // Read together; a version failure is still the one reported.
+  settingsRead.catch(() => {})
+  const version = parseVersion(await versionRead)
+  const settings = await settingsRead
   if (settings.external_authorization_service_enabled !== false) {
     unsupported(
       settings.external_authorization_service_enabled === true
@@ -154,15 +160,16 @@ export async function discoverGitLabPermissionPolicy(
   ) {
     unsupported('the instance enables automatic repository-download bans')
   }
-  if (!isPlainRecord(project) || !isPlainRecord(project.namespace)) {
+  const record: unknown = await project
+  if (!isPlainRecord(record) || !isPlainRecord(record.namespace)) {
     unsupported('the project namespace could not be verified')
   }
-  const namespace = project.namespace
+  const namespace = record.namespace
   if (namespace.kind !== 'group' && namespace.kind !== 'user') {
     unsupported('the project has an unrecognized namespace kind')
   }
   const namespaceId = identifier(namespace.id, 'namespace ID')
-  const pending = new Set(sharedGroupIds(project.shared_with_groups))
+  const pending = new Set(sharedGroupIds(record.shared_with_groups))
   if (namespace.kind === 'group') pending.add(namespaceId)
   const visited = new Set<number>()
   const parents = new Map<number, number | null>()

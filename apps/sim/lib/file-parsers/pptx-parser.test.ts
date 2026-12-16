@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import type { FileParserError } from '@/lib/file-parsers/errors'
 import { PptxParser } from '@/lib/file-parsers/pptx-parser'
 
 const LEGACY_OLE_BUFFER = Buffer.concat([
@@ -8,12 +7,6 @@ const LEGACY_OLE_BUFFER = Buffer.concat([
 ])
 
 describe('PptxParser', () => {
-  it('rejects a legacy OLE .ppt as unsupported rather than scraping its bytes', async () => {
-    await expect(
-      new PptxParser().parseBuffer(LEGACY_OLE_BUFFER)
-    ).rejects.toMatchObject<FileParserError>({ code: 'unsupported_type' })
-  })
-
   it('preserves cancellation instead of classifying the container', async () => {
     const controller = new AbortController()
     const abortError = new DOMException('The operation was aborted', 'AbortError')

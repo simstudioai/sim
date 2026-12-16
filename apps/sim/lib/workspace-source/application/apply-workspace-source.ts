@@ -344,9 +344,8 @@ export const applyWorkspaceSource = defineAuthorizedWorkspaceUseCase({
       Object.assign(result.files, plan.reprint)
       const base: WorkspaceBaseV1 = { ...plan.base, resources: { ...plan.base.resources } }
       for (const change of plan.changes) {
-        if (change.action === 'noop' && change.base) {
-          base.resources[resourceAddress(change.kind, change.key)] = change.base
-        }
+        if (change.action !== 'noop' || change.renamedFrom !== undefined) continue
+        if (change.base) base.resources[resourceAddress(change.kind, change.key)] = change.base
       }
       const applyId = generateId()
       result.applyId = applyId
@@ -354,6 +353,7 @@ export const applyWorkspaceSource = defineAuthorizedWorkspaceUseCase({
         writeAll(plan.changes, ctx, plan.staged, lease, base, result)
       )
       await consumeStagedBlobs(stagingScopeOf(principal, context.workspaceId), consumed)
+      moveUnwrittenWithRenames(base, plan.changes)
       result.base = base
       recordWorkspaceSourceApplied(facts, plan.changes, result)
       logger.info('Applied workspace source', {
@@ -402,6 +402,43 @@ async function consumeStagedBlobs(target: StagingScope, consumed: StagedBlob[]):
       error: getErrorMessage(error),
     })
   }
+}
+
+/**
+ * Moves the base entry of each no-op that follows a workflow rename (an unchanged deployment) to
+ * the new key, once that rename was written: the base then records the workflow under the new key
+ * and no longer under the old one. Any other deployment entry still under the old key moves with
+ * its workflow too, since its key is the workflow's: one this apply does not plan (an apply
+ * without deployments/, as the first write of `--run`), or one whose own write was held or failed.
+ * A rename held back or stopped by a failed write moves nothing.
+ */
+function moveUnwrittenWithRenames(base: WorkspaceBaseV1, changes: readonly PlannedChange[]): void {
+  const plannedDeployments = new Set(
+    changes.filter((change) => change.kind === 'deployment').map((change) => change.key)
+  )
+  for (const change of changes) {
+    const from = change.renamedFrom
+    if (from === undefined) continue
+    const moved =
+      base.resources[resourceAddress('workflow', change.key)] !== undefined &&
+      base.resources[resourceAddress('workflow', from)] === undefined
+    if (!moved) continue
+    if (change.action === 'noop') {
+      if (change.base) base.resources[resourceAddress(change.kind, change.key)] = change.base
+      dropRenamedEntry(base, change)
+      continue
+    }
+    const deployment = base.resources[resourceAddress('deployment', from)]
+    if (change.kind !== 'workflow' || plannedDeployments.has(from) || !deployment) continue
+    delete base.resources[resourceAddress('deployment', from)]
+    base.resources[resourceAddress('deployment', change.key)] = deployment
+  }
+}
+
+/** Drops the base entry under the key `change` moves its resource from (a renamed folder). */
+function dropRenamedEntry(base: WorkspaceBaseV1, change: PlannedChange): void {
+  if (change.renamedFrom === undefined) return
+  delete base.resources[resourceAddress(change.kind, change.renamedFrom)]
 }
 
 /**
@@ -464,6 +501,7 @@ async function writeAll(
       const address = resourceAddress(change.kind, change.key)
       if (written.base) base.resources[address] = written.base
       else delete base.resources[address]
+      dropRenamedEntry(base, change)
     } catch (error) {
       const failure = failureOf(error, change, result.applyId)
       result.failed = failure.failed

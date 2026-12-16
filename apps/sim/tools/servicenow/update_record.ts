@@ -1,5 +1,5 @@
 import { createLogger } from '@sim/logger'
-import { SERVICENOW_CREDENTIAL_PARAMS } from '@/tools/servicenow/params'
+import { SERVICENOW_CREDENTIAL_PARAMS, SERVICENOW_TOOL_BASE } from '@/tools/servicenow/params'
 import type { ServiceNowUpdateParams, ServiceNowUpdateResponse } from '@/tools/servicenow/types'
 import {
   buildServiceNowHeaders,
@@ -7,7 +7,6 @@ import {
   parseServiceNowResponse,
   toRecordObject,
 } from '@/tools/servicenow/utils'
-import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
@@ -18,7 +17,8 @@ export const updateRecordTool: ToolConfig<ServiceNowUpdateParams, ServiceNowUpda
   name: 'Update ServiceNow Record',
   description: 'Update an existing record in a ServiceNow table',
   version: '1.0.0',
-  oauth: SERVICENOW_CREDENTIAL_OAUTH,
+  effect: 'write',
+  ...SERVICENOW_TOOL_BASE,
 
   params: {
     instanceUrl: {

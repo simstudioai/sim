@@ -1,4 +1,4 @@
-import { GMAIL_API_BASE } from '@/tools/gmail/utils'
+import { clampGmailMaxResults, GMAIL_API_BASE } from '@/tools/gmail/utils'
 import type { ToolConfig } from '@/tools/types'
 
 interface GmailListDraftsParams {
@@ -26,6 +26,7 @@ export const gmailListDraftsV2Tool: ToolConfig<GmailListDraftsParams, GmailListD
   name: 'Gmail List Drafts',
   description: 'List all drafts in a Gmail account',
   version: '2.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -62,8 +63,9 @@ export const gmailListDraftsV2Tool: ToolConfig<GmailListDraftsParams, GmailListD
   request: {
     url: (params: GmailListDraftsParams) => {
       const searchParams = new URLSearchParams()
-      if (params.maxResults) {
-        searchParams.append('maxResults', Number(params.maxResults).toString())
+      const maxResults = clampGmailMaxResults(params.maxResults)
+      if (maxResults) {
+        searchParams.append('maxResults', maxResults.toString())
       }
       if (params.pageToken) {
         searchParams.append('pageToken', params.pageToken)

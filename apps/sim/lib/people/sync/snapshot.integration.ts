@@ -3,6 +3,7 @@ import {
   member,
   organization,
   peopleDirectoryEntry,
+  peopleDirectorySync,
   scimConnection,
   scimUser,
   user,
@@ -14,19 +15,24 @@ import {
   inputValidationMockFns,
 } from '@sim/testing/mocks/input-validation.mock'
 import { generateId } from '@sim/utils/id'
-import { eq, inArray, sql } from 'drizzle-orm'
+import { eq, inArray, type SQL, sql } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest'
+import { env } from '@/lib/core/config/env'
+import { currentOutboundOrganization } from '@/lib/core/network/context.server'
 import { getChartBranch, getPerson } from '@/lib/people/repository'
 import { DirectoryRetryError } from '@/lib/people/sync/provider-request'
-import { runDirectorySync } from '@/lib/people/sync/runner'
+import { runDirectorySync, syncDueDirectories } from '@/lib/people/sync/runner'
 import { markScimPeopleChanged } from '@/lib/people/sync/scim-changes'
 import {
   configureDirectorySync,
   disconnectDirectorySync,
   getDirectorySync,
+  readDirectorySyncIssues,
   requestDirectorySync,
 } from '@/lib/people/sync/service'
 import { openDirectoryReader } from '@/lib/people/sync/snapshot'
+import { DIRECTORY_TEXT_MAX_LENGTH } from '@/lib/people/validation'
+import { readProvisionedProfiles } from '@/ee/scim/lib/repository/people-profiles'
 
 vi.mock('@/lib/core/security/input-validation.server', () => inputValidationMock)
 
@@ -83,6 +89,32 @@ const publishedDirectory = () =>
     .from(peopleDirectoryEntry)
     .where(eq(peopleDirectoryEntry.organizationId, organizationId))
     .orderBy(peopleDirectoryEntry.id)
+
+it('scopes a scheduled directory read to its own organization', async () => {
+  const previousLimits = env.OUTBOUND_REQUEST_LIMITS
+  Object.assign(env, { OUTBOUND_REQUEST_LIMITS: '[]' })
+  try {
+    const scopes: (string | null | undefined)[] = []
+    fetchPage.mockImplementation(async () => {
+      scopes.push(currentOutboundOrganization())
+      return jsonResponse([])
+    })
+    await configureDirectorySync(
+      organizationId,
+      { source: 'okta', domain: 'example.okta.com', token: 'test-only-token' },
+      actorId
+    )
+    scopes.length = 0
+    await db
+      .update(peopleDirectorySync)
+      .set({ nextSyncAt: new Date(0) })
+      .where(eq(peopleDirectorySync.organizationId, organizationId))
+    await syncDueDirectories()
+    expect(scopes).toContain(organizationId)
+  } finally {
+    Object.assign(env, { OUTBOUND_REQUEST_LIMITS: previousLimits })
+  }
+})
 
 it('builds app-only reporting lines from all direct-report pages, including reversed batch responses', async () => {
   const manager = generateId()
@@ -303,7 +335,7 @@ it('preserves provider retry windows for token exchange and Okta user polls, inc
   await expect(reader.users(null)).rejects.toBeInstanceOf(DirectoryRetryError)
 })
 
-it('keeps Okta identity through an email change and removes accounts when the complete active directory empties', async () => {
+it('keeps Okta identity through an email change and a missing email, and removes accounts when the complete active directory empties', async () => {
   const okta = { source: 'okta', domain: 'fixture.okta.com', token: 'test-api-token' } as const
   const externalId = '00u-test-only'
   const profile = (email: string, firstName: string) =>
@@ -329,11 +361,130 @@ it('keeps Okta identity through an email change and removes accounts when the co
     email: 'new@example.test',
   })
   fetchPage.mockResolvedValueOnce(profile('', 'Missing email'))
-  expect((await requestDirectorySync(organizationId)).state).toBe('failed')
-  expect(await getPerson(db, organizationId, first.id)).toMatchObject({ name: 'Maria Chen' })
+  expect(await requestDirectorySync(organizationId)).toMatchObject({
+    state: 'scheduled',
+    issueCounts: { kept: 1 },
+  })
+  expect(await getPerson(db, organizationId, first.id)).toMatchObject({
+    name: 'Maria Chen',
+    email: 'new@example.test',
+  })
   fetchPage.mockResolvedValueOnce(jsonResponse([]))
   expect((await requestDirectorySync(organizationId)).state).toBe('scheduled')
   expect(await publishedDirectory()).toEqual([])
+})
+
+it('syncs cost center, division and employee type from Okta, keeping them with an account’s last published version', async () => {
+  const okta = { source: 'okta', domain: 'fixture.okta.com', token: 'test-api-token' } as const
+  const users = (contractorEmail: string, fields: Record<string, string>) =>
+    jsonResponse([
+      {
+        id: '00u-contractor',
+        status: 'ACTIVE',
+        profile: { email: contractorEmail, firstName: 'Ana', lastName: 'Ruiz', ...fields },
+      },
+      {
+        id: '00u-unrecorded',
+        status: 'ACTIVE',
+        profile: { email: 'unrecorded@example.test', firstName: 'Bo', lastName: 'Lin' },
+      },
+    ])
+  const first = { costCenter: 'CC-100', division: 'Platform Group', userType: 'Contractor' }
+  fetchPage.mockResolvedValueOnce(users('ana@example.test', first))
+  expect((await configureDirectorySync(organizationId, okta, actorId)).state).toBe('scheduled')
+  const published = new Map((await publishedDirectory()).map((entry) => [entry.externalId, entry]))
+  const contractor = published.get('00u-contractor')
+  if (!contractor) throw new Error('Missing Okta contractor')
+  const recorded = { costCenter: 'CC-100', division: 'Platform Group', employeeType: 'Contractor' }
+  const unrecorded = { costCenter: null, division: null, employeeType: null }
+  expect(contractor).toMatchObject(recorded)
+  expect(published.get('00u-unrecorded')).toMatchObject(unrecorded)
+  expect(await getPerson(db, organizationId, contractor.id)).toMatchObject(recorded)
+
+  // An account read without its email keeps its last published version, these fields included.
+  const changed = { costCenter: 'CC-999', division: 'Devices', userType: 'Employee' }
+  fetchPage.mockResolvedValueOnce(users('', changed))
+  expect(await requestDirectorySync(organizationId)).toMatchObject({ issueCounts: { kept: 1 } })
+  expect(await getPerson(db, organizationId, contractor.id)).toMatchObject({
+    email: 'ana@example.test',
+    ...recorded,
+  })
+
+  // A readable account takes each changed value, one alone or all at once, and a value the
+  // source drops clears.
+  fetchPage.mockResolvedValueOnce(users('ana@example.test', { ...first, userType: 'Intern' }))
+  await requestDirectorySync(organizationId)
+  expect(await getPerson(db, organizationId, contractor.id)).toMatchObject({
+    ...recorded,
+    employeeType: 'Intern',
+  })
+  fetchPage.mockResolvedValueOnce(users('ana@example.test', changed))
+  await requestDirectorySync(organizationId)
+  expect(await getPerson(db, organizationId, contractor.id)).toMatchObject({
+    costCenter: 'CC-999',
+    division: 'Devices',
+    employeeType: 'Employee',
+  })
+  fetchPage.mockResolvedValueOnce(users('ana@example.test', {}))
+  await requestDirectorySync(organizationId)
+  expect(await getPerson(db, organizationId, contractor.id)).toMatchObject(unrecorded)
+})
+
+it('syncs cost center and division from Entra employeeOrgData and its employeeType', async () => {
+  const recorded = generateId()
+  const unrecorded = generateId()
+  const request: { select?: string | null } = {}
+  fetchPage.mockImplementation(async (url, options) => {
+    if (url.startsWith('https://login.microsoftonline.com/'))
+      return jsonResponse({ access_token: 'app-access-token', token_type: 'Bearer' })
+    const target = new URL(url)
+    if (target.pathname.endsWith('/users')) {
+      request.select = target.searchParams.get('$select')
+      return jsonResponse({
+        value: [
+          {
+            id: recorded,
+            displayName: 'Recorded',
+            accountEnabled: true,
+            mail: 'recorded@example.test',
+            employeeOrgData: { costCenter: 'CC-300', division: 'Devices' },
+            employeeType: 'Employee',
+          },
+          {
+            id: unrecorded,
+            displayName: 'Unrecorded',
+            accountEnabled: true,
+            mail: 'unrecorded@example.test',
+            employeeOrgData: null,
+            employeeType: null,
+          },
+        ],
+      })
+    }
+    const batch = JSON.parse(String(options?.body)) as { requests: { id: string }[] }
+    return jsonResponse({
+      responses: batch.requests.map((request) => ({
+        id: request.id,
+        status: 200,
+        body: { value: [] },
+      })),
+    })
+  })
+  expect((await configureDirectorySync(organizationId, config, actorId)).state).toBe('scheduled')
+  expect(request.select?.split(',')).toEqual(
+    expect.arrayContaining(['employeeOrgData', 'employeeType'])
+  )
+  const published = new Map((await publishedDirectory()).map((entry) => [entry.externalId, entry]))
+  expect(published.get(recorded)).toMatchObject({
+    costCenter: 'CC-300',
+    division: 'Devices',
+    employeeType: 'Employee',
+  })
+  expect(published.get(unrecorded)).toMatchObject({
+    costCenter: null,
+    division: null,
+    employeeType: null,
+  })
 })
 
 it('ignores a completed provider read after its source has been disconnected', async () => {
@@ -357,7 +508,7 @@ it('ignores a completed provider read after its source has been disconnected', a
   expect(await publishedDirectory()).toEqual([])
 })
 
-it('projects SCIM resource IDs and preferred names even when the linked account has no local membership', async () => {
+it('projects SCIM resource IDs, preferred names and employee-number managers even when the linked account has no local membership', async () => {
   const connectionId = generateId()
   const users = ['manager', 'worker', 'deprovisioned', 'suspended'].map((label) => ({
     label,
@@ -396,13 +547,26 @@ it('projects SCIM resource IDs and preferred names even when the linked account 
         displayName: person.label === 'manager' ? 'Director' : 'Legacy synthesized name',
         ...(person.label === 'manager' ? { displayNameSource: 'provider' as const } : {}),
         ...(person.label === 'manager'
-          ? { extra: { addresses: [{ type: 'home', formatted: 'Private address' }] } }
+          ? {
+              enterprise: {
+                department: 'd'.repeat(2100),
+                costCenter: ' CC-200 ',
+                division: 'Research',
+              },
+              extra: {
+                title: 't'.repeat(2100),
+                userType: 'Contractor',
+                addresses: [{ type: 'home', formatted: 'Private address' }],
+                timezone: 'Mars/Olympus_Mons',
+              },
+            }
           : {}),
         ...(person.label === 'worker'
           ? {
               enterprise: { manager: { value: manager.id }, department: 'Platform' },
               extra: {
                 Title: 'Engineer',
+                timezone: ' europe/berlin ',
                 addresses: [{ type: 'work', locality: 'Berlin', country: 'Germany' }],
               },
             }
@@ -418,12 +582,27 @@ it('projects SCIM resource IDs and preferred names even when the linked account 
   const report = entries.find((person) => person.externalId === worker.id)
   if (!report || !lead) throw new Error('Missing active directory entries')
   expect(lead.location).toBeNull()
+  // Display text over 2,048 characters is shortened rather than reported.
+  expect(lead.title).toBe('t'.repeat(2048))
+  expect(lead.department).toBe('d'.repeat(2048))
+  // A time zone Postgres does not know is dropped as it is staged; a known one is kept in its own spelling.
+  expect(lead.timezone).toBeNull()
+  // Enterprise extension values are trimmed like department.
+  expect(lead).toMatchObject({
+    costCenter: 'CC-200',
+    division: 'Research',
+    employeeType: 'Contractor',
+  })
   expect(report).toMatchObject({
     managerExternalId: manager.id,
     name: 'SCIM formatted report',
     title: 'Engineer',
     department: 'Platform',
     location: 'Berlin, Germany',
+    timezone: 'Europe/Berlin',
+    costCenter: null,
+    division: null,
+    employeeType: null,
   })
   expect(await getPerson(db, organizationId, report.id)).toMatchObject({
     userId: null,
@@ -436,13 +615,107 @@ it('projects SCIM resource IDs and preferred names even when the linked account 
     .update(user)
     .set({ suspendedAt: null, email: worker.email.toUpperCase() })
     .where(eq(user.id, suspended.userId))
-  const ambiguous = await requestDirectorySync(organizationId)
-  expect(ambiguous).toMatchObject({ state: 'failed', lastSuccessAt: result.lastSuccessAt })
-  expect(ambiguous.lastError).toMatch(/unique/i)
+  // The reactivated account now shares the report's email; the report's SCIM userName is that email.
+  const shared = await requestDirectorySync(organizationId)
+  expect(shared).toMatchObject({ state: 'scheduled', lastError: null })
   expect(await getPerson(db, organizationId, report.id)).toMatchObject({
     name: 'SCIM formatted report',
     manager: { memberId: lead.id },
   })
+  expect((await readDirectorySyncIssues(organizationId)).issues).toEqual([
+    expect.objectContaining({
+      kind: 'duplicate_email',
+      externalId: suspended.id,
+      resolution: 'auto',
+      chosenName: 'SCIM formatted report',
+    }),
+  ])
+
+  // A title SCIM stores as something other than text keeps the last published title, with a warning.
+  await db
+    .update(scimUser)
+    .set({ attributes: sql`jsonb_set(${scimUser.attributes}, '{extra,Title}', '42')` })
+    .where(eq(scimUser.id, worker.id))
+  expect(await requestDirectorySync(organizationId)).toMatchObject({ lastError: null })
+  expect((await publishedDirectory()).find((entry) => entry.id === report.id)?.title).toBe(
+    'Engineer'
+  )
+  expect((await readDirectorySyncIssues(organizationId)).issues).toContainEqual(
+    expect.objectContaining({
+      kind: 'field_cleared',
+      externalId: worker.id,
+      fields: ['title'],
+      keptPrevious: true,
+    })
+  )
+
+  // An identity provider that sends the manager's employee number, whitespace included, still links the report.
+  await db
+    .update(scimUser)
+    .set({
+      attributes: sql`jsonb_set(${scimUser.attributes}, '{enterprise,employeeNumber}', '" E-7 "')`,
+    })
+    .where(eq(scimUser.id, manager.id))
+  await db
+    .update(scimUser)
+    .set({
+      attributes: sql`jsonb_set(${scimUser.attributes}, '{enterprise,manager,value}', '"\\tE-7 "')`,
+    })
+    .where(eq(scimUser.id, worker.id))
+  expect(await requestDirectorySync(organizationId)).toMatchObject({ lastError: null })
+  expect(
+    (await publishedDirectory()).find((entry) => entry.id === report.id)?.managerExternalId
+  ).toBe(manager.id)
+
+  // An oversized manager value matches nobody but still counts as a manager not found.
+  const managerValue = (value: SQL) =>
+    db
+      .update(scimUser)
+      .set({
+        attributes: sql`jsonb_set(${scimUser.attributes}, '{enterprise,manager,value}', ${value})`,
+      })
+      .where(eq(scimUser.id, worker.id))
+  await managerValue(sql`to_jsonb(repeat('x', 3000))`)
+  expect(await requestDirectorySync(organizationId)).toMatchObject({
+    lastError: null,
+    unmatchedManagers: 1,
+  })
+  await managerValue(sql`'"E-7"'`)
+  expect(await requestDirectorySync(organizationId)).toMatchObject({ unmatchedManagers: 0 })
+
+  // A manager named by a username the provider sent with a trailing tab still links.
+  const managerUserName = (value: SQL) =>
+    db.update(scimUser).set({ userName: value }).where(eq(scimUser.id, manager.id))
+  await managerUserName(sql`'lead.login' || chr(9)`)
+  await managerValue(sql`'"LEAD.LOGIN"'`)
+  expect(await requestDirectorySync(organizationId)).toMatchObject({ unmatchedManagers: 0 })
+  expect(
+    (await publishedDirectory()).find((entry) => entry.id === report.id)?.managerExternalId
+  ).toBe(manager.id)
+  await managerUserName(sql`${manager.email}`)
+  await managerValue(sql`'"E-7"'`)
+
+  // A one-time import of the members finds the same manager, though they are not a member.
+  const workerMember = generateId()
+  await db
+    .insert(member)
+    .values({ id: workerMember, organizationId, userId: worker.userId, role: 'member' })
+  const imported = await db.transaction((tx) => readProvisionedProfiles(tx, organizationId, false))
+  expect(imported.rows).toEqual([
+    expect.objectContaining({
+      email: worker.email.toLowerCase(),
+      managerEmail: manager.email.toLowerCase(),
+    }),
+  ])
+  // An oversized username is dropped, never shortened, so its prefix names nobody in an import or a sync.
+  await managerUserName(sql`repeat('m', ${DIRECTORY_TEXT_MAX_LENGTH + 10})`)
+  await managerValue(sql`to_jsonb(repeat('m', ${DIRECTORY_TEXT_MAX_LENGTH}))`)
+  expect(await requestDirectorySync(organizationId)).toMatchObject({ unmatchedManagers: 1 })
+  const oversized = await db.transaction((tx) => readProvisionedProfiles(tx, organizationId, false))
+  expect(oversized.rows[0]?.managerEmail).toBe('(unavailable in this directory)')
+  await managerUserName(sql`${manager.email}`)
+  await managerValue(sql`'"E-7"'`)
+  await db.delete(member).where(eq(member.id, workerMember))
 
   const locked = createDeferred<void>()
   const release = createDeferred<void>()
@@ -467,9 +740,13 @@ it('projects SCIM resource IDs and preferred names even when the linked account 
     await publisher
   }
   const due = await getDirectorySync(organizationId)
-  expect(due).toMatchObject({ state: 'failed', lastError: ambiguous.lastError })
+  expect(due).toMatchObject({ state: 'queued', lastError: null })
   expect(new Date(due?.nextSyncAt ?? '').getTime()).toBeLessThanOrEqual(Date.now())
   expect(await runDirectorySync(organizationId, 'cron')).toBe(true)
   expect(await getDirectorySync(organizationId)).toMatchObject({ state: 'scheduled' })
-  expect((await publishedDirectory()).some((entry) => entry.id === report.id)).toBe(false)
+  const remaining = await publishedDirectory()
+  expect(remaining.some((entry) => entry.id === report.id)).toBe(false)
+  expect(remaining.find((entry) => entry.externalId === suspended.id)?.email).toBe(
+    worker.email.toLowerCase()
+  )
 })

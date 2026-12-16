@@ -85,9 +85,6 @@ vi.mock('@/lib/workflow-tests/application/availability', () => ({
 vi.mock('@/lib/changelog/application/availability', () => ({
   readChangelogAvailability: { execute: vi.fn(async () => false) },
 }))
-vi.mock('@/lib/workflows/application/code-availability', () => ({
-  readWorkflowCodeAvailability: { execute: vi.fn(async () => false) },
-}))
 vi.mock('@/lib/billing/core/subscription', () => billingSubscriptionMock)
 const mockGetHighestPrioritySubscription =
   billingSubscriptionMockFns.mockGetHighestPrioritySubscription
@@ -108,6 +105,7 @@ vi.mocked(getToolMetadata).mockImplementation((id) =>
       : id === 'gmail_send'
         ? {
             id,
+            effect: 'write',
             params: { accessToken: { type: 'string', visibility: 'hidden', required: true } },
             oauth: { required: true, provider: 'google-email' },
           }
@@ -461,7 +459,7 @@ describe('buildCopilotRequestPayload', () => {
         mode: 'agent',
         model: '',
       })
-      expect(payload.entitlements).toEqual(enabled ? [entitlement] : [])
+      expect(payload.entitlements).toEqual(enabled ? [entitlement, 'my-activity'] : ['my-activity'])
       expect(featureFlagsMockFns.mockIsFeatureEnabled).toHaveBeenCalledWith(rolloutFlag, {
         orgId: 'org-1',
       })
@@ -493,6 +491,7 @@ describe('buildCopilotRequestPayload', () => {
         contexts: [
           { type: 'workflow', content: 'ignored-context' },
           { type: 'browser_page', tag: '@Page', content: 'Quoted page snapshot' },
+          { type: 'chat_quote', tag: '@Quote', content: 'Quoted chat excerpt' },
         ],
         browser: true,
         terminalCapable: true,
@@ -501,6 +500,7 @@ describe('buildCopilotRequestPayload', () => {
       expect(ChatPayloadSchema.safeParse(payload).success).toBe(true)
       expect(payload.context).toEqual([
         { type: 'browser_page', tag: '@Page', content: 'Quoted page snapshot' },
+        { type: 'chat_quote', tag: '@Quote', content: 'Quoted chat excerpt' },
         {
           type: owner === 'organization' ? 'search_integrations' : 'connected_accounts',
           content: '{"credentials":[]}',
@@ -921,7 +921,8 @@ describe('desktop request capabilities', () => {
       model: 'gpt-6-astra',
       browser: true,
       terminalCapable: true,
-      terminals: [{ id: 'terminal-1', cwd: '/work/app', active: true }],
+      desktopPlatform: 'win32',
+      terminals: [{ id: 'terminal-1', cwd: 'C:\\work\\app', active: true, shell: 'pwsh' }],
       browserSessions: [
         { hostname: 'example.com', evidence: 'cookies', lastObservedAt: '2026-09-08' },
       ],
@@ -931,7 +932,8 @@ describe('desktop request capabilities', () => {
       computerUseAppCommands: false,
       browser: true,
       terminal: true,
-      terminals: [{ id: 'terminal-1', cwd: '/work/app', active: true }],
+      platform: 'win32',
+      terminals: [{ id: 'terminal-1', cwd: 'C:\\work\\app', active: true, shell: 'pwsh' }],
       browserSessions: [
         { hostname: 'example.com', evidence: 'cookies', lastObservedAt: '2026-09-08' },
       ],

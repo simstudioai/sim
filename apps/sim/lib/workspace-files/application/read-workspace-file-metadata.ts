@@ -27,7 +27,7 @@ export interface ReadWorkspaceFileMetadataInput extends WorkspaceFileTargetInput
   includeDeleted?: boolean
 }
 
-export interface ReadWorkspaceFileMetadataResult {
+interface ReadWorkspaceFileMetadataResult {
   file: WorkspaceFileRecord
   share: ShareRecord | null
 }

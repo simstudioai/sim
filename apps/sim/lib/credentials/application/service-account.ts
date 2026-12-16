@@ -29,7 +29,7 @@ import { loadActiveWorkspaceApplicationContext } from '@/lib/workspaces/applicat
 
 type InlineServiceAccountInput = Omit<CreateServiceAccountCredentialParams, 'userId' | 'request'>
 
-export interface StoredSlackBotCredentialInput {
+interface StoredSlackBotCredentialInput {
   workspaceId: string
   displayName: string
   description?: string

@@ -179,7 +179,7 @@ export function BlockTileView({
   )
 }
 
-export interface WorkflowTypeIconProps extends Omit<HTMLAttributes<HTMLSpanElement>, 'children'> {
+interface WorkflowTypeIconProps extends Omit<HTMLAttributes<HTMLSpanElement>, 'children'> {
   type: string
   Icon: ComponentType<{ className?: string }>
   /** Overrides the glyph size when the chip is rendered at a non-default slot. */
@@ -187,7 +187,7 @@ export interface WorkflowTypeIconProps extends Omit<HTMLAttributes<HTMLSpanEleme
 }
 
 /** Shared compact core-block icon used by workflow discovery surfaces. */
-export function WorkflowTypeIcon({
+function WorkflowTypeIcon({
   type,
   Icon,
   className,

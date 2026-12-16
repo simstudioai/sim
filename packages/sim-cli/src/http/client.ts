@@ -3,7 +3,12 @@ import { backoffWithJitter, parseRetryAfter } from '@sim/utils/retry'
 import { truncate } from '@sim/utils/string'
 import { writeStderr } from '#sim-cli/output/io'
 import { hasProgressTerminal, styles } from '#sim-cli/output/presentation'
-import type { ResolvedProfile, StoredCredential, StoredOAuthCredential } from '../config/index'
+import {
+  isMachineFormat,
+  type ResolvedProfile,
+  type StoredCredential,
+  type StoredOAuthCredential,
+} from '../config/index'
 import { AUTH_REQUIRED_CODE, AUTH_REQUIRED_EXIT_CODE, RATE_LIMITED_EXIT_CODE } from '../exit-codes'
 import { identityHeaders } from '../telemetry/client-info'
 import { warnIfCredentialOverCleartext, warnIfProxyIgnored } from './environment'
@@ -16,6 +21,12 @@ import { warnIfCredentialOverCleartext, warnIfProxyIgnored } from './environment
  */
 export class SimApiError extends Error {
   retryAfterMs: number | null = null
+  /**
+   * The failed response's body was not JSON. Sim answers every API call in JSON, so a proxy,
+   * VPN, or WAF in front of it most likely answered instead, and its status says nothing about
+   * the credential.
+   */
+  nonJsonBody = false
   constructor(
     message: string,
     readonly status: number,
@@ -174,7 +185,7 @@ function toNonJsonError(
 
   const text = raw.trim()
   const keepSnippet = !isMarkup && text.length > 0 && text.length <= 200
-  return new SimApiError(
+  const error = new SimApiError(
     `${url} returned ${kind}, not JSON (HTTP ${status}) — check your endpoint.${
       keepSnippet ? ` Response: ${truncate(text, 200, '…')}` : ''
     }`,
@@ -184,6 +195,8 @@ function toNonJsonError(
     1,
     requestId
   )
+  error.nonJsonBody = true
+  return error
 }
 
 /**
@@ -414,6 +427,7 @@ function rateLimitedError(error: SimApiError, resends: number): SimApiError {
     error.requestId
   )
   refusal.retryAfterMs = error.retryAfterMs
+  refusal.nonJsonBody = error.nonJsonBody
   return refusal
 }
 
@@ -557,7 +571,7 @@ export function formatApiErrorDetails(details: unknown): string[] {
  * Renews an OAuth login and returns the new pair; injected so the HTTP client
  * does not import the OAuth flow, which imports the client.
  */
-export type OAuthRefresher = (
+type OAuthRefresher = (
   profile: ResolvedProfile,
   current: StoredOAuthCredential
 ) => Promise<StoredOAuthCredential>
@@ -786,10 +800,16 @@ export class SimClient {
       )
       const backoffMs = backoffWithJitter(rateLimitResends + 1, null, RATE_LIMIT_BACKOFF)
       const waitMs = Math.max(retryAfterMs ?? 0, backoffMs)
-      // On a terminal, clear a `fetched N…` paging line first, so the notice starts its own line.
-      writeStderr(
-        `${hasProgressTerminal() ? '\r\u001b[K' : ''}${styles().dim(`Rate limited (HTTP 429); retrying in ${Math.ceil(waitMs / 1000)}s (retry ${rateLimitResends + 1} of ${RATE_LIMIT_RETRIES}).`)}\n`
-      )
+      // Explains a wait of up to minutes, at a terminal or in a CI log of human output. Not in a
+      // JSON or YAML run off a terminal: there it would land inside a `--output json 2>&1`
+      // capture of a request that then succeeds, and one whose retries run out is its error.
+      // On a terminal, a `fetched N…` paging line is cleared first.
+      const terminal = hasProgressTerminal()
+      if (terminal || !isMachineFormat(this.profile.output)) {
+        writeStderr(
+          `${terminal ? '\r\u001b[K' : ''}${styles().dim(`Rate limited (HTTP 429); retrying in ${Math.ceil(waitMs / 1000)}s (retry ${rateLimitResends + 1} of ${RATE_LIMIT_RETRIES}).`)}\n`
+        )
+      }
       await interruptibleSleep(waitMs, caller)
       if (caller?.aborted) throw new SimApiError('Request cancelled.', 0, REQUEST_CANCELLED)
       return this.send(path, options, retriedAfterRefresh, rateLimitResends + 1)
@@ -798,17 +818,18 @@ export class SimClient {
     if (!response.ok) {
       const raw = await readResponseText(response)
       const refused = toApiError(url, response, raw)
-      const error =
-        response.status === 401
-          ? new SimApiError(
-              `${refused.message} — ${this.credentialRemedy()}`,
-              refused.status,
-              refused.code ?? AUTH_REQUIRED_CODE,
-              refused.details,
-              AUTH_REQUIRED_EXIT_CODE,
-              refused.requestId
-            )
-          : refused
+      let error = refused
+      if (response.status === 401) {
+        error = new SimApiError(
+          `${refused.message} — ${this.credentialRemedy()}`,
+          refused.status,
+          refused.code ?? AUTH_REQUIRED_CODE,
+          refused.details,
+          AUTH_REQUIRED_EXIT_CODE,
+          refused.requestId
+        )
+        error.nonJsonBody = refused.nonJsonBody
+      }
       error.retryAfterMs = parseRetryAfter(response.headers.get('retry-after'), 300_000)
       if (namesKeyScopeRefusal(error)) {
         error.message = `${error.message} — this operation does not support workspace API keys; use an OAuth login or personal API key: ${this.credentialRemedy()}`

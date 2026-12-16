@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
-  disambiguateLabelByFolder,
+  canDuplicateAny,
   findLockedAncestorFolder,
   getFolderPath,
-  isFolderEffectivelyLocked,
   isFolderOrAncestorLocked,
   isWorkflowEffectivelyLocked,
 } from '@/hooks/queries/utils/folder-tree'
@@ -37,13 +36,6 @@ describe('isFolderOrAncestorLocked', () => {
 })
 
 describe('getFolderPath', () => {
-  it('returns the partial path resolved before a missing ancestor', () => {
-    const folders = {
-      be: makeFolder({ id: 'be', name: 'Backend', parentId: 'missing' }),
-    }
-    expect(getFolderPath('be', folders)).toBe('Backend')
-  })
-
   it('short-circuits on cycles instead of looping forever', () => {
     const folders = {
       f1: makeFolder({ id: 'f1', name: 'A', parentId: 'f2' }),
@@ -82,25 +74,21 @@ describe('isWorkflowEffectivelyLocked', () => {
   })
 })
 
-describe('isFolderEffectivelyLocked', () => {
-  it('returns true when an ancestor folder is locked', () => {
-    const folders = {
-      eng: makeFolder({ id: 'eng', locked: true }),
-      be: makeFolder({ id: 'be', parentId: 'eng' }),
-    }
-    expect(isFolderEffectivelyLocked({ locked: false, parentId: 'eng' }, folders)).toBe(true)
-  })
-})
-
-describe('disambiguateLabelByFolder', () => {
+describe('canDuplicateAny', () => {
   const folders = {
-    sales: makeFolder({ id: 'sales', name: 'Sales' }),
-    emea: makeFolder({ id: 'emea', name: 'EMEA', parentId: 'sales' }),
+    locked: makeFolder({ id: 'locked', locked: true }),
+    inside: makeFolder({ id: 'inside', parentId: 'locked' }),
   }
 
-  it('appends the full folder path to a colliding name', () => {
-    expect(disambiguateLabelByFolder('Leads', 'emea', folders, new Set(['Leads']))).toBe(
-      'Leads (Sales / EMEA)'
-    )
+  it('allows a locked folder that is not inside another locked folder', () => {
+    expect(canDuplicateAny([], ['locked'], folders)).toBe(true)
+  })
+
+  it('refuses items inside a locked folder', () => {
+    expect(canDuplicateAny([{ folderId: 'inside' }], ['inside'], folders)).toBe(false)
+  })
+
+  it('allows a selection while any item in it can be duplicated', () => {
+    expect(canDuplicateAny([{ folderId: 'locked' }, { folderId: null }], [], folders)).toBe(true)
   })
 })

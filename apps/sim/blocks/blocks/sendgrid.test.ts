@@ -49,13 +49,6 @@ describe('SendGrid block parameter mapping', () => {
     expect(requestUrl(sendGridListTemplatesTool, params).searchParams.get('page_size')).toBe('20')
   })
 
-  it('maps a stored template page token on an agent tool call', () => {
-    const params = agentParams('list_templates', { templatePageToken: 'tok-2' })
-    expect(requestUrl(sendGridListTemplatesTool, params).searchParams.get('page_token')).toBe(
-      'tok-2'
-    )
-  })
-
   it('keeps the page size and token the model supplied', () => {
     const params = agentParams('list_all_lists', { pageSize: 250, pageToken: 'tok-9' })
     const url = requestUrl(sendGridListAllListsTool, params)

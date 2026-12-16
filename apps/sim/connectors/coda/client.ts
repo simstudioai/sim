@@ -5,7 +5,7 @@ import { ConnectorSourceError } from '@/connectors/source-error'
 import { readBodyWithLimit } from '@/connectors/utils'
 import { buildCodaUrl, codaHeaders } from '@/tools/coda/utils'
 
-export const CODA_RESPONSE_BYTES = 4 * 1024 * 1024
+const CODA_RESPONSE_BYTES = 4 * 1024 * 1024
 export const codaIdSchema = z.string().regex(/^[a-zA-Z0-9_-]{1,512}$/)
 export const codaEmailSchema = z.string().email().max(254)
 export const codaPageTokenSchema = z.string().min(1).max(4096)

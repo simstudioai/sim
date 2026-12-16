@@ -135,7 +135,7 @@ export function Tests({ workspaceId }: TestsProps) {
         actions={[
           {
             id: 'run-all',
-            text: running ? 'Running…' : 'Run all',
+            text: running ? 'Running...' : 'Run all',
             icon: PlayOutline,
             disabled: !canEdit || running || (query.data ?? []).length === 0,
             onSelect: () =>

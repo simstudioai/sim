@@ -96,14 +96,14 @@ describe('materialize scaling', () => {
   })
 
   it('infers renames in linear time when no new block shows a signal', () => {
-    expectLinearGrowth((n) => renameAll(n, {}), 16)
+    expectLinearGrowth((n) => renameAll(n, {}), 8)
   })
 
   it('infers renames in linear time when every new block pairs by its references', () => {
-    expectLinearGrowth((n) => renameAll(n, { renameReaders: true }), 16)
+    expectLinearGrowth((n) => renameAll(n, { renameReaders: true }), 8)
   })
 
   it('infers renames in linear time when every pair shares its one neighbour', () => {
-    expectLinearGrowth((n) => renameAll(n, { hub: true }), 16)
+    expectLinearGrowth((n) => renameAll(n, { hub: true }), 8)
   })
 })

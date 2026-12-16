@@ -1,3 +1,4 @@
+import { ErrorExtractorId } from '@/tools/error-extractors'
 import { CALENDAR_API_BASE } from '@/tools/google_calendar/types'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
@@ -29,6 +30,8 @@ export const deleteCalendarTool: ToolConfig<
   name: 'Google Calendar Delete Calendar',
   description: 'Permanently delete a secondary calendar (not the primary calendar)',
   version: '1.0.0',
+  effect: 'write',
+  errorExtractor: ErrorExtractorId.GOOGLE_CALENDAR_DELETE_CALENDAR_ERRORS,
 
   oauth: {
     required: true,
@@ -103,6 +106,8 @@ export const deleteCalendarV2Tool: ToolConfig<
   name: 'Google Calendar Delete Calendar',
   description: 'Permanently delete a secondary calendar.',
   version: '2.0.0',
+  effect: 'write',
+  errorExtractor: deleteCalendarTool.errorExtractor,
   oauth: deleteCalendarTool.oauth,
   params: deleteCalendarTool.params,
   request: deleteCalendarTool.request,

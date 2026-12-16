@@ -22,11 +22,8 @@ interface ActivityWatcherProps {
   registered: boolean
 }
 
-/** What the page last saw from the hook. */
-let shown: unknown
-
 function ActivityWatcher({ registered }: ActivityWatcherProps) {
-  shown = useDesktopActivity('ws-1', watchesDesktopActivity(registered))
+  useDesktopActivity('ws-1', watchesDesktopActivity(registered))
   return null
 }
 
@@ -65,34 +62,6 @@ describe('desktop activity polling', () => {
     root = undefined
     vi.useRealTimers()
     Reflect.deleteProperty(window, 'simDesktop')
-  })
-
-  it('shows nothing once the page stops watching, though the query kept its last result', async () => {
-    const activity = [
-      { chatId: 'chat-1', streamId: 'stream-1', state: 'running', deviceName: 'Work laptop' },
-    ]
-    fetchMock.mockImplementationOnce(async () => jsonResponse({ chats: activity }))
-    const container = document.createElement('div')
-    document.body.appendChild(container)
-    root = createRoot(container)
-    const client = new QueryClient()
-    const render = (registered: boolean) =>
-      act(async () => {
-        root?.render(
-          <QueryClientProvider client={client}>
-            <ActivityWatcher registered={registered} />
-          </QueryClientProvider>
-        )
-      })
-
-    await render(true)
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(0)
-    })
-    expect(shown).toEqual(activity)
-
-    await render(false)
-    expect(shown).toBeUndefined()
   })
 
   it('never asks for a user without a desktop in a browser tab', async () => {

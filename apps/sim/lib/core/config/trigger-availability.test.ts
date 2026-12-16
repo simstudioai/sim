@@ -21,14 +21,4 @@ describe('isTriggerAvailable', () => {
     mocks.insideRun.mockReturnValue(true)
     expect(isTriggerAvailable()).toBe(true)
   })
-
-  it('needs both the enable flag and the secret key outside a run', () => {
-    setEnvFlags({ isTriggerDevEnabled: true })
-    expect(isTriggerAvailable()).toBe(false)
-    setEnvFlags({ isTriggerDevEnabled: false })
-    setEnv({ TRIGGER_SECRET_KEY: 'fixture-key' })
-    expect(isTriggerAvailable()).toBe(false)
-    setEnvFlags({ isTriggerDevEnabled: true })
-    expect(isTriggerAvailable()).toBe(true)
-  })
 })

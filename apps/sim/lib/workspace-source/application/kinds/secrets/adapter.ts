@@ -9,15 +9,19 @@
  *   entry (a directory read from another workspace, say), a declared description is applied and an
  *   undeclared one is left as the server holds it.
  * - A declared name the workspace holds no secret under is `W_SECRET_MISSING` on `secrets.ts`, and
- *   every change the apply writes that reads it is held back (`E_SECRET_MISSING`).
+ *   every change the apply writes that reads it is held back (`E_SECRET_MISSING`, at the line that
+ *   reads it). A workflow's plan reads every declared name as known, so no `W_ENV_UNKNOWN`
+ *   repeats the hold.
  * - A secret the directory does not declare is left alone, with no finding: nothing is deleted.
+ * - A get prints only the secrets the workspace holds, so a declared name with no value stays only
+ *   in the directory.
  *
  * Only workspace secrets: another user's personal secret is never listed, and a name only the
  * caller's personal secret holds counts as missing, since not every run of the workspace sees it.
  * Listing secrets refuses a workspace API key, so a directory with `secrets.ts` is refused one.
  */
 import { compareStrings } from '@sim/utils/string'
-import { KIND_DIRS, type ResourceFingerprint, resourceAddress } from '@sim/workspace-code'
+import { type ResourceFingerprint, resourceAddress } from '@sim/workspace-code'
 import { fileKindGroupKey } from '@sim/workspace-code/kinds/entries'
 import {
   isDeclarableSecret,
@@ -113,7 +117,7 @@ function planSecret(
         name,
         'W_SECRET_MISSING',
         `${where('secret', name)} is declared, but this workspace has no secret ${name}.`,
-        { hint: setHint(name), file: KIND_DIRS.secret }
+        { hint: setHint(name) }
       )
     )
     change.unavailable = {
@@ -174,6 +178,8 @@ export const secretAdapter: KindAdapter<'secret', StoredSecret> = {
 
   async plan(desired, stored, ctx) {
     const declared = desired.get(fileKindGroupKey('secret')) ?? {}
+    // Planned before any workflow, so each workflow's plan reads the declared names as known.
+    ctx.loads.declaredEnvNames = Object.keys(declared)
     return Object.keys(declared)
       .sort(compareStrings)
       .map((name) => planSecret(name, declared[name], stored, ctx))

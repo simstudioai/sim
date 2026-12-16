@@ -5,7 +5,7 @@
  */
 const FOLDER_ROW_PREFIX = 'folder:'
 
-export type FolderedRowKind = 'folder' | 'resource'
+type FolderedRowKind = 'folder' | 'resource'
 
 export interface ParsedFolderedRowId {
   kind: FolderedRowKind

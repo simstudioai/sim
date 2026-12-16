@@ -1,7 +1,13 @@
 import { createLogger } from '@sim/logger'
 import { validateOktaDomain } from '@/lib/core/security/input-validation'
 import type { OktaCreateUserParams, OktaCreateUserResponse, OktaUser } from '@/tools/okta/types'
-import { isOktaFlagEnabled, oktaHeaders, throwOktaError } from '@/tools/okta/utils'
+import {
+  isOktaFlagEnabled,
+  oktaHeaders,
+  parseIdList,
+  parseOktaProfileAttributes,
+  throwOktaError,
+} from '@/tools/okta/utils'
 import { OKTA_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
@@ -12,6 +18,7 @@ export const oktaCreateUserTool: ToolConfig<OktaCreateUserParams, OktaCreateUser
   name: 'Create User in Okta',
   description: 'Create a new user in your Okta organization',
   version: '1.0.0',
+  effect: 'write',
   oauth: OKTA_CREDENTIAL_OAUTH,
 
   params: {
@@ -75,6 +82,19 @@ export const oktaCreateUserTool: ToolConfig<OktaCreateUserParams, OktaCreateUser
       visibility: 'user-or-llm',
       description: 'Department',
     },
+    profileAttributes: {
+      type: 'object',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Any other profile attributes to set, as a JSON object of attribute name to value, including custom attributes your org defines (e.g., {"employeeNumber": "1042", "managerId": "00u1abc", "costCenter": "CC-42"}). The named fields above take precedence over the same key here',
+    },
+    groupIds: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Comma-separated IDs of groups to add the user to when it is created',
+    },
     activate: {
       type: 'boolean',
       required: false,
@@ -95,11 +115,13 @@ export const oktaCreateUserTool: ToolConfig<OktaCreateUserParams, OktaCreateUser
     method: 'POST',
     headers: (params) => oktaHeaders(params.apiKey),
     body: (params) => {
-      const profile: Record<string, string> = {
+      const attributes = parseOktaProfileAttributes(params.profileAttributes)
+      const profile: Record<string, unknown> = {
+        ...attributes,
         firstName: params.firstName,
         lastName: params.lastName,
         email: params.email,
-        login: params.login || params.email,
+        login: params.login || attributes.login || params.email,
       }
 
       if (params.mobilePhone) profile.mobilePhone = params.mobilePhone
@@ -107,6 +129,9 @@ export const oktaCreateUserTool: ToolConfig<OktaCreateUserParams, OktaCreateUser
       if (params.department) profile.department = params.department
 
       const body: Record<string, unknown> = { profile }
+
+      const groupIds = parseIdList(params.groupIds)
+      if (groupIds.length > 0) body.groupIds = groupIds
 
       if (params.password) {
         body.credentials = {
@@ -135,6 +160,7 @@ export const oktaCreateUserTool: ToolConfig<OktaCreateUserParams, OktaCreateUser
         login: user.profile?.login ?? null,
         created: user.created,
         lastUpdated: user.lastUpdated,
+        profile: user.profile ?? {},
         success: true,
       },
     }
@@ -149,6 +175,10 @@ export const oktaCreateUserTool: ToolConfig<OktaCreateUserParams, OktaCreateUser
     login: { type: 'string', description: 'Login', optional: true },
     created: { type: 'string', description: 'Creation timestamp' },
     lastUpdated: { type: 'string', description: 'Last update timestamp' },
+    profile: {
+      type: 'json',
+      description: 'Full user profile, including custom attributes',
+    },
     success: { type: 'boolean', description: 'Operation success status' },
   },
 }

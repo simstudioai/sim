@@ -6,7 +6,14 @@ import {
 
 export type OrganizationUsagePrincipal = Extract<
   Principal,
-  { kind: 'session' | 'personal_api_key' | 'oauth_access_token' | 'organization_delegated' }
+  {
+    kind:
+      | 'session'
+      | 'personal_api_key'
+      | 'oauth_access_token'
+      | 'organization_delegated'
+      | 'organization_api_key'
+  }
 >
 
 export interface OrganizationUsageOperation extends OrganizationOperation {
@@ -26,10 +33,18 @@ const BASE = {
   delegatedServices: ['copilot'],
 } as const
 
+/** The reads `/api/v2` publishes, which the organization's own key may make with `usage:read`. */
 const PUBLIC_READ = {
   ...BASE,
-  principalKinds: ['session', 'personal_api_key', 'oauth_access_token', 'organization_delegated'],
+  principalKinds: [
+    'session',
+    'personal_api_key',
+    'oauth_access_token',
+    'organization_delegated',
+    'organization_api_key',
+  ],
   oauthScope: 'api:read',
+  organizationApiKeyScope: 'usage:read',
 } as const
 
 /**
@@ -53,6 +68,24 @@ export const organizationUsageOperations = {
    */
   readActivityBreakdown: defineOrganizationOperation({
     id: 'organization_usage.activity.breakdown.read',
+    contentDelivery: 'none',
+    capability: 'none',
+    ...BASE,
+  }),
+  /**
+   * permission-group-exempt: organization adoption shows each member's use of Sim surfaces, governed by organization admin authority like the activity it sits beside
+   */
+  readAdoption: defineOrganizationOperation({
+    id: 'organization_usage.adoption.read',
+    contentDelivery: 'none',
+    capability: 'none',
+    ...BASE,
+  }),
+  /**
+   * permission-group-exempt: exports the same per-member adoption under the same organization admin authority
+   */
+  exportAdoption: defineOrganizationOperation({
+    id: 'organization_usage.adoption.export',
     contentDelivery: 'none',
     capability: 'none',
     ...BASE,

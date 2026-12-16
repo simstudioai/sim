@@ -10,7 +10,7 @@ import {
   createSessionPrincipal,
   createWorkspaceApiKeyPrincipal,
 } from '@sim/testing/factories/principal.factory'
-import { featureFlagsMock, featureFlagsMockFns } from '@sim/testing/mocks/feature-flags.mock'
+import { featureFlagsMock } from '@sim/testing/mocks/feature-flags.mock'
 import { posthogServerMock } from '@sim/testing/mocks/posthog-server.mock'
 import { realtimeNotifyMock } from '@sim/testing/mocks/realtime-notify.mock'
 import { generateId } from '@sim/utils/id'
@@ -265,9 +265,6 @@ async function boundKey(workspaceId: string, key: string): Promise<string | unde
 }
 
 beforeAll(async () => {
-  featureFlagsMockFns.mockIsFeatureEnabled.mockImplementation(
-    async (flag: string) => flag === 'workflow-code'
-  )
   const now = new Date()
   await db.insert(user).values(
     [ownerId, readerId, writerId].map((id) => ({
@@ -323,6 +320,8 @@ describe('workspace source: secrets and credentials', () => {
       )
       const missing = dryRun.diagnostics.find((finding) => finding.code === 'E_SECRET_MISSING')
       expect(missing?.hint).toContain('sim secrets set OPENAI_API_KEY --scope workspace')
+      expect(missing).toMatchObject({ file: 'workflows/ask/workflow.ts', line: 8 })
+      expect(codes(dryRun.diagnostics, 'warning')).not.toContain('W_ENV_UNKNOWN')
       expect(held(dryRun.plan)).toEqual(['workflow:ask'])
       expect(dryRun.refuses).toBe(false)
 
@@ -338,6 +337,30 @@ describe('workspace source: secrets and credentials', () => {
       const retried = await apply(workspaceId, { ...files, ...result.files }, { base: result.base })
       expect(actions(retried.applied)).toEqual(['create workflow:ask'])
       expect(await liveWorkflowNames(workspaceId)).toEqual(['Ask', 'Plain'])
+    }
+  )
+
+  check(
+    'a workflow that runs a held-back workflow is held too, at the line that runs it',
+    async () => {
+      const workspaceId = await newWorkspace()
+      const files = {
+        'secrets.ts': SECRETS(),
+        'workflows/child/workflow.ts': ASK,
+        'workflows/parent/workflow.ts': RUNS_CHILD,
+      }
+
+      const dryRun = await apply(workspaceId, files, { dryRun: true })
+
+      expect(held(dryRun.plan)).toEqual(['workflow:child', 'workflow:parent'])
+      const lines = RUNS_CHILD.split('\n')
+      expect(dryRun.diagnostics).toContainEqual(
+        expect.objectContaining({
+          code: 'E_PLAN_REF_HELD',
+          file: 'workflows/parent/workflow.ts',
+          line: lines.findIndex((line) => line.includes("runWorkflow('Run'")) + 1,
+        })
+      )
     }
   )
 

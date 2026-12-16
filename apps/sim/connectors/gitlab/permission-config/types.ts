@@ -4,7 +4,7 @@ export const GITLAB_CSV_MAX_BYTES = 8 * 1024 * 1024
 export const GITLAB_CSV_MAX_ROWS = 500_000
 export const GITLAB_PERMISSION_MODES = ['administrator', 'csv'] as const
 
-export type GitLabPermissionMode = (typeof GITLAB_PERMISSION_MODES)[number]
+type GitLabPermissionMode = (typeof GITLAB_PERMISSION_MODES)[number]
 export type GitLabCsvKind = 'userMapping' | 'projectPermissions'
 
 export interface GitLabCsvUpload {
@@ -16,11 +16,12 @@ export interface GitLabPermissionInput {
   mode: GitLabPermissionMode
   /** Required on replacement; zero identifies a legacy administrator connection. */
   expectedRevision?: number
+  discoveryId?: string
   userMapping?: GitLabCsvUpload
   projectPermissions?: GitLabCsvUpload
 }
 
-export interface GitLabCsvFileSummary {
+interface GitLabCsvFileSummary {
   filename: string
   uploadedAt: string
   rowCount: number

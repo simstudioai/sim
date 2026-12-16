@@ -99,27 +99,6 @@ function createTestContext(
 }
 
 describe('ParallelResolver', () => {
-  describe('canResolve', () => {
-    it.concurrent(
-      'should return true for unknown parallel properties (validates in resolve)',
-      () => {
-        const resolver = new ParallelResolver(createTestWorkflow())
-        expect(resolver.canResolve('<parallel.results>')).toBe(true)
-        expect(resolver.canResolve('<parallel.output>')).toBe(true)
-        expect(resolver.canResolve('<parallel.unknownProperty>')).toBe(true)
-      }
-    )
-
-    it.concurrent('should return false for non-parallel references', () => {
-      const resolver = new ParallelResolver(createTestWorkflow())
-      expect(resolver.canResolve('<block.output>')).toBe(false)
-      expect(resolver.canResolve('<variable.myvar>')).toBe(false)
-      expect(resolver.canResolve('<loop.index>')).toBe(false)
-      expect(resolver.canResolve('plain text')).toBe(false)
-      expect(resolver.canResolve('{{ENV_VAR}}')).toBe(false)
-    })
-  })
-
   describe('resolve index property', () => {
     it.concurrent('should resolve branch index from node ID', () => {
       const workflow = createTestWorkflow({

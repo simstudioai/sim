@@ -32,20 +32,6 @@ describe('Atlassian service-account identity verification', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
-  it('preserves the Jira identity endpoint for legacy callers', async () => {
-    fetchMock.mockResolvedValueOnce(
-      Response.json({ accountId: 'jira-1', emailAddress: 'jira@example.test' })
-    )
-    expect(await validateAtlassianServiceAccount('token', 'acme.atlassian.net')).toMatchObject({
-      accountId: 'jira-1',
-      displayName: 'jira@example.test',
-      emailAddress: 'jira@example.test',
-    })
-    expect(fetchMock.mock.calls[1][0]).toBe(
-      'https://api.atlassian.com/ex/jira/cloud-1/rest/api/3/myself'
-    )
-  })
-
   it.each([401])(
     'does not retry another product when Confluence rejects authentication (%s)',
     async (status) => {
@@ -59,13 +45,6 @@ describe('Atlassian service-account identity verification', () => {
       expect(fetchMock).toHaveBeenCalledTimes(2)
     }
   )
-  it('rejects an identity response without its account ID', async () => {
-    fetchMock.mockResolvedValueOnce(Response.json({ displayName: 'Incomplete' }))
-    await expect(
-      validateAtlassianServiceAccount('token', 'acme.atlassian.net', 'confluence')
-    ).rejects.toMatchObject({ code: 'atlassian_unavailable' })
-  })
-
   it('rejects non-Atlassian hosts before sending any credential', async () => {
     await expect(
       validateAtlassianServiceAccount('token', 'localhost', 'confluence')

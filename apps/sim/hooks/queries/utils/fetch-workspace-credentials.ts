@@ -8,7 +8,7 @@ import {
 } from '@/lib/api/contracts'
 import { workspaceCredentialKeys } from '@/hooks/queries/utils/credential-keys'
 
-export const WORKSPACE_CREDENTIAL_LIST_STALE_TIME = 60 * 1000
+const WORKSPACE_CREDENTIAL_LIST_STALE_TIME = 60 * 1000
 
 export function requireWorkspaceCredentialListResponse(
   data: ContractJsonResponse<typeof listWorkspaceCredentialsContract>

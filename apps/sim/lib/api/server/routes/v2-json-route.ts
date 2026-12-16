@@ -5,6 +5,7 @@ import { LRUCache } from 'lru-cache'
 import type { NextRequest } from 'next/server'
 import { NextResponse } from 'next/server'
 import { booleanQueryFlagSchema } from '@/lib/api/contracts/primitives'
+import { isOffAppHost } from '@/lib/api/mcp/host-routing'
 import { recordRateLimitSnapshot } from '@/lib/api/server/rate-limit-context'
 import {
   type CopilotRouteUseCase,
@@ -20,13 +21,14 @@ import {
   requireJsonRouteDefinition,
 } from '@/lib/api/server/routes/definition'
 import type {
+  BodyReservation,
   JsonApiRouteContract,
   JsonNextRouteHandler,
   JsonRouteContext,
   JsonRouteDefinition,
 } from '@/lib/api/server/routes/types'
 import {
-  authenticateV2ApiKey,
+  authenticateV2Credential,
   type V2ApiKeyAuthContext,
   V2ApiKeyUnauthenticatedError,
   type V2CredentialType,
@@ -49,6 +51,7 @@ import {
   ReadOnlyApiKeyError,
   requireOAuthOperationScope,
 } from '@/lib/core/application'
+import { admitsOrganizationApiKey } from '@/lib/core/application/organization-api-key-authorization'
 import {
   getRateLimit,
   RateLimiter,
@@ -86,7 +89,7 @@ export class V2RouteInfrastructureError extends Error {
  */
 export const v2ApiKeyAuth = {
   authenticate(request: NextRequest) {
-    return authenticateV2ApiKey(
+    return authenticateV2Credential(
       readV2CredentialHeaders(request.headers),
       getOAuthAccessTokenAudience()
     )
@@ -152,7 +155,6 @@ async function enforceV2Buckets(
     remaining: rateLimit.remaining,
     resetAt: rateLimit.resetAt,
     retryAfterMs: rateLimit.retryAfterMs,
-    keyType: auth.keyType,
   }
   recordRateLimitSnapshot(request, snapshot)
   return rateLimit.allowed ? null : v2RateLimitError(snapshot)
@@ -196,10 +198,15 @@ const V2_SOURCE_PLAN_RATE_LIMIT: TokenBucketConfig = {
   refillIntervalMs: 60_000,
 }
 
-/** Whether `request` asks for a dry run (`?dryRun=true`), as the source apply contract reads it. */
-function isDryRunRequest(request: NextRequest): boolean {
+/**
+ * Whether `request` asks for a dry run (`?dry=true`, or its deprecated name `?dryRun=true`), as
+ * the source apply contract reads it. It runs before the query is parsed, so a request naming
+ * both with different values is charged here and refused by the parse.
+ */
+function isDryRequest(request: NextRequest): boolean {
+  const { searchParams } = request.nextUrl
   const flag = booleanQueryFlagSchema.safeParse(
-    request.nextUrl.searchParams.get('dryRun') ?? undefined
+    searchParams.get('dry') ?? searchParams.get('dryRun') ?? undefined
   )
   return flag.success && flag.data
 }
@@ -238,7 +245,7 @@ export const v2RateLimits = {
   } satisfies V2RateLimitPolicy,
   /**
    * A source write route (an apply or a create from source) that also serves dry runs
-   * (`?dryRun=true`): a dry run writes nothing and runs what a plan runs, so it draws on the
+   * (`?dry=true`): a dry run writes nothing and runs what a plan runs, so it draws on the
    * {@link V2_SOURCE_PLAN_RATE_LIMIT} bucket as the plan routes do, and only a real write spends
    * the {@link V2_SOURCE_WRITE_RATE_LIMIT} bucket, one shared by every source write so alternating
    * an apply and a create cannot double it. Capped at the smaller bucket, so the largest request
@@ -247,7 +254,7 @@ export const v2RateLimits = {
   sourceApply: {
     maxCost: Math.min(V2_SOURCE_WRITE_RATE_LIMIT.maxTokens, V2_SOURCE_PLAN_RATE_LIMIT.maxTokens),
     async enforce(request, auth, _operation, cost = 1) {
-      return isDryRunRequest(request)
+      return isDryRequest(request)
         ? enforceV2Buckets(request, auth, 'source.plan', V2_SOURCE_PLAN_RATE_LIMIT, cost)
         : enforceV2Buckets(
             request,
@@ -290,7 +297,7 @@ const v2PayloadTooLargeResponse = () => v2Error('PAYLOAD_TOO_LARGE', 'Request bo
  * than a per-route opt-in, because an opt-in only holds where somebody
  * remembered it. A route supplying its own `invalidJsonResponse` still wins.
  */
-export const v2InvalidJsonResponse = () => v2Error('BAD_REQUEST', 'Request body must be valid JSON')
+const v2InvalidJsonResponse = () => v2Error('BAD_REQUEST', 'Request body must be valid JSON')
 
 /**
  * Whether the request declared a media type that is not a JSON body at all.
@@ -321,6 +328,11 @@ function declaresNonJsonBody(request: Request): boolean {
   if (!mediaType || mediaType === 'text/plain') return false
   const subtype = mediaType.slice(mediaType.indexOf('/') + 1)
   return subtype !== 'json' && !subtype.endsWith('+json')
+}
+
+/** A body a route's read deadline stopped, as `408` in the v2 envelope. */
+function v2BodyReadTimeoutResponse(): NextResponse {
+  return v2Error('BAD_REQUEST', 'The request body was not received in time.', { status: 408 })
 }
 
 /**
@@ -484,7 +496,16 @@ async function admitAuthenticatedV2Request(
   }
 
   const limited = await rateLimitPolicy.enforce(request, auth, operation)
-  return limited ? { success: false, response: limited } : { success: true, auth }
+  if (limited) return { success: false, response: limited }
+  /**
+   * After rate limiting, so a refused call still counts against the key, and
+   * ahead of every route-specific branch: an organization key reaches only
+   * operations that opted in.
+   */
+  if (auth.principal.kind === 'organization_api_key' && !admitsOrganizationApiKey(operation)) {
+    return { success: false, response: v2Error('NOT_FOUND', 'Not found') }
+  }
+  return { success: true, auth }
 }
 
 type V2AdmissionAuth =
@@ -568,7 +589,7 @@ export async function admitOptionalV2Request(
  *
  * One route reads it: `GET /api/v2/meta`, whose resource *is* the calling key.
  */
-export interface V2CredentialFacts {
+interface V2CredentialFacts {
   readonly keyType: V2CredentialType | undefined
   readonly keyExpiresAt: Date | null | undefined
 }
@@ -598,13 +619,23 @@ interface V2JsonRouteOptions<C extends JsonApiRouteContract, O extends Applicati
   headSafe?: boolean
   parseOptions?: Omit<
     ParseRequestOptions,
-    'validationErrorResponse' | 'validationErrorResponseBySlice'
+    | 'validationErrorResponse'
+    | 'validationErrorResponseBySlice'
+    | 'bodyReadSignal'
+    | 'bodyReadTimeoutResponse'
   >
   beforeParse?(args: {
     request: NextRequest
     principal: Principal
     params: Record<string, string | string[] | undefined>
   }): void | Promise<void>
+  /**
+   * Runs once the caller is admitted, before the body is read: a hold that must cover reading the
+   * body, such as room reserved for a large one, released once the request is answered, however
+   * it ends. A body not read by the reservation's deadline is answered 408. What it throws is
+   * rendered by `errorPolicy`.
+   */
+  reserveBody?(args: { request: NextRequest; principal: Principal }): BodyReservation
   onSuccess?(args: {
     principal: Principal
     input: NoInfer<I>
@@ -671,6 +702,10 @@ export function defineV2JsonRoute<
           `Route received ${request.method} for ${options.contract.method} contract ${options.contract.path}`
         )
       }
+      // The dedicated MCP host serves nothing but the MCP server. The proxy answers its other paths
+      // 404, but its matcher leaves out the routes that read their own large bodies, so they answer
+      // it here, before admitting the caller or reserving room for a body.
+      if (isOffAppHost(request)) return v2Error('NOT_FOUND', 'Not found')
 
       const admission = await admitRateLimitedV2Request(
         request,
@@ -697,94 +732,114 @@ export function defineV2JsonRoute<
         }
       }
 
-      const parsed = await parseRequest(options.contract, request, context ?? {}, {
-        ...V2_PARSE_DEFAULTS,
-        invalidJsonResponse: () => v2InvalidBodyResponse(request),
-        ...options.parseOptions,
-        validationErrorResponseBySlice: v2ValidationError,
-      })
-      if (!parsed.success) return parsed.response
-
-      const credentialFacts: V2CredentialFacts = {
-        keyType: auth.keyType,
-        keyExpiresAt: auth.keyExpiresAt,
+      let reservation: BodyReservation | undefined
+      try {
+        reservation = options.reserveBody?.({ request, principal: auth.principal })
+      } catch (error) {
+        const response = options.errorPolicy.render(error)
+        if (response) return response
+        throw error
       }
 
-      if (request.method === 'HEAD' && options.headSafe === false) {
-        let input: I
+      const readDeadline = reservation ? new AbortController() : undefined
+      const readTimer = reservation
+        ? setTimeout(() => readDeadline?.abort(), reservation.readDeadlineMs)
+        : undefined
+      try {
+        const parsed = await parseRequest(options.contract, request, context ?? {}, {
+          ...V2_PARSE_DEFAULTS,
+          invalidJsonResponse: () => v2InvalidBodyResponse(request),
+          bodyReadTimeoutResponse: v2BodyReadTimeoutResponse,
+          ...options.parseOptions,
+          bodyReadSignal: readDeadline?.signal,
+          validationErrorResponseBySlice: v2ValidationError,
+        })
+        if (!parsed.success) return parsed.response
+
+        const credentialFacts: V2CredentialFacts = {
+          keyType: auth.keyType,
+          keyExpiresAt: auth.keyExpiresAt,
+        }
+
+        if (request.method === 'HEAD' && options.headSafe === false) {
+          let input: I
+          try {
+            input = options.mapInput(parsed.data, credentialFacts)
+          } catch (error) {
+            const response = options.errorPolicy.render(error)
+            if (response) return response
+            throw error
+          }
+          return v2HeadAuthorizationResponse({
+            useCase: options.useCase,
+            principal: auth.principal,
+            input,
+            request,
+            errorPolicy: options.errorPolicy,
+          })
+        }
+
         try {
-          input = options.mapInput(parsed.data, credentialFacts)
+          const input = options.mapInput(parsed.data, credentialFacts)
+          // A Mothership request is admitted without a rate limit, so it is charged nothing more.
+          if (options.rateLimitCost && 'rateLimitSubjectIds' in auth) {
+            const cost = Math.min(
+              options.rateLimitCost(input),
+              options.rateLimit.maxCost ?? Number.POSITIVE_INFINITY
+            )
+            const limited =
+              cost > 1
+                ? await options.rateLimit.enforce(request, auth, options.operation, cost - 1)
+                : null
+            if (limited) return limited
+          }
+          const result = await options.useCase.execute({
+            principal: auth.principal,
+            input,
+            request,
+          })
+          const entityTag = options.entityTag ? `"${options.entityTag(result)}"` : undefined
+          if (entityTag && entityTagMatches(request, entityTag)) {
+            await options.onSuccess?.({ principal: auth.principal, input, result })
+            return notModifiedResponse(entityTag)
+          }
+          const responseSchema = options.contract.response
+          if (responseSchema.mode !== 'json') {
+            throw new Error('V2 JSON route response mode changed after initialization')
+          }
+          const cacheKey = entityTag ? `${entityTag} ${JSON.stringify(parsed.data)}` : undefined
+          const cached = cacheKey ? validatedByTag?.get(cacheKey) : undefined
+          const validatedBody: unknown =
+            cached ?? responseSchema.schema.parse(await options.present(result, parsed.data))
+          if (
+            cacheKey &&
+            cached === undefined &&
+            validatedBody !== undefined &&
+            validatedBody !== null
+          ) {
+            validatedByTag?.set(cacheKey, validatedBody)
+          }
+          const responseStatus = options.statusForResult?.(result) ?? successStatus
+          if (!successStatuses.includes(responseStatus)) {
+            throw new Error(
+              `V2 JSON route produced undeclared success status ${responseStatus}; expected ${successStatuses.join(', ')}`
+            )
+          }
+          await options.onSuccess?.({ principal: auth.principal, input, result })
+          return NextResponse.json(validatedBody, {
+            status: responseStatus,
+            headers: entityTag
+              ? { 'Cache-Control': REVALIDATE_CACHE_CONTROL, ETag: entityTag }
+              : { 'Cache-Control': 'private, no-store' },
+          })
         } catch (error) {
           const response = options.errorPolicy.render(error)
           if (response) return response
           throw error
         }
-        return v2HeadAuthorizationResponse({
-          useCase: options.useCase,
-          principal: auth.principal,
-          input,
-          request,
-          errorPolicy: options.errorPolicy,
-        })
-      }
-
-      try {
-        const input = options.mapInput(parsed.data, credentialFacts)
-        // A Mothership request is admitted without a rate limit, so it is charged nothing more.
-        if (options.rateLimitCost && 'rateLimitSubjectIds' in auth) {
-          const cost = Math.min(
-            options.rateLimitCost(input),
-            options.rateLimit.maxCost ?? Number.POSITIVE_INFINITY
-          )
-          const limited =
-            cost > 1
-              ? await options.rateLimit.enforce(request, auth, options.operation, cost - 1)
-              : null
-          if (limited) return limited
-        }
-        const result = await options.useCase.execute({
-          principal: auth.principal,
-          input,
-          request,
-        })
-        const entityTag = options.entityTag ? `"${options.entityTag(result)}"` : undefined
-        if (entityTag && entityTagMatches(request, entityTag)) {
-          await options.onSuccess?.({ principal: auth.principal, input, result })
-          return notModifiedResponse(entityTag)
-        }
-        const responseSchema = options.contract.response
-        if (responseSchema.mode !== 'json') {
-          throw new Error('V2 JSON route response mode changed after initialization')
-        }
-        const cacheKey = entityTag ? `${entityTag} ${JSON.stringify(parsed.data)}` : undefined
-        const cached = cacheKey ? validatedByTag?.get(cacheKey) : undefined
-        const validatedBody: unknown =
-          cached ?? responseSchema.schema.parse(await options.present(result, parsed.data))
-        if (
-          cacheKey &&
-          cached === undefined &&
-          validatedBody !== undefined &&
-          validatedBody !== null
-        ) {
-          validatedByTag?.set(cacheKey, validatedBody)
-        }
-        const responseStatus = options.statusForResult?.(result) ?? successStatus
-        if (!successStatuses.includes(responseStatus)) {
-          throw new Error(
-            `V2 JSON route produced undeclared success status ${responseStatus}; expected ${successStatuses.join(', ')}`
-          )
-        }
-        await options.onSuccess?.({ principal: auth.principal, input, result })
-        return NextResponse.json(validatedBody, {
-          status: responseStatus,
-          headers: entityTag
-            ? { 'Cache-Control': REVALIDATE_CACHE_CONTROL, ETag: entityTag }
-            : { 'Cache-Control': 'private, no-store' },
-        })
-      } catch (error) {
-        const response = options.errorPolicy.render(error)
-        if (response) return response
-        throw error
+      } finally {
+        clearTimeout(readTimer)
+        reservation?.release()
       }
     },
     {

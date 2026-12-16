@@ -12,6 +12,7 @@ export {
   internalOrchestrationErrorPolicy,
   internalRateLimits,
   internalSessionAuth,
+  projectInternalError,
 } from '@/lib/api/server/routes/internal-json-route'
 export {
   concealCrossTenantResourceError,

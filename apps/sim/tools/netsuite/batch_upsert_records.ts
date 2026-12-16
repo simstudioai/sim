@@ -12,6 +12,7 @@ export const netsuiteBatchUpsertRecordsTool: InternalToolConfig<
   description:
     'Submit an asynchronous batch that creates or updates up to 100 records by external ID.',
   version: '1.0.0',
+  effect: 'write',
   oauth: NETSUITE_OAUTH,
   params: {
     ...netsuiteAuthParamFields,
@@ -42,7 +43,7 @@ export const netsuiteBatchUpsertRecordsTool: InternalToolConfig<
     status: { type: 'number', description: 'HTTP status returned by NetSuite' },
     data: {
       type: 'json',
-      description: 'Empty for the documented HTTP 202 Accepted submission response',
+      description: 'Empty: NetSuite accepts the batch and processes it asynchronously',
       nullable: true,
     },
     location: {

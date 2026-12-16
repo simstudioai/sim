@@ -208,6 +208,7 @@
                           "uploadedByEmail": "jane@example.com",
                           "uploadedAt": "2026-01-15T10:30:00Z",
                           "updatedAt": "2026-01-15T10:30:00Z",
+                          "lastUsedAt": "2026-01-20T14:05:00Z",
                           "deletedAt": null
                         }
                       ],
@@ -314,6 +315,7 @@
                         "uploadedByEmail": "jane@example.com",
                         "uploadedAt": "2026-01-15T10:30:00Z",
                         "updatedAt": "2026-01-15T10:30:00Z",
+                        "lastUsedAt": null,
                         "deletedAt": null
                       }
                     }
@@ -1763,6 +1765,7 @@
                           "uploadedByEmail": "jane@example.com",
                           "uploadedAt": "2026-01-15T10:30:00Z",
                           "updatedAt": "2026-01-15T10:30:00Z",
+                          "lastUsedAt": null,
                           "deletedAt": null
                         },
                         "version": {
@@ -2299,6 +2302,7 @@
                         "uploadedByEmail": "jane@example.com",
                         "uploadedAt": "2026-01-15T10:30:00Z",
                         "updatedAt": "2026-01-15T10:30:00Z",
+                        "lastUsedAt": null,
                         "deletedAt": null
                       }
                     }
@@ -2424,6 +2428,7 @@
                         "uploadedByEmail": "jane@example.com",
                         "uploadedAt": "2026-01-15T10:30:00Z",
                         "updatedAt": "2026-01-15T10:30:00Z",
+                        "lastUsedAt": null,
                         "deletedAt": null
                       }
                     }
@@ -2553,6 +2558,7 @@
                         "uploadedByEmail": "jane@example.com",
                         "uploadedAt": "2026-01-15T10:30:00Z",
                         "updatedAt": "2026-01-15T10:30:00Z",
+                        "lastUsedAt": null,
                         "deletedAt": null,
                         "share": null,
                         "currentVersion": 1,
@@ -2574,6 +2580,7 @@
                         "uploadedByEmail": "jane@example.com",
                         "uploadedAt": "2026-01-15T10:30:00Z",
                         "updatedAt": "2026-01-16T09:12:00Z",
+                        "lastUsedAt": null,
                         "deletedAt": null,
                         "share": {
                           "id": "shr_8Hf3kL9wQ2mNpXr6Tz1Vb",
@@ -3383,6 +3390,7 @@
                           "uploadedByEmail": "jane@example.com",
                           "uploadedAt": "2026-01-15T10:30:00Z",
                           "updatedAt": "2026-01-15T10:30:00Z",
+                          "lastUsedAt": null,
                           "deletedAt": null
                         },
                         "lineCount": 5
@@ -3512,6 +3520,7 @@
                         "uploadedByEmail": "jane@example.com",
                         "uploadedAt": "2026-01-15T10:30:00Z",
                         "updatedAt": "2026-01-15T10:30:00Z",
+                        "lastUsedAt": null,
                         "deletedAt": null,
                         "revision": "d2ZfVjFTdEdYUjh6NWpkSGk2Qm15VDkxOjIwMjYtMDEtMTVUMTA6MzA6MDAuMDAwWg"
                       }
@@ -4688,6 +4697,7 @@
         "type": "string",
         "enum": [
           "INSUFFICIENT_WORKSPACE_ROLE",
+          "WORKSPACE_RETIRED",
           "PERSONAL_API_KEYS_DISABLED",
           "WORKSPACE_KEY_OPERATION_NOT_PERMITTED",
           "PRINCIPAL_KIND_NOT_PERMITTED",
@@ -4714,8 +4724,7 @@
           "INTEGRATION_NOT_ALLOWED",
           "INSUFFICIENT_SCOPE",
           "READ_ONLY_API_KEY",
-          "SCIM_MANAGED_MEMBERSHIP",
-          "FEATURE_NOT_ENABLED"
+          "SCIM_MANAGED_MEMBERSHIP"
         ],
         "title": "Forbidden detail code",
         "description": "Stable cause code for an actionable `403` response."
@@ -4833,6 +4842,19 @@
             "format": "date-time",
             "examples": ["2026-01-15T10:30:00Z"]
           },
+          "lastUsedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ISO 8601 timestamp when the file content was last returned to a person or an agent (an open, preview, download, read, or search match), updated at most once a day; null if not since tracking began. Set on list and metadata responses; other responses may return null.",
+            "format": "date-time",
+            "examples": ["2026-01-20T14:05:00Z"]
+          },
           "deletedAt": {
             "anyOf": [
               {
@@ -4858,6 +4880,7 @@
           "uploadedByEmail",
           "uploadedAt",
           "updatedAt",
+          "lastUsedAt",
           "deletedAt"
         ],
         "additionalProperties": false,
@@ -4904,6 +4927,7 @@
                 "uploadedByEmail": "jane@example.com",
                 "uploadedAt": "2026-01-15T10:30:00Z",
                 "updatedAt": "2026-01-15T10:30:00Z",
+                "lastUsedAt": "2026-01-20T14:05:00Z",
                 "deletedAt": null
               }
             ],
@@ -4970,6 +4994,19 @@
             "format": "date-time",
             "examples": ["2026-01-15T10:30:00Z"]
           },
+          "lastUsedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ISO 8601 timestamp when the file content was last returned to a person or an agent (an open, preview, download, read, or search match), updated at most once a day; null if not since tracking began. Set on list and metadata responses; other responses may return null.",
+            "format": "date-time",
+            "examples": ["2026-01-20T14:05:00Z"]
+          },
           "deletedAt": {
             "anyOf": [
               {
@@ -4999,6 +5036,7 @@
           "uploadedByEmail",
           "uploadedAt",
           "updatedAt",
+          "lastUsedAt",
           "deletedAt"
         ],
         "additionalProperties": false,
@@ -5030,6 +5068,7 @@
               "uploadedByEmail": "jane@example.com",
               "uploadedAt": "2026-01-15T10:30:00Z",
               "updatedAt": "2026-01-15T10:30:00Z",
+              "lastUsedAt": null,
               "deletedAt": null
             }
           }
@@ -5933,6 +5972,7 @@
                 "uploadedByEmail": "jane@example.com",
                 "uploadedAt": "2026-01-15T10:30:00Z",
                 "updatedAt": "2026-01-15T10:30:00Z",
+                "lastUsedAt": null,
                 "deletedAt": null
               },
               "version": {
@@ -6101,6 +6141,7 @@
               "uploadedByEmail": "jane@example.com",
               "uploadedAt": "2026-01-15T10:30:00Z",
               "updatedAt": "2026-01-15T10:30:00Z",
+              "lastUsedAt": null,
               "deletedAt": null
             }
           }
@@ -6158,6 +6199,7 @@
               "uploadedByEmail": "jane@example.com",
               "uploadedAt": "2026-01-15T10:30:00Z",
               "updatedAt": "2026-01-15T10:30:00Z",
+              "lastUsedAt": null,
               "deletedAt": null
             }
           }
@@ -6306,6 +6348,19 @@
             "format": "date-time",
             "examples": ["2026-01-15T10:30:00Z"]
           },
+          "lastUsedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ISO 8601 timestamp when the file content was last returned to a person or an agent (an open, preview, download, read, or search match), updated at most once a day; null if not since tracking began. Set on list and metadata responses; other responses may return null.",
+            "format": "date-time",
+            "examples": ["2026-01-20T14:05:00Z"]
+          },
           "deletedAt": {
             "anyOf": [
               {
@@ -6352,6 +6407,7 @@
           "uploadedByEmail",
           "uploadedAt",
           "updatedAt",
+          "lastUsedAt",
           "deletedAt",
           "share",
           "currentVersion"
@@ -6385,6 +6441,7 @@
               "uploadedByEmail": "jane@example.com",
               "uploadedAt": "2026-01-15T10:30:00Z",
               "updatedAt": "2026-01-15T10:30:00Z",
+              "lastUsedAt": null,
               "deletedAt": null,
               "share": null,
               "currentVersion": 1,
@@ -6403,6 +6460,7 @@
               "uploadedByEmail": "jane@example.com",
               "uploadedAt": "2026-01-15T10:30:00Z",
               "updatedAt": "2026-01-16T09:12:00Z",
+              "lastUsedAt": null,
               "deletedAt": null,
               "share": {
                 "id": "shr_8Hf3kL9wQ2mNpXr6Tz1Vb",
@@ -6856,6 +6914,7 @@
                 "uploadedByEmail": "jane@example.com",
                 "uploadedAt": "2026-01-15T10:30:00Z",
                 "updatedAt": "2026-01-15T10:30:00Z",
+                "lastUsedAt": null,
                 "deletedAt": null
               },
               "lineCount": 5
@@ -7209,6 +7268,19 @@
             "format": "date-time",
             "examples": ["2026-01-15T10:30:00Z"]
           },
+          "lastUsedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ISO 8601 timestamp when the file content was last returned to a person or an agent (an open, preview, download, read, or search match), updated at most once a day; null if not since tracking began. Set on list and metadata responses; other responses may return null.",
+            "format": "date-time",
+            "examples": ["2026-01-20T14:05:00Z"]
+          },
           "deletedAt": {
             "anyOf": [
               {
@@ -7238,6 +7310,7 @@
           "uploadedByEmail",
           "uploadedAt",
           "updatedAt",
+          "lastUsedAt",
           "deletedAt"
         ],
         "additionalProperties": false,
@@ -7269,6 +7342,7 @@
               "uploadedByEmail": "jane@example.com",
               "uploadedAt": "2026-01-15T10:30:00Z",
               "updatedAt": "2026-01-15T10:30:00Z",
+              "lastUsedAt": null,
               "deletedAt": null,
               "revision": "d2ZfVjFTdEdYUjh6NWpkSGk2Qm15VDkxOjIwMjYtMDEtMTVUMTA6MzA6MDAuMDAwWg"
             }

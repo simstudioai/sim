@@ -32,6 +32,11 @@ export interface BYOKManagerProvider {
   icon: React.ComponentType<{ className?: string }>
   description: string
   placeholder: string
+  /**
+   * Set for a provider whose entry is a server the workspace runs: the modal then asks for a
+   * required base URL (with this placeholder) and makes the API key optional.
+   */
+  baseUrlPlaceholder?: string
   /** Optional decorative status shown beside the provider row. */
   badge?: ReactNode
 }
@@ -40,7 +45,10 @@ export interface BYOKManagerProvider {
 export interface BYOKManagerKey {
   id: string
   name: string | null
+  /** Empty when an endpoint entry stores no key. */
   maskedKey: string
+  /** The server an endpoint provider's entry points at; null for every other provider. */
+  baseUrl: string | null
 }
 
 /**
@@ -51,6 +59,8 @@ export interface BYOKManagerKey {
 export interface BYOKProviderSection {
   label: string
   ids: string[]
+  /** Shown under the section's rows, and hidden while searching. */
+  footer?: ReactNode
 }
 
 /** Independent key-management actions available to the current viewer. */
@@ -71,10 +81,8 @@ interface BYOKKeyManagerBaseProps {
   sections?: BYOKProviderSection[]
   /** Optional subtitle shown above the provider list. */
   description?: string
-  /** Human-readable scope used in key modal copy. */
-  scopeLabel?: string
-  /** Optional usage/security copy that replaces the add/update modal default. */
-  keyUsageDescription?: string
+  /** Optional security copy shown in the add/update modal. */
+  keyUsageDescription?: string | ((providerId: string) => string | undefined)
   /** Consequence shown when deleting a provider's last stored key. */
   lastKeyDeleteMessage?: string
   /** Show the provider search box (hidden when there are only a couple). */
@@ -105,14 +113,17 @@ interface BYOKMultiKeyModeProps {
   /** Stored keys grouped by provider id, in rotation order. */
   keysByProvider: ReadonlyMap<string, BYOKManagerKey[]>
   /** Maximum keys allowed per provider. */
-  maxKeysPerProvider: number
+  maxKeysForProvider: (providerId: string) => number
   /**
    * Persist a key. `keyId` updates that key in place; otherwise a new key is
    * added. Throw to surface an error in the modal.
    */
   onSaveKey: (params: {
     providerId: string
-    apiKey: string
+    /** Absent when an endpoint provider's entry is saved without a key. */
+    apiKey?: string
+    /** Set only for an endpoint provider. */
+    baseUrl?: string
     keyId?: string
     name: string
   }) => Promise<void>
@@ -160,9 +171,8 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
     capabilities = DEFAULT_CAPABILITIES,
     sections,
     description,
-    scopeLabel = 'this workspace',
     keyUsageDescription,
-    lastKeyDeleteMessage = 'This workspace will revert to using platform hosted keys.',
+    lastKeyDeleteMessage = 'This workspace will go back to using Sim’s keys.',
     showSearch = true,
   } = props
 
@@ -171,6 +181,7 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
   const setSearchTerm = props.onSearchTermChange ?? setLocalSearchTerm
   const [editing, setEditing] = useState<EditingState | null>(null)
   const [apiKeyInput, setApiKeyInput] = useState('')
+  const [baseUrlInput, setBaseUrlInput] = useState('')
   const [nameInput, setNameInput] = useState('')
   const [showApiKey, setShowApiKey] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -202,12 +213,18 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
 
   const showNoResults = searchTerm.trim() !== '' && filteredProviders.length === 0
   const editingMeta = providers.find((p) => p.id === editing?.providerId)
+  const resolvedKeyUsageDescription =
+    typeof keyUsageDescription === 'function'
+      ? keyUsageDescription(editing?.providerId ?? '')
+      : keyUsageDescription
   const deleteMeta = providers.find((p) => p.id === deleteConfirm?.providerId)
   const managingMeta = providers.find((p) => p.id === managingProviderId) ?? null
   const isUpdatingExistingKey = props.multiKey
     ? !!editing?.keyId
     : !!editing && hasStoredKey(editing.providerId)
   const canSaveEditingKey = isUpdatingExistingKey ? capabilities.update : capabilities.add
+  const editingEndpoint = editingMeta?.baseUrlPlaceholder !== undefined
+  const hasRequiredInput = editingEndpoint ? !!baseUrlInput.trim() : !!apiKeyInput.trim()
   const isDeletingLastKey =
     !!deleteConfirm &&
     (!props.multiKey ||
@@ -222,6 +239,7 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
     setManagingProviderId(null)
     setEditing({ providerId, keyId: key?.id })
     setApiKeyInput('')
+    setBaseUrlInput(key?.baseUrl ?? '')
     setNameInput(key?.name ?? '')
     setShowApiKey(false)
     setError(null)
@@ -230,6 +248,7 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
   const closeEditModal = () => {
     setEditing(null)
     setApiKeyInput('')
+    setBaseUrlInput('')
     setNameInput('')
     setShowApiKey(false)
     setError(null)
@@ -243,7 +262,7 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
   }
 
   const handleSave = async () => {
-    if (!editing || !apiKeyInput.trim() || isSaving || !canSaveEditingKey) {
+    if (!editing || !hasRequiredInput || isSaving || !canSaveEditingKey) {
       return
     }
 
@@ -252,7 +271,8 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
       if (props.multiKey) {
         await props.onSaveKey({
           providerId: editing.providerId,
-          apiKey: apiKeyInput.trim(),
+          apiKey: apiKeyInput.trim() || undefined,
+          baseUrl: editingEndpoint ? baseUrlInput.trim() : undefined,
           keyId: editing.keyId,
           name: nameInput.trim(),
         })
@@ -362,11 +382,13 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
               const rows = providers.filter(
                 (p) => section.ids.includes(p.id) && filteredIds.has(p.id)
               )
-              if (rows.length === 0) return null
+              const footer = searchTerm.trim() ? undefined : section.footer
+              if (rows.length === 0 && !footer) return null
 
               return (
                 <SettingsSection key={section.label} label={section.label}>
                   <div className={RESOURCE_LIST_STACK}>{rows.map(renderRow)}</div>
+                  {footer}
                 </SettingsSection>
               )
             })}
@@ -384,7 +406,7 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
           }}
           provider={managingMeta}
           keys={managingProviderId ? getProviderKeys(managingProviderId) : NO_KEYS}
-          maxKeys={props.maxKeysPerProvider}
+          maxKeys={managingProviderId ? props.maxKeysForProvider(managingProviderId) : 0}
           capabilities={capabilities}
           onAddKey={() => managingProviderId && openEditModal(managingProviderId)}
           onUpdateKey={(key) => managingProviderId && openEditModal(managingProviderId, key)}
@@ -402,18 +424,34 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
         <ChipModalHeader onClose={closeEditModal}>
           {editingMeta && (
             <>
-              {isUpdatingExistingKey ? 'Update' : 'Add'} {editingMeta.name} API Key
+              {isUpdatingExistingKey ? 'Update' : 'Add'} {editingMeta.name}{' '}
+              {editingEndpoint ? 'Endpoint' : 'API Key'}
             </>
           )}
         </ChipModalHeader>
         <ChipModalBody>
-          <p className='px-2 text-[var(--text-secondary)] text-sm'>
-            {keyUsageDescription ??
-              (props.multiKey
-                ? `Requests are distributed evenly across all ${editingMeta?.name} keys in ${scopeLabel}. Your key is encrypted and stored securely.`
-                : `This key will be used for all ${editingMeta?.name} requests in ${scopeLabel}. Your key is encrypted and stored securely.`)}
-          </p>
-          <ChipModalField type='custom' title='API Key' required>
+          {resolvedKeyUsageDescription && (
+            <p className='px-2 text-[var(--text-secondary)] text-sm'>
+              {resolvedKeyUsageDescription}
+            </p>
+          )}
+          {editingEndpoint && (
+            <ChipModalField
+              type='input'
+              title='Base URL'
+              value={baseUrlInput}
+              onChange={(value) => {
+                setBaseUrlInput(value)
+                if (error) setError(null)
+              }}
+              placeholder={editingMeta?.baseUrlPlaceholder}
+              inputType='url'
+              autoComplete='off'
+              maxLength={2048}
+              required
+            />
+          )}
+          <ChipModalField type='custom' title='API Key' required={!editingEndpoint}>
             <input
               type='text'
               name='fakeusernameremembered'
@@ -436,7 +474,11 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
                 setApiKeyInput(e.target.value)
                 if (error) setError(null)
               }}
-              placeholder={editingMeta?.placeholder}
+              placeholder={
+                editingEndpoint && isUpdatingExistingKey
+                  ? 'Leave blank to keep the current key'
+                  : editingMeta?.placeholder
+              }
               name='byok_api_key'
               autoComplete='off'
               autoCorrect='off'
@@ -478,7 +520,7 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
           primaryAction={{
             label: isSaving ? 'Saving...' : 'Save',
             onClick: handleSave,
-            disabled: !apiKeyInput.trim() || isSaving || !canSaveEditingKey,
+            disabled: !hasRequiredInput || isSaving || !canSaveEditingKey,
           }}
         />
       </ChipModal>
@@ -491,13 +533,13 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
         srTitle='Delete API Key'
         title='Delete API Key'
         text={[
-          'Are you sure you want to delete the ',
+          'Delete the ',
           { text: deleteMeta?.name ?? 'selected', bold: true },
           ' API key? ',
           isDeletingLastKey
             ? { text: lastKeyDeleteMessage, error: true }
             : `Requests will continue using the remaining ${deleteMeta?.name ?? 'provider'} keys.`,
-          ' This action cannot be undone.',
+          ' This cannot be undone.',
         ]}
         confirm={{
           label: 'Delete',

@@ -77,7 +77,7 @@ function nextIndex(text: string, start: number, budget: number): number {
  * from the first character. Consumers gating reveal animations should use the
  * same threshold so pacing and animation agree on what counts as "new".
  */
-export const RESUME_SKIP_THRESHOLD = 60
+const RESUME_SKIP_THRESHOLD = 60
 
 interface SmoothTextOptions {
   /**

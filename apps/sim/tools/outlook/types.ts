@@ -215,12 +215,14 @@ export interface OutlookReadParams {
   maxResults: number
   messageId?: string
   includeAttachments?: boolean
+  pageToken?: string
 }
 
 export interface OutlookReadResponse extends ToolResponse {
   output: {
     message: string
     results: CleanedOutlookMessage[]
+    nextLink?: string | null
   }
 }
 
@@ -607,12 +609,14 @@ export interface OutlookSearchParams {
   accessToken: string
   query: string
   maxResults?: number
+  pageToken?: string
 }
 
 export interface OutlookSearchResponse extends ToolResponse {
   output: {
     message: string
     results: CleanedOutlookMessage[]
+    nextLink?: string | null
   }
 }
 
@@ -936,3 +940,280 @@ export interface OutlookCalendarRespondResponse extends ToolResponse {
     }
   }
 }
+
+/** Params shared by tools that take only the Outlook access token. */
+export interface OutlookAccessTokenParams {
+  accessToken: string
+}
+
+/** Response shape of the mailbox-settings, rule, category, contact, and calendar list tools. */
+export interface OutlookResultsResponse<TResults> extends ToolResponse {
+  output: {
+    message: string
+    results: TResults
+    nextLink?: string | null
+  }
+}
+
+export const OUTLOOK_AUTO_REPLY_STATUSES = ['disabled', 'alwaysEnabled', 'scheduled'] as const
+export const OUTLOOK_AUTO_REPLY_AUDIENCES = ['none', 'contactsOnly', 'all'] as const
+type OutlookAutoReplyStatus = (typeof OUTLOOK_AUTO_REPLY_STATUSES)[number]
+type OutlookAutoReplyAudience = (typeof OUTLOOK_AUTO_REPLY_AUDIENCES)[number]
+
+/** @see https://learn.microsoft.com/en-us/graph/api/resources/automaticrepliessetting */
+export interface CleanedOutlookAutoReplies {
+  status: string | null
+  externalAudience: string | null
+  internalReplyMessage: string | null
+  externalReplyMessage: string | null
+  scheduledStartDateTime: GraphDateTimeTimeZone | null
+  scheduledEndDateTime: GraphDateTimeTimeZone | null
+}
+
+export interface OutlookSetAutoRepliesParams {
+  accessToken: string
+  status: OutlookAutoReplyStatus
+  externalAudience?: OutlookAutoReplyAudience
+  internalReplyMessage?: string
+  externalReplyMessage?: string
+  scheduledStartDateTime?: string
+  scheduledEndDateTime?: string
+  timeZone?: string
+}
+
+/** @see https://learn.microsoft.com/en-us/graph/api/resources/messagerule */
+export interface CleanedOutlookRule {
+  id: string
+  displayName: string | null
+  sequence: number | null
+  isEnabled: boolean | null
+  hasError: boolean | null
+  isReadOnly: boolean | null
+  conditions: Record<string, unknown> | null
+  actions: Record<string, unknown> | null
+  exceptions: Record<string, unknown> | null
+}
+
+export interface OutlookRuleWriteParams {
+  accessToken: string
+  ruleId?: string
+  displayName?: string
+  sequence?: number
+  isEnabled?: boolean
+  conditions?: Record<string, unknown> | string
+  actions?: Record<string, unknown> | string
+  exceptions?: Record<string, unknown> | string
+}
+
+export interface OutlookDeleteRuleParams {
+  accessToken: string
+  ruleId: string
+}
+
+/** @see https://learn.microsoft.com/en-us/graph/api/resources/outlookcategory */
+export interface CleanedOutlookCategory {
+  id: string
+  displayName: string | null
+  color: string | null
+}
+
+export interface OutlookCreateCategoryParams {
+  accessToken: string
+  displayName: string
+  color?: string
+}
+
+/** @see https://learn.microsoft.com/en-us/graph/api/resources/contact */
+export interface CleanedOutlookContact {
+  id: string
+  displayName: string | null
+  givenName: string | null
+  surname: string | null
+  emailAddresses: Array<{ address: string | null; name: string | null }>
+  businessPhones: string[]
+  mobilePhone: string | null
+  companyName: string | null
+  jobTitle: string | null
+}
+
+export interface OutlookListContactsParams {
+  accessToken: string
+  maxResults?: number
+  pageToken?: string
+}
+
+export interface OutlookCreateContactParams {
+  accessToken: string
+  givenName?: string
+  surname?: string
+  emailAddresses?: string
+  businessPhones?: string
+  mobilePhone?: string
+  companyName?: string
+  jobTitle?: string
+}
+
+export interface OutlookSendDraftParams {
+  accessToken: string
+  messageId: string
+}
+
+export interface OutlookCreateReplyDraftParams {
+  accessToken: string
+  messageId: string
+  replyAll?: boolean
+  comment?: string
+}
+
+/** @see https://learn.microsoft.com/en-us/graph/api/resources/calendar */
+export interface CleanedOutlookCalendar {
+  id: string
+  name: string | null
+  color: string | null
+  isDefaultCalendar: boolean | null
+  canEdit: boolean | null
+  owner: { name: string | null; address: string | null } | null
+}
+
+export const OUTLOOK_AUTO_REPLIES_OUTPUT_PROPERTIES = {
+  status: {
+    type: 'string',
+    description: 'disabled, alwaysEnabled, or scheduled',
+    optional: true,
+    nullable: true,
+  },
+  externalAudience: {
+    type: 'string',
+    description: 'External senders who get the reply: none, contactsOnly, or all',
+    optional: true,
+    nullable: true,
+  },
+  internalReplyMessage: {
+    type: 'string',
+    description: 'Reply sent to people inside the organization',
+    optional: true,
+    nullable: true,
+  },
+  externalReplyMessage: {
+    type: 'string',
+    description: 'Reply sent to people outside the organization',
+    optional: true,
+    nullable: true,
+  },
+  scheduledStartDateTime: {
+    type: 'json',
+    description: 'Start of the scheduled window: {dateTime, timeZone}',
+    optional: true,
+    nullable: true,
+  },
+  scheduledEndDateTime: {
+    type: 'json',
+    description: 'End of the scheduled window: {dateTime, timeZone}',
+    optional: true,
+    nullable: true,
+  },
+} as const satisfies Record<string, OutputProperty>
+
+export const OUTLOOK_RULE_OUTPUT_PROPERTIES = {
+  id: { type: 'string', description: 'Rule ID' },
+  displayName: { type: 'string', description: 'Rule name', optional: true, nullable: true },
+  sequence: {
+    type: 'number',
+    description: 'Order the rule runs in',
+    optional: true,
+    nullable: true,
+  },
+  isEnabled: {
+    type: 'boolean',
+    description: 'Whether the rule is enabled',
+    optional: true,
+    nullable: true,
+  },
+  hasError: {
+    type: 'boolean',
+    description: 'Whether the rule is in an error state',
+    optional: true,
+    nullable: true,
+  },
+  isReadOnly: {
+    type: 'boolean',
+    description: 'Whether the rule cannot be changed through the API',
+    optional: true,
+    nullable: true,
+  },
+  conditions: {
+    type: 'json',
+    description: 'Conditions that trigger the rule',
+    optional: true,
+    nullable: true,
+  },
+  actions: { type: 'json', description: 'Actions the rule takes', optional: true, nullable: true },
+  exceptions: {
+    type: 'json',
+    description: 'Conditions that exempt a message',
+    optional: true,
+    nullable: true,
+  },
+} as const satisfies Record<string, OutputProperty>
+
+export const OUTLOOK_CATEGORY_OUTPUT_PROPERTIES = {
+  id: { type: 'string', description: 'Category ID' },
+  displayName: { type: 'string', description: 'Category name', optional: true, nullable: true },
+  color: {
+    type: 'string',
+    description: 'Color preset (preset0–preset24) or none',
+    optional: true,
+    nullable: true,
+  },
+} as const satisfies Record<string, OutputProperty>
+
+export const OUTLOOK_CONTACT_OUTPUT_PROPERTIES = {
+  id: { type: 'string', description: 'Contact ID' },
+  displayName: { type: 'string', description: 'Display name', optional: true, nullable: true },
+  givenName: { type: 'string', description: 'First name', optional: true, nullable: true },
+  surname: { type: 'string', description: 'Last name', optional: true, nullable: true },
+  emailAddresses: {
+    type: 'json',
+    description: 'Email addresses: [{address, name}]',
+    optional: true,
+    nullable: true,
+  },
+  businessPhones: {
+    type: 'json',
+    description: 'Business phone numbers',
+    optional: true,
+    nullable: true,
+  },
+  mobilePhone: {
+    type: 'string',
+    description: 'Mobile phone number',
+    optional: true,
+    nullable: true,
+  },
+  companyName: { type: 'string', description: 'Company name', optional: true, nullable: true },
+  jobTitle: { type: 'string', description: 'Job title', optional: true, nullable: true },
+} as const satisfies Record<string, OutputProperty>
+
+export const OUTLOOK_CALENDAR_OUTPUT_PROPERTIES = {
+  id: { type: 'string', description: 'Calendar ID' },
+  name: { type: 'string', description: 'Calendar name', optional: true, nullable: true },
+  color: { type: 'string', description: 'Calendar color theme', optional: true, nullable: true },
+  isDefaultCalendar: {
+    type: 'boolean',
+    description: "Whether this is the user's default calendar",
+    optional: true,
+    nullable: true,
+  },
+  canEdit: {
+    type: 'boolean',
+    description: 'Whether the user can write to it',
+    optional: true,
+    nullable: true,
+  },
+  owner: {
+    type: 'json',
+    description: 'Calendar owner: {name, address}',
+    optional: true,
+    nullable: true,
+  },
+} as const satisfies Record<string, OutputProperty>

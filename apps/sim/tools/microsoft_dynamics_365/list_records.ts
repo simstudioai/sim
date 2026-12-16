@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { normalizeMicrosoftDataverseEnvironmentUrl } from '@/lib/oauth/microsoft-dataverse'
 import type {
   DataverseListRecordsParams,
   DataverseListRecordsResponse,
@@ -9,7 +10,6 @@ import {
   getDataverseErrorMessage,
   getDynamics365BaseUrl,
   isDataverseObject,
-  normalizeDynamics365EnvironmentUrl,
   normalizeDynamics365ListEntitySetName,
 } from '@/tools/microsoft_dynamics_365/utils'
 import type { ToolConfig } from '@/tools/types'
@@ -64,7 +64,7 @@ function assertDynamics365ListNextLink(
   let normalizedNextOrigin: string
   try {
     nextUrl = new URL(value)
-    normalizedNextOrigin = normalizeDynamics365EnvironmentUrl(nextUrl.origin)
+    normalizedNextOrigin = normalizeMicrosoftDataverseEnvironmentUrl(nextUrl.origin)
   } catch {
     throw new Error('nextLink must be a valid URL')
   }
@@ -92,6 +92,7 @@ export const microsoftDynamics365ListRecordsTool: ToolConfig<
   description:
     'Query supported standard Microsoft Dynamics 365 CRM records. Supports OData filtering, column selection, ordering, and one bounded page at a time.',
   version: '1.0.0',
+  effect: 'read',
 
   oauth: DYNAMICS_365_OAUTH_CONFIG,
   errorExtractor: 'nested-error-object',

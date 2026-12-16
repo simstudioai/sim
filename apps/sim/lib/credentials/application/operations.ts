@@ -57,6 +57,7 @@ export const credentialOperations = {
   startPersonalConnection: defineWorkspaceOperation({
     id: 'credentials.personal.connect',
     minimumRole: 'read',
+    mutates: true,
     workspaceApiKey: 'deny',
     capability: 'integrations.manage',
     principalKinds: ['session'],
@@ -209,6 +210,17 @@ export const credentialOperations = {
       capability: 'integrations.manage',
       contentDelivery: 'none',
       ...HUMAN_AND_COPILOT_PRINCIPALS,
+    }),
+    'admin'
+  ),
+  /** Gated like `delete`: only someone who can disconnect a credential sees what that breaks. */
+  listWorkflowUsage: defineCredentialOperation(
+    defineWorkspaceOperation({
+      id: 'credentials.workflow_usage.list',
+      minimumRole: 'read',
+      workspaceApiKey: 'deny',
+      capability: 'integrations.manage',
+      principalKinds: ['session'],
     }),
     'admin'
   ),

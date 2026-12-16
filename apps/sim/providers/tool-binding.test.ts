@@ -2,9 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { SubBlockConfig } from '@/blocks/types'
 import {
   collectToolResourceBindings,
-  getProviderToolBindings,
   groupDuplicateToolsByCanonicalId,
-  registerProviderToolBindings,
 } from '@/providers/tool-binding'
 import { assignProviderToolIdentities } from '@/providers/tool-identity'
 import type { ProviderToolConfig } from '@/providers/types'
@@ -53,27 +51,6 @@ describe('groupDuplicateToolsByCanonicalId', () => {
 
     expect(tools[1].id).toBe('gmail_read_email__sim_2')
     expect(groupDuplicateToolsByCanonicalId(tools)).toEqual(before)
-  })
-
-  it('returns references, never copies', () => {
-    const first = providerTool('gmail_read_email')
-    const second = providerTool('gmail_read_email')
-
-    const [group] = groupDuplicateToolsByCanonicalId([first, second])
-
-    expect(group[0]).toBe(first)
-    expect(group[1]).toBe(second)
-  })
-})
-
-describe('provider tool binding registration', () => {
-  it('round-trips on the exact object and misses a structural twin', () => {
-    const tool = providerTool('gmail_read_email')
-    const binding = { kind: 'credential' as const, id: 'cred-a', fieldTitle: 'Gmail Account' }
-    registerProviderToolBindings(tool, [binding])
-
-    expect(getProviderToolBindings(tool)).toEqual([binding])
-    expect(getProviderToolBindings({ ...tool })).toBeUndefined()
   })
 })
 
@@ -131,35 +108,5 @@ describe('collectToolResourceBindings', () => {
     })
 
     expect(bindings).toEqual([])
-  })
-
-  it('marks the binding a self-describing enrichment already named', () => {
-    const bindings = collectToolResourceBindings({
-      subBlocks: [
-        {
-          id: 'knowledgeBaseId',
-          title: 'Knowledge Base',
-          type: 'knowledge-base-selector',
-        } as SubBlockConfig,
-      ],
-      userProvidedParams: { knowledgeBaseId: 'kb-a' },
-      resolvedResourceParams: {},
-      selfDescribedParamId: 'knowledgeBaseId',
-    })
-
-    expect(bindings[0].selfDescribed).toBe(true)
-  })
-
-  it('carries a preresolved workflow label', () => {
-    const bindings = collectToolResourceBindings({
-      subBlocks: [
-        { id: 'workflowId', title: 'Workflow', type: 'workflow-selector' } as SubBlockConfig,
-      ],
-      userProvidedParams: { workflowId: 'wf-a' },
-      resolvedResourceParams: {},
-      workflowLabel: 'Refund Flow',
-    })
-
-    expect(bindings[0].preresolvedLabel).toBe('Refund Flow')
   })
 })

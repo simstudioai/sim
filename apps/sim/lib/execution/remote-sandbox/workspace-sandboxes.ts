@@ -44,7 +44,7 @@ import type { SandboxDependencyStrategy } from '@/lib/execution/remote-sandbox/t
  * The unique index that actually arbitrates sandbox-name collisions. Named here
  * so a write path can recognize losing the race and answer 409 rather than 500.
  */
-export const WORKSPACE_SANDBOX_NAME_INDEX = 'workspace_sandbox_workspace_name_unique'
+const WORKSPACE_SANDBOX_NAME_INDEX = 'workspace_sandbox_workspace_name_unique'
 
 /**
  * Saves cost provider work — a prebuilt image, or a re-install on the next run
@@ -79,7 +79,7 @@ export class SandboxSystemPackageError extends OrchestrationError {
   }
 }
 
-export class WorkspaceSandboxNotFoundError extends OrchestrationError {
+class WorkspaceSandboxNotFoundError extends OrchestrationError {
   constructor() {
     super('not_found', 'Sandbox not found')
     this.name = 'WorkspaceSandboxNotFoundError'
@@ -93,7 +93,7 @@ export class WorkspaceSandboxNameConflictError extends OrchestrationError {
   }
 }
 
-export interface SandboxSpecUpdate {
+interface SandboxSpecUpdate {
   language: SandboxLanguage
   dependencies: string[]
   cliTools: SandboxCliToolId[]
@@ -116,7 +116,7 @@ export interface SandboxWriteOptions {
  * canonical spec. Called on every write, including a language change, so a list
  * that was valid Python does not survive a switch to JavaScript unchecked.
  */
-export function buildSpecUpdate(
+function buildSpecUpdate(
   language: SandboxLanguage,
   submitted: readonly string[],
   submittedCliTools: readonly string[] = [],
@@ -316,7 +316,7 @@ export async function readWorkspaceSandbox(
  * the resolution cache first means an execution started right after a save never
  * reads the previous image for the edited sandbox.
  */
-export async function scheduleSandboxBuild(spec: SandboxSpecUpdate): Promise<void> {
+async function scheduleSandboxBuild(spec: SandboxSpecUpdate): Promise<void> {
   invalidateSandboxResolution()
   await ensureSandboxImage(
     {
@@ -330,7 +330,7 @@ export async function scheduleSandboxBuild(spec: SandboxSpecUpdate): Promise<voi
 }
 
 /** True when a name is already taken in the workspace by a different sandbox. */
-export async function isSandboxNameTaken(
+async function isSandboxNameTaken(
   workspaceId: string,
   name: string,
   excludeId?: string
@@ -344,7 +344,7 @@ export async function isSandboxNameTaken(
 }
 
 /** Whether a write lost the workspace/name unique-index race. */
-export function isWorkspaceSandboxNameConflictError(error: unknown): boolean {
+function isWorkspaceSandboxNameConflictError(error: unknown): boolean {
   const message = getErrorMessage(error)
   return message.includes(WORKSPACE_SANDBOX_NAME_INDEX) || message.includes('23505')
 }

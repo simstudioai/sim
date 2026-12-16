@@ -82,7 +82,7 @@ interface StreamingConfig {
   includeToolCalls?: boolean
 }
 
-export type StreamingExecutorFn = (callbacks: {
+type StreamingExecutorFn = (callbacks: {
   onStream: (streamingExec: StreamingExecution) => Promise<void>
   onBlockComplete: (blockId: string, output: unknown, outputBlockId?: string) => Promise<void>
   abortSignal: AbortSignal

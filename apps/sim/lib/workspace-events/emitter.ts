@@ -1,15 +1,21 @@
+import { db } from '@sim/db'
+import { workflowExecutionLogs } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getActiveWorkflowContext } from '@sim/platform-authz/workflow'
 import { generateShortId } from '@sim/utils/id'
+import { eq } from 'drizzle-orm'
 import type { WorkflowExecutionLog } from '@/lib/logs/types'
+import type { ScheduleDisableReason } from '@/lib/workflows/schedules/disable-reasons'
 import {
+  EVENTLESS_EXECUTION_TRIGGERS,
+  isSimExecutionEventType,
   isSimRuleEventType,
   SIM_RULE_COOLDOWN_HOURS,
-  SIM_TRIGGER_PROVIDER,
 } from '@/lib/workspace-events/constants'
 import {
   buildDeployEventPayload,
   buildExecutionEventPayload,
+  buildScheduleDisabledEventPayload,
   buildUndeployEventPayload,
 } from '@/lib/workspace-events/payload'
 import { evaluateRule } from '@/lib/workspace-events/rules'
@@ -82,12 +88,12 @@ function matchesWorkflowScope(config: SimSubscriptionConfig, sourceWorkflowId: s
  *
  * Fire-and-forget: errors are logged and never thrown, so event emission can
  * never break the source execution. Executions started by the Sim trigger
- * itself never emit (loop prevention).
+ * itself never emit (loop prevention), and neither do test runs.
  */
 export async function emitExecutionCompletedEvent(log: WorkflowExecutionLog): Promise<void> {
   try {
     if (!log.workflowId) return
-    if (log.trigger === SIM_TRIGGER_PROVIDER) return
+    if (EVENTLESS_EXECUTION_TRIGGERS.includes(log.trigger)) return
 
     const workflowContext = await getActiveWorkflowContext(log.workflowId)
     if (!workflowContext?.workspaceId) return
@@ -108,11 +114,7 @@ export async function emitExecutionCompletedEvent(log: WorkflowExecutionLog): Pr
     for (const subscription of subscriptions) {
       const config = parseSubscriptionConfig(subscription.webhook.providerConfig)
       if (!config) continue
-      if (config.eventType === 'workflow_deployed') continue
-      // no_activity is owned by the inactivity poller and can never fire from
-      // a completed execution; skip before the rule branch costs a cooldown
-      // read on this hot path.
-      if (config.eventType === 'no_activity') continue
+      if (!isSimExecutionEventType(config.eventType)) continue
 
       if (subscription.webhook.workflowId === log.workflowId) continue
       if (!matchesWorkflowScope(config, log.workflowId)) continue
@@ -145,7 +147,7 @@ export async function emitExecutionCompletedEvent(log: WorkflowExecutionLog): Pr
       }
 
       const payload = buildExecutionEventPayload({
-        event: config.eventType as Parameters<typeof buildExecutionEventPayload>[0]['event'],
+        event: config.eventType,
         workflowName: workflowContext.workflow.name,
         context,
       })
@@ -162,12 +164,12 @@ export async function emitExecutionCompletedEvent(log: WorkflowExecutionLog): Pr
 }
 
 /**
- * Shared dispatch loop for workflow lifecycle events: matches subscriptions
- * on event type and workflow scope, never notifying the source workflow about
- * itself. Fire-and-forget: failures never affect the lifecycle operation.
+ * Shared dispatch loop for events raised outside a completed run (workflow
+ * lifecycle, a stranded paused run): matches subscriptions on event type and
+ * workflow scope, never notifying the source workflow about itself. Fire-and-forget: failures never affect the lifecycle operation.
  */
 async function emitWorkflowLifecycleEvent(params: {
-  eventType: 'workflow_deployed' | 'workflow_undeployed'
+  eventType: 'workflow_deployed' | 'workflow_undeployed' | 'schedule_disabled' | 'execution_error'
   workflowId: string
   workspaceId: string
   payload: SimEventPayload
@@ -238,4 +240,79 @@ export async function emitWorkflowUndeployedEvent(params: {
       workflowName: params.workflowName,
     }),
   })
+}
+
+/**
+ * Emits a schedule_disabled event to subscribed side-effect workflows.
+ *
+ * Fired once per transition when Sim turns a workflow's schedule off on its
+ * own; a person disabling a schedule raises nothing. Fire-and-forget: failures
+ * never affect the schedule tick.
+ */
+export async function emitScheduleDisabledEvent(params: {
+  workflowId: string
+  workflowName: string
+  workspaceId: string
+  scheduleId: string
+  disabledReason: ScheduleDisableReason
+  failedCount: number
+  disabledAt: Date
+}): Promise<void> {
+  await emitWorkflowLifecycleEvent({
+    eventType: 'schedule_disabled',
+    workflowId: params.workflowId,
+    workspaceId: params.workspaceId,
+    payload: buildScheduleDisabledEventPayload(params),
+  })
+}
+
+/**
+ * Emits an execution_error event for a paused run that Sim stopped resuming on
+ * its own, so the workspace's run-error subscribers learn it needs a person: an
+ * editor can resume it by hand. The run has no result yet, so `finalOutput`
+ * carries why it stopped. Runs the Sim trigger started, and test runs, never emit.
+ *
+ * Fired once per stranding. Fire-and-forget: failures never affect the resume
+ * bookkeeping that raised it.
+ */
+export async function emitRunStrandedEvent(params: {
+  workflowId: string
+  executionId: string
+  reason: string
+}): Promise<void> {
+  try {
+    const [run] = await db
+      .select({ trigger: workflowExecutionLogs.trigger })
+      .from(workflowExecutionLogs)
+      .where(eq(workflowExecutionLogs.executionId, params.executionId))
+      .limit(1)
+    if (!run || EVENTLESS_EXECUTION_TRIGGERS.includes(run.trigger)) return
+
+    const workflowContext = await getActiveWorkflowContext(params.workflowId)
+    if (!workflowContext?.workspaceId) return
+
+    await emitWorkflowLifecycleEvent({
+      eventType: 'execution_error',
+      workflowId: params.workflowId,
+      workspaceId: workflowContext.workspaceId,
+      payload: buildExecutionEventPayload({
+        event: 'execution_error',
+        workflowName: workflowContext.workflow.name,
+        context: {
+          workflowId: params.workflowId,
+          executionId: params.executionId,
+          status: 'error',
+          durationMs: 0,
+          cost: 0,
+          finalOutput: { error: params.reason },
+        },
+      }),
+    })
+  } catch (error) {
+    logger.error('Failed to emit stranded run event', {
+      error,
+      workflowId: params.workflowId,
+      executionId: params.executionId,
+    })
+  }
 }

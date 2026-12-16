@@ -2,10 +2,19 @@ import {
   ENTERPRISE_FEATURE_KEYS,
   ENTERPRISE_FEATURES,
   ENTERPRISE_MASTER_ENV_VAR,
+  resolveEnterpriseFeatures,
 } from '@sim/deployment-config/enterprise-features'
+import { getMicrosoftTenantProblem } from '@sim/deployment-config/env-capabilities'
+import {
+  isMicrosoftCloudId,
+  MICROSOFT_CLOUD_IDS,
+  MICROSOFT_CLOUDS,
+  type MicrosoftCloudId,
+} from '@sim/deployment-config/microsoft-clouds'
 import { createEgressPolicy } from '@sim/security/egress'
+import { isTruthyEnv } from '@sim/utils/coerce'
 import { getErrorMessage } from '@sim/utils/errors'
-import { KNOWLEDGE_EMBEDDINGS_SETUP } from './capability-config'
+import { KNOWLEDGE_EMBEDDINGS_SETUP, type SetupDeployment } from './capability-config'
 import {
   type CapabilitySetupContext,
   type EnvCapabilitySetupTransition,
@@ -17,8 +26,9 @@ import type { Detection } from './detect'
 import {
   type EnvFile,
   generateSecret,
+  holdsReference,
   isPlaceholder,
-  isTruthy,
+  isShortSecret,
   isUsableSecret,
   SECRET_KEYS,
   secretRequirement,
@@ -30,15 +40,26 @@ import { LOGIN_PROVIDERS, SELF_HOST_UNLOCKS } from './twins'
 /** Where the Chat key is minted when SIM_CLI_AUTH_ORIGIN is unset. */
 const DEFAULT_CLI_AUTH_ORIGIN = 'https://www.sim.ai'
 
-/** Reuses existing valid secrets (never regenerates them) and generates the rest. */
+/**
+ * Reuses existing valid secrets (never regenerates them) and generates the rest. One written as a
+ * reference is left out, because its value cannot be judged here and replacing it could orphan
+ * encrypted data.
+ */
 export function collectSecrets(existing: EnvFile): Record<string, string> {
   const secrets: Record<string, string> = {}
   const generated: string[] = []
   const replaced: string[] = []
+  const references: string[] = []
+  const short: string[] = []
   for (const key of SECRET_KEYS) {
+    if (holdsReference(existing, key)) {
+      references.push(key)
+      continue
+    }
     const current = existing.vars.get(key)
     if (current && isUsableSecret(key, current)) {
       secrets[key] = current
+      if (isShortSecret(key, current)) short.push(key)
     } else {
       secrets[key] = generateSecret()
       // A key the app would reject never successfully encrypted anything, so
@@ -47,9 +68,17 @@ export function collectSecrets(existing: EnvFile): Record<string, string> {
       else generated.push(key)
     }
   }
+  if (references.length > 0) {
+    p.log.step(`Left ${references.join(', ')} as written, because it refers to another variable`)
+  }
   if (replaced.length > 0) {
     const detail = replaced.map((key) => `${key} (${secretRequirement(key)})`).join(', ')
     p.log.warn(`Replaced ${detail} — the app rejects the existing value at runtime.`)
+  }
+  if (short.length > 0) {
+    p.log.warn(
+      `Kept ${short.join(', ')} as set. The app accepts it, but it is shorter than 32 characters; replace it with the output of openssl rand -hex 32.`
+    )
   }
   if (generated.length > 0) {
     p.log.step(`Generated ${generated.join(', ')}`)
@@ -151,9 +180,19 @@ export function mothershipOverride(): Record<string, string> {
   return { SIM_AGENT_API_URL: agentUrl }
 }
 
+/**
+ * The `OLLAMA_URL` for an Ollama found on this host's :11434. Inside a Compose
+ * container `localhost` is the container itself, so Compose reaches the host
+ * through the `host.docker.internal` alias its app service declares.
+ */
+function ollamaUrlFor(deployment: SetupDeployment): string {
+  return deployment === 'compose' ? 'http://host.docker.internal:11434' : 'http://localhost:11434'
+}
+
 export async function promptLlmKeys(
   detection: Detection,
-  custom: boolean
+  custom: boolean,
+  deployment: SetupDeployment
 ): Promise<Record<string, string>> {
   const values: Record<string, string> = {}
   if (detection.shellLlmKeys.length > 0) {
@@ -173,11 +212,22 @@ export async function promptLlmKeys(
       message: 'Ollama is running on :11434 — wire it up for local models?',
       initialValue: true,
     })
-    if (useOllama) values.OLLAMA_URL = 'http://localhost:11434'
+    if (useOllama) {
+      values.OLLAMA_URL = ollamaUrlFor(deployment)
+      if (deployment === 'compose') {
+        p.log.info(
+          theme.muted(
+            'On Linux, bind Ollama to the Docker bridge address the app container reaches through host.docker.internal (usually OLLAMA_HOST=172.17.0.1:11434). Ollama has no authentication: listen on 0.0.0.0 only behind a firewall that blocks port 11434 from outside.'
+          )
+        )
+      }
+    }
   }
   if (custom && Object.keys(values).length === 0 && detection.shellLlmKeys.length === 0) {
     p.log.info(
-      theme.muted('No LLM keys configured — you can add keys per-workspace in the UI later (BYOK).')
+      theme.muted(
+        'No LLM keys configured — add them per workspace in the UI later (BYOK), or run npx sim-setup add llm for deployment keys or AWS Bedrock.'
+      )
     )
   }
   return values
@@ -196,17 +246,70 @@ export function promptKnowledgeEmbeddings(
   )
 }
 
+/** The app registrations page of a Microsoft cloud's Azure portal. */
+function microsoftAppRegistrationsUrl(cloud: MicrosoftCloudId): string {
+  return `${MICROSOFT_CLOUDS[cloud].portalOrigin}/#blade/Microsoft_AAD_RegisteredApps/ApplicationsListBlade`
+}
+
+/** Asks which Microsoft cloud the tenant is in, and points at that cloud's app registrations. */
+export async function promptMicrosoftCloud(
+  vars: ReadonlyMap<string, string>
+): Promise<MicrosoftCloudId> {
+  const configured = vars.get('MICROSOFT_CLOUD')?.trim()
+  const current = isMicrosoftCloudId(configured) ? configured : undefined
+  const cloud = await p.select<MicrosoftCloudId>({
+    message: 'Microsoft cloud your tenant is in?',
+    options: MICROSOFT_CLOUD_IDS.map((id) => ({
+      value: id,
+      label: MICROSOFT_CLOUDS[id].label,
+      hint: id === current ? 'Currently used' : undefined,
+    })),
+    initialValue: current ?? 'global',
+  })
+  const registrations = microsoftAppRegistrationsUrl(cloud)
+  p.log.info(`Register the app at ${link(registrations, registrations)}`)
+  return cloud
+}
+
+/**
+ * Asks for the tenant a single-tenant app signs in to, and returns the cloud and tenant to write.
+ * The global cloud and an empty tenant (a multi-tenant app) are the defaults, so they are removed.
+ */
+export async function promptMicrosoftTenancy(
+  vars: ReadonlyMap<string, string>,
+  cloud: MicrosoftCloudId
+): Promise<EnvCapabilitySetupTransition> {
+  const tenant = (
+    await p.text({
+      message:
+        'MICROSOFT_TENANT_ID: tenant ID or verified domain (leave empty for a multi-tenant app)',
+      initialValue: vars.get('MICROSOFT_TENANT_ID'),
+      validate: (candidate) =>
+        getMicrosoftTenantProblem({ MICROSOFT_TENANT_ID: candidate }) ?? undefined,
+    })
+  ).trim()
+  const values: Record<string, string> = {}
+  const remove: string[] = []
+  if (cloud === 'global') remove.push('MICROSOFT_CLOUD')
+  else values.MICROSOFT_CLOUD = cloud
+  if (tenant) values.MICROSOFT_TENANT_ID = tenant
+  else remove.push('MICROSOFT_TENANT_ID')
+  return { values, remove }
+}
+
 const PROVIDER_CONSOLES: Record<string, string> = {
   google: 'https://console.cloud.google.com/apis/credentials',
   github: 'https://github.com/settings/developers',
-  microsoft: 'https://portal.azure.com/#blade/Microsoft_AAD_RegisteredApps/ApplicationsListBlade',
 }
 
-/** Sign-in providers step: credentials in, exact redirect URIs out. */
+/**
+ * Sign-in providers step: credentials in, exact redirect URIs out. Deselecting a provider keeps its
+ * credentials, since the same OAuth app also connects members' accounts for integrations.
+ */
 export async function promptSignInProviders(
   vars: Map<string, string>,
   appUrl: string
-): Promise<Record<string, string>> {
+): Promise<EnvCapabilitySetupTransition> {
   const configured = LOGIN_PROVIDERS.filter((prov) => vars.get(prov.idKey)).map((prov) => prov.id)
   const wanted = await p.multiselect({
     message: 'Social sign-in providers? (email/password login works without any)',
@@ -218,12 +321,24 @@ export async function promptSignInProviders(
     initialValues: configured,
   })
   const values: Record<string, string> = {}
+  const remove: string[] = []
   for (const id of wanted) {
     const provider = LOGIN_PROVIDERS.find((prov) => prov.id === id)
     if (!provider) throw new Error(`unknown provider ${id}`)
-    p.log.info(
-      `${provider.label}: create an OAuth app at ${link(PROVIDER_CONSOLES[id], PROVIDER_CONSOLES[id])}\n   Redirect URI: ${theme.command(`${appUrl}/api/auth/callback/${id}`)}`
-    )
+    const redirect = `Redirect URI: ${theme.command(`${appUrl}/api/auth/callback/${id}`)}`
+    const cloud = id === 'microsoft' ? await promptMicrosoftCloud(vars) : null
+    if (cloud && cloud !== 'global') {
+      p.log.warn(
+        "Sign in with Microsoft is off in a national cloud: these credentials connect members' Microsoft accounts, and members sign in with SSO or email."
+      )
+    } else if (cloud) {
+      p.log.info(redirect)
+    } else {
+      const providerConsole = PROVIDER_CONSOLES[id]
+      p.log.info(
+        `${provider.label}: create an OAuth app at ${link(providerConsole, providerConsole)}\n   ${redirect}`
+      )
+    }
     values[provider.idKey] = await p.text({
       message: `${provider.idKey}${vars.has(provider.idKey) ? ' (Currently used)' : ''}`,
       initialValue: vars.get(provider.idKey),
@@ -239,28 +354,35 @@ export async function promptSignInProviders(
     const resolvedSecret = secret || existingSecret
     if (!resolvedSecret) throw new Error(`${provider.secretKey} was not provided`)
     values[provider.secretKey] = resolvedSecret
+    if (cloud) {
+      const tenancy = await promptMicrosoftTenancy(vars, cloud)
+      Object.assign(values, tenancy.values)
+      remove.push(...tenancy.remove)
+    }
   }
-  return values
+  return { values, remove }
 }
 
 export interface SecurityStepResult {
-  sim: Record<string, string>
-  mirrorToRealtime: Record<string, string>
+  sim: EnvCapabilitySetupTransition
+  /** DISABLE_AUTH, which realtime must agree on. */
+  realtime: EnvCapabilitySetupTransition
 }
 
 /** Auth loosening + admin key. DISABLE_AUTH must reach BOTH env files. */
 export async function promptSecurity(vars: Map<string, string>): Promise<SecurityStepResult> {
   const sim: Record<string, string> = {}
-  const mirrorToRealtime: Record<string, string> = {}
+  const simRemove: string[] = []
 
   const disableAuth = await p.confirm({
     message: 'Disable auth entirely? (anonymous access — ONLY for a private network)',
-    initialValue: isTruthy(vars.get('DISABLE_AUTH')),
+    initialValue: isTruthyEnv(vars.get('DISABLE_AUTH')),
   })
   if (disableAuth) {
     p.log.warn('Anyone who can reach this instance has full access. Never expose it publicly.')
     sim.DISABLE_AUTH = 'true'
-    mirrorToRealtime.DISABLE_AUTH = 'true'
+  } else {
+    simRemove.push('DISABLE_AUTH')
   }
 
   const existingEgressHosts = vars.get('EGRESS_ALLOWED_HOSTS')
@@ -272,9 +394,8 @@ export async function promptSecurity(vars: Map<string, string>): Promise<Securit
     defaultValue: '',
     validate: (value) => validateEgressEntries({ allowedHosts: value }),
   })
-  if (typeof egressHosts === 'string' && egressHosts.trim()) {
-    sim.EGRESS_ALLOWED_HOSTS = egressHosts.trim()
-  }
+  if (egressHosts.trim()) sim.EGRESS_ALLOWED_HOSTS = egressHosts.trim()
+  else simRemove.push('EGRESS_ALLOWED_HOSTS')
 
   const existingEgressRanges = vars.get('EGRESS_ALLOWED_IP_RANGES')
   const egressRanges = await p.text({
@@ -285,9 +406,8 @@ export async function promptSecurity(vars: Map<string, string>): Promise<Securit
     defaultValue: '',
     validate: (value) => validateEgressEntries({ allowedRanges: value }),
   })
-  if (typeof egressRanges === 'string' && egressRanges.trim()) {
-    sim.EGRESS_ALLOWED_IP_RANGES = egressRanges.trim()
-  }
+  if (egressRanges.trim()) sim.EGRESS_ALLOWED_IP_RANGES = egressRanges.trim()
+  else simRemove.push('EGRESS_ALLOWED_IP_RANGES')
 
   const existingAdminKey = vars.get('ADMIN_API_KEY')
   if (!existingAdminKey || isPlaceholder(existingAdminKey)) {
@@ -300,11 +420,49 @@ export async function promptSecurity(vars: Map<string, string>): Promise<Securit
       p.log.step('Generated ADMIN_API_KEY')
     }
   }
-  return { sim, mirrorToRealtime }
+  const realtime: EnvCapabilitySetupTransition = disableAuth
+    ? { values: { DISABLE_AUTH: 'true' }, remove: [] }
+    : { values: {}, remove: ['DISABLE_AUTH'] }
+  return { sim: { values: sim, remove: simRemove }, realtime }
 }
 
-/** Self-host feature unlocks. Each is one server variable; the browser reads the projected shape. */
-export async function promptUnlocks(vars: Map<string, string>): Promise<Record<string, string>> {
+/** Which enterprise features are on, as the app resolves them, when the master switch is `master`. */
+function resolveUnlocks(
+  vars: ReadonlyMap<string, string>,
+  master: boolean,
+  readFlag: (envVar: string) => boolean | undefined
+) {
+  return resolveEnterpriseFeatures({
+    readFlag,
+    billingEnabled: isTruthyEnv(vars.get('BILLING_ENABLED')),
+    hosted: false,
+    masterEnabled: master,
+  })
+}
+
+/**
+ * Self-host feature unlocks. Each is one server variable; the browser reads the projected shape.
+ * The prompt starts from what is on now, defaults included. A selected feature, or one deselected
+ * after being on, gets a flag only where its default disagrees; one never on keeps its flag, so
+ * a feature left unselected follows the master switch.
+ */
+export async function promptUnlocks(
+  vars: Map<string, string>
+): Promise<EnvCapabilitySetupTransition> {
+  const current = resolveUnlocks(
+    vars,
+    isTruthyEnv(vars.get(ENTERPRISE_MASTER_ENV_VAR)),
+    (envVar) => {
+      const value = vars.get(envVar)?.trim()
+      return value ? isTruthyEnv(value) : undefined
+    }
+  )
+  const isOn = (server: string) =>
+    server === ENTERPRISE_MASTER_ENV_VAR
+      ? isTruthyEnv(vars.get(server))
+      : ENTERPRISE_FEATURE_KEYS.some(
+          (key) => ENTERPRISE_FEATURES[key].envVar === server && current[key]
+        )
   const selected = await p.multiselect({
     message: 'Unlock self-host features? (bypasses hosted plan gating)',
     options: SELF_HOST_UNLOCKS.map((unlock) => ({
@@ -312,19 +470,11 @@ export async function promptUnlocks(vars: Map<string, string>): Promise<Record<s
       label: unlock.label,
       hint: unlock.hint,
     })),
-    initialValues: SELF_HOST_UNLOCKS.filter((u) => isTruthy(vars.get(u.server))).map(
-      (u) => u.server
+    initialValues: SELF_HOST_UNLOCKS.filter((unlock) => isOn(unlock.server)).map(
+      (unlock) => unlock.server
     ),
   })
-  if (selected.length === 0) return {}
   const flags = new Set(selected)
-  if (flags.has(ENTERPRISE_MASTER_ENV_VAR)) {
-    p.log.info(
-      theme.muted(
-        'The enterprise switch covers every feature below — pick individual ones only to override it.'
-      )
-    )
-  }
   for (const key of ENTERPRISE_FEATURE_KEYS) {
     const feature = ENTERPRISE_FEATURES[key]
     if (!flags.has(feature.envVar)) continue
@@ -337,5 +487,20 @@ export async function promptUnlocks(vars: Map<string, string>): Promise<Record<s
       )
     }
   }
-  return Object.fromEntries([...flags].map((server) => [server, 'true']))
+  const master = flags.has(ENTERPRISE_MASTER_ENV_VAR)
+  const defaults = resolveUnlocks(vars, master, () => undefined)
+  const values: Record<string, string> = master ? { [ENTERPRISE_MASTER_ENV_VAR]: 'true' } : {}
+  const remove: string[] = master ? [] : [ENTERPRISE_MASTER_ENV_VAR]
+  for (const key of ENTERPRISE_FEATURE_KEYS) {
+    const { envVar } = ENTERPRISE_FEATURES[key]
+    if (!SELF_HOST_UNLOCKS.some((unlock) => unlock.server === envVar)) continue
+    if (flags.has(envVar)) {
+      if (defaults[key]) remove.push(envVar)
+      else values[envVar] = 'true'
+    } else if (current[key]) {
+      if (defaults[key]) values[envVar] = 'false'
+      else remove.push(envVar)
+    }
+  }
+  return { values, remove }
 }

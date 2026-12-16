@@ -54,10 +54,16 @@ describe('ServiceNow attachment upload sign-in', () => {
     )
   })
 
-  it('still requires a username for a login', () => {
-    expect(
-      serviceNowUploadAttachmentInputSchema.safeParse({ ...UPLOAD, password: 'saved-password' })
-        .success
-    ).toBe(false)
+  it("reports ServiceNow's reason when an upload is refused", async () => {
+    secureFetch.mockResolvedValue(
+      Response.json({ error: { message: 'Forbidden', detail: 'ACL on incident' } }, { status: 403 })
+    )
+
+    await expect(
+      uploadServiceNowAttachment(
+        { ...UPLOAD, username: 'integration.user', password: 'saved-password' },
+        Buffer.from('hi')
+      )
+    ).rejects.toThrow('Forbidden: ACL on incident')
   })
 })

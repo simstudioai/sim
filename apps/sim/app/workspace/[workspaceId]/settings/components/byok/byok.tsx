@@ -28,6 +28,7 @@ import {
   KimiIcon,
   LeadMagicIcon,
   LinkupIcon,
+  LitellmIcon,
   MillionVerifierIcon,
   MistralIcon,
   NeverBounceIcon,
@@ -41,15 +42,18 @@ import {
   TinyFishIcon,
   TogetherIcon,
   TypeSafeIcon,
+  VercelIcon,
   WizaIcon,
   xAIIcon,
   ZaiIcon,
   ZeroBounceIcon,
 } from '@/components/icons'
+import { MiniMaxIcon } from '@/components/icons/minimax'
 import { NebiusIcon } from '@/components/icons/nebius'
+import { QwenIcon } from '@/components/icons/qwen'
 import { ThinkingMachinesIcon } from '@/components/icons/thinking-machines'
 import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
-import { type BYOKProviderId, MAX_BYOK_KEYS_PER_PROVIDER } from '@/lib/api/contracts/byok-keys'
+import { type BYOKProviderId, maxByokKeysForProvider } from '@/lib/api/contracts/byok-keys'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { useWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
@@ -68,6 +72,10 @@ import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/compo
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import {
+  RequestMoreAccess,
+  useCanRequestMore,
+} from '@/ee/access-requests/components/request-more-access'
+import {
   useBYOKKeys,
   useDeleteBYOKKey,
   useDeleteOrganizationBYOKKey,
@@ -76,6 +84,8 @@ import {
   useUpsertBYOKKey,
   useUpsertOrganizationBYOKKey,
 } from '@/hooks/queries/byok-keys'
+import { usePermissionConfig } from '@/hooks/use-permission-config'
+import { isPiSupportedProvider } from '@/providers/pi-providers'
 
 const PROVIDERS: (BYOKManagerProvider & { id: BYOKProviderId })[] = [
   {
@@ -177,6 +187,21 @@ const PROVIDERS: (BYOKManagerProvider & { id: BYOKProviderId })[] = [
     placeholder: 'Enter your Ollama API key',
   },
   {
+    id: 'vercel-ai-gateway',
+    name: 'Vercel AI Gateway',
+    icon: VercelIcon,
+    description: 'LLM calls',
+    placeholder: 'Enter your Vercel AI Gateway API key',
+  },
+  {
+    id: 'litellm',
+    name: 'LiteLLM',
+    icon: LitellmIcon,
+    description: 'OpenAI-compatible endpoint',
+    placeholder: 'Enter your API key',
+    baseUrlPlaceholder: 'https://litellm.example.com',
+  },
+  {
     id: 'kie',
     name: 'Kie',
     icon: KieIcon,
@@ -189,6 +214,20 @@ const PROVIDERS: (BYOKManagerProvider & { id: BYOKProviderId })[] = [
     icon: ThinkingMachinesIcon,
     description: 'LLM calls',
     placeholder: 'Enter your Thinking Machines Tinker API key',
+  },
+  {
+    id: 'minimax',
+    name: 'MiniMax',
+    icon: MiniMaxIcon,
+    description: 'LLM calls',
+    placeholder: 'Enter your MiniMax API key',
+  },
+  {
+    id: 'alibaba',
+    name: 'Alibaba Cloud',
+    icon: QwenIcon,
+    description: 'LLM calls',
+    placeholder: 'Enter your Model Studio (Singapore) API key',
   },
   {
     id: 'falai',
@@ -367,6 +406,9 @@ const PROVIDERS: (BYOKManagerProvider & { id: BYOKProviderId })[] = [
   },
 ]
 
+/** The section a group's model provider choices narrow. */
+const MODELS_LABEL = 'Models'
+
 /**
  * Provider groupings rendered as labeled sections. Every provider id in
  * {@link PROVIDERS} belongs to exactly one section; rows keep their
@@ -374,7 +416,7 @@ const PROVIDERS: (BYOKManagerProvider & { id: BYOKProviderId })[] = [
  */
 const PROVIDER_SECTIONS: BYOKProviderSection[] = [
   {
-    label: 'Models',
+    label: MODELS_LABEL,
     ids: [
       'openai',
       'anthropic',
@@ -390,8 +432,12 @@ const PROVIDER_SECTIONS: BYOKProviderSection[] = [
       'baseten',
       'nebius',
       'ollama-cloud',
+      'vercel-ai-gateway',
+      'litellm',
       'kie',
       'thinkingmachines',
+      'minimax',
+      'alibaba',
       'falai',
     ],
   },
@@ -431,12 +477,17 @@ const PROVIDER_SECTIONS: BYOKProviderSection[] = [
   },
 ]
 
+const MODEL_VENDOR_IDS = new Set(
+  PROVIDER_SECTIONS.filter(({ label }) => label === MODELS_LABEL).flatMap(({ ids }) => ids)
+)
+
 export function BYOK() {
   const params = useParams()
   const workspaceId = (params?.workspaceId as string) || ''
   const hostContext = useWorkspaceHostContext()
   const workspacePermissions = useUserPermissionsContext()
   const { hosted } = useDeploymentShape()
+  const { isModelProviderAllowed, isLoading: isPermissionLoading } = usePermissionConfig()
   const canManageWorkspace = canMutateWorkspaceSettingsSection('byok', workspacePermissions)
   const hostOrganizationId = hostContext.hostOrganizationId
   const canSelectOrganization = Boolean(
@@ -466,7 +517,9 @@ export function BYOK() {
 
   const activeQueryData = isOrganizationScope ? organizationKeys.data : workspaceKeys.data
   const activeKeys = activeQueryData?.keys
-  const isLoading = isOrganizationScope ? organizationKeys.isLoading : workspaceKeys.isLoading
+  const isLoading = isOrganizationScope
+    ? organizationKeys.isLoading
+    : workspaceKeys.isLoading || isPermissionLoading
   const keysError = isOrganizationScope ? organizationKeys.error : workspaceKeys.error
   const isSaving = isOrganizationScope
     ? upsertOrganizationKey.isPending
@@ -496,42 +549,80 @@ export function BYOK() {
     const grouped = new Map<string, BYOKManagerKey[]>()
     for (const key of activeKeys ?? []) {
       const providerKeys = grouped.get(key.providerId) ?? []
-      providerKeys.push({ id: key.id, name: key.name, maskedKey: key.maskedKey })
+      providerKeys.push({
+        id: key.id,
+        name: key.name,
+        maskedKey: key.maskedKey,
+        baseUrl: key.baseUrl,
+      })
       grouped.set(key.providerId, providerKeys)
     }
     return grouped
   }, [activeKeys])
 
   const providers = useMemo(() => {
-    if (isOrganizationScope || inheritedStatus.isError) return PROVIDERS
+    // Organization keys serve every workspace, so no one workspace's group narrows them.
+    if (isOrganizationScope) return PROVIDERS
+
+    // A withheld provider that still has a key stays listed, so the key can be removed.
+    const offered = PROVIDERS.filter(
+      ({ id }) => !MODEL_VENDOR_IDS.has(id) || isModelProviderAllowed(id) || keysByProvider.has(id)
+    )
+    if (inheritedStatus.isError) return offered
 
     const inheritedProviderIds = new Set(inheritedStatus.data?.inheritedProviderIds ?? [])
-    if (inheritedProviderIds.size === 0) return PROVIDERS
+    if (inheritedProviderIds.size === 0) return offered
 
-    return PROVIDERS.map((provider) =>
+    return offered.map((provider) =>
       inheritedProviderIds.has(provider.id)
         ? { ...provider, badge: <ChipTag variant='gray'>Inherited from organization</ChipTag> }
         : provider
     )
-  }, [inheritedStatus.data?.inheritedProviderIds, inheritedStatus.isError, isOrganizationScope])
+  }, [
+    inheritedStatus.data?.inheritedProviderIds,
+    inheritedStatus.isError,
+    isModelProviderAllowed,
+    isOrganizationScope,
+    keysByProvider,
+  ])
+
+  const requestScope = { kind: 'workspace', workspaceId } as const
+  const canRequestProvider = useCanRequestMore(requestScope, 'provider', !isOrganizationScope)
+  const sections = canRequestProvider
+    ? PROVIDER_SECTIONS.map((section) =>
+        section.label === MODELS_LABEL
+          ? {
+              ...section,
+              footer: (
+                <RequestMoreAccess
+                  scope={requestScope}
+                  kind='provider'
+                  prompt='Need another model provider?'
+                />
+              ),
+            }
+          : section
+      )
+    : PROVIDER_SECTIONS
 
   const description = isOrganizationScope
     ? organizationKeys.data?.entitled === false
-      ? 'Organization keys apply to all current and future workspaces unless a workspace adds its own key. An active organization plan is required to add or update them; existing keys can still be deleted.'
-      : 'Organization keys apply to all current and future workspaces unless a workspace adds its own key.'
+      ? 'Not in use without an active organization plan. Adding or updating keys needs a plan; existing keys can still be deleted.'
+      : 'Used by every workspace without its own key.'
     : inheritedStatus.isError
       ? 'Inherited key status unavailable. Refresh to try again.'
       : undefined
 
   const keyUsageDescription = isOrganizationScope
-    ? 'This key is available to executions in every current and future workspace attached to this organization unless the workspace has its own key for this provider. Create PR, Update PR, and Plan may pass it into the untrusted Pi sandbox; Pi search still requires an explicit block key. Your key is encrypted and stored securely.'
+    ? (providerId: string) =>
+        isPiSupportedProvider(providerId)
+          ? 'Pi coding agents can read this key in workspaces without their own.'
+          : undefined
     : undefined
 
   const lastKeyDeleteMessage = isOrganizationScope
-    ? 'Workspaces without their own key will use their next available configured key source.'
-    : hostOrganizationId
-      ? 'This workspace will inherit an organization key when available, or use its next available configured key source.'
-      : 'This workspace will use its next available configured key source.'
+    ? 'Workspaces using this key will switch to another key if one is available.'
+    : 'This workspace will switch to another key if one is available.'
 
   return (
     <SettingsPanel
@@ -565,25 +656,25 @@ export function BYOK() {
           key={`${workspaceId}:${effectiveScope}:${hostOrganizationId ?? 'none'}`}
           multiKey
           providers={providers}
-          sections={PROVIDER_SECTIONS}
+          sections={sections}
           keysByProvider={keysByProvider}
-          maxKeysPerProvider={MAX_BYOK_KEYS_PER_PROVIDER}
+          maxKeysForProvider={maxByokKeysForProvider}
           isLoading={isLoading}
           isSaving={isSaving}
           isDeleting={isDeleting}
           capabilities={capabilities}
           description={description}
-          scopeLabel={isOrganizationScope ? 'this organization' : 'this workspace'}
           keyUsageDescription={keyUsageDescription}
           lastKeyDeleteMessage={lastKeyDeleteMessage}
           searchTerm={searchTerm}
           onSearchTermChange={setSearchTerm}
-          onSaveKey={async ({ providerId, apiKey, keyId, name }) => {
+          onSaveKey={async ({ providerId, apiKey, baseUrl, keyId, name }) => {
             if (isOrganizationScope && organizationQueryId) {
               await upsertOrganizationKey.mutateAsync({
                 organizationId: organizationQueryId,
                 providerId: providerId as BYOKProviderId,
                 apiKey,
+                baseUrl,
                 keyId,
                 name,
               })
@@ -594,6 +685,7 @@ export function BYOK() {
               workspaceId,
               providerId: providerId as BYOKProviderId,
               apiKey,
+              baseUrl,
               keyId,
               name,
             })

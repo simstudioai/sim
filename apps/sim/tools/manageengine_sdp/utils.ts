@@ -175,7 +175,7 @@ function toResponseStatusEntries(data: unknown): Record<string, unknown>[] {
  * are surfaced, because falling back to the bare HTTP status hides which field
  * SDP rejected.
  */
-export function getSdpErrorMessage(data: unknown, fallback: string): string {
+function getSdpErrorMessage(data: unknown, fallback: string): string {
   const parts: string[] = []
   for (const entry of toResponseStatusEntries(data)) {
     const messages = entry.messages

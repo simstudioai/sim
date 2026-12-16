@@ -15,7 +15,7 @@ import { SourceDirError } from '../local-errors'
 
 /** Generated SDK declarations: the blocks the source uses (every block's are cached), plus `workspace.d.ts`. */
 export const SOURCE_SDK_DIR = '.sim/sdk'
-/** A short guide for an agent working in the directory; never a top-level `AGENTS.md`. */
+/** The guide for an agent working in the directory, which the root `AGENTS.md` pointer names. */
 export const SOURCE_AGENTS_FILE = '.sim/AGENTS.md'
 /**
  * Example workflows (`cookbook.ts`, `integrations.ts`, `agents.ts`): together one correct example

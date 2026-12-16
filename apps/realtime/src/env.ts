@@ -1,26 +1,55 @@
+import type { DeploymentSettingKeyFor } from '@sim/deployment-config/deployment-settings'
+import { getRedisConfigurationError } from '@sim/deployment-config/env-capabilities'
+import { createLogger } from '@sim/logger'
+import { isHexEncryptionKey } from '@sim/security/encryption'
+import { isTruthyEnv } from '@sim/utils/coerce'
+import { isSimHostedHostname } from '@sim/utils/site'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import { z } from 'zod'
 
-const EnvSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+/** Every deployment setting realtime reads; the type fails when the registry gains or drops one. */
+const deploymentSettings = {
   DATABASE_URL: z.string().url(),
-  DATABASE_URL_REALTIME: z.string().url().optional(),
-  DATABASE_REPLICA_URL_REALTIME: z.string().url().optional(),
   REDIS_URL: z.preprocess(
     (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
     z.string({ error: 'REDIS_URL is required' }).url()
   ),
-  BETTER_AUTH_URL: z.string().url(),
   BETTER_AUTH_SECRET: z.string().min(32),
   INTERNAL_API_SECRET: z.string().min(32),
   NEXT_PUBLIC_APP_URL: z.string().url(),
-  ALLOWED_ORIGINS: z.string().optional(),
-  PORT: z.coerce.number().int().positive().default(3002),
-  SIM_DB_ROLE: z.enum(['web', 'trigger', 'realtime']).optional(),
-  DISABLE_AUTH: z
+  /**
+   * The app's key, which opens workflow secrets sealed at rest (`@sim/db/sealed-json`). A value that
+   * is not 64 hex characters is unusable rather than fatal, as on the app: realtime starts, warns
+   * once, and only a read of a sealed value fails.
+   */
+  ENCRYPTION_KEY: z
     .string()
     .optional()
-    .transform((value) => value === 'true' || value === '1'),
-})
+    .transform((value) => (isHexEncryptionKey(value) ? value : undefined)),
+  /** Comma-separated public origins admitted besides NEXT_PUBLIC_APP_URL, shared with the app. */
+  TRUSTED_ORIGINS: z.string().optional(),
+} satisfies Record<DeploymentSettingKeyFor<'realtime'>, z.ZodType>
+
+const EnvSchema = z
+  .object({
+    ...deploymentSettings,
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    DATABASE_URL_REALTIME: z.string().url().optional(),
+    DATABASE_REPLICA_URL_REALTIME: z.string().url().optional(),
+    /** Deprecated name for TRUSTED_ORIGINS; both are read. */
+    ALLOWED_ORIGINS: z.string().optional(),
+    PORT: z.coerce.number().int().positive().default(3002),
+    SIM_DB_ROLE: z.enum(['web', 'trigger', 'realtime']).optional(),
+    DISABLE_AUTH: z.string().optional().transform(isTruthyEnv),
+    /** TLS server name for a `rediss://` REDIS_URL that targets an IP address, as the app uses. */
+    REDIS_TLS_SERVERNAME: z.string().optional(),
+    /** Local-development stand-in for a sim.ai hostname, as the app reads it; ignored in production. */
+    NEXT_PUBLIC_FORCE_HOSTED: z.string().optional().transform(isTruthyEnv),
+  })
+  .superRefine((values, ctx) => {
+    const redisError = getRedisConfigurationError(values)
+    if (redisError) ctx.addIssue({ code: 'custom', path: ['REDIS_URL'], message: redisError })
+  })
 
 function parseEnv() {
   const parsed = EnvSchema.safeParse(process.env)
@@ -33,18 +62,21 @@ function parseEnv() {
 
 export const env = parseEnv()
 
-export const isProd = env.NODE_ENV === 'production'
-export const isDev = env.NODE_ENV === 'development'
-export const isTest = env.NODE_ENV === 'test'
+if (process.env.ENCRYPTION_KEY && !env.ENCRYPTION_KEY) {
+  createLogger('RealtimeEnv').warn(
+    'ENCRYPTION_KEY is not 64 hex characters; sealed workflow secrets will not open'
+  )
+}
 
-let appHostname = ''
-try {
-  appHostname = new URL(env.NEXT_PUBLIC_APP_URL).hostname
-} catch {}
-export const isHosted = appHostname === 'sim.ai' || appHostname.endsWith('.sim.ai')
+export const isProd = env.NODE_ENV === 'production'
+
+const isHosted =
+  (!isProd && env.NEXT_PUBLIC_FORCE_HOSTED) ||
+  isSimHostedHostname(new URL(env.NEXT_PUBLIC_APP_URL).hostname)
 
 export const isAuthDisabled = env.DISABLE_AUTH === true && !isHosted
 
+/** `NEXT_PUBLIC_APP_URL` without trailing slashes, the form the app uses and browsers send as `Origin`. */
 export function getBaseUrl(): string {
-  return env.NEXT_PUBLIC_APP_URL
+  return stripTrailingSlashes(env.NEXT_PUBLIC_APP_URL.trim())
 }

@@ -5,8 +5,7 @@ import { and, eq } from 'drizzle-orm'
 import type { PlanCategory } from '@/lib/billing/plan-helpers'
 import {
   evaluateWorkspaceInvitePolicy,
-  getInvitePlanCategoryForOrganization,
-  getInvitePlanCategoryForUser,
+  getInvitePlanCategories,
   getWorkspaceCreationPolicy,
   resolveInviteFlags,
   WORKSPACE_MODE,
@@ -20,7 +19,7 @@ import { listRecentWorkspaceIds, sortByVisitRecency } from '@/lib/workspaces/vis
 type WorkspaceRow = typeof workspaceTable.$inferSelect
 
 /** Accessible workspace row decorated with the viewer's role and invite policy flags. */
-export type WorkspaceWithInviteFlags = ReturnType<typeof presentWorkspace> &
+type WorkspaceWithInviteFlags = ReturnType<typeof presentWorkspace> &
   WorkspaceInviteFlags & {
     role: 'owner' | 'admin' | 'member'
     permissions: PermissionType
@@ -74,16 +73,8 @@ async function buildWorkspacesWithInviteFlags(
         .map(({ workspace: ws }) => ws.organizationId as string)
     ),
   ]
-  const planCategoryByBilledUser = new Map<string, PlanCategory>()
-  const planCategoryByOrg = new Map<string, PlanCategory>()
-  await Promise.all([
-    ...nonOrgBilledUserIds.map(async (billedUserId) => {
-      planCategoryByBilledUser.set(billedUserId, await getInvitePlanCategoryForUser(billedUserId))
-    }),
-    ...orgIds.map(async (orgId) => {
-      planCategoryByOrg.set(orgId, await getInvitePlanCategoryForOrganization(orgId))
-    }),
-  ])
+  const { byBilledUser: planCategoryByBilledUser, byOrganization: planCategoryByOrg } =
+    await getInvitePlanCategories({ billedUserIds: nonOrgBilledUserIds, organizationIds: orgIds })
 
   return userWorkspaces.map(({ workspace: workspaceDetails, permissionType, viaOrgAdmin }) => {
     const billedPlanCategory: PlanCategory =
@@ -96,8 +87,9 @@ async function buildWorkspacesWithInviteFlags(
 
     return {
       ...presentWorkspace(workspaceDetails),
+      /** A retired workspace's owner only anchors its lifecycle, so they are not shown as owner. */
       role:
-        workspaceDetails.ownerId === userId
+        workspaceDetails.ownerId === userId && !workspaceDetails.retiredAt
           ? ('owner' as const)
           : permissionType === 'admin'
             ? ('admin' as const)
@@ -128,9 +120,9 @@ export async function listWorkspacesForViewer(params: {
   /** Workspace pins ride along here; see `pinnedResourceTypeSchema` for why. */
   const [creationPolicy, workspaces, userSettings, workspacePins, recentIds] = await Promise.all([
     getWorkspaceCreationPolicy({ userId, activeOrganizationId }),
-    listAccessibleWorkspaceRowsForUser(userId, scope).then((rows) =>
-      buildWorkspacesWithInviteFlags(rows, userId)
-    ),
+    listAccessibleWorkspaceRowsForUser(userId, scope, undefined, {
+      omitDerivedMemberWorkspaces: true,
+    }).then((rows) => buildWorkspacesWithInviteFlags(rows, userId)),
     db
       .select({ lastActiveWorkspaceId: settings.lastActiveWorkspaceId })
       .from(settings)
@@ -148,8 +140,11 @@ export async function listWorkspacesForViewer(params: {
 
   return {
     workspaces: orderedWorkspaces,
-    /** Visits supersede the settings column, which only predates them. */
-    lastActiveWorkspaceId: lastVisitedId ?? userSettings[0]?.lastActiveWorkspaceId ?? null,
+    /** Visits supersede the settings column, which only predates them and may name an unlisted workspace. */
+    lastActiveWorkspaceId:
+      lastVisitedId ??
+      orderedWorkspaces.find((ws) => ws.id === userSettings[0]?.lastActiveWorkspaceId)?.id ??
+      null,
     pinnedWorkspaceIds: workspacePins.map((row) => row.resourceId),
     creationPolicy,
   }

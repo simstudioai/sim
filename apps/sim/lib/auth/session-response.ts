@@ -15,6 +15,8 @@ export type AppSession = {
     name?: string | null
     image?: string | null
     role?: string
+    /** Written by Better Auth's two-factor plugin; absent on sessions cached before it shipped. */
+    twoFactorEnabled?: boolean | null
     createdAt?: Date
     updatedAt?: Date
   } | null

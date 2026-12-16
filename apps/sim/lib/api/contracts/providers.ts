@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
-export const openRouterModelInfoSchema = z.object({
+const openRouterModelInfoSchema = z.object({
   id: z.string(),
   contextLength: z.number().optional(),
   supportsStructuredOutputs: z.boolean().optional(),
@@ -33,6 +33,14 @@ export const togetherProviderModelsQuerySchema = z.object({
 })
 
 export const basetenProviderModelsQuerySchema = z.object({
+  workspaceId: z.string().min(1).optional(),
+})
+
+export const vercelAIGatewayProviderModelsQuerySchema = z.object({
+  workspaceId: z.string().min(1).optional(),
+})
+
+export const litellmProviderModelsQuerySchema = z.object({
   workspaceId: z.string().min(1).optional(),
 })
 
@@ -130,6 +138,21 @@ export const basetenUpstreamResponseSchema = z.object({
   object: z.string().optional(),
 })
 
+/** Vercel AI Gateway lists every model it serves; `type` separates chat (`language`) models from the rest. */
+export const vercelAIGatewayUpstreamResponseSchema = z.object({
+  data: z
+    .array(
+      z
+        .object({
+          id: z.string(),
+          type: z.string().optional(),
+        })
+        .passthrough()
+    )
+    .default([]),
+  object: z.string().optional(),
+})
+
 // Shared by the local Ollama and Ollama Cloud /api/tags endpoints — same `{ models: [{ name }] }` shape.
 export const ollamaUpstreamResponseSchema = z.object({
   models: z
@@ -208,6 +231,7 @@ export const getOpenRouterEmbeddingModelsContract = defineRouteContract({
 export const getLitellmProviderModelsContract = defineRouteContract({
   method: 'GET',
   path: '/api/providers/litellm/models',
+  query: litellmProviderModelsQuerySchema,
   response: {
     mode: 'json',
     schema: providerModelsResponseSchema,
@@ -248,6 +272,16 @@ export const getBasetenProviderModelsContract = defineRouteContract({
   method: 'GET',
   path: '/api/providers/baseten/models',
   query: basetenProviderModelsQuerySchema,
+  response: {
+    mode: 'json',
+    schema: providerModelsResponseSchema,
+  },
+})
+
+export const getVercelAIGatewayProviderModelsContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/providers/vercel-ai-gateway/models',
+  query: vercelAIGatewayProviderModelsQuerySchema,
   response: {
     mode: 'json',
     schema: providerModelsResponseSchema,

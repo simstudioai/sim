@@ -121,7 +121,7 @@ function resolveToolId(block: BlockConfig, operationId: string): string | null {
  * For each operation option, it creates a ToolOperationItem that maps
  * the operation to its corresponding tool.
  */
-export function buildToolOperationsIndex(): ToolOperationItem[] {
+function buildToolOperationsIndex(): ToolOperationItem[] {
   const operations: ToolOperationItem[] = []
   const allBlocks = getAllBlocks()
 
@@ -193,6 +193,6 @@ export function getToolOperationsIndex(): ToolOperationItem[] {
  * Clears the cached operations index.
  * Useful for testing or if blocks are dynamically modified.
  */
-export function clearToolOperationsCache(): void {
+function clearToolOperationsCache(): void {
   cachedOperations = null
 }

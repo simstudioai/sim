@@ -5,6 +5,7 @@ import {
   workspaceIdSchema,
 } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
+import { CONNECT_RETURN_DESTINATIONS } from '@/lib/credential-groups/connect-return'
 import {
   CREDENTIAL_GROUP_MCP_SERVER_LIMIT,
   CREDENTIAL_GROUP_WORKFLOW_ACCESS_LIMIT,
@@ -12,21 +13,22 @@ import {
   CREDENTIAL_GROUP_WORKFLOW_NAME_MAX_LENGTH,
 } from '@/lib/credential-groups/limits'
 import { MANAGED_MCP_CONNECTOR_IDS } from '@/lib/credential-groups/managed-mcp-connectors'
+import { CREDENTIAL_GROUP_LINK_OAUTH_ORIGINS } from '@/lib/credential-groups/oauth-intent'
 import {
   CREDENTIAL_GROUP_PROVIDER_IDS,
   CREDENTIAL_GROUP_STANDARD_OAUTH_PROVIDER_IDS,
 } from '@/lib/credential-groups/providers'
 
 export const credentialGroupProviderSchema = z.enum(CREDENTIAL_GROUP_PROVIDER_IDS)
-export const credentialGroupStatusSchema = z.enum(['active', 'disabled'])
-export const credentialGroupEnrollmentStatusSchema = z.enum([
+const credentialGroupStatusSchema = z.enum(['active', 'disabled'])
+const credentialGroupEnrollmentStatusSchema = z.enum([
   'invited',
   'delivery_failed',
   'in_progress',
   'completed',
   'revoked',
 ])
-export const credentialGroupOptionConfigurationStatusSchema = z.enum([
+const credentialGroupOptionConfigurationStatusSchema = z.enum([
   'not_configured',
   'ready',
   'needs_update',
@@ -58,7 +60,7 @@ export const credentialGroupOptionInputSchema = z.discriminatedUnion('provider',
   slackCredentialGroupOptionInputSchema,
 ])
 
-export const credentialGroupOptionSchema = z.discriminatedUnion('provider', [
+const credentialGroupOptionSchema = z.discriminatedUnion('provider', [
   standardOAuthCredentialGroupOptionInputSchema.extend({
     id: z.string().min(1),
     status: z.enum(['active', 'disabled']),
@@ -72,7 +74,7 @@ export const credentialGroupOptionSchema = z.discriminatedUnion('provider', [
   }),
 ])
 
-export const credentialGroupOptionUpdateInputSchema = z.discriminatedUnion('provider', [
+const credentialGroupOptionUpdateInputSchema = z.discriminatedUnion('provider', [
   standardOAuthCredentialGroupOptionInputSchema.extend({
     id: z.string().min(1).max(128).optional(),
   }),
@@ -101,9 +103,6 @@ export const credentialGroupSchema = z.object({
 })
 
 export type CredentialGroup = z.output<typeof credentialGroupSchema>
-export type CredentialGroupOption = z.output<typeof credentialGroupOptionSchema>
-export type CredentialGroupOptionInput = z.input<typeof credentialGroupOptionInputSchema>
-export type CredentialGroupMcpServer = z.output<typeof credentialGroupMcpServerSchema>
 
 export const credentialGroupEnrollmentSchema = z.object({
   id: z.string(),
@@ -120,15 +119,13 @@ export const credentialGroupEnrollmentSchema = z.object({
   updatedAt: z.string(),
 })
 
-export type CredentialGroupEnrollment = z.output<typeof credentialGroupEnrollmentSchema>
-
-export const credentialGroupEnrollmentConnectionSchema = z.object({
+const credentialGroupEnrollmentConnectionSchema = z.object({
   provider: z.union([credentialGroupProviderSchema, z.literal('gitlab')]),
   status: z.enum(['active', 'needs_reauth', 'revoked']),
   count: z.number().int().positive(),
 })
 
-export const credentialGroupEnrollmentMcpConnectionSchema = z.object({
+const credentialGroupEnrollmentMcpConnectionSchema = z.object({
   mcpServerId: z.string().min(1).max(128),
   name: z.string().min(1).max(255),
   status: z.enum(['active', 'needs_reauth', 'revoked']),
@@ -136,6 +133,10 @@ export const credentialGroupEnrollmentMcpConnectionSchema = z.object({
 })
 
 export const credentialGroupEnrollmentDetailSchema = credentialGroupEnrollmentSchema.extend({
+  /** A workflow asked this person to connect, rather than an admin. */
+  requestedByWorkflow: z.boolean(),
+  /** The person accepted: the enrollment is bound to their Sim account. */
+  bound: z.boolean(),
   connections: z
     .array(credentialGroupEnrollmentConnectionSchema)
     .max((CREDENTIAL_GROUP_PROVIDER_IDS.length + 1) * 3),
@@ -144,15 +145,9 @@ export const credentialGroupEnrollmentDetailSchema = credentialGroupEnrollmentSc
     .max(CREDENTIAL_GROUP_MCP_SERVER_LIMIT * 3),
 })
 
-export type CredentialGroupEnrollmentConnection = z.output<
-  typeof credentialGroupEnrollmentConnectionSchema
->
-export type CredentialGroupEnrollmentMcpConnection = z.output<
-  typeof credentialGroupEnrollmentMcpConnectionSchema
->
 export type CredentialGroupEnrollmentDetail = z.output<typeof credentialGroupEnrollmentDetailSchema>
 
-export const credentialGroupAccessPolicySchema = z
+const credentialGroupAccessPolicySchema = z
   .object({
     revision: z.number().int().positive(),
     allowedWorkflowIds: z
@@ -183,59 +178,53 @@ export const credentialGroupAccessPolicySchema = z
   })
   .strict()
 
-export type CredentialGroupAccessPolicy = z.output<typeof credentialGroupAccessPolicySchema>
-
-export const resourcePolicyWorkflowSchema = z
+const resourcePolicyWorkflowSchema = z
   .object({
     id: z.string().min(1).max(128),
     name: z.string().max(CREDENTIAL_GROUP_WORKFLOW_NAME_MAX_LENGTH),
   })
   .strict()
 
-export const credentialGroupAccessResponseSchema = credentialGroupAccessPolicySchema.extend({
+const credentialGroupAccessResponseSchema = credentialGroupAccessPolicySchema.extend({
   workflows: z.array(resourcePolicyWorkflowSchema).max(CREDENTIAL_GROUP_WORKFLOW_CATALOG_LIMIT),
 })
 
-export type CredentialGroupAccessResponse = z.output<typeof credentialGroupAccessResponseSchema>
-
-export const updateCredentialGroupAccessBodySchema = z
+const updateCredentialGroupAccessBodySchema = z
   .object({
     expectedRevision: z.number().int().positive(),
     allowedWorkflowIds: credentialGroupAccessPolicySchema.shape.allowedWorkflowIds,
   })
   .strict()
 
-export type UpdateCredentialGroupAccessBody = z.input<typeof updateCredentialGroupAccessBodySchema>
-
-export const credentialGroupWorkspaceParamsSchema = z.object({
+const credentialGroupWorkspaceParamsSchema = z.object({
   id: workspaceIdSchema,
 })
 
-export const credentialGroupDetailParamsSchema = credentialGroupWorkspaceParamsSchema.extend({
+const credentialGroupDetailParamsSchema = credentialGroupWorkspaceParamsSchema.extend({
   groupId: z.string().min(1, 'Credential group ID is required').max(128),
 })
 
-export const credentialGroupMcpConnectorParamsSchema = credentialGroupDetailParamsSchema.extend({
+const credentialGroupMcpConnectorParamsSchema = credentialGroupDetailParamsSchema.extend({
   connectorId: managedMcpConnectorIdSchema,
 })
 
-export const credentialGroupEnrollmentParamsSchema = credentialGroupDetailParamsSchema.extend({
+const credentialGroupEnrollmentParamsSchema = credentialGroupDetailParamsSchema.extend({
   enrollmentId: z.string().min(1, 'Enrollment ID is required').max(128),
 })
 
-export const publicCredentialGroupEnrollmentParamsSchema = z.object({
+const publicCredentialGroupEnrollmentParamsSchema = z.object({
   token: z.string().min(1, 'Invitation token is required').max(128),
 })
 
-export const startCredentialGroupOAuthParamsSchema =
-  publicCredentialGroupEnrollmentParamsSchema.extend({
-    optionId: z.string().min(1, 'Credential option ID is required').max(128),
-  })
+const startCredentialGroupOAuthParamsSchema = publicCredentialGroupEnrollmentParamsSchema.extend({
+  optionId: z.string().min(1, 'Credential option ID is required').max(128),
+})
 
-export const startCredentialGroupMcpOAuthParamsSchema =
-  publicCredentialGroupEnrollmentParamsSchema.extend({
+const startCredentialGroupMcpOAuthParamsSchema = publicCredentialGroupEnrollmentParamsSchema.extend(
+  {
     mcpServerId: z.string().min(1, 'MCP server ID is required').max(128),
-  })
+  }
+)
 
 export const credentialGroupOAuthCallbackQuerySchema = z
   .object({
@@ -254,11 +243,11 @@ export const credentialGroupOAuthCallbackQuerySchema = z
     }
   })
 
-export const credentialGroupOAuthCallbackParamsSchema = z.object({
+const credentialGroupOAuthCallbackParamsSchema = z.object({
   provider: z.literal('slack'),
 })
 
-export const sharedCredentialGroupOAuthCallbackParamsSchema = z.object({
+const sharedCredentialGroupOAuthCallbackParamsSchema = z.object({
   providerId: z.string().min(1, 'OAuth provider ID is required').max(128),
 })
 
@@ -285,10 +274,9 @@ export const startSlackCredentialGroupConfigurationBodySchema = z
   })
   .strict()
 
-export const slackCredentialGroupConfigurationCallbackQuerySchema =
-  credentialGroupOAuthCallbackQuerySchema
+const slackCredentialGroupConfigurationCallbackQuerySchema = credentialGroupOAuthCallbackQuerySchema
 
-export const credentialGroupEnrollmentListQuerySchema = z.object({
+const credentialGroupEnrollmentListQuerySchema = z.object({
   cursor: z.string().min(1, 'Enrollment cursor cannot be empty').max(128).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
 })
@@ -302,11 +290,7 @@ export const inviteCredentialGroupEnrollmentsBodySchema = z
   })
   .strict()
 
-export type InviteCredentialGroupEnrollmentsBody = z.input<
-  typeof inviteCredentialGroupEnrollmentsBodySchema
->
-
-export const credentialGroupEnrollmentInviteResultSchema = z.discriminatedUnion('success', [
+const credentialGroupEnrollmentInviteResultSchema = z.discriminatedUnion('success', [
   z.object({
     email: z.string().email(),
     success: z.literal(true),
@@ -365,12 +349,16 @@ export const updateCredentialGroupBodySchema = z
     }
   })
 
-export type UpdateCredentialGroupBody = z.input<typeof updateCredentialGroupBodySchema>
-
 export const createCredentialGroupMcpConnectorBodySchema = z.discriminatedUnion('connectorId', [
   z.object({ connectorId: z.literal('fireflies') }).strict(),
   z.object({ connectorId: z.literal('granola') }).strict(),
-  z.object({ connectorId: z.literal('hex') }).strict(),
+  z
+    .object({
+      connectorId: z.literal('hex'),
+      /** The Hex workspace address, such as eu.hex.tech. Absent means app.hex.tech. */
+      host: z.string().trim().min(1, 'Hex workspace host is required').max(2048).optional(),
+    })
+    .strict(),
   z.object({ connectorId: z.literal('notion') }).strict(),
   z.object({ connectorId: z.literal('coda') }).strict(),
   z.object({ connectorId: z.literal('hubspot') }).strict(),
@@ -387,14 +375,11 @@ export const createCredentialGroupMcpConnectorBodySchema = z.discriminatedUnion(
     .strict(),
 ])
 
-export type CreateCredentialGroupMcpConnectorBody = z.input<
-  typeof createCredentialGroupMcpConnectorBodySchema
->
-
-export const updateCredentialGroupMcpConnectorBodySchema = z
+const updateCredentialGroupMcpConnectorBodySchema = z
   .object({
     name: z.string().trim().min(1, 'Name is required').max(100).optional(),
-    url: z.string().trim().url('Enter a valid Databricks MCP URL').max(2048).optional(),
+    /** Databricks: the MCP URL. Hex: the workspace host. */
+    url: z.string().trim().min(1, 'Enter the MCP URL or workspace host').max(2048).optional(),
     oauthClientId: z.string().trim().min(1, 'OAuth Client ID is required').max(512).optional(),
     oauthClientSecret: z.string().trim().min(1).max(2048).nullable().optional(),
   })
@@ -403,11 +388,7 @@ export const updateCredentialGroupMcpConnectorBodySchema = z
     message: 'At least one field must be updated',
   })
 
-export type UpdateCredentialGroupMcpConnectorBody = z.input<
-  typeof updateCredentialGroupMcpConnectorBodySchema
->
-
-export const workspaceAccountsSettingsSchema = z.object({
+const workspaceAccountsSettingsSchema = z.object({
   credentialGroup: credentialGroupSchema.nullable(),
   /**
    * The providers this deployment has an OAuth client for. The settings picker offers only these,
@@ -426,11 +407,9 @@ export const getWorkspaceAccountsContract = defineRouteContract({
   response: { mode: 'json', schema: workspaceAccountsSettingsSchema },
 })
 
-export const ensureWorkspaceAccountsResponseSchema = z.object({
+const ensureWorkspaceAccountsResponseSchema = z.object({
   credentialGroup: credentialGroupSchema,
 })
-
-export type EnsureWorkspaceAccountsResponse = z.output<typeof ensureWorkspaceAccountsResponseSchema>
 
 export const ensureWorkspaceAccountsContract = defineRouteContract({
   method: 'POST',
@@ -570,10 +549,20 @@ export const slackCredentialGroupConfigurationCallbackContract = defineRouteCont
   response: { mode: 'text' },
 })
 
-export const startCredentialGroupOAuthQuerySchema = z.object({
-  returnTo: z.enum(['search', 'accounts']).optional(),
+/**
+ * Where to offer to send the person once they are done. Any other value is ignored, never refused,
+ * so a mangled link still connects.
+ */
+const connectReturnQuerySchema = z.enum(CONNECT_RETURN_DESTINATIONS).optional().catch(undefined)
+
+const completeCredentialGroupEnrollmentQuerySchema = z.object({
+  return: connectReturnQuerySchema,
 })
-export type StartCredentialGroupOAuthQuery = z.output<typeof startCredentialGroupOAuthQuerySchema>
+
+const startCredentialGroupOAuthQuerySchema = z.object({
+  origin: z.enum(CREDENTIAL_GROUP_LINK_OAUTH_ORIGINS).optional(),
+  return: connectReturnQuerySchema,
+})
 
 export const startCredentialGroupOAuthContract = defineRouteContract({
   method: 'GET',
@@ -587,13 +576,33 @@ export const startCredentialGroupMcpOAuthContract = defineRouteContract({
   method: 'GET',
   path: '/api/credential-groups/enroll/[token]/mcp/[mcpServerId]',
   params: startCredentialGroupMcpOAuthParamsSchema,
+  query: startCredentialGroupOAuthQuerySchema,
   response: { mode: 'empty' },
+})
+
+/**
+ * The connect page's Connect button, the only request that enrolls, binds, or mints a link for
+ * the connect URL. A same-origin form POST, so a cross-site navigation or a link unfurler cannot
+ * make it.
+ */
+export const startCredentialGroupConnectContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/credential-groups/connect/[publicId]',
+  params: z.object({ publicId: z.string().min(1).max(128) }),
+  query: z.object({
+    provider: z.string().min(1).max(128),
+    optionId: z.string().min(1).max(128).optional(),
+    for: z.string().min(1).max(64).optional(),
+    return: connectReturnQuerySchema,
+  }),
+  response: { mode: 'redirect' },
 })
 
 export const completeCredentialGroupEnrollmentContract = defineRouteContract({
   method: 'POST',
   path: '/api/credential-groups/enroll/[token]/complete',
   params: publicCredentialGroupEnrollmentParamsSchema,
+  query: completeCredentialGroupEnrollmentQuerySchema,
   response: { mode: 'empty' },
 })
 

@@ -36,7 +36,7 @@ describe('fork revision scope in PostgreSQL', () => {
     await client.unsafe(`
       CREATE TABLE workspace (
         id text PRIMARY KEY, organization_id text, name text,
-        storage_used_bytes bigint DEFAULT 0, updated_at timestamp
+        storage_used_bytes bigint DEFAULT 0, updated_at timestamp, retired_at timestamp
       );
       CREATE TABLE workflow (
         id text PRIMARY KEY, workspace_id text, name text, archived_at timestamp,

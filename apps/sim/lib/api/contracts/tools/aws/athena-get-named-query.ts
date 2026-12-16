@@ -1,10 +1,6 @@
 import { z } from 'zod'
 import { athenaConnectionSchema } from '@/lib/api/contracts/tools/aws/athena-shared'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
 const GetNamedQuerySchema = athenaConnectionSchema.extend({
@@ -29,8 +25,4 @@ export const awsAthenaGetNamedQueryContract = defineRouteContract({
   body: GetNamedQuerySchema,
   response: { mode: 'json', schema: GetNamedQueryResponseSchema },
 })
-export type AwsAthenaGetNamedQueryRequest = ContractBodyInput<typeof awsAthenaGetNamedQueryContract>
 export type AwsAthenaGetNamedQueryBody = ContractBody<typeof awsAthenaGetNamedQueryContract>
-export type AwsAthenaGetNamedQueryResponse = ContractJsonResponse<
-  typeof awsAthenaGetNamedQueryContract
->

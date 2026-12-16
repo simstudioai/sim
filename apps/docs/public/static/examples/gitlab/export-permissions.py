@@ -4,6 +4,8 @@
 import argparse
 import csv
 from datetime import date, datetime, timezone
+from email.utils import parsedate_to_datetime
+from http.client import HTTPException
 import io
 import json
 import os
@@ -21,6 +23,8 @@ from urllib.request import HTTPRedirectHandler, HTTPSHandler, Request, build_ope
 MAX_BYTES = 1024 * 1024 * 1024
 MAX_USERS = 500_000
 MAX_GRANTS = 5_000_000
+MAX_MEMBERSHIPS = 50_000_000
+MAX_PROJECT_READERS = 50_000
 MAX_PROJECTS = 50_000
 EMAIL = re.compile(
     r"[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@"
@@ -50,23 +54,59 @@ class GitLab:
         self.token = token
         self.interval = 60 / requests_per_minute
         self.last_request = 0.0
+        self.requests = 0
+        self.last_progress = time.monotonic()
         self.opener = build_opener(NoRedirects(), HTTPSHandler(context=ssl.create_default_context()))
 
     def get(self, path, query=None):
-        delay = self.interval - (time.monotonic() - self.last_request)
-        if delay > 0:
-            time.sleep(delay)
         url = self.base + path + ("?" + urlencode(query) if query else "")
         request = Request(url, headers={"PRIVATE-TOKEN": self.token, "Accept": "application/json"})
-        self.last_request = time.monotonic()
-        try:
-            with self.opener.open(request, timeout=30) as response:
-                raw = response.read(8 * 1024 * 1024 + 1)
-                headers = response.headers
-        except HTTPError as error:
-            raise ExportError(f"GitLab GET {path} failed (HTTP {error.code}); no export published.") from None
-        except (URLError, TimeoutError, OSError):
-            raise ExportError("GitLab connection failed. Check the host, HTTPS trust, and network access.") from None
+        for attempt in range(4):
+            delay = self.interval - (time.monotonic() - self.last_request)
+            if delay > 0:
+                time.sleep(delay)
+            self.last_request = time.monotonic()
+            self.requests += 1
+            # GitLab CI can drop silent jobs even while a single project's readers are being fetched.
+            if self.last_request - self.last_progress >= 600 or self.requests % 10_000 == 0:
+                print(f"GitLab export — {self.requests:,} requests started", file=sys.stderr, flush=True)
+                self.last_progress = self.last_request
+            retry_after = None
+            try:
+                with self.opener.open(request, timeout=30) as response:
+                    raw = response.read(8 * 1024 * 1024 + 1)
+                    headers = response.headers
+                    declared_length = headers.get("Content-Length")
+                    if declared_length is not None:
+                        if not re.fullmatch(r"[0-9]{1,10}", declared_length):
+                            raise ExportError("GitLab returned an invalid response length.")
+                        if int(declared_length) > 8 * 1024 * 1024:
+                            raise ExportError("GitLab response exceeds the 8 MiB limit.")
+                        if len(raw) < int(declared_length):
+                            raise HTTPException("GitLab response ended before its declared length.")
+                break
+            except HTTPError as error:
+                status = error.code
+                retry_after = error.headers.get("Retry-After")
+                error.close()
+                message = f"GitLab GET {path} failed (HTTP {status}); no export published."
+                if status not in (429, 500, 502, 503, 504) or attempt == 3:
+                    raise ExportError(message) from None
+            except (URLError, TimeoutError, OSError, HTTPException) as error:
+                message = "GitLab connection failed. Check the host, HTTPS trust, and network access."
+                if attempt == 3 or isinstance(getattr(error, "reason", error), ssl.SSLCertVerificationError):
+                    raise ExportError(message) from None
+            delay = 2 ** attempt
+            if retry_after:
+                try:
+                    seconds = (int(retry_after) if retry_after.isdigit() else
+                               parsedate_to_datetime(retry_after).timestamp() - time.time())
+                    delay = max(delay, seconds)
+                except (ValueError, TypeError, OverflowError):
+                    pass
+            if delay > 300:
+                raise ExportError(message + " Retry after the provider's cooldown.")
+            time.sleep(delay)
         if len(raw) > 8 * 1024 * 1024:
             raise ExportError("GitLab response exceeds the 8 MiB limit.")
         try:
@@ -119,8 +159,7 @@ def verified_email(profile, user_id):
     return email
 
 
-def export(client, project, profiles):
-    record, _ = client.get("projects/" + resource_id(project))
+def project_identity(record):
     if not isinstance(record, dict):
         raise ExportError("GitLab returned an invalid project.")
     project_id = identifier(record.get("id"))
@@ -131,6 +170,15 @@ def export(client, project, profiles):
                    or not all(char.isalnum() or char in "_.-" for char in part)
                    for part in project_path.split("/"))):
         raise ExportError("GitLab returned an invalid project path.")
+    return project_id, project_path
+
+
+def export(client, project, profiles, project_path=None):
+    if project_path is None:
+        record, _ = client.get("projects/" + resource_id(project))
+        project_id, project_path = project_identity(record)
+    else:
+        project_id = identifier(project)
     users, emails, seen_members = {}, {}, set()
     today = datetime.now(timezone.utc).date()
     page = 1
@@ -222,13 +270,8 @@ def group_projects(client, group, include_subgroups):
                 raise ExportError("GitLab group project total changed during export.")
             expected_total = int(total)
         for row in rows:
-            if not isinstance(row, dict):
-                raise ExportError("GitLab returned an invalid group project.")
-            project_id = identifier(row.get("id"))
-            project_path = row.get("path_with_namespace")
-            if not isinstance(project_path, str) or len(project_path) > 1024:
-                raise ExportError("GitLab returned an invalid project path.")
-            namespace = project_path.rpartition("/")[0] if isinstance(project_path, str) else ""
+            project_id, project_path = project_identity(row)
+            namespace = project_path.rpartition("/")[0]
             if not (namespace == path or (include_subgroups and namespace.startswith(path + "/"))):
                 raise ExportError("GitLab returned a project outside the configured group.")
             if project_id in seen_ids or project_path in seen_paths:
@@ -255,10 +298,10 @@ def group_projects(client, group, include_subgroups):
         raise ExportError("GitLab group project total does not match the complete listing.")
     if not projects:
         raise ExportError("No accessible projects in the GitLab group.")
-    return sorted(projects)
+    return group_id, path, sorted(projects)
 
 
-def write_export(output, grants, users):
+def write_export(output, grants, users, *, compact=False):
     def user_rows():
         for user_id in sorted(users):
             yield user_id, users[user_id]
@@ -268,7 +311,8 @@ def write_export(output, grants, users):
     # Publish the pair together, so an interrupted export cannot mix new and old CSVs.
     with tempfile.TemporaryDirectory(dir=output.parent, prefix=".gitlab-export-") as temporary:
         for name, header, rows, max_rows in [
-            ("project-permissions.csv", ["project_path", "user_id"], grants, MAX_GRANTS),
+            ("project-permissions.csv", ["project_path", "user_ids" if compact else "user_id"],
+             grants, MAX_PROJECTS if compact else MAX_GRANTS),
             ("users.csv", ["user_id", "email"], user_rows(), MAX_USERS),
         ]:
             path = Path(temporary) / name
@@ -301,9 +345,12 @@ def main():
     scope.add_argument("--project", help="Project ID or full namespace/project path")
     scope.add_argument("--group", help="Group ID or full namespace/group path")
     parser.add_argument("--include-subgroups", action="store_true", help="Include descendant groups (requires --group)")
+    parser.add_argument("--compact", action="store_true", help="Write one reader list per project (requires --group)")
     parser.add_argument("--output-dir", default="gitlab-permissions", help="New directory for both CSVs")
     parser.add_argument("--requests-per-minute", type=int, default=60, help="Request-start ceiling (default: 60)")
     args = parser.parse_args()
+    if args.compact and not args.group:
+        parser.error("--compact requires --group.")
     if args.include_subgroups and not args.group:
         parser.error("--include-subgroups requires --group.")
     token = os.environ.get("GITLAB_EXPORT_TOKEN", "")
@@ -315,23 +362,32 @@ def main():
     if output.exists() or output.is_symlink():
         raise ExportError("Output directory already exists. Choose a new directory for a fresh export.")
     client = GitLab(args.gitlab_url, token, args.requests_per_minute)
-    projects = group_projects(client, args.group, args.include_subgroups) if args.group else [(args.project, None)]
+    group_snapshot = group_projects(client, args.group, args.include_subgroups) if args.group else None
+    projects = group_snapshot[2] if group_snapshot else [(args.project, None)]
     profiles, users, emails = {}, {}, {}
 
     def grants():
+        memberships = 0
         for project_id, expected_path in projects:
-            project_path, readers = export(client, str(project_id), profiles)
-            if expected_path is not None and expected_path != project_path:
-                raise ExportError("GitLab project identity changed during export. Rerun the export.")
-            for user_id in sorted(readers):
+            project_path, readers = export(client, project_id, profiles, expected_path)
+            memberships += len(readers)
+            if args.compact and (len(readers) > MAX_PROJECT_READERS or memberships > MAX_MEMBERSHIPS):
+                raise ExportError("Compact exports allow 50,000 readers per project and 50 million memberships per group.")
+            ids = sorted(readers)
+            for user_id in ids:
                 email = readers[user_id]
                 if email in emails and emails[email] != user_id:
                     raise ExportError("Multiple GitLab users share an email. Resolve the identity conflict first.")
                 emails[email] = user_id
                 users[user_id] = email
-                yield project_path, user_id
+                if not args.compact:
+                    yield project_path, user_id
+            if args.compact and ids:
+                yield project_path, " ".join(map(str, ids))
+        if group_snapshot and group_snapshot != group_projects(client, args.group, args.include_subgroups):
+            raise ExportError("GitLab group projects changed during export. Rerun the export.")
 
-    write_export(output, grants(), users)
+    write_export(output, grants(), users, compact=args.compact)
     print(f"Exported {len(users)} readers to {output}/users.csv and {output}/project-permissions.csv")
 
 
