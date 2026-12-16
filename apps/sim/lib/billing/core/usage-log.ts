@@ -1059,9 +1059,12 @@ export async function recordCumulativeUsage(
 
       enterStage('write')
       /**
-       * A top-up keeps the row's budget stamp and `created_at`, so one in-flight request can count
-       * against a budget since cleared or moved, or against the budget month the row was created
-       * in. Bounded by that one request; the payer pool always counts it (SIM-1156).
+       * A top-up keeps the row's budget stamp and `created_at`: one in-flight request spanning a
+       * budget being set, cleared or moved counts where its first row landed. A request whose
+       * first row predates a budget stays on the member cap, one stamped before a clear or move
+       * stays on that budget, and a top-up counts in the budget month the row was created in.
+       * Restamping instead would move the row's earlier spend with it. Bounded by that one
+       * request; the payer pool always counts it (SIM-1156).
        */
       if (latest && !rolledPeriod) {
         const otherRows = chain.slice(0, -1)

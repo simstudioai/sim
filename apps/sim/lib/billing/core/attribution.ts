@@ -172,6 +172,8 @@ export interface AttributedUsageLimitsResult {
   workspaceUsage?: {
     currentUsage: number
     limit: number
+    /** When that budget month ends: the standing is void after it. */
+    monthEnd: Date
   }
 }
 
@@ -1127,7 +1129,13 @@ export async function checkAttributedUsageLimits(
     )
     const standing =
       cap.kind === 'workspace'
-        ? { workspaceUsage: { currentUsage: cap.currentUsage, limit: cap.limit } }
+        ? {
+            workspaceUsage: {
+              currentUsage: cap.currentUsage,
+              limit: cap.limit,
+              monthEnd: cap.monthEnd,
+            },
+          }
         : { memberUsage: { currentUsage: cap.currentUsage, limit: cap.limit } }
     if (cap.isExceeded) {
       return {

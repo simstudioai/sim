@@ -433,6 +433,8 @@ export type ActorUsageCapResult =
       isExceeded: boolean
       currentUsage: number
       limit: number
+      /** When the budget month this standing was summed over ends. */
+      monthEnd: Date
       message?: string
     }
 
@@ -467,10 +469,11 @@ export async function checkActorUsageCaps(
     const caps = await loadActorUsageCaps(organizationId, workspaceId, userId)
     if (caps.workspaceBudget) {
       const { limit } = caps.workspaceBudget
+      const month = resolveBudgetMonth(billingPeriod)
       const usage = await getWorkspaceBudgetUsage(
         organizationId,
         caps.workspaceBudget.workspaceId,
-        resolveBudgetMonth(billingPeriod)
+        month
       )
       const isExceeded = usage >= limit
       return {
@@ -478,6 +481,7 @@ export async function checkActorUsageCaps(
         isExceeded,
         currentUsage: usage,
         limit,
+        monthEnd: month.end,
         message: isExceeded
           ? `Workspace credit budget reached: ${formatCredits(usage)} of ${formatCredits(limit)} credits used in this workspace this month. Ask a workspace admin to request a higher budget.`
           : undefined,

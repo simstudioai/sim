@@ -35,7 +35,8 @@ export function secondaryReservationConstraint(
   const { organizationId, workspaceId } = attribution
   if (!organizationId) return undefined
   if (usage.workspaceUsage && workspaceId) {
-    return { kind: 'workspace', organizationId, workspaceId, ...usage.workspaceUsage }
+    const { currentUsage, limit } = usage.workspaceUsage
+    return { kind: 'workspace', organizationId, workspaceId, currentUsage, limit }
   }
   const memberLimit = usage.memberUsage?.limit
   if (usage.memberUsage && memberLimit !== null && memberLimit !== undefined) {

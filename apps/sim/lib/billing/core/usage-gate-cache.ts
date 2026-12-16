@@ -5,7 +5,6 @@ import {
   type BillingAttributionSnapshot,
   checkAttributedUsageLimits,
 } from '@/lib/billing/core/attribution'
-import { resolveBudgetMonth } from '@/lib/billing/core/reporting-period'
 import { coalesceLocally } from '@/lib/concurrency/singleflight'
 
 /**
@@ -107,19 +106,6 @@ function gateKey(attribution: BillingAttributionSnapshot): string {
 }
 
 /**
- * Milliseconds until the workspace budget month this answer was judged in ends: a budget's
- * standing resets with its month, so a refusal must not outlive it.
- */
-function untilBudgetMonthEnds(attribution: BillingAttributionSnapshot): number {
-  const month = resolveBudgetMonth({
-    start: new Date(attribution.billingPeriod.start),
-    end: new Date(attribution.billingPeriod.end),
-    ...(attribution.billingPeriod.source ? { source: attribution.billingPeriod.source } : {}),
-  })
-  return month.end.getTime() - Date.now()
-}
-
-/**
  * Serves a cached answer the caller accepts, otherwise reads the gate.
  *
  * `cacheRefusals` governs both directions: a caller that must re-read refusals
@@ -133,7 +119,8 @@ function untilBudgetMonthEnds(attribution: BillingAttributionSnapshot): number {
  * value this caller received, so a producer that timed out and later resolved
  * cannot overwrite a fresher answer. An admission is stored for
  * {@link usageAdmissionTtlMs}, a refusal for the full TTL, and neither past the end of the
- * workspace budget month it was judged in.
+ * workspace budget month the read summed, which the answer carries: a read that crosses the
+ * month's end is not stored at all.
  *
  * There is deliberately no invalidator: usage and limit changes land in other
  * processes (execution workers, Stripe webhooks), so the TTL is the real bound.
@@ -156,7 +143,9 @@ async function checkUsageLimitsThroughCache(
       result.isExceeded
         ? USAGE_GATE_TTL_MS
         : usageAdmissionTtlMs(result.payerUsage, result.memberUsage, result.workspaceUsage),
-      result.workspaceUsage ? untilBudgetMonthEnds(attribution) : Number.POSITIVE_INFINITY
+      result.workspaceUsage
+        ? result.workspaceUsage.monthEnd.getTime() - Date.now()
+        : Number.POSITIVE_INFINITY
     )
     if (ttl > 0) gateCache.set(key, result, { ttl })
   }

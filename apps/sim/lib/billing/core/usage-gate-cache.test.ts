@@ -121,7 +121,11 @@ describe('checkIngestionUsageLimits', () => {
         isExceeded: true,
         scope: 'workspace',
         message: 'budget spent',
-        workspaceUsage: { currentUsage: 5, limit: 5 },
+        workspaceUsage: {
+          currentUsage: 5,
+          limit: 5,
+          monthEnd: new Date('2026-10-01T00:00:00.000Z'),
+        },
       })
       const budgeted = { ...ATTRIBUTION, workspaceId: 'workspace-1' }
       expect((await checkIngestionUsageLimits(budgeted)).isExceeded).toBe(true)
@@ -135,6 +139,39 @@ describe('checkIngestionUsageLimits', () => {
     } finally {
       now.mockRestore()
       restoreRealTimers()
+    }
+  })
+
+  it('never stores a budget answer whose read finished after its budget month ended', async () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-09-30T23:59:59.000Z'))
+    try {
+      mockCheck.mockImplementationOnce(async () => {
+        now.mockReturnValue(Date.parse('2026-10-01T00:00:30.000Z'))
+        return {
+          isExceeded: true,
+          scope: 'workspace',
+          message: 'budget spent',
+          workspaceUsage: {
+            currentUsage: 5,
+            limit: 5,
+            monthEnd: new Date('2026-10-01T00:00:00.000Z'),
+          },
+        }
+      })
+      const budgeted: BillingAttributionSnapshot = {
+        ...ATTRIBUTION,
+        workspaceId: 'workspace-1',
+        billingPeriod: {
+          start: '1970-01-01T00:00:00.000Z',
+          end: '9999-12-31T00:00:00.000Z',
+          source: 'default',
+        },
+      }
+      expect((await checkIngestionUsageLimits(budgeted)).isExceeded).toBe(true)
+      expect((await checkIngestionUsageLimits(budgeted)).isExceeded).toBe(false)
+      expect(mockCheck).toHaveBeenCalledTimes(2)
+    } finally {
+      now.mockRestore()
     }
   })
 
