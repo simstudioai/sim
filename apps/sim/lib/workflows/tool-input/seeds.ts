@@ -14,8 +14,10 @@ export function seedToolRowParams(
 ): Record<string, string> {
   const values = operation ? { operation } : {}
   const params: Record<string, string> = {}
+  const seen = new Set<string>()
   for (const subBlock of subBlocks) {
-    if (params[subBlock.id] !== undefined) continue
+    if (seen.has(subBlock.id)) continue
+    seen.add(subBlock.id)
     const seeded = resolveCreationValue(subBlock, values)
     if (seeded !== undefined && seeded !== null) params[subBlock.id] = encodeToolParamValue(seeded)
   }
