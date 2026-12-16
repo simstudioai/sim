@@ -462,6 +462,23 @@ export interface ExecutorDelegationOrigin {
   currentWorkflow?: WorkflowExecutionAuthority
   /** Who resumed this run from a pause; absent for a run never resumed, or resumed on a timer. */
   resumedBy?: ExecutionResumer
+  /** The Slack message that started this run, when a customer's own bot received it. */
+  slackAsk?: SlackAsk
+}
+
+/**
+ * Where to find the Slack message that started a run, so an operation acting as its author can
+ * confirm it with Slack first. Recorded from the delivered event, never from workflow input.
+ */
+export interface SlackAsk {
+  /** The customer's own bot that received the message. */
+  credentialId: string
+  channelId: string
+  messageTs: string
+  threadTs?: string
+  textHash: string
+  /** Epoch ms when Sim received the event; the message must have been recent then. */
+  receivedAt: number
 }
 
 /**

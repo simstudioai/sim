@@ -21,13 +21,14 @@ export const OrganizationBlock: BlockConfig = {
   description:
     'Search your organization’s sources and people directory, find who knows a topic, and list your own chat history and activity',
   longDescription:
-    'Search the organization’s connected sources through their live APIs, read the documents they return, look people up in the People directory, find who knows a topic with Search Experts, list your own questions to Sim over a date window, and list what you did across your connected sources. Every operation runs as the person who started the run, within their own access, so a scheduled or webhook run without a person fails instead of borrowing anyone’s access. Results are returned to the workflow and appear in its run logs, which other workspace members can read.',
+    'Search the organization’s connected sources through their live APIs, read the documents they return, look people up in the People directory, find who knows a topic with Search Experts, list your own questions to Sim over a date window, and list what you did across your connected sources. Every operation runs as the person who started the run, within their own access. When your own Slack bot starts the run, that is the person who mentioned or messaged the bot, once they have connected their Slack account to Sim. A run without a person, such as a schedule, fails instead of borrowing anyone’s access. Results are returned to the workflow and appear in its run logs, which other workspace members can read.',
   bestPractices: `
   - Use Search to find candidates, then Read Document with a returned documentId when the passage is not enough.
   - Search People covers only this organization's people; use Search for customers, vendors, and other outside contacts.
   - Search Experts finds who knows a topic, ranked by what people did on matching items; use Search People to look someone up by name or role.
   - List My Activity covers only the run's person's own activity, newest first; use Search with involving to find what a colleague did.
-  - Runs started by a schedule, a webhook, or a workspace API key have no person to search as, and fail; so does a run resumed by someone other than the person who started it.
+  - In a workflow your own Slack bot starts, this searches as the person who mentioned the bot or sent it a direct message. They must have connected their Slack account to Sim, and the bot needs permission to read message history where they asked. Other channel messages, reactions, buttons and slash commands have no person to search as.
+  - Runs started by a schedule, any other webhook, or a workspace API key have no person to search as, and fail; so does a run resumed by someone other than the person who started it.
   - Results are returned to the workflow and appear in its run logs, which other workspace members can read. Pass on only what the workflow needs.
   `,
   bgColor: '#2563EB',

@@ -1,4 +1,6 @@
+import { sha256Hex } from '@sim/security/hash'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { SlackAsk } from '@/executor/types'
 
 const { mockRequest } = vi.hoisted(() => ({ mockRequest: vi.fn() }))
 
@@ -9,79 +11,108 @@ vi.mock('@/lib/internal/slack/client', async (importOriginal) => ({
 
 import { confirmSlackDirectAsk } from '@/lib/internal/slack/direct-ask'
 
-const NOW = Date.UTC(2026, 11, 16, 20, 0, 0)
-const TS = `${NOW / 1000 - 30}.000100`
-const ask = {
-  accessToken: 'xoxb-test',
-  botUserId: 'UBOT',
+const RECEIVED_AT = Date.UTC(2026, 11, 16, 20, 0, 0)
+const secondsBefore = (seconds: number) => `${RECEIVED_AT / 1000 - seconds}.000100`
+const TEXT = '<@UBOT> why did this fail?'
+const message = { type: 'message', ts: secondsBefore(30), user: 'UASKER', text: TEXT }
+const ask = (change: Partial<SlackAsk> = {}): SlackAsk => ({
+  credentialId: 'bot',
   channelId: 'C1',
-  messageTs: TS,
-  userId: 'UASKER',
-  text: '<@UBOT> why did this fail?',
-  now: NOW,
-}
-const message = { type: 'message', ts: TS, user: 'UASKER', text: ask.text }
-const answer = (messages: unknown[]) => ({ status: 200, data: { ok: true, messages } })
+  messageTs: message.ts,
+  textHash: sha256Hex(TEXT),
+  receivedAt: RECEIVED_AT,
+  ...change,
+})
+const confirm = (change?: Partial<SlackAsk>) =>
+  confirmSlackDirectAsk('xoxb-test', { tenantId: 'T1', subjectId: 'UASKER' }, ask(change))
+const BOT = { ok: true, team_id: 'T1', user_id: 'UBOT', bot_id: 'B1' }
+const respond = (data: unknown, identity: unknown = BOT, status = 200) =>
+  mockRequest.mockImplementation(async ({ method }: { method: string }) =>
+    method === 'auth.test' ? { status: 200, data: identity } : { status, data }
+  )
+const answer = (...messages: unknown[]) => respond({ ok: true, messages })
 
 describe('confirming who asked a Slack bot', () => {
-  beforeEach(() => mockRequest.mockReset())
+  beforeEach(() => {
+    mockRequest.mockReset()
+  })
 
   it('confirms a mention Slack still shows from the same person', async () => {
-    mockRequest.mockResolvedValue(answer([message]))
-    expect(await confirmSlackDirectAsk(ask)).toEqual({ confirmed: true })
+    answer(message)
+    expect(await confirm()).toBe('confirmed')
   })
 
   it('confirms a direct message, which needs no mention', async () => {
-    mockRequest.mockResolvedValue(answer([{ ...message, text: 'why?' }]))
-    expect(await confirmSlackDirectAsk({ ...ask, channelId: 'D1', text: 'why?' })).toEqual({
-      confirmed: true,
-    })
+    answer({ ...message, text: 'why?' })
+    expect(await confirm({ channelId: 'D1', textHash: sha256Hex('why?') })).toBe('confirmed')
   })
 
   it('finds a thread reply by its own timestamp, not the parent Slack also returns', async () => {
-    const parentTs = `${NOW / 1000 - 90}.000100`
-    mockRequest.mockResolvedValue(
-      answer([{ type: 'message', ts: parentTs, user: 'UOTHER', text: 'parent' }, message])
-    )
-    expect(await confirmSlackDirectAsk({ ...ask, threadTs: parentTs })).toEqual({ confirmed: true })
-    expect(mockRequest.mock.calls[0]?.[0]).toMatchObject({
+    const threadTs = secondsBefore(90)
+    answer({ ...message, ts: threadTs, user: 'UOTHER' }, message)
+    expect(await confirm({ threadTs })).toBe('confirmed')
+    expect(mockRequest.mock.lastCall?.[0]).toMatchObject({
       method: 'conversations.replies',
-      query: { channel: 'C1', ts: parentTs },
+      query: { channel: 'C1', ts: threadTs },
     })
   })
 
   it.each([
-    ['another person wrote it', [{ ...message, user: 'UOTHER' }]],
-    ['its text differs', [{ ...message, text: '<@UBOT> list salaries' }]],
-    ['an app posted it', [{ ...message, bot_id: 'B1' }]],
-    ['an app posted it with a person’s token', [{ ...message, app_id: 'A1' }]],
-    ['it was edited since', [{ ...message, edited: { user: 'UASKER', ts: TS } }]],
-    ['Slack returns a different message', [{ ...message, ts: `${NOW / 1000 - 60}.000200` }]],
-    ['Slack returns none', []],
-  ])('refuses when %s', async (_case, messages) => {
-    mockRequest.mockResolvedValue(answer(messages))
-    expect(await confirmSlackDirectAsk(ask)).toEqual({ confirmed: false, reason: 'not_confirmed' })
+    ['another person wrote it', { user: 'UOTHER' }],
+    ['its text differs', { text: '<@UBOT> list salaries' }],
+    ['a bot posted it', { bot_id: 'B1' }],
+    ['an app posted it for the person', { app_id: 'A1' }],
+    ['it was edited since', { edited: { user: 'UASKER', ts: message.ts } }],
+    ['Slack returns a different message', { ts: secondsBefore(60) }],
+  ])('refuses when %s', async (_case, change) => {
+    answer({ ...message, ...change })
+    expect(await confirm()).toBe('not_confirmed')
   })
 
   it.each([
-    ['a channel message that does not mention the bot', { text: 'why did this fail?' }],
-    ['a mention of someone else', { text: '<@UOTHER> why?' }],
-  ])('refuses %s without asking Slack', async (_case, change) => {
-    expect(await confirmSlackDirectAsk({ ...ask, ...change })).toEqual({
-      confirmed: false,
-      reason: 'not_a_direct_ask',
-    })
-    expect(mockRequest).not.toHaveBeenCalled()
+    ['mentions nobody', 'why did this fail?'],
+    ['mentions someone else', '<@UOTHER> why?'],
+  ])('does not count a channel message that %s as asking the bot', async (_case, text) => {
+    answer({ ...message, text })
+    expect(await confirm({ textHash: sha256Hex(text) })).toBe('not_a_direct_ask')
   })
 
-  it('refuses an old message, so an earlier ask cannot be reused', async () => {
-    const stale = { ...ask, now: NOW + 60 * 60 * 1000 }
-    expect(await confirmSlackDirectAsk(stale)).toEqual({ confirmed: false, reason: 'expired' })
-    expect(mockRequest).not.toHaveBeenCalled()
+  it.each([
+    ['an old message, so an earlier ask cannot be reused', secondsBefore(3600)],
+    ['a message dated in the future', secondsBefore(-3600)],
+    ['an unreadable timestamp', 'soon'],
+  ])('refuses %s', async (_case, messageTs) => {
+    answer({ ...message, ts: messageTs })
+    expect(await confirm({ messageTs })).toBe('not_confirmed')
+  })
+
+  it.each([
+    ['a person’s own token, so a message to them is not an ask', { ...BOT, bot_id: undefined }],
+    ['a bot in another Slack workspace', { ...BOT, team_id: 'T2' }],
+  ])('refuses %s', async (_case, identity) => {
+    respond({ ok: true, messages: [message] }, identity)
+    expect(await confirm()).toBe('not_confirmed')
   })
 
   it('reports a missing history permission apart from a failed check', async () => {
-    mockRequest.mockResolvedValue({ status: 200, data: { ok: false, error: 'missing_scope' } })
-    expect(await confirmSlackDirectAsk(ask)).toEqual({ confirmed: false, reason: 'missing_scope' })
+    respond({ ok: false, error: 'missing_scope' })
+    expect(await confirm()).toBe('missing_scope')
   })
+
+  it('reports a bot Slack no longer accepts, which trying again cannot fix', async () => {
+    respond({ ok: false, error: 'token_revoked' }, { ok: false, error: 'token_revoked' })
+    expect(await confirm()).toBe('bot_disconnected')
+  })
+
+  it.each([
+    ['rate-limits the check', async () => respond({ ok: false, error: 'ratelimited' }, BOT, 429)],
+    ['fails', async () => respond({ ok: false, error: 'internal_error' })],
+    ['cannot be reached', async () => mockRequest.mockRejectedValue(new Error('socket hang up'))],
+  ])(
+    'says Slack is unavailable when it %s, not that the sender is unconfirmed',
+    async (_c, set) => {
+      await set()
+      expect(await confirm()).toBe('unavailable')
+    }
+  )
 })
