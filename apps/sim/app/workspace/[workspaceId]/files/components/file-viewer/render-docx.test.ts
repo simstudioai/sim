@@ -236,14 +236,15 @@ it('starts a page at each section and typed break when Word has recorded none', 
 
 describe('fonts of a document', () => {
   it('are followed by substitutes everywhere but in symbols and embedded fonts', async () => {
-    const fonts = (name: string) => `<w:rPr><w:rFonts w:ascii="${name}"/></w:rPr>`
+    const fonts = (name: string, eastAsia = '') =>
+      `<w:rPr><w:rFonts w:ascii="${name}" w:eastAsia="${eastAsia}"/></w:rPr>`
     const { content } = await render({
       theme:
         '<a:fontScheme name="Office"><a:majorFont><a:latin typeface="Aptos Display"/></a:majorFont><a:minorFont><a:latin typeface="Aptos"/></a:minorFont></a:fontScheme>',
       styles: `<w:docDefaults><w:rPrDefault>${fonts('Cambria')}</w:rPrDefault></w:docDefaults>`,
       fontTable:
         '<w:font w:name="Calibri"><w:embedRegular r:id="font" w:fontKey="{00112233-4455-6677-8899-AABBCCDDEEFF}"/></w:font>',
-      header: `<w:p><w:r>${fonts('Calibri')}<w:t>header</w:t></w:r></w:p>`,
+      header: `<w:p><w:r>${fonts('Calibri', 'MS Mincho')}<w:t>header</w:t></w:r></w:p>`,
       sectPr: '<w:sectPr><w:headerReference w:type="default" r:id="header"/></w:sectPr>',
       body: `<w:p><w:r>${fonts('Times New Roman,Bold')}<w:t>one name</w:t></w:r><w:r>${fonts('Wingdings')}<w:t>symbol run</w:t></w:r><w:r><w:sym w:font="Wingdings" w:char="F0FC"/></w:r></w:p>`,
     })
@@ -257,7 +258,7 @@ describe('fonts of a document', () => {
       (span) => span.style.fontFamily
     )
     expect(inline.filter(Boolean)).toEqual([
-      '"Calibri", "Carlito", "Helvetica Neue", "Arial", sans-serif',
+      '"Calibri", "Carlito", "Helvetica Neue", "Arial", "MS Mincho", sans-serif',
       '"Times New Roman,Bold"',
       'Wingdings',
       'Wingdings',

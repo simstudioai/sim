@@ -126,8 +126,9 @@ describe('usePagedView', () => {
     act(() => view.goToPage(5))
     expect(view.toolbar.navigation.current).toBe(5)
 
-    act(() => root.render(<Viewer pageCount={2} />))
-    expect(view.toolbar.navigation.current).toBeLessThanOrEqual(2)
+    act(() => root.render(<Viewer pageCount={PAGE_COUNT + 1} />))
+    /** The first page wholly in view, with the scroll still at the old end. */
+    expect(view.toolbar.navigation.current).toBe(3)
   })
 
   it('keeps the page being read where it is when replacing pages are wider', () => {

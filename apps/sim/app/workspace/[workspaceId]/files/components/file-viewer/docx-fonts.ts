@@ -10,17 +10,25 @@ const SYMBOL_FONT = /symbol|dings|mt extra/i
 /** One entry of a font-family list, whose quoted names can hold commas. */
 const FONT_LIST_ENTRY = /"[^"]*"|'[^']*'|[^,"']+/g
 
+/** A later name in the list can be the one with the text's script, so the generic family goes last. */
 function withSubstitutes(fontFamily: string): string {
-  const entries = fontFamily.match(FONT_LIST_ENTRY) ?? []
-  return entries
-    .map((entry) => entry.trim())
-    .filter(Boolean)
-    .map((entry) => {
-      const name = entry.replace(/^["']|["']$/g, '')
-      const isName = !entry.startsWith('var(') && !name.includes(',')
-      return isName && !SYMBOL_FONT.test(name) ? cssFontStack(name) : entry
-    })
-    .join(', ')
+  const families: string[] = []
+  let generic: string | undefined
+  for (const match of fontFamily.match(FONT_LIST_ENTRY) ?? []) {
+    const entry = match.trim()
+    if (!entry) continue
+    const name = entry.replace(/^["']|["']$/g, '')
+    if (entry.startsWith('var(') || name.includes(',') || SYMBOL_FONT.test(name)) {
+      families.push(entry)
+      continue
+    }
+    const stack = cssFontStack(name).split(', ')
+    const stackGeneric = stack.pop()
+    generic ??= stackGeneric
+    families.push(...stack)
+  }
+  if (generic) families.push(generic)
+  return families.join(', ')
 }
 
 /**

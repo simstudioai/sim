@@ -55,16 +55,13 @@ export function usePagedView({ pageCount, contentWidth, pagesVersion }: UsePaged
    */
   function trackCurrentPage() {
     const scroll = scrollRef.current
-    if (!scroll) return
-    const pages = pageElements()
-    const jump = jumpRef.current
-    if (jump && jump.page <= pages.length && jump.scrollTop === scroll.scrollTop) return
+    if (!scroll || scroll.scrollTop === jumpRef.current?.scrollTop) return
     jumpRef.current = null
     const top = (scroll.scrollTop - PAGED_VIEW_PADDING) / scaleRef.current
     const bottom = top + scroll.clientHeight / scaleRef.current
     let mostVisible = 0
     let current = 1
-    pages.forEach((page, index) => {
+    pageElements().forEach((page, index) => {
       const pageBottom = page.offsetTop + page.offsetHeight
       const visible = Math.min(bottom, pageBottom) - Math.max(top, page.offsetTop)
       if (visible > mostVisible) {
@@ -120,6 +117,8 @@ export function usePagedView({ pageCount, contentWidth, pagesVersion }: UsePaged
     const content = contentRef.current
     if (!scroll || !content) return
     content.style.width = `${contentWidth}px`
+    /** A jump belongs to the pages it was made in. */
+    jumpRef.current = null
     const fitToPanel = () => {
       const width = scroll.clientWidth - 2 * PAGED_VIEW_PADDING
       /** A hidden panel measures zero; the reader's place has to survive it. */
