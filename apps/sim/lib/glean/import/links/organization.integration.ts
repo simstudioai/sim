@@ -459,8 +459,36 @@ describe('running it again', () => {
       'go/link-3': 'deleted_in_sim',
       'go/link-5': 'brought',
     })
-    expect((await state()).last).toMatchObject({ total: 4 })
+    expect((await state()).last).toMatchObject({ total: 3, done: 3 })
     expect(await toAdd()).toEqual([])
+  })
+
+  it('goes on telling what the last import did after Glean is looked at again', async () => {
+    const template = { urlTemplate: 'https://a.example/{*}', destinationUrl: 'https://b.example/' }
+    glean.shortcuts = [shortcut(1, 'plan', null), shortcut(2, 'astray', null, template)]
+    const listing = await look()
+    const { run } = await ok<{ run: GleanOrganizationRun }>(confirm(listing))
+    glean.shortcuts = [shortcut(2, 'astray', null, template)]
+    await workOnRun(run.id)
+    expect(byName(await results())['go/astray']).toMatchObject({
+      outcome: 'brought',
+      notes: ['default_left_out'],
+    })
+
+    glean.shortcuts = [
+      shortcut(1, 'plan', null),
+      shortcut(2, 'renamed', null, { destinationUrl: 'https://new.example/' }),
+    ]
+    const again = await look()
+    expect(await results()).toMatchObject([
+      { name: 'go/astray', url: 'https://a.example/{*}', outcome: 'brought' },
+    ])
+    expect((await state()).last?.outcomes).toEqual([{ outcome: 'brought', count: 1 }])
+
+    /** The next import takes the items over, so of the one before nothing is told any more. */
+    await ok(confirm(again))
+    expect((await state()).last).toBeNull()
+    expect(await results()).toEqual([])
   })
 
   it('keeps the owner a link has, and follows Glean after it was handed on', async () => {

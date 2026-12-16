@@ -458,7 +458,10 @@ const organizationRunSchema = z.object({
   error: organizationRunError.nullable(),
   /** Null once their account is deleted. */
   startedBy: memberSchema.nullable(),
-  /** Items it is to add, and how many of them it is through with. Both are 0 for a listing. */
+  /**
+   * Items it is to add, and how many of them it is through with. One that turns out to be gone from
+   * Glean, or deleted in Sim, is left out of both. Both are 0 for a listing.
+   */
   total: count,
   done: count,
   createdAt: timestamp,
@@ -481,6 +484,31 @@ const organizationOutcome = z.enum([
   'failed',
   'waiting',
 ])
+export type GleanOrganizationOutcome = z.output<typeof organizationOutcome>
+
+/** Why an admin can start nothing now. */
+const organizationBlock = z.enum([
+  'imports_off',
+  'links_off',
+  'not_registered',
+  'not_signed_in',
+  'needs_reauth',
+])
+export type GleanOrganizationBlock = z.output<typeof organizationBlock>
+
+/** Why adding an item would not work now. */
+const organizationProblem = z.object({
+  reason: z.enum([
+    'already_in_sim',
+    'name_conflict',
+    'rejected',
+    'edited_in_sim',
+    'deleted_in_sim',
+  ]),
+  /** Sim's own reason, for `rejected`. */
+  detail: z.string().max(500).nullable(),
+})
+export type GleanOrganizationProblem = z.output<typeof organizationProblem>
 
 /** Where the organization's import stands. The same for every admin, `blocked` apart. */
 export const getGleanOrganizationImportContract = defineRouteContract({
@@ -491,12 +519,10 @@ export const getGleanOrganizationImportContract = defineRouteContract({
     mode: 'json',
     schema: z.object({
       /** Why this admin can start nothing now. */
-      blocked: z
-        .enum(['imports_off', 'links_off', 'not_registered', 'not_signed_in', 'needs_reauth'])
-        .nullable(),
+      blocked: organizationBlock.nullable(),
       /** The listing or import in progress. */
       run: organizationRunSchema.nullable(),
-      /** The latest import that ended. */
+      /** The latest import that ended. Null while another is going, which takes over its items. */
       last: organizationRunSchema
         .extend({
           outcomes: z.array(z.object({ outcome: organizationOutcome, count })).max(20),
@@ -552,19 +578,7 @@ export const listGleanOrganizationItemsContract = defineRouteContract({
             /** Who it belongs to in Sim, or will. Null when that is the admin who starts the import. */
             owner: memberSchema.nullable(),
             /** Why adding it would not work now. It may be tried all the same. */
-            problem: z
-              .object({
-                reason: z.enum([
-                  'already_in_sim',
-                  'name_conflict',
-                  'rejected',
-                  'edited_in_sim',
-                  'deleted_in_sim',
-                ]),
-                /** Sim's own reason, for `rejected`. */
-                detail: z.string().max(500).nullable(),
-              })
-              .nullable(),
+            problem: organizationProblem.nullable(),
           })
         )
         .max(GLEAN_IMPORT_PAGE_SIZE),
@@ -591,7 +605,7 @@ export const startGleanOrganizationImportContract = defineRouteContract({
   response: organizationRunResponse,
 })
 
-/** What became of each item the latest import was for. */
+/** What became of each item the latest import was for. Empty while another is going. */
 export const listGleanOrganizationResultsContract = defineRouteContract({
   method: 'GET',
   path: '/api/organizations/[id]/glean-import/organization/results',
@@ -604,10 +618,15 @@ export const listGleanOrganizationResultsContract = defineRouteContract({
           z.object({
             id: z.string(),
             name: z.string(),
-            /** Null for `gone`: it may only have been hidden, so where it led is forgotten. */
+            /**
+             * Where it leads in Sim or, if it is not there, in Glean. Null for `gone`: it may only
+             * have been hidden, so where it led is forgotten.
+             */
             url: z.string().nullable(),
             outcome: organizationOutcome,
             detail: z.string().max(500).nullable(),
+            /** What was left out of it, if it was brought. */
+            notes: z.array(note).max(GLEAN_IMPORT_NOTES.length),
             /** Null when it is not in Sim, or its owner's account is gone. */
             owner: memberSchema.nullable(),
           })

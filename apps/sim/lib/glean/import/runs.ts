@@ -11,7 +11,7 @@ import {
 import { readOrganizationRole } from '@/lib/core/application/organization-role'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { enqueueOutboxEvents } from '@/lib/core/outbox/service'
-import type { DbTransaction } from '@/lib/db/types'
+import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import {
   type GleanImportActor,
   IMPORT_SOURCE,
@@ -183,7 +183,7 @@ function progressWith(held: GleanImportActor, progress: GleanRunProgress): Glean
 }
 
 /** Whether the item is one the admin confirmed when they started this run. */
-const isConfirmed = ({ runId }: Pick<GleanRunLease, 'runId'>) =>
+export const isConfirmed = ({ runId }: Pick<GleanRunLease, 'runId'>) =>
   sql<boolean>`${sourceImportItem.id} IN (SELECT jsonb_array_elements_text(${sourceImportRun.progress} -> 'confirmedIds') FROM ${sourceImportRun} WHERE ${sourceImportRun.id} = ${runId})`
 
 /**
@@ -284,23 +284,17 @@ async function endRunWithoutAdmin(actor: GleanImportActor): Promise<void> {
 }
 
 /**
- * Refuses a confirmation of anything but what was listed last, and in full. A run lists first
- * unless it is a retry, so the last other one says which listing that is.
+ * The run whose listing an admin can confirm: the last that listed, and only if it got to its end.
+ * A run lists first unless it is a retry, and one that was cut short has changed the items too.
  */
-async function requireLastListing(
-  tx: DbTransaction,
-  importId: string,
-  listing: string
-): Promise<void> {
-  const [last] = await tx
+export async function readLastListing(executor: DbOrTx, importId: string): Promise<string | null> {
+  const [last] = await executor
     .select({ id: sourceImportRun.id, status: sourceImportRun.status })
     .from(sourceImportRun)
     .where(and(eq(sourceImportRun.importId, importId), ne(sourceImportRun.trigger, 'retry')))
     .orderBy(desc(sourceImportRun.createdAt), desc(sourceImportRun.id))
     .limit(1)
-  if (last?.id !== listing || last.status !== 'completed') {
-    throw new OrchestrationError('conflict', 'Glean has been looked at again since')
-  }
+  return last?.status === 'completed' ? last.id : null
 }
 
 interface StartOptions {
@@ -340,7 +334,9 @@ export async function startRun(
       throw new OrchestrationError('conflict', 'An import is already under way')
     }
     if (unfinished) return { run: unfinished, started: false }
-    if (listing !== undefined) await requireLastListing(tx, row.id, listing)
+    if (listing !== undefined && listing !== (await readLastListing(tx, row.id))) {
+      throw new OrchestrationError('conflict', 'Glean has been looked at again since')
+    }
     await tickItems(tx, row.id, items, now)
     if (trigger === 'retry') await reopen(tx, row.id, toRetry(itemIds), now)
     else if (confirms) await reopen(tx, row.id, and(isTicked, itemLeftOut), now)
@@ -538,7 +534,7 @@ async function countRun(
       found: sql<number>`count(*)::int`,
       selected: tally(
         held.person.scope === 'organization'
-          ? and(isConfirmed(held), or(settled, itemStillDue(held)))
+          ? and(isConfirmed(held), or(and(settled, itemLive), itemStillDue(held)))
           : eq(sourceImportItem.selected, true)
       ),
       imported: tally(and(settled, itemUpToDate)),

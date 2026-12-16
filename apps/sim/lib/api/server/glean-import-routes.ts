@@ -12,6 +12,7 @@ import {
 } from '@/lib/api/server/routes'
 import { adoptionStateOf, type GleanAdoptionMember } from '@/lib/glean/import/adoption'
 import type { listItems } from '@/lib/glean/import/listing'
+import type { OrganizationRunRow } from '@/lib/glean/import/organization'
 import { type GleanImportRunRow, readCounts } from '@/lib/glean/import/progress'
 import { effectiveSettings, type GleanImportSettingsRow } from '@/lib/glean/import/settings'
 
@@ -116,7 +117,7 @@ export function presentOrganizationRun({
   run,
   startedBy,
 }: {
-  run: GleanImportRunRow
+  run: OrganizationRunRow
   startedBy: { userId: string; name: string } | null
 }): GleanOrganizationRun {
   const isListing = run.trigger === 'preview'
