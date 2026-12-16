@@ -8,16 +8,15 @@ import {
   ChipModalHeader,
 } from '@sim/emcn'
 import { Check } from '@sim/emcn/icons'
-
-const READS = [
-  'Your meeting notes',
-  'Your Library and Canvas documents',
-  'Documents shared with you',
-]
+import {
+  type ImportedSection,
+  SECTION_COPY,
+} from '@/app/o/[organizationId]/settings/components/glean-import/copy'
 
 interface ConnectModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
+  sections: ImportedSection[]
   isConnecting: boolean
   error: string | undefined
   onConnect: () => void
@@ -27,6 +26,7 @@ interface ConnectModalProps {
 export function ConnectModal({
   open,
   onOpenChange,
+  sections,
   isConnecting,
   error,
   onConnect,
@@ -41,10 +41,10 @@ export function ConnectModal({
             step.
           </p>
           <ul className='flex flex-col gap-2'>
-            {READS.map((item) => (
-              <li key={item} className='flex items-center gap-2'>
+            {sections.map((section) => (
+              <li key={section} className='flex items-center gap-2'>
                 <Check className='size-[14px] shrink-0 text-[var(--text-icon)]' />
-                {item}
+                {SECTION_COPY[section].reads}
               </li>
             ))}
           </ul>

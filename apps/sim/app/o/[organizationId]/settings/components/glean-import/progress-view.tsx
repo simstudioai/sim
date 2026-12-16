@@ -4,7 +4,7 @@ import { CircleCheck, Loader } from '@sim/emcn/icons'
 import type { GleanImportReport, GleanImportRun } from '@/lib/api/contracts/glean-import'
 import {
   countItems,
-  IMPORTED_SECTIONS,
+  type ImportedSection,
   SECTION_COPY,
 } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
@@ -51,13 +51,14 @@ function ProgressRows({ rows }: ProgressRowsProps) {
 
 interface ScanningViewProps {
   run: GleanImportRun
+  sections: ImportedSection[]
   /** The way out of Glean, which a run that waits for an admin must not take away. */
   account: ReactNode
 }
 
 /** While Sim lists what is in the person's Glean. Nothing is copied yet. */
-export function ScanningView({ run, account }: ScanningViewProps) {
-  const found = (section: (typeof IMPORTED_SECTIONS)[number]) =>
+export function ScanningView({ run, sections, account }: ScanningViewProps) {
+  const found = (section: ImportedSection) =>
     run.sections.find((row) => row.section === section)?.found ?? 0
   const isPaused = run.status === 'paused'
   return (
@@ -67,7 +68,7 @@ export function ScanningView({ run, account }: ScanningViewProps) {
           Nothing is copied yet. This can take a few minutes, and you can leave this page.
         </p>
         <ProgressRows
-          rows={IMPORTED_SECTIONS.map((section) => ({
+          rows={sections.map((section) => ({
             label: SECTION_COPY[section].label,
             value: found(section) > 0 ? `${found(section).toLocaleString()} found` : 'Waiting',
             state: !isPaused && found(section) > 0 ? 'going' : 'waiting',
@@ -80,14 +81,15 @@ export function ScanningView({ run, account }: ScanningViewProps) {
 
 interface ImportingViewProps {
   run: GleanImportRun
+  sections: ImportedSection[]
   report: GleanImportReport
   account: ReactNode
 }
 
 /** While the first import runs, which it does whether or not this page is open. */
-export function ImportingView({ run, report, account }: ImportingViewProps) {
+export function ImportingView({ run, sections, report, account }: ImportingViewProps) {
   const isPaused = run.status === 'paused'
-  const rows = IMPORTED_SECTIONS.flatMap((section) => {
+  const rows = sections.flatMap((section) => {
     const counts = run.sections.find((row) => row.section === section)
     /** The run counts what it is bringing over, with what it finds on the way; the report cannot. */
     const total =

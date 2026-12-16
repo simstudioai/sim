@@ -1,5 +1,8 @@
 import type { GleanImport } from '@/lib/api/contracts/glean-import'
-import type { ImportedSection } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
+import {
+  IMPORTED_SECTIONS,
+  type ImportedSection,
+} from '@/app/o/[organizationId]/settings/components/glean-import/copy'
 import { isRunGoing } from '@/hooks/queries/glean-import'
 
 type GleanImportScreen =
@@ -31,9 +34,16 @@ export function gleanImportScreen(state: GleanImport): GleanImportScreen {
   return listed ? 'choose' : 'start'
 }
 
+const kindOf = (section: ImportedSection) => (section === 'meeting' ? 'meeting' : 'artifact')
+
+/** The types to show. One the organization has turned off is not among the kinds at all. */
+export function sectionsOf({ kinds }: Pick<GleanImport, 'kinds'>): ImportedSection[] {
+  return IMPORTED_SECTIONS.filter((section) => kinds.some(({ kind }) => kind === kindOf(section)))
+}
+
 /** Why nothing of a type can come over now; null when it can. */
 export function blockedReason(state: GleanImport, section: ImportedSection): string | null {
-  const kind = section === 'meeting' ? 'meeting' : 'artifact'
+  const kind = kindOf(section)
   const unreadable = state.kinds.find((row) => row.kind === kind && !row.readable)
   if (unreadable) return unreadable.reason ?? 'Not available to import.'
   if (kind === 'artifact' && !state.hasPersonalWorkspace) {

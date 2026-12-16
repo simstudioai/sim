@@ -15,10 +15,12 @@ import {
 } from '@/app/o/[organizationId]/settings/components/glean-import/content-list'
 import {
   describeOutcome,
-  IMPORTED_SECTIONS,
   type ImportedSection,
 } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
-import { blockedReason } from '@/app/o/[organizationId]/settings/components/glean-import/screen'
+import {
+  blockedReason,
+  sectionsOf,
+} from '@/app/o/[organizationId]/settings/components/glean-import/screen'
 import {
   SettingsEmptyState,
   SettingsQueryErrorState,
@@ -136,7 +138,7 @@ export function ReportView({
   onRetry,
 }: ReportViewProps) {
   const { latestRun: run } = state
-  const sections = IMPORTED_SECTIONS.flatMap((section) => {
+  const sections = sectionsOf(state).flatMap((section) => {
     const counts = report.sections.find((row) => row.section === section)
     return counts && counts.selected + counts.imported > 0 ? [{ section, counts }] : []
   })

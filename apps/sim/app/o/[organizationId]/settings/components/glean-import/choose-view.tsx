@@ -7,11 +7,11 @@ import {
   ContentList,
   KeepImporting,
 } from '@/app/o/[organizationId]/settings/components/glean-import/content-list'
+import { countItems } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
 import {
-  countItems,
-  IMPORTED_SECTIONS,
-} from '@/app/o/[organizationId]/settings/components/glean-import/copy'
-import { blockedReason } from '@/app/o/[organizationId]/settings/components/glean-import/screen'
+  blockedReason,
+  sectionsOf,
+} from '@/app/o/[organizationId]/settings/components/glean-import/screen'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 
 interface ChooseViewProps {
@@ -37,8 +37,9 @@ export function ChooseView({
   canStart,
   onImport,
 }: ChooseViewProps) {
+  const shown = sectionsOf(state)
   const total = report.sections.reduce((sum, { section, selected }) => {
-    const imported = IMPORTED_SECTIONS.find((name) => name === section)
+    const imported = shown.find((name) => name === section)
     return imported && blockedReason(state, imported) === null ? sum + selected : sum
   }, 0)
   /** With nothing ticked there is still a reason to start: what is new comes over by itself. */

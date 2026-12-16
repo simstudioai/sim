@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { GleanImport, GleanImportRun } from '@/lib/api/contracts/glean-import'
-import { gleanImportScreen } from '@/app/o/[organizationId]/settings/components/glean-import/screen'
+import {
+  gleanImportScreen,
+  sectionsOf,
+} from '@/app/o/[organizationId]/settings/components/glean-import/screen'
 
 function run(changes: Partial<GleanImportRun>): GleanImportRun {
   return {
@@ -61,5 +64,18 @@ describe('which screen a person’s import calls for', () => {
 
   it('asks for the sign-in again before an old preview can be chosen from', () => {
     expect(screenOf({ connection: 'needs_reauth', latestRun: run({}) })).toBe('connect')
+  })
+})
+
+describe('which types a person is shown', () => {
+  const shown = (kinds: GleanImport['kinds']) => sectionsOf({ kinds })
+  const unreadable = { readable: false, reason: 'Glean refused it' }
+
+  it('leaves out a type the organization has turned off, but not one Glean refuses', () => {
+    expect(shown([{ kind: 'artifact', readable: true, reason: null }])).toEqual([
+      'artifact',
+      'shared_artifact',
+    ])
+    expect(shown([{ kind: 'meeting', ...unreadable }])).toEqual(['meeting'])
   })
 })

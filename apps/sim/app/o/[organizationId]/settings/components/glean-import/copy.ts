@@ -3,6 +3,8 @@ import type { GleanImportSection } from '@/lib/glean/import/ledger'
 
 interface SectionCopy {
   label: string
+  /** How it is named in the list of what Sim reads, before signing in. */
+  reads: string
   detail: string
   landsIn: string
 }
@@ -19,16 +21,19 @@ export type ImportedSection = (typeof IMPORTED_SECTIONS)[number]
 export const SECTION_COPY: Record<ImportedSection, SectionCopy> = {
   meeting: {
     label: 'Meeting notes',
+    reads: 'Your meeting notes',
     detail: "Glean's summary and your notes for each meeting. Transcripts don't come over.",
     landsIn: 'Meetings',
   },
   artifact: {
     label: 'Library and Canvas documents',
+    reads: 'Your Library and Canvas documents',
     detail: 'The latest version of each, with comments at the end.',
     landsIn: '“From Glean” folder',
   },
   shared_artifact: {
     label: 'Shared with you',
+    reads: 'Documents shared with you',
     detail: "Other people's documents. You get your own private copy.",
     landsIn: '“From Glean” folder',
   },
@@ -42,6 +47,13 @@ export function describeNotImportable(section: ImportedSection, count: number): 
       : `${count.toLocaleString()} more have only a transcript, so they can't come over.`
   }
   return `${count.toLocaleString()} more can't come over.`
+}
+
+/** Meetings Glean listed but did not open. Sim asks for them again on each import. */
+export function describeUnopened(count: number): string {
+  return count === 1
+    ? "Glean didn't open 1 meeting, so it may be missing or out of date here. Sim checks again on each import."
+    : `Glean didn't open ${count.toLocaleString()} meetings, so they may be missing or out of date here. Sim checks again on each import.`
 }
 
 const ITEM_REASONS: Record<NonNullable<GleanImportItem['reason']>, string> = {

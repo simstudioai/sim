@@ -23,7 +23,10 @@ import {
   ScanningView,
 } from '@/app/o/[organizationId]/settings/components/glean-import/progress-view'
 import { ReportView } from '@/app/o/[organizationId]/settings/components/glean-import/report-view'
-import { gleanImportScreen } from '@/app/o/[organizationId]/settings/components/glean-import/screen'
+import {
+  gleanImportScreen,
+  sectionsOf,
+} from '@/app/o/[organizationId]/settings/components/glean-import/screen'
 import { gleanImportViewParam } from '@/app/o/[organizationId]/settings/components/glean-import/search-params'
 import { SetupView } from '@/app/o/[organizationId]/settings/components/glean-import/setup-view'
 import {
@@ -129,6 +132,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
   }
 
   const screen = gleanImportScreen(state)
+  const sections = sectionsOf(state)
   const showsReport = screen === 'choose' || screen === 'importing' || screen === 'report'
   const reportQuery = useGleanImportReport(organizationId, asOf, { enabled: showsReport })
   const isGoing = isRunGoing(run)
@@ -318,6 +322,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
     if (screen === 'connect') {
       return (
         <ConnectView
+          sections={sections}
           action={{
             label: state.connection === 'needs_reauth' ? 'Reconnect Glean' : 'Connect Glean',
             onSelect: openConnect,
@@ -330,6 +335,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
     if (screen === 'start') {
       return (
         <ConnectView
+          sections={sections}
           action={{
             label: 'Look through my Glean',
             onSelect: lookThrough,
@@ -339,7 +345,8 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
         />
       )
     }
-    if (screen === 'scanning' && run) return <ScanningView run={run} account={account} />
+    if (screen === 'scanning' && run)
+      return <ScanningView run={run} sections={sections} account={account} />
     if (!reportQuery.data) {
       return reportQuery.isError ? (
         <SettingsQueryErrorState
@@ -354,7 +361,9 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
       )
     }
     if (screen === 'importing' && run) {
-      return <ImportingView run={run} report={reportQuery.data} account={account} />
+      return (
+        <ImportingView run={run} sections={sections} report={reportQuery.data} account={account} />
+      )
     }
     if (screen === 'choose') {
       return (
@@ -392,6 +401,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
       <ConnectModal
         open={isConnectOpen}
         onOpenChange={changeConnectOpen}
+        sections={sections}
         isConnecting={isConnecting}
         error={connectError?.message}
         onConnect={() => void signIn()}

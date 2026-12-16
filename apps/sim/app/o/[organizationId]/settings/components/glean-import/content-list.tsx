@@ -8,11 +8,14 @@ import { organizationRoutes } from '@/lib/navigation/paths'
 import {
   describeInterval,
   describeNotImportable,
-  IMPORTED_SECTIONS,
+  describeUnopened,
   type ImportedSection,
   SECTION_COPY,
 } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
-import { blockedReason } from '@/app/o/[organizationId]/settings/components/glean-import/screen'
+import {
+  blockedReason,
+  sectionsOf,
+} from '@/app/o/[organizationId]/settings/components/glean-import/screen'
 import { SectionItems } from '@/app/o/[organizationId]/settings/components/glean-import/section-items'
 import { folderedResourceListHref } from '@/app/workspace/[workspaceId]/components/folders'
 import { useUpdateGleanImportSelection } from '@/hooks/queries/glean-import'
@@ -79,6 +82,7 @@ function SectionRow({
     imported = 0,
     failed = 0,
     notImportable = 0,
+    unopened = 0,
   } = counts ?? {}
   const canChoose = blocked === null && found > 0
   /** Everything ticking the type can reach, which leaves out what belongs to someone else. */
@@ -131,6 +135,7 @@ function SectionRow({
                 {blocked === null &&
                   notImportable > 0 &&
                   ` ${describeNotImportable(section, notImportable)}`}
+                {blocked === null && unopened > 0 && ` ${describeUnopened(unopened)}`}
               </span>
             </span>
             <span
@@ -203,7 +208,7 @@ export function ContentList({ organizationId, state, report, asOf }: ContentList
   const update = useUpdateGleanImportSelection(organizationId)
   return (
     <ul className='overflow-hidden rounded-lg border border-[var(--border)]'>
-      {IMPORTED_SECTIONS.map((section) => (
+      {sectionsOf(state).map((section) => (
         <SectionRow
           key={section}
           organizationId={organizationId}
@@ -239,7 +244,7 @@ export function KeepImporting({ organizationId, state }: KeepImportingProps) {
       <div className='flex flex-col gap-1'>
         <Label htmlFor='glean-keep-importing'>Keep importing</Label>
         <p className='text-pretty text-[var(--text-muted)] text-caption'>
-          New and changed meetings and documents come over{' '}
+          New and changed items come over{' '}
           {describeInterval(state.syncIntervalMinutes).toLowerCase()}. Anything you untick stays
           out.
         </p>
