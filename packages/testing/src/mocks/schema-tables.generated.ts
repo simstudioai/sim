@@ -43,6 +43,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'accessToken',
     'refreshToken',
     'idToken',
+    'tenantDomain',
     'accessTokenExpiresAt',
     'refreshTokenExpiresAt',
     'scope',
