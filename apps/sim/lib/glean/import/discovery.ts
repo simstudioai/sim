@@ -221,7 +221,9 @@ async function recordItems(
     })
   )
   const isOlder = mayLag(kind)
-    ? sql`excluded.source_updated_at < ${sourceImportItem.sourceUpdatedAt}`
+    ? /** One without a date may be older, so it never replaces one that has a date. */
+      sql`(${sourceImportItem.sourceUpdatedAt} IS NOT NULL AND (excluded.source_updated_at IS NULL
+        OR excluded.source_updated_at < ${sourceImportItem.sourceUpdatedAt}))`
     : sql`false`
   const newest = (column: AnyPgColumn) =>
     sql`CASE WHEN ${isOlder} THEN ${column} ELSE excluded.${sql.identifier(column.name)} END`
@@ -243,10 +245,7 @@ async function recordItems(
               ? sql`coalesce(excluded.source_url, ${sourceImportItem.sourceUrl})`
               : sql`excluded.source_url`,
           previewNotes: newest(sourceImportItem.previewNotes),
-          /** An answer without a date takes away nothing of what protects from older ones. */
-          sourceUpdatedAt: mayLag(kind)
-            ? sql`coalesce(${newest(sourceImportItem.sourceUpdatedAt)}, ${sourceImportItem.sourceUpdatedAt})`
-            : sql`excluded.source_updated_at`,
+          sourceUpdatedAt: newest(sourceImportItem.sourceUpdatedAt),
           sortAt: sql`coalesce(${newest(sourceImportItem.sourceUpdatedAt)}, ${sourceImportItem.sortAt})`,
           versionKey: newest(sourceImportItem.versionKey),
           lastSeenRunId: sql`excluded.last_seen_run_id`,

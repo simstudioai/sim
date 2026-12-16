@@ -1,5 +1,5 @@
 import { sha256Hex } from '@sim/security/hash'
-import { truncateAtCodePoint } from '@sim/utils/string'
+import { compareStrings, truncateAtCodePoint } from '@sim/utils/string'
 import { GleanUnreadableError } from '@/lib/glean/errors'
 import {
   createEntryReader,
@@ -58,14 +58,19 @@ function fileIn(entry: GleanMemoryEntry): GleanProjectFileItem {
 /** Reads the project files that the person's AI tools saved to Glean, one for each project. */
 export function createProjectFileReader(source: GleanMemoryEntries): GleanReader<'project_file'> {
   return createEntryReader<GleanProjectFileItem>(source, {
-    find: (entries) => ({
-      items: entries
-        .filter(({ category, content }) => category === PROJECT_FILES && content.trim() !== '')
-        /** Of two for one project the last counts, which has to be the newest. */
-        .sort((a, b) => Number(savedAt(a) ?? 0) - Number(savedAt(b) ?? 0))
-        .map(fileIn),
-      notImportable: 0,
-    }),
+    find(entries) {
+      const saves = entries
+        .filter(({ category }) => category === PROJECT_FILES)
+        .sort(
+          (a, b) => Number(savedAt(a) ?? 0) - Number(savedAt(b) ?? 0) || compareStrings(a.id, b.id)
+        )
+      /** Of two for one project the last counts, so one that was emptied is not an older text. */
+      const newest = new Map(saves.map((entry) => [identityOf(entry), entry])).values()
+      return {
+        items: [...newest].filter(({ content }) => content.trim() !== '').map(fileIn),
+        notImportable: 0,
+      }
+    },
     check({ text }) {
       if (Buffer.byteLength(text) > GLEAN_MAX_FILE_BYTES) {
         throw new GleanUnreadableError('too_large', 'The file is over the size limit')

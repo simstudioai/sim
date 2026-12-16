@@ -10,8 +10,9 @@ import { ConnectorSourceError } from '@/connectors/source-error'
 /** The tool gives ten when it is not told how many. */
 const LIMIT = 1_000
 /**
- * Where Glean may stop by itself, below what it is asked for: it is known to give 70. An answer of
- * exactly this many could have been cut off, so nothing missing from it is taken for deleted.
+ * Where Glean may stop by itself, below what it is asked for. An answer of exactly this many could
+ * have been cut off, so nothing missing from it is taken for deleted. None is lower, since Glean is
+ * known not to cut off an answer of 70.
  */
 const POSSIBLE_CEILINGS: ReadonlySet<number> = new Set([100, 200, 250, 500, LIMIT])
 const PAGE_SIZE = 200
@@ -161,7 +162,10 @@ export function createEntryReader<Item extends EntryItem>(
         throw createGleanTransientError('provider_unavailable')
       }
       /** For some minutes after a change Glean may answer with what it had before. */
-      if (item.updatedAt && ref.updatedAt && item.updatedAt < ref.updatedAt) {
+      const isOlder =
+        ref.updatedAt !== undefined &&
+        (item.updatedAt ? item.updatedAt < ref.updatedAt : item.versionKey !== ref.versionKey)
+      if (isOlder) {
         throw createGleanTransientError('provider_unavailable')
       }
       check?.(item)

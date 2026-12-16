@@ -203,6 +203,23 @@ describe('a project that its tool saved again', () => {
     await importFrom(saved('3', 'Three', 3))
     await importFrom(dateless)
     expect(texts(await importFrom(saved('2', 'Two', 2)))).toEqual([['api (Codex).md', 'Three']])
+    await importFrom({ ...dateless, content: 'Of no known age' })
+    expect(texts(await importFrom(dateless))).toEqual([['api (Codex).md', 'Three']])
+  })
+
+  it('does not come over in an older state when it was last saved empty', async () => {
+    const other = saved('0', 'Other', 1, 'web')
+    const emptied = [saved('2', ' \n', 2), saved('1', 'One', 1), other]
+    expect(texts(await importFrom(...emptied))).toEqual([['web (Codex).md', 'Other']])
+  })
+
+  it('is the same one of two without any date, in whatever order they come', async () => {
+    const [a, b] = [saved('1', 'One', 1), saved('2', 'Two', 2)].map(
+      ({ createdAt, updatedAt, ...memory }): FakeMemory => memory
+    )
+    const first = texts(await importFrom(a, b))
+    expect(first).toHaveLength(1)
+    expect(texts(await importFrom(b, a))).toEqual(first)
   })
 
   it('is told from one of the same name elsewhere, or in another tool', async () => {

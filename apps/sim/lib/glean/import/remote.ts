@@ -6,6 +6,8 @@ import {
   sourceImportItem,
   sourceImportRun,
 } from '@sim/db/schema'
+import { createLogger } from '@sim/logger'
+import { describeError } from '@sim/utils/errors'
 import { and, asc, eq, gt, isNotNull, isNull, lte, ne, not, or, type SQL, sql } from 'drizzle-orm'
 import type { DbTransaction } from '@/lib/db/types'
 import type {
@@ -17,6 +19,7 @@ import type {
 import { GLEAN_EDITED_IN_SIM_REASON } from '@/lib/glean/import/ledger'
 import { readDiscoveryState } from '@/lib/glean/import/progress'
 import { type GleanRunLease, itemStillDue, withRun } from '@/lib/glean/import/runs'
+import { GleanRunStoppedError } from '@/lib/glean/import/source'
 import {
   type GleanRemoteResult,
   type GleanWriteResult,
@@ -46,6 +49,8 @@ const SAVE_MAY_LAND_MS = 10 * 60_000
  * missing again from the next listing.
  */
 const LISTINGS_APART_MS = 15 * 60_000
+
+const logger = createLogger('GleanImportRemote')
 
 type ItemRow = typeof sourceImportItem.$inferSelect
 
@@ -255,8 +260,24 @@ async function settle(
  */
 type RemoteAttempt = 'settled' | 'waiting' | 'unfinished'
 
+/** An error over one item leaves the others their turn. What was sent is in the item's notes. */
+async function attempt(itemId: string, work: () => Promise<RemoteAttempt>): Promise<RemoteAttempt> {
+  try {
+    return await work()
+  } catch (error) {
+    if (error instanceof GleanRunStoppedError) throw error
+    /** Not its message, which may hold what was to be written. */
+    const { name, code } = describeError(error)
+    logger.error('Glean item could not be dealt with in its store', { itemId, name, code })
+    return 'unfinished'
+  }
+}
+
 /** Saves one item to the store. */
-export async function saveRemotely(
+export const saveRemotely = (...args: Parameters<typeof save>) =>
+  attempt(args[2].id, () => save(...args))
+
+async function save(
   held: GleanRunLease,
   store: RemoteStore,
   seen: ItemRow,
@@ -361,7 +382,10 @@ export async function readTakeOuts(
 }
 
 /** Takes one item out of the store, or leaves it for the next run to try. */
-export async function removeRemotely(
+export const removeRemotely = (...args: Parameters<typeof remove>) =>
+  attempt(args[3].id, () => remove(...args))
+
+async function remove(
   held: GleanRunLease,
   { kind, remote: store }: GleanRemoteKind,
   missingSince: Date | null,
