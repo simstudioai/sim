@@ -96,7 +96,26 @@ export async function getOrgMemberUsageLimit(
   options: { forUpdate?: boolean } = {}
 ): Promise<OrgMemberUsageLimit> {
   if (!options.forUpdate) {
-    return (await loadActorUsageCaps(organizationId, null, userId, executor)).member
+    const [row] = await executor
+      .select({
+        defaultLimit: organization.defaultMemberUsageLimit,
+        memberRowId: organizationMemberUsageLimit.id,
+        memberLimit: organizationMemberUsageLimit.usageLimit,
+      })
+      .from(organization)
+      .leftJoin(
+        organizationMemberUsageLimit,
+        and(
+          eq(organizationMemberUsageLimit.organizationId, organization.id),
+          eq(organizationMemberUsageLimit.userId, userId)
+        )
+      )
+      .where(eq(organization.id, organizationId))
+      .limit(1)
+    return resolveOrgMemberUsageLimit(
+      row?.defaultLimit ?? null,
+      row?.memberRowId ? { usageLimit: row.memberLimit } : undefined
+    )
   }
   const [org] = await executor
     .select({ defaultLimit: organization.defaultMemberUsageLimit })

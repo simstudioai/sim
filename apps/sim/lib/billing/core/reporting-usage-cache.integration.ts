@@ -195,7 +195,11 @@ beforeAll(async () => {
     created_at timestamp NOT NULL DEFAULT now()
   );
   CREATE UNIQUE INDEX usage_log_event_key_unique ON usage_log(event_key)
-  WHERE event_key IS NOT NULL`)
+  WHERE event_key IS NOT NULL;
+  CREATE TABLE workspace (id text PRIMARY KEY, organization_id text);
+  CREATE TABLE workspace_usage_budget (
+    workspace_id text PRIMARY KEY, organization_id text NOT NULL, usage_limit numeric NOT NULL
+  )`)
   transaction.mockImplementation((callback) => database.transaction(callback))
 })
 
