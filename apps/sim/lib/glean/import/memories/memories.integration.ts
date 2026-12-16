@@ -320,8 +320,11 @@ describe('saving', () => {
       memory.isOff = false
       memory.refuse = undefined
       chat.withheld = false
+      /** One that surely saved nothing holds nothing back, not even another text. */
+      const text = reason === 'memory_unavailable' ? 'Tea' : 'Cocoa'
+      glean.items = [topic('Likes', text)]
       await run(person)
-      expect(memory.of(person)).toEqual(['Tea'])
+      expect(memory.of(person)).toEqual([text])
       expect(await item(person, 'Likes')).toMatchObject({ status: 'imported', reason: null })
     }
   )
@@ -477,6 +480,9 @@ describe('what Glean no longer has', () => {
     glean.items = [topic('Home', 'Oslo')]
     await run(person)
     expect(memory.of(person)).toEqual(['Oslo', 'Tea'])
+    const before = memory.requests.length
+    await run(person)
+    expect(memory.requests, 'it is asked about once').toHaveLength(before)
 
     glean.items = [topic('Likes', 'Tea'), topic('Work', 'At 8'), topic('Home', 'Oslo')]
     await run(person)
@@ -513,6 +519,45 @@ describe('what Glean no longer has', () => {
     await run(person)
     expect(memory.of(person)).toEqual(['Tea'])
     expect(memory.requests.at(-1)?.recordId).not.toBe(recordId)
+  })
+
+  it('is settled first when its removal was not answered, and nothing is saved before', async () => {
+    const person = await addPerson({ withWorkspace: false })
+    glean.items = [topic('Likes', 'Tea'), topic('Work', 'At 8')]
+    await run(person)
+    glean.items = [topic('Work', 'At 8')]
+    const isDown = () => ({ status: 502, body: {} })
+    memory.refuse = isDown
+    await run(person)
+    expect(calls()).toEqual(['save', 'save', 'remove'])
+
+    glean.items = [topic('Work', 'At 8'), topic('Likes', 'Coffee')]
+    memory.onCall = ({ action }) => {
+      memory.refuse = action === 'remove' ? isDown : undefined
+    }
+    await run(person)
+    expect(calls().slice(3)).toEqual(['remove'])
+    expect(await item(person, 'Likes')).toMatchObject({ reason: 'memory_unavailable' })
+
+    memory.onCall = () => {}
+    memory.refuse = undefined
+    await run(person)
+    expect(memory.of(person)).toEqual(['At 8', 'Coffee'])
+    expect(memory.byText('Tea').isDeleted).toBe(true)
+  })
+
+  it('is left for later while nothing may be sent for the person', async () => {
+    const person = await addPerson({ withWorkspace: false })
+    glean.items = [topic('Likes', 'Tea'), topic('Work', 'At 8')]
+    await run(person)
+    glean.items = [topic('Work', 'At 8')]
+    chat.withheld = true
+    await run(person)
+    expect(calls()).toEqual(['save', 'save'])
+
+    chat.withheld = false
+    await run(person)
+    expect(memory.of(person)).toEqual(['At 8'])
   })
 
   it('is not removed on the word of an earlier listing', async () => {
