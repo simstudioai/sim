@@ -111,7 +111,10 @@ export const listDocumentReview = defineAuthorizedWorkspaceUseCase({
   async execute({ context, principal }) {
     const uploader = await answerableUploader(principal, context.workspaceId)
     const [awaiting, archived] = await Promise.all([
-      listAwaitingDocuments(context.workspaceId, uploader),
+      listAwaitingDocuments(
+        context.workspaceId,
+        uploader ? eq(document.uploadedBy, uploader) : undefined
+      ),
       db
         .select({ ...reviewDocumentColumns, archivedAt: documentReview.archivedAt })
         .from(documentReview)

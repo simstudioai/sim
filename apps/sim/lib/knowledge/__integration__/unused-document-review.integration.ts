@@ -30,7 +30,20 @@ import { and, eq, inArray, sql } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const state = vi.hoisted(() => ({ sessionUserId: null as string | null }))
+const state = vi.hoisted(() => ({
+  sessionUserId: null as string | null,
+  blockedEmails: [] as string[],
+}))
+vi.mock('@/lib/auth/access-control', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/auth/access-control')>()
+  return {
+    ...actual,
+    getAccessControlConfig: async () => ({
+      ...(await actual.getAccessControlConfig()),
+      blockedEmails: state.blockedEmails,
+    }),
+  }
+})
 vi.mock('@/lib/core/config/env-flags', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/core/config/env-flags')>()
   return { ...actual, isBillingEnabled: false, isDataRetentionEnabled: true }
@@ -82,7 +95,7 @@ async function seedUser(options: { unsubscribed?: boolean } = {}) {
   await db.insert(user).values({
     id,
     name: `Reviewer ${id.slice(0, 6)}`,
-    email: `${id}@unused-review.test`,
+    email: emailOf(id),
     emailVerified: true,
     createdAt: now,
     updatedAt: now,
@@ -160,6 +173,31 @@ async function seedDocument(
   }
   return id
 }
+
+/** Inserts `count` unused documents in one statement, all uploaded `ageDays` ago by `uploadedBy`. */
+async function seedDocuments(
+  knowledgeBaseId: string,
+  count: number,
+  options: { uploadedBy: string | null; ageDays: number }
+) {
+  const ids = Array.from({ length: count }, () => generateId())
+  await db.insert(document).values(
+    ids.map((id) => ({
+      id,
+      knowledgeBaseId,
+      filename: `unused-${id}.txt`,
+      fileUrl: 'data:text/plain;base64,dW51c2Vk',
+      fileSize: 6,
+      mimeType: 'text/plain',
+      processingStatus: 'completed' as const,
+      uploadedBy: options.uploadedBy,
+      uploadedAt: new Date(Date.now() - options.ageDays * DAY_MS),
+    }))
+  )
+  return ids
+}
+
+const emailOf = (userId: string) => `${userId}@unused-review.test`
 
 async function setTrackingStart(daysAgo: number) {
   const trackingStartedAt = new Date(Date.now() - daysAgo * DAY_MS)
@@ -257,6 +295,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   state.sessionUserId = null
+  state.blockedEmails = []
   emailMailerMockFns.mockHasEmailService.mockReturnValue(true)
   emailMailerMockFns.mockSendEmail.mockReset()
   emailMailerMockFns.mockSendEmail.mockResolvedValue({
@@ -665,11 +704,10 @@ describe('unused document review', () => {
       [unsubscribedAdmin]: 'admin',
       [uploader]: 'write',
     })
-    const orphanIds = await Promise.all(
-      Array.from({ length: 1_000 }, () =>
-        seedDocument(knowledgeBaseId, { uploadedBy: departed, ageDays: 300 })
-      )
-    )
+    const orphanIds = await seedDocuments(knowledgeBaseId, 1_000, {
+      uploadedBy: departed,
+      ageDays: 300,
+    })
     const reachable = await seedDocument(knowledgeBaseId, { uploadedBy: uploader })
 
     await runWeek()
@@ -697,5 +735,65 @@ describe('unused document review', () => {
       input: { workspaceId },
     })
     expect(listed.awaiting).toEqual([])
+  })
+  it('treats an admin on the access-control list as unreachable', async () => {
+    const uploader = await seedUser()
+    const blockedAdmin = await seedUser()
+    const departed = await seedUser()
+    state.blockedEmails = [emailOf(blockedAdmin)]
+    const { knowledgeBaseId } = await seedWorkspace(organizationOn, {
+      [blockedAdmin]: 'admin',
+      [uploader]: 'write',
+    })
+    const [firstOrphan] = await seedDocuments(knowledgeBaseId, 1_000, {
+      uploadedBy: departed,
+      ageDays: 300,
+    })
+    const reachable = await seedDocument(knowledgeBaseId, { uploadedBy: uploader })
+
+    await runWeek()
+
+    expect(digestsByRecipient().get(uploader)).toContain(`unused-${reachable}`)
+    expect(digestsByRecipient().get(blockedAdmin)).toBeUndefined()
+    expect(await reviewOf(firstOrphan)).toBeUndefined()
+  })
+
+  it('treats an uploader on the access-control list as unreachable', async () => {
+    const uploader = await seedUser()
+    const blockedUploader = await seedUser()
+    const unsubscribedAdmin = await seedUser({ unsubscribed: true })
+    state.blockedEmails = [emailOf(blockedUploader)]
+    const { knowledgeBaseId } = await seedWorkspace(organizationOn, {
+      [unsubscribedAdmin]: 'admin',
+      [blockedUploader]: 'write',
+      [uploader]: 'write',
+    })
+    const [firstBlocked] = await seedDocuments(knowledgeBaseId, 1_000, {
+      uploadedBy: blockedUploader,
+      ageDays: 300,
+    })
+    const reachable = await seedDocument(knowledgeBaseId, { uploadedBy: uploader })
+
+    await runWeek()
+
+    expect(digestsByRecipient().get(uploader)).toContain(`unused-${reachable}`)
+    expect(digestsByRecipient().get(blockedUploader)).toBeUndefined()
+    expect(await reviewOf(firstBlocked)).toBeUndefined()
+  })
+
+  it("lists a recipient's documents when the workspace has more candidates than one digest reads", async () => {
+    const busy = await seedUser()
+    const uploader = await seedUser()
+    const { knowledgeBaseId } = await seedWorkspace(organizationOn, {
+      [busy]: 'admin',
+      [uploader]: 'write',
+    })
+    await seedDocuments(knowledgeBaseId, 1_000, { uploadedBy: busy, ageDays: 300 })
+    const newer = await seedDocument(knowledgeBaseId, { uploadedBy: uploader })
+
+    await runWeek()
+
+    expect(digestsByRecipient().get(uploader)).toContain(`unused-${newer}`)
+    expect((await reviewOf(newer))?.requestedAt).toBeInstanceOf(Date)
   })
 })

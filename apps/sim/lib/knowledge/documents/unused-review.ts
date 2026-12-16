@@ -8,17 +8,28 @@ import {
   knowledgeBase,
   organization,
   settings,
-  user,
   workspace,
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { formatDate } from '@sim/utils/formatting'
 import { chunkArray } from '@sim/utils/helpers'
-import { and, asc, eq, inArray, isNotNull, isNull, lt, notInArray, sql } from 'drizzle-orm'
+import {
+  and,
+  asc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  notInArray,
+  or,
+  type SQL,
+  sql,
+} from 'drizzle-orm'
 import { z } from 'zod'
 import { getEmailSubject, renderUnusedDocumentsEmail } from '@/components/emails'
-import { isAccountBlocked } from '@/lib/auth/ban'
+import { getActivelyBannedUserIds } from '@/lib/auth/ban'
 import { isOrganizationOnEnterprisePlan } from '@/lib/billing/core/subscription'
 import { resolveEffectiveRetentionHours } from '@/lib/billing/retention'
 import { readContentUseTrackingStart } from '@/lib/content-use/record'
@@ -47,8 +58,8 @@ const UNUSED_DOCUMENT_ANSWER_DAYS = 30
 /** Documents one digest lists by name; the rest are on the review page it links to. */
 const UNUSED_DOCUMENT_DIGEST_LIMIT = 25
 
-/** Documents one workspace's review reads per run, new candidates and awaiting ones each. */
-const WORKSPACE_DOCUMENT_LIMIT = 1_000
+/** Documents one recipient's digest reads, new candidates and awaiting ones each. */
+const RECIPIENT_DOCUMENT_LIMIT = 1_000
 
 /** Awaiting documents archived per transaction by the sweep. */
 const ARCHIVE_BATCH_SIZE = 200
@@ -134,14 +145,19 @@ function reviewableDocumentConditions() {
 
 /**
  * Unused for `hours`: no use, keep, or upload within them. A document with no use row is measured
- * from when use tracking began, since an older use was never recorded.
+ * from when use tracking began, since an older use was never recorded. The separate `uploaded_at`
+ * bound is implied by the `GREATEST` one; it is there so `doc_upload_review_idx` serves the scan as
+ * a range.
  */
 function unusedForCondition(hours: number, trackingStartedAt: Date) {
-  return sql`GREATEST(
-    COALESCE(${documentLastUsed.lastUsedAt}, ${sql.param(trackingStartedAt, contentUseTracking.trackingStartedAt)}),
-    ${document.uploadedAt} AT TIME ZONE 'UTC',
-    COALESCE(${documentReview.keptAt}, '-infinity'::timestamptz)
-  ) < now() - make_interval(hours => ${hours})`
+  return and(
+    sql`${document.uploadedAt} < (now() - make_interval(hours => ${hours})) AT TIME ZONE 'UTC'`,
+    sql`GREATEST(
+      COALESCE(${documentLastUsed.lastUsedAt}, ${sql.param(trackingStartedAt, contentUseTracking.trackingStartedAt)}),
+      ${document.uploadedAt} AT TIME ZONE 'UTC',
+      COALESCE(${documentReview.keptAt}, '-infinity'::timestamptz)
+    ) < now() - make_interval(hours => ${hours})`
+  )
 }
 
 interface ReviewDocument {
@@ -170,16 +186,34 @@ export const reviewDocumentColumns = {
   requestedAt: documentReview.requestedAt,
 }
 
-/**
- * Uploaded documents of a workspace unused for `hours` and not yet asked about, oldest first;
- * only those `uploaders` uploaded when given, so documents nobody can be asked about never fill
- * the page ahead of those somebody can.
- */
+/** Uploaded documents of a workspace unused for `hours` and not yet asked about. */
+function newCandidateConditions(workspaceId: string, hours: number, trackingStartedAt: Date) {
+  return [
+    eq(knowledgeBase.workspaceId, workspaceId),
+    ...reviewableDocumentConditions(),
+    inArray(document.processingStatus, ['completed', 'failed']),
+    isNull(documentReview.requestedAt),
+    unusedForCondition(hours, trackingStartedAt),
+  ]
+}
+
+/** A workspace's documents awaiting an answer. */
+function awaitingConditions(workspaceId: string) {
+  return [
+    eq(documentReview.workspaceId, workspaceId),
+    isNull(documentReview.archivedAt),
+    isNotNull(documentReview.requestedAt),
+    eq(knowledgeBase.workspaceId, workspaceId),
+    ...reviewableDocumentConditions(),
+  ]
+}
+
+/** New candidates within `scope`, oldest first. */
 function listNewCandidates(
   workspaceId: string,
   hours: number,
   trackingStartedAt: Date,
-  uploaders?: string[]
+  scope: SQL | undefined
 ) {
   return db
     .select(reviewDocumentColumns)
@@ -187,51 +221,31 @@ function listNewCandidates(
     .innerJoin(knowledgeBase, eq(knowledgeBase.id, document.knowledgeBaseId))
     .leftJoin(documentLastUsed, eq(documentLastUsed.documentId, document.id))
     .leftJoin(documentReview, eq(documentReview.documentId, document.id))
-    .where(
-      and(
-        eq(knowledgeBase.workspaceId, workspaceId),
-        ...reviewableDocumentConditions(),
-        inArray(document.processingStatus, ['completed', 'failed']),
-        isNull(documentReview.requestedAt),
-        uploaders ? inArray(document.uploadedBy, uploaders) : undefined,
-        unusedForCondition(hours, trackingStartedAt)
-      )
-    )
+    .where(and(...newCandidateConditions(workspaceId, hours, trackingStartedAt), scope))
     .orderBy(asc(document.uploadedAt), asc(document.id))
-    .limit(WORKSPACE_DOCUMENT_LIMIT)
+    .limit(RECIPIENT_DOCUMENT_LIMIT)
 }
 
-/**
- * A workspace's documents awaiting an answer, oldest request first; only those `uploadedBy`
- * uploaded when given.
- */
-export function listAwaitingDocuments(workspaceId: string, uploadedBy?: string) {
+/** A workspace's documents awaiting an answer within `scope`, oldest request first. */
+export function listAwaitingDocuments(workspaceId: string, scope?: SQL) {
   return db
     .select(reviewDocumentColumns)
     .from(documentReview)
     .innerJoin(document, eq(document.id, documentReview.documentId))
     .innerJoin(knowledgeBase, eq(knowledgeBase.id, document.knowledgeBaseId))
-    .where(
-      and(
-        eq(documentReview.workspaceId, workspaceId),
-        isNull(documentReview.archivedAt),
-        isNotNull(documentReview.requestedAt),
-        eq(knowledgeBase.workspaceId, workspaceId),
-        uploadedBy ? eq(document.uploadedBy, uploadedBy) : undefined,
-        ...reviewableDocumentConditions()
-      )
-    )
+    .where(and(...awaitingConditions(workspaceId), scope))
     .orderBy(asc(documentReview.requestedAt), asc(document.id))
-    .limit(WORKSPACE_DOCUMENT_LIMIT)
+    .limit(RECIPIENT_DOCUMENT_LIMIT)
 }
 
 interface DigestRecipient {
   userId: string
   email: string
   name: string | null
+  isAdmin: boolean
 }
 
-/** A digest's recipient and what it lists: their own documents, and as an admin, the unowned. */
+/** A digest's recipient and what it lists. */
 interface RecipientDigest {
   recipient: DigestRecipient
   documents: ReviewDocument[]
@@ -240,37 +254,31 @@ interface RecipientDigest {
 /**
  * Who in the workspace can be sent a digest and act on it: members whose effective role is write
  * or admin (an inherited organization admin included), who have an email address, are not
- * suspended or banned, and take notification emails. Admins among them receive the documents whose
- * uploader is not one of these.
+ * suspended, banned, or on the access-control block list, and take notification emails.
  */
-async function loadReachableMembers(workspaceId: string) {
+async function loadReachableMembers(workspaceId: string): Promise<Map<string, DigestRecipient>> {
   const members = (await getUsersWithPermissions(workspaceId)).filter(
-    (member) => member.permissionType === 'admin' || member.permissionType === 'write'
+    (member) =>
+      Boolean(member.email) &&
+      (member.permissionType === 'admin' || member.permissionType === 'write')
   )
-  const reachable = new Map<string, DigestRecipient & { isAdmin: boolean }>()
+  const reachable = new Map<string, DigestRecipient>()
   if (members.length === 0) return reachable
-  const accounts = await db
-    .select({
-      userId: user.id,
-      banned: user.banned,
-      banExpires: user.banExpires,
-      suspendedAt: user.suspendedAt,
-      emailPreferences: settings.emailPreferences,
-    })
-    .from(user)
-    .leftJoin(settings, eq(settings.userId, user.id))
-    .where(
-      inArray(
-        user.id,
-        members.map((member) => member.userId)
-      )
-    )
-  const accountById = new Map(accounts.map((account) => [account.userId, account]))
+  const memberIds = members.map((member) => member.userId)
+  const [blockedIds, preferenceRows] = await Promise.all([
+    getActivelyBannedUserIds(memberIds),
+    db
+      .select({ userId: settings.userId, emailPreferences: settings.emailPreferences })
+      .from(settings)
+      .where(inArray(settings.userId, memberIds)),
+  ])
+  const blocked = new Set(blockedIds)
+  const preferencesById = new Map(
+    preferenceRows.map((row) => [row.userId, row.emailPreferences as EmailPreferences | null])
+  )
   for (const member of members) {
-    const account = accountById.get(member.userId)
-    const preferences = (account?.emailPreferences ?? null) as EmailPreferences | null
-    if (!member.email || !account || isAccountBlocked(account)) continue
-    if (isUnsubscribedFrom(preferences, 'notifications')) continue
+    if (blocked.has(member.userId)) continue
+    if (isUnsubscribedFrom(preferencesById.get(member.userId), 'notifications')) continue
     reachable.set(member.userId, {
       userId: member.userId,
       email: member.email,
@@ -282,39 +290,70 @@ async function loadReachableMembers(workspaceId: string) {
 }
 
 /**
- * Every digest due in the workspace now, awaiting documents first, then new candidates. Each
- * document goes to its uploader if they can be reached and act on it, otherwise to every admin who
- * can. A document nobody can be reached about is left out, so it is never asked about, and so
- * never archived without notice.
+ * The documents a recipient is asked about: those they uploaded and, as an admin, those no
+ * reachable member uploaded. A document nobody can be reached about is in no one's scope, so it is
+ * never asked about, and so never archived without notice.
  */
-async function planWorkspaceDigests(
+function recipientScope(recipient: DigestRecipient, reachable: Map<string, DigestRecipient>) {
+  if (!recipient.isAdmin) return eq(document.uploadedBy, recipient.userId)
+  return or(
+    eq(document.uploadedBy, recipient.userId),
+    isNull(document.uploadedBy),
+    notInArray(document.uploadedBy, [...reachable.keys()])
+  )
+}
+
+/**
+ * Everyone in the workspace with documents due: each reachable uploader of a candidate or awaiting
+ * document, and every reachable admin when some such document's uploader cannot be reached.
+ */
+async function listDueRecipients(
   workspaceId: string,
   hours: number,
   trackingStartedAt: Date
-): Promise<Map<string, RecipientDigest>> {
+): Promise<string[]> {
   const reachable = await loadReachableMembers(workspaceId)
-  const admins = [...reachable.values()].filter((member) => member.isAdmin)
-  const [awaiting, candidates] = await Promise.all([
-    listAwaitingDocuments(workspaceId),
-    listNewCandidates(
-      workspaceId,
-      hours,
-      trackingStartedAt,
-      admins.length > 0 ? undefined : [...reachable.keys()]
-    ),
+  if (reachable.size === 0) return []
+  const [candidateUploaders, awaitingUploaders] = await Promise.all([
+    db
+      .selectDistinct({ uploadedBy: document.uploadedBy })
+      .from(document)
+      .innerJoin(knowledgeBase, eq(knowledgeBase.id, document.knowledgeBaseId))
+      .leftJoin(documentLastUsed, eq(documentLastUsed.documentId, document.id))
+      .leftJoin(documentReview, eq(documentReview.documentId, document.id))
+      .where(and(...newCandidateConditions(workspaceId, hours, trackingStartedAt))),
+    db
+      .selectDistinct({ uploadedBy: document.uploadedBy })
+      .from(documentReview)
+      .innerJoin(document, eq(document.id, documentReview.documentId))
+      .innerJoin(knowledgeBase, eq(knowledgeBase.id, document.knowledgeBaseId))
+      .where(and(...awaitingConditions(workspaceId))),
   ])
-  const digests = new Map<string, RecipientDigest>()
-  const add = (recipient: DigestRecipient, doc: ReviewDocument) => {
-    const digest = digests.get(recipient.userId) ?? { recipient, documents: [] }
-    digest.documents.push(doc)
-    digests.set(recipient.userId, digest)
+  const recipients = new Set<string>()
+  for (const { uploadedBy } of [...candidateUploaders, ...awaitingUploaders]) {
+    if (uploadedBy && reachable.has(uploadedBy)) recipients.add(uploadedBy)
+    else for (const member of reachable.values()) if (member.isAdmin) recipients.add(member.userId)
   }
-  for (const doc of [...awaiting, ...candidates]) {
-    const uploader = doc.uploadedBy ? reachable.get(doc.uploadedBy) : undefined
-    if (uploader) add(uploader, doc)
-    else for (const admin of admins) add(admin, doc)
-  }
-  return digests
+  return [...recipients]
+}
+
+/** One recipient's digest: their awaiting documents first, then new candidates, each capped. */
+async function planRecipientDigest(
+  workspaceId: string,
+  userId: string,
+  hours: number,
+  trackingStartedAt: Date
+): Promise<RecipientDigest | null> {
+  const reachable = await loadReachableMembers(workspaceId)
+  const recipient = reachable.get(userId)
+  if (!recipient) return null
+  const scope = recipientScope(recipient, reachable)
+  const [awaiting, candidates] = await Promise.all([
+    listAwaitingDocuments(workspaceId, scope),
+    listNewCandidates(workspaceId, hours, trackingStartedAt, scope),
+  ])
+  const documents = [...awaiting, ...candidates]
+  return documents.length > 0 ? { recipient, documents } : null
 }
 
 /** Monday 00:00 UTC of the week `now` falls in. */
@@ -486,12 +525,12 @@ async function claimDigests(
   let claimed = 0
   for (const [workspaceId, hours] of policies) {
     signal?.throwIfAborted()
-    const digests = await planWorkspaceDigests(workspaceId, hours, trackingStartedAt)
-    if (digests.size === 0) continue
+    const recipients = await listDueRecipients(workspaceId, hours, trackingStartedAt)
+    if (recipients.length === 0) continue
     claimed += await db.transaction(async (tx) => {
       const claims = await tx
         .insert(documentReviewDigest)
-        .values([...digests.keys()].map((userId) => ({ workspaceId, userId, weekStart })))
+        .values(recipients.map((userId) => ({ workspaceId, userId, weekStart })))
         .onConflictDoNothing()
         .returning({ userId: documentReviewDigest.userId })
       for (const page of chunkArray(claims, MAX_BULK_ENQUEUE_EVENTS)) {
@@ -552,7 +591,7 @@ async function sendUnusedDocumentDigest(
   if (hours === undefined || !trackingStartedAt || !ws) return
   /** A review counts from the plan, so a use while the email is sent still keeps the document. */
   const plannedAt = new Date()
-  const digest = (await planWorkspaceDigests(workspaceId, hours, trackingStartedAt)).get(userId)
+  const digest = await planRecipientDigest(workspaceId, userId, hours, trackingStartedAt)
   if (!digest) return
 
   const defaultArchiveOn = archiveDateFor(plannedAt)
