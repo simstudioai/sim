@@ -21,6 +21,7 @@ import {
   FileSearchPatternError,
 } from '@/lib/workspace-files/search/pattern'
 import { type FileSearchResult, searchFileIndex } from '@/lib/workspace-files/search/repository'
+import { hitFileIds } from '@/lib/workspace-files/search/used-files'
 
 interface SearchProjectFileContentInput
   extends Omit<SearchWorkspaceFileContentInput, 'workspaceId'> {
@@ -118,7 +119,10 @@ export const searchProjectFileContent = {
       )
     )
     recordContentUse({
-      fileIds: results.map((hit) => hit.fileId).filter((id) => admittedIds.has(id)),
+      fileIds: hitFileIds(
+        admitted,
+        results.filter((hit) => admittedIds.has(hit.fileId))
+      ),
     })
     return { ...prepared, results, count: results.length, sources: admitted }
   },

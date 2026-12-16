@@ -133,6 +133,8 @@ export interface GrepMaterialized {
    * Still returned, so `--in` naming it is not an unknown selector.
    */
   nonText?: true
+  /** A file's own id and every file its text was compiled from, when its read reports them. */
+  usedFileIds?: readonly string[]
 }
 
 interface Page {
@@ -348,16 +350,15 @@ const FETCHERS: Record<
   files: async (runtime, item) => {
     /** Each invocation must authorize the current read and receive its private provenance. */
     try {
-      const response = await runtime.client.request<ReadFileTextResponse>(
-        `/api/v2/files/${encodeURIComponent(item.id)}/text`,
-        {
-          query: {
-            workspaceId: runtime.workspaceId,
-            maxBytes: String(MAX_GREP_BYTES_PER_FILE),
-            [CONTENT_SCAN_QUERY_PARAM]: 'scan',
-          },
-        }
-      )
+      const response = await runtime.client.request<
+        ReadFileTextResponse & { data: { usedFileIds?: string[] } }
+      >(`/api/v2/files/${encodeURIComponent(item.id)}/text`, {
+        query: {
+          workspaceId: runtime.workspaceId,
+          maxBytes: String(MAX_GREP_BYTES_PER_FILE),
+          [CONTENT_SCAN_QUERY_PARAM]: 'scan',
+        },
+      })
       if (response.data.degraded || response.data.truncated) {
         runtime.reportIncomplete(
           `files/${item.label} (${item.id}): text extraction is ${response.data.degraded ? 'degraded' : 'truncated'}; use files read or files get to inspect it.`
@@ -365,7 +366,13 @@ const FETCHERS: Record<
       }
       if (response.data.degraded)
         return { scope: 'files', id: item.id, label: item.label, text: null }
-      return { scope: 'files', id: item.id, label: item.label, text: response.data.text }
+      return {
+        scope: 'files',
+        id: item.id,
+        label: item.label,
+        text: response.data.text,
+        usedFileIds: response.data.usedFileIds,
+      }
     } catch {
       runtime.signal?.throwIfAborted()
       runtime.reportIncomplete(
@@ -758,7 +765,8 @@ export async function executeGrep(positionals: string[], flags: AgentCliFlags, s
         showsMatch = true
       }
     }
-    if (showsMatch && resource.scope === 'files') matchedFileIds.push(resource.id)
+    if (showsMatch && resource.scope === 'files')
+      matchedFileIds.push(...(resource.usedFileIds ?? [resource.id]))
   }
   checkScan()
   // Files are read as scans; only those a returned matching line comes from are used.

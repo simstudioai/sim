@@ -88,6 +88,30 @@ async function seedFile(text = 'plain notes') {
   )
 }
 
+/** A generated PDF whose render reads another file and writes its bytes, base64, into the document. */
+async function seedGeneratedDocument(inputText: string) {
+  await seeded
+  const input = await uploadWorkspaceFile(
+    workspaceId,
+    ownerId,
+    Buffer.from(inputText),
+    `${generateId()}.txt`,
+    'text/plain',
+    { notifyWorkspaceChange: false }
+  )
+  const document = await uploadWorkspaceFile(
+    workspaceId,
+    ownerId,
+    Buffer.from(
+      `const data = await getFileBase64(${JSON.stringify(input.id)}); pdf.addPage().drawText(data);`
+    ),
+    `${generateId()}.pdf`,
+    'text/x-pdflibjs',
+    { notifyWorkspaceChange: false }
+  )
+  return { document, input }
+}
+
 async function lastUsedAt(fileId: string) {
   await flushContentUse()
   const [row] = await db
@@ -236,16 +260,17 @@ describe('workspace file use', () => {
     expect(await lastUsedAt(file.id)).toBeInstanceOf(Date)
   })
 
-  it('stamps only the files a Chat grep returns matching lines from', async () => {
-    const matched = await seedFile('needle in here')
-    const scanned = await seedFile('nothing to see')
-    const listing = [matched, scanned].map((file) => ({
+  /** Runs a Chat grep over these files: the listing is a stub, each text read the real transport. */
+  async function chatGrep(
+    pattern: string,
+    files: readonly { id: string; name: string; type: string }[]
+  ) {
+    const listing = files.map((file) => ({
       id: file.id,
       name: file.name,
       type: file.type,
       folderPath: '/',
     }))
-    // The listing comes from a stub; each file's text is read in process by the real transport.
     const transport = createFileReadTransport({
       endpoint: 'https://sim.test',
       transport: async () => Response.json({ data: listing, nextCursor: null }),
@@ -273,11 +298,30 @@ describe('workspace file use', () => {
         },
       },
     } satisfies AgentCliRuntime
-    const result = await universalGrepCommand.execute(['needle'], runtime, { scope: 'files' })
+    return universalGrepCommand.execute([pattern], runtime, { scope: 'files' })
+  }
+
+  it('stamps only the files a Chat grep returns matching lines from', async () => {
+    const matched = await seedFile('needle in here')
+    const scanned = await seedFile('nothing to see')
+    const result = await chatGrep('needle', [matched, scanned])
     expect(result.stderr).toBe('')
     expect(result.stdout).toContain('needle in here')
     expect(await lastUsedAt(matched.id)).toBeInstanceOf(Date)
     expect(await lastUsedAt(scanned.id)).toBeNull()
+  })
+
+  it('stamps a generated document a Chat grep matches and its input, and neither for a miss', async () => {
+    const matched = await seedGeneratedDocument('needle input')
+    const missed = await seedGeneratedDocument('other input')
+    // The documents carry their inputs base64-encoded; this is 'needle input'.
+    const result = await chatGrep('bmVlZGxlIGlu', [matched.document, missed.document])
+    expect(result).toMatchObject({ stderr: '' })
+    expect(result.stdout).toContain('bmVlZGxlIGlu')
+    expect(await lastUsedAt(matched.document.id)).toBeInstanceOf(Date)
+    expect(await lastUsedAt(matched.input.id)).toBeInstanceOf(Date)
+    expect(await lastUsedAt(missed.document.id)).toBeNull()
+    expect(await lastUsedAt(missed.input.id)).toBeNull()
   })
 
   it('stamps a file an execution reads by storage key', async () => {

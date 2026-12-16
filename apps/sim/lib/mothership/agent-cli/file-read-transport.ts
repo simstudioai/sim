@@ -25,8 +25,9 @@ const TEXT_PATTERN = v2RoutePattern(v2ReadFileTextContract)
 
 /**
  * Query parameter an agent engine sets to `scan` when it reads a file's text only to search it, so
- * the read is not recorded as a use (a grep stamps the files it matches itself). Honored and
- * removed only here, in the in-process transport; the public route's query contract rejects it.
+ * the read is not recorded as a use and the response names every file the text was compiled from
+ * (`usedFileIds`), which a grep stamps for the files it matches. Honored and removed only here, in
+ * the in-process transport; the public route's query contract rejects it.
  */
 export const CONTENT_SCAN_QUERY_PARAM = 'contentUse'
 
@@ -97,7 +98,11 @@ export function createFileReadTransport(context: {
           },
         })
         request.signal.throwIfAborted()
-        return Response.json(presentWorkspaceFileText(result))
+        const presented = presentWorkspaceFileText(result)
+        // A scan records its use itself, so it is told every file the text was compiled from.
+        return Response.json(
+          scan ? { data: { ...presented.data, usedFileIds: result.usedFileIds } } : presented
+        )
       }
       const parsed = await parseRequest(
         v2DownloadFileContract,

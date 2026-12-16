@@ -1,5 +1,4 @@
 import { createLogger } from '@sim/logger'
-import { recordContentUse } from '@/lib/content-use/record'
 import {
   MAX_ISOLATED_VM_BROKER_RESULT_JSON_CHARS,
   MAX_SANDBOX_IMAGE_DATA_URI_CHARS,
@@ -44,7 +43,6 @@ export const workspaceFileBroker: SandboxBroker<WorkspaceFileArgs, WorkspaceFile
       ) {
         throw new Error('Prepared file exceeds the document broker byte limit')
       }
-      recordContentUse({ fileIds: [args.fileId] })
       return { dataUri: `${prefix}${file.content.toString('base64')}` }
     }
     if (!ctx.workspaceId) {
@@ -96,7 +94,6 @@ export const workspaceFileBroker: SandboxBroker<WorkspaceFileArgs, WorkspaceFile
       context: record.storageContext ?? 'workspace',
       contentUpdatedAt: record.contentUpdatedAt ?? record.updatedAt,
     })
-    recordContentUse({ fileIds: [record.id] })
     return { dataUri: `${dataUriPrefix}${buffer.toString('base64')}` }
   },
 }
