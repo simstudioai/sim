@@ -1,3 +1,4 @@
+import { GLEAN_IMPORT_UNFINISHED_RUN_STATUSES } from '@sim/db/constants'
 import {
   keepPreviousData,
   type QueryClient,
@@ -34,7 +35,9 @@ import type { GleanImportSection } from '@/lib/glean/import/ledger'
 
 const GLEAN_IMPORT_STALE_TIME = 10 * 1000
 /** The server counts a running import every few seconds, so asking more often shows nothing new. */
-const GLEAN_IMPORT_POLL_MS = 2 * 1000
+const GLEAN_IMPORT_POLL_MS = 5 * 1000
+/** A paused run waits for an admin, which can take days. */
+const GLEAN_IMPORT_PAUSED_POLL_MS = 30 * 1000
 
 type AdoptionState = GleanImportAdoptionMember['state']
 
@@ -75,7 +78,9 @@ const gleanImportKeys = {
 
 /** Queued, running, or held by an admin's pause: it goes on without the person doing anything. */
 export function isRunGoing(run: GleanImportRun | null): boolean {
-  return run !== null && ['queued', 'running', 'paused'].includes(run.status)
+  return (
+    run !== null && GLEAN_IMPORT_UNFINISHED_RUN_STATUSES.some((status) => status === run.status)
+  )
 }
 
 /**
@@ -83,7 +88,7 @@ export function isRunGoing(run: GleanImportRun | null): boolean {
  * a run that ends is followed by a fresh count instead of the one taken while it ran.
  */
 export function itemsAsOf(run: GleanImportRun | null): string {
-  return run ? `${run.id}:${run.status}` : ''
+  return run ? `${run.id}:${isRunGoing(run) ? 'going' : run.status}` : ''
 }
 
 /** Where the person's import stands, kept current while a run is going. */
@@ -98,8 +103,13 @@ export function useGleanImport(organizationId: string) {
       return data.import
     },
     staleTime: GLEAN_IMPORT_STALE_TIME,
-    refetchInterval: ({ state }) =>
-      isRunGoing(state.data?.latestRun ?? null) ? GLEAN_IMPORT_POLL_MS : false,
+    refetchInterval: ({ state }) => {
+      const run = state.data?.latestRun ?? null
+      if (!isRunGoing(run)) return false
+      return run?.status === 'paused' ? GLEAN_IMPORT_PAUSED_POLL_MS : GLEAN_IMPORT_POLL_MS
+    },
+    /** A daily run, another tab or an admin's pause changes this without the page doing anything. */
+    refetchOnWindowFocus: true,
   })
 }
 
@@ -253,7 +263,7 @@ export function useUpdateGleanImportSelection(organizationId: string) {
    */
   const isEmptied = (section: GleanImportSection) =>
     client
-      .getQueriesData<GleanImportReport>({ queryKey: reportsKey })
+      .getQueriesData<GleanImportReport>({ queryKey: reportsKey, type: 'active' })
       .some(([, report]) =>
         report?.sections.some((row) => row.section === section && row.selected === 0)
       )
@@ -273,13 +283,29 @@ export function useUpdateGleanImportSelection(organizationId: string) {
       show(variables)
     },
     onError: (_error, { body, section }) => {
+      if (body.keepImporting !== undefined) {
+        show({ body: { keepImporting: !body.keepImporting } })
+      }
       if (!body.items) return
       const items = body.items.map(({ id, selected }) => ({ id, selected: !selected }))
       show({ body: { items }, section })
     },
-    onSettled: (_data, error) => {
+    onSettled: async (_data, error) => {
       if (!error && client.isMutating({ mutationKey }) > 1) return
-      return client.invalidateQueries({ queryKey: gleanImportKeys.organization(organizationId) })
+      /** A single tick is already shown in full; what a whole type's tick reaches, the server knows. */
+      const needsItems = client
+        .getMutationCache()
+        .findAll({ mutationKey })
+        .some(
+          ({ state }) =>
+            state.error !== null ||
+            (state.variables as UpdateGleanImportSelectionVariables | undefined)?.body.sections
+        )
+      await Promise.all([
+        client.invalidateQueries({ queryKey: detailKey }),
+        client.invalidateQueries({ queryKey: reportsKey }),
+        needsItems && client.invalidateQueries({ queryKey: itemsKey }),
+      ])
     },
   })
 }
@@ -325,7 +351,7 @@ export function useUpdateGleanImportSettings(organizationId: string) {
 }
 
 /** How many members have connected and imported. Counts only. */
-export function useGleanImportAdoption(organizationId: string) {
+export function useGleanImportAdoption(organizationId: string, { enabled }: { enabled: boolean }) {
   return useQuery({
     queryKey: gleanImportKeys.adoption(organizationId),
     queryFn: async ({ signal }) => {
@@ -335,6 +361,7 @@ export function useGleanImportAdoption(organizationId: string) {
       })
       return adoption
     },
+    enabled,
     staleTime: GLEAN_IMPORT_STALE_TIME,
   })
 }

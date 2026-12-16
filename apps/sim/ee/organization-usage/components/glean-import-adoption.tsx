@@ -24,18 +24,16 @@ import {
   useScrollEdges,
 } from '@sim/emcn'
 import type { GleanImportAdoptionMember } from '@/lib/api/contracts/glean-import'
+import { formatDay, formatDaysLeft } from '@/lib/core/utils/date-display'
 import { organizationRoutes } from '@/lib/navigation/paths'
-import {
-  formatDay,
-  formatDaysLeft,
-} from '@/app/o/[organizationId]/settings/components/glean-import/copy'
-import { serializeGleanImportView } from '@/app/o/[organizationId]/settings/components/glean-import/search-params'
+import { useOptionalOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import {
   SettingsEmptyState,
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
+import { useUsageWindow } from '@/ee/organization-usage/hooks/use-usage-window'
 import {
   useGleanImportAdoption,
   useGleanImportAdoptionMembers,
@@ -61,11 +59,26 @@ interface GleanImportAdoptionProps {
 
 /** Who has brought their Glean content over. Nothing here until an admin has set the import up. */
 export function GleanImportAdoption({ organizationId }: GleanImportAdoptionProps) {
-  const adoption = useGleanImportAdoption(organizationId)
+  /** Known on the organization's own pages; elsewhere only the request can tell. */
+  const isSetUp = useOptionalOrganizationContext()?.gleanImportAvailable
+  const adoption = useGleanImportAdoption(organizationId, { enabled: isSetUp !== false })
   const remind = useRemindGleanImportMembers(organizationId)
-  const [state, setState] = useState<(typeof STATE_OPTIONS)[number]['value']>('all')
+  const { gleanImportState: state, setState } = useUsageWindow()
   const [isConfirming, setIsConfirming] = useState(false)
   const { data } = adoption
+  if (isSetUp && !data && adoption.isError) {
+    return (
+      <SettingsSection label='Import from Glean'>
+        <SettingsQueryErrorState
+          variant='inline'
+          error={adoption.error}
+          fallback='Failed to load the Glean import'
+          isRetrying={adoption.isFetching}
+          onRetry={() => void adoption.refetch()}
+        />
+      </SettingsSection>
+    )
+  }
   if (!data?.shutoffAt) return null
 
   const isOver = new Date(data.shutoffAt) <= new Date()
@@ -85,11 +98,7 @@ export function GleanImportAdoption({ organizationId }: GleanImportAdoptionProps
       label='Import from Glean'
       action={
         <div className='flex items-center gap-1'>
-          <ChipLink
-            href={serializeGleanImportView(organizationRoutes(organizationId).gleanImport, {
-              view: 'setup',
-            })}
-          >
+          <ChipLink href={organizationRoutes(organizationId).gleanImportSetup}>
             Import settings
           </ChipLink>
           {left > 0 && !isOver && (
@@ -125,7 +134,7 @@ export function GleanImportAdoption({ organizationId }: GleanImportAdoptionProps
             className='max-w-full self-start'
             options={STATE_OPTIONS}
             value={state}
-            onChange={(value) => setState(value as typeof state)}
+            onChange={(value) => void setState({ gleanImportState: value as typeof state })}
             aria-label='Show members'
           />
           <AdoptionMembers

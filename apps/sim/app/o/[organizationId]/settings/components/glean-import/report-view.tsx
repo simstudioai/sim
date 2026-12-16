@@ -4,37 +4,42 @@ import { Badge, Chip, ChipLink, OverflowText } from '@sim/emcn'
 import { Loader } from '@sim/emcn/icons'
 import type {
   GleanImport,
-  GleanImportItemsQuery,
+  GleanImportItem,
   GleanImportReport,
 } from '@/lib/api/contracts/glean-import'
+import { formatDay, formatMoment } from '@/lib/core/utils/date-display'
+import { isSafeHttpUrl } from '@/lib/core/utils/urls'
 import {
-  blockedReason,
   ContentList,
   DailyImporting,
 } from '@/app/o/[organizationId]/settings/components/glean-import/content-list'
 import {
-  describeLeftToDo,
   describeOutcome,
-  formatDay,
-  formatMoment,
   IMPORTED_SECTIONS,
   type ImportedSection,
 } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
+import { blockedReason } from '@/app/o/[organizationId]/settings/components/glean-import/screen'
 import {
   SettingsEmptyState,
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { isRunGoing, useGleanImportItems } from '@/hooks/queries/glean-import'
 
 const PROBLEMS = [
-  { filter: 'failed', count: 'failed', label: 'Failed', variant: 'red' },
-  { filter: 'waiting', count: 'waiting', label: 'Waiting', variant: 'amber' },
-  { filter: 'skipped', count: 'skipped', label: 'Skipped', variant: 'gray' },
+  { filter: 'failed', label: 'Failed', variant: 'red' },
+  { filter: 'waiting', label: 'Waiting', variant: 'amber' },
+  { filter: 'skipped', label: 'Skipped', variant: 'gray' },
 ] as const
 
 /** Glean has changed these since, and Sim left the person's own version alone. */
 const KEPT = { filter: 'kept_sim_edit', label: 'Kept', variant: 'gray' } as const
+
+/** Only what another run would take up again: still ticked, still in Glean, and not too large. */
+function canRetry({ reason, selected, gone }: GleanImportItem): boolean {
+  return selected && !gone && reason !== 'too_large'
+}
 
 interface ProblemItemsProps {
   organizationId: string
@@ -56,7 +61,7 @@ function ProblemItems({
   isOver,
   onRetry,
 }: ProblemItemsProps) {
-  const filter: GleanImportItemsQuery['filter'] = problem.filter
+  const { filter } = problem
   const list = useGleanImportItems(organizationId, { section, filter, asOf })
   const items = list.data?.pages.flatMap((page) => page.items)
   if (!items) {
@@ -86,26 +91,24 @@ function ProblemItems({
           <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
             <OverflowText label={item.title || 'Untitled'} className='text-[var(--text-body)]' />
             <span className='text-pretty text-[var(--text-muted)] text-caption'>
-              {describeOutcome(item, problem.filter === KEPT.filter)}
+              {describeOutcome(item, filter === KEPT.filter)}
             </span>
           </div>
           <div className='flex shrink-0 items-center gap-1'>
-            {item.sourceUrl && !item.gone && !isOver && (
+            {item.sourceUrl && isSafeHttpUrl(item.sourceUrl) && !item.gone && !isOver && (
               <ChipLink href={item.sourceUrl} target='_blank' rel='noreferrer'>
                 Open in Glean
               </ChipLink>
             )}
-            {problem.filter === 'failed' && item.reason !== 'too_large' && onRetry && (
+            {filter === 'failed' && canRetry(item) && onRetry && (
               <Chip onClick={() => onRetry(item.id)}>Retry</Chip>
             )}
           </div>
         </li>
       ))}
-      {list.hasNextPage && (
+      {(list.hasNextPage || list.isFetchNextPageError) && (
         <li>
-          <Chip onClick={() => void list.fetchNextPage()} disabled={list.isFetchingNextPage}>
-            {list.isFetchingNextPage ? 'Loading' : 'Show more'}
-          </Chip>
+          <SettingsListPagination {...list} fallback="Couldn't load more items" />
         </li>
       )}
     </>
@@ -141,8 +144,8 @@ export function ReportView({
   const problems = sections.flatMap(({ section, counts }) =>
     /** A type that is blocked whole says why on its own row, not again for every item. */
     PROBLEMS.filter(
-      ({ filter, count }) =>
-        counts[count] > 0 && !(filter === 'waiting' && blockedReason(state, section) !== null)
+      ({ filter }) =>
+        counts[filter] > 0 && !(filter === 'waiting' && blockedReason(state, section) !== null)
     ).map((problem) => ({ section, problem }))
   )
   /** Ticked since the last sync, so nothing has become of them yet. */
@@ -152,7 +155,6 @@ export function ReportView({
     0
   )
   const kept = sections.filter(({ counts }) => counts.keptSimEdit > 0)
-  const leftToDo = report.whatsLeft.flatMap(({ action }) => describeLeftToDo(action) ?? [])
   const activity =
     run && isRunGoing(run) && run.status !== 'paused'
       ? run.trigger === 'retry'
@@ -237,12 +239,14 @@ export function ReportView({
         </SettingsSection>
       )}
 
-      {!isOver && <DailyImporting organizationId={organizationId} state={state} />}
+      {!isOver && (
+        <DailyImporting organizationId={organizationId} state={state} disabled={!state.available} />
+      )}
       <div className='flex items-start justify-between gap-4'>
         <div className='flex flex-col gap-1 text-pretty text-[var(--text-muted)] text-caption'>
-          {leftToDo.map((text) => (
-            <p key={text}>{text}</p>
-          ))}
+          {report.whatsLeft.some(({ action }) => action === 'share_again') && (
+            <p>Share again anything others need. Everything you imported is private to you.</p>
+          )}
           {report.availableUntil && (
             <p>
               This report is kept until {formatDay(report.availableUntil)}. What you imported isn't

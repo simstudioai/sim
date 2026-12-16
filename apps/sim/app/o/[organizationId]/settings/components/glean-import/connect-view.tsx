@@ -1,8 +1,8 @@
+import type { ReactNode } from 'react'
 import { Chip } from '@sim/emcn'
 import { Clock } from '@sim/emcn/icons'
+import { formatDay, formatDaysLeft } from '@/lib/core/utils/date-display'
 import {
-  formatDay,
-  formatDaysLeft,
   IMPORTED_SECTIONS,
   SECTION_COPY,
 } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
@@ -13,10 +13,12 @@ interface ConnectViewProps {
   shutoffAt: string | null
   /** Connect, or look through Glean for someone who is already connected. */
   action: { label: string; onSelect: () => void; disabled: boolean }
+  /** The way out of Glean, for someone already signed in. */
+  account?: ReactNode
 }
 
 /** The first thing a person sees: what comes over, and how long they have. */
-export function ConnectView({ shutoffAt, action }: ConnectViewProps) {
+export function ConnectView({ shutoffAt, action, account }: ConnectViewProps) {
   return (
     <>
       <div className='flex flex-col items-start gap-4'>
@@ -32,9 +34,12 @@ export function ConnectView({ shutoffAt, action }: ConnectViewProps) {
             </Notice>
           </div>
         )}
-        <Chip variant='primary' onClick={action.onSelect} disabled={action.disabled}>
-          {action.label}
-        </Chip>
+        <div className='flex items-center gap-1'>
+          <Chip variant='primary' onClick={action.onSelect} disabled={action.disabled}>
+            {action.label}
+          </Chip>
+          {account}
+        </div>
       </div>
       <SettingsSection label='What comes over'>
         <dl className='flex flex-col gap-4'>

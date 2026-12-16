@@ -117,7 +117,8 @@ async function resolveOrganizationSurfaceContext(
       .where(eq(member.organizationId, organizationId)),
     isScopedCredentialGroupsAvailable({ kind: 'organization', organizationId }),
     isMeetingsEnabled(organizationId),
-    hasGleanImport(organizationId),
+    /** Only decides a nav item, so a failed read must not take every organization page down. */
+    hasGleanImport(organizationId).catch(() => false),
     resolveKnowledgeAccessAvailability({ organizationId }),
     (deployment.hosted || deployment.billingEnabled) && access.isAdmin
       ? isOrganizationOnEnterprisePlan(organizationId)

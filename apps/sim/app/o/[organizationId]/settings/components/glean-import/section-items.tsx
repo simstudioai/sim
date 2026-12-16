@@ -3,10 +3,10 @@
 import { useState } from 'react'
 import { Checkbox, Chip, ChipInput, cn, OverflowText } from '@sim/emcn'
 import { Search } from '@sim/emcn/icons'
+import { formatDay } from '@/lib/core/utils/date-display'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import {
   describeProgress,
-  formatDay,
   type ImportedSection,
 } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
 import {
@@ -130,6 +130,15 @@ export function SectionItems({
             )
           })}
         </ul>
+      )}
+      {list.isFetchNextPageError && (
+        <SettingsQueryErrorState
+          variant='inline'
+          error={list.error}
+          fallback="Couldn't load more items"
+          isRetrying={list.isFetchingNextPage}
+          onRetry={() => void list.fetchNextPage()}
+        />
       )}
       <div className='flex flex-wrap items-center justify-between gap-2'>
         <p className='order-last text-[var(--text-muted)] text-caption'>

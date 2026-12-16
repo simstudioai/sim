@@ -8,7 +8,7 @@ import {
   ChipModalHeader,
 } from '@sim/emcn'
 import { Check } from '@sim/emcn/icons'
-import { formatDay } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
+import { formatDay } from '@/lib/core/utils/date-display'
 
 const READS = [
   'Your meeting notes',

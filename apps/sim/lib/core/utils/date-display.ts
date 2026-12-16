@@ -39,3 +39,35 @@ export function formatDateShort(dateStr: string): string {
   }
   return dateLabel
 }
+
+const dayFormat = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' })
+const dayWithYearFormat = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+})
+const timeFormat = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' })
+
+/** `Dec 31`, with the year only when it is not this one. */
+export function formatDay(iso: string, now = new Date()): string {
+  const date = new Date(iso)
+  return (date.getFullYear() === now.getFullYear() ? dayFormat : dayWithYearFormat).format(date)
+}
+
+/** `today at 6:00 AM`, or the day and time. */
+export function formatMoment(iso: string, now = new Date()): string {
+  const date = new Date(iso)
+  const day = date.toDateString() === now.toDateString() ? 'today' : formatDay(iso, now)
+  return `${day} at ${timeFormat.format(date)}`
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/** `in 16 days`, counted in calendar days. */
+export function formatDaysLeft(iso: string, now = new Date()): string {
+  const midnight = (date: Date) =>
+    new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
+  const days = Math.round((midnight(new Date(iso)) - midnight(now)) / DAY_MS)
+  if (days <= 0) return 'today'
+  return days === 1 ? 'tomorrow' : `in ${days} days`
+}

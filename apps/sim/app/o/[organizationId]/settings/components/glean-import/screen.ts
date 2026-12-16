@@ -1,7 +1,8 @@
 import type { GleanImport } from '@/lib/api/contracts/glean-import'
+import type { ImportedSection } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
 import { isRunGoing } from '@/hooks/queries/glean-import'
 
-export type GleanImportScreen =
+type GleanImportScreen =
   | 'unavailable'
   | 'closed'
   | 'connect'
@@ -31,4 +32,15 @@ export function gleanImportScreen(state: GleanImport, now: Date): GleanImportScr
   const listed =
     run.trigger !== 'preview' || run.status === 'completed' || run.error === 'glean_unavailable'
   return listed ? 'choose' : 'start'
+}
+
+/** Why nothing of a type can come over now; null when it can. */
+export function blockedReason(state: GleanImport, section: ImportedSection): string | null {
+  const kind = section === 'meeting' ? 'meeting' : 'artifact'
+  const unreadable = state.kinds.find((row) => row.kind === kind && !row.readable)
+  if (unreadable) return unreadable.reason ?? 'Not available to import.'
+  if (kind === 'artifact' && !state.hasPersonalWorkspace) {
+    return 'Needs your personal workspace, which is not ready yet. Everything else can come over now.'
+  }
+  return null
 }

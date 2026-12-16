@@ -35,6 +35,12 @@ export const organizationUsageParsers = {
   adoptionSort: parseAsStringLiteral(ADOPTION_MEMBER_SORTS).withDefault('days'),
   adoptionPage: parseAsInteger.withDefault(0),
   adoptionDimension: parseAsStringLiteral(ADOPTION_BREAKDOWN_DIMENSIONS).withDefault('department'),
+  gleanImportState: parseAsStringLiteral([
+    'all',
+    'not_started',
+    'connected',
+    'imported',
+  ]).withDefault('all'),
   /** Track expanded dimensions separately because workspace detail contains multiple lists. */
   expanded: parseAsArrayOf(parseAsStringLiteral(USAGE_BREAKDOWN_DIMENSIONS)).withDefault([]),
 } as const
@@ -53,6 +59,7 @@ export const organizationUsageUrlKeys = {
     adoptionSort: 'adoption-sort',
     adoptionPage: 'adoption-page',
     adoptionDimension: 'adoption-group',
+    gleanImportState: 'glean-import',
   },
 } as const
 

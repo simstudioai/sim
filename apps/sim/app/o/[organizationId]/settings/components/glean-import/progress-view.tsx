@@ -80,9 +80,11 @@ interface ImportingViewProps {
 export function ImportingView({ run, report }: ImportingViewProps) {
   const isPaused = run.status === 'paused'
   const rows = IMPORTED_SECTIONS.flatMap((section) => {
-    const total = report.sections.find((row) => row.section === section)?.selected ?? 0
-    if (total === 0) return []
     const counts = run.sections.find((row) => row.section === section)
+    /** The run counts what it is bringing over, with what it finds on the way; the report cannot. */
+    const total =
+      counts?.selected ?? report.sections.find((row) => row.section === section)?.selected ?? 0
+    if (total === 0) return []
     const handled = counts ? counts.imported + counts.skipped + counts.waiting + counts.failed : 0
     return [{ section, total, done: Math.min(total, handled) }]
   })
@@ -96,10 +98,8 @@ export function ImportingView({ run, report }: ImportingViewProps) {
       <div className='flex flex-col gap-4'>
         <div className='flex flex-col gap-3'>
           <p className='text-pretty text-[var(--text-body)] text-sm'>
-            <span>
-              {done.toLocaleString()} of {countItems(total)}.
-            </span>{' '}
-            You can leave this page. Sim keeps going and shows the result here.
+            {done.toLocaleString()} of {countItems(total)}. You can leave this page. Sim keeps going
+            and shows the result here.
           </p>
           <div
             role='progressbar'
@@ -110,7 +110,7 @@ export function ImportingView({ run, report }: ImportingViewProps) {
             className='h-1.5 overflow-hidden rounded-full bg-[var(--surface-active)]'
           >
             <div
-              className='h-full w-full origin-left rounded-full bg-[var(--text-primary)] transition-transform duration-500'
+              className='size-full origin-left rounded-full bg-[var(--text-primary)] transition-transform duration-500'
               style={{ transform: `scaleX(${total > 0 ? done / total : 0})` }}
             />
           </div>

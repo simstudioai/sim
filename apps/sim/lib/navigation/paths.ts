@@ -61,6 +61,7 @@ export function organizationRoutes(organizationId: string) {
     searchSource: (connectorId: string) =>
       `${root}/settings/integrations/sources/${encodeURIComponent(connectorId)}`,
     gleanImport: `${root}/settings/glean-import`,
+    gleanImportSetup: `${root}/settings/glean-import?view=setup`,
     settingsSection: (section: string) => `${root}/settings/${section}`,
     chat: (chatId: string) => `${root}/chat/${chatId}`,
   } as const

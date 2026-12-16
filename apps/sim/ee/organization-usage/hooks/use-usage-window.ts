@@ -59,6 +59,7 @@ export function useUsageWindow() {
     adoptionSort: state.adoptionSort,
     adoptionPage: Math.min(ADOPTION_MAX_PAGE, Math.max(0, state.adoptionPage)),
     adoptionDimension: state.adoptionDimension,
+    gleanImportState: state.gleanImportState,
     expanded: state.expanded,
     preset,
     startDate: state.startDate,

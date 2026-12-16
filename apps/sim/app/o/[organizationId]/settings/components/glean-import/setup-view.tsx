@@ -3,16 +3,15 @@
 import { type ReactNode, useState } from 'react'
 import { Chip, ChipConfirmModal, ChipDatePicker, ChipModalError, toast } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
+import { getBrowserTimezone, zonedWallClock } from '@sim/utils/timezone'
+import { useRouter } from 'next/navigation'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import type { GleanImportSettings } from '@/lib/api/contracts/glean-import'
-import {
-  formatDay,
-  formatDaysLeft,
-  formatMoment,
-} from '@/app/o/[organizationId]/settings/components/glean-import/copy'
+import { formatDay, formatDaysLeft, formatMoment } from '@/lib/core/utils/date-display'
 import { RegistrationModal } from '@/app/o/[organizationId]/settings/components/glean-import/registration-modal'
+import { hasShutOff } from '@/app/o/[organizationId]/settings/components/glean-import/screen'
 import {
   SettingsEmptyState,
   SettingsQueryErrorState,
@@ -25,12 +24,8 @@ import {
 } from '@/hooks/queries/glean-import'
 import { useRemoveOrganizationAccountMcpProvider } from '@/hooks/queries/organization-accounts'
 
-/** A moment as the date picker holds it: the admin's own clock, to the minute. */
-function toLocalInput(iso: string | null): string {
-  if (!iso) return ''
-  const date = new Date(iso)
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
-}
+/** A day picked without a time lasts to its end: Glean is still on for most of it. */
+const END_OF_DAY = 'T23:59'
 
 interface SetupViewProps {
   organizationId: string
@@ -66,15 +61,19 @@ interface LoadedSetupProps extends SetupViewProps {
 }
 
 function LoadedSetup({ organizationId, settings, tabs }: LoadedSetupProps) {
+  const router = useRouter()
   const update = useUpdateGleanImportSettings(organizationId)
   const remove = useRemoveOrganizationAccountMcpProvider()
   const refresh = useRefreshGleanImport(organizationId)
   const [draft, setDraft] = useState<string | null>(null)
   const [dialog, setDialog] = useState<'register' | 'remove' | 'pause' | null>(null)
-  const saved = toLocalInput(settings.shutoffAt)
+  const saved = settings.shutoffAt
+    ? zonedWallClock(new Date(settings.shutoffAt), getBrowserTimezone())
+    : ''
   const shutoff = draft ?? saved
   const isDirty = draft !== null && draft !== saved
   const isPast = isDirty && new Date(shutoff) <= new Date()
+  const isOver = !isDirty && hasShutOff(settings, new Date())
   useSettingsUnsavedGuard({
     isDirty,
     navigationBlocked: update.isPending,
@@ -85,10 +84,21 @@ function LoadedSetup({ organizationId, settings, tabs }: LoadedSetupProps) {
     update.mutate(
       { shutoffAt: new Date(shutoff).toISOString() },
       {
-        onSuccess: () => setDraft(null),
+        onSuccess: () => {
+          setDraft(null)
+          /** The first date is what makes the server show members this page. */
+          if (!settings.shutoffAt) router.refresh()
+        },
         onError: (error) => toast.error(getErrorMessage(error, "Couldn't save the date")),
       }
     )
+
+  const describeShutoff = () => {
+    if (shutoff === '') return 'In your time zone.'
+    if (isPast) return 'That time has passed.'
+    if (isOver) return `Glean shut off on ${formatMoment(shutoff)} your time.`
+    return `${formatMoment(shutoff)} your time, ${formatDaysLeft(shutoff)}. The last daily import starts 4 hours before this time.`
+  }
 
   const closeDialog = () => {
     if (!update.isPending && !remove.isPending) setDialog(null)
@@ -131,22 +141,24 @@ function LoadedSetup({ organizationId, settings, tabs }: LoadedSetupProps) {
           </div>
         </SettingsSection>
         <SettingsSection label='Glean shuts off'>
-          <div className='flex flex-wrap items-center gap-x-4 gap-y-2'>
+          <div
+            role='group'
+            aria-label='Glean shuts off'
+            className='flex flex-wrap items-center gap-x-4 gap-y-2'
+          >
             <ChipDatePicker
               value={shutoff}
-              onChange={setDraft}
+              onChange={(value) => setDraft(value.includes('T') ? value : `${value}${END_OF_DAY}`)}
               showTime
               placeholder='Choose the date and time'
               disabled={update.isPending}
             />
             <p className='min-w-0 flex-1 basis-[260px] text-pretty text-[var(--text-muted)] text-caption'>
-              {settings.shutoffAt && !isDirty
-                ? `${formatMoment(settings.shutoffAt)} your time, ${formatDaysLeft(settings.shutoffAt)}. The last daily import starts 4 hours before this time.`
-                : 'In your time zone. The last daily import starts 4 hours before this time.'}
+              {describeShutoff()}
             </p>
           </div>
         </SettingsSection>
-        {settings.shutoffAt && (settings.registered || settings.paused) && (
+        {settings.shutoffAt && !isOver && (settings.registered || settings.paused) && (
           <SettingsSection label='Importing'>
             <div className='flex flex-wrap items-center justify-between gap-3'>
               <p className='min-w-0 flex-1 basis-[260px] text-pretty text-[var(--text-body)] text-sm'>
@@ -223,6 +235,7 @@ function LoadedSetup({ organizationId, settings, tabs }: LoadedSetupProps) {
           label: 'Pause',
           pendingLabel: 'Pausing',
           pending: update.isPending,
+          variant: 'primary',
           onClick: () => update.mutate({ paused: true }, { onSuccess: () => setDialog(null) }),
         }}
       >

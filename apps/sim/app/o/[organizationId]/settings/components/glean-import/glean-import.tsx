@@ -1,21 +1,20 @@
 'use client'
 
 import { type ReactNode, useState } from 'react'
-import { Chip, ChipConfirmModal, ChipModalError, ChipModalTabs, toast } from '@sim/emcn'
+import { Chip, ChipModalTabs, toast } from '@sim/emcn'
 import { CircleAlert, CirclePause } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryState } from 'nuqs'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import type { GleanImport as GleanImportState } from '@/lib/api/contracts/glean-import'
+import { formatDay } from '@/lib/core/utils/date-display'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { ChooseView } from '@/app/o/[organizationId]/settings/components/glean-import/choose-view'
 import { ConnectModal } from '@/app/o/[organizationId]/settings/components/glean-import/connect-modal'
 import { ConnectView } from '@/app/o/[organizationId]/settings/components/glean-import/connect-view'
-import {
-  describeRunError,
-  formatDay,
-} from '@/app/o/[organizationId]/settings/components/glean-import/copy'
+import { describeRunError } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
+import { DisconnectGlean } from '@/app/o/[organizationId]/settings/components/glean-import/disconnect-glean'
 import { Notice } from '@/app/o/[organizationId]/settings/components/glean-import/notice'
 import {
   ImportingView,
@@ -44,10 +43,10 @@ import {
 } from '@/hooks/queries/glean-import'
 import {
   useConnectOrganizationAccount,
-  useDisconnectPersonalOrganizationAccount,
   useOrganizationAccounts,
   useReconnectPersonalOrganizationAccount,
 } from '@/hooks/queries/organization-accounts'
+import { useSettingsDirtyStore } from '@/stores/settings/dirty/store'
 
 interface GleanImportProps {
   organizationId: string
@@ -62,13 +61,14 @@ const ADMIN_TABS = [
 export function GleanImport({ organizationId }: GleanImportProps) {
   const { viewer } = useOrganizationContext()
   const [view, setView] = useQueryState(gleanImportViewParam.key, gleanImportViewParam.parser)
+  const requestLeave = useSettingsDirtyStore((store) => store.requestLeave)
   const isSetup = viewer.isAdmin && view === 'setup'
   const tabs = viewer.isAdmin && (
     <ChipModalTabs
       aria-label='Import from Glean'
       tabs={ADMIN_TABS}
       value={isSetup ? 'setup' : 'import'}
-      onChange={(value) => void setView(value === 'setup' ? 'setup' : null)}
+      onChange={(value) => requestLeave(() => void setView(value === 'setup' ? 'setup' : null))}
     />
   )
   return isSetup ? (
@@ -117,12 +117,10 @@ function LoadedImport({ organizationId, state, tabs }: LoadedImportProps) {
   const refresh = useRefreshGleanImport(organizationId)
   const connectNew = useConnectOrganizationAccount()
   const reconnect = useReconnectPersonalOrganizationAccount()
-  const disconnect = useDisconnectPersonalOrganizationAccount()
   const preview = useStartGleanImportPreview(organizationId)
   const start = useStartGleanImportRun(organizationId)
   const isSaving = useIsSavingGleanImportSelection(organizationId)
   const [isConnectOpen, setIsConnectOpen] = useState(false)
-  const [isDisconnectOpen, setIsDisconnectOpen] = useState(false)
 
   const now = new Date()
   const screen = gleanImportScreen(state, now)
@@ -134,6 +132,8 @@ function LoadedImport({ organizationId, state, tabs }: LoadedImportProps) {
   /** What needs Glean works only for someone signed in to a Glean that is on and not paused. */
   const canReadGlean =
     state.available && !isOver && !state.paused && state.connection === 'connected' && !isGoing
+  /** Nothing starts before every tick is saved, or it would go by the ones before. */
+  const canStart = canReadGlean && !isSaving && !start.isPending && !preview.isPending
   const server = accounts.data?.credentialGroup?.mcpServers.find(
     ({ managedConnectorId }) => managedConnectorId === 'glean'
   )
@@ -172,25 +172,16 @@ function LoadedImport({ organizationId, state, tabs }: LoadedImportProps) {
         /** The server answers with whatever is already going, which may not be what was asked. */
         if (going.trigger === 'preview' || (body.action === 'retry' && going.trigger !== 'retry')) {
           toast.info('Sim is already looking through your Glean. Try again when it finishes.')
-          return
         }
       },
       onError: (error) => toast.error(getErrorMessage(error, "Couldn't start the import")),
     })
 
   const account = own && !isOver && (
-    <Chip
-      onClick={() => {
-        disconnect.reset()
-        setIsDisconnectOpen(true)
-      }}
-    >
-      Disconnect Glean
-    </Chip>
+    <DisconnectGlean organizationId={organizationId} credentialId={own.credentialId} />
   )
 
   const runError = describeRunError(run)
-  const needsSignIn = screen !== 'connect' && screen !== 'unavailable' && screen !== 'closed'
   const notices = (
     <>
       {state.paused && !isOver && (
@@ -198,7 +189,7 @@ function LoadedImport({ organizationId, state, tabs }: LoadedImportProps) {
           An admin has paused importing from Glean. Yours goes on by itself when they resume it.
         </Notice>
       )}
-      {needsSignIn && !isOver && state.connection !== 'connected' && state.available && (
+      {screen !== 'connect' && !isOver && state.available && state.connection !== 'connected' && (
         <Notice
           tone='warning'
           icon={CircleAlert}
@@ -218,7 +209,8 @@ function LoadedImport({ organizationId, state, tabs }: LoadedImportProps) {
           tone='error'
           icon={CircleAlert}
           action={
-            canReadGlean && (
+            canStart &&
+            run?.error !== 'different_glean_person' && (
               <Chip
                 variant='border'
                 onClick={() =>
@@ -231,6 +223,28 @@ function LoadedImport({ organizationId, state, tabs }: LoadedImportProps) {
           }
         >
           {runError}
+        </Notice>
+      )}
+      {screen === 'report' && !state.available && !isOver && (
+        <Notice tone='warning' icon={CircleAlert}>
+          Glean isn't set up for your organization right now, so nothing new is coming over.
+        </Notice>
+      )}
+      {accounts.isError && !accounts.data && state.available && !isOver && (
+        <Notice
+          tone='error'
+          icon={CircleAlert}
+          action={
+            <Chip
+              variant='border'
+              onClick={() => void accounts.refetch()}
+              disabled={accounts.isFetching}
+            >
+              Try again
+            </Chip>
+          }
+        >
+          Couldn't load your Glean connection, so you can't connect or disconnect right now.
         </Notice>
       )}
       {isOver && screen === 'report' && state.shutoffAt && (
@@ -250,7 +264,7 @@ function LoadedImport({ organizationId, state, tabs }: LoadedImportProps) {
               id: 'look-again',
               text: 'Look again',
               onSelect: lookThrough,
-              disabled: !canReadGlean || preview.isPending,
+              disabled: !canStart,
               tooltip: 'Check Glean for anything new to choose from',
             },
           ]
@@ -260,7 +274,7 @@ function LoadedImport({ organizationId, state, tabs }: LoadedImportProps) {
                 text: 'Sync',
                 variant: 'primary',
                 onSelect: () => startRun({ action: 'import' }),
-                disabled: !canReadGlean || isSaving || start.isPending,
+                disabled: !canStart,
               },
             ]
           : []
@@ -299,8 +313,9 @@ function LoadedImport({ organizationId, state, tabs }: LoadedImportProps) {
           action={{
             label: 'Look through my Glean',
             onSelect: lookThrough,
-            disabled: !canReadGlean || preview.isPending,
+            disabled: !canStart,
           }}
+          account={account}
         />
       )
     }
@@ -329,7 +344,8 @@ function LoadedImport({ organizationId, state, tabs }: LoadedImportProps) {
           report={reportQuery.data}
           asOf={asOf}
           account={account}
-          isStarting={start.isPending || isGoing}
+          isStarting={start.isPending}
+          canStart={canStart}
           onImport={() => startRun({ action: 'import' })}
         />
       )
@@ -342,25 +358,17 @@ function LoadedImport({ organizationId, state, tabs }: LoadedImportProps) {
         asOf={asOf}
         isOver={isOver}
         account={account}
-        onRetry={
-          canReadGlean && !start.isPending ? (ids) => startRun({ action: 'retry', ids }) : null
-        }
+        onRetry={canStart ? (ids) => startRun({ action: 'retry', ids }) : null}
       />
     )
   }
-
-  const content = (
-    <>
-      {notices}
-      {body()}
-    </>
-  )
 
   return (
     <>
       <SettingsPanel actions={actions}>
         {tabs}
-        {content}
+        {notices}
+        {body()}
       </SettingsPanel>
       <ConnectModal
         open={isConnectOpen}
@@ -370,33 +378,6 @@ function LoadedImport({ organizationId, state, tabs }: LoadedImportProps) {
         error={signingIn.error?.message}
         onConnect={() => void signIn()}
       />
-      {own && (
-        <ChipConfirmModal
-          open={isDisconnectOpen}
-          onOpenChange={(open) => {
-            if (!disconnect.isPending) setIsDisconnectOpen(open)
-          }}
-          title='Disconnect Glean'
-          text='Sim signs out of your Glean and stops importing from it. Everything already imported stays in Sim.'
-          confirm={{
-            label: 'Disconnect',
-            pendingLabel: 'Disconnecting',
-            pending: disconnect.isPending,
-            onClick: () =>
-              disconnect.mutate(
-                { credentialId: own.credentialId, organizationId },
-                {
-                  onSuccess: () => {
-                    setIsDisconnectOpen(false)
-                    void refresh()
-                  },
-                }
-              ),
-          }}
-        >
-          <ChipModalError>{disconnect.error?.message}</ChipModalError>
-        </ChipConfirmModal>
-      )}
     </>
   )
 }

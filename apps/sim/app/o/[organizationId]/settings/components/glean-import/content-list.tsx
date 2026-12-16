@@ -14,14 +14,15 @@ import {
 import { ChevronDown } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
 import type { GleanImport, GleanImportReport } from '@/lib/api/contracts/glean-import'
+import { formatDay } from '@/lib/core/utils/date-display'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import {
   describeNotImportable,
-  formatDay,
   IMPORTED_SECTIONS,
   type ImportedSection,
   SECTION_COPY,
 } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
+import { blockedReason } from '@/app/o/[organizationId]/settings/components/glean-import/screen'
 import { SectionItems } from '@/app/o/[organizationId]/settings/components/glean-import/section-items'
 import { folderedResourceListHref } from '@/app/workspace/[workspaceId]/components/folders'
 import { useUpdateGleanImportSelection } from '@/hooks/queries/glean-import'
@@ -186,17 +187,6 @@ function SectionRow({
   )
 }
 
-/** Why nothing of a type can come over now; null when it can. */
-export function blockedReason(state: GleanImport, section: ImportedSection): string | null {
-  const kind = section === 'meeting' ? 'meeting' : 'artifact'
-  const unreadable = state.kinds.find((row) => row.kind === kind && !row.readable)
-  if (unreadable) return unreadable.reason ?? 'Not available to import.'
-  if (kind === 'artifact' && !state.hasPersonalWorkspace) {
-    return 'Needs your personal workspace, which is not ready yet. Everything else can come over now.'
-  }
-  return null
-}
-
 interface ContentListProps {
   organizationId: string
   state: GleanImport
@@ -247,9 +237,11 @@ export function ContentList({
 interface DailyImportingProps {
   organizationId: string
   state: GleanImport
+  /** Nobody's import runs until an admin registers Glean again. */
+  disabled: boolean
 }
 
-export function DailyImporting({ organizationId, state }: DailyImportingProps) {
+export function DailyImporting({ organizationId, state, disabled }: DailyImportingProps) {
   const update = useUpdateGleanImportSelection(organizationId)
   const { shutoffAt, keepImporting } = state
   return (
@@ -264,6 +256,7 @@ export function DailyImporting({ organizationId, state }: DailyImportingProps) {
       <Switch
         id='glean-keep-importing'
         checked={keepImporting}
+        disabled={disabled}
         onCheckedChange={(checked) =>
           update.mutate(
             { body: { keepImporting: checked } },
