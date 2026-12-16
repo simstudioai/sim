@@ -21,6 +21,7 @@ const { loadEnvConfig } = nextEnv.default || nextEnv
  *   local runtimes, or sibling checkouts that CI does not provision. Never collected otherwise.
  */
 const UNIT_TESTS = '**/*.test.{ts,tsx}'
+const LIVE_TESTS = '**/*.live.test.ts'
 
 /**
  * Splits `--shard` runs by each file's measured seconds in `vitest.unit-durations.json` (refreshed
@@ -35,7 +36,6 @@ const UnitSequencer = durationBalancedSequencer({
   leadSeconds: 5,
   minimumSeconds: 0.05,
 })
-const LIVE_TESTS = '**/*.live.test.ts'
 
 /**
  * Unit test files that declare `@vitest-environment jsdom`. Vitest builds a worker's environment
@@ -82,7 +82,7 @@ export default defineConfig(({ mode }) => {
         ...(!integration &&
           !live && {
             sequence: { sequencer: UnitSequencer },
-            /** CI sets the path so each shard uploads its per-file seconds for the next refresh. */
+            // CI sets the path so each shard uploads its per-file seconds for the next refresh.
             ...(process.env.UNIT_DURATIONS_REPORT_PATH && {
               reporters: [
                 ...configDefaults.reporters,
