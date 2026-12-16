@@ -103,6 +103,17 @@ describe('whose import it reads for', () => {
     expect(await session.read(refTo(2))).toEqual({ status: 'gone' })
   })
 
+  it('gives the organization nothing of another kind, which would be the admin’s own', async () => {
+    const session = openSession(tokensFrom(), 'organization')
+    const { readable } = await session.probe()
+    expect([readable.meeting.ok, readable.artifact.ok, readable.go_link.ok]).toEqual([
+      false,
+      false,
+      true,
+    ])
+    await expect(session.discover('meeting', {})).rejects.toThrow('cannot import')
+  })
+
   it('gives the organization every listed link, and nothing of an unlisted one', async () => {
     glean.shortcuts = everySort()
     const session = openSession(tokensFrom(), 'organization')
