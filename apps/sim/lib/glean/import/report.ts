@@ -24,7 +24,7 @@ import { type GleanSectionCounts, readDiscoveryState } from '@/lib/glean/import/
 import { readImport } from '@/lib/glean/import/runs'
 import { reportKeptUntil } from '@/lib/glean/import/schedule'
 import { readSettings } from '@/lib/glean/import/settings'
-import { readModes } from '@/lib/glean/import/ticking'
+import { readModes, tickedWithSection } from '@/lib/glean/import/ticking'
 import type { GleanImportPerson } from '@/lib/glean/import/writer'
 import { checkWorkspaceAccess } from '@/lib/workspaces/permissions/utils'
 
@@ -35,6 +35,9 @@ export interface GleanReport {
   sections: (GleanSectionCounts & {
     section: GleanImportSection
     mode: GleanImportChoiceMode
+    tickable: number
+    importedSelected: number
+    retryable: number
     notSynced: number
     keptSimEdit: number
     separateCopies: number
@@ -91,6 +94,9 @@ export async function readReport(person: GleanImportPerson): Promise<GleanReport
         skipped: tally(eq(gleanImportItem.status, 'skipped')),
         waiting: tally(itemWaiting),
         failed: tally(itemFailed),
+        tickable: tally(tickedWithSection()),
+        importedSelected: tally(and(gleanImportItem.selected, itemHasObject)),
+        retryable: tally(and(itemFailed, gleanImportItem.selected, isNull(gleanImportItem.goneAt))),
         notSynced: tally(
           and(
             gleanImportItem.selected,
@@ -145,6 +151,9 @@ export async function readReport(person: GleanImportPerson): Promise<GleanReport
         failed: found?.failed ?? 0,
         notImportable: left,
         mode: modeOf(section),
+        tickable: found?.tickable ?? 0,
+        importedSelected: found?.importedSelected ?? 0,
+        retryable: found?.retryable ?? 0,
         notSynced: found?.notSynced ?? 0,
         keptSimEdit: found?.keptSimEdit ?? 0,
         separateCopies: found?.separateCopies ?? 0,
