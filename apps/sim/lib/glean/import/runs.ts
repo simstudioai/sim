@@ -142,6 +142,14 @@ export async function readLatestRun(importId: string): Promise<GleanImportRunRow
   return row ?? null
 }
 
+const isTicked = and(eq(sourceImportItem.selected, true), itemLive)
+
+/**
+ * Not brought at the last attempt, for whatever reason. An admin who confirms one again has seen it
+ * listed, and what kept it out may be gone: nobody else would have it tried again.
+ */
+const itemLeftOut = or(inArray(sourceImportItem.status, ['skipped', 'failed']), itemMayBeRetried)
+
 /** The items a retry is for: the named ones, or all that may do better now. */
 const toRetry = (itemIds: string[] | undefined) =>
   itemIds
@@ -152,17 +160,17 @@ const toRetry = (itemIds: string[] | undefined) =>
       )
     : itemRetryable
 
-/** Makes items due again that a retry may help. */
-async function reopenForRetry(
+/** Makes these items due again at the version that was already dealt with. */
+async function reopen(
   tx: DbTransaction,
   importId: string,
-  itemIds: string[] | undefined,
+  wanted: SQL | undefined,
   now: Date
 ): Promise<void> {
   await tx
     .update(sourceImportItem)
     .set({ handledVersionKey: null, attempts: 0, updatedAt: now })
-    .where(and(eq(sourceImportItem.importId, importId), toRetry(itemIds)))
+    .where(and(eq(sourceImportItem.importId, importId), wanted))
 }
 
 /**
@@ -324,7 +332,8 @@ export async function startRun(
     if (unfinished) return { run: unfinished, started: false }
     if (listing !== undefined) await requireLastListing(tx, row.id, listing)
     await tickItems(tx, row.id, items, now)
-    if (trigger === 'retry') await reopenForRetry(tx, row.id, itemIds, now)
+    if (trigger === 'retry') await reopen(tx, row.id, toRetry(itemIds), now)
+    else if (confirms) await reopen(tx, row.id, and(isTicked, itemLeftOut), now)
     if (trigger === 'scheduled') {
       /** Moved on before the run, so that one which fails cannot come due again at once. */
       await tx
@@ -345,8 +354,7 @@ export async function startRun(
       })
       .returning()
     if (confirms) {
-      const ticked = and(eq(sourceImportItem.selected, true), itemLive)
-      await confirmItems(tx, run, trigger === 'retry' ? toRetry(itemIds) : ticked)
+      await confirmItems(tx, run, trigger === 'retry' ? toRetry(itemIds) : isTicked)
     }
     return { run, started: true }
   })
@@ -520,7 +528,7 @@ async function countRun(
       found: sql<number>`count(*)::int`,
       selected: tally(
         held.person.scope === 'organization'
-          ? isConfirmed(held)
+          ? and(isConfirmed(held), or(settled, itemStillDue(held)))
           : eq(sourceImportItem.selected, true)
       ),
       imported: tally(and(settled, itemUpToDate)),

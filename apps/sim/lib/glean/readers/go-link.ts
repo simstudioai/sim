@@ -3,6 +3,7 @@ import { sha256Hex } from '@sim/security/hash'
 import { compareStrings, normalizeEmail } from '@sim/utils/string'
 import { z } from 'zod'
 import { createGleanTransientError, GleanGoneError, GleanUnreadableError } from '@/lib/glean/errors'
+import { listedLinkRef } from '@/lib/glean/listed-link'
 import type { GleanReader } from '@/lib/glean/readers/reader'
 import type { GleanRest } from '@/lib/glean/rest'
 import type { GleanOtherRef, GleanPerson } from '@/lib/glean/types'
@@ -175,6 +176,7 @@ export function createGoLinkReader(
               versionKey: versionOf(link),
               title: `go/${link.alias}`,
               updatedAt: link.updatedAt,
+              ...(scope === 'organization' && listedLinkRef(link)),
               ownedByCaller: link.creatorEmail === callerEmail,
             },
           ]

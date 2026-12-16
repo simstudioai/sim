@@ -26,6 +26,8 @@ import { GLEAN_ITEM_KINDS } from '@/lib/glean/types'
 
 const GLEAN_IMPORT_PAGE_SIZE = 50
 const GLEAN_IMPORT_MAX_NAMED_ITEMS = 500
+/** An admin looks through a whole company's links before starting, and can untick most of them. */
+const GLEAN_ORGANIZATION_MAX_CHANGED_ITEMS = 10_000
 
 const params = z.object({ id: organizationIdSchema })
 const cursor = z.string().min(1).max(1024).optional()
@@ -417,6 +419,200 @@ export const remindGleanImportMembersContract = defineRouteContract({
        */
       skipped: count,
       hasMore: z.boolean(),
+    }),
+  },
+})
+
+/**
+ * The organization's own import, which any of its admins runs with their own sign-in. It brings
+ * what everyone in the company can find in Glean, which is listed go links for now. Nothing here
+ * ever counts or names an unlisted link.
+ */
+
+/** The sections an organization's import can have. */
+const organizationSection = z.enum(['go_link'])
+
+/** An admin, or a link's owner. */
+const memberSchema = z.object({ userId: z.string(), name: z.string() })
+
+/**
+ * Why the organization's run ended as failed. `different_glean_host` is a Glean at another address
+ * than before, and `not_an_admin` that whoever started it lost the role or left.
+ */
+const organizationRunError = z.enum([
+  'not_registered',
+  'not_signed_in',
+  'needs_reauth',
+  'different_glean_host',
+  'not_an_admin',
+  'glean_unavailable',
+  'stalled',
+])
+
+const organizationRunSchema = z.object({
+  id: z.string(),
+  /** `listing` only looks for what there is; `import` adds what was confirmed. */
+  action: z.enum(['listing', 'import']),
+  /** `paused` while imports are turned off. It goes on once they are turned on. */
+  status: z.enum(SOURCE_IMPORT_RUN_STATUSES),
+  error: organizationRunError.nullable(),
+  /** Null once their account is deleted. */
+  startedBy: memberSchema.nullable(),
+  /** Items it is to add, and how many of them it is through with. Both are 0 for a listing. */
+  total: count,
+  done: count,
+  createdAt: timestamp,
+  completedAt: timestamp.nullable(),
+})
+export type GleanOrganizationRun = z.output<typeof organizationRunSchema>
+
+/**
+ * What became of an item the import was for. `brought` is added, or brought up to date if it was in
+ * Sim before. `gone` is one Glean stopped listing. `waiting` is one Glean would not give just then.
+ */
+const organizationOutcome = z.enum([
+  'brought',
+  'already_in_sim',
+  'name_conflict',
+  'edited_in_sim',
+  'deleted_in_sim',
+  'gone',
+  'rejected',
+  'failed',
+  'waiting',
+])
+
+/** Where the organization's import stands. The same for every admin, `blocked` apart. */
+export const getGleanOrganizationImportContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/organizations/[id]/glean-import/organization',
+  params,
+  response: {
+    mode: 'json',
+    schema: z.object({
+      /** Why this admin can start nothing now. */
+      blocked: z
+        .enum(['imports_off', 'links_off', 'not_registered', 'not_signed_in', 'needs_reauth'])
+        .nullable(),
+      /** The listing or import in progress. */
+      run: organizationRunSchema.nullable(),
+      /** The latest import that ended. */
+      last: organizationRunSchema
+        .extend({
+          outcomes: z.array(z.object({ outcome: organizationOutcome, count })).max(20),
+        })
+        .nullable(),
+      /**
+       * The listing an import can be started from. Null until one got to its end, and again once a
+       * later one is going or was cut short, which changes the items.
+       */
+      listing: z.string().nullable(),
+    }),
+  },
+})
+
+const organizationRunResponse = {
+  mode: 'json' as const,
+  schema: z.object({ run: organizationRunSchema }),
+}
+
+/** Looks for what there is to add, and adds nothing. Returns the run already going, if one is. */
+export const startGleanOrganizationListingContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/organizations/[id]/glean-import/organization/listing',
+  params,
+  response: organizationRunResponse,
+})
+
+const organizationPage = {
+  params,
+  query: z.object({ section: organizationSection, cursor }),
+}
+
+/** What is not in Sim yet, or has changed in Glean since, newest first. */
+export const listGleanOrganizationItemsContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/organizations/[id]/glean-import/organization/items',
+  ...organizationPage,
+  response: {
+    mode: 'json',
+    schema: z.object({
+      items: z
+        .array(
+          z.object({
+            id: z.string(),
+            /** As typed in Glean, such as `go/handbook`. */
+            name: z.string(),
+            /** `{*}` marks where a variable link places what is typed after its name. */
+            url: z.string(),
+            defaultUrl: z.string().nullable(),
+            selected: z.boolean(),
+            /** It was brought before, and this is Glean's newer version. */
+            isInSim: z.boolean(),
+            /** Who it belongs to in Sim, or will. Null when that is the admin who starts the import. */
+            owner: memberSchema.nullable(),
+            /** Why adding it would not work now. It may be tried all the same. */
+            problem: z
+              .object({
+                reason: z.enum([
+                  'already_in_sim',
+                  'name_conflict',
+                  'rejected',
+                  'edited_in_sim',
+                  'deleted_in_sim',
+                ]),
+                /** Sim's own reason, for `rejected`. */
+                detail: z.string().max(500).nullable(),
+              })
+              .nullable(),
+          })
+        )
+        .max(GLEAN_IMPORT_PAGE_SIZE),
+      nextCursor: z.string().nullable(),
+    }),
+  },
+})
+
+/**
+ * Adds what is ticked in a listing. `items` are the ticks that changed, saved only if the import
+ * starts. Refused with 409 when the listing is not the latest, or while a run is going.
+ */
+export const startGleanOrganizationImportContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/organizations/[id]/glean-import/organization/runs',
+  params,
+  body: z.strictObject({
+    listing: id,
+    items: z
+      .array(z.strictObject({ id, selected: z.boolean() }))
+      .max(GLEAN_ORGANIZATION_MAX_CHANGED_ITEMS)
+      .optional(),
+  }),
+  response: organizationRunResponse,
+})
+
+/** What became of each item the latest import was for. */
+export const listGleanOrganizationResultsContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/organizations/[id]/glean-import/organization/results',
+  ...organizationPage,
+  response: {
+    mode: 'json',
+    schema: z.object({
+      items: z
+        .array(
+          z.object({
+            id: z.string(),
+            name: z.string(),
+            url: z.string(),
+            outcome: organizationOutcome,
+            detail: z.string().max(500).nullable(),
+            /** Null when it is not in Sim, or its owner's account is gone. */
+            owner: memberSchema.nullable(),
+          })
+        )
+        .max(GLEAN_IMPORT_PAGE_SIZE),
+      nextCursor: z.string().nullable(),
     }),
   },
 })

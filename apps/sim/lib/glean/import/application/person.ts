@@ -71,7 +71,7 @@ export const getGleanImport = defineAuthorizedOrganizationUseCase({
 })
 
 /** Nothing starts for someone whose Glean could not be read anyway. */
-async function requireConnected(person: GleanImportPerson): Promise<void> {
+export async function requireConnected(person: GleanImportPerson): Promise<void> {
   const connection = await gleanImportWiring.source.connection(person)
   if (connection === 'connected') return
   if (connection === 'not_registered') throw notSetUp()

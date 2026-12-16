@@ -1,6 +1,6 @@
 import { db } from '@sim/db'
 import { sourceImportItem } from '@sim/db/schema'
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, type SQL, sql } from 'drizzle-orm'
 import type { GleanImportItemView } from '@/lib/api/contracts/glean-import'
 import {
   type CursorKey,
@@ -45,6 +45,7 @@ const columns = {
   sourceUpdatedAt: sourceImportItem.sourceUpdatedAt,
   simObjectType: sourceImportItem.simObjectType,
   simObjectId: sourceImportItem.simObjectId,
+  simRevision: sourceImportItem.simRevision,
   conflictObjectId: sourceImportItem.conflictObjectId,
   importedAt: sourceImportItem.importedAt,
   sortCursor: preciseTimestampText(sourceImportItem.sortAt),
@@ -65,12 +66,14 @@ export interface GleanItemsQuery {
   filter?: GleanImportItemView
   search?: string
   cursorKeys?: CursorKey[]
+  /** Narrows it further than a filter a person can ask for. */
+  where?: SQL
 }
 
 /** One page of an import's items in one section, newest first. */
 export async function listItems(
   actor: GleanImportActor,
-  { section, filter, search, cursorKeys }: GleanItemsQuery
+  { section, filter, search, cursorKeys, where }: GleanItemsQuery
 ) {
   const own = await readImport(actor)
   if (!own) return { data: [], nextCursorKeys: null }
@@ -84,6 +87,7 @@ export async function listItems(
           eq(sourceImportItem.importId, own.id),
           eq(sourceImportItem.section, section),
           filter && itemMatches(filter),
+          where,
           searchFilter(sourceImportItem.title, search),
           resumeKeyset(keys, cursorKeys, 'desc')
         )

@@ -12,6 +12,12 @@ import {
 
 type Refusal = Extract<GleanWriteResult, { outcome: 'failed' }>
 
+/** What Sim keeps of a go link. */
+export type GoLinkContent = Pick<
+  GleanGoLinkItem,
+  'alias' | 'destinationUrl' | 'urlTemplate' | 'description' | 'unlisted' | 'editableByEveryone'
+>
+
 /** What a go link becomes as a Sim link, or why Sim would not take it. */
 export type GoLinkFields =
   | { fields: SimLinkFields; notes: GleanImportNote[]; refusal?: undefined }
@@ -30,7 +36,7 @@ function isInGlean(url: string | null): boolean {
  * Holds a Glean go link to Sim's own rules. What Sim can do without is left out and noted: a
  * default destination it does not allow, and the end of a long description.
  */
-export function toSimLinkFields(link: GleanGoLinkItem): GoLinkFields {
+export function toSimLinkFields(link: GoLinkContent): GoLinkFields {
   const { urlTemplate, destinationUrl = null } = link
   const notes: GleanImportNote[] = []
   /** PostgreSQL text cannot hold a NUL. */

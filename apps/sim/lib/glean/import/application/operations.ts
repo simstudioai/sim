@@ -50,4 +50,16 @@ export const gleanImportOperations = {
     capability: 'none',
     ...admin,
   }),
+  // permission-group-exempt: the organization's import brings only what its administrators choose.
+  readOrganization: defineOrganizationOperation({
+    id: 'organization.glean_import.organization.read',
+    capability: 'none',
+    ...admin,
+  }),
+  // permission-group-exempt: the organization's import brings only what its administrators choose.
+  startOrganization: defineOrganizationOperation({
+    id: 'organization.glean_import.organization.start',
+    capability: 'none',
+    ...admin,
+  }),
 } as const

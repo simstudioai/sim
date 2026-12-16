@@ -1,0 +1,26 @@
+import { listGleanOrganizationItemsContract } from '@/lib/api/contracts/glean-import'
+import { cursorRoute, cursorScopeKey } from '@/lib/api/cursor-binding'
+import { gleanImportReadRoutePolicy } from '@/lib/api/server/glean-import-routes'
+import { defineInternalJsonRoute } from '@/lib/api/server/routes'
+import { listGleanOrganizationItems } from '@/lib/glean/import/application/organization'
+import { readSortedCursor, writeSortedCursor } from '@/app/api/v2/lib/response'
+
+const SORT = ['sortAt', 'desc'] as const
+
+const cursorScope = (id: string) =>
+  cursorScopeKey(cursorRoute(listGleanOrganizationItemsContract, { id }), {})
+
+export const GET = defineInternalJsonRoute({
+  ...gleanImportReadRoutePolicy,
+  contract: listGleanOrganizationItemsContract,
+  operation: listGleanOrganizationItems.operation,
+  useCase: listGleanOrganizationItems,
+  mapInput: ({ params, query: { cursor } }) => ({
+    organizationId: params.id,
+    cursorKeys: readSortedCursor(cursor, ...SORT, cursorScope(params.id)),
+  }),
+  present: ({ links, nextCursorKeys }, { input }) => ({
+    items: links,
+    nextCursor: writeSortedCursor(nextCursorKeys, ...SORT, cursorScope(input.organizationId)),
+  }),
+})
