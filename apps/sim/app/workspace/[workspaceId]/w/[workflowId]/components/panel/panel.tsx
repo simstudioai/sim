@@ -66,6 +66,7 @@ import { useCurrentWorkflow } from '@/app/workspace/[workspaceId]/w/[workflowId]
 import { useWorkflowExecution } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-workflow-execution'
 import { getWorkflowLockToggleIds } from '@/app/workspace/[workspaceId]/w/[workflowId]/utils'
 import { useDeleteWorkflow } from '@/app/workspace/[workspaceId]/w/hooks'
+import { creditLimitTargetKind } from '@/ee/access-requests/components/credit-limit-request-action'
 import { RequestAccessModal } from '@/ee/access-requests/components/request-access-action'
 import { getMyAccessRequestHref } from '@/ee/access-requests/lib/navigation'
 import { useDiscoverAccessRequests } from '@/hooks/queries/access-requests'
@@ -239,14 +240,7 @@ export const Panel = memo(function Panel() {
     scope: usageLimitScope,
     isLoading: isUsageGateLoading,
   } = useUsageLimits({ workspaceId })
-  /** A member cap or a workspace budget, which the viewer may be able to request raised. */
-  const creditLimitKind = !usageExceeded
-    ? null
-    : usageLimitScope === 'member'
-      ? 'usage_limit'
-      : usageLimitScope === 'workspace'
-        ? 'workspace_usage_limit'
-        : null
+  const creditLimitKind = usageExceeded ? creditLimitTargetKind(usageLimitScope) : null
   const creditLimitRequest = useDiscoverAccessRequests(
     {
       kind: 'workspace',

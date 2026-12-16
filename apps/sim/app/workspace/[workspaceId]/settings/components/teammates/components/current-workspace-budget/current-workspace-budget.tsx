@@ -2,11 +2,11 @@
 
 import { Badge } from '@sim/emcn'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
-import { RequestAccessAction } from '@/ee/access-requests/components/request-access-action'
+import { CreditLimitRequestAction } from '@/ee/access-requests/components/credit-limit-request-action'
 import { WorkspaceBudgetMeter } from '@/ee/organization-usage/components/workspace-budget-meter'
-import { useDiscoverAccessRequests } from '@/hooks/queries/access-requests'
 import { useWorkspaceBudget } from '@/hooks/queries/workspace-budgets'
 
 interface CurrentWorkspaceBudgetProps {
@@ -64,26 +64,22 @@ interface BudgetIncreaseActionProps {
 }
 
 /**
- * For a workspace admin, the only viewer the server lets request a budget increase: the request,
- * or that one is pending, whichever admin filed it.
+ * Admins only: "Request pending" while any admin's budget request is open, otherwise the request
+ * action, which shows once the server confirms the admin can file one.
  */
 function BudgetIncreaseAction({ workspaceId, pendingRequestId }: BudgetIncreaseActionProps) {
-  const scope = { kind: 'workspace', workspaceId } as const
-  const discovery = useDiscoverAccessRequests({
-    ...scope,
-    targetKind: 'workspace_usage_limit',
-    limit: 1,
-    offset: 0,
-  })
-  const entry = discovery.data?.enabled
-    ? discovery.data.entries.find((candidate) => candidate.state === 'requestable')
-    : undefined
-  if (!entry) return null
+  const { canAdmin } = useUserPermissionsContext()
+  if (!canAdmin) return null
   if (pendingRequestId)
     return (
       <Badge variant='gray' size='sm'>
         Request pending
       </Badge>
     )
-  return <RequestAccessAction scope={scope} target={entry.target} label={entry.label} />
+  return (
+    <CreditLimitRequestAction
+      scope={{ kind: 'workspace', workspaceId }}
+      targetKind='workspace_usage_limit'
+    />
+  )
 }

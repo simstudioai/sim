@@ -75,8 +75,6 @@ async function evaluateWorkspaceBudgetTarget(
     delta: null,
     limit: null,
   })
-  if (!isHosted)
-    return result('unavailable', 'Workspace credit budgets are unavailable for this deployment.')
   const target =
     workspaceId && (await loadWorkspaceBudgetTarget(organizationId, workspaceId, { executor }))
   if (!workspaceId || !target || target.isMemberWorkspace)
@@ -84,7 +82,7 @@ async function evaluateWorkspaceBudgetTarget(
   const budget = await readWorkspaceBudgetRow(executor, organizationId, workspaceId)
   return budget
     ? result('requestable', 'An organization administrator set this workspace’s credit budget.')
-    : result('allowed', null)
+    : result('allowed', 'This workspace has no credit budget to raise.')
 }
 
 /** Hard deployment ceilings remain unavailable regardless of the permission group. */

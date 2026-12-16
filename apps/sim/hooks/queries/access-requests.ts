@@ -207,13 +207,16 @@ export function useResolveAccessRequest() {
       void queryClient.invalidateQueries({ queryKey: accessRequestKeys.discoveries() })
       invalidateBudgetOfRequest(queryClient, request)
       if (request.status !== 'fulfilled') return
-      if (request.target.kind === 'workspace_usage_limit') {
+      const { kind } = request.target
+      if (kind === 'usage_limit' || kind === 'workspace_usage_limit') {
         void invalidateWorkspaceUsage(queryClient)
-      } else if (request.target.kind === 'usage_limit') {
-        void invalidateWorkspaceUsage(queryClient)
-        void queryClient.invalidateQueries({
-          queryKey: organizationKeys.memberUsageLimit(request.organizationId, request.requester.id),
-        })
+        if (kind === 'usage_limit')
+          void queryClient.invalidateQueries({
+            queryKey: organizationKeys.memberUsageLimit(
+              request.organizationId,
+              request.requester.id
+            ),
+          })
       } else {
         void queryClient.invalidateQueries({ queryKey: permissionGroupKeys.all })
       }

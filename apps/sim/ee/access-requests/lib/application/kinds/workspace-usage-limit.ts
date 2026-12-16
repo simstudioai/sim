@@ -8,15 +8,18 @@ import {
   getWorkspaceBudgetMonthUsage,
   readWorkspaceBudgetRow,
 } from '@/lib/billing/organizations/workspace-budgets'
-import { isHosted } from '@/lib/core/config/env-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { loadAccessRequestMembership } from '@/ee/access-requests/lib/application/authorization'
-import { fingerprintOf } from '@/ee/access-requests/lib/application/kinds/fingerprint'
-import { readRaisedCreditLimit } from '@/ee/access-requests/lib/application/kinds/member-usage-limit'
+import { permissionKind } from '@/ee/access-requests/lib/application/kinds/permission'
+import {
+  decisionFromPreview,
+  fingerprintOf,
+  readRaisedCreditLimit,
+} from '@/ee/access-requests/lib/application/kinds/shared'
 import type { AccessRequestKindResolver } from '@/ee/access-requests/lib/application/kinds/types'
 import { actingUserId } from '@/ee/access-requests/lib/application/principal'
+import { getAccessRequestDeploymentUnavailableReason } from '@/ee/access-requests/lib/catalog'
 import { presentAccessRequest, type StoredAccessRequest } from '@/ee/access-requests/lib/repository'
-import { storedAccessRequestDecisionSchema } from '@/ee/access-requests/lib/schemas'
 import { isAccessRequestEnabled } from '@/ee/access-requests/lib/settings'
 import type { AccessRequestPreview } from '@/ee/access-requests/lib/types'
 import {
@@ -39,6 +42,29 @@ function budgetWorkspaceId(row: StoredAccessRequest): string {
   if (!row.workspaceId)
     throw new OrchestrationError('internal', 'Workspace budget request has no workspace')
   return row.workspaceId
+}
+
+const BUDGET_TARGET = { kind: 'workspace_usage_limit', id: 'workspace' } as const
+
+/** Why the request can no longer be approved as it stands, or null when it can. */
+function budgetUnavailableReason(state: {
+  row: StoredAccessRequest
+  enabled: boolean
+  scope: WorkspaceScopeState
+  membership: { membershipId: string; role: string } | null
+  hasBudget: boolean
+}): string | null {
+  const { row, membership } = state
+  if (row.status !== 'pending') return 'This request has already been resolved.'
+  const deploymentReason = getAccessRequestDeploymentUnavailableReason(BUDGET_TARGET)
+  if (deploymentReason) return deploymentReason
+  if (!state.enabled) return 'Access requests are turned off for this organization.'
+  if (state.scope !== 'live') return SCOPE_UNAVAILABLE[state.scope]
+  if (!membership || membership.membershipId !== row.membershipId)
+    return 'The requester’s membership changed. Ask them to send a new request.'
+  if (membership.role !== 'admin') return 'The requester is no longer an admin of this workspace.'
+  if (!state.hasBudget) return 'The workspace no longer has a credit budget.'
+  return null
 }
 
 /**
@@ -113,22 +139,13 @@ export const workspaceUsageLimitKind: AccessRequestKindResolver = {
       ? await readWorkspaceBudgetRow(executor, row.organizationId, workspaceId, { forUpdate })
       : null
     const enabled = await isAccessRequestEnabled(row.organizationId, executor)
-    const unavailableReason =
-      row.status !== 'pending'
-        ? 'This request has already been resolved.'
-        : !isHosted
-          ? 'Workspace credit budgets are unavailable for this deployment.'
-          : !enabled
-            ? 'Access requests are turned off for this organization.'
-            : scope.state !== 'live'
-              ? SCOPE_UNAVAILABLE[scope.state]
-              : !membership || membership.membershipId !== row.membershipId
-                ? 'The requester’s membership changed. Ask them to send a new request.'
-                : membership.role !== 'admin'
-                  ? 'The requester is no longer an admin of this workspace.'
-                  : !budget
-                    ? 'The workspace no longer has a credit budget.'
-                    : null
+    const unavailableReason = budgetUnavailableReason({
+      row,
+      enabled,
+      scope: scope.state,
+      membership,
+      hasBudget: budget !== null,
+    })
     const fingerprint = fingerprintOf(
       fingerprintInputs({
         row,
@@ -178,14 +195,7 @@ export const workspaceUsageLimitKind: AccessRequestKindResolver = {
           setBy: actingUserId(source.actor),
         })
         return {
-          decision: storedAccessRequestDecisionSchema.parse({
-            resolutionKind: preview.resolutionKind,
-            changes: [],
-            impact: preview.impact,
-            group: null,
-            currentLimitCredits: null,
-            newLimitCredits: null,
-            fingerprint: preview.fingerprint,
+          decision: decisionFromPreview(preview, {
             workspaceBudget: {
               ...preview.workspaceBudget,
               currentLimitCredits: previous,
@@ -205,12 +215,7 @@ export const workspaceUsageLimitKind: AccessRequestKindResolver = {
           currentLimitCredits: null,
           workspaceBudget: decision.workspaceBudget,
         }
-      : {
-          ...common,
-          resolutionKind: 'permission',
-          group: decision.group,
-          currentLimitCredits: null,
-        },
+      : permissionKind.presentFulfilled(decision, common),
   projectAudit: (decision, request) =>
     decision.workspaceBudget
       ? [

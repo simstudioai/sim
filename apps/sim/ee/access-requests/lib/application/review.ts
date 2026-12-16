@@ -217,7 +217,7 @@ export const resolveAccessRequest = defineAuthorizedAccessRequestAdministrationU
       request: await presentAccessRequest(executor, updated),
       changed: true,
       decision,
-      ...(reconcile ? { reconcile } : {}),
+      reconcile,
     }
   },
   async afterCommit({ result }) {

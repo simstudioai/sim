@@ -61,10 +61,13 @@ export function accessRequestScopeKey(scope: AccessRequestScope): string {
     : `organization:${scope.organizationId}`
 }
 
-/** The requester's pending request for this target in this scope; at most one exists. */
+/**
+ * The pending request for this target in this scope: the requester's, of which at most one
+ * exists, or without `requesterId` the oldest from anyone.
+ */
 export async function findPendingAccessRequest(
   executor: DbOrTx,
-  key: { organizationId: string; requesterId: string; scopeKey: string; targetKey: string }
+  key: { organizationId: string; requesterId?: string; scopeKey: string; targetKey: string }
 ): Promise<StoredAccessRequest | undefined> {
   const [pending] = await executor
     .select()
@@ -72,12 +75,13 @@ export async function findPendingAccessRequest(
     .where(
       and(
         eq(permissionAccessRequest.organizationId, key.organizationId),
-        eq(permissionAccessRequest.requesterId, key.requesterId),
+        key.requesterId ? eq(permissionAccessRequest.requesterId, key.requesterId) : undefined,
         eq(permissionAccessRequest.scopeKey, key.scopeKey),
         eq(permissionAccessRequest.targetKey, key.targetKey),
         eq(permissionAccessRequest.status, 'pending')
       )
     )
+    .orderBy(permissionAccessRequest.createdAt)
     .limit(1)
   return pending
 }
@@ -86,28 +90,16 @@ export async function findPendingAccessRequest(
  * The workspace's pending request for a higher credit budget, whoever filed it: a workspace has
  * at most one, which filing serializes under the organization's filing lock.
  */
-export async function findPendingWorkspaceBudgetRequest(
+export function findPendingWorkspaceBudgetRequest(
   executor: DbOrTx,
   organizationId: string,
   workspaceId: string
 ): Promise<StoredAccessRequest | undefined> {
-  const [pending] = await executor
-    .select()
-    .from(permissionAccessRequest)
-    .where(
-      and(
-        eq(permissionAccessRequest.organizationId, organizationId),
-        eq(
-          permissionAccessRequest.scopeKey,
-          accessRequestScopeKey({ kind: 'workspace', workspaceId })
-        ),
-        eq(permissionAccessRequest.targetKey, WORKSPACE_BUDGET_TARGET_KEY),
-        eq(permissionAccessRequest.status, 'pending')
-      )
-    )
-    .orderBy(permissionAccessRequest.createdAt)
-    .limit(1)
-  return pending
+  return findPendingAccessRequest(executor, {
+    organizationId,
+    scopeKey: accessRequestScopeKey({ kind: 'workspace', workspaceId }),
+    targetKey: WORKSPACE_BUDGET_TARGET_KEY,
+  })
 }
 
 export function isAccessRequestExpired(

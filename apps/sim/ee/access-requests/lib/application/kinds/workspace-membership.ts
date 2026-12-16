@@ -1,4 +1,6 @@
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { permissionKind } from '@/ee/access-requests/lib/application/kinds/permission'
+import { decisionFromPreview } from '@/ee/access-requests/lib/application/kinds/shared'
 import type { AccessRequestKindResolver } from '@/ee/access-requests/lib/application/kinds/types'
 import {
   applyMembershipRequest,
@@ -7,7 +9,6 @@ import {
   lockMembershipRequest,
 } from '@/ee/access-requests/lib/application/membership-review'
 import { actingUserId } from '@/ee/access-requests/lib/application/principal'
-import { storedAccessRequestDecisionSchema } from '@/ee/access-requests/lib/schemas'
 import {
   isWorkspaceMembershipTarget,
   type StoredAccessRequestTarget,
@@ -54,24 +55,13 @@ export const workspaceMembershipKind: AccessRequestKindResolver = {
           source
         )
         return {
-          decision: storedAccessRequestDecisionSchema.parse({
-            resolutionKind: preview.resolutionKind,
-            changes: [],
-            impact: preview.impact,
-            group: null,
-            currentLimitCredits: null,
-            newLimitCredits: null,
-            fingerprint: preview.fingerprint,
+          decision: decisionFromPreview(preview, {
             membership: { ...preview.membership, appliedPermission },
           }),
-          ...(result.outcome === 'unchanged'
-            ? {}
-            : {
-                reconcile: {
-                  workspaceId: locked.locks.workspaceId,
-                  actorUserId: actingUserId(source.actor),
-                },
-              }),
+          reconcile:
+            result.outcome === 'unchanged'
+              ? undefined
+              : { workspaceId: locked.locks.workspaceId, actorUserId: actingUserId(source.actor) },
         }
       },
     }
@@ -85,10 +75,5 @@ export const workspaceMembershipKind: AccessRequestKindResolver = {
           currentLimitCredits: null,
           membership: decision.membership,
         }
-      : {
-          ...common,
-          resolutionKind: 'permission',
-          group: decision.group,
-          currentLimitCredits: null,
-        },
+      : permissionKind.presentFulfilled(decision, common),
 }

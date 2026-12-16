@@ -4,10 +4,17 @@ import type { AccessRequestScope } from '@/lib/api/contracts/access-requests'
 import { RequestAccessAction } from '@/ee/access-requests/components/request-access-action'
 import { useDiscoverAccessRequests } from '@/hooks/queries/access-requests'
 
+type CreditLimitTargetKind = 'usage_limit' | 'workspace_usage_limit'
+
+/** The request that raises a usage refusal's limit: a member cap, or a workspace budget. */
+export function creditLimitTargetKind(scope: unknown): CreditLimitTargetKind | null {
+  return scope === 'member' ? 'usage_limit' : scope === 'workspace' ? 'workspace_usage_limit' : null
+}
+
 interface CreditLimitRequestActionProps {
   scope: AccessRequestScope
   /** A member's own credit cap, or the workspace's credit budget. */
-  targetKind: 'usage_limit' | 'workspace_usage_limit'
+  targetKind: CreditLimitTargetKind
 }
 
 /**

@@ -100,7 +100,10 @@ import { useOptionalWorkspaceHostContext } from '@/app/workspace/[workspaceId]/p
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 import { BrandIcon } from '@/blocks/brand-icon'
 import { useCustomBlockOverlayVersion } from '@/blocks/custom/client-overlay'
-import { CreditLimitRequestAction } from '@/ee/access-requests/components/credit-limit-request-action'
+import {
+  CreditLimitRequestAction,
+  creditLimitTargetKind,
+} from '@/ee/access-requests/components/credit-limit-request-action'
 import {
   useUpdateWorkspaceCredential,
   useWorkspaceCredential,
@@ -3481,6 +3484,7 @@ function PlanUsageLimitDisplay({ data }: PlanUsageLimitDisplayProps) {
   const usageGate = useWorkspaceUsageGate(
     data.action === 'increase_limit' && !canManageBilling ? hostContext?.workspace.id : undefined
   )
+  const creditLimitKind = usageGate.isSuccess ? creditLimitTargetKind(usageGate.data.scope) : null
 
   return (
     <InteractionCard
@@ -3512,17 +3516,12 @@ function PlanUsageLimitDisplay({ data }: PlanUsageLimitDisplayProps) {
         ) : (
           <div className='mt-2 flex flex-col items-start gap-2'>
             <p className='text-[var(--text-secondary)] text-small'>{unavailableMessage}</p>
-            {hostContext &&
-              usageGate.isSuccess &&
-              usageGate.data.isExceeded &&
-              (usageGate.data.scope === 'member' || usageGate.data.scope === 'workspace') && (
-                <CreditLimitRequestAction
-                  scope={{ kind: 'workspace', workspaceId: hostContext.workspace.id }}
-                  targetKind={
-                    usageGate.data.scope === 'member' ? 'usage_limit' : 'workspace_usage_limit'
-                  }
-                />
-              )}
+            {hostContext && usageGate.isSuccess && usageGate.data.isExceeded && creditLimitKind && (
+              <CreditLimitRequestAction
+                scope={{ kind: 'workspace', workspaceId: hostContext.workspace.id }}
+                targetKind={creditLimitKind}
+              />
+            )}
           </div>
         )}
       </div>

@@ -1,25 +1,16 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import { creditsToDollars } from '@/lib/billing/credits/conversion'
 import { setOrgMemberUsageLimit } from '@/lib/billing/organizations/member-limits'
-import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
   loadPolicyReview,
   preparePolicyReview,
 } from '@/ee/access-requests/lib/application/kinds/policy-review'
+import {
+  decisionFromPreview,
+  readRaisedCreditLimit,
+} from '@/ee/access-requests/lib/application/kinds/shared'
 import type { AccessRequestKindResolver } from '@/ee/access-requests/lib/application/kinds/types'
 import { actingUserId } from '@/ee/access-requests/lib/application/principal'
-import { storedAccessRequestDecisionSchema } from '@/ee/access-requests/lib/schemas'
-
-/** A whole number of credits above `current`; otherwise `refusal` is the validation error. */
-export function readRaisedCreditLimit(
-  value: number | undefined,
-  current: number,
-  refusal: string
-): number {
-  if (value === undefined || !Number.isSafeInteger(value) || value <= current)
-    throw new OrchestrationError('validation', refusal)
-  return value
-}
 
 /**
  * A member's request for a higher credit cap in their organization: approval gives them their
@@ -46,17 +37,7 @@ export const memberUsageLimitKind: AccessRequestKindResolver = {
           actingUserId(source.actor) ?? undefined,
           executor
         )
-        return {
-          decision: storedAccessRequestDecisionSchema.parse({
-            resolutionKind: preview.resolutionKind,
-            changes: preview.changes,
-            impact: preview.impact,
-            group: preview.group,
-            currentLimitCredits: preview.currentLimitCredits,
-            newLimitCredits,
-            fingerprint: preview.fingerprint,
-          }),
-        }
+        return { decision: decisionFromPreview(preview, { newLimitCredits }) }
       },
     }
   },

@@ -1,5 +1,6 @@
 import {
   isChatEnabled,
+  isHosted,
   isInboxEnabled,
   isInvitationsDisabled,
   isPublicApiDisabled,
@@ -78,6 +79,8 @@ export function getAccessRequestDeploymentUnavailableReason(
   ) {
     return 'SSO is not available on this deployment.'
   }
+  if (target.kind === 'workspace_usage_limit' && !isHosted)
+    return 'Workspace credit budgets are unavailable for this deployment.'
   if (target.kind !== 'feature') return null
   const disabled =
     (target.configKey === 'hideCopilot' && !isChatEnabled) ||

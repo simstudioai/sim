@@ -6,8 +6,8 @@ import {
   loadPolicyReview,
   preparePolicyReview,
 } from '@/ee/access-requests/lib/application/kinds/policy-review'
+import { decisionFromPreview } from '@/ee/access-requests/lib/application/kinds/shared'
 import type { AccessRequestKindResolver } from '@/ee/access-requests/lib/application/kinds/types'
-import { storedAccessRequestDecisionSchema } from '@/ee/access-requests/lib/schemas'
 
 /**
  * A feature, integration, model, tool, connector or authentication request: approval lifts the
@@ -38,17 +38,7 @@ export const permissionKind: AccessRequestKindResolver = {
                 eq(permissionGroup.organizationId, row.organizationId)
               )
             )
-        return {
-          decision: storedAccessRequestDecisionSchema.parse({
-            resolutionKind: preview.resolutionKind,
-            changes: preview.changes,
-            impact: preview.impact,
-            group: preview.group,
-            currentLimitCredits: preview.currentLimitCredits,
-            newLimitCredits: null,
-            fingerprint: preview.fingerprint,
-          }),
-        }
+        return { decision: decisionFromPreview(preview) }
       },
     }
   },
