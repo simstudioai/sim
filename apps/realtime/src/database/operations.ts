@@ -2233,7 +2233,7 @@ async function handleWorkflowOperationTx(
         errorEnabled: block.errorEnabled ?? false,
         retry: block.retry ?? null,
         data: block.data || {},
-        subBlocks: sealBlockSubBlocks(block.type, block.subBlocks || {}),
+        subBlocks: block.subBlocks || {},
         outputs: block.outputs || {},
         enabled: block.enabled ?? true,
         horizontalHandles: block.horizontalHandles ?? true,
@@ -2266,7 +2266,11 @@ async function handleWorkflowOperationTx(
 
       await tx.delete(workflowSubflows).where(eq(workflowSubflows.workflowId, workflowId))
 
-      const blockValues = Object.values(merged.blocks)
+      /** Protected blocks are carried over as read (plaintext), so every row is sealed here. */
+      const blockValues = Object.values(merged.blocks).map((row) => ({
+        ...row,
+        subBlocks: sealBlockSubBlocks(row.type, row.subBlocks),
+      }))
       if (blockValues.length > 0) {
         await tx.insert(workflowBlocks).values(blockValues)
       }

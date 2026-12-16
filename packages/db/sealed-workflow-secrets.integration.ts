@@ -39,7 +39,10 @@ function agentSubBlocks() {
     tools: {
       id: 'tools',
       type: 'tool-input',
-      value: [{ type: 'exa', params: { apiKey: 'exa-literal-key', query: 'news' } }],
+      value: [
+        { type: 'exa', params: { apiKey: 'exa-literal-key', query: 'news' } },
+        { type: 'mcp', params: { serverId: 'server-1', api_key: 'mcp-literal-key' } },
+      ],
     },
     'tools-tool-0-apiKey': { id: 'tools-tool-0-apiKey', type: 'short-input', value: 'legacy-key' },
     fallbackModels: {
@@ -143,13 +146,62 @@ describe('sealing typed secrets in workflow columns', () => {
         .from(workflowBlocks)
         .where(eq(workflowBlocks.id, id))
 
-      for (const secret of [OPENAI_KEY, 'exa-literal-key', 'raw-key', 'legacy-key']) {
+      for (const secret of [
+        OPENAI_KEY,
+        'exa-literal-key',
+        'mcp-literal-key',
+        'raw-key',
+        'legacy-key',
+      ]) {
         expect(stored).not.toContain(secret)
       }
       expect(stored).toContain('{{OPENAI_KEY}}')
+      expect(stored).toContain('server-1')
       expect(stored).toContain('Answer briefly.')
-      expect(envelopesIn(stored)).toHaveLength(4)
+      expect(envelopesIn(stored)).toHaveLength(5)
       expect(row.subBlocks).toEqual(agentSubBlocks())
+    })
+
+    it('seals a secret shaped like a reference and keeps env-only text readable', async () => {
+      const id = await insertBlock(
+        {
+          apiKey: { id: 'apiKey', type: 'short-input', value: '<S3cr3t>' },
+          password: { id: 'password', type: 'short-input', value: ' {{DB_PASSWORD}} ' },
+        },
+        'openai'
+      )
+
+      const stored = await storedText('workflow_blocks', 'sub_blocks', id)
+      expect(stored).not.toContain('S3cr3t')
+      expect(stored).toContain('{{DB_PASSWORD}}')
+    })
+
+    it('seals the secrets of a legacy triggerConfig field and of an unregistered tool', async () => {
+      const id = await insertBlock(
+        {
+          triggerConfig: {
+            id: 'triggerConfig',
+            type: 'trigger-config',
+            value: {
+              botToken: 'xoxb-legacy-token',
+              signingSecret: 'legacy-signing',
+              eventType: 'message',
+            },
+          },
+          tools: {
+            id: 'tools',
+            type: 'tool-input',
+            value: [{ type: 'removed_tool', params: { botToken: 'removed-tool-key', limit: 5 } }],
+          },
+        },
+        'slack'
+      )
+
+      const stored = await storedText('workflow_blocks', 'sub_blocks', id)
+      for (const secret of ['xoxb-legacy-token', 'legacy-signing', 'removed-tool-key']) {
+        expect(stored).not.toContain(secret)
+      }
+      expect(stored).toContain('"eventType": "message"')
     })
 
     it('seals an id that is a secret only in some blocks when the writer names the block type', async () => {
@@ -367,6 +419,26 @@ describe('sealing typed secrets in workflow columns', () => {
       expect(stored).not.toContain('generated-secret')
       expect(paths).toEqual({ external: 'ext-1', event: 'message', credential: 'cred-1' })
       expect(row.providerConfig).toEqual(config())
+    })
+
+    it('seals the secrets of the replaced config it keeps, leaving its provider readable', async () => {
+      const id = generateId()
+      const providerConfig = {
+        previousSubscription: {
+          provider: 'telegram',
+          providerConfig: { botToken: '654321:ZZyyXX', externalId: 'old-ext' },
+        },
+      }
+      await db.insert(webhook).values({ id, workflowId: 'wf', path: `p-${id}`, providerConfig })
+
+      const stored = await storedText('webhook', 'provider_config', id)
+      const [path] =
+        await sql`SELECT provider_config->'previousSubscription'->>'provider' AS provider
+        FROM webhook WHERE id = ${id}`
+      const [row] = await db.select().from(webhook).where(eq(webhook.id, id))
+      expect(stored).not.toContain('ZZyyXX')
+      expect(path.provider).toBe('telegram')
+      expect(row.providerConfig).toEqual(providerConfig)
     })
 
     it('keeps a secret sealed through a SQL merge of sealed updates', async () => {

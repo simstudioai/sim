@@ -17,9 +17,9 @@
  * paths; but a raw read returns the stored form, sealed leaves included:
  * - `raw-json-read`: `${table.column}` inside a raw `sql` template selected (`.select({...})`,
  *   `.returning({...})`), so its value reaches the caller undecoded. Chain
- *   `.mapWith(openSealedJsonValue)` (or the column) onto the template, or mark a read that never
- *   touches a secret leaf (a structural path, a byte count, a type) with
- *   `// sealed-json-sql: <reason>` on one of the three lines above it. Filters and writes keep the
+ *   `.mapWith(openSealedJsonValue)` (or the sealed column itself) onto the template, or mark a read
+ *   that never touches a secret leaf (a structural path, a byte count, a type) with a
+ *   `// sealed-json-sql: <reason>` line comment on one of the three lines above it. Filters and writes keep the
  *   stored form in SQL and are not flagged.
  *
  * Table aliases count as the table: renamed imports from `@sim/db` / `@sim/db/schema` and
@@ -69,7 +69,7 @@ const COMPARISON_OPERATORS = [
   'arrayOverlaps',
 ]
 const SEALED_JSON_COLUMN = /(\w+):\s*sealedJson\(\s*'(\w+)'/g
-const SEALED_JSON_ANNOTATION = /\/\/\s*sealed-json-sql:\s*\S/
+const SEALED_JSON_ANNOTATION = /^\s*\/\/\s*sealed-json-sql:\s*\S/m
 const SQL_TEMPLATE = /\bsql(?:<[^>\n]*>)?`((?:[^`\\]|\\.)*)`/g
 const SQL_RAW = /\bsql\.raw\(\s*(['"`])((?:(?!\1)[\s\S])*)\1/g
 const SQL_IDENTIFIER = /\bsql\.identifier\(\s*(['"`])(\w+)\1/g
@@ -187,6 +187,14 @@ export function findRawJsonReads(
   if (columns.length === 0 || STORED_FORM_READERS.test(file)) return []
   const lines = source.split('\n')
   const violations: Violation[] = []
+  /** A chained decode that opens sealed leaves: the shared opener or a sealed column's own decoder. */
+  const decoders = new RegExp(
+    `^\\s*\\.mapWith\\(\\s*(?:openSealedJsonValue\\b|${columns
+      .map(
+        ({ table, property }) => `(?:\\w+\\.)?${escapeRegExp(table)}\\.${escapeRegExp(property)}\\b`
+      )
+      .join('|')})`
+  )
   const interpolations = columns.map(({ table, property }) => {
     const names = tableNames(source, table).map(escapeRegExp).join('|')
     return new RegExp(`\\$\\{\\s*(?:\\w+\\.)?(?:${names})\\.${escapeRegExp(property)}\\s*\\}`)
@@ -195,8 +203,8 @@ export function findRawJsonReads(
     const start = match.index ?? 0
     const hit = interpolations.map((pattern) => pattern.exec(match[0])).find(Boolean)
     if (!hit || !isSelected(source, start)) continue
-    const after = source.slice(start + match[0].length, start + match[0].length + 40)
-    if (/^\s*\.mapWith\(/.test(after)) continue
+    const after = source.slice(start + match[0].length, start + match[0].length + 120)
+    if (decoders.test(after)) continue
     const line = lineOf(source, start + (hit.index ?? 0))
     const above = lines.slice(Math.max(0, line - 4), line).join('\n')
     if (SEALED_JSON_ANNOTATION.test(above)) continue

@@ -204,6 +204,7 @@ async function loadChildDeployedGraphs(
       >`${workflowDeploymentVersion.state}->'blocks'`.mapWith(
         openSealedJsonValue<WorkflowResponseGraph['blocks'] | null>
       ),
+      // sealed-json-sql: edges are structural and never hold a secret leaf
       edges: sql<
         WorkflowResponseGraph['edges'] | null
       >`${workflowDeploymentVersion.state}->'edges'`,

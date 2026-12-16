@@ -15,6 +15,12 @@ const deploymentSettings = {
   BETTER_AUTH_SECRET: z.string().min(32),
   INTERNAL_API_SECRET: z.string().min(32),
   NEXT_PUBLIC_APP_URL: z.string().url(),
+  /**
+   * The app's key, which opens workflow secrets sealed at rest (`@sim/db/sealed-json`). Optional
+   * until sealing is on by default, so a deployment that has not passed it yet still starts; a
+   * read of a sealed value without it fails.
+   */
+  ENCRYPTION_KEY: z.string().optional(),
   /** Comma-separated public origins admitted besides NEXT_PUBLIC_APP_URL, shared with the app. */
   TRUSTED_ORIGINS: z.string().optional(),
 } satisfies Record<DeploymentSettingKeyFor<'realtime'>, z.ZodType>

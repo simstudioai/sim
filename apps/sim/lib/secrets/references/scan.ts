@@ -2,7 +2,7 @@ import { db } from '@sim/db'
 import { customTools, mcpServers, workflow, workflowBlocks } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import type { CanonicalModeOverrides } from '@sim/workflow-code/catalog/canonical-index'
-import { and, asc, eq, isNull, or, sql } from 'drizzle-orm'
+import { and, asc, eq, isNull, sql } from 'drizzle-orm'
 import type { SubBlockRecord } from '@/lib/workflows/persistence/remap-internal-ids'
 import { ENV_REF_PATTERN, remapSubBlocks } from '@/lib/workflows/references/remap-references'
 import { isSyntheticToolSubBlockId } from '@/lib/workflows/tool-input/synthetic-subblocks'
@@ -195,12 +195,12 @@ function referencesKey(column: unknown, envKey: string) {
 }
 
 /**
- * A sealed secret field may hide a reference (`Bearer {{KEY}}` is a literal secret), which no text
- * match can see; a row holding an envelope is a candidate, and the walk over its opened values
- * decides.
+ * {@link referencesKey}, or a row holding a sealed value: a sealed secret field may hide a reference
+ * (`Bearer {{KEY}}` is a literal secret) no text match can see, so the walk over its opened values
+ * decides. One regex, so the row is cast to text once.
  */
-function mayHoldSealedReference(column: unknown) {
-  return sql`strpos(${column}, '"enc:v1:') > 0`
+function referencesKeyOrSealed(column: unknown, envKey: string) {
+  return sql`${column} ~ ${`\\{\\{${REFERENCE_GAP}*${envKey}${REFERENCE_GAP}*\\}\\}|"enc:v1:`}`
 }
 
 /**
@@ -252,10 +252,7 @@ export async function scanSecretReferences({
         and(
           eq(workflow.workspaceId, workspaceId),
           isNull(workflow.archivedAt),
-          or(
-            referencesKey(sql`${workflowBlocks.subBlocks}::text`, name),
-            mayHoldSealedReference(sql`${workflowBlocks.subBlocks}::text`)
-          )
+          referencesKeyOrSealed(sql`${workflowBlocks.subBlocks}::text`, name)
         )
       )
       .orderBy(

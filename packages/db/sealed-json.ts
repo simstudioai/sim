@@ -34,12 +34,15 @@ function openLeaf(envelope: string): unknown {
   try {
     return JSON.parse(unseal(envelope, key, SEALED_JSON_CONTEXT))
   } catch {
-    if (!reportedUnopenedLeaf) {
-      reportedUnopenedLeaf = true
-      logger.warn('A sealed JSON leaf did not open and was read as stored')
-    }
+    reportUnopenedLeaf()
     return envelope
   }
+}
+
+function reportUnopenedLeaf(): void {
+  if (reportedUnopenedLeaf) return
+  reportedUnopenedLeaf = true
+  logger.warn('A sealed JSON leaf did not open and was read as stored')
 }
 
 /**
@@ -95,24 +98,31 @@ function openStoredJson(value: unknown): unknown {
   return openSealedJson(parsed)
 }
 
+/** A sealed leaf as it appears inside JSON text: the envelope as a JSON string literal. */
+const QUOTED_ENVELOPE = /"(enc:v1:[0-9a-f]{8}:[0-9a-f]{24}:(?:[0-9a-f]{2})*:[0-9a-f]{32})"/g
+
 /**
  * A paused run's seed keeps its snapshot as a JSON string, so its sealed leaves sit inside that
- * string; they are opened there and the string written back as `JSON.stringify` wrote it.
+ * string. Each quoted envelope is swapped in place for the JSON text it seals, which is exactly the
+ * text it replaced, so the snapshot is neither parsed nor re-serialized here; one that does not
+ * open stays as stored, like any other leaf.
  */
 function openPausedSnapshot(seed: unknown): unknown {
-  const opened = openSealedJson(seed)
-  if (!opened || typeof opened !== 'object' || Array.isArray(opened)) return opened
-  const snapshot = (opened as Record<string, unknown>).snapshot
-  if (typeof snapshot !== 'string' || !snapshot.includes('enc:v1:')) return opened
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(snapshot)
-  } catch {
-    return opened
-  }
-  const openedSnapshot = openSealedJson(parsed)
-  if (openedSnapshot === parsed) return opened
-  return { ...opened, snapshot: JSON.stringify(openedSnapshot) }
+  if (!seed || typeof seed !== 'object' || Array.isArray(seed)) return seed
+  const snapshot = (seed as Record<string, unknown>).snapshot
+  if (typeof snapshot !== 'string' || !snapshot.includes('"enc:v1:')) return seed
+  const key = readEncryptionKey()
+  const opened = snapshot.replace(QUOTED_ENVELOPE, (quoted, envelope: string) => {
+    try {
+      const text = unseal(envelope, key, SEALED_JSON_CONTEXT)
+      JSON.parse(text)
+      return text
+    } catch {
+      reportUnopenedLeaf()
+      return quoted
+    }
+  })
+  return opened === snapshot ? seed : { ...seed, snapshot: opened }
 }
 
 const OPTED_IN_REASON = 'ENCRYPT_WORKFLOW_SECRETS is not set to true'

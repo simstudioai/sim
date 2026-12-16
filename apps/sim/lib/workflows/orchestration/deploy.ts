@@ -9,7 +9,7 @@ import { and, eq } from 'drizzle-orm'
 import type { NextRequest } from 'next/server'
 import { env } from '@/lib/core/config/env'
 import type { OrchestrationErrorCode } from '@/lib/core/orchestration/types'
-import { keyedDigest } from '@/lib/core/security/keyed-digest'
+import { storedDigest } from '@/lib/core/security/keyed-digest'
 import { generateRequestId } from '@/lib/core/utils/request'
 import { getSocketServerUrl } from '@/lib/core/utils/urls'
 import type { DbOrTx } from '@/lib/db/types'
@@ -34,6 +34,7 @@ import {
 import {
   getDeploymentOperation,
   getWorkflowDeploymentStatus,
+  type PrepareWorkflowDeploymentParams,
   prepareWorkflowDeployment,
   prepareWorkflowVersionActivation,
   type WorkflowDeploymentOperation,
@@ -202,19 +203,21 @@ export async function prepareWorkflowSnapshotDeployment(params: {
   const validation = await validateDeploymentState(workflowState.blocks)
   if (!validation.success) return validation
 
-  const requestHash = createDeploymentRequestHash({
-    action: 'deploy',
-    workflowId: params.params.workflowId,
-    userId: params.params.userId,
-    workflowState: canonicalizeDeploymentWorkflowState(workflowState),
-  })
+  const requestIdentity = createDeploymentRequestIdentity(
+    {
+      action: 'deploy',
+      workflowId: params.params.workflowId,
+      userId: params.params.userId,
+      workflowState: canonicalizeDeploymentWorkflowState(workflowState),
+    },
+    params.idempotencyKey
+  )
   let outboxEventId: string | undefined
   const prepared = await prepareWorkflowDeployment({
     tx: params.tx,
     workflowId: params.params.workflowId,
     actorId: params.actorId,
-    requestHash,
-    idempotencyKey: bindIdempotencyKeyToRequest(params.idempotencyKey, requestHash),
+    ...requestIdentity,
     workflowState,
     name: params.params.versionName,
     description: params.params.versionDescription,
@@ -376,15 +379,24 @@ function canonicalizeDeploymentWorkflowState(
 }
 
 /**
- * The request's idempotency hash, keyed because a deploy request carries the workflow's typed
- * secrets and the hash is stored with the operation.
+ * The request's idempotency hash, stored with the operation (`storedDigest`: keyed while workflow
+ * secrets are sealed, since a deploy request carries the workflow's typed secrets), and the
+ * idempotency key bound to it, each with its other form so a retry from a process on the other
+ * side of the switch still finds the operation.
  */
-function createDeploymentRequestHash(value: Record<string, unknown>): string {
-  return keyedDigest(normalizedStringify(value), 'deployment-request')
-}
-
-function bindIdempotencyKeyToRequest(idempotencyKey: string, requestHash: string): string {
-  return `${idempotencyKey}:request:${requestHash}`
+function createDeploymentRequestIdentity(
+  value: Record<string, unknown>,
+  idempotencyKey: string
+): Pick<PrepareWorkflowDeploymentParams, 'requestHash' | 'idempotencyKey' | 'alternateRequest'> {
+  const digest = storedDigest(normalizedStringify(value), 'deployment-request')
+  const bind = (requestHash: string) => `${idempotencyKey}:request:${requestHash}`
+  return {
+    requestHash: digest.value,
+    idempotencyKey: bind(digest.value),
+    alternateRequest: digest.alternate
+      ? { requestHash: digest.alternate, idempotencyKey: bind(digest.alternate) }
+      : null,
+  }
 }
 
 function mapPrepareFailureCode(
@@ -834,23 +846,25 @@ async function performStableVersionActivation(params: {
   requestId: string
   idempotencyKey: string
 }): Promise<PerformActivateVersionResult> {
-  const requestHash = createDeploymentRequestHash({
-    action: 'activate',
-    workflowId: params.workflowId,
-    deploymentVersionId: params.deploymentVersionId,
-    version: params.version,
-    userId: params.userId,
-    name: params.name,
-    description: params.description,
-  })
+  const requestIdentity = createDeploymentRequestIdentity(
+    {
+      action: 'activate',
+      workflowId: params.workflowId,
+      deploymentVersionId: params.deploymentVersionId,
+      version: params.version,
+      userId: params.userId,
+      name: params.name,
+      description: params.description,
+    },
+    params.idempotencyKey
+  )
   let outboxEventId: string | undefined
   let metadata: { name: string | null; description: string | null } | undefined
   const prepared = await prepareWorkflowVersionActivation({
     workflowId: params.workflowId,
     deploymentVersionId: params.deploymentVersionId,
     actorId: params.actorId,
-    requestHash,
-    idempotencyKey: bindIdempotencyKeyToRequest(params.idempotencyKey, requestHash),
+    ...requestIdentity,
     readinessComponents: DEPLOYMENT_READINESS_COMPONENTS,
     onPrepareTransaction: async (tx, operation) => {
       if (!operation.deploymentVersionId || operation.version === null) {

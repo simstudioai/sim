@@ -1,5 +1,6 @@
+import { workflowSecretSealingDisabledReason } from '@sim/db/sealed-json'
 import { isHexEncryptionKey, keyedDigestHex } from '@sim/security/encryption'
-import { env } from '@/lib/core/config/env'
+import { sha256Hex } from '@sim/security/hash'
 
 /**
  * Digest purposes. Each derives its own key from `ENCRYPTION_KEY`, so a digest from one use never
@@ -10,15 +11,30 @@ export type KeyedDigestPurpose =
   | 'execution-snapshot'
   | 'deployment-request'
 
+/** The digest to store for some data, and the one its other form stores, for lookups to accept. */
+export interface StoredDigest {
+  /** The digest to write. */
+  value: string
+  /** The same data's digest in the other form (keyed or unkeyed), or null when there is none. */
+  alternate: string | null
+}
+
 /**
- * A keyed digest (HMAC-SHA256, hex) of `data` for `purpose`, for a stored hash over values that may
- * hold a typed secret: an unkeyed hash of a short secret can be brute-forced offline from a
- * database read, a keyed one cannot without `ENCRYPTION_KEY`.
+ * The digest a stored hash over values that may hold a typed secret uses. While workflow secrets
+ * are sealed (`ENCRYPT_WORKFLOW_SECRETS`), it is keyed (HMAC-SHA256 under a key derived from
+ * `ENCRYPTION_KEY`), since an unkeyed hash of a short secret can be brute-forced from a database
+ * read; otherwise it is the unkeyed sha256 earlier releases stored, byte for byte. The other form is
+ * returned too, so a lookup matches rows written either way and turning sealing on or off never
+ * orphans one. Never throws: without a usable key there is no keyed form.
  */
-export function keyedDigest(data: string, purpose: KeyedDigestPurpose): string {
-  const hex = env.ENCRYPTION_KEY
-  if (!isHexEncryptionKey(hex)) {
-    throw new Error('ENCRYPTION_KEY must be set to a 64-character hex string (32 bytes)')
+export function storedDigest(data: string, purpose: KeyedDigestPurpose): StoredDigest {
+  const unkeyed = sha256Hex(data)
+  const hex = process.env.ENCRYPTION_KEY
+  const keyed = isHexEncryptionKey(hex)
+    ? keyedDigestHex(data, Buffer.from(hex, 'hex'), purpose)
+    : null
+  if (keyed && workflowSecretSealingDisabledReason() === null) {
+    return { value: keyed, alternate: unkeyed }
   }
-  return keyedDigestHex(data, Buffer.from(hex, 'hex'), purpose)
+  return { value: unkeyed, alternate: keyed }
 }

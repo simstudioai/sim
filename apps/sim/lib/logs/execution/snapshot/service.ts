@@ -5,7 +5,7 @@ import { generateId } from '@sim/utils/id'
 import { and, eq, inArray, lt, notExists, sql } from 'drizzle-orm'
 import { LRUCache } from 'lru-cache'
 import { consumeRowBudget, type RowBudget } from '@/lib/cleanup/batch-delete'
-import { keyedDigest } from '@/lib/core/security/keyed-digest'
+import { type StoredDigest, storedDigest } from '@/lib/core/security/keyed-digest'
 import type { WorkflowState } from '@/lib/logs/types'
 import { normalizedStringify, normalizeWorkflowState } from '@/lib/workflows/comparison'
 
@@ -47,24 +47,33 @@ export class SnapshotService {
     state: WorkflowState,
     options: { fresh?: boolean } = {}
   ): Promise<ResolvedSnapshot> {
-    const stateHash = this.computeStateHash(state)
+    const digest = this.computeStateDigest(state)
+    const stateHash = digest.value
     if (!options.fresh) {
       const cachedId = snapshotIdCache.get(snapshotCacheKey({ workflowId, stateHash }))
       if (cachedId) return { id: cachedId, workflowId, stateHash }
     }
 
+    /** A row stored under the hash's other form (`storedDigest`) holds the same state. */
     const [existing] = await dbFor('exec')
-      .select({ id: workflowExecutionSnapshots.id })
+      .select({
+        id: workflowExecutionSnapshots.id,
+        stateHash: workflowExecutionSnapshots.stateHash,
+      })
       .from(workflowExecutionSnapshots)
       .where(
         and(
           eq(workflowExecutionSnapshots.workflowId, workflowId),
-          eq(workflowExecutionSnapshots.stateHash, stateHash)
+          inArray(
+            workflowExecutionSnapshots.stateHash,
+            digest.alternate ? [stateHash, digest.alternate] : [stateHash]
+          )
         )
       )
       .limit(1)
 
-    const id = existing?.id ?? (await this.insertSnapshot(workflowId, stateHash, state))
+    if (existing) return { id: existing.id, workflowId, stateHash: existing.stateHash }
+    const id = await this.insertSnapshot(workflowId, stateHash, state)
     return { id, workflowId, stateHash }
   }
 
@@ -77,9 +86,8 @@ export class SnapshotService {
    * Inserts the snapshot, or — when a concurrent run stored the identical
    * (workflowId, stateHash) row first — returns that row's id without rewriting it.
    *
-   * The hash is a keyed digest of the normalized state (keyed because the state holds typed
-   * secrets), so an existing row's stateData holds the same state (its sealed secrets may carry
-   * other nonces); there is nothing to update. SET touches only the small
+   * The hash is a digest of the normalized state, so an existing row's stateData holds the same
+   * state (its sealed secrets may carry other nonces); there is nothing to update. SET touches only the small
    * state_hash column so the upsert still RETURNs the row's id, while the unchanged,
    * TOASTed stateData keeps its existing out-of-line storage.
    */
@@ -104,9 +112,12 @@ export class SnapshotService {
   }
 
   computeStateHash(state: WorkflowState): string {
-    const normalizedState = normalizeWorkflowState(state)
-    const stateString = normalizedStringify(normalizedState)
-    return keyedDigest(stateString, 'execution-snapshot')
+    return this.computeStateDigest(state).value
+  }
+
+  /** The state's hash in the form to store, and its other form (`storedDigest`). */
+  private computeStateDigest(state: WorkflowState): StoredDigest {
+    return storedDigest(normalizedStringify(normalizeWorkflowState(state)), 'execution-snapshot')
   }
 
   /** Only invoked from the cleanup-logs background job, so it runs on the cleanup pool. */

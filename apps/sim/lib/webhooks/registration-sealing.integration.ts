@@ -16,10 +16,7 @@ import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/
 import { generateId } from '@sim/utils/id'
 import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  fingerprintDesiredWebhookRegistration,
-  legacyFingerprintDesiredWebhookRegistration,
-} from '@/lib/webhooks/registration-identity'
+import { fingerprintDesiredWebhookRegistration } from '@/lib/webhooks/registration-identity'
 import {
   markWebhookSubscriptionActivated,
   prepareWebhookRegistrationIntents,
@@ -126,7 +123,6 @@ afterAll(async () => {
 })
 
 beforeEach(async () => {
-  vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', 'true')
   await db.delete(webhook).where(eq(webhook.workflowId, workflowId))
   await db
     .delete(workflowDeploymentOperation)
@@ -137,39 +133,102 @@ afterEach(() => {
   vi.unstubAllEnvs()
 })
 
-describe('a trigger registered before fingerprints were keyed', () => {
-  const desired = (withLegacy: boolean) => ({
+/** The fingerprint's two forms with sealing on: the keyed one written, the unkeyed one accepted. */
+function fingerprintsWhileSealing() {
+  vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', 'true')
+  const { value, alternate } = fingerprintDesiredWebhookRegistration(identity)
+  if (!alternate) throw new Error('Sealing should yield an unkeyed alternate')
+  return { keyed: value, unkeyed: alternate }
+}
+
+function desired(withAlternate = true) {
+  const fingerprint = fingerprintDesiredWebhookRegistration(identity)
+  return {
     blockId: 'trigger',
     provider: identity.provider,
     path: identity.path,
     routingKey: identity.routingKey,
     providerConfig: { ...identity.desiredConfig },
-    configFingerprint: fingerprintDesiredWebhookRegistration(identity),
-    ...(withLegacy
-      ? { legacyConfigFingerprint: legacyFingerprintDesiredWebhookRegistration(identity) }
-      : {}),
+    configFingerprint: fingerprint.value,
+    ...(withAlternate ? { alternateConfigFingerprint: fingerprint.alternate } : {}),
+  }
+}
+
+describe('the stored fingerprint across turning sealing on and off', () => {
+  it('stays the unkeyed fingerprint earlier releases stored while sealing is off', () => {
+    const { unkeyed } = fingerprintsWhileSealing()
+    vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', undefined)
+    expect(fingerprintDesiredWebhookRegistration(identity).value).toBe(unkeyed)
+    vi.stubEnv('ENCRYPTION_KEY', 'not-a-hex-key')
+    expect(fingerprintDesiredWebhookRegistration(identity)).toEqual({
+      value: unkeyed,
+      alternate: null,
+    })
   })
 
-  it('keeps its row on redeploy and stores the keyed fingerprint', async () => {
+  it('keeps an unkeyed row on a redeploy with sealing on and stores the keyed fingerprint', async () => {
+    const { keyed, unkeyed } = fingerprintsWhileSealing()
     const rowId = await insertActiveRow({
-      fingerprint: legacyFingerprintDesiredWebhookRegistration(identity),
+      fingerprint: unkeyed,
       providerConfig: { ...identity.desiredConfig },
       deploymentVersionId: liveVersion,
     })
     const fence = await beginOperation(nextVersion)
 
-    const work = await prepareWebhookRegistrationIntents({ fence, desired: [desired(true)] })
+    const work = await prepareWebhookRegistrationIntents({ fence, desired: [desired()] })
     const [row] = await db.select().from(webhook).where(eq(webhook.id, rowId))
 
     expect(work.candidates).toEqual([])
     expect(row.registrationGeneration).toBe(fence.generation)
-    expect(row.configFingerprint).toBe(fingerprintDesiredWebhookRegistration(identity))
-    expect(row.configFingerprint).not.toBe(legacyFingerprintDesiredWebhookRegistration(identity))
+    expect(row.configFingerprint).toBe(keyed)
   })
 
-  it('re-registers when the legacy fingerprint is not offered', async () => {
+  it('keeps a keyed row on a redeploy after sealing is turned off', async () => {
+    const { keyed, unkeyed } = fingerprintsWhileSealing()
+    vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', undefined)
+    const rowId = await insertActiveRow({
+      fingerprint: keyed,
+      providerConfig: { ...identity.desiredConfig },
+      deploymentVersionId: liveVersion,
+    })
+    const fence = await beginOperation(nextVersion)
+
+    const work = await prepareWebhookRegistrationIntents({ fence, desired: [desired()] })
+    const [row] = await db.select().from(webhook).where(eq(webhook.id, rowId))
+
+    expect(work.candidates).toEqual([])
+    expect(row.configFingerprint).toBe(unkeyed)
+  })
+
+  it('upgrades a same-generation candidate stored in the other form when reusing it', async () => {
+    const { keyed, unkeyed } = fingerprintsWhileSealing()
+    const fence = await beginOperation(nextVersion)
+    const candidateId = generateId()
+    await db.insert(webhook).values({
+      id: candidateId,
+      workflowId,
+      deploymentVersionId: nextVersion,
+      blockId: 'trigger',
+      path: identity.path,
+      provider: identity.provider,
+      providerConfig: { ...identity.desiredConfig },
+      registrationStatus: 'candidate',
+      registrationGeneration: fence.generation,
+      configFingerprint: unkeyed,
+      isActive: false,
+      archivedAt: new Date(),
+    })
+
+    const work = await prepareWebhookRegistrationIntents({ fence, desired: [desired()] })
+
+    expect(work.candidates.map((candidate) => candidate.row.id)).toEqual([candidateId])
+    expect(work.candidates[0].row.configFingerprint).toBe(keyed)
+  })
+
+  it('re-registers when the other form is not offered', async () => {
+    const { unkeyed } = fingerprintsWhileSealing()
     await insertActiveRow({
-      fingerprint: legacyFingerprintDesiredWebhookRegistration(identity),
+      fingerprint: unkeyed,
       providerConfig: { ...identity.desiredConfig },
       deploymentVersionId: liveVersion,
     })
@@ -182,6 +241,10 @@ describe('a trigger registered before fingerprints were keyed', () => {
 })
 
 describe('activating a subscription whose config holds a sealed secret', () => {
+  beforeEach(() => {
+    vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', 'true')
+  })
+
   it('clears the pending flag when the config is unchanged since it was read', async () => {
     const fence = await beginOperation(liveVersion)
     const rowId = await insertActiveRow({

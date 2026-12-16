@@ -26,7 +26,8 @@ const CHECK_MODE = process.argv.includes('--check')
 /**
  * Webhook provider-config keys that hold a secret but come from no `password` field: a secret a
  * provider handler writes itself (a signing secret the provider returned, a token Sim generated),
- * or a key a removed trigger left in stored configs.
+ * or a key a removed trigger left in stored configs. Generation fails when a block uses one of them
+ * for a non-secret field, since the config keyed by that field would then be sealed too.
  */
 const PROVIDER_WRITTEN_SECRET_KEYS = [
   'authHeaderSecret',
@@ -119,6 +120,12 @@ export async function buildSecretFields(): Promise<{
   }
 
   const unambiguousSecretIds = sorted([...allSecretIds].filter((id) => !nonSecretIds.has(id)))
+  const colliding = PROVIDER_WRITTEN_SECRET_KEYS.filter((key) => nonSecretIds.has(key))
+  if (colliding.length > 0) {
+    throw new Error(
+      `Provider-written secret keys that a block also uses for a non-secret field: ${colliding.join(', ')}`
+    )
+  }
   const webhookConfigKeys = sorted([...unambiguousSecretIds, ...PROVIDER_WRITTEN_SECRET_KEYS])
   const unsafe = [...allSecretIds, ...webhookConfigKeys].filter((id) => SQL_READ_IDS.has(id))
   if (unsafe.length > 0) {

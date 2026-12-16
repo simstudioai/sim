@@ -1,6 +1,5 @@
-import { sha256Hex } from '@sim/security/hash'
 import { isPlainRecord } from '@sim/utils/object'
-import { keyedDigest } from '@/lib/core/security/keyed-digest'
+import { type StoredDigest, storedDigest } from '@/lib/core/security/keyed-digest'
 
 export interface DesiredWebhookRegistrationIdentity {
   provider: string
@@ -92,26 +91,16 @@ function canonicalIdentityText(identity: DesiredWebhookRegistrationIdentity): st
 }
 
 /**
- * Returns a deterministic fingerprint for a desired webhook registration. It is keyed
- * (`keyedDigest`): the config it covers holds the trigger's secrets, and a stored unkeyed hash of
- * a short secret could be brute-forced from a database read.
+ * Returns a deterministic fingerprint for a desired webhook registration, in the form to store
+ * (`storedDigest`: keyed while workflow secrets are sealed, since the config it covers holds the
+ * trigger's secrets) and the other form, which reconciliation also accepts as a match so changing
+ * the form never re-registers an unchanged trigger.
  *
  * The caller must pass the explicit user-controlled config projection built from the trigger,
  * never a persisted providerConfig row that may contain mutable provider or polling state.
  */
 export function fingerprintDesiredWebhookRegistration(
   identity: DesiredWebhookRegistrationIdentity
-): string {
-  return keyedDigest(canonicalIdentityText(identity), 'webhook-registration')
-}
-
-/**
- * The unkeyed fingerprint registrations stored before fingerprints were keyed. Reconciliation
- * accepts it as a match and rewrites the keyed one, so an unchanged trigger keeps its external
- * subscription instead of re-registering.
- */
-export function legacyFingerprintDesiredWebhookRegistration(
-  identity: DesiredWebhookRegistrationIdentity
-): string {
-  return sha256Hex(canonicalIdentityText(identity))
+): StoredDigest {
+  return storedDigest(canonicalIdentityText(identity), 'webhook-registration')
 }

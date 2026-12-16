@@ -44,8 +44,8 @@ export interface DesiredWebhookRegistrationIntent {
   routingKey: string | null
   providerConfig: Record<string, unknown>
   configFingerprint: string
-  /** The unkeyed fingerprint earlier releases stored for the same registration. */
-  legacyConfigFingerprint?: string
+  /** The same registration's fingerprint in its other stored form (`storedDigest`). */
+  alternateConfigFingerprint?: string | null
 }
 
 export interface PreparedWebhookCandidate {
@@ -130,7 +130,7 @@ function fingerprintPersistedWebhook(row: WebhookRegistrationRow): string {
     path: row.path,
     routingKey: row.routingKey,
     desiredConfig: projectDesiredWebhookProviderConfig(rowProviderConfig(row)),
-  })
+  }).value
 }
 
 async function adoptLegacyActiveRows(
@@ -284,7 +284,7 @@ export async function prepareWebhookRegistrationIntents(input: {
       desired: input.desired.map((desired) => ({
         triggerId: desired.blockId,
         fingerprint: desired.configFingerprint,
-        legacyFingerprint: desired.legacyConfigFingerprint,
+        alternateFingerprint: desired.alternateConfigFingerprint,
         desired,
       })),
       existing: activeRegistrations,
@@ -359,7 +359,17 @@ export async function prepareWebhookRegistrationIntents(input: {
         fingerprintMatches(existingCandidate.configFingerprint, action.desired)
       ) {
         if (existingCandidate.registrationGeneration === input.fence.generation) {
-          candidates.push({ desired, row: existingCandidate })
+          let row = existingCandidate
+          if (row.configFingerprint !== action.desired.fingerprint) {
+            const [upgraded] = await tx
+              .update(webhook)
+              .set({ configFingerprint: action.desired.fingerprint, updatedAt: now })
+              .where(and(eq(webhook.id, row.id), eq(webhook.registrationStatus, 'candidate')))
+              .returning()
+            if (!upgraded) throw new StaleWebhookRegistrationOperationError()
+            row = upgraded
+          }
+          candidates.push({ desired, row })
           continue
         }
         /**

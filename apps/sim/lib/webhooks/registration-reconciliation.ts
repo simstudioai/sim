@@ -1,18 +1,18 @@
 export interface DesiredWebhookRegistration<TDesired = unknown> {
   triggerId: string
   fingerprint: string
-  /** The same registration's fingerprint as earlier releases stored it, also accepted as a match. */
-  legacyFingerprint?: string
+  /** The same registration's fingerprint in its other stored form, also accepted as a match. */
+  alternateFingerprint?: string | null
   desired: TDesired
 }
 
-/** Whether a stored fingerprint names `desired`, in its current or its legacy form. */
+/** Whether a stored fingerprint names `desired`, in either of its forms. */
 export function fingerprintMatches(
   stored: string | null | undefined,
-  desired: Pick<DesiredWebhookRegistration, 'fingerprint' | 'legacyFingerprint'>
+  desired: Pick<DesiredWebhookRegistration, 'fingerprint' | 'alternateFingerprint'>
 ): boolean {
   if (!stored) return false
-  return stored === desired.fingerprint || stored === desired.legacyFingerprint
+  return stored === desired.fingerprint || stored === desired.alternateFingerprint
 }
 
 export interface ExistingWebhookRegistration<TRow extends { id: string }> {

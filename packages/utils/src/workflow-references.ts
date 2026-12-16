@@ -141,14 +141,3 @@ export function withoutReferences(text: string): string {
   parts.push(text.slice(at))
   return parts.join('')
 }
-
-/**
- * Whether a value stored in a secret field holds literal text, so storage must protect it: anything
- * but `null`, `undefined`, `''` or text made only of reference and `{{ENV}}` tokens (those resolve
- * elsewhere and carry no secret themselves).
- */
-export function isLiteralSecretValue(value: unknown): boolean {
-  if (value === null || value === undefined || value === '') return false
-  if (typeof value !== 'string') return true
-  return withoutReferences(value).trim() !== ''
-}
