@@ -12,6 +12,7 @@ import type { GleanImportSection, GleanWaitReason } from '@/lib/glean/import/led
 import {
   type GleanListing,
   type GleanRunProgress,
+  newListing,
   readDiscoveryState,
 } from '@/lib/glean/import/progress'
 import {
@@ -145,17 +146,7 @@ class Slice {
 
   private async startListing(kind: GleanItemKind): Promise<GleanListing> {
     const now = new Date()
-    const listing: GleanListing = {
-      kind,
-      startedAt: now.toISOString(),
-      stalePages: 0,
-      restarts: 0,
-      full: true,
-      sections: [],
-      unopened: 0,
-      ownersUnknown: false,
-      notImportable: {},
-    }
+    const listing = newListing(kind, now)
     if (this.held.trigger !== 'scheduled') return listing
     const row = await readImport(this.held.person)
     const before = readDiscoveryState(row?.discoveryState ?? {})[kind]

@@ -4,8 +4,8 @@ import { isPlainRecord } from '@sim/utils/object'
 import { z } from 'zod'
 import {
   createGleanTransientError,
-  GleanGoneError,
   GleanUnreadableError,
+  unlessGone,
   unlessRefused,
 } from '@/lib/glean/errors'
 import type { OwnGleanId } from '@/lib/glean/own-id'
@@ -43,15 +43,9 @@ type KnownAgent = GleanAgentAnswer & { agentId: string }
 const isKnown = (answer: GleanAgentAnswer): answer is KnownAgent =>
   answer.agentId !== undefined && answer.agentId !== '.' && answer.agentId !== '..'
 
-/** What only the agent itself is asked for, or undefined when Glean refuses it. */
-async function detail<T>(read: () => Promise<T>): Promise<T | undefined> {
-  try {
-    return (await unlessRefused(read)).value
-  } catch (error) {
-    if (error instanceof GleanGoneError) return undefined
-    throw error
-  }
-}
+/** What an agent can come over without, or undefined when Glean refuses it. */
+const detail = async <T>(read: () => Promise<T>): Promise<T | undefined> =>
+  (await unlessGone(() => unlessRefused(read)))?.value
 
 /**
  * Changes with whatever the import keeps of an agent. Glean's update time is part of it, since a
@@ -84,8 +78,8 @@ export function createAgentReader(
     const { agentId, neverPublished, version: current } = answer
     const [draft, schemas] = await Promise.all([
       /** Glean does not say that there is a newer draft, only what it holds. */
-      neverPublished ? answer : detail(() => readAgent(agentId, '?state=DRAFT')),
-      detail(() => rest.getAgent(agentId, '/schemas?include_tools=true', agentSchema)),
+      neverPublished ? answer : detail(() => readAgent('agent draft', agentId)),
+      detail(() => rest.get('agent schemas', agentId, agentSchema)),
     ])
     const isNewer = draft && JSON.stringify(draft.version) !== JSON.stringify(current)
     return {
@@ -100,14 +94,13 @@ export function createAgentReader(
     }
   }
 
-  const readAgent = async (agentId: string, part: '' | '?state=DRAFT'): Promise<GleanAgentAnswer> =>
-    readAgentAnswer((await rest.getAgent(agentId, part, readSchema)).agent)
+  const readAgent = async (lookup: 'agent' | 'agent draft', id: string) =>
+    readAgentAnswer((await rest.get(lookup, id, readSchema)).agent)
 
   return {
     requiredTools: [],
 
     async discover({ cursor }) {
-      const { personId, origin } = await ownId()
       const page = await rest.post('agents/search', { page_size: PAGE_SIZE, cursor }, pageSchema)
       if (page.has_more && !page.next_cursor) {
         throw new GleanUnreadableError('unexpected_shape', 'agents/search: next_cursor')
@@ -117,12 +110,14 @@ export function createAgentReader(
         .filter(isPlainRecord)
         .map((entry) => readAgentAnswer(entry))
         .filter(isKnown)
+      /** Nobody's ID is needed to list nothing. */
+      const own = agents.length > 0 ? await ownId() : undefined
       const refs = await mapWithConcurrency(
         agents,
         DETAIL_CONCURRENCY,
         async (answer): Promise<GleanOtherRef> => {
           const { agentId, creator, version, updatedAt } = answer
-          const ownedByCaller = personId !== null && creator.id === personId
+          const ownedByCaller = creator.id !== undefined && creator.id === own?.personId
           return {
             kind: 'agent',
             externalId: agentId,
@@ -130,7 +125,7 @@ export function createAgentReader(
               ? versionOf(answer, (await complete(answer)).content)
               : versionOf(answer),
             title: version.name ?? 'Untitled agent',
-            sourceUrl: origin && `${origin}/chat/agents/${encodeURIComponent(agentId)}`,
+            sourceUrl: own?.origin && `${own.origin}/chat/agents/${encodeURIComponent(agentId)}`,
             updatedAt,
             ownedByCaller,
             previewNotes: [
@@ -145,14 +140,14 @@ export function createAgentReader(
         nextCursor: page.has_more ? (page.next_cursor ?? undefined) : undefined,
         hasMore: page.has_more,
         coverage: agents.length === entries.length ? 'full' : 'since',
-        ownersUnknown: personId === null,
+        ownersUnknown: own?.personId === null,
       }
     },
 
     async read(ref) {
-      const answer = await readAgent(ref.externalId, '')
+      const answer = await readAgent('agent', ref.externalId)
       if (!isKnown(answer) || answer.agentId !== ref.externalId) {
-        throw new GleanUnreadableError('unexpected_shape', 'agents: agent_id')
+        throw new GleanUnreadableError('unexpected_shape', 'agent: agent_id')
       }
       const { content, refused } = await complete(answer)
       /**

@@ -13,20 +13,23 @@ const ENDPOINTS = {
 
 type GleanRestEndpoint = keyof typeof ENDPOINTS
 
+/** Every REST address a session may get one item from, by the item's ID. */
+const LOOKUPS = {
+  agent: (id: string) => `/api/agents/${id}`,
+  'agent draft': (id: string) => `/api/agents/${id}?state=DRAFT`,
+  'agent schemas': (id: string) => `/api/agents/${id}/schemas?include_tools=true`,
+} as const
+
 export interface GleanRest {
   /** The tenant's host, within which its IDs are unique. */
   host(): Promise<string>
   post<T>(endpoint: GleanRestEndpoint, body: object, schema: z.ZodType<T>): Promise<T>
   /**
-   * Reads one agent, or its schemas.
+   * Looks one item up.
    *
    * @throws {GleanGoneError} If Glean does not have it, or not for this person.
    */
-  getAgent<T>(
-    agentId: string,
-    part: '' | '?state=DRAFT' | '/schemas?include_tools=true',
-    schema: z.ZodType<T>
-  ): Promise<T>
+  get<T>(lookup: keyof typeof LOOKUPS, id: string, schema: z.ZodType<T>): Promise<T>
   close(): Promise<void>
 }
 
@@ -87,12 +90,13 @@ export function createGleanRest(options: {
       }
       return answerOf(endpoint, response, schema)
     },
-    async getAgent(agentId, part, schema) {
-      const path = `/api/agents/${encodeURIComponent(agentId)}${part}`
-      const response = await request(path, { method: 'GET' })
+    async get(lookup, id, schema) {
+      const response = await request(LOOKUPS[lookup](encodeURIComponent(id)), { method: 'GET' })
       if (response.status === 404) throw new GleanGoneError()
-      if (!response.ok) throw new GleanUnreadableError('toolset_disabled', 'Glean moved its agents')
-      return answerOf('agents', response, schema)
+      if (!response.ok) {
+        throw new GleanUnreadableError('toolset_disabled', `Glean does not offer ${lookup}`)
+      }
+      return answerOf(lookup, response, schema)
     },
     close: transport.close,
   }

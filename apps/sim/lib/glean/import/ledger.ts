@@ -6,15 +6,13 @@ import { GLEAN_ITEM_KINDS, GLEAN_UNREADABLE_REASONS, type GleanItemKind } from '
  * source shares, such as the statuses and modes the database checks, are in `@sim/db/constants`.
  */
 
-/** The sections for what other people own, of the kinds that are listed apart for it. */
-export const GLEAN_IMPORT_SHARED_SECTIONS = ['shared_artifact', 'shared_agent'] as const
+/** Where a kind's items are listed when someone else owns them, for the kinds that tell them apart. */
+const SHARED_SECTION_OF = { artifact: 'shared_artifact', agent: 'shared_agent' } as const
 
-type GleanImportSharedSection = (typeof GLEAN_IMPORT_SHARED_SECTIONS)[number]
+type GleanImportSharedSection = (typeof SHARED_SECTION_OF)[keyof typeof SHARED_SECTION_OF]
 
-const SHARED_SECTION_OF: { [K in GleanItemKind]?: GleanImportSharedSection } = {
-  artifact: 'shared_artifact',
-  agent: 'shared_agent',
-}
+export const GLEAN_IMPORT_SHARED_SECTIONS: readonly GleanImportSharedSection[] =
+  Object.values(SHARED_SECTION_OF)
 
 /** The rows of the preview: one per kind, and one more for documents and agents other people own. */
 export const GLEAN_IMPORT_SECTIONS = [...GLEAN_ITEM_KINDS, ...GLEAN_IMPORT_SHARED_SECTIONS] as const
@@ -26,12 +24,19 @@ export function gleanImportSectionOf(
   kind: GleanItemKind,
   ownedByCaller: boolean
 ): GleanImportSection {
-  return (ownedByCaller ? undefined : SHARED_SECTION_OF[kind]) ?? kind
+  const shared: { [K in GleanItemKind]?: GleanImportSharedSection } = SHARED_SECTION_OF
+  return (ownedByCaller ? undefined : shared[kind]) ?? kind
 }
 
 /** Whether a section holds what other people own. Anything from it comes over once it is ticked. */
 export function isSharedSection(section: GleanImportSection): section is GleanImportSharedSection {
   return GLEAN_IMPORT_SHARED_SECTIONS.some((shared) => shared === section)
+}
+
+/** The kind of item a section holds. */
+export function gleanImportKindOf(section: GleanImportSection): GleanItemKind {
+  if (!isSharedSection(section)) return section
+  return section === SHARED_SECTION_OF.agent ? 'agent' : 'artifact'
 }
 
 /** How a section's new items start when the person has not said: ticked, except "Shared with you". */

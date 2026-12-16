@@ -33,7 +33,7 @@ const headings = (text: string) =>
     .split('\n')
     .filter((row) => row.startsWith('#'))
 
-const MISSING = /Glean didn't return this agent's instructions/
+const MISSING = /Glean didn't give Sim this agent's instructions/
 
 describe('an agent’s file', () => {
   it('has everything needed to rebuild it', () => {
@@ -49,7 +49,7 @@ describe('an agent’s file', () => {
           dependencies: [{ type: 'SKILL', id: 'skill-1' }],
           model: { id: 'MODEL_X', mode: 'FAST', followsUpgrades: true },
           search: { datasources: ['confluence'], urls: ['https://wiki.acme.example/trips'] },
-          subagents: [{ ...version({ name: 'Booker', instructions: 'Book it.' }) }],
+          subagents: [version({ name: 'Booker', instructions: 'Book it.' })],
           trigger: {
             type: 'INPUT_FORM',
             inputFields: [
@@ -106,7 +106,7 @@ describe('an agent’s file', () => {
       { description: 'Plans trips.' },
       {
         schemas: {
-          inputs: [{ name: 'City', required: true }],
+          inputs: [{ name: 'City', type: 'string', optional: false, options: [] }],
           toolNames: ['Search'],
         },
       }
@@ -120,6 +120,7 @@ describe('an agent’s file', () => {
       '### What it asks for',
       '## Tools',
     ])
+    expect(text).toContain('- **City** (string)')
     expect(renderAgent(item).notes).toEqual(['instructions_missing'])
     expect(renderAgent(agent({ instructions: 'Plan.' })).notes).toEqual([])
   })
@@ -135,7 +136,7 @@ describe('an agent’s file', () => {
     const instructions = '# Role\n\n```\ncode\n```\n\n````\nmore\n````\n## Rules'
     const text = textOf(
       agent(
-        { instructions, description: 'One\n# Two', toolsets: [] },
+        { instructions, description: 'One\n# Two' },
         { title: 'Trips\n## Fake', leftOut: ['new_field'] }
       )
     )

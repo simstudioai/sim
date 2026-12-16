@@ -2,9 +2,6 @@
  * Imported agents as files, on real PostgreSQL and storage: which of them come over, where they
  * land, and what is left for the person to do about each.
  */
-import { db } from '@sim/db'
-import { sourceImportItem } from '@sim/db/schema'
-import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const storage = vi.hoisted(() => ({ root: '' }))
@@ -22,7 +19,6 @@ import {
   addPerson,
   FakeGlean,
   filesIn,
-  importOf,
   itemsOf,
   withGleanFixtures,
 } from '@/lib/glean/import/fixtures.test-helpers'
@@ -71,17 +67,19 @@ function agent(
   }
 }
 
-async function importNow(...items: GleanAgentItem[]) {
+async function runWith(trigger: 'manual' | 'preview', items: GleanAgentItem[]) {
   glean.items = items
-  const { run } = await startRun(person, 'manual')
+  const { run } = await startRun(person, trigger)
   await workOnRun(run.id)
+}
+
+async function importNow(...items: GleanAgentItem[]) {
+  await runWith('manual', items)
   return filesIn(workspaceId)
 }
 
 async function look(...items: GleanAgentItem[]) {
-  glean.items = items
-  const { run } = await startRun(person, 'preview')
-  await workOnRun(run.id)
+  await runWith('preview', items)
   return itemsOf(person)
 }
 
@@ -193,12 +191,12 @@ describe('an agent found to be the person’s own after all', () => {
 describe('an agent without its instructions', () => {
   it('asks for them until someone works on its file, which is then theirs', async () => {
     const [file] = await importNow(agent('a'), own('b'))
-    expect(await leftToDo()).toEqual({ rebuild_agent: 1, copy_instructions: 1 })
+    expect(await leftToDo()).toEqual({ rebuild_agent: 1, export_agent: 1 })
     const { data } = await listItems(person, { section: 'agent', filter: 'needs_instructions' })
     expect(data.map(({ simObjectId }) => simObjectId)).toEqual([file.id])
 
     await buildFileDocSeed(workspaceId, file.id)
-    expect(await leftToDo(), 'opened only').toEqual({ rebuild_agent: 1, copy_instructions: 1 })
+    expect(await leftToDo(), 'opened only').toEqual({ rebuild_agent: 1, export_agent: 1 })
 
     await edit(file.id, 'Pasted steps')
     expect(await leftToDo()).toEqual({ rebuild_agent: 2 })
@@ -234,10 +232,6 @@ describe('an agent without its instructions', () => {
 it('gives two agents with one name a file each', async () => {
   const files = await importNow(own('a', { title: 'Twin' }), own('b', { title: 'Twin' }))
   expect(new Set(files.map(({ name }) => name)).size).toBe(2)
-  const run = await importOf(person)
-  const rows = await db.$count(
-    sourceImportItem,
-    and(eq(sourceImportItem.importId, run.id), eq(sourceImportItem.status, 'imported'))
-  )
-  expect(rows).toBe(2)
+  const items = Object.values(await itemsOf(person))
+  expect(items.map(({ status }) => status)).toEqual(['imported', 'imported'])
 })

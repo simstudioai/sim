@@ -1,7 +1,7 @@
 import type { sourceImport, sourceImportRun } from '@sim/db/schema'
 import { z } from 'zod'
 import { GLEAN_IMPORT_SECTIONS } from '@/lib/glean/import/ledger'
-import { GLEAN_ITEM_KINDS } from '@/lib/glean/types'
+import { GLEAN_ITEM_KINDS, type GleanItemKind } from '@/lib/glean/types'
 
 /** What a run and an import remember between steps, as their JSON columns hold it. */
 
@@ -32,6 +32,11 @@ const listingSchema = z.object({
   notImportable: z.partialRecord(section, count).default({}),
 })
 export type GleanListing = z.output<typeof listingSchema>
+
+/** A listing of which nothing has been read yet. */
+export function newListing(kind: GleanItemKind, startedAt: Date): GleanListing {
+  return listingSchema.parse({ kind, startedAt: startedAt.toISOString() })
+}
 
 const progressSchema = z.object({
   /** Kinds this run is through with. */

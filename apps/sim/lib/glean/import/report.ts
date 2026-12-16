@@ -24,6 +24,7 @@ import {
   GLEAN_IMPORT_SECTIONS,
   type GleanImportNote,
   type GleanImportSection,
+  gleanImportKindOf,
   isSharedSection,
 } from '@/lib/glean/import/ledger'
 import { type GleanSectionCounts, readDiscoveryState } from '@/lib/glean/import/progress'
@@ -32,7 +33,7 @@ import { readModes, tickedWithSection } from '@/lib/glean/import/ticking'
 import { checkWorkspaceAccess } from '@/lib/workspaces/permissions/utils'
 
 /** Steps only the person can take once their import is done. */
-type GleanLeftToDo = 'share_again' | 'rename_link' | 'rebuild_agent' | 'copy_instructions'
+type GleanLeftToDo = 'share_again' | 'rename_link' | 'rebuild_agent' | 'export_agent'
 
 export interface GleanReport {
   sections: (GleanSectionCounts & {
@@ -158,7 +159,9 @@ export async function readReport(actor: GleanImportActor): Promise<GleanReport> 
       failed: found?.failed ?? 0,
       notImportable: left,
       unopened: isSharedSection(section) ? 0 : (discovered[section]?.unopened ?? 0),
-      ownersUnknown: section === 'shared_agent' && (discovered.agent?.ownersUnknown ?? false),
+      ownersUnknown:
+        isSharedSection(section) &&
+        (discovered[gleanImportKindOf(section)]?.ownersUnknown ?? false),
       mode: modeOf(section),
       tickable: found?.tickable ?? 0,
       tickableSelected: found?.tickableSelected ?? 0,
@@ -176,15 +179,14 @@ export async function readReport(actor: GleanImportActor): Promise<GleanReport> 
     }
   })
   const of = (section: GleanImportSection) => counts.find((count) => count.section === section)
-  /** Anyone's agents: the person picked each one that is not their own. */
-  const agents = [of('agent'), of('shared_agent')].filter((count) => count !== undefined)
-  const needInstructions = agents.reduce((sum, count) => sum + count.needInstructions, 0)
-  const imported = agents.reduce((sum, count) => sum + count.imported, 0)
+  /** Other people's too: the person picked each of those. */
+  const ofAgents = (key: 'imported' | 'needInstructions') =>
+    (of('agent')?.[key] ?? 0) + (of('shared_agent')?.[key] ?? 0)
   const whatsLeft: GleanReport['whatsLeft'] = [
     { action: 'share_again', count: of('artifact')?.shareable ?? 0 },
     { action: 'rename_link', count: of('go_link')?.nameConflicts ?? 0 },
-    { action: 'rebuild_agent', count: imported - needInstructions },
-    { action: 'copy_instructions', count: needInstructions },
+    { action: 'rebuild_agent', count: ofAgents('imported') - ofAgents('needInstructions') },
+    { action: 'export_agent', count: ofAgents('needInstructions') },
   ]
   return {
     sections,

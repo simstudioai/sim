@@ -45,6 +45,15 @@ export function startsTicked(
   return named && ticks(modeOf(section))
 }
 
+/**
+ * An agent listed as someone else's until it could be told that the person made it. It is then
+ * theirs like any new one, so it starts the way those do. Not once an import got to it: the person
+ * ticked it themselves, so if it is unticked now, that was their doing too.
+ */
+export const isNewlyOwn = sql`(${sourceImportItem.section} = ${gleanImportSectionOf('agent', false)}
+  AND excluded.section = ${gleanImportSectionOf('agent', true)}
+  AND ${sourceImportItem.status} = 'found' AND ${sourceImportItem.handledVersionKey} IS NULL)`
+
 /** The recorded items that ticking their whole section may tick. */
 export function tickedWithSection(scope: GleanImportActor['scope']): SQL | undefined {
   if (scope === 'organization') return sql`true`

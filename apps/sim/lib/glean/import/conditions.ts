@@ -23,6 +23,7 @@ import {
 } from 'drizzle-orm'
 import type { AnyPgTable } from 'drizzle-orm/pg-core'
 import type { GleanImportItemView } from '@/lib/api/contracts/glean-import'
+import { fileRevisionSql } from '@/lib/glean/import/files/revision'
 import {
   GLEAN_EDITED_IN_SIM_REASON,
   GLEAN_FAIL_REASONS,
@@ -164,18 +165,14 @@ export const itemPending = sql`${sourceImportItem.pending}`
 /** Literal, as in the partial index it has to match. */
 export const runUnfinished = sql`${sourceImportRun.status} IN ('queued', 'running', 'paused')`
 
-/**
- * An agent in Sim without its instructions, and nobody has worked on its file since the import
- * wrote it. Both dates are compared as the text the import keeps, since only a file's is a date.
- */
-export const itemNeedsInstructions = sql<boolean>`(${and(
-  sql`${sourceImportItem.notes} ? ${NEEDS_INSTRUCTIONS}`,
-  eq(sourceImportItem.simObjectType, 'workspace_file'),
-  stillIn(
-    workspaceFiles,
-    sql`object.deleted_at IS NULL AND to_char(object.content_updated_at, 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') = ${sourceImportItem.simRevision}`
-  )
-)}) IS TRUE`
+/** It is a file in Sim, saved by nobody since the import wrote it. Opening it does not count. */
+const itemFileUntouched = stillIn(
+  workspaceFiles,
+  sql`${notTrashed} AND ${fileRevisionSql(sql`object.content_updated_at`)} = ${sourceImportItem.simRevision}`
+)
+
+/** An agent whose instructions Glean did not give, and whose file nobody has worked on. */
+export const itemNeedsInstructions = sql<boolean>`(${sourceImportItem.notes} ? ${NEEDS_INSTRUCTIONS} AND ${itemFileUntouched})`
 
 export function itemMatches(filter: GleanImportItemView): SQL | undefined {
   switch (filter) {

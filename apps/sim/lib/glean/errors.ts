@@ -83,3 +83,13 @@ export async function unlessRefused<T>(read: () => Promise<T>) {
   if (result.failure instanceof GleanToolError) throw result.failure
   return result
 }
+
+/** For what an item can do without, or an item that may be left out: undefined once it is gone. */
+export async function unlessGone<T>(read: () => Promise<T>): Promise<T | undefined> {
+  try {
+    return await read()
+  } catch (error) {
+    if (error instanceof GleanGoneError) return undefined
+    throw error
+  }
+}

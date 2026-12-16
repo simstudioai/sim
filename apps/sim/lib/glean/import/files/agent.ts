@@ -16,9 +16,14 @@ import type {
   GleanAgentVersion,
 } from '@/lib/glean/types'
 
-/** What a file says in place of instructions Glean did not give. */
-const COPY_INSTRUCTIONS =
-  "Glean didn't return this agent's instructions. Open it in Glean and paste them here before you lose access."
+/** What a file says in place of instructions Glean did not give. Glean's own export has them. */
+const EXPORT_INSTRUCTIONS = [
+  "Glean didn't give Sim this agent's instructions.",
+  'To get them, open the agent in Glean, choose Edit or View agent spec, then the three-dot menu, then Export.',
+  'Add the exported file to this folder, then ask Sim chat to rebuild the agent from both files.',
+  "Do this before your company's Glean access ends.",
+  "If you can't export it, ask the person who made it.",
+].join(' ')
 
 const TRIGGERS: Record<string, string> = {
   CHAT_MESSAGE: 'Someone sends it a chat message',
@@ -91,8 +96,14 @@ function event({
   )
 }
 
-function howItStarts(level: number, trigger: GleanAgentTrigger | undefined, inputs?: string): Part {
+function howItStarts(
+  level: number,
+  trigger: GleanAgentTrigger | undefined,
+  /** Glean's shorter account of the fields, for an agent that came without its own. */
+  otherwise: GleanAgentInputField[] = []
+): Part {
   const { type, schedule, inputFields = [], starters = [], events = [] } = trigger ?? {}
+  const fields = inputFields.length > 0 ? inputFields : otherwise
   return section(
     level,
     'How it starts',
@@ -110,11 +121,7 @@ function howItStarts(level: number, trigger: GleanAgentTrigger | undefined, inpu
             .join(', ')
         )
     ),
-    section(
-      level + 1,
-      'What it asks for',
-      inputFields.length > 0 ? bullets(...inputFields.map(inputField)) : inputs
-    ),
+    section(level + 1, 'What it asks for', bullets(...fields.map(inputField))),
     section(
       level + 1,
       'Conversation starters',
@@ -183,7 +190,7 @@ function toolsAndSkills(level: number, definition: GleanAgentDefinition, toolNam
 }
 
 const instructionsOf = (level: number, { instructions }: GleanAgentDefinition) =>
-  section(level, 'Instructions', instructions ? verbatim(instructions) : COPY_INSTRUCTIONS)
+  section(level, 'Instructions', instructions ? verbatim(instructions) : EXPORT_INSTRUCTIONS)
 
 function versionSections(
   level: number,
@@ -191,12 +198,9 @@ function versionSections(
   schemas?: GleanAgentItem['schemas']
 ): string {
   const { subagents, trigger, slack, usesOwnIdentity } = version
-  const inputs = schemas?.inputs.map(({ required, ...input }) =>
-    inputField({ ...input, optional: !required, options: [] })
-  )
   return blocks(
     instructionsOf(level, version),
-    howItStarts(level, trigger, inputs && bullets(...inputs)),
+    howItStarts(level, trigger, schemas?.inputs),
     modelAndSearch(level, version),
     toolsAndSkills(level, version, schemas?.toolNames),
     section(
@@ -233,8 +237,6 @@ function versionSections(
   )
 }
 
-const aboutOf = ({ name, description }: GleanAgentVersion) => ({ name, description })
-
 /** Turns a Glean agent into the file to rebuild it from, for a person or for Sim chat. */
 export function renderAgent(item: GleanAgentItem): {
   file: RenderedFile
@@ -257,8 +259,10 @@ export function renderAgent(item: GleanAgentItem): {
         2,
         'Unpublished draft',
         'Glean has a newer draft of this agent that was never published.',
-        JSON.stringify(aboutOf(draft)) !== JSON.stringify(aboutOf(current)) &&
-          bullets(fact('Name', draft.name), fact('Description', draft.description)),
+        bullets(
+          draft.name !== current.name && fact('Name', draft.name),
+          draft.description !== current.description && fact('Description', draft.description)
+        ),
         versionSections(3, draft)
       ),
     section(

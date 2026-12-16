@@ -250,27 +250,18 @@ export function readAgentAnswer(source: Record<string, unknown>): GleanAgentAnsw
 }
 
 /**
- * What `/schemas` adds to an agent. Glean calls its inputs a JSON schema, which has them under
- * `properties`; they are also taken by name from the schema itself, for an answer without that.
+ * What `/schemas` adds to an agent. Its inputs are the fields of `input_schema` itself, each with
+ * its type. The rest of a tool's facts are about the person asking, not the agent.
  */
 export function readAgentSchemas(source: Record<string, unknown>): GleanAgentItem['schemas'] {
-  const schema = toRecord(source.input_schema)
-  const properties = isPlainRecord(schema.properties) ? schema.properties : schema
-  const required = new Set(toArray(schema.required))
   const text = (value: unknown) => toStringOrNull(value) || undefined
   return {
-    inputs: Object.entries(properties).flatMap(([name, input]) =>
-      isPlainRecord(input)
-        ? [
-            {
-              name,
-              type: text(input.type),
-              description: text(input.description),
-              required: required.has(name),
-            },
-          ]
-        : []
-    ),
+    inputs: Object.entries(toRecord(source.input_schema)).map(([name, input]) => ({
+      name,
+      type: text(toRecord(input).type),
+      optional: false,
+      options: [],
+    })),
     toolNames: toArray(source.tools).flatMap((tool) => text(toRecord(tool).display_name) ?? []),
   }
 }

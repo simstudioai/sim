@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { gleanPersonIdOf } from '@/lib/glean/artifacts'
 import { GleanGoneError, GleanUnreadableError } from '@/lib/glean/errors'
 import { createGleanMcp, parseGleanAnswer } from '@/lib/glean/mcp'
-import { findOwnGleanId, type OwnGleanId } from '@/lib/glean/own-id'
+import { findOwnGleanId } from '@/lib/glean/own-id'
 import { createAgentReader } from '@/lib/glean/readers/agent'
 import { createArtifactReader } from '@/lib/glean/readers/artifact'
 import { createGoLinkReader } from '@/lib/glean/readers/go-link'
@@ -48,6 +48,18 @@ function lacksScope(granted: string[] | null, scope: string): boolean {
   return granted !== null && !granted.some((name) => name.toLowerCase() === scope)
 }
 
+/** Asks once and keeps the answer, but not a failure, which may pass. */
+function once<T>(ask: () => Promise<T>): () => Promise<T> {
+  let asked: Promise<T> | undefined
+  return () => {
+    asked ??= ask().catch((error: unknown) => {
+      asked = undefined
+      throw error
+    })
+    return asked
+  }
+}
+
 export interface GleanSessionOptions {
   /** The person's own sign-in. A session reads as that person and no one else. */
   tokens: GleanTokens
@@ -75,30 +87,15 @@ export function createGleanSession({
 }: GleanSessionOptions): GleanSession & { close(): Promise<void> } {
   const mcp = createGleanMcp({ tokens, userId, signal })
   const rest = createGleanRest({ tokens, userId, signal })
-  let asked: Promise<GleanPerson> | undefined
 
   const askWhoTheyAre = async (): Promise<GleanPerson> => {
     const answer = await mcp.call('memory_schema', {})
     return parseGleanAnswer('memory_schema', callerSchema, answer).authenticated_user
   }
-  /** Who the sign-in belongs to, asked of Glean once. */
-  const caller = (): Promise<GleanPerson> => {
-    asked ??= askWhoTheyAre().catch((error: unknown) => {
-      asked = undefined
-      throw error
-    })
-    return asked
-  }
-
-  let searched: Promise<OwnGleanId> | undefined
-  /** The person's own Glean ID, looked for once. */
-  const ownId = (): Promise<OwnGleanId> => {
-    searched ??= findOwnGleanId({ mcp, rest, caller }).catch((error: unknown) => {
-      searched = undefined
-      throw error
-    })
-    return searched
-  }
+  /** Who the sign-in belongs to. */
+  const caller = once(askWhoTheyAre)
+  /** The ID Glean knows the person by, as far as it can be told. */
+  const ownId = once(() => findOwnGleanId({ mcp, rest, caller }))
 
   /** Chats, skills, projects and memory each add a reader here. */
   const readers: { [K in GleanItemKind]?: GleanReader<K> } = {

@@ -103,11 +103,12 @@ describe('whose an agent is', () => {
   })
 
   const unknown = async () => {
+    glean.agents = [agent('mine'), agent('nobodys', null)]
     const page = await list()
-    expect(owned(page)).toEqual({ mine: false })
+    expect(owned(page)).toEqual({ mine: false, nobodys: false })
     expect(page.ownersUnknown).toBe(true)
   }
-  const known = async () => expect(owned(await list())).toEqual({ mine: true })
+  const known = async () => expect(owned(await list())).toMatchObject({ mine: true })
 
   describe('from the person’s documents', () => {
     beforeEach(() => {
@@ -156,8 +157,8 @@ describe('whose an agent is', () => {
     glean.pageSize = 1
     glean.shortcuts = [ownLink(OTHER, 'kim@acme.example'), ownLink(ME, 'Robin@ACME.example')]
     await known()
-    glean.shortcutsStatus = undefined
     glean.restStatus = (path) => (path.endsWith('listshortcuts') ? 403 : undefined)
+    glean.pageSize = 100
     await unknown()
   })
 
@@ -204,7 +205,7 @@ describe('listing', () => {
 describe('the version of the person’s own agent', () => {
   it.each<[string, () => void]>([
     ['the draft', () => glean.drafts.set('mine', agent('mine', ME, { instructions: 'Be brief.' }))],
-    ['the inputs', () => glean.schemas.set('mine', { input_schema: { properties: { Tone: {} } } })],
+    ['the inputs', () => glean.schemas.set('mine', { input_schema: { Tone: { type: 'string' } } })],
     [
       'the tools',
       () => glean.schemas.set('mine', { tools: [{ tool_id: 't', display_name: 'Code Search' }] }),
@@ -260,7 +261,11 @@ describe('reading', () => {
         [`odd name ${SECRET}`]: 1,
       }),
     ]
-    glean.schemas.set('mine', { token: SECRET, tools: [{ display_name: 'Search', key: SECRET }] })
+    glean.schemas.set('mine', {
+      token: SECRET,
+      input_schema: { Tone: { type: 'string', default: SECRET } },
+      tools: [{ display_name: 'Search', key: SECRET }],
+    })
     const logged = vi.spyOn(process.stdout, 'write')
     const logs = (['log', 'info', 'warn', 'error', 'debug'] as const).map((level) =>
       vi.spyOn(console, level)

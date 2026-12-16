@@ -284,7 +284,7 @@ export interface GleanAgentTrigger {
   events: GleanAgentEvent[]
 }
 
-export interface GleanAgentSlack {
+interface GleanAgentSlack {
   channels: { id: string; joinsUnasked: boolean }[]
   engagementInstructions?: string
   repliesElsewhere?: boolean
@@ -307,7 +307,7 @@ export interface GleanAgentItem extends GleanItemFields {
   draft?: GleanAgentVersion
   /** What it asks for and the names of its tools; absent when Glean would not give them. */
   schemas?: {
-    inputs: { name: string; type?: string; description?: string; required: boolean }[]
+    inputs: GleanAgentInputField[]
     toolNames: string[]
   }
   /** Names of the fields Sim does not keep. Never what they held, which can be a credential. */

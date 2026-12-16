@@ -8,6 +8,7 @@ import { eq } from 'drizzle-orm'
 import { prepareFileAccountingInTx } from '@/lib/billing/storage/accounting'
 import type { DbTransaction } from '@/lib/db/types'
 import { copyName } from '@/lib/glean/import/files/render'
+import { fileRevision } from '@/lib/glean/import/files/revision'
 import {
   commitFileContentInTx,
   commitFileCreateInTx,
@@ -49,7 +50,7 @@ function refTo(row: FileRow, content: StagedFileContent): SourceImportObjectRef 
   return {
     type: 'workspace_file',
     id: row.id,
-    revision: row.contentUpdatedAt.toISOString(),
+    revision: fileRevision(row.contentUpdatedAt),
     contentHash: hashOf(content),
   }
 }
@@ -179,7 +180,7 @@ export class FileTransaction {
     if (!row) return { outcome: 'deleted_in_sim' }
     /** Moved out of the person's workspace, where it is no longer the import's to change. */
     if (row.workspaceId !== this.workspaceId) return { outcome: 'kept_sim_edit' }
-    const edited = row.contentUpdatedAt.toISOString() !== prior.object.revision
+    const edited = fileRevision(row.contentUpdatedAt) !== prior.object.revision
     /** Once there is a copy, that is what Glean's changes go to, even a change back. */
     if (prior.object.contentHash === hash && !prior.conflictCopy) return { outcome: 'unchanged' }
     if (!edited && !(await this.wasOpened(row))) {
@@ -197,7 +198,7 @@ export class FileTransaction {
     if (
       !copyRow ||
       copyRow.workspaceId !== this.workspaceId ||
-      copyRow.contentUpdatedAt.toISOString() !== prior.conflictCopy.revision
+      fileRevision(copyRow.contentUpdatedAt) !== prior.conflictCopy.revision
     ) {
       return { outcome: 'kept_sim_edit' }
     }

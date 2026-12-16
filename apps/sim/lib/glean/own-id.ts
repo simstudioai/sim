@@ -1,7 +1,7 @@
 import { normalizeEmail } from '@sim/utils/string'
 import { z } from 'zod'
 import { gleanArtifactIdOf, readGleanArtifactHistory } from '@/lib/glean/artifacts'
-import { GleanGoneError, GleanUnreadableError, unlessRefused } from '@/lib/glean/errors'
+import { GleanUnreadableError, unlessGone, unlessRefused } from '@/lib/glean/errors'
 import type { GleanMcp } from '@/lib/glean/mcp'
 import type { GleanRest } from '@/lib/glean/rest'
 import { searchGleanStep } from '@/lib/glean/search'
@@ -104,6 +104,7 @@ async function ownersOf(rest: GleanRest, links: string[]): Promise<ReadonlySet<s
 
 /** The IDs the person has as the maker of go links, from the first page that has any of theirs. */
 async function ownLinkCreators(rest: GleanRest, email: string): Promise<ReadonlySet<string>> {
+  const cursors = new Set<string>()
   let cursor: string | undefined
   for (let page = 0; page < MAX_LINK_PAGES; page++) {
     const { shortcuts, meta } = await rest.post(
@@ -117,17 +118,9 @@ async function ownLinkCreators(rest: GleanRest, email: string): Promise<Readonly
         : []
     )
     if (ids.length > 0 || !meta.hasNextPage) return new Set(ids)
-    if (!meta.cursor || meta.cursor === cursor) break
+    if (!meta.cursor || cursors.has(meta.cursor)) break
     cursor = meta.cursor
+    cursors.add(cursor)
   }
   throw new GleanUnreadableError('unexpected_shape', 'listshortcuts: meta.cursor')
-}
-
-async function unlessGone<T>(read: () => Promise<T>): Promise<T | undefined> {
-  try {
-    return await read()
-  } catch (error) {
-    if (error instanceof GleanGoneError) return undefined
-    throw error
-  }
 }

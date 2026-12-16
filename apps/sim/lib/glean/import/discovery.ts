@@ -13,6 +13,7 @@ import {
   type GleanDiscoveryState,
   type GleanListing,
   type GleanRunProgress,
+  newListing,
   readDiscoveryState,
 } from '@/lib/glean/import/progress'
 import {
@@ -22,7 +23,7 @@ import {
   UNLISTED_VALUES,
   withRun,
 } from '@/lib/glean/import/runs'
-import { readModes, startsTicked } from '@/lib/glean/import/ticking'
+import { isNewlyOwn, readModes, startsTicked } from '@/lib/glean/import/ticking'
 import type {
   GleanDiscoverResult,
   GleanItemKind,
@@ -161,15 +162,6 @@ async function recordMeetings(
   }
   return { fresh, leftOut: 0 }
 }
-
-/**
- * An agent listed as someone else's until it could be told that the person made it. It is then
- * theirs like any new one, so it starts the way those do. Not once an import got to it: the person
- * ticked it themselves, so if it is unticked now, that was their doing too.
- */
-const isNewlyOwn = sql`(${sourceImportItem.section} = ${gleanImportSectionOf('agent', false)}
-  AND excluded.section = ${gleanImportSectionOf('agent', true)}
-  AND ${sourceImportItem.status} = 'found' AND ${sourceImportItem.handledVersionKey} IS NULL)`
 
 /** Records a page of anything but meetings. */
 async function recordItems(
@@ -410,16 +402,9 @@ export async function restartListing(
     const next: GleanRunProgress = {
       ...progress,
       listing: {
-        ...listing,
-        startedAt: new Date().toISOString(),
-        cursor: undefined,
-        stalePages: 0,
+        ...newListing(listing.kind, new Date()),
+        since: listing.since,
         restarts: listing.restarts + 1,
-        full: true,
-        sections: [],
-        unopened: 0,
-        ownersUnknown: false,
-        notImportable: {},
       },
     }
     await saveProgressInTx(tx, held, next)
