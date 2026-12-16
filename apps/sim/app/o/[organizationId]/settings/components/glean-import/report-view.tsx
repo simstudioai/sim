@@ -273,18 +273,6 @@ export function ReportView({
         </SettingsSection>
       )}
 
-      {leftToDo.length > 0 && (
-        <SettingsSection label="What's left">
-          <ul className='flex flex-col gap-2 text-[var(--text-body)] text-sm'>
-            {leftToDo.map((text) => (
-              <li key={text} className='text-pretty'>
-                {text}
-              </li>
-            ))}
-          </ul>
-        </SettingsSection>
-      )}
-
       {!isOver && (
         <DailyImporting
           shutoffAt={state.shutoffAt}
@@ -300,12 +288,17 @@ export function ReportView({
           }
         />
       )}
-      {report.availableUntil && (
-        <p className='text-[var(--text-muted)] text-caption'>
-          This report is kept until {formatDay(report.availableUntil)}. What you imported isn't
-          affected.
-        </p>
-      )}
+      <div className='flex flex-col gap-1 text-pretty text-[var(--text-muted)] text-caption'>
+        {leftToDo.map((text) => (
+          <p key={text}>{text}</p>
+        ))}
+        {report.availableUntil && (
+          <p>
+            This report is kept until {formatDay(report.availableUntil)}. What you imported isn't
+            affected.
+          </p>
+        )}
+      </div>
     </>
   )
 }
