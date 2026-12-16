@@ -51,9 +51,24 @@ const { getTool } = await import('@/tools/utils')
 
 type Block = ReturnType<typeof getAllBlocks>[number]
 
+/** Blocks whose tool is the model provider, resolved per run rather than from the registry. */
+const MODEL_BLOCKS = new Set(['agent', 'evaluator', 'router', 'router_v2'])
+
+/** Operations whose configured tool resolves to no registered tool, so they would go unchecked. */
+const unresolved: string[] = []
+
 function isUpdateOperation(block: Block, operation: string): boolean {
-  const toolId = getToolIdForOperation(block.type, operation, block)
-  if (!toolId || getTool(toolId)?.effect !== 'write') return false
+  if (!block.tools?.access?.length) return false
+  let toolId: string | undefined
+  try {
+    toolId = getToolIdForOperation(block.type, operation, block)
+  } catch {}
+  const tool = toolId ? getTool(toolId) : undefined
+  if (!toolId || !tool) {
+    if (!MODEL_BLOCKS.has(block.type)) unresolved.push(`${block.type}/${operation}`)
+    return false
+  }
+  if (tool.effect !== 'write') return false
   const ids = [operation, toolId]
   return ids.some((id) => UPDATE_OPERATION.test(id)) && !ids.some((id) => CREATE_OPERATION.test(id))
 }
@@ -81,6 +96,13 @@ function collect(): string[] {
 
 if (import.meta.main) {
   const current = collect()
+  if (unresolved.length > 0) {
+    console.error(
+      `✗ ${unresolved.length} operation(s) resolve to no registered tool, so they went unchecked:`
+    )
+    for (const operation of unresolved) console.error(`  ${operation}`)
+    process.exit(1)
+  }
   const update = process.argv.includes('--update')
   if (!existsSync(BASELINE) && !(update && process.argv.includes('--init'))) {
     console.error(
