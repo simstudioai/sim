@@ -33,13 +33,13 @@ const PROJECT_FILES = 'NativeMemories'
 /** Where a tool saves that Glean has no name for. */
 const UNNAMED_TOOLS = 'Shared'
 
-const TOOL_NAMES: Readonly<Record<string, string>> = {
-  ClaudeCode: 'Claude Code',
-  ClaudeDesktop: 'Claude',
-  CursorAgent: 'Cursor',
-  VSCode: 'VS Code',
-  GleanTau: 'Glean',
-}
+const TOOL_NAMES: ReadonlyMap<string, string> = new Map([
+  ['ClaudeCode', 'Claude Code'],
+  ['ClaudeDesktop', 'Claude'],
+  ['CursorAgent', 'Cursor'],
+  ['VSCode', 'VS Code'],
+  ['GleanTau', 'Glean'],
+])
 
 const instant = z.iso
   .datetime({ offset: true })
@@ -72,7 +72,7 @@ function toolOf({ source, metadata }: Entry): string {
   const said = metadata?.['payload.source'] ?? metadata?.proposed_memory_source
   const name = source === UNNAMED_TOOLS && typeof said === 'string' ? said : source
   if (name === UNNAMED_TOOLS || name.trim() === '') return 'another AI tool'
-  return TOOL_NAMES[name] ?? truncateAtCodePoint(name, NAMELESS_TITLE_LENGTH)
+  return TOOL_NAMES.get(name) ?? truncateAtCodePoint(name, NAMELESS_TITLE_LENGTH)
 }
 
 function titleOf(name: string | null, text: string): string {

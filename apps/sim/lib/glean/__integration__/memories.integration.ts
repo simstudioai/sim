@@ -77,6 +77,7 @@ describe('what comes over', () => {
       fromTool('t1'),
       fromTool('t2', { source: 'Shared', metadata: { 'payload.source': 'Windsurf' } }),
       fromTool('t3', { source: 'Shared' }),
+      fromTool('t4', { source: 'constructor' }),
     ]
     const session = openSession()
     const [{ refs, coverage, hasMore }] = await listAll(session)
@@ -88,6 +89,7 @@ describe('what comes over', () => {
       ['Text of t1', ['Saved by Cursor']],
       ['Text of t2', ['Saved by Windsurf']],
       ['Text of t3', ['Saved by another AI tool']],
+      ['Text of t4', ['Saved by constructor']],
     ])
     expect(await session.read(refs[0])).toMatchObject({
       status: 'ok',
