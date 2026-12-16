@@ -45,7 +45,7 @@ export function PreviewError({ label, error }: { label: string; error: string })
   )
 }
 
-/** Shown in place of a tabular preview whose file holds no values. */
+/** Shown in place of a preview whose file holds no content. */
 export function PreviewEmpty() {
   return (
     <div className='flex min-h-0 flex-1 items-center justify-center p-6'>
@@ -72,7 +72,7 @@ interface PreviewErrorBoundaryState {
  * and replacing the whole workspace view.
  *
  * Callers must `key` this boundary by the identity of the rendered content
- * (e.g. file id + data version) — the error state resets only via remount, so
+ * (the fetched buffer, not its version) — the error state resets only via remount, so
  * keying the child alone would leave a tripped boundary stuck on the fallback.
  */
 export class PreviewErrorBoundary extends Component<
