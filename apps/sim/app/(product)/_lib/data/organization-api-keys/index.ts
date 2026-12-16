@@ -1,4 +1,5 @@
-export type { OrganizationApiKey, OrganizationApiKeyScopeValue } from '@/lib/api/contracts/api-keys'
+export type { OrganizationApiKeyScope } from '@sim/db/organization-api-key-scopes'
+export type { OrganizationApiKey } from '@/lib/api/contracts/api-keys'
 export {
   useCreateOrganizationApiKey,
   useDeleteOrganizationApiKey,

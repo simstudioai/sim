@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { organizationIdSchema } from '@/lib/api/contracts/primitives'
+import { booleanQueryFlagSchema, organizationIdSchema } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import {
   permissionGroupConfigSchema,
@@ -107,6 +107,12 @@ export const userPermissionConfigSchema = z.object({
   isOrgAdmin: z
     .boolean()
     .describe('Whether the caller is an owner or administrator of the workspace’s organization.'),
+  invitationApproval: z
+    .enum(['none', 'required', 'unavailable'])
+    .optional()
+    .describe(
+      'How the caller’s group’s invitation approval applies to their invitations to this workspace: `required` when it applies here (an organization owner or admin still adds members directly), `unavailable` when it applies and they are not an owner or admin while the organization has access requests turned off, so their invitations fail, and `none` otherwise, including in a member workspace.'
+    ),
 })
 export type UserPermissionConfig = z.output<typeof userPermissionConfigSchema>
 
@@ -406,17 +412,27 @@ export const getPermissionGroupEditorCatalogContract = defineRouteContract({
 })
 
 /**
- * List the workspaces belonging to an organization, used to populate the
- * workspace multi-select when scoping a permission group to specific workspaces.
+ * The organization's workspaces whose name matches `search`, archived ones included unless
+ * `includeArchived=false` (the permission-group workspace picker). Without `limit` every match
+ * comes back in one response, as before paging.
  */
 export const listOrganizationWorkspacesContract = defineRouteContract({
   method: 'GET',
   path: '/api/organizations/[id]/workspaces',
   params: permissionGroupParamsSchema,
+  query: z.object({
+    search: z.string().trim().max(200, 'search cannot exceed 200 characters').optional(),
+    limit: z.coerce.number().int().min(1).max(100).optional(),
+    /** Unbounded like other keyset cursors: it carries the last workspace name, which has no cap. */
+    cursor: z.string().min(1).optional(),
+    includeArchived: booleanQueryFlagSchema.optional(),
+  }),
   response: {
     mode: 'json',
     schema: z.object({
       workspaces: z.array(permissionGroupWorkspaceRefSchema),
+      /** Absent from a server that predates paging, which returned every workspace. */
+      nextCursor: z.string().nullable().optional(),
     }),
   },
 })

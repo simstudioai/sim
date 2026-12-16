@@ -5,16 +5,21 @@ import {
   subscriptionSponsorship,
   subscription as subscriptionTable,
 } from '@sim/db/schema'
+import { createLogger } from '@sim/logger'
+import { getErrorMessage, getPostgresErrorCode } from '@sim/utils/errors'
 import { and, desc, eq, getTableColumns, gt, isNull } from 'drizzle-orm'
 import { defineAuthorizedOrganizationBillingUseCase } from '@/lib/billing/application/organization-billing/authorized-organization-billing-use-case'
 import { organizationBillingOperations } from '@/lib/billing/application/organization-billing/operations'
+import { readPooledOrgUsageWithinBudget } from '@/lib/billing/calculations/usage-monitor'
 import { getOrganizationSubscription, getPersonalBillingSummary } from '@/lib/billing/core/billing'
 import { getOrganizationBillingPolicy } from '@/lib/billing/core/billing-policy'
 import { getOrganizationBillingBlockState } from '@/lib/billing/core/payer-context'
 import { isTeamOrganization } from '@/lib/billing/core/payer-organization'
-import { resolveSubscriptionUsagePeriodOrDefault } from '@/lib/billing/core/reporting-period'
-import { getBillingPeriodUsageCost } from '@/lib/billing/core/usage-log'
-import { computeWeeklyRefreshConsumed } from '@/lib/billing/credits/weekly-refresh'
+import {
+  type ResolvedUsagePeriod,
+  resolveSubscriptionUsagePeriodOrDefault,
+} from '@/lib/billing/core/reporting-period'
+import type { UsageLimitSubscription } from '@/lib/billing/core/usage'
 import { isPaid } from '@/lib/billing/plan-helpers'
 import { billingPolicy, sponsoredSeatCount } from '@/lib/billing/subscriptions/policy'
 import {
@@ -22,14 +27,21 @@ import {
   getEffectiveSeats,
   getEnterpriseSelfServeTerms,
   getOrgIncludedUsageDollars,
-  getSubscriptionWeeklyRefreshDollars,
   resolveBillingInterval,
 } from '@/lib/billing/subscriptions/utils'
 import { toDecimal, toNumber } from '@/lib/billing/utils/decimal'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { isTimeoutOrTransientDatabaseReadError } from '@/lib/db/read-retry'
+
+const logger = createLogger('OrganizationBillingSummary')
 
 export interface OrganizationBillingSummaryInput {
   organizationId: string
+  /**
+   * False for a caller that reads the usage total elsewhere: the summary then skips its ledger sum
+   * and reports `totalCurrentUsage` as `null`.
+   */
+  includeUsage?: boolean
 }
 
 export interface OrganizationBillingSummaryResult {
@@ -42,7 +54,8 @@ export interface OrganizationBillingSummaryResult {
   billingInterval: 'month' | 'year'
   cancelAtPeriodEnd: boolean
   totalSeats: number
-  totalCurrentUsage: number
+  /** Null when the period's usage was not read within {@link readPooledOrgUsageWithinBudget}'s budget. */
+  totalCurrentUsage: number | null
   totalUsageLimit: number
   minimumBillingAmount: number
   billingPeriodEnd: string | null
@@ -90,6 +103,30 @@ function roundCurrency(value: number): number {
 }
 
 /**
+ * The organization's pooled usage for the period, or `null` when it is not read within budget or
+ * fails with a temporary database error. Usage is the only figure here that sums the ledger, so a
+ * payer too large to sum in time costs the summary this one figure instead of failing it. A
+ * permanent error is rethrown, so it never hides behind usage that is always unknown.
+ */
+async function readPooledUsageOrUnknown(
+  organizationId: string,
+  subscription: UsageLimitSubscription,
+  billingPeriod: ResolvedUsagePeriod
+): Promise<number | null> {
+  try {
+    return await readPooledOrgUsageWithinBudget(organizationId, subscription, billingPeriod)
+  } catch (error) {
+    if (!isTimeoutOrTransientDatabaseReadError(error)) throw error
+    logger.warn('Organization usage was not read within the billing summary budget', {
+      organizationId,
+      code: getPostgresErrorCode(error),
+      error: getErrorMessage(error),
+    })
+    return null
+  }
+}
+
+/**
  * Returns only the payer state rendered above the fold on Organization Billing.
  * Member pages, invitation counts, member ledgers, and limit aggregates remain on
  * their dedicated surfaces instead of delaying this navigation-critical response.
@@ -97,7 +134,7 @@ function roundCurrency(value: number): number {
 export const getOrganizationBillingSummary = defineAuthorizedOrganizationBillingUseCase({
   operation: organizationBillingOperations.read,
   organizationId: (input: OrganizationBillingSummaryInput) => input.organizationId,
-  async execute({ context }): Promise<OrganizationBillingSummaryResult> {
+  async execute({ input, context }): Promise<OrganizationBillingSummaryResult> {
     const { organizationId, actorUserId, userRole } = context
     if (!(await isTeamOrganization(organizationId, db))) {
       return getPersonalOrganizationBillingSummary(organizationId, actorUserId, userRole)
@@ -157,31 +194,6 @@ export const getOrganizationBillingSummary = defineAuthorizedOrganizationBilling
       ? resolveSubscriptionUsagePeriodOrDefault(entitledSubscription)
       : null
 
-    const weeklyRefreshDollars = getSubscriptionWeeklyRefreshDollars(entitledSubscription)
-    const [ledgerUsage, weeklyRefreshConsumed] = billingPeriod
-      ? await Promise.all([
-          getBillingPeriodUsageCost(
-            { type: 'organization', id: organizationId },
-            billingPeriod,
-            undefined,
-            dbReplica
-          ),
-          entitledSubscription && weeklyRefreshDollars > 0 && entitledSubscription.periodStart
-            ? computeWeeklyRefreshConsumed(
-                {
-                  billingEntity: { type: 'organization', id: organizationId },
-                  periodStart: entitledSubscription.periodStart,
-                  periodEnd: entitledSubscription.periodEnd ?? null,
-                  weeklyRefreshDollars,
-                  seats: entitledSubscription.seats || 1,
-                },
-                dbReplica
-              )
-            : Promise.resolve(0),
-        ])
-      : [0, 0]
-
-    const totalCurrentUsage = Math.max(0, ledgerUsage - weeklyRefreshConsumed)
     const totalSeats = entitledSubscription ? getEffectiveSeats(entitledSubscription) : 0
     const configuredLimit =
       entitledSubscription && organizationRecord.orgUsageLimit
@@ -190,10 +202,14 @@ export const getOrganizationBillingSummary = defineAuthorizedOrganizationBilling
     const selfServeTerms = entitledSubscription
       ? getEnterpriseSelfServeTerms(entitledSubscription)
       : null
-    const openWindow =
-      entitledSubscription && selfServeTerms
-        ? await getOpenTrueUpWindow(entitledSubscription.id)
-        : null
+    const [totalCurrentUsage, openWindow] = await Promise.all([
+      input.includeUsage === false
+        ? null
+        : entitledSubscription && billingPeriod
+          ? readPooledUsageOrUnknown(organizationId, entitledSubscription, billingPeriod)
+          : 0,
+      entitledSubscription && selfServeTerms ? getOpenTrueUpWindow(entitledSubscription.id) : null,
+    ])
     // The open window bills at the rate it opened with, which a mid-window change does not move.
     const enterpriseSelfServe = selfServeTerms
       ? {
@@ -229,7 +245,7 @@ export const getOrganizationBillingSummary = defineAuthorizedOrganizationBilling
       billingInterval: resolveBillingInterval(displayedSubscription),
       cancelAtPeriodEnd: displayedSubscription?.cancelAtPeriodEnd ?? false,
       totalSeats,
-      totalCurrentUsage: roundCurrency(totalCurrentUsage),
+      totalCurrentUsage: totalCurrentUsage === null ? null : roundCurrency(totalCurrentUsage),
       totalUsageLimit: roundCurrency(totalUsageLimit),
       minimumBillingAmount: roundCurrency(minimumBillingAmount),
       billingPeriodEnd:

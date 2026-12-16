@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 
 const databaseUrl = readTestDatabaseUrl()
 
-/** Tables 0509 refuses on a personal organization. */
+/** Tables 0515 refuses on a personal organization. */
 const TEAM_ONLY_TABLES = [
   'organization_byok_keys',
   'organization_member_usage_limit',
@@ -25,11 +25,12 @@ const TEAM_ONLY_TABLES = [
   'subscription_sponsorship',
   'enterprise_seat_true_up',
   'organization_api_key',
+  'organization_webhook_endpoint',
   'aws_marketplace_usage_tally',
 ]
 
 /**
- * Applies 0508, 0509 and 0510 to a minimal schema holding a personal and a team organization (and
+ * Applies 0514, 0515 and 0516 to a minimal schema holding a personal and a team organization (and
  * the personal organization's owner).
  */
 async function createFixture() {
@@ -38,9 +39,9 @@ async function createFixture() {
   const sql = await client.reserve()
   const migrations = await Promise.all(
     [
-      '0508_personal_organization_team_settings',
-      '0509_personal_organization_team_only_tables',
-      '0510_personal_organization_single_owner',
+      '0514_personal_organization_team_settings',
+      '0515_personal_organization_team_only_tables',
+      '0516_personal_organization_single_owner',
     ].map((name) => readFile(new URL(`./migrations/${name}.sql`, import.meta.url), 'utf8'))
   )
   await sql.unsafe(`CREATE SCHEMA "${schema}"`)
@@ -128,7 +129,7 @@ describe('personal organization team-settings migration on PostgreSQL', () => {
     }
   })
 
-  it('refuses every 0509 team-only table on a personal organization and allows it on a team', async () => {
+  it('refuses every 0515 team-only table on a personal organization and allows it on a team', async () => {
     const fixture = await createFixture()
     try {
       const { sql } = fixture

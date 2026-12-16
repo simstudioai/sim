@@ -45,6 +45,9 @@ An organization key acts as the organization rather than a person, so it keeps w
 | **Create workspaces** (`workspaces:create`) | `POST /api/v2/organizations/{organizationId}/workspaces` |
 | **Manage workspace members** (`workspace-members:write`) | `PUT` and `DELETE /api/v2/workspaces/{workspaceId}/members/{userId}`, for the organization's workspaces |
 | **Read usage** (`usage:read`) | `GET /api/v2/organizations/{organizationId}/usage/summary`, `/usage/breakdown`, `/usage/events`, and `/members/{userId}/usage-limit` |
+| **File access requests for members** (`access-requests:create`) | `GET .../access-requests/discovery` and `POST .../access-requests` under `/api/v2/organizations/{organizationId}` or one of its workspaces' `/api/v2/workspaces/{workspaceId}`, naming the member with `forUserId` or `requesterUserId` |
+| **Review access requests** (`access-requests:review`) | `GET /api/v2/organizations/{organizationId}/access-requests`, and `GET .../preview` and `POST .../resolve` under `/api/v2/organizations/{organizationId}/access-requests/{requestId}` |
+| **Manage webhooks** (`webhooks:manage`) | Every `/api/v2/organizations/{organizationId}/webhooks` endpoint |
 
 Any other `/api/v2` request with the key fails with `404`, including one for another organization. Outside `/api/v2`, such as on MCP servers, the key is refused as invalid with `401`, as is an expired key or one whose organization is no longer on the Enterprise plan. It is rate limited per key and per organization, on the organization's plan. Changes it makes are recorded in the audit log under the key's name.
 

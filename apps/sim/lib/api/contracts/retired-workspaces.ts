@@ -6,29 +6,6 @@ const retiredWorkspaceParamsSchema = organizationParamsSchema.extend({
   workspaceId: z.string().min(1),
 })
 
-const retiredWorkspaceSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  /** The member who left; null once their account is deleted. */
-  member: z
-    .object({ userId: z.string(), name: z.string().nullable(), email: z.string().nullable() })
-    .nullable(),
-  retiredAt: z.string(),
-  /** When the daily sweep deletes it, unless it is restored or transferred first. */
-  deletesAt: z.string(),
-})
-
-/** Workspaces of members who left the organization, oldest first. Organization admins only. */
-export const listRetiredWorkspacesContract = defineRouteContract({
-  method: 'GET',
-  path: '/api/organizations/[id]/retired-workspaces',
-  params: organizationParamsSchema,
-  response: {
-    mode: 'json',
-    schema: z.object({ workspaces: z.array(retiredWorkspaceSchema) }),
-  },
-})
-
 /** Hands a retired workspace to a member, who owns it from then on; it runs again. */
 export const transferRetiredWorkspaceContract = defineRouteContract({
   method: 'POST',

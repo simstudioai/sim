@@ -4,7 +4,6 @@ import { type ReactNode, useDeferredValue, useState } from 'react'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Avatar } from '@sim/emcn/avatar'
 import { Button } from '@sim/emcn/button'
-import { Combobox } from '@sim/emcn/combobox'
 import { TextField } from '@sim/emcn/field'
 import { Menu } from '@sim/emcn/menu'
 import { FailureNotice } from '@sim/emcn/status'
@@ -32,15 +31,16 @@ import {
   type PermissionGroup,
   type PermissionGroupAccessState,
   type PermissionGroupConfig,
+  type PermissionGroupWorkspaceRef,
   useBulkAddPermissionGroupMembers,
   useDeletePermissionGroup,
   useGroupDetailParams,
-  useOrganizationWorkspaces,
   usePermissionEditorModel,
   usePermissionGroupMembers,
   useRemovePermissionGroupMember,
   useUpdatePermissionGroup,
 } from '@/app/(product)/_lib/data/access-control'
+import { useRequestsAllowed } from '@/app/(product)/_lib/data/requests'
 import { requestSettingsLeave } from '@/app/(product)/_lib/data/settings-guard'
 import { plural } from '@/app/(product)/_lib/shared/plural'
 import { formatTimestamp } from '@/app/(product)/_lib/shared/time'
@@ -49,6 +49,7 @@ import { BlocksTab } from '@/app/(product)/o/[organizationId]/settings/_componen
 import type { PermissionControls } from '@/app/(product)/o/[organizationId]/settings/_components/sections/access-control/permission-rows'
 import { PlatformTab } from '@/app/(product)/o/[organizationId]/settings/_components/sections/access-control/platform-tab'
 import { ProvidersTab } from '@/app/(product)/o/[organizationId]/settings/_components/sections/access-control/providers-tab'
+import { WorkspacePicker } from '@/app/(product)/o/[organizationId]/settings/_components/sections/access-control/workspace-picker'
 
 const TABS = [
   { id: 'general', label: 'General' },
@@ -69,7 +70,7 @@ interface GroupDraft {
   name: string
   description: string
   isDefault: boolean
-  workspaceIds: string[]
+  workspaces: PermissionGroupWorkspaceRef[]
   config: PermissionGroupConfig
 }
 
@@ -79,13 +80,19 @@ function savedDraft(group: PermissionGroup): GroupDraft {
     name: group.name.trim(),
     description: (group.description ?? '').trim(),
     isDefault: group.isDefault,
-    workspaceIds: group.workspaces.map((workspace) => workspace.id),
+    workspaces: group.workspaces,
     config: group.config,
   }
 }
 
-function sameIds(left: readonly string[], right: readonly string[]) {
-  return left.length === right.length && left.every((id) => right.includes(id))
+function sameWorkspaces(
+  left: readonly PermissionGroupWorkspaceRef[],
+  right: readonly PermissionGroupWorkspaceRef[]
+) {
+  return (
+    left.length === right.length &&
+    left.every((workspace) => right.some((other) => other.id === workspace.id))
+  )
 }
 
 interface GroupMembersProps {
@@ -223,9 +230,9 @@ export function GroupDetail({
 }: GroupDetailProps) {
   const updateGroup = useUpdatePermissionGroup()
   const deleteGroup = useDeletePermissionGroup()
-  const workspaces = useOrganizationWorkspaces(organizationId)
   const params = useGroupDetailParams()
   const editor = usePermissionEditorModel(organizationId)
+  const requestsAllowed = useRequestsAllowed(organizationId)
   const model = editor.model
   const [edits, setEdits] = useState<Partial<GroupDraft>>({})
   const [attempted, setAttempted] = useState(false)
@@ -243,7 +250,7 @@ export function GroupDetail({
     name: draft.name.trim() !== saved.name,
     description: draft.description.trim() !== saved.description,
     isDefault: draft.isDefault !== saved.isDefault,
-    workspaceIds: !draft.isDefault && !sameIds(draft.workspaceIds, saved.workspaceIds),
+    workspaces: !draft.isDefault && !sameWorkspaces(draft.workspaces, saved.workspaces),
     config: hasPermissionConfigChanges(group.config, draft.config),
   }
   const dirty = Object.values(changes).some(Boolean)
@@ -273,7 +280,9 @@ export function GroupDetail({
         ...(changes.name && { name: draft.name.trim() }),
         ...(changes.description && { description: draft.description.trim() || null }),
         ...(changes.isDefault && { isDefault: draft.isDefault }),
-        ...(changes.workspaceIds && { workspaceIds: draft.workspaceIds }),
+        ...(changes.workspaces && {
+          workspaceIds: draft.workspaces.map((workspace) => workspace.id),
+        }),
         ...(changes.config && { config: draft.config }),
       })
       // Keeps an edit made while the save was in flight.
@@ -337,28 +346,12 @@ export function GroupDetail({
           checked={draft.isDefault}
           onCheckedChange={(isDefault) => edit({ isDefault })}
         />
-        <FieldStack>
-          <Combobox
-            multiple
-            label='Workspaces'
-            searchLabel='Search workspaces…'
-            placeholder={draft.isDefault ? 'All workspaces' : 'Select workspaces…'}
-            options={(workspaces.data ?? []).map((workspace) => ({
-              value: workspace.id,
-              label: workspace.name,
-            }))}
-            value={draft.isDefault ? [] : draft.workspaceIds}
-            disabled={draft.isDefault || workspaces.data === undefined}
-            onValueChange={(workspaceIds) => edit({ workspaceIds })}
-          />
-          {workspaces.isLoadingError && (
-            <FailureNotice
-              message={getErrorMessage(workspaces.error, 'Failed to load workspaces')}
-              retrying={workspaces.isFetching}
-              onRetry={() => void workspaces.refetch()}
-            />
-          )}
-        </FieldStack>
+        <WorkspacePicker
+          organizationId={organizationId}
+          value={draft.workspaces}
+          onValueChange={(workspaces) => edit({ workspaces })}
+          isDefault={draft.isDefault}
+        />
       </SettingsSection>
       {!group.isDefault && <GroupMembers organizationId={organizationId} group={group} />}
     </SectionStack>
@@ -409,6 +402,15 @@ export function GroupDetail({
           personalApiKeysAllowed: !draft.config.disablePersonalApiKeys,
           blocked: draft.config.disableOAuthAppAccess,
           onChange: (allowedOAuthApps) => editConfig((config) => ({ ...config, allowedOAuthApps })),
+        }}
+        invitationApproval={{
+          required: draft.config.invitationApproval === 'required',
+          requestsOff: requestsAllowed === false,
+          onChange: (required) =>
+            editConfig((config) => ({
+              ...config,
+              invitationApproval: required ? 'required' : 'none',
+            })),
         }}
         search={params.search}
         deferredSearch={deferredSearch}

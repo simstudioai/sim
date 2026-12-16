@@ -18,10 +18,12 @@ import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import type { CredentialGroupExpectedAccounts } from '@/app/(product)/_lib/data/models/connected-accounts'
 import {
   useAddOrganizationAccountMcpProvider,
+  useConfigureOrganizationHex,
   useConfigureOrganizationMcp,
   useInviteOrganizationAccountPeople,
   useOrganizationAccountWorkspaceSearch,
   useOrganizationDatabricksSetup,
+  useOrganizationHexSetup,
   useRemoveOrganizationAccountMcpProvider,
   useResendOrganizationAccountInvitation,
   useRevokeOrganizationAccountEnrollment,
@@ -70,6 +72,8 @@ export interface CredentialGroupActions {
   removeProvider: (provider: CredentialProviderChoice) => Promise<void>
   updateConfigurations: () => Promise<void>
   saveDatabricks: (draft: DatabricksDraft) => Promise<void>
+  /** Adds Hex on a workspace host, such as eu.hex.tech, or moves it to another one. */
+  saveHex: (host: string) => Promise<void>
   /** Resolves to the failures when only some addresses were sent. */
   invite: (emails: string[]) => Promise<InviteFailure | null>
   /** Invites a revoked person again, raising a refused send as a toast. */
@@ -91,6 +95,7 @@ export interface CredentialGroupManagement {
   options: ProviderOptions
   accessRevision: number
   databricksConfigured: boolean
+  hexConfigured: boolean
   expected: CredentialGroupExpectedAccounts
 }
 
@@ -143,6 +148,11 @@ export function useDatabricksConfiguration(organizationId: string, configured: b
     : undefined
 }
 
+/** The host Hex is connected on, once it is added; undefined until that loads. */
+export function useHexHost(organizationId: string, configured: boolean) {
+  return useOrganizationHexSetup(organizationId, configured).data?.host
+}
+
 /**
  * Credential Groups on live data, over the same organization account mutations the legacy section
  * used. The section reads on the server, so each successful edit refreshes the route.
@@ -157,6 +167,7 @@ export function useLiveCredentialGroupActions(
   const addMcp = useAddOrganizationAccountMcpProvider()
   const removeMcp = useRemoveOrganizationAccountMcpProvider()
   const configureMcp = useConfigureOrganizationMcp()
+  const configureHex = useConfigureOrganizationHex()
   const invite = useInviteOrganizationAccountPeople()
   const resend = useResendOrganizationAccountInvitation()
   const revoke = useRevokeOrganizationAccountEnrollment()
@@ -200,7 +211,7 @@ export function useLiveCredentialGroupActions(
     },
     addProvider: async ({ method, provider }) => {
       if (method === 'mcp') {
-        if (!isManagedMcpConnectorId(provider) || provider === 'databricks')
+        if (!isManagedMcpConnectorId(provider) || provider === 'databricks' || provider === 'hex')
           throw new Error('This provider is added through its own setup')
         await addMcp.mutateAsync({ organizationId, connectorId: provider })
         toast.success(`${MANAGED_MCP_CONNECTORS[provider].name} added`)
@@ -245,6 +256,12 @@ export function useLiveCredentialGroupActions(
       toast.success(
         management.databricksConfigured ? 'Databricks configuration saved' : 'Databricks added'
       )
+      router.refresh()
+    },
+    saveHex: async (host) => {
+      if (management.hexConfigured) await configureHex.mutateAsync({ organizationId, host })
+      else await addMcp.mutateAsync({ organizationId, connectorId: 'hex', host })
+      toast.success(management.hexConfigured ? 'Hex configuration saved' : 'Hex added')
       router.refresh()
     },
     invite: sendInvites,

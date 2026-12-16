@@ -126,6 +126,7 @@ export const SETTINGS_SECTIONS: Record<SettingsSectionKey, SettingsSectionEntry>
         )
     ),
   },
+  workspaces: {},
   billing: {
     subpaths: ['credit-usage'],
     Section: dynamic(

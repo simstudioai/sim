@@ -284,7 +284,7 @@ describe('createWorkspaceInvitation', () => {
         mockGrantWorkspaceAccessDirectly.mock.invocationCallOrder[0]
       )
       expect(mockGrantWorkspaceAccessDirectly).toHaveBeenCalledExactlyOnceWith(
-        expect.objectContaining({ userId: 'user-2', existingPermissionPolicy: 'preserve' })
+        expect.objectContaining({ userId: 'user-2', permission: 'write' })
       )
       expect(dbChainMockFns.update).not.toHaveBeenCalled()
       expect(auditMockFns.mockRecordAudit).not.toHaveBeenCalled()
@@ -454,7 +454,8 @@ describe('createWorkspaceInvitation', () => {
     ).rejects.toBe(refusal)
     expect(validateLockedWorkspace).toHaveBeenCalledExactlyOnceWith(
       expect.anything(),
-      expect.objectContaining({ id: 'ws-1', organizationId: 'org-1' })
+      expect.objectContaining({ id: 'ws-1', organizationId: 'org-1' }),
+      'invite'
     )
     expect(mockAcquireOrganizationMutationLock.mock.invocationCallOrder[0]).toBeLessThan(
       validateLockedWorkspace.mock.invocationCallOrder[0]

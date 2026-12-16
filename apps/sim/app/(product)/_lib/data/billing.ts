@@ -7,7 +7,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryClient } from '@tanstack/react-query'
 import type { InvoicesApiResponse } from '@/lib/api/contracts/subscription'
 import { useSubscription } from '@/lib/auth/client'
-import { ON_DEMAND_UNLIMITED } from '@/lib/billing/constants'
+import { ON_DEMAND_UNLIMITED, USAGE_UNAVAILABLE_MESSAGE } from '@/lib/billing/constants'
 import { dollarsToCredits, formatCreditCost } from '@/lib/billing/credits/conversion'
 import { formatInvoiceAmount, getInvoiceStatusBadge } from '@/lib/billing/invoices'
 import {
@@ -179,7 +179,8 @@ export function useBillingSection(organization: PlatformOrganization) {
 
   const included = billing?.minimumBillingAmount ?? 0
   const limit = billing?.totalUsageLimit ?? 0
-  const current = billing?.totalCurrentUsage ?? 0
+  /** Null when the period's usage could not be read in time: on-demand then stays locked on. */
+  const current = billing?.totalCurrentUsage ?? null
   const covered = getCoveredUsage(included, billing?.creditBalance ?? 0)
   const onDemandActive = getIsOnDemandActive({
     isPaid: paid,
@@ -255,13 +256,17 @@ export function useBillingSection(organization: PlatformOrganization) {
     onDemand: {
       active: onDemandActive,
       locked: onDemandLocked,
+      usageUnavailable: current === null,
       disabled: onDemandLocked || updateLimit.isPending || !canEditLimit,
       toggle: async () => {
         if (!canEditLimit || onDemandLocked || updateLimit.isPending) return
         try {
-          await updateLimit.mutateAsync(
-            onDemandActive ? getOnDemandOffLimit(current, covered) : ON_DEMAND_UNLIMITED
-          )
+          let nextLimit = ON_DEMAND_UNLIMITED
+          if (onDemandActive) {
+            if (current === null) throw new Error(USAGE_UNAVAILABLE_MESSAGE)
+            nextLimit = getOnDemandOffLimit(current, covered)
+          }
+          await updateLimit.mutateAsync(nextLimit)
         } catch (error) {
           logger.error('Failed to toggle on-demand billing', { error })
           reportFailure("Couldn't update on-demand usage", error)

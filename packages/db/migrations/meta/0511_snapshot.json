@@ -1,6 +1,6 @@
 {
-  "id": "5d3381aa-36ca-449c-9112-78b243696fa2",
-  "prevId": "a3089f1c-64ef-43f0-894a-5af813075420",
+  "id": "725b1174-e3cf-4813-8564-734781987323",
+  "prevId": "b64962a2-e817-4fff-87e7-ed4a3530c479",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -46,6 +46,12 @@
         },
         "id_token": {
           "name": "id_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tenant_domain": {
+          "name": "tenant_domain",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -14162,6 +14168,13 @@
           "notNull": true,
           "default": 0
         },
+        "reader_count": {
+          "name": "reader_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
         "bytes": {
           "name": "bytes",
           "type": "integer",
@@ -14401,6 +14414,102 @@
           "columns": [
             "import_id",
             "user_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.knowledge_connector_permission_import_readers": {
+      "name": "knowledge_connector_permission_import_readers",
+      "schema": "",
+      "columns": {
+        "import_id": {
+          "name": "import_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_path": {
+          "name": "project_path",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "group_key": {
+          "name": "group_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_ids": {
+          "name": "user_ids",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "kcpir_group_idx": {
+          "name": "kcpir_group_idx",
+          "columns": [
+            {
+              "expression": "import_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "group_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "kcpir_reader_idx": {
+          "name": "kcpir_reader_idx",
+          "columns": [
+            {
+              "expression": "user_ids",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "knowledge_connector_permission_import_readers_import_id_knowledge_connector_permission_import_id_fk": {
+          "name": "knowledge_connector_permission_import_readers_import_id_knowledge_connector_permission_import_id_fk",
+          "tableFrom": "knowledge_connector_permission_import_readers",
+          "tableTo": "knowledge_connector_permission_import",
+          "columnsFrom": [
+            "import_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "kcpir_pk": {
+          "name": "kcpir_pk",
+          "columns": [
+            "import_id",
+            "project_path"
           ]
         }
       },
@@ -19505,6 +19614,13 @@
           "notNull": true,
           "default": false
         },
+        "member_workspaces_enabled": {
+          "name": "member_workspaces_enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "data_retention_settings": {
           "name": "data_retention_settings",
           "type": "json",
@@ -19563,21 +19679,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "kind": {
-          "name": "kind",
-          "type": "organization_kind",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'team'"
-        },
-        "member_workspaces_enabled": {
-          "name": "member_workspaces_enabled",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         }
       },
       "indexes": {},
@@ -20906,6 +21007,594 @@
           "value": "\"organization_secret_source\".\"mode\" IN ('organization', 'member')"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.organization_webhook_delivery": {
+      "name": "organization_webhook_delivery",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "endpoint_id": {
+          "name": "endpoint_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event_created_at": {
+          "name": "event_created_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "attempts": {
+          "name": "attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "next_attempt_at": {
+          "name": "next_attempt_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last_attempt_at": {
+          "name": "last_attempt_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_response_status": {
+          "name": "last_response_status",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_error": {
+          "name": "last_error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "completed_at": {
+          "name": "completed_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "redelivery_of_id": {
+          "name": "redelivery_of_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "requested_by": {
+          "name": "requested_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "organization_webhook_delivery_fan_out_unique": {
+          "name": "organization_webhook_delivery_fan_out_unique",
+          "columns": [
+            {
+              "expression": "event_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "endpoint_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"organization_webhook_delivery\".\"redelivery_of_id\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "organization_webhook_delivery_pending_unique": {
+          "name": "organization_webhook_delivery_pending_unique",
+          "columns": [
+            {
+              "expression": "event_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "endpoint_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"organization_webhook_delivery\".\"status\" = 'pending'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "organization_webhook_delivery_event_idx": {
+          "name": "organization_webhook_delivery_event_idx",
+          "columns": [
+            {
+              "expression": "event_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "organization_webhook_delivery_pending_queue_idx": {
+          "name": "organization_webhook_delivery_pending_queue_idx",
+          "columns": [
+            {
+              "expression": "endpoint_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "event_created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "event_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"organization_webhook_delivery\".\"status\" = 'pending'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "organization_webhook_delivery_endpoint_created_idx": {
+          "name": "organization_webhook_delivery_endpoint_created_idx",
+          "columns": [
+            {
+              "expression": "endpoint_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "organization_webhook_delivery_event_id_organization_webhook_event_id_fk": {
+          "name": "organization_webhook_delivery_event_id_organization_webhook_event_id_fk",
+          "tableFrom": "organization_webhook_delivery",
+          "tableTo": "organization_webhook_event",
+          "columnsFrom": [
+            "event_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "organization_webhook_delivery_endpoint_id_organization_webhook_endpoint_id_fk": {
+          "name": "organization_webhook_delivery_endpoint_id_organization_webhook_endpoint_id_fk",
+          "tableFrom": "organization_webhook_delivery",
+          "tableTo": "organization_webhook_endpoint",
+          "columnsFrom": [
+            "endpoint_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "organization_webhook_delivery_redelivery_of_id_organization_webhook_delivery_id_fk": {
+          "name": "organization_webhook_delivery_redelivery_of_id_organization_webhook_delivery_id_fk",
+          "tableFrom": "organization_webhook_delivery",
+          "tableTo": "organization_webhook_delivery",
+          "columnsFrom": [
+            "redelivery_of_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "organization_webhook_delivery_requested_by_user_id_fk": {
+          "name": "organization_webhook_delivery_requested_by_user_id_fk",
+          "tableFrom": "organization_webhook_delivery",
+          "tableTo": "user",
+          "columnsFrom": [
+            "requested_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "organization_webhook_delivery_status_check": {
+          "name": "organization_webhook_delivery_status_check",
+          "value": "\"organization_webhook_delivery\".\"status\" in ('pending', 'succeeded', 'failed', 'cancelled')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.organization_webhook_endpoint": {
+      "name": "organization_webhook_endpoint",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "url": {
+          "name": "url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "event_types": {
+          "name": "event_types",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "encrypted_secret": {
+          "name": "encrypted_secret",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "previous_encrypted_secret": {
+          "name": "previous_encrypted_secret",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "previous_secret_expires_at": {
+          "name": "previous_secret_expires_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "secret_rotated_at": {
+          "name": "secret_rotated_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'active'"
+        },
+        "disabled_reason": {
+          "name": "disabled_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "disabled_at": {
+          "name": "disabled_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "failing_since": {
+          "name": "failing_since",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "drain_locked_until": {
+          "name": "drain_locked_until",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_success_at": {
+          "name": "last_success_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "organization_webhook_endpoint_org_created_idx": {
+          "name": "organization_webhook_endpoint_org_created_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "organization_webhook_endpoint_active_org_idx": {
+          "name": "organization_webhook_endpoint_active_org_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"organization_webhook_endpoint\".\"status\" = 'active'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "organization_webhook_endpoint_organization_id_organization_id_fk": {
+          "name": "organization_webhook_endpoint_organization_id_organization_id_fk",
+          "tableFrom": "organization_webhook_endpoint",
+          "tableTo": "organization",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "organization_webhook_endpoint_created_by_user_id_fk": {
+          "name": "organization_webhook_endpoint_created_by_user_id_fk",
+          "tableFrom": "organization_webhook_endpoint",
+          "tableTo": "user",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "organization_webhook_endpoint_status_check": {
+          "name": "organization_webhook_endpoint_status_check",
+          "value": "\"organization_webhook_endpoint\".\"status\" in ('active', 'disabled')"
+        },
+        "organization_webhook_endpoint_disabled_state_check": {
+          "name": "organization_webhook_endpoint_disabled_state_check",
+          "value": "(\"organization_webhook_endpoint\".\"status\" = 'active' and \"organization_webhook_endpoint\".\"disabled_reason\" is null and \"organization_webhook_endpoint\".\"disabled_at\" is null) or (\"organization_webhook_endpoint\".\"status\" = 'disabled' and \"organization_webhook_endpoint\".\"disabled_reason\" is not null and \"organization_webhook_endpoint\".\"disabled_reason\" in ('manual', 'failing') and \"organization_webhook_endpoint\".\"disabled_at\" is not null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.organization_webhook_event": {
+      "name": "organization_webhook_event",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payload": {
+          "name": "payload",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "organization_webhook_event_org_created_idx": {
+          "name": "organization_webhook_event_org_created_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "organization_webhook_event_created_idx": {
+          "name": "organization_webhook_event_created_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.outbox_event": {
@@ -22553,6 +23242,36 @@
           "primaryKey": false,
           "notNull": false
         },
+        "filed_by_kind": {
+          "name": "filed_by_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "filed_by_user_id": {
+          "name": "filed_by_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "filed_by_api_key_id": {
+          "name": "filed_by_api_key_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "filed_by_name": {
+          "name": "filed_by_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "request_context": {
+          "name": "request_context",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp",
@@ -22569,6 +23288,12 @@
         },
         "decided_at": {
           "name": "decided_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "expires_at": {
+          "name": "expires_at",
           "type": "timestamp",
           "primaryKey": false,
           "notNull": false
@@ -22680,6 +23405,22 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "permission_access_request_pending_expiry_idx": {
+          "name": "permission_access_request_pending_expiry_idx",
+          "columns": [
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"permission_access_request\".\"status\" = 'pending' AND \"permission_access_request\".\"expires_at\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -22721,6 +23462,32 @@
           ],
           "onDelete": "set null",
           "onUpdate": "no action"
+        },
+        "permission_access_request_filed_by_user_id_user_id_fk": {
+          "name": "permission_access_request_filed_by_user_id_user_id_fk",
+          "tableFrom": "permission_access_request",
+          "tableTo": "user",
+          "columnsFrom": [
+            "filed_by_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "permission_access_request_filed_by_api_key_id_organization_api_key_id_fk": {
+          "name": "permission_access_request_filed_by_api_key_id_organization_api_key_id_fk",
+          "tableFrom": "permission_access_request",
+          "tableTo": "organization_api_key",
+          "columnsFrom": [
+            "filed_by_api_key_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -22730,6 +23497,10 @@
         "permission_access_request_status_check": {
           "name": "permission_access_request_status_check",
           "value": "\"permission_access_request\".\"status\" in ('pending', 'fulfilled', 'declined', 'cancelled', 'closed')"
+        },
+        "permission_access_request_filed_by_kind_check": {
+          "name": "permission_access_request_filed_by_kind_check",
+          "value": "\"permission_access_request\".\"filed_by_kind\" IS NULL OR \"permission_access_request\".\"filed_by_kind\" IN ('user', 'organization_api_key')"
         }
       },
       "isRLSEnabled": false
@@ -34710,26 +35481,6 @@
           "notNull": true,
           "default": false
         },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "personal_chats_rehomed_at": {
-          "name": "personal_chats_rehomed_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": false
-        },
         "member_user_id": {
           "name": "member_user_id",
           "type": "text",
@@ -34760,6 +35511,20 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         }
       },
       "indexes": {
@@ -34844,37 +35609,6 @@
           "method": "btree",
           "with": {}
         },
-        "workspace_forked_from_workspace_id_idx": {
-          "name": "workspace_forked_from_workspace_id_idx",
-          "columns": [
-            {
-              "expression": "forked_from_workspace_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "workspace_inbox_provider_id_idx": {
-          "name": "workspace_inbox_provider_id_idx",
-          "columns": [
-            {
-              "expression": "inbox_provider_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"workspace\".\"inbox_provider_id\" IS NOT NULL",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "workspace_member_user_unique": {
           "name": "workspace_member_user_unique",
           "columns": [
@@ -34950,6 +35684,37 @@
           "concurrently": true,
           "method": "btree",
           "with": {}
+        },
+        "workspace_forked_from_workspace_id_idx": {
+          "name": "workspace_forked_from_workspace_id_idx",
+          "columns": [
+            {
+              "expression": "forked_from_workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "workspace_inbox_provider_id_idx": {
+          "name": "workspace_inbox_provider_id_idx",
+          "columns": [
+            {
+              "expression": "inbox_provider_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"workspace\".\"inbox_provider_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -35018,6 +35783,19 @@
           "onDelete": "set null",
           "onUpdate": "no action"
         },
+        "workspace_member_user_id_user_id_fk": {
+          "name": "workspace_member_user_id_user_id_fk",
+          "tableFrom": "workspace",
+          "tableTo": "user",
+          "columnsFrom": [
+            "member_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
         "workspace_project_organization_fk": {
           "name": "workspace_project_organization_fk",
           "tableFrom": "workspace",
@@ -35046,19 +35824,6 @@
             "project_id"
           ],
           "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "workspace_member_user_id_user_id_fk": {
-          "name": "workspace_member_user_id_user_id_fk",
-          "tableFrom": "workspace",
-          "tableTo": "user",
-          "columnsFrom": [
-            "member_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
@@ -39141,14 +39906,6 @@
         "skill",
         "sandbox",
         "workflow"
-      ]
-    },
-    "public.organization_kind": {
-      "name": "organization_kind",
-      "schema": "public",
-      "values": [
-        "personal",
-        "team"
       ]
     }
   },

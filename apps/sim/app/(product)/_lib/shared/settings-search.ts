@@ -83,6 +83,7 @@ const SETTINGS_SEARCH_INDEX: Readonly<Record<string, readonly IndexedEntry[]>> =
     { label: 'Transfer ownership', terms: 'owner leave', requires: 'admin' },
     { label: 'Manage credits', terms: 'member usage limit', requires: 'admin' },
   ],
+  workspaces: [{ label: 'Workspaces', terms: 'team member managed retired browse find transfer' }],
   'connected-accounts': [
     { label: 'Credential groups', terms: 'connected accounts shared oauth service accounts mcp' },
     { label: 'People', row: 'People', terms: 'members assigned group', query: 'tab=people' },

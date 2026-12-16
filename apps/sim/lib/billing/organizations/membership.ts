@@ -103,6 +103,7 @@ import { notAnotherMembersWorkspace } from '@/lib/workspaces/member-workspaces/s
 import { reassignSharedResourceOwnershipForWorkspaceMemberRemovalTx } from '@/lib/workspaces/resource-handoff'
 import { hasRetiredMemberWorkspace } from '@/lib/workspaces/retirement/state'
 import { WorkspaceBillingAccountRemovalError } from '@/lib/workspaces/utils'
+import { cancelPendingAccessRequestsTx } from '@/ee/access-requests/lib/filing'
 import { endDirectoryMembershipTx } from '@/ee/scim/lib/identity/end-directory-membership'
 import { assertSelfLeaveNotScimManaged } from '@/ee/scim/lib/managed-membership'
 
@@ -1288,6 +1289,11 @@ export async function transferUserBetweenOrganizations(
               .returning({ id: invitation.id })
           : []
 
+        await cancelPendingAccessRequestsTx(tx, {
+          organizationId: params.sourceOrganizationId,
+          requesterId: params.userId,
+          reason: 'They left the organization.',
+        })
         await tx
           .delete(permissionGroupMember)
           .where(
@@ -1478,6 +1484,12 @@ async function removeUserFromOrganizationTx(
         )
         .returning({ id: invitation.id })
     : []
+
+  await cancelPendingAccessRequestsTx(tx, {
+    organizationId,
+    requesterId: userId,
+    reason: 'They left the organization.',
+  })
 
   // Permission groups are organization-scoped, so a departing member's group
   // membership must be cleared whenever they leave the org — including the

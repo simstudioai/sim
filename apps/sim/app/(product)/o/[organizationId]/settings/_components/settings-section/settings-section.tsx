@@ -33,6 +33,12 @@ const SECTIONS: Record<ClientSettingsSectionKey, ComponentType<SettingsSectionPr
         '@/app/(product)/o/[organizationId]/settings/_components/sections/recently-deleted/recently-deleted-section'
       )
   ),
+  workspaces: dynamic(
+    () =>
+      import(
+        '@/app/(product)/o/[organizationId]/settings/_components/sections/workspaces/workspaces-section'
+      )
+  ),
   desktop: dynamic(
     () =>
       import(

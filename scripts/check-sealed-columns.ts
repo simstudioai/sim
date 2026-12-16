@@ -13,6 +13,15 @@
  *   `sql.identifier(...)` of it, or a `* FROM <table>` wildcard over its table, all of which read
  *   the stored form the same way. Tests and the sealing backfill read it on purpose.
  *
+ * A sealed JSON column (`sealedJson(...)`) seals only its secret leaves, so SQL may read its other
+ * paths; but a raw read returns the stored form, sealed leaves included:
+ * - `raw-json-read`: `${table.column}` inside a raw `sql` template selected (`.select({...})`,
+ *   `.returning({...})`), so its value reaches the caller undecoded. Chain
+ *   `.mapWith(openSealedJsonValue)` (or the sealed column itself) onto the template, or mark a read
+ *   that never touches a secret leaf (a structural path, a byte count, a type) with a
+ *   `// sealed-json-sql: <reason>` line comment on one of the three lines above it. Filters and writes keep the
+ *   stored form in SQL and are not flagged.
+ *
  * Table aliases count as the table: renamed imports from `@sim/db` / `@sim/db/schema` and
  * `alias(table, ...)` bindings.
  *
@@ -39,7 +48,7 @@ const SKIP_DIRS = new Set(['node_modules', '.next', '.turbo', 'coverage', 'dist'
 const SOURCE_FILE = /\.(?:ts|tsx|mts|cts)$/
 
 const TABLE_DECLARATION = /export const (\w+) = pgTable\(\s*'(\w+)'/g
-const SEALED_COLUMN = /(\w+):\s*sealedText\(\s*'(\w+)'\s*,\s*'(\w+)'\s*\)/g
+const SEALED_COLUMN = /(\w+):\s*sealedText\(\s*'(\w+)'\s*,\s*'(\w+)'\s*[,)]/g
 const COMPARISON_OPERATORS = [
   'eq',
   'ne',
@@ -59,11 +68,13 @@ const COMPARISON_OPERATORS = [
   'arrayContained',
   'arrayOverlaps',
 ]
+const SEALED_JSON_COLUMN = /(\w+):\s*sealedJson\(\s*'(\w+)'/g
+const SEALED_JSON_ANNOTATION = /^\s*\/\/\s*sealed-json-sql:\s*\S/m
 const SQL_TEMPLATE = /\bsql(?:<[^>\n]*>)?`((?:[^`\\]|\\.)*)`/g
 const SQL_RAW = /\bsql\.raw\(\s*(['"`])((?:(?!\1)[\s\S])*)\1/g
 const SQL_IDENTIFIER = /\bsql\.identifier\(\s*(['"`])(\w+)\1/g
 
-type Rule = 'comparison' | 'raw-interpolation' | 'raw-column-name'
+type Rule = 'comparison' | 'raw-interpolation' | 'raw-column-name' | 'raw-json-read'
 
 interface Violation {
   file: string
@@ -127,6 +138,81 @@ function tableNames(source: string, table: string): string[] {
   return [table, ...renames, ...aliases]
 }
 
+/** The `sealedJson(...)` columns of `schemaSource`, as `{ table, property }`. */
+export function readSealedJsonColumns(schemaSource: string): { table: string; property: string }[] {
+  const tables = [...schemaSource.matchAll(TABLE_DECLARATION)].map((match) => ({
+    index: match.index ?? 0,
+    table: match[1],
+  }))
+  return [...schemaSource.matchAll(SEALED_JSON_COLUMN)].flatMap((match) => {
+    const table = tables.filter((candidate) => candidate.index < (match.index ?? 0)).at(-1)
+    return table ? [{ table: table.table, property: match[1] }] : []
+  })
+}
+
+const PROJECTION_CALLS = ['.select(', '.selectDistinct(', '.selectDistinctOn(', '.returning(']
+/** Calls and statements that start something other than a projection: a clause, a join, a binding. */
+const CLAUSE_CALLS = [
+  '.where(',
+  '.set(',
+  '.values(',
+  '.orderBy(',
+  '.groupBy(',
+  '.having(',
+  '.on(',
+  'Join(',
+  'JoinLateral(',
+  'and(',
+  'or(',
+  'const ',
+  'return ',
+]
+
+/** Whether the template at `start` sits in a select or returning projection, by the nearest call. */
+function isSelected(source: string, start: number): boolean {
+  const before = source.slice(Math.max(0, start - 2000), start)
+  const last = (calls: string[]) => Math.max(...calls.map((call) => before.lastIndexOf(call)))
+  return last(PROJECTION_CALLS) > last(CLAUSE_CALLS)
+}
+
+/**
+ * Raw `sql` templates that interpolate a sealed JSON column and hand its stored form back: neither
+ * decoded by a chained `.mapWith(...)` nor annotated `// sealed-json-sql: <reason>`.
+ */
+export function findRawJsonReads(
+  file: string,
+  source: string,
+  columns: { table: string; property: string }[]
+): Violation[] {
+  if (columns.length === 0 || STORED_FORM_READERS.test(file)) return []
+  const lines = source.split('\n')
+  const violations: Violation[] = []
+  /** A chained decode that opens sealed leaves: the shared opener or a sealed column's own decoder. */
+  const decoders = new RegExp(
+    `^\\s*\\.mapWith\\(\\s*(?:openSealedJsonValue\\b|${columns
+      .map(
+        ({ table, property }) => `(?:\\w+\\.)?${escapeRegExp(table)}\\.${escapeRegExp(property)}\\b`
+      )
+      .join('|')})`
+  )
+  const interpolations = columns.map(({ table, property }) => {
+    const names = tableNames(source, table).map(escapeRegExp).join('|')
+    return new RegExp(`\\$\\{\\s*(?:\\w+\\.)?(?:${names})\\.${escapeRegExp(property)}\\s*\\}`)
+  })
+  for (const match of source.matchAll(SQL_TEMPLATE)) {
+    const start = match.index ?? 0
+    const hit = interpolations.map((pattern) => pattern.exec(match[0])).find(Boolean)
+    if (!hit || !isSelected(source, start)) continue
+    const after = source.slice(start + match[0].length, start + match[0].length + 120)
+    if (decoders.test(after)) continue
+    const line = lineOf(source, start + (hit.index ?? 0))
+    const above = lines.slice(Math.max(0, line - 4), line).join('\n')
+    if (SEALED_JSON_ANNOTATION.test(above)) continue
+    violations.push({ file, line, rule: 'raw-json-read', text: hit[0] })
+  }
+  return violations
+}
+
 /** Finds comparisons and raw reads of `columns` in one source file. */
 export function findViolations(file: string, source: string, columns: SealedColumn[]): Violation[] {
   const violations: Violation[] = []
@@ -175,7 +261,9 @@ function* sourceFiles(dir: string): Generator<string> {
 }
 
 if (import.meta.main) {
-  const columns = readSealedColumns(readFileSync(path.join(ROOT, SCHEMA), 'utf8'))
+  const schemaSource = readFileSync(path.join(ROOT, SCHEMA), 'utf8')
+  const columns = readSealedColumns(schemaSource)
+  const jsonColumns = readSealedJsonColumns(schemaSource)
   const violations: Violation[] = []
   if (columns.length === 0) {
     console.error(`No sealedText columns found in ${SCHEMA}; update this audit with the schema.`)
@@ -185,7 +273,9 @@ if (import.meta.main) {
     for (const absolute of sourceFiles(path.join(ROOT, dir))) {
       const file = path.relative(ROOT, absolute)
       if (SKIPPED_FILES.has(file)) continue
-      violations.push(...findViolations(file, readFileSync(absolute, 'utf8'), columns))
+      const source = readFileSync(absolute, 'utf8')
+      violations.push(...findViolations(file, source, columns))
+      violations.push(...findRawJsonReads(file, source, jsonColumns))
     }
   }
   if (violations.length > 0) {

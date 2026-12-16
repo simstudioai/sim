@@ -1634,6 +1634,14 @@ cronjobs:
       path: "/api/cron/archive-retired-workspaces"
       requestTimeoutSeconds: 120
 
+    expireAccessRequests:
+      enabled: true
+      name: expire-access-requests
+      description: "Closes workspace membership requests left pending for 30 days"
+      schedule: "55 * * * *"
+      path: "/api/cron/expire-access-requests"
+      requestTimeoutSeconds: 120
+
     cleanupSourceStaging:
       enabled: true
       name: cleanup-source-staging

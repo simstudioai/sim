@@ -34,12 +34,16 @@ import {
   type DatabricksConfiguration,
 } from '@/app/(product)/_lib/data/models/connected-accounts'
 import { copyLink } from '@/app/(product)/_lib/shared/row-links'
+import { DEFAULT_HEX_HOST } from '@/tools/hex/utils'
 
 /**
  * Who an integration's stable connect link works for. It carries no secret: whoever opens it signs
  * in and reaches only their own enrollment.
  */
 const CONNECT_LINK_NOTE = 'Works for organization members and people you’ve asked to connect'
+
+/** Providers added and changed through their own setup dialog. */
+const CONFIGURABLE_PROVIDERS = new Set(['slack', 'databricks', 'hex'])
 
 interface GroupProvidersProps {
   data: CredentialGroupsData
@@ -121,6 +125,47 @@ function DatabricksForm({ configuration, onSave, onClose }: DatabricksFormProps)
   )
 }
 
+interface HexFormProps {
+  /** Hex is already added, so saving moves it to another host. */
+  configured: boolean
+  /** The saved host, once it loads. */
+  host?: string
+  onSave: (host: string) => Promise<void>
+  onClose: () => void
+}
+
+/** Adds Hex, or moves it to another workspace host, such as eu.hex.tech. */
+function HexForm({ configured, host: savedHost, onSave, onClose }: HexFormProps) {
+  const [host, setHost] = useState<string | null>(null)
+  const loading = configured && savedHost === undefined
+  const value = host ?? savedHost ?? (configured ? '' : DEFAULT_HEX_HOST)
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+      title={configured ? 'Configure Hex' : 'Add Hex'}
+      description={
+        configured ? 'People reconnect their Hex accounts after the host changes' : undefined
+      }
+      confirmLabel={configured ? 'Save' : 'Add'}
+      confirmDisabled={loading || !value.trim() || value.trim() === savedHost}
+      onConfirm={() => onSave(value.trim())}
+    >
+      <TextField
+        label='Workspace host'
+        maxLength={2048}
+        required
+        disabled={loading}
+        placeholder={DEFAULT_HEX_HOST}
+        value={value}
+        onChange={setHost}
+      />
+    </Dialog>
+  )
+}
+
 export function GroupProviders({ data, actions, renderSlackSetup }: GroupProvidersProps) {
   const [search, setSearch] = useQueryState(
     'credential-group-provider',
@@ -142,7 +187,7 @@ export function GroupProviders({ data, actions, renderSlackSetup }: GroupProvide
   function choose() {
     const item = available.find((entry) => entry.key === choice)
     if (!item) return
-    if (item.provider === 'slack' || item.provider === 'databricks') setConfiguration(item)
+    if (CONFIGURABLE_PROVIDERS.has(item.provider)) setConfiguration(item)
     else return add(item)
   }
   const searching = search.trim().length > 0
@@ -202,7 +247,7 @@ export function GroupProviders({ data, actions, renderSlackSetup }: GroupProvide
                       intent='warning'
                     />
                   )}
-                  {(item.provider === 'slack' || item.provider === 'databricks') && (
+                  {CONFIGURABLE_PROVIDERS.has(item.provider) && (
                     <Button size='sm' onClick={() => setConfiguration(item)}>
                       Configure
                     </Button>
@@ -274,6 +319,14 @@ export function GroupProviders({ data, actions, renderSlackSetup }: GroupProvide
           configuration={data.databricks}
           onClose={() => setConfiguration(undefined)}
           onSave={actions.saveDatabricks}
+        />
+      )}
+      {configuration?.provider === 'hex' && (
+        <HexForm
+          configured={data.configured.includes(configuration.key)}
+          host={data.hexHost}
+          onClose={() => setConfiguration(undefined)}
+          onSave={actions.saveHex}
         />
       )}
       <AlertDialog

@@ -67,6 +67,12 @@ const LIVE_SETTINGS = [
         description: 'Invite people and manage their roles',
       },
       {
+        key: 'workspaces',
+        title: 'Workspaces',
+        icon: 'I025',
+        description: 'Find and manage your organization’s workspaces',
+      },
+      {
         key: 'connected-accounts',
         title: 'Credential groups',
         icon: 'I070',

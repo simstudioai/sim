@@ -126,6 +126,8 @@ Your site's Content Security Policy must permit the chat origin in `frame-src`. 
 
 The TypeScript example collects raw SSE for inspection. Use the [reference parser](/workflows/deployment/agent-events#reference-client) to render answer text, honor `chunk_reset`, and handle terminal results/errors. Without the protocol header, answer chunks contain settled final-turn text.
 
+A page on another website can send this request, but it runs without the visitor's chat sign-in, so password, email and SSO chats refuse it.
+
 ### With file uploads
 
 Send file metadata and a base64 data URL:

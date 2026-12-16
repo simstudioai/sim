@@ -1334,6 +1334,50 @@ blocks you add from it.`,
     command: 'workspaces access-requests cancel',
     profileWorkspacePath: true,
   },
+  listOrganizationWebhooks: {
+    command: 'organizations webhooks list',
+    pathFlags: ORGANIZATION_FLAG,
+    columns: [
+      { header: 'id' },
+      { header: 'url' },
+      { header: 'enabled', format: 'bool' },
+      { header: 'failing', path: 'failingSince', format: 'timestamp' },
+      { header: 'created', path: 'createdAt', format: 'timestamp' },
+    ],
+  },
+  createOrganizationWebhook: {
+    command: 'organizations webhooks create',
+    pathFlags: ORGANIZATION_FLAG,
+  },
+  getOrganizationWebhook: { command: 'organizations webhooks get', pathFlags: ORGANIZATION_FLAG },
+  updateOrganizationWebhook: {
+    command: 'organizations webhooks update',
+    pathFlags: ORGANIZATION_FLAG,
+  },
+  deleteOrganizationWebhook: {
+    command: 'organizations webhooks delete',
+    pathFlags: ORGANIZATION_FLAG,
+    confirm: 'This deletes the endpoint and its delivery history. Pending deliveries are not sent.',
+  },
+  rotateOrganizationWebhookSecret: {
+    command: 'organizations webhooks rotate-secret',
+    pathFlags: ORGANIZATION_FLAG,
+  },
+  listOrganizationWebhookDeliveries: {
+    command: 'organizations webhooks deliveries list',
+    pathFlags: ORGANIZATION_FLAG,
+    columns: [
+      { header: 'id' },
+      { header: 'event', path: 'eventType' },
+      { header: 'status' },
+      { header: 'attempts' },
+      { header: 'created', path: 'createdAt', format: 'timestamp' },
+    ],
+  },
+  redeliverOrganizationWebhook: {
+    command: 'organizations webhooks deliveries redeliver',
+    pathFlags: ORGANIZATION_FLAG,
+  },
   discoverOrganizationAccessRequests: {
     command: 'organizations access-requests discover',
     pathFlags: ORGANIZATION_FLAG,
@@ -1552,7 +1596,12 @@ blocks you add from it.`,
     // create, so naming the group still lists.
     defaultSubcommand: true,
     pathFlags: ORGANIZATION_FLAG,
-    columns: [{ header: 'id' }, { header: 'name' }],
+    columns: [
+      { header: 'id' },
+      { header: 'name' },
+      { header: 'kind' },
+      { header: 'member', path: 'member.email' },
+    ],
   },
   createOrganizationWorkspace: {
     command: 'organizations workspaces create',

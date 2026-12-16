@@ -55,7 +55,15 @@ function organization({
   simLinks = false,
 }: Access = {}): PlatformOrganization {
   return {
-    organization: { id: 'org-1', name: 'Org', slug: 'org', logo: null, memberCount: 1 },
+    organization: {
+      id: 'org-1',
+      name: 'Org',
+      slug: 'org',
+      logo: null,
+      memberCount: 1,
+      hasMemberWorkspaces: false,
+      hasActiveMemberWorkspaces: false,
+    },
     routePrefix: '/o/org-1',
     viewer: {
       role: 'member',

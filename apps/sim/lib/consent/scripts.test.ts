@@ -24,6 +24,11 @@ const CALLBACK_INFO: ConsentScriptCallbackInfo = {
   },
 }
 
+/** The queued gtag commands as plain lists, for comparing their contents. */
+function queued(): unknown[][] {
+  return window.dataLayer.map((command) => Array.from(command as ArrayLike<unknown>))
+}
+
 beforeEach(() => {
   vi.stubEnv('NODE_ENV', 'production')
   document.title = 'Sim'
@@ -47,7 +52,7 @@ describe('consent scripts', () => {
 
     getGlobalConsentScripts()[0]?.onBeforeLoad?.(CALLBACK_INFO)
 
-    expect(window.dataLayer[0]).toEqual([
+    expect(queued()[0]).toEqual([
       'set',
       expect.objectContaining({
         page_location: `${window.location.origin}/signup?utm_source=google&utm_medium=cpc&utm_campaign=agents&gclid=click-id`,
@@ -62,10 +67,21 @@ describe('consent scripts', () => {
 
     getGlobalConsentScripts()[0]?.onBeforeLoad?.(CALLBACK_INFO)
 
-    expect(window.dataLayer[0]).toEqual([
+    expect(queued()[0]).toEqual([
       'set',
       expect.objectContaining({ page_location: `${window.location.origin}/signup` }),
     ])
+  })
+
+  it('queues each command as an arguments object, the only shape gtag.js reads', () => {
+    window.history.replaceState({}, '', '/signup')
+    getGlobalConsentScripts()[0]?.onBeforeLoad?.(CALLBACK_INFO)
+    trackGoogleEvent('sign_up', { method: 'email' })
+
+    expect(window.dataLayer.length).toBeGreaterThan(1)
+    for (const command of window.dataLayer) {
+      expect(Object.prototype.toString.call(command)).toBe('[object Arguments]')
+    }
   })
 
   it.each(['https://sim.ai', 'https://www.sim.ai'])(
@@ -119,7 +135,7 @@ describe('consent scripts', () => {
 
     window.history.pushState({}, '', '/extension-guide')
     trackGooglePageView('/extension-guide')
-    expect(window.dataLayer).toContainEqual([
+    expect(queued()).toContainEqual([
       'event',
       'page_view',
       {
@@ -136,7 +152,7 @@ describe('consent scripts', () => {
 
     updateGooglePageContext(window.location.href, 'https://www.sim.ai/extension/o/private-org')
 
-    expect(window.dataLayer.at(-1)).toEqual([
+    expect(queued().at(-1)).toEqual([
       'set',
       expect.objectContaining({ page_referrer: 'https://www.sim.ai/extension' }),
     ])
@@ -184,7 +200,7 @@ describe('consent scripts', () => {
     window.history.pushState({}, '', '/workspace/workspace-id/files/file-id')
     trackGooglePageView('/workspace/workspace-id/files/file-id')
 
-    expect(window.dataLayer).toContainEqual([
+    expect(queued()).toContainEqual([
       'event',
       'page_view',
       {
@@ -193,9 +209,11 @@ describe('consent scripts', () => {
         send_to: GOOGLE_ANALYTICS_ID,
       },
     ])
-    expect(window.dataLayer.filter((row) => Array.isArray(row) && row[0] === 'set').at(-1)).toEqual(
-      ['set', expect.objectContaining({ page_referrer: 'https://www.sim.ai/f' })]
-    )
+    expect(
+      queued()
+        .filter((row) => row[0] === 'set')
+        .at(-1)
+    ).toEqual(['set', expect.objectContaining({ page_referrer: 'https://www.sim.ai/f' })])
   })
 
   it('keeps signup context current after a virtual navigation', () => {
@@ -207,32 +225,30 @@ describe('consent scripts', () => {
     trackGooglePageView('/signup')
     trackGoogleEvent('sign_up', { method: 'email' })
 
-    expect(window.dataLayer.filter((row) => Array.isArray(row) && row[0] === 'set').at(-1)).toEqual(
-      [
-        'set',
-        {
-          page_location: 'https://www.sim.ai/signup?utm_campaign=agents',
-          page_referrer: 'https://www.sim.ai/?utm_source=google',
-          page_title: 'Sign up — Sim',
-        },
-      ]
-    )
-    expect(window.dataLayer).toContainEqual([
+    expect(
+      queued()
+        .filter((row) => row[0] === 'set')
+        .at(-1)
+    ).toEqual([
+      'set',
+      {
+        page_location: 'https://www.sim.ai/signup?utm_campaign=agents',
+        page_referrer: 'https://www.sim.ai/?utm_source=google',
+        page_title: 'Sign up — Sim',
+      },
+    ])
+    expect(queued()).toContainEqual([
       'event',
       'sign_up',
       { method: 'email', send_to: GOOGLE_ANALYTICS_ID },
     ])
-    expect(
-      window.dataLayer.filter(
-        (row) => Array.isArray(row) && row[0] === 'event' && row[1] === 'page_view'
-      )
-    ).toHaveLength(1)
+    expect(queued().filter((row) => row[0] === 'event' && row[1] === 'page_view')).toHaveLength(1)
   })
 
   it('uses the preceding sanitized virtual page as the referrer without changing it for same-page events', () => {
     window.history.replaceState({}, '', '/library?utm_source=google&email=private@example.com')
     getGlobalConsentScripts()[0]?.onBeforeLoad?.(CALLBACK_INFO)
-    expect(window.dataLayer[0]).toEqual([
+    expect(queued()[0]).toEqual([
       'set',
       expect.objectContaining({ page_referrer: 'https://example.com/' }),
     ])
@@ -243,15 +259,17 @@ describe('consent scripts', () => {
     trackGooglePageView('/signup')
     trackGoogleEvent('sign_up', { method: 'email' })
 
-    expect(window.dataLayer.filter((row) => Array.isArray(row) && row[0] === 'set').at(-1)).toEqual(
-      [
-        'set',
-        expect.objectContaining({
-          page_location: 'https://www.sim.ai/signup',
-          page_referrer: 'https://www.sim.ai/pricing',
-        }),
-      ]
-    )
+    expect(
+      queued()
+        .filter((row) => row[0] === 'set')
+        .at(-1)
+    ).toEqual([
+      'set',
+      expect.objectContaining({
+        page_location: 'https://www.sim.ai/signup',
+        page_referrer: 'https://www.sim.ai/pricing',
+      }),
+    ])
   })
 
   it.each([
@@ -265,12 +283,14 @@ describe('consent scripts', () => {
       window.history.replaceState({}, '', path)
       document.title = 'Private acquisition plan for private@example.com'
       getGlobalConsentScripts()[0]?.onBeforeLoad?.(CALLBACK_INFO)
-      expect(window.dataLayer[0]).toEqual(['set', expect.objectContaining({ page_title: 'Sim' })])
+      expect(queued()[0]).toEqual(['set', expect.objectContaining({ page_title: 'Sim' })])
 
       window.history.pushState({}, '', '/workspace/other-workspace-id/home')
       trackGooglePageView('/workspace/other-workspace-id/home')
       expect(
-        window.dataLayer.filter((row) => Array.isArray(row) && row[0] === 'set').at(-1)
+        queued()
+          .filter((row) => row[0] === 'set')
+          .at(-1)
       ).toEqual(['set', expect.objectContaining({ page_title: 'Sim' })])
     }
   )

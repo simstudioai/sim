@@ -14,6 +14,7 @@ export {
 } from '@/lib/permission-groups/oauth-apps'
 export {
   type PermissionGroup,
+  type PermissionGroupWorkspaceRef,
   useBulkAddPermissionGroupMembers,
   useCreatePermissionGroup,
   useDeletePermissionGroup,
@@ -52,3 +53,4 @@ export { useProviderModelLists, useProviderModels } from '@/hooks/queries/provid
 export { SIM_AUTO_MODEL_ID } from '@/providers/model-lookup'
 export type { EditorBlock, EditorModel, ModelVendor } from './editor'
 export { useAccessControlParams, useGroupDetailParams, usePermissionEditorModel } from './editor'
+export { useWorkspacePicker } from './workspace-picker'

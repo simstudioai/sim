@@ -4,6 +4,7 @@ import { useQueryState } from 'nuqs'
 import {
   type CredentialGroupManagement,
   useDatabricksConfiguration,
+  useHexHost,
   useLiveCredentialGroupActions,
   useLiveWorkspaceGrantSearch,
 } from '@/app/(product)/_lib/data/credential-group-actions'
@@ -30,6 +31,7 @@ export function LiveCredentialGroups({
 }: LiveCredentialGroupsProps) {
   const actions = useLiveCredentialGroupActions(organizationId, management)
   const databricks = useDatabricksConfiguration(organizationId, management.databricksConfigured)
+  const hexHost = useHexHost(organizationId, management.hexConfigured)
   const workspaceSearch = useLiveWorkspaceGrantSearch(organizationId)
   const { groupId } = management
   const [tab] = useQueryState('tab', credentialGroupTabParser)
@@ -40,7 +42,7 @@ export function LiveCredentialGroups({
   )
   return (
     <CredentialGroups
-      data={{ ...data, databricks }}
+      data={{ ...data, databricks, hexHost }}
       people={people}
       actions={actions}
       workspaceSearch={workspaceSearch}

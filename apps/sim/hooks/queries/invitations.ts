@@ -20,6 +20,7 @@ import {
 } from '@/lib/api/contracts/workspaces'
 import { toast } from '@/lib/toast/sink'
 import { organizationKeys } from '@/hooks/queries/organization'
+import { accessRequestKeys } from '@/hooks/queries/utils/access-request-keys'
 import { workspaceCredentialKeys } from '@/hooks/queries/utils/credential-keys'
 import { workspaceKeys } from '@/hooks/queries/utils/workspace-keys'
 import { LEAVE_WORKSPACE_MUTATION_KEY } from '@/hooks/queries/workspace'
@@ -77,13 +78,17 @@ type SendInvitationsParams = Omit<BatchWorkspaceInvitationBody, 'organizationId'
   organizationId?: string | null
 }
 
-type SendInvitationsResult = Pick<BatchInvitationResultContract, 'successful' | 'added' | 'failed'>
+type SendInvitationsResult = Pick<
+  BatchInvitationResultContract,
+  'successful' | 'added' | 'failed' | 'requested'
+>
 
 /**
  * Sends invitations for one or more workspaces. Existing organization members
  * are added directly (no acceptance) and reported in `added`; everyone else
  * receives a single pending invitation covering every selected workspace and
- * is reported in `successful`.
+ * is reported in `successful`. Where the inviter's group requires approval,
+ * each invitation becomes a request reported in `requested`.
  */
 export function useSendWorkspaceInvitations() {
   const queryClient = useQueryClient()
@@ -110,9 +115,13 @@ export function useSendWorkspaceInvitations() {
         successful: result.successful,
         added: result.added,
         failed: result.failed,
+        requested: result.requested,
       }
     },
     onSettled: (_data, _error, variables) => {
+      /** An invitation needing approval files a request the queue and discovery show. */
+      queryClient.invalidateQueries({ queryKey: accessRequestKeys.lists() })
+      queryClient.invalidateQueries({ queryKey: accessRequestKeys.discoveries() })
       for (const workspaceId of variables.workspaceIds) {
         queryClient.invalidateQueries({ queryKey: workspaceKeys.permissions(workspaceId) })
         queryClient.invalidateQueries({ queryKey: workspaceKeys.members(workspaceId) })

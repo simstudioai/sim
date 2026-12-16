@@ -18,6 +18,7 @@ import { useLiveComposer } from '@/app/(product)/_lib/data/chat-composer'
 import {
   hear,
   type LiveTranscript,
+  type MeetingListItem,
   matchingRows,
   meetingPaths,
   microphoneName,
@@ -84,9 +85,15 @@ export function useMeetingsList(organizationId: string, view: MeetingView) {
   }
 }
 
-/** Takes a deleted meeting back out of Recently deleted. */
-export function useMeetingRestore(organizationId: string) {
+/** Whether a listed meeting can be deleted from the list: the viewer's own, once it stopped. */
+export function canDeleteListed(view: MeetingView, meeting: Pick<MeetingListItem, 'status'>) {
+  return view === 'mine' && !isRecording(meeting.status)
+}
+
+/** What a meetings list does to its rows: restore one from Recently deleted, or delete one. */
+export function useMeetingListActions(organizationId: string) {
   const restore = useRestoreMeeting(organizationId)
+  const remove = useDeleteMeeting(organizationId)
   return {
     restoringId: restore.isPending ? restore.variables : undefined,
     restore: (meetingId: string) =>
@@ -94,6 +101,7 @@ export function useMeetingRestore(organizationId: string) {
         onError: (error) =>
           toast.error(getErrorMessage(error, 'The meeting could not be restored')),
       }),
+    remove: (meetingId: string) => remove.mutateAsync(meetingId),
   }
 }
 
@@ -254,11 +262,11 @@ export function meetingPermissions(meeting: Meeting) {
 /** What the owner can do to a meeting: rename it, delete it, and ask for its summary again. */
 export function useMeetingActions(organizationId: string, meetingId: string) {
   const rename = useRenameMeeting(organizationId, meetingId)
-  const remove = useDeleteMeeting(organizationId, meetingId)
+  const remove = useDeleteMeeting(organizationId)
   const retry = useRetryMeetingSummary(organizationId, meetingId)
   return {
     rename: (title: string) => rename.mutateAsync(title),
-    remove: () => remove.mutateAsync(),
+    remove: () => remove.mutateAsync(meetingId),
     retrySummary: () =>
       retry.mutate(undefined, {
         onError: (error) =>

@@ -93,7 +93,8 @@ describe('permission import persistence and access', () => {
   async function createImport(
     connectorId: string,
     expectedRevision: number,
-    options: Partial<Pick<PermissionImportManifest, 'userMapping' | 'projectPermissions'>> = {}
+    options: Partial<Pick<PermissionImportManifest, 'userMapping' | 'projectPermissions'>> = {},
+    catalog = metadata.projects
   ) {
     const id = generateId()
     await db.insert(imports).values({
@@ -101,7 +102,7 @@ describe('permission import persistence and access', () => {
       connectorId,
       credentialBinding: 'key:fixture:fixture',
       expectedRevision,
-      metadata,
+      metadata: { ...metadata, projects: catalog },
       manifest: {
         provider: 'gitlab',
         expectedRevision,
@@ -109,7 +110,7 @@ describe('permission import persistence and access', () => {
         projectPermissions: { filename: 'permissions.csv', parts: 1, rowCount: 1 },
         ...options,
       },
-      expiresAt: new Date(Date.now() + 60_000),
+      expiresAt: new Date(Date.now() + 600_000),
     })
     return id
   }
@@ -130,11 +131,16 @@ describe('permission import persistence and access', () => {
     })
   }
 
-  async function publish(connectorId: string, importId: string, expectedRevision: number) {
+  async function publish(
+    connectorId: string,
+    importId: string,
+    expectedRevision: number,
+    projects = metadata.projects
+  ) {
     return locked(connectorId, async (tx) => {
       const revision = await writeConnectorPermissions(tx, connectorId, {
         expectedRevision,
-        metadata,
+        metadata: { ...metadata, projects },
         payload: { importId },
         groups: [],
       })
@@ -142,6 +148,207 @@ describe('permission import persistence and access', () => {
       return revision
     })
   }
+
+  it('keeps compact reader lists private until activation and rejects ambiguous or out-of-scope grants', async () => {
+    const connectorId = await source()
+    const alice = 'u:alice@fixture.test'
+    const bob = 'u:bob@fixture.test'
+    await locked(connectorId, (tx) =>
+      writeConnectorPermissions(tx, connectorId, {
+        expectedRevision: 0,
+        metadata,
+        payload: {},
+        groups: [{ groupKey: 'project:12', subjects: [alice] }],
+      })
+    )
+    const id = await createImport(connectorId, 1, {
+      userMapping: { filename: 'users.csv', parts: 1, rowCount: 2 },
+      projectPermissions: {
+        filename: 'projects.csv',
+        format: 'project-readers',
+        parts: 2,
+        rowCount: 2,
+      },
+    })
+    await append(connectorId, id, {
+      partNumber: 0,
+      field: 'userMapping',
+      content: '1,alice@fixture.test\n11,bob@fixture.test\n',
+    })
+    const part = (number: number, content: string) =>
+      append(connectorId, id, {
+        partNumber: number,
+        field: 'projectPermissions',
+        content,
+      })
+    const header = 'project_path,user_ids\n'
+    for (const invalid of [
+      'project_path,user_id\nengineering/allowed,1',
+      'engineering/allowed,1',
+      `${header}engineering/allowed,1 0`,
+      `${header}engineering/allowed,1 01`,
+      `${header}outside/project,1`,
+      `${header}engineering/allowed,1 1`,
+      `${header}engineering/allowed,${Array.from({ length: 50_001 }, (_, index) => index + 1).join(' ')}`,
+    ]) {
+      await expect(part(1, invalid)).rejects.toMatchObject({ code: 'validation' })
+    }
+    const first = `${header}engineering/allowed,1 11 42\n`
+    await part(1, first)
+    expect(await part(1, first)).toEqual({ nextPart: 2 })
+    await expect(part(2, first)).rejects.toMatchObject({ code: 'validation' })
+    await part(2, `${header}engineering/other,11\n`)
+    expect(await hasConnectorPermissionGrant(connectorId, 'project:12', alice)).toBe(true)
+    expect(await hasConnectorPermissionGrant(connectorId, 'project:11', bob)).toBe(false)
+    const record = await loadPermissionImport(id, connectorId)
+    if (!record) throw new Error('Missing import')
+    expect(record.readerCount).toBe(4)
+    await expect(
+      validatePermissionImportScope(record, {
+        ...metadata,
+        projects: [{ id: 99, path: 'engineering/allowed' }, metadata.projects[1]],
+      })
+    ).rejects.toMatchObject({ code: 'validation' })
+    await validatePermissionImportScope(record, metadata)
+    expect((await permissionImportSummaries(record)).projectPermissions.rowCount).toBe(2)
+    const revision = await publish(connectorId, id, 1)
+    const keys = ['project:11', 'project:12']
+    expect(await readConnectorPermissionGrants(connectorId, revision, keys, alice)).toEqual(
+      new Set(['project:11'])
+    )
+    expect(await readConnectorPermissionGrants(connectorId, revision, keys, bob)).toEqual(
+      new Set(keys)
+    )
+    expect(
+      await loadConnectorPermissionGroupTokens(alice, {
+        kind: 'workspace',
+        workspaceId: owners[0].workspaceId,
+      })
+    ).toEqual([connectorPermissionGroupToken(connectorId, 'project:11')])
+    expect(
+      await loadConnectorPermissionGroupTokens(alice, {
+        kind: 'workspace',
+        workspaceId: owners[1].workspaceId,
+      })
+    ).toEqual([])
+    expect(await connectorsGrantingSubject([connectorId], 'u:unknown@fixture.test')).toEqual(
+      new Set()
+    )
+    expect(await readConnectorPermissionGrants(connectorId, 1, keys, bob)).toEqual(new Set())
+    await locked(connectorId, (tx) =>
+      writeConnectorPermissions(tx, connectorId, {
+        expectedRevision: revision,
+        metadata,
+        payload: {},
+        groups: [],
+      })
+    )
+    expect(await hasConnectorPermissionGrant(connectorId, 'project:11', bob)).toBe(false)
+  })
+
+  it('limits the total compact memberships across parts without committing the rejected receipt', async () => {
+    const connectorId = await source()
+    const id = await createImport(connectorId, 1, {
+      projectPermissions: {
+        filename: 'projects.csv',
+        format: 'project-readers',
+        parts: 1,
+        rowCount: 1,
+      },
+    })
+    await append(connectorId, id, {
+      partNumber: 0,
+      field: 'userMapping',
+      content: '1,alice@fixture.test\n',
+    })
+    await db.update(imports).set({ readerCount: 49_999_999 }).where(eq(imports.id, id))
+    const part = {
+      partNumber: 1,
+      field: 'projectPermissions' as const,
+      content: 'project_path,user_ids\nengineering/allowed,1 2\n',
+    }
+    await expect(append(connectorId, id, part)).rejects.toMatchObject({ code: 'validation' })
+    await append(connectorId, id, {
+      ...part,
+      content: 'project_path,user_ids\nengineering/allowed,1\n',
+    })
+    expect((await loadPermissionImport(id, connectorId))?.readerCount).toBe(50_000_000)
+  })
+
+  // Exercise dense snapshots on manual CI runs without adding that load to every PR.
+  it.each(
+    process.env.GITHUB_EVENT_NAME === 'workflow_dispatch'
+      ? [
+          [4500, 4000],
+          [15000, 2700],
+        ]
+      : [[120, 1000]]
+  )(
+    'imports %i projects with %i readers per project in bounded parts',
+    async (projectCount, readers) => {
+      const connectorId = await source()
+      const projects = Array.from({ length: projectCount }, (_, i) => ({
+        id: i + 1,
+        path: `engineering/repo-${i}`,
+      }))
+      await locked(connectorId, (tx) =>
+        writeConnectorPermissions(tx, connectorId, {
+          expectedRevision: 0,
+          metadata: { ...metadata, projects },
+          payload: {},
+          groups: [],
+        })
+      )
+      const rowsPerPart = 40
+      const id = await createImport(
+        connectorId,
+        1,
+        {
+          userMapping: { filename: 'users.csv', parts: 1, rowCount: readers + 1 },
+          projectPermissions: {
+            filename: 'projects.csv',
+            format: 'project-readers',
+            parts: Math.ceil(projectCount / rowsPerPart),
+            rowCount: projectCount,
+          },
+        },
+        projects
+      )
+      const ids = Array.from({ length: readers }, (_, i) => i + 1)
+      await append(connectorId, id, {
+        partNumber: 0,
+        field: 'userMapping',
+        content: [...ids, readers + 1].map((n) => `${n},reader${n}@fixture.test\n`).join(''),
+      })
+      const shared = ids.slice(1).join(' ')
+      for (let i = 0; i < projectCount; i += rowsPerPart) {
+        const content = `project_path,user_ids\n${projects
+          .slice(i, i + rowsPerPart)
+          .map((p) => `${p.path},${p.id % 2 === 0 ? 1 : readers + 1} ${shared}\n`)
+          .join('')}`
+        await append(connectorId, id, {
+          partNumber: i / rowsPerPart + 1,
+          field: 'projectPermissions',
+          content,
+        })
+      }
+      const record = await loadPermissionImport(id, connectorId)
+      if (!record) throw new Error('Missing import')
+      expect(record.readerCount).toBe(projectCount * readers)
+      await validatePermissionImportScope(record, { ...metadata, projects })
+      const revision = await publish(connectorId, id, 1, projects)
+      const allowed = await readConnectorPermissionGrants(
+        connectorId,
+        revision,
+        projects.map((p) => `project:${p.id}`),
+        'u:reader1@fixture.test'
+      )
+      expect(allowed).toEqual(
+        new Set(projects.filter((p) => p.id % 2 === 0).map((p) => `project:${p.id}`))
+      )
+    },
+    300_000
+  )
 
   it('authorizes only the current completed generation while preserving owner, revision and rewrite gates', async () => {
     const connectorId = await source()

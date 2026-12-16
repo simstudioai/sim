@@ -107,6 +107,7 @@ const INDIRECT_ZOD_ROUTES = new Set([
   'apps/sim/app/api/cron/cleanup-credential-group-links/route.ts',
   'apps/sim/app/api/cron/cleanup-activity-history/route.ts',
   'apps/sim/app/api/cron/archive-retired-workspaces/route.ts',
+  'apps/sim/app/api/cron/expire-access-requests/route.ts',
   'apps/sim/app/api/cron/cleanup-meetings/route.ts',
   'apps/sim/app/api/cron/meetings-watchdog/route.ts',
   'apps/sim/app/api/cron/cleanup-source-staging/route.ts',

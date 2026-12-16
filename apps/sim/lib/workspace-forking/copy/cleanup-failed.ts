@@ -7,6 +7,7 @@ import {
   workflowBlocks,
   workflowDeploymentVersion,
 } from '@sim/db/schema'
+import { sealBlockSubBlocks } from '@sim/db/sealed-json'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
@@ -301,7 +302,7 @@ export async function clearFailedReferencesInWorkflows(
       if (!changed) continue
       await db
         .update(workflowBlocks)
-        .set({ subBlocks: cleared })
+        .set({ subBlocks: sealBlockSubBlocks(block.type, cleared) })
         .where(eq(workflowBlocks.id, block.id))
       affectedWorkflowIds.add(block.workflowId)
     }

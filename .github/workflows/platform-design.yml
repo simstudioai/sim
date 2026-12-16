@@ -182,6 +182,17 @@ jobs:
     if: ${{ !inputs.live_only }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    # The server refuses to start without Redis.
+    services:
+      redis:
+        image: redis:8.2-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
@@ -199,6 +210,7 @@ jobs:
       - run: bun run --cwd apps/sim test:platform:e2e
         env:
           PLATFORM_REPORT_PATH: ${{ runner.temp }}/platform-design/report.json
+          REDIS_URL: redis://127.0.0.1:6379
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -244,9 +256,13 @@ jobs:
           path: ${{ runner.temp }}
       # macOS tar's `-I` names a file list, so the archive is decompressed through a pipe.
       - run: zstd -dc "$RUNNER_TEMP/fixture-build.tar.zst" | tar -xf - -C apps/sim
+      # The server refuses to start without Redis; macOS runners have no service containers.
+      - name: Start Redis
+        run: brew install redis && redis-server --daemonize yes && redis-cli ping
       - run: bun run --cwd apps/sim test:platform:desktop
         env:
           PLATFORM_DESKTOP_REPORT_PATH: ${{ runner.temp }}/platform-desktop/report.json
+          REDIS_URL: redis://127.0.0.1:6379
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

@@ -15,8 +15,10 @@ import type {
 } from '@/lib/api/contracts'
 import {
   addOrganizationAccountMcpProviderContract,
+  configureOrganizationHexContract,
   configureOrganizationMcpContract,
   getOrganizationDatabricksSetupContract,
+  getOrganizationHexSetupContract,
   inviteOrganizationAccountPeopleContract,
   listOrganizationAccountPeopleContract,
   removeOrganizationAccountMcpProviderContract,
@@ -33,8 +35,8 @@ import {
 import { resetOrganizationSearchAccess } from '@/hooks/queries/utils/reset-organization-search-access'
 
 /**
- * An organization's credential-group administration: its managed MCP connectors, Databricks
- * configuration, workspace access and the people asked to connect accounts.
+ * An organization's credential-group administration: its managed MCP connectors, Databricks and
+ * Hex configuration, workspace access and the people asked to connect accounts.
  */
 
 export function useOrganizationDatabricksSetup(organizationId: string, enabled: boolean) {
@@ -58,6 +60,29 @@ export function useConfigureOrganizationMcp() {
       ...body
     }: { organizationId: string } & ContractBodyInput<typeof configureOrganizationMcpContract>) =>
       requestJson(configureOrganizationMcpContract, { params: { id: organizationId }, body }),
+    onSuccess: (_, { organizationId }) =>
+      invalidateOrganizationAccounts(queryClient, organizationId),
+  })
+}
+
+export function useOrganizationHexSetup(organizationId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: organizationAccountsKeys.hex(organizationId),
+    enabled,
+    staleTime: ORGANIZATION_ACCOUNTS_STALE_TIME,
+    queryFn: ({ signal }) =>
+      requestJson(getOrganizationHexSetupContract, { params: { id: organizationId }, signal }),
+  })
+}
+
+export function useConfigureOrganizationHex() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      organizationId,
+      ...body
+    }: { organizationId: string } & ContractBodyInput<typeof configureOrganizationHexContract>) =>
+      requestJson(configureOrganizationHexContract, { params: { id: organizationId }, body }),
     onSuccess: (_, { organizationId }) =>
       invalidateOrganizationAccounts(queryClient, organizationId),
   })

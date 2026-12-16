@@ -14,11 +14,15 @@ export const organizationKeys = {
   paymentMethod: (id: string) => [...organizationKeys.billing(id), 'payment-method'] as const,
   sponsorship: (id: string) => [...organizationKeys.billing(id), 'sponsorship'] as const,
   members: (id: string) => [...organizationKeys.detail(id), 'members'] as const,
+  memberSearch: (id: string, search: string) =>
+    [...organizationKeys.members(id), 'search', search] as const,
   memberUsage: (id: string) => [...organizationKeys.detail(id), 'member-usage'] as const,
   memberUsageLimit: (id: string, userId: string) =>
     [...organizationKeys.detail(id), 'member-usage-limit', userId] as const,
   roster: (id: string) => [...organizationKeys.detail(id), 'roster'] as const,
   workspaces: (id: string) => [...organizationKeys.detail(id), 'workspaces'] as const,
+  workspaceSearch: (id: string, search: string) =>
+    [...organizationKeys.workspaces(id), 'search', search] as const,
   removalImpact: (id: string, userId: string) =>
     [...organizationKeys.detail(id), 'removal-impact', userId] as const,
 }

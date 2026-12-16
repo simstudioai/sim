@@ -4,6 +4,7 @@ import { createLogger } from '@sim/logger'
 import {
   isOrgAdminRole,
   ORG_ADMIN_ROLES,
+  permissionSatisfies,
   type PermissionType as WorkspacePermission,
 } from '@sim/platform-authz/workspace'
 import { getPostgresErrorCode } from '@sim/utils/errors'
@@ -15,11 +16,19 @@ import { HttpError } from '@/lib/core/utils/http-error'
 import { syncWorkspaceEnvCredentials } from '@/lib/credentials/environment'
 import { isRetryableTransactionError, withTransactionRetry } from '@/lib/db/transaction'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
+import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
 import type { WorkspacePermissionUpdate } from '@/lib/workspaces/permissions/input'
 import {
   getEffectiveWorkspacePermission,
   getWorkspaceWithOwner,
 } from '@/lib/workspaces/permissions/utils'
+import { WORKSPACE_RETIRED_MESSAGE } from '@/lib/workspaces/retirement/state'
+import { closeSatisfiedMembershipRequestTx } from '@/ee/access-requests/lib/filing'
+import {
+  lockInvitationApprovalGroups,
+  needsInvitationApproval,
+  readInvitationApproval,
+} from '@/ee/access-requests/lib/invitation-approval'
 import { assertWorkspaceAccessNotScimManaged } from '@/ee/scim/lib/managed-membership'
 
 const logger = createLogger('WorkspacesPermissionsAPI')
@@ -114,6 +123,16 @@ class DirectoryManagedMemberError extends HttpError {
 const PERMISSIONS_LOCK_TIMEOUT_MS = 3000
 
 /**
+ * Applies the workspace access writers' lock bound to `tx`, for a writer running in a transaction
+ * someone else opened. Advisory-lock helpers set their own bound, so call it after taking them.
+ */
+export async function boundWorkspacePermissionLockWaits(tx: DbTransaction): Promise<void> {
+  await tx.execute(
+    sql`select set_config('lock_timeout', ${`${PERMISSIONS_LOCK_TIMEOUT_MS}ms`}, true)`
+  )
+}
+
+/**
  * The transaction every workspace access writer runs in: lock waits bounded from
  * its first statement, retried when the database asks, and contention that
  * outlives every attempt answered as {@link WorkspaceBusyError} rather than a
@@ -125,9 +144,7 @@ export async function withWorkspacePermissionTransaction<T>(
 ): Promise<T> {
   try {
     return await withTransactionRetry(async (tx) => {
-      await tx.execute(
-        sql`select set_config('lock_timeout', ${`${PERMISSIONS_LOCK_TIMEOUT_MS}ms`}, true)`
-      )
+      await boundWorkspacePermissionLockWaits(tx)
       return fn(tx)
     })
   } catch (error) {
@@ -341,6 +358,13 @@ export async function updateWorkspacePermissionRecords(
     workspaceId,
     async (tx) => {
       /**
+       * The workspace's invitation key first, as every writer holding the workspace membership
+       * locks takes it: resolving a membership request locks the request before these rows, and
+       * closing a request this change answers would otherwise lock them the other way round.
+       */
+      await acquireInvitationMutationLocks(tx, { invitationIds: [], workspaceIds: [workspaceId] })
+      await boundWorkspacePermissionLockWaits(tx)
+      /**
        * An inherited org-admin grant lives in `member`, not `permissions`, so it
        * is fenced separately — and first, so every invocation of this route takes
        * the tables in the same order. Same order as
@@ -400,6 +424,15 @@ export async function updateWorkspacePermissionRecords(
       })
       if (!lockedWorkspace || lockedWorkspace.organizationId !== organizationId) {
         throw new WorkspaceContextChangedError()
+      }
+      /** A retired workspace is read-only: access can still be taken away, not changed. */
+      const [lifecycle] = await tx
+        .select({ retiredAt: workspace.retiredAt })
+        .from(workspace)
+        .where(eq(workspace.id, workspaceId))
+        .limit(1)
+      if (lifecycle?.retiredAt) {
+        throw new ForbiddenOperationError('WORKSPACE_RETIRED', WORKSPACE_RETIRED_MESSAGE)
       }
 
       const lockedViolation = findInheritedRoleViolation(updates, {
@@ -475,6 +508,30 @@ export async function updateWorkspacePermissionRecords(
         throw new StaleWorkspaceMembershipError(removedUserId)
       }
 
+      /**
+       * Raising a member is adding access, so where the caller's group requires invitation
+       * approval it takes an organization admin, as an invitation would. Their organization role
+       * is locked above; lowering stays theirs to do.
+       */
+      const raisesAccess = updates.some(
+        (update) =>
+          !permissionSatisfies(lockedByUserId.get(update.userId) ?? null, update.permissions)
+      )
+      /** Holds the caller's approval until commit; taken after the rows, as invitation writes do. */
+      await lockInvitationApprovalGroups(tx, [workspaceId])
+      await boundWorkspacePermissionLockWaits(tx)
+      if (
+        raisesAccess &&
+        needsInvitationApproval(
+          await readInvitationApproval(actorId, workspaceId, { executor: tx })
+        )
+      ) {
+        throw new WorkspacePermissionError(
+          403,
+          "Your permission group needs an organization admin to approve raising a member's access. Invite them again with the new permission to send a request."
+        )
+      }
+
       const demotedAdminIds = updates
         .filter(
           (update) =>
@@ -529,13 +586,25 @@ export async function updateWorkspacePermissionRecords(
           )
       }
 
+      if (organizationId) {
+        for (const update of changedUpdates) {
+          await closeSatisfiedMembershipRequestTx(tx, {
+            organizationId,
+            workspaceId,
+            userId: update.userId,
+            permission: update.permissions,
+          })
+        }
+      }
+
       return {
         previousRoles: lockedByUserId,
         changedUserIds: new Set(changedUpdates.map((update) => update.userId)),
       }
     }
   ).catch((error) => {
-    if (error instanceof ForbiddenOperationError) throw new DirectoryManagedMemberError(error)
+    if (error instanceof ForbiddenOperationError && error.detailCode === 'SCIM_MANAGED_MEMBERSHIP')
+      throw new DirectoryManagedMemberError(error)
     throw error
   })
 

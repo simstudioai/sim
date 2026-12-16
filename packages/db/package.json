@@ -25,9 +25,17 @@
       "types": "./pool-profiles.ts",
       "default": "./pool-profiles.ts"
     },
+    "./organization-api-key-scopes": {
+      "types": "./organization-api-key-scopes.ts",
+      "default": "./organization-api-key-scopes.ts"
+    },
     "./sealed-text": {
       "types": "./sealed-text.ts",
       "default": "./sealed-text.ts"
+    },
+    "./sealed-json": {
+      "types": "./sealed-json.ts",
+      "default": "./sealed-json.ts"
     },
     "./legacy-owner-claim-offers": {
       "types": "./legacy-owner-claim-offers.ts",

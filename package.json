@@ -65,6 +65,8 @@
     "check:block-display": "bun run scripts/generate-block-display.ts --check",
     "generate:block-successors": "bun run scripts/generate-block-successors.ts",
     "check:block-successors": "bun run scripts/generate-block-successors.ts --check",
+    "generate:secret-fields": "bun run scripts/generate-secret-fields.ts",
+    "check:secret-fields": "bun run scripts/generate-secret-fields.ts --check",
     "check:tool-registry-boundary": "bun run scripts/check-tool-registry-boundary.ts --check",
     "check:tool-param-reachability": "bun run scripts/check-tool-param-reachability.ts",
     "check:trigger-block-cycle": "bun run scripts/check-trigger-block-cycle.ts",

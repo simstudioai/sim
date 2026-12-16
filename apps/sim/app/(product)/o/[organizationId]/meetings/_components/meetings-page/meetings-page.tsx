@@ -1,18 +1,27 @@
 'use client'
 
+import { useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
 import { DataTable } from '@sim/emcn/data-display'
 import { EmptyState } from '@sim/emcn/empty-state'
+import { useClipboard } from '@sim/emcn/feedback/use-clipboard'
+import type { MenuAction } from '@sim/emcn/menu'
 import { FailureNotice, StatusText } from '@sim/emcn/status'
 import { parseAsStringLiteral, useQueryState } from 'nuqs'
 import {
   DirectoryHeading,
   DirectoryPage,
 } from '@/app/(product)/_components/resource-directory/resource-directory'
-import { useMeetingRestore, useMeetingsList } from '@/app/(product)/_lib/data/meetings'
+import {
+  canDeleteListed,
+  useMeetingListActions,
+  useMeetingsList,
+} from '@/app/(product)/_lib/data/meetings'
 import {
   MEETING_STATUS,
   MEETING_VIEWS,
+  type MeetingListItem,
   type MeetingView,
   meetingPaths,
   meetingRowValues,
@@ -61,15 +70,40 @@ interface MeetingsPageProps {
 
 /**
  * Meetings: the ones the viewer recorded, the ones people shared with them, and the ones they
- * deleted, newest first. A row opens its meeting; a deleted one is restored from its row. Record
- * ends the toolbar as the page's main action.
+ * deleted, newest first. A row opens its meeting; a deleted one is restored from its row. Each row's
+ * menu opens the meeting or copies its link, restores a deleted one, and deletes one of the
+ * viewer's own once it stopped. Record ends the toolbar as the page's main action.
  */
 export function MeetingsPage({ organizationId }: MeetingsPageProps) {
   const scope = useSurfaceScope()
   const [view, setView] = useQueryState('view', VIEW)
   const list = useMeetingsList(organizationId, view)
-  const { restoringId, restore } = useMeetingRestore(organizationId)
+  const { restoringId, restore, remove } = useMeetingListActions(organizationId)
+  const { copy } = useClipboard()
+  const [deleting, setDeleting] = useState<MeetingListItem | null>(null)
   const deleted = view === 'deleted'
+
+  const rowActions = (meeting: MeetingListItem): MenuAction[] => {
+    if (deleted) return [{ id: 'restore', label: 'Restore', onSelect: () => restore(meeting.id) }]
+    const href = meetingPaths(scope, meeting.id).meeting
+    const actions: MenuAction[] = [
+      { id: 'open', label: 'Open', href },
+      {
+        id: 'copy-link',
+        label: 'Copy link',
+        onSelect: () => void copy(`${window.location.origin}${href}`),
+      },
+    ]
+    if (canDeleteListed(view, meeting))
+      actions.push({
+        id: 'delete',
+        label: 'Delete',
+        destructive: true,
+        separatorBefore: true,
+        onSelect: () => setDeleting(meeting),
+      })
+    return actions
+  }
   return (
     <DirectoryPage>
       <DirectoryHeading
@@ -108,6 +142,10 @@ export function MeetingsPage({ organizationId }: MeetingsPageProps) {
               return {
                 id: meeting.id,
                 values: meetingRowValues(meeting),
+                menu: {
+                  label: `Actions for ${meeting.title}`,
+                  actions: () => rowActions(meeting),
+                },
                 cells:
                   meeting.status === 'ready'
                     ? undefined
@@ -128,6 +166,15 @@ export function MeetingsPage({ organizationId }: MeetingsPageProps) {
                   : { href: meetingPaths(scope, meeting.id).meeting, prefetch: false }),
               }
             })}
+          />
+          <AlertDialog
+            target={deleting}
+            onClose={() => setDeleting(null)}
+            title={(target) => `Delete ${target.title}`}
+            description='It moves to Recently deleted, and the people you shared it with lose access'
+            confirmLabel='Delete'
+            pendingLabel='Deleting…'
+            onConfirm={(target) => remove(target.id)}
           />
         </>
       )}

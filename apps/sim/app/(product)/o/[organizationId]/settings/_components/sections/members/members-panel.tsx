@@ -115,6 +115,7 @@ export function MembersPanel({ organization }: MembersPanelProps) {
                 ),
               onManageCredits: setCredits,
               onTransfer: () => setTransferring(true),
+              onOpenWorkspace: members.openMemberWorkspace,
             })
           ),
           ...visible.invitations.map((row) =>

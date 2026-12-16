@@ -6,6 +6,7 @@ import { Button } from '@sim/emcn/button'
 import { Input } from '@sim/emcn/field/inputs'
 import { Icon } from '@sim/emcn/icon'
 import { FailureNotice } from '@sim/emcn/status'
+import { USAGE_UNAVAILABLE_MESSAGE } from '@/lib/billing/constants'
 import {
   BooleanRow,
   SavedSettingsSection,
@@ -109,7 +110,9 @@ export function BillingView({ organization }: Pick<SettingsSectionProps, 'organi
             label={ON_DEMAND_LABEL}
             description={
               billing.onDemand.locked
-                ? ON_DEMAND_LOCKED
+                ? billing.onDemand.usageUnavailable
+                  ? USAGE_UNAVAILABLE_MESSAGE
+                  : ON_DEMAND_LOCKED
                 : 'Keep running past your plan’s included usage, billed as you go'
             }
             checked={billing.onDemand.locked || billing.onDemand.active}

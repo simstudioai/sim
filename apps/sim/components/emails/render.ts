@@ -35,7 +35,9 @@ import {
   ConnectionNeedsReconnectEmail,
   DeprecatedModelEmail,
   MeetingSharedEmail,
+  OrganizationWebhookDisabledEmail,
   PermissionAccessRequestEmail,
+  type PermissionAccessRequestEmailKind,
   ScheduleDisabledEmail,
   type SubprocessorChange,
   SubprocessorChangeEmail,
@@ -175,7 +177,7 @@ export async function renderUsageLimitReachedEmail(params: {
 }
 
 export async function renderPermissionAccessRequestEmail(params: {
-  kind: 'created' | 'decided'
+  kind: PermissionAccessRequestEmailKind
   requestLink: string
 }): Promise<string> {
   return await render(PermissionAccessRequestEmail(params))
@@ -197,6 +199,14 @@ export async function renderScheduleDisabledEmail(params: {
   manageLink?: string
 }): Promise<string> {
   return await render(ScheduleDisabledEmail(params))
+}
+
+/** Renders the email telling organization admins that Sim turned off a failing webhook endpoint. */
+export async function renderOrganizationWebhookDisabledEmail(params: {
+  organizationName: string
+  endpointLabel: string
+}): Promise<string> {
+  return await render(OrganizationWebhookDisabledEmail(params))
 }
 
 /** Renders the email telling an owner that a connected account stopped working. */

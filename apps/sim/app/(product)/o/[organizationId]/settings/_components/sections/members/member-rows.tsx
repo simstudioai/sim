@@ -96,6 +96,8 @@ interface MemberRowHandlers extends RowContext {
   onRemove: (row: MemberRowModel) => void
   onManageCredits: (row: MemberRowModel) => void
   onTransfer: () => void
+  /** Opens the member's member workspace; absent when the organization has none active. */
+  onOpenWorkspace?: (row: MemberRowModel) => void
 }
 
 export function memberRow(row: MemberRowModel, context: MemberRowHandlers): MemberTableRow {
@@ -126,6 +128,15 @@ export function memberRow(row: MemberRowModel, context: MemberRowHandlers): Memb
     menuLabel: `Actions for ${row.name}`,
     actions: () => [
       copyEmail(copy, row.email),
+      ...(context.onOpenWorkspace && row.role !== 'external'
+        ? [
+            {
+              id: 'member-workspace',
+              label: 'Open member workspace',
+              onSelect: () => context.onOpenWorkspace?.(row),
+            },
+          ]
+        : []),
       ...(row.canManageCredits
         ? [{ id: 'credits', label: 'Manage credits', onSelect: () => context.onManageCredits(row) }]
         : []),

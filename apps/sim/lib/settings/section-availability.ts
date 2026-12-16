@@ -8,6 +8,7 @@ export const ORGANIZATION_SETTINGS_SECTIONS = [
   'billing',
   'knowledge-graphs',
   'members',
+  'workspaces',
   'connected-accounts',
   'usage',
   'recently-deleted',
@@ -114,6 +115,7 @@ export function organizationPlanAllowsSettingsSection(
   }
   if (
     section === 'members' ||
+    section === 'workspaces' ||
     section === 'search-mcp' ||
     section === 'knowledge-graphs' ||
     section === 'recently-deleted' ||

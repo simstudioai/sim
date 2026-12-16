@@ -19,6 +19,7 @@ export const organizationAccountsKeys = {
   connectionRequests: (id?: string) =>
     [...organizationAccountsKeys.access(id), 'connection-requests'] as const,
   databricks: (id?: string) => [...organizationAccountsKeys.detail(id), 'databricks'] as const,
+  hex: (id?: string) => [...organizationAccountsKeys.detail(id), 'hex'] as const,
   details: () => [...organizationAccountsKeys.all, 'detail'] as const,
   detail: (organizationId?: string) =>
     [...organizationAccountsKeys.details(), organizationId ?? ''] as const,

@@ -13,6 +13,7 @@ import {
   type OrganizationChatAccess,
   projectOrganizationChatAccess,
 } from '@/lib/organizations/chat-access'
+import { readOrganizationMemberWorkspacePresence } from '@/lib/organizations/queries'
 import { getOrganizationSettingsAccess } from '@/lib/organizations/settings-access'
 import { capabilityDeniedBy } from '@/lib/permission-groups/capability-assertions'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
@@ -70,7 +71,19 @@ export interface OrganizationSurfaceGate extends OrganizationChatAccess {
  * navigation have no use for. Read by the layout, not by each page.
  */
 export interface OrganizationSurfaceContext extends Omit<OrganizationSurfaceGate, 'organization'> {
-  organization: OrganizationSurfaceOrganization & { memberCount: number }
+  organization: OrganizationSurfaceOrganization & {
+    memberCount: number
+    /**
+     * Whether the organization has member workspaces to browse: they are enabled, or some remain,
+     * retired ones included. Resolved for administrators only; false for others.
+     */
+    hasMemberWorkspaces: boolean
+    /**
+     * Whether any member workspace is active, so a member may have one to open, even after
+     * provisioning was turned off. Resolved for administrators only; false for others.
+     */
+    hasActiveMemberWorkspaces: boolean
+  }
   settingsFeatures: OrganizationSettingsFeatures
 }
 
@@ -161,11 +174,21 @@ async function resolveOrganizationSurfaceContext(
   if (!gate) return null
 
   const { deployment, viewer } = gate
-  const [[{ memberCount }], hasEnterprisePlan, governanceActive] = await Promise.all([
+  const [
+    [{ memberCount, memberWorkspacesEnabled }],
+    hasEnterprisePlan,
+    governanceActive,
+    memberWorkspacePresence,
+  ] = await Promise.all([
     db
-      .select({ memberCount: count() })
-      .from(member)
-      .where(eq(member.organizationId, organizationId)),
+      .select({
+        memberCount: count(member.id),
+        memberWorkspacesEnabled: organization.memberWorkspacesEnabled,
+      })
+      .from(organization)
+      .leftJoin(member, eq(member.organizationId, organization.id))
+      .where(eq(organization.id, organizationId))
+      .groupBy(organization.id),
     (deployment.hosted || deployment.billingEnabled) && viewer.isAdmin
       ? isOrganizationOnEnterprisePlan(organizationId)
       : Promise.resolve(false),
@@ -180,10 +203,19 @@ async function resolveOrganizationSurfaceContext(
     deployment.hosted && viewer.isAdmin
       ? isOrganizationPermissionRegimeActive(organizationId).catch(() => false)
       : Promise.resolve(false),
+    viewer.isAdmin
+      ? readOrganizationMemberWorkspacePresence(organizationId)
+      : Promise.resolve({ any: false, active: false }),
   ])
   return {
     ...gate,
-    organization: { ...gate.organization, memberCount },
+    organization: {
+      ...gate.organization,
+      memberCount,
+      hasMemberWorkspaces:
+        viewer.isAdmin && (memberWorkspacesEnabled || memberWorkspacePresence.any),
+      hasActiveMemberWorkspaces: memberWorkspacePresence.active,
+    },
     settingsFeatures: getOrganizationSettingsFeatures(
       hasEnterprisePlan,
       deployment,

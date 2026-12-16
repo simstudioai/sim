@@ -543,6 +543,34 @@ export const V2_ROUTES: readonly V2RouteEntry[] = [
     load: () => import('@/app/api/v2/organizations/[organizationId]/usage/summary/route'),
   },
   {
+    pattern: '/api/v2/organizations/{organizationId}/webhooks',
+    load: () => import('@/app/api/v2/organizations/[organizationId]/webhooks/route'),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/webhooks/{webhookId}',
+    load: () => import('@/app/api/v2/organizations/[organizationId]/webhooks/[webhookId]/route'),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/webhooks/{webhookId}/deliveries',
+    load: () =>
+      import('@/app/api/v2/organizations/[organizationId]/webhooks/[webhookId]/deliveries/route'),
+  },
+  {
+    pattern:
+      '/api/v2/organizations/{organizationId}/webhooks/{webhookId}/deliveries/{deliveryId}/redeliver',
+    load: () =>
+      import(
+        '@/app/api/v2/organizations/[organizationId]/webhooks/[webhookId]/deliveries/[deliveryId]/redeliver/route'
+      ),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/webhooks/{webhookId}/rotate-secret',
+    load: () =>
+      import(
+        '@/app/api/v2/organizations/[organizationId]/webhooks/[webhookId]/rotate-secret/route'
+      ),
+  },
+  {
     pattern: '/api/v2/organizations/{organizationId}/workspaces',
     load: () => import('@/app/api/v2/organizations/[organizationId]/workspaces/route'),
   },

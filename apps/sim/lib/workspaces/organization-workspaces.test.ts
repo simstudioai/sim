@@ -290,6 +290,7 @@ describe('organization workspace helpers', () => {
       )
       expect(dbChainMockFns.update.mock.calls.map(([table]) => table)).toEqual([
         schemaMock.workspace,
+        schemaMock.permissionAccessRequest,
       ])
       expect(dbChainMockFns.insert).toHaveBeenCalledTimes(1)
       expect(dbChainMockFns.values).toHaveBeenCalledWith([

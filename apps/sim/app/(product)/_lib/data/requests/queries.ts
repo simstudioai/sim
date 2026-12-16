@@ -1,5 +1,6 @@
 'use client'
 
+import { permissionSatisfies } from '@sim/platform-authz/predicates'
 import { useQueryStates } from 'nuqs'
 import type {
   AccessRequestRecord,
@@ -8,6 +9,11 @@ import type {
   DiscoverAccessRequestsQuery,
 } from '@/lib/api/contracts/access-requests'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
+import {
+  WORKSPACE_ROLE_LABELS,
+  WORKSPACE_ROLE_OPTIONS,
+  type WorkspacePermission,
+} from '@/app/(product)/_lib/shared/members'
 import { formatInstantDate } from '@/app/(product)/_lib/shared/time'
 import {
   accessRequestSettingsSearchParams,
@@ -172,6 +178,7 @@ export function useRequestDetails(scope: RequestScope, requestId: string) {
       date: requestDate(request),
       status: statusTag(request.status),
       pending: request.status === 'pending',
+      filedBy: request.filedBy?.name ?? null,
       reason: request.reason,
       decisionReason: request.decisionReason,
     },
@@ -303,7 +310,7 @@ export function useReviewList(organizationId: string) {
     rows: (requests.data?.requests ?? []).map((request) => ({
       id: request.id,
       title: request.targetLabel,
-      detail: `${requesterName(request)} · ${requestDate(request)}`,
+      detail: `${request.filedBy ? `Filed by ${request.filedBy.name} for ` : ''}${requesterName(request)} · ${requestDate(request)}`,
       status: statusTag(request.status),
     })),
     settings: {
@@ -316,6 +323,11 @@ export function useReviewList(organizationId: string) {
       update: updateSettings.mutateAsync,
     },
   }
+}
+
+/** Whether the organization takes access requests; undefined until its settings load. */
+export function useRequestsAllowed(organizationId: string): boolean | undefined {
+  return useAccessRequestSettings(organizationId).data?.allowRequests
 }
 
 const DESCRIBE_FALLBACK = 'No longer available'
@@ -331,6 +343,7 @@ export function useRequestReview(organizationId: string, requestId: string) {
   const pending = data?.request.status === 'pending'
   const decided = data?.request.status === 'pending' || data?.request.status === 'fulfilled'
   const permission = data?.resolutionKind === 'permission'
+  const membership = data?.resolutionKind === 'workspace_membership' ? data.membership : null
   return {
     loading: preview.isPending,
     loadError: preview.isError ? preview.error : null,
@@ -340,11 +353,27 @@ export function useRequestReview(organizationId: string, requestId: string) {
       title: `${data.request.targetLabel} request`,
       requesterName: data.request.requester.name,
       requesterEmail: data.request.requester.email,
+      filedBy: data.request.filedBy?.name ?? null,
       reason: data.request.reason,
       pending,
       decided,
       permission,
       usageLimit: data.resolutionKind === 'usage_limit',
+      membership: membership && {
+        workspaceName: membership.workspace.name,
+        currentPermission: membership.currentPermission
+          ? WORKSPACE_ROLE_LABELS[membership.currentPermission]
+          : 'No access',
+        requestedPermission: membership.requestedPermission,
+        grantedPermission:
+          WORKSPACE_ROLE_LABELS[membership.appliedPermission ?? membership.requestedPermission],
+        /** An approver may lower the requested permission, never raise it, and never offer what is already held. */
+        permissionOptions: WORKSPACE_ROLE_OPTIONS.filter(
+          ({ value }) =>
+            permissionSatisfies(membership.requestedPermission, value) &&
+            !permissionSatisfies(membership.currentPermission, value)
+        ),
+      },
       canApply: data.canApply,
       alreadyAvailable: permission && data.canApply && data.changes.length === 0,
       groupName: data.group?.name ?? DESCRIBE_FALLBACK,
@@ -379,8 +408,11 @@ export function useRequestReview(organizationId: string, requestId: string) {
     },
     isValidLimit: (limit: number) =>
       Number.isSafeInteger(limit) && limit > (data?.currentLimitCredits ?? 0),
-    /** Resolves with the sentence the tray reports. */
-    apply: async (newLimitCredits: number | null) => {
+    /**
+     * Resolves with the sentence the tray reports. `permission` is the membership grant the approver
+     * chose, at most the one requested; null grants the requested one.
+     */
+    apply: async (newLimitCredits: number | null, permission: WorkspacePermission | null) => {
       if (!data) return ''
       const { request } = await resolve.mutateAsync({
         organizationId,
@@ -391,11 +423,17 @@ export function useRequestReview(organizationId: string, requestId: string) {
           ...(data.resolutionKind === 'usage_limit' && newLimitCredits !== null
             ? { newLimitCredits }
             : {}),
+          ...(data.resolutionKind === 'workspace_membership' && permission !== null
+            ? { permission }
+            : {}),
         },
       })
       if (request.status !== 'fulfilled')
         return `Request ${ACCESS_REQUEST_STATUS_LABELS[request.status].toLowerCase()}`
-      return request.target.kind === 'usage_limit' ? 'Credit limit increased' : 'Access granted'
+      if (request.target.kind === 'usage_limit') return 'Credit limit increased'
+      return request.target.kind === 'workspace_membership'
+        ? 'Added to workspace'
+        : 'Access granted'
     },
     decline: async (reason: string) => {
       const { request } = await resolve.mutateAsync({

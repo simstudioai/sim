@@ -102,5 +102,15 @@ describe('isOnDemandOffDisabled', () => {
     expect(
       isOnDemandOffDisabled({ isOnDemandActive: false, effectiveCurrentUsage: 150, covered: 120 })
     ).toBe(false)
+    expect(
+      isOnDemandOffDisabled({ isOnDemandActive: false, effectiveCurrentUsage: null, covered: 120 })
+    ).toBe(false)
+  })
+
+  it('locks on-demand on when usage could not be read', () => {
+    // Read as zero, turning off would cap the limit at covered while usage may already be past it.
+    expect(
+      isOnDemandOffDisabled({ isOnDemandActive: true, effectiveCurrentUsage: null, covered: 120 })
+    ).toBe(true)
   })
 })

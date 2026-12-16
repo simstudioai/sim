@@ -39,8 +39,12 @@ export default function PrivacySection({ cookies, preview }: PrivacySectionProps
     <>
       <SavedSettingsSection title='Telemetry'>
         <SwitchRow
-          label='Allow browser telemetry'
-          description='Share browser performance and error diagnostics to help improve Sim'
+          label='Share browser diagnostics with Sim'
+          description={
+            telemetry.managedByOrganization
+              ? 'Turned off by your organization'
+              : 'Share browser performance and error diagnostics to help improve Sim'
+          }
           checked={telemetry.checked}
           disabled={telemetry.disabled}
           onCheckedChange={(checked) => void telemetry.set(checked)}

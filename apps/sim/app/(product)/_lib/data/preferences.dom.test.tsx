@@ -4,7 +4,8 @@
  * The telemetry switch in Settings. Failure modes: collection keeps running while an opt-out is
  * still saving, so a save that fails or never lands leaves it on; a failed save leaving the
  * browser's preference withdrawn or changed instead of where it was, with no error shown; and a
- * second toggle starting while the first save is in flight, racing it.
+ * second toggle starting while the first save is in flight, racing it; and a toggle saving over
+ * an organization that turned telemetry off.
  */
 import { act } from 'react'
 import { createDeferred } from '@sim/testing/helpers/deferred'
@@ -12,7 +13,11 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { settings, update, toastError } = vi.hoisted(() => ({
-  settings: { data: { telemetryEnabled: true } as { telemetryEnabled: boolean } | undefined },
+  settings: {
+    data: { telemetryEnabled: true, telemetryManagedByOrganization: false } as
+      | { telemetryEnabled: boolean; telemetryManagedByOrganization: boolean }
+      | undefined,
+  },
   update: { isPending: false, mutate: vi.fn(), mutateAsync: vi.fn() },
   toastError: vi.fn(),
 }))
@@ -50,7 +55,7 @@ beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   container = document.createElement('div')
   root = createRoot(container)
-  settings.data = { telemetryEnabled: true }
+  settings.data = { telemetryEnabled: true, telemetryManagedByOrganization: false }
   update.isPending = false
   update.mutateAsync.mockReset()
   setBrowserTelemetryPreference(true)
@@ -99,5 +104,14 @@ describe('useTelemetrySetting', () => {
     await act(() => telemetry.set(false))
     expect(update.mutateAsync).not.toHaveBeenCalled()
     expect(getBrowserTelemetryPreference()).toBe(true)
+  })
+
+  it('locks the switch and saves nothing when the organization turned telemetry off', async () => {
+    settings.data = { telemetryEnabled: false, telemetryManagedByOrganization: true }
+    render()
+
+    expect(telemetry.disabled).toBe(true)
+    await act(() => telemetry.set(true))
+    expect(update.mutateAsync).not.toHaveBeenCalled()
   })
 })

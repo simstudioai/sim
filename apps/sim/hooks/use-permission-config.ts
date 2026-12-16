@@ -55,6 +55,13 @@ export interface PermissionConfigResult {
   isModelUsable: (model: string) => boolean
   isToolAllowed: (toolId: string) => boolean
   isInvitationsDisabled: boolean
+  /**
+   * Whether inviting people to this workspace is withheld. Where the viewer's group requires
+   * approval, a group that withholds invitations still lets workspace admins invite and each
+   * invitation becomes a request; with the organization's requests turned off, every invitation of
+   * someone who is not an owner or admin would fail, so inviting is withheld.
+   */
+  isWorkspaceInvitationsDisabled: boolean
   isPublicApiDisabled: boolean
   integrationAvailability: ReadonlyMap<string, IntegrationAvailabilityResponse>
   oauthServiceAvailability: ReadonlyMap<string, boolean>
@@ -150,6 +157,13 @@ export function usePermissionConfig(): PermissionConfigResult {
 
   const isInvitationsDisabled =
     Boolean(deployment.invitationsDisabled) || !isCapabilityAllowed('invitations.send')
+  const invitationApproval = permissionData?.invitationApproval
+  const isWorkspaceInvitationsDisabled =
+    Boolean(deployment.invitationsDisabled) ||
+    invitationApproval === 'unavailable' ||
+    (invitationApproval === 'none'
+      ? !isCapabilityAllowed('invitations.send')
+      : !isCapabilityAllowed('invitations.workspace'))
   const isPublicApiDisabled =
     Boolean(deployment.publicApiDisabled) || !isCapabilityAllowed('public_api.use')
 
@@ -174,6 +188,7 @@ export function usePermissionConfig(): PermissionConfigResult {
       isModelUsable,
       isToolAllowed,
       isInvitationsDisabled,
+      isWorkspaceInvitationsDisabled,
       isPublicApiDisabled,
       integrationAvailability: policy.availability,
       oauthServiceAvailability,
@@ -198,6 +213,7 @@ export function usePermissionConfig(): PermissionConfigResult {
       isModelUsable,
       isToolAllowed,
       isInvitationsDisabled,
+      isWorkspaceInvitationsDisabled,
       isPublicApiDisabled,
       policy.availability,
       oauthServiceAvailability,

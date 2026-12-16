@@ -5,6 +5,7 @@ import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import { SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsSection } from '@/app/(product)/_components/settings-parts/settings-section'
+import { SwitchRow } from '@/app/(product)/_components/settings-parts/switch-row'
 import {
   CHAT_DEPLOY_AUTH_TYPE_OPTIONS,
   type EditorModel,
@@ -30,6 +31,14 @@ import {
 } from '@/app/(product)/o/[organizationId]/settings/_components/sections/access-control/permission-rows'
 import { ProjectIssueRestrictions } from '@/app/(product)/o/[organizationId]/settings/_components/sections/access-control/project-issue-restrictions'
 
+/** Whether a workspace admin's invitations become requests an organization admin approves. */
+interface InvitationApprovalProps {
+  required: boolean
+  /** The organization's access requests are off, so approval leaves only its admins adding people. */
+  requestsOff: boolean
+  onChange: (required: boolean) => void
+}
+
 interface PlatformTabProps {
   organizationId: string
   projectsEnabled: boolean
@@ -41,6 +50,8 @@ interface PlatformTabProps {
   deniedProjectIssues: string[]
   /** The apps OAuth app access lets members connect, edited inside that feature's row. */
   oauthApps: OAuthAppAllowlistProps
+  /** Edited inside the Invitations feature's row. */
+  invitationApproval: InvitationApprovalProps
   search: string
   deferredSearch: string
   status: PermissionStatusFilter
@@ -99,6 +110,7 @@ export function PlatformTab({
   onSearchChange,
   onStatusChange,
   onDeniedProjectIssuesChange,
+  invitationApproval,
 }: PlatformTabProps) {
   const features = searchPlatformFeatures(deferredSearch).filter(
     (feature) =>
@@ -141,6 +153,7 @@ export function PlatformTab({
           {rows.map((feature) => {
             const grid = featurePermissionGrid(feature.id)
             const appList = feature.configKey === 'disableOAuthAppAccess'
+            const invitations = feature.configKey === 'disableInvitations'
             return (
               <PlatformPermissionRow
                 key={feature.id}
@@ -149,9 +162,11 @@ export function PlatformTab({
                 detailsLabel={
                   appList
                     ? 'Apps'
-                    : grid === 'knowledge_connector'
-                      ? 'Connectors'
-                      : 'Authentication modes'
+                    : invitations
+                      ? 'Approval'
+                      : grid === 'knowledge_connector'
+                        ? 'Connectors'
+                        : 'Authentication modes'
                 }
                 controls={controls}
               >
@@ -162,6 +177,17 @@ export function PlatformTab({
                     personalApiKeysAllowed={oauthApps.personalApiKeysAllowed}
                     blocked={oauthApps.blocked}
                     onChange={oauthApps.onChange}
+                  />
+                ) : invitations ? (
+                  <SwitchRow
+                    label='Invites need approval'
+                    description={
+                      invitationApproval.required && invitationApproval.requestsOff
+                        ? 'Access requests are turned off, so only organization admins can add people.'
+                        : undefined
+                    }
+                    checked={invitationApproval.required}
+                    onCheckedChange={invitationApproval.onChange}
                   />
                 ) : (
                   grid && <FeatureGrid featureId={feature.id} model={model} controls={controls} />

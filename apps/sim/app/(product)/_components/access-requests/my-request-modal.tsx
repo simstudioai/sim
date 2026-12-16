@@ -45,6 +45,7 @@ export function MyRequestModal({ scope, requestId, onClose }: MyRequestModalProp
           <DetailsField label='Status'>
             <StatusTag label={request.status.label} intent={request.status.intent} /> {request.date}
           </DetailsField>
+          {request.filedBy && <DetailsField label='Filed by'>{request.filedBy}</DetailsField>}
           {request.reason && <DetailsField label='Reason'>{request.reason}</DetailsField>}
           {request.decisionReason && (
             <DetailsField label='Response'>{request.decisionReason}</DetailsField>

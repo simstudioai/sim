@@ -28,6 +28,8 @@ import {
   vector,
 } from 'drizzle-orm/pg-core'
 import { DEFAULT_FREE_CREDITS, TAG_SLOTS } from './constants'
+import type { OrganizationApiKeyScope } from './organization-api-key-scopes'
+import { sealedJson } from './sealed-json'
 import { sealedText } from './sealed-text'
 
 /**
@@ -209,7 +211,17 @@ export const account = pgTable(
       .references(() => user.id, { onDelete: 'cascade' }),
     accessToken: sealedText('account', 'access_token'),
     refreshToken: sealedText('account', 'refresh_token'),
-    idToken: text('id_token'),
+    /**
+     * The provider's OIDC id token. Reads open sealed values; writes stay plaintext until every
+     * reader can open them (SIM-1390). Shopify kept its shop domain here before `tenant_domain`.
+     */
+    idToken: sealedText('account', 'id_token', { sealWrites: false }),
+    /**
+     * The provider tenant's host the account is bound to, for a provider that addresses each
+     * install by host (Shopify's `<shop>.myshopify.com`), stored lowercase. Not a secret, so
+     * lookups may compare it in SQL.
+     */
+    tenantDomain: text('tenant_domain'),
     accessTokenExpiresAt: timestamp('access_token_expires_at'),
     refreshTokenExpiresAt: timestamp('refresh_token_expires_at'),
     scope: text('scope'),
@@ -572,7 +584,10 @@ export const workflowBlocks = pgTable(
     locked: boolean('locked').notNull().default(false),
     height: decimal('height').notNull().default('0'),
 
-    subBlocks: jsonb('sub_blocks').notNull().default('{}'),
+    /** Typed secrets sealed at rest (`sealedJson`); reads open them. */
+    subBlocks: sealedJson('sub_blocks', { dataType: 'jsonb', shape: 'subBlocks' })
+      .notNull()
+      .default('{}'),
     outputs: jsonb('outputs').notNull().default('{}'),
     data: jsonb('data').default('{}'),
 
@@ -649,7 +664,8 @@ export const workflowExecutionSnapshots = pgTable(
     id: text('id').primaryKey(),
     workflowId: text('workflow_id').references(() => workflow.id, { onDelete: 'set null' }),
     stateHash: text('state_hash').notNull(),
-    stateData: jsonb('state_data').notNull(),
+    /** Typed secrets sealed at rest (`sealedJson`); reads open them. */
+    stateData: sealedJson('state_data', { dataType: 'jsonb', shape: 'workflowState' }).notNull(),
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
   (table) => ({
@@ -1032,7 +1048,11 @@ export const pausedExecutions = pgTable(
       .notNull()
       .references(() => workflow.id, { onDelete: 'cascade' }),
     executionId: text('execution_id').notNull(),
-    executionSnapshot: jsonb('execution_snapshot').notNull(),
+    /** Typed secrets sealed at rest inside the snapshot (`sealedJson`); reads open them. */
+    executionSnapshot: sealedJson('execution_snapshot', {
+      dataType: 'jsonb',
+      shape: 'pausedSnapshot',
+    }).notNull(),
     pausePoints: jsonb('pause_points').notNull(),
     totalPauseCount: integer('total_pause_count').notNull(),
     resumedCount: integer('resumed_count').notNull().default(0),
@@ -1584,7 +1604,8 @@ export const webhook = pgTable(
     routingKey: text('routing_key'),
     /** e.g., "whatsapp", "github", etc. */
     provider: text('provider'),
-    providerConfig: json('provider_config'),
+    /** Secret leaves may be sealed at rest; reads open them (`sealedJson`). */
+    providerConfig: sealedJson('provider_config', { dataType: 'json', shape: 'webhookConfig' }),
     isActive: boolean('is_active').notNull().default(true),
     /** Track consecutive failures */
     failedCount: integer('failed_count').default(0),
@@ -1720,13 +1741,6 @@ export const apiKey = pgTable(
   })
 )
 
-/** Scopes an organization API key may be granted; each operation that admits keys adds its own. */
-export type OrganizationApiKeyScope =
-  | 'org-members:read'
-  | 'workspaces:create'
-  | 'workspace-members:write'
-  | 'usage:read'
-
 /**
  * An API key the organization owns, for its own automation.
  *
@@ -1760,6 +1774,153 @@ export const organizationApiKey = pgTable(
     organizationNameUnique: uniqueIndex('organization_api_key_organization_name_unique').on(
       table.organizationId,
       table.name
+    ),
+  })
+)
+
+/**
+ * An HTTPS endpoint an organization registered to receive signed events. The signing secret is
+ * stored encrypted and shown only when created or rotated; a rotated-out secret keeps signing
+ * alongside the new one until `previous_secret_expires_at`.
+ *
+ * Events are written by the SQL function `enqueue_organization_webhook_event`, which the
+ * `permissions` statement triggers and the application both call. Migration
+ * `0510_organization_webhooks.sql` installs the function and triggers, and
+ * `scripts/apply-organization-webhook-triggers.ts` installs them on push-managed databases;
+ * Drizzle models neither.
+ */
+export const organizationWebhookEndpoint = pgTable(
+  'organization_webhook_endpoint',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    url: text('url').notNull(),
+    description: text('description'),
+    eventTypes: text('event_types').array().notNull(),
+    encryptedSecret: text('encrypted_secret').notNull(),
+    previousEncryptedSecret: text('previous_encrypted_secret'),
+    previousSecretExpiresAt: timestamp('previous_secret_expires_at'),
+    secretRotatedAt: timestamp('secret_rotated_at'),
+    status: text('status', { enum: ['active', 'disabled'] })
+      .notNull()
+      .default('active'),
+    disabledReason: text('disabled_reason', { enum: ['manual', 'failing'] }),
+    disabledAt: timestamp('disabled_at'),
+    /** The first failed attempt since the last successful one; a success clears it. */
+    failingSince: timestamp('failing_since'),
+    /** Until when one drain owns the endpoint's queue; it lapses on its own if that drain dies. */
+    drainLockedUntil: timestamp('drain_locked_until'),
+    lastSuccessAt: timestamp('last_success_at'),
+    createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    organizationCreatedIdx: index('organization_webhook_endpoint_org_created_idx').on(
+      table.organizationId,
+      table.createdAt,
+      table.id
+    ),
+    /** Serves the subscription check `enqueue_organization_webhook_event` runs on every change. */
+    activeOrganizationIdx: index('organization_webhook_endpoint_active_org_idx')
+      .on(table.organizationId)
+      .where(sql`${table.status} = 'active'`),
+    statusCheck: check(
+      'organization_webhook_endpoint_status_check',
+      sql`${table.status} in ('active', 'disabled')`
+    ),
+    disabledStateCheck: check(
+      'organization_webhook_endpoint_disabled_state_check',
+      sql`(${table.status} = 'active' and ${table.disabledReason} is null and ${table.disabledAt} is null) or (${table.status} = 'disabled' and ${table.disabledReason} is not null and ${table.disabledReason} in ('manual', 'failing') and ${table.disabledAt} is not null)`
+    ),
+  })
+)
+
+/**
+ * One organization event, stored as the exact envelope every endpoint receives (`payload`), so
+ * its id stays the same across retries and redeliveries. Pruned after 30 days, which is also what
+ * removes a deleted organization's events: `organization_id` has no foreign key, so recording an
+ * event from a membership change never locks the organization row.
+ */
+export const organizationWebhookEvent = pgTable(
+  'organization_webhook_event',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id').notNull(),
+    type: text('type').notNull(),
+    payload: jsonb('payload').notNull(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    organizationCreatedIdx: index('organization_webhook_event_org_created_idx').on(
+      table.organizationId,
+      table.createdAt,
+      table.id
+    ),
+    createdIdx: index('organization_webhook_event_created_idx').on(table.createdAt),
+  })
+)
+
+/**
+ * One event's delivery to one endpoint. Fan-out creates the first; a manual redelivery adds
+ * another for the same pair (`redelivery_of_id`), and at most one per pair is pending at a time.
+ * Response bodies are never stored.
+ */
+export const organizationWebhookDelivery = pgTable(
+  'organization_webhook_delivery',
+  {
+    id: text('id').primaryKey(),
+    eventId: text('event_id')
+      .notNull()
+      .references(() => organizationWebhookEvent.id, { onDelete: 'cascade' }),
+    endpointId: text('endpoint_id')
+      .notNull()
+      .references(() => organizationWebhookEndpoint.id, { onDelete: 'cascade' }),
+    organizationId: text('organization_id').notNull(),
+    /** The event's `created_at`, copied so the endpoint's queue is read in event order by index. */
+    eventCreatedAt: timestamp('event_created_at').notNull(),
+    status: text('status', { enum: ['pending', 'succeeded', 'failed', 'cancelled'] })
+      .notNull()
+      .default('pending'),
+    attempts: integer('attempts').notNull().default(0),
+    nextAttemptAt: timestamp('next_attempt_at'),
+    /** Retries stop here, 24 hours after the delivery was created. */
+    expiresAt: timestamp('expires_at').notNull(),
+    lastAttemptAt: timestamp('last_attempt_at'),
+    lastResponseStatus: integer('last_response_status'),
+    lastError: text('last_error'),
+    completedAt: timestamp('completed_at'),
+    redeliveryOfId: text('redelivery_of_id').references(
+      (): AnyPgColumn => organizationWebhookDelivery.id,
+      { onDelete: 'set null' }
+    ),
+    requestedBy: text('requested_by').references(() => user.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    /** Makes a replayed fan-out insert nothing. */
+    fanOutUnique: uniqueIndex('organization_webhook_delivery_fan_out_unique')
+      .on(table.eventId, table.endpointId)
+      .where(sql`${table.redeliveryOfId} is null`),
+    pendingUnique: uniqueIndex('organization_webhook_delivery_pending_unique')
+      .on(table.eventId, table.endpointId)
+      .where(sql`${table.status} = 'pending'`),
+    /** Backs the event delete cascade, which the partial indexes cannot serve. */
+    eventIdx: index('organization_webhook_delivery_event_idx').on(table.eventId),
+    /** The endpoint's queue, in the order its drain sends it. */
+    pendingQueueIdx: index('organization_webhook_delivery_pending_queue_idx')
+      .on(table.endpointId, table.eventCreatedAt, table.eventId, table.createdAt, table.id)
+      .where(sql`${table.status} = 'pending'`),
+    endpointCreatedIdx: index('organization_webhook_delivery_endpoint_created_idx').on(
+      table.endpointId,
+      table.createdAt.desc(),
+      table.id
+    ),
+    statusCheck: check(
+      'organization_webhook_delivery_status_check',
+      sql`${table.status} in ('pending', 'succeeded', 'failed', 'cancelled')`
     ),
   })
 )
@@ -2183,7 +2344,7 @@ export const chat = pgTable(
 
     /** 'public', 'password', 'email', 'sso' */
     authType: text('auth_type').notNull().default('public'),
-    /** Stored hashed, populated when authType is 'password' */
+    /** AES-256-GCM encrypted (`encryptSecret`), populated when authType is 'password'. */
     password: text('password'),
     /** Array of allowed emails or domains when authType is 'email' or 'sso' */
     allowedEmails: json('allowed_emails').default('[]'),
@@ -2936,10 +3097,36 @@ export const permissionAccessRequest = pgTable(
       .notNull(),
     decisionReason: text('decision_reason'),
     decidedBy: text('decided_by').references(() => user.id, { onDelete: 'set null' }),
+    /**
+     * Who decided the request: an organization owner or admin (`decided_by`), the requester or
+     * their filer cancelling it, or an organization API key. All null when it ended on its own,
+     * such as by expiry or a removal, and on requests decided before these columns existed.
+     * `decided_by_name` is snapshotted at the decision, like `filed_by_name`.
+     */
+    decidedByKind: text('decided_by_kind', { enum: ['user', 'organization_api_key'] }),
+    decidedByApiKeyId: text('decided_by_api_key_id').references(() => organizationApiKey.id, {
+      onDelete: 'set null',
+    }),
+    decidedByName: text('decided_by_name'),
     decision: jsonb('decision'),
+    /**
+     * Who filed the request for the requester: an organization owner or admin, or an organization
+     * API key. All null when the requester filed it. `filed_by_name` is snapshotted at filing, so
+     * the request still names its filer once the user or key is deleted.
+     */
+    filedByKind: text('filed_by_kind', { enum: ['user', 'organization_api_key'] }),
+    filedByUserId: text('filed_by_user_id').references(() => user.id, { onDelete: 'set null' }),
+    filedByApiKeyId: text('filed_by_api_key_id').references(() => organizationApiKey.id, {
+      onDelete: 'set null',
+    }),
+    filedByName: text('filed_by_name'),
+    /** The filer's own record of the request (external reference, approver, evidence), as given. */
+    requestContext: jsonb('request_context'),
     createdAt: timestamp('created_at').defaultNow().notNull(),
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
     decidedAt: timestamp('decided_at'),
+    /** When a pending request lapses unresolved; null for kinds that never expire. */
+    expiresAt: timestamp('expires_at'),
   },
   (table) => ({
     pendingUnique: uniqueIndex('permission_access_request_pending_unique')
@@ -2958,9 +3145,20 @@ export const permissionAccessRequest = pgTable(
       table.createdAt,
       table.id
     ),
+    pendingExpiry: index('permission_access_request_pending_expiry_idx')
+      .on(table.expiresAt)
+      .where(sql`${table.status} = 'pending' AND ${table.expiresAt} IS NOT NULL`),
     statusCheck: check(
       'permission_access_request_status_check',
       sql`${table.status} in ('pending', 'fulfilled', 'declined', 'cancelled', 'closed')`
+    ),
+    filedByKindCheck: check(
+      'permission_access_request_filed_by_kind_check',
+      sql`${table.filedByKind} IS NULL OR ${table.filedByKind} IN ('user', 'organization_api_key')`
+    ),
+    decidedByKindCheck: check(
+      'permission_access_request_decided_by_kind_check',
+      sql`${table.decidedByKind} IS NULL OR ${table.decidedByKind} IN ('user', 'organization_api_key')`
     ),
   })
 )
@@ -4317,8 +4515,8 @@ export const workspaceFileSearchChunk = pgTable(
     /**
      * Bounded chunk writes must not inherit accumulated pending-list cleanup from other files.
      * The build key lets a per-file lookup intersect that file's chunks instead of the owner's,
-     * and the fragment key keeps the three-character long-line prefilter to fragment rows, so
-     * regular chunks are found by the full pattern.
+     * and the fragment key keeps the long-line literal lookups to fragment rows, so regular
+     * chunks are found by the full pattern.
      */
     contentIdx: index('workspace_file_search_chunk_build_content_idx')
       .using(
@@ -5875,7 +6073,11 @@ export const workflowCheckpoints = pgTable(
       .references(() => copilotChats.id, { onDelete: 'cascade' }),
     /** ID of the user message that triggered this checkpoint */
     messageId: text('message_id'),
-    workflowState: json('workflow_state').notNull(),
+    /** Typed secrets sealed at rest (`sealedJson`); reads open them. */
+    workflowState: sealedJson('workflow_state', {
+      dataType: 'json',
+      shape: 'workflowState',
+    }).notNull(),
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
   },
@@ -6226,7 +6428,8 @@ export const workflowDeploymentVersion = pgTable(
     version: integer('version').notNull(),
     name: text('name'),
     description: text('description'),
-    state: json('state').notNull(),
+    /** Typed secrets sealed at rest (`sealedJson`); reads open them. */
+    state: sealedJson('state', { dataType: 'json', shape: 'workflowState' }).notNull(),
     isActive: boolean('is_active').notNull().default(false),
     createdAt: timestamp('created_at').notNull().defaultNow(),
     createdBy: text('created_by'),
@@ -8674,6 +8877,7 @@ export const knowledgeConnectorPermissionImport = pgTable(
     partDigests: jsonb('part_digests').$type<string[]>().notNull().default([]),
     userRows: integer('user_rows').notNull().default(0),
     projectRows: integer('project_rows').notNull().default(0),
+    readerCount: integer('reader_count').notNull().default(0),
     bytes: integer('bytes').notNull().default(0),
     completedRevision: integer('completed_revision'),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
@@ -8698,6 +8902,24 @@ export const knowledgeConnectorPermissionImportIdentity = pgTable(
   (table) => ({
     pk: primaryKey({ name: 'kcpii_pk', columns: [table.importId, table.userId] }),
     subjectIdx: uniqueIndex('kcpii_subject_import_idx').on(table.subjectToken, table.importId),
+  })
+)
+
+/** A compact group import stores one exact set of reader IDs per canonical project. */
+export const knowledgeConnectorPermissionImportReaders = pgTable(
+  'knowledge_connector_permission_import_readers',
+  {
+    importId: text('import_id')
+      .notNull()
+      .references(() => knowledgeConnectorPermissionImport.id, { onDelete: 'cascade' }),
+    projectPath: text('project_path').notNull(),
+    groupKey: text('group_key').notNull(),
+    userIds: text('user_ids').array().notNull(),
+  },
+  (table) => ({
+    pk: primaryKey({ name: 'kcpir_pk', columns: [table.importId, table.projectPath] }),
+    groupIdx: uniqueIndex('kcpir_group_idx').on(table.importId, table.groupKey),
+    readerIdx: index('kcpir_reader_idx').using('gin', table.userIds),
   })
 )
 
@@ -9642,7 +9864,8 @@ export const mothershipInboxWebhook = pgTable('mothership_inbox_webhook', {
     .unique()
     .references(() => workspace.id, { onDelete: 'cascade' }),
   webhookId: text('webhook_id').notNull(),
-  secret: text('secret').notNull(),
+  /** The AgentMail signing secret. Reads open sealed values; writes stay plaintext (SIM-1390). */
+  secret: sealedText('mothership_inbox_webhook', 'secret', { sealWrites: false }).notNull(),
   createdAt: timestamp('created_at').notNull().defaultNow(),
 })
 

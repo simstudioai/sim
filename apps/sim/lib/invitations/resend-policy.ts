@@ -18,6 +18,11 @@ import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
 import { getWorkspaceWithOwner, type WorkspaceWithOwner } from '@/lib/workspaces/permissions/utils'
 import { getWorkspaceInvitePolicy, WORKSPACE_MODE } from '@/lib/workspaces/policy'
 import { validateInvitationsAllowed } from '@/ee/access-control/utils/permission-check'
+import {
+  InvitationApprovalChangedError,
+  needsInvitationApproval,
+  readInvitationApproval,
+} from '@/ee/access-requests/lib/invitation-approval'
 
 /**
  * Revalidates resend policy on the mutation connection. Invitation/workspace locks
@@ -67,6 +72,13 @@ export async function lockInvitationResendPolicy(
     await validateInvitationsAllowed(actorUserId, { organizationId: admissionOrganizationId }, tx)
   for (const workspace of workspaces) {
     await validateInvitationsAllowed(actorUserId, { workspaceId: workspace.id }, tx)
+    /** An invitation sent before approval was required would otherwise skip the approval. */
+    if (
+      needsInvitationApproval(
+        await readInvitationApproval(actorUserId, workspace.id, { executor: tx })
+      )
+    )
+      throw new InvitationApprovalChangedError()
     const policy = await getWorkspaceInvitePolicy(workspace, tx)
     if (!policy.allowed)
       throw new WorkspaceInvitationError({

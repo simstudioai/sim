@@ -77,9 +77,10 @@ jobs:
         with:
           sparse-checkout: .github/scripts
           persist-credentials: false
-      - name: Require this commit's independent push validation
+      - name: Require this commit's passed merge-queue run (staging) or push validation
         env:
           GH_TOKEN: ${{ github.token }}
+          PUSH_BEFORE: ${{ github.event.before }}
         run: bash .github/scripts/wait-for-push-checks.sh
 
   # Detect if this is a version release commit (e.g., "v0.5.24: ...")

@@ -99,6 +99,7 @@ export async function readCredentialGroups(
     databricksConfigured: Boolean(
       group?.mcpServers.some((server) => server.managedConnectorId === 'databricks')
     ),
+    hexConfigured: Boolean(group?.mcpServers.some((server) => server.managedConnectorId === 'hex')),
     expected: {
       providers:
         group?.options

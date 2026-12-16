@@ -151,6 +151,8 @@ export interface CredentialGroupPeople {
 export interface CredentialGroupsData {
   slackTeams?: readonly string[]
   databricks?: DatabricksConfiguration
+  /** The hex.tech host Hex is connected on, such as eu.hex.tech. */
+  hexHost?: string
   setup: boolean
   canManage: boolean
   catalog: CredentialProvider[]

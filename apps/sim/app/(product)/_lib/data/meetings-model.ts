@@ -14,7 +14,7 @@ import { type SurfaceScope, surfaceHref } from '@/app/(product)/_lib/data/organi
 import { formatElapsed, formatInstantDate } from '@/app/(product)/_lib/shared/time'
 import type { MeetingView } from '@/hooks/queries/meetings'
 
-export type { Meeting, MeetingView }
+export type { Meeting, MeetingListItem, MeetingView }
 /** A meeting this Mac is recording, or last recorded, as Sim Desktop reports it. */
 export type MeetingRecording = DesktopMeetingRecording
 /** What the floating meeting window Sim Desktop opens can call. */

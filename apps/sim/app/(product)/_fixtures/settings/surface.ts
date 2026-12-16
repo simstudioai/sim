@@ -28,7 +28,14 @@ export function settingsSurface(scenario: Scenario, plan: PreviewPlan): Platform
   const enterprise = plan === 'enterprise'
   const platformAdmin = scenario === 'stress'
   const surface: Omit<PlatformOrganization, 'settingsSections'> = {
-    organization: { ...organization, id: FIXTURE_ORGANIZATION_ID, slug: 'sim', logo: null },
+    organization: {
+      ...organization,
+      id: FIXTURE_ORGANIZATION_ID,
+      slug: 'sim',
+      logo: null,
+      hasMemberWorkspaces: false,
+      hasActiveMemberWorkspaces: false,
+    },
     routePrefix: FIXTURE_ROUTE_PREFIX,
     viewer: {
       role: 'owner',

@@ -145,17 +145,20 @@ export function useSnapToGridSetting() {
 
 /**
  * Browser telemetry stops first and resumes only once the account says so, so a failed save can
- * never leave collection on after an opt-out.
+ * never leave collection on after an opt-out. An organization that turned telemetry off locks the
+ * switch off.
  */
 export function useTelemetrySetting(fixture = false) {
   const settings = usePlatformSettings()
   const update = useWritePlatformSetting()
   const enabled = settings.data?.telemetryEnabled
+  const managedByOrganization = settings.data?.telemetryManagedByOrganization === true
   return {
     checked: enabled ?? true,
-    disabled: !settings.data || update.isPending,
+    managedByOrganization,
+    disabled: !settings.data || managedByOrganization || update.isPending,
     set: async (value: boolean) => {
-      if (value === enabled || update.isPending) return
+      if (value === enabled || managedByOrganization || update.isPending) return
       if (fixture) {
         update.mutate({ key: 'telemetryEnabled', value })
         return

@@ -61,4 +61,5 @@ export const POST = defineV2JsonRoute({
   }),
   useCase: workspaceAccessRequestUseCases.create,
   present: ({ request }) => ({ data: request }),
+  statusForResult: ({ request, changed }) => (changed && request.status === 'pending' ? 201 : 200),
 })

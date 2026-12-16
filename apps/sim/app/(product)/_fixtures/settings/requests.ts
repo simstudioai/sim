@@ -35,6 +35,9 @@ function newRequest(
     decidedAt: null,
     groupName: item.target.kind === 'feature' ? 'Organization default' : null,
     requester: { id: requester.id, name: requester.name, email: requester.email },
+    filedBy: null,
+    decidedBy: null,
+    context: null,
   }
 }
 

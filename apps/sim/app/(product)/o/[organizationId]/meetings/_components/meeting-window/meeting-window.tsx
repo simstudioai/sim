@@ -42,6 +42,8 @@ const VIEWS: readonly { value: View; label: string }[] = [
 interface RecordingControlsProps {
   recording: MeetingRecording
   meetings: MeetingWindowBridge['meetings']
+  /** Shows the meeting's page in Sim's main window; older desktop shells lack it. */
+  openMeeting: MeetingWindowBridge['openMeeting']
   /** The meeting's page in Sim. */
   pageHref: string
 }
@@ -50,7 +52,7 @@ interface RecordingControlsProps {
  * How the recording is going, and what can be done about it. Only its phase is announced: the time
  * beside it changes every second.
  */
-function RecordingControls({ recording, meetings, pageHref }: RecordingControlsProps) {
+function RecordingControls({ recording, meetings, openMeeting, pageHref }: RecordingControlsProps) {
   const elapsed = useElapsed(recording)
   const { phase } = recording
   const state = recordingPhase(recording)
@@ -83,9 +85,15 @@ function RecordingControls({ recording, meetings, pageHref }: RecordingControlsP
       {status}
       <span className={styles.actions}>
         {recording.resumableUntil && <Button onClick={() => void resume()}>Resume</Button>}
-        <Button variant='primary' href={pageHref} target='_blank'>
-          Open meeting
-        </Button>
+        {openMeeting ? (
+          <Button variant='primary' onClick={() => openMeeting()}>
+            Open meeting
+          </Button>
+        ) : (
+          <Button variant='primary' href={pageHref} target='_blank'>
+            Open meeting
+          </Button>
+        )}
       </span>
     </div>
   )
@@ -287,7 +295,12 @@ export function MeetingWindow({ organizationId, meetingId }: MeetingWindowProps)
           <WindowButtons bridge={bridge} />
         </div>
         {recording ? (
-          <RecordingControls recording={recording} meetings={bridge.meetings} pageHref={pageHref} />
+          <RecordingControls
+            recording={recording}
+            meetings={bridge.meetings}
+            openMeeting={bridge.openMeeting}
+            pageHref={pageHref}
+          />
         ) : (
           meeting && (
             <StatusTag

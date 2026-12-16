@@ -13,9 +13,9 @@ import {
   assertAnotherExplicitWorkspaceAdmin,
   withWorkspacePermissionTransaction,
 } from '@/lib/workspaces/permissions/management-store'
-import type { WorkspaceMembershipActor } from '@/lib/workspaces/permissions/membership-store'
 import { isOrganizationAdminOrOwner } from '@/lib/workspaces/permissions/utils'
 import { WorkspaceBillingAccountRemovalError } from '@/lib/workspaces/utils'
+import type { AccessRequestActor } from '@/ee/access-requests/lib/application/principal'
 
 const logger = createLogger('WorkspaceMemberRemoval')
 
@@ -27,7 +27,7 @@ const logger = createLogger('WorkspaceMemberRemoval')
 export async function removeWorkspaceMemberRecord(
   workspaceId: string,
   userId: string,
-  actor: WorkspaceMembershipActor,
+  actor: AccessRequestActor,
   spareSessionId?: string
 ) {
   const isSelf = actor.kind === 'user' && actor.userId === userId
@@ -56,7 +56,8 @@ export async function removeWorkspaceMemberRecord(
       /** The organization's authority holds only while the locked workspace is still its own. */
       if (
         !workspaceRow ||
-        (actor.kind === 'organization' && workspaceRow.teamOrganizationId !== actor.organizationId)
+        (actor.kind === 'organization_api_key' &&
+          workspaceRow.teamOrganizationId !== actor.organizationId)
       ) {
         throw new OrchestrationError('not_found', 'Workspace not found')
       }

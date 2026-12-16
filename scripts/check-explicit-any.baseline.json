@@ -1517,7 +1517,6 @@
     "apps/sim/lib/workspaces/__integration__/fork-sync-resources.integration.ts": 4,
     "apps/sim/lib/workspaces/__integration__/mapped-import.integration.ts": 15,
     "apps/sim/lib/workspaces/__integration__/pagination.integration.ts": 2,
-    "apps/sim/lib/workspaces/application/list-organization-workspaces.ts": 1,
     "apps/sim/lib/workspaces/naming.ts": 1,
     "apps/sim/providers/azure-openai/index.ts": 1,
     "apps/sim/providers/conversation-continuation.test.ts": 3,

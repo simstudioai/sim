@@ -6,6 +6,7 @@ import csv
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from http.client import HTTPException
+from itertools import groupby
 import json
 import os
 from pathlib import Path
@@ -22,6 +23,8 @@ PART_BYTES = 1024 * 1024
 PART_ROWS = 5000
 MAX_BYTES = 1024 * 1024 * 1024
 MAX_PARTS = 4096
+PROGRESS_SECONDS = 600
+COMPACT_HEADER = ["project_path", "user_ids"]
 FILES = {
     "userMapping": (["user_id", "email"], 500_000),
     "projectPermissions": (["project_path", "user_id"], 5_000_000),
@@ -38,12 +41,68 @@ class NoRedirects(HTTPRedirectHandler):
         return None
 
 
+def project_pairs(handle):
+    """Read bounded, two-column pair records. Neither a valid project path nor an ID spans lines."""
+    first = True
+    while line := handle.readline(8193):
+        if len(line) > 8192:
+            raise UploadError("Project permission row exceeds the field length limits.")
+        if not line.strip():
+            continue
+        row = next(csv.reader([line], strict=True))
+        if len(row) != 2:
+            raise UploadError("Expected project_path,user_id pairs.")
+        path, user_id = (cell.strip() for cell in row)
+        if first and [path, user_id] == FILES["projectPermissions"][0]:
+            first = False
+            continue
+        first = False
+        if (not path or len(path) > 1024 or not user_id.isascii() or not user_id.isdecimal()
+                or len(user_id) > 16 or user_id.startswith("0") or int(user_id) > 2**53 - 1):
+            raise UploadError("Expected project_path,user_id pairs.")
+        yield path, user_id
+
+
+def compact_pairs(source, directory):
+    """Pack a project-ordered pair export on disk without another round of GitLab requests."""
+    target = directory / source.name
+    csv.field_size_limit(4096)
+    seen = set()
+    memberships = 0
+    try:
+        with (source.open("r", encoding="utf-8-sig", newline="") as handle,
+              target.open("x", encoding="utf-8", newline="") as output):
+            before = os.fstat(handle.fileno())
+            writer = csv.writer(output, lineterminator="\n")
+            writer.writerow(COMPACT_HEADER)
+            for path, group in groupby(project_pairs(handle), key=lambda pair: pair[0]):
+                if path in seen:
+                    raise UploadError("Group all rows for the same project together before using --compact.")
+                seen.add(path)
+                if len(seen) > 50_000:
+                    raise UploadError("Compact imports allow at most 50,000 projects.")
+                ids = {}
+                for _, user_id in group:
+                    memberships += 1
+                    ids[user_id] = None
+                    if len(ids) > 50_000 or memberships > 50_000_000:
+                        raise UploadError("Compact imports allow 50,000 readers per project and 50 million input pairs.")
+                writer.writerow([path, " ".join(ids)])
+            after = os.fstat(handle.fileno())
+            if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
+                raise UploadError("An input CSV changed during staging. Rerun the export.")
+    except (csv.Error, UnicodeError):
+        raise UploadError("Expected valid UTF-8 project_path,user_id pairs.") from None
+    return target
+
+
 def stage_files(directory, sources):
     """Freeze both input files on disk before declaring counts to the server."""
     manifests, parts = {}, []
     total_bytes = 0
-    csv.field_size_limit(4096)
     for field, source in sources.items():
+        compact = False
+        csv.field_size_limit(4096)
         header, max_rows = FILES[field]
         if (not source.name.strip() or len(source.name) > 255
                 or any(ord(char) < 32 or ord(char) == 127 or char in "/\\" for char in source.name)):
@@ -76,11 +135,12 @@ def stage_files(directory, sources):
                 def lines():
                     nonlocal record_characters
                     while True:
-                        line = handle.readline(8193)
+                        limit = PART_BYTES if compact else 8192
+                        line = handle.readline(limit + 1)
                         if not line:
                             return
                         record_characters += len(line)
-                        if record_characters > 8192:
+                        if record_characters > limit:
                             raise UploadError(f"{field}: CSV record exceeds the field length limits.")
                         record_lines.append(line)
                         yield line
@@ -95,7 +155,12 @@ def stage_files(directory, sources):
                         raise UploadError(f"{field}: every CSV record must have exactly two columns.")
                     if first_record:
                         first_record = False
-                        if [cell.strip() for cell in row] == header:
+                        cells = [cell.strip() for cell in row]
+                        if field == "projectPermissions" and cells == COMPACT_HEADER:
+                            compact = True
+                            csv.field_size_limit(PART_BYTES)
+                            header, max_rows = COMPACT_HEADER, 50_000
+                        if cells == header:
                             header_bytes = (record if record.endswith(("\n", "\r")) else record + "\n").encode("utf-8")
                             content = bytearray(header_bytes)
                             continue
@@ -120,6 +185,8 @@ def stage_files(directory, sources):
             raise UploadError(f"{field}: at least one data record is required. Pause search to revoke all access.")
         save_part()
         manifests[field] = {"filename": source.name, "parts": part_count, "rowCount": row_count}
+        if compact:
+            manifests[field]["format"] = "project-readers"
     return manifests, parts
 
 
@@ -156,14 +223,20 @@ class Sim:
             raise UploadError("Sim returned an invalid discovery identifier.")
         path = "/discoveries/" + quote(discovery_id, safe="")
         previous = None
-        deadline = time.monotonic() + 7200
+        last_progress = time.monotonic()
+        deadline = last_progress + 7200
         while result.get("status") == "pending":
-            if time.monotonic() >= deadline:
+            now = time.monotonic()
+            if now >= deadline:
                 raise UploadError("Group discovery timed out. Check the source and retry.")
             count = result.get("projects")
-            if type(count) is int and count != previous:
-                print(f"GitLab discovery — {count:,} projects listed" if count else "Discovering GitLab projects…", file=sys.stderr)
+            if type(count) is not int:
+                count = 0
+            if count != previous or now - last_progress >= PROGRESS_SECONDS:
+                message = f"GitLab discovery — {count:,} projects listed" if count else "Discovering GitLab projects…"
+                print(message, file=sys.stderr, flush=True)
                 previous = count
+                last_progress = now
             time.sleep(5)
             result = self.request("GET", path, None, retry=True)
             if result.get("discoveryId") != discovery_id:
@@ -234,6 +307,8 @@ def main():
                         help="Source revision read before exporting these CSVs")
     parser.add_argument("--user-mapping", required=True, type=Path)
     parser.add_argument("--project-permissions", required=True, type=Path)
+    parser.add_argument("--compact", action="store_true",
+                        help="Pack existing project_path,user_id rows ordered by project for a group source")
     args = parser.parse_args()
     if args.expected_revision < 1:
         raise UploadError("Use the positive source revision read before the export.")
@@ -241,8 +316,14 @@ def main():
                  os.environ.get("SIM_ORG_ID"), os.environ.get("SIM_SOURCE_ID"),
                  os.environ.get("SIM_API_KEY"))
     with tempfile.TemporaryDirectory(prefix="sim-permission-import-") as temporary:
-        manifests, parts = stage_files(Path(temporary), {
-            "userMapping": args.user_mapping, "projectPermissions": args.project_permissions,
+        directory = Path(temporary)
+        projects = args.project_permissions
+        if args.compact:
+            packed = directory / "packed"
+            packed.mkdir()
+            projects = compact_pairs(projects, packed)
+        manifests, parts = stage_files(directory, {
+            "userMapping": args.user_mapping, "projectPermissions": projects,
         })
         created = client.request("POST", client.imports, {
             **client.discover(args.expected_revision),
@@ -252,12 +333,16 @@ def main():
         if not isinstance(import_id, str) or not import_id or len(import_id) > 255:
             raise UploadError("Sim returned an invalid import identifier.")
         suffix = client.imports + "/" + quote(import_id, safe="")
+        last_progress = time.monotonic()
         for number, (field, path) in enumerate(parts):
             result = client.request("PUT", f"{suffix}/parts/{number}", {
                 "field": field, "content": path.read_text(encoding="utf-8"),
             }, retry=True)
             if type(result.get("nextPart")) is not int or result["nextPart"] != number + 1:
                 raise UploadError("Sim returned an unexpected part number; the import was not completed.")
+            if number == 0 or time.monotonic() - last_progress >= PROGRESS_SECONDS:
+                print(f"Uploaded {number + 1:,} of {len(parts):,} permission parts", file=sys.stderr, flush=True)
+                last_progress = time.monotonic()
         discovery = client.discover(args.expected_revision, import_id)
         result = client.request("POST", suffix + "/complete", discovery, retry=True)
         if type(result.get("revision")) is not int or result["revision"] <= args.expected_revision:

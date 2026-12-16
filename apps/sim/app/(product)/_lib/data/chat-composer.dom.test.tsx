@@ -31,7 +31,15 @@ const HOME_KEY = `${VIEWER_ID}:organization:${ORGANIZATION_ID}:home`
 const LEGACY_SHARED_KEY = `${VIEWER_ID}:organization:${ORGANIZATION_ID}:new`
 
 const BUILDER_SURFACE = {
-  organization: { id: ORGANIZATION_ID, name: 'Org', slug: 'org', logo: null, memberCount: 5 },
+  organization: {
+    id: ORGANIZATION_ID,
+    name: 'Org',
+    slug: 'org',
+    logo: null,
+    memberCount: 5,
+    hasMemberWorkspaces: false,
+    hasActiveMemberWorkspaces: false,
+  },
   routePrefix: `/o/${ORGANIZATION_ID}`,
   viewer: {
     role: 'member',

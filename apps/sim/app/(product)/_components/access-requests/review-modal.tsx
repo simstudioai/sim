@@ -4,13 +4,14 @@ import { useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { Collapsible } from '@sim/emcn/collapsible'
 import { Dialog } from '@sim/emcn/dialog'
-import { TextAreaField, TextField } from '@sim/emcn/field'
+import { SelectField, TextAreaField, TextField } from '@sim/emcn/field'
 import { DetailsField } from '@sim/emcn/field/details-field'
 import { PropertyList } from '@sim/emcn/property-list'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
 import { toast } from '@/lib/toast/sink'
 import styles from '@/app/(product)/_components/access-requests/access-requests.module.css'
 import { useRequestReview } from '@/app/(product)/_lib/data/requests'
+import type { WorkspacePermission } from '@/app/(product)/_lib/shared/members'
 
 interface ReviewModalProps {
   organizationId: string
@@ -27,6 +28,7 @@ export function ReviewModal({ organizationId, requestId, onClose }: ReviewModalP
   const [declining, setDeclining] = useState(false)
   const [decisionReason, setDecisionReason] = useState('')
   const [newLimit, setNewLimit] = useState('')
+  const [permission, setPermission] = useState<WorkspacePermission | null>(null)
   const { model } = review
   const parsedLimit = Number(newLimit)
   const canApply =
@@ -38,9 +40,11 @@ export function ReviewModal({ organizationId, requestId, onClose }: ReviewModalP
       ? 'Decline request'
       : model?.usageLimit
         ? 'Increase limit'
-        : model?.alreadyAvailable
-          ? 'Mark fulfilled'
-          : 'Apply group change'
+        : model?.membership
+          ? 'Add to workspace'
+          : model?.alreadyAvailable
+            ? 'Mark fulfilled'
+            : 'Apply group change'
   return (
     <Dialog
       open
@@ -57,7 +61,7 @@ export function ReviewModal({ organizationId, requestId, onClose }: ReviewModalP
               toast.success(
                 declining
                   ? await review.decline(decisionReason)
-                  : await review.apply(model?.usageLimit ? parsedLimit : null)
+                  : await review.apply(model?.usageLimit ? parsedLimit : null, permission)
               )
             }
           : undefined
@@ -77,6 +81,7 @@ export function ReviewModal({ organizationId, requestId, onClose }: ReviewModalP
               ? `${model.requesterName} · ${model.requesterEmail}`
               : model.requesterEmail}
           </DetailsField>
+          {model.filedBy && <DetailsField label='Filed by'>{model.filedBy}</DetailsField>}
           {model.reason && <DetailsField label='Reason'>{model.reason}</DetailsField>}
           {model.decided && model.permission && (
             <>
@@ -144,6 +149,24 @@ export function ReviewModal({ organizationId, requestId, onClose }: ReviewModalP
                       : undefined
                   }
                 />
+              )}
+            </>
+          )}
+          {model.decided && model.membership && (
+            <>
+              <DetailsField label='Workspace'>{model.membership.workspaceName}</DetailsField>
+              <DetailsField label={model.fulfilled ? 'Previous permission' : 'Current permission'}>
+                {model.membership.currentPermission}
+              </DetailsField>
+              {pending && !declining ? (
+                <SelectField
+                  label='Permission'
+                  value={permission ?? model.membership.requestedPermission}
+                  onValueChange={setPermission}
+                  options={model.membership.permissionOptions}
+                />
+              ) : (
+                <DetailsField label='Permission'>{model.membership.grantedPermission}</DetailsField>
               )}
             </>
           )}

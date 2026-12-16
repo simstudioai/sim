@@ -35,6 +35,8 @@ const organizationMemberParamsSchema = z.object({
 const organizationMemberQuerySchema = z
   .object({
     include: z.enum(['usage']).optional(),
+    /** Members whose name or email contains this. */
+    search: z.string().trim().max(200, 'search cannot exceed 200 characters').optional(),
     limit: z.coerce.number().int().min(1).max(100).default(50),
     offset: z.coerce.number().int().min(0).default(0),
   })
@@ -501,6 +503,10 @@ const organizationSurfaceResponseSchema = z.object({
     slug: z.string(),
     logo: z.string().nullable(),
     memberCount: z.number().int().nonnegative(),
+    /** Member workspaces are enabled, or some remain. Resolved for administrators only. */
+    hasMemberWorkspaces: z.boolean(),
+    /** Some member workspace is active. Resolved for administrators only. */
+    hasActiveMemberWorkspaces: z.boolean(),
   }),
   viewer: z.object({
     role: organizationRoleSchema,
@@ -764,7 +770,8 @@ const organizationBillingSummarySchema = z.object({
   billingInterval: z.enum(['month', 'year']),
   cancelAtPeriodEnd: z.boolean(),
   totalSeats: z.number().int().min(0),
-  totalCurrentUsage: z.number().min(0),
+  /** Null when the period's usage could not be read in time; the rest of the summary still holds. */
+  totalCurrentUsage: z.number().min(0).nullable(),
   totalUsageLimit: z.number().min(0),
   minimumBillingAmount: z.number().min(0),
   billingPeriodEnd: z.string().nullable(),

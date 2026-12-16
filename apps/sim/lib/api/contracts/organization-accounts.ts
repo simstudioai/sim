@@ -389,6 +389,29 @@ export const getOrganizationDatabricksSetupContract = defineRouteContract({
   },
 })
 
+export const getOrganizationHexSetupContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/organizations/[id]/connected-accounts/hex',
+  params: organizationAccountsParamsSchema,
+  response: { mode: 'json', schema: z.object({ host: z.string().min(1).max(253) }) },
+})
+
+export const configureOrganizationHexContract = defineRouteContract({
+  method: 'PUT',
+  path: '/api/organizations/[id]/connected-accounts/hex',
+  params: organizationAccountsParamsSchema,
+  body: z
+    .object({
+      /** The Hex workspace address, such as eu.hex.tech or the address copied from the browser. */
+      host: z.string().trim().min(1, 'Hex workspace host is required').max(2048),
+    })
+    .strict(),
+  response: { mode: 'json', schema: z.object({ mcpServer: credentialGroupMcpServerSchema }) },
+})
+export type ConfigureOrganizationHexBody = z.input<
+  NonNullable<typeof configureOrganizationHexContract.body>
+>
+
 export const getWorkspaceOrganizationAccountsContract = defineRouteContract({
   method: 'GET',
   path: '/api/workspaces/[id]/organization-accounts',

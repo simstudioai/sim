@@ -131,6 +131,7 @@ export function FixtureCredentialGroups({ data }: { data: CredentialGroupsFixtur
         ...current,
         configured: current.configured.filter((key) => key !== item.key),
         databricks: item.provider === 'databricks' ? undefined : current.databricks,
+        hexHost: item.provider === 'hex' ? undefined : current.hexHost,
       })),
     updateConfigurations: async () => {
       toast.success('Configurations updated')
@@ -146,6 +147,18 @@ export function FixtureCredentialGroups({ data }: { data: CredentialGroupsFixtur
             clientId,
             hasSecret: Boolean(clientSecret.trim() || current.databricks?.hasSecret),
           },
+          configured:
+            key && !current.configured.includes(key)
+              ? [...current.configured, key]
+              : current.configured,
+        }
+      }),
+    saveHex: async (host) =>
+      update((current) => {
+        const key = current.catalog.find((item) => item.provider === 'hex')?.key
+        return {
+          ...current,
+          hexHost: host,
           configured:
             key && !current.configured.includes(key)
               ? [...current.configured, key]

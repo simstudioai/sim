@@ -108,6 +108,7 @@ export function useOrganizationWorkspaces(organizationId?: string, enabled = tru
     queryFn: async ({ signal }) => {
       const data = await requestJson(listOrganizationWorkspacesContract, {
         params: { id: organizationId ?? '' },
+        query: {},
         signal,
       })
       return data.workspaces

@@ -4,7 +4,6 @@ import { useState } from 'react'
 import { ActivityRow } from '@sim/emcn/activity-row'
 import { Button } from '@sim/emcn/button'
 import { Checkbox } from '@sim/emcn/checkbox'
-import { Combobox } from '@sim/emcn/combobox'
 import { Dialog } from '@sim/emcn/dialog'
 import { TextField } from '@sim/emcn/field'
 import { SearchField } from '@sim/emcn/search-field'
@@ -18,9 +17,9 @@ import {
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
 import { SettingsRow } from '@/app/(product)/_components/settings-parts/settings-section'
 import {
+  type PermissionGroupWorkspaceRef,
   useAccessControlParams,
   useCreatePermissionGroup,
-  useOrganizationWorkspaces,
   usePermissionGroups,
 } from '@/app/(product)/_lib/data/access-control'
 import type { SettingsSectionProps } from '@/app/(product)/o/[organizationId]/settings/_components/section-registry'
@@ -28,6 +27,7 @@ import {
   GroupDetail,
   groupSummary,
 } from '@/app/(product)/o/[organizationId]/settings/_components/sections/access-control/group-detail'
+import { WorkspacePicker } from '@/app/(product)/o/[organizationId]/settings/_components/sections/access-control/workspace-picker'
 
 interface CreateGroupModalProps {
   organizationId: string
@@ -37,22 +37,17 @@ interface CreateGroupModalProps {
 
 function CreateGroupModal({ organizationId, open, onOpenChange }: CreateGroupModalProps) {
   const createGroup = useCreatePermissionGroup()
-  const workspaces = useOrganizationWorkspaces(organizationId, open)
-  const workspaceOptions = (workspaces.data ?? []).map((workspace) => ({
-    value: workspace.id,
-    label: workspace.name,
-  }))
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [isDefault, setIsDefault] = useState(false)
-  const [workspaceIds, setWorkspaceIds] = useState<string[]>([])
+  const [workspaces, setWorkspaces] = useState<PermissionGroupWorkspaceRef[]>([])
 
   function change(next: boolean) {
     if (!next) {
       setName('')
       setDescription('')
       setIsDefault(false)
-      setWorkspaceIds([])
+      setWorkspaces([])
     }
     onOpenChange(next)
   }
@@ -64,14 +59,14 @@ function CreateGroupModal({ organizationId, open, onOpenChange }: CreateGroupMod
       title='Create permission group'
       description='Give the group a name and choose the workspaces it governs'
       confirmLabel={createGroup.isPending ? 'Creating…' : 'Create group'}
-      confirmDisabled={!name.trim() || (!isDefault && workspaceIds.length === 0)}
+      confirmDisabled={!name.trim() || (!isDefault && workspaces.length === 0)}
       onConfirm={async () => {
         await createGroup.mutateAsync({
           organizationId,
           name: name.trim(),
           description: description.trim() || undefined,
           isDefault,
-          workspaceIds: isDefault ? undefined : workspaceIds,
+          workspaceIds: isDefault ? undefined : workspaces.map((workspace) => workspace.id),
         })
       }}
     >
@@ -88,18 +83,14 @@ function CreateGroupModal({ organizationId, open, onOpenChange }: CreateGroupMod
         checked={isDefault}
         onCheckedChange={(checked) => {
           setIsDefault(checked)
-          if (checked) setWorkspaceIds([])
+          if (checked) setWorkspaces([])
         }}
       />
-      <Combobox
-        multiple
-        label='Workspaces'
-        searchLabel='Search workspaces…'
-        placeholder={isDefault ? 'All workspaces' : 'Select workspaces…'}
-        options={workspaceOptions}
-        value={workspaceIds}
-        onValueChange={setWorkspaceIds}
-        disabled={isDefault || workspaces.data === undefined}
+      <WorkspacePicker
+        organizationId={organizationId}
+        value={workspaces}
+        onValueChange={setWorkspaces}
+        isDefault={isDefault}
       />
     </Dialog>
   )

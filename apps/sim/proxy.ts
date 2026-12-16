@@ -168,7 +168,7 @@ const CORS_RULES: readonly CorsRule[] = [
         origin: requestOrigin || '*',
         credentials: requestOrigin !== null && isApprovedOrigin(request, requestOrigin),
         methods: 'GET, POST, PUT, OPTIONS',
-        headers: 'Content-Type, X-Requested-With',
+        headers: 'Content-Type, X-Requested-With, X-Sim-Stream-Protocol',
       }
     },
   },

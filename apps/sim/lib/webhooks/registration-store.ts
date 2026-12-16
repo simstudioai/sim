@@ -15,8 +15,12 @@ import {
   fingerprintDesiredWebhookRegistration,
   normalizeWebhookRegistrationPath,
 } from '@/lib/webhooks/registration-identity'
-import { planWebhookRegistrationReconciliation } from '@/lib/webhooks/registration-reconciliation'
+import {
+  fingerprintMatches,
+  planWebhookRegistrationReconciliation,
+} from '@/lib/webhooks/registration-reconciliation'
 import { findConflictingWebhookPathOwner } from '@/lib/webhooks/utils.server'
+import { normalizedStringify } from '@/lib/workflows/comparison/normalize'
 import type { DeploymentOperationStatus } from '@/lib/workflows/deployment-lifecycle'
 import {
   isDeploymentOperationCurrent,
@@ -40,6 +44,8 @@ export interface DesiredWebhookRegistrationIntent {
   routingKey: string | null
   providerConfig: Record<string, unknown>
   configFingerprint: string
+  /** The same registration's fingerprint in its other stored form (`storedDigest`). */
+  alternateConfigFingerprint?: string | null
 }
 
 export interface PreparedWebhookCandidate {
@@ -124,7 +130,7 @@ function fingerprintPersistedWebhook(row: WebhookRegistrationRow): string {
     path: row.path,
     routingKey: row.routingKey,
     desiredConfig: projectDesiredWebhookProviderConfig(rowProviderConfig(row)),
-  })
+  }).value
 }
 
 async function adoptLegacyActiveRows(
@@ -278,6 +284,7 @@ export async function prepareWebhookRegistrationIntents(input: {
       desired: input.desired.map((desired) => ({
         triggerId: desired.blockId,
         fingerprint: desired.configFingerprint,
+        alternateFingerprint: desired.alternateConfigFingerprint,
         desired,
       })),
       existing: activeRegistrations,
@@ -347,9 +354,22 @@ export async function prepareWebhookRegistrationIntents(input: {
 
       const desired = action.desired.desired
       const existingCandidate = candidatesByBlockId.get(action.triggerId)
-      if (existingCandidate && existingCandidate.configFingerprint === action.desired.fingerprint) {
+      if (
+        existingCandidate &&
+        fingerprintMatches(existingCandidate.configFingerprint, action.desired)
+      ) {
         if (existingCandidate.registrationGeneration === input.fence.generation) {
-          candidates.push({ desired, row: existingCandidate })
+          let row = existingCandidate
+          if (row.configFingerprint !== action.desired.fingerprint) {
+            const [upgraded] = await tx
+              .update(webhook)
+              .set({ configFingerprint: action.desired.fingerprint, updatedAt: now })
+              .where(and(eq(webhook.id, row.id), eq(webhook.registrationStatus, 'candidate')))
+              .returning({ id: webhook.id })
+            if (!upgraded) throw new StaleWebhookRegistrationOperationError()
+            row = { ...row, configFingerprint: action.desired.fingerprint, updatedAt: now }
+          }
+          candidates.push({ desired, row })
           continue
         }
         /**
@@ -364,6 +384,7 @@ export async function prepareWebhookRegistrationIntents(input: {
           .set({
             registrationGeneration: input.fence.generation,
             deploymentVersionId: input.fence.deploymentVersionId,
+            configFingerprint: action.desired.fingerprint,
             updatedAt: now,
           })
           .where(
@@ -706,20 +727,33 @@ export async function markWebhookSubscriptionActivated(input: {
   fence: WebhookRegistrationOperationFence
   row: WebhookRegistrationRow
 }): Promise<void> {
-  if (input.row.registrationGeneration === null) return
-  const config = toRecord(input.row.providerConfig)
-  await db
-    .update(webhook)
-    .set({
-      providerConfig: sql`jsonb_set(${webhook.providerConfig}::jsonb, '{subscriptionActivationPending}', 'false'::jsonb)`,
-      updatedAt: new Date(),
-    })
-    .where(
-      and(
-        liveSubscriptionActivationCondition(input.fence),
-        eq(webhook.id, input.row.id),
-        eq(webhook.registrationGeneration, input.row.registrationGeneration),
-        sql`${webhook.providerConfig}::jsonb = ${JSON.stringify(config)}::jsonb`
+  const generation = input.row.registrationGeneration
+  if (generation === null) return
+  const observed = normalizedStringify(toRecord(input.row.providerConfig))
+  /**
+   * The config is compared as read, not in SQL: a sealed secret is stored under a fresh nonce on
+   * every write, so stored bytes never equal the observed plaintext. The row lock holds the config
+   * between the comparison and the update.
+   */
+  await db.transaction(async (tx) => {
+    const [current] = await tx
+      .select({ providerConfig: webhook.providerConfig })
+      .from(webhook)
+      .where(
+        and(
+          liveSubscriptionActivationCondition(input.fence),
+          eq(webhook.id, input.row.id),
+          eq(webhook.registrationGeneration, generation)
+        )
       )
-    )
+      .for('update')
+    if (!current || normalizedStringify(toRecord(current.providerConfig)) !== observed) return
+    await tx
+      .update(webhook)
+      .set({
+        providerConfig: sql`jsonb_set(${webhook.providerConfig}::jsonb, '{subscriptionActivationPending}', 'false'::jsonb)`,
+        updatedAt: new Date(),
+      })
+      .where(eq(webhook.id, input.row.id))
+  })
 }

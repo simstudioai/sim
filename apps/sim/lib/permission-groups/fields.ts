@@ -223,6 +223,12 @@ function denylist<TItem extends z.ZodType, TEnforcement extends PermissionGroupE
   }
 }
 
+const invitationApprovalSchema = z
+  .enum(['none', 'required'])
+  .describe(
+    'Whether a workspace admin who is not an organization owner or admin needs an organization admin to approve each person they add to a workspace. `required` turns each invitation of an organization member into a request in the organization queue.'
+  )
+
 const agentDefaultModelSchema = z
   .string()
   .trim()
@@ -574,6 +580,26 @@ export const PERMISSION_GROUP_FIELDS = {
     'executor',
     'Model vendors listed in effectiveConfig.deniedModelVendors are blocked.'
   ),
+  /**
+   * Turns a workspace admin's invitation into a request an organization admin approves per
+   * person. The `invitations.workspace` capability reads it: a group that withholds invitations
+   * still lets its workspace admins invite when each invitation becomes a request.
+   */
+  invitationApproval: {
+    kind: 'preference',
+    writeSchema: invitationApprovalSchema.optional(),
+    readSchema: invitationApprovalSchema.default('none'),
+    tolerantSchema: invitationApprovalSchema.catch('none'),
+    default: 'none' as const,
+    enforcement: 'request',
+  },
+  disableBrowserTelemetry: booleanRestriction('capability', {
+    scope: 'organization',
+    id: 'disable-browser-telemetry',
+    label: 'Browser Telemetry',
+    category: 'Privacy',
+    hint: "Revoke browser telemetry. Members' browsers stop sending performance and error diagnostics to Sim.",
+  }),
 } satisfies Record<string, PermissionGroupField>
 
 export type PermissionGroupFields = typeof PERMISSION_GROUP_FIELDS

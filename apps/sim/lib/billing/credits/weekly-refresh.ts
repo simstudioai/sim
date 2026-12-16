@@ -53,7 +53,8 @@ interface BillingPeriodUsageWithWeeklyRefreshParams {
  */
 export async function computeBillingPeriodUsageWithWeeklyRefresh(
   params: BillingPeriodUsageWithWeeklyRefreshParams,
-  executor: DbClient = db
+  executor: DbClient = db,
+  budgetMs?: number
 ): Promise<{ ledgerUsage: number; refreshConsumed: number }> {
   const {
     billingEntity,
@@ -89,30 +90,33 @@ export async function computeBillingPeriodUsageWithWeeklyRefresh(
 
   const startEpoch = Math.floor(refreshPeriodStart.getTime() / 1000)
   const capEpoch = Math.floor(cap.getTime() / 1000)
-  const rows = await readLedgerBounded(executor, (tx) =>
-    tx
-      .select({
-        weekIndex:
-          sql<number>`FLOOR((LEAST(GREATEST(EXTRACT(EPOCH FROM ${usageLog.createdAt}), ${startEpoch}), ${capEpoch - 1}) - ${startEpoch}) / 604800)`.as(
-            'week_index'
+  const rows = await readLedgerBounded(
+    executor,
+    (tx) =>
+      tx
+        .select({
+          weekIndex:
+            sql<number>`FLOOR((LEAST(GREATEST(EXTRACT(EPOCH FROM ${usageLog.createdAt}), ${startEpoch}), ${capEpoch - 1}) - ${startEpoch}) / 604800)`.as(
+              'week_index'
+            ),
+          ledgerTotal:
+            sql<string>`SUM(SUM(${usageLog.cost}) FILTER (WHERE ${ledgerPeriodFilter})) OVER ()`.as(
+              'ledger_total'
+            ),
+          refreshWeekTotal: sql<string>`SUM(${usageLog.cost}) FILTER (WHERE ${refreshFilter})`.as(
+            'refresh_week_total'
           ),
-        ledgerTotal:
-          sql<string>`SUM(SUM(${usageLog.cost}) FILTER (WHERE ${ledgerPeriodFilter})) OVER ()`.as(
-            'ledger_total'
-          ),
-        refreshWeekTotal: sql<string>`SUM(${usageLog.cost}) FILTER (WHERE ${refreshFilter})`.as(
-          'refresh_week_total'
-        ),
-      })
-      .from(usageLog)
-      .where(
-        and(
-          eq(usageLog.billingEntityType, billingEntity.type),
-          eq(usageLog.billingEntityId, billingEntity.id),
-          scanFilter
+        })
+        .from(usageLog)
+        .where(
+          and(
+            eq(usageLog.billingEntityType, billingEntity.type),
+            eq(usageLog.billingEntityId, billingEntity.id),
+            scanFilter
+          )
         )
-      )
-      .groupBy(sql`week_index`)
+        .groupBy(sql`week_index`),
+    budgetMs
   )
 
   let refreshConsumed = 0

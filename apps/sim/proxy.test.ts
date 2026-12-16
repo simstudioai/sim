@@ -80,7 +80,7 @@ describe('resolveApiCorsPolicy', () => {
         origin,
         credentials,
         methods: 'GET, POST, PUT, OPTIONS',
-        headers: 'Content-Type, X-Requested-With',
+        headers: 'Content-Type, X-Requested-With, X-Sim-Stream-Protocol',
         exposeHeaders: EXPOSED_HEADERS,
       })
     }

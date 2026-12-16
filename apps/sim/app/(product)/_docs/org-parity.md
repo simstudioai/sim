@@ -186,6 +186,7 @@ Every API behind these sections keeps its own server gate; the navigation entry 
 | Permission groups | Deep-linked detail, tab, search and status on the legacy URL keys, reset together | `group-detail.tsx`, `ee/access-control/search-params.ts` | Unverified | No live check yet |
 | Permission groups | Name, description (100/500, required), save, discard, set-based dirty check, delete | `group-detail.tsx`, `ee/access-control/lib/editor.ts` | Unverified | "a permission group created in the form opens" reloads the detail and deletes it. Save, discard and limits have no live check |
 | Permission groups | Default switch and workspace scope, optimistic with sequence guard and revert | `group-detail.tsx` | Unverified | No live check yet |
+| Permission groups | Workspace picker searched and paged on the server, selections no page holds listed first (#11232) | `workspace-select.tsx` | Unverified | No live check yet. `workspace-picker.tsx` |
 | Permission groups | Members: list, remove, add modal with search and select all, external excluded | `group-detail.tsx` | Unverified | No live check yet |
 | Permission groups | Allowlist universe: includes viewer-gated blocks, excludes superseded blocks | `ee/access-control/lib/editor-registry.ts`, `_lib/permission-groups/block-access.ts` | Done | "the permission editor reads the whole allowlist universe" |
 | Permission groups | Providers tab, Agent default with validity, static and dynamic models, three-state editor, inheritance, bulk | `permission-rows.tsx`, `agent-default.tsx`, `ee/access-control/lib/editor.ts` | Unverified | No live check yet |
@@ -262,6 +263,19 @@ Every row runs on live data through `_lib/data/members.ts`. Proof quotes a test 
 | Invite acceptance | `app/(site)/invite/[id]` | Legacy | Stays at `/invite` by decision |
 | My pending invitations | `pending-invitations/` | Declined | The organization menu holds only the organization, Invite and Settings (`docs/platform-brief.md` L147); an invitation still opens from its email link, over the same accept and reject routes |
 | No-organization recovery and create organization | `no-organization-view.tsx` | Legacy | Unreachable here: the surface requires membership |
+| Open member workspace on a member row, while some member workspace is active (#11237) | `organization-member-lists.tsx` | Unverified | No live check yet. Looked up when chosen; needs a member workspace seed |
+
+## Workspaces
+
+Every row runs on live data through `_lib/data/organization-workspaces.ts`.
+
+| Capability | Legacy source | Status | Proof or reason |
+| --- | --- | --- | --- |
+| Section for administrators of a team organization, not plan-gated (#11237) | `O/settings/workspaces/organization-workspaces.tsx`, `O/settings/navigation.ts` | Unverified | No live check yet. Gate from `settingsSections` |
+| Team, Member and Retired as table tabs once the organization has member workspaces, group and search in the URL, server search over workspace and member names, load-more paging | `organization-workspaces.tsx`, `search-params.ts` | Unverified | No live check yet. Legacy keys `group` and `search` |
+| A refetch failure over shown rows, with Retry | `organization-workspaces.tsx` | Unverified | No live check yet |
+| Retired row: Transfer to a member picked by server search, Delete before the retention window ends | `transfer-workspace-modal.tsx`, `organization-workspaces.tsx` | Unverified | No live check yet. Needs a retired workspace seed |
+| Browse all workspaces from the workspace switcher | `sidebar.tsx`, `workspace-header.tsx` | Declined | The sidebar lists workspaces with no switcher menu to hold it; administrators reach the section from Settings |
 
 ## Requests
 

@@ -25,5 +25,16 @@ export async function organizationFixture(
         permissions: 'admin',
       })),
     }
-  if (base === '/workspaces') return { workspaces }
+  if (base === '/workspaces') return { workspaces, nextCursor: null }
+  if (base === '/workspaces/directory')
+    return {
+      workspaces: workspaces.map((workspace) => ({
+        ...workspace,
+        kind: 'team',
+        member: null,
+        retiredAt: null,
+        deletesAt: null,
+      })),
+      nextCursor: null,
+    }
 }

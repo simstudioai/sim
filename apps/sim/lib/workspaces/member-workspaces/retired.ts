@@ -32,13 +32,6 @@ const ARCHIVE_TIME_BUDGET_MS = 90_000
 
 export const retiredWorkspaceOperations = {
   // permission-group-exempt: organization administrators manage departed members' workspaces, outside any workspace group
-  list: defineOrganizationOperation({
-    id: 'organization.retired_workspaces.list',
-    minimumRole: 'admin',
-    capability: 'none',
-    principalKinds: ['session'],
-  }),
-  // permission-group-exempt: organization administrators manage departed members' workspaces, outside any workspace group
   transfer: defineOrganizationOperation({
     id: 'organization.retired_workspaces.transfer',
     minimumRole: 'admin',
@@ -54,29 +47,9 @@ export const retiredWorkspaceOperations = {
   }),
 } as const
 
-interface RetiredWorkspaceRow {
-  id: string
-  name: string
-  memberUserId: string | null
-  memberName: string | null
-  memberEmail: string | null
-  retiredAt: Date
-}
-
-function deletesAt(retiredAt: Date): Date {
+/** When the daily sweep deletes a workspace retired at `retiredAt`. */
+export function retiredWorkspaceDeletesAt(retiredAt: Date): Date {
   return new Date(retiredAt.getTime() + RETENTION_MS)
-}
-
-function presentRetiredWorkspace(row: RetiredWorkspaceRow) {
-  return {
-    id: row.id,
-    name: row.name,
-    member: row.memberUserId
-      ? { userId: row.memberUserId, name: row.memberName, email: row.memberEmail }
-      : null,
-    retiredAt: row.retiredAt.toISOString(),
-    deletesAt: deletesAt(row.retiredAt).toISOString(),
-  }
 }
 
 /** Locks a retired workspace of the organization, or refuses with not-found. */
@@ -213,34 +186,6 @@ export async function restoreMemberWorkspace({
   }
   return restoredId !== null
 }
-
-export const listRetiredWorkspaces = defineAuthorizedOrganizationUseCase({
-  operation: retiredWorkspaceOperations.list,
-  async execute({ input }: { input: { organizationId: string } }) {
-    const rows = await db
-      .select({
-        id: workspace.id,
-        name: workspace.name,
-        memberUserId: workspace.memberUserId,
-        memberName: user.name,
-        memberEmail: user.email,
-        retiredAt: workspace.retiredAt,
-      })
-      .from(workspace)
-      .leftJoin(user, eq(user.id, workspace.memberUserId))
-      .where(
-        and(
-          eq(workspace.organizationId, input.organizationId),
-          isNotNull(workspace.retiredAt),
-          isNull(workspace.archivedAt)
-        )
-      )
-      .orderBy(asc(workspace.retiredAt), asc(workspace.id))
-    return rows.flatMap((row) =>
-      row.retiredAt ? [presentRetiredWorkspace({ ...row, retiredAt: row.retiredAt })] : []
-    )
-  },
-})
 
 /**
  * Hands a retired workspace to a current member of the organization as an ordinary organization

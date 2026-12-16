@@ -53,7 +53,15 @@ import { resolveIntegrationsSection } from '@/app/(product)/_lib/data/workspace-
 
 /** Organization A, without member-scoped accounts, so the page lists only workspace apps. */
 const ORGANIZATION_A = {
-  organization: { id: 'org-a', name: 'A', slug: 'a', logo: null, memberCount: 2 },
+  organization: {
+    id: 'org-a',
+    name: 'A',
+    slug: 'a',
+    logo: null,
+    memberCount: 2,
+    hasMemberWorkspaces: false,
+    hasActiveMemberWorkspaces: false,
+  },
   routePrefix: '/o/org-a',
   viewer: {
     role: 'member',

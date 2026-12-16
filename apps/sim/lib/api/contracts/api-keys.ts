@@ -1,3 +1,7 @@
+import {
+  ORGANIZATION_API_KEY_SCOPES,
+  type OrganizationApiKeyScope,
+} from '@sim/db/organization-api-key-scopes'
 import { z } from 'zod'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
@@ -172,22 +176,10 @@ export const deleteWorkspaceApiKeysContract = defineRouteContract({
   },
 })
 
-/**
- * What an organization API key may be granted. Mirrors `OrganizationApiKeyScope`
- * in the schema: each endpoint that opts in to organization keys adds its scope,
- * so an administrator is never offered a grant that reaches nothing.
- */
-const organizationApiKeyScopeSchema = z.enum([
-  'org-members:read',
-  'workspaces:create',
-  'workspace-members:write',
-  'usage:read',
-])
-export type OrganizationApiKeyScopeValue = z.output<typeof organizationApiKeyScopeSchema>
-export const ORGANIZATION_API_KEY_SCOPES = organizationApiKeyScopeSchema.options
+const organizationApiKeyScopeSchema = z.enum(ORGANIZATION_API_KEY_SCOPES)
 
 /** The known scopes in a stored value: a retired or malformed one grants nothing. */
-export function parseOrganizationApiKeyScopes(value: unknown): OrganizationApiKeyScopeValue[] {
+export function parseOrganizationApiKeyScopes(value: unknown): OrganizationApiKeyScope[] {
   return Array.isArray(value)
     ? value.filter((scope) => organizationApiKeyScopeSchema.safeParse(scope).success)
     : []

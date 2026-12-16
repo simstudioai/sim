@@ -18,6 +18,7 @@ import {
   type PlatformOrganization,
   surfaceHref,
 } from '@/app/(product)/_lib/data/organization-model'
+import { useOpenMemberWorkspace } from '@/app/(product)/_lib/data/organization-workspaces'
 import { openAcrossOrganizations } from '@/app/(product)/_lib/data/session'
 import { useFixtureSettings } from '@/app/(product)/_lib/data/settings-providers'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
@@ -74,10 +75,16 @@ export function useMembers(organization: PlatformOrganization) {
   const removeFromWorkspace = useRemoveWorkspaceMember()
   const cancelInvitation = useCancelInvitation()
   const resendInvitation = useResendInvitation()
+  const openMemberWorkspace = useOpenMemberWorkspace(organizationId)
 
   return {
     viewerId,
     canManage,
+    /** Opens a member's member workspace; absent unless some member workspace is active. */
+    openMemberWorkspace: organization.organization.hasActiveMemberWorkspaces
+      ? (row: { userId: string; name: string; email: string }) =>
+          void openMemberWorkspace({ userId: row.userId, name: row.name || row.email })
+      : undefined,
     canLeave: Boolean(viewerId) && role !== 'owner',
     canInvite: canManage && organization.viewer.canInviteMembers,
     roster: {
@@ -308,6 +315,7 @@ export function useInvite({ organizationId, workspaceId, isOrganizationAdmin, op
       const sent = [
         result.added.length > 0 && `${plural(result.added.length, 'member')} added`,
         result.successful.length > 0 && `${plural(result.successful.length, 'invite')} sent`,
+        result.requested.length > 0 && 'Sent to your organization admins for approval',
       ].filter(Boolean)
       if (sent.length > 0) toast.success(sent.join(' · '))
       return {
