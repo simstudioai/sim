@@ -68,7 +68,7 @@ function acceptsRepeatLogin(account: IntegrationAccount) {
   return provider !== null && credentialGroupGrantSpansSites(provider)
 }
 
-/** The selected account owns every permission and connection action in this view. */
+/** One integration's accounts with their connection actions, or the selected account with its permissions. */
 export function IntegrationDetail({
   organizationId,
   integration,
@@ -92,14 +92,13 @@ export function IntegrationDetail({
     credentialId?: string
     displayName?: string
   } | null>(null)
-  const missing = Boolean(accountId && !selected)
   const empty = !integration.accounts.length
-  /** With nothing connected, this shows beside the Connect button instead of in the heading. */
   const unavailableReason =
-    empty && !missing && !integration.managed && !integration.ready
+    empty && !accountId && !integration.managed && !integration.ready
       ? integration.description
       : undefined
   const connectionPending = connect.isPending || reconnect.isPending
+  const canConnect = Boolean(target) && integration.ready && !connectionPending
 
   const handleConnect = () => {
     if (!target) return
@@ -132,7 +131,6 @@ export function IntegrationDetail({
 
   const accountActions = (account: IntegrationAccount) => (
     <AccountConnectionActions
-      key={account.credentialId}
       organizationId={organizationId}
       integrationName={integration.name}
       account={account}
@@ -158,25 +156,21 @@ export function IntegrationDetail({
           label={accountId ? 'Account' : 'Accounts'}
           action={
             target && !empty && !accountId ? (
-              <Chip disabled={connectionPending || !integration.ready} onClick={handleConnect}>
+              <Chip disabled={!canConnect} onClick={handleConnect}>
                 Add account
               </Chip>
             ) : undefined
           }
         >
-          {missing ? (
+          {accountId && !selected ? (
             <SettingsEmptyState variant='inline'>
               This account is no longer connected.
             </SettingsEmptyState>
           ) : empty ? (
             <SettingsEmptyState variant='inline'>
-              <div className='flex flex-col items-center gap-3'>
+              <div className='flex flex-col items-center gap-2'>
                 <span>{unavailableReason ?? 'No account connected'}</span>
-                <Chip
-                  variant='primary'
-                  disabled={connectionPending || !target || !integration.ready}
-                  onClick={handleConnect}
-                >
+                <Chip variant='primary' disabled={!canConnect} onClick={handleConnect}>
                   {`Connect ${integration.name}`}
                 </Chip>
               </div>

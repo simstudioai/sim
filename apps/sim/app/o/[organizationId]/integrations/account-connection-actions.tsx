@@ -16,7 +16,7 @@ interface AccountConnectionActionsProps {
   connectionPending: boolean
 }
 
-/** Reconnect and Disconnect for one account, rendered on that account's row. */
+/** Reconnect and Disconnect, with its confirmation, for one account. */
 export function AccountConnectionActions({
   organizationId,
   integrationName,
@@ -33,7 +33,7 @@ export function AccountConnectionActions({
   const pending = connectionPending || disconnect.isPending
   return (
     <>
-      <div className='flex items-center gap-1'>
+      <div className='flex items-center gap-2'>
         <Chip
           aria-label={`Reconnect ${account.displayName}`}
           disabled={pending || !canReconnect}
