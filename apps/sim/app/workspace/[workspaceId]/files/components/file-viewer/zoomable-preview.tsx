@@ -4,14 +4,16 @@ import type { PointerEvent, ReactNode } from 'react'
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { bindPreviewWheelZoom, cn } from '@sim/emcn'
 import { PreviewToolbar } from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-toolbar'
+import {
+  clampPreviewZoom,
+  PREVIEW_ZOOM_MAX,
+  PREVIEW_ZOOM_MIN,
+  zoomPreviewByWheel,
+  zoomPreviewIn,
+  zoomPreviewOut,
+} from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-zoom'
 
-const ZOOM_MIN = 0.25
-const ZOOM_MAX = 4
-const ZOOM_WHEEL_SENSITIVITY = 0.005
-const ZOOM_BUTTON_FACTOR = 1.2
 const FIT_PADDING = 48
-
-const clampZoom = (zoom: number) => Math.min(Math.max(zoom, ZOOM_MIN), ZOOM_MAX)
 
 interface Offset {
   x: number
@@ -46,7 +48,9 @@ function getFitZoom(container: Size, content: Size): number {
 
   const availableWidth = Math.max(1, container.width - FIT_PADDING)
   const availableHeight = Math.max(1, container.height - FIT_PADDING)
-  return clampZoom(Math.min(availableWidth / content.width, availableHeight / content.height))
+  return clampPreviewZoom(
+    Math.min(availableWidth / content.width, availableHeight / content.height)
+  )
 }
 
 function clampOffset(container: Size, content: Size, offset: Offset, zoom: number): Offset {
@@ -126,11 +130,11 @@ export function ZoomablePreview({
 
   const zoomIn = () => {
     hasInteractedRef.current = true
-    applyZoom(clampZoom(zoom * ZOOM_BUTTON_FACTOR))
+    applyZoom(zoomPreviewIn(zoom))
   }
   const zoomOut = () => {
     hasInteractedRef.current = true
-    applyZoom(clampZoom(zoom / ZOOM_BUTTON_FACTOR))
+    applyZoom(zoomPreviewOut(zoom))
   }
 
   useLayoutEffect(() => {
@@ -143,7 +147,7 @@ export function ZoomablePreview({
         hasInteractedRef.current = true
         const rect = viewport.getBoundingClientRect()
         applyZoom(
-          clampZoom(zoomRef.current * Math.exp(-event.deltaY * ZOOM_WHEEL_SENSITIVITY)),
+          zoomPreviewByWheel(zoomRef.current, event),
           event.clientX - rect.left,
           event.clientY - rect.top
         )
@@ -254,8 +258,8 @@ export function ZoomablePreview({
       <PreviewToolbar
         zoom={{
           label: `${Math.round(zoom * 100)}%`,
-          canZoomOut: zoom > ZOOM_MIN,
-          canZoomIn: zoom < ZOOM_MAX,
+          canZoomOut: zoom > PREVIEW_ZOOM_MIN,
+          canZoomIn: zoom < PREVIEW_ZOOM_MAX,
           onReset: fitToView,
           onZoomOut: zoomOut,
           onZoomIn: zoomIn,
