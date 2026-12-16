@@ -183,7 +183,7 @@ describe('organization accounts', () => {
       return popup
     })
     mockRequestJson.mockReturnValue(new Promise(() => {}))
-    vi.spyOn(client, 'invalidateQueries').mockReturnValue(new Promise(() => {}))
+    const reload = vi.spyOn(client, 'invalidateQueries').mockReturnValue(new Promise(() => {}))
     await act(async () =>
       root.render(
         <QueryClientProvider client={client}>
@@ -215,8 +215,9 @@ describe('organization accounts', () => {
     const completed = new BroadcastChannel(
       credentialGroupOAuthCompletionChannel(request.body.oauthCompletionId)
     )
+    reload.mockClear()
     completed.postMessage('connected')
-    await act(async () => sleep(50))
+    await act(() => vi.waitFor(() => expect(reload).toHaveBeenCalled()))
     completed.close()
     act(() => connect.cancel())
     await start()
