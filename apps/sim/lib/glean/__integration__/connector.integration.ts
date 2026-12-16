@@ -1181,6 +1181,44 @@ describe('meetings', () => {
     })
   })
 
+  it('counts the recordings that did not open and may leave a meeting out', async () => {
+    const recording = (digit: string, hour: string, attachments: string[]) => ({
+      ...transcript(attachments),
+      id: id(digit),
+      created: `2026-03-02T${hour}:00:00Z`,
+      updated: `2026-03-02T${hour}:30:00Z`,
+    })
+    glean.artifacts = [
+      // One that opens, and the notes of the one that is refused.
+      scribe(id('1'), '2026-03-02T09:00:00Z', 'opened'),
+      scribe(id('2'), '2026-03-02T11:00:00Z', 'refused'),
+    ]
+    glean.transcripts = [recording('a', '09', [id('1')])]
+    const unopened = async () => (await openSession().discover('meeting', {})).unopened
+    expect(await unopened()).toBe(0)
+
+    const problems: Record<string, string> = {}
+    glean.overrides.set('read_document', ({ urls }) => {
+      const rows = (urls as string[]).map((url) => {
+        const problem = problems[url.split('/').at(-1) ?? '']
+        return problem
+          ? `  - problemType: ${problem}\n    url: ${JSON.stringify(url)}`
+          : `  - attachments[1]{fileId}:\n    ARTIFACTS_scribe_${id('1')}\n    url: ${JSON.stringify(url)}`
+      })
+      return toolText(`documents[${rows.length}]:\n${rows.join('\n')}`)
+    })
+    for (const [digit, hour, problem, expected] of [
+      ['b', '11', 'PERMISSION_DENIED', 0],
+      ['c', '13', 'PERMISSION_DENIED', 1],
+      ['d', '15', 'DOC_ID_NOT_FOUND', 1],
+      ['e', '17', 'UNKNOWN_ERROR_LINK', 2],
+    ] as const) {
+      glean.transcripts = [...glean.transcripts, recording(digit, hour, [])]
+      problems[id(digit)] = problem
+      expect([problem, await unopened()]).toEqual([problem, expected])
+    }
+  })
+
   it('keeps notes that read as a summary private under a title of their own', async () => {
     const own = scribe(NOTES, '2026-03-02T10:00:01Z', '# Meeting Flow\nPrivate thought')
     glean.artifacts = [{ ...own, title: 'Renamed' }]
