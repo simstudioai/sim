@@ -374,9 +374,9 @@ export function useEditableFileContent({
     [workspaceId, file.id, markSavedContent, markConflict]
   )
 
+  const isUnsupportedEncoding = encoding === 'unsupported'
   const autosaveEnabled =
     canEdit &&
-    encoding !== 'unsupported' &&
     isInitialized &&
     canAutosave &&
     (!isStreamInteractionLocked ||
@@ -393,9 +393,10 @@ export function useEditableFileContent({
     savedContent,
     onSave,
     enabled: autosaveEnabled,
-    pauseSaving: hasConflict || isStreamInteractionLocked,
+    pauseSaving: hasConflict || isStreamInteractionLocked || isUnsupportedEncoding,
     draftKey: autosaveEnabled ? `${workspaceId}:${file.id}` : undefined,
-    onRestoreDraft: setDraftContent,
+    /** A draft that can no longer be saved comes back as a conflict, which offers its download. */
+    onRestoreDraft: isUnsupportedEncoding ? restoreConflictingDraft : setDraftContent,
     onRestoreConflictingDraft: restoreConflictingDraft,
     onDiscardCorrectionFailed: () =>
       toast.error(`Failed to discard changes to "${file.name}". They may still be saved.`),

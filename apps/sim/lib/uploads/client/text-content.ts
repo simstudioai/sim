@@ -56,9 +56,12 @@ const DECODED_NON_ASCII = /[^\0-\x7F\uFFFD]/
 function decodeUnsupportedText(bytes: Uint8Array): string {
   if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes)
   if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder('utf-16be').decode(bytes)
-  /** Accents that decode as UTF-8 mean a damaged UTF-8 file, which Windows-1252 would garble. */
+  /** A UTF-8 mark or readable accents mean a damaged UTF-8 file, which Windows-1252 would garble. */
   const utf8 = new TextDecoder().decode(bytes)
-  return DECODED_NON_ASCII.test(utf8) ? utf8 : new TextDecoder('windows-1252').decode(bytes)
+  const isMarkedUtf8 = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf
+  return isMarkedUtf8 || DECODED_NON_ASCII.test(utf8)
+    ? utf8
+    : new TextDecoder('windows-1252').decode(bytes)
 }
 
 /** Bounds decoded text; Content-Length measures wire bytes for encoded responses. */

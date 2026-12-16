@@ -445,8 +445,20 @@ describe('stored text encoding', () => {
     await act(async () => root.unmount())
     root = createRoot(container)
     expect(mocks.save).not.toHaveBeenCalled()
-    expect(mocks.writeDraft).not.toHaveBeenCalled()
   })
+
+  it.each(['original', 'earlier'])(
+    'recovers a local draft of "%s" for download after the file stops being UTF-8',
+    async (savedContent) => {
+      mocks.query.encoding = 'unsupported'
+      mocks.readDraft.mockResolvedValue({ content: 'unsaved draft', savedContent })
+      await render()
+      await advance()
+      expect(latest.content).toBe('unsaved draft')
+      expect(latest.hasConflict).toBe(true)
+      expect(mocks.save).not.toHaveBeenCalled()
+    }
+  )
 
   it('keeps a draft recoverable when the file is replaced by the same text in another encoding', async () => {
     await render()

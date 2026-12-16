@@ -41,6 +41,14 @@ describe('bounded file text decoding', () => {
     })
   })
 
+  it('does not show the byte order mark of a damaged UTF-8 file as text', async () => {
+    const bytes = Uint8Array.of(0xef, 0xbb, 0xbf, 0x61, 0xff)
+    await expect(readFileText(new Response(bytes))).resolves.toEqual({
+      text: 'a\uFFFD',
+      encoding: 'unsupported',
+    })
+  })
+
   it('keeps the rest of a UTF-8 file legible when it was cut inside a character', async () => {
     const bytes = new TextEncoder().encode('Café 你好').slice(0, -1)
     await expect(readFileText(new Response(bytes))).resolves.toEqual({
