@@ -235,7 +235,8 @@ export async function getBillingPeriodUsageCost(
   billingEntity: BillingEntity,
   billingPeriod: UsageQueryPeriod,
   source?: UsageLogSource | UsageLogSource[],
-  executor: DbClient = db
+  executor: DbClient = db,
+  budgetMs?: number
 ): Promise<number> {
   const conditions = [
     eq(usageLog.billingEntityType, billingEntity.type),
@@ -253,13 +254,16 @@ export async function getBillingPeriodUsageCost(
     )
   }
 
-  const [row] = await readLedgerBounded(executor, (tx) =>
-    tx
-      .select({
-        cost: sql<string>`COALESCE(SUM(${usageLog.cost}), 0)`,
-      })
-      .from(usageLog)
-      .where(and(...conditions))
+  const [row] = await readLedgerBounded(
+    executor,
+    (tx) =>
+      tx
+        .select({
+          cost: sql<string>`COALESCE(SUM(${usageLog.cost}), 0)`,
+        })
+        .from(usageLog)
+        .where(and(...conditions)),
+    budgetMs
   )
 
   return Number.parseFloat(row?.cost ?? '0')

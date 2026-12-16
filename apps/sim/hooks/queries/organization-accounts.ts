@@ -5,6 +5,7 @@ import { generateId } from '@sim/utils/id'
 import {
   isServer,
   keepPreviousData,
+  type QueryClient,
   queryOptions,
   useInfiniteQuery,
   useMutation,
@@ -18,7 +19,9 @@ import type { DesktopSourceRequest } from '@/lib/api/contracts/desktop-source-co
 import {
   type AddOrganizationAccountMcpProviderBody,
   addOrganizationAccountMcpProviderContract,
+  type ConfigureOrganizationHexBody,
   type ConfigureOrganizationMcpBody,
+  configureOrganizationHexContract,
   configureOrganizationMcpContract,
   disconnectPersonalOrganizationAccountContract,
   type EnsureOrganizationAccountsBody,
@@ -27,6 +30,7 @@ import {
   getOrganizationAccountWorkspaceAccessContract,
   getOrganizationConnectionRequestPolicyContract,
   getOrganizationDatabricksSetupContract,
+  getOrganizationHexSetupContract,
   getWorkspaceOrganizationAccountsContract,
   type InviteOrganizationAccountPeopleBody,
   inviteOrganizationAccountPeopleContract,
@@ -217,6 +221,40 @@ export function useOrganizationDatabricksSetup(organizationId: string, enabled: 
   })
 }
 
+/** Refreshes everything that lists or connects the organization's managed MCP providers. */
+function invalidateOrganizationMcpProviders(queryClient: QueryClient, organizationId: string) {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: organizationAccountsKeys.detail(organizationId) }),
+    queryClient.invalidateQueries({ queryKey: organizationAccountsKeys.workspaces() }),
+    queryClient.invalidateQueries({ queryKey: personalCredentialKeys.lists() }),
+    queryClient.invalidateQueries({ queryKey: mcpKeys.managedCatalog() }),
+    invalidateSelectorQueries(queryClient),
+  ])
+}
+
+export function useOrganizationHexSetup(organizationId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: organizationAccountsKeys.hex(organizationId),
+    enabled,
+    staleTime: ORGANIZATION_ACCOUNTS_STALE_TIME,
+    queryFn: ({ signal }) =>
+      requestJson(getOrganizationHexSetupContract, { params: { id: organizationId }, signal }),
+  })
+}
+
+export function useConfigureOrganizationHex() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      organizationId,
+      ...body
+    }: { organizationId: string } & ConfigureOrganizationHexBody) =>
+      requestJson(configureOrganizationHexContract, { params: { id: organizationId }, body }),
+    onSuccess: (_, { organizationId }) =>
+      invalidateOrganizationMcpProviders(queryClient, organizationId),
+  })
+}
+
 export function useConfigureOrganizationMcp() {
   const queryClient = useQueryClient()
   return useMutation({
@@ -226,15 +264,7 @@ export function useConfigureOrganizationMcp() {
     }: { organizationId: string } & ConfigureOrganizationMcpBody) =>
       requestJson(configureOrganizationMcpContract, { params: { id: organizationId }, body }),
     onSuccess: (_, { organizationId }) =>
-      Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: organizationAccountsKeys.detail(organizationId),
-        }),
-        queryClient.invalidateQueries({ queryKey: organizationAccountsKeys.workspaces() }),
-        queryClient.invalidateQueries({ queryKey: personalCredentialKeys.lists() }),
-        queryClient.invalidateQueries({ queryKey: mcpKeys.managedCatalog() }),
-        invalidateSelectorQueries(queryClient),
-      ]),
+      invalidateOrganizationMcpProviders(queryClient, organizationId),
   })
 }
 
@@ -506,15 +536,7 @@ export function useAddOrganizationAccountMcpProvider() {
         body,
       }),
     onSuccess: (_, { organizationId }) =>
-      Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: organizationAccountsKeys.detail(organizationId),
-        }),
-        queryClient.invalidateQueries({ queryKey: organizationAccountsKeys.workspaces() }),
-        queryClient.invalidateQueries({ queryKey: personalCredentialKeys.lists() }),
-        queryClient.invalidateQueries({ queryKey: mcpKeys.managedCatalog() }),
-        invalidateSelectorQueries(queryClient),
-      ]),
+      invalidateOrganizationMcpProviders(queryClient, organizationId),
   })
 }
 export function useRemoveOrganizationAccountMcpProvider() {
@@ -531,14 +553,6 @@ export function useRemoveOrganizationAccountMcpProvider() {
         params: { id: organizationId, connectorId },
       }),
     onSuccess: (_, { organizationId }) =>
-      Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: organizationAccountsKeys.detail(organizationId),
-        }),
-        queryClient.invalidateQueries({ queryKey: organizationAccountsKeys.workspaces() }),
-        queryClient.invalidateQueries({ queryKey: personalCredentialKeys.lists() }),
-        queryClient.invalidateQueries({ queryKey: mcpKeys.managedCatalog() }),
-        invalidateSelectorQueries(queryClient),
-      ]),
+      invalidateOrganizationMcpProviders(queryClient, organizationId),
   })
 }

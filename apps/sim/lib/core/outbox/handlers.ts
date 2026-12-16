@@ -53,6 +53,11 @@ import { MEETING_SUMMARY_EVENT } from '@/lib/meetings/summary/event'
 import { MEETING_USAGE_EVENT } from '@/lib/meetings/usage-event'
 import { INBOX_CLEANUP_EVENT } from '@/lib/mothership/inbox/cleanup-event'
 import { MEMORY_CLEANUP_EVENT } from '@/lib/mothership/memories/cleanup-event'
+import {
+  ORGANIZATION_WEBHOOK_DISABLED_NOTICE_EVENT,
+  ORGANIZATION_WEBHOOK_DRAIN_EVENT,
+  ORGANIZATION_WEBHOOK_FANOUT_EVENT,
+} from '@/lib/organization-webhooks/events'
 import { ORGANIZATION_RESOURCE_CLEANUP_EVENT } from '@/lib/organizations/resource-cleanup-event'
 import {
   PROJECT_FILE_DOCUMENT_RETIRE_EVENT,
@@ -82,6 +87,7 @@ import {
   PERMISSION_ACCESS_REQUEST_CREATED_EVENT,
   PERMISSION_ACCESS_REQUEST_DECIDED_EVENT,
   PERMISSION_ACCESS_REQUEST_NOTIFY_ADMIN_EVENT,
+  PERMISSION_ACCESS_REQUEST_NOTIFY_FILER_EVENT,
 } from '@/ee/access-requests/lib/notification-events'
 import { FORK_CONTENT_COPY_EVENT } from '@/ee/workspace-forking/application/content-outbox-event'
 
@@ -277,6 +283,19 @@ export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
     },
   },
   {
+    events: [
+      ORGANIZATION_WEBHOOK_FANOUT_EVENT,
+      ORGANIZATION_WEBHOOK_DRAIN_EVENT,
+      ORGANIZATION_WEBHOOK_DISABLED_NOTICE_EVENT,
+    ],
+    load: async () => {
+      const { organizationWebhookOutboxHandlers } = await import(
+        '@/lib/organization-webhooks/outbox'
+      )
+      return organizationWebhookOutboxHandlers
+    },
+  },
+  {
     events: [ORGANIZATION_RESOURCE_CLEANUP_EVENT],
     load: async () => {
       const { organizationResourceCleanupOutboxHandlers } = await import(
@@ -320,6 +339,7 @@ export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
       PERMISSION_ACCESS_REQUEST_CREATED_EVENT,
       PERMISSION_ACCESS_REQUEST_NOTIFY_ADMIN_EVENT,
       PERMISSION_ACCESS_REQUEST_DECIDED_EVENT,
+      PERMISSION_ACCESS_REQUEST_NOTIFY_FILER_EVENT,
     ],
     load: async () => {
       const { permissionAccessRequestOutboxHandlers } = await import(

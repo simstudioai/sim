@@ -31,28 +31,14 @@ function domTestFiles(): string[] {
   )
 }
 
-export default defineConfig(async ({ mode }) => {
+export default defineConfig(({ mode }) => {
   const integration = mode === 'integration'
   const live = mode === 'live'
   if (!integration) loadEnvConfig(process.cwd())
-  /**
-   * Test selection on trial, for the CI unit run only (`RECORD_TEST_SELECTION`, set by the checks
-   * workflow's test step). Every test still runs: the plugin records what each test file loads and
-   * logs how many files a selecting run would have skipped. It does change how tests run, though:
-   * each worker gets wrapped `fs`, `child_process` and `worker_threads`, a resolve hook, and an
-   * `afterAll`/`process.on('exit')` that writes the record, so a test that replaces `process` or
-   * leaves a throwing spy on `fs` fails here and not locally. `runAllTests` keeps a release that
-   * drops shadow mode from silently selecting.
-   */
-  const testSelection =
-    mode === 'test' && process.env.RECORD_TEST_SELECTION === 'true'
-      ? [(await import('@useblacksmith/vitest')).default({ shadow: true, runAllTests: true })]
-      : []
-
   return mergeConfig(
     integration ? mergeConfig(sharedConfig, integrationTestConfig) : sharedConfig,
     {
-      plugins: [react(), ...testSelection],
+      plugins: [react()],
       /**
        * Skip PostCSS entirely. Loading the Tailwind config for a `.module.css`
        * import costs ~150ms per test file that reaches an emcn component, and no

@@ -4,12 +4,14 @@ import type { ContentDeliveryDeclaration } from '@/lib/core/application/content-
 import type {
   ApplicationOperation,
   OAuthOperationPolicy,
+  OrganizationApiKeyOperationPolicy,
   PrincipalKind,
 } from '@/lib/core/application/operation'
 import {
   assertContentDeliveryDeclaration,
   assertOperationCapability,
   assertOperationOAuthPolicy,
+  assertOperationOrganizationApiKeyPolicy,
 } from '@/lib/core/application/operation'
 import {
   type ResourcePolicyBinding,
@@ -103,12 +105,14 @@ export function defineWorkspaceOperation<
 >(
   operation: WorkspaceOperation<Id, Role, PrincipalKinds, DelegatedServices> &
     OAuthOperationPolicy<PrincipalKinds> &
+    OrganizationApiKeyOperationPolicy<PrincipalKinds> &
     WorkspaceApiKeyPrincipalConsistency<Role, PrincipalKinds> &
     DelegatedPrincipalConsistency<PrincipalKinds, DelegatedServices> &
     ContentDeliveryConsistency<PrincipalKinds, DelegatedServices> &
     ResourcePolicyOperationConsistency<ResourcePolicy>
 ): WorkspaceOperation<Id, Role, PrincipalKinds, DelegatedServices> &
   OAuthOperationPolicy<PrincipalKinds> &
+  OrganizationApiKeyOperationPolicy<PrincipalKinds> &
   DelegatedPrincipalConsistency<PrincipalKinds, DelegatedServices> &
   ResourcePolicyOperationConsistency<ResourcePolicy> {
   if (operation.principalKinds.length === 0) {
@@ -162,6 +166,7 @@ export function defineWorkspaceOperation<
    */
   assertOperationCapability(operation)
   assertOperationOAuthPolicy(operation)
+  assertOperationOrganizationApiKeyPolicy(operation)
 
   Object.freeze(operation.principalKinds)
   if (operation.delegatedServices) Object.freeze(operation.delegatedServices)

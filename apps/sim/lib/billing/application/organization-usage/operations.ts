@@ -6,7 +6,14 @@ import {
 
 export type OrganizationUsagePrincipal = Extract<
   Principal,
-  { kind: 'session' | 'personal_api_key' | 'oauth_access_token' | 'organization_delegated' }
+  {
+    kind:
+      | 'session'
+      | 'personal_api_key'
+      | 'oauth_access_token'
+      | 'organization_delegated'
+      | 'organization_api_key'
+  }
 >
 
 export interface OrganizationUsageOperation extends OrganizationOperation {
@@ -26,10 +33,18 @@ const BASE = {
   delegatedServices: ['copilot'],
 } as const
 
+/** The reads `/api/v2` publishes, which the organization's own key may make with `usage:read`. */
 const PUBLIC_READ = {
   ...BASE,
-  principalKinds: ['session', 'personal_api_key', 'oauth_access_token', 'organization_delegated'],
+  principalKinds: [
+    'session',
+    'personal_api_key',
+    'oauth_access_token',
+    'organization_delegated',
+    'organization_api_key',
+  ],
   oauthScope: 'api:read',
+  organizationApiKeyScope: 'usage:read',
 } as const
 
 /**

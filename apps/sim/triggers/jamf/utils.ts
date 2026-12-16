@@ -5,7 +5,15 @@ import type { SubBlockConfig } from '@/blocks/types'
 import { buildTriggerSubBlocks } from '@/triggers/subblocks'
 import type { TriggerConfig, TriggerOutput } from '@/triggers/types'
 
-type JamfEventKind = 'device' | 'policy' | 'command' | 'group' | 'patch' | 'enrollment' | 'any'
+type JamfEventKind =
+  | 'device'
+  | 'policy'
+  | 'patchPolicy'
+  | 'command'
+  | 'group'
+  | 'patch'
+  | 'enrollment'
+  | 'any'
 
 interface JamfTriggerDefinition {
   id: string
@@ -40,6 +48,14 @@ const JAMF_TRIGGERS: readonly JamfTriggerDefinition[] = [
     description: 'Trigger workflow when a policy runs on a computer, whether it succeeds or fails',
     kind: 'policy',
     events: ['ComputerPolicyFinished'],
+  },
+  {
+    id: 'jamf_computer_patch_policy_completed',
+    label: 'Computer Patch Policy Completed',
+    description:
+      'Trigger workflow when a patch policy finishes on a computer, whether the patch installed or not',
+    kind: 'patchPolicy',
+    events: ['ComputerPatchPolicyCompleted'],
   },
   {
     id: 'jamf_mobile_device_enrolled',
@@ -172,6 +188,15 @@ const KIND_OUTPUTS: Record<JamfEventKind, Record<string, TriggerOutput>> = {
     policyId: { type: 'number', description: 'Policy ID' },
     successful: { type: 'boolean', description: 'Whether the policy succeeded' },
   },
+  patchPolicy: {
+    ...DEVICE_OUTPUTS,
+    patchPolicyId: { type: 'number', description: 'Patch policy ID' },
+    patchPolicyName: { type: 'string', description: 'Patch policy name' },
+    softwareTitleId: { type: 'number', description: 'Patch software title ID' },
+    deployedVersion: { type: 'string', description: 'Version the policy installed' },
+    successful: { type: 'boolean', description: 'Whether the patch installed' },
+    actions: { type: 'array', description: 'Steps Jamf Pro recorded for the attempt' },
+  },
   command: {
     ...DEVICE_OUTPUTS,
     mdmCommand: { type: 'string', description: 'MDM command that finished' },
@@ -263,6 +288,19 @@ function kindInput(kind: JamfEventKind, event: Record<string, unknown>): Record<
         policyId: toNumberOrNull(event.policyId),
         successful: toBooleanOrNull(event.successful),
       }
+    case 'patchPolicy': {
+      const { action } = toRecord(event.eventActions)
+      return {
+        ...deviceInput(toRecord(event.computer)),
+        patchPolicyId: toNumberOrNull(event.patchPolicyId),
+        patchPolicyName: toStringOrNull(event.patchPolicyName),
+        softwareTitleId: toNumberOrNull(event.softwareTitleId),
+        deployedVersion: toStringOrNull(event.deployedVersion),
+        successful: toBooleanOrNull(event.successful),
+        actions:
+          action === undefined || action === null ? [] : Array.isArray(action) ? action : [action],
+      }
+    }
     case 'command':
       return {
         ...deviceInput(event),

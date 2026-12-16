@@ -130,6 +130,23 @@ export const batchInvitationResultSchema = z.object({
       })
     )
     .describe('Invitation and immediate-access results for successful recipients.'),
+  requested: z
+    .array(
+      z.object({
+        email: z.string().describe('Organization member the invitation asked to add.'),
+        workspaceId: z.string().describe('Workspace the request adds them to.'),
+        requestId: z.string().describe('Access request an organization admin reviews.'),
+        alreadyPending: z
+          .boolean()
+          .describe(
+            'Whether an earlier invitation had already sent this request. The pending request keeps the permission it was sent with, even if this invitation asked for another.'
+          ),
+      })
+    )
+    .default([])
+    .describe(
+      'Invitations that became requests for an organization admin to approve, one per recipient and workspace, where your permission group requires invitation approval.'
+    ),
 })
 
 const removeWorkspaceMemberBodySchema = z.object({

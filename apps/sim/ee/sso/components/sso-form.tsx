@@ -2,13 +2,16 @@
 
 import { useEffect, useState } from 'react'
 import {
+  AuthButton,
   AuthDivider,
   AuthEmailInput,
   AuthField,
   AuthHeader,
+  AuthIdentity,
   AuthLinkButton,
   AuthNavPrompt,
   AuthStack,
+  AuthStatusContent,
 } from '@sim/auth-ui'
 import { createLogger } from '@sim/logger'
 import { useSearchParams } from 'next/navigation'
@@ -22,6 +25,7 @@ import {
   isAccessRestrictedRedirect,
 } from '@/lib/auth/constants'
 import { validateCallbackUrl } from '@/lib/core/security/input-validation'
+import { isDesktopApp } from '@/lib/desktop'
 import { quickValidateEmail } from '@/lib/messaging/email/validation'
 import { captureClientEvent } from '@/lib/posthog/client'
 import { DEFAULT_POST_AUTH_ROUTE } from '@/app/(auth)/auth-redirect'
@@ -113,6 +117,7 @@ function SSOFormContent({
   const [formError, setFormError] = useState(initialError)
   const [emailErrors, setEmailErrors] = useState<string[]>([])
   const [showEmailValidationError, setShowEmailValidationError] = useState(false)
+  const [isHandedOff, setIsHandedOff] = useState(false)
 
   /**
    * Derived during render rather than seeded into state from an effect: the
@@ -141,25 +146,9 @@ function SSOFormContent({
     setShowEmailValidationError(false)
   }
 
-  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    if (isLoading) return
+  async function startSso(emailValue: string) {
     setIsLoading(true)
     setFormError(null)
-
-    const formData = new FormData(e.currentTarget)
-    const emailRaw = formData.get('email') as string
-    const emailValue = emailRaw.trim().toLowerCase()
-
-    const emailValidationErrors = validateEmailField(emailValue)
-    setEmailErrors(emailValidationErrors)
-    setShowEmailValidationError(emailValidationErrors.length > 0)
-
-    if (emailValidationErrors.length > 0) {
-      setIsLoading(false)
-      return
-    }
-
     try {
       const safeCallbackUrl = callbackUrl
 
@@ -197,6 +186,9 @@ function SSOFormContent({
             ? ACCESS_RESTRICTED_MESSAGE
             : SSO_SIGN_IN_ERROR
         )
+      } else if (isDesktopApp()) {
+        // The desktop app finishes SSO in the system browser and leaves this page as it was.
+        setIsHandedOff(true)
       }
     } catch (err) {
       logger.error('SSO sign-in failed', { error: err, email: emailValue })
@@ -204,6 +196,61 @@ function SSOFormContent({
     } finally {
       setIsLoading(false)
     }
+  }
+
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    if (isLoading) return
+    setFormError(null)
+
+    const formData = new FormData(e.currentTarget)
+    const emailRaw = formData.get('email') as string
+    const emailValue = emailRaw.trim().toLowerCase()
+
+    const emailValidationErrors = validateEmailField(emailValue)
+    setEmailErrors(emailValidationErrors)
+    setShowEmailValidationError(emailValidationErrors.length > 0)
+    if (emailValidationErrors.length > 0) return
+
+    await startSso(emailValue)
+  }
+
+  if (isHandedOff) {
+    const submittedEmail = email.trim().toLowerCase()
+    return (
+      <AuthStatusContent
+        title='Continue in your browser'
+        description='Sim opened a tab in your browser to finish signing in.'
+        detail={
+          <>
+            <AuthIdentity
+              email={submittedEmail}
+              label='Signing in as'
+              action={
+                <AuthButton
+                  variant='ghost'
+                  disabled={isLoading}
+                  onClick={() => setIsHandedOff(false)}
+                >
+                  Change
+                </AuthButton>
+              }
+            />
+            {formError && <AuthFormMessage type='error'>{formError}</AuthFormMessage>}
+          </>
+        }
+      >
+        <AuthButton
+          variant='primary'
+          fullWidth
+          loading={isLoading}
+          loadingLabel='Opening your browser...'
+          onClick={() => void startSso(submittedEmail)}
+        >
+          Open browser again
+        </AuthButton>
+      </AuthStatusContent>
+    )
   }
 
   return (

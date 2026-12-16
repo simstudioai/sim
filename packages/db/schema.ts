@@ -1721,7 +1721,14 @@ export const apiKey = pgTable(
 )
 
 /** Scopes an organization API key may be granted; each operation that admits keys adds its own. */
-export type OrganizationApiKeyScope = 'org-members:read'
+export type OrganizationApiKeyScope =
+  | 'org-members:read'
+  | 'workspaces:create'
+  | 'workspace-members:write'
+  | 'usage:read'
+  | 'access-requests:create'
+  | 'access-requests:review'
+  | 'webhooks:manage'
 
 /**
  * An API key the organization owns, for its own automation.
@@ -1756,6 +1763,153 @@ export const organizationApiKey = pgTable(
     organizationNameUnique: uniqueIndex('organization_api_key_organization_name_unique').on(
       table.organizationId,
       table.name
+    ),
+  })
+)
+
+/**
+ * An HTTPS endpoint an organization registered to receive signed events. The signing secret is
+ * stored encrypted and shown only when created or rotated; a rotated-out secret keeps signing
+ * alongside the new one until `previous_secret_expires_at`.
+ *
+ * Events are written by the SQL function `enqueue_organization_webhook_event`, which the
+ * `permissions` statement triggers and the application both call. Migration
+ * `0510_organization_webhooks.sql` installs the function and triggers, and
+ * `scripts/apply-organization-webhook-triggers.ts` installs them on push-managed databases;
+ * Drizzle models neither.
+ */
+export const organizationWebhookEndpoint = pgTable(
+  'organization_webhook_endpoint',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    url: text('url').notNull(),
+    description: text('description'),
+    eventTypes: text('event_types').array().notNull(),
+    encryptedSecret: text('encrypted_secret').notNull(),
+    previousEncryptedSecret: text('previous_encrypted_secret'),
+    previousSecretExpiresAt: timestamp('previous_secret_expires_at'),
+    secretRotatedAt: timestamp('secret_rotated_at'),
+    status: text('status', { enum: ['active', 'disabled'] })
+      .notNull()
+      .default('active'),
+    disabledReason: text('disabled_reason', { enum: ['manual', 'failing'] }),
+    disabledAt: timestamp('disabled_at'),
+    /** The first failed attempt since the last successful one; a success clears it. */
+    failingSince: timestamp('failing_since'),
+    /** Until when one drain owns the endpoint's queue; it lapses on its own if that drain dies. */
+    drainLockedUntil: timestamp('drain_locked_until'),
+    lastSuccessAt: timestamp('last_success_at'),
+    createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    organizationCreatedIdx: index('organization_webhook_endpoint_org_created_idx').on(
+      table.organizationId,
+      table.createdAt,
+      table.id
+    ),
+    /** Serves the subscription check `enqueue_organization_webhook_event` runs on every change. */
+    activeOrganizationIdx: index('organization_webhook_endpoint_active_org_idx')
+      .on(table.organizationId)
+      .where(sql`${table.status} = 'active'`),
+    statusCheck: check(
+      'organization_webhook_endpoint_status_check',
+      sql`${table.status} in ('active', 'disabled')`
+    ),
+    disabledStateCheck: check(
+      'organization_webhook_endpoint_disabled_state_check',
+      sql`(${table.status} = 'active' and ${table.disabledReason} is null and ${table.disabledAt} is null) or (${table.status} = 'disabled' and ${table.disabledReason} is not null and ${table.disabledReason} in ('manual', 'failing') and ${table.disabledAt} is not null)`
+    ),
+  })
+)
+
+/**
+ * One organization event, stored as the exact envelope every endpoint receives (`payload`), so
+ * its id stays the same across retries and redeliveries. Pruned after 30 days, which is also what
+ * removes a deleted organization's events: `organization_id` has no foreign key, so recording an
+ * event from a membership change never locks the organization row.
+ */
+export const organizationWebhookEvent = pgTable(
+  'organization_webhook_event',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id').notNull(),
+    type: text('type').notNull(),
+    payload: jsonb('payload').notNull(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    organizationCreatedIdx: index('organization_webhook_event_org_created_idx').on(
+      table.organizationId,
+      table.createdAt,
+      table.id
+    ),
+    createdIdx: index('organization_webhook_event_created_idx').on(table.createdAt),
+  })
+)
+
+/**
+ * One event's delivery to one endpoint. Fan-out creates the first; a manual redelivery adds
+ * another for the same pair (`redelivery_of_id`), and at most one per pair is pending at a time.
+ * Response bodies are never stored.
+ */
+export const organizationWebhookDelivery = pgTable(
+  'organization_webhook_delivery',
+  {
+    id: text('id').primaryKey(),
+    eventId: text('event_id')
+      .notNull()
+      .references(() => organizationWebhookEvent.id, { onDelete: 'cascade' }),
+    endpointId: text('endpoint_id')
+      .notNull()
+      .references(() => organizationWebhookEndpoint.id, { onDelete: 'cascade' }),
+    organizationId: text('organization_id').notNull(),
+    /** The event's `created_at`, copied so the endpoint's queue is read in event order by index. */
+    eventCreatedAt: timestamp('event_created_at').notNull(),
+    status: text('status', { enum: ['pending', 'succeeded', 'failed', 'cancelled'] })
+      .notNull()
+      .default('pending'),
+    attempts: integer('attempts').notNull().default(0),
+    nextAttemptAt: timestamp('next_attempt_at'),
+    /** Retries stop here, 24 hours after the delivery was created. */
+    expiresAt: timestamp('expires_at').notNull(),
+    lastAttemptAt: timestamp('last_attempt_at'),
+    lastResponseStatus: integer('last_response_status'),
+    lastError: text('last_error'),
+    completedAt: timestamp('completed_at'),
+    redeliveryOfId: text('redelivery_of_id').references(
+      (): AnyPgColumn => organizationWebhookDelivery.id,
+      { onDelete: 'set null' }
+    ),
+    requestedBy: text('requested_by').references(() => user.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    /** Makes a replayed fan-out insert nothing. */
+    fanOutUnique: uniqueIndex('organization_webhook_delivery_fan_out_unique')
+      .on(table.eventId, table.endpointId)
+      .where(sql`${table.redeliveryOfId} is null`),
+    pendingUnique: uniqueIndex('organization_webhook_delivery_pending_unique')
+      .on(table.eventId, table.endpointId)
+      .where(sql`${table.status} = 'pending'`),
+    /** Backs the event delete cascade, which the partial indexes cannot serve. */
+    eventIdx: index('organization_webhook_delivery_event_idx').on(table.eventId),
+    /** The endpoint's queue, in the order its drain sends it. */
+    pendingQueueIdx: index('organization_webhook_delivery_pending_queue_idx')
+      .on(table.endpointId, table.eventCreatedAt, table.eventId, table.createdAt, table.id)
+      .where(sql`${table.status} = 'pending'`),
+    endpointCreatedIdx: index('organization_webhook_delivery_endpoint_created_idx').on(
+      table.endpointId,
+      table.createdAt.desc(),
+      table.id
+    ),
+    statusCheck: check(
+      'organization_webhook_delivery_status_check',
+      sql`${table.status} in ('pending', 'succeeded', 'failed', 'cancelled')`
     ),
   })
 )
@@ -2923,9 +3077,24 @@ export const permissionAccessRequest = pgTable(
     decisionReason: text('decision_reason'),
     decidedBy: text('decided_by').references(() => user.id, { onDelete: 'set null' }),
     decision: jsonb('decision'),
+    /**
+     * Who filed the request for the requester: an organization owner or admin, or an organization
+     * API key. All null when the requester filed it. `filed_by_name` is snapshotted at filing, so
+     * the request still names its filer once the user or key is deleted.
+     */
+    filedByKind: text('filed_by_kind', { enum: ['user', 'organization_api_key'] }),
+    filedByUserId: text('filed_by_user_id').references(() => user.id, { onDelete: 'set null' }),
+    filedByApiKeyId: text('filed_by_api_key_id').references(() => organizationApiKey.id, {
+      onDelete: 'set null',
+    }),
+    filedByName: text('filed_by_name'),
+    /** The filer's own record of the request (external reference, approver, evidence), as given. */
+    requestContext: jsonb('request_context'),
     createdAt: timestamp('created_at').defaultNow().notNull(),
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
     decidedAt: timestamp('decided_at'),
+    /** When a pending request lapses unresolved; null for kinds that never expire. */
+    expiresAt: timestamp('expires_at'),
   },
   (table) => ({
     pendingUnique: uniqueIndex('permission_access_request_pending_unique')
@@ -2944,9 +3113,16 @@ export const permissionAccessRequest = pgTable(
       table.createdAt,
       table.id
     ),
+    pendingExpiry: index('permission_access_request_pending_expiry_idx')
+      .on(table.expiresAt)
+      .where(sql`${table.status} = 'pending' AND ${table.expiresAt} IS NOT NULL`),
     statusCheck: check(
       'permission_access_request_status_check',
       sql`${table.status} in ('pending', 'fulfilled', 'declined', 'cancelled', 'closed')`
+    ),
+    filedByKindCheck: check(
+      'permission_access_request_filed_by_kind_check',
+      sql`${table.filedByKind} IS NULL OR ${table.filedByKind} IN ('user', 'organization_api_key')`
     ),
   })
 )
@@ -3104,6 +3280,21 @@ export const workspace = pgTable(
      * off, so restoring changes nothing else.
      */
     retiredAt: timestamp('retired_at'),
+    /**
+     * Created by the organization through `POST /api/v2/organizations/{id}/workspaces`: only the
+     * organization's owners and admins can delete it, not its owner. Cleared when the workspace
+     * changes organization.
+     */
+    managedByOrganization: boolean('managed_by_organization').notNull().default(false),
+    /**
+     * The caller's own reference for the request that created this workspace (an approval or
+     * ticket id), unique within the organization so a repeated request returns this workspace.
+     * Kept after the workspace is deleted, so the organization never reuses a reference; cleared
+     * when the workspace leaves the organization.
+     */
+    externalRef: text('external_ref'),
+    /** Hash of the creating request, telling a repeat of it from a different request reusing `externalRef`. */
+    externalRequestFingerprint: text('external_request_fingerprint'),
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
   },
@@ -3142,6 +3333,11 @@ export const workspace = pgTable(
     memberUserIdIdx: index('workspace_member_user_id_idx')
       .on(table.memberUserId)
       .where(sql`${table.memberUserId} IS NOT NULL`)
+      .concurrently(),
+    /** One workspace per request reference in an organization, deleted ones included. */
+    externalRefUnique: uniqueIndex('workspace_organization_external_ref_unique')
+      .on(table.organizationId, table.externalRef)
+      .where(sql`${table.externalRef} IS NOT NULL`)
       .concurrently(),
     /** The daily sweep that archives workspaces retired past the retention window. */
     retiredAtIdx: index('workspace_retired_at_idx')
@@ -8634,6 +8830,7 @@ export const knowledgeConnectorPermissionImport = pgTable(
     partDigests: jsonb('part_digests').$type<string[]>().notNull().default([]),
     userRows: integer('user_rows').notNull().default(0),
     projectRows: integer('project_rows').notNull().default(0),
+    readerCount: integer('reader_count').notNull().default(0),
     bytes: integer('bytes').notNull().default(0),
     completedRevision: integer('completed_revision'),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
@@ -8658,6 +8855,24 @@ export const knowledgeConnectorPermissionImportIdentity = pgTable(
   (table) => ({
     pk: primaryKey({ name: 'kcpii_pk', columns: [table.importId, table.userId] }),
     subjectIdx: uniqueIndex('kcpii_subject_import_idx').on(table.subjectToken, table.importId),
+  })
+)
+
+/** A compact group import stores one exact set of reader IDs per canonical project. */
+export const knowledgeConnectorPermissionImportReaders = pgTable(
+  'knowledge_connector_permission_import_readers',
+  {
+    importId: text('import_id')
+      .notNull()
+      .references(() => knowledgeConnectorPermissionImport.id, { onDelete: 'cascade' }),
+    projectPath: text('project_path').notNull(),
+    groupKey: text('group_key').notNull(),
+    userIds: text('user_ids').array().notNull(),
+  },
+  (table) => ({
+    pk: primaryKey({ name: 'kcpir_pk', columns: [table.importId, table.projectPath] }),
+    groupIdx: uniqueIndex('kcpir_group_idx').on(table.importId, table.groupKey),
+    readerIdx: index('kcpir_reader_idx').using('gin', table.userIds),
   })
 )
 

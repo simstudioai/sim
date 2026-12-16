@@ -4,6 +4,7 @@ import {
   knowledgeConnectorPermissionImport,
   knowledgeConnectorPermissionImportGrant,
   knowledgeConnectorPermissionImportIdentity,
+  knowledgeConnectorPermissionImportReaders,
   knowledgeConnectorPermissionSnapshot,
 } from '@sim/db/schema'
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm'
@@ -21,27 +22,19 @@ export interface ConnectorPermissionData {
   groups: readonly { groupKey: string; subjects: readonly string[] }[]
 }
 
-/** Both formats expose the active snapshot only; staged and superseded imports never grant access. */
+/** All formats expose the active snapshot only; staged and superseded imports never grant access. */
 export function activeConnectorPermissionGrants() {
   const legacy = knowledgeConnectorPermissionGrant
   const snapshot = knowledgeConnectorPermissionSnapshot
   const imports = knowledgeConnectorPermissionImport
   const grants = knowledgeConnectorPermissionImportGrant
   const identities = knowledgeConnectorPermissionImportIdentity
-  return unionAll(
-    db
-      .select({
-        connectorId: legacy.connectorId,
-        groupKey: legacy.groupKey,
-        subjectToken: legacy.subjectToken,
-      })
-      .from(legacy)
-      .innerJoin(snapshot, eq(snapshot.connectorId, legacy.connectorId))
-      .where(sql`${snapshot.payload} ->> 'importId' is null`),
+  const readers = knowledgeConnectorPermissionImportReaders
+  const activeIdentities = (groupKey: typeof grants.groupKey | typeof readers.groupKey) =>
     db
       .select({
         connectorId: snapshot.connectorId,
-        groupKey: sql<string>`${grants.groupKey}`.as('group_key'),
+        groupKey: sql<string>`${groupKey}`.as('group_key'),
         subjectToken: identities.subjectToken,
       })
       .from(snapshot)
@@ -54,11 +47,29 @@ export function activeConnectorPermissionGrants() {
         )
       )
       .innerJoin(identities, eq(identities.importId, imports.id))
+  return unionAll(
+    db
+      .select({
+        connectorId: legacy.connectorId,
+        groupKey: legacy.groupKey,
+        subjectToken: legacy.subjectToken,
+      })
+      .from(legacy)
+      .innerJoin(snapshot, eq(snapshot.connectorId, legacy.connectorId))
+      .where(sql`${snapshot.payload} ->> 'importId' is null`),
+    activeIdentities(grants.groupKey)
       .innerJoin(
         grants,
         and(eq(grants.importId, identities.importId), eq(grants.userId, identities.userId))
       )
-      .where(isNotNull(grants.groupKey))
+      .where(isNotNull(grants.groupKey)),
+    activeIdentities(readers.groupKey).innerJoin(
+      readers,
+      and(
+        eq(readers.importId, identities.importId),
+        sql`${readers.userIds} @> ARRAY[${identities.userId}]`
+      )
+    )
   ).as('active_connector_permission_grants')
 }
 

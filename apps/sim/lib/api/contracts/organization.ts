@@ -710,7 +710,8 @@ const organizationBillingSummarySchema = z.object({
   billingInterval: z.enum(['month', 'year']),
   cancelAtPeriodEnd: z.boolean(),
   totalSeats: z.number().int().min(0),
-  totalCurrentUsage: z.number().min(0),
+  /** Null when the period's usage could not be read in time; the rest of the summary still holds. */
+  totalCurrentUsage: z.number().min(0).nullable(),
   totalUsageLimit: z.number().min(0),
   minimumBillingAmount: z.number().min(0),
   billingPeriodEnd: z.string().nullable(),

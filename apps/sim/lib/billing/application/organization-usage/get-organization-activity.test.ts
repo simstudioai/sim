@@ -21,7 +21,13 @@ const hoisted = vi.hoisted(() => ({
   workspace: vi.fn(),
 }))
 
-vi.mock('@/lib/core/application/organization-authorization', () => organizationAuthorizationMock)
+/** The real principal-kind check, so a refused kind is refused before any lookup. */
+vi.mock('@/lib/core/application/organization-authorization', async (importOriginal) => ({
+  ...organizationAuthorizationMock,
+  requireAllowedOrganizationPrincipal: (
+    await importOriginal<typeof import('@/lib/core/application/organization-authorization')>()
+  ).requireAllowedOrganizationPrincipal,
+}))
 vi.mock('@/lib/billing/core/subscription', () => billingSubscriptionMock)
 vi.mock('@/lib/billing/core/billing', () => billingCoreMock)
 vi.mock('@/lib/billing/core/organization-activity-queries', () => ({
@@ -38,7 +44,7 @@ import {
 const mocks = {
   ...hoisted,
   subscription: billingCoreMockFns.mockGetOrganizationSubscription,
-  authority: organizationAuthorizationMockFns.mockAuthorizeOrganizationOperation,
+  authority: organizationAuthorizationMockFns.mockAuthorizeOrganizationAuthority,
   entitlement: billingSubscriptionMockFns.mockIsOrganizationFeatureEntitled,
 }
 

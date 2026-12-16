@@ -12,9 +12,13 @@ import {
   ACCESS_REQUEST_MAX_SEARCH_LENGTH,
 } from '@/ee/access-requests/lib/constants'
 import {
+  requestableAccessRequestTargetSchema,
+  storedAccessRequestContextSchema,
   storedAccessRequestDecisionSchema,
   storedAccessRequestPolicyChangeSchema,
   storedAccessRequestTargetSchema,
+  workspaceMembershipChangeSchema,
+  workspacePermissionSchema,
 } from '@/ee/access-requests/lib/schemas'
 import {
   ACCESS_REQUEST_TARGET_KINDS,
@@ -45,8 +49,11 @@ const usageLimitSchema = z
   .positive()
   .max(Number.MAX_SAFE_INTEGER)
 
-const accessRequestTargetSchema = storedAccessRequestTargetSchema
+/** A target a member can discover and request. */
+const accessRequestTargetSchema = requestableAccessRequestTargetSchema
 export type AccessRequestTarget = z.output<typeof accessRequestTargetSchema>
+/** A stored request's target, which may also be one another flow filed. */
+export type AccessRequestRecordTarget = z.output<typeof storedAccessRequestTargetSchema>
 
 const accessRequestScopeSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('workspace'), workspaceId: workspaceIdSchema }).strict(),
@@ -143,6 +150,11 @@ export const resolveAccessRequestBodySchema = z.discriminatedUnion('action', [
         'expectedFingerprint is required; preview the request before applying it'
       ),
       newLimitCredits: usageLimitSchema.optional(),
+      permission: workspacePermissionSchema
+        .optional()
+        .describe(
+          'For a workspace membership request: the permission to grant, at most the one requested. Omit to grant the requested permission.'
+        ),
     })
     .strict(),
   z
@@ -165,8 +177,8 @@ export const accessRequestRecordSchema = z.object({
   workspaceId: workspaceIdSchema
     .nullable()
     .describe('Workspace where access was requested; null for an organization-level request.'),
-  target: accessRequestTargetSchema.describe(
-    'The requested feature, integration, model, tool, authentication mode, or member credit cap.'
+  target: storedAccessRequestTargetSchema.describe(
+    'The requested feature, integration, model, tool, authentication mode, member credit cap, or workspace membership.'
   ),
   targetLabel: z.string().min(1).max(512).describe('Human-readable name of the requested access.'),
   reason: reasonSchema.describe('Reason supplied by the requester.'),
@@ -183,7 +195,7 @@ export const accessRequestRecordSchema = z.object({
     .string()
     .nullable()
     .describe(
-      'Name of the governing group when the request was submitted; null for credit-cap requests.'
+      'Name of the governing group when the request was submitted; null for credit-cap and workspace membership requests.'
     ),
   requester: z
     .object({
@@ -191,7 +203,23 @@ export const accessRequestRecordSchema = z.object({
       name: z.string().nullable().describe('Requester display name.'),
       email: z.string().max(320).describe('Requester email address.'),
     })
-    .describe('User who submitted the request.'),
+    .describe('User the request is for.'),
+  filedBy: z
+    .object({
+      kind: z
+        .enum(['user', 'organization_api_key'])
+        .describe('Whether an organization owner or admin, or an organization API key, filed it.'),
+      id: z
+        .string()
+        .nullable()
+        .describe('User or organization API key identifier; null once it has been deleted.'),
+      name: z.string().describe('Name of the user or key when the request was filed.'),
+    })
+    .nullable()
+    .describe('Who filed the request for the requester; null when the requester filed it.'),
+  context: storedAccessRequestContextSchema
+    .nullable()
+    .describe('The request context the filer recorded; null when none was given.'),
 })
 export type AccessRequestRecord = z.output<typeof accessRequestRecordSchema>
 export type AccessRequestStatus = AccessRequestRecord['status']
@@ -282,6 +310,17 @@ export const accessRequestPreviewResponseSchema = z.discriminatedUnion('resoluti
       .max(Number.MAX_SAFE_INTEGER)
       .nullable()
       .describe('Current member credit cap. Approval requires a higher newLimitCredits.'),
+  }),
+  z.object({
+    ...previewShape,
+    resolutionKind: z
+      .literal('workspace_membership')
+      .describe('Approval adds the requester to one workspace.'),
+    group: z.null().describe('Membership requests do not change a permission group.'),
+    currentLimitCredits: z.null().describe('Not applicable to membership requests.'),
+    membership: workspaceMembershipChangeSchema.describe(
+      'The workspace, the permission asked for, and the requester’s current permission there.'
+    ),
   }),
 ])
 export type AccessRequestPreviewResponse = z.output<typeof accessRequestPreviewResponseSchema>

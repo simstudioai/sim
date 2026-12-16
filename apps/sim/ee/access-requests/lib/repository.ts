@@ -1,4 +1,5 @@
 import { permissionAccessRequest, user } from '@sim/db/schema'
+import { createLogger } from '@sim/logger'
 import { escapeLikePattern } from '@sim/utils/string'
 import { and, count, desc, eq, ilike, or, type SQL } from 'drizzle-orm'
 import {
@@ -11,12 +12,17 @@ import {
 } from '@/lib/api/list-query'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
-import { storedAccessRequestTargetSchema } from '@/ee/access-requests/lib/schemas'
+import {
+  storedAccessRequestContextSchema,
+  storedAccessRequestTargetSchema,
+} from '@/ee/access-requests/lib/schemas'
 import type {
   AccessRequestList,
   AccessRequestPaging,
   AccessRequestRecord,
 } from '@/ee/access-requests/lib/types'
+
+const logger = createLogger('AccessRequestRepository')
 
 export type StoredAccessRequest = typeof permissionAccessRequest.$inferSelect
 
@@ -40,6 +46,16 @@ export async function loadStoredAccessRequest(
   return row
 }
 
+/** A stored request's target; one this version cannot read is treated as not found. */
+export function readAccessRequestTarget(row: Pick<StoredAccessRequest, 'id' | 'target'>) {
+  const target = storedAccessRequestTargetSchema.safeParse(row.target)
+  if (!target.success) {
+    logger.warn('Refused an access request with an unreadable target', { requestId: row.id })
+    throw new OrchestrationError('not_found', 'Access request not found')
+  }
+  return target.data
+}
+
 export async function presentAccessRequest(
   executor: DbOrTx,
   row: StoredAccessRequest
@@ -49,8 +65,9 @@ export async function presentAccessRequest(
     .from(user)
     .where(eq(user.id, row.requesterId))
     .limit(1)
-  if (!requester) throw new OrchestrationError('not_found', 'Access request not found')
-  return projectAccessRequest(row, requester)
+  const record = requester ? projectAccessRequest(row, requester) : null
+  if (!record) throw new OrchestrationError('not_found', 'Access request not found')
+  return record
 }
 
 type AccessRequestPresentation = Pick<
@@ -66,17 +83,40 @@ type AccessRequestPresentation = Pick<
   | 'createdAt'
   | 'decidedAt'
   | 'groupName'
+  | 'filedByKind'
+  | 'filedByUserId'
+  | 'filedByApiKeyId'
+  | 'filedByName'
+  | 'requestContext'
 >
 
+function projectFiler(row: AccessRequestPresentation): AccessRequestRecord['filedBy'] {
+  if (!row.filedByKind || row.filedByName === null) return null
+  return {
+    kind: row.filedByKind,
+    id: row.filedByKind === 'user' ? row.filedByUserId : row.filedByApiKeyId,
+    name: row.filedByName,
+  }
+}
+
+/**
+ * The request as callers see it, or null for one whose target this version cannot read: a kind
+ * a newer version stored during a rolling deploy. Lists leave such a request out rather than fail.
+ */
 function projectAccessRequest(
   row: AccessRequestPresentation,
   requester: AccessRequestRecord['requester']
-): AccessRequestRecord {
+): AccessRequestRecord | null {
+  const target = storedAccessRequestTargetSchema.safeParse(row.target)
+  if (!target.success) {
+    logger.warn('Skipped an access request with an unreadable target', { requestId: row.id })
+    return null
+  }
   return {
     id: row.id,
     organizationId: row.organizationId,
     workspaceId: row.workspaceId,
-    target: storedAccessRequestTargetSchema.parse(row.target),
+    target: target.data,
     targetLabel: row.targetLabel,
     reason: row.reason,
     status: row.status,
@@ -85,7 +125,18 @@ function projectAccessRequest(
     decidedAt: row.decidedAt?.toISOString() ?? null,
     groupName: row.groupName,
     requester,
+    filedBy: projectFiler(row),
+    context:
+      row.requestContext === null
+        ? null
+        : storedAccessRequestContextSchema.parse(row.requestContext),
   }
+}
+
+function presentable(
+  rows: { row: AccessRequestPresentation; requester: AccessRequestRecord['requester'] }[]
+): AccessRequestRecord[] {
+  return rows.flatMap(({ row, requester }) => projectAccessRequest(row, requester) ?? [])
 }
 
 export async function listAccessRequestRecords(
@@ -129,6 +180,11 @@ export async function listAccessRequestRecords(
         createdAt: permissionAccessRequest.createdAt,
         decidedAt: permissionAccessRequest.decidedAt,
         groupName: permissionAccessRequest.groupName,
+        filedByKind: permissionAccessRequest.filedByKind,
+        filedByUserId: permissionAccessRequest.filedByUserId,
+        filedByApiKeyId: permissionAccessRequest.filedByApiKeyId,
+        filedByName: permissionAccessRequest.filedByName,
+        requestContext: permissionAccessRequest.requestContext,
       },
       requester: { id: user.id, name: user.name, email: user.email },
     })
@@ -156,14 +212,14 @@ export async function listAccessRequestRecords(
   if (paging) {
     const page = keysetPage(keys, rows, limit)
     return {
-      requests: page.data.map(({ row, requester }) => projectAccessRequest(row, requester)),
+      requests: presentable(page.data),
       nextCursorKeys: page.nextCursorKeys,
       hasMore: page.nextCursorKeys !== null,
       total,
     }
   }
   return {
-    requests: rows.map(({ row, requester }) => projectAccessRequest(row, requester)),
+    requests: presentable(rows),
     total,
     hasMore: offset + rows.length < total,
   }

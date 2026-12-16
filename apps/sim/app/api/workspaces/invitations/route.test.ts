@@ -283,7 +283,8 @@ describe('POST /api/workspaces/invitations/batch', () => {
       workspaceMode: 'organization',
       billedAccountUserId: 'owner-1',
     })
-    mockGetWorkspaceInvitePolicy.mockResolvedValueOnce({
+    /** Read at preparation and again under lock, where every invitation is rechecked. */
+    mockGetWorkspaceInvitePolicy.mockResolvedValue({
       allowed: true,
       reason: null,
       requiresSeat: true,

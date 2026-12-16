@@ -1,6 +1,6 @@
-import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { isRecordLike } from '@sim/utils/object'
 import { truncate } from '@sim/utils/string'
+import { readSearchCandidates } from '@/lib/sim-search/live/candidates'
 import {
   dateSortDirection,
   hasDateBounds,
@@ -16,6 +16,10 @@ const PRODUCTS = ['lucidchart', 'lucidspark'] as const
 const MAX_CANDIDATES = 10
 const MAX_REGIONS = 8
 const MAX_CONTENT_BYTES = 512 * 1024
+/** Ten candidates' metadata reads finish in two rounds. */
+const METADATA_CONCURRENCY = 5
+const INTERRUPTED_MESSAGE =
+  ' Lucid stopped answering before every document was checked, so only the documents read in time are listed. Search again for the rest.'
 
 function invalid(message: string): never {
   throw new NativeSearchError('unavailable', message)
@@ -74,6 +78,18 @@ async function metadata(
     content:
       'Lucid document match. Read this document for its structured diagram or board content.',
   }
+}
+
+/** Reads each candidate's current metadata, excluding documents whose product no longer matches. */
+async function candidateMetadata(
+  client: ManagedSearchMcpClient,
+  candidates: { id: string; kind: string }[]
+) {
+  const read = await readSearchCandidates(candidates, METADATA_CONCURRENCY, async (candidate) => {
+    const document = await metadata(client, candidate.id)
+    return document?.kind === candidate.kind ? document : undefined
+  })
+  return { documents: read.results, dropped: read.dropped, interrupted: read.interrupted }
 }
 
 export async function searchLucidMcp(
@@ -180,27 +196,22 @@ export async function searchLucidMcp(
     candidates.push({ id: reference.id, kind: reference.kind })
   }
   const limit = Math.max(1, Math.min(MAX_CANDIDATES, input.limit))
-  const documents = await mapWithConcurrency(candidates.slice(0, limit), 3, async (candidate) => {
-    const document = await metadata(client, candidate.id)
-    if (!document || document.kind !== candidate.kind) {
-      dropped = true
-      return undefined
-    }
-    return document
-  })
+  const read = await candidateMetadata(client, candidates.slice(0, limit))
+  dropped ||= read.dropped
   const capped = candidates.length > limit || result.results.length >= 200
   const localDates = hasDateBounds(input.filters) || Boolean(dateSortDirection(input.filters))
   return {
-    documents: documents.filter((document) => document !== undefined),
+    documents: read.documents,
     hasMore: capped,
-    partial: dropped || capped || localDates,
+    partial: dropped || capped || localDates || read.interrupted,
     message:
       'Lucid finds documents by title keywords, with up to 200 relevance-ranked candidates from the provider and at most 10 current metadata reads. Previews are metadata, not diagram evidence. For shape text, find a document, then set project to its UUID or Lucid URL. No search continuation is available.' +
       (localDates
         ? ' Dates use current modification timestamps; sorting and the end-date filter cover only the retrieved candidates, not the entire account.'
         : '') +
       (capped ? ' The candidate limit was reached; narrow the title query.' : '') +
-      (dropped ? ' Unsupported or no-longer-readable search results were excluded.' : ''),
+      (dropped ? ' Unsupported or no-longer-readable search results were excluded.' : '') +
+      (read.interrupted ? INTERRUPTED_MESSAGE : ''),
   }
 }
 
@@ -277,24 +288,23 @@ async function browseFolder(
     if (!seen.has(id)) candidates.push({ id, kind })
     seen.add(id)
   }
-  const documents = await mapWithConcurrency(candidates, 3, async (candidate) => {
-    const document = await metadata(client, candidate.id)
-    if (!document || document.kind !== candidate.kind) {
-      dropped = true
-      return undefined
-    }
-    return document
-  })
+  const read = await candidateMetadata(client, candidates)
+  dropped ||= read.dropped
   const nextCursor = string(result.nextPageToken) || undefined
   return {
-    documents: documents.filter((document) => document !== undefined),
+    documents: read.documents,
     folders,
     nextCursor,
     hasMore: Boolean(nextCursor),
-    partial: dropped || hasDateBounds(input.filters) || Boolean(dateSortDirection(input.filters)),
+    partial:
+      dropped ||
+      read.interrupted ||
+      hasDateBounds(input.filters) ||
+      Boolean(dateSortDirection(input.filters)),
     message:
       'Lucid lists one folder’s direct children, not the entire account. Child folders are navigation references: use browse folder with their ID as project. Continue the same folder with nextCursor, including when no documents matched this page. Dates and sorting apply only to this page’s current document metadata; folder names and document titles are not diagram evidence.' +
-      (dropped ? ' Shortcuts, unsupported items or unreadable metadata were excluded.' : ''),
+      (dropped ? ' Shortcuts, unsupported items or unreadable metadata were excluded.' : '') +
+      (read.interrupted ? INTERRUPTED_MESSAGE : ''),
   }
 }
 

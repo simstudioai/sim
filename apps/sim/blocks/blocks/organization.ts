@@ -291,7 +291,7 @@ export const OrganizationBlock: BlockConfig = {
       id: 'employeeType',
       title: 'Employee Type',
       type: 'short-input',
-      placeholder: 'Part of an employee type, such as Contractor',
+      placeholder: 'An employee type, such as Contractor',
       condition: { field: 'operation', value: 'search_people' },
       mode: 'advanced',
     },
@@ -395,7 +395,7 @@ export const OrganizationBlock: BlockConfig = {
     location: { type: 'string', description: 'Search People: part of a location' },
     costCenter: { type: 'string', description: 'Search People: part of a cost center' },
     division: { type: 'string', description: 'Search People: part of a division' },
-    employeeType: { type: 'string', description: 'Search People: part of an employee type' },
+    employeeType: { type: 'string', description: 'Search People: this employee type' },
     managerPersonId: { type: 'string', description: 'Search People: list this person’s reports' },
     underPersonId: {
       type: 'string',

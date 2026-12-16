@@ -23,7 +23,13 @@ export const GET = withRouteHandler(async () => {
     return NextResponse.json({ data }, { status: 200 })
   } catch (error) {
     if (error instanceof InternalUnauthenticatedError) {
-      return NextResponse.json({ data: { ...defaultUserSettings, telemetryEnabled: false } })
+      return NextResponse.json({
+        data: {
+          ...defaultUserSettings,
+          telemetryEnabled: false,
+          telemetryManagedByOrganization: false,
+        },
+      })
     }
     logger.error('Settings fetch error', error)
     return NextResponse.json({ error: 'Failed to load settings' }, { status: 500 })

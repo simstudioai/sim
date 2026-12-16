@@ -79,15 +79,30 @@ export interface TransactionalCreateWorkspaceParams extends CreateWorkspaceParam
    * Required rather than optional: the `workspace.create` capability is enforced
    * under that organization's permission-group lock inside this transaction, and
    * a silently-omitted value would skip the gate rather than fail to compile.
+   * Not read with an {@link organizationGrant}, which the capability does not govern.
    */
   governingPermissionGroupOrganizationId: string | null
-  /**
-   * Creates `userId`'s member workspace: the organization's setting authorizes it in place of
-   * their role, and the organization owner gets no explicit grant because their role already
-   * makes them an admin of every organization workspace.
-   */
-  memberWorkspace?: boolean
+  /** The organization authorizes this creation for `userId`, in place of their role. */
+  organizationGrant?: OrganizationWorkspaceGrant
 }
+
+/**
+ * How an organization authorizes a workspace for one of its members, in place of their role and
+ * the `workspace.create` capability.
+ */
+type OrganizationWorkspaceGrant =
+  /**
+   * The member's own workspace, from the organization's setting. The organization owner gets no
+   * explicit grant: their role already makes them an admin of every organization workspace.
+   */
+  | { kind: 'member' }
+  /** Created by the organization through its API; only its owners and admins delete it. */
+  | {
+      kind: 'managed'
+      externalRef: string | null
+      /** Hash of the creating request, kept only with an `externalRef`, the one thing that replays it. */
+      requestFingerprint: string | null
+    }
 
 /**
  * Canonical transaction-enlisted workspace creation primitive.
@@ -111,9 +126,11 @@ export async function createWorkspaceWithProjectInTransaction(
     workspaceMode,
     billedAccountUserId,
     governingPermissionGroupOrganizationId,
-    memberWorkspace = false,
+    organizationGrant,
   }: TransactionalCreateWorkspaceParams & { projectName?: string }
 ): Promise<{ projectId: string; workspace: CreatedWorkspace }> {
+  const memberWorkspace = organizationGrant?.kind === 'member'
+  const managed = organizationGrant?.kind === 'managed' ? organizationGrant : null
   const workspaceId = generateId()
   const workflowId = generateId()
   const now = new Date()
@@ -123,8 +140,10 @@ export async function createWorkspaceWithProjectInTransaction(
     userId,
     organizationId,
     observedOrganizationId,
-    governingPermissionGroupOrganizationId,
-    memberWorkspace,
+    governingPermissionGroupOrganizationId: organizationGrant
+      ? null
+      : governingPermissionGroupOrganizationId,
+    grant: organizationGrant?.kind,
   })
   const committedBilledAccountUserId =
     workspaceMode === WORKSPACE_MODE.ORGANIZATION
@@ -148,6 +167,9 @@ export async function createWorkspaceWithProjectInTransaction(
     billedAccountUserId: committedBilledAccountUserId,
     allowPersonalApiKeys: true,
     memberUserId: memberWorkspace ? userId : null,
+    managedByOrganization: managed !== null,
+    externalRef: managed?.externalRef ?? null,
+    externalRequestFingerprint: managed?.requestFingerprint ?? null,
     createdAt: now,
     updatedAt: now,
   })

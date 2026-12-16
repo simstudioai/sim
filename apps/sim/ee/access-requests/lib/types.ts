@@ -1,6 +1,15 @@
+import type { PermissionType } from '@sim/platform-authz/predicates'
 import type { CursorKey, ListSortOrder } from '@/lib/api/list-query'
-import type { AccessRequestDecision } from '@/ee/access-requests/lib/schemas'
-import type { AccessRequestScope, AccessRequestTarget } from '@/ee/access-requests/lib/targets'
+import type {
+  AccessRequestDecision,
+  AccessRequestFilingContext,
+  WorkspaceMembershipChange,
+} from '@/ee/access-requests/lib/schemas'
+import type {
+  AccessRequestScope,
+  AccessRequestTarget,
+  StoredAccessRequestTarget,
+} from '@/ee/access-requests/lib/targets'
 
 export type AccessRequestStatus = 'pending' | 'fulfilled' | 'declined' | 'cancelled' | 'closed'
 
@@ -12,7 +21,7 @@ export interface AccessRequestRecord {
   id: string
   organizationId: string
   workspaceId: string | null
-  target: AccessRequestTarget
+  target: StoredAccessRequestTarget
   targetLabel: string
   reason: string
   status: AccessRequestStatus
@@ -21,6 +30,16 @@ export interface AccessRequestRecord {
   decidedAt: string | null
   groupName: string | null
   requester: { id: string; name: string | null; email: string }
+  /** Who filed the request for the requester; null when the requester filed it. */
+  filedBy: AccessRequestFiler | null
+  context: AccessRequestFilingContext | null
+}
+
+/** `id` is null once the user or key is deleted; `name` is as it was at filing. */
+export interface AccessRequestFiler {
+  kind: 'user' | 'organization_api_key'
+  id: string | null
+  name: string
 }
 
 export interface AccessRequestPaging {
@@ -40,6 +59,9 @@ export interface CreateAccessRequestInput {
   scope: AccessRequestScope
   target: AccessRequestTarget
   reason?: string
+  /** The member the request is for, when an organization owner, admin, or key files it. */
+  requesterUserId?: string
+  context?: AccessRequestFilingContext
 }
 
 export type DiscoverAccessRequestsInput = AccessRequestScope & {
@@ -50,6 +72,8 @@ export type DiscoverAccessRequestsInput = AccessRequestScope & {
   targetKind?: AccessRequestTarget['kind']
   targetKey?: string
   state?: 'allowed' | 'requestable' | 'unavailable'
+  /** The member to discover for, when an organization owner, admin, or key asks. */
+  forUserId?: string
 }
 
 export interface AccessRequestDiscovery {
@@ -67,14 +91,20 @@ export interface AccessRequestDiscovery {
 }
 
 export type ResolveAccessRequestDecision =
-  | { action: 'apply'; expectedFingerprint: string; newLimitCredits?: number }
+  | {
+      action: 'apply'
+      expectedFingerprint: string
+      newLimitCredits?: number
+      /** For a workspace membership request: the permission to grant, at most the requested one. */
+      permission?: PermissionType
+    }
   | { action: 'decline'; reason: string }
 
 export type AccessRequestImpact = AccessRequestDecision['impact']
 
 export type AccessRequestPreview = Omit<
   AccessRequestDecision,
-  'resolutionKind' | 'group' | 'currentLimitCredits'
+  'resolutionKind' | 'group' | 'currentLimitCredits' | 'membership'
 > & {
   request: AccessRequestRecord
   canApply: boolean
@@ -85,7 +115,17 @@ export type AccessRequestPreview = Omit<
         group: AccessRequestDecision['group']
         currentLimitCredits: null
       }
-    | { resolutionKind: 'usage_limit'; group: null; currentLimitCredits: number | null }
+    | {
+        resolutionKind: 'usage_limit'
+        group: null
+        currentLimitCredits: number | null
+      }
+    | {
+        resolutionKind: 'workspace_membership'
+        group: null
+        currentLimitCredits: null
+        membership: WorkspaceMembershipChange
+      }
   )
 
 /** The kinds a list can send a viewer to request, and what the catalog calls each. */

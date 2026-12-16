@@ -1209,9 +1209,9 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
     ],
     docsUrl: 'https://docs.sim.ai/integrations/hex',
     helpText:
-      'Sim checks the token by listing projects, so it needs Read projects access. Leave the host as app.hex.tech unless your workspace signs in at another hex.tech address, such as eu.hex.tech.',
+      'Use a personal access token or a workspace token. Leave the host as app.hex.tech unless your workspace signs in at another hex.tech address, such as eu.hex.tech.',
     invalidCredentialsHelp:
-      'Hex rejected this token. Check that it is active, has Read projects access, and belongs to the workspace host you entered.',
+      'Hex rejected this token. Check that it is active and belongs to the workspace host you entered.',
   },
   [HUGGINGFACE_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: HUGGINGFACE_SERVICE_ACCOUNT_PROVIDER_ID,

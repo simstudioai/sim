@@ -126,7 +126,7 @@ When an endpoint and an API key are set for both Azure OpenAI and Azure Anthropi
 | `EMBEDDING_OUTPUT_DIMS` | Stored vector width: `384`, `768`, `1024`, `1536`, or `3072`. Hosted models default to `1536` when supported, otherwise their largest storable width, and fall back with a warning on an invalid width. Leave it unset for Ollama to infer the model's width; creation fails if Sim cannot establish a supported one, and an explicit mismatch can fail document processing |
 | `OPENROUTER_API_KEY` | Fallback route for the OpenAI embedding models, used when it is set and `OPENAI_API_KEY` is not the chosen path |
 | `COHERE_API_KEY` | Enables the Knowledge block reranker and hides its Cohere API Key field (so do `COHERE_API_KEY_1/2/3`). `NEXT_PUBLIC_COHERE_CONFIGURED` is deprecated and no longer needed |
-| `KB_IMAGE_EXTRACTION_MODEL` | Gemini model that reads Confluence image attachments into searchable text. Defaults to `gemini-3.8-flash`; a value that is not a Gemini 3 or later model in the catalog falls back to the default. Needs `GEMINI_API_KEY` (or a workspace Gemini key); without one, image attachments are left out of syncs |
+| `KB_IMAGE_EXTRACTION_MODEL` | Gemini model that reads images from Confluence pages and ServiceNow articles into searchable text. Defaults to `gemini-3.8-flash`; a value that is not a Gemini 3 or later model in the catalog falls back to the default. Needs `GEMINI_API_KEY` (or a workspace Gemini key); without one, image attachments are left out of syncs |
 | `KB_IMAGE_EXTRACTIONS_PER_SYNC` | New or changed images one connector sync run sends for reading, at least `1`. Defaults to `500`; the rest wait for the next sync, which reports as partial. With member accounts, each continuation run can read up to this many |
 | `KB_CONFIG_VISION_REQUESTS_PER_MINUTE` | Image reads per minute per Gemini key, shared by every sync on the deployment. Defaults to `300` |
 | `KB_CONFIG_OCR_REQUESTS_PER_MINUTE` | PDF OCR requests per minute per credential, shared by every worker on the deployment. Defaults to `60` |
@@ -178,7 +178,9 @@ Leave both unset for a multi-tenant app in Microsoft's global cloud.
 | Variable | Description |
 | --- | --- |
 | `MICROSOFT_TENANT_ID` | Tenant ID (a GUID) or verified domain of a single-tenant Entra app. Microsoft connections and Microsoft login sign in at that tenant instead of `/common` (or `/organizations`). See [single-tenant apps](/platform/self-hosting/integrations-oauth#microsoft-single-tenant). |
-| `MICROSOFT_CLOUD` | The Microsoft cloud the tenant lives in: `global` (default, including GCC), `usgov` (GCC High), `usgov_dod` (DoD), or `china`. Any other value turns Microsoft connections and Microsoft login off, with an error in the logs, until it is corrected; other sign-in methods keep working. Microsoft login is off outside `global`. See [GCC High, DoD, and China](/platform/self-hosting/integrations-oauth#microsoft-national-clouds). |
+| `MICROSOFT_CLOUD` | The Microsoft cloud the tenant lives in: `global` (default, including GCC), `usgov` (GCC High), `usgov_dod` (DoD), or `china`. Microsoft login is off outside `global`. See [GCC High, DoD, and China](/platform/self-hosting/integrations-oauth#microsoft-national-clouds). |
+
+An invalid value in either turns Microsoft connections and Microsoft login off, with an error in the logs, until it is corrected; other sign-in methods keep working. [Check the setup](/platform/self-hosting/integrations-oauth#microsoft-verify) with `helm test` or `npx sim-setup doctor`.
 
 ### Keyless cloud credentials [#workload-identity]
 

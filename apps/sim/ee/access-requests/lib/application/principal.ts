@@ -1,4 +1,4 @@
-import type { Principal } from '@sim/auth/principal'
+import { type Principal, requirePrincipalSubjectUserId } from '@sim/auth/principal'
 import { requireAllowedOrganizationPrincipal } from '@/lib/core/application/organization-authorization'
 import { requireAllowedWorkspacePrincipal } from '@/lib/core/application/workspace-authorization'
 import type {
@@ -19,4 +19,20 @@ export function requireAccessRequestPrincipal(
   } else {
     requireAllowedWorkspacePrincipal(principal, operation)
   }
+}
+
+/** Who is calling: a person, or an organization API key, which acts for no one. */
+export type AccessRequestActor =
+  | { kind: 'user'; userId: string }
+  | { kind: 'organization_api_key'; keyId: string; keyName: string }
+
+/** The acting person, or null for an organization API key. */
+export function actingUserId(actor: AccessRequestActor): string | null {
+  return actor.kind === 'user' ? actor.userId : null
+}
+
+export function resolveActor(principal: AccessRequestPrincipal): AccessRequestActor {
+  return principal.kind === 'organization_api_key'
+    ? { kind: 'organization_api_key', keyId: principal.keyId, keyName: principal.keyName }
+    : { kind: 'user', userId: requirePrincipalSubjectUserId(principal) }
 }

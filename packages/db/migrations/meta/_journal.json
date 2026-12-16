@@ -3536,6 +3536,41 @@
       "when": 1797309415455,
       "tag": "0505_retired_workspaces",
       "breakpoints": true
+    },
+    {
+      "idx": 506,
+      "version": "7",
+      "when": 1797318024639,
+      "tag": "0506_organization_managed_workspaces",
+      "breakpoints": true
+    },
+    {
+      "idx": 507,
+      "version": "7",
+      "when": 1797366542515,
+      "tag": "0507_access_request_filed_by",
+      "breakpoints": true
+    },
+    {
+      "idx": 508,
+      "version": "7",
+      "when": 1797370777553,
+      "tag": "0508_access_request_expiry",
+      "breakpoints": true
+    },
+    {
+      "idx": 509,
+      "version": "7",
+      "when": 1797379879443,
+      "tag": "0509_compact_permission_readers",
+      "breakpoints": true
+    },
+    {
+      "idx": 510,
+      "version": "7",
+      "when": 1797384281294,
+      "tag": "0510_organization_webhooks",
+      "breakpoints": true
     }
   ]
 }

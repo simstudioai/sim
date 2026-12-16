@@ -23,6 +23,7 @@ export function presentWorkspace(row: typeof workspace.$inferSelect) {
     organizationAssignedAt: row.organizationAssignedAt?.toISOString() ?? null,
     forkedFromWorkspaceId: row.forkedFromWorkspaceId,
     forkSyncNewWorkflowsExcluded: row.forkSyncNewWorkflowsExcluded,
+    managedByOrganization: row.managedByOrganization,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   } satisfies Workspace

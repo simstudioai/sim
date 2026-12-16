@@ -1,4 +1,4 @@
-import type { Principal } from '@sim/auth/principal'
+import type { OrganizationApiKeyScope, Principal } from '@sim/auth/principal'
 import type { OAuthApiScope } from '@/lib/auth/oauth-provider'
 import type { ContentDeliveryDeclaration } from '@/lib/core/application/content-delivery'
 import { requireOAuthOperationScope } from '@/lib/core/application/oauth-authorization'
@@ -48,6 +48,12 @@ export interface ApplicationOperation<Id extends string = string> {
   /** Required by definitions that admit OAuth; independent of the user's membership role. */
   readonly oauthScope?: OAuthApiScope
   /**
+   * The scope an organization API key needs for this operation. Required exactly
+   * when `principalKinds` admits `organization_api_key`, the way `oauthScope` is
+   * for OAuth: an operation opts in to organization keys one at a time.
+   */
+  readonly organizationApiKeyScope?: OrganizationApiKeyScope
+  /**
    * The capability a permission group must not have withheld, or `'none'` when
    * no group governs this operation.
    *
@@ -82,6 +88,25 @@ export type OAuthOperationPolicy<Kinds extends readonly string[]> =
     ? { readonly oauthScope: OAuthApiScope }
     : { readonly oauthScope?: never }
 
+export type OrganizationApiKeyOperationPolicy<Kinds extends readonly string[]> =
+  'organization_api_key' extends Kinds[number]
+    ? { readonly organizationApiKeyScope: OrganizationApiKeyScope }
+    : { readonly organizationApiKeyScope?: never }
+
+/** Rejects an organization key admitted without its scope, or a scope with no key admitted. */
+export function assertOperationOrganizationApiKeyPolicy(
+  operation: ApplicationOperation & { readonly principalKinds: readonly string[] }
+): void {
+  if (
+    operation.principalKinds.includes('organization_api_key') !==
+    Boolean(operation.organizationApiKeyScope)
+  ) {
+    throw new Error(
+      `Operation ${operation.id} must declare an organization API key scope exactly when it admits organization API keys`
+    )
+  }
+}
+
 /** Rejects missing scope policy at definition time, including dynamically composed policies. */
 export function assertOperationOAuthPolicy(
   operation: ApplicationOperation & { readonly principalKinds: readonly string[] }
@@ -113,16 +138,16 @@ export function assertOperationOAuthPolicy(
  * own operation type in `ee/scim/lib/application/operations.ts`, the way
  * organization BYOK does.
  *
- * `organization_api_key` is excluded the same way: an organization's own key
- * reaches only organization operations, which name it through
- * `defineOrganizationOperation` together with the scope it needs.
+ * `organization_api_key` is admitted: a workspace operation may name it, with
+ * the `organizationApiKeyScope` it needs, and the key then acts with the
+ * organization's derived authority over the organization's own workspaces — the
+ * authority its owners and admins already hold over every one of them.
  */
 export type PrincipalKind = Exclude<
   Principal['kind'],
   | 'credential_group_enrollment'
   | 'system'
   | 'scim_connection'
-  | 'organization_api_key'
   | 'slack_installation'
   | 'slack_app'
   | 'admin'
@@ -133,11 +158,13 @@ export type PrincipalKind = Exclude<
  * on purpose: a delegated principal is only meaningful alongside a
  * `delegatedServices` policy and the workspace, audience, and expiry re-checks
  * that {@link defineWorkspaceOperation} exists to carry. Organization and resource
- * delegation likewise require their own domain authorization policies.
+ * delegation likewise require their own domain authorization policies, and an
+ * organization API key needs the organization or workspace scope those
+ * policies check.
  */
 export type UndelegatedPrincipalKind = Exclude<
   PrincipalKind,
-  'delegated' | 'organization_delegated' | 'resource_delegated'
+  'delegated' | 'organization_delegated' | 'resource_delegated' | 'organization_api_key'
 >
 
 /**
@@ -200,6 +227,7 @@ export function defineOperation<
   }
   assertOperationCapability(operation)
   assertOperationOAuthPolicy(operation)
+  assertOperationOrganizationApiKeyPolicy(operation)
   Object.freeze(operation.principalKinds)
   Object.freeze(operation)
   return operation

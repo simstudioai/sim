@@ -177,7 +177,15 @@ export const deleteWorkspaceApiKeysContract = defineRouteContract({
  * in the schema: each endpoint that opts in to organization keys adds its scope,
  * so an administrator is never offered a grant that reaches nothing.
  */
-const organizationApiKeyScopeSchema = z.enum(['org-members:read'])
+const organizationApiKeyScopeSchema = z.enum([
+  'org-members:read',
+  'workspaces:create',
+  'workspace-members:write',
+  'usage:read',
+  'access-requests:create',
+  'access-requests:review',
+  'webhooks:manage',
+])
 export type OrganizationApiKeyScopeValue = z.output<typeof organizationApiKeyScopeSchema>
 export const ORGANIZATION_API_KEY_SCOPES = organizationApiKeyScopeSchema.options
 

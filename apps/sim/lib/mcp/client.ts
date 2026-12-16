@@ -103,6 +103,7 @@ export class McpClient {
   private onToolsChanged?: McpToolsChangedCallback
   private authProvider?: McpClientOptions['authProvider']
   private isConnected = false
+  private closing = false
   private closeGuardedTransport?: () => Promise<void>
   private readonly resolvedSecretTraceProvenance?: McpClientOptions['resolvedSecretTraceProvenance']
 
@@ -181,12 +182,23 @@ export class McpClient {
     )
 
     this.client.onerror = (error) => {
-      logger.warn(`MCP transport error for ${this.config.name}`, {
+      const fields = {
         serverId: this.config.id,
         phase: 'transport',
         sessionIdPresent: Boolean(this.transport.sessionId),
         error: getMcpSafeErrorDiagnostics(error),
-      })
+      }
+      // Closing the session ends its streams; that is not a fault.
+      if (this.closing) {
+        logger.debug('MCP transport closed', fields)
+      } else {
+        logger.warn(`MCP transport error for ${this.config.name}`, fields)
+      }
+    }
+    // The SDK also closes the transport itself, as when a connect fails or is cancelled; the
+    // requests that close aborts then fail as teardown, not as transport faults.
+    this.client.onclose = () => {
+      this.closing = true
     }
   }
 
@@ -234,6 +246,7 @@ export class McpClient {
         signal: options.signal,
       })
       if (options.signal?.aborted || options.isCancelled?.()) {
+        this.closing = true
         await this.client.close().catch((error) => {
           logger.warn(`Error closing cancelled connection to ${this.config.name}:`, error)
         })
@@ -289,6 +302,7 @@ export class McpClient {
 
   async disconnect(): Promise<void> {
     logger.info(`Disconnecting from MCP server: ${this.config.name}`)
+    this.closing = true
 
     try {
       await this.client.close()

@@ -115,7 +115,14 @@ export interface ScimConnectionPrincipal {
  * Scopes an organization API key may be granted. Mirrors `OrganizationApiKeyScope`
  * in the schema; each operation that admits organization keys adds its scope.
  */
-export type OrganizationApiKeyScope = 'org-members:read'
+export type OrganizationApiKeyScope =
+  | 'org-members:read'
+  | 'workspaces:create'
+  | 'workspace-members:write'
+  | 'usage:read'
+  | 'access-requests:create'
+  | 'access-requests:review'
+  | 'webhooks:manage'
 
 /**
  * An organization's automation, authenticated by a key the organization owns.

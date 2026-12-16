@@ -1,4 +1,5 @@
 import { MAX_NATIVE_QUERIES_PER_ACCOUNT } from '@/lib/api/contracts/mothership-assistant-tools'
+import { readAirtable, searchAirtable } from '@/lib/sim-search/live/airtable'
 import {
   atlassianActivity,
   previewConfluence,
@@ -324,6 +325,19 @@ const LIVE_SEARCH_PROVIDERS = {
     search: searchLinear,
     activity: linearActivity,
     read: (client, reference) => readLinear(client, reference.id),
+  },
+  airtable: {
+    guide: {
+      syntax:
+        'Nonempty plain keywords. Airtable has no search API, so Sim keeps records whose text fields (text, long text, rich text, email, URL, phone and single select) contain every query word, case-insensitively, up to six words. Quotes, grouping and AND/OR are ignored and -word or NOT word drops that word. Only records containing every word return, so use fewer, distinctive words. Without project it searches the first 7 readable bases the member granted, at least 3 tables per base and up to 10 when fewer bases are granted, 20 records per table, with no continuation. All nativeQueries of one search share 24 table searches per base, so split alternatives across queries only when needed.',
+      scope:
+        'project optionally takes a base ID (appXXXXXXXXXXXXXX, up to 10 tables) or a table (appXXXXXXXXXXXXXX/tblXXXXXXXXXXXXXX), which alone returns a continuation cursor. Read a record for all its fields; attachments appear by file name.',
+      example: 'Acme renewal',
+      avoid:
+        'Long natural-language questions (every word must match), Airtable formulas, OR alternatives, table or base names as project, empty queries, and date filters or newest/oldest sorting: records carry no modification time.',
+    },
+    search: searchAirtable,
+    read: readAirtable,
   },
   hubspot: {
     transport: 'managed_mcp',
