@@ -46,7 +46,7 @@ function joinDistinct(texts: string[]): string {
 }
 
 /** When a chat was last updated, if that was not long before the earliest of `around`. */
-export type ChatTimes = (chatIds: string[], around: Date[]) => Promise<Date | undefined>
+type ChatTimes = (chatIds: string[], around: Date[]) => Promise<Date | undefined>
 
 /**
  * Looks chats up in one listing of the person's, newest first, read only as far as is needed and

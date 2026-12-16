@@ -437,10 +437,17 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
   const isUntouchedSummary = async ({ id }: Part): Promise<boolean> => {
     try {
       const { value } = await unlessRefused(async () => {
-        const [first, ...later] = await readGleanArtifactHistory(mcp, id)
-        const isUntouched = first.version === 1 && first.hasInPlaceUpdates === false
-        if (!isUntouched || later.length > 0) return false
-        return SUMMARY_SECTION.test(await readGleanArtifactVersionText(mcp, id, first))
+        const readOnlyVersion = async () => {
+          const [first, ...later] = await readGleanArtifactHistory(mcp, id)
+          const isUntouched = first.version === 1 && first.hasInPlaceUpdates === false
+          return isUntouched && later.length === 0 ? first : undefined
+        }
+        const version = await readOnlyVersion()
+        if (!version) return false
+        if (!SUMMARY_SECTION.test(await readGleanArtifactVersionText(mcp, id, version)))
+          return false
+        // It may have been typed on between the two answers.
+        return (await readOnlyVersion()) !== undefined
       })
       return value ?? false
     } catch (error) {

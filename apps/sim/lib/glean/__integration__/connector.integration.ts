@@ -1077,6 +1077,15 @@ describe('meetings', () => {
       expect(await listParts()).toEqual([[undefined, SUMMARY]])
     })
 
+    it('calls a part the notes when it is typed on while it is being told', async () => {
+      glean.artifacts = [generated()]
+      glean.overrides.set('get_artifact_version', () => {
+        glean.artifacts = [generated({ untouched: false, text: `${SUMMARY_TEXT}\n\nMine` })]
+        return undefined
+      })
+      expect(await listParts()).toEqual([[undefined, SUMMARY]])
+    })
+
     it('waits when the history cannot be read for now', async () => {
       glean.artifacts = [generated()]
       glean.overrides.set('list_artifact_versions', () => toolFailure('Internal error'))
