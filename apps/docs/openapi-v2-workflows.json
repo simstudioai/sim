@@ -6289,7 +6289,7 @@
       "post": {
         "operationId": "planWorkflowSource",
         "summary": "Plan workflow source",
-        "description": "Report what Apply Workflow Source would do with this source, without writing: whether the draft changed since `base` (`E_APPLY_STALE`), the diff, and every finding, exactly as `dry=true` reports them, with `200`. A read: it needs only workspace read access, draws on the source-plan budget rather than the source-write budget (a server already running as many plans as it allows answers `429`), and records no audit or analytics event, so `sim workflows source status` never spends what an apply needs. `allowDelete=true` plans block and variable deletes instead of reporting `E_APPLY_BLOCK_DELETE` or `E_APPLY_VARIABLE_DELETE`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+        "description": "Report what Apply Workflow Source would do with this source, without writing: whether the draft changed since `base` (`E_APPLY_STALE`), the diff, and every finding, exactly as `dry=true` reports them, with `200`. A read: it needs only workspace read access, is rate limited separately from applies (a server already running as many plans as it allows answers `429`), and records no audit or analytics event, so `sim workflows source status` never uses up an apply's rate limit. `allowDelete=true` plans block and variable deletes instead of reporting `E_APPLY_BLOCK_DELETE` or `E_APPLY_VARIABLE_DELETE`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
         "x-sim-operation": "workflows.source.plan",
         "x-oauth-scope": "api:read",
         "tags": ["Workflows"],
@@ -8694,7 +8694,7 @@
       "get": {
         "operationId": "getWorkspaceOperation",
         "summary": "Get workspace operation",
-        "description": "Read a committed operation and refresh its copy progress, exact admitted deployment readiness, and structured issues with workspace read access. `applied: true` means the transaction committed even if follow-up work failed. This read does not require the fork-specific Admin role or feature gate.\n\nOAuth scope: `api:read`.",
+        "description": "Read a committed operation and refresh its copy progress, the readiness of the deployments it started, and structured issues with workspace read access. `applied: true` means the changes were saved even if follow-up work failed. This read does not require the fork-specific Admin role or feature gate.\n\nOAuth scope: `api:read`.",
         "x-sim-operation": "workspaces.operations.read",
         "x-oauth-scope": "api:read",
         "tags": ["Workspace Sync"],
@@ -9211,7 +9211,7 @@
       "post": {
         "operationId": "planWorkspaceSource",
         "summary": "Plan workspace source",
-        "description": "Report what Apply Workspace Source would do with this directory, without writing: every planned change and finding, exactly as `dry=true` reports them (a resource changed on the server since the directory was read included). A read: it needs only workspace read access, draws on the source-plan budget, one unit per workflow folder it evaluates as an apply does, takes no apply lease or apply slot and records no audit event, so `sim workspaces source status` never spends the source-write budget or holds up an apply. A server already running as many plans as it allows answers `429`, as does a caller already sending as many plan body bytes as one request may carry (both with `Retry-After`); a body not fully received by its read deadline gets `408` (`BAD_REQUEST`) and should be retried. Each change is still checked by the operation that owns it, so a change the caller may not write is reported as refused. The body is an apply body without `provenance`.\n\nOAuth scope: `api:read`.",
+        "description": "Report what Apply Workspace Source would do with this directory, without writing: every planned change and finding, exactly as `dry=true` reports them (a resource changed on the server since the directory was read included). A read: it needs only workspace read access, is rate limited separately from applies, counting one request per workflow folder it evaluates, never blocks an apply, and records no audit event, so `sim workspaces source status` never uses up the rate limit applies draw on. A server already running as many plans as it allows answers `429`, as does a caller already sending as many plan body bytes as one request may carry (both with `Retry-After`); a body not fully received by its read deadline gets `408` (`BAD_REQUEST`) and should be retried. Each change is still checked by the operation that owns it, so a change the caller may not write is reported as refused. The body is an apply body without `provenance`.\n\nOAuth scope: `api:read`.",
         "x-sim-operation": "workspaces.source.plan",
         "x-oauth-scope": "api:read",
         "tags": ["Workflows"],
@@ -15753,7 +15753,7 @@
                 "type": "null"
               }
             ],
-            "description": "Advisory lint for the admitted version, checked as the deploying member. Findings never block deployment. Null when lint exceeds its time budget or cannot complete; the deployment proceeds."
+            "description": "Advisory lint for the deployed version, checked as the deploying member. Findings never block deployment. Null when lint takes too long or cannot complete; the deployment proceeds."
           }
         },
         "required": [
@@ -16350,7 +16350,7 @@
           "applied": {
             "type": "boolean",
             "const": true,
-            "description": "The business transaction committed, including when follow-up work fails."
+            "description": "The operation's changes were saved, including when follow-up work fails."
           },
           "status": {
             "type": "string",
@@ -16361,7 +16361,7 @@
               "requires_configuration",
               "failed"
             ],
-            "description": "Operation status; failed follow-up work does not undo the committed transaction."
+            "description": "Operation status; failed follow-up work does not undo the saved changes."
           },
           "resourceIds": {
             "maxItems": 5000,
@@ -16424,7 +16424,7 @@
             }
           },
           "deploymentOperationIds": {
-            "description": "Exact deployment attempts admitted by the workspace operation.",
+            "description": "Deployment attempts the workspace operation started.",
             "maxItems": 1000,
             "type": "array",
             "items": {
@@ -16433,7 +16433,7 @@
             }
           },
           "deployments": {
-            "description": "Readiness of the exact admitted deployment attempts.",
+            "description": "Readiness of the deployment attempts the operation started.",
             "maxItems": 1000,
             "type": "array",
             "items": {
@@ -16453,12 +16453,12 @@
                   "type": "integer",
                   "minimum": 1,
                   "maximum": 9007199254740991,
-                  "description": "Deployment version number for this admitted attempt."
+                  "description": "Deployment version number for this attempt."
                 },
                 "status": {
                   "type": "string",
                   "enum": ["preparing", "activating", "active", "failed", "superseded"],
-                  "description": "Status of this exact admitted deployment attempt."
+                  "description": "Status of this deployment attempt."
                 },
                 "ready": {
                   "type": "boolean",
@@ -17057,7 +17057,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Email addresses or domains admitted under `email` and `sso` gating. Empty otherwise."
+            "description": "Email addresses or domains allowed under `email` and `sso` gating. Empty otherwise."
           },
           "customizations": {
             "description": "Presentation overrides. Unset fields fall back to platform defaults.",
@@ -17285,7 +17285,7 @@
             "maxLength": 1024
           },
           "allowedEmails": {
-            "description": "Email addresses or domains admitted under `email` and `sso` gating. At least one is required for those modes.",
+            "description": "Email addresses or domains allowed under `email` and `sso` gating. At least one is required for those modes.",
             "maxItems": 500,
             "type": "array",
             "items": {
@@ -18086,11 +18086,11 @@
                     "minLength": 1
                   },
                   "dry": {
-                    "description": "Dry run: a call that could change something outside the run (a tool call not declared `read`, every MCP call, an HTTP request other than a GET, HEAD or OPTIONS without a method-override header) is not sent but answered with a correctly shaped placeholder, and the run returns what it held back in `sideEffects`, each list described there. Reads, model calls, credential resolution and code run for real. Child workflows inherit it; custom, Mothership, Pi, Human in the loop and Wait blocks are answered whole, so the run never pauses. Agents read their memory but write none, and nothing else beyond the run's own log is kept: it raises no workspace event, does not count as a run of the workflow, and is logged under the `test` trigger. Synchronous only: cannot be combined with `stream` or `waitTimeoutSeconds`.",
+                    "description": "Dry run: a call that could change something outside the run (a tool call not declared `read`, every MCP call, an HTTP request other than a GET, HEAD or OPTIONS without a method-override header) is not sent but answered with a correctly shaped placeholder, and the run returns what it held back in `sideEffects`, each list described there. Reads, model calls, credential resolution and code run for real. Child workflows inherit it; custom, Sim Chat, Pi Coding Agent, Human, and Wait blocks are answered whole, so the run never pauses. Agents read their memory but write none, and nothing else beyond the run's own log is kept: it raises no workspace event, does not count as a run of the workflow, and is logged under the `test` trigger. Synchronous only: cannot be combined with `stream` or `waitTimeoutSeconds`.",
                     "type": "boolean"
                   },
                   "allow": {
-                    "description": "Blocks whose writes a dry run sends for real, listed in `sideEffects.allowed`. Requires `dry`. Name a block of this workflow by id, display name or reference key, or a block of a workflow it calls as `<workflow>.<block>` (the workflow's id or name, then the block's id, name or key), at most 256 characters. A selector holding a dot names a block of this workflow only by its exact id or display name; otherwise its workflow part is matched against the workflows its Workflow blocks call at any depth, then, for a child chosen as the run goes, a workflow of this workspace by id or exact name. A selector matching several blocks is refused with them. A child's entry applies wherever that workflow runs, at every depth. A Human in the loop or Wait block, a block that runs another workflow (a Workflow or custom block), a loop or parallel, a disabled block, or a block of a workflow reached only as a custom block's cannot be allowed. Allowing an Agent sends only its own tool calls: a workflow or custom block it calls stays stubbed. An entry the run never reaches is listed in `sideEffects.unreached`.",
+                    "description": "Blocks whose writes a dry run sends for real, listed in `sideEffects.allowed`. Requires `dry`. Name a block of this workflow by id, display name or reference key, or a block of a workflow it calls as `<workflow>.<block>` (the workflow's id or name, then the block's id, name or key), at most 256 characters. A selector holding a dot names a block of this workflow only by its exact id or display name; otherwise its workflow part is matched against the workflows its Workflow blocks call at any depth, then, for a child chosen as the run goes, a workflow of this workspace by id or exact name. A selector matching several blocks is refused with them. A child's entry applies wherever that workflow runs, at every depth. A Human or Wait block, a block that runs another workflow (a Workflow or custom block), a loop or parallel, a disabled block, or a block of a workflow reached only as a custom block's cannot be allowed. Allowing an Agent sends only its own tool calls: a workflow or custom block it calls stays stubbed. An entry the run never reaches is listed in `sideEffects.unreached`.",
                     "maxItems": 50,
                     "type": "array",
                     "items": {
@@ -18161,7 +18161,7 @@
             "maximum": 604800
           },
           "waitTimeoutSeconds": {
-            "description": "Wait at most this many seconds for a synchronous run; `0` waits until it settles. A run still going then continues in the background and the response carries its run receipt instead of its result: `202` on a JSON response, or a closing `detached` frame on an `application/x-ndjson` result stream, which keeps its `200`. The receipt is sent only once the run can be read on the runs resource, where it can also be cancelled. The run is admitted under asynchronous limits, and a dropped connection no longer cancels it. Requires a full-access API key or an OAuth access token with `api:write`. Cannot be combined with `async` or `stream`.",
+            "description": "Wait at most this many seconds for a synchronous run; `0` waits until it settles. A run still going then continues in the background and the response carries its run receipt instead of its result: `202` on a JSON response, or a closing `detached` frame on an `application/x-ndjson` result stream, which keeps its `200`. The receipt is sent only once the run can be read on the runs resource, where it can also be cancelled. The run counts against asynchronous execution limits, and a dropped connection does not cancel it. Requires a full-access API key or an OAuth access token with `api:write`. Cannot be combined with `async` or `stream`.",
             "type": "integer",
             "minimum": 0,
             "maximum": 604800
@@ -24285,7 +24285,7 @@
           "applied": {
             "type": "boolean",
             "const": true,
-            "description": "The business transaction committed, including when follow-up work fails."
+            "description": "The operation's changes were saved, including when follow-up work fails."
           },
           "status": {
             "type": "string",
@@ -24296,7 +24296,7 @@
               "requires_configuration",
               "failed"
             ],
-            "description": "Operation status; failed follow-up work does not undo the committed transaction."
+            "description": "Operation status; failed follow-up work does not undo the saved changes."
           },
           "resourceIds": {
             "maxItems": 5000,
@@ -24359,7 +24359,7 @@
             }
           },
           "deploymentOperationIds": {
-            "description": "Exact deployment attempts admitted by the workspace operation.",
+            "description": "Deployment attempts the workspace operation started.",
             "maxItems": 1000,
             "type": "array",
             "items": {
@@ -24368,7 +24368,7 @@
             }
           },
           "deployments": {
-            "description": "Readiness of the exact admitted deployment attempts.",
+            "description": "Readiness of the deployment attempts the operation started.",
             "maxItems": 1000,
             "type": "array",
             "items": {
@@ -24388,12 +24388,12 @@
                   "type": "integer",
                   "minimum": 1,
                   "maximum": 9007199254740991,
-                  "description": "Deployment version number for this admitted attempt."
+                  "description": "Deployment version number for this attempt."
                 },
                 "status": {
                   "type": "string",
                   "enum": ["preparing", "activating", "active", "failed", "superseded"],
-                  "description": "Status of this exact admitted deployment attempt."
+                  "description": "Status of this deployment attempt."
                 },
                 "ready": {
                   "type": "boolean",

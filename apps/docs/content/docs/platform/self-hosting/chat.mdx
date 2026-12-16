@@ -1,14 +1,14 @@
 ---
 title: Chat service
-description: Connect self-hosted Sim to the Sim-hosted Chat service, or run the Mothership in your own cluster
+description: Connect self-hosted Sim to the Chat service on Sim Cloud, or run the Mothership in your own cluster
 ---
 
 import { Tab, Tabs } from '@/components/ui/tabs'
 import { Callout } from '@/components/ui/callout'
 
-Chat, the Sim Chat workflow block, and Inbox run on a separate service, the Mothership. A self-hosted Sim connects either to the Mothership Sim hosts or to one you run beside it.
+Chat, the Sim Chat workflow block, and Inbox run on a separate Chat service called the Mothership, deployed from the private `copilot` image (the `copilot` values in the Helm chart). A self-hosted Sim connects either to the Mothership on Sim Cloud or to one you run beside it.
 
-| | Sim-hosted Mothership | Your own Mothership |
+| | Mothership on Sim Cloud | Your own Mothership |
 | --- | --- | --- |
 | You run | Sim only | Sim, the Mothership, its PostgreSQL database, Redis, and model provider accounts |
 | From Sim you need | An API key you create yourself | A runtime license, a registry token for the private images, and the release bundle. [Contact us](https://www.sim.ai/enterprise) |
@@ -20,12 +20,12 @@ These are set on **Sim**, not on the Mothership.
 
 | Variable | Description |
 | --- | --- |
-| `COPILOT_API_KEY` | Sim-hosted: the customer API key issued to your account. Your own: the Mothership's `COPILOT_INBOUND_API_KEY`. A runtime license is never an API key |
-| `SIM_AGENT_API_URL` | The Mothership origin as the Sim server reaches it. Defaults to `https://www.copilot.sim.ai`, the Sim-hosted service. A malformed value is not replaced: the app self-check reports it when asked for the Mothership check (`/api/cron/self-check?mothership=1`, which `helm test` adds when `copilot.enabled` is true) |
-| `MOTHERSHIP_SIM_TRANSPORT` | How the Mothership reaches Sim. `direct`: it calls Sim at its own `SIM_ENDPOINT`. `checkpoint`: Sim collects workspace tool calls by polling the Mothership over outbound HTTPS, so the Sim-hosted service needs no route into Sim. A Mothership you run still reaches `SIM_ENDPOINT` for account validation and usage reporting with either transport. Self-hosted Sim defaults to `checkpoint` |
-| `INTERNAL_API_SECRET` | Sim's existing secret. Your own Mothership uses the same value |
+| `COPILOT_API_KEY` | Sim Cloud: the API key you create on Sim Cloud. Your own: the Mothership's `COPILOT_INBOUND_API_KEY`. A runtime license is never an API key |
+| `SIM_AGENT_API_URL` | The Mothership origin as the Sim server reaches it. Defaults to `https://www.copilot.sim.ai`, the Mothership on Sim Cloud. A malformed value is not replaced: the app self-check reports it when asked for the Mothership check (`/api/cron/self-check?mothership=1`, which `helm test` adds when `copilot.enabled` is true) |
+| `MOTHERSHIP_SIM_TRANSPORT` | How the Mothership reaches Sim. `direct`: it calls Sim at its own `SIM_ENDPOINT`. `checkpoint`: Sim collects workspace tool calls by polling the Mothership over outbound HTTPS, so the Mothership on Sim Cloud needs no route into Sim. A Mothership you run still reaches `SIM_ENDPOINT` for account validation and usage reporting with either transport. Self-hosted Sim defaults to `checkpoint` |
+| `INTERNAL_API_SECRET` | Sim's internal secret. Your own Mothership uses the same value |
 
-## Use the Sim-hosted service
+## Use the Mothership on Sim Cloud [#use-the-sim-hosted-service]
 
 1. Sign in to [sim.ai](https://www.sim.ai) with an account on a paid plan or with credits (Chat refuses a free account's key) and create a key at [sim.ai/selfhost/settings/chat-keys](https://www.sim.ai/selfhost/settings/chat-keys). The page exists only on Sim Cloud, not on your deployment.
 2. Set `COPILOT_API_KEY` to it, keep the other defaults, and recreate the app. On Compose, `npx sim-setup add chat` writes it for you.
@@ -74,7 +74,7 @@ Model routing, provider hosts (Anthropic, Amazon Bedrock, OpenAI, Azure OpenAI, 
 
 ## Code tools and documents
 
-Chat's code tools and document generation run in Sim's [sandbox provider](/platform/self-hosting/sandboxes), whichever Mothership you use. On Kubernetes they need two private images, pulled with a registry token from Sim. A token issued for your own Mothership already covers them; with the Sim-hosted service, [contact us](https://www.sim.ai/enterprise) for one. See [Images](/platform/self-hosting/sandboxes#images). Without them the rest of Chat works, and those two features report that they are not configured.
+Chat's code tools and document generation run in Sim's [sandbox provider](/platform/self-hosting/sandboxes), whichever Mothership you use. On Kubernetes they need two private images, pulled with a registry token from Sim. A token issued for your own Mothership already covers them; with the Mothership on Sim Cloud, [contact us](https://www.sim.ai/enterprise) for one. See [Images](/platform/self-hosting/sandboxes#images). Without them the rest of Chat works, and those two features report that they are not configured.
 
 ## Network access
 
