@@ -56,22 +56,20 @@ export function planFragmentLookup(text: string): FragmentLookup {
   const middle = Math.round((length + FILE_SEARCH_FRAGMENT_OVERLAP_CHARS) / 2)
   const lowest = FRAGMENT_SPLIT_MIN_PART_CHARS
   const highest = length + FILE_SEARCH_FRAGMENT_OVERLAP_CHARS - FRAGMENT_SPLIT_MIN_PART_CHARS
-  for (let offset = 0; middle - offset >= lowest || middle + offset <= highest; offset++) {
-    for (const split of new Set([middle - offset, middle + offset])) {
-      if (split < lowest || split > highest) continue
-      const head = characters.slice(0, split).join('')
-      const tail = characters.slice(split - FILE_SEARCH_FRAGMENT_OVERLAP_CHARS).join('')
-      if (TRIGRAM_RUN.test(head) && TRIGRAM_RUN.test(tail))
-        return { literal, parts: [head, tail], edge }
-    }
+  const splits = Array.from({ length: Math.max(0, highest - lowest + 1) }, (_, i) => lowest + i)
+  splits.sort((a, b) => Math.abs(a - middle) - Math.abs(b - middle))
+  for (const split of splits) {
+    const head = characters.slice(0, split).join('')
+    const tail = characters.slice(split - FILE_SEARCH_FRAGMENT_OVERLAP_CHARS).join('')
+    if (TRIGRAM_RUN.test(head) && TRIGRAM_RUN.test(tail))
+      return { literal, parts: [head, tail], edge }
   }
-  for (let start = 0; start + FILE_SEARCH_CANDIDATE_LITERAL_CHARS <= length; start++) {
-    const window = characters.slice(start, start + FILE_SEARCH_CANDIDATE_LITERAL_CHARS).join('')
-    if (TRIGRAM_RUN.test(window)) return { literal, parts: [window], edge }
-  }
+  const windows = Array.from({ length: length - FILE_SEARCH_CANDIDATE_LITERAL_CHARS + 1 }, (_, i) =>
+    characters.slice(i, i + FILE_SEARCH_CANDIDATE_LITERAL_CHARS).join('')
+  )
   return {
     literal,
-    parts: [characters.slice(0, FILE_SEARCH_CANDIDATE_LITERAL_CHARS).join('')],
+    parts: [windows.find((window) => TRIGRAM_RUN.test(window)) ?? windows[0]],
     edge,
   }
 }

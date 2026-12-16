@@ -132,10 +132,7 @@ function literal(character: string): LiteralGuarantee {
 
 /** A literal run long enough to look a long-line fragment up by. */
 function seed(text: string): string[] | null {
-  const characters = [...text]
-  return characters.length >= FILE_SEARCH_CANDIDATE_LITERAL_CHARS
-    ? [characters.slice(0, FILE_SEARCH_PATTERN_LITERAL_CAP).join('')]
-    : null
+  return runLength(text) >= FILE_SEARCH_CANDIDATE_LITERAL_CHARS ? [head(text)] : null
 }
 
 function shortestRun(seeds: string[]): number {

@@ -143,7 +143,7 @@ describe('analyzeFileSearchRegex', () => {
     })
   })
 
-  /** A fragment is looked up by parts of its literal, so a shorter literal selects more of them. */
+  // A fragment is looked up by parts of its literal, so a shorter literal selects more of them.
   it.each([
     ['contract\\w*zq', ['contract']],
     ['(alpha|omega)', ['alpha', 'omega']],

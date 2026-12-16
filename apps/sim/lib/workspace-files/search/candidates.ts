@@ -86,17 +86,15 @@ function candidatePredicate(pattern: CompiledFileSearchPattern): SQL {
         )!
   const seeds =
     pattern.mode === 'regex' && literals !== null
-      ? new Set(
-          literals.map((literal) =>
-            [...literal].slice(0, FILE_SEARCH_CANDIDATE_LITERAL_CHARS).join('')
-          )
+      ? literals.map((literal) =>
+          [...literal].slice(0, FILE_SEARCH_CANDIDATE_LITERAL_CHARS).join('')
         )
       : []
   return or(
     and(eq(chunk.fragment, true), fragmentMatch),
     and(
       eq(chunk.fragment, false),
-      or(...[...seeds].map((seed) => contains(chunk.content, seed))),
+      or(...seeds.map((seed) => contains(chunk.content, seed))),
       buildMatchExpression(chunk.content, pattern, true)
     )
   )!
@@ -130,11 +128,13 @@ export async function probeFileSearchCandidates(
     .as('candidate')
   const rows = await tx
     .select({
-      fileId: workspaceFiles.id,
-      fileName: workspaceFiles.originalName,
-      fileKey: workspaceFiles.key,
-      ownerUserId: workspaceFiles.userId,
-      contentUpdatedAt: workspaceFiles.contentUpdatedAt,
+      file: {
+        fileId: workspaceFiles.id,
+        fileName: workspaceFiles.originalName,
+        fileKey: workspaceFiles.key,
+        ownerUserId: workspaceFiles.userId,
+        contentUpdatedAt: workspaceFiles.contentUpdatedAt,
+      },
       buildId: candidate.buildId,
       ordinal: candidate.ordinal,
       lineStart: candidate.lineStart,
@@ -167,11 +167,7 @@ export async function probeFileSearchCandidates(
       asc(candidate.ordinal)
     )
   if (rows.length > FILE_SEARCH_CANDIDATE_PROBE_SIZE) return null
-  return rows.flatMap(({ fileId, fileName, fileKey, contentUpdatedAt, ...row }) =>
-    fileId === null || fileName === null || fileKey === null || contentUpdatedAt === null
-      ? []
-      : [{ ...row, fileId, fileName, fileKey, contentUpdatedAt }]
-  )
+  return rows.flatMap(({ file, ...row }) => (file ? [{ ...row, ...file }] : []))
 }
 
 /**

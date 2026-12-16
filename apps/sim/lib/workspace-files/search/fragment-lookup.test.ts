@@ -68,7 +68,7 @@ describe('long-line fragment lookup', () => {
         crossings.push([...fragments[0]].length - [...prefix].length)
       expect(fragments.some((fragment) => isCandidate(fragment, literal))).toBe(true)
     }
-    /** The chunker cut every placement where it was placed: at least three code points per side. */
+    // The chunker cut every placement where it was placed: at least three code points per side.
     expect(crossings).toEqual(Array.from({ length: characters.length - 3 }, (_, i) => i + 3))
   })
 })
