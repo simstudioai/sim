@@ -2120,7 +2120,7 @@ export const BLOCK_DISPLAY: Readonly<Record<string, BlockDisplay>> = {
     bgColor: '#FFFFFF',
     icon: JamaIcon,
   },
-  jamf: { type: 'jamf', name: 'Jamf Pro', category: 'tools', bgColor: '#475569', icon: JamfIcon },
+  jamf: { type: 'jamf', name: 'Jamf Pro', category: 'tools', bgColor: '#FFFFFF', icon: JamfIcon },
   jina: { type: 'jina', name: 'Jina', category: 'tools', bgColor: '#333333', icon: JinaAIIcon },
   jira: { type: 'jira', name: 'Jira', category: 'tools', bgColor: '#FFFFFF', icon: JiraIcon },
   jira_service_management: {
