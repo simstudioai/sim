@@ -6,6 +6,7 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage, toError } from '@sim/utils/errors'
 import { filterUndefined } from '@sim/utils/object'
 import { randomFloat } from '@sim/utils/random'
+import { backoffWithJitter } from '@sim/utils/retry'
 import { env, envNumber } from '@/lib/core/config/env'
 import { isFeatureEnabled } from '@/lib/core/config/feature-flags'
 import { getRedisClient } from '@/lib/core/config/redis'
@@ -186,12 +187,27 @@ const REMOTE_WORKER_MAX_AGE_MS = envNumber(env.IVM_REMOTE_WORKER_MAX_AGE_MS, 120
 })
 /** Spreads retirements so a pool's connections don't all reopen at once; only ever shortens the age. */
 const REMOTE_WORKER_MAX_AGE_JITTER = 0.2
+/** How long a new worker may take to report ready before its start counts as failed. */
+const WORKER_START_TIMEOUT_MS = 10_000
 /**
  * How long a worker host that could not be reached (or refused the app's token) is left alone.
  * Meanwhile executions with no live worker on it fail at once instead of queuing for
  * {@link QUEUE_TIMEOUT_MS}, and no new connection is tried; the first execution after it probes again.
  */
 const REMOTE_UNAVAILABLE_RETRY_MS = 5000
+/**
+ * Connection attempts in a row, none reaching ready, before a remote target counts as unavailable.
+ * Each retry is a fresh connection, so a load balancer can route it past a host that just died.
+ */
+const REMOTE_SPAWN_ATTEMPTS = 3
+/** Backoff before a retry (jittered, attempt 1 ≈ 150 ms, attempt 2 ≈ 300 ms). */
+const REMOTE_SPAWN_RETRY_BACKOFF = { baseMs: 150, maxMs: 300 }
+/**
+ * Longest a run of failed attempts may last before the target counts as unavailable, whatever the
+ * attempt count: one start that hangs until {@link WORKER_START_TIMEOUT_MS} already exceeds it,
+ * so a black-holed host is never retried into several start timeouts.
+ */
+const REMOTE_SPAWN_FAILURE_BUDGET_MS = 5000
 /** Times one execution moves to another worker because its connection closed before it was sent. */
 const MAX_UNSENT_REDISPATCHES = 3
 const MAX_BROKER_ARGS_JSON_CHARS = Number.parseInt(env.IVM_MAX_BROKER_ARGS_JSON_CHARS) || 262_144
@@ -317,6 +333,13 @@ let spawnInProgress = 0
 let queueDrainRetryTimeout: ReturnType<typeof setTimeout> | null = null
 /** Until when (epoch ms) the remote target counts as unavailable ({@link REMOTE_UNAVAILABLE_RETRY_MS}). */
 let targetUnavailableUntil = 0
+/** Remote spawns that failed for a reason other than a busy host since a worker last became ready. */
+let consecutiveSpawnFailures = 0
+/** When the first spawn of the current failure run started (epoch ms). */
+let spawnFailureRunStartedAt = 0
+/** No new remote connection before this (epoch ms): the backoff before a retry. */
+let nextSpawnAt = 0
+let spawnRetryTimeout: ReturnType<typeof setTimeout> | null = null
 
 /**
  * Where workers run: connections to the dedicated worker host
@@ -349,7 +372,7 @@ function activateWorkerTarget(target: WorkerTarget) {
   if (key === workerTargetKey(workerTarget)) return
   logger.info('Isolated-vm worker target changed', { from: workerTarget.kind, to: target.kind })
   workerTarget = target
-  targetUnavailableUntil = 0
+  resetSpawnFailures()
   for (const [workerId, workerInfo] of workers) {
     if (workerInfo.targetKey === key || workerInfo.retiring) continue
     workerInfo.retiring = true
@@ -368,6 +391,61 @@ function inUnavailableWindow(): boolean {
   return Date.now() < targetUnavailableUntil
 }
 
+/** True while no new worker may be opened: the target is unavailable or a retry is backing off. */
+function spawnBlocked(): boolean {
+  return inUnavailableWindow() || Date.now() < nextSpawnAt
+}
+
+function resetSpawnFailures() {
+  targetUnavailableUntil = 0
+  consecutiveSpawnFailures = 0
+  nextSpawnAt = 0
+  if (spawnRetryTimeout) {
+    clearTimeout(spawnRetryTimeout)
+    spawnRetryTimeout = null
+  }
+}
+
+/**
+ * Records a remote spawn, started at `startedAt`, that failed for a reason other than a busy host.
+ * The target counts as unavailable after {@link REMOTE_SPAWN_ATTEMPTS} in a row or once the run
+ * has lasted {@link REMOTE_SPAWN_FAILURE_BUDGET_MS}; until then queued work retries after a backoff.
+ */
+function recordSpawnFailure(targetKey: string, startedAt: number, error: unknown) {
+  if (targetKey !== workerTargetKey(workerTarget)) return
+  if (consecutiveSpawnFailures === 0) spawnFailureRunStartedAt = startedAt
+  consecutiveSpawnFailures++
+  if (
+    consecutiveSpawnFailures >= REMOTE_SPAWN_ATTEMPTS ||
+    Date.now() - spawnFailureRunStartedAt >= REMOTE_SPAWN_FAILURE_BUDGET_MS
+  ) {
+    markTargetUnavailable(error)
+    return
+  }
+  const retryInMs = Math.ceil(
+    backoffWithJitter(consecutiveSpawnFailures, null, REMOTE_SPAWN_RETRY_BACKOFF)
+  )
+  nextSpawnAt = Date.now() + retryInMs
+  logger.warn('Isolated-vm worker host connection failed; retrying', {
+    attempt: consecutiveSpawnFailures,
+    retryInMs,
+    error: getErrorMessage(error),
+  })
+  scheduleSpawnRetry()
+}
+
+/** Drains the queue once the retry backoff ends, so work queued behind it opens a worker. */
+function scheduleSpawnRetry() {
+  if (spawnRetryTimeout) return
+  spawnRetryTimeout = setTimeout(
+    () => {
+      spawnRetryTimeout = null
+      drainQueue()
+    },
+    Math.max(1, nextSpawnAt - Date.now())
+  )
+}
+
 function unavailableResult(): IsolatedVMExecutionResult {
   return {
     result: null,
@@ -381,12 +459,9 @@ function unavailableResult(): IsolatedVMExecutionResult {
   }
 }
 
-/**
- * Records that a worker could not be opened on the remote target `targetKey` for a reason other
- * than the host being busy, and fails every queued execution when no live worker could run it.
- */
-function markTargetUnavailable(targetKey: string, error: unknown) {
-  if (targetKey !== workerTargetKey(workerTarget)) return
+/** Opens the unavailable window and fails every queued execution when no live worker could run it. */
+function markTargetUnavailable(error: unknown) {
+  resetSpawnFailures()
   targetUnavailableUntil = Date.now() + REMOTE_UNAVAILABLE_RETRY_MS
   logger.warn('Isolated-vm worker host unavailable; failing executions until it is retried', {
     retryInMs: REMOTE_UNAVAILABLE_RETRY_MS,
@@ -1293,6 +1368,7 @@ async function openWorkerProcess(target: WorkerTarget): Promise<IsolatedVMWorker
 
 function spawnWorker(): Promise<WorkerInfo> {
   const workerId = nextWorkerId++
+  const startedAt = Date.now()
   spawnInProgress++
   let spawnSettled = false
   let childProcess: IsolatedVMWorkerProcess | null = null
@@ -1349,7 +1425,7 @@ function spawnWorker(): Promise<WorkerInfo> {
           workers.delete(workerId)
           if (!settleSpawnInProgress()) return
           reject(new Error('Worker failed to start within timeout'))
-        }, 10000)
+        }, WORKER_START_TIMEOUT_MS)
 
         const readyHandler = (message: unknown) => {
           if (
@@ -1420,12 +1496,12 @@ function spawnWorker(): Promise<WorkerInfo> {
 
   return workerInfo.readyPromise.then(
     () => {
-      if (workerInfo.targetKey === workerTargetKey(workerTarget)) targetUnavailableUntil = 0
+      if (workerInfo.targetKey === workerTargetKey(workerTarget)) resetSpawnFailures()
       return workerInfo
     },
     (error: unknown) => {
       if (target.kind === 'remote' && !childProcess?.hostBusy) {
-        markTargetUnavailable(workerInfo.targetKey, error)
+        recordSpawnFailure(workerInfo.targetKey, startedAt, error)
       }
       throw error
     }
@@ -1467,7 +1543,7 @@ async function acquireWorker(): Promise<WorkerInfo | null> {
   const existing = selectWorker()
   if (existing) return existing
 
-  if (inUnavailableWindow()) return null
+  if (spawnBlocked()) return null
 
   const activeWorkerCount = [...workers.values()].filter((w) => !w.retiring).length
   const currentPoolSize = activeWorkerCount + spawnInProgress
@@ -1749,6 +1825,10 @@ function drainQueue() {
     if (!worker) {
       if (inUnavailableWindow()) {
         if (!hasLiveWorker()) failQueuedExecutions()
+        break
+      }
+      if (Date.now() < nextSpawnAt) {
+        scheduleSpawnRetry()
         break
       }
       const activeWorkerCount = [...workers.values()].filter((w) => !w.retiring).length

@@ -98,11 +98,14 @@ rule in this file applies in both modes.
 - `fetch()` and brokers always run in the app. The host only relays the
   worker's messages, so it needs no network access of its own and never gets
   a broker implementation.
-- A remote target never falls back to a local child process. A host that
-  cannot be reached, refuses the token, or whose worker never becomes ready
-  fails executions at once with a system error. For 5 s after that failure,
-  executions with no live worker on the host fail without trying it again; the
-  first one after that window reconnects, so recovery is automatic. A busy
+- A remote target never falls back to a local child process. A failed
+  connection (unreachable, token refused, worker never ready) is retried on a
+  fresh connection after a short backoff, so a load balancer can route around
+  one dead host. After 3 failures in a row with no worker becoming ready, or
+  once the failures have lasted 5 s, the host counts as unavailable: queued
+  and new executions with no live worker fail at once with a system error, and
+  nothing reconnects for 5 s. The first execution after that window
+  reconnects, so recovery is automatic. A busy
   host accepts the upgrade and then closes with 1013 (at capacity) or 1012
   (draining), and the app keeps those executions queued, up to
   `IVM_QUEUE_TIMEOUT_MS`. Never refuse the upgrade itself to signal busy: a

@@ -1377,11 +1377,11 @@ describe('isolated-vm remote worker host', () => {
       expect(result.error?.isSystemError).toBe(true)
       expect(result.error?.message).toContain(unavailable)
     }
-    expect(UnreachableWebSocket.attempts).toBe(1)
+    expect(UnreachableWebSocket.attempts).toBe(3)
   })
 
-  it('fails at once when the host refuses the token', async () => {
-    ReachableWebSocket.refuseAuthWith = [4401]
+  it('fails once every retry is refused the token', async () => {
+    ReachableWebSocket.refuseAuthWith = [4401, 4401, 4401]
     vi.stubGlobal('WebSocket', ReachableWebSocket)
     const { executeInIsolatedVM } = await loadRemote()
 
@@ -1389,12 +1389,46 @@ describe('isolated-vm remote worker host', () => {
 
     expect(result.error?.isSystemError).toBe(true)
     expect(result.error?.message).toContain(unavailable)
-    expect(ReachableWebSocket.instances).toHaveLength(1)
+    expect(ReachableWebSocket.instances).toHaveLength(3)
+  })
+
+  it('runs an execution whose first connection fails on a fresh connection', async () => {
+    ReachableWebSocket.refuseAuthWith = [1011]
+    vi.stubGlobal('WebSocket', ReachableWebSocket)
+    const { executeInIsolatedVM } = await loadRemote()
+
+    const result = await executeInIsolatedVM({ ...request, requestId: 'req-transient' })
+
+    expect(result.error).toBeUndefined()
+    expect(result.result).toBe('ran remotely')
+    expect(ReachableWebSocket.instances).toHaveLength(2)
+  })
+
+  it('does not count a busy host as a connection failure', async () => {
+    ReachableWebSocket.refuseAuthWith = [1011, 1013, 1011]
+    vi.stubGlobal('WebSocket', ReachableWebSocket)
+    const { executeInIsolatedVM } = await loadRemote()
+
+    const result = await executeInIsolatedVM({ ...request, requestId: 'req-mixed' })
+
+    expect(result.result).toBe('ran remotely')
+    expect(ReachableWebSocket.instances).toHaveLength(4)
+  })
+
+  it('counts connection failures across a busy refusal until one becomes ready', async () => {
+    ReachableWebSocket.refuseAuthWith = [1011, 1013, 1011, 1011]
+    vi.stubGlobal('WebSocket', ReachableWebSocket)
+    const { executeInIsolatedVM } = await loadRemote()
+
+    const result = await executeInIsolatedVM({ ...request, requestId: 'req-mixed-down' })
+
+    expect(result.error?.message).toContain(unavailable)
+    expect(ReachableWebSocket.instances).toHaveLength(4)
   })
 
   it('fails at once when a host worker never becomes ready', async () => {
     vi.stubGlobal('WebSocket', SilentWebSocket)
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
     const { executeInIsolatedVM } = await loadRemote()
 
     const running = executeInIsolatedVM({ ...request, requestId: 'req-never-ready' })
@@ -1410,13 +1444,13 @@ describe('isolated-vm remote worker host', () => {
   })
 
   it('runs executions again once the host is back', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] })
     vi.stubGlobal('WebSocket', UnreachableWebSocket)
     const { executeInIsolatedVM } = await loadRemote()
     const down = await executeInIsolatedVM({ ...request, requestId: 'req-before-recovery' })
     expect(down.error?.isSystemError).toBe(true)
 
     vi.stubGlobal('WebSocket', ReachableWebSocket)
+    vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(Date.now() + 5001)
     const result = await executeInIsolatedVM({ ...request, requestId: 'req-after-recovery' })
 
