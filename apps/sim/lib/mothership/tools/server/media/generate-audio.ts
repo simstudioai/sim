@@ -4,6 +4,7 @@ import {
   HostedKeyRequiresPaidPlanError,
   mayUseHostedKey,
 } from '@/lib/billing/core/hosted-key-access'
+import { recordContentUse } from '@/lib/content-use/record'
 import { isModelProviderAllowlisted } from '@/lib/core/config/model-providers'
 import { FalAccountRefusedError, MAX_MEDIA_BYTES } from '@/lib/media/falai'
 import { type AudioType, generateFalAudio } from '@/lib/media/falai-audio'
@@ -75,6 +76,7 @@ function audioExtFromContentType(contentType: string): string {
 
 export const generateAudioServerTool: BaseServerTool<GenerateAudioArgs, GenerateAudioResult> = {
   name: GenerateAudio.id,
+  contentUse: 'records',
 
   async execute(
     params: GenerateAudioArgs,
@@ -154,6 +156,7 @@ export const generateAudioServerTool: BaseServerTool<GenerateAudioArgs, Generate
           },
           { fileId: sample.id }
         )
+        recordContentUse({ fileIds: [sample.id] })
         const sampleMime = sample.type || 'audio/mpeg'
         voiceSampleDataUri = `data:${sampleMime};base64,${sampleBuffer.toString('base64')}`
       }

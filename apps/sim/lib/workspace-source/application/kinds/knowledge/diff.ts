@@ -21,6 +21,7 @@ import {
 } from '@sim/workspace-code/kinds/knowledge'
 import { WORKSPACE_SOURCE_LIMITS } from '@sim/workspace-code/limits'
 import { chunkingConfigSchema } from '@/lib/api/contracts/knowledge/base'
+import { withoutContentUse } from '@/lib/content-use/record'
 import { readOriginalKnowledgeDocument } from '@/lib/knowledge/application/read-original-document'
 import type { ChunkingConfig } from '@/lib/knowledge/types'
 import { validateFileType } from '@/lib/uploads/utils/validation'
@@ -148,15 +149,18 @@ export async function hashDocs(
   const failed: StoredDoc[] = []
   const digests = await mapWithConcurrency(taken, HASH_CONCURRENCY, async (doc) => {
     try {
-      const original = await readOriginalKnowledgeDocument.execute({
-        principal: ctx.principal,
-        input: {
-          knowledgeBaseId,
-          documentId: doc.id,
-          assertedWorkspaceId: ctx.workspace.workspaceId,
-          maxBytes: WORKSPACE_SOURCE_LIMITS.maxBlobBytes,
-        },
-      })
+      // Hashing an original to diff it is not a use of the document.
+      const original = await withoutContentUse(() =>
+        readOriginalKnowledgeDocument.execute({
+          principal: ctx.principal,
+          input: {
+            knowledgeBaseId,
+            documentId: doc.id,
+            assertedWorkspaceId: ctx.workspace.workspaceId,
+            maxBytes: WORKSPACE_SOURCE_LIMITS.maxBlobBytes,
+          },
+        })
+      )
       return original.sourceAvailable ? original.sha256 : null
     } catch (error) {
       logger.warn('Could not read a knowledge document to hash it', {

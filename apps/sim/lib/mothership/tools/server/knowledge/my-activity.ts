@@ -18,6 +18,7 @@ const logger = createLogger('ListMyActivityTool')
  */
 export const listMyActivityServerTool: BaseServerTool = {
   name: 'list_my_activity',
+  contentUse: 'none',
   inputSchema: listMyActivityInputSchema,
   async execute(raw, context?: ServerToolContext) {
     if (!context?.organizationId)

@@ -5,6 +5,7 @@ import { type BillingAttributionSnapshot, toBillingContext } from '@/lib/billing
 import { checkSearchUsageLimits } from '@/lib/billing/core/usage-gate-cache'
 import { recordUsage } from '@/lib/billing/core/usage-log'
 import { checkAndBillPayerOverageThreshold } from '@/lib/billing/threshold-billing'
+import { recordContentUse } from '@/lib/content-use/record'
 import { admitContent } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { resourceScopeFromOwner, resourceScopeKey } from '@/lib/core/resource-scope'
@@ -810,10 +811,12 @@ async function afterKnowledgeSearch({
   input: Pick<SearchKnowledgeInput, 'surface'>
   result: SearchKnowledgeResult
 }): Promise<void> {
+  const documentIds = [...new Set(result.results.map((item) => item.documentId))]
+  recordContentUse({ documentIds })
   PlatformEvents.knowledgeBaseSearched({
     knowledgeBaseId: result.knowledgeBaseId,
     knowledgeBaseIds: result.knowledgeBaseIds,
-    documentIds: [...new Set(result.results.map((item) => item.documentId))],
+    documentIds,
     connectorTypes: [
       ...new Set(
         result.results.flatMap((item) => (item.connectorType ? [item.connectorType] : []))

@@ -910,6 +910,16 @@ export const activityRollupState = pgTable('activity_rollup_state', {
 })
 
 /**
+ * When content-use recording (`document.last_used_at`, `workspace_files.last_used_at`) began, one
+ * row per tracker (`'content-use'`), written once by the first recorded use. A NULL `last_used_at`
+ * means unused only for an item that existed before this time; no row means not started yet.
+ */
+export const contentUseTracking = pgTable('content_use_tracking', {
+  id: text('id').primaryKey(),
+  trackingStartedAt: timestamp('tracking_started_at', { withTimezone: true }).notNull(),
+})
+
+/**
  * Hours no read could aggregate within its statement bounds, retried with backoff. Finalize and
  * backfill wait at a blocked hour until a retry reads it; the pass's other steps keep running.
  */
@@ -4216,6 +4226,12 @@ export const workspaceFiles = pgTable(
      * closed.
      */
     secretProvenanceVersion: integer('secret_provenance_version'),
+    /**
+     * When the file's content was last returned to a person or an agent, at most once a day
+     * (`lib/content-use`). Listings, metadata and filename matches never set it; NULL means no use
+     * since tracking started (`content_use_tracking`).
+     */
+    lastUsedAt: timestamp('last_used_at'),
   },
   (table) => ({
     ownerCheck: check(
@@ -5353,6 +5369,13 @@ export const document = pgTable(
     sourceModifiedAt: timestamp('source_modified_at'),
     /** Start of the durable source-listing cycle that last observed this document. */
     sourceSeenAt: timestamp('source_seen_at'),
+    /**
+     * When the document's content (a search hit, a chunk, its original file) was last returned to a
+     * person or an agent, at most once a day (`lib/content-use`). Listings, metadata, title matches
+     * and re-indexing never set it; NULL means no use since tracking started
+     * (`content_use_tracking`). Kept out of every index so the stamp stays a HOT update.
+     */
+    lastUsedAt: timestamp('last_used_at'),
 
     uploadedAt: timestamp('uploaded_at').notNull().defaultNow(),
   },

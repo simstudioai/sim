@@ -1,6 +1,7 @@
 import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { type WorkspaceFileRow, workspaceFiles } from '@sim/db/schema'
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm'
+import { withoutContentUse } from '@/lib/content-use/record'
 import { isDocSandboxEnabled } from '@/lib/core/config/env-flags'
 import {
   asOrchestrationError,
@@ -231,7 +232,12 @@ async function finish(
       organizationId: snapshot.organizationId,
     }
   })
-  await reportWorkspaceFileDelivery(result.secretProvenance, servedFile.id)
+  // An image a shared document embeds is part of that document's view, not a use of its own.
+  if (operation === publicFileOperations.readInline)
+    await withoutContentUse(() =>
+      reportWorkspaceFileDelivery(result.secretProvenance, servedFile.id)
+    )
+  else await reportWorkspaceFileDelivery(result.secretProvenance, servedFile.id)
   recordPublicShareDownload({
     workspaceId: manifest.snapshot.workspaceId,
     organizationId: result.organizationId,

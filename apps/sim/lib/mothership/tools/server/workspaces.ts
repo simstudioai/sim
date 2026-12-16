@@ -7,6 +7,7 @@ import { createOrganizationWorkspace } from '@/lib/workspaces/application/create
 
 export const workspacesServerTool: BaseServerTool = {
   name: 'workspaces',
+  contentUse: 'none',
   inputSchema: mothershipWorkspacesInputSchema,
   writes: () => true,
   async execute(raw, context) {

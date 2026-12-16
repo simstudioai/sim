@@ -6,6 +6,7 @@ import { listOrganizationWorkspaces } from '@/lib/workspaces/application/list-or
 
 export const listWorkspacesServerTool: BaseServerTool = {
   name: 'list_workspaces',
+  contentUse: 'none',
   inputSchema: listWorkspacesInputSchema,
   async execute(raw, context) {
     try {

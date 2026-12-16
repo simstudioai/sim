@@ -231,6 +231,8 @@ export const workspaceFileRecordSchema = z.object({
   updatedAt: z.coerce.date(),
   /** Advances only when file bytes change; metadata edits do not invalidate text drafts. */
   contentUpdatedAt: z.coerce.date().nullable().optional(),
+  /** When the content was last returned to a person or an agent, at most once a day. */
+  lastUsedAt: z.coerce.date().nullable().optional(),
   revision: z.string().optional(),
   storageContext: z.enum(['workspace', 'mothership']).optional(),
   vfsNamespace: z.enum(['uploads', 'tests', 'changelog']).optional(),

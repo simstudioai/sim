@@ -1,5 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import { recordContentUse } from '@/lib/content-use/record'
 import { observeContentOutsideModel } from '@/lib/core/application'
 import { asOrchestrationError } from '@/lib/core/orchestration/types'
 import { MAX_MEDIA_BYTES } from '@/lib/media/falai'
@@ -82,6 +83,7 @@ interface FfmpegResult {
 
 export const ffmpegServerTool: BaseServerTool<FfmpegArgs, FfmpegResult> = {
   name: Ffmpeg.id,
+  contentUse: 'records',
 
   async execute(params: FfmpegArgs, context?: ServerToolContext): Promise<FfmpegResult> {
     if (!context?.userId) {
@@ -152,6 +154,7 @@ export const ffmpegServerTool: BaseServerTool<FfmpegArgs, FfmpegResult> = {
             { fileId: fileRecord.id }
           )
         )
+        recordContentUse({ fileIds: [fileRecord.id] })
         const fileProvenance = secretProvenance ?? { status: 'unknown' as const }
         inputRequiresOpaqueError ||=
           fileProvenance.status !== 'exact' || fileProvenance.entries.length > 0

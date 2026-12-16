@@ -31,6 +31,7 @@ const CITATION_INSTRUCTION =
 
 export const searchWorkspaceServerTool: BaseServerTool = {
   name: 'search_workspace',
+  contentUse: 'none',
   inputSchema: searchWorkspaceInputSchema,
   async execute(raw, context?: ServerToolContext) {
     return withSearchDiagnostics(
@@ -131,6 +132,7 @@ export const searchWorkspaceServerTool: BaseServerTool = {
 
 export const readDocumentServerTool: BaseServerTool = {
   name: 'read_document',
+  contentUse: 'none',
   inputSchema: readDocumentInputSchema,
   async execute(raw, context?: ServerToolContext) {
     return withSearchDiagnostics(

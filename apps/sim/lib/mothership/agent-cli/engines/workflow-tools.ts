@@ -4,6 +4,7 @@ import { messageForCopilotApplicationError } from '@/lib/mothership/application/
 import { inspectWorkflowTools } from '@/lib/workflows/application/inspect-workflow-tools'
 
 export const workflowToolsCommand: AgentCliEngine = {
+  contentUse: 'none',
   async execute([workflowId], runtime, flags) {
     if (!workflowId || typeof flags.block !== 'string' || !flags.block.trim())
       return agentCliFail('Usage: sim workflows tools <workflowId> --block <blockId>')

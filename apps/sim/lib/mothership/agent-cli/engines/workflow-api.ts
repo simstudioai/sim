@@ -18,6 +18,7 @@ function shellQuote(value: string): string {
 
 /** Reads authorized deployment snapshots, never the editable draft or credential values. */
 export const workflowApiCommand: AgentCliEngine = {
+  contentUse: 'none',
   openReadResources: true,
   async execute(positionals, runtime) {
     const [workflowId] = positionals

@@ -3004,6 +3004,7 @@ export async function getDocuments(
     processingError: string | null
     enabled: boolean
     uploadedAt: Date
+    lastUsedAt: Date | null
     tag1: string | null
     tag2: string | null
     tag3: string | null
@@ -3082,6 +3083,7 @@ export async function getDocuments(
         processingError: document.processingError,
         enabled: document.enabled,
         uploadedAt: document.uploadedAt,
+        lastUsedAt: document.lastUsedAt,
         tag1: document.tag1,
         tag2: document.tag2,
         tag3: document.tag3,
@@ -3201,6 +3203,7 @@ export async function getDocuments(
       processingError: doc.processingError,
       enabled: doc.enabled,
       uploadedAt: doc.uploadedAt,
+      lastUsedAt: doc.lastUsedAt,
       tag1: doc.tag1,
       tag2: doc.tag2,
       tag3: doc.tag3,

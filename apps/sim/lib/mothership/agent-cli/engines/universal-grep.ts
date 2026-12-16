@@ -4,6 +4,7 @@ import { escapeRegExp } from '@sim/utils/string'
 import type { ReadFileTextResponse } from 'sim/embed'
 import { listCatalogTools } from '@/lib/catalog/application/list-tools'
 import { readBlockCatalog } from '@/lib/catalog/application/read-block-catalog'
+import { recordContentUse, withoutContentUse } from '@/lib/content-use/record'
 import { compileLinearRegex, isPlainText, literalRegex } from '@/lib/core/security/linear-regex'
 import { enginePrincipal } from '@/lib/mothership/agent-cli/engine-principal'
 import {
@@ -661,7 +662,10 @@ export async function executeGrep(positionals: string[], flags: AgentCliFlags, s
     if (!options?.bounded) failedReads = true
     if (issues.length < 10) issues.push(clip(message))
   }
-  const candidates = await source.materialize(searched, nameFilter, reportIncomplete)
+  // Every file is read to search it; only those whose matching lines are returned are used.
+  const candidates = await withoutContentUse(() =>
+    source.materialize(searched, nameFilter, reportIncomplete)
+  )
   source.signal?.throwIfAborted()
   const nonTextCount = candidates.filter((candidate) => candidate.nonText).length
   /**
@@ -707,6 +711,7 @@ export async function executeGrep(positionals: string[], flags: AgentCliFlags, s
     return now
   }
   const egress = source.registry?.forkForPropagatedEntries()
+  const matchedFileIds: string[] = []
   for (const resource of candidates) {
     if (resource.text === null) continue
     const text = redactForModel(resource.text, egress)
@@ -745,7 +750,9 @@ export async function executeGrep(positionals: string[], flags: AgentCliFlags, s
       out.push(`${header}:${i + 1}: ${clip(lines[i])}`)
       if (isMatch) shownMatches++
     }
+    if (resource.scope === 'files') matchedFileIds.push(resource.id)
   }
+  recordContentUse({ fileIds: matchedFileIds })
   checkScan()
 
   if (countOnly) {
@@ -766,6 +773,7 @@ export async function executeGrep(positionals: string[], flags: AgentCliFlags, s
 }
 
 export const universalGrepCommand: AgentCliEngine = {
+  contentUse: 'records',
   execute: (positionals, runtime, flags) =>
     executeGrep(positionals, flags, {
       signal: runtime.signal,

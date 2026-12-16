@@ -187,6 +187,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'correctionsAt',
     'updatedAt',
   ],
+  contentUseTracking: ['id', 'trackingStartedAt'],
   activityRollupBlocked: ['bucketStart', 'attempts', 'retryAt'],
   activityRollupDirty: ['workspaceId', 'bucketStart', 'dueAt', 'attempts'],
   activityRollupInflight: ['workspaceId', 'bucketStart', 'nextCheckAt', 'attempts'],
@@ -1037,6 +1038,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'updatedAt',
     'contentUpdatedAt',
     'secretProvenanceVersion',
+    'lastUsedAt',
   ],
   fileSearchDispatchQueue: [
     'entityType',
@@ -1316,6 +1318,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'aclVerifiedAt',
     'sourceModifiedAt',
     'sourceSeenAt',
+    'lastUsedAt',
     'uploadedAt',
   ],
   documentSecretProvenance: ['documentId', 'sourceHash', 'status', 'entries', 'updatedAt'],

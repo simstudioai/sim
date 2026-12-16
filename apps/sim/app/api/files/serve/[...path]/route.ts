@@ -10,6 +10,7 @@ import {
   internalSessionAuth,
 } from '@/lib/api/server/routes'
 import { AuthType, checkSessionOrInternalAuth } from '@/lib/auth/hybrid'
+import { recordContentUse, recordStorageKeyUse } from '@/lib/content-use/record'
 import { asOrchestrationError, statusForOrchestrationError } from '@/lib/core/orchestration/types'
 import { nodeReadableToWebStream } from '@/lib/core/utils/node-stream'
 import { assertKnownSizeWithinLimit, isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
@@ -466,25 +467,19 @@ export const GET = withRouteHandler(
       const knowledgeAccess =
         legacyAuthResult?.authType === AuthType.SESSION ? ('user' as const) : undefined
 
-      if (isUsingCloudStorage()) {
-        return await handleCloudProxy(
-          cloudKey,
-          userId,
-          options,
-          request,
-          storageContext,
-          knowledgeAccess
-        )
-      }
-
-      return await handleLocalFile(
-        cloudKey,
-        userId,
-        options,
-        request,
-        storageContext,
-        knowledgeAccess
-      )
+      const response = isUsingCloudStorage()
+        ? await handleCloudProxy(
+            cloudKey,
+            userId,
+            options,
+            request,
+            storageContext,
+            knowledgeAccess
+          )
+        : await handleLocalFile(cloudKey, userId, options, request, storageContext, knowledgeAccess)
+      // A person opening it is a use; an internal token may be indexing or processing it.
+      if (knowledgeAccess && response.status < 400) recordStorageKeyUse(storageContext, cloudKey)
+      return response
     } catch (error) {
       if (request.signal.aborted) throw error
       if (error instanceof InternalUnauthenticatedError) {
@@ -590,7 +585,11 @@ async function handleWorkspaceFile(
           file.size,
           (file.contentUpdatedAt ?? file.updatedAt).getTime(),
         ]),
-        open: (range) => streamAuthorizedWorkspaceFile({ file, principal, authorize, range }),
+        open: async (range) => {
+          const stream = await streamAuthorizedWorkspaceFile({ file, principal, authorize, range })
+          recordContentUse({ fileIds: [file.id] })
+          return stream
+        },
       },
       request.headers
     )
@@ -612,6 +611,7 @@ async function handleWorkspaceFile(
     'served file response'
   )
   await finishFileDelivery({ principal, authorize, receipt: rendered.receipt })
+  recordContentUse({ fileIds: [file.id] })
 
   logger.info('Workspace file served', {
     fileId: file.id,

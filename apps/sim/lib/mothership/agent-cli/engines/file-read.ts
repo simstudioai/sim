@@ -41,6 +41,7 @@ const logger = createLogger('FileRead')
 
 /** One agent read selects the usable representation after canonical authorization. */
 export const fileReadCommand: AgentCliEngine = {
+  contentUse: 'records',
   openReadResources: true,
   async execute(positionals, runtime, flags) {
     const reference = positionals[0]

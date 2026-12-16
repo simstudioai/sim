@@ -234,6 +234,7 @@ function collectPredecessors(
 }
 
 export const workflowDepsCommand: AgentCliEngine = {
+  contentUse: 'none',
   openReadResources: true,
   async execute(rest, runtime) {
     const [workflowId, blockId] = rest

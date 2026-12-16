@@ -2,6 +2,7 @@ import { db } from '@sim/db'
 import { workspace } from '@sim/db/schema'
 import { getPostgresErrorCode } from '@sim/utils/errors'
 import { and, eq, isNull } from 'drizzle-orm'
+import { recordContentUse } from '@/lib/content-use/record'
 import { admitEach, mustClassifyContent } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { listFileFolders, loadActiveWorkspaceContext } from '@/lib/uploads/contexts/workspace'
@@ -151,6 +152,9 @@ export const searchWorkspaceFileContent = defineAuthorizedWorkspaceFileUseCase({
                 text: '[Preview withheld: read or grep this file to inspect protected text.]',
               }
         )
+      recordContentUse({
+        fileIds: results.map((hit) => hit.fileId).filter((id) => admittedIds.has(id)),
+      })
       return toWorkspaceFileSearchResult({
         ...result,
         results,

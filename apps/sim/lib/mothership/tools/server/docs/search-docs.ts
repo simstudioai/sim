@@ -58,6 +58,7 @@ function shortfallNote(outcome: Awaited<ReturnType<typeof searchDocs>>): string 
  */
 export const searchDocsServerTool: BaseServerTool<SearchDocsParams, SearchDocsOutput> = {
   name: SearchDocs.id,
+  contentUse: 'none',
   async execute(params: SearchDocsParams, context?: ServerToolContext): Promise<SearchDocsOutput> {
     const queryProjection = projectResolvedSecretModelContent(
       params.query,

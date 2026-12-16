@@ -11,6 +11,7 @@ import { omit } from '@sim/utils/object'
 import binaryExtensionsList from 'binary-extensions'
 import type { ContractBody } from '@/lib/api/contracts'
 import type { fileParseContract } from '@/lib/api/contracts/storage-transfer'
+import { recordStorageKeyUse } from '@/lib/content-use/record'
 import { sanitizeUrlForLog } from '@/lib/core/utils/logging'
 import {
   assertKnownSizeWithinLimit,
@@ -817,6 +818,7 @@ async function handleCloudFile(
       maxBytes: maxDownloadBytes,
     })
     signal?.throwIfAborted()
+    recordStorageKeyUse(context, cloudKey)
     logger.info(
       `Downloaded file from ${context} storage: ${cloudKey}, size: ${fileBuffer.length} bytes`
     )
@@ -1021,6 +1023,7 @@ async function handleLocalFile(
       label: 'local file',
       signal,
     })
+    recordStorageKeyUse(context, storageKey)
     const extension = path.extname(filename).toLowerCase().substring(1)
     const result = await parseBuffer(fileBuffer, extension, { signal })
     if (result.metadata?.degraded === true) {

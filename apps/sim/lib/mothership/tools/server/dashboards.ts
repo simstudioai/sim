@@ -10,6 +10,7 @@ import { requireInvocationWorkspace } from '@/lib/mothership/tools/server/worksp
 
 export const dashboardsServerTool: BaseServerTool = {
   name: 'dashboards',
+  contentUse: 'none',
   inputSchema: mothershipDashboardsInputSchema,
   writes: (args) => mothershipDashboardsInputSchema.parse(args).action === 'set',
   async execute(raw, context) {

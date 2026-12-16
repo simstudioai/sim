@@ -1,6 +1,7 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import { db } from '@sim/db'
 import { compareStrings } from '@sim/utils/string'
+import { recordContentUse } from '@/lib/content-use/record'
 import {
   type AuthorizedWorkspaceUseCaseContext,
   ContentRefusedError,
@@ -307,4 +308,6 @@ export const downloadWorkspaceFileItems = defineAuthorizedWorkspaceFileUseCase({
       },
     }
   },
+  afterSuccess: ({ result }) =>
+    recordContentUse({ fileIds: result.filesToZip.map((file) => file.id) }),
 })

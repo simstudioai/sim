@@ -1,3 +1,4 @@
+import { recordContentUse } from '@/lib/content-use/record'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
 import type { SandboxFile } from '@/lib/execution/remote-sandbox/types'
@@ -103,4 +104,5 @@ export const readWorkspaceFileMount = defineAuthorizedWorkspaceFileUseCase({
     if (!mount) throw new Error('File mount preparation returned no bytes or URL')
     return { mount, budget }
   },
+  afterSuccess: ({ context }) => recordContentUse({ fileIds: [context.fileId] }),
 })

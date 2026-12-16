@@ -1,6 +1,7 @@
 import { GoogleGenAI, type Part } from '@google/genai'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import { recordContentUse } from '@/lib/content-use/record'
 import { getRotatingApiKey } from '@/lib/core/config/api-keys'
 import { isModelProviderAllowlisted } from '@/lib/core/config/model-providers'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -98,6 +99,7 @@ async function loadReferenceImage(
       },
       { fileId: file.id }
     )
+    recordContentUse({ fileIds: [file.id] })
     return { file, buffer: content }
   } catch (error) {
     throw new Error(
@@ -108,6 +110,7 @@ async function loadReferenceImage(
 
 export const generateImageServerTool: BaseServerTool<GenerateImageArgs, GenerateImageResult> = {
   name: GenerateImage.id,
+  contentUse: 'records',
 
   async execute(
     params: GenerateImageArgs,

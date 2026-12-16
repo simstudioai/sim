@@ -43,6 +43,7 @@ const executeLogUseCase = createCopilotApplicationAdapter({
 /** A successful batch publishes only canonical resources after every read has authorized. */
 export const openResourceServerTool: BaseServerTool<OpenResourceInput, OpenResourceOutput> = {
   name: 'open_resource',
+  contentUse: 'none',
   inputSchema: openResourceInputSchema,
   outputSchema: openResourceOutputSchema,
   async execute(input, context) {

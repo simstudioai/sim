@@ -7,6 +7,7 @@ import { NextResponse } from 'next/server'
 import { fileExportContract } from '@/lib/api/contracts/storage-transfer'
 import { parseRequest } from '@/lib/api/server'
 import { AuthType, checkSessionOrInternalAuth } from '@/lib/auth/hybrid'
+import { recordContentUse } from '@/lib/content-use/record'
 import { MATERIALIZE_CONCURRENCY } from '@/lib/core/utils/concurrency'
 import { isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
@@ -184,6 +185,7 @@ export const GET = withRouteHandler(
     }
 
     auditExport(exported.format, exported.assetCount)
+    recordContentUse({ fileIds: [record.id] })
     return new NextResponse(new Uint8Array(exported.buffer), {
       status: 200,
       headers: {

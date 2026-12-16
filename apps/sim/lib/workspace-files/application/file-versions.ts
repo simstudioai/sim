@@ -2,6 +2,7 @@ import { AuditAction, AuditResourceType } from '@sim/audit'
 import { type Principal, resolvePrincipalAttribution } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
 import type { CursorKey, ListSortOrder } from '@/lib/api/list-query'
+import { recordContentUse } from '@/lib/content-use/record'
 import { mustClassifyContent } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { notifyWorkspaceFilesChanged } from '@/lib/realtime/notify'
@@ -230,6 +231,7 @@ export const readWorkspaceFileVersionText = defineAuthorizedWorkspaceFileUseCase
         secretProvenance
       )
     )
+    recordContentUse({ fileIds: [file.id] })
     return { ...result, file: fileAtVersion, version }
   },
 })
@@ -270,6 +272,7 @@ const downloadVersion = defineAuthorizedWorkspaceFileUseCase({
       },
       stream: result.stream,
     })
+    recordContentUse({ fileIds: [file.id] })
     return { ...result, file, version }
   },
   projectAudit: ({ result }) => ({

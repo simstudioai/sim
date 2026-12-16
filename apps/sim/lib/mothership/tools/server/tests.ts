@@ -66,6 +66,7 @@ const TEST_READ_ACTIONS = new Set(['list', 'get'])
 
 export const testsServerTool: BaseServerTool = {
   name: 'tests',
+  contentUse: 'none',
   inputSchema: mothershipTestsInputSchema,
   writes: (args) => !TEST_READ_ACTIONS.has(mothershipTestsInputSchema.parse(args).action),
   async execute(raw, context) {

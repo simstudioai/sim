@@ -106,6 +106,7 @@ export async function readFileVisual(
 
 /** Compatibility alias for explicit visual reads; new agent guidance uses files read. */
 export const fileViewCommand: AgentCliEngine = {
+  contentUse: 'records',
   async execute(positionals, runtime, flags) {
     const reference = positionals[0]
     if (!reference) return agentCliFail('files view requires a workspace file reference.')

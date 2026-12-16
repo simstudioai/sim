@@ -1,5 +1,6 @@
 import type { Principal } from '@sim/auth/principal'
 import { getErrorMessage } from '@sim/utils/errors'
+import { recordContentUse } from '@/lib/content-use/record'
 import type { AuthorizedWorkspaceUseCaseContext, ContentSourceKind } from '@/lib/core/application'
 import { redactBeforeCutting } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -294,4 +295,5 @@ export const readWorkspaceFileText = defineAuthorizedWorkspaceFileUseCase({
       includeOwnedFiles: true,
     }),
   execute: executeReadWorkspaceFileText,
+  afterSuccess: ({ context }) => recordContentUse({ fileIds: [context.file.id] }),
 })

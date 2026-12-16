@@ -1,6 +1,7 @@
 import type { Principal } from '@sim/auth/principal'
 import { createLogger, type Logger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import { recordContentUse } from '@/lib/content-use/record'
 import { getMaxExecutionTimeout } from '@/lib/core/execution-limits'
 import {
   secureFetchWithPinnedIP,
@@ -139,6 +140,7 @@ export async function resolveFileInputToUrl(
         context,
         presignExpirySeconds
       )
+      recordContentUse({ fileKeys: [userFile.key] })
       return { fileUrl }
     }
 
@@ -344,6 +346,7 @@ export async function resolveInternalFileUrl(
       context,
       presignExpirySeconds
     )
+    recordContentUse({ fileKeys: [storageKey] })
     logger.info(`Generated presigned URL for ${context} file`, { requestId })
     return { fileUrl }
   } catch (error) {
@@ -401,6 +404,7 @@ export async function downloadFileFromStorage(
 
   assertKnownSizeWithinLimit(buffer.length, maxBytes, 'storage file download')
   signal?.throwIfAborted()
+  if (userFile.key) recordContentUse({ fileKeys: [userFile.key] })
 
   return buffer
 }

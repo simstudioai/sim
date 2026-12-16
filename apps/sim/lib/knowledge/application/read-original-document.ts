@@ -1,5 +1,6 @@
 import type { Principal } from '@sim/auth/principal'
 import { sha256Hex } from '@sim/security/hash'
+import { recordContentUse } from '@/lib/content-use/record'
 import { requireAdmittedContent } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { hashDurableSecretProvenanceValue } from '@/lib/execution/durable-secret-provenance'
@@ -114,5 +115,8 @@ export const readOriginalKnowledgeDocument = defineAuthorizedKnowledgeUseCase({
       await recordDocumentFileSha256(doc.id, doc.storageKey, sha256)
     }
     return { ...metadata, sourceAvailable: true as const, buffer, sha256, hasRecordedSecrets }
+  },
+  afterSuccess: ({ result }) => {
+    if (result.sourceAvailable) recordContentUse({ documentIds: [result.documentId] })
   },
 })

@@ -1,4 +1,5 @@
 import { getPostgresErrorCode } from '@sim/utils/errors'
+import { recordContentUse } from '@/lib/content-use/record'
 import { admitEach, mustClassifyContent } from '@/lib/core/application/content-delivery'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { defineAuthorizedProjectFileUseCase } from '@/lib/projects/files/application/authorized-use-case'
@@ -116,6 +117,9 @@ export const searchProjectFileContent = {
         ...admitted.map((source) => provenanceOf(source.identity.fileId))
       )
     )
+    recordContentUse({
+      fileIds: results.map((hit) => hit.fileId).filter((id) => admittedIds.has(id)),
+    })
     return { ...prepared, results, count: results.length, sources: admitted }
   },
 }

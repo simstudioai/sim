@@ -267,6 +267,7 @@ export async function compileDocForWrite(args: {
 
 export const workspaceFileServerTool: BaseServerTool<WorkspaceFileArgs, WorkspaceFileResult> = {
   name: PrepareFileEdit.id,
+  contentUse: 'records',
   async execute(
     params: WorkspaceFileArgs,
     context?: ServerToolContext

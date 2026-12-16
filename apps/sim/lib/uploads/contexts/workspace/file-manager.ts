@@ -67,6 +67,7 @@ import {
   type PreparedCollabDocState,
   saveCollabDocStateInTx,
 } from '@/lib/collab-doc/state'
+import { withoutContentUse } from '@/lib/content-use/record'
 import { getUserFacingErrorMessage } from '@/lib/core/errors/database-query-error'
 import { asOrchestrationError, OrchestrationError } from '@/lib/core/orchestration/types'
 import { generateRequestId } from '@/lib/core/utils/request'
@@ -220,6 +221,8 @@ export interface WorkspaceFileRecord {
    * read) always populates it from the NOT NULL column.
    */
   contentUpdatedAt?: Date | null
+  /** When the content was last returned to a person or an agent, at most once a day (`lib/content-use`). */
+  lastUsedAt?: Date | null
   /** Pass-through to `downloadFile` when not default `workspace` (e.g. chat mothership uploads). */
   storageContext?: 'workspace' | 'mothership'
   /**
@@ -1585,6 +1588,7 @@ export function mapFileRecord<const O extends EditableFileOwner>(
     uploadedAt: file.uploadedAt,
     updatedAt: file.updatedAt,
     contentUpdatedAt: file.contentUpdatedAt,
+    lastUsedAt: file.lastUsedAt,
   }
 }
 
@@ -1790,6 +1794,7 @@ const workspaceFileListColumns = {
   uploadedAt: workspaceFiles.uploadedAt,
   updatedAt: workspaceFiles.updatedAt,
   contentUpdatedAt: workspaceFiles.contentUpdatedAt,
+  lastUsedAt: workspaceFiles.lastUsedAt,
 } as const
 
 /** A row carrying exactly the columns {@link mapWorkspaceFileRecord} needs; a full row satisfies it. */
@@ -2914,19 +2919,22 @@ export async function fetchServableWorkspaceFileBuffer(
 ): Promise<ServableFile> {
   const { downloadServableFileFromStorage } = await import('@/lib/uploads/utils/file.server')
 
-  return downloadServableFileFromStorage(
-    {
-      id: fileRecord.id,
-      name: fileRecord.name,
-      url: fileRecord.url ?? fileRecord.path,
-      size: fileRecord.size,
-      type: fileRecord.type,
-      key: fileRecord.key,
-      context: fileRecord.storageContext ?? 'workspace',
-    },
-    options.requestId ?? generateRequestId(),
-    logger,
-    options
+  // Callers that return these bytes record the use by file id; ingestion and copies record none.
+  return withoutContentUse(() =>
+    downloadServableFileFromStorage(
+      {
+        id: fileRecord.id,
+        name: fileRecord.name,
+        url: fileRecord.url ?? fileRecord.path,
+        size: fileRecord.size,
+        type: fileRecord.type,
+        key: fileRecord.key,
+        context: fileRecord.storageContext ?? 'workspace',
+      },
+      options.requestId ?? generateRequestId(),
+      logger,
+      options
+    )
   )
 }
 

@@ -10,6 +10,7 @@ const logger = createLogger('WorkflowLintCommand')
 
 /** The application owns protected diagnostic reads; the command presents its complete report. */
 export const workflowLintCommand: AgentCliEngine = {
+  contentUse: 'none',
   async execute(rest, runtime) {
     const workflowId = rest[0]
     if (!workflowId) return agentCliFail('Usage: sim workflows lint <workflowId>')

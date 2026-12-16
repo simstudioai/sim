@@ -1,0 +1,189 @@
+/**
+ * Workspace file use against real PostgreSQL and local storage: a download, a text read, a grep
+ * match and an execution read by storage key stamp `workspace_files.last_used_at`; a grep that
+ * reads a file without matching it, a listing, a filename search and a metadata read do not.
+ */
+import { mkdtempSync } from 'node:fs'
+import { rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { db } from '@sim/db'
+import { permissions, user, userStats, workspace, workspaceFiles } from '@sim/db/schema'
+import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
+import { createLogger } from '@sim/logger'
+import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
+import { setUploadDirServer, uploadsSetupMock } from '@sim/testing/mocks/uploads-setup.mock'
+import { generateId } from '@sim/utils/id'
+import { eq, inArray } from 'drizzle-orm'
+import { afterAll, describe, expect, it, vi } from 'vitest'
+
+vi.mock('@/lib/uploads/core/setup.server', () => uploadsSetupMock)
+
+import { flushContentUse } from '@/lib/content-use/record'
+import { executeGrep } from '@/lib/mothership/agent-cli/engines/universal-grep'
+import { uploadWorkspaceFile } from '@/lib/uploads/contexts/workspace/file-manager'
+import { downloadFileFromStorage } from '@/lib/uploads/utils/file.server'
+import { downloadWorkspaceFileStream } from '@/lib/workspace-files/application/download-workspace-file'
+import {
+  listAllWorkspaceFiles,
+  searchWorkspaceFiles,
+} from '@/lib/workspace-files/application/list-workspace-files'
+import { readWorkspaceFileContentRecord } from '@/lib/workspace-files/application/read-workspace-file-record'
+import { readWorkspaceFileText } from '@/lib/workspace-files/application/read-workspace-file-text'
+
+const uploadRoot = mkdtempSync(join(tmpdir(), 'sim-content-use-test-'))
+setUploadDirServer(uploadRoot)
+const logger = createLogger('ContentUseIntegration')
+const ownerId = generateId()
+const workspaceId = generateId()
+const principal = createSessionPrincipal({ userId: ownerId })
+
+const seeded = (async () => {
+  await db.insert(user).values({
+    id: ownerId,
+    name: 'Content use fixture',
+    email: `${ownerId}@content-use.invalid`,
+    emailVerified: true,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  })
+  await db.insert(userStats).values({ id: generateId(), userId: ownerId })
+  await insertWorkspaceFixture(db, {
+    id: workspaceId,
+    ownerId,
+    billedAccountUserId: ownerId,
+    name: 'Content use',
+    workspaceMode: 'personal',
+  })
+  await db.insert(permissions).values({
+    id: generateId(),
+    userId: ownerId,
+    entityType: 'workspace',
+    entityId: workspaceId,
+    permissionType: 'admin',
+  })
+})()
+
+async function seedFile(text = 'plain notes') {
+  await seeded
+  return uploadWorkspaceFile(
+    workspaceId,
+    ownerId,
+    Buffer.from(text),
+    `${generateId()}.txt`,
+    'text/plain',
+    { notifyWorkspaceChange: false }
+  )
+}
+
+async function lastUsedAt(fileId: string) {
+  await flushContentUse()
+  const [row] = await db
+    .select({ lastUsedAt: workspaceFiles.lastUsedAt })
+    .from(workspaceFiles)
+    .where(eq(workspaceFiles.id, fileId))
+  return row?.lastUsedAt ?? null
+}
+
+afterAll(async () => {
+  await deleteWorkspaceFixture(db, eq(workspace.id, workspaceId))
+  await db.delete(user).where(inArray(user.id, [ownerId]))
+  await rm(uploadRoot, { recursive: true, force: true })
+})
+
+describe('workspace file use', () => {
+  it('stamps a file when it is downloaded', async () => {
+    const file = await seedFile()
+    const result = await downloadWorkspaceFileStream.execute({
+      principal,
+      input: { fileId: file.id },
+    })
+    await result.stream.cancel()
+    expect(await lastUsedAt(file.id)).toBeInstanceOf(Date)
+  })
+
+  it('stamps a file when its text is read', async () => {
+    const file = await seedFile()
+    const result = await readWorkspaceFileText.execute({
+      principal,
+      input: { workspaceId, reference: file.id },
+    })
+    expect(result.text).toBe('plain notes')
+    expect(await lastUsedAt(file.id)).toBeInstanceOf(Date)
+  })
+
+  it('stamps only the files a grep returns matching lines from', async () => {
+    const matched = await seedFile('needle in here')
+    const scanned = await seedFile('nothing to see')
+    const result = await executeGrep(
+      ['needle'],
+      {},
+      {
+        materialize: async () =>
+          Promise.all(
+            [matched, scanned].map(async (file) => {
+              const read = await readWorkspaceFileText.execute({
+                principal,
+                input: { workspaceId, reference: file.id },
+              })
+              return { scope: 'files' as const, id: file.id, label: file.name, text: read.text }
+            })
+          ),
+      }
+    )
+    expect(result.stdout).toContain('needle in here')
+    expect(await lastUsedAt(matched.id)).toBeInstanceOf(Date)
+    expect(await lastUsedAt(scanned.id)).toBeNull()
+  })
+
+  it('stamps a file an execution reads by storage key', async () => {
+    const file = await seedFile()
+    const buffer = await downloadFileFromStorage(
+      {
+        id: generateId(),
+        name: file.name,
+        url: file.path,
+        size: file.size,
+        type: file.type,
+        key: file.key,
+        context: 'workspace',
+      },
+      generateId(),
+      logger,
+      { maxBytes: 1024 }
+    )
+    expect(buffer.toString()).toBe('plain notes')
+    expect(await lastUsedAt(file.id)).toBeInstanceOf(Date)
+  })
+
+  it('shows lastUsedAt on the file list once a file is used', async () => {
+    const file = await seedFile()
+    await readWorkspaceFileText.execute({ principal, input: { workspaceId, reference: file.id } })
+    const stamped = await lastUsedAt(file.id)
+    expect(stamped).toBeInstanceOf(Date)
+    const listed = await listAllWorkspaceFiles.execute({
+      principal,
+      input: { workspaceId, scope: 'active' },
+    })
+    expect(listed.files.find((entry) => entry.id === file.id)?.lastUsedAt).toEqual(stamped)
+  })
+
+  it('stamps nothing for a listing, a filename search, or a metadata read', async () => {
+    const file = await seedFile()
+    const listed = await listAllWorkspaceFiles.execute({
+      principal,
+      input: { workspaceId, scope: 'active' },
+    })
+    expect(listed.files.map((entry) => entry.id)).toContain(file.id)
+    const found = await searchWorkspaceFiles.execute({
+      principal,
+      input: { workspaceId, query: file.name, recursive: true, limit: 10 },
+    })
+    expect(found.files.map((entry) => entry.id)).toEqual([file.id])
+    await readWorkspaceFileContentRecord.execute({
+      principal,
+      input: { fileId: file.id, assertedWorkspaceId: workspaceId },
+    })
+    expect(await lastUsedAt(file.id)).toBeNull()
+  })
+})
