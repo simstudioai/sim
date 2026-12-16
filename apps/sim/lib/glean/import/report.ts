@@ -10,6 +10,7 @@ import {
   itemFailed,
   itemHasObject,
   itemKeptSimEdit,
+  itemRetryable,
   itemWaiting,
   tally,
 } from '@/lib/glean/import/conditions'
@@ -98,14 +99,7 @@ export async function readReport(person: GleanImportPerson): Promise<GleanReport
         tickable: tally(tickedWithSection()),
         tickableSelected: tally(and(gleanImportItem.selected, tickedWithSection())),
         importedSelected: tally(and(gleanImportItem.selected, itemHasObject)),
-        retryable: tally(
-          and(
-            itemFailed,
-            sql`${gleanImportItem.reason} IS DISTINCT FROM 'too_large'`,
-            gleanImportItem.selected,
-            isNull(gleanImportItem.goneAt)
-          )
-        ),
+        retryable: tally(itemRetryable),
         notSynced: tally(
           and(
             gleanImportItem.selected,
