@@ -3564,6 +3564,13 @@
       "when": 1797379879443,
       "tag": "0509_compact_permission_readers",
       "breakpoints": true
+    },
+    {
+      "idx": 510,
+      "version": "7",
+      "when": 1797384281294,
+      "tag": "0510_organization_webhooks",
+      "breakpoints": true
     }
   ]
 }

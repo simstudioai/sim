@@ -11877,6 +11877,1020 @@
         }
       }
     },
+    "/api/v2/organizations/{organizationId}/webhooks": {
+      "get": {
+        "operationId": "listOrganizationWebhooks",
+        "summary": "List organization webhooks",
+        "description": "List the organization's webhook endpoints. Signing secrets are never returned. Requires organization Admin access, or an organization API key with `webhooks:manage`. Returns one page; `nextCursor` is always null. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+        "x-sim-operation": "organizations.webhooks.list",
+        "x-oauth-scope": "api:read",
+        "tags": ["Organizations"],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauthBearer": ["api:read"]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "description": "Organization identifier.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Organization identifier."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Every webhook endpoint of the organization.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListOrganizationWebhooksResponse"
+                },
+                "examples": {
+                  "example1": {
+                    "summary": "Response example 1",
+                    "value": {
+                      "data": [
+                        {
+                          "id": "webhook-123",
+                          "url": "https://approvals.example.com/sim-events",
+                          "description": "Approval automation",
+                          "eventTypes": ["access_request.created", "access_request.resolved"],
+                          "enabled": true,
+                          "disabledReason": null,
+                          "disabledAt": null,
+                          "failingSince": null,
+                          "lastSuccessAt": "2026-06-01T09:00:00.000Z",
+                          "secretRotatedAt": null,
+                          "previousSecretExpiresAt": null,
+                          "createdAt": "2026-06-01T09:00:00.000Z",
+                          "updatedAt": "2026-06-01T09:00:00.000Z"
+                        }
+                      ],
+                      "nextCursor": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createOrganizationWebhook",
+        "summary": "Create organization webhook",
+        "description": "Register an endpoint to receive signed organization events; an organization can register at most 10 (`409` past that). The hosted service requires HTTPS to a public address; self-hosted deployments may also allow operator-allowlisted hosts over plain HTTP. Endpoints must answer within 5 seconds. The signing secret is returned only here and by Rotate organization webhook secret. Requires organization Admin access, or an organization API key with `webhooks:manage`. Requires the Enterprise plan. See the [organization webhooks guide](/api-reference/organization-webhooks). Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "x-sim-operation": "organizations.webhooks.create",
+        "x-oauth-scope": "api:write",
+        "tags": ["Organizations"],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauthBearer": ["api:write"]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "description": "Organization identifier.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Organization identifier."
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Endpoint URL, the event types it receives, and an optional description.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOrganizationWebhookBody"
+              },
+              "examples": {
+                "example1": {
+                  "summary": "Request example 1",
+                  "value": {
+                    "url": "https://approvals.example.com/sim-events",
+                    "eventTypes": ["access_request.created", "access_request.resolved"],
+                    "description": "Approval automation"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The endpoint and its signing secret.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateOrganizationWebhookResponse"
+                },
+                "examples": {
+                  "example1": {
+                    "summary": "Response example 1",
+                    "value": {
+                      "data": {
+                        "id": "webhook-123",
+                        "url": "https://approvals.example.com/sim-events",
+                        "description": "Approval automation",
+                        "eventTypes": ["access_request.created", "access_request.resolved"],
+                        "enabled": true,
+                        "disabledReason": null,
+                        "disabledAt": null,
+                        "failingSince": null,
+                        "lastSuccessAt": null,
+                        "secretRotatedAt": null,
+                        "previousSecretExpiresAt": null,
+                        "createdAt": "2026-06-01T09:00:00.000Z",
+                        "updatedAt": "2026-06-01T09:00:00.000Z",
+                        "secret": "whsec_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v2/organizations/{organizationId}/webhooks/{webhookId}": {
+      "get": {
+        "operationId": "getOrganizationWebhook",
+        "summary": "Get organization webhook",
+        "description": "Get one of the organization's webhook endpoints, including whether it is failing or turned off. Requires organization Admin access, or an organization API key with `webhooks:manage`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+        "x-sim-operation": "organizations.webhooks.read",
+        "x-oauth-scope": "api:read",
+        "tags": ["Organizations"],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauthBearer": ["api:read"]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "description": "Organization identifier.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Organization identifier."
+            }
+          },
+          {
+            "name": "webhookId",
+            "in": "path",
+            "required": true,
+            "description": "Webhook endpoint identifier.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "description": "Webhook endpoint identifier."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The webhook endpoint.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetOrganizationWebhookResponse"
+                },
+                "examples": {
+                  "example1": {
+                    "summary": "Response example 1",
+                    "value": {
+                      "data": {
+                        "id": "webhook-123",
+                        "url": "https://approvals.example.com/sim-events",
+                        "description": "Approval automation",
+                        "eventTypes": ["access_request.created", "access_request.resolved"],
+                        "enabled": true,
+                        "disabledReason": null,
+                        "disabledAt": null,
+                        "failingSince": null,
+                        "lastSuccessAt": "2026-06-01T09:00:00.000Z",
+                        "secretRotatedAt": null,
+                        "previousSecretExpiresAt": null,
+                        "createdAt": "2026-06-01T09:00:00.000Z",
+                        "updatedAt": "2026-06-01T09:00:00.000Z"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateOrganizationWebhook",
+        "summary": "Update organization webhook",
+        "description": "Change an endpoint's URL, event types or description, or turn it off or on. Omitted fields remain unchanged. Turning it off cancels its pending deliveries. Requires organization Admin access, or an organization API key with `webhooks:manage`. Every change except turning it off requires the Enterprise plan. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "x-sim-operation": "organizations.webhooks.update",
+        "x-oauth-scope": "api:write",
+        "tags": ["Organizations"],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauthBearer": ["api:write"]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "description": "Organization identifier.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Organization identifier."
+            }
+          },
+          {
+            "name": "webhookId",
+            "in": "path",
+            "required": true,
+            "description": "Webhook endpoint identifier.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "description": "Webhook endpoint identifier."
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "The fields to change.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateOrganizationWebhookBody"
+              },
+              "examples": {
+                "example1": {
+                  "summary": "Request example 1",
+                  "value": {
+                    "enabled": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated webhook endpoint.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateOrganizationWebhookResponse"
+                },
+                "examples": {
+                  "example1": {
+                    "summary": "Response example 1",
+                    "value": {
+                      "data": {
+                        "id": "webhook-123",
+                        "url": "https://approvals.example.com/sim-events",
+                        "description": "Approval automation",
+                        "eventTypes": ["access_request.created", "access_request.resolved"],
+                        "enabled": true,
+                        "disabledReason": null,
+                        "disabledAt": null,
+                        "failingSince": null,
+                        "lastSuccessAt": "2026-06-01T09:00:00.000Z",
+                        "secretRotatedAt": null,
+                        "previousSecretExpiresAt": null,
+                        "createdAt": "2026-06-01T09:00:00.000Z",
+                        "updatedAt": "2026-06-01T09:00:00.000Z"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteOrganizationWebhook",
+        "summary": "Delete organization webhook",
+        "description": "Permanently delete an endpoint and its delivery history. Pending deliveries to it stop. Requires organization Admin access, or an organization API key with `webhooks:manage`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "x-sim-operation": "organizations.webhooks.delete",
+        "x-oauth-scope": "api:write",
+        "tags": ["Organizations"],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauthBearer": ["api:write"]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "description": "Organization identifier.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Organization identifier."
+            }
+          },
+          {
+            "name": "webhookId",
+            "in": "path",
+            "required": true,
+            "description": "Webhook endpoint identifier.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "description": "Webhook endpoint identifier."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Acknowledgement that the endpoint was deleted.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteOrganizationWebhookResponse"
+                },
+                "examples": {
+                  "example1": {
+                    "summary": "Response example 1",
+                    "value": {
+                      "data": {
+                        "id": "webhook-123",
+                        "deleted": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v2/organizations/{organizationId}/webhooks/{webhookId}/rotate-secret": {
+      "post": {
+        "operationId": "rotateOrganizationWebhookSecret",
+        "summary": "Rotate organization webhook secret",
+        "description": "Replace an endpoint's signing secret and return the new one; allowed without the Enterprise plan, since it sends nothing. For 24 hours deliveries carry a signature from each secret, so receivers can switch over; set `expirePreviousNow` to stop using the old secret at once. Rotating again drops the older secret. Requires organization Admin access, or an organization API key with `webhooks:manage`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "x-sim-operation": "organizations.webhooks.rotate_secret",
+        "x-oauth-scope": "api:write",
+        "tags": ["Organizations"],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauthBearer": ["api:write"]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "description": "Organization identifier.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Organization identifier."
+            }
+          },
+          {
+            "name": "webhookId",
+            "in": "path",
+            "required": true,
+            "description": "Webhook endpoint identifier.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "description": "Webhook endpoint identifier."
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "description": "Whether the old secret stops signing at once. May be empty.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RotateOrganizationWebhookSecretBody"
+              },
+              "examples": {
+                "example1": {
+                  "summary": "Request example 1",
+                  "value": {}
+                },
+                "example2": {
+                  "summary": "Request example 2",
+                  "value": {
+                    "expirePreviousNow": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The endpoint and its new signing secret.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotateOrganizationWebhookSecretResponse"
+                },
+                "examples": {
+                  "example1": {
+                    "summary": "Response example 1",
+                    "value": {
+                      "data": {
+                        "id": "webhook-123",
+                        "url": "https://approvals.example.com/sim-events",
+                        "description": "Approval automation",
+                        "eventTypes": ["access_request.created", "access_request.resolved"],
+                        "enabled": true,
+                        "disabledReason": null,
+                        "disabledAt": null,
+                        "failingSince": null,
+                        "lastSuccessAt": "2026-06-01T09:00:00.000Z",
+                        "secretRotatedAt": "2026-06-01T09:00:00.000Z",
+                        "previousSecretExpiresAt": "2026-06-01T09:00:00.000Z",
+                        "createdAt": "2026-06-01T09:00:00.000Z",
+                        "updatedAt": "2026-06-01T09:00:00.000Z",
+                        "secret": "whsec_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v2/organizations/{organizationId}/webhooks/{webhookId}/deliveries": {
+      "get": {
+        "operationId": "listOrganizationWebhookDeliveries",
+        "summary": "List organization webhook deliveries",
+        "description": "List an endpoint's deliveries, newest first by default, with each one's attempts and last result. Deliveries are kept for 30 days. Requires organization Admin access, or an organization API key with `webhooks:manage`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+        "x-sim-operation": "organizations.webhooks.deliveries.list",
+        "x-oauth-scope": "api:read",
+        "tags": ["Organizations"],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauthBearer": ["api:read"]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "description": "Organization identifier.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Organization identifier."
+            }
+          },
+          {
+            "name": "webhookId",
+            "in": "path",
+            "required": true,
+            "description": "Webhook endpoint identifier.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "description": "Webhook endpoint identifier."
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Only deliveries with this status.",
+            "schema": {
+              "description": "Only deliveries with this status.",
+              "type": "string",
+              "enum": ["pending", "succeeded", "failed", "cancelled"]
+            }
+          },
+          {
+            "name": "sortBy",
+            "in": "query",
+            "required": false,
+            "description": "Field used to sort the result.",
+            "schema": {
+              "default": "createdAt",
+              "description": "Field used to sort the result.",
+              "type": "string",
+              "enum": ["createdAt"]
+            }
+          },
+          {
+            "name": "sortOrder",
+            "in": "query",
+            "required": false,
+            "description": "Sort direction.",
+            "schema": {
+              "default": "desc",
+              "description": "Sort direction.",
+              "type": "string",
+              "enum": ["asc", "desc"]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Maximum deliveries to return per page. Must be a whole number from 1 to 100. Defaults to 50.",
+            "schema": {
+              "default": 50,
+              "description": "Maximum deliveries to return per page. Must be a whole number from 1 to 100. Defaults to 50.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "description": "Opaque cursor from the previous page. Send it back with the same sort and filters; only `limit` may change. Change anything else and pagination must restart without a cursor.",
+            "schema": {
+              "description": "Opaque cursor from the previous page. Send it back with the same sort and filters; only `limit` may change. Change anything else and pagination must restart without a cursor.",
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of deliveries.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListOrganizationWebhookDeliveriesResponse"
+                },
+                "examples": {
+                  "example1": {
+                    "summary": "Response example 1",
+                    "value": {
+                      "data": [
+                        {
+                          "id": "delivery-123",
+                          "eventId": "evt_4b1e8f2a9c3d4e5f8a7b6c5d4e3f2a1b",
+                          "eventType": "access_request.created",
+                          "status": "failed",
+                          "attempts": 11,
+                          "nextAttemptAt": null,
+                          "expiresAt": "2026-06-01T09:00:00.000Z",
+                          "lastAttemptAt": "2026-06-01T09:00:00.000Z",
+                          "lastResponseStatus": 503,
+                          "lastError": "The endpoint responded with HTTP 503",
+                          "completedAt": "2026-06-01T09:00:00.000Z",
+                          "redeliveryOfId": null,
+                          "createdAt": "2026-06-01T09:00:00.000Z"
+                        }
+                      ],
+                      "nextCursor": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v2/organizations/{organizationId}/webhooks/{webhookId}/deliveries/{deliveryId}/redeliver": {
+      "post": {
+        "operationId": "redeliverOrganizationWebhook",
+        "summary": "Redeliver organization webhook",
+        "description": "Send a delivery's event to its endpoint again, as a new delivery with the same event `id` and a fresh 24 hours of retries. Returns `409` while the endpoint is turned off or the event already has a pending delivery to it. Requires organization Admin access, or an organization API key with `webhooks:manage`. Requires the Enterprise plan. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "x-sim-operation": "organizations.webhooks.deliveries.redeliver",
+        "x-oauth-scope": "api:write",
+        "tags": ["Organizations"],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauthBearer": ["api:write"]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "description": "Organization identifier.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Organization identifier."
+            }
+          },
+          {
+            "name": "webhookId",
+            "in": "path",
+            "required": true,
+            "description": "Webhook endpoint identifier.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "description": "Webhook endpoint identifier."
+            }
+          },
+          {
+            "name": "deliveryId",
+            "in": "path",
+            "required": true,
+            "description": "Delivery identifier.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "description": "Delivery identifier."
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "description": "An empty JSON object, or no body.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RedeliverOrganizationWebhookBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The new delivery.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RedeliverOrganizationWebhookResponse"
+                },
+                "examples": {
+                  "example1": {
+                    "summary": "Response example 1",
+                    "value": {
+                      "data": {
+                        "id": "delivery-456",
+                        "eventId": "evt_4b1e8f2a9c3d4e5f8a7b6c5d4e3f2a1b",
+                        "eventType": "access_request.created",
+                        "status": "pending",
+                        "attempts": 0,
+                        "nextAttemptAt": "2026-06-01T09:00:00.000Z",
+                        "expiresAt": "2026-06-01T09:00:00.000Z",
+                        "lastAttemptAt": null,
+                        "lastResponseStatus": null,
+                        "lastError": null,
+                        "completedAt": null,
+                        "redeliveryOfId": "delivery-123",
+                        "createdAt": "2026-06-01T09:00:00.000Z"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
     "/api/v2/organizations/{organizationId}/sso/providers": {
       "get": {
         "operationId": "listSsoProviders",
@@ -28478,6 +29492,859 @@
         "additionalProperties": false,
         "title": "Delete Search source response",
         "description": "Source operation result."
+      },
+      "V2OrganizationWebhook": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Webhook endpoint identifier."
+          },
+          "url": {
+            "type": "string",
+            "description": "URL that receives the events."
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Your description of the endpoint, or null."
+          },
+          "eventTypes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "access_request.created",
+                "access_request.resolved",
+                "workspace.member.added",
+                "workspace.member.removed"
+              ]
+            },
+            "description": "Event types the endpoint receives."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether events are delivered to the endpoint."
+          },
+          "disabledReason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["manual", "failing"]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`manual` when it was turned off through the API, `failing` when Sim turned it off after 72 hours of failed deliveries, or null while enabled."
+          },
+          "disabledAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the endpoint was turned off."
+          },
+          "failingSince": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the current run of failed delivery attempts began, or null when the last attempt succeeded."
+          },
+          "lastSuccessAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When a delivery to the endpoint last succeeded."
+          },
+          "secretRotatedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the signing secret was last rotated."
+          },
+          "previousSecretExpiresAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Until when deliveries are also signed with the previous secret, or null when only the current secret signs."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When the endpoint was registered."
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When the endpoint was last changed."
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "description",
+          "eventTypes",
+          "enabled",
+          "disabledReason",
+          "disabledAt",
+          "failingSince",
+          "lastSuccessAt",
+          "secretRotatedAt",
+          "previousSecretExpiresAt",
+          "createdAt",
+          "updatedAt"
+        ],
+        "additionalProperties": false,
+        "title": "Organization webhook endpoint",
+        "description": "An endpoint that receives signed events about the organization."
+      },
+      "ListOrganizationWebhooksResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/V2OrganizationWebhook"
+            },
+            "description": "Items in the current page."
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Always `null`. This list has no `cursor` or `limit` parameters; see the operation for inventory limits."
+          }
+        },
+        "required": ["data", "nextCursor"],
+        "additionalProperties": false,
+        "title": "List organization webhooks response",
+        "description": "Every webhook endpoint of the organization.",
+        "examples": [
+          {
+            "data": [
+              {
+                "id": "webhook-123",
+                "url": "https://approvals.example.com/sim-events",
+                "description": "Approval automation",
+                "eventTypes": ["access_request.created", "access_request.resolved"],
+                "enabled": true,
+                "disabledReason": null,
+                "disabledAt": null,
+                "failingSince": null,
+                "lastSuccessAt": "2026-06-01T09:00:00.000Z",
+                "secretRotatedAt": null,
+                "previousSecretExpiresAt": null,
+                "createdAt": "2026-06-01T09:00:00.000Z",
+                "updatedAt": "2026-06-01T09:00:00.000Z"
+              }
+            ],
+            "nextCursor": null
+          }
+        ]
+      },
+      "V2OrganizationWebhookWithSecret": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Webhook endpoint identifier."
+          },
+          "url": {
+            "type": "string",
+            "description": "URL that receives the events."
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Your description of the endpoint, or null."
+          },
+          "eventTypes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "access_request.created",
+                "access_request.resolved",
+                "workspace.member.added",
+                "workspace.member.removed"
+              ]
+            },
+            "description": "Event types the endpoint receives."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether events are delivered to the endpoint."
+          },
+          "disabledReason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["manual", "failing"]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`manual` when it was turned off through the API, `failing` when Sim turned it off after 72 hours of failed deliveries, or null while enabled."
+          },
+          "disabledAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the endpoint was turned off."
+          },
+          "failingSince": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the current run of failed delivery attempts began, or null when the last attempt succeeded."
+          },
+          "lastSuccessAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When a delivery to the endpoint last succeeded."
+          },
+          "secretRotatedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the signing secret was last rotated."
+          },
+          "previousSecretExpiresAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Until when deliveries are also signed with the previous secret, or null when only the current secret signs."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When the endpoint was registered."
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When the endpoint was last changed."
+          },
+          "secret": {
+            "type": "string",
+            "description": "Signing secret. Returned only here; store it to verify the `X-Sim-Signature` header."
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "description",
+          "eventTypes",
+          "enabled",
+          "disabledReason",
+          "disabledAt",
+          "failingSince",
+          "lastSuccessAt",
+          "secretRotatedAt",
+          "previousSecretExpiresAt",
+          "createdAt",
+          "updatedAt",
+          "secret"
+        ],
+        "additionalProperties": false,
+        "title": "Organization webhook endpoint with secret",
+        "description": "An endpoint and its signing secret, returned once."
+      },
+      "CreateOrganizationWebhookResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Response data.",
+            "$ref": "#/components/schemas/V2OrganizationWebhookWithSecret"
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false,
+        "title": "Create organization webhook response",
+        "description": "The endpoint and its signing secret.",
+        "examples": [
+          {
+            "data": {
+              "id": "webhook-123",
+              "url": "https://approvals.example.com/sim-events",
+              "description": "Approval automation",
+              "eventTypes": ["access_request.created", "access_request.resolved"],
+              "enabled": true,
+              "disabledReason": null,
+              "disabledAt": null,
+              "failingSince": null,
+              "lastSuccessAt": null,
+              "secretRotatedAt": null,
+              "previousSecretExpiresAt": null,
+              "createdAt": "2026-06-01T09:00:00.000Z",
+              "updatedAt": "2026-06-01T09:00:00.000Z",
+              "secret": "whsec_example"
+            }
+          }
+        ]
+      },
+      "CreateOrganizationWebhookBody": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 2048,
+            "format": "uri",
+            "description": "URL that receives the events. On the hosted service it must use HTTPS and resolve to a public address; a self-hosted deployment also allows plain HTTP and private addresses for hosts its operator allowlists. It is checked again before every delivery, and redirects are not followed."
+          },
+          "eventTypes": {
+            "minItems": 1,
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "access_request.created",
+                "access_request.resolved",
+                "workspace.member.added",
+                "workspace.member.removed"
+              ]
+            },
+            "description": "Event types the endpoint receives."
+          },
+          "description": {
+            "description": "Your description of the endpoint.",
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": ["url", "eventTypes"],
+        "additionalProperties": false,
+        "title": "Create organization webhook body",
+        "description": "Endpoint URL, the event types it receives, and an optional description.",
+        "examples": [
+          {
+            "url": "https://approvals.example.com/sim-events",
+            "eventTypes": ["access_request.created", "access_request.resolved"],
+            "description": "Approval automation"
+          }
+        ]
+      },
+      "GetOrganizationWebhookResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Response data.",
+            "$ref": "#/components/schemas/V2OrganizationWebhook"
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false,
+        "title": "Get organization webhook response",
+        "description": "The webhook endpoint.",
+        "examples": [
+          {
+            "data": {
+              "id": "webhook-123",
+              "url": "https://approvals.example.com/sim-events",
+              "description": "Approval automation",
+              "eventTypes": ["access_request.created", "access_request.resolved"],
+              "enabled": true,
+              "disabledReason": null,
+              "disabledAt": null,
+              "failingSince": null,
+              "lastSuccessAt": "2026-06-01T09:00:00.000Z",
+              "secretRotatedAt": null,
+              "previousSecretExpiresAt": null,
+              "createdAt": "2026-06-01T09:00:00.000Z",
+              "updatedAt": "2026-06-01T09:00:00.000Z"
+            }
+          }
+        ]
+      },
+      "UpdateOrganizationWebhookResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Response data.",
+            "$ref": "#/components/schemas/V2OrganizationWebhook"
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false,
+        "title": "Update organization webhook response",
+        "description": "The updated webhook endpoint.",
+        "examples": [
+          {
+            "data": {
+              "id": "webhook-123",
+              "url": "https://approvals.example.com/sim-events",
+              "description": "Approval automation",
+              "eventTypes": ["access_request.created", "access_request.resolved"],
+              "enabled": true,
+              "disabledReason": null,
+              "disabledAt": null,
+              "failingSince": null,
+              "lastSuccessAt": "2026-06-01T09:00:00.000Z",
+              "secretRotatedAt": null,
+              "previousSecretExpiresAt": null,
+              "createdAt": "2026-06-01T09:00:00.000Z",
+              "updatedAt": "2026-06-01T09:00:00.000Z"
+            }
+          }
+        ]
+      },
+      "UpdateOrganizationWebhookBody": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 2048,
+            "format": "uri",
+            "description": "URL that receives the events. On the hosted service it must use HTTPS and resolve to a public address; a self-hosted deployment also allows plain HTTP and private addresses for hosts its operator allowlists. It is checked again before every delivery, and redirects are not followed."
+          },
+          "eventTypes": {
+            "minItems": 1,
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "access_request.created",
+                "access_request.resolved",
+                "workspace.member.added",
+                "workspace.member.removed"
+              ]
+            },
+            "description": "Event types the endpoint receives."
+          },
+          "description": {
+            "description": "Your description of the endpoint; null clears it.",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "enabled": {
+            "description": "False turns the endpoint off and cancels its pending deliveries. True turns it back on and clears its failure state.",
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "title": "Update organization webhook body",
+        "description": "The fields to change.",
+        "examples": [
+          {
+            "enabled": true
+          }
+        ]
+      },
+      "DeleteOrganizationWebhookResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Deleted webhook endpoint identifier."
+              },
+              "deleted": {
+                "type": "boolean",
+                "const": true,
+                "description": "The endpoint and its delivery history were permanently deleted."
+              }
+            },
+            "required": ["id", "deleted"],
+            "additionalProperties": false,
+            "description": "Response data."
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false,
+        "title": "Delete organization webhook response",
+        "description": "Acknowledgement that the endpoint was deleted.",
+        "examples": [
+          {
+            "data": {
+              "id": "webhook-123",
+              "deleted": true
+            }
+          }
+        ]
+      },
+      "RotateOrganizationWebhookSecretResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Response data.",
+            "$ref": "#/components/schemas/V2OrganizationWebhookWithSecret"
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false,
+        "title": "Rotate organization webhook secret response",
+        "description": "The endpoint and its new signing secret.",
+        "examples": [
+          {
+            "data": {
+              "id": "webhook-123",
+              "url": "https://approvals.example.com/sim-events",
+              "description": "Approval automation",
+              "eventTypes": ["access_request.created", "access_request.resolved"],
+              "enabled": true,
+              "disabledReason": null,
+              "disabledAt": null,
+              "failingSince": null,
+              "lastSuccessAt": "2026-06-01T09:00:00.000Z",
+              "secretRotatedAt": "2026-06-01T09:00:00.000Z",
+              "previousSecretExpiresAt": "2026-06-01T09:00:00.000Z",
+              "createdAt": "2026-06-01T09:00:00.000Z",
+              "updatedAt": "2026-06-01T09:00:00.000Z",
+              "secret": "whsec_example"
+            }
+          }
+        ]
+      },
+      "RotateOrganizationWebhookSecretBody": {
+        "default": {},
+        "title": "Rotate organization webhook secret body",
+        "description": "Whether the old secret stops signing at once. May be empty.",
+        "examples": [
+          {},
+          {
+            "expirePreviousNow": true
+          }
+        ],
+        "type": "object",
+        "properties": {
+          "expirePreviousNow": {
+            "description": "Stop signing with the current secret immediately. By default it keeps signing alongside the new one for 24 hours.",
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "V2OrganizationWebhookDelivery": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Delivery identifier, sent as the `X-Sim-Delivery-Id` header."
+          },
+          "eventId": {
+            "type": "string",
+            "description": "Event identifier, sent as the `X-Sim-Event-Id` and `Idempotency-Key` headers and the payload `id`. The same across retries and redeliveries."
+          },
+          "eventType": {
+            "type": "string",
+            "enum": [
+              "access_request.created",
+              "access_request.resolved",
+              "workspace.member.added",
+              "workspace.member.removed"
+            ],
+            "description": "Event type."
+          },
+          "status": {
+            "type": "string",
+            "enum": ["pending", "succeeded", "failed", "cancelled"],
+            "description": "`pending` while attempts continue, `succeeded` after a 2xx response, `failed` when 24 hours passed without one, or `cancelled` when the endpoint was turned off or the delivery could not continue."
+          },
+          "attempts": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Attempts made so far."
+          },
+          "nextAttemptAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "While pending, the earliest time of its next attempt; it also waits for the endpoint’s pending deliveries of earlier events."
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When attempts stop, 24 hours after the delivery began."
+          },
+          "lastAttemptAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the last attempt was made."
+          },
+          "lastResponseStatus": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "HTTP status of the last attempt, or null when no response arrived."
+          },
+          "lastError": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the last attempt failed. Response bodies are never stored."
+          },
+          "completedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the delivery stopped being pending."
+          },
+          "redeliveryOfId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The delivery this one redelivers, or null for the original delivery."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When the delivery began."
+          }
+        },
+        "required": [
+          "id",
+          "eventId",
+          "eventType",
+          "status",
+          "attempts",
+          "nextAttemptAt",
+          "expiresAt",
+          "lastAttemptAt",
+          "lastResponseStatus",
+          "lastError",
+          "completedAt",
+          "redeliveryOfId",
+          "createdAt"
+        ],
+        "additionalProperties": false,
+        "title": "Organization webhook delivery",
+        "description": "One event sent to one endpoint, with its attempts."
+      },
+      "ListOrganizationWebhookDeliveriesResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/V2OrganizationWebhookDelivery"
+            },
+            "description": "Items in the current page."
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Opaque cursor for the next page. Send it back as `cursor`; `null` means there are no more pages. Do not construct a cursor yourself."
+          }
+        },
+        "required": ["data", "nextCursor"],
+        "additionalProperties": false,
+        "title": "List organization webhook deliveries response",
+        "description": "A page of deliveries.",
+        "examples": [
+          {
+            "data": [
+              {
+                "id": "delivery-123",
+                "eventId": "evt_4b1e8f2a9c3d4e5f8a7b6c5d4e3f2a1b",
+                "eventType": "access_request.created",
+                "status": "failed",
+                "attempts": 11,
+                "nextAttemptAt": null,
+                "expiresAt": "2026-06-01T09:00:00.000Z",
+                "lastAttemptAt": "2026-06-01T09:00:00.000Z",
+                "lastResponseStatus": 503,
+                "lastError": "The endpoint responded with HTTP 503",
+                "completedAt": "2026-06-01T09:00:00.000Z",
+                "redeliveryOfId": null,
+                "createdAt": "2026-06-01T09:00:00.000Z"
+              }
+            ],
+            "nextCursor": null
+          }
+        ]
+      },
+      "RedeliverOrganizationWebhookResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Response data.",
+            "$ref": "#/components/schemas/V2OrganizationWebhookDelivery"
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false,
+        "title": "Redeliver organization webhook response",
+        "description": "The new delivery.",
+        "examples": [
+          {
+            "data": {
+              "id": "delivery-456",
+              "eventId": "evt_4b1e8f2a9c3d4e5f8a7b6c5d4e3f2a1b",
+              "eventType": "access_request.created",
+              "status": "pending",
+              "attempts": 0,
+              "nextAttemptAt": "2026-06-01T09:00:00.000Z",
+              "expiresAt": "2026-06-01T09:00:00.000Z",
+              "lastAttemptAt": null,
+              "lastResponseStatus": null,
+              "lastError": null,
+              "completedAt": null,
+              "redeliveryOfId": "delivery-123",
+              "createdAt": "2026-06-01T09:00:00.000Z"
+            }
+          }
+        ]
+      },
+      "RedeliverOrganizationWebhookBody": {
+        "default": {},
+        "title": "Redeliver organization webhook body",
+        "description": "An empty JSON object, or no body.",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
       },
       "ListSsoProvidersResponse": {
         "type": "object",

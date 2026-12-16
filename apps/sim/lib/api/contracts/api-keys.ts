@@ -184,6 +184,7 @@ const organizationApiKeyScopeSchema = z.enum([
   'usage:read',
   'access-requests:create',
   'access-requests:review',
+  'webhooks:manage',
 ])
 export type OrganizationApiKeyScopeValue = z.output<typeof organizationApiKeyScopeSchema>
 export const ORGANIZATION_API_KEY_SCOPES = organizationApiKeyScopeSchema.options
