@@ -14,6 +14,7 @@ import {
   user,
 } from '@sim/db/schema'
 import { emailMailerMock, emailMailerMockFns } from '@sim/testing/mocks/email-mailer.mock'
+import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { and, eq, isNotNull, sql } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -1421,7 +1422,7 @@ describe('the records of someone who left', () => {
     const returning = db.transaction(async (tx) => {
       await acquireOrganizationMutationLock(tx, person.organizationId)
       lockTaken()
-      await new Promise((resolve) => setTimeout(resolve, 300))
+      await sleep(300)
       const { organizationId, userId } = person
       await tx.insert(member).values({ id: generateId(), organizationId, userId, role: 'member' })
     })
