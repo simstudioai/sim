@@ -73,6 +73,14 @@ interface SpeechTrackDeps {
 }
 
 /** A session, with the part of the meeting that is its own to transcribe. */
+/** A stretch of the meeting, by its time. */
+interface Stretch {
+  fromMs: number
+  untilMs: number
+}
+
+const within = (ms: number, { fromMs, untilMs }: Stretch) => ms >= fromMs && ms < untilMs
+
 class Listener {
   /** Unlike any other session's, so nothing said of one is ever taken for another. */
   readonly id = generateShortId()
@@ -98,10 +106,12 @@ class Listener {
    * the hand-over is given up, when it is this session's after all.
    */
   deferred: SpeechSegment[] = []
-  /** How far into the meeting the lines it reported reach. */
-  reportedUntilMs = Number.NEGATIVE_INFINITY
-  /** A stretch another session already reported, after a hand-over to it was given up. */
-  reportedElsewhere: { fromMs: number; untilMs: number } | null = null
+  /** Speakers named for set-aside segments, by index, told once those are reported. */
+  readonly deferredSpeakers = new Map<number, string>()
+  /** Where the lines it reported while taking over lie in the meeting. */
+  readonly reported: Stretch[] = []
+  /** Stretches another session already reported, after a hand-over to it was given up. */
+  reportedElsewhere: Stretch[] = []
 
   send(chunk: HeldChunk): void {
     this.timeline.add(chunk.startMs, chunk.endMs - chunk.startMs)
@@ -119,8 +129,7 @@ class Listener {
   /** Whether a stretch of this session's sound, by its middle, is this session's to report. */
   owns(startMs: number, endMs: number): boolean {
     const middle = this.middle(startMs, endMs)
-    const elsewhere = this.reportedElsewhere
-    if (elsewhere && middle >= elsewhere.fromMs && middle < elsewhere.untilMs) return false
+    if (this.reportedElsewhere.some((stretch) => within(middle, stretch))) return false
     return middle >= this.fromMs && middle < this.untilMs
   }
 
@@ -455,13 +464,14 @@ export class SpeechTrack {
           this.settle(listener, segment)
           listener.onSettled?.()
         },
-        onSpeaker: (index, speaker) =>
-          this.deps.emit({
-            type: 'speaker',
-            ref: this.ref(listener, index),
-            session: this.name(listener),
-            speaker,
-          }),
+        onSpeaker: (index, speaker) => {
+          // A line still set aside has no place to take its speaker yet.
+          if (listener.deferred.some((segment) => segment.index === index)) {
+            listener.deferredSpeakers.set(index, speaker)
+          } else {
+            this.emitSpeaker(listener, index, speaker)
+          }
+        },
         onSpeakersMerged: (from, to) =>
           this.deps.emit({ type: 'speakers-merged', session: this.name(listener), from, to }),
       })
@@ -471,6 +481,15 @@ export class SpeechTrack {
 
   private name(listener: Listener): string {
     return `${this.deps.track}:${listener.id}`
+  }
+
+  private emitSpeaker(listener: Listener, index: number, speaker: string): void {
+    this.deps.emit({
+      type: 'speaker',
+      ref: this.ref(listener, index),
+      session: this.name(listener),
+      speaker,
+    })
   }
 
   private ref(listener: Listener, index: number): string {
@@ -488,8 +507,13 @@ export class SpeechTrack {
     const next = new Listener()
     this.successor = next
     const opened = await this.connect(next, () => {
-      if (this.listener === next) this.lostListener(next)
-      else this.drop(next)
+      if (this.listener === next) {
+        this.lostListener(next)
+        return
+      }
+      this.drop(next)
+      // Given up at once, rather than by a timer that stopping the meeting cancels.
+      if (this.listener === old && Number.isFinite(old.untilMs)) this.abandonHandover(old, next)
     })
     if (this.over || this.listener !== old) return
     if (!opened) {
@@ -511,6 +535,7 @@ export class SpeechTrack {
       old.untilMs = Math.min(boundaryMs, old.timeline.endMs)
       next.fromMs = old.untilMs
       old.deferred = []
+      old.deferredSpeakers.clear()
       this.listener = next
       this.successor = null
       this.retiring.add(old)
@@ -561,11 +586,14 @@ export class SpeechTrack {
    * successor already reported, and reports what it set aside for it.
    */
   private abandonHandover(old: Listener, next: Listener): void {
-    if (next.reportedUntilMs > old.untilMs) {
-      old.reportedElsewhere = { fromMs: old.untilMs, untilMs: next.reportedUntilMs }
-    }
+    old.reportedElsewhere = [...next.reported]
     old.untilMs = Number.POSITIVE_INFINITY
-    for (const segment of old.deferred.splice(0)) this.reportLine(old, segment, null)
+    for (const segment of old.deferred.splice(0)) {
+      this.reportLine(old, segment, null)
+      const speaker = segment.index === null ? undefined : old.deferredSpeakers.get(segment.index)
+      if (segment.index !== null && speaker) this.emitSpeaker(old, segment.index, speaker)
+    }
+    old.deferredSpeakers.clear()
   }
 
   /** Reports what of a segment is this session's, as a line, unless another session already did. */
@@ -592,9 +620,10 @@ export class SpeechTrack {
     if (!text || this.isRepeat(listener, text, startMs)) return
     endMs = Math.max(startMs, endMs)
     this.lastLine = { text: normalized(text), endMs, session: listener.id }
-    // Only a line placed where it was said marks how far this session's reports reach.
+    // What a session taking over reports, placed where it was said, its predecessor must not repeat.
     const timed = words !== null || (segment.startMs !== undefined && segment.endMs !== undefined)
-    if (timed) listener.reportedUntilMs = Math.max(listener.reportedUntilMs, endMs)
+    if (timed && this.successor === listener)
+      listener.reported.push({ fromMs: startMs, untilMs: endMs })
     this.held = this.held.filter((chunk) => !chunk.sent || chunk.endMs > endMs)
     const { track } = this.deps
     this.deps.emit({

@@ -442,14 +442,14 @@ describe('rotating', () => {
         session.events.onSegment({ text: 'past', words: null, index: null, startMs, endMs }),
     },
   ])(
-    'reports what the old session heard past the boundary, once, when the new one fails ($given)',
+    'reports what the old session hears past the boundary, once, after the new one fails ($given)',
     async ({ hear }) => {
       await overlap()
       const startMs = sessions[0].sentMs
       sessions[1].die()
       await listen(750)
       hear(sessions[0], startMs + 600, startMs + 700)
-      expect(lines()).toEqual([])
+      expect(lines().map(({ text }) => text)).toEqual(['past'])
       await listen(SECOND)
       expect(lines().map(({ text }) => text)).toEqual(['past'])
       await listen(5 * SECOND)
@@ -480,6 +480,52 @@ describe('rotating', () => {
     sessions[1].die()
     await listen(SECOND)
     expect(lines().map(({ text }) => text)).toEqual(['Mm.', 'past'])
+  })
+
+  it('reports what the new session skipped, between lines it did report, when it fails', async () => {
+    await overlap()
+    const startMs = sessions[0].sentMs
+    await listen(750)
+    sessions[0].hear(['lost', startMs + 560, startMs + 600], ['kept', startMs + 660, startMs + 700])
+    sessions[1].events.onSegment({ text: '', words: null, index: null })
+    sessions[1].hear(['kept', 660, 700])
+    sessions[1].die()
+    expect(lines().map(({ text }) => text)).toEqual(['kept', 'lost'])
+  })
+
+  it('reports what was set aside when the new session fails and the meeting stops at once', async () => {
+    await overlap()
+    const startMs = sessions[0].sentMs
+    await listen(750)
+    sessions[0].hear(['past', startMs + 600, startMs + 700])
+    sessions[1].die()
+    const finished = track.finish()
+    await vi.advanceTimersByTimeAsync(2 * SECOND)
+    await finished
+    expect(
+      lines()
+        .filter(({ kind }) => kind === 'speech')
+        .map(({ text }) => text)
+    ).toEqual(['past'])
+  })
+
+  it('names the speaker of a line set aside once that line is reported', async () => {
+    await overlap()
+    const startMs = sessions[0].sentMs
+    await listen(750)
+    sessions[0].events.onSegment({
+      text: 'past',
+      words: [{ text: 'past', startMs: startMs + 600, endMs: startMs + 700, spoken: true }],
+      index: 3,
+    })
+    sessions[0].events.onSpeaker?.(3, 'speaker_1')
+    expect(events.filter((e) => e.type === 'speaker')).toEqual([])
+    sessions[1].die()
+    const [line] = lines()
+    expect(line?.text).toBe('past')
+    expect(events.filter((e) => e.type === 'speaker')).toEqual([
+      expect.objectContaining({ ref: line?.ref, speaker: 'speaker_1' }),
+    ])
   })
 
   it('reports what the old session set aside when the meeting stops mid hand-over', async () => {
