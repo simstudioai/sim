@@ -27,7 +27,7 @@ function importOf(changes: Partial<GleanImport>): GleanImport {
     connection: 'connected',
     kinds: [],
     keepImporting: true,
-    hasPersonalWorkspace: true,
+    personalWorkspaceId: 'workspace',
     personalWorkspacesEnabled: true,
     latestRun: null,
     firstImportedAt: null,
@@ -90,7 +90,7 @@ describe.each(['artifact', 'shared_artifact', 'agent', 'shared_agent'] as const)
     const reason = (changes: Partial<GleanImport>) => blockedReason(importOf(changes), section)
 
     it('promises a workspace only where one is coming', () => {
-      const none = { hasPersonalWorkspace: false }
+      const none = { personalWorkspaceId: null }
       expect(reason({ ...none, personalWorkspacesEnabled: true })).toContain('not ready yet')
       expect(reason({ ...none, personalWorkspacesEnabled: false })).toContain('turned off')
       expect(reason({ personalWorkspacesEnabled: false })).toBeNull()

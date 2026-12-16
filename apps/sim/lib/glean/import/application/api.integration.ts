@@ -156,7 +156,7 @@ describe('a person’s import, from start to report', () => {
     expect(before.import).toMatchObject({
       enabled: true,
       connection: 'connected',
-      hasPersonalWorkspace: true,
+      personalWorkspaceId: expect.any(String),
       latestRun: null,
     })
     expect(before.import.kinds.find(({ kind }) => kind === 'memory')?.readable).toBe(false)
@@ -836,7 +836,7 @@ describe('an admin', () => {
       expect(await ok(call(admin, settingsRoute.GET))).toMatchObject(both)
       expect(await ok(settings(admin, { enabled: true }))).toMatchObject(both)
       expect(await ok(call(person.userId, importRoute.GET))).toMatchObject({
-        import: { hasPersonalWorkspace: true, personalWorkspacesEnabled },
+        import: { personalWorkspaceId: expect.any(String), personalWorkspacesEnabled },
       })
     }
   })

@@ -1,12 +1,13 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { Fragment, useRef, useState } from 'react'
 import { Chip, ChipLink, cn, Expandable, ExpandableContent, OverflowText } from '@sim/emcn'
 import { ChevronDown } from '@sim/emcn/icons'
 import type { GleanImportItem, GleanImportReport } from '@/lib/api/contracts/glean-import'
-import { isSafeHttpUrl } from '@/lib/core/utils/urls'
 import { GLEAN_AGENT_STEPS, type GleanAgentStep } from '@/lib/glean/import/ledger'
+import { workspaceResourcePath } from '@/lib/resources'
 import { describeAgentStep } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
+import { GleanSourceLink } from '@/app/o/[organizationId]/settings/components/glean-import/glean-source-link'
 import { LoadFailed } from '@/app/o/[organizationId]/settings/components/glean-import/notice'
 import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
@@ -17,7 +18,7 @@ interface StepItemProps {
   organizationId: string
   step: GleanAgentStep
   item: GleanImportItem
-  /** Where the person's files are. Null when they cannot be opened. */
+  /** The person's own, where the files are. Null when they have none now. */
   workspaceId: string | null
   /** Called at once, while the button can still be found among the others. */
   onPress: (button: HTMLButtonElement) => void
@@ -36,30 +37,22 @@ function StepItem({ organizationId, step, item, workspaceId, onPress, onDone }: 
           <OverflowText label={madeBy} className='text-[var(--text-muted)] text-caption' />
         )}
       </div>
-      <div className='flex shrink-0 flex-wrap items-center gap-1 max-sm:-ml-2'>
+      <div className='max-sm:-ml-2 flex shrink-0 flex-wrap items-center gap-1'>
         {item.simObject && workspaceId && (
           <ChipLink
-            href={`/workspace/${workspaceId}/files/${encodeURIComponent(item.simObject.id)}`}
+            href={workspaceResourcePath(workspaceId, 'file', item.simObject.id)}
             aria-label={`Open file: ${title}`}
           >
             Open file
           </ChipLink>
         )}
-        {item.sourceUrl && isSafeHttpUrl(item.sourceUrl) && !item.gone && (
-          <ChipLink
-            href={item.sourceUrl}
-            target='_blank'
-            rel='noreferrer'
-            aria-label={`Open in Glean: ${title}`}
-          >
-            Open in Glean
-          </ChipLink>
-        )}
+        <GleanSourceLink item={item} />
         <Chip
           variant='border'
           data-finish-step
           aria-label={`Done: ${title}`}
-          disabled={finish.isPending}
+          /** Once saved, it goes away as soon as the list is read again. */
+          disabled={finish.isPending || finish.isSuccess}
           onClick={(event) => {
             onPress(event.currentTarget)
             /** Not `mutate`: this is gone by the end, and its callbacks with it. The hook says what failed. */
@@ -83,12 +76,13 @@ interface StepListProps {
   workspaceId: string | null
   how: string
   onDone: (title: string) => void
-  /** Where the keyboard goes on from when no agent is left to go on to. */
-  onLast: () => void
+  count: number
+  /** Moves the keyboard on when no agent here is left to go on to. */
+  onLast: (isRowLeft: boolean) => void
 }
 
 /** The agents a step is left for: the person's own, then those shared with them. */
-function StepList({ how, asOf, onLast, ...itemProps }: StepListProps) {
+function StepList({ how, asOf, count, onLast, ...itemProps }: StepListProps) {
   const { organizationId, step } = itemProps
   const listRef = useRef<HTMLUListElement>(null)
   const own = useGleanImportItems(organizationId, { section: 'agent', filter: step, asOf })
@@ -97,67 +91,82 @@ function StepList({ how, asOf, onLast, ...itemProps }: StepListProps) {
     filter: step,
     asOf,
   })
-  const lists = [own, shared]
-  const items = lists.flatMap((list) => list.data?.pages.flatMap((page) => page.items) ?? [])
-  const failed = lists.filter((list) => list.isError && !list.isFetchNextPageError)
-  const paged = lists.find((list) => list.hasNextPage || list.isFetchNextPageError)
+  const lists = [
+    { name: 'your agents', list: own },
+    { name: 'agents shared with you', list: shared },
+  ]
 
   /** The button pressed goes away with its agent, so the keyboard moves on before it does. */
   const moveOn = (pressed: HTMLButtonElement) => {
-    const buttons = [
-      ...(listRef.current?.querySelectorAll<HTMLButtonElement>(
-        '[data-finish-step]:not(:disabled)'
-      ) ?? []),
+    const all = [
+      ...(listRef.current?.querySelectorAll<HTMLButtonElement>('[data-finish-step]') ?? []),
     ]
-    const at = buttons.indexOf(pressed)
-    const next = buttons[at + 1] ?? buttons[at - 1]
+    const waiting = all.filter((button) => !button.disabled)
+    const at = waiting.indexOf(pressed)
+    const next = waiting[at + 1] ?? waiting[at - 1]
     if (next) next.focus()
-    else onLast()
+    else onLast(count > all.length)
   }
 
   return (
     <div className='flex flex-col gap-2 border-[var(--border)] border-t bg-[var(--surface-2)] px-3 py-3'>
       <p className='text-pretty text-[var(--text-muted)] text-caption'>{how}</p>
-      {items.length > 0 ? (
+      {lists.every(({ list }) => list.isPending) ? (
+        <SettingsEmptyState variant='inline'>Loading</SettingsEmptyState>
+      ) : (
         <ul ref={listRef} className='flex flex-col'>
-          {items.map((item) => (
-            <StepItem key={item.id} item={item} onPress={moveOn} {...itemProps} />
+          {lists.map(({ name, list }) => (
+            <Fragment key={name}>
+              {list.data?.pages.flatMap((page) =>
+                page.items.map((item) => (
+                  <StepItem key={item.id} item={item} onPress={moveOn} {...itemProps} />
+                ))
+              )}
+              {list.isError && !list.isFetchNextPageError && (
+                <li>
+                  <LoadFailed
+                    message={`Couldn't ${list.data ? 'refresh' : 'load'} ${name}`}
+                    isRetrying={list.isFetching}
+                    onRetry={() => void list.refetch()}
+                  />
+                </li>
+              )}
+              {(list.hasNextPage || list.isFetchNextPageError) && (
+                <li>
+                  <SettingsListPagination
+                    {...list}
+                    /** Asking for more would cut short the reading that takes a finished one off. */
+                    isFetchingNextPage={list.isFetching}
+                    fallback={`Couldn't load more of ${name}`}
+                  />
+                </li>
+              )}
+            </Fragment>
           ))}
         </ul>
-      ) : (
-        lists.some((list) => list.isPending) && (
-          <SettingsEmptyState variant='inline'>Loading</SettingsEmptyState>
-        )
       )}
-      {failed.length > 0 && (
-        <LoadFailed
-          message={
-            items.length > 0 ? "Couldn't refresh these agents" : "Couldn't load these agents"
-          }
-          isRetrying={failed.some((list) => list.isFetching)}
-          onRetry={() => {
-            for (const list of failed) void list.refetch()
-          }}
-        />
-      )}
-      {paged && <SettingsListPagination {...paged} fallback="Couldn't load more agents" />}
     </div>
   )
 }
 
-interface StepRowProps extends Omit<StepListProps, 'how' | 'onDone'> {
-  count: number
+interface StepRowProps extends Omit<StepListProps, 'how' | 'onDone' | 'onLast'> {
   onDone: (message: string) => void
+  /** Moves the keyboard on when this row goes away with its last agent. */
+  onGone: (row: HTMLElement | null) => void
 }
 
-function StepRow({ count, onDone, ...listProps }: StepRowProps) {
+function StepRow({ onDone, onGone, ...listProps }: StepRowProps) {
+  const rowRef = useRef<HTMLLIElement>(null)
+  const toggleRef = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
-  const { title, detail, how, done } = describeAgentStep(listProps.step, count)
+  const { title, detail, how, done } = describeAgentStep(listProps.step, listProps.count)
   return (
-    <li className='border-[var(--border)] border-b last:border-b-0'>
+    <li ref={rowRef} className='border-[var(--border)] border-b last:border-b-0'>
       <Expandable expanded={open}>
         <button
+          ref={toggleRef}
           type='button'
+          data-step-toggle
           className='flex w-full items-start gap-3 px-3 py-3 text-left text-sm'
           aria-expanded={open}
           onClick={() => setOpen(!open)}
@@ -174,7 +183,14 @@ function StepRow({ count, onDone, ...listProps }: StepRowProps) {
           />
         </button>
         <ExpandableContent>
-          <StepList {...listProps} how={how} onDone={(agent) => onDone(`${agent} ${done}`)} />
+          <StepList
+            {...listProps}
+            how={how}
+            onDone={(agent) => onDone(`${agent} ${done}`)}
+            onLast={(isRowLeft) =>
+              isRowLeft ? toggleRef.current?.focus() : onGone(rowRef.current)
+            }
+          />
         </ExpandableContent>
       </Expandable>
     </li>
@@ -183,23 +199,27 @@ function StepRow({ count, onDone, ...listProps }: StepRowProps) {
 
 interface AgentStepsProps {
   organizationId: string
+  workspaceId: string | null
   report: GleanImportReport
   asOf: string
 }
 
 /** What only the person can do about the agents that came over, each step with its agents. */
-export function AgentSteps({ organizationId, report, asOf }: AgentStepsProps) {
+export function AgentSteps({ organizationId, workspaceId, report, asOf }: AgentStepsProps) {
   const [message, setMessage] = useState('')
   const messageRef = useRef<HTMLParagraphElement>(null)
+  const listRef = useRef<HTMLUListElement>(null)
   const steps = GLEAN_AGENT_STEPS.flatMap((step) => {
     const left = report.whatsLeft.find(({ action }) => action === step)
     return left ? [{ step, count: left.count }] : []
   })
-  /** Both folders are in the person's own workspace, so either one says which that is. */
-  const workspaceId =
-    report.sections.find(
-      ({ destination }) => destination?.type === 'workspace_folder' && destination.workspaceId
-    )?.destination?.workspaceId ?? null
+  const focusAnotherRow = (gone: HTMLElement | null) => {
+    const toggles = [
+      ...(listRef.current?.querySelectorAll<HTMLButtonElement>('[data-step-toggle]') ?? []),
+    ]
+    const other = toggles.find((toggle) => !gone?.contains(toggle))
+    ;(other ?? messageRef.current)?.focus()
+  }
 
   return (
     <>
@@ -209,7 +229,7 @@ export function AgentSteps({ organizationId, report, asOf }: AgentStepsProps) {
       </p>
       {steps.length > 0 && (
         <SettingsSection label='Left to do'>
-          <ul className='overflow-hidden rounded-lg border border-[var(--border)]'>
+          <ul ref={listRef} className='overflow-hidden rounded-lg border border-[var(--border)]'>
             {steps.map(({ step, count }) => (
               <StepRow
                 key={step}
@@ -219,7 +239,7 @@ export function AgentSteps({ organizationId, report, asOf }: AgentStepsProps) {
                 asOf={asOf}
                 workspaceId={workspaceId}
                 onDone={setMessage}
-                onLast={() => messageRef.current?.focus()}
+                onGone={focusAnotherRow}
               />
             ))}
           </ul>

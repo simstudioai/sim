@@ -45,7 +45,7 @@ import {
   updateGleanImportSelectionContract,
   updateGleanImportSettingsContract,
 } from '@/lib/api/contracts/glean-import'
-import type { GleanImportSection } from '@/lib/glean/import/ledger'
+import { GLEAN_AGENT_STEPS, type GleanImportSection } from '@/lib/glean/import/ledger'
 
 const GLEAN_IMPORT_STALE_TIME = 10 * 1000
 /** The server counts a running import every few seconds, so asking more often shows nothing new. */
@@ -80,8 +80,8 @@ const gleanImportKeys = {
       search ?? '',
       asOf,
     ] as const,
-  /** Whether a list of items is one outcome's, and not a whole section's. */
-  hasFilter: (itemsKey: QueryKey) => itemsKey[gleanImportKeys.itemLists('').length + 1] !== '',
+  /** Which view a list of items is of. Empty for a whole section's. */
+  filterOf: (itemsKey: QueryKey) => itemsKey[gleanImportKeys.itemLists('').length + 1],
   settings: (organizationId: string) =>
     [...gleanImportKeys.organization(organizationId), 'settings'] as const,
   adoption: (organizationId: string) =>
@@ -96,6 +96,8 @@ const gleanImportKeys = {
     [...gleanImportKeys.organization(organizationId), 'organization-results', runId] as const,
   selection: (organizationId: string) =>
     [...gleanImportKeys.organization(organizationId), 'selection'] as const,
+  finishStep: (organizationId: string) =>
+    [...gleanImportKeys.organization(organizationId), 'finish-step'] as const,
 }
 
 /** Queued, running, or held by an admin's pause: it goes on without the person doing anything. */
@@ -367,7 +369,7 @@ export function useUpdateGleanImportSelection(organizationId: string) {
         state.data === undefined ||
         state.fetchStatus === 'fetching' ||
         /** The report's short lists say what a retry would take, which goes by the ticks. */
-        gleanImportKeys.hasFilter(queryKey),
+        gleanImportKeys.filterOf(queryKey) !== '',
     })
   }
 
@@ -429,23 +431,34 @@ export function useUpdateGleanImportSelection(organizationId: string) {
   })
 }
 
-/** Takes an agent off one of the lists of what is left to do, and reads both lists again. */
+/**
+ * Takes an agent off one of the lists of what is left to do, and reads the lists and counts again.
+ * It is saved in turn with the ticks: one still waiting was made later and is followed by the same
+ * reading, which starting now would undo it on the page.
+ */
 export function useFinishGleanImportStep(organizationId: string) {
   const client = useQueryClient()
+  const mutationKey = gleanImportKeys.finishStep(organizationId)
+  const selectionKey = gleanImportKeys.selection(organizationId)
   return useMutation({
+    mutationKey,
+    scope: { id: selectionKey.join(':') },
     mutationFn: (body: FinishGleanImportStepBody) =>
       requestJson(finishGleanImportStepContract, { params: { id: organizationId }, body }),
     onError: (error) => toast.error(getErrorMessage(error, "Couldn't save that")),
+    /** After a failure too, since those saved before it left the reading to the last. */
     onSettled: async () => {
-      /** Reading now would undo a tick still being saved. Once saved, it is followed by the same. */
-      if (client.isMutating({ mutationKey: gleanImportKeys.selection(organizationId) }) > 0) return
-      await Promise.all([
-        client.invalidateQueries({ queryKey: gleanImportKeys.reports(organizationId) }),
-        client.invalidateQueries({
-          queryKey: gleanImportKeys.itemLists(organizationId),
-          predicate: ({ queryKey }) => gleanImportKeys.hasFilter(queryKey),
-        }),
-      ])
+      if (client.isMutating({ mutationKey }) > 1) return
+      if (client.isMutating({ mutationKey: selectionKey }) > 0) return
+      const reports = { queryKey: gleanImportKeys.reports(organizationId) }
+      const lists = {
+        queryKey: gleanImportKeys.itemLists(organizationId),
+        predicate: ({ queryKey }: { queryKey: QueryKey }) =>
+          GLEAN_AGENT_STEPS.some((step) => step === gleanImportKeys.filterOf(queryKey)),
+      }
+      /** A first load that began before the save is otherwise kept, with what it read then. */
+      await Promise.all([client.cancelQueries(reports), client.cancelQueries(lists)])
+      await Promise.all([client.invalidateQueries(reports), client.invalidateQueries(lists)])
     },
   })
 }
