@@ -187,7 +187,7 @@ function Freshness({ run, loading }: FreshnessProps) {
   const line = loading
     ? {
         lead: <Loader animate className='size-[14px] text-[var(--text-icon)]' />,
-        text: 'Loading run…',
+        text: 'Loading run...',
       }
     : freshnessLine(run)
   if (!line) return null

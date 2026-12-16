@@ -11,8 +11,8 @@ import { usageLogKeys } from '@/hooks/queries/utils/usage-log-keys'
 
 const PAGE_SIZE = 25
 
-export const USAGE_LOGS_LIST_STALE_TIME = 30 * 1000
-export const USAGE_SUMMARY_STALE_TIME = 30 * 1000
+const USAGE_LOGS_LIST_STALE_TIME = 30 * 1000
+const USAGE_SUMMARY_STALE_TIME = 30 * 1000
 
 interface UsagePeriodFilter {
   period: UsageLogPeriod

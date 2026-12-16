@@ -1,7 +1,7 @@
 import { copyFile, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { SQLInputValue } from 'node:sqlite'
+import type { DatabaseSync, SQLInputValue } from 'node:sqlite'
 import { ImportFailure } from '@/main/browser-import/types'
 
 /**
@@ -18,16 +18,25 @@ import { ImportFailure } from '@/main/browser-import/types'
 /** SQLite keeps recent writes beside the main file; sidecars are needed for a faithful copy. */
 const SQLITE_SIDECAR_SUFFIXES = ['-wal', '-shm', '-journal']
 
-async function queryCopy(
-  databasePath: string,
+/** Runs `query` with BigInt reads, for statements against a browser database. */
+export function allRows(
+  database: DatabaseSync,
   query: string,
-  params: readonly SQLInputValue[]
-): Promise<Record<string, unknown>[]> {
+  params: readonly SQLInputValue[] = []
+): Record<string, unknown>[] {
+  const statement = database.prepare(query)
+  // Chrome's microsecond timestamps overflow a JS number's safe integer
+  // range, which this API rejects unless BigInt reads are enabled.
+  statement.setReadBigInts(true)
+  return statement.all(...params) as Record<string, unknown>[]
+}
+
+async function readCopy<T>(databasePath: string, read: (database: DatabaseSync) => T): Promise<T> {
   // Imported lazily: `node:sqlite` is only needed on the import path, and this
   // keeps module load working on runtimes that lack it.
   const { DatabaseSync } = await import('node:sqlite')
 
-  let database: InstanceType<typeof DatabaseSync>
+  let database: DatabaseSync
   try {
     database = new DatabaseSync(databasePath, { readOnly: true })
   } catch {
@@ -41,11 +50,7 @@ async function queryCopy(
   }
 
   try {
-    const statement = database.prepare(query)
-    // Chrome's microsecond timestamps overflow a JS number's safe integer
-    // range, which this API rejects unless BigInt reads are enabled.
-    statement.setReadBigInts(true)
-    return statement.all(...params) as Record<string, unknown>[]
+    return read(database)
   } catch {
     throw new ImportFailure('unsupported-schema', 'The Chrome table is not in a recognised shape.')
   } finally {
@@ -58,12 +63,25 @@ async function queryCopy(
  * and runs `query` with its bound `params` against the copy. The copy is
  * always deleted.
  */
-export async function queryBrowserDatabase(
+export function queryBrowserDatabase(
   sourcePath: string,
   fileName: string,
   query: string,
   params: readonly SQLInputValue[] = []
 ): Promise<Record<string, unknown>[]> {
+  return readBrowserDatabase(sourcePath, fileName, (database) => allRows(database, query, params))
+}
+
+/**
+ * Copies `sourcePath` like {@link queryBrowserDatabase} and hands the copy to
+ * `read`, for a reader that must inspect the schema before it queries. A throw
+ * from `read` reports the schema as unrecognised.
+ */
+export async function readBrowserDatabase<T>(
+  sourcePath: string,
+  fileName: string,
+  read: (database: DatabaseSync) => T
+): Promise<T> {
   const staging = await mkdtemp(join(tmpdir(), 'sim-chrome-import-'))
   try {
     const workingCopy = join(staging, fileName)
@@ -76,7 +94,7 @@ export async function queryBrowserDatabase(
       // Absent sidecars are normal: they only exist while a transaction is live.
       await copyFile(`${sourcePath}${suffix}`, `${workingCopy}${suffix}`).catch(() => {})
     }
-    return await queryCopy(workingCopy, query, params)
+    return await readCopy(workingCopy, read)
   } finally {
     await rm(staging, { recursive: true, force: true }).catch(() => {})
   }

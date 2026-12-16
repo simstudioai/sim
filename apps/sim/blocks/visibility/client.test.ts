@@ -1,9 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
-const { mockNotify } = vi.hoisted(() => ({ mockNotify: vi.fn() }))
-
 vi.mock('@/blocks/custom/client-overlay', () => ({
-  notifyBlockOverlayChanged: mockNotify,
+  notifyBlockOverlayChanged: vi.fn(),
 }))
 
 import type { BlockVisibilityState } from '@/lib/core/config/block-visibility'
@@ -20,18 +18,6 @@ function state(revealed: string[], disabled: string[] = []): BlockVisibilityStat
 }
 
 describe('hydrateBlockVisibility', () => {
-  it('applies state, fires invalidators, and bumps the overlay version', () => {
-    const invalidator = vi.fn()
-    const unregister = registerBlockCacheInvalidator(invalidator)
-
-    hydrateBlockVisibility(state(['gmail_v2']))
-    expect(overlayVisibility()?.revealed.has('gmail_v2')).toBe(true)
-    expect(invalidator).toHaveBeenCalledTimes(1)
-    expect(mockNotify).toHaveBeenCalledTimes(1)
-
-    unregister()
-  })
-
   it('drops reveals but carries kill switches over on workspace switch', () => {
     const invalidator = vi.fn()
     const unregister = registerBlockCacheInvalidator(invalidator)

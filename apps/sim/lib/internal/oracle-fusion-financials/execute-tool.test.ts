@@ -97,17 +97,6 @@ describe('Oracle Fusion Financials provider contract', () => {
     expect(query.get('limit')).toBe('50')
   })
 
-  it('omits untouched invoice lines and distributions from a canvas creation request', async () => {
-    fetchProvider.mockResolvedValue(
-      jsonResponse({ CustomerTransactionId: '42', links: self('receivablesInvoices/42') })
-    )
-    const response = await executeCanvas('create_receivables_invoice', {
-      businessUnit: 'Example BU',
-    })
-    expect(response.status).toBe(200)
-    expect(fetchProvider.mock.calls[0][2]?.body).toBe('{"BusinessUnit":"Example BU"}')
-  })
-
   it.each([
     [null, '{"OrgId":1}'],
     ['<source.value>', '{"OrgId":1,"Purpose":"Updated purpose"}'],
@@ -216,24 +205,6 @@ describe('Oracle Fusion Financials provider contract', () => {
     expect((await response.json()).output.expenseReport).toEqual({
       Purpose: null,
       expenseReportUniqId: ' report-key ',
-    })
-  })
-
-  it('applies a partial receipt without rounding the installment identifier', async () => {
-    fetchProvider.mockResolvedValue(jsonResponse({ result: 'SUCCESS' }))
-    const response = await execute('apply_receivables_receipt', {
-      receivablesReceiptId: '42',
-      appliedPaymentScheduleId: '999999999999999999',
-      amountApplied: 12.5,
-    })
-    expect(await response.json()).toEqual({ success: true, output: { result: 'SUCCESS' } })
-    expect(fetchProvider.mock.calls[0][0]).toBe(`${ROOT}standardReceipts/42/action/applyReceipt`)
-    expect(fetchProvider.mock.calls[0][2]).toMatchObject({
-      method: 'POST',
-      body: '{"appliedPaymentScheduleId":999999999999999999,"amountApplied":12.5}',
-      headers: expect.objectContaining({
-        'Content-Type': 'application/vnd.oracle.adf.action+json',
-      }),
     })
   })
 

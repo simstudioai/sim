@@ -4,11 +4,15 @@ import { getValidationErrorMessage } from '@/lib/api/server'
 import { DEFAULT_MAX_JSON_BODY_BYTES } from '@/lib/api/server/validation'
 import { MicrosoftTeamsOperationError } from '@/lib/internal/microsoft-teams/errors'
 import {
+  createMicrosoftTeamsChannel,
+  createMicrosoftTeamsChat,
   deleteMicrosoftTeamsChatMessage,
   writeMicrosoftTeamsChannelMessage,
   writeMicrosoftTeamsChatMessage,
 } from '@/lib/internal/microsoft-teams/operations'
 import {
+  microsoftTeamsCreateChannelInputSchema,
+  microsoftTeamsCreateChatInputSchema,
   microsoftTeamsWriteChannelInputSchema,
   microsoftTeamsWriteChatInputSchema,
 } from '@/lib/internal/microsoft-teams/schema'
@@ -71,6 +75,16 @@ export const executeMicrosoftTeamsTool: InternalToolOperationHandler<
         return Response.json(
           await deleteMicrosoftTeamsChatMessage(parsed.data, { signal: request.signal })
         )
+      }
+      case 'microsoft_teams_create_chat': {
+        const parsed = microsoftTeamsCreateChatInputSchema.safeParse(request.input)
+        if (!parsed.success) return validationErrorResponse(parsed.error)
+        return Response.json(await createMicrosoftTeamsChat(parsed.data, context))
+      }
+      case 'microsoft_teams_create_channel': {
+        const parsed = microsoftTeamsCreateChannelInputSchema.safeParse(request.input)
+        if (!parsed.success) return validationErrorResponse(parsed.error)
+        return Response.json(await createMicrosoftTeamsChannel(parsed.data, context))
       }
       default:
         return Response.json(

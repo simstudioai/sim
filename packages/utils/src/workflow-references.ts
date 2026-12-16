@@ -14,6 +14,18 @@ export interface WorkflowReferenceToken {
   end: number
 }
 
+/**
+ * Whether `<block.….path>` reads a file's path in a Function's sandbox: three or more segments,
+ * the last `path`. The run splices that path into code raw, even inside a string literal (it can
+ * hold no quote), where any other reference is spliced as a literal of its value.
+ */
+export function isFilePathReference(reference: string): boolean {
+  const segments = reference
+    .slice(REFERENCE_START.length, -REFERENCE_END.length)
+    .split(REFERENCE_PATH_DELIMITER)
+  return segments.length >= 3 && segments.at(-1) === 'path'
+}
+
 /** Separates comparison characters before the final `<workflow.reference>` segment. */
 export function splitWorkflowReferenceSegment(
   segment: string
@@ -115,4 +127,17 @@ export function collectStringLeaves(value: unknown, out: string[]): void {
   else if (Array.isArray(value)) for (const item of value) collectStringLeaves(item, out)
   else if (typeof value === 'object' && value !== null)
     for (const item of Object.values(value)) collectStringLeaves(item, out)
+}
+
+/** `text` with every reference and `{{ENV}}` token blanked to one space. */
+export function withoutReferences(text: string): string {
+  const parts: string[] = []
+  let at = 0
+  for (const token of findWorkflowReferenceTokens(text)) {
+    if (token.start < at) continue
+    parts.push(text.slice(at, token.start), ' ')
+    at = token.end
+  }
+  parts.push(text.slice(at))
+  return parts.join('')
 }

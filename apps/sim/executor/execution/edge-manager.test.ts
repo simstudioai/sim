@@ -665,30 +665,6 @@ describe('EdgeManager', () => {
     })
   })
 
-  describe('restoreIncomingEdge', () => {
-    it('should restore an incoming edge to a target node', () => {
-      const sourceId = 'source-1'
-      const targetId = 'target-1'
-
-      const sourceNode = createMockNode(sourceId, [{ target: targetId }])
-      const targetNode = createMockNode(targetId, [], [])
-
-      const nodes = new Map<string, DAGNode>([
-        [sourceId, sourceNode],
-        [targetId, targetNode],
-      ])
-
-      const dag = createMockDAG(nodes)
-      const edgeManager = new EdgeManager(dag)
-
-      expect(targetNode.incomingEdges.has(sourceId)).toBe(false)
-
-      edgeManager.restoreIncomingEdge(targetId, sourceId)
-
-      expect(targetNode.incomingEdges.has(sourceId)).toBe(true)
-    })
-  })
-
   describe('restoreDeactivatedEdges', () => {
     it('restores activated target state used by convergent routing after resume', () => {
       const edgeManager = new EdgeManager(createMockDAG(new Map()))

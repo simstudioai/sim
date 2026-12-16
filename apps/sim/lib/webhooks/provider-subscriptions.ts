@@ -84,6 +84,7 @@ const SYSTEM_MANAGED_FIELDS = new Set([
   'signingSecret',
   'secretToken',
   'historyId',
+  'partialRecord',
   'lastCheckedTimestamp',
   'lastSeenGuids',
   'etag',
@@ -93,21 +94,48 @@ const SYSTEM_MANAGED_FIELDS = new Set([
   'setupCompleted',
   'subscriptionExpiration',
   'userId',
-  // Zoho Desk provider-managed: the persisted data-center Desk base, set by
-  // createSubscription (not a user trigger field), so it must not count as a
-  // config change that forces delete/recreate.
+  // Provider-managed API origin (Zoho Desk's data center, BambooHR's company),
+  // set by createSubscription rather than a user trigger field, so it must not
+  // count as a config change that forces delete/recreate.
   'apiDomain',
+  // Autodesk provider-managed: the APS region the hook was created in (the selected hub's
+  // region when the trigger's Region is blank), set by createSubscription and read on delete.
+  'hookRegion',
+  // Airtable provider-managed: the payload cursor advanced on every ping, and the MAC secret
+  // returned once when the webhook is created.
+  'externalWebhookCursor',
+  'macSecret',
+])
+
+/**
+ * System-managed fields that only a subscription the provider creates writes. On any other
+ * trigger the user types them, so they are part of its registration identity.
+ */
+const SUBSCRIPTION_ISSUED_FIELDS = new Set([
+  'webhookSecret',
+  'signingSecret',
+  'secretToken',
+  'eventTypes',
 ])
 
 /**
  * Returns the user-controlled projection used for stable registration identity.
  *
  * Provider-managed subscription metadata and mutable polling cursors are intentionally omitted.
+ * Subscription-issued fields are omitted only when this config registers a subscription;
+ * otherwise a redeploy that changes only one of them must register again.
  */
 export function projectDesiredWebhookProviderConfig(
+  provider: string,
   providerConfig: Readonly<Record<string, unknown>>
 ): Record<string, unknown> {
-  return omit(providerConfig, [...SYSTEM_MANAGED_FIELDS])
+  const handler = getProviderHandler(provider)
+  const issuesSubscriptions =
+    Boolean(handler.createSubscription) && (handler.createsSubscription?.(providerConfig) ?? true)
+  const omitted = [...SYSTEM_MANAGED_FIELDS].filter(
+    (field) => issuesSubscriptions || !SUBSCRIPTION_ISSUED_FIELDS.has(field)
+  )
+  return omit(providerConfig, omitted)
 }
 
 /** Returns true when user-controlled persisted webhook configuration changed. */

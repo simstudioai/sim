@@ -2,7 +2,7 @@ import { TABLE_LIMITS } from '@/lib/table/constants'
 import { selectTableRowSecretProvenance } from '@/lib/table/secret-provenance-selection'
 import { enrichTableToolSchema } from '@/tools/schema-enrichers'
 import { TABLE_ID_PARAM } from '@/tools/table/params'
-import { tableSuccess } from '@/tools/table/response'
+import { placeholderRow, tableSuccess } from '@/tools/table/response'
 import {
   IGNORED_COLUMNS_OUTPUT,
   type TableBatchInsertParams,
@@ -18,6 +18,7 @@ export const tableBatchInsertRowsTool: InternalToolConfig<
   name: 'Batch Insert Rows',
   description: `Insert multiple rows into a table at once (up to ${TABLE_LIMITS.MAX_BATCH_INSERT_SIZE} rows)`,
   version: '1.0.0',
+  effect: 'write',
 
   toolEnrichment: {
     dependsOn: 'tableId',
@@ -53,6 +54,13 @@ export const tableBatchInsertRowsTool: InternalToolConfig<
       }
     },
   },
+
+  /** A dry run's placeholder holds the rows the call writes, each with its own placeholder id. */
+  dryRunOutput: (params) => ({
+    rows: params.rows.map((data, index) => ({ ...placeholderRow(data, index), executions: {} })),
+    insertedCount: params.rows.length,
+    ignoredColumns: [],
+  }),
 
   transformResponse: async (response): Promise<TableBatchInsertResponse> => {
     const result = await response.json()

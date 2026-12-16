@@ -212,7 +212,7 @@ function getVisiblePreviewSubBlocks(block: BlockState): {
     // this filter has to agree with `workflow-block.tsx`'s or blocks lay out
     // with a phantom row of space.
     if (isToolInputOnlySubBlock(subBlock)) return false
-    if (isSubBlockHidden(subBlock)) return false
+    if (isSubBlockHidden(subBlock, { values: rawValues })) return false
 
     if (effectiveTrigger) {
       const isValidTriggerSubblock = isPureTriggerBlock
@@ -431,7 +431,7 @@ export function prepareBlockMetrics(nodes: Map<string, GraphNode>): void {
 /**
  * Creates a bounding box from position and dimensions
  */
-export function createBoundingBox(
+function createBoundingBox(
   position: { x: number; y: number },
   dimensions: Pick<BlockMetrics, 'width' | 'height'>
 ): BoundingBox {

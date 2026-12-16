@@ -7,6 +7,7 @@ import {
   accessRequestSettingsSearchParams,
   accessReviewSearchParams,
 } from '@/ee/access-requests/components/search-params'
+import type { AccessRequestCatalogKind } from '@/ee/access-requests/lib/types'
 
 const loadEntrySearchParams = createLoader(accessRequestEntrySearchParams)
 const serializeSettingsSearchParams = createSerializer({
@@ -18,6 +19,14 @@ export function getAccessRequestsSettingsHref(scope: AccessRequestScope): string
   return scope.kind === 'workspace'
     ? `/workspace/${encodeURIComponent(scope.workspaceId)}/settings/requests`
     : organizationRoutes(scope.organizationId).settingsSection('requests')
+}
+
+/** The requestable items of one kind, for a list that leaves them out. */
+export function getAccessCatalogHref(
+  scope: AccessRequestScope,
+  kind: AccessRequestCatalogKind
+): string {
+  return `${getAccessRequestsSettingsHref(scope)}${serializeSettingsSearchParams({ view: 'catalog', kind })}`
 }
 
 /** Organization links use the entry resolver so they also work outside the Search rollout. */

@@ -182,8 +182,7 @@ and — on activatable rows only — the hover band. Never hand-roll any of it, 
   overlay. Prefer `href` when the destination is a route, so the row keeps
   prefetch, middle-click, and open-in-new-tab. Always pass `clickLabel` with
   either — the overlay holds no text, so it is the control's *only* accessible
-  name. The prop is optional in the type (nothing enforces it), so omitting it
-  ships a nameless button rather than failing the build.
+  name. The props type requires it whenever `onClick` or `href` is set.
 - `navigable` — appends the one canonical chevron. Set it on rows that open a
   detail page; leave it off when `onClick` acts in place (revealing a folder).
   Never import an arrow yourself: `lucide-react` and `@sim/emcn/icons` ship
@@ -208,7 +207,10 @@ and — on activatable rows only — the hover band. Never hand-roll any of it, 
 **Three-dots vs. chevron** is not a taste call:
 
 - Opens a **detail page** → `navigable` + a whole-row click, and no `Delete` in
-  the row (it lives in the detail header).
+  the row (it lives in the detail header). The one exception is a connected
+  account in organization Integrations (`integration-detail.tsx`): its row
+  carries **Reconnect** and **Disconnect** chips, because members could not find
+  them behind the account page. Disconnect still confirms.
 - **No detail page** → a `RowActionsMenu` in `trailing`, and no `navigable`
   chevron. The row may still take an `onClick` for an in-place action — a folder
   mount reveals itself in Finder and also carries a `...` menu — but a row must

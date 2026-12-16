@@ -17,6 +17,7 @@ export const createFolderTool: ToolConfig<GoogleDriveToolParams, GoogleDriveUplo
   name: 'Create Folder in Google Drive',
   description: 'Create a new folder in Google Drive with complete metadata returned',
   version: '1.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -46,7 +47,7 @@ export const createFolderTool: ToolConfig<GoogleDriveToolParams, GoogleDriveUplo
       type: 'string',
       required: false,
       visibility: 'hidden',
-      description: 'ID of the parent folder (internal use)',
+      description: 'ID of the parent folder. Used when no parent folder is selected.',
     },
   },
 

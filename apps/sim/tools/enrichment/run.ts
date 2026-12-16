@@ -23,15 +23,16 @@ for (const enrichment of ALL_ENRICHMENTS) {
 export const enrichmentRunTool: InternalToolConfig<EnrichmentRunParams, EnrichmentRunResponse> = {
   id: 'enrichment_run',
   name: 'Run Enrichment',
-  description: 'Run a Sim enrichment (e.g. Work Email, Phone Number) and return its outputs',
+  description: 'Run an enrichment (e.g. Work Email, Phone Number) and return its outputs',
   version: '1.0.0',
+  effect: 'write',
 
   params: {
     enrichmentId: {
       type: 'string',
       required: true,
       visibility: 'user-or-llm',
-      description: 'Registry enrichment id (e.g. "work-email")',
+      description: 'Enrichment ID (e.g. "work-email")',
     },
     inputs: {
       type: 'json',

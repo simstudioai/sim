@@ -5,6 +5,7 @@ import { cn } from '@sim/emcn'
 import { ChevronDown } from '@sim/emcn/icons'
 import type { SortDirection, WorkflowGroup } from '@/lib/table'
 import { HeaderLabel } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/table-grid/headers/header-label'
+import { prefetchWorkflowSidebarBody } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/workflow-sidebar'
 import type { WorkflowMetadata } from '@/stores/workflows/registry/types'
 import { COL_WIDTH, SELECTION_TINT_BG } from '../constants'
 import type { ColumnSourceInfo, DisplayColumn } from '../types'
@@ -110,6 +111,9 @@ export const ColumnHeaderMenu = React.memo(function ColumnHeaderMenu({
     column.workflowGroupId && workflowGroups
       ? workflowGroups.find((g) => g.id === column.workflowGroupId)
       : undefined
+  // Mirrors `handleConfigureColumn` in the grid: a workflow output column opens the workflow
+  // sidebar; an enrichment output column opens the plain column editor.
+  const opensWorkflowSidebar = Boolean(column.workflowGroupId) && ownGroup?.type !== 'enrichment'
   const configuredWorkflow = ownGroup
     ? workflows?.find((w) => w.id === ownGroup.workflowId)
     : undefined
@@ -323,6 +327,8 @@ export const ColumnHeaderMenu = React.memo(function ColumnHeaderMenu({
             type='button'
             className='flex min-w-0 flex-1 cursor-pointer items-center px-2 py-[7px] outline-hidden'
             onClick={handleHeaderClick}
+            onMouseEnter={opensWorkflowSidebar ? prefetchWorkflowSidebarBody : undefined}
+            onFocus={opensWorkflowSidebar ? prefetchWorkflowSidebarBody : undefined}
             draggable={false}
           >
             <ColumnTypeIcon

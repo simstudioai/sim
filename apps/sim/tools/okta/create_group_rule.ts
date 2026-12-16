@@ -5,21 +5,11 @@ import type {
   OktaCreateGroupRuleResponse,
   OktaGroupRule,
 } from '@/tools/okta/types'
-import { mapOktaGroupRule, oktaHeaders, throwOktaError } from '@/tools/okta/utils'
+import { mapOktaGroupRule, oktaHeaders, parseIdList, throwOktaError } from '@/tools/okta/utils'
 import { OKTA_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
 const logger = createLogger('OktaCreateGroupRule')
-
-/**
- * Splits a comma or newline separated ID list into trimmed, non-empty entries.
- * An agent may send the list as a JSON array instead, which is taken as is.
- */
-function parseIdList(value: unknown): string[] {
-  if (!value) return []
-  const entries = Array.isArray(value) ? value.map(String) : String(value).split(/[\n,]/)
-  return entries.map((id) => id.trim()).filter((id) => id.length > 0)
-}
 
 export const oktaCreateGroupRuleTool: ToolConfig<
   OktaCreateGroupRuleParams,
@@ -30,6 +20,7 @@ export const oktaCreateGroupRuleTool: ToolConfig<
   description:
     'Create a group rule that automatically assigns users matching an Okta expression to one or more groups. New rules are created INACTIVE, so run Activate Group Rule afterwards to start applying it.',
   version: '1.0.0',
+  effect: 'write',
   oauth: OKTA_CREDENTIAL_OAUTH,
 
   params: {
@@ -152,7 +143,7 @@ export const oktaCreateGroupRuleTool: ToolConfig<
     excludedGroupIds: {
       type: 'array',
       description:
-        'Groups excluded from the rule. Always empty — Okta does not currently support group exclusions.',
+        'Groups excluded from the rule. Always empty: this action does not set group exclusions.',
       items: { type: 'string', description: 'Group ID' },
     },
     success: { type: 'boolean', description: 'Operation success status' },

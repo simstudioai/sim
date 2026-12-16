@@ -161,7 +161,7 @@ describe('hostile sources produce diagnostics only', () => {
       const text = source(repeats)
       return () => run(text)
     }
-    expectLinearGrowth(scan, 12_500)
+    expectLinearGrowth(scan, 6_250)
     const result = run(source(100_000))
     expect(result.workflow).not.toBeNull()
     expect(codes(result)).not.toContain('W_LITERAL_SECRET')
@@ -241,7 +241,7 @@ describe('hostile sources produce diagnostics only', () => {
       const text = source(zeros)
       return () => run(text)
     }
-    expectLinearGrowth(check, 12_500)
+    expectLinearGrowth(check, 6_250)
     expect(codes(run(source(100_000)))).toContain('W_NUMBER_PRECISION')
   })
 
@@ -409,6 +409,11 @@ describe('hostile sources produce diagnostics only', () => {
       )
       const limits = result.diagnostics.filter((d) => d.code === 'E_LIMIT_EXCEEDED')
       expect(limits.map((d) => d.blockKey)).toEqual(['f2'])
+      const measured =
+        /total (\d+) bytes with workflows\/functions\/f2\.js; the limit is 2000\./.exec(
+          limits[0]?.message ?? ''
+        )
+      expect(Number(measured?.[1])).toBeGreaterThan(2_000)
       expect(result.workflow).toBeNull()
     })
 

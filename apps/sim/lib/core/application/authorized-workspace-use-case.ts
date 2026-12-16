@@ -11,8 +11,8 @@ import type { Principal, PrincipalActor, PrincipalAuditAttribution } from '@sim/
 import { resolvePrincipalAuditAttribution } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
 import { toNumberOrNull, toStringOrNull } from '@sim/utils/coerce'
+import { generateShortId } from '@sim/utils/id'
 import { runDeclaredContentOperation } from '@/lib/core/application/content-delivery'
-import { requireOperationFeature } from '@/lib/core/application/feature-availability'
 import type { ApplicationOperation, OperationUseCase } from '@/lib/core/application/operation'
 import {
   authorizeWorkspaceOperation,
@@ -27,6 +27,7 @@ import type {
 } from '@/lib/core/application/workspace-operation'
 import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
 import type { OrchestrationRequestContext } from '@/lib/core/orchestration/types'
+import type { DbTransaction } from '@/lib/db/types'
 import type { ResourcePolicyBinding } from '@/lib/resource-policies/registry'
 
 const logger = createLogger('WorkspaceUseCaseAudit')
@@ -135,6 +136,55 @@ function isAuthorizationOptionsResolver<
   return typeof options === 'function'
 }
 
+/** Who did what, and where, as every audit entry of a use case records it. */
+export interface UseCaseAuditSource {
+  operation: ApplicationOperation
+  workspaceId?: string | null
+  organizationId?: string
+  principal: Principal
+  request?: OrchestrationRequestContext
+}
+
+function buildUseCaseAuditParams(
+  { operation, workspaceId, organizationId, principal, request }: UseCaseAuditSource,
+  entry: WorkspaceUseCaseAuditEntry
+) {
+  const attribution: PrincipalAuditAttribution = resolvePrincipalAuditAttribution(principal)
+  return {
+    workspaceId: entry.workspaceId === undefined ? workspaceId : entry.workspaceId,
+    actorId: attribution.actorId,
+    actorName: attribution.actorName,
+    action: entry.action,
+    resourceType: entry.resourceType,
+    resourceId: entry.resourceId,
+    resourceName: entry.resourceName,
+    description: entry.description,
+    metadata: {
+      ...entry.metadata,
+      ...(organizationId ? { organizationId } : {}),
+      operation: operation.id,
+      actor: attribution.actor,
+    },
+    request,
+  }
+}
+
+/**
+ * Records an entry in the transaction that makes it true, for a use case that goes on to do
+ * something slow or fallible. Every other entry is projected after the use case succeeds.
+ */
+export async function recordUseCaseAuditTx(
+  tx: DbTransaction,
+  source: UseCaseAuditSource,
+  entry: WorkspaceUseCaseAuditEntry
+): Promise<void> {
+  await recordAuditOnce(
+    entry.idempotencyKey ?? generateShortId(),
+    buildUseCaseAuditParams(source, entry),
+    tx
+  )
+}
+
 export function recordProjectedUseCaseAuditEntries(
   operation: ApplicationOperation,
   workspaceId: string | null | undefined,
@@ -144,29 +194,14 @@ export function recordProjectedUseCaseAuditEntries(
   organizationId?: string
 ): void {
   const attribution: PrincipalAuditAttribution = resolvePrincipalAuditAttribution(principal)
+  const source = { operation, workspaceId, organizationId, principal, request }
   const { actor } = attribution
   const rollupActor =
     actor.kind === 'delegated' && actor.executionId && !request
       ? { ...actor, executionId: actor.executionId }
       : undefined
   for (const { idempotencyKey, executionRollup, ...entry } of entries) {
-    const params = {
-      workspaceId: entry.workspaceId === undefined ? workspaceId : entry.workspaceId,
-      actorId: attribution.actorId,
-      actorName: attribution.actorName,
-      action: entry.action,
-      resourceType: entry.resourceType,
-      resourceId: entry.resourceId,
-      resourceName: entry.resourceName,
-      description: entry.description,
-      metadata: {
-        ...entry.metadata,
-        ...(organizationId ? { organizationId } : {}),
-        operation: operation.id,
-        actor: attribution.actor,
-      },
-      request,
-    }
+    const params = buildUseCaseAuditParams(source, entry)
     if (executionRollup && rollupActor && !idempotencyKey) {
       recordExecutionAuditRollup(params, rollupActor, executionRollup)
       continue
@@ -246,9 +281,8 @@ export function defineAuthorizedWorkspaceUseCase<
 
   /**
    * Everything that runs before the business transaction: allowed-principal
-   * check, canonical load, asserted-scope comparison, current workspace and
-   * resource access checks, then the operation's rollout flag, last so a
-   * caller who cannot reach the workspace never learns whether it is on.
+   * check, canonical load, asserted-scope comparison, and current workspace and
+   * resource access checks.
    *
    * `execute` and `authorize` share it rather than each spelling it out, so a
    * `HEAD` probe cannot answer a different question from the `GET` it stands
@@ -283,9 +317,6 @@ export function defineAuthorizedWorkspaceUseCase<
       authorizationOptions
     )
     await resourceAuthorization?.(executionContext)
-    if (definition.operation.feature) {
-      await requireOperationFeature(definition.operation.feature, principal, context)
-    }
     return executionContext
   }
 

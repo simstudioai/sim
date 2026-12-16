@@ -5,7 +5,6 @@
  * the agent guide and the LF lines.
  */
 import { createHash } from 'node:crypto'
-import { rmSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { mapWithConcurrency } from '@sim/utils/concurrency'
@@ -14,6 +13,7 @@ import { escapeRegExp } from '@sim/utils/string'
 import type { BlockCatalog } from '@sim/workflow-code'
 import { catalogBlock } from '@sim/workflow-code/catalog/view'
 import { SOURCE_BASE_FILE } from '@sim/workflow-code/limits'
+import { SDK_MAJOR } from '@sim/workflow-code/sdk'
 import {
   COOKBOOK_EXAMPLES,
   CORE_DTS,
@@ -24,14 +24,12 @@ import {
   generateWorkspaceTypes,
   referencedBlockTypes,
   SDK_INDEX_FILE,
-  SDK_MAJOR,
   SDK_MODELS_FILE,
   sdkIndexHeader,
   type WorkspaceManifest,
 } from '@sim/workflow-sdk/codegen'
-import type { Command } from 'commander'
 import { printError, printLine } from '#sim-cli/output/io'
-import type { OutputFormat } from '../../config/index'
+import { isMachineFormat, type OutputFormat } from '../../config/index'
 import { readJsonFile, writeJsonFile } from '../../config/json-file'
 import { configDir } from '../../config/paths'
 import { embedStore } from '../../embed-context'
@@ -55,10 +53,19 @@ import {
   updateSourceDir,
   withMissingLines,
 } from './source-dir'
-import { AGENTS_POINTER_MARKER, agentsPointer, type PrimerKind, primerFor } from './source-primer'
+import {
+  AGENTS_POINTER_MARKER,
+  agentsPointer,
+  CLI_LOOP_RUN,
+  type PrimerKind,
+  type PrimerSurface,
+  primerFor,
+  primerSurface,
+} from './source-primer'
 import { shellWord } from './source-ui'
 
-const TSCONFIG_FILE = 'tsconfig.json'
+/** The CLI's `tsconfig.json`, which a check type-checks the directory with. */
+export const TSCONFIG_FILE = 'tsconfig.json'
 /** Where agents look first: the nearest `AGENTS.md` above the file they edit. */
 const ROOT_AGENTS_FILE = 'AGENTS.md'
 /**
@@ -178,19 +185,9 @@ function writeCachedCatalog(catalog: BlockCatalog): void {
   writeJsonFile(catalogCachePath(catalog.hash), catalog)
 }
 
-/**
- * Records `hash` as the workspace's catalog, dropping the per-workspace copy and the
- * per-workflow copies an older CLI cached under the workspace id.
- */
 function writeWorkspaceCatalogPointer(workspaceId: string, hash: string): void {
   if (embedStore.getStore() || !CACHE_KEY.test(workspaceId)) return
   writeJsonFile(workspaceCatalogPointerPath(workspaceId), { hash })
-  for (const legacy of [`${workspaceId}.json`, workspaceId]) {
-    if (legacy === `${hash}.json`) continue
-    try {
-      rmSync(join(catalogCacheDir(), legacy), { recursive: true, force: true })
-    } catch {}
-  }
 }
 
 /**
@@ -258,18 +255,16 @@ export async function loadCatalog(
   return loadWorkflowCatalog(client, source.workspaceId, source.workflowId)
 }
 
-/**
- * The resource manifest as `generateWorkspaceTypes` reads it. A server older than the skills,
- * custom tools and MCP servers sections omits them, which leaves those keys plain strings.
- */
+/** The resource manifest as `generateWorkspaceTypes` reads it. */
 function workspaceManifestFrom({
   tables,
   knowledgeBases,
   credentials,
   workflows,
-  skills = [],
-  customTools = [],
-  mcpServers = [],
+  skills,
+  customTools,
+  mcpServers,
+  files,
   env,
 }: GetSourceResourcesResponse['data']): WorkspaceManifest {
   return {
@@ -294,6 +289,7 @@ function workspaceManifestFrom({
     mcpServers: Object.fromEntries(
       mcpServers.map((server) => [server.key, server.tools ? { tools: server.tools } : {}])
     ),
+    files,
     env,
   }
 }
@@ -310,6 +306,7 @@ export type LocalDeclarations = Pick<
   | 'customTools'
   | 'mcpServerDeclarations'
   | 'workflows'
+  | 'files'
 >
 
 /** `workspace.d.ts`, and the stored manifest it was generated from (`null` when none was read). */
@@ -321,7 +318,7 @@ export interface WorkspaceTypes {
 /**
  * `workspace.d.ts` for the `stored` resources with what a workspace directory declares typed too:
  * its tables, secrets and credentials from their declarations, and its knowledge base, skill,
- * custom tool and workflow keys beside the stored ones. A workflow the directory declares only by
+ * custom tool, file and workflow keys beside the stored ones. A workflow the directory declares only by
  * its key (no `inputs`) keeps its stored inputs, so a parent's `inputMapping` stays checked; a
  * declared `inputs` wins. `null` without either.
  */
@@ -336,7 +333,7 @@ function workspaceTypesFrom(
     )
     return declared ? { text: generateWorkspaceTypes(local).text, stored: null } : null
   }
-  const both = (key: 'knowledgeBases' | 'skills' | 'customTools') => [
+  const both = (key: 'knowledgeBases' | 'skills' | 'customTools' | 'files') => [
     ...(stored[key] ?? []),
     ...(local[key] ?? []),
   ]
@@ -352,6 +349,7 @@ function workspaceTypesFrom(
     knowledgeBases: both('knowledgeBases'),
     skills: both('skills'),
     customTools: both('customTools'),
+    files: both('files'),
     workflows: Object.fromEntries([
       ...Object.entries(stored.workflows ?? {}),
       ...Object.entries(local.workflows ?? {}).filter(
@@ -365,7 +363,7 @@ function workspaceTypesFrom(
 /**
  * The workspace's resources as `workspace.d.ts` ({@link workspaceTypesFrom}), read from the
  * server. When the resources cannot be listed (a `403` for a caller the manifest does not admit, a
- * `404` from a server that predates the route) only the declared resources are typed, or `null`
+ * `404` for a workspace it cannot see) only the declared resources are typed, or `null`
  * without any: the source still writes and type-checks, with every other key a plain string.
  */
 export async function loadWorkspaceTypes(
@@ -389,25 +387,62 @@ export async function loadWorkspaceTypes(
 }
 
 /**
+ * The stored manifest the last get kept beside `workspace.d.ts`: `null` when it kept none (the get
+ * could not list the workspace's resources), `undefined` when the file does not parse.
+ */
+async function readKeptManifest(dir: string): Promise<WorkspaceManifest | null | undefined> {
+  const manifest = await readSourceText(dir, WORKSPACE_MANIFEST_FILE)
+  if (manifest === null) return null
+  try {
+    const parsed: unknown = JSON.parse(manifest)
+    return isRecordLike(parsed) ? parsed : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * The column names of each stored table in the manifest the last get, apply or status kept beside
+ * `workspace.d.ts`, by table key; empty when none was kept or it does not parse.
+ */
+export async function keptTableColumns(
+  dir: string
+): Promise<ReadonlyMap<string, ReadonlySet<string>>> {
+  const tables = (await readKeptManifest(dir))?.tables ?? {}
+  return new Map(
+    Object.entries(tables).map(([key, table]) => [key, new Set(Object.keys(table?.columns ?? {}))])
+  )
+}
+
+/**
+ * `workspace.d.ts` for the kept stored manifest and `local`, as {@link refreshWorkspaceTypes}
+ * would write it, without writing it; `null` for no file. A manifest that does not parse counts
+ * as none kept.
+ */
+export async function workspaceTypesText(
+  dir: string,
+  local: LocalDeclarations
+): Promise<string | null> {
+  return workspaceTypesFrom((await readKeptManifest(dir)) ?? null, local)?.text ?? null
+}
+
+/**
  * Regenerates `workspace.d.ts` from the stored manifest the last get kept beside it and what the
- * directory declares now (`local`), so `tsc` types a key added since without a request. A
- * directory with no kept manifest (written by an older CLI) is left as it is.
+ * directory declares now (`local`), so a check types a key added since without a request. Without
+ * a kept manifest (the get could not list the workspace's resources), it types what the directory
+ * declares, as that get did, and removes the file when it declares nothing. A manifest that does
+ * not parse leaves the file as it is.
  */
 export async function refreshWorkspaceTypes(dir: string, local: LocalDeclarations): Promise<void> {
-  const [manifest, current] = await Promise.all([
-    readSourceText(dir, WORKSPACE_MANIFEST_FILE),
+  const [stored, current] = await Promise.all([
+    readKeptManifest(dir),
     readSourceText(dir, WORKSPACE_TYPES_FILE),
   ])
-  if (manifest === null) return
-  let stored: unknown
-  try {
-    stored = JSON.parse(manifest)
-  } catch {
-    return
-  }
-  if (!isRecordLike(stored)) return
+  if (stored === undefined) return
   const types = workspaceTypesFrom(stored, local)
-  if (types && types.text !== current) {
+  if (types === null) {
+    if (current !== null) await updateSourceDir(dir, { write: [], remove: [WORKSPACE_TYPES_FILE] })
+  } else if (types.text !== current) {
     await updateSourceDir(dir, { write: [[WORKSPACE_TYPES_FILE, types.text]] })
   }
 }
@@ -549,8 +584,6 @@ export interface SourceTree {
   workspaceTypes: boolean
   /** The agent guide to read before editing. */
   guide: typeof SOURCE_AGENTS_FILE
-  /** The primer atop the guide (`source-primer.ts`), printed so an agent needs no other read. */
-  primer: string
 }
 
 /** Reports a `tsconfig.json` the CLI left alone and summarizes a tree write. */
@@ -558,7 +591,7 @@ export function finishTree(
   dir: string,
   written: number,
   workspaceTypes: WorkspaceTypes | null,
-  tree: { ownsTsconfig: boolean; primer: string }
+  tree: { ownsTsconfig: boolean }
 ): SourceTree {
   if (!tree.ownsTsconfig) {
     printError(
@@ -569,56 +602,56 @@ export function finishTree(
     files: written,
     workspaceTypes: workspaceTypes !== null,
     guide: SOURCE_AGENTS_FILE,
-    primer: tree.primer,
   }
 }
 
 /**
- * Prints a tree write's result: the fields, then the primer as text when the result carries one
- * (in JSON or YAML it is the document's `primer` field). A get leaves the primer out unless
- * `--primer` asks for it: it is already the top of `.sim/AGENTS.md`.
+ * Prints a tree write's result: the fields, then the primer as text when the result carries one.
+ * Only a new directory's starter carries it, and a get leaves it at the top of `.sim/AGENTS.md`.
+ * A machine result names that guide instead (an agent reads it, or holds the primer already, as
+ * Mothership does), so it is not read twice; `verbose` keeps it as the document's `primer` field.
  */
 export function printTreeResult(
   format: OutputFormat,
-  result: Record<string, unknown> & { primer?: string }
+  result: Record<string, unknown> & { primer?: string },
+  { verbose = false }: { verbose?: boolean } = {}
 ): void {
-  if (format === 'json' || format === 'yaml') {
-    printProtocolResult(format, result)
+  const { primer, ...fields } = result
+  if (isMachineFormat(format)) {
+    printProtocolResult(format, verbose ? result : fields)
     return
   }
-  const { primer, ...fields } = result
   printProtocolResult(format, fields)
   if (primer !== undefined) printLine(`\n${primer}`)
 }
 
-/** Adds `--primer` to a get command: it prints the primer the get writes atop `.sim/AGENTS.md`. */
-export function primerOption(command: Command): void {
-  command.option(
-    '--primer',
-    'Also print the primer written atop .sim/AGENTS.md (a `primer` field in JSON)'
-  )
-}
-
 /**
- * The edit loop of a directory for a get's result, as the one chained command the primer
- * recommends: runnable from anywhere because it names the directory. Apply re-checks everything
- * on the server, so a dry run is not a step of it. Still a list, so the JSON field keeps the shape
+ * The edit loop of a directory for a get's result, as the one chained command the primer of this
+ * surface recommends, naming the directory so it runs from anywhere: a coding agent's adds the
+ * test run (and a workflow's deploy) with a `{…}` input to fill in, so it is a template to read,
+ * never a `next` to run as printed; Mothership's stops at the apply. `sim` carries the server
+ * options the caller typed (`simInvocation`). Apply re-checks everything on
+ * the server, so a dry run is not a step of it. Still a list, so the JSON field keeps the shape
  * earlier results had.
  */
-export function editLoop(kind: PrimerKind, dir: string): string[] {
-  const group = kind === 'workflow' ? 'sim workflows source' : 'sim workspaces source'
+export function editLoop(kind: PrimerKind, dir: string, sim: string): string[] {
+  const group = `${sim} ${kind === 'workflow' ? 'workflows' : 'workspaces'} source`
   const at = shellWord(dir)
-  return [`${group} check --dir ${at} && ${group} apply --dir ${at} --yes`]
+  const run = primerSurface() === 'chat' ? '' : CLI_LOOP_RUN[kind]
+  return [`${group} check --dir ${at} && ${group} apply --dir ${at} --yes${run}`]
 }
 
 /** What a directory's editable tree holds beside the printed source. */
 export interface SourceTreeProfile {
   /** Which primer opens `.sim/AGENTS.md`. */
   kind: PrimerKind
-  /** The reference in `.sim/AGENTS.md`, below the primer. */
-  agents: string
+  /**
+   * The reference in `.sim/AGENTS.md`, below the primer, for the surface that reads it: a guide
+   * Mothership's chat reads never names a flag its shell refuses.
+   */
+  agents: (surface: PrimerSurface) => string
   /** More guides beside `.sim/AGENTS.md` (path → text), rewritten every time like it. */
-  guides?: ReadonlyArray<readonly [string, string]>
+  guides?: (surface: PrimerSurface) => ReadonlyArray<readonly [string, string]>
   /**
    * A `tsconfig.json` the CLI writes, starting with {@link TSCONFIG_MARKER}, that type-checks the
    * source with the SDK declarations `sdkFiles` (directory-relative paths).
@@ -720,12 +753,14 @@ function fullIndexPath(cacheIndex: string | null): string {
  * block types, and rewrites `tsconfig.json` only when it exists (`tsconfig.full.json`, which names
  * this machine's cache, is written again when missing, as a fresh clone lacks it). It reads the
  * cached catalog, so it costs no request; without one nothing changes until the next get. A file
- * whose text would not change is not rewritten.
+ * whose text would not change is not rewritten. Declarations another catalog or CLI build wrote
+ * (after `sim update`, or a committed `.sim/sdk`) are replaced as a get replaces them, so every
+ * block `tsconfig.json` includes is declared; `workspace.d.ts`, which needs the server, is kept.
  */
 export async function refreshTsconfigs(
   dir: string,
   workspaceId: string,
-  profile: Pick<SourceTreeProfile, 'tsconfig'>,
+  profile: Pick<SourceTreeProfile, 'tsconfig' | 'sdk'>,
   use: SourceTreeUse,
   options: { incremental?: boolean } = {}
 ): Promise<void> {
@@ -755,9 +790,9 @@ export async function refreshTsconfigs(
     [TSCONFIG_FILE, tsconfig],
     [TSCONFIG_FULL_FILE, full],
   ])
-  // Declarations of another catalog or generator are left for the next get, which replaces them.
+  const sdkCurrent = index?.startsWith(`${sdkIndexHead(catalog)}\n`) === true
   const declarations =
-    cacheIndex !== null && index?.startsWith(`${sdkIndexHead(catalog)}\n`)
+    sdkCurrent && cacheIndex !== null
       ? localSdkFiles(catalog, used, true).filter(([path]) => path.startsWith(`${SDK_DIR}/blocks/`))
       : []
   const texts = await mapWithConcurrency(declarations, FILE_CONCURRENCY, ([path]) =>
@@ -769,7 +804,19 @@ export async function refreshTsconfigs(
       current.get(path) !== text &&
       (!options.incremental || path !== TSCONFIG_FILE || current.get(path) !== null)
   )
-  if (changed.length > 0) await updateSourceDir(dir, { write: changed })
+  if (sdkCurrent) {
+    if (changed.length > 0) await updateSourceDir(dir, { write: changed })
+    return
+  }
+  await updateSourceDir(dir, {
+    write: [
+      ...changed,
+      [`${SDK_DIR}/core.d.ts`, CORE_DTS],
+      ...(profile.sdk ?? []),
+      ...localSdkFiles(catalog, used, cacheIndex !== null),
+    ],
+    remove: [`${SDK_DIR}/blocks`],
+  })
 }
 
 const INCLUDED_BLOCK = new RegExp(`^${escapeRegExp(SDK_DIR)}/blocks/(.+)\\.d\\.ts$`)
@@ -818,10 +865,11 @@ export async function sourceTreeChange(
   options: { incremental?: boolean } = {}
 ): Promise<{ change: SourceDirChange; ownsTsconfig: boolean; primer: string }> {
   const sources = [...use.sources]
-  const primer = primerFor(profile.kind, catalog, sources)
+  const surface = primerSurface()
+  const primer = primerFor(profile.kind, surface, catalog, sources)
   const write: Array<readonly [string, string]> = [
-    [SOURCE_AGENTS_FILE, `${primer}\n${profile.agents}`],
-    ...(profile.guides ?? []),
+    [SOURCE_AGENTS_FILE, `${primer}\n${profile.agents(surface)}`],
+    ...(profile.guides?.(surface) ?? []),
     ...Object.entries(COOKBOOK_EXAMPLES).map(
       ([file, text]) => [`${SOURCE_EXAMPLES_DIR}/${file}`, text] as const
     ),
@@ -841,7 +889,7 @@ export async function sourceTreeChange(
       readUserOwnedText(dir, ROOT_AGENTS_FILE),
     ])
   if (rootAgents === null || rootAgents.startsWith(AGENTS_POINTER_MARKER)) {
-    write.push([ROOT_AGENTS_FILE, agentsPointer(profile.kind)])
+    write.push([ROOT_AGENTS_FILE, agentsPointer(profile.kind, surface)])
   }
   const kept = options.incremental ? includedBlockTypes(tsconfig) : []
   const used = usedBlockTypes(catalog, {

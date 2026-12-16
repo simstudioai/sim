@@ -24,7 +24,16 @@ import {
   toast,
   useScrollEdges,
 } from '@sim/emcn'
-import { ArrowLeft, MoreHorizontal, PanelLeft, Pin, Plus, Search, Send } from '@sim/emcn/icons'
+import {
+  ArrowLeft,
+  MoreHorizontal,
+  PanelLeft,
+  Pin,
+  Plus,
+  Search,
+  Send,
+  Workspaces,
+} from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryClient } from '@tanstack/react-query'
@@ -78,6 +87,8 @@ function DisabledReasonTooltip({ reason, children }: DisabledReasonTooltipProps)
 
 interface WorkspaceHeaderProps {
   organizationHref: string | null
+  /** The organization's Workspaces settings page, for its administrators; null for others. */
+  organizationWorkspacesHref: string | null
   /** The active workspace object */
   activeWorkspace?: { name: string } | null
   /** Current workspace ID */
@@ -112,8 +123,6 @@ interface WorkspaceHeaderProps {
   onUploadLogo: (workspaceId: string) => void
   /** Callback to leave the workspace */
   onLeaveWorkspace: (workspaceId: string) => Promise<void>
-  /** Whether workspace leave is in progress */
-  isLeavingWorkspace: boolean
   /** Current user's session ID for owner check */
   sessionUserId?: string
   /** Whether the sidebar is collapsed */
@@ -127,6 +136,7 @@ interface WorkspaceHeaderProps {
  */
 function WorkspaceHeaderImpl({
   organizationHref,
+  organizationWorkspacesHref,
   activeWorkspace,
   workspaceId,
   workspaces,
@@ -144,7 +154,6 @@ function WorkspaceHeaderImpl({
   isDeletingWorkspace,
   onUploadLogo,
   onLeaveWorkspace,
-  isLeavingWorkspace,
   sessionUserId,
   isCollapsed = false,
   onExpandSidebar,
@@ -279,7 +288,7 @@ function WorkspaceHeaderImpl({
   const canCreateWorkspace = workspaceCreationPolicy?.canCreate ?? true
   const createWorkspaceDisabledReason =
     workspaceCreationPolicy?.canCreate === false ? workspaceCreationPolicy.reason : null
-  const { isInvitationsDisabled: isInvitationsDisabledByConfig } = usePermissionConfig()
+  const { isWorkspaceInvitationsDisabled: isInvitationsDisabledByConfig } = usePermissionConfig()
   /**
    * Only workspace admins can invite. The modal takes this as a prop, so each
    * entry point supplies it — the pre-consolidation modal derived it internally,
@@ -412,10 +421,10 @@ function WorkspaceHeaderImpl({
   const handleLeaveWorkspace = async () => {
     if (!leaveTarget) return
 
+    setIsLeaveModalOpen(false)
+    setLeaveTarget(null)
     try {
       await onLeaveWorkspace(leaveTarget.id)
-      setIsLeaveModalOpen(false)
-      setLeaveTarget(null)
     } catch (error) {
       logger.error('Error leaving workspace:', error)
       /**
@@ -424,8 +433,8 @@ function WorkspaceHeaderImpl({
        * left the confirm modal sitting open with no indication of why, so the
        * server's reason is surfaced the way the teammates list surfaces it.
        */
-      toast.error("Couldn't leave workspace", {
-        description: getErrorMessage(error, 'Please try again in a moment.'),
+      toast.error('Failed to leave workspace', {
+        description: getErrorMessage(error, 'Try again.'),
       })
     }
   }
@@ -599,7 +608,7 @@ function WorkspaceHeaderImpl({
                 >
                   {filteredWorkspaces.length === 0 && workspaceSearch && (
                     <div className='px-2 py-[5px] text-[var(--text-muted)] text-caption'>
-                      No results for "{workspaceSearch}"
+                      No workspaces found
                     </div>
                   )}
                   {filteredWorkspaces.map((workspace, idx) => {
@@ -776,6 +785,14 @@ function WorkspaceHeaderImpl({
                       </DropdownMenuItem>
                     </DisabledReasonTooltip>
                   )}
+                  {organizationWorkspacesHref && (
+                    <DropdownMenuItem size='lg' asChild>
+                      <SettingsGuardedLink href={organizationWorkspacesHref}>
+                        <Workspaces className='size-[14px]' />
+                        Browse all workspaces
+                      </SettingsGuardedLink>
+                    </DropdownMenuItem>
+                  )}
                   <ViewInvitationsMenuItem
                     onOpen={() => {
                       setIsWorkspaceMenuOpen(false)
@@ -870,15 +887,13 @@ function WorkspaceHeaderImpl({
         srTitle='Leave workspace'
         title='Leave workspace'
         text={[
-          'Are you sure you want to leave ',
+          'Leave ',
           { text: leaveTarget?.name ?? 'this workspace', bold: true },
-          '? You will lose access to all workflows and data in this workspace. This action cannot be undone.',
+          '? You will lose access to all its workflows and data. This cannot be undone.',
         ]}
         confirm={{
           label: 'Leave workspace',
           onClick: handleLeaveWorkspace,
-          pending: isLeavingWorkspace,
-          pendingLabel: 'Leaving...',
         }}
       />
     </div>

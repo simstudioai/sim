@@ -28,7 +28,7 @@ export interface OpenAICompatAssembledToolCall {
   function: { name: string; arguments: string }
 }
 
-export interface OpenAICompatStreamComplete {
+interface OpenAICompatStreamComplete {
   content: string
   thinking: string
   /** DeepSeek-style CoT field accumulated from deltas. */

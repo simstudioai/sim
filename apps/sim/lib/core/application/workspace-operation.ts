@@ -1,16 +1,17 @@
 import type { DelegatedPrincipal, DelegatedServiceId, Principal } from '@sim/auth/principal'
 import type { PermissionType } from '@sim/platform-authz/workspace'
 import type { ContentDeliveryDeclaration } from '@/lib/core/application/content-delivery'
-import type { OperationFeature } from '@/lib/core/application/feature-availability'
 import type {
   ApplicationOperation,
   OAuthOperationPolicy,
+  OrganizationApiKeyOperationPolicy,
   PrincipalKind,
 } from '@/lib/core/application/operation'
 import {
   assertContentDeliveryDeclaration,
   assertOperationCapability,
   assertOperationOAuthPolicy,
+  assertOperationOrganizationApiKeyPolicy,
 } from '@/lib/core/application/operation'
 import {
   type ResourcePolicyBinding,
@@ -51,14 +52,14 @@ export interface WorkspaceOperation<
   DelegatedServices extends readonly DelegatedServiceId[] = readonly DelegatedServiceId[],
 > extends ApplicationOperation<Id> {
   readonly minimumRole: Role
+  /**
+   * Set when the operation changes something although it needs only `read` and declares no
+   * `api:write` scope (a chat turn, a code run, a new connection). A retired workspace refuses it.
+   */
+  readonly mutates?: true
   readonly workspaceApiKey: WorkspaceApiKeyPolicy<Role>
   readonly principalKinds: PrincipalKinds
   readonly delegatedServices?: DelegatedServices
-  /**
-   * The rollout flag the operation is available behind, checked after
-   * authorization so an unreachable workspace stays concealed while it is off.
-   */
-  readonly feature?: OperationFeature
 }
 
 type WorkspaceApiKeyPrincipalConsistency<
@@ -104,12 +105,14 @@ export function defineWorkspaceOperation<
 >(
   operation: WorkspaceOperation<Id, Role, PrincipalKinds, DelegatedServices> &
     OAuthOperationPolicy<PrincipalKinds> &
+    OrganizationApiKeyOperationPolicy<PrincipalKinds> &
     WorkspaceApiKeyPrincipalConsistency<Role, PrincipalKinds> &
     DelegatedPrincipalConsistency<PrincipalKinds, DelegatedServices> &
     ContentDeliveryConsistency<PrincipalKinds, DelegatedServices> &
     ResourcePolicyOperationConsistency<ResourcePolicy>
 ): WorkspaceOperation<Id, Role, PrincipalKinds, DelegatedServices> &
   OAuthOperationPolicy<PrincipalKinds> &
+  OrganizationApiKeyOperationPolicy<PrincipalKinds> &
   DelegatedPrincipalConsistency<PrincipalKinds, DelegatedServices> &
   ResourcePolicyOperationConsistency<ResourcePolicy> {
   if (operation.principalKinds.length === 0) {
@@ -163,6 +166,7 @@ export function defineWorkspaceOperation<
    */
   assertOperationCapability(operation)
   assertOperationOAuthPolicy(operation)
+  assertOperationOrganizationApiKeyPolicy(operation)
 
   Object.freeze(operation.principalKinds)
   if (operation.delegatedServices) Object.freeze(operation.delegatedServices)

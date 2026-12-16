@@ -23,6 +23,7 @@ export async function loadWorkflowComparisonVersions(
     const sizes = await tx
       .select({
         version: workflowDeploymentVersion.version,
+        // sealed-json-sql: a byte count of the stored form, never its values
         bytes: sql<number>`octet_length(${workflowDeploymentVersion.state}::text)`,
       })
       .from(workflowDeploymentVersion)

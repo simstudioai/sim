@@ -17,7 +17,7 @@
  */
 
 /** The provider id a Salesforce connection defaults to. */
-export const SALESFORCE_PRIMARY_PROVIDER_ID = 'salesforce'
+const SALESFORCE_PRIMARY_PROVIDER_ID = 'salesforce'
 
 /**
  * Every Salesforce authorization server, keyed by connector provider id. The

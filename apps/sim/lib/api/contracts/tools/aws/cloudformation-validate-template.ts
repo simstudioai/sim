@@ -1,9 +1,5 @@
 import { z } from 'zod'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
 const ValidateTemplateSchema = z.object({
@@ -37,12 +33,6 @@ export const awsCloudformationValidateTemplateContract = defineRouteContract({
   body: ValidateTemplateSchema,
   response: { mode: 'json', schema: ValidateTemplateResponseSchema },
 })
-export type AwsCloudformationValidateTemplateRequest = ContractBodyInput<
-  typeof awsCloudformationValidateTemplateContract
->
 export type AwsCloudformationValidateTemplateBody = ContractBody<
-  typeof awsCloudformationValidateTemplateContract
->
-export type AwsCloudformationValidateTemplateResponse = ContractJsonResponse<
   typeof awsCloudformationValidateTemplateContract
 >

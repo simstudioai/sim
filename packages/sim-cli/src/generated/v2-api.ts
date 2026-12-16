@@ -34,6 +34,7 @@ type AbortFileUploadResponseRef0 = {
   uploadedByEmail: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
 }
 
@@ -86,6 +87,7 @@ type AbortKnowledgeDocumentUploadResponseRef0 = {
   characterCount: number
   enabled: boolean
   createdAt: string | null
+  lastUsedAt: string | null
 }
 
 type AbortKnowledgeDocumentUploadResponseRef1 = {
@@ -133,6 +135,7 @@ type AbortProjectFileUploadResponseRef0 = {
   folderPath: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
   owner: {
     entityType: 'project'
@@ -435,6 +438,7 @@ export type ApplyWorkflowOperationsParams = {
 }
 
 export type ApplyWorkflowOperationsQuery = {
+  dry?: boolean
   dryRun?: boolean
 }
 
@@ -707,6 +711,7 @@ type ApplyWorkflowOperationsResponseRef3 = {
   mintedBlockIds: Record<string, string>
   previewBlockIds?: Record<string, string>
   lint: ApplyWorkflowOperationsResponseRef2
+  dry: boolean
   dryRun: boolean
 }
 
@@ -720,8 +725,9 @@ export type ApplyWorkflowSourceParams = {
 }
 
 export type ApplyWorkflowSourceQuery = {
-  dryRun?: boolean
+  dry?: boolean
   allowDelete?: boolean
+  dryRun?: boolean
 }
 
 export type ApplyWorkflowSourceBody = {
@@ -760,7 +766,7 @@ export type ApplyWorkflowSourceBody = {
     [key: string]: unknown
   }
   base: {
-    version?: 1
+    version: 1
     workflowId: string
     workspaceId: string
     fingerprint: string
@@ -778,8 +784,10 @@ export type ApplyWorkflowSourceResponse = {
   data: {
     workflowId: string
     workspaceId: string
+    dry: boolean
     dryRun: boolean
     applied: boolean
+    wroteSourceMeta: boolean
     diff: {
       noop: boolean
       meta?: Array<'name' | 'description'>
@@ -825,7 +833,6 @@ export type ApplyWorkflowSourceResponse = {
         | 'E_SYNTAX'
         | 'E_SDK_HEADER'
         | 'E_SDK_MAJOR'
-        | 'E_SDK_MAJOR_OLD'
         | 'E_UNSUPPORTED_SYNTAX'
         | 'E_WORKFLOW_EXPORT'
         | 'E_LIMIT_EXCEEDED'
@@ -873,6 +880,8 @@ export type ApplyWorkflowSourceResponse = {
         | 'E_EDGE_CYCLE'
         | 'W_EDGE_CYCLE'
         | 'W_BRANCH_UNWIRED'
+        | 'W_BODY_UNWIRED'
+        | 'W_GUARDRAILS_UNHANDLED'
         | 'E_UNKNOWN_BUILDER'
         | 'E_UNKNOWN_PARAM'
         | 'E_FIXED_PARAM'
@@ -899,6 +908,7 @@ export type ApplyWorkflowSourceResponse = {
         | 'E_CODE_FILE_PATH'
         | 'W_CODE_FILE_INLINED'
         | 'W_CODE_FILE_REF_SYNTAX'
+        | 'W_CODE_FILE_REF_QUOTED'
         | 'W_UNRESOLVED_REF'
         | 'W_FORWARD_REF_LITERALIZED'
         | 'W_COMMENT_MOVED'
@@ -922,9 +932,9 @@ export type ApplyWorkflowSourceResponse = {
         | 'E_SOURCE_META_DUPLICATE_IDENT'
         | 'E_SOURCE_META_ANCHOR'
         | 'E_CANON_LEGACY_NAME_COLLISION'
-        | 'E_CANON_EDGE_SCOPE'
         | 'W_CANON_RESERVED_NAME'
         | 'W_CANON_DANGLING_EDGE'
+        | 'W_CANON_EDGE_DROPPED'
         | 'W_CANON_DANGLING_PARENT'
         | 'W_CANON_RAW_HANDLE'
         | 'W_CANON_UNKNOWN_BLOCK_TYPE'
@@ -982,6 +992,8 @@ export type ApplyWorkflowSourceResponse = {
         | 'E_APPLY_VARIABLE_DELETE'
         | 'E_NAME_TAKEN'
         | 'E_WORKFLOW_META_INVALID'
+        | 'E_TYPE'
+        | 'W_TYPES_UNCHECKED'
       severity: 'error' | 'warning' | 'info'
       message: string
       hint?: string
@@ -1040,6 +1052,7 @@ export type ApplyWorkflowSourceResponse = {
     }
     mintedIds: Record<string, string>
     notes: Array<string>
+    deployedVersion: number | null
     needsRedeployment: boolean
   }
 }
@@ -1088,6 +1101,7 @@ export type ApplyWorkspaceSourceParams = {
 }
 
 export type ApplyWorkspaceSourceQuery = {
+  dry?: boolean
   dryRun?: boolean
 }
 
@@ -1117,7 +1131,7 @@ export type ApplyWorkspaceSourceBody = {
           string,
           {
             id: string
-            rev: number | string
+            rev: string
             sha256: string
           }
         >
@@ -1168,6 +1182,7 @@ export type ApplyWorkspaceSourceBody = {
 export type ApplyWorkspaceSourceResponse = {
   data: {
     workspaceId: string
+    dry: boolean
     dryRun: boolean
     plan: Array<{
       kind:
@@ -1315,6 +1330,7 @@ export type ApplyWorkspaceSourceResponse = {
         | 'W_TABLE_COLUMN_RENAMED_IN_USE'
         | 'E_WORKFLOW_FILES_MISSING'
         | 'E_WORKFLOW_FOLDER_COPIED'
+        | 'E_WORKFLOW_RENAMED_IN_USE'
         | 'W_UNDECLARED'
         | 'W_BASE_OTHER_WORKSPACE'
         | 'W_PROMOTE_TARGET_DELETED'
@@ -1331,7 +1347,6 @@ export type ApplyWorkspaceSourceResponse = {
         | 'E_SYNTAX'
         | 'E_SDK_HEADER'
         | 'E_SDK_MAJOR'
-        | 'E_SDK_MAJOR_OLD'
         | 'E_UNSUPPORTED_SYNTAX'
         | 'E_WORKFLOW_EXPORT'
         | 'E_INVALID_CHARACTER'
@@ -1377,6 +1392,8 @@ export type ApplyWorkspaceSourceResponse = {
         | 'E_EDGE_CYCLE'
         | 'W_EDGE_CYCLE'
         | 'W_BRANCH_UNWIRED'
+        | 'W_BODY_UNWIRED'
+        | 'W_GUARDRAILS_UNHANDLED'
         | 'E_UNKNOWN_BUILDER'
         | 'E_UNKNOWN_PARAM'
         | 'E_FIXED_PARAM'
@@ -1403,6 +1420,7 @@ export type ApplyWorkspaceSourceResponse = {
         | 'E_CODE_FILE_PATH'
         | 'W_CODE_FILE_INLINED'
         | 'W_CODE_FILE_REF_SYNTAX'
+        | 'W_CODE_FILE_REF_QUOTED'
         | 'W_UNRESOLVED_REF'
         | 'W_FORWARD_REF_LITERALIZED'
         | 'W_COMMENT_MOVED'
@@ -1426,9 +1444,9 @@ export type ApplyWorkspaceSourceResponse = {
         | 'E_SOURCE_META_DUPLICATE_IDENT'
         | 'E_SOURCE_META_ANCHOR'
         | 'E_CANON_LEGACY_NAME_COLLISION'
-        | 'E_CANON_EDGE_SCOPE'
         | 'W_CANON_RESERVED_NAME'
         | 'W_CANON_DANGLING_EDGE'
+        | 'W_CANON_EDGE_DROPPED'
         | 'W_CANON_DANGLING_PARENT'
         | 'W_CANON_RAW_HANDLE'
         | 'W_CANON_UNKNOWN_BLOCK_TYPE'
@@ -1484,6 +1502,8 @@ export type ApplyWorkspaceSourceResponse = {
         | 'E_APPLY_BLOCK_DELETE'
         | 'E_APPLY_VARIABLE_DELETE'
         | 'E_WORKFLOW_META_INVALID'
+        | 'E_TYPE'
+        | 'W_TYPES_UNCHECKED'
       message: string
     }
     needBlobs: Array<string>
@@ -1508,7 +1528,7 @@ export type ApplyWorkspaceSourceResponse = {
             string,
             {
               id: string
-              rev: number | string
+              rev: string
               sha256: string
             }
           >
@@ -1611,6 +1631,7 @@ export type ApplyWorkspaceSourceResponse = {
         | 'W_TABLE_COLUMN_RENAMED_IN_USE'
         | 'E_WORKFLOW_FILES_MISSING'
         | 'E_WORKFLOW_FOLDER_COPIED'
+        | 'E_WORKFLOW_RENAMED_IN_USE'
         | 'W_UNDECLARED'
         | 'W_BASE_OTHER_WORKSPACE'
         | 'W_PROMOTE_TARGET_DELETED'
@@ -1627,7 +1648,6 @@ export type ApplyWorkspaceSourceResponse = {
         | 'E_SYNTAX'
         | 'E_SDK_HEADER'
         | 'E_SDK_MAJOR'
-        | 'E_SDK_MAJOR_OLD'
         | 'E_UNSUPPORTED_SYNTAX'
         | 'E_WORKFLOW_EXPORT'
         | 'E_INVALID_CHARACTER'
@@ -1673,6 +1693,8 @@ export type ApplyWorkspaceSourceResponse = {
         | 'E_EDGE_CYCLE'
         | 'W_EDGE_CYCLE'
         | 'W_BRANCH_UNWIRED'
+        | 'W_BODY_UNWIRED'
+        | 'W_GUARDRAILS_UNHANDLED'
         | 'E_UNKNOWN_BUILDER'
         | 'E_UNKNOWN_PARAM'
         | 'E_FIXED_PARAM'
@@ -1699,6 +1721,7 @@ export type ApplyWorkspaceSourceResponse = {
         | 'E_CODE_FILE_PATH'
         | 'W_CODE_FILE_INLINED'
         | 'W_CODE_FILE_REF_SYNTAX'
+        | 'W_CODE_FILE_REF_QUOTED'
         | 'W_UNRESOLVED_REF'
         | 'W_FORWARD_REF_LITERALIZED'
         | 'W_COMMENT_MOVED'
@@ -1722,9 +1745,9 @@ export type ApplyWorkspaceSourceResponse = {
         | 'E_SOURCE_META_DUPLICATE_IDENT'
         | 'E_SOURCE_META_ANCHOR'
         | 'E_CANON_LEGACY_NAME_COLLISION'
-        | 'E_CANON_EDGE_SCOPE'
         | 'W_CANON_RESERVED_NAME'
         | 'W_CANON_DANGLING_EDGE'
+        | 'W_CANON_EDGE_DROPPED'
         | 'W_CANON_DANGLING_PARENT'
         | 'W_CANON_RAW_HANDLE'
         | 'W_CANON_UNKNOWN_BLOCK_TYPE'
@@ -1780,6 +1803,8 @@ export type ApplyWorkspaceSourceResponse = {
         | 'E_APPLY_BLOCK_DELETE'
         | 'E_APPLY_VARIABLE_DELETE'
         | 'E_WORKFLOW_META_INVALID'
+        | 'E_TYPE'
+        | 'W_TYPES_UNCHECKED'
       severity: 'error' | 'warning' | 'info'
       message: string
       hint?: string
@@ -2133,6 +2158,7 @@ type CancelOrganizationAccessRequestResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
+          | 'disableBrowserTelemetry'
       }
     | {
         kind: 'integration'
@@ -2166,6 +2192,11 @@ type CancelOrganizationAccessRequestResponseRef0 = {
         kind: 'usage_limit'
         id: 'member'
       }
+    | {
+        kind: 'workspace_membership'
+        id: 'member'
+        permission: 'admin' | 'write' | 'read'
+      }
   targetLabel: string
   reason: string
   status: 'pending' | 'fulfilled' | 'declined' | 'cancelled' | 'closed'
@@ -2178,6 +2209,22 @@ type CancelOrganizationAccessRequestResponseRef0 = {
     name: string | null
     email: string
   }
+  filedBy: {
+    kind: 'user' | 'organization_api_key'
+    id: string | null
+    name: string
+  } | null
+  decidedBy: {
+    kind: 'user' | 'organization_api_key'
+    id: string | null
+    name: string
+  } | null
+  context: {
+    externalRef?: string
+    reason?: string
+    approvedBy?: string
+    evidence?: Array<string>
+  } | null
 }
 
 export type CancelOrganizationAccessRequestResponse = {
@@ -2507,6 +2554,7 @@ type CancelWorkspaceAccessRequestResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
+          | 'disableBrowserTelemetry'
       }
     | {
         kind: 'integration'
@@ -2540,6 +2588,11 @@ type CancelWorkspaceAccessRequestResponseRef0 = {
         kind: 'usage_limit'
         id: 'member'
       }
+    | {
+        kind: 'workspace_membership'
+        id: 'member'
+        permission: 'admin' | 'write' | 'read'
+      }
   targetLabel: string
   reason: string
   status: 'pending' | 'fulfilled' | 'declined' | 'cancelled' | 'closed'
@@ -2552,6 +2605,22 @@ type CancelWorkspaceAccessRequestResponseRef0 = {
     name: string | null
     email: string
   }
+  filedBy: {
+    kind: 'user' | 'organization_api_key'
+    id: string | null
+    name: string
+  } | null
+  decidedBy: {
+    kind: 'user' | 'organization_api_key'
+    id: string | null
+    name: string
+  } | null
+  context: {
+    externalRef?: string
+    reason?: string
+    approvedBy?: string
+    evidence?: Array<string>
+  } | null
 }
 
 export type CancelWorkspaceAccessRequestResponse = {
@@ -2741,6 +2810,7 @@ type CompleteFileUploadResponseRef0 = {
   uploadedByEmail: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
 }
 
@@ -2793,6 +2863,7 @@ type CompleteKnowledgeDocumentUploadResponseRef0 = {
   characterCount: number
   enabled: boolean
   createdAt: string | null
+  lastUsedAt: string | null
 }
 
 type CompleteKnowledgeDocumentUploadResponseRef1 = {
@@ -2878,6 +2949,7 @@ type CompleteProjectFileUploadResponseRef0 = {
   folderPath: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
   owner: {
     entityType: 'project'
@@ -2919,7 +2991,9 @@ export type CompleteSourcePermissionImportParams = {
 
 export type CompleteSourcePermissionImportQuery = Record<string, never>
 
-export type CompleteSourcePermissionImportBody = Record<string, never>
+export type CompleteSourcePermissionImportBody = {
+  discoveryId?: string
+}
 
 export type CompleteSourcePermissionImportResponse = {
   data: {
@@ -3028,6 +3102,7 @@ export type CopyFileItemsResponse = {
       uploadedAt: string
       updatedAt: string
       contentUpdatedAt: string | null
+      lastUsedAt?: string | null
       revision: string
       owner: {
         entityType: 'workspace' | 'project'
@@ -3087,11 +3162,13 @@ export type CreateCredentialConnectionBody =
         | 'google-groups'
         | 'google-chat'
         | 'google-meet'
+        | 'google-workspace-admin'
         | 'vertex-ai'
         | 'microsoft-ad'
         | 'microsoft-dataverse'
         | 'microsoft-excel'
         | 'microsoft-intune'
+        | 'microsoft-onenote'
         | 'microsoft-planner'
         | 'microsoft-powerbi'
         | 'microsoft-teams'
@@ -3112,6 +3189,7 @@ export type CreateCredentialConnectionBody =
         | 'monday'
         | 'box'
         | 'dropbox'
+        | 'bamboohr'
         | 'shopify'
         | 'slack'
         | 'reddit'
@@ -3125,6 +3203,7 @@ export type CreateCredentialConnectionBody =
         | 'pipedrive'
         | 'ramp'
         | 'helpscout'
+        | 'autodesk'
         | 'hubspot'
         | 'apollo'
         | 'linkedin'
@@ -3268,6 +3347,7 @@ type CreateFileResponseRef0 = {
   uploadedByEmail: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
   revision?: string
 }
@@ -3322,6 +3402,7 @@ type CreateFileUploadResponseRef0 = {
   uploadedByEmail: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
 }
 
@@ -3594,6 +3675,7 @@ type CreateKnowledgeDocumentUploadResponseRef1 = {
   characterCount: number
   enabled: boolean
   createdAt: string | null
+  lastUsedAt: string | null
 }
 
 type CreateKnowledgeDocumentUploadResponseRef2 =
@@ -3905,6 +3987,7 @@ export type CreateOrganizationAccessRequestBody = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
+          | 'disableBrowserTelemetry'
       }
     | {
         kind: 'integration'
@@ -3939,6 +4022,13 @@ export type CreateOrganizationAccessRequestBody = {
         id: 'member'
       }
   reason?: string
+  requesterUserId?: string
+  context?: {
+    externalRef?: string
+    reason?: string
+    approvedBy?: string
+    evidence?: Array<string>
+  }
 }
 
 type CreateOrganizationAccessRequestResponseRef0 = {
@@ -3985,6 +4075,7 @@ type CreateOrganizationAccessRequestResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
+          | 'disableBrowserTelemetry'
       }
     | {
         kind: 'integration'
@@ -4018,6 +4109,11 @@ type CreateOrganizationAccessRequestResponseRef0 = {
         kind: 'usage_limit'
         id: 'member'
       }
+    | {
+        kind: 'workspace_membership'
+        id: 'member'
+        permission: 'admin' | 'write' | 'read'
+      }
   targetLabel: string
   reason: string
   status: 'pending' | 'fulfilled' | 'declined' | 'cancelled' | 'closed'
@@ -4030,6 +4126,22 @@ type CreateOrganizationAccessRequestResponseRef0 = {
     name: string | null
     email: string
   }
+  filedBy: {
+    kind: 'user' | 'organization_api_key'
+    id: string | null
+    name: string
+  } | null
+  decidedBy: {
+    kind: 'user' | 'organization_api_key'
+    id: string | null
+    name: string
+  } | null
+  context: {
+    externalRef?: string
+    reason?: string
+    approvedBy?: string
+    evidence?: Array<string>
+  } | null
 }
 
 export type CreateOrganizationAccessRequestResponse = {
@@ -4062,6 +4174,82 @@ type CreateOrganizationInvitationResponseRef0 = {
 
 export type CreateOrganizationInvitationResponse = {
   data: CreateOrganizationInvitationResponseRef0
+}
+
+/** `POST /api/v2/organizations/[organizationId]/webhooks` */
+export type CreateOrganizationWebhookParams = {
+  organizationId: string
+}
+
+export type CreateOrganizationWebhookQuery = Record<string, never>
+
+export type CreateOrganizationWebhookBody = {
+  url: string
+  eventTypes: Array<
+    | 'access_request.created'
+    | 'access_request.resolved'
+    | 'workspace.member.added'
+    | 'workspace.member.removed'
+  >
+  description?: string
+}
+
+type CreateOrganizationWebhookResponseRef0 = {
+  id: string
+  url: string
+  description: string | null
+  eventTypes: Array<
+    | 'access_request.created'
+    | 'access_request.resolved'
+    | 'workspace.member.added'
+    | 'workspace.member.removed'
+  >
+  enabled: boolean
+  disabledReason: 'manual' | 'failing' | null
+  disabledAt: string | null
+  failingSince: string | null
+  lastSuccessAt: string | null
+  secretRotatedAt: string | null
+  previousSecretExpiresAt: string | null
+  createdAt: string
+  updatedAt: string
+  secret: string
+}
+
+export type CreateOrganizationWebhookResponse = {
+  data: CreateOrganizationWebhookResponseRef0
+}
+
+/** `POST /api/v2/organizations/[organizationId]/workspaces` */
+export type CreateOrganizationWorkspaceParams = {
+  organizationId: string
+}
+
+export type CreateOrganizationWorkspaceQuery = Record<string, never>
+
+export type CreateOrganizationWorkspaceBody = {
+  name: string
+  ownerUserId: string
+  permissionGroupId?: string
+  context?: {
+    externalRef?: string
+    reason?: string
+    approvedBy?: string
+    evidence?: Array<string>
+  }
+}
+
+type CreateOrganizationWorkspaceResponseRef0 = {
+  id: string
+  name: string
+  ownerUserId: string
+  permissionGroupId: string | null
+  externalRef: string | null
+  createdAt: string
+}
+
+export type CreateOrganizationWorkspaceResponse = {
+  data: CreateOrganizationWorkspaceResponseRef0
 }
 
 /** `POST /api/v2/organizations/[organizationId]/permission-groups` */
@@ -4121,6 +4309,29 @@ export type CreatePermissionGroupBody = {
     defaultAgentModel?: string | null
     deniedAccessRequests?: Array<string>
     disableComputerUse?: boolean
+    allowedOAuthApps?: Array<
+      | 'claude'
+      | 'chatgpt'
+      | 'gemini'
+      | 'perplexity'
+      | 'mistral'
+      | 'devin'
+      | 'notion'
+      | 'antigravity'
+      | 'replit'
+      | 'lovable'
+      | 'dust'
+      | 'v0'
+      | 'make'
+      | 'command-line'
+      | 'cursor'
+      | 'vscode'
+      | 'grok'
+      | string
+    > | null
+    deniedModelVendors?: Array<'cohere' | 'falai'>
+    invitationApproval?: 'none' | 'required'
+    disableBrowserTelemetry?: boolean
   }
   isDefault?: boolean
   workspaceIds?: Array<string>
@@ -4178,6 +4389,29 @@ type CreatePermissionGroupResponseRef0 = {
     defaultAgentModel: string | null
     deniedAccessRequests: Array<string>
     disableComputerUse: boolean
+    allowedOAuthApps: Array<
+      | 'claude'
+      | 'chatgpt'
+      | 'gemini'
+      | 'perplexity'
+      | 'mistral'
+      | 'devin'
+      | 'notion'
+      | 'antigravity'
+      | 'replit'
+      | 'lovable'
+      | 'dust'
+      | 'v0'
+      | 'make'
+      | 'command-line'
+      | 'cursor'
+      | 'vscode'
+      | 'grok'
+      | string
+    > | null
+    deniedModelVendors: Array<'cohere' | 'falai'>
+    invitationApproval: 'none' | 'required'
+    disableBrowserTelemetry: boolean
   }
   isDefault: boolean
   membershipMode: string
@@ -4217,6 +4451,7 @@ type CreateProjectFileResponseRef0 = {
   folderPath: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
   owner: {
     entityType: 'project'
@@ -4286,6 +4521,7 @@ type CreateProjectFileUploadResponseRef0 = {
   folderPath: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
   owner: {
     entityType: 'project'
@@ -4435,6 +4671,7 @@ export type CreateSearchSourceBody = {
   permissionConfig?: {
     provider: 'gitlab'
     mode: 'administrator' | 'csv'
+    discoveryId?: string
     expectedRevision?: number
     userMapping?: {
       filename: string
@@ -4550,7 +4787,9 @@ export type CreateSourcePermissionImportBody = {
     filename: string
     parts: number
     rowCount: number
+    format?: 'project-readers'
   }
+  discoveryId?: string
 }
 
 export type CreateSourcePermissionImportResponse = {
@@ -5232,8 +5471,8 @@ export type CreateWorkflowFromSourceParams = {
 }
 
 export type CreateWorkflowFromSourceQuery = {
+  dry?: boolean
   dryRun?: boolean
-  allowDelete?: boolean
 }
 
 type CreateWorkflowFromSourceBodyRef0 = string
@@ -5254,8 +5493,10 @@ export type CreateWorkflowFromSourceResponse = {
   data: {
     workflowId: string
     workspaceId: string
+    dry: boolean
     dryRun: boolean
     applied: boolean
+    wroteSourceMeta: boolean
     diff: {
       noop: boolean
       meta?: Array<'name' | 'description'>
@@ -5301,7 +5542,6 @@ export type CreateWorkflowFromSourceResponse = {
         | 'E_SYNTAX'
         | 'E_SDK_HEADER'
         | 'E_SDK_MAJOR'
-        | 'E_SDK_MAJOR_OLD'
         | 'E_UNSUPPORTED_SYNTAX'
         | 'E_WORKFLOW_EXPORT'
         | 'E_LIMIT_EXCEEDED'
@@ -5349,6 +5589,8 @@ export type CreateWorkflowFromSourceResponse = {
         | 'E_EDGE_CYCLE'
         | 'W_EDGE_CYCLE'
         | 'W_BRANCH_UNWIRED'
+        | 'W_BODY_UNWIRED'
+        | 'W_GUARDRAILS_UNHANDLED'
         | 'E_UNKNOWN_BUILDER'
         | 'E_UNKNOWN_PARAM'
         | 'E_FIXED_PARAM'
@@ -5375,6 +5617,7 @@ export type CreateWorkflowFromSourceResponse = {
         | 'E_CODE_FILE_PATH'
         | 'W_CODE_FILE_INLINED'
         | 'W_CODE_FILE_REF_SYNTAX'
+        | 'W_CODE_FILE_REF_QUOTED'
         | 'W_UNRESOLVED_REF'
         | 'W_FORWARD_REF_LITERALIZED'
         | 'W_COMMENT_MOVED'
@@ -5398,9 +5641,9 @@ export type CreateWorkflowFromSourceResponse = {
         | 'E_SOURCE_META_DUPLICATE_IDENT'
         | 'E_SOURCE_META_ANCHOR'
         | 'E_CANON_LEGACY_NAME_COLLISION'
-        | 'E_CANON_EDGE_SCOPE'
         | 'W_CANON_RESERVED_NAME'
         | 'W_CANON_DANGLING_EDGE'
+        | 'W_CANON_EDGE_DROPPED'
         | 'W_CANON_DANGLING_PARENT'
         | 'W_CANON_RAW_HANDLE'
         | 'W_CANON_UNKNOWN_BLOCK_TYPE'
@@ -5458,6 +5701,8 @@ export type CreateWorkflowFromSourceResponse = {
         | 'E_APPLY_VARIABLE_DELETE'
         | 'E_NAME_TAKEN'
         | 'E_WORKFLOW_META_INVALID'
+        | 'E_TYPE'
+        | 'W_TYPES_UNCHECKED'
       severity: 'error' | 'warning' | 'info'
       message: string
       hint?: string
@@ -5516,6 +5761,7 @@ export type CreateWorkflowFromSourceResponse = {
     }
     mintedIds: Record<string, string>
     notes: Array<string>
+    deployedVersion: number | null
     needsRedeployment: boolean
   }
 }
@@ -5593,6 +5839,7 @@ export type CreateWorkspaceAccessRequestBody = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
+          | 'disableBrowserTelemetry'
       }
     | {
         kind: 'integration'
@@ -5627,6 +5874,13 @@ export type CreateWorkspaceAccessRequestBody = {
         id: 'member'
       }
   reason?: string
+  requesterUserId?: string
+  context?: {
+    externalRef?: string
+    reason?: string
+    approvedBy?: string
+    evidence?: Array<string>
+  }
 }
 
 type CreateWorkspaceAccessRequestResponseRef0 = {
@@ -5673,6 +5927,7 @@ type CreateWorkspaceAccessRequestResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
+          | 'disableBrowserTelemetry'
       }
     | {
         kind: 'integration'
@@ -5706,6 +5961,11 @@ type CreateWorkspaceAccessRequestResponseRef0 = {
         kind: 'usage_limit'
         id: 'member'
       }
+    | {
+        kind: 'workspace_membership'
+        id: 'member'
+        permission: 'admin' | 'write' | 'read'
+      }
   targetLabel: string
   reason: string
   status: 'pending' | 'fulfilled' | 'declined' | 'cancelled' | 'closed'
@@ -5718,6 +5978,22 @@ type CreateWorkspaceAccessRequestResponseRef0 = {
     name: string | null
     email: string
   }
+  filedBy: {
+    kind: 'user' | 'organization_api_key'
+    id: string | null
+    name: string
+  } | null
+  decidedBy: {
+    kind: 'user' | 'organization_api_key'
+    id: string | null
+    name: string
+  } | null
+  context: {
+    externalRef?: string
+    reason?: string
+    approvedBy?: string
+    evidence?: Array<string>
+  } | null
 }
 
 export type CreateWorkspaceAccessRequestResponse = {
@@ -5753,6 +6029,12 @@ type CreateWorkspaceInvitationsResponseRef0 = {
     membershipIntent: 'internal' | 'external'
     instantAdd?: boolean
     outcome?: 'added' | 'updated' | 'unchanged'
+  }>
+  requested: Array<{
+    email: string
+    workspaceId: string
+    requestId: string
+    alreadyPending: boolean
   }>
 }
 
@@ -6037,6 +6319,21 @@ type DeleteMcpServerResponseRef0 = {
 
 export type DeleteMcpServerResponse = {
   data: DeleteMcpServerResponseRef0
+}
+
+/** `DELETE /api/v2/organizations/[organizationId]/webhooks/[webhookId]` */
+export type DeleteOrganizationWebhookParams = {
+  organizationId: string
+  webhookId: string
+}
+
+export type DeleteOrganizationWebhookQuery = Record<string, never>
+
+export type DeleteOrganizationWebhookResponse = {
+  data: {
+    id: string
+    deleted: true
+  }
 }
 
 /** `DELETE /api/v2/organizations/[organizationId]/permission-groups/[groupId]` */
@@ -6705,6 +7002,7 @@ export type DiscoverOrganizationAccessRequestsQuery = {
     | 'chat_deploy_auth'
     | 'usage_limit'
   state?: 'allowed' | 'requestable' | 'unavailable'
+  forUserId?: string
   sortBy?: 'label'
   sortOrder?: 'asc' | 'desc'
   limit?: number
@@ -6752,6 +7050,7 @@ type DiscoverOrganizationAccessRequestsResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
+          | 'disableBrowserTelemetry'
       }
     | {
         kind: 'integration'
@@ -6814,6 +7113,7 @@ export type DiscoverWorkspaceAccessRequestsQuery = {
     | 'chat_deploy_auth'
     | 'usage_limit'
   state?: 'allowed' | 'requestable' | 'unavailable'
+  forUserId?: string
   sortBy?: 'label'
   sortOrder?: 'asc' | 'desc'
   limit?: number
@@ -6861,6 +7161,7 @@ type DiscoverWorkspaceAccessRequestsResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
+          | 'disableBrowserTelemetry'
       }
     | {
         kind: 'integration'
@@ -7050,6 +7351,7 @@ type EditFileContentResponseRef0 = {
   uploadedByEmail: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
 }
 
@@ -7105,11 +7407,12 @@ export type ExecuteWorkflowBody = {
         version?: number
       }
     | {
-        source: 'manual'
+        source: 'draft' | 'manual'
         entry?:
           | {
               type: 'trigger'
               blockId?: string
+              sample?: boolean
               useMockPayload?: boolean
             }
           | {
@@ -7118,6 +7421,13 @@ export type ExecuteWorkflowBody = {
               sourceRunId: string
             }
         stopAfterBlockId?: string
+        dry?: boolean
+        allow?: Array<string>
+        mocks?: Record<string, Record<string, unknown>>
+        mocksFrom?: {
+          runId: string
+          blocks: Array<string>
+        }
       }
   async?: boolean
   executionTimeoutSeconds?: number
@@ -7148,9 +7458,69 @@ type ExecuteWorkflowResponseRef0 = {
   blockId?: string
   blockName?: string
   blockType?: string
+  rerunFromBlockId?: string
 }
 
 type ExecuteWorkflowResponseRef1 = {
+  stubbed: Array<{
+    workflowId: string
+    blockId: string | null
+    block: string | null
+    tool: string | null
+    request: Record<string, unknown> | null
+    returned: Record<string, unknown>
+    mcp?: {
+      server: string
+      tool: string
+    }
+    reason?: 'placeholder' | 'mcp-read-only'
+  }>
+  allowed: Array<{
+    workflowId: string
+    blockId: string | null
+    block: string | null
+    tool: string | null
+    mcp?: {
+      server: string
+      tool: string
+    }
+  }>
+  unchecked: Array<{
+    workflowId: string
+    blockId: string | null
+    block: string | null
+    reason: string
+  }>
+  omitted: {
+    stubbed: number
+    allowed: number
+    unchecked: number
+  }
+  unreached?: Array<{
+    workflowId: string
+    blockId: string
+    block: string
+    kind: 'allow' | 'mock'
+  }>
+  mockFields?: Array<{
+    workflowId: string
+    blockId: string
+    block: string
+    undeclared?: Array<string>
+    dropped?: Array<string>
+  }>
+}
+
+type ExecuteWorkflowResponseRef2 = {
+  allow: Array<string>
+  mocks: Array<string>
+  mocksFrom?: {
+    runId: string
+    blocks: Array<string>
+  }
+}
+
+type ExecuteWorkflowResponseRef3 = {
   runId: string
   workflowId: string
   status: 'completed' | 'failed' | 'paused' | 'cancelled'
@@ -7161,9 +7531,19 @@ type ExecuteWorkflowResponseRef1 = {
   endedAt?: string
   durationMs?: number
   executionTimeoutSeconds: number | null
+  paused: {
+    runId: string
+    points: Array<{
+      contextId: string
+      kind: 'human' | 'time'
+      status: 'paused' | 'queued' | 'resuming' | 'resumed' | 'failed'
+    }>
+  } | null
+  sideEffects?: ExecuteWorkflowResponseRef1
+  overrides?: ExecuteWorkflowResponseRef2
 }
 
-type ExecuteWorkflowResponseRef2 = {
+type ExecuteWorkflowResponseRef4 = {
   runId: string
   statusUrl: string
   executionTimeoutSeconds: number | null
@@ -7171,10 +7551,10 @@ type ExecuteWorkflowResponseRef2 = {
 
 export type ExecuteWorkflowResponse =
   | {
-      data: ExecuteWorkflowResponseRef1
+      data: ExecuteWorkflowResponseRef3
     }
   | {
-      data: ExecuteWorkflowResponseRef2
+      data: ExecuteWorkflowResponseRef4
     }
 
 /** `GET /api/v2/knowledge/[knowledgeBaseId]/export` */
@@ -7516,6 +7896,7 @@ type GetBlockResponseRef4 = {
   name: string
   description: string
   version?: string
+  effect: 'read' | 'write'
   hostedApiKey: 'always' | 'conditional' | 'none'
   oauth?: {
     required: boolean
@@ -7557,6 +7938,7 @@ type GetBlockResponseRef6 = {
   docsLink?: string
   tags: Array<string>
   bestPractices?: string
+  effect?: 'read' | 'write'
   inputSchema: Array<GetBlockResponseRef0>
   operationInputSchema: Record<string, Array<GetBlockResponseRef0>>
   inputDefinitions: Record<
@@ -7572,6 +7954,7 @@ type GetBlockResponseRef6 = {
     {
       toolId?: string
       toolName?: string
+      effect?: 'read' | 'write'
       description?: string
       inputs: Record<string, GetBlockResponseRef2>
       outputs: Record<string, GetBlockResponseRef3>
@@ -7586,6 +7969,12 @@ type GetBlockResponseRef6 = {
       {
         type: string
         description?: string
+        properties?: Record<string, unknown>
+        items?: {
+          type: string
+          description?: string
+          properties?: Record<string, unknown>
+        }
       }
     >
     configFields: Record<
@@ -7618,6 +8007,12 @@ type GetBlockResponseRef6 = {
     {
       type: string
       description?: string
+      properties?: Record<string, unknown>
+      items?: {
+        type: string
+        description?: string
+        properties?: Record<string, unknown>
+      }
     }
   >
 }
@@ -7695,6 +8090,7 @@ type GetFileResponseRef1 = {
   uploadedByEmail: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
   share: GetFileResponseRef0 | null
   revision?: string
@@ -7754,6 +8150,7 @@ type GetFileUploadResponseRef0 = {
   uploadedByEmail: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
 }
 
@@ -7961,6 +8358,7 @@ type GetKnowledgeDocumentResponseRef0 = {
   characterCount: number
   enabled: boolean
   createdAt: string | null
+  lastUsedAt: string | null
   tags: Record<string, string | number | boolean | null>
   processingError: string | null
   processingStartedAt: string | null
@@ -8042,6 +8440,7 @@ type GetLogResponseRef1 = {
   errorType?: string
   errorMessage?: string
   blockId?: string
+  childDeploymentVersionId?: string
   input?: unknown
   output?: unknown
   tokens?:
@@ -8301,6 +8700,21 @@ export type GetOrganizationAccessRequestSettingsResponse = {
   data: GetOrganizationAccessRequestSettingsResponseRef0
 }
 
+/** `GET /api/v2/organizations/[organizationId]/usage-limits/default` */
+export type GetOrganizationDefaultMemberUsageLimitParams = {
+  organizationId: string
+}
+
+export type GetOrganizationDefaultMemberUsageLimitQuery = Record<string, never>
+
+type GetOrganizationDefaultMemberUsageLimitResponseRef0 = {
+  creditLimit: number | null
+}
+
+export type GetOrganizationDefaultMemberUsageLimitResponse = {
+  data: GetOrganizationDefaultMemberUsageLimitResponseRef0
+}
+
 /** `GET /api/v2/organizations/[organizationId]/invitations/[invitationId]` */
 export type GetOrganizationInvitationParams = {
   organizationId: string
@@ -8336,6 +8750,9 @@ export type GetOrganizationMemberUsageLimitQuery = Record<string, never>
 type GetOrganizationMemberUsageLimitResponseRef0 = {
   creditsUsed: number
   creditLimit: number | null
+  limitSource: 'member' | 'organization_default' | 'none'
+  memberCreditLimit: number | null
+  defaultCreditLimit: number | null
   billingInterval: 'month' | 'year'
 }
 
@@ -8419,6 +8836,39 @@ export type GetOrganizationUsageSummaryResponse = {
   data: GetOrganizationUsageSummaryResponseRef0
 }
 
+/** `GET /api/v2/organizations/[organizationId]/webhooks/[webhookId]` */
+export type GetOrganizationWebhookParams = {
+  organizationId: string
+  webhookId: string
+}
+
+export type GetOrganizationWebhookQuery = Record<string, never>
+
+type GetOrganizationWebhookResponseRef0 = {
+  id: string
+  url: string
+  description: string | null
+  eventTypes: Array<
+    | 'access_request.created'
+    | 'access_request.resolved'
+    | 'workspace.member.added'
+    | 'workspace.member.removed'
+  >
+  enabled: boolean
+  disabledReason: 'manual' | 'failing' | null
+  disabledAt: string | null
+  failingSince: string | null
+  lastSuccessAt: string | null
+  secretRotatedAt: string | null
+  previousSecretExpiresAt: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export type GetOrganizationWebhookResponse = {
+  data: GetOrganizationWebhookResponseRef0
+}
+
 /** `GET /api/v2/organizations/[organizationId]/permission-groups/[groupId]` */
 export type GetPermissionGroupParams = {
   organizationId: string
@@ -8479,6 +8929,29 @@ type GetPermissionGroupResponseRef0 = {
     defaultAgentModel: string | null
     deniedAccessRequests: Array<string>
     disableComputerUse: boolean
+    allowedOAuthApps: Array<
+      | 'claude'
+      | 'chatgpt'
+      | 'gemini'
+      | 'perplexity'
+      | 'mistral'
+      | 'devin'
+      | 'notion'
+      | 'antigravity'
+      | 'replit'
+      | 'lovable'
+      | 'dust'
+      | 'v0'
+      | 'make'
+      | 'command-line'
+      | 'cursor'
+      | 'vscode'
+      | 'grok'
+      | string
+    > | null
+    deniedModelVendors: Array<'cohere' | 'falai'>
+    invitationApproval: 'none' | 'required'
+    disableBrowserTelemetry: boolean
   }
   isDefault: boolean
   membershipMode: string
@@ -8509,6 +8982,7 @@ type GetProjectFileMetadataResponseRef0 = {
   folderPath: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
   owner: {
     entityType: 'project'
@@ -8567,6 +9041,7 @@ type GetProjectFileUploadResponseRef0 = {
   folderPath: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
   owner: {
     entityType: 'project'
@@ -8807,6 +9282,24 @@ export type GetSearchSourceResponse = {
   }
 }
 
+/** `GET /api/v2/organizations/[organizationId]/search/sources/discoveries/[discoveryId]` */
+export type GetSearchSourceDiscoveryParams = {
+  organizationId: string
+  discoveryId: string
+}
+
+export type GetSearchSourceDiscoveryQuery = Record<string, never>
+
+export type GetSearchSourceDiscoveryResponse = {
+  data: {
+    discoveryId?: string
+    status: 'pending' | 'ready' | 'failed'
+    projects: number
+    total?: number
+    error?: string
+  }
+}
+
 /** `GET /api/v2/organizations/[organizationId]/search/sources/[sourceId]/permissions` */
 export type GetSearchSourcePermissionsParams = {
   organizationId: string
@@ -8834,6 +9327,10 @@ export type GetSelectorBody = {
     | 'asana.workspaces'
     | 'attio.lists'
     | 'attio.objects'
+    | 'autodesk.folders'
+    | 'autodesk.hubs'
+    | 'autodesk.issueTypes'
+    | 'autodesk.projects'
     | 'bigquery.datasets'
     | 'bigquery.tables'
     | 'bitbucket.workspaces'
@@ -8872,6 +9369,12 @@ export type GetSelectorBody = {
     | 'harmonic.savedSearches'
     | 'jama.projects'
     | 'jama.itemTypes'
+    | 'qualys.jobs'
+    | 'foundry.ontologies'
+    | 'foundry.objectTypes'
+    | 'foundry.actionTypes'
+    | 'foundry.queryTypes'
+    | 'foundry.linkTypes'
     | 'flow.projects'
     | 'flow.categories'
     | 'flow.branches'
@@ -8890,6 +9393,7 @@ export type GetSelectorBody = {
     | 'netsuite.recordTypes'
     | 'netsuite.asyncTasks'
     | 'pipedrive.pipelines'
+    | 'sharepoint.drives'
     | 'sharepoint.lists'
     | 'trello.boards'
     | 'zoho_desk.organizations'
@@ -8910,6 +9414,9 @@ export type GetSelectorBody = {
     | 'microsoft.teams'
     | 'microsoft.chats'
     | 'microsoft.channels'
+    | 'microsoft.onenote.notebooks'
+    | 'microsoft.onenote.sections'
+    | 'microsoft.onenote.pages'
     | 'microsoft.planner'
     | 'onedrive.files'
     | 'onedrive.folders'
@@ -9034,6 +9541,7 @@ export type GetSourceCatalogResponse = {
           available: Array<string>
         }
         singleInstance?: boolean
+        agentTool?: true
         subBlocks: Array<
           | {
               id: string
@@ -9128,6 +9636,7 @@ export type GetSourceCatalogResponse = {
                 | {
                     opaque: true
                   }
+              requiredForModel?: Record<string, boolean>
               dependsOn?: {
                 all: Array<string>
                 any: Array<string>
@@ -9218,6 +9727,7 @@ export type GetSourceCatalogResponse = {
             description?: string
             condition?: unknown
             hiddenFromDisplay?: boolean
+            mayBeText?: true
             properties?: Record<string, unknown>
             sharedProperties?: number
             items?: unknown
@@ -9231,6 +9741,8 @@ export type GetSourceCatalogResponse = {
             nullable?: Array<string>
           }
         >
+        effect?: 'read' | 'write'
+        operationEffects?: Record<string, 'read' | 'write'>
         dynamicOutputs?: {
           source: 'responseFormat' | 'inputFormat' | 'humanForm' | 'tableRows'
           param: string
@@ -9246,16 +9758,6 @@ export type GetSourceCatalogResponse = {
             kind: 'condition' | 'router'
           }
         }
-        legacyIds?: Array<{
-          from: string
-          to: string | null
-          whenOperation?: Array<string>
-          conditional?: true
-        }>
-        legacyCanonicalIds?: Array<{
-          from: string
-          to: string
-        }>
         paramAliases?: {
           action?: Record<string, string>
           trigger?: Record<string, string>
@@ -9367,6 +9869,7 @@ export type GetSourceCatalogResponse = {
                 | {
                     opaque: true
                   }
+              requiredForModel?: Record<string, boolean>
               dependsOn?: {
                 all: Array<string>
                 any: Array<string>
@@ -9448,6 +9951,7 @@ export type GetSourceCatalogResponse = {
             description?: string
             condition?: unknown
             hiddenFromDisplay?: boolean
+            mayBeText?: true
             properties?: Record<string, unknown>
             sharedProperties?: number
             items?: unknown
@@ -9558,6 +10062,7 @@ export type GetSourceCatalogResponse = {
         | {
             opaque: true
           }
+      requiredForModel?: Record<string, boolean>
       dependsOn?: {
         all: Array<string>
         any: Array<string>
@@ -9631,6 +10136,7 @@ export type GetSourceCatalogResponse = {
           description?: string
           condition?: unknown
           hiddenFromDisplay?: boolean
+          mayBeText?: true
           properties?: Record<string, unknown>
           sharedProperties?: number
           items?: unknown
@@ -9701,6 +10207,7 @@ export type GetSourceResourcesResponse = {
       name: string
       tools?: Array<string>
     }>
+    files: Array<string>
     env: Array<string>
     truncated: boolean
   }
@@ -10042,6 +10549,7 @@ type GetToolResponseRef2 = {
   name: string
   description: string
   version?: string
+  effect: 'read' | 'write'
   hostedApiKey: 'always' | 'conditional' | 'none'
   oauth?: {
     required: boolean
@@ -10312,6 +10820,7 @@ type GetWorkflowRunResponseRef2 = {
   blockId?: string
   blockName?: string
   blockType?: string
+  rerunFromBlockId?: string
 }
 
 type GetWorkflowRunResponseRef3 = {
@@ -10324,6 +10833,15 @@ type GetWorkflowRunResponseRef3 = {
 }
 
 type GetWorkflowRunResponseRef4 = {
+  allow: Array<string>
+  mocks: Array<string>
+  mocksFrom?: {
+    runId: string
+    blocks: Array<string>
+  }
+}
+
+type GetWorkflowRunResponseRef5 = {
   runId: string
   workflowId: string
   status:
@@ -10349,6 +10867,7 @@ type GetWorkflowRunResponseRef4 = {
     automaticResumeWaitingReason: string | null
     pausePointCount: number
     resumedCount: number
+    runId: string
     points: Array<GetWorkflowRunResponseRef0>
   } | null
   cost: {
@@ -10358,10 +10877,11 @@ type GetWorkflowRunResponseRef4 = {
   output: unknown | null
   blockOutputs: Record<string, unknown> | null
   files: Array<GetWorkflowRunResponseRef3> | null
+  overrides: GetWorkflowRunResponseRef4 | null
 }
 
 export type GetWorkflowRunResponse = {
-  data: GetWorkflowRunResponseRef4
+  data: GetWorkflowRunResponseRef5
 }
 
 /** `GET /api/v2/workflows/[workflowId]/source` */
@@ -10427,7 +10947,6 @@ export type GetWorkflowSourceResponse = {
         | 'E_SYNTAX'
         | 'E_SDK_HEADER'
         | 'E_SDK_MAJOR'
-        | 'E_SDK_MAJOR_OLD'
         | 'E_UNSUPPORTED_SYNTAX'
         | 'E_WORKFLOW_EXPORT'
         | 'E_LIMIT_EXCEEDED'
@@ -10475,6 +10994,8 @@ export type GetWorkflowSourceResponse = {
         | 'E_EDGE_CYCLE'
         | 'W_EDGE_CYCLE'
         | 'W_BRANCH_UNWIRED'
+        | 'W_BODY_UNWIRED'
+        | 'W_GUARDRAILS_UNHANDLED'
         | 'E_UNKNOWN_BUILDER'
         | 'E_UNKNOWN_PARAM'
         | 'E_FIXED_PARAM'
@@ -10501,6 +11022,7 @@ export type GetWorkflowSourceResponse = {
         | 'E_CODE_FILE_PATH'
         | 'W_CODE_FILE_INLINED'
         | 'W_CODE_FILE_REF_SYNTAX'
+        | 'W_CODE_FILE_REF_QUOTED'
         | 'W_UNRESOLVED_REF'
         | 'W_FORWARD_REF_LITERALIZED'
         | 'W_COMMENT_MOVED'
@@ -10524,9 +11046,9 @@ export type GetWorkflowSourceResponse = {
         | 'E_SOURCE_META_DUPLICATE_IDENT'
         | 'E_SOURCE_META_ANCHOR'
         | 'E_CANON_LEGACY_NAME_COLLISION'
-        | 'E_CANON_EDGE_SCOPE'
         | 'W_CANON_RESERVED_NAME'
         | 'W_CANON_DANGLING_EDGE'
+        | 'W_CANON_EDGE_DROPPED'
         | 'W_CANON_DANGLING_PARENT'
         | 'W_CANON_RAW_HANDLE'
         | 'W_CANON_UNKNOWN_BLOCK_TYPE'
@@ -10584,6 +11106,8 @@ export type GetWorkflowSourceResponse = {
         | 'E_APPLY_VARIABLE_DELETE'
         | 'E_NAME_TAKEN'
         | 'E_WORKFLOW_META_INVALID'
+        | 'E_TYPE'
+        | 'W_TYPES_UNCHECKED'
       severity: 'error' | 'warning' | 'info'
       message: string
       hint?: string
@@ -10930,10 +11454,34 @@ type GetWorkspacePermissionConfigResponseRef0 = {
     defaultAgentModel: string | null
     deniedAccessRequests: Array<string>
     disableComputerUse: boolean
+    allowedOAuthApps: Array<
+      | 'claude'
+      | 'chatgpt'
+      | 'gemini'
+      | 'perplexity'
+      | 'mistral'
+      | 'devin'
+      | 'notion'
+      | 'antigravity'
+      | 'replit'
+      | 'lovable'
+      | 'dust'
+      | 'v0'
+      | 'make'
+      | 'command-line'
+      | 'cursor'
+      | 'vscode'
+      | 'grok'
+      | string
+    > | null
+    deniedModelVendors: Array<'cohere' | 'falai'>
+    invitationApproval: 'none' | 'required'
+    disableBrowserTelemetry: boolean
   } | null
   entitled: boolean
   organizationId: string | null
   isOrgAdmin: boolean
+  invitationApproval?: 'none' | 'required' | 'unavailable'
 }
 
 export type GetWorkspacePermissionConfigResponse = {
@@ -10992,7 +11540,7 @@ export type GetWorkspaceSourceResponse = {
             string,
             {
               id: string
-              rev: number | string
+              rev: string
               sha256: string
             }
           >
@@ -11110,6 +11658,7 @@ export type GetWorkspaceSourceResponse = {
         | 'W_TABLE_COLUMN_RENAMED_IN_USE'
         | 'E_WORKFLOW_FILES_MISSING'
         | 'E_WORKFLOW_FOLDER_COPIED'
+        | 'E_WORKFLOW_RENAMED_IN_USE'
         | 'W_UNDECLARED'
         | 'W_BASE_OTHER_WORKSPACE'
         | 'W_PROMOTE_TARGET_DELETED'
@@ -11126,7 +11675,6 @@ export type GetWorkspaceSourceResponse = {
         | 'E_SYNTAX'
         | 'E_SDK_HEADER'
         | 'E_SDK_MAJOR'
-        | 'E_SDK_MAJOR_OLD'
         | 'E_UNSUPPORTED_SYNTAX'
         | 'E_WORKFLOW_EXPORT'
         | 'E_INVALID_CHARACTER'
@@ -11172,6 +11720,8 @@ export type GetWorkspaceSourceResponse = {
         | 'E_EDGE_CYCLE'
         | 'W_EDGE_CYCLE'
         | 'W_BRANCH_UNWIRED'
+        | 'W_BODY_UNWIRED'
+        | 'W_GUARDRAILS_UNHANDLED'
         | 'E_UNKNOWN_BUILDER'
         | 'E_UNKNOWN_PARAM'
         | 'E_FIXED_PARAM'
@@ -11198,6 +11748,7 @@ export type GetWorkspaceSourceResponse = {
         | 'E_CODE_FILE_PATH'
         | 'W_CODE_FILE_INLINED'
         | 'W_CODE_FILE_REF_SYNTAX'
+        | 'W_CODE_FILE_REF_QUOTED'
         | 'W_UNRESOLVED_REF'
         | 'W_FORWARD_REF_LITERALIZED'
         | 'W_COMMENT_MOVED'
@@ -11221,9 +11772,9 @@ export type GetWorkspaceSourceResponse = {
         | 'E_SOURCE_META_DUPLICATE_IDENT'
         | 'E_SOURCE_META_ANCHOR'
         | 'E_CANON_LEGACY_NAME_COLLISION'
-        | 'E_CANON_EDGE_SCOPE'
         | 'W_CANON_RESERVED_NAME'
         | 'W_CANON_DANGLING_EDGE'
+        | 'W_CANON_EDGE_DROPPED'
         | 'W_CANON_DANGLING_PARENT'
         | 'W_CANON_RAW_HANDLE'
         | 'W_CANON_UNKNOWN_BLOCK_TYPE'
@@ -11279,6 +11830,8 @@ export type GetWorkspaceSourceResponse = {
         | 'E_APPLY_BLOCK_DELETE'
         | 'E_APPLY_VARIABLE_DELETE'
         | 'E_WORKFLOW_META_INVALID'
+        | 'E_TYPE'
+        | 'W_TYPES_UNCHECKED'
       severity: 'error' | 'warning' | 'info'
       message: string
       hint?: string
@@ -11929,6 +12482,7 @@ type ListFilesResponseRef0 = {
   uploadedByEmail: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
 }
 
@@ -12164,6 +12718,7 @@ type ListKnowledgeDocumentsResponseRef0 = {
   characterCount: number
   enabled: boolean
   createdAt: string | null
+  lastUsedAt: string | null
   tags: Record<string, string | number | boolean | null>
 }
 
@@ -12315,6 +12870,7 @@ type ListLogsResponseRef2 = {
   errorType?: string
   errorMessage?: string
   blockId?: string
+  childDeploymentVersionId?: string
   input?: unknown
   output?: unknown
   tokens?:
@@ -12481,6 +13037,7 @@ type ListMyOrganizationAccessRequestsResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
+          | 'disableBrowserTelemetry'
       }
     | {
         kind: 'integration'
@@ -12514,6 +13071,11 @@ type ListMyOrganizationAccessRequestsResponseRef0 = {
         kind: 'usage_limit'
         id: 'member'
       }
+    | {
+        kind: 'workspace_membership'
+        id: 'member'
+        permission: 'admin' | 'write' | 'read'
+      }
   targetLabel: string
   reason: string
   status: 'pending' | 'fulfilled' | 'declined' | 'cancelled' | 'closed'
@@ -12526,6 +13088,22 @@ type ListMyOrganizationAccessRequestsResponseRef0 = {
     name: string | null
     email: string
   }
+  filedBy: {
+    kind: 'user' | 'organization_api_key'
+    id: string | null
+    name: string
+  } | null
+  decidedBy: {
+    kind: 'user' | 'organization_api_key'
+    id: string | null
+    name: string
+  } | null
+  context: {
+    externalRef?: string
+    reason?: string
+    approvedBy?: string
+    evidence?: Array<string>
+  } | null
 }
 
 export type ListMyOrganizationAccessRequestsResponse = {
@@ -12590,6 +13168,7 @@ type ListMyWorkspaceAccessRequestsResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
+          | 'disableBrowserTelemetry'
       }
     | {
         kind: 'integration'
@@ -12623,6 +13202,11 @@ type ListMyWorkspaceAccessRequestsResponseRef0 = {
         kind: 'usage_limit'
         id: 'member'
       }
+    | {
+        kind: 'workspace_membership'
+        id: 'member'
+        permission: 'admin' | 'write' | 'read'
+      }
   targetLabel: string
   reason: string
   status: 'pending' | 'fulfilled' | 'declined' | 'cancelled' | 'closed'
@@ -12635,6 +13219,22 @@ type ListMyWorkspaceAccessRequestsResponseRef0 = {
     name: string | null
     email: string
   }
+  filedBy: {
+    kind: 'user' | 'organization_api_key'
+    id: string | null
+    name: string
+  } | null
+  decidedBy: {
+    kind: 'user' | 'organization_api_key'
+    id: string | null
+    name: string
+  } | null
+  context: {
+    externalRef?: string
+    reason?: string
+    approvedBy?: string
+    evidence?: Array<string>
+  } | null
 }
 
 export type ListMyWorkspaceAccessRequestsResponse = {
@@ -12700,6 +13300,7 @@ type ListOrganizationAccessRequestsResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
+          | 'disableBrowserTelemetry'
       }
     | {
         kind: 'integration'
@@ -12733,6 +13334,11 @@ type ListOrganizationAccessRequestsResponseRef0 = {
         kind: 'usage_limit'
         id: 'member'
       }
+    | {
+        kind: 'workspace_membership'
+        id: 'member'
+        permission: 'admin' | 'write' | 'read'
+      }
   targetLabel: string
   reason: string
   status: 'pending' | 'fulfilled' | 'declined' | 'cancelled' | 'closed'
@@ -12745,6 +13351,22 @@ type ListOrganizationAccessRequestsResponseRef0 = {
     name: string | null
     email: string
   }
+  filedBy: {
+    kind: 'user' | 'organization_api_key'
+    id: string | null
+    name: string
+  } | null
+  decidedBy: {
+    kind: 'user' | 'organization_api_key'
+    id: string | null
+    name: string
+  } | null
+  context: {
+    externalRef?: string
+    reason?: string
+    approvedBy?: string
+    evidence?: Array<string>
+  } | null
 }
 
 export type ListOrganizationAccessRequestsResponse = {
@@ -12934,6 +13556,78 @@ export type ListOrganizationUsageEventsResponse = {
   nextCursor: string | null
 }
 
+/** `GET /api/v2/organizations/[organizationId]/webhooks/[webhookId]/deliveries` */
+export type ListOrganizationWebhookDeliveriesParams = {
+  organizationId: string
+  webhookId: string
+}
+
+export type ListOrganizationWebhookDeliveriesQuery = {
+  status?: 'pending' | 'succeeded' | 'failed' | 'cancelled'
+  sortBy?: 'createdAt'
+  sortOrder?: 'asc' | 'desc'
+  limit?: number
+  cursor?: string
+}
+
+type ListOrganizationWebhookDeliveriesResponseRef0 = {
+  id: string
+  eventId: string
+  eventType:
+    | 'access_request.created'
+    | 'access_request.resolved'
+    | 'workspace.member.added'
+    | 'workspace.member.removed'
+  status: 'pending' | 'succeeded' | 'failed' | 'cancelled'
+  attempts: number
+  nextAttemptAt: string | null
+  expiresAt: string
+  lastAttemptAt: string | null
+  lastResponseStatus: number | null
+  lastError: string | null
+  completedAt: string | null
+  redeliveryOfId: string | null
+  createdAt: string
+}
+
+export type ListOrganizationWebhookDeliveriesResponse = {
+  data: Array<ListOrganizationWebhookDeliveriesResponseRef0>
+  nextCursor: string | null
+}
+
+/** `GET /api/v2/organizations/[organizationId]/webhooks` */
+export type ListOrganizationWebhooksParams = {
+  organizationId: string
+}
+
+export type ListOrganizationWebhooksQuery = Record<string, never>
+
+type ListOrganizationWebhooksResponseRef0 = {
+  id: string
+  url: string
+  description: string | null
+  eventTypes: Array<
+    | 'access_request.created'
+    | 'access_request.resolved'
+    | 'workspace.member.added'
+    | 'workspace.member.removed'
+  >
+  enabled: boolean
+  disabledReason: 'manual' | 'failing' | null
+  disabledAt: string | null
+  failingSince: string | null
+  lastSuccessAt: string | null
+  secretRotatedAt: string | null
+  previousSecretExpiresAt: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export type ListOrganizationWebhooksResponse = {
+  data: Array<ListOrganizationWebhooksResponseRef0>
+  nextCursor: string | null
+}
+
 /** `GET /api/v2/organizations/[organizationId]/workspaces` */
 export type ListOrganizationWorkspacesParams = {
   organizationId: string
@@ -12945,11 +13639,21 @@ export type ListOrganizationWorkspacesQuery = {
   sortOrder?: 'asc' | 'desc'
   limit?: number
   cursor?: string
+  kind?: 'team' | 'member' | 'managed'
+  status?: 'active' | 'retired'
+  memberUserId?: string
 }
 
 type ListOrganizationWorkspacesResponseRef0 = {
   id: string
   name: string
+  kind: 'team' | 'member' | 'managed'
+  retiredAt: string | null
+  member: {
+    userId: string
+    name: string
+    email: string
+  } | null
 }
 
 export type ListOrganizationWorkspacesResponse = {
@@ -13104,6 +13808,29 @@ type ListPermissionGroupsResponseRef0 = {
     defaultAgentModel: string | null
     deniedAccessRequests: Array<string>
     disableComputerUse: boolean
+    allowedOAuthApps: Array<
+      | 'claude'
+      | 'chatgpt'
+      | 'gemini'
+      | 'perplexity'
+      | 'mistral'
+      | 'devin'
+      | 'notion'
+      | 'antigravity'
+      | 'replit'
+      | 'lovable'
+      | 'dust'
+      | 'v0'
+      | 'make'
+      | 'command-line'
+      | 'cursor'
+      | 'vscode'
+      | 'grok'
+      | string
+    > | null
+    deniedModelVendors: Array<'cohere' | 'falai'>
+    invitationApproval: 'none' | 'required'
+    disableBrowserTelemetry: boolean
   }
   isDefault: boolean
   membershipMode: string
@@ -13185,6 +13912,7 @@ type ListProjectFilesResponseRef0 = {
   folderPath: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
   owner: {
     entityType: 'project'
@@ -13372,6 +14100,10 @@ export type ListSelectorBody = {
     | 'asana.workspaces'
     | 'attio.lists'
     | 'attio.objects'
+    | 'autodesk.folders'
+    | 'autodesk.hubs'
+    | 'autodesk.issueTypes'
+    | 'autodesk.projects'
     | 'bigquery.datasets'
     | 'bigquery.tables'
     | 'bitbucket.workspaces'
@@ -13410,6 +14142,12 @@ export type ListSelectorBody = {
     | 'harmonic.savedSearches'
     | 'jama.projects'
     | 'jama.itemTypes'
+    | 'qualys.jobs'
+    | 'foundry.ontologies'
+    | 'foundry.objectTypes'
+    | 'foundry.actionTypes'
+    | 'foundry.queryTypes'
+    | 'foundry.linkTypes'
     | 'flow.projects'
     | 'flow.categories'
     | 'flow.branches'
@@ -13428,6 +14166,7 @@ export type ListSelectorBody = {
     | 'netsuite.recordTypes'
     | 'netsuite.asyncTasks'
     | 'pipedrive.pipelines'
+    | 'sharepoint.drives'
     | 'sharepoint.lists'
     | 'trello.boards'
     | 'zoho_desk.organizations'
@@ -13448,6 +14187,9 @@ export type ListSelectorBody = {
     | 'microsoft.teams'
     | 'microsoft.chats'
     | 'microsoft.channels'
+    | 'microsoft.onenote.notebooks'
+    | 'microsoft.onenote.sections'
+    | 'microsoft.onenote.pages'
     | 'microsoft.planner'
     | 'onedrive.files'
     | 'onedrive.folders'
@@ -13807,6 +14549,7 @@ type ListToolsResponseRef0 = {
   name: string
   description: string
   version?: string
+  effect: 'read' | 'write'
   hostedApiKey: 'always' | 'conditional' | 'none'
   oauth?: {
     required: boolean
@@ -14016,6 +14759,14 @@ type ListWorkflowTriggersResponseRef0 = {
   provider: string | null
   enabled: boolean
   status: 'active' | 'disabled' | 'completed'
+  disabledReason:
+    | 'consecutive_failures'
+    | 'authentication_error'
+    | 'authorization_error'
+    | 'workflow_not_found'
+    | 'invalid_schedule'
+    | 'paid_plan_required'
+    | null
   failedCount: number
   lastFailedAt: string | null
   nextRunAt: string | null
@@ -14231,6 +14982,14 @@ type ListWorkspaceSchedulesResponseRef0 = {
   blockId: string
   enabled: boolean
   status: 'active' | 'disabled' | 'completed'
+  disabledReason:
+    | 'consecutive_failures'
+    | 'authentication_error'
+    | 'authorization_error'
+    | 'workflow_not_found'
+    | 'invalid_schedule'
+    | 'paid_plan_required'
+    | null
   failedCount: number
   lastFailedAt: string | null
   nextRunAt: string | null
@@ -14396,7 +15155,7 @@ export type PlanWorkflowSourceBody = {
     [key: string]: unknown
   }
   base: {
-    version?: 1
+    version: 1
     workflowId: string
     workspaceId: string
     fingerprint: string
@@ -14409,8 +15168,10 @@ export type PlanWorkflowSourceResponse = {
   data: {
     workflowId: string
     workspaceId: string
+    dry: boolean
     dryRun: boolean
     applied: boolean
+    wroteSourceMeta: boolean
     diff: {
       noop: boolean
       meta?: Array<'name' | 'description'>
@@ -14456,7 +15217,6 @@ export type PlanWorkflowSourceResponse = {
         | 'E_SYNTAX'
         | 'E_SDK_HEADER'
         | 'E_SDK_MAJOR'
-        | 'E_SDK_MAJOR_OLD'
         | 'E_UNSUPPORTED_SYNTAX'
         | 'E_WORKFLOW_EXPORT'
         | 'E_LIMIT_EXCEEDED'
@@ -14504,6 +15264,8 @@ export type PlanWorkflowSourceResponse = {
         | 'E_EDGE_CYCLE'
         | 'W_EDGE_CYCLE'
         | 'W_BRANCH_UNWIRED'
+        | 'W_BODY_UNWIRED'
+        | 'W_GUARDRAILS_UNHANDLED'
         | 'E_UNKNOWN_BUILDER'
         | 'E_UNKNOWN_PARAM'
         | 'E_FIXED_PARAM'
@@ -14530,6 +15292,7 @@ export type PlanWorkflowSourceResponse = {
         | 'E_CODE_FILE_PATH'
         | 'W_CODE_FILE_INLINED'
         | 'W_CODE_FILE_REF_SYNTAX'
+        | 'W_CODE_FILE_REF_QUOTED'
         | 'W_UNRESOLVED_REF'
         | 'W_FORWARD_REF_LITERALIZED'
         | 'W_COMMENT_MOVED'
@@ -14553,9 +15316,9 @@ export type PlanWorkflowSourceResponse = {
         | 'E_SOURCE_META_DUPLICATE_IDENT'
         | 'E_SOURCE_META_ANCHOR'
         | 'E_CANON_LEGACY_NAME_COLLISION'
-        | 'E_CANON_EDGE_SCOPE'
         | 'W_CANON_RESERVED_NAME'
         | 'W_CANON_DANGLING_EDGE'
+        | 'W_CANON_EDGE_DROPPED'
         | 'W_CANON_DANGLING_PARENT'
         | 'W_CANON_RAW_HANDLE'
         | 'W_CANON_UNKNOWN_BLOCK_TYPE'
@@ -14613,6 +15376,8 @@ export type PlanWorkflowSourceResponse = {
         | 'E_APPLY_VARIABLE_DELETE'
         | 'E_NAME_TAKEN'
         | 'E_WORKFLOW_META_INVALID'
+        | 'E_TYPE'
+        | 'W_TYPES_UNCHECKED'
       severity: 'error' | 'warning' | 'info'
       message: string
       hint?: string
@@ -14671,6 +15436,7 @@ export type PlanWorkflowSourceResponse = {
     }
     mintedIds: Record<string, string>
     notes: Array<string>
+    deployedVersion: number | null
     needsRedeployment: boolean
   }
 }
@@ -14708,7 +15474,7 @@ export type PlanWorkspaceSourceBody = {
           string,
           {
             id: string
-            rev: number | string
+            rev: string
             sha256: string
           }
         >
@@ -14754,6 +15520,7 @@ export type PlanWorkspaceSourceBody = {
 export type PlanWorkspaceSourceResponse = {
   data: {
     workspaceId: string
+    dry: boolean
     dryRun: boolean
     plan: Array<{
       kind:
@@ -14901,6 +15668,7 @@ export type PlanWorkspaceSourceResponse = {
         | 'W_TABLE_COLUMN_RENAMED_IN_USE'
         | 'E_WORKFLOW_FILES_MISSING'
         | 'E_WORKFLOW_FOLDER_COPIED'
+        | 'E_WORKFLOW_RENAMED_IN_USE'
         | 'W_UNDECLARED'
         | 'W_BASE_OTHER_WORKSPACE'
         | 'W_PROMOTE_TARGET_DELETED'
@@ -14917,7 +15685,6 @@ export type PlanWorkspaceSourceResponse = {
         | 'E_SYNTAX'
         | 'E_SDK_HEADER'
         | 'E_SDK_MAJOR'
-        | 'E_SDK_MAJOR_OLD'
         | 'E_UNSUPPORTED_SYNTAX'
         | 'E_WORKFLOW_EXPORT'
         | 'E_INVALID_CHARACTER'
@@ -14963,6 +15730,8 @@ export type PlanWorkspaceSourceResponse = {
         | 'E_EDGE_CYCLE'
         | 'W_EDGE_CYCLE'
         | 'W_BRANCH_UNWIRED'
+        | 'W_BODY_UNWIRED'
+        | 'W_GUARDRAILS_UNHANDLED'
         | 'E_UNKNOWN_BUILDER'
         | 'E_UNKNOWN_PARAM'
         | 'E_FIXED_PARAM'
@@ -14989,6 +15758,7 @@ export type PlanWorkspaceSourceResponse = {
         | 'E_CODE_FILE_PATH'
         | 'W_CODE_FILE_INLINED'
         | 'W_CODE_FILE_REF_SYNTAX'
+        | 'W_CODE_FILE_REF_QUOTED'
         | 'W_UNRESOLVED_REF'
         | 'W_FORWARD_REF_LITERALIZED'
         | 'W_COMMENT_MOVED'
@@ -15012,9 +15782,9 @@ export type PlanWorkspaceSourceResponse = {
         | 'E_SOURCE_META_DUPLICATE_IDENT'
         | 'E_SOURCE_META_ANCHOR'
         | 'E_CANON_LEGACY_NAME_COLLISION'
-        | 'E_CANON_EDGE_SCOPE'
         | 'W_CANON_RESERVED_NAME'
         | 'W_CANON_DANGLING_EDGE'
+        | 'W_CANON_EDGE_DROPPED'
         | 'W_CANON_DANGLING_PARENT'
         | 'W_CANON_RAW_HANDLE'
         | 'W_CANON_UNKNOWN_BLOCK_TYPE'
@@ -15070,6 +15840,8 @@ export type PlanWorkspaceSourceResponse = {
         | 'E_APPLY_BLOCK_DELETE'
         | 'E_APPLY_VARIABLE_DELETE'
         | 'E_WORKFLOW_META_INVALID'
+        | 'E_TYPE'
+        | 'W_TYPES_UNCHECKED'
       message: string
     }
     needBlobs: Array<string>
@@ -15094,7 +15866,7 @@ export type PlanWorkspaceSourceResponse = {
             string,
             {
               id: string
-              rev: number | string
+              rev: string
               sha256: string
             }
           >
@@ -15197,6 +15969,7 @@ export type PlanWorkspaceSourceResponse = {
         | 'W_TABLE_COLUMN_RENAMED_IN_USE'
         | 'E_WORKFLOW_FILES_MISSING'
         | 'E_WORKFLOW_FOLDER_COPIED'
+        | 'E_WORKFLOW_RENAMED_IN_USE'
         | 'W_UNDECLARED'
         | 'W_BASE_OTHER_WORKSPACE'
         | 'W_PROMOTE_TARGET_DELETED'
@@ -15213,7 +15986,6 @@ export type PlanWorkspaceSourceResponse = {
         | 'E_SYNTAX'
         | 'E_SDK_HEADER'
         | 'E_SDK_MAJOR'
-        | 'E_SDK_MAJOR_OLD'
         | 'E_UNSUPPORTED_SYNTAX'
         | 'E_WORKFLOW_EXPORT'
         | 'E_INVALID_CHARACTER'
@@ -15259,6 +16031,8 @@ export type PlanWorkspaceSourceResponse = {
         | 'E_EDGE_CYCLE'
         | 'W_EDGE_CYCLE'
         | 'W_BRANCH_UNWIRED'
+        | 'W_BODY_UNWIRED'
+        | 'W_GUARDRAILS_UNHANDLED'
         | 'E_UNKNOWN_BUILDER'
         | 'E_UNKNOWN_PARAM'
         | 'E_FIXED_PARAM'
@@ -15285,6 +16059,7 @@ export type PlanWorkspaceSourceResponse = {
         | 'E_CODE_FILE_PATH'
         | 'W_CODE_FILE_INLINED'
         | 'W_CODE_FILE_REF_SYNTAX'
+        | 'W_CODE_FILE_REF_QUOTED'
         | 'W_UNRESOLVED_REF'
         | 'W_FORWARD_REF_LITERALIZED'
         | 'W_COMMENT_MOVED'
@@ -15308,9 +16083,9 @@ export type PlanWorkspaceSourceResponse = {
         | 'E_SOURCE_META_DUPLICATE_IDENT'
         | 'E_SOURCE_META_ANCHOR'
         | 'E_CANON_LEGACY_NAME_COLLISION'
-        | 'E_CANON_EDGE_SCOPE'
         | 'W_CANON_RESERVED_NAME'
         | 'W_CANON_DANGLING_EDGE'
+        | 'W_CANON_EDGE_DROPPED'
         | 'W_CANON_DANGLING_PARENT'
         | 'W_CANON_RAW_HANDLE'
         | 'W_CANON_UNKNOWN_BLOCK_TYPE'
@@ -15366,6 +16141,8 @@ export type PlanWorkspaceSourceResponse = {
         | 'E_APPLY_BLOCK_DELETE'
         | 'E_APPLY_VARIABLE_DELETE'
         | 'E_WORKFLOW_META_INVALID'
+        | 'E_TYPE'
+        | 'W_TYPES_UNCHECKED'
       severity: 'error' | 'warning' | 'info'
       message: string
       hint?: string
@@ -15456,6 +16233,7 @@ type PreviewOrganizationAccessRequestResponseRef0 = {
             | 'disableOAuthAppAccess'
             | 'disableKnowledgeBaseExport'
             | 'disableComputerUse'
+            | 'disableBrowserTelemetry'
         }
       | {
           kind: 'integration'
@@ -15489,6 +16267,11 @@ type PreviewOrganizationAccessRequestResponseRef0 = {
           kind: 'usage_limit'
           id: 'member'
         }
+      | {
+          kind: 'workspace_membership'
+          id: 'member'
+          permission: 'admin' | 'write' | 'read'
+        }
     targetLabel: string
     reason: string
     status: 'pending' | 'fulfilled' | 'declined' | 'cancelled' | 'closed'
@@ -15501,6 +16284,22 @@ type PreviewOrganizationAccessRequestResponseRef0 = {
       name: string | null
       email: string
     }
+    filedBy: {
+      kind: 'user' | 'organization_api_key'
+      id: string | null
+      name: string
+    } | null
+    decidedBy: {
+      kind: 'user' | 'organization_api_key'
+      id: string | null
+      name: string
+    } | null
+    context: {
+      externalRef?: string
+      reason?: string
+      approvedBy?: string
+      evidence?: Array<string>
+    } | null
   }
   changes: Array<{
     configKey:
@@ -15548,6 +16347,9 @@ type PreviewOrganizationAccessRequestResponseRef0 = {
       | 'disableKnowledgeBaseExport'
       | 'deniedPartialAccessProjectIssues'
       | 'disableComputerUse'
+      | 'allowedOAuthApps'
+      | 'deniedModelVendors'
+      | 'disableBrowserTelemetry'
     label: string
     before: boolean | Array<string> | null
     after: boolean | Array<string> | null
@@ -15615,6 +16417,7 @@ type PreviewOrganizationAccessRequestResponseRef1 = {
             | 'disableOAuthAppAccess'
             | 'disableKnowledgeBaseExport'
             | 'disableComputerUse'
+            | 'disableBrowserTelemetry'
         }
       | {
           kind: 'integration'
@@ -15648,6 +16451,11 @@ type PreviewOrganizationAccessRequestResponseRef1 = {
           kind: 'usage_limit'
           id: 'member'
         }
+      | {
+          kind: 'workspace_membership'
+          id: 'member'
+          permission: 'admin' | 'write' | 'read'
+        }
     targetLabel: string
     reason: string
     status: 'pending' | 'fulfilled' | 'declined' | 'cancelled' | 'closed'
@@ -15660,6 +16468,22 @@ type PreviewOrganizationAccessRequestResponseRef1 = {
       name: string | null
       email: string
     }
+    filedBy: {
+      kind: 'user' | 'organization_api_key'
+      id: string | null
+      name: string
+    } | null
+    decidedBy: {
+      kind: 'user' | 'organization_api_key'
+      id: string | null
+      name: string
+    } | null
+    context: {
+      externalRef?: string
+      reason?: string
+      approvedBy?: string
+      evidence?: Array<string>
+    } | null
   }
   changes: Array<{
     configKey:
@@ -15707,6 +16531,9 @@ type PreviewOrganizationAccessRequestResponseRef1 = {
       | 'disableKnowledgeBaseExport'
       | 'deniedPartialAccessProjectIssues'
       | 'disableComputerUse'
+      | 'allowedOAuthApps'
+      | 'deniedModelVendors'
+      | 'disableBrowserTelemetry'
     label: string
     before: boolean | Array<string> | null
     after: boolean | Array<string> | null
@@ -15725,8 +16552,201 @@ type PreviewOrganizationAccessRequestResponseRef1 = {
   currentLimitCredits: number | null
 }
 
+type PreviewOrganizationAccessRequestResponseRef2 = {
+  newLimitCredits: number | null
+  request: {
+    id: string
+    organizationId: string
+    workspaceId: string | null
+    target:
+      | {
+          kind: 'feature'
+          configKey:
+            | 'hideTraceSpans'
+            | 'hideKnowledgeBaseTab'
+            | 'hideTablesTab'
+            | 'hideCopilot'
+            | 'hideIntegrationsTab'
+            | 'hideSecretsTab'
+            | 'hideApiKeysTab'
+            | 'hideInboxTab'
+            | 'hideFilesTab'
+            | 'disableMcpTools'
+            | 'disableCustomTools'
+            | 'disableSkills'
+            | 'disableInvitations'
+            | 'disablePublicApi'
+            | 'disablePublicFileSharing'
+            | 'hideDeployApi'
+            | 'hideDeployMcp'
+            | 'hideDeployChatbot'
+            | 'disablePersonalApiKeys'
+            | 'disableLogExport'
+            | 'hideCostInfo'
+            | 'disableKnowledgeBaseCreation'
+            | 'disableKnowledgeBaseFileUpload'
+            | 'disableTableCreation'
+            | 'disableTableExport'
+            | 'disableBulkFileDownload'
+            | 'disablePersonalCredentials'
+            | 'disableWorkspaceCreation'
+            | 'hideOrgMemberDirectory'
+            | 'disableCliAccess'
+            | 'disableWebhookTriggers'
+            | 'disableToolAutoApproval'
+            | 'hideSandboxesTab'
+            | 'disableOAuthAppAccess'
+            | 'disableKnowledgeBaseExport'
+            | 'disableComputerUse'
+            | 'disableBrowserTelemetry'
+        }
+      | {
+          kind: 'integration'
+          id: string
+        }
+      | {
+          kind: 'provider'
+          id: string
+        }
+      | {
+          kind: 'model'
+          id: string
+        }
+      | {
+          kind: 'tool'
+          id: string
+        }
+      | {
+          kind: 'knowledge_connector'
+          id: string
+        }
+      | {
+          kind: 'file_share_auth'
+          id: 'public' | 'password' | 'email' | 'sso'
+        }
+      | {
+          kind: 'chat_deploy_auth'
+          id: 'public' | 'password' | 'email' | 'sso'
+        }
+      | {
+          kind: 'usage_limit'
+          id: 'member'
+        }
+      | {
+          kind: 'workspace_membership'
+          id: 'member'
+          permission: 'admin' | 'write' | 'read'
+        }
+    targetLabel: string
+    reason: string
+    status: 'pending' | 'fulfilled' | 'declined' | 'cancelled' | 'closed'
+    decisionReason: string | null
+    createdAt: string
+    decidedAt: string | null
+    groupName: string | null
+    requester: {
+      id: string
+      name: string | null
+      email: string
+    }
+    filedBy: {
+      kind: 'user' | 'organization_api_key'
+      id: string | null
+      name: string
+    } | null
+    decidedBy: {
+      kind: 'user' | 'organization_api_key'
+      id: string | null
+      name: string
+    } | null
+    context: {
+      externalRef?: string
+      reason?: string
+      approvedBy?: string
+      evidence?: Array<string>
+    } | null
+  }
+  changes: Array<{
+    configKey:
+      | 'allowedIntegrations'
+      | 'allowedModelProviders'
+      | 'deniedModels'
+      | 'deniedTools'
+      | 'hideTraceSpans'
+      | 'hideKnowledgeBaseTab'
+      | 'hideTablesTab'
+      | 'hideCopilot'
+      | 'hideIntegrationsTab'
+      | 'hideSecretsTab'
+      | 'hideApiKeysTab'
+      | 'hideInboxTab'
+      | 'hideFilesTab'
+      | 'disableMcpTools'
+      | 'disableCustomTools'
+      | 'disableSkills'
+      | 'disableInvitations'
+      | 'disablePublicApi'
+      | 'disablePublicFileSharing'
+      | 'allowedFileShareAuthTypes'
+      | 'hideDeployApi'
+      | 'hideDeployMcp'
+      | 'hideDeployChatbot'
+      | 'allowedChatDeployAuthTypes'
+      | 'disablePersonalApiKeys'
+      | 'disableLogExport'
+      | 'hideCostInfo'
+      | 'disableKnowledgeBaseCreation'
+      | 'disableKnowledgeBaseFileUpload'
+      | 'allowedKnowledgeConnectors'
+      | 'disableTableCreation'
+      | 'disableTableExport'
+      | 'disableBulkFileDownload'
+      | 'disablePersonalCredentials'
+      | 'disableWorkspaceCreation'
+      | 'hideOrgMemberDirectory'
+      | 'disableCliAccess'
+      | 'disableWebhookTriggers'
+      | 'disableToolAutoApproval'
+      | 'hideSandboxesTab'
+      | 'disableOAuthAppAccess'
+      | 'disableKnowledgeBaseExport'
+      | 'deniedPartialAccessProjectIssues'
+      | 'disableComputerUse'
+      | 'allowedOAuthApps'
+      | 'deniedModelVendors'
+      | 'disableBrowserTelemetry'
+    label: string
+    before: boolean | Array<string> | null
+    after: boolean | Array<string> | null
+  }>
+  impact: {
+    memberCount: number
+    workspaceCount: number
+    workspaceNames: Array<string>
+    truncated: boolean
+  }
+  fingerprint: string
+  canApply: boolean
+  unavailableReason: string | null
+  resolutionKind: 'workspace_membership'
+  group: null
+  currentLimitCredits: null
+  membership: {
+    workspace: {
+      id: string
+      name: string
+    }
+    requestedPermission: 'admin' | 'write' | 'read'
+    currentPermission: 'admin' | 'write' | 'read' | null
+    appliedPermission: 'admin' | 'write' | 'read' | null
+  }
+}
+
 export type PreviewOrganizationAccessRequestResponse = {
-  data: PreviewOrganizationAccessRequestResponseRef0 | PreviewOrganizationAccessRequestResponseRef1
+  data:
+    | PreviewOrganizationAccessRequestResponseRef0
+    | PreviewOrganizationAccessRequestResponseRef1
+    | PreviewOrganizationAccessRequestResponseRef2
 }
 
 /** `POST /api/v2/workflows/import/preview` */
@@ -16788,6 +17808,41 @@ export type ReadProjectFileVersionContentQuery = Record<string, never>
 /** Non-JSON response (`binary`). */
 export type ReadProjectFileVersionContentResponse = never
 
+/** `POST /api/v2/organizations/[organizationId]/webhooks/[webhookId]/deliveries/[deliveryId]/redeliver` */
+export type RedeliverOrganizationWebhookParams = {
+  organizationId: string
+  webhookId: string
+  deliveryId: string
+}
+
+export type RedeliverOrganizationWebhookQuery = Record<string, never>
+
+export type RedeliverOrganizationWebhookBody = Record<string, never>
+
+type RedeliverOrganizationWebhookResponseRef0 = {
+  id: string
+  eventId: string
+  eventType:
+    | 'access_request.created'
+    | 'access_request.resolved'
+    | 'workspace.member.added'
+    | 'workspace.member.removed'
+  status: 'pending' | 'succeeded' | 'failed' | 'cancelled'
+  attempts: number
+  nextAttemptAt: string | null
+  expiresAt: string
+  lastAttemptAt: string | null
+  lastResponseStatus: number | null
+  lastError: string | null
+  completedAt: string | null
+  redeliveryOfId: string | null
+  createdAt: string
+}
+
+export type RedeliverOrganizationWebhookResponse = {
+  data: RedeliverOrganizationWebhookResponseRef0
+}
+
 /** `PATCH /api/v2/files/folders` */
 export type RelocateFileFolderQuery = Record<string, never>
 
@@ -16964,6 +18019,15 @@ export type RemoveWorkspaceMemberParams = {
 
 export type RemoveWorkspaceMemberQuery = Record<string, never>
 
+export type RemoveWorkspaceMemberBody = {
+  context?: {
+    externalRef?: string
+    reason?: string
+    approvedBy?: string
+    evidence?: Array<string>
+  }
+}
+
 type RemoveWorkspaceMemberResponseRef0 = {
   userId: string
   deleted: true
@@ -16997,6 +18061,7 @@ type RenameFileResponseRef0 = {
   uploadedByEmail: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
 }
 
@@ -17025,6 +18090,7 @@ type RenameProjectFileResponseRef0 = {
   folderPath: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
   owner: {
     entityType: 'project'
@@ -17047,6 +18113,7 @@ export type ReplaceSearchSourcePermissionsParams = {
 export type ReplaceSearchSourcePermissionsQuery = Record<string, never>
 
 export type ReplaceSearchSourcePermissionsBody = {
+  discoveryId?: string
   expectedRevision: number
   permissions: {
     provider: 'gitlab'
@@ -17143,6 +18210,7 @@ export type ReplaceWorkflowStateParams = {
 }
 
 export type ReplaceWorkflowStateQuery = {
+  dry?: boolean
   dryRun?: boolean
 }
 
@@ -17326,6 +18394,7 @@ type ReplaceWorkflowStateResponseRef1 = {
   warnings: Array<string>
   needsRedeployment: boolean
   lint: ReplaceWorkflowStateResponseRef0
+  dry: boolean
   dryRun: boolean
 }
 
@@ -17372,6 +18441,7 @@ export type ResolveOrganizationAccessRequestBody =
       action: 'apply'
       expectedFingerprint: string
       newLimitCredits?: number
+      permission?: 'admin' | 'write' | 'read'
     }
   | {
       action: 'decline'
@@ -17422,6 +18492,7 @@ type ResolveOrganizationAccessRequestResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
+          | 'disableBrowserTelemetry'
       }
     | {
         kind: 'integration'
@@ -17455,6 +18526,11 @@ type ResolveOrganizationAccessRequestResponseRef0 = {
         kind: 'usage_limit'
         id: 'member'
       }
+    | {
+        kind: 'workspace_membership'
+        id: 'member'
+        permission: 'admin' | 'write' | 'read'
+      }
   targetLabel: string
   reason: string
   status: 'pending' | 'fulfilled' | 'declined' | 'cancelled' | 'closed'
@@ -17467,6 +18543,22 @@ type ResolveOrganizationAccessRequestResponseRef0 = {
     name: string | null
     email: string
   }
+  filedBy: {
+    kind: 'user' | 'organization_api_key'
+    id: string | null
+    name: string
+  } | null
+  decidedBy: {
+    kind: 'user' | 'organization_api_key'
+    id: string | null
+    name: string
+  } | null
+  context: {
+    externalRef?: string
+    reason?: string
+    approvedBy?: string
+    evidence?: Array<string>
+  } | null
 }
 
 export type ResolveOrganizationAccessRequestResponse = {
@@ -17495,6 +18587,7 @@ type RestoreFileResponseRef0 = {
   uploadedByEmail: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
 }
 
@@ -17598,6 +18691,7 @@ type RestoreProjectFileResponseRef0 = {
   folderPath: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
   owner: {
     entityType: 'project'
@@ -17774,33 +18868,39 @@ export type ResumeWorkflowBody = {
 }
 
 type ResumeWorkflowResponseRef0 = {
-  message: string
-  code:
-    | 'TIMEOUT'
-    | 'CANCELLED'
-    | 'USAGE_LIMIT_EXCEEDED'
-    | 'INVALID_INPUT'
-    | 'BLOCK_EXECUTION_FAILED'
-    | 'CHILD_WORKFLOW_FAILED'
-    | 'EXECUTION_FAILED'
-  blockId?: string
-  blockName?: string
-  blockType?: string
-}
-
-type ResumeWorkflowResponseRef1 = {
   runId: string
   workflowId: string
   status: 'completed' | 'failed' | 'paused' | 'cancelled'
   output: unknown
   blockOutputs: Record<string, unknown> | null
-  error: ResumeWorkflowResponseRef0 | null
+  error: {
+    message: string
+    code:
+      | 'TIMEOUT'
+      | 'CANCELLED'
+      | 'USAGE_LIMIT_EXCEEDED'
+      | 'INVALID_INPUT'
+      | 'BLOCK_EXECUTION_FAILED'
+      | 'CHILD_WORKFLOW_FAILED'
+      | 'EXECUTION_FAILED'
+    blockId?: string
+    blockName?: string
+    blockType?: string
+  } | null
   startedAt?: string
   endedAt?: string
   durationMs?: number
+  paused: {
+    runId: string
+    points: Array<{
+      contextId: string
+      kind: 'human' | 'time'
+      status: 'paused' | 'queued' | 'resuming' | 'resumed' | 'failed'
+    }>
+  } | null
 }
 
-type ResumeWorkflowResponseRef2 = {
+type ResumeWorkflowResponseRef1 = {
   runId: string
   statusUrl: string
   queuePosition?: number
@@ -17808,10 +18908,10 @@ type ResumeWorkflowResponseRef2 = {
 
 export type ResumeWorkflowResponse =
   | {
-      data: ResumeWorkflowResponseRef1
+      data: ResumeWorkflowResponseRef0
     }
   | {
-      data: ResumeWorkflowResponseRef2
+      data: ResumeWorkflowResponseRef1
     }
 
 /** `POST /api/v2/files/[fileId]/versions/[version]/revert` */
@@ -17839,6 +18939,7 @@ type RevertFileVersionResponseRef0 = {
   uploadedByEmail: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
 }
 
@@ -17893,6 +18994,7 @@ type RevertProjectFileVersionResponseRef0 = {
   folderPath: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
   owner: {
     entityType: 'project'
@@ -18063,6 +19165,44 @@ type RollbackWorkspaceForkResponseRef0 = {
 
 export type RollbackWorkspaceForkResponse = {
   data: RollbackWorkspaceForkResponseRef0
+}
+
+/** `POST /api/v2/organizations/[organizationId]/webhooks/[webhookId]/rotate-secret` */
+export type RotateOrganizationWebhookSecretParams = {
+  organizationId: string
+  webhookId: string
+}
+
+export type RotateOrganizationWebhookSecretQuery = Record<string, never>
+
+export type RotateOrganizationWebhookSecretBody = {
+  expirePreviousNow?: boolean
+}
+
+type RotateOrganizationWebhookSecretResponseRef0 = {
+  id: string
+  url: string
+  description: string | null
+  eventTypes: Array<
+    | 'access_request.created'
+    | 'access_request.resolved'
+    | 'workspace.member.added'
+    | 'workspace.member.removed'
+  >
+  enabled: boolean
+  disabledReason: 'manual' | 'failing' | null
+  disabledAt: string | null
+  failingSince: string | null
+  lastSuccessAt: string | null
+  secretRotatedAt: string | null
+  previousSecretExpiresAt: string | null
+  createdAt: string
+  updatedAt: string
+  secret: string
+}
+
+export type RotateOrganizationWebhookSecretResponse = {
+  data: RotateOrganizationWebhookSecretResponseRef0
 }
 
 /** `POST /api/v2/tables/[tableId]/rows/[rowId]/enrichment/[groupId]` */
@@ -18464,6 +19604,38 @@ export type SetSecretResponse = {
   data: SetSecretResponseRef0
 }
 
+/** `PUT /api/v2/workspaces/[workspaceId]/members/[userId]` */
+export type SetWorkspaceMemberParams = {
+  workspaceId: string
+  userId: string
+}
+
+export type SetWorkspaceMemberQuery = Record<string, never>
+
+export type SetWorkspaceMemberBody = {
+  role: 'admin' | 'write' | 'read'
+  context?: {
+    externalRef?: string
+    reason?: string
+    approvedBy?: string
+    evidence?: Array<string>
+  }
+}
+
+type SetWorkspaceMemberResponseRef0 = {
+  userId: string
+  email: string
+  name: string
+  image: string | null
+  role: 'admin' | 'write' | 'read'
+  isExternal: boolean
+  joinedAt: string
+}
+
+export type SetWorkspaceMemberResponse = {
+  data: SetWorkspaceMemberResponseRef0
+}
+
 /** `POST /api/v2/workspaces/[workspaceId]/source/blobs` */
 export type StageWorkspaceSourceBlobsParams = {
   workspaceId: string
@@ -18478,6 +19650,38 @@ export type StageWorkspaceSourceBlobsResponse = {
       sha256: string
       size: number
     }>
+  }
+}
+
+/** `POST /api/v2/organizations/[organizationId]/search/sources/discoveries` */
+export type StartSearchSourceDiscoveryParams = {
+  organizationId: string
+}
+
+export type StartSearchSourceDiscoveryQuery = Record<string, never>
+
+export type StartSearchSourceDiscoveryBody = {
+  sourceId?: string
+  expectedRevision?: number
+  importId?: string
+  setup?: {
+    mode: 'administrator' | 'csv'
+    apiKey?: string
+    sourceConfig: {
+      host: string
+      group: string
+      includeSubgroups?: 'true' | 'false'
+    }
+  }
+}
+
+export type StartSearchSourceDiscoveryResponse = {
+  data: {
+    discoveryId?: string
+    status: 'pending' | 'ready' | 'failed'
+    projects: number
+    total?: number
+    error?: string
   }
 }
 
@@ -18791,6 +19995,7 @@ type UpdateFileContentResponseRef0 = {
   uploadedByEmail: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
   revision?: string
 }
@@ -19009,6 +20214,7 @@ type UpdateKnowledgeDocumentResponseRef0 = {
   characterCount: number
   enabled: boolean
   createdAt: string | null
+  lastUsedAt: string | null
   tags: Record<string, string | number | boolean | null>
 }
 
@@ -19116,6 +20322,25 @@ export type UpdateOrganizationAccessRequestSettingsResponse = {
   data: UpdateOrganizationAccessRequestSettingsResponseRef0
 }
 
+/** `PUT /api/v2/organizations/[organizationId]/usage-limits/default` */
+export type UpdateOrganizationDefaultMemberUsageLimitParams = {
+  organizationId: string
+}
+
+export type UpdateOrganizationDefaultMemberUsageLimitQuery = Record<string, never>
+
+export type UpdateOrganizationDefaultMemberUsageLimitBody = {
+  creditLimit: number | null
+}
+
+type UpdateOrganizationDefaultMemberUsageLimitResponseRef0 = {
+  creditLimit: number | null
+}
+
+export type UpdateOrganizationDefaultMemberUsageLimitResponse = {
+  data: UpdateOrganizationDefaultMemberUsageLimitResponseRef0
+}
+
 /** `PATCH /api/v2/organizations/[organizationId]/members/[userId]` */
 export type UpdateOrganizationMemberParams = {
   organizationId: string
@@ -19158,6 +20383,51 @@ type UpdateOrganizationMemberUsageLimitResponseRef0 = {
 
 export type UpdateOrganizationMemberUsageLimitResponse = {
   data: UpdateOrganizationMemberUsageLimitResponseRef0
+}
+
+/** `PATCH /api/v2/organizations/[organizationId]/webhooks/[webhookId]` */
+export type UpdateOrganizationWebhookParams = {
+  organizationId: string
+  webhookId: string
+}
+
+export type UpdateOrganizationWebhookQuery = Record<string, never>
+
+export type UpdateOrganizationWebhookBody = {
+  url?: string
+  eventTypes?: Array<
+    | 'access_request.created'
+    | 'access_request.resolved'
+    | 'workspace.member.added'
+    | 'workspace.member.removed'
+  >
+  description?: string | null
+  enabled?: boolean
+}
+
+type UpdateOrganizationWebhookResponseRef0 = {
+  id: string
+  url: string
+  description: string | null
+  eventTypes: Array<
+    | 'access_request.created'
+    | 'access_request.resolved'
+    | 'workspace.member.added'
+    | 'workspace.member.removed'
+  >
+  enabled: boolean
+  disabledReason: 'manual' | 'failing' | null
+  disabledAt: string | null
+  failingSince: string | null
+  lastSuccessAt: string | null
+  secretRotatedAt: string | null
+  previousSecretExpiresAt: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export type UpdateOrganizationWebhookResponse = {
+  data: UpdateOrganizationWebhookResponseRef0
 }
 
 /** `PATCH /api/v2/organizations/[organizationId]/permission-groups/[groupId]` */
@@ -19218,6 +20488,29 @@ export type UpdatePermissionGroupBody = {
     defaultAgentModel?: string | null
     deniedAccessRequests?: Array<string>
     disableComputerUse?: boolean
+    allowedOAuthApps?: Array<
+      | 'claude'
+      | 'chatgpt'
+      | 'gemini'
+      | 'perplexity'
+      | 'mistral'
+      | 'devin'
+      | 'notion'
+      | 'antigravity'
+      | 'replit'
+      | 'lovable'
+      | 'dust'
+      | 'v0'
+      | 'make'
+      | 'command-line'
+      | 'cursor'
+      | 'vscode'
+      | 'grok'
+      | string
+    > | null
+    deniedModelVendors?: Array<'cohere' | 'falai'>
+    invitationApproval?: 'none' | 'required'
+    disableBrowserTelemetry?: boolean
   }
   isDefault?: boolean
   workspaceIds?: Array<string>
@@ -19275,6 +20568,29 @@ type UpdatePermissionGroupResponseRef0 = {
     defaultAgentModel: string | null
     deniedAccessRequests: Array<string>
     disableComputerUse: boolean
+    allowedOAuthApps: Array<
+      | 'claude'
+      | 'chatgpt'
+      | 'gemini'
+      | 'perplexity'
+      | 'mistral'
+      | 'devin'
+      | 'notion'
+      | 'antigravity'
+      | 'replit'
+      | 'lovable'
+      | 'dust'
+      | 'v0'
+      | 'make'
+      | 'command-line'
+      | 'cursor'
+      | 'vscode'
+      | 'grok'
+      | string
+    > | null
+    deniedModelVendors: Array<'cohere' | 'falai'>
+    invitationApproval: 'none' | 'required'
+    disableBrowserTelemetry: boolean
   }
   isDefault: boolean
   membershipMode: string
@@ -19311,6 +20627,7 @@ type UpdateProjectFileContentResponseRef0 = {
   folderPath: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
   owner: {
     entityType: 'project'
@@ -19599,6 +20916,7 @@ export type UpdateSearchSourceBody = {
   permissionConfig?: {
     provider: 'gitlab'
     mode: 'administrator' | 'csv'
+    discoveryId?: string
     expectedRevision?: number
     userMapping?: {
       filename: string
@@ -20060,6 +21378,7 @@ export type UpdateWorkflowGroupBody = {
     columnName: string
     blockId: string
     path: string
+    newName?: string
   }>
   inputMappings?: Array<{
     inputName: string
@@ -20180,6 +21499,14 @@ type UpdateWorkflowTriggerResponseRef0 = {
   provider: string | null
   enabled: boolean
   status: 'active' | 'disabled' | 'completed'
+  disabledReason:
+    | 'consecutive_failures'
+    | 'authentication_error'
+    | 'authorization_error'
+    | 'workflow_not_found'
+    | 'invalid_schedule'
+    | 'paid_plan_required'
+    | null
   failedCount: number
   lastFailedAt: string | null
   nextRunAt: string | null
@@ -20346,6 +21673,7 @@ type UploadKnowledgeDocumentResponseRef0 = {
   characterCount: number
   enabled: boolean
   createdAt: string | null
+  lastUsedAt: string | null
 }
 
 export type UploadKnowledgeDocumentResponse = {
@@ -20611,7 +21939,12 @@ export const V2_OPERATIONS = {
     summary: 'Add column',
     body: {
       workspaceId: { kind: 'string', required: true, describe: 'Workspace that owns the table.' },
-      column: { kind: 'object', required: true, describe: 'Column definition to add.' },
+      column: {
+        kind: 'object',
+        required: true,
+        describe:
+          'Column definition to add: {"name":"status","type":"string"}. Column fields: id - Optional client-provided column identifier; name (required) - Column name; type (required) - Column data type; required - Whether inserts must supply a value for this column; unique - Whether values in the column must be unique; options - Select options for select-type columns, as [{"id":"open","name":"Open"}]; multiple - Whether a select column accepts multiple values; currencyCode - ISO 4217 code for currency columns; position - Zero-based insertion position for the column. A column\'s type is one of string, number, currency, boolean, date, json, select; a select column also takes options.',
+      },
     },
   },
   addWorkflowGroup: {
@@ -20675,7 +22008,7 @@ export const V2_OPERATIONS = {
     summary: 'Apply workflow operations',
     workspaceKeyUnsupported: true,
     query: {
-      dryRun: {
+      dry: {
         kind: 'boolean',
         describe:
           'Validate and lint without writing, auditing, or notifying collaborators. Returns the same validation, preparation warnings, lint findings, and ID-ownership conflicts (`409`) as a committed write. `needsRedeployment` describes the pre-write state. For semantic operations, `mintedBlockIds` is empty; `previewBlockIds` contains provisional IDs with a warning, since committing mints new IDs.',
@@ -20712,15 +22045,15 @@ export const V2_OPERATIONS = {
     summary: 'Apply workflow source',
     workspaceKeyUnsupported: true,
     query: {
-      dryRun: {
+      dry: {
         kind: 'boolean',
         describe:
-          'Run every check without writing, auditing, or notifying collaborators. Findings, errors included, come back in `diagnostics` with `applied: false` and a `200`, and the files, lock and fingerprint show what a committed apply would store. A request refused before the source is evaluated (an invalid or oversized body, a locked workflow or folder) gets the same status as without `dryRun`, and a create under a taken name answers `409`.',
+          'Run every check without writing, auditing, or notifying collaborators. Findings, errors included, come back in `diagnostics` with `applied: false` and a `200`, and the files, lock and fingerprint show what a committed write would store. A request refused before the source is evaluated (an invalid or oversized body, a locked workflow or folder) gets the same status as without `dry`, and a create under a taken name answers `409`.',
       },
       allowDelete: {
         kind: 'boolean',
         describe:
-          'Allow the apply to delete blocks and variables the source no longer declares. Without it, an apply that would delete any block is refused with `E_APPLY_BLOCK_DELETE`, and one that would delete any variable with `E_APPLY_VARIABLE_DELETE`, naming them. Ignored when creating a workflow.',
+          'Allow the apply to delete blocks and variables the source no longer declares. Without it, an apply that would delete any block is refused with `E_APPLY_BLOCK_DELETE`, and one that would delete any variable with `E_APPLY_VARIABLE_DELETE`, naming them.',
       },
     },
     body: {
@@ -20768,7 +22101,7 @@ export const V2_OPERATIONS = {
     responseMode: 'json',
     summary: 'Apply workspace source',
     query: {
-      dryRun: {
+      dry: {
         kind: 'boolean',
         describe:
           'Plan, check and authorize every change without writing. Findings, errors included, come back in `diagnostics` with a `200`.',
@@ -20784,7 +22117,7 @@ export const V2_OPERATIONS = {
       blobs: {
         kind: 'array',
         describe:
-          'Binary files by path, with the SHA-256 and size of their bytes. Their bytes must be staged first: `sim workspaces source apply` stages them, or upload them to `POST /api/v2/workspaces/{workspaceId}/source/blobs` (not available over MCP). An apply with any missing is refused with `E_BLOB_MISSING` and writes nothing.',
+          'Binary files by path, with the SHA-256 and size of their bytes. Their bytes must be staged first: `sim workspaces source apply` stages them, or upload them with Stage Workspace Source Blobs (not available over MCP). An apply with any missing is refused with `E_BLOB_MISSING` and writes nothing.',
       },
       base: {
         kind: 'object',
@@ -20839,7 +22172,7 @@ export const V2_OPERATIONS = {
       addAllOrganizationMembers: {
         kind: 'boolean',
         describe:
-          'Add every current organization member in bounded batches within one transaction. Cannot be combined with userIds.',
+          'Add every current organization member; either all are added or none are. Cannot be combined with userIds.',
       },
     },
   },
@@ -21285,7 +22618,12 @@ export const V2_OPERATIONS = {
     },
     responseMode: 'json',
     summary: 'Complete source permission import',
-    body: {},
+    body: {
+      discoveryId: {
+        kind: 'string',
+        describe: 'Fresh discovery started after the final part for this import.',
+      },
+    },
   },
   completeTableImport: {
     method: 'POST',
@@ -21869,7 +23207,21 @@ export const V2_OPERATIONS = {
         describe:
           'Target returned by Discover Workspace Access Requests or Discover Organization Access Requests. The target must currently be requestable.',
       },
-      reason: { kind: 'string', default: '', describe: 'Why the acting user needs this access.' },
+      reason: {
+        kind: 'string',
+        default: '',
+        describe: 'Why the requester needs this access. Shown to reviewers.',
+      },
+      requesterUserId: {
+        kind: 'string',
+        describe:
+          'User identifier of the organization member to file the request for; the request is theirs. For organization owners and Admins, and organization API keys with `access-requests:create`, which must name a member.',
+      },
+      context: {
+        kind: 'object',
+        describe:
+          'Your record of the request, stored with it and its audit record. Every field is optional. For organization owners and Admins, and organization API keys with `access-requests:create`.',
+      },
     },
   },
   createOrganizationInvitation: {
@@ -21888,6 +23240,52 @@ export const V2_OPERATIONS = {
         default: 'member',
         describe:
           'Organization role to offer. Defaults to member; grants no workspace-specific permissions.',
+      },
+    },
+  },
+  createOrganizationWebhook: {
+    method: 'POST',
+    path: '/api/v2/organizations/[organizationId]/webhooks',
+    pathParams: ['organizationId'] as const,
+    pathParamDocs: { organizationId: 'Organization identifier.' },
+    responseMode: 'json',
+    summary: 'Create organization webhook',
+    workspaceKeyUnsupported: true,
+    body: {
+      url: {
+        kind: 'string',
+        required: true,
+        describe:
+          'URL that receives the events. On the hosted service it must use HTTPS and resolve to a public address; a self-hosted deployment also allows plain HTTP and private addresses for hosts its operator allowlists. It is checked again before every delivery, and redirects are not followed.',
+      },
+      eventTypes: { kind: 'array', required: true, describe: 'Event types the endpoint receives.' },
+      description: { kind: 'string', describe: 'Your description of the endpoint.' },
+    },
+  },
+  createOrganizationWorkspace: {
+    method: 'POST',
+    path: '/api/v2/organizations/[organizationId]/workspaces',
+    pathParams: ['organizationId'] as const,
+    pathParamDocs: { organizationId: 'Organization identifier.' },
+    responseMode: 'json',
+    summary: 'Create organization workspace',
+    workspaceKeyUnsupported: true,
+    body: {
+      name: { kind: 'string', required: true, describe: 'Workspace display name.' },
+      ownerUserId: {
+        kind: 'string',
+        required: true,
+        describe:
+          'User identifier of the organization member who owns the workspace and gets admin access to it.',
+      },
+      permissionGroupId: {
+        kind: 'string',
+        describe:
+          "Permission group of this organization that governs the workspace. The organization's default group already governs every workspace and cannot be named.",
+      },
+      context: {
+        kind: 'object',
+        describe: 'The request this workspace fulfils. Every field is optional.',
       },
     },
   },
@@ -22178,6 +23576,10 @@ export const V2_OPERATIONS = {
         required: true,
         describe: 'Complete project membership snapshot.',
       },
+      discoveryId: {
+        kind: 'string',
+        describe: 'Completed permission discovery for this source and revision.',
+      },
     },
   },
   createTable: {
@@ -22190,7 +23592,12 @@ export const V2_OPERATIONS = {
       name: { kind: 'string', required: true, describe: 'Table name.' },
       description: { kind: 'string', describe: 'Optional table description.' },
       workspaceId: { kind: 'string', required: true, describe: 'Unique workspace identifier.' },
-      schema: { kind: 'object', required: true, describe: 'Initial table column definitions.' },
+      schema: {
+        kind: 'object',
+        required: true,
+        describe:
+          'Initial table column definitions: {"columns":[{"name":"email","type":"string","required":true,"unique":true}]}. Column fields: id - Optional client-provided column identifier; name (required) - Column name; type (required) - Column data type; required - Whether inserts must supply a value for this column; unique - Whether values in the column must be unique; options - Select options for select-type columns, as [{"id":"open","name":"Open"}]; multiple - Whether a select column accepts multiple values; currencyCode - ISO 4217 code for currency columns. A column\'s type is one of string, number, currency, boolean, date, json, select; a select column also takes options.',
+      },
       folderPath: { kind: 'string', describe: 'Folder in which to create the table.' },
     },
   },
@@ -22389,15 +23796,10 @@ export const V2_OPERATIONS = {
     summary: 'Create workflow from source',
     workspaceKeyUnsupported: true,
     query: {
-      dryRun: {
+      dry: {
         kind: 'boolean',
         describe:
-          'Run every check without writing, auditing, or notifying collaborators. Findings, errors included, come back in `diagnostics` with `applied: false` and a `200`, and the files, lock and fingerprint show what a committed apply would store. A request refused before the source is evaluated (an invalid or oversized body, a locked workflow or folder) gets the same status as without `dryRun`, and a create under a taken name answers `409`.',
-      },
-      allowDelete: {
-        kind: 'boolean',
-        describe:
-          'Allow the apply to delete blocks and variables the source no longer declares. Without it, an apply that would delete any block is refused with `E_APPLY_BLOCK_DELETE`, and one that would delete any variable with `E_APPLY_VARIABLE_DELETE`, naming them. Ignored when creating a workflow.',
+          'Run every check without writing, auditing, or notifying collaborators. Findings, errors included, come back in `diagnostics` with `applied: false` and a `200`, and the files, lock and fingerprint show what a committed write would store. A request refused before the source is evaluated (an invalid or oversized body, a locked workflow or folder) gets the same status as without `dry`, and a create under a taken name answers `409`.',
       },
     },
     body: {
@@ -22469,7 +23871,21 @@ export const V2_OPERATIONS = {
         describe:
           'Target returned by Discover Workspace Access Requests or Discover Organization Access Requests. The target must currently be requestable.',
       },
-      reason: { kind: 'string', default: '', describe: 'Why the acting user needs this access.' },
+      reason: {
+        kind: 'string',
+        default: '',
+        describe: 'Why the requester needs this access. Shown to reviewers.',
+      },
+      requesterUserId: {
+        kind: 'string',
+        describe:
+          'User identifier of the organization member to file the request for; the request is theirs. For organization owners and Admins, and organization API keys with `access-requests:create`, which must name a member.',
+      },
+      context: {
+        kind: 'object',
+        describe:
+          'Your record of the request, stored with it and its audit record. Every field is optional. For organization owners and Admins, and organization API keys with `access-requests:create`.',
+      },
     },
   },
   createWorkspaceInvitations: {
@@ -22750,6 +24166,18 @@ export const V2_OPERATIONS = {
         describe: 'Workspace that owns the MCP server.',
       },
     },
+  },
+  deleteOrganizationWebhook: {
+    method: 'DELETE',
+    path: '/api/v2/organizations/[organizationId]/webhooks/[webhookId]',
+    pathParams: ['organizationId', 'webhookId'] as const,
+    pathParamDocs: {
+      organizationId: 'Organization identifier.',
+      webhookId: 'Webhook endpoint identifier.',
+    },
+    responseMode: 'json',
+    summary: 'Delete organization webhook',
+    workspaceKeyUnsupported: true,
   },
   deletePermissionGroup: {
     method: 'DELETE',
@@ -23117,7 +24545,12 @@ export const V2_OPERATIONS = {
         kind: 'enum',
         values: ['allowed', 'requestable', 'unavailable'] as const,
         describe:
-          'Filter by the acting user’s current access. Requestable items can be submitted for review.',
+          'Filter by the current access of the acting user, or with `forUserId` the named member. Requestable items can be submitted for review.',
+      },
+      forUserId: {
+        kind: 'string',
+        describe:
+          'User identifier of the organization member to discover for, as they see it in Sim. For organization owners and Admins, and organization API keys with `access-requests:create`, which must name a member.',
       },
       sortBy: {
         kind: 'enum',
@@ -23177,7 +24610,12 @@ export const V2_OPERATIONS = {
         kind: 'enum',
         values: ['allowed', 'requestable', 'unavailable'] as const,
         describe:
-          'Filter by the acting user’s current access. Requestable items can be submitted for review.',
+          'Filter by the current access of the acting user, or with `forUserId` the named member. Requestable items can be submitted for review.',
+      },
+      forUserId: {
+        kind: 'string',
+        describe:
+          'User identifier of the organization member to discover for, as they see it in Sim. For organization owners and Admins, and organization API keys with `access-requests:create`, which must name a member.',
       },
       sortBy: {
         kind: 'enum',
@@ -23372,7 +24810,7 @@ export const V2_OPERATIONS = {
       run: {
         kind: 'unknown',
         describe:
-          'Workflow state and entry point to execute. Omit for the active deployment; `source: "deployment"` with `version` runs that deployment version. Manual execution requires OAuth or personal-key write access and supports synchronous or streamed runs only; `waitTimeoutSeconds` lets a synchronous one continue in the background.',
+          'Workflow state and entry point to execute. Omit for the active deployment; `source: "deployment"` with `version` runs that deployment version, and `source: "draft"` the saved draft. A draft run requires OAuth or personal-key write access and supports synchronous or streamed runs only; `waitTimeoutSeconds` lets a synchronous one continue in the background.',
       },
       async: {
         kind: 'boolean',
@@ -23390,7 +24828,7 @@ export const V2_OPERATIONS = {
         kind: 'integer',
         maximum: 604800,
         describe:
-          'Wait at most this many seconds for a synchronous run; `0` waits until it settles. A run still going then continues in the background and the response carries its run receipt instead of its result: `202` on a JSON response, or a closing `detached` frame on an `application/x-ndjson` result stream, which keeps its `200`. The receipt is sent only once the run can be read on the runs resource, where it can also be cancelled. The run is admitted under asynchronous limits, and a dropped connection no longer cancels it. Requires a full-access API key or an OAuth access token with `api:write`. Cannot be combined with `async` or `stream`.',
+          'Wait at most this many seconds for a synchronous run; `0` waits until it settles. A run still going then continues in the background and the response carries its run receipt instead of its result: `202` on a JSON response, or a closing `detached` frame on an `application/x-ndjson` result stream, which keeps its `200`. The receipt is sent only once the run can be read on the runs resource, where it can also be cancelled. The run counts against asynchronous execution limits, and a dropped connection does not cancel it. Requires a full-access API key or an OAuth access token with `api:write`. Cannot be combined with `async` or `stream`.',
       },
       stream: {
         kind: 'boolean',
@@ -23912,6 +25350,15 @@ export const V2_OPERATIONS = {
     summary: 'Get organization access request settings',
     workspaceKeyUnsupported: true,
   },
+  getOrganizationDefaultMemberUsageLimit: {
+    method: 'GET',
+    path: '/api/v2/organizations/[organizationId]/usage-limits/default',
+    pathParams: ['organizationId'] as const,
+    pathParamDocs: { organizationId: 'Organization identifier.' },
+    responseMode: 'json',
+    summary: 'Get default member credit limit',
+    workspaceKeyUnsupported: true,
+  },
   getOrganizationInvitation: {
     method: 'GET',
     path: '/api/v2/organizations/[organizationId]/invitations/[invitationId]',
@@ -24019,6 +25466,18 @@ export const V2_OPERATIONS = {
         describe: 'Restrict usage to one workspace owned by the organization.',
       },
     },
+  },
+  getOrganizationWebhook: {
+    method: 'GET',
+    path: '/api/v2/organizations/[organizationId]/webhooks/[webhookId]',
+    pathParams: ['organizationId', 'webhookId'] as const,
+    pathParamDocs: {
+      organizationId: 'Organization identifier.',
+      webhookId: 'Webhook endpoint identifier.',
+    },
+    responseMode: 'json',
+    summary: 'Get organization webhook',
+    workspaceKeyUnsupported: true,
   },
   getPermissionGroup: {
     method: 'GET',
@@ -24152,6 +25611,17 @@ export const V2_OPERATIONS = {
     responseMode: 'json',
     summary: 'Get Search source',
   },
+  getSearchSourceDiscovery: {
+    method: 'GET',
+    path: '/api/v2/organizations/[organizationId]/search/sources/discoveries/[discoveryId]',
+    pathParams: ['organizationId', 'discoveryId'] as const,
+    pathParamDocs: {
+      organizationId: 'Organization identifier.',
+      discoveryId: 'Identifier returned when starting discovery.',
+    },
+    responseMode: 'json',
+    summary: 'Get Search source discovery',
+  },
   getSearchSourcePermissions: {
     method: 'GET',
     path: '/api/v2/organizations/[organizationId]/search/sources/[sourceId]/permissions',
@@ -24186,6 +25656,10 @@ export const V2_OPERATIONS = {
           'asana.workspaces',
           'attio.lists',
           'attio.objects',
+          'autodesk.folders',
+          'autodesk.hubs',
+          'autodesk.issueTypes',
+          'autodesk.projects',
           'bigquery.datasets',
           'bigquery.tables',
           'bitbucket.workspaces',
@@ -24224,6 +25698,12 @@ export const V2_OPERATIONS = {
           'harmonic.savedSearches',
           'jama.projects',
           'jama.itemTypes',
+          'qualys.jobs',
+          'foundry.ontologies',
+          'foundry.objectTypes',
+          'foundry.actionTypes',
+          'foundry.queryTypes',
+          'foundry.linkTypes',
           'flow.projects',
           'flow.categories',
           'flow.branches',
@@ -24242,6 +25722,7 @@ export const V2_OPERATIONS = {
           'netsuite.recordTypes',
           'netsuite.asyncTasks',
           'pipedrive.pipelines',
+          'sharepoint.drives',
           'sharepoint.lists',
           'trello.boards',
           'zoho_desk.organizations',
@@ -24262,6 +25743,9 @@ export const V2_OPERATIONS = {
           'microsoft.teams',
           'microsoft.chats',
           'microsoft.channels',
+          'microsoft.onenote.notebooks',
+          'microsoft.onenote.sections',
+          'microsoft.onenote.pages',
           'microsoft.planner',
           'onedrive.files',
           'onedrive.folders',
@@ -26297,6 +27781,58 @@ export const V2_OPERATIONS = {
       },
     },
   },
+  listOrganizationWebhookDeliveries: {
+    method: 'GET',
+    path: '/api/v2/organizations/[organizationId]/webhooks/[webhookId]/deliveries',
+    pathParams: ['organizationId', 'webhookId'] as const,
+    pathParamDocs: {
+      organizationId: 'Organization identifier.',
+      webhookId: 'Webhook endpoint identifier.',
+    },
+    responseMode: 'json',
+    summary: 'List organization webhook deliveries',
+    workspaceKeyUnsupported: true,
+    query: {
+      status: {
+        kind: 'enum',
+        values: ['pending', 'succeeded', 'failed', 'cancelled'] as const,
+        describe: 'Only deliveries with this status.',
+      },
+      sortBy: {
+        kind: 'enum',
+        values: ['createdAt'] as const,
+        default: 'createdAt',
+        describe: 'Field used to sort the result.',
+      },
+      sortOrder: {
+        kind: 'enum',
+        values: ['asc', 'desc'] as const,
+        default: 'desc',
+        describe: 'Sort direction.',
+      },
+      limit: {
+        kind: 'integer',
+        default: 50,
+        maximum: 100,
+        describe:
+          'Maximum deliveries to return per page. Must be a whole number from 1 to 100. Defaults to 50.',
+      },
+      cursor: {
+        kind: 'string',
+        describe:
+          'Opaque cursor from the previous page. Send it back with the same sort and filters; only `limit` may change. Change anything else and pagination must restart without a cursor.',
+      },
+    },
+  },
+  listOrganizationWebhooks: {
+    method: 'GET',
+    path: '/api/v2/organizations/[organizationId]/webhooks',
+    pathParams: ['organizationId'] as const,
+    pathParamDocs: { organizationId: 'Organization identifier.' },
+    responseMode: 'json',
+    summary: 'List organization webhooks',
+    workspaceKeyUnsupported: true,
+  },
   listOrganizationWorkspaces: {
     method: 'GET',
     path: '/api/v2/organizations/[organizationId]/workspaces',
@@ -26308,7 +27844,8 @@ export const V2_OPERATIONS = {
     query: {
       search: {
         kind: 'string',
-        describe: 'Case-insensitive substring match against the workspace name.',
+        describe:
+          'Case-insensitive substring match against the workspace name, or the name or email of the member a member workspace belongs to.',
       },
       sortBy: {
         kind: 'enum',
@@ -26334,6 +27871,21 @@ export const V2_OPERATIONS = {
         kind: 'string',
         describe:
           'Opaque cursor from the previous page. Send it back with the same sort and filters; only `limit` may change. Change anything else and pagination must restart without a cursor.',
+      },
+      kind: {
+        kind: 'enum',
+        values: ['team', 'member', 'managed'] as const,
+        describe: 'Return only workspaces of this kind. Omit to include every kind.',
+      },
+      status: {
+        kind: 'enum',
+        values: ['active', 'retired'] as const,
+        describe:
+          'Return only active workspaces, or only retired member workspaces. Omit to include both.',
+      },
+      memberUserId: {
+        kind: 'string',
+        describe: 'Return only the member workspace of this member.',
       },
     },
   },
@@ -26726,6 +28278,10 @@ export const V2_OPERATIONS = {
           'asana.workspaces',
           'attio.lists',
           'attio.objects',
+          'autodesk.folders',
+          'autodesk.hubs',
+          'autodesk.issueTypes',
+          'autodesk.projects',
           'bigquery.datasets',
           'bigquery.tables',
           'bitbucket.workspaces',
@@ -26764,6 +28320,12 @@ export const V2_OPERATIONS = {
           'harmonic.savedSearches',
           'jama.projects',
           'jama.itemTypes',
+          'qualys.jobs',
+          'foundry.ontologies',
+          'foundry.objectTypes',
+          'foundry.actionTypes',
+          'foundry.queryTypes',
+          'foundry.linkTypes',
           'flow.projects',
           'flow.categories',
           'flow.branches',
@@ -26782,6 +28344,7 @@ export const V2_OPERATIONS = {
           'netsuite.recordTypes',
           'netsuite.asyncTasks',
           'pipedrive.pipelines',
+          'sharepoint.drives',
           'sharepoint.lists',
           'trello.boards',
           'zoho_desk.organizations',
@@ -26802,6 +28365,9 @@ export const V2_OPERATIONS = {
           'microsoft.teams',
           'microsoft.chats',
           'microsoft.channels',
+          'microsoft.onenote.notebooks',
+          'microsoft.onenote.sections',
+          'microsoft.onenote.pages',
           'microsoft.planner',
           'onedrive.files',
           'onedrive.folders',
@@ -27764,7 +29330,7 @@ export const V2_OPERATIONS = {
       blobs: {
         kind: 'array',
         describe:
-          'Binary files by path, with the SHA-256 and size of their bytes. Their bytes must be staged first: `sim workspaces source apply` stages them, or upload them to `POST /api/v2/workspaces/{workspaceId}/source/blobs` (not available over MCP). An apply with any missing is refused with `E_BLOB_MISSING` and writes nothing.',
+          'Binary files by path, with the SHA-256 and size of their bytes. Their bytes must be staged first: `sim workspaces source apply` stages them, or upload them with Stage Workspace Source Blobs (not available over MCP). An apply with any missing is refused with `E_BLOB_MISSING` and writes nothing.',
       },
       base: {
         kind: 'object',
@@ -28085,7 +29651,7 @@ export const V2_OPERATIONS = {
         kind: 'string',
         required: true,
         describe:
-          'Complete CSV records, at most 5,000 rows and 1 MiB of UTF-8; an optional header may appear in each part.',
+          'Complete UTF-8 CSV records, up to 5,000 rows and 1 MiB. Each compact project part requires a project_path,user_ids header. Other headers are optional.',
       },
     },
   },
@@ -28229,6 +29795,19 @@ export const V2_OPERATIONS = {
     summary: 'Read Project File Version Content',
     workspaceKeyUnsupported: true,
   },
+  redeliverOrganizationWebhook: {
+    method: 'POST',
+    path: '/api/v2/organizations/[organizationId]/webhooks/[webhookId]/deliveries/[deliveryId]/redeliver',
+    pathParams: ['organizationId', 'webhookId', 'deliveryId'] as const,
+    pathParamDocs: {
+      organizationId: 'Organization identifier.',
+      webhookId: 'Webhook endpoint identifier.',
+      deliveryId: 'Delivery identifier.',
+    },
+    responseMode: 'json',
+    summary: 'Redeliver organization webhook',
+    workspaceKeyUnsupported: true,
+  },
   relocateFileFolder: {
     method: 'PATCH',
     path: '/api/v2/files/folders',
@@ -28365,6 +29944,13 @@ export const V2_OPERATIONS = {
     responseMode: 'json',
     summary: 'Remove workspace member',
     workspaceKeyUnsupported: true,
+    body: {
+      context: {
+        kind: 'object',
+        describe:
+          'The request this change fulfils, stored with the audit record. Every field is optional.',
+      },
+    },
   },
   renameFile: {
     method: 'PATCH',
@@ -28408,6 +29994,10 @@ export const V2_OPERATIONS = {
     summary: 'Replace Search source permissions',
     workspaceKeyUnsupported: true,
     body: {
+      discoveryId: {
+        kind: 'string',
+        describe: 'Completed permission discovery for this source and revision.',
+      },
       expectedRevision: {
         kind: 'integer',
         required: true,
@@ -28460,7 +30050,7 @@ export const V2_OPERATIONS = {
       allowedEmails: {
         kind: 'array',
         describe:
-          'Email addresses or domains admitted under `email` and `sso` gating. At least one is required for those modes.',
+          'Email addresses or domains allowed under `email` and `sso` gating. At least one is required for those modes.',
       },
       outputConfigs: {
         kind: 'array',
@@ -28487,7 +30077,7 @@ export const V2_OPERATIONS = {
     summary: 'Replace workflow state',
     workspaceKeyUnsupported: true,
     query: {
-      dryRun: {
+      dry: {
         kind: 'boolean',
         describe:
           'Validate and lint without writing, auditing, or notifying collaborators. Returns the same validation, preparation warnings, lint findings, and ID-ownership conflicts (`409`) as a committed write. `needsRedeployment` describes the pre-write state. For semantic operations, `mintedBlockIds` is empty; `previewBlockIds` contains provisional IDs with a warning, since committing mints new IDs.',
@@ -28539,7 +30129,7 @@ export const V2_OPERATIONS = {
         required: true,
         values: ['apply', 'decline'] as const,
         describe:
-          'apply: Apply the reviewed change to the governing group or member credit cap. decline: Decline the request without changing permissions or credit limits.',
+          'apply: Apply the reviewed change to the governing group, member credit cap, or workspace membership. decline: Decline the request without changing permissions or credit limits.',
       },
       expectedFingerprint: {
         kind: 'string',
@@ -28551,6 +30141,12 @@ export const V2_OPERATIONS = {
         maximum: 9007199254740991,
         describe:
           'Required only for a usage-limit request: a whole-number credit cap greater than the current cap. Omit for permission requests. Available when action is apply.',
+      },
+      permission: {
+        kind: 'enum',
+        values: ['admin', 'write', 'read'] as const,
+        describe:
+          'Only for a workspace membership request: the workspace permission to grant, at most the one requested and above any the requester holds. Omit to grant the requested permission. Available when action is apply.',
       },
       reason: {
         kind: 'string',
@@ -28565,7 +30161,8 @@ export const V2_OPERATIONS = {
           action: {
             kind: 'string',
             required: true,
-            describe: 'Apply the reviewed change to the governing group or member credit cap.',
+            describe:
+              'Apply the reviewed change to the governing group, member credit cap, or workspace membership.',
           },
           expectedFingerprint: {
             kind: 'string',
@@ -28578,6 +30175,12 @@ export const V2_OPERATIONS = {
             maximum: 9007199254740991,
             describe:
               'Required only for a usage-limit request: a whole-number credit cap greater than the current cap. Omit for permission requests.',
+          },
+          permission: {
+            kind: 'enum',
+            values: ['admin', 'write', 'read'] as const,
+            describe:
+              'Only for a workspace membership request: the workspace permission to grant, at most the one requested and above any the requester holds. Omit to grant the requested permission.',
           },
         },
         decline: {
@@ -28852,6 +30455,25 @@ export const V2_OPERATIONS = {
         kind: 'string',
         required: true,
         describe: 'Workspace on the other side of the direct fork edge.',
+      },
+    },
+  },
+  rotateOrganizationWebhookSecret: {
+    method: 'POST',
+    path: '/api/v2/organizations/[organizationId]/webhooks/[webhookId]/rotate-secret',
+    pathParams: ['organizationId', 'webhookId'] as const,
+    pathParamDocs: {
+      organizationId: 'Organization identifier.',
+      webhookId: 'Webhook endpoint identifier.',
+    },
+    responseMode: 'json',
+    summary: 'Rotate organization webhook secret',
+    workspaceKeyUnsupported: true,
+    body: {
+      expirePreviousNow: {
+        kind: 'boolean',
+        describe:
+          'Stop signing with the current secret immediately. By default it keeps signing alongside the new one for 24 hours.',
       },
     },
   },
@@ -29386,6 +31008,33 @@ export const V2_OPERATIONS = {
       },
     },
   },
+  setWorkspaceMember: {
+    method: 'PUT',
+    path: '/api/v2/workspaces/[workspaceId]/members/[userId]',
+    pathParams: ['workspaceId', 'userId'] as const,
+    pathParamDocs: {
+      workspaceId: 'Workspace to grant access to.',
+      userId:
+        "User identifier of a member of the workspace's organization, as returned by List organization members.",
+    },
+    responseMode: 'json',
+    summary: 'Set workspace member',
+    workspaceKeyUnsupported: true,
+    body: {
+      role: {
+        kind: 'enum',
+        required: true,
+        values: ['admin', 'write', 'read'] as const,
+        describe:
+          'Workspace role to grant. The workspace owner and the workspace billing account keep Admin.',
+      },
+      context: {
+        kind: 'object',
+        describe:
+          'The request this change fulfils, stored with the audit record. Every field is optional.',
+      },
+    },
+  },
   stageWorkspaceSourceBlobs: {
     method: 'POST',
     path: '/api/v2/workspaces/[workspaceId]/source/blobs',
@@ -29393,6 +31042,31 @@ export const V2_OPERATIONS = {
     pathParamDocs: { workspaceId: 'Workspace to read or apply.' },
     responseMode: 'json',
     summary: 'Stage workspace source blobs',
+  },
+  startSearchSourceDiscovery: {
+    method: 'POST',
+    path: '/api/v2/organizations/[organizationId]/search/sources/discoveries',
+    pathParams: ['organizationId'] as const,
+    pathParamDocs: { organizationId: 'Organization identifier.' },
+    responseMode: 'json',
+    summary: 'Start Search source discovery',
+    body: {
+      sourceId: { kind: 'string', describe: 'Existing source ID. Omit only for new group setup.' },
+      expectedRevision: {
+        kind: 'integer',
+        maximum: 9007199254740991,
+        describe: 'Current permission revision obtained before generating this snapshot.',
+      },
+      importId: {
+        kind: 'string',
+        describe: 'Set only after uploading all parts, to discover again for import completion.',
+      },
+      setup: {
+        kind: 'object',
+        describe:
+          'Supply only for a new or edited group connection. Omit for a permission refresh.',
+      },
+    },
   },
   syncKnowledgeConnector: {
     method: 'POST',
@@ -29868,6 +31542,24 @@ export const V2_OPERATIONS = {
       },
     },
   },
+  updateOrganizationDefaultMemberUsageLimit: {
+    method: 'PUT',
+    path: '/api/v2/organizations/[organizationId]/usage-limits/default',
+    pathParams: ['organizationId'] as const,
+    pathParamDocs: { organizationId: 'Organization identifier.' },
+    responseMode: 'json',
+    summary: 'Set default member credit limit',
+    workspaceKeyUnsupported: true,
+    body: {
+      creditLimit: {
+        kind: 'integer',
+        nullable: true,
+        required: true,
+        describe:
+          'Default credit cap in whole credits for every person without their own credit limit; 0 prevents their further credit-consuming usage. Send null to remove the default.',
+      },
+    },
+  },
   updateOrganizationMember: {
     method: 'PATCH',
     path: '/api/v2/organizations/[organizationId]/members/[userId]',
@@ -29906,7 +31598,36 @@ export const V2_OPERATIONS = {
         nullable: true,
         required: true,
         describe:
-          'Credit cap for this person. Send null to clear the cap or 0 to prevent further credit-consuming usage. Organization limits still apply.',
+          'Credit cap for this person in whole credits; 0 prevents further credit-consuming usage. Send null to clear their own cap so the default member credit limit applies. Organization limits still apply.',
+      },
+    },
+  },
+  updateOrganizationWebhook: {
+    method: 'PATCH',
+    path: '/api/v2/organizations/[organizationId]/webhooks/[webhookId]',
+    pathParams: ['organizationId', 'webhookId'] as const,
+    pathParamDocs: {
+      organizationId: 'Organization identifier.',
+      webhookId: 'Webhook endpoint identifier.',
+    },
+    responseMode: 'json',
+    summary: 'Update organization webhook',
+    workspaceKeyUnsupported: true,
+    body: {
+      url: {
+        kind: 'string',
+        describe:
+          'URL that receives the events. On the hosted service it must use HTTPS and resolve to a public address; a self-hosted deployment also allows plain HTTP and private addresses for hosts its operator allowlists. It is checked again before every delivery, and redirects are not followed.',
+      },
+      eventTypes: { kind: 'array', describe: 'Event types the endpoint receives.' },
+      description: {
+        kind: 'string',
+        describe: 'Your description of the endpoint; null clears it.',
+      },
+      enabled: {
+        kind: 'boolean',
+        describe:
+          'False turns the endpoint off and cancels its pending deliveries. True turns it back on and clears its failure state.',
       },
     },
   },

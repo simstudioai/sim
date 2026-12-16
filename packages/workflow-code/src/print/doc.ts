@@ -73,7 +73,7 @@ export function join(separator: Doc, docs: Doc[]): Doc[] {
 }
 
 /** Text that may contain `\n`: each newline becomes a `literalline`. */
-export function literalText(text: string): Doc {
+export function multilineText(text: string): Doc {
   if (!text.includes('\n')) return text
   return join(literalline, text.split('\n'))
 }

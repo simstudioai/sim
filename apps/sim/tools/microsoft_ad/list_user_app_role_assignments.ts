@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftAdListAppRoleAssignmentsResponse,
   MicrosoftAdListUserAppRoleAssignmentsParams,
@@ -16,6 +17,7 @@ export const listUserAppRoleAssignmentsTool: ToolConfig<
   description:
     'List the application role assignments granted to a user, including assignments the user inherits from groups they are a direct member of',
   version: '1.0.0',
+  effect: 'read',
   errorExtractor: 'nested-error-object',
   oauth: {
     required: true,
@@ -65,7 +67,9 @@ export const listUserAppRoleAssignmentsTool: ToolConfig<
       const queryParts = ['$count=true']
       if (params.top) queryParts.push(`$top=${params.top}`)
       if (params.filter) queryParts.push(`$filter=${encodeURIComponent(params.filter)}`)
-      return `https://graph.microsoft.com/v1.0/users/${safeUrlPathSegment(userId, 'userId')}/appRoleAssignments?${queryParts.join('&')}`
+      return microsoftGraphUrl(
+        `/v1.0/users/${safeUrlPathSegment(userId, 'userId')}/appRoleAssignments?${queryParts.join('&')}`
+      )
     },
     method: 'GET',
     headers: (params) => ({

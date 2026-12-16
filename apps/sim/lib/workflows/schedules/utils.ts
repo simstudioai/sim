@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage, toError } from '@sim/utils/errors'
 import { getTimezoneAbbreviation } from '@sim/utils/formatting'
+import { zonedWallClockToUtc } from '@sim/utils/timezone'
 import { Cron } from 'croner'
 import cronstrue from 'cronstrue'
 
@@ -60,7 +61,7 @@ export interface BlockState {
   [key: string]: any
 }
 
-export const DAY_MAP: Record<string, number> = {
+const DAY_MAP: Record<string, number> = {
   MON: 1,
   TUE: 2,
   WED: 3,
@@ -160,7 +161,8 @@ export function getScheduleTimeValues(starterBlock: BlockState): {
 /**
  * Helper function to create a date with the specified time in the correct timezone.
  * This function calculates the corresponding UTC time for a given local date,
- * local time, and IANA timezone name, correctly handling DST.
+ * local time, and IANA timezone name, correctly handling DST: a repeated local
+ * time resolves to its first occurrence, and a skipped one moves forward.
  *
  * @param dateInput Date string or Date object representing the local date.
  * @param timeStr Time string in format "HH:MM" representing the local time.
@@ -173,77 +175,14 @@ export function createDateWithTimezone(
   timezone = 'UTC'
 ): Date {
   try {
-    // 1. Parse the base date and target time
-    const baseDate = typeof dateInput === 'string' ? new Date(dateInput) : new Date(dateInput)
-    const [targetHours, targetMinutes] = parseTimeString(timeStr)
+    const target = new Date(dateInput)
+    const [hours, minutes] = parseTimeString(timeStr)
+    target.setUTCHours(hours, minutes, 0, 0)
+    if (timezone === 'UTC') return target
 
-    // Ensure baseDate reflects the date part only, setting time to 00:00:00 in UTC
-    // This prevents potential issues if dateInput string includes time/timezone info.
-    const year = baseDate.getUTCFullYear()
-    const monthIndex = baseDate.getUTCMonth() // 0-based
-    const day = baseDate.getUTCDate()
-
-    // 2. Create a tentative UTC Date object using the target date and time components
-    // This assumes, for a moment, that the target H:M were meant for UTC.
-    const tentativeUTCDate = new Date(
-      Date.UTC(year, monthIndex, day, targetHours, targetMinutes, 0)
-    )
-
-    // 3. If the target timezone is UTC, we're done.
-    if (timezone === 'UTC') {
-      return tentativeUTCDate
-    }
-
-    // 4. Format the tentative UTC date into the target timezone's local time components.
-    // Use 'en-CA' locale for unambiguous YYYY-MM-DD and 24-hour format.
-    const formatter = new Intl.DateTimeFormat('en-CA', {
-      timeZone: timezone,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit', // Use 2-digit for consistency
-      minute: '2-digit',
-      second: '2-digit',
-      hourCycle: 'h23', // Use 24-hour format (00-23)
+    return zonedWallClockToUtc(target.toISOString().slice(0, 16), timezone, {
+      ambiguousTime: 'earlier',
     })
-
-    const parts = formatter.formatToParts(tentativeUTCDate)
-    const getPart = (type: Intl.DateTimeFormatPartTypes) =>
-      parts.find((p) => p.type === type)?.value
-
-    const formattedYear = Number.parseInt(getPart('year') || '0', 10)
-    const formattedMonth = Number.parseInt(getPart('month') || '0', 10) // 1-based
-    const formattedDay = Number.parseInt(getPart('day') || '0', 10)
-    const formattedHour = Number.parseInt(getPart('hour') || '0', 10)
-    const formattedMinute = Number.parseInt(getPart('minute') || '0', 10)
-
-    // Create a Date object representing the local time *in the target timezone*
-    // when the tentative UTC date occurs.
-    // Note: month needs to be adjusted back to 0-based for Date.UTC()
-    const actualLocalTimeInTargetZone = Date.UTC(
-      formattedYear,
-      formattedMonth - 1,
-      formattedDay,
-      formattedHour,
-      formattedMinute,
-      0 // seconds
-    )
-
-    // 5. Calculate the difference between the intended local time and the actual local time
-    // that resulted from the tentative UTC date. This difference represents the offset
-    // needed to adjust the UTC time.
-    // Create the intended local time as a UTC timestamp for comparison purposes.
-    const intendedLocalTimeAsUTC = Date.UTC(year, monthIndex, day, targetHours, targetMinutes, 0)
-
-    // The offset needed for UTC time is the difference between the intended local time
-    // and the actual local time (when both are represented as UTC timestamps).
-    const offsetMilliseconds = intendedLocalTimeAsUTC - actualLocalTimeInTargetZone
-
-    // 6. Adjust the tentative UTC date by the calculated offset.
-    const finalUTCTimeMilliseconds = tentativeUTCDate.getTime() + offsetMilliseconds
-    const finalDate = new Date(finalUTCTimeMilliseconds)
-
-    return finalDate
   } catch (e) {
     logger.error('Error creating date with timezone:', e, { dateInput, timeStr, timezone })
     // Fallback to a simple UTC interpretation on error
@@ -470,5 +409,3 @@ export const parseCronToHumanReadable = (cronExpression: string, timezone?: stri
     return `Schedule: ${cronExpression}${timezone && timezone !== 'UTC' ? ` (${getTimezoneAbbreviation(timezone)})` : ''}`
   }
 }
-
-export type ScheduleType = 'minutes' | 'hourly' | 'daily' | 'weekly' | 'monthly' | 'custom'

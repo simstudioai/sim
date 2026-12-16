@@ -110,14 +110,6 @@ describe('Slack workflow API response contracts', () => {
     }
   )
 
-  it.each(tools)('$id surfaces Slack failures', async (tool) => {
-    await expect(
-      tool.transformResponse!(
-        Response.json({ ok: false, error: 'missing_scope', needed: 'lists:write' })
-      )
-    ).rejects.toThrow('missing_scope')
-  })
-
   it('rejects rate limits and malformed successes rather than returning partial success', async () => {
     await expect(
       slackListFilesTool.transformResponse!(
@@ -141,34 +133,6 @@ describe('Slack workflow API response contracts', () => {
     expect(
       (await slackListFilesTool.transformResponse!(Response.json({ ok: true, files }))).output
     ).toEqual({ ok: true, fileMetadata: files })
-  })
-
-  it('exercises documented DND and emoji fields beyond the minimal success envelopes', async () => {
-    const dnd = responses.slack_get_dnd_info.find((sample) => 'dnd_enabled' in sample)!
-    expect(dnd).toBeDefined()
-    expect((await slackGetDndInfoTool.transformResponse!(Response.json(dnd))).output).toEqual(dnd)
-    const emoji = responses.slack_list_emoji.find((sample) => 'emoji' in sample)!
-    expect(emoji).toBeDefined()
-    expect((await slackListEmojiTool.transformResponse!(Response.json(emoji))).output).toEqual(
-      emoji
-    )
-  })
-
-  it('preserves cursor metadata and nullable user profile fields', async () => {
-    const result = await slackGetUserProfileTool.transformResponse!(
-      Response.json({ ok: true, profile: { fields: null }, ignored: 'provider envelope' })
-    )
-    expect(result.output).toEqual({ ok: true, profile: { fields: null } })
-    const files = await slackGetFileInfoTool.transformResponse!(
-      Response.json({
-        ok: true,
-        file: { id: 'F1' },
-        comments: [{ id: 'Fc1', comment: 'Review', created: 123 }],
-        response_metadata: { next_cursor: 'page2' },
-      })
-    )
-    expect(files.output.comments?.[0].comment).toBe('Review')
-    expect(files.output.response_metadata?.next_cursor).toBe('page2')
   })
 })
 

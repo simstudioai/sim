@@ -675,7 +675,7 @@ function threadsAreClean(threads: BabysitThreadsState | undefined): boolean {
 }
 
 /** Resolves the host-side run budget against the selected provider's lifetime. */
-export function resolveBabysitExecutionBudgetMs(executionBudgetMs?: number): number {
+function resolveBabysitExecutionBudgetMs(executionBudgetMs?: number): number {
   return executionBudgetMs ?? resolvePiSandboxLifetimeMs()
 }
 

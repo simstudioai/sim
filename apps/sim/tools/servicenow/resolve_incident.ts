@@ -4,6 +4,7 @@ import {
   authParams,
   recordOutputs,
   requiredSysIdParam,
+  SERVICENOW_TOOL_BASE,
   writeParams,
 } from '@/tools/servicenow/params'
 import type {
@@ -16,7 +17,6 @@ import {
   buildTableRecordUrl,
   transformRecordResponse,
 } from '@/tools/servicenow/utils'
-import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
 export const resolveIncidentTool: ToolConfig<
@@ -28,7 +28,8 @@ export const resolveIncidentTool: ToolConfig<
   description:
     'Move a ServiceNow incident to Resolved (state 6) with a resolution code and resolution notes.',
   version: '1.0.0',
-  oauth: SERVICENOW_CREDENTIAL_OAUTH,
+  effect: 'write',
+  ...SERVICENOW_TOOL_BASE,
 
   params: {
     ...authParams,

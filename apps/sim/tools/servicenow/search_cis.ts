@@ -1,5 +1,10 @@
 import { DEFAULT_DISPLAY_VALUE, SERVICENOW_TABLES } from '@/tools/servicenow/constants'
-import { authParams, listParams, recordListOutputs } from '@/tools/servicenow/params'
+import {
+  authParams,
+  listParams,
+  recordListOutputs,
+  SERVICENOW_TOOL_BASE,
+} from '@/tools/servicenow/params'
 import type {
   ServiceNowRecordListResponse,
   ServiceNowSearchCisParams,
@@ -12,7 +17,6 @@ import {
   transformRecordListResponse,
   withQueryString,
 } from '@/tools/servicenow/utils'
-import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
@@ -22,7 +26,8 @@ export const searchCisTool: ToolConfig<ServiceNowSearchCisParams, ServiceNowReco
   description:
     'Search the ServiceNow CMDB for configuration items. Defaults to the base cmdb_ci table, which returns CIs of every class; pass a CI class to scope the search to a subclass such as cmdb_ci_linux_server.',
   version: '1.0.0',
-  oauth: SERVICENOW_CREDENTIAL_OAUTH,
+  effect: 'read',
+  ...SERVICENOW_TOOL_BASE,
 
   params: {
     ...authParams,

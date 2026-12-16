@@ -54,6 +54,8 @@ import { validateInvitationsAllowed } from '@/ee/access-control/utils/permission
 import { isScimDeploymentEnabled } from '@/ee/scim/lib/entitlement'
 import {
   assertInviteeNotScimManaged,
+  assertMembershipNotScimManaged,
+  assertWorkspaceAccessNotScimManaged,
   scimManagedUserPredicate,
 } from '@/ee/scim/lib/managed-membership'
 
@@ -64,7 +66,7 @@ import {
 export type InvitationMembership = 'member' | 'admin' | 'external'
 
 /** One authorized target workspace of an invitation. */
-export interface WorkspaceInvitationTarget {
+interface WorkspaceInvitationTarget {
   workspaceId: string
   workspaceDetails: WorkspaceWithOwner
   invitePolicy: WorkspaceInvitePolicy
@@ -179,6 +181,10 @@ async function ensureExistingMemberOrganizationRole({
         email,
       })
     }
+    /** The directory owns a provisioned member's organization role. */
+    if (needsPromotion) {
+      await assertMembershipNotScimManaged({ organizationId, userId, executor: tx })
+    }
     for (const workspaceId of context.targets.map((target) => target.workspaceId).sort()) {
       const workspaceDetails = await getWorkspaceWithOwner(workspaceId, {
         executor: tx,
@@ -212,7 +218,7 @@ async function ensureExistingMemberOrganizationRole({
           email,
         })
       }
-      await validateLockedWorkspace?.(tx, workspaceDetails)
+      await validateLockedWorkspace?.(tx, workspaceDetails, 'add')
     }
     if (needsPromotion) {
       await tx.update(member).set({ role: 'admin' }).where(eq(member.id, memberId))
@@ -258,12 +264,19 @@ export async function prepareWorkspaceInvitationContext({
   inviterName,
   inviterEmail,
   auditActor,
+  sendCheckedOnWrite = [],
 }: {
   workspaceIds: string[]
   inviterId: string
   inviterName: string
   inviterEmail?: string | null
   auditActor?: WorkspaceInvitationContext['auditActor']
+  /**
+   * Workspaces whose `invitations.send` check waits for each write's `validateLockedWorkspace`,
+   * which knows whether that write adds a member or invites someone: an organization admin adds
+   * members to a workspace whose group requires invitation approval without it.
+   */
+  sendCheckedOnWrite?: readonly string[]
 }): Promise<WorkspaceInvitationContext> {
   const uniqueWorkspaceIds = [...new Set(workspaceIds)]
   if (uniqueWorkspaceIds.length === 0) {
@@ -288,7 +301,8 @@ export async function prepareWorkspaceInvitationContext({
      * role check is also the cheaper of the two and names the remedy the caller
      * can actually act on.
      */
-    await validateInvitationsAllowed(inviterId, workspaceId)
+    if (!sendCheckedOnWrite.includes(workspaceId))
+      await validateInvitationsAllowed(inviterId, workspaceId)
 
     const workspaceDetails = await getWorkspaceWithOwner(workspaceId)
     if (!workspaceDetails) {
@@ -435,7 +449,7 @@ async function validateLockedWorkspaceInvitationContext({
         status: 409,
       })
     }
-    const currentPolicy = await validateLockedWorkspace?.(tx, workspaceDetails)
+    const currentPolicy = await validateLockedWorkspace?.(tx, workspaceDetails, 'invite')
     if (currentPolicy?.requiresSeat) requiresSeat = true
   }
 
@@ -515,6 +529,7 @@ export async function createWorkspaceInvitation({
   auditOperationId,
   request,
   validateLockedWorkspace,
+  coveredIsUnchanged = false,
 }: {
   context: WorkspaceInvitationContext
   email: string
@@ -537,6 +552,12 @@ export async function createWorkspaceInvitation({
   request?: OrchestrationRequestContext
   /** Rechecks application admission and resolves live seat policy inside each write transaction. */
   validateLockedWorkspace?: GrantWorkspaceAccessDirectlyInput['validateLockedWorkspace']
+  /**
+   * Answers an organization member who already has access to every target as an unchanged
+   * instant add instead of refusing: an organization admin adding members where their group
+   * requires invitation approval.
+   */
+  coveredIsUnchanged?: boolean
 }): Promise<WorkspaceInvitationResult> {
   const validPermissions: PermissionType[] = ['admin', 'write', 'read']
   if (!validPermissions.includes(permission as PermissionType)) {
@@ -563,17 +584,23 @@ export async function createWorkspaceInvitation({
     .where(eq(foldedEmail(user.email), normalizedEmail))
     .then((rows) => rows[0])
 
+  const existingMembership = existingUser ? await getUserOrganization(existingUser.id) : null
+  const isExistingMember =
+    organizationId !== null && existingMembership?.organizationId === organizationId
+
   /**
    * When the organization has made its identity provider the source of truth for
-   * membership, a Sim invitation to someone the directory already provisions is
-   * redundant at best and reverted at worst. Read as part of the lookup above so
-   * the common case costs no extra query.
+   * membership, an invitation that would add someone the directory provisions to
+   * the organization is reverted by the next sync. Read as part of the lookup
+   * above so the common case costs no extra query. A provisioned member who
+   * already belongs is checked per workspace below, before any grant is written.
    */
   if (organizationId) {
-    await assertInviteeNotScimManaged({ organizationId, managed: existingUser?.scimManaged })
+    await assertInviteeNotScimManaged({
+      organizationId,
+      managed: existingUser?.scimManaged && !isExistingMember,
+    })
   }
-
-  const existingMembership = existingUser ? await getUserOrganization(existingUser.id) : null
   let existingOrganizationRole = existingMembership?.role
   let organizationRoleUpdated = false
   if (
@@ -600,10 +627,7 @@ export async function createWorkspaceInvitation({
 
   let pendingTargets = context.targets
   if (existingUser) {
-    const inheritsWorkspaceAdmin =
-      organizationId !== null &&
-      existingMembership?.organizationId === organizationId &&
-      isOrgAdminRole(existingOrganizationRole)
+    const inheritsWorkspaceAdmin = isExistingMember && isOrgAdminRole(existingOrganizationRole)
     const accessibleRows = await db
       .select({ workspaceId: permissions.entityId, permission: permissions.permissionType })
       .from(permissions)
@@ -635,11 +659,7 @@ export async function createWorkspaceInvitation({
       (target) => !accessibleWorkspaceIds.has(target.workspaceId)
     )
     if (pendingTargets.length === 0) {
-      if (
-        existingAccessPolicy === 'ensure-at-least' &&
-        organizationId &&
-        existingMembership?.organizationId === organizationId
-      ) {
+      if (isExistingMember && (existingAccessPolicy === 'ensure-at-least' || coveredIsUnchanged)) {
         return {
           id: existingUser.id,
           email: normalizedEmail,
@@ -663,7 +683,20 @@ export async function createWorkspaceInvitation({
      * Already in this organization: they hold a seat, so grant access directly
      * with no invitation or acceptance step.
      */
-    if (organizationId && existingMembership?.organizationId === organizationId) {
+    if (organizationId && isExistingMember) {
+      /**
+       * Refuse up front when any selected workspace's access is directory-owned,
+       * so a multi-workspace invite does not grant some and then fail. Each grant
+       * rechecks under its own locks.
+       */
+      if (existingUser.scimManaged) {
+        await assertWorkspaceAccessNotScimManaged({
+          organizationId,
+          userId: existingUser.id,
+          workspaceIds: pendingTargets.map((target) => target.workspaceId),
+          executor: db,
+        })
+      }
       let outcome: DirectGrantOutcome['outcome'] = organizationRoleUpdated ? 'updated' : 'unchanged'
       const grantedWorkspaceIds: string[] = []
       for (const target of pendingTargets) {
@@ -671,7 +704,6 @@ export async function createWorkspaceInvitation({
         try {
           directGrant = await grantWorkspaceAccessDirectly({
             userId: existingUser.id,
-            email: normalizedEmail,
             workspaceId: target.workspaceId,
             workspaceName: target.workspaceDetails.name,
             permission: invitationPermission,
@@ -681,7 +713,6 @@ export async function createWorkspaceInvitation({
             actorEmail: context.inviterEmail,
             auditActor: context.auditActor,
             request,
-            existingPermissionPolicy: existingAccessPolicy,
             sourceOperationId,
             auditOperationId,
             validateLockedWorkspace,
@@ -874,6 +905,7 @@ export async function createWorkspaceInvitation({
   const emailResult = await sendInvitationEmail({
     invitationId: invitationRecord.invitationId,
     token: invitationRecord.token,
+    expiresAt: invitationRecord.expiresAt,
     kind: 'workspace',
     email: normalizedEmail,
     inviterName: context.inviterName,

@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftAdCreateUserParams,
   MicrosoftAdCreateUserResponse,
@@ -13,6 +14,7 @@ export const createUserTool: ToolConfig<
   name: 'Create Azure AD User',
   description: 'Create a new user in Azure AD (Microsoft Entra ID)',
   version: '1.0.0',
+  effect: 'write',
   errorExtractor: 'nested-error-object',
   oauth: {
     required: true,
@@ -93,7 +95,7 @@ export const createUserTool: ToolConfig<
     },
   },
   request: {
-    url: 'https://graph.microsoft.com/v1.0/users',
+    url: () => microsoftGraphUrl('/v1.0/users'),
     method: 'POST',
     headers: (params) => ({
       Authorization: `Bearer ${params.accessToken}`,

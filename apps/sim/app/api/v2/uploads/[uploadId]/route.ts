@@ -1,5 +1,5 @@
 import { createLogger } from '@sim/logger'
-import { type NextRequest, NextResponse } from 'next/server'
+import type { NextRequest, NextResponse } from 'next/server'
 import { localPutUploadContract } from '@/lib/api/contracts/upload-sessions'
 import { parseRequest } from '@/lib/api/server'
 import { V2_PARSE_DEFAULTS } from '@/lib/api/server/routes'
@@ -10,7 +10,12 @@ import {
   getOwnedUploadSession,
   uploadSessionObjectMetadata,
 } from '@/lib/uploads/upload-session/service'
-import { v2Error, v2HttpError, v2UploadDataPlaneError } from '@/app/api/v2/lib/response'
+import {
+  v2Error,
+  v2HttpError,
+  v2NoContent,
+  v2UploadDataPlaneError,
+} from '@/app/api/v2/lib/response'
 
 const logger = createLogger('LocalUpload')
 
@@ -106,7 +111,7 @@ export const PUT = withRouteHandler(
         error,
       })
     }
-    return new NextResponse(null, { status: 204 })
+    return v2NoContent()
   },
   {
     typedErrorResponse: ({ error }) => v2HttpError(error),

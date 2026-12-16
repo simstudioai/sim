@@ -1,16 +1,23 @@
 import { execFile } from 'node:child_process'
-import { unlinkSync } from 'node:fs'
-import type { DesktopUpdateState } from '@sim/desktop-bridge'
+import { constants, existsSync, unlinkSync } from 'node:fs'
+import { access } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
+import {
+  DESKTOP_UPDATE_ARTIFACTS,
+  type DesktopUpdateArtifacts,
+  type DesktopUpdateState,
+} from '@sim/desktop-bridge'
 import { createLogger } from '@sim/logger'
 import { toStringOrNull } from '@sim/utils/coerce'
 import { getErrorMessage } from '@sim/utils/errors'
 import { toRecord } from '@sim/utils/object'
 import type { BrowserWindow } from 'electron'
-import { app, net, autoUpdater as squirrelUpdater } from 'electron'
+import { app, dialog, net, autoUpdater as squirrelUpdater } from 'electron'
 import { readFileWithinLimitSync, writeJsonFileAtomicallySync } from '@/main/atomic-json-file'
 import { showShellDialog } from '@/main/dialogs'
 import { isSafeExternalUrl, openExternalSafe } from '@/main/navigation'
 import type { EventRecorder } from '@/main/observability'
+import { showShellDialogOver } from '@/main/visible-dialog'
 
 const logger = createLogger('DesktopUpdater')
 
@@ -21,6 +28,19 @@ const UPDATE_CHECK_TIMEOUT_MS = 10_000
 const INTERACTIVE_FEEDBACK_TIMEOUT_MS = 12_000
 const FEED_STATUS_HEADER = 'x-sim-desktop-update-feed'
 const MAX_UPDATE_MANIFEST_BYTES = 256 * 1024
+/**
+ * electron-updater's socket timeout never fires under Electron's net stack, so
+ * a download that stops receiving bytes would otherwise stay `downloading` for
+ * the life of the process, with every check and the update gate locked out.
+ */
+const DOWNLOAD_STALL_TIMEOUT_MS = 2 * 60 * 1000
+/**
+ * Background checks back off after a download or native install fails, so a
+ * shell that cannot apply an update does not re-download it (and re-prompt for
+ * permission) on every check. A check the user asks for always runs.
+ */
+const FAILURE_BACKOFF_BASE_MS = 60 * 60 * 1000
+const FAILURE_BACKOFF_MAX_MS = 24 * 60 * 60 * 1000
 
 export type UpdateChannel = 'latest' | 'staging' | 'dev'
 
@@ -59,7 +79,7 @@ export async function readUpdateManifest(response: Response): Promise<string | n
 
 /**
  * The per-environment update feed served by the Sim deployment this shell is
- * pointed at (`/api/desktop/update/latest-mac.yml`). Each environment pins
+ * pointed at (`/api/desktop/update/latest-mac.yml` or `latest.yml`). Each environment pins
  * which shell build its clients are offered — dev serves dev builds,
  * staging serves staging builds, prod stable — so the environment, not the client, is the
  * channel. Returns null for origins that can't host a feed.
@@ -88,7 +108,44 @@ const RELEASE_REPOSITORIES: Record<UpdateChannel, string> = {
   dev: 'simstudioai/sim-desktop-releases',
 }
 
-function isReleaseAssetUrl(rawUrl: string, version: string, channel: UpdateChannel): boolean {
+/**
+ * What differs between the platforms that self-update: the manifest
+ * electron-updater requests, the artifacts a release may point it at, and how a
+ * downloaded update becomes installable.
+ */
+interface UpdatePlatform extends DesktopUpdateArtifacts {
+  /**
+   * macOS hands the downloaded zip to Squirrel.Mac, which stages it and only
+   * then reports `update-downloaded` on Electron's native updater. NSIS has no
+   * native step: electron-updater's own `update-downloaded` fires after it has
+   * verified the installer's Authenticode publisher.
+   */
+  nativeStaging: boolean
+}
+
+const MAC_UPDATE_PLATFORM: UpdatePlatform = {
+  ...DESKTOP_UPDATE_ARTIFACTS.mac,
+  nativeStaging: true,
+}
+
+const WINDOWS_UPDATE_PLATFORM: UpdatePlatform = {
+  ...DESKTOP_UPDATE_ARTIFACTS.windows,
+  nativeStaging: false,
+}
+
+/** The update pipeline for a platform, or null where the shell does not update itself. */
+function updatePlatformFor(platform: NodeJS.Platform): UpdatePlatform | null {
+  if (platform === 'darwin') return MAC_UPDATE_PLATFORM
+  if (platform === 'win32') return WINDOWS_UPDATE_PLATFORM
+  return null
+}
+
+function isReleaseAssetUrl(
+  rawUrl: string,
+  version: string,
+  channel: UpdateChannel,
+  platform: UpdatePlatform
+): boolean {
   if (!isSafeExternalUrl(rawUrl)) return false
   try {
     const url = new URL(rawUrl)
@@ -96,10 +153,7 @@ function isReleaseAssetUrl(rawUrl: string, version: string, channel: UpdateChann
     const repository = RELEASE_REPOSITORIES[channel]
     const releasePath = `/${repository}/releases/download/v${normalizedVersion}/`
     const assetName = decodeURIComponent(url.pathname.slice(releasePath.length))
-    const expectedAssetNames = new Set([
-      `Sim-${normalizedVersion}-universal.dmg`,
-      `Sim-${normalizedVersion}-universal.zip`,
-    ])
+    const expectedAssetNames = new Set(platform.artifactNames(normalizedVersion))
     return (
       url.origin === RELEASE_ASSET_ORIGIN &&
       url.username === '' &&
@@ -133,7 +187,7 @@ export function resolveUpdateChannel(version: string): UpdateChannel {
 }
 
 /** Dev/staging shells poll rapidly; production shells use a quieter cadence. */
-export function updateCheckIntervalMs(version: string): number {
+function updateCheckIntervalMs(version: string): number {
   return resolveUpdateChannel(version) === 'latest'
     ? STABLE_CHECK_INTERVAL_MS
     : PRERELEASE_CHECK_INTERVAL_MS
@@ -151,7 +205,7 @@ interface ParsedSemver {
  * already enforces allowDowngrade=false; this guards against a tampered or
  * misconfigured feed).
  */
-export function parseSemver(version: string): ParsedSemver | null {
+function parseSemver(version: string): ParsedSemver | null {
   const match = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/.exec(version.trim())
   if (!match) {
     return null
@@ -231,6 +285,19 @@ export function isDowngrade(currentVersion: string, candidateVersion: string): b
   return comparePrerelease(candidate.prerelease, current.prerelease) < 0
 }
 
+/**
+ * Whether the shell can replace itself (Squirrel.Mac, or NSIS on Windows), and
+ * if not, why — the manual-update copy tells the user what would turn automatic
+ * updates on.
+ */
+type SelfUpdateCapability = 'capable' | 'outside-applications' | 'read-only' | 'unsigned'
+
+/** The parts of electron-updater the updater uses, loaded lazily. */
+type ElectronUpdaterModule = Pick<
+  typeof import('electron-updater'),
+  'autoUpdater' | 'CancellationToken'
+>
+
 export interface UpdaterDeps {
   getWindow: () => BrowserWindow | null
   events: EventRecorder
@@ -240,16 +307,21 @@ export interface UpdaterDeps {
   /** Pushed on every pipeline state change (renderer update UI). */
   onStateChange?: (state: DesktopUpdateState) => void
   /** Test seam: overrides the lazy electron-updater load. */
-  loadAutoUpdater?: () => typeof import('electron-updater')['autoUpdater']
+  loadElectronUpdater?: () => ElectronUpdaterModule
   /** Test seam: overrides the origin feed availability probe. */
   probeOriginFeed?: (feedUrl: string) => Promise<boolean | 'no-release'>
-  /** Test seam: overrides Applications-folder and Developer ID eligibility detection. */
-  canSelfUpdate?: () => Promise<boolean>
+  /** Test seam: overrides the platform's self-update eligibility detection. */
+  canSelfUpdate?: () => Promise<SelfUpdateCapability>
+  /**
+   * Remembers that the one-time offer to move Sim into Applications was made,
+   * so a user who declines is not asked again on every launch.
+   */
+  moveToApplicationsOffer?: { wasMade(): boolean; record(): void }
   /** Test seam: overrides the manual-mode manifest fetch (body or null). */
   fetchManifest?: (url: string) => Promise<string | null>
-  /** Test seam for the macOS-only updater gate. */
+  /** Test seam for the platform gate: macOS and Windows update, other platforms do not. */
   platform?: NodeJS.Platform
-  /** Flushes desktop-owned state before Squirrel terminates the process. */
+  /** Flushes desktop-owned state before the installer terminates the process. */
   beforeInstall?: () => Promise<void>
   /** Bypasses renderer unload guards once a relaunch is committed. */
   setRelaunchPending?: (pending: boolean) => void
@@ -283,6 +355,8 @@ export interface UpdaterHandle {
   install(options?: UpdateInstallOptions): void
   /** Main-process state subscription (menu feedback). Returns unsubscribe. */
   onState(callback: (state: DesktopUpdateState) => void): () => void
+  /** Why updates are manual, once detected; null while detecting. */
+  getCapability(): SelfUpdateCapability | null
 }
 
 const NOOP_UPDATER_HANDLE: UpdaterHandle = {
@@ -291,6 +365,7 @@ const NOOP_UPDATER_HANDLE: UpdaterHandle = {
   check: () => {},
   install: () => {},
   onState: () => () => {},
+  getCapability: () => null,
 }
 
 /** True when candidate is strictly newer than current. */
@@ -309,34 +384,100 @@ function isValidUpdateCandidate(candidateVersion: string, currentVersion: string
   )
 }
 
-/**
- * Squirrel.Mac can update only an app installed under /Applications whose
- * running bundle carries a Developer ID TeamIdentifier. Other packaged builds
- * use the manual-download pipeline.
- */
-async function detectSelfUpdateCapability(): Promise<boolean> {
-  if (process.platform !== 'darwin') {
+async function isWritable(path: string): Promise<boolean> {
+  try {
+    await access(path, constants.W_OK)
     return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Squirrel.Mac can update only an app installed under /Applications that the
+ * current user may replace (an admin's install run by a standard user is not),
+ * and whose running bundle carries a Developer ID TeamIdentifier. On Windows
+ * the NSIS updater needs the `app-update.yml` the installer build writes into
+ * resources — it carries the publisher name the downloaded installer's
+ * signature is checked against. Other packaged builds use the manual-download
+ * pipeline.
+ */
+async function detectSelfUpdateCapability(
+  platform: NodeJS.Platform
+): Promise<SelfUpdateCapability> {
+  if (platform === 'win32') {
+    return app.isPackaged && existsSync(join(process.resourcesPath, 'app-update.yml'))
+      ? 'capable'
+      : 'unsigned'
   }
   if (!app.isInApplicationsFolder()) {
-    return false
+    return 'outside-applications'
   }
   const exe = app.getPath('exe')
   const bundleEnd = exe.indexOf('.app/')
   if (bundleEnd < 0) {
-    return false
+    return 'unsigned'
   }
   const bundlePath = exe.slice(0, bundleEnd + 4)
+  if (!(await isWritable(bundlePath)) || !(await isWritable(dirname(bundlePath)))) {
+    return 'read-only'
+  }
   return new Promise((resolve) => {
     execFile('codesign', ['-dv', '--verbose=2', bundlePath], (error, _stdout, stderr) => {
       if (error) {
-        resolve(false)
+        resolve('unsigned')
         return
       }
       const team = /^TeamIdentifier=(.+)$/m.exec(stderr ?? '')
-      resolve(team !== null && team[1].trim() !== 'not set')
+      resolve(team !== null && team[1].trim() !== 'not set' ? 'capable' : 'unsigned')
     })
   })
+}
+
+/**
+ * Offers, once, to move a shell running from a disk image or Downloads into
+ * Applications, the only place it can update itself. Electron relaunches the
+ * moved copy; an app of the same name already there is replaced only when the
+ * user says so.
+ */
+async function offerMoveToApplications(
+  getWindow: () => BrowserWindow | null,
+  offer: NonNullable<UpdaterDeps['moveToApplicationsOffer']>
+): Promise<void> {
+  if (offer.wasMade()) return
+  offer.record()
+  const options: Electron.MessageBoxOptions = {
+    type: 'question',
+    message: 'Move Sim to your Applications folder?',
+    detail: 'Sim can update itself only when it runs from Applications.',
+    buttons: ['Move to Applications', 'Not Now'],
+    defaultId: 0,
+    cancelId: 1,
+  }
+  const { response } = await showShellDialogOver(getWindow(), options, { dismissOnQuit: true })
+  if (response !== 0) return
+  try {
+    app.moveToApplicationsFolder({
+      conflictHandler: (conflict) =>
+        conflict === 'existsAndRunning' ||
+        dialog.showMessageBoxSync({
+          type: 'question',
+          message: 'Replace the Sim in your Applications folder?',
+          buttons: ['Replace', 'Cancel'],
+          defaultId: 0,
+          cancelId: 1,
+        }) === 0,
+    })
+  } catch (error) {
+    logger.warn('Could not move Sim to Applications', {
+      message: getErrorMessage(error, 'unknown'),
+    })
+    void showShellDialog({
+      type: 'error',
+      message: 'Could not move Sim to Applications',
+      detail: 'Drag Sim into your Applications folder in Finder, then open it from there.',
+    })
+  }
 }
 
 /**
@@ -363,10 +504,12 @@ interface UpdateEngine {
  * as manual downloads.
  */
 export function initUpdater(deps: UpdaterDeps): UpdaterHandle {
-  if ((deps.platform ?? process.platform) !== 'darwin') {
+  const platformName = deps.platform ?? process.platform
+  const platform = updatePlatformFor(platformName)
+  if (!platform) {
     return NOOP_UPDATER_HANDLE
   }
-  if (!app.isPackaged && !deps.loadAutoUpdater && !deps.canSelfUpdate) {
+  if (!app.isPackaged && !deps.loadElectronUpdater && !deps.canSelfUpdate) {
     return NOOP_UPDATER_HANDLE
   }
 
@@ -414,15 +557,16 @@ export function initUpdater(deps: UpdaterDeps): UpdaterHandle {
   }
 
   const buildAutoEngine = (): UpdateEngine | null => {
-    let autoUpdater: typeof import('electron-updater')['autoUpdater']
+    let electronUpdater: ElectronUpdaterModule
     try {
-      autoUpdater = deps.loadAutoUpdater
-        ? deps.loadAutoUpdater()
-        : (require('electron-updater') as typeof import('electron-updater')).autoUpdater
+      electronUpdater = deps.loadElectronUpdater
+        ? deps.loadElectronUpdater()
+        : (require('electron-updater') as typeof import('electron-updater'))
     } catch (error) {
       logger.error('electron-updater unavailable', { error })
       return null
     }
+    const { autoUpdater, CancellationToken } = electronUpdater
 
     const setChannelWithoutDowngrades = (channel: UpdateChannel) => {
       autoUpdater.channel = channel
@@ -432,8 +576,10 @@ export function initUpdater(deps: UpdaterDeps): UpdaterHandle {
     let autoDownloadEnabled = deps.autoDownload?.() ?? true
     // Prevents the library from fetching a candidate before Sim validates its asset URLs.
     autoUpdater.autoDownload = false
-    // Explicit Update actions must reopen Sim after Squirrel swaps the bundle.
+    // Explicit Update actions must reopen Sim after the installer swaps the app.
     autoUpdater.autoRunAppAfterInstall = true
+    // Releases ship a full installer; there is no web-installer package to fetch.
+    if (!platform.nativeStaging) autoUpdater.disableWebInstaller = true
     // Never install without vetting the downloaded version first. Enabled per
     // download in the update-downloaded handler, but only for accepted updates
     // — so a blocked/downgrade build that was already downloaded is never
@@ -466,7 +612,12 @@ export function initUpdater(deps: UpdaterDeps): UpdaterHandle {
             from: currentVersion,
             version: state.version ?? '',
           })
-          autoUpdater.quitAndInstall()
+          if (platform.nativeStaging) {
+            autoUpdater.quitAndInstall()
+          } else {
+            // Silent, then relaunch: the one-click installer shows no UI to confirm.
+            autoUpdater.quitAndInstall(true, true)
+          }
         })
         .catch((error) => {
           deps.setRelaunchPending?.(false)
@@ -508,10 +659,7 @@ export function initUpdater(deps: UpdaterDeps): UpdaterHandle {
             defaultId: 0,
             cancelId: 1,
           }
-          const win = deps.getWindow()
-          const { response } = await (win
-            ? showShellDialog(win, options)
-            : showShellDialog(options))
+          const { response } = await showShellDialogOver(deps.getWindow(), options)
           if (response !== 0) return
         }
         if (state.status === 'ready') quitAndInstall()
@@ -552,13 +700,52 @@ export function initUpdater(deps: UpdaterDeps): UpdaterHandle {
       acceptedUpdateVersion === null &&
       pendingStagingVersion === null
 
+    let consecutiveFailures = 0
+    let retryNotBefore = 0
+    /** Pushes the next background attempt out after a failed download or native install. */
+    const backOff = () => {
+      consecutiveFailures += 1
+      retryNotBefore =
+        Date.now() +
+        Math.min(FAILURE_BACKOFF_BASE_MS * 2 ** (consecutiveFailures - 1), FAILURE_BACKOFF_MAX_MS)
+    }
+
+    let downloadCancellation: InstanceType<typeof CancellationToken> | null = null
+    let stallTimer: ReturnType<typeof setTimeout> | null = null
+    const clearStallTimer = () => {
+      if (stallTimer !== null) clearTimeout(stallTimer)
+      stallTimer = null
+    }
+    /**
+     * Re-armed by every downloading state, so it fires only after a stretch with
+     * no progress. Only the archive transfer is watched: once it lands, Squirrel's
+     * native preparation cannot be cancelled and reports its own outcome.
+     */
+    const armStallTimer = (version: string) => {
+      clearStallTimer()
+      stallTimer = setTimeout(() => {
+        stallTimer = null
+        downloadCancellation?.cancel()
+        failDownload(version, new Error('Update download stalled'))
+      }, DOWNLOAD_STALL_TIMEOUT_MS)
+    }
+    listeners.add((next) => {
+      if (next.status === 'downloading' && next.version && pendingStagingVersion === null) {
+        armStallTimer(next.version)
+      } else {
+        clearStallTimer()
+      }
+    })
+
     const failDownload = (version: string, error: unknown) => {
       if (acceptedUpdateVersion !== version && pendingStagingVersion !== version) return
       acceptedUpdateVersion = null
       pendingStagingVersion = null
+      downloadCancellation = null
       const message = getErrorMessage(error, 'unknown')
       logger.warn('Update download failed', { message })
       deps.events.record('update_error', { message })
+      backOff()
       if (stagedVersion !== null) {
         setState({ status: 'ready', version: stagedVersion })
       } else {
@@ -569,8 +756,10 @@ export function initUpdater(deps: UpdaterDeps): UpdaterHandle {
 
     const download = (version: string) => {
       acceptedUpdateVersion = version
+      const cancellation = new CancellationToken()
+      downloadCancellation = cancellation
       setState({ status: 'downloading', version })
-      void autoUpdater.downloadUpdate().catch((error) => failDownload(version, error))
+      void autoUpdater.downloadUpdate(cancellation).catch((error) => failDownload(version, error))
     }
 
     const finishProbe = (probeId: number) => {
@@ -615,7 +804,7 @@ export function initUpdater(deps: UpdaterDeps): UpdaterHandle {
       const validOriginAssets =
         !originFeedConfigured ||
         (info.files.length > 0 &&
-          info.files.every((file) => isReleaseAssetUrl(file.url, info.version, channel)))
+          info.files.every((file) => isReleaseAssetUrl(file.url, info.version, channel, platform)))
       const validCandidate =
         validOriginAssets && isValidUpdateCandidate(info.version, currentVersion)
       if (state.status === 'ready') {
@@ -669,9 +858,24 @@ export function initUpdater(deps: UpdaterDeps): UpdaterHandle {
       })
     })
 
+    /** A verified update is installable: persist the checkpoint and offer the restart. */
+    const markReady = (version: string) => {
+      stagedVersion = version
+      if (deps.installStatePath) {
+        try {
+          writeJsonFileAtomicallySync(deps.installStatePath, { version })
+        } catch (error) {
+          logger.warn('Could not persist update installation checkpoint', { error })
+        }
+      }
+      deps.events.record('update_downloaded', { version })
+      setState({ status: 'ready', version })
+    }
+
     autoUpdater.on('update-downloaded', (info) => {
       if (state.status !== 'downloading') return
-      // MacUpdater has replaced the native feed before emitting this event.
+      // MacUpdater has replaced the native feed before emitting this event, and
+      // NsisUpdater has replaced the cached installer.
       stagedVersion = null
       clearInstallState()
       if (
@@ -685,37 +889,17 @@ export function initUpdater(deps: UpdaterDeps): UpdaterHandle {
         return
       }
       acceptedUpdateVersion = null
-      pendingStagingVersion = info.version
+      downloadCancellation = null
       autoUpdater.autoInstallOnAppQuit = true
+      if (!platform.nativeStaging) {
+        markReady(info.version)
+        return
+      }
+      pendingStagingVersion = info.version
       setState({ status: 'downloading', version: info.version, percent: 100 })
     })
 
-    squirrelUpdater.on('update-downloaded', () => {
-      const version = pendingStagingVersion
-      if (version === null || state.status !== 'downloading') return
-      pendingStagingVersion = null
-      stagedVersion = version
-      if (deps.installStatePath) {
-        try {
-          writeJsonFileAtomicallySync(deps.installStatePath, { version })
-        } catch (error) {
-          logger.warn('Could not persist update installation checkpoint', { error })
-        }
-      }
-      deps.events.record('update_downloaded', { version })
-      setState({ status: 'ready', version })
-    })
-
-    /** Network failures belong to their request promises; native errors invalidate staging. */
-    squirrelUpdater.on('error', (error) => {
-      if (
-        state.status !== 'downloading' &&
-        state.status !== 'ready' &&
-        !installInFlight &&
-        !relaunchRequested
-      ) {
-        return
-      }
+    const failNativeInstall = (error: unknown) => {
       installInFlight = false
       relaunchRequested = false
       stagedVersion = null
@@ -726,14 +910,44 @@ export function initUpdater(deps: UpdaterDeps): UpdaterHandle {
       const message = getErrorMessage(error, 'unknown')
       logger.warn('Native update failed', { message })
       deps.events.record('update_error', { message })
+      backOff()
       setState({ status: 'error', version: state.version })
-    })
+    }
+
+    if (platform.nativeStaging) {
+      squirrelUpdater.on('update-downloaded', () => {
+        const version = pendingStagingVersion
+        if (version === null || state.status !== 'downloading') return
+        pendingStagingVersion = null
+        markReady(version)
+      })
+
+      // Network failures belong to their request promises; native errors invalidate staging.
+      squirrelUpdater.on('error', (error) => {
+        if (
+          state.status !== 'downloading' &&
+          state.status !== 'ready' &&
+          !installInFlight &&
+          !relaunchRequested
+        ) {
+          return
+        }
+        failNativeInstall(error)
+      })
+    } else {
+      // Without a native stage, only launching the installer can fail here;
+      // download and signature failures reject their request promises.
+      autoUpdater.on('error', (error) => {
+        if (!installInFlight && !relaunchRequested) return
+        failNativeInstall(error)
+      })
+    }
 
     /**
      * Prefer the per-environment feed served by the configured origin; fall
      * back to the packaged GitHub feed when the origin doesn't serve one (an
      * older or partial deployment). The origin feed is channel-resolved
-     * server-side, so the client always requests plain `latest-mac.yml`.
+     * server-side, so the client always requests the plain platform manifest.
      *
      * The fallback is stable-only: prerelease (dev/staging) builds exist
      * solely on their origin feed, and the GitHub feed could only offer them
@@ -744,7 +958,7 @@ export function initUpdater(deps: UpdaterDeps): UpdaterHandle {
     const probeOriginFeed =
       deps.probeOriginFeed ??
       (async (feedUrl: string) => {
-        const response = await net.fetch(`${feedUrl}/latest-mac.yml`, {
+        const response = await net.fetch(`${feedUrl}/${platform.manifest}`, {
           signal: AbortSignal.timeout(UPDATE_CHECK_TIMEOUT_MS),
         })
         if (response.ok) return true
@@ -787,7 +1001,7 @@ export function initUpdater(deps: UpdaterDeps): UpdaterHandle {
     }
     const startUpdaterCheck = (interactive: boolean) => {
       if (updaterRequestId !== null) {
-        if (interactive) setState({ status: 'error' })
+        if (interactive || state.status === 'checking') setState({ status: 'error' })
         return
       }
       const checkId = ++nextUpdaterCheckId
@@ -805,7 +1019,7 @@ export function initUpdater(deps: UpdaterDeps): UpdaterHandle {
           if (updaterRequestId === checkId) updaterRequestId = null
           if (activeUpdaterCheckId !== checkId) return
           finishUpdaterCheck(checkId)
-          if (interactive && state.status === 'checking') setState({ status: 'error' })
+          if (state.status === 'checking') setState({ status: 'error' })
         })
         .catch((error) => {
           if (updaterRequestId === checkId) updaterRequestId = null
@@ -820,13 +1034,14 @@ export function initUpdater(deps: UpdaterDeps): UpdaterHandle {
 
     return {
       check(interactive = false) {
-        if (
-          activeProbeId !== null ||
-          activeUpdaterCheckId !== null ||
-          state.status === 'downloading'
-        ) {
+        if (state.status === 'downloading') return
+        if (activeProbeId !== null || activeUpdaterCheckId !== null) {
+          // Waits on the check already running: it publishes a terminal state
+          // for a `checking` it finds, so the asker gets its real outcome.
+          if (interactive && !isRefreshingOffer()) setState({ status: 'checking' })
           return
         }
+        if (!interactive && Date.now() < retryNotBefore) return
         if (isRefreshingOffer()) {
           if (state.status === 'ready' && !canRefreshStagedUpdate()) return
         } else if (interactive) {
@@ -848,11 +1063,11 @@ export function initUpdater(deps: UpdaterDeps): UpdaterHandle {
           if (activeProbeId !== probeId) return
           finishProbe(probeId)
           if (feed === 'no-release') {
-            if (interactive && state.status === 'checking') setState({ status: 'idle' })
+            if (state.status === 'checking') setState({ status: 'idle' })
             return
           }
           if (feed === 'skip') {
-            if (interactive && state.status === 'checking') setState({ status: 'error' })
+            if (state.status === 'checking') setState({ status: 'error' })
             return
           }
           startUpdaterCheck(interactive)
@@ -908,7 +1123,7 @@ export function initUpdater(deps: UpdaterDeps): UpdaterHandle {
       }, UPDATE_CHECK_TIMEOUT_MS)
       try {
         const feedUrl = feedUrlForOrigin(deps.appOrigin())
-        const manifest = feedUrl ? await fetchManifest(`${feedUrl}/latest-mac.yml`) : null
+        const manifest = feedUrl ? await fetchManifest(`${feedUrl}/${platform.manifest}`) : null
         if (activeCheckId !== checkId) return
         const version = manifest ? (/^version:\s*(\S+)\s*$/m.exec(manifest)?.[1] ?? null) : null
         if (!manifest || !version || !isValidUpdateCandidate(version, currentVersion)) {
@@ -917,7 +1132,8 @@ export function initUpdater(deps: UpdaterDeps): UpdaterHandle {
         }
         if (refreshing && !isNewerVersion(version, offeredVersion)) return
         // The feed rewrites manifest urls to absolute GitHub asset URLs;
-        // prefer the dmg for a human download.
+        // prefer the platform's most human-installable artifact (the dmg on
+        // macOS).
         //
         // Filtered before selection, not just before opening: the manifest is
         // whatever the configured origin served, so `smb://…/x.dmg` or a bare
@@ -926,10 +1142,14 @@ export function initUpdater(deps: UpdaterDeps): UpdaterHandle {
         const urls = Array.from(
           manifest.matchAll(/^\s*(?:-\s*)?url:\s*(\S+)\s*$/gm),
           (m) => m[1]
-        ).filter((url) => isReleaseAssetUrl(url, version, resolveUpdateChannel(currentVersion)))
+        ).filter((url) =>
+          isReleaseAssetUrl(url, version, resolveUpdateChannel(currentVersion), platform)
+        )
         const nextDownloadUrl =
-          urls.find((url) => url.endsWith('.dmg')) ??
-          urls.find((url) => url.endsWith('.zip')) ??
+          platform
+            .artifactNames(version.replace(/^v/, ''))
+            .map((name) => urls.find((url) => url.endsWith(`/${encodeURIComponent(name)}`)))
+            .find((url) => url !== undefined) ??
           urls[0] ??
           null
         if (!nextDownloadUrl) {
@@ -981,18 +1201,24 @@ export function initUpdater(deps: UpdaterDeps): UpdaterHandle {
   }
 
   let engine: UpdateEngine | null = null
+  let capability: SelfUpdateCapability | null = null
   let pendingAutoDownload: boolean | null = null
   let pendingInteractiveCheck = false
 
-  const canSelfUpdate = deps.canSelfUpdate ?? detectSelfUpdateCapability
+  const canSelfUpdate = deps.canSelfUpdate ?? (() => detectSelfUpdateCapability(platformName))
   void canSelfUpdate()
-    .catch((error) => {
+    .catch((error): SelfUpdateCapability => {
       logger.warn('Could not detect self-update capability; using manual updates', {
         message: getErrorMessage(error, 'unknown'),
       })
-      return false
+      return 'unsigned'
     })
-    .then((capable) => {
+    .then((detected) => {
+      capability = detected
+      const capable = detected === 'capable'
+      if (detected === 'outside-applications' && deps.moveToApplicationsOffer) {
+        void offerMoveToApplications(deps.getWindow, deps.moveToApplicationsOffer)
+      }
       engine = capable ? buildAutoEngine() : buildManualEngine()
       if (!engine) {
         if (pendingInteractiveCheck) {
@@ -1058,6 +1284,19 @@ export function initUpdater(deps: UpdaterDeps): UpdaterHandle {
         listeners.delete(callback)
       }
     },
+    getCapability: () => capability,
+  }
+}
+
+/** Says why this shell updates by hand and what would make it update itself. */
+function manualUpdateDetail(capability: SelfUpdateCapability | null): string {
+  switch (capability) {
+    case 'outside-applications':
+      return 'The download opens in your browser. Move Sim to your Applications folder for automatic updates.'
+    case 'read-only':
+      return 'The download opens in your browser. Your account cannot change this copy of Sim, so an administrator needs to install the update.'
+    default:
+      return 'This build updates manually: the download opens in your browser.'
   }
 }
 
@@ -1099,7 +1338,7 @@ export function checkForUpdatesInteractive(
           cancelId: 1,
           message: label,
           detail: state.manual
-            ? 'This build updates manually: the download opens in your browser, then replace the installed app.'
+            ? manualUpdateDetail(handle.getCapability())
             : 'The update downloads in the background and installs when you restart.',
         }).then(({ response }) => {
           if (response !== 0) {

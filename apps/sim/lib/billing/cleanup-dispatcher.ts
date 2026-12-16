@@ -44,7 +44,7 @@ export type CleanupJobType =
   | 'cleanup-tasks'
   | 'cleanup-file-versions'
 
-export type NonEnterprisePlan = Exclude<PlanCategory, 'enterprise'>
+type NonEnterprisePlan = Exclude<PlanCategory, 'enterprise'>
 
 const NON_ENTERPRISE_PLANS = ['free', 'pro', 'team'] as const satisfies readonly NonEnterprisePlan[]
 

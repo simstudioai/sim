@@ -3,7 +3,6 @@ import {
   invitationWorkspaceGrant,
   member,
   organization,
-  outboxEvent,
   project,
   subscription,
   workspace,
@@ -31,7 +30,6 @@ import type { WorkspaceMoveError } from '@/lib/workspaces/admin-move'
 import {
   buildPendingInvitationMergeScopeCondition,
   classifyWorkspaceMoveState,
-  getWorkspaceMoveOperation,
   getWorkspaceMovePreflight,
   invitationMigrationOutboxHandlers,
   moveWorkspaceToOrganization,
@@ -50,7 +48,7 @@ const {
   cleanupSourceOrganizationArtifactsTx,
   acquireInvitationMutationLocks,
   countPendingSeatInvitations,
-  resolveSeatCapacity,
+  resolveSeatCap,
   collectWorkspaceCredentialSummary,
   getSourceOrganization,
 } = vi.hoisted(() => ({
@@ -69,7 +67,9 @@ const {
   ),
   acquireInvitationMutationLocks: vi.fn(),
   countPendingSeatInvitations: vi.fn(() => Promise.resolve(0)),
-  resolveSeatCapacity: vi.fn(() => Promise.resolve(10)),
+  resolveSeatCap: vi.fn((subscription: { plan: string }) =>
+    Promise.resolve({ seats: 10, kind: subscription.plan === 'enterprise' ? 'fixed' : 'on-demand' })
+  ),
   collectWorkspaceCredentialSummary: vi.fn(),
   getSourceOrganization: vi.fn(),
 }))
@@ -104,29 +104,22 @@ const EMPTY_CREDENTIALS = {
   truncatedEnvironmentVariableKeys: 0,
 }
 
-const POPULATED_CREDENTIALS = {
-  ...EMPTY_CREDENTIALS,
-  items: [
-    { id: 'credential-1', displayName: 'Slack', type: 'oauth', backedBySourceOrgMember: true },
-  ],
-  credentialGroupCount: 1,
-  environmentVariableKeys: ['OPENAI_API_KEY'],
-  byokKeyCount: 2,
-}
-
 vi.mock('@sim/audit', () => auditMock)
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
 vi.mock('@/lib/billing/storage/payer-transfer', () => billingPayerTransferMock)
 vi.mock('@/lib/billing/validation/seat-management', () => ({
   countPendingSeatInvitations,
-  planHasFixedSeatCap: vi.fn((plan: string) => plan === 'enterprise'),
-  resolveSeatCapacity,
+  resolveSeatCap,
 }))
 vi.mock('@/lib/core/outbox/service', () => outboxServiceMock)
 vi.mock('@/lib/invitations/core', () => invitationsCoreMock)
 vi.mock('@/lib/invitations/locks', () => ({ acquireInvitationMutationLocks }))
 vi.mock('@/lib/invitations/send', () => invitationsSendMock)
 vi.mock('@/lib/table/billing', () => tableBillingMock)
+/** The retired-workspace handover is covered against PostgreSQL in its own suite. */
+vi.mock('@/lib/workspaces/member-workspaces/handover', () => ({
+  handOverRetiredWorkspacesTx: vi.fn(),
+}))
 vi.mock('@/lib/workflows/custom-blocks/operations', () => customBlockOperationsMock)
 vi.mock('@/lib/workspaces/admin-move-source-impact', () => ({
   cleanupSourceOrganizationArtifactsTx,
@@ -201,30 +194,6 @@ function queueMoveSelects(workspaceRow: Record<string, unknown>) {
   queueTableRows(organization, [destination])
 }
 
-/**
- * The reload path reads the completed operation, then the workspace twice — the
- * applied-state check and the summary reload — and the destination once.
- */
-function queueMoveOperationSelects(audit: Record<string, unknown>) {
-  queueTableRows(outboxEvent, [
-    {
-      eventType: 'admin.workspace-move-operation',
-      status: 'completed',
-      payload: {
-        request: {
-          workspaceId: movedWorkspace.id,
-          destinationOrganizationId: destination.id,
-          expectedOwnerId: movedWorkspace.ownerId,
-        },
-        audit,
-      },
-    },
-  ])
-  queueTableRows(workspace, [movedWorkspace])
-  queueTableRows(workspace, [movedWorkspace])
-  queueTableRows(organization, [destination])
-}
-
 afterAll(resetDbChainMock)
 
 beforeEach(() => {
@@ -246,10 +215,16 @@ beforeEach(() => {
   collectWorkspaceCredentialSummary.mockResolvedValue(EMPTY_CREDENTIALS)
   getSourceOrganization.mockResolvedValue(SOURCE_ORGANIZATION)
   changeProjectAndWorkspaceStoragePayersInTx.mockResolvedValue({
-    billableBytes: 128,
-    newPayer: { type: 'organization', id: destination.id },
-    oldPayer: { type: 'user', id: personalWorkspace.billedAccountUserId },
-    repairedWorkspaceLedger: false,
+    projects: [],
+    workspaces: [
+      {
+        billableBytes: 128,
+        newPayer: { type: 'organization', id: destination.id },
+        oldPayer: { type: 'user', id: personalWorkspace.billedAccountUserId },
+        repairedWorkspaceLedger: false,
+      },
+    ],
+    removedProjects: [],
   })
 })
 
@@ -483,7 +458,7 @@ describe('moveWorkspaceToOrganization retries', () => {
       },
     ])
     queueTableRows(invitationWorkspaceGrant, [{ invitationId: 'invitation-1', value: 1 }])
-    resolveSeatCapacity.mockResolvedValueOnce(1)
+    resolveSeatCap.mockResolvedValueOnce({ seats: 1, kind: 'fixed' })
 
     await expect(
       moveWorkspaceToOrganization({
@@ -494,28 +469,6 @@ describe('moveWorkspaceToOrganization retries', () => {
     ).rejects.toMatchObject<Partial<WorkspaceMoveError>>({ code: 'seat-capacity-exceeded' })
 
     expect(changeProjectAndWorkspaceStoragePayersInTx).not.toHaveBeenCalled()
-  })
-
-  it('reports the workspace credentials when a completed operation is reloaded', async () => {
-    collectWorkspaceCredentialSummary.mockResolvedValueOnce(POPULATED_CREDENTIALS)
-    queueMoveOperationSelects({
-      actor: { id: null, name: 'Admin Panel', email: 'admin@sim.ai' },
-      previousBillingOwnerId: personalWorkspace.billedAccountUserId,
-      newBillingOwnerId: destination.ownerId,
-      organizationAssignedAt: '2026-08-20T00:00:00.000Z',
-      sourceOrganizationId: 'org-source',
-    })
-
-    const view = await getWorkspaceMoveOperation(
-      movedWorkspace.id,
-      destination.id,
-      movedWorkspace.ownerId,
-      'operation-1'
-    )
-
-    /** Resolved against the recorded source, so `backedBySourceOrgMember` means something. */
-    expect(collectWorkspaceCredentialSummary).toHaveBeenCalledWith(movedWorkspace.id, 'org-source')
-    expect(view.credentials).toEqual(POPULATED_CREDENTIALS)
   })
 
   it('re-fences the payer transfer after a SourceOrganizationChangedError retry', async () => {

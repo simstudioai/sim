@@ -18,7 +18,7 @@ export class MockCredentialGroupEnrollmentError extends Error {
  * Controllable mock functions for `@/lib/credential-groups/enrollments`.
  *
  * Every function is a bare `vi.fn()` except `mockLockCredentialGroupEnrollmentLifecycle`, which
- * resolves `undefined` (an uncontended advisory lock).
+ * resolves `undefined`. Link storage lives in `@/lib/credential-groups/links`.
  *
  * @example
  * ```ts
@@ -32,6 +32,10 @@ export const credentialGroupsEnrollmentsMockFns = {
   mockLockCredentialGroupEnrollmentLifecycle: vi.fn(
     async (_executor: unknown, _enrollmentId: string): Promise<void> => {}
   ),
+  mockLockCredentialGroupInvitationTarget: vi.fn(),
+  mockFindOrCreateUnissuedEnrollment: vi.fn(),
+  mockToCredentialGroupEnrollment: vi.fn(),
+  mockIsFocusedConnectionComplete: vi.fn(),
   mockAuthenticatePublicCredentialGroupEnrollment: vi.fn(),
   mockBindCredentialGroupEnrollmentUser: vi.fn(),
   mockListCredentialGroupEnrollments: vi.fn(),
@@ -42,9 +46,7 @@ export const credentialGroupsEnrollmentsMockFns = {
   mockResendCredentialGroupEnrollment: vi.fn(),
   mockDeleteCredentialGroupEnrollment: vi.fn(),
   mockRevokeCredentialGroupEnrollment: vi.fn(),
-  mockGetPublicCredentialGroupEnrollment: vi.fn(),
   mockGetAuthorizedPublicCredentialGroupEnrollment: vi.fn(),
-  mockCompleteCredentialGroupEnrollment: vi.fn(),
   mockCompleteAuthorizedCredentialGroupEnrollment: vi.fn(),
   mockGetAuthorizedCredentialGroupOAuthContext: vi.fn(),
   mockGetCredentialGroupOAuthContextForEnrollment: vi.fn(),
@@ -65,6 +67,10 @@ const fns = credentialGroupsEnrollmentsMockFns
 export const credentialGroupsEnrollmentsMock = {
   CredentialGroupEnrollmentError: MockCredentialGroupEnrollmentError,
   lockCredentialGroupEnrollmentLifecycle: fns.mockLockCredentialGroupEnrollmentLifecycle,
+  lockCredentialGroupInvitationTarget: fns.mockLockCredentialGroupInvitationTarget,
+  findOrCreateUnissuedEnrollment: fns.mockFindOrCreateUnissuedEnrollment,
+  toCredentialGroupEnrollment: fns.mockToCredentialGroupEnrollment,
+  isFocusedConnectionComplete: fns.mockIsFocusedConnectionComplete,
   authenticatePublicCredentialGroupEnrollment: fns.mockAuthenticatePublicCredentialGroupEnrollment,
   bindCredentialGroupEnrollmentUser: fns.mockBindCredentialGroupEnrollmentUser,
   listCredentialGroupEnrollments: fns.mockListCredentialGroupEnrollments,
@@ -75,10 +81,8 @@ export const credentialGroupsEnrollmentsMock = {
   resendCredentialGroupEnrollment: fns.mockResendCredentialGroupEnrollment,
   deleteCredentialGroupEnrollment: fns.mockDeleteCredentialGroupEnrollment,
   revokeCredentialGroupEnrollment: fns.mockRevokeCredentialGroupEnrollment,
-  getPublicCredentialGroupEnrollment: fns.mockGetPublicCredentialGroupEnrollment,
   getAuthorizedPublicCredentialGroupEnrollment:
     fns.mockGetAuthorizedPublicCredentialGroupEnrollment,
-  completeCredentialGroupEnrollment: fns.mockCompleteCredentialGroupEnrollment,
   completeAuthorizedCredentialGroupEnrollment: fns.mockCompleteAuthorizedCredentialGroupEnrollment,
   getAuthorizedCredentialGroupOAuthContext: fns.mockGetAuthorizedCredentialGroupOAuthContext,
   getCredentialGroupOAuthContextForEnrollment: fns.mockGetCredentialGroupOAuthContextForEnrollment,

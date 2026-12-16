@@ -155,11 +155,7 @@ export function ForkSyncedWorkflows({ workspaceId }: ForkSyncedWorkflowsProps) {
   }
 
   if (tree.folders.length === 0 && tree.rootWorkflows.length === 0) {
-    return (
-      <SettingsEmptyState variant='inline'>
-        No deployed workflows — only deployed workflows sync
-      </SettingsEmptyState>
-    )
+    return <SettingsEmptyState variant='inline'>No deployed workflows to sync</SettingsEmptyState>
   }
 
   return (

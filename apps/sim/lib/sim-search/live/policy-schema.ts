@@ -130,6 +130,11 @@ export const LIVE_SEARCH_SCOPE_FIELDS: Record<
     example: '',
   },
   linear: { label: 'Projects', hint: 'Member accounts search all accessible issues.', example: '' },
+  airtable: {
+    label: 'Bases',
+    hint: 'Member accounts search the bases they granted Sim access to.',
+    example: '',
+  },
   hex: {
     label: 'Projects',
     hint: 'Member accounts search projects allowed by their Hex permissions.',
@@ -163,7 +168,7 @@ export const LIVE_SEARCH_SCOPE_FIELDS: Record<
 }
 
 /** Canonicalize pasted references without allowing them to select a request destination. */
-export function normalizePolicyResource(provider: string, value: string): string {
+function normalizePolicyResource(provider: string, value: string): string {
   const trimmed = value.trim()
   if (provider === 'coda') {
     if (trimmed.includes('://')) {

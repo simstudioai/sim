@@ -19,6 +19,18 @@ resource preservation. Review its persisted resource model and migrate Sim's
 opaque-token audience binding at the same time; preserving the query alone does
 not enforce an access token's audience.
 
+# Better Auth Stripe customer field
+
+`@better-auth/stripe@1.6.27` declares the `stripeCustomerId` user field without
+`input: false`. The version-pinned patch backports that one-line declaration from
+upstream 1.7.16, so only the server assigns the field; no 1.6 release includes it.
+
+The plugin's own `schema` option only renames columns, and plugin fields override
+`user.additionalFields`, so neither can declare it.
+
+`apps/sim/lib/auth/stripe-customer-binding.test.ts` exercises the installed plugin.
+Remove this patch when upgrading to 1.7.16 or later, and keep the test.
+
 # PostgreSQL transaction closure
 
 `postgres@3.4.9` lets a transaction callback keep using its connection object after

@@ -1,15 +1,12 @@
 import { useCallback, useRef, useState } from 'react'
+import { toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
-import { usePostHog } from 'posthog-js/react'
+import { getErrorMessage } from '@sim/utils/errors'
 import { captureEvent } from '@/lib/posthog/client'
-import {
-  downloadFile,
-  exportWorkflowsToZip,
-  exportWorkflowToJson,
-  fetchWorkflowForExport,
-  sanitizePathSegment,
-} from '@/lib/workflows/operations/import-export'
+import { loadImportExport } from '@/lib/workflows/operations/load-import-export'
+import { toastFailedItems } from '@/app/workspace/[workspaceId]/w/hooks/toast-failed-items'
 import { getWorkflows } from '@/hooks/queries/utils/workflow-cache'
+import { usePostHog } from '@/hooks/use-posthog'
 import { useFolderStore } from '@/stores/folders/store'
 
 const logger = createLogger('useExportWorkflow')
@@ -66,30 +63,29 @@ export function useExportWorkflow({ workspaceId, onSuccess }: UseExportWorkflowP
         })
 
         if (!workspaceIdRef.current) return
+        const {
+          downloadFile,
+          exportWorkflowsToZip,
+          exportWorkflowToJson,
+          fetchWorkflowsForExport,
+          sanitizePathSegment,
+        } = await loadImportExport()
         const workflowMap = new Map(getWorkflows(workspaceIdRef.current).map((w) => [w.id, w]))
-        const exportedWorkflows = []
-
-        for (const workflowId of workflowIdsToExport) {
-          const workflowMeta = workflowMap.get(workflowId)
-          if (!workflowMeta) {
+        const workflowsToExport = workflowIdsToExport.flatMap((workflowId) => {
+          const workflow = workflowMap.get(workflowId)
+          if (!workflow) {
             logger.warn(`Workflow ${workflowId} not found in registry`)
-            continue
+            return []
           }
+          const { id, name, description, folderId } = workflow
+          return [{ id, name, description, folderId }]
+        })
 
-          const exportData = await fetchWorkflowForExport(workflowId, {
-            name: workflowMeta.name,
-            description: workflowMeta.description,
-            folderId: workflowMeta.folderId,
-          })
-
-          if (exportData) {
-            exportedWorkflows.push(exportData)
-            logger.info(`Workflow ${workflowId} prepared for export`)
-          }
-        }
+        const { exported: exportedWorkflows, failed } =
+          await fetchWorkflowsForExport(workflowsToExport)
 
         if (exportedWorkflows.length === 0) {
-          logger.warn('No workflows were successfully prepared for export')
+          toastFailedItems('export', failed, workflowsToExport.length)
           return
         }
 
@@ -102,6 +98,7 @@ export function useExportWorkflow({ workspaceId, onSuccess }: UseExportWorkflowP
           const zipFilename = `workflows-export-${Date.now()}.zip`
           downloadFile(zipBlob, zipFilename, 'application/zip')
         }
+        toastFailedItems('export', failed, workflowsToExport.length)
 
         const { clearSelection } = useFolderStore.getState()
         clearSelection()
@@ -121,7 +118,9 @@ export function useExportWorkflow({ workspaceId, onSuccess }: UseExportWorkflowP
         onSuccessRef.current?.()
       } catch (error) {
         logger.error('Error exporting workflow(s):', { error })
-        throw error
+        toast.error('Failed to export', {
+          description: getErrorMessage(error, 'Try again.'),
+        })
       } finally {
         setIsExporting(false)
       }

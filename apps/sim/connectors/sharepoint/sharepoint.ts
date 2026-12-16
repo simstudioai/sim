@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage, toError } from '@sim/utils/errors'
 import { isPlainRecord } from '@sim/utils/object'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import { fetchWithRetry } from '@/lib/knowledge/documents/secure-fetch.server'
 import { readBoundedHttpErrorBody, VALIDATE_RETRY_OPTIONS } from '@/lib/knowledge/documents/utils'
 import { sharepointConnectorMeta } from '@/connectors/sharepoint/meta'
@@ -35,9 +36,6 @@ import {
 } from '@/connectors/utils'
 
 const logger = createLogger('SharePointConnector')
-
-const GRAPH_API_ORIGIN = 'https://graph.microsoft.com'
-const GRAPH_BASE = `${GRAPH_API_ORIGIN}/v1.0`
 
 const MAX_DOWNLOAD_SIZE = CONNECTOR_MAX_FILE_BYTES
 
@@ -175,6 +173,10 @@ function graphGet(
   )
 }
 
+/** A DNS hostname such as `contoso.sharepoint.com`, the only form Graph's `/sites/{hostname}` takes. */
+const SITE_HOSTNAME_PATTERN =
+  /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i
+
 /**
  * Splits a SharePoint site URL into its hostname and server-relative site path,
  * e.g. "contoso.sharepoint.com/sites/hr" → { hostname, serverRelativePath: "/sites/hr" }.
@@ -187,12 +189,16 @@ function splitSiteUrl(siteUrl: string): { hostname: string; serverRelativePath: 
     .replace(/[?#].*$/, '')
     .replace(/\/+$/, '')
   const firstSlash = cleaned.indexOf('/')
+  const hostname = firstSlash === -1 ? cleaned : cleaned.slice(0, firstSlash)
+  if (!SITE_HOSTNAME_PATTERN.test(hostname)) {
+    throw new Error('Enter a SharePoint site URL such as contoso.sharepoint.com/sites/team')
+  }
   if (firstSlash === -1) {
-    return { hostname: cleaned, serverRelativePath: '' }
+    return { hostname, serverRelativePath: '' }
   }
   const segments = toPathSegments(cleaned.slice(firstSlash))
   return {
-    hostname: cleaned.slice(0, firstSlash),
+    hostname,
     serverRelativePath: segments.length > 0 ? `/${segments.join('/')}` : '',
   }
 }
@@ -210,8 +216,8 @@ async function resolveSiteId(
 
   // Graph endpoint: GET /sites/{hostname}:/{path}
   const url = serverRelativePath
-    ? `${GRAPH_BASE}/sites/${hostname}:${serverRelativePath}`
-    : `${GRAPH_BASE}/sites/${hostname}`
+    ? microsoftGraphUrl(`/v1.0/sites/${hostname}:${serverRelativePath}`)
+    : microsoftGraphUrl(`/v1.0/sites/${hostname}`)
 
   const response = await graphGet(url, accessToken, retryOptions)
 
@@ -242,7 +248,9 @@ async function downloadFileContent(
   itemId: string,
   fileName: string
 ): Promise<Buffer> {
-  const url = `${GRAPH_BASE}/drives/${driveId}/items/${encodeURIComponent(itemId)}/content`
+  const url = microsoftGraphUrl(
+    `/v1.0/drives/${driveId}/items/${encodeURIComponent(itemId)}/content`
+  )
 
   const response = await fetchWithRetry(url, {
     method: 'GET',
@@ -319,8 +327,10 @@ async function listFolderItems(
   const url =
     nextLink ??
     (folderId
-      ? `${GRAPH_BASE}/drives/${driveId}/items/${folderId}/children?$top=200&$select=${ITEM_SELECT}`
-      : `${GRAPH_BASE}/drives/${driveId}/root/children?$top=200&$select=${ITEM_SELECT}`)
+      ? microsoftGraphUrl(
+          `/v1.0/drives/${driveId}/items/${folderId}/children?$top=200&$select=${ITEM_SELECT}`
+        )
+      : microsoftGraphUrl(`/v1.0/drives/${driveId}/root/children?$top=200&$select=${ITEM_SELECT}`))
 
   const response = await graphGet(url, accessToken)
 
@@ -357,7 +367,7 @@ const MAX_DRIVE_PAGES = 20
  * Case is folded because SharePoint item names are themselves case-insensitive —
  * two siblings cannot differ by case alone, so this cannot merge distinct items.
  */
-export function normalizeSegment(value: string): string {
+function normalizeSegment(value: string): string {
   return value
     .normalize('NFC')
     .replace(/[\u200B-\u200D\uFEFF]/g, '')
@@ -399,8 +409,8 @@ async function getItemByPath(
 ): Promise<DriveItem | null> {
   const url =
     segments.length === 0
-      ? `${GRAPH_BASE}/drives/${driveId}/root`
-      : `${GRAPH_BASE}/drives/${driveId}/root:/${encodePathSegments(segments)}`
+      ? microsoftGraphUrl(`/v1.0/drives/${driveId}/root`)
+      : microsoftGraphUrl(`/v1.0/drives/${driveId}/root:/${encodePathSegments(segments)}`)
 
   const response = await graphGet(url, accessToken, retryOptions)
 
@@ -423,8 +433,10 @@ async function listChildFolders(
 ): Promise<DriveItem[]> {
   const folders: DriveItem[] = []
   let url = parentId
-    ? `${GRAPH_BASE}/drives/${driveId}/items/${parentId}/children?$top=200&$select=id,name,folder`
-    : `${GRAPH_BASE}/drives/${driveId}/root/children?$top=200&$select=id,name,folder`
+    ? microsoftGraphUrl(
+        `/v1.0/drives/${driveId}/items/${parentId}/children?$top=200&$select=id,name,folder`
+      )
+    : microsoftGraphUrl(`/v1.0/drives/${driveId}/root/children?$top=200&$select=id,name,folder`)
 
   for (let page = 0; page < MAX_CHILD_PAGES_PER_SEGMENT; page++) {
     const response = await graphGet(url, accessToken, retryOptions)
@@ -509,7 +521,7 @@ async function walkPathByChildren(
  * link, whose target can only be resolved through an endpoint requiring write
  * scopes this connector deliberately does not request.
  */
-export function serverRelativePathFromUrl(rawUrl: string, siteUrl: string): string[] | null {
+function serverRelativePathFromUrl(rawUrl: string, siteUrl: string): string[] | null {
   let url: URL
   try {
     url = new URL(rawUrl)
@@ -562,7 +574,7 @@ export async function resolveFolderTarget(
   retryOptions?: RetryOptions
 ): Promise<ResolvedFolderTarget> {
   const defaultDriveResponse = await graphGet(
-    `${GRAPH_BASE}/sites/${siteId}/drive?$select=id,name,webUrl`,
+    microsoftGraphUrl(`/v1.0/sites/${siteId}/drive?$select=id,name,webUrl`),
     accessToken,
     retryOptions
   )
@@ -675,7 +687,7 @@ async function listSiteDrives(
   retryOptions?: RetryOptions
 ): Promise<Drive[]> {
   const drives: Drive[] = []
-  let url = `${GRAPH_BASE}/sites/${siteId}/drives?$select=id,name,webUrl`
+  let url = microsoftGraphUrl(`/v1.0/sites/${siteId}/drives?$select=id,name,webUrl`)
 
   for (let page = 0; page < MAX_DRIVE_PAGES; page++) {
     const response = await graphGet(url, accessToken, retryOptions)
@@ -1025,7 +1037,9 @@ export const sharepointConnector: ConnectorConfig = {
       }
     }
 
-    const url = `${GRAPH_BASE}/drives/${driveId}/items/${encodeURIComponent(externalId)}?$select=${ITEM_SELECT}`
+    const url = microsoftGraphUrl(
+      `/v1.0/drives/${driveId}/items/${encodeURIComponent(externalId)}?$select=${ITEM_SELECT}`
+    )
     const response = await graphGet(url, accessToken)
 
     if (!response.ok) {

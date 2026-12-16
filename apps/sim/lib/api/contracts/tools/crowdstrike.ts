@@ -1,9 +1,5 @@
 import { z } from 'zod'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import {
   CROWDSTRIKE_CLOUDS,
@@ -325,6 +321,37 @@ const crowdstrikeHostGroupSchema = z.object({
   modifiedTimestamp: crowdstrikeNullableStringSchema,
 })
 
+const crowdstrikeDeviceSchema = z.object({
+  deviceId: crowdstrikeNullableStringSchema,
+  cid: crowdstrikeNullableStringSchema,
+  hostname: crowdstrikeNullableStringSchema,
+  status: crowdstrikeNullableStringSchema,
+  platformName: crowdstrikeNullableStringSchema,
+  osVersion: crowdstrikeNullableStringSchema,
+  osProductName: crowdstrikeNullableStringSchema,
+  productTypeDesc: crowdstrikeNullableStringSchema,
+  agentVersion: crowdstrikeNullableStringSchema,
+  localIp: crowdstrikeNullableStringSchema,
+  externalIp: crowdstrikeNullableStringSchema,
+  connectionIp: crowdstrikeNullableStringSchema,
+  macAddress: crowdstrikeNullableStringSchema,
+  machineDomain: crowdstrikeNullableStringSchema,
+  ou: z.array(z.string()),
+  siteName: crowdstrikeNullableStringSchema,
+  serialNumber: crowdstrikeNullableStringSchema,
+  systemManufacturer: crowdstrikeNullableStringSchema,
+  systemProductName: crowdstrikeNullableStringSchema,
+  lastLoginUser: crowdstrikeNullableStringSchema,
+  email: crowdstrikeNullableStringSchema,
+  hostHiddenStatus: crowdstrikeNullableStringSchema,
+  reducedFunctionalityMode: crowdstrikeNullableStringSchema,
+  groups: z.array(z.string()),
+  tags: z.array(z.string()),
+  firstSeen: crowdstrikeNullableStringSchema,
+  lastSeen: crowdstrikeNullableStringSchema,
+  modifiedTimestamp: crowdstrikeNullableStringSchema,
+})
+
 const crowdstrikeIndicatorSchema = z.object({
   id: crowdstrikeNullableStringSchema,
   type: crowdstrikeNullableStringSchema,
@@ -484,6 +511,14 @@ const crowdstrikeHostGroupIdsResponseSchema = successOutput(
   })
 )
 
+const crowdstrikeDeviceIdsResponseSchema = successOutput(
+  z.object({
+    deviceIds: z.array(z.string()),
+    count: z.number(),
+    pagination: crowdstrikePaginationSchema,
+  })
+)
+
 const crowdstrikeCaseIdsResponseSchema = successOutput(
   z.object({
     caseIds: z.array(z.string()),
@@ -540,6 +575,14 @@ const crowdstrikeAffectedEntitiesResponseSchema = successOutput(
 const crowdstrikeHostGroupsResponseSchema = successOutput(
   z.object({
     hostGroups: z.array(crowdstrikeHostGroupSchema),
+    count: z.number(),
+    errors: crowdstrikeErrorsSchema,
+  })
+)
+
+const crowdstrikeDevicesResponseSchema = successOutput(
+  z.object({
+    devices: z.array(crowdstrikeDeviceSchema),
     count: z.number(),
     errors: crowdstrikeErrorsSchema,
   })
@@ -744,6 +787,24 @@ const getHostGroupDetailsSchema = baseRequestSchema.extend({
   hostGroupIds: idsSchema(500, 'host group ID'),
 })
 
+const queryHostsSchema = baseRequestSchema.extend({
+  operation: z.literal('crowdstrike_query_hosts'),
+  filter: nonBlankQuerySchema('Filter'),
+  limit: z
+    .number()
+    .int()
+    .min(1, 'Limit must be at least 1')
+    .max(5000, 'Limit must be at most 5000')
+    .optional(),
+  offset: z.number().int().nonnegative('Offset must be 0 or greater').optional(),
+  sort: nonBlankQuerySchema('Sort'),
+})
+
+const getHostDetailsSchema = baseRequestSchema.extend({
+  operation: z.literal('crowdstrike_get_host_details'),
+  deviceIds: agentIdsSchema(5000, 'CrowdStrike accepts at most 5000 host agent IDs per request'),
+})
+
 const HOST_GROUP_ACTIONS = ['add-hosts', 'remove-hosts'] as const
 
 /**
@@ -756,7 +817,7 @@ const HOST_GROUP_ACTIONS = ['add-hosts', 'remove-hosts'] as const
  * `ifconfig` and `users` are the macOS/Linux counterparts to `ipconfig` and are
  * read-tier on this endpoint.
  */
-export const RTR_READ_ONLY_BASE_COMMANDS = [
+const RTR_READ_ONLY_BASE_COMMANDS = [
   'cat',
   'cd',
   'clear',
@@ -1013,6 +1074,8 @@ export const crowdstrikeQueryBodySchema = z
     getAlertDetailsSchema,
     updateAlertsSchema,
     performHostActionSchema,
+    queryHostsSchema,
+    getHostDetailsSchema,
     queryHostGroupsSchema,
     getHostGroupDetailsSchema,
     performHostGroupActionSchema,
@@ -1040,7 +1103,7 @@ export const crowdstrikeQueryBodySchema = z
     }
   })
 
-export const crowdstrikeQueryContract = defineRouteContract({
+const crowdstrikeQueryContract = defineRouteContract({
   method: 'POST',
   path: '/api/tools/crowdstrike/query',
   body: crowdstrikeQueryBodySchema,
@@ -1053,6 +1116,8 @@ export const crowdstrikeQueryContract = defineRouteContract({
       crowdstrikeAlertsResponseSchema,
       crowdstrikeUpdatedAlertsResponseSchema,
       crowdstrikeAffectedEntitiesResponseSchema,
+      crowdstrikeDeviceIdsResponseSchema,
+      crowdstrikeDevicesResponseSchema,
       crowdstrikeHostGroupIdsResponseSchema,
       crowdstrikeHostGroupsResponseSchema,
       crowdstrikeIndicatorIdsResponseSchema,
@@ -1071,5 +1136,3 @@ export const crowdstrikeQueryContract = defineRouteContract({
 })
 
 export type CrowdstrikeQueryBody = ContractBody<typeof crowdstrikeQueryContract>
-export type CrowdstrikeQueryBodyInput = ContractBodyInput<typeof crowdstrikeQueryContract>
-export type CrowdstrikeQueryResponse = ContractJsonResponse<typeof crowdstrikeQueryContract>

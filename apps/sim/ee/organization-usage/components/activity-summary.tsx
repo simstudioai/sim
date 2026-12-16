@@ -52,7 +52,7 @@ interface ActivitySummaryProps {
   onRetry?: () => void
 }
 
-export function formatFailureRate(rate: number | null): string {
+export function formatPercent(rate: number | null): string {
   return rate === null
     ? '—'
     : new Intl.NumberFormat(undefined, {
@@ -92,7 +92,7 @@ export function ActivitySummary({ summary, loading, error, onRetry }: ActivitySu
     {
       label: 'Chat runs',
       value: totals?.chatRuns.toLocaleString(),
-      description: 'Recorded executions in organization chats. Continuations count once.',
+      description: 'Chat runs in this period.',
     },
     {
       label: 'Chat members',
@@ -101,7 +101,7 @@ export function ActivitySummary({ summary, loading, error, onRetry }: ActivitySu
     },
     {
       label: 'Failure rate',
-      value: formatFailureRate(totals?.failureRate ?? null),
+      value: formatPercent(totals?.failureRate ?? null),
       description: 'Failed workflows as a share of completed and failed workflows.',
     },
     {

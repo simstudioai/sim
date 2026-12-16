@@ -1,7 +1,7 @@
 import { validateDatabaseIdentifier } from '@/lib/core/security/input-validation'
 import { SUPABASE_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { SupabaseCountParams, SupabaseCountResponse } from '@/tools/supabase/types'
-import { supabaseBaseUrl } from '@/tools/supabase/utils'
+import { supabaseAuthHeaders, supabaseBaseUrl } from '@/tools/supabase/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const countTool: ToolConfig<SupabaseCountParams, SupabaseCountResponse> = {
@@ -9,6 +9,7 @@ export const countTool: ToolConfig<SupabaseCountParams, SupabaseCountResponse> =
   name: 'Supabase Count',
   description: 'Count rows in a Supabase table',
   version: '1.0.0',
+  effect: 'read',
   oauth: SUPABASE_CREDENTIAL_OAUTH,
 
   params: {
@@ -47,7 +48,7 @@ export const countTool: ToolConfig<SupabaseCountParams, SupabaseCountResponse> =
       type: 'string',
       required: true,
       visibility: 'user-only',
-      description: 'Your Supabase service role secret key',
+      description: 'Your Supabase secret key (sb_secret_...) or legacy service_role key',
     },
   },
 
@@ -67,8 +68,7 @@ export const countTool: ToolConfig<SupabaseCountParams, SupabaseCountResponse> =
     headers: (params) => {
       const countType = params.countType || 'exact'
       const headers: Record<string, string> = {
-        apikey: params.apiKey,
-        Authorization: `Bearer ${params.apiKey}`,
+        ...supabaseAuthHeaders(params.apiKey),
         Prefer: `count=${countType}`,
       }
       if (params.schema) {

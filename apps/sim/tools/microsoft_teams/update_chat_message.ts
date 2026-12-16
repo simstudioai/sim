@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftTeamsUpdateMessageParams,
   MicrosoftTeamsWriteResponse,
@@ -14,6 +15,7 @@ export const updateChatMessageTool: ToolConfig<
   name: 'Update Microsoft Teams Chat Message',
   description: 'Update an existing message in a Microsoft Teams chat',
   version: '1.0',
+  effect: 'write',
   errorExtractor: 'nested-error-object',
   oauth: {
     required: true,
@@ -68,7 +70,9 @@ export const updateChatMessageTool: ToolConfig<
       if (!chatId || !messageId) {
         throw new Error('Chat ID and Message ID are required')
       }
-      return `https://graph.microsoft.com/v1.0/chats/${safeUrlPathSegment(chatId, 'Chat ID')}/messages/${safeUrlPathSegment(messageId, 'Message ID')}`
+      return microsoftGraphUrl(
+        `/v1.0/chats/${safeUrlPathSegment(chatId, 'Chat ID')}/messages/${safeUrlPathSegment(messageId, 'Message ID')}`
+      )
     },
     method: 'PATCH',
     headers: (params) => {

@@ -30,10 +30,12 @@ import {
   validatePermissionImportScope,
 } from '@/lib/knowledge/connectors/permission-import-store'
 import { writeConnectorPermissions } from '@/lib/knowledge/connectors/permission-store'
+import { discoveryReference } from '@/connectors/gitlab/permission-config/discovery'
 import { prepareGitLabPermissionScope } from '@/connectors/gitlab/permission-config/scope'
 import type { GitLabCsvKind } from '@/connectors/gitlab/permission-config/types'
 
 interface SourceInput {
+  discoveryId?: string
   organizationId: string
   sourceId: string
 }
@@ -49,7 +51,7 @@ interface PartInput extends ImportInput {
   content: string
 }
 
-function credentialBinding(principal: Principal): string {
+export function credentialBinding(principal: Principal): string {
   if (principal.kind === 'personal_api_key') return `key:${principal.keyId}:${principal.userId}`
   if (principal.kind === 'oauth_access_token')
     return `oauth:${principal.clientId}:${principal.userId}`
@@ -92,11 +94,19 @@ export const createSearchSourcePermissionImport = defineAuthorizedOrganizationUs
     const source = await readPermissionSource(input)
     if (source.connectorType !== input.manifest.provider)
       throw new OrchestrationError('validation', 'The import provider must match the source.')
-    const { scope } = await prepareGitLabPermissionScope(
-      source,
-      input.manifest.expectedRevision,
-      source
-    )
+    const { scope } = await prepareGitLabPermissionScope(source, input.manifest.expectedRevision, {
+      ...source,
+      discovery: discoveryReference(
+        principal,
+        { ...input, expectedRevision: input.manifest.expectedRevision },
+        'permissions'
+      ),
+    })
+    if (input.manifest.projectPermissions.format === 'project-readers' && !('group' in scope))
+      throw new OrchestrationError(
+        'validation',
+        'Compact reader lists require a GitLab group source.'
+      )
     const id = generateId()
     const expiresAt = new Date(Date.now() + PERMISSION_IMPORT_TTL_MS)
     await withPermissionSourceLock(principal, input, source, async (tx) => {
@@ -139,6 +149,21 @@ export const putSearchSourcePermissionImportPart = defineAuthorizedOrganizationU
   },
 })
 
+export function requireCompleteImport(
+  record: NonNullable<Awaited<ReturnType<typeof loadPermissionImport>>>
+) {
+  const manifest = permissionImportManifestSchema.parse(record.manifest)
+  if (
+    record.partDigests.length !== manifest.userMapping.parts + manifest.projectPermissions.parts ||
+    record.userRows !== manifest.userMapping.rowCount ||
+    record.projectRows !== manifest.projectPermissions.rowCount
+  )
+    throw new OrchestrationError(
+      'validation',
+      'Upload every declared CSV part and row before completing this import.'
+    )
+}
+
 /** Activates only a complete, revalidated generation with the original source revision. */
 export const completeSearchSourcePermissionImport = defineAuthorizedOrganizationUseCase({
   operation: searchSourcePermissionOperations.replace,
@@ -153,18 +178,15 @@ export const completeSearchSourcePermissionImport = defineAuthorizedOrganization
         'conflict',
         'This permission import expired. Start a new import.'
       )
-    const manifest = permissionImportManifestSchema.parse(record.manifest)
-    if (
-      record.partDigests.length !==
-        manifest.userMapping.parts + manifest.projectPermissions.parts ||
-      record.userRows !== manifest.userMapping.rowCount ||
-      record.projectRows !== manifest.projectPermissions.rowCount
-    )
-      throw new OrchestrationError(
-        'validation',
-        'Upload every declared CSV part and row before completing this import.'
-      )
-    const { scope } = await prepareGitLabPermissionScope(source, record.expectedRevision, source)
+    requireCompleteImport(record)
+    const { scope } = await prepareGitLabPermissionScope(source, record.expectedRevision, {
+      ...source,
+      discovery: discoveryReference(
+        principal,
+        { ...input, expectedRevision: record.expectedRevision },
+        'permissions'
+      ),
+    })
     await validatePermissionImportScope(record, scope)
     const summaries = await permissionImportSummaries(record)
     const { revision: _revision, ...metadata } = scope

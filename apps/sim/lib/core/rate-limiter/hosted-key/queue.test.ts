@@ -67,14 +67,6 @@ describe('HostedKeyQueue', () => {
   })
 
   describe('checkHead', () => {
-    it('returns "missing" when our ticket is not in the queue', async () => {
-      mockRedis.eval.mockResolvedValueOnce('missing')
-
-      const status = await queue.checkHead(provider, workspaceId, ticketId)
-
-      expect(status).toBe('missing')
-    })
-
     it('fails open to "head" on Redis error so callers do not hang', async () => {
       mockRedis.eval.mockRejectedValueOnce(new Error('boom'))
 

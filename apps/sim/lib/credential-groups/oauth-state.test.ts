@@ -85,7 +85,8 @@ describe('credential group OAuth state', () => {
       completionRedirect: true,
       completionId: '550e8400-e29b-41d4-a716-446655440000',
     })
-    expect(credentialGroupOAuthNonceMatches(created.nonce, consumed?.nonceHash ?? '')).toBe(true)
+    if (!consumed || 'expired' in consumed) throw new Error('Expected a live OAuth attempt')
+    expect(credentialGroupOAuthNonceMatches(created.nonce, consumed.nonceHash)).toBe(true)
     await expect(consumeCredentialGroupOAuthAttempt(created.state)).resolves.toBeNull()
   })
 
@@ -103,10 +104,10 @@ describe('credential group OAuth state', () => {
       requiredScopes: ['openid'],
       redirectUri: 'https://sim.ai/callback',
       invitationToken: 'invitation',
-      returnTo: 'search',
+      origin: 'search',
     })
     const [key, raw] = [...values.entries()][0]
-    values.set(key, JSON.stringify({ ...JSON.parse(raw), returnTo: 'https://external.test' }))
+    values.set(key, JSON.stringify({ ...JSON.parse(raw), origin: 'https://external.test' }))
     await expect(consumeCredentialGroupOAuthAttempt(created.state)).rejects.toThrow('malformed')
     await expect(consumeCredentialGroupOAuthAttempt(created.state)).resolves.toBeNull()
   })
@@ -151,7 +152,7 @@ describe('organization enrollment OAuth state', () => {
     requiredScopes: ['openid', 'email'],
     redirectUri: 'https://sim.ai/api/auth/oauth2/callback/google-email',
     invitationToken: 'invitation-token',
-    returnTo: 'search' as const,
+    origin: 'search' as const,
   }
   beforeEach(() => {
     values.clear()
@@ -160,16 +161,17 @@ describe('organization enrollment OAuth state', () => {
   it('round trips explicit organization ownership and preserves the setup return destination', async () => {
     const { state } = await createCredentialGroupOAuthAttempt(input)
     const raw = JSON.parse([...values.values()][0]!)
-    expect(raw.version).toBe(5)
+    expect(raw.version).toBe(6)
     expect(raw.organizationId).toBe('org-1')
     expect(raw.workspaceId).toBeUndefined()
     const attempt = await consumeCredentialGroupOAuthAttempt(state)
     expect(attempt).toMatchObject({
       organizationId: 'org-1',
-      returnTo: 'search',
+      origin: 'search',
       optionId: 'option-1',
     })
-    expect(attempt?.workspaceId).toBeUndefined()
+    if (!attempt || 'expired' in attempt) throw new Error('Expected a live OAuth attempt')
+    expect(attempt.workspaceId).toBeUndefined()
     await expect(consumeCredentialGroupOAuthAttempt(state)).resolves.toBeNull()
   })
   it('rejects dual ownership before persisting an OAuth attempt', async () => {

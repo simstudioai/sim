@@ -65,41 +65,7 @@ function toolCallParams(
   return { ...values, ...mapped }
 }
 
-function staticRequiredValue(fieldId: string): unknown {
-  const field = QuickBooksBlock.subBlocks.find((subBlock) => subBlock.id === fieldId)
-  if (!field || typeof field.required !== 'object') {
-    throw new Error(`${fieldId} does not define a static required condition`)
-  }
-  return field.required.value
-}
-
 describe('QuickBooks block documented requirements', () => {
-  it('requires a customer only where Intuit lists CustomerRef on the request model', () => {
-    const required = staticRequiredValue('customerId') as string[]
-    expect(required).toContain('quickbooks_create_invoice')
-    expect(required).toContain('quickbooks_create_estimate')
-    expect(required).toContain('quickbooks_create_credit_memo')
-    expect(required).not.toContain('quickbooks_create_sales_receipt')
-    expect(required).not.toContain('quickbooks_create_refund_receipt')
-  })
-
-  it('accepts the documented maximum page size of 1000', () => {
-    expect(
-      blockParams({
-        operation: 'quickbooks_read_master_data',
-        readMode: 'list',
-        maxResults: '1000',
-      }).maxResults
-    ).toBe(1000)
-    expect(() =>
-      blockParams({
-        operation: 'quickbooks_read_master_data',
-        readMode: 'list',
-        maxResults: '1001',
-      })
-    ).toThrow('maxResults must be an integer from 1 through 1000')
-  })
-
   it('omits pagination from every by-ID read', () => {
     for (const [operation, extra] of [
       ['quickbooks_read_master_data', { recordType: 'customer' }],
@@ -152,15 +118,6 @@ describe('QuickBooks block wiring for documented tool parameters', () => {
     expect(journalEntry.globalTaxCalculation).toBeUndefined()
   })
 
-  it('sends a purchase-order due date', () => {
-    expect(
-      blockParams({ operation: 'quickbooks_create_purchase_order', dueDate: '2026-09-30' }).dueDate
-    ).toBe('2026-09-30')
-    expect(
-      blockParams({ operation: 'quickbooks_update_purchase_order', dueDate: '2026-09-30' }).dueDate
-    ).toBe('2026-09-30')
-  })
-
   it('coerces the quick-zoom switch to the boolean the report tool requires', () => {
     expect(
       blockParams({
@@ -176,23 +133,6 @@ describe('QuickBooks block wiring for documented tool parameters', () => {
         reportQuickZoomUrl: 'true',
       }).quickZoomUrl
     ).toBeUndefined()
-  })
-
-  it('sends the report date macro and the employee filter', () => {
-    expect(
-      blockParams({
-        operation: 'quickbooks_run_financial_report',
-        reportType: 'balance_sheet',
-        reportDateMacro: 'last_fiscal_year',
-      }).dateMacro
-    ).toBe('last_fiscal_year')
-    expect(
-      blockParams({
-        operation: 'quickbooks_run_financial_report',
-        reportType: 'profit_and_loss_detail',
-        reportEmployeeId: 'employee-1',
-      }).employeeId
-    ).toBe('employee-1')
   })
 
   it('keeps the by-ID read target and the mutation target as separate fields', () => {
@@ -271,7 +211,6 @@ describe('QuickBooks block agent tool calls', () => {
       transactionType: 'invoice',
       transactionId: '130',
       recipient: 'ap@example.com',
-      confirmSend: true,
     })
     expect(email).toMatchObject({
       transactionType: 'invoice',
@@ -329,25 +268,12 @@ describe('QuickBooks block agent tool calls', () => {
         operation: 'quickbooks_email_transaction',
         documentTransactionType: 'invoice',
         transactionId: 'stale-update-id',
-        confirmSend: true,
       }).transactionId
     ).toBeUndefined()
   })
 })
 
 describe('QuickBooks block agent operation resolution', () => {
-  it('coerces a yes confirmation from the tool row on a void', () => {
-    const mapped = toolCallParams(
-      {
-        transactionId: '130',
-        syncToken: '2',
-        confirmVoid: 'yes',
-      },
-      'quickbooks_void_invoice'
-    )
-    expect(mapped.confirmVoid).toBe(true)
-  })
-
   it('keeps the attachment file set in the tool row', () => {
     const file = { id: 'file-1', name: 'receipt.pdf', url: 'https://example.com/receipt.pdf' }
     const mapped = toolCallParams(

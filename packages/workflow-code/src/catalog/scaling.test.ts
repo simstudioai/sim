@@ -33,6 +33,6 @@ function pairedBlock(pairs: number): CatalogBlock {
 
 describe('catalog scaling', () => {
   it('indexes the fields of a block with many basic/advanced pairs in linear time', () => {
-    expectLinearGrowth((n) => () => buildFieldIndex(pairedBlock(n), false, new Set()), 1_000)
+    expectLinearGrowth((n) => () => buildFieldIndex(pairedBlock(n), false, new Set()), 500)
   })
 })

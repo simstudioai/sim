@@ -1,6 +1,4 @@
-import { toRecord } from '@sim/utils/object'
 import type { BlockCatalog } from '@sim/workflow-code'
-import { SOURCE_BASE_FILE } from '@sim/workflow-code/limits'
 import {
   compactBuilder,
   lookupBuilder,
@@ -9,39 +7,39 @@ import {
 } from '@sim/workflow-sdk/codegen'
 import type { Command } from 'commander'
 import { printLine } from '#sim-cli/output/io'
-import { profileFrom } from '../../context'
+import { typedCommandLine } from '#sim-cli/runtime/run-next'
+import { isMachineFormat, type ResolvedProfile } from '../../config/index'
+import { actingProfileFrom } from '../../context'
 import { CliUsageError, SourceDirError } from './local-errors'
 import { printProtocolResult } from './result'
-import { readSourceJson, workspaceFolderOf } from './source-dir'
+import { recordedWorkspace } from './source-dir'
 import { cachedCatalog, cachedSourceCatalog } from './source-tree'
-import { isMachine } from './source-ui'
 
 const PARAMS_HELP = `
 Prints a builder in brief (an example call, the required params with types, the optional ones by
 name, the gate field that picks which others apply, and the outputs), from the block catalog the
 last get, create or check cached. --full prints every param with its type, enum, default and doc.
-A legacy builder names the one that replaces it. No request is made. <builder> is the dotted builder path as source writes it: table.upsertRow,
-agent, trigger.schedule, slack.sendMessage (slack.tool.sendMessage names the same builder). A
-namespace (gmail, trigger.gmail) lists its builders; a block type prints the builder written for
-it (function is fn) or lists them (table_v2); a construct core.d.ts declares (loop, parallel, t,
-env) prints its declaration. Run it from a workflow or workspace source directory,
-or pass --dir.
+A legacy builder names the one that replaces it. No request is made.
+<builder> is the dotted builder path as source writes it: table.upsertRow, agent, trigger.schedule,
+slack.sendMessage (slack.tool.sendMessage names the same builder). A namespace (gmail,
+trigger.gmail) lists its builders; a block type prints the builder written for it (function is fn)
+or lists them (table_v2); a construct core.d.ts declares (loop, parallel, t, env) prints its
+declaration. Run it from a workflow or workspace source directory, or pass --dir.
 
 Exit codes: 0 printed; 1 no builder or namespace of that name (the closest one is named), or no
 cached catalog (run a get once).`
 
 /**
  * The catalog the directory was printed with (its `.sim/base.json` hash), else the one cached for
- * its workspace, the workspace a workflow folder belongs to, or the profile's.
+ * the workspace it records ({@link recordedWorkspace}), or the profile's.
  */
-async function lookupCatalog(dir: string, profileWorkspace: string | null): Promise<BlockCatalog> {
+export async function lookupCatalog(
+  dir: string,
+  profile: Pick<ResolvedProfile, 'workspaceId' | 'sources'>
+): Promise<BlockCatalog> {
   const printedWith = await cachedSourceCatalog(dir)
   if (printedWith) return printedWith
-  const base = toRecord(await readSourceJson(dir, SOURCE_BASE_FILE))
-  const workspaceId =
-    typeof base.workspaceId === 'string'
-      ? base.workspaceId
-      : ((await workspaceFolderOf(dir))?.workspaceId ?? profileWorkspace)
+  const workspaceId = (await recordedWorkspace(dir, profile)) ?? profile.workspaceId
   const cached = workspaceId ? cachedCatalog(workspaceId) : null
   if (cached) return cached
   throw new SourceDirError(
@@ -68,15 +66,26 @@ export function attachWorkflowSourceParams(source: Command): void {
     .description("Print a builder's params and outputs from the cached block catalog (offline)")
     .addHelpText('after', PARAMS_HELP)
     .action(async (query: string, options: { dir: string; full?: boolean }, command: Command) => {
-      const profile = profileFrom(command)
-      const catalog = await lookupCatalog(options.dir, profile.workspaceId)
+      const profile = actingProfileFrom(command)
+      const catalog = await lookupCatalog(options.dir, profile)
       const found = lookupBuilder(catalog, query)
-      const machine = isMachine(profile.output)
+      const machine = isMachineFormat(profile.output)
       switch (found.kind) {
         case 'builder':
           if (machine) {
-            const builder = options.full ? found.reference : compactBuilder(found.reference)
-            printProtocolResult(profile.output, { builder })
+            printProtocolResult(
+              profile.output,
+              options.full
+                ? { builder: found.reference }
+                : {
+                    builder: compactBuilder(found.reference),
+                    next: {
+                      command: `${typedCommandLine(command, [found.reference.key])} --full`,
+                      reason:
+                        "Every param's type, enum, default and doc: the brief names the optional ones only.",
+                    },
+                  }
+            )
           } else {
             printLine(
               (options.full ? renderBuilderReference : renderCompactBuilder)(found.reference)

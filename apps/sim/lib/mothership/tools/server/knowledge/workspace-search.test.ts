@@ -156,21 +156,6 @@ describe('Assistant retrieval tools', () => {
     })
   }
   it.each([
-    { provider: 'slack', kind: 'meeting' },
-    { provider: 'google_drive', kind: 'transcript' },
-  ])('rejects $provider searches with an unsupported $kind selector', async (selection) => {
-    const result = await searchWorkspaceServerTool.execute(
-      { query: 'release', nativeQueries: [{ ...selection, query: 'release' }] },
-      { ...context, assistantSearch: undefined }
-    )
-    expect(result).toMatchObject({
-      success: false,
-      message: `${selection.provider} does not support kind selection.`,
-    })
-    expect(result).not.toHaveProperty('data')
-  })
-
-  it.each([
     { searchSurface: undefined, expected: 'copilot' },
     { searchSurface: 'slack' as const, expected: 'slack' },
   ])(
@@ -230,6 +215,19 @@ describe('Assistant retrieval tools', () => {
       })
     )
   })
+  it('reads a pasted source link under the selected scope, before it resolves to a document ID', async () => {
+    const link = 'https://acme.slack.com/archives/C123/p1700000000000100'
+    const result = await readDocumentServerTool.execute(
+      { documentId: link },
+      { ...context, assistantSearch: { source: 'slack' } }
+    )
+    expect(result).toMatchObject({ success: true })
+    expect(mocks.read).toHaveBeenCalledWith(
+      expect.objectContaining({
+        input: expect.objectContaining({ documentId: link, filters: { source: 'slack' } }),
+      })
+    )
+  })
   it('returns only the projected query to the model', async () => {
     const secret = 'private-resolved-query-token'
     const registry = new ResolvedSecretTraceRegistry([
@@ -245,19 +243,6 @@ describe('Assistant retrieval tools', () => {
       expect.objectContaining({ input: expect.objectContaining({ query: 'Find {{TOKEN}}' }) })
     )
     expect(JSON.stringify(result)).not.toContain(secret)
-  })
-  it('tells the model a search no account served searched nothing, not to narrow and retry', async () => {
-    mocks.search.mockResolvedValueOnce({
-      query: 'roadmap',
-      retrieval: { status: 'partial', timedOutLegs: [] },
-      results: [],
-      live: { backend: 'live', accounts: [], guidance: 'Nothing was searched: connect one.' },
-    })
-    const result = await searchWorkspaceServerTool.execute({ query: 'roadmap' }, context)
-    expect(result).toMatchObject({
-      success: true,
-      message: expect.stringMatching(/^Nothing was searched: (?!.*more specific query)/),
-    })
   })
   it('rejects untrusted contexts, incompatible sources and out-of-scope document reads', async () => {
     expect(

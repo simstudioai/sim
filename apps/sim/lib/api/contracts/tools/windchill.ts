@@ -383,7 +383,7 @@ const uploadOperationSchema = z.enum([
   'windchill_upload_attachments',
 ])
 
-export const windchillOperationOutputSchema = z.discriminatedUnion('operation', [
+const windchillOperationOutputSchema = z.discriminatedUnion('operation', [
   z.object({
     operation: singleMutationOperationSchema,
     affectedIds: affectedIdsSchema,
@@ -419,7 +419,7 @@ export const windchillOperationResponseSchema = z.discriminatedUnion('success', 
   }),
 ])
 
-export const windchillOperationContract = defineRouteContract({
+const windchillOperationContract = defineRouteContract({
   method: 'POST',
   path: '/api/tools/windchill',
   body: windchillOperationBodySchema,

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { authMockFns } from '@sim/testing'
 import { authClientMock, authClientMockFns } from '@sim/testing/mocks/auth-client.mock'
+import { featureFlagsMock } from '@sim/testing/mocks/feature-flags.mock'
 import { nextNavigationMock } from '@sim/testing/mocks/next-navigation.mock'
 import { reactQueryMock } from '@sim/testing/mocks/react-query.mock'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -51,6 +52,8 @@ vi.mock('next/headers', () => ({
 
 vi.mock('next/navigation', () => nextNavigationMock)
 
+vi.mock('@/lib/core/config/feature-flags', () => featureFlagsMock)
+
 vi.mock('@/lib/organizations/surface', () => ({
   getOrganizationSurfaceContext: mockGetOrganizationSurfaceContext,
 }))
@@ -74,7 +77,15 @@ const mockGetSession = authMockFns.mockGetSession
 const mockUseSession = authClientMockFns.mockUseSession
 
 const SURFACE_CONTEXT = {
-  organization: { id: 'org-1', name: 'Acme', slug: 'acme', logo: null, memberCount: 1 },
+  organization: {
+    id: 'org-1',
+    name: 'Acme',
+    slug: 'acme',
+    logo: null,
+    memberCount: 1,
+    hasMemberWorkspaces: false,
+    hasActiveMemberWorkspaces: false,
+  },
   viewer: { role: 'member', isAdmin: false },
   searchAccess: { memberScoped: true, sourceMirrored: true },
   deployment: resolveDeploymentShape(),

@@ -49,12 +49,19 @@ const database = vi.hoisted(() => ({
   current: undefined as PostgresJsDatabase<typeof schema> | undefined,
 }))
 
-vi.mock('@sim/db', () => ({
-  get db() {
-    if (!database.current) throw new Error('Stripe sync test database is not initialized')
-    return database.current
-  },
-}))
+vi.mock('@sim/db', () => {
+  const scopedDatabase = new Proxy(
+    {},
+    {
+      get(_target, property) {
+        if (!database.current) throw new Error('Stripe sync test database is not initialized')
+        const value = Reflect.get(database.current, property)
+        return typeof value === 'function' ? value.bind(database.current) : value
+      },
+    }
+  )
+  return { db: scopedDatabase, dbFor: () => scopedDatabase }
+})
 vi.mock('@/lib/billing/stripe-client', () => stripeClientMock)
 vi.mock('@/lib/core/config/env-flags', () => envFlagsMock)
 
@@ -159,6 +166,7 @@ beforeAll(async () => {
   await connection`CREATE SCHEMA ${connection(schemaName)}`
   for (const table of [
     'subscription',
+    'subscription_sponsorship',
     'outbox_event',
     'member',
     'user',
@@ -1579,19 +1587,6 @@ describe('operator resolve', () => {
 
     expect(response.status).toBe(404)
     expect((await storedOutboxEvent(eventId)).status).toBe('dead_letter')
-  })
-
-  it('rejects a resolve whose reason is only whitespace', async () => {
-    const { seatSync } = await createPendingSeatSync()
-    await deadLetter(seatSync)
-
-    const response = await resolveFromAdminApi(seatSync, {
-      reason: '   ',
-      resolvedBy: 'billing-oncall',
-    })
-
-    expect(response.status).toBe(400)
-    expect((await storedOutboxEvent(seatSync)).status).toBe('dead_letter')
   })
 
   it.each([

@@ -42,7 +42,7 @@ import {
 import type { ProviderRequest, TimeSegment } from '@/providers/types'
 import { prepareToolExecution, sumToolCosts } from '@/providers/utils'
 
-export type CreateOpenAIResponsesStream = (
+type CreateOpenAIResponsesStream = (
   input: ResponsesInputItem[],
   overrides: Record<string, unknown>,
   abortSignal: AbortSignal

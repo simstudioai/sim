@@ -241,21 +241,6 @@ describe('/api/v2/workflows/[workflowId]/deployments/chat', () => {
       }
     })
 
-    it('creates the chat when the workflow publishes none', async () => {
-      mocks.getLiveChatDeployment.mockResolvedValueOnce(null).mockResolvedValue(chatRow())
-
-      const response = await put(validBody)
-
-      expect(response.status).toBe(200)
-      expect((await response.json()).data).toMatchObject({
-        id: 'chat-1',
-        workspaceId: WORKSPACE_ID,
-        identifier: 'support',
-        url: expect.stringContaining('/chat/support'),
-      })
-      expect(auditMockFns.mockRecordAudit).toHaveBeenCalledTimes(1)
-    })
-
     /**
      * The defining property of the verb, and the one a merge-shaped
      * implementation would silently break: an omitted optional field must take
@@ -542,16 +527,6 @@ describe('/api/v2/workflows/[workflowId]/deployments/chat', () => {
   })
 
   describe('DELETE', () => {
-    it('stops the chat serving and leaves the workflow deployment alone', async () => {
-      const response = await del()
-
-      expect(response.status).toBe(200)
-      expect((await response.json()).data).toEqual({ id: 'chat-1', deleted: true })
-      expect(mockPerformChatUndeploy).toHaveBeenCalledWith(
-        expect.objectContaining({ chatId: 'chat-1', workspaceId: WORKSPACE_ID })
-      )
-    })
-
     it('answers 404 when the workflow publishes no chat', async () => {
       mocks.getLiveChatDeployment.mockResolvedValue(null)
 

@@ -1,4 +1,4 @@
-import { authParams } from '@/tools/servicenow/params'
+import { authParams, SERVICENOW_TOOL_BASE } from '@/tools/servicenow/params'
 import type {
   ServiceNowChangeTaskListResponse,
   ServiceNowListChangeTasksParams,
@@ -10,7 +10,6 @@ import {
   toRecordArray,
   withQueryString,
 } from '@/tools/servicenow/utils'
-import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
@@ -23,7 +22,8 @@ export const listChangeTasksTool: ToolConfig<
   description:
     'List the change tasks belonging to a ServiceNow change request, via the Change Management API. Every field is returned as {value, display_value}, so a reference field carries both its sys_id and its label. This endpoint is not the Table API: the shape is fixed with no display-value option, and the results come back under `tasks` rather than the `records` the other list operations use.',
   version: '1.0.0',
-  oauth: SERVICENOW_CREDENTIAL_OAUTH,
+  effect: 'read',
+  ...SERVICENOW_TOOL_BASE,
 
   params: {
     ...authParams,

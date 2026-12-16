@@ -230,12 +230,4 @@ describe('tableRowsInfiniteOptions', () => {
     const opts = makeOpts()
     expect(next(opts, [makePage(36, 100)])).toBe(36)
   })
-
-  it('getNextPageParam falls back to offset for sorted views even with orderKey present', () => {
-    const opts = makeOpts(PAGE_SIZE, { column: 'name', direction: 'asc' })
-    const p0 = makePage(PAGE_SIZE, 3000, 0, true)
-    const p1 = makePage(PAGE_SIZE, null, 1000, true)
-    expect(next(opts, [p0])).toBe(PAGE_SIZE)
-    expect(next(opts, [p0, p1], PAGE_SIZE)).toBe(PAGE_SIZE * 2)
-  })
 })

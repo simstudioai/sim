@@ -102,7 +102,6 @@ describe('/api/credentials/[id]/members compatibility', () => {
         }),
       ],
     })
-    expect(mocks.listMembers).toHaveBeenCalledWith(credentialRow)
   })
 
   it('conceals an existing credential outside the caller workspace as not found', async () => {

@@ -9,6 +9,12 @@ import { buildConnectorProviders } from '@/lib/auth/connectors/providers'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { readResponseJsonWithLimit } from '@/lib/core/utils/stream-limits'
 import { boundedAccountSites } from '@/lib/credential-groups/account-sites'
+import {
+  microsoftGraphOrigin,
+  microsoftIdTokenIssuer,
+  microsoftJwksUrl,
+  microsoftOidcUserInfoUrl,
+} from '@/lib/credentials/microsoft-endpoints'
 import { getDocusignOAuthUrl } from '@/lib/oauth/docusign'
 import { verifyGitHubRepositoriesIdentity } from '@/lib/oauth/github-repositories'
 import { deriveMicrosoftEmailVerified, mapMicrosoftProfileToUser } from '@/lib/oauth/microsoft'
@@ -28,11 +34,8 @@ const ATLASSIAN_USER_INFO_URL = 'https://api.atlassian.com/me'
 const ATLASSIAN_USER_INFO_MAX_BYTES = 256 * 1024
 const ATLASSIAN_USER_INFO_TIMEOUT_MS = 10_000
 const ATLASSIAN_SITES_URL = 'https://api.atlassian.com/oauth/token/accessible-resources'
-const MICROSOFT_JWKS_URL = 'https://login.microsoftonline.com/common/discovery/v2.0/keys'
-const MICROSOFT_OIDC_USER_INFO_URL = 'https://graph.microsoft.com/oidc/userinfo'
 const MICROSOFT_OIDC_USER_INFO_MAX_BYTES = 256 * 1024
 const MICROSOFT_OIDC_USER_INFO_TIMEOUT_MS = 10_000
-const MICROSOFT_GRAPH_SCOPE_PREFIX = 'https://graph.microsoft.com/'
 /** The Microsoft providers whose accounts a Credential Group can collect per person. */
 const MICROSOFT_MANAGED_OAUTH_PROVIDER_IDS = new Set([
   'microsoft-teams',
@@ -44,7 +47,7 @@ const MICROSOFT_MANAGED_OAUTH_PROVIDER_IDS = new Set([
 
 type AtlassianManagedOAuthProviderId = 'confluence' | 'jira'
 
-export interface ManagedOAuthConnectorIdentity {
+interface ManagedOAuthConnectorIdentity {
   providerSubjectId: string
   providerTenantId: string | null
   email: string
@@ -283,21 +286,28 @@ export function createAtlassianManagedOAuthConnector(
   }
 }
 
-let microsoftJwks: ReturnType<typeof createRemoteJWKSet> | undefined
+let microsoftJwks: { url: string; keys: ReturnType<typeof createRemoteJWKSet> } | undefined
 
-/** The signing keys of the multi-tenant Microsoft identity platform, cached across verifications. */
+/**
+ * The signing keys of the deployment cloud's multi-tenant identity platform, cached across
+ * verifications.
+ */
 function getMicrosoftJwks(): ReturnType<typeof createRemoteJWKSet> {
-  microsoftJwks ??= createRemoteJWKSet(new URL(MICROSOFT_JWKS_URL))
-  return microsoftJwks
+  const url = microsoftJwksUrl()
+  if (microsoftJwks?.url !== url) {
+    microsoftJwks = { url, keys: createRemoteJWKSet(new URL(url)) }
+  }
+  return microsoftJwks.keys
 }
 
 /**
  * Graph delegated scopes compare by name regardless of case, and a token response may spell
- * one as its resource-qualified form.
+ * one as its resource-qualified form, qualified by the deployment cloud's Graph.
  */
 function canonicalMicrosoftScope(scope: string): string {
-  const unqualified = scope.startsWith(MICROSOFT_GRAPH_SCOPE_PREFIX)
-    ? scope.slice(MICROSOFT_GRAPH_SCOPE_PREFIX.length)
+  const graphScopePrefix = `${microsoftGraphOrigin()}/`
+  const unqualified = scope.startsWith(graphScopePrefix)
+    ? scope.slice(graphScopePrefix.length)
     : scope
   return unqualified.toLowerCase()
 }
@@ -328,7 +338,7 @@ function requireMicrosoftIdentityClaims(payload: JWTPayload): MicrosoftIdentityC
     !tid ||
     typeof sub !== 'string' ||
     !sub ||
-    iss !== `https://login.microsoftonline.com/${tid}/v2.0`
+    iss !== microsoftIdTokenIssuer(tid)
   ) {
     throw new Error('Microsoft returned an invalid identity token')
   }
@@ -355,7 +365,7 @@ function requireMicrosoftIdentityClaims(payload: JWTPayload): MicrosoftIdentityC
  * not consented to Graph.
  */
 async function fetchMicrosoftAccessTokenSubject(accessToken: string): Promise<string> {
-  const response = await outboundFetch(MICROSOFT_OIDC_USER_INFO_URL, {
+  const response = await outboundFetch(microsoftOidcUserInfoUrl(), {
     headers: { Accept: 'application/json', Authorization: `Bearer ${accessToken}` },
     signal: AbortSignal.timeout(MICROSOFT_OIDC_USER_INFO_TIMEOUT_MS),
   })
@@ -381,9 +391,7 @@ async function fetchMicrosoftAccessTokenSubject(accessToken: string): Promise<st
  * counts as proven only through the claims Entra does vouch for: the verified-email claims, or
  * `xms_edov` asserting the domain belongs to the account's own tenant.
  */
-export function createMicrosoftManagedOAuthConnector(
-  providerId: string
-): ManagedOAuthConnectorConfig {
+function createMicrosoftManagedOAuthConnector(providerId: string): ManagedOAuthConnectorConfig {
   return {
     additionalScopes: [],
     requiresRefreshToken: true,
@@ -444,7 +452,7 @@ const USER_INFO_MAX_BYTES = 256 * 1024
  * {@link ManagedOAuthConnectorIdentity}: `nonce` is meaningless outside an OIDC id_token, and
  * `grantedScopes` is recovered separately because most providers do not report it here.
  */
-export interface ManagedOAuthProfileIdentity {
+interface ManagedOAuthProfileIdentity {
   providerSubjectId: string
   email: string
   emailVerified: boolean
@@ -468,12 +476,12 @@ export interface ManagedOAuthProfileIdentity {
  *   which is sound only when the provider grants all-or-nothing and offers the user no way to
  *   deselect individual scopes at the consent screen. Verify that per provider before choosing it.
  */
-export type ManagedOAuthScopeResolution =
+type ManagedOAuthScopeResolution =
   | { from: 'token_response' }
   | { from: 'profile'; read(profile: unknown, tokens: OAuth2Tokens): string[] }
   | { from: 'requested' }
 
-export interface UserInfoManagedOAuthConnectorOptions {
+interface UserInfoManagedOAuthConnectorOptions {
   providerId: string
   userInfo: {
     /** A function when the access token belongs in the path rather than the header. */
@@ -550,7 +558,7 @@ function resolveGrantedScopes(
  * in several places the provider never verified. Managed enrollment binds a credential to an
  * invited person, so `parse` must report only what the provider actually proves.
  */
-export function createUserInfoManagedOAuthConnector(
+function createUserInfoManagedOAuthConnector(
   options: UserInfoManagedOAuthConnectorOptions
 ): ManagedOAuthConnectorConfig {
   const { providerId } = options

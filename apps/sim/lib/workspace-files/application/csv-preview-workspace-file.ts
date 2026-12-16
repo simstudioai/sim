@@ -1,10 +1,11 @@
 import type { Principal } from '@sim/auth/principal'
+import { recordContentUse } from '@/lib/content-use/record'
 import type { OrchestrationRequestContext } from '@/lib/core/orchestration/types'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { getCsvPreviewSlice } from '@/lib/file-parsers/csv-preview-slice'
 import { readWorkspaceFileContentRecord } from '@/lib/workspace-files/application/read-workspace-file-record'
 
-export interface CsvPreviewWorkspaceFileInput {
+interface CsvPreviewWorkspaceFileInput {
   fileId: string
   assertedWorkspaceId?: string
   key: string
@@ -27,6 +28,7 @@ async function executeCsvPreviewWorkspaceFile({
     context: 'workspace',
     signal: input.signal,
   })
+  recordContentUse({ fileIds: [file.id] })
   return { success: true as const, ...slice }
 }
 

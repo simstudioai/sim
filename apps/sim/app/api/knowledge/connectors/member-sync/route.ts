@@ -27,6 +27,7 @@ import {
   MEMBER_SYNC_STALE_LOCK_TTL_MS,
 } from '@/lib/knowledge/connectors/sync-limits'
 import { RUNNABLE_CONNECTOR_STATUSES } from '@/lib/knowledge/connectors/sync-lock'
+import { workspaceNotRetired } from '@/lib/workspaces/retirement/state'
 
 export const dynamic = 'force-dynamic'
 
@@ -201,7 +202,8 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
           isNull(knowledgeConnector.archivedAt),
           isNull(knowledgeConnector.deletedAt),
           connectorIndexingCondition(),
-          isNull(knowledgeBase.deletedAt)
+          isNull(knowledgeBase.deletedAt),
+          workspaceNotRetired(knowledgeBase.workspaceId)
         )
       )
       .orderBy(asc(knowledgeConnector.nextMemberSyncAt))

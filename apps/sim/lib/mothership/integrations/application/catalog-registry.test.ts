@@ -36,6 +36,10 @@ describe('integration discovery identity registry', () => {
     }
   })
 
+  it('never offers the organization tools, which need a workflow run, as integrations', () => {
+    expect(tools.filter((tool) => tool.name.startsWith('organization_'))).toEqual([])
+  })
+
   it('keeps generated integration names and slugs aligned with the real callable catalog', () => {
     const services = new Set(tools.map((tool) => tool.service))
     for (const integration of INTEGRATION_METADATA) {

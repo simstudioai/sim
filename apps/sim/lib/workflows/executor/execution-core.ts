@@ -23,6 +23,10 @@ import {
   getTimeoutErrorMessage,
   isTimeoutAbortReason,
 } from '@/lib/core/execution-limits'
+import {
+  EXECUTION_MEMORY_LIMIT_ERROR,
+  isMemoryLimitAbortReason,
+} from '@/lib/core/execution-limits/memory'
 import { isOutboundRoutingEnabled } from '@/lib/core/network/config.server'
 import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
 import { withDatabaseReadRetry } from '@/lib/db/read-retry'
@@ -32,6 +36,7 @@ import {
 } from '@/lib/environment/utils'
 import { clearExecutionCancellation } from '@/lib/execution/cancellation'
 import { getStoredFileReferenceScope, processInputFileFields } from '@/lib/execution/files'
+import { waitForInFlightWork } from '@/lib/execution/in-flight-work'
 import { warmLargeValueRefs } from '@/lib/execution/payloads/hydration'
 import { parseLargeExecutionValue } from '@/lib/execution/payloads/large-execution-value'
 import { connectExecutionSignalHub } from '@/lib/execution/signal'
@@ -40,7 +45,6 @@ import { redactLargeValueRefsInValue } from '@/lib/logs/execution/pii-large-valu
 import { redactObjectStrings } from '@/lib/logs/execution/pii-redaction'
 import { buildTraceSpans } from '@/lib/logs/execution/trace-spans/trace-spans'
 import { resolveActiveWorkflowApplicationContext } from '@/lib/workflows/application/context'
-import { waitForChildRuns } from '@/lib/workflows/custom-blocks/child-execution'
 import { getCustomBlockRowsForWorkspace } from '@/lib/workflows/custom-blocks/operations'
 import { resolveStartBlockRunIdentity } from '@/lib/workflows/executor/start-run-identity'
 import {
@@ -59,9 +63,11 @@ import type {
   ChildWorkflowContext,
   ContextExtensions,
   ExecutionCallbacks,
+  ExecutionMetadata,
   ExecutionTestHooks,
   IterationContext,
   SerializableExecutionState,
+  SideEffectPolicy,
 } from '@/executor/execution/types'
 import type { ExecutionResult, StartBlockRunMetadata } from '@/executor/types'
 import { hasExecutionResult } from '@/executor/utils/errors'
@@ -79,6 +85,7 @@ import {
 } from '@/executor/utils/subflow-node-id-codec'
 import { Serializer } from '@/serializer'
 import type { SerializedWorkflow } from '@/serializer/types'
+import { TEST_TRIGGER } from '@/stores/logs/filters/types'
 
 const logger = createLogger('ExecutionCore')
 
@@ -147,6 +154,8 @@ export interface ExecuteWorkflowCoreOptions {
   base64MaxBytes?: number
   stopAfterBlockId?: string
   testHooks?: ExecutionTestHooks
+  /** A dry run's or workflow test's handling of writes; every child execution inherits it. */
+  sideEffects?: SideEffectPolicy
   /** Trusted encrypted provenance captured by a server-only pre-execution boundary. */
   trustedInitialResolvedSecretTraceProvenance?: ResolvedSecretTraceProvenanceV1
   /** Immutable deployment admitted by the durable parent log for a resumed execution. */
@@ -311,18 +320,37 @@ export function wasExecutionFinalizedByCore(error: unknown, executionId?: string
 }
 
 /**
+ * What a run records on its log's trigger: its correlation, a dry run's overrides, which a rerun
+ * of it reads back, and, for any run with a side-effect policy (a dry run or a workflow test),
+ * `placeholdersRecorded`, which says its block states mark each block it answered with a
+ * placeholder (a run logged before they did has no marks).
+ */
+function logTriggerData(
+  metadata: ExecutionMetadata,
+  sideEffects: SideEffectPolicy | undefined
+): Record<string, unknown> | undefined {
+  if (!metadata.correlation && !metadata.overrides && !sideEffects) return undefined
+  return {
+    ...(metadata.correlation ? { correlation: metadata.correlation } : {}),
+    ...(metadata.overrides ? { overrides: metadata.overrides } : {}),
+    ...(sideEffects ? { placeholdersRecorded: true } : {}),
+  }
+}
+
+/**
  * Counts a settled run — completed, failed, or cancelled alike — on the
  * workflow and stamps `lastRunAt`. Paused runs are not settled and are counted
  * when they finish. Awaited from the finalization path rather than fired and
  * forgotten, so a process reload after the log write cannot drop it. A run
- * whose workspace or workflow was deleted has no row left to count on.
+ * whose workspace or workflow was deleted has no row left to count on, and a
+ * test run (a dry run or a workflow test) changes nothing beyond its own log.
  */
 async function recordSettledRun(
   workflowId: string,
   requestId: string,
   loggingSession: LoggingSession
 ): Promise<void> {
-  if (loggingSession.getDeletedScope()) return
+  if (loggingSession.getDeletedScope() || loggingSession.getTriggerType() === TEST_TRIGGER) return
   try {
     await updateWorkflowRunCounts(workflowId)
   } catch (error) {
@@ -372,12 +400,19 @@ async function finalizeExecutionOutcome(params: {
   )
   const endedAt = new Date().toISOString()
 
+  const stopReason = abortSignal?.reason
+  const stopErrorMessage = isTimeoutAbortReason(stopReason)
+    ? getTimeoutErrorMessage()
+    : isMemoryLimitAbortReason(stopReason)
+      ? EXECUTION_MEMORY_LIMIT_ERROR
+      : undefined
+
   try {
-    if (result.status === 'cancelled' && isTimeoutAbortReason(abortSignal?.reason)) {
+    if (result.status === 'cancelled' && stopErrorMessage) {
       await loggingSession.safeCompleteWithError({
         endedAt,
         totalDurationMs: totalDuration || 0,
-        error: { message: getTimeoutErrorMessage() },
+        error: { message: stopErrorMessage },
         traceSpans: traceSpans || [],
         workflowInput,
         executionState: result.executionState,
@@ -665,6 +700,7 @@ async function executeWorkflowCoreImpl(
     includeFileBase64,
     base64MaxBytes,
     testHooks,
+    sideEffects,
     runFromBlock,
     resumeDeploymentVersionId,
     draftState,
@@ -727,11 +763,10 @@ async function executeWorkflowCoreImpl(
     while (pendingLifecycleCallbacks.size > 0) {
       await Promise.allSettled([...pendingLifecycleCallbacks])
     }
-    // A custom block's child is a separate execution with its own log row, and
-    // the engine does not drain in-flight nodes on cancel/timeout — await it here
-    // (bounded) so the row is not left `running` when this run finishes or the
-    // worker exits.
-    await waitForChildRuns(executionId)
+    // The engine does not drain in-flight nodes on cancel/timeout, so await here
+    // (bounded) what must outlive them: a custom block's child, whose log row would
+    // be left `running`, and a hosted generation whose cost is still to be billed.
+    await waitForInFlightWork(executionId)
   }
 
   try {
@@ -888,7 +923,7 @@ async function executeWorkflowCoreImpl(
       billingAttribution: metadata.billingAttribution,
       workspaceId: providedWorkspaceId,
       variables,
-      triggerData: metadata.correlation ? { correlation: metadata.correlation } : undefined,
+      triggerData: logTriggerData(metadata, sideEffects),
       skipLogCreation,
       deploymentVersionId,
       workflowState: loadedWorkflow && {
@@ -1294,6 +1329,7 @@ async function executeWorkflowCoreImpl(
         currentWorkflow: deploymentVersionId
           ? { workflowId, mode: 'deployment', deploymentVersionId }
           : { workflowId, mode: 'draft' },
+        ...(metadata.resumedBy ? { resumedBy: metadata.resumedBy } : {}),
       },
       isDeployedContext: metadata.useDraftState !== true,
       enforceCredentialAccess: metadata.enforceCredentialAccess ?? false,
@@ -1329,6 +1365,7 @@ async function executeWorkflowCoreImpl(
       base64MaxBytes,
       stopAfterBlockId: resolvedStopAfterBlockId,
       ...(testHooks ? { testHooks } : {}),
+      ...(sideEffects ? { sideEffects } : {}),
       onChildWorkflowInstanceReady,
       callChain: metadata.callChain,
       // The live block stream has a single known, authenticated Sim viewer only on
@@ -1445,7 +1482,7 @@ async function executeWorkflowCoreImpl(
         billingAttribution: metadata.billingAttribution,
         workspaceId: providedWorkspaceId,
         variables: {},
-        triggerData: metadata.correlation ? { correlation: metadata.correlation } : undefined,
+        triggerData: logTriggerData(metadata, sideEffects),
         skipLogCreation,
         deploymentVersionId,
       })

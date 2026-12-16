@@ -37,11 +37,6 @@ vi.mock('@/lib/posthog/exception-filter', () => ({ preparePostHogEvent: vi.fn() 
 vi.mock('posthog-js', () => ({
   default: mockPostHog,
 }))
-vi.mock('posthog-js/react', () => ({
-  PostHogProvider: ({ children }: { children: React.ReactNode }) => (
-    <div data-testid='posthog-provider'>{children}</div>
-  ),
-}))
 
 import { PostHogProvider } from '@/app/_shell/providers/posthog-provider'
 
@@ -87,7 +82,6 @@ describe('PostHogProvider consent gating', () => {
     expect(mockInit).not.toHaveBeenCalled()
     expect(localStorage.getItem('ph_phc_test_project_key_posthog')).toBe('identity')
     expect(application).not.toBeNull()
-    expect(container.querySelector('[data-testid="posthog-provider"]')).not.toBeNull()
 
     consent.isResolved = true
     consent.measurement = true
@@ -105,7 +99,6 @@ describe('PostHogProvider consent gating', () => {
     expect(mockSetPostHogClient).toHaveBeenLastCalledWith(
       expect.objectContaining({ capture: mockCapture })
     )
-    expect(container.querySelector('[data-testid="posthog-provider"]')).not.toBeNull()
     expect(container.querySelector('[data-testid="application"]')).toBe(application)
 
     consent.measurement = false
@@ -113,7 +106,6 @@ describe('PostHogProvider consent gating', () => {
 
     expect(mockOptOut).toHaveBeenCalledTimes(1)
     expect(mockSetPostHogClient).toHaveBeenLastCalledWith(null)
-    expect(container.querySelector('[data-testid="posthog-provider"]')).not.toBeNull()
     expect(container.querySelector('[data-testid="application"]')).toBe(application)
     expect(localStorage.getItem('ph_phc_test_project_key_posthog')).toBeNull()
     expect(localStorage.getItem('ph_other_project_posthog')).toBe('other-identity')

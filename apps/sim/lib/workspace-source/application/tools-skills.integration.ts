@@ -5,7 +5,7 @@ import {
   createSessionPrincipal,
   createWorkspaceApiKeyPrincipal,
 } from '@sim/testing/factories/principal.factory'
-import { featureFlagsMock, featureFlagsMockFns } from '@sim/testing/mocks/feature-flags.mock'
+import { featureFlagsMock } from '@sim/testing/mocks/feature-flags.mock'
 import { posthogServerMock } from '@sim/testing/mocks/posthog-server.mock'
 import { realtimeNotifyMock } from '@sim/testing/mocks/realtime-notify.mock'
 import { generateId } from '@sim/utils/id'
@@ -197,9 +197,6 @@ async function setUp(workspaceId: string) {
 }
 
 beforeAll(async () => {
-  featureFlagsMockFns.mockIsFeatureEnabled.mockImplementation(
-    async (flag: string) => flag === 'workflow-code'
-  )
   const now = new Date()
   await db.insert(user).values(
     [ownerId, writerId].map((id) => ({
@@ -480,7 +477,7 @@ describe('workspace source: custom tools and skills', () => {
       expect(codes(refused.diagnostics, 'warning')).not.toContain('W_RESOURCE_IN_USE')
       expect(
         refused.diagnostics.find((finding) => finding.code === 'E_APPLY_DELETE_NOT_ALLOWED')?.hint
-      ).toContain('--allow-delete --dry-run')
+      ).toMatch(/--allow-delete --dry(?!-run)/)
       expect(await snapshot(workspaceId)).toEqual(before)
 
       const dryRun = await apply(

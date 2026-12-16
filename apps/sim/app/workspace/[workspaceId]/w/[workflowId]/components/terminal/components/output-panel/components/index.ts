@@ -1,2 +1,2 @@
-export { OutputContextMenu, type OutputContextMenuProps } from './output-context-menu'
-export { StructuredOutput, type StructuredOutputProps } from './structured-output'
+export { OutputContextMenu } from './output-context-menu'
+export { StructuredOutput } from './structured-output'

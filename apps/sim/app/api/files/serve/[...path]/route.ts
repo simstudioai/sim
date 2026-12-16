@@ -10,6 +10,7 @@ import {
   internalSessionAuth,
 } from '@/lib/api/server/routes'
 import { AuthType, checkSessionOrInternalAuth } from '@/lib/auth/hybrid'
+import { recordStorageKeyUse } from '@/lib/content-use/record'
 import { asOrchestrationError, statusForOrchestrationError } from '@/lib/core/orchestration/types'
 import { nodeReadableToWebStream } from '@/lib/core/utils/node-stream'
 import { assertKnownSizeWithinLimit, isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
@@ -466,25 +467,20 @@ export const GET = withRouteHandler(
       const knowledgeAccess =
         legacyAuthResult?.authType === AuthType.SESSION ? ('user' as const) : undefined
 
-      if (isUsingCloudStorage()) {
-        return await handleCloudProxy(
-          cloudKey,
-          userId,
-          options,
-          request,
-          storageContext,
-          knowledgeAccess
-        )
-      }
-
-      return await handleLocalFile(
-        cloudKey,
-        userId,
-        options,
-        request,
-        storageContext,
-        knowledgeAccess
-      )
+      const response = isUsingCloudStorage()
+        ? await handleCloudProxy(
+            cloudKey,
+            userId,
+            options,
+            request,
+            storageContext,
+            knowledgeAccess
+          )
+        : await handleLocalFile(cloudKey, userId, options, request, storageContext, knowledgeAccess)
+      // A person opening it is a use; an internal token may be indexing or processing it.
+      if (knowledgeAccess && request.method !== 'HEAD' && response.status < 400)
+        recordStorageKeyUse(storageContext, cloudKey)
+      return response
     } catch (error) {
       if (request.signal.aborted) throw error
       if (error instanceof InternalUnauthenticatedError) {
@@ -611,7 +607,8 @@ async function handleWorkspaceFile(
     MAX_BUFFERED_TRANSFER_BYTES,
     'served file response'
   )
-  await finishFileDelivery({ principal, authorize, receipt: rendered.receipt })
+  // A served render's principals (sessions, internal tokens) are never classified: no final admission.
+  await finishFileDelivery({ principal, authorize, receipt: rendered.receipt, admit: null })
 
   logger.info('Workspace file served', {
     fileId: file.id,
@@ -822,6 +819,15 @@ async function handleCloudProxy(
   }
 }
 
+/**
+ * Public assets are pictures. Anything else stored under their keys is served as a download, so an
+ * upload that only claimed to be a picture cannot open as a page from this origin.
+ */
+function publicAssetContentType(filename: string): string {
+  const contentType = getContentType(filename)
+  return contentType.startsWith('image/') ? contentType : 'application/octet-stream'
+}
+
 async function handleCloudProxyPublic(
   cloudKey: string,
   context: StorageContext
@@ -842,7 +848,7 @@ async function handleCloudProxyPublic(
     }
 
     const filename = cloudKey.split('/').pop() || 'download'
-    const contentType = getContentType(filename)
+    const contentType = publicAssetContentType(filename)
 
     logger.info('Public cloud file served', {
       key: cloudKey,
@@ -875,7 +881,7 @@ async function handleLocalFilePublic(filename: string): Promise<NextResponse> {
       MAX_BUFFERED_TRANSFER_BYTES,
       'served file'
     )
-    const contentType = getContentType(filename)
+    const contentType = publicAssetContentType(filename)
 
     logger.info('Public local file served', { filename, size: fileBuffer.length })
 

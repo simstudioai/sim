@@ -42,7 +42,7 @@ workspace directory).
 | `packages/table-cells` | Pure table cell rules (coerce, validate, currency/date/ttl parsing) shared by the table codec's offline row check and the server's writes |
 | `packages/workflow-sdk` | Authoring declarations (`src/core.d.ts`, `src/workspace/*.d.ts`), type codegen from the catalog (`src/codegen/`), the cookbook |
 | `packages/sim-cli/src/commands/protocol/` | `workflow-source-*` and `workspace-source-*` commands, which never import each other's command modules; `source-dir/`, `workflow-dir.ts`, `source-check.ts`, `source-write.ts`, `source-tree.ts`, `source-ui.ts` and `workspace-source-dir.ts` (the workspace directory reader a workflow check also reads declarations through) are shared |
-| `apps/sim/lib/workflows/code/` | Server glue: catalog projection from the registry (`catalog/`), source-apply gates (`apply/`), stored canonical form, the feature flag, the proof corpus (`corpus/`) |
+| `apps/sim/lib/workflows/code/` | Server glue: catalog projection from the registry (`catalog/`), source-apply gates (`apply/`), stored canonical form, the proof corpus (`corpus/`) |
 | `apps/sim/lib/workflows/application/*source*` | Workflow source use cases: read, apply, create, catalog, resources; `source-pipeline/` holds the one plan → preview/commit flow an apply and a create share |
 | `apps/sim/lib/workspace-source/` | Workspace source use cases (`application/`), one adapter per kind (`application/kinds/<kind>/`), route policies (`api/`) |
 | `apps/sim/blocks/sdk-names/<type>.json` | Frozen SDK builder names, one file per block type |
@@ -55,6 +55,9 @@ and per-kind layout tables of `exit-codes.mdx`, `diagnostics.mdx`, `limits.mdx` 
 `bun run generate:workflow-code-docs` (`check:workflow-code-docs` fails on drift, a diagnostic code a page names that
 no engine emits, a limit or diagnostic code with no docs entry, and a `typescript@x.y.z` pin other than the CLI's).
 A limit also needs a label in the generator's `WORKFLOW_LIMIT_LABELS` or `WORKSPACE_LIMIT_LABELS`.
+A new exit code also needs a `[#exit-<code>]` section in `troubleshooting.mdx`, which the same check requires
+for every non-zero code `sourceExitCodeRows` lists. Behaviour a user relies on (identity, stale, the three-way rule,
+promotion) is explained once, in `how-it-works.mdx`; change it there when an engine changes it.
 
 Dependencies point one way: `packages/workflow-types` → `packages/workflow-code` →
 `packages/workspace-code` and `packages/workflow-sdk` → the CLI and `apps/sim`. `check:boundaries` keeps both engines and `packages/table-cells` pure (no
@@ -66,7 +69,7 @@ server unchanged.
 Both words name the same feature, split by role; follow the split rather than rename:
 
 - **code** names the feature and its engines: the packages (`workflow-code`, `workspace-code`), the
-  server glue folder `lib/workflows/code/`, the `workflow-code` flag, the Code tab.
+  server glue folder `lib/workflows/code/`, the Code tab.
 - **source** names the artifact and the operations on it: the files themselves, the use cases
   (`readWorkflowSource`, `applyWorkspaceSource`), the routes (`/source`), the CLI
   (`sim workflows source get`), `lib/workspace-source/`.
@@ -87,18 +90,6 @@ canonicalize and materialize convert between it and stored state, with identity 
 lock. The catalog (built from the block registry, `lib/workflows/code/catalog/`) is the only way an
 engine learns about blocks; engines never import the registry. See DESIGN.md "The canonical model"
 and "The catalog".
-
-## Feature flag
-
-One global flag, `workflow-code` (`lib/core/config/feature-flags.ts`, env fallback
-`WORKFLOW_CODE`), gates workflow source, workspace source, the source catalog and resources, and
-the Code tab. Every source operation (the workflow source ones in
-`lib/workflows/application/operations.ts` and the workspace source ones in
-`lib/workspace-source/application/operations.ts`) declares `feature: WORKFLOW_CODE_FEATURE`, which
-the shared use-case wrapper checks after authorization (`FEATURE_NOT_ENABLED`); a new source
-operation declares the same feature, never its own check. A surface outside an operation (the Code
-tab, Copilot entitlements) calls `isWorkflowCodeEnabled()` (`lib/workflows/code/feature-flag.ts`);
-the UI reads it from the workspace layout's flags.
 
 ## Adding things
 
@@ -206,7 +197,7 @@ changed.
 | `.sim/base.json` (workspace) | `version: 1` | Same policy |
 | `workflow_source_meta` | `version: 1` | Same policy; a bump needs a data migration |
 | Fingerprints | `sf1:` (workflow), `rf1:` (resource) | Any change to canonicalize or a kind's `canonical()` output changes every stored fingerprint and makes every checkout stale; treat it as a format change |
-| SDK surface | `// @sim-sdk 1`, `SDK_MAJOR`, `OLDEST_SDK_MAJOR` | Compile refuses a newer major and reads down to the floor |
+| SDK surface | `// @sim-sdk 1`, `SDK_MAJOR` | Compile refuses any major but the server's |
 | `apps/sim/blocks/sdk-names/` | append-only | Never rename or remove a name |
 
 Nothing upgrades an old version: a bump is a hard refusal until a migration exists. A lock or base

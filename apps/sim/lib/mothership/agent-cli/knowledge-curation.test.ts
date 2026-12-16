@@ -13,6 +13,7 @@ const doc = {
   characterCount: 0,
   enabled: true,
   createdAt: '2026-09-16T00:00:00Z',
+  lastUsedAt: null,
   tags: {},
 }
 const result = (data: unknown) => ({ exitCode: 0, stdout: JSON.stringify(data), stderr: '' })
@@ -28,15 +29,6 @@ describe('knowledge document discovery', () => {
         },
       ],
       nextCursor: null,
-    })
-  })
-  it('does not confuse completed indexing with proof of source availability', () => {
-    const response = curateKnowledgeDocuments(
-      result({ data: [{ ...doc, processingStatus: 'completed' }], nextCursor: 'next' })
-    )
-    expect(JSON.parse(response.stdout)).toMatchObject({
-      data: [{ indexReady: true, original: { availability: 'not_checked' } }],
-      nextCursor: 'next',
     })
   })
   it('adds the same descriptor to a native document get result', () => {

@@ -25,7 +25,7 @@ export interface ForkTriggerUrlChange {
  * back verbatim); `adoptablePaths` is the decision, listing URLs retiring in the SAME target
  * workflow that this block can take over instead of minting a new one.
  */
-export interface ForkTriggerSlot {
+interface ForkTriggerSlot {
   sourceWorkflowId: string
   sourceBlockId: string
   targetBlockId: string

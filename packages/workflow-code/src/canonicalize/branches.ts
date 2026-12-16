@@ -96,6 +96,44 @@ function derivedRowId(kind: CanonicalBranches['kind'], blockId: string, index: n
   return kind === 'router' ? `${blockId}-route${index + 1}` : `${blockId}-cond-${index}`
 }
 
+type LiftFailure = { failure: 'not-list' | 'not-rows' } | { failure: 'shared-id'; sharedId: string }
+
+type StoredBranchRows = { rows: StoredRow[]; rowIds: string[] } | LiftFailure
+
+/**
+ * Parses a stored branch value into rows and their stored or derived ids, or says why it cannot
+ * lift: it is not a JSON list, not a list of `{ id?, title?, value }` rows, or two rows share an id.
+ */
+function storedBranchRows(
+  kind: CanonicalBranches['kind'],
+  blockId: string,
+  stored: unknown
+): StoredBranchRows {
+  const rows = parseStoredList(stored)
+  if (!rows) return { failure: 'not-list' }
+  if (!rows.every(isStoredRow)) return { failure: 'not-rows' }
+  const rowIds = rows.map((row, index) => row.id ?? derivedRowId(kind, blockId, index))
+  const seenRowIds = new Set<string>()
+  const sharedId = rowIds.find((rowId) => {
+    if (seenRowIds.has(rowId)) return true
+    seenRowIds.add(rowId)
+    return false
+  })
+  return sharedId === undefined ? { rows, rowIds } : { failure: 'shared-id', sharedId }
+}
+
+/**
+ * Whether a stored branch value lifts into rows (the shape the canvas parses from branch text),
+ * by the same test {@link liftBranches} applies.
+ */
+export function liftsIntoRows(
+  kind: CanonicalBranches['kind'],
+  blockId: string,
+  stored: unknown
+): boolean {
+  return 'rows' in storedBranchRows(kind, blockId, stored)
+}
+
 function uniqueKey(base: BranchKey, taken: ReadonlySet<BranchKey>): BranchKey {
   if (!taken.has(base)) return base
   let n = 2
@@ -142,6 +180,17 @@ function unlifted(
   }
 }
 
+function unliftedMessage(kind: CanonicalBranches['kind'], parsed: LiftFailure): string {
+  switch (parsed.failure) {
+    case 'not-list':
+      return `Stored ${kind} branches are not a JSON list; kept verbatim`
+    case 'not-rows':
+      return `Stored ${kind} branches are not a list of { id, title, value } rows; kept verbatim`
+    case 'shared-id':
+      return `Stored ${kind} branches use row id "${parsed.sharedId}" twice; kept verbatim`
+  }
+}
+
 /**
  * Lifts the `conditions` / `routes` subBlock into named branches.
  * Keys resolve lock (by row id) → persisted row `key` → positional default; a key
@@ -163,58 +212,19 @@ export function liftBranches(
 ): LiftedBranches {
   if (stored === null || stored === undefined) return withImplicit(kind, blockId, null)
 
-  const storedRows = parseStoredList(stored)
-  if (!storedRows) {
-    if (typeof stored !== 'string' || stored.trim() !== '') {
+  const parsed = storedBranchRows(kind, blockId, stored)
+  if ('failure' in parsed) {
+    if (parsed.failure !== 'not-list' || typeof stored !== 'string' || stored.trim() !== '') {
       context.diagnostics.push(
-        diagnostic(
-          'W_CANON_UNDECODABLE_JSON',
-          `Stored ${kind} branches are not a JSON list; kept verbatim`,
-          {
-            blockKey,
-            param,
-          }
-        )
+        diagnostic('W_CANON_UNDECODABLE_JSON', unliftedMessage(kind, parsed), { blockKey, param })
       )
     }
     return unlifted(kind, blockId, stored)
   }
-  if (!storedRows.every(isStoredRow)) {
-    context.diagnostics.push(
-      diagnostic(
-        'W_CANON_UNDECODABLE_JSON',
-        `Stored ${kind} branches are not a list of { id, title, value } rows; kept verbatim`,
-        {
-          blockKey,
-          param,
-        }
-      )
-    )
-    return unlifted(kind, blockId, stored)
-  }
+  const { rows: storedRows, rowIds } = parsed
   if (storedRows.length === 0) return withImplicit(kind, blockId, [])
 
   const count = storedRows.length
-  const rowIds = storedRows.map((row, index) => row.id ?? derivedRowId(kind, blockId, index))
-  const seenRowIds = new Set<string>()
-  const sharedId = rowIds.find((rowId) => {
-    if (seenRowIds.has(rowId)) return true
-    seenRowIds.add(rowId)
-    return false
-  })
-  if (sharedId !== undefined) {
-    context.diagnostics.push(
-      diagnostic(
-        'W_CANON_UNDECODABLE_JSON',
-        `Stored ${kind} branches use row id "${sharedId}" twice; kept verbatim`,
-        {
-          blockKey,
-          param,
-        }
-      )
-    )
-    return unlifted(kind, blockId, stored)
-  }
   const keys: Array<BranchKey | undefined> = new Array(count)
   const taken = new Set<BranchKey>()
 

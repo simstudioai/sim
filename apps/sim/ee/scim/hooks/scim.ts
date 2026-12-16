@@ -15,11 +15,11 @@ import {
 } from '@/lib/api/contracts/organization-scim'
 import { permissionGroupKeys } from '@/hooks/queries/utils/permission-group-keys'
 
-export const SCIM_CONNECTION_STALE_TIME = 30 * 1000
-export const SCIM_MAPPINGS_STALE_TIME = 30 * 1000
+const SCIM_CONNECTION_STALE_TIME = 30 * 1000
+const SCIM_MAPPINGS_STALE_TIME = 30 * 1000
 /** Activity is a debugging surface; it polls while mounted so a sync in progress shows up without a reload. */
-export const SCIM_ACTIVITY_STALE_TIME = 10 * 1000
-export const SCIM_ACTIVITY_REFETCH_INTERVAL = 15 * 1000
+const SCIM_ACTIVITY_STALE_TIME = 10 * 1000
+const SCIM_ACTIVITY_REFETCH_INTERVAL = 15 * 1000
 
 export const scimKeys = {
   all: ['scim'] as const,

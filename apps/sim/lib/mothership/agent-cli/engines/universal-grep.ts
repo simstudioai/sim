@@ -4,8 +4,10 @@ import { escapeRegExp } from '@sim/utils/string'
 import type { ReadFileTextResponse } from 'sim/embed'
 import { listCatalogTools } from '@/lib/catalog/application/list-tools'
 import { readBlockCatalog } from '@/lib/catalog/application/read-block-catalog'
+import { recordContentUse } from '@/lib/content-use/record'
 import { compileLinearRegex, isPlainText, literalRegex } from '@/lib/core/security/linear-regex'
 import { enginePrincipal } from '@/lib/mothership/agent-cli/engine-principal'
+import { CONTENT_SCAN_QUERY_PARAM } from '@/lib/mothership/agent-cli/file-read-transport'
 import {
   type AgentCliEngine,
   type AgentCliFlags,
@@ -59,8 +61,14 @@ const SCAN_YIELD_INTERVAL_MS = 10
 const PREFIX_SELECTOR = /^\w+:/
 const PLATFORM_SCOPES: ReadonlySet<Scope> = new Set<Scope>(['blocks', 'tools'])
 
+/**
+ * Notes content a search did not cover. `options.bounded` marks a deliberate search bound (a file or
+ * listing cap) rather than a failed read: everything searched was read, so its matches stand.
+ */
+type ReportIncomplete = (message: string, options?: { bounded: true }) => void
+
 interface GrepRuntime extends AgentCliRuntime {
-  reportIncomplete(message: string): void
+  reportIncomplete: ReportIncomplete
 }
 
 /**
@@ -125,6 +133,8 @@ export interface GrepMaterialized {
    * Still returned, so `--in` naming it is not an unknown selector.
    */
   nonText?: true
+  /** A file's own id and every file its text was compiled from, when its read reports them. */
+  usedFileIds?: readonly string[]
 }
 
 interface Page {
@@ -155,7 +165,9 @@ async function listAll(runtime: GrepRuntime, path: string): Promise<Record<strin
     if (!page.nextCursor) return out
     cursor = page.nextCursor
   }
-  runtime.reportIncomplete(grepListingStoppedMessage(path.slice('/api/v2/'.length)))
+  runtime.reportIncomplete(grepListingStoppedMessage(path.slice('/api/v2/'.length)), {
+    bounded: true,
+  })
   return out
 }
 
@@ -259,7 +271,8 @@ const INDEXERS: Record<Scope, (runtime: GrepRuntime) => Promise<IndexEntry[]>> =
           }),
         runtime.signal
       )
-      if (page.hasMore) runtime.reportIncomplete('tools: catalog exceeds the search limit.')
+      if (page.hasMore)
+        runtime.reportIncomplete('tools: catalog exceeds the search limit.', { bounded: true })
       return page.entries.map((t) => entry(t.id, t.id, t))
     }
     return (await listAll(runtime, '/api/v2/tools')).map((t) =>
@@ -337,10 +350,15 @@ const FETCHERS: Record<
   files: async (runtime, item) => {
     /** Each invocation must authorize the current read and receive its private provenance. */
     try {
-      const response = await runtime.client.request<ReadFileTextResponse>(
-        `/api/v2/files/${encodeURIComponent(item.id)}/text`,
-        { query: { workspaceId: runtime.workspaceId, maxBytes: String(MAX_GREP_BYTES_PER_FILE) } }
-      )
+      const response = await runtime.client.request<
+        ReadFileTextResponse & { data: { usedFileIds?: string[] } }
+      >(`/api/v2/files/${encodeURIComponent(item.id)}/text`, {
+        query: {
+          workspaceId: runtime.workspaceId,
+          maxBytes: String(MAX_GREP_BYTES_PER_FILE),
+          [CONTENT_SCAN_QUERY_PARAM]: 'scan',
+        },
+      })
       if (response.data.degraded || response.data.truncated) {
         runtime.reportIncomplete(
           `files/${item.label} (${item.id}): text extraction is ${response.data.degraded ? 'degraded' : 'truncated'}; use files read or files get to inspect it.`
@@ -348,7 +366,13 @@ const FETCHERS: Record<
       }
       if (response.data.degraded)
         return { scope: 'files', id: item.id, label: item.label, text: null }
-      return { scope: 'files', id: item.id, label: item.label, text: response.data.text }
+      return {
+        scope: 'files',
+        id: item.id,
+        label: item.label,
+        text: response.data.text,
+        usedFileIds: response.data.usedFileIds,
+      }
     } catch {
       runtime.signal?.throwIfAborted()
       runtime.reportIncomplete(
@@ -402,7 +426,8 @@ async function fetchAll(
   }
   if (readable.length > MAX_GREP_FILES) {
     runtime.reportIncomplete(
-      `files: searched the first ${MAX_GREP_FILES} of ${readable.length} selected files; narrow with --in files/<name-or-id>.`
+      `files: searched the first ${MAX_GREP_FILES} of ${readable.length} selected files; narrow with --in files/<name-or-id>.`,
+      { bounded: true }
     )
   }
   const read = await mapConcurrent(
@@ -594,7 +619,7 @@ export interface GrepSource {
   materialize(
     scopes: Scope[],
     nameFilter: string | undefined,
-    reportIncomplete: (message: string) => void
+    reportIncomplete: ReportIncomplete
   ): Promise<GrepMaterialized[]>
 }
 
@@ -645,14 +670,21 @@ export async function executeGrep(positionals: string[], flags: AgentCliFlags, s
   const matches = compilePattern(pattern, ignoreCase)
   const issues: string[] = []
   let issueCount = 0
-  const reportIncomplete = (message: string) => {
+  let failedReads = false
+  const reportIncomplete: ReportIncomplete = (message, options) => {
     issueCount++
+    if (!options?.bounded) failedReads = true
     if (issues.length < 10) issues.push(clip(message))
   }
   const candidates = await source.materialize(searched, nameFilter, reportIncomplete)
   source.signal?.throwIfAborted()
   const nonTextCount = candidates.filter((candidate) => candidate.nonText).length
-  const finish = (stdout: string) => {
+  /**
+   * Fails a search that could not read something, and an incomplete one that found nothing or
+   * counted (its count is only a lower bound). Matches listed under a search bound alone are
+   * real, so they succeed with the bound on stderr.
+   */
+  const finish = (stdout: string, total: number) => {
     const skipped = nonTextCount
       ? `Skipped ${nonTextCount} file${nonTextCount === 1 ? '' : 's'} with no searchable text (images, media, archives, and other binary formats).`
       : ''
@@ -660,7 +692,7 @@ export async function executeGrep(positionals: string[], flags: AgentCliFlags, s
       issueCount &&
       `Search incomplete (${issueCount} issue${issueCount === 1 ? '' : 's'}); matches and counts cover only the content read.\n${issues.join('\n')}${issueCount > issues.length ? `\n${issueCount - issues.length} further issues omitted.` : ''}`
     return {
-      exitCode: issueCount ? 1 : 0,
+      exitCode: failedReads || (issueCount && (countOnly || total === 0)) ? 1 : 0,
       stdout,
       stderr: [incomplete, skipped].filter(Boolean).join('\n'),
     }
@@ -670,7 +702,7 @@ export async function executeGrep(positionals: string[], flags: AgentCliFlags, s
    * search with no hits — a silent "No matches" would hide the misspelling.
    */
   if (within && nameFilter && candidates.length === 0) {
-    return issueCount ? finish('') : agentCliFail(unknownWithin(within))
+    return issueCount ? finish('', 0) : agentCliFail(unknownWithin(within))
   }
 
   const out: string[] = []
@@ -690,6 +722,7 @@ export async function executeGrep(positionals: string[], flags: AgentCliFlags, s
     return now
   }
   const egress = source.registry?.forkForPropagatedEntries()
+  const matchedFileIds: string[] = []
   for (const resource of candidates) {
     if (resource.text === null) continue
     const text = redactForModel(resource.text, egress)
@@ -724,27 +757,36 @@ export async function executeGrep(positionals: string[], flags: AgentCliFlags, s
     }
     if (countOnly || selected.size === 0 || out.length >= limit) continue
     const header = `${resource.scope}/${resource.label}${resource.label === resource.id ? '' : ` (${resource.id})`}`
+    let showsMatch = false
     for (const [i, isMatch] of selected) {
       out.push(`${header}:${i + 1}: ${clip(lines[i])}`)
-      if (isMatch) shownMatches++
+      if (isMatch) {
+        shownMatches++
+        showsMatch = true
+      }
     }
+    if (showsMatch && resource.scope === 'files')
+      matchedFileIds.push(...(resource.usedFileIds ?? [resource.id]))
   }
   checkScan()
+  // Files are read as scans; only those a returned matching line comes from are used.
+  recordContentUse({ fileIds: matchedFileIds })
 
   if (countOnly) {
     const breakdown = [...perScope.entries()].map(([s, n]) => `${s}=${n}`).join(' ')
-    return finish(`${total}${breakdown ? ` (${breakdown})` : ''}`)
+    return finish(`${total}${breakdown ? ` (${breakdown})` : ''}`, total)
   }
   if (out.length === 0) {
     return finish(
-      `No matches for ${JSON.stringify(pattern)} in ${searched.join(', ')}${nameFilter ? ` within "${nameFilter}"` : ''}.`
+      `No matches for ${JSON.stringify(pattern)} in ${searched.join(', ')}${nameFilter ? ` within "${nameFilter}"` : ''}.`,
+      total
     )
   }
   const truncated =
     total > shownMatches
       ? `\n[${shownMatches} of ${total} matching lines shown — narrow with --scope, --in, or a tighter pattern]`
       : ''
-  return finish(out.join('\n') + truncated)
+  return finish(out.join('\n') + truncated, total)
 }
 
 export const universalGrepCommand: AgentCliEngine = {

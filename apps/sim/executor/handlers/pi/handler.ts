@@ -14,6 +14,7 @@ import { parseOptionalNumberInput } from '@/blocks/utils'
 import {
   assertPermissionsAllowed,
   ToolNotAllowedError,
+  validateModelProvider,
 } from '@/ee/access-control/utils/permission-check'
 import { BlockType } from '@/executor/constants'
 import { runCloudBranchPi, runCloudPi } from '@/executor/handlers/pi/cloud/authoring/backend'
@@ -55,15 +56,17 @@ import type {
   NormalizedBlockOutput,
   StreamingExecution,
 } from '@/executor/types'
+import { noticeDeprecatedModel } from '@/executor/utils/deprecated-model-notice'
 import { attachTrustedExecutionCost } from '@/executor/utils/errors'
 import { refuseResolvedSecretProjection } from '@/executor/utils/resolved-secret-projection-refusal'
 import type { ModelCost } from '@/providers/cost-policy'
+import { requirePiDefaultModel } from '@/providers/deployment-default-model'
 import { isPiSupportedProvider, resolvePiModelId } from '@/providers/pi-providers'
+import { getPiModelSuccessor } from '@/providers/pi-successor'
 import { getProviderFromModel } from '@/providers/utils'
 import type { SerializedBlock } from '@/serializer/types'
 
 const logger = createLogger('PiBlockHandler')
-const DEFAULT_MODEL = 'claude-sonnet-4-6'
 const REVIEW_EVENTS = ['COMMENT', 'REQUEST_CHANGES'] as const
 const MAX_REVIEW_MENTIONS = 10
 const MAX_REVIEW_MENTION_LENGTH = 200
@@ -213,7 +216,9 @@ export class PiBlockHandler implements BlockHandler {
       })
     }
     const task = taskProjection.value.task
-    const model = asOptString(inputs.model) ?? DEFAULT_MODEL
+    const configuredModel = asOptString(inputs.model) ?? requirePiDefaultModel()
+    const successor = getPiModelSuccessor(configuredModel)
+    const model = successor ?? configuredModel
 
     const providerId = getProviderFromModel(model)
     if (!isPiSupportedProvider(providerId)) {
@@ -225,6 +230,14 @@ export class PiBlockHandler implements BlockHandler {
         `Pi model "${model}" is not available for provider "${providerId}" in the installed Pi catalog. Choose a supported Pi model in the block settings.`
       )
     }
+    await validateModelProvider(
+      ctx.userId,
+      ctx.workspaceId,
+      configuredModel,
+      ctx,
+      successor ?? null
+    )
+    noticeDeprecatedModel(ctx, configuredModel, successor ?? null)
 
     const { apiKey, isBYOK } = await resolvePiModelKey({
       providerId,
@@ -301,7 +314,7 @@ export class PiBlockHandler implements BlockHandler {
       const usePrivateKey = inputs.authMethod === 'privateKey'
       const port = parseOptionalNumberInput(inputs.port, 'port', { integer: true, min: 1 }) ?? 22
       const sandboxCost: SandboxCostSink = { total: 0 }
-      const tools = await buildSimToolSpecs(ctx, inputs.tools, sandboxCost)
+      const tools = await buildSimToolSpecs(ctx, block.id, inputs.tools, sandboxCost)
       const params: PiLocalRunParams = {
         ...contextualBase,
         mode: 'local',

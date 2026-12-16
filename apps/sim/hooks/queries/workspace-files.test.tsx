@@ -38,6 +38,7 @@ import {
   useReloadWorkspaceFileContent,
   useRenameWorkspaceFile,
   useUpdateWorkspaceFileContent,
+  useWorkspaceFileBinary,
   useWorkspaceFileContent,
   useWorkspaceFileFolderSizes,
   useWorkspaceFileList,
@@ -206,7 +207,7 @@ describe('useReloadWorkspaceFileContent', () => {
       await act(async () => {
         await expect(
           mutation.mutateAsync({ workspaceId: 'ws-1', fileId: file.id, raw })
-        ).resolves.toEqual({ file: nextFile, content: 'replacement bytes' })
+        ).resolves.toEqual({ file: nextFile, content: 'replacement bytes', encoding: 'utf-8' })
       })
       expect(mockRequestJson).toHaveBeenCalledTimes(2)
       expect(fetchMock).toHaveBeenCalledTimes(2)
@@ -219,7 +220,7 @@ describe('useReloadWorkspaceFileContent', () => {
         client.getQueryData(
           workspaceFilesKeys.content('ws-1', file.id, raw ? 'raw' : 'text', nextFile.key)
         )
-      ).toBe('replacement bytes')
+      ).toEqual({ text: 'replacement bytes', encoding: 'utf-8' })
     }
   )
 
@@ -371,6 +372,64 @@ describe('useWorkspaceFileContent while a superseded key is being re-resolved', 
     await vi.waitFor(() => expect(getResult().error).not.toBeNull())
     resolveRecord()
     unmount()
+  })
+})
+
+describe('useWorkspaceFileBinary on refocus', () => {
+  /** Seven bytes: one whole 4-byte word and a three-byte tail. */
+  const BYTES = [1, 2, 3, 4, 5, 6, 7]
+
+  afterEach(() => {
+    focusManager.setFocused(undefined)
+  })
+
+  /** Serves `first`, then `second` on a refocus, and returns the buffer held after each. */
+  async function buffersAcrossRefocus(first: number[], second: number[]) {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(new Uint8Array(first)))
+      .mockResolvedValueOnce(new Response(new Uint8Array(second)))
+    vi.stubGlobal('fetch', fetchMock)
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const root = createRoot(document.createElement('div'))
+    let data: ArrayBuffer | undefined
+    function Probe() {
+      data = useWorkspaceFileBinary('ws-1', 'file-1', 'workspace/ws-1/a.pdf', { version: 1 }).data
+      return null
+    }
+    act(() => {
+      root.render(
+        <QueryClientProvider client={client}>
+          <Probe />
+        </QueryClientProvider>
+      )
+    })
+    await vi.waitFor(() => expect(data).toBeDefined())
+    const before = data
+    await act(async () => {
+      focusManager.setFocused(false)
+      focusManager.setFocused(true)
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+      await vi.waitFor(() => expect(client.isFetching()).toBe(0))
+    })
+    const after = data
+    act(() => root.unmount())
+    client.clear()
+    return { before, after }
+  }
+
+  it('keeps the same buffer when the bytes are unchanged', async () => {
+    const { before, after } = await buffersAcrossRefocus(BYTES, BYTES)
+    expect(after).toBe(before)
+  })
+
+  it.each([
+    ['a byte in a whole word', [1, 2, 9, 4, 5, 6, 7]],
+    ['the last byte of an odd length', [1, 2, 3, 4, 5, 6, 9]],
+    ['the length alone', [1, 2, 3, 4, 5, 6, 7, 0]],
+  ])('delivers new bytes that differ in %s', async (_name, changed) => {
+    const { after } = await buffersAcrossRefocus(BYTES, changed)
+    expect([...new Uint8Array(after ?? new ArrayBuffer(0))]).toEqual(changed)
   })
 })
 
@@ -560,25 +619,6 @@ describe('useWorkspaceFileList paging', () => {
   })
 })
 
-describe('workspace file records', () => {
-  it('opens a file from the list page it was clicked in, without a request', async () => {
-    servePages([{ files: [fileRecord('a')], nextCursor: null }])
-    const params = workspaceFileListParams({ folderId: null, sortBy: 'name', sortOrder: 'asc' })
-    const list = mountHook(() => useWorkspaceFileList('ws-1', params))
-    try {
-      await vi.waitFor(() => expect(list.result().data).toBeDefined())
-      mockRequestJson.mockClear()
-      const record = mountHookWith(list.client, () => useWorkspaceFileRecord('ws-1', 'a'))
-      expect(record.result().data?.id).toBe('a')
-      await flushMacrotask()
-      expect(mockRequestJson).not.toHaveBeenCalled()
-      record.unmount()
-    } finally {
-      list.unmount()
-    }
-  })
-})
-
 describe('a file deleted while open', () => {
   it('reads as gone once its record 404s, not as the list copy it was opened from', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -764,30 +804,6 @@ describe('useUpdateWorkspaceFileContent cache writes', () => {
       expect(client.getQueryState(recordKey)?.isInvalidated).toBe(false)
       expect(client.getQueryState(searchKey)?.isInvalidated).toBe(true)
       expect(client.getQueryState(listKey)?.isInvalidated).toBe(true)
-    } finally {
-      hook.unmount()
-    }
-  })
-})
-
-describe('useWorkspaceFileFolderSizes', () => {
-  it('reads the child folders of every parent in one request', async () => {
-    const queries: Record<string, unknown>[] = []
-    mockRequestJson.mockImplementation(async (_contract, input) => {
-      queries.push((input as { query: Record<string, unknown> }).query)
-      return {
-        success: true,
-        folders: [
-          { folderId: 'f1', fileCount: 1, sizeBytes: 10 },
-          { folderId: 'f2', fileCount: 2, sizeBytes: 20 },
-        ],
-      }
-    })
-    const parents = ['folder-b', null, 'folder-b']
-    const hook = mountHook(() => useWorkspaceFileFolderSizes('ws-1', parents))
-    try {
-      await vi.waitFor(() => expect(hook.result().get('f2')?.sizeBytes).toBe(20))
-      expect(queries).toEqual([{ parentIds: ['folder-b', 'root'] }])
     } finally {
       hook.unmount()
     }

@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftTeamsListChatsResponse,
   MicrosoftTeamsToolParams,
@@ -11,7 +12,8 @@ export const listChatsTool: ToolConfig<MicrosoftTeamsToolParams, MicrosoftTeamsL
     name: 'List Microsoft Teams Chats',
     description: 'List the Microsoft Teams chats the current user is part of',
     version: '1.0',
-    assistant: { effect: 'read', version: 1 },
+    effect: 'read',
+    assistant: { version: 1 },
     errorExtractor: 'nested-error-object',
     oauth: {
       required: true,
@@ -58,7 +60,7 @@ export const listChatsTool: ToolConfig<MicrosoftTeamsToolParams, MicrosoftTeamsL
       url: (params) => {
         const pageToken = params.pageToken?.trim()
         const skipToken = pageToken ? `&$skiptoken=${encodeURIComponent(pageToken)}` : ''
-        return `https://graph.microsoft.com/v1.0/me/chats?$top=${resolvePageSize(params.top)}${skipToken}`
+        return microsoftGraphUrl(`/v1.0/me/chats?$top=${resolvePageSize(params.top)}${skipToken}`)
       },
       method: 'GET',
       headers: (params) => {

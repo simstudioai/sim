@@ -1,0 +1,9 @@
+{
+  "title": "Thinking Machines",
+  "pages": ["inkling", "inkling-2-small", "inkling-small"],
+  "labels": {
+    "inkling": "Inkling",
+    "inkling-2-small": "Inkling 2 Small",
+    "inkling-small": "Inkling Small"
+  }
+}

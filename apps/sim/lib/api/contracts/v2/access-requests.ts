@@ -11,10 +11,12 @@ import {
 } from '@/lib/api/contracts/access-requests'
 import {
   noInputSchema,
+  nonEmptyIdSchema,
   organizationIdSchema,
   workspaceIdSchema,
 } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
+import { v2RequestContextSchema } from '@/lib/api/contracts/v2/request-context'
 import {
   v2CursorListResponse,
   v2DataResponse,
@@ -24,40 +26,31 @@ import {
 } from '@/lib/api/contracts/v2/shared'
 import { ACCESS_REQUEST_TARGET_KINDS } from '@/ee/access-requests/lib/targets'
 
-export const v2AccessRequestSchema = accessRequestRecordSchema.meta({ id: 'V2AccessRequest' })
-export type V2AccessRequest = z.output<typeof v2AccessRequestSchema>
-export const v2AccessRequestDiscoveryEntrySchema = accessRequestDiscoveryEntrySchema.meta({
+const v2AccessRequestSchema = accessRequestRecordSchema.meta({ id: 'V2AccessRequest' })
+const v2AccessRequestDiscoveryEntrySchema = accessRequestDiscoveryEntrySchema.meta({
   id: 'V2AccessRequestDiscoveryEntry',
 })
-export type V2AccessRequestDiscoveryEntry = z.output<typeof v2AccessRequestDiscoveryEntrySchema>
-export const v2AccessRequestPreviewSchema = z.discriminatedUnion('resolutionKind', [
+const v2AccessRequestPreviewSchema = z.discriminatedUnion('resolutionKind', [
   accessRequestPreviewResponseSchema.options[0].meta({ id: 'V2PermissionAccessRequestPreview' }),
   accessRequestPreviewResponseSchema.options[1].meta({ id: 'V2CreditLimitAccessRequestPreview' }),
+  accessRequestPreviewResponseSchema.options[2].meta({
+    id: 'V2WorkspaceMembershipAccessRequestPreview',
+  }),
 ])
-export type V2AccessRequestPreview = z.output<typeof v2AccessRequestPreviewSchema>
 
-export const v2OrganizationAccessRequestParamsSchema = z.object({
+const v2OrganizationAccessRequestParamsSchema = z.object({
   organizationId: organizationIdSchema.describe('Organization that owns the access requests.'),
 })
-export type V2OrganizationAccessRequestParams = z.input<
-  typeof v2OrganizationAccessRequestParamsSchema
->
-export const v2WorkspaceAccessRequestParamsSchema = z.object({
+const v2WorkspaceAccessRequestParamsSchema = z.object({
   workspaceId: workspaceIdSchema.describe('Workspace in which the acting user requests access.'),
 })
-export type V2WorkspaceAccessRequestParams = z.input<typeof v2WorkspaceAccessRequestParamsSchema>
-export const v2OrganizationAccessRequestDetailParamsSchema =
+const v2OrganizationAccessRequestDetailParamsSchema =
   v2OrganizationAccessRequestParamsSchema.extend(accessRequestParamsSchema.shape)
-export type V2OrganizationAccessRequestDetailParams = z.input<
-  typeof v2OrganizationAccessRequestDetailParamsSchema
->
-export const v2WorkspaceAccessRequestDetailParamsSchema =
-  v2WorkspaceAccessRequestParamsSchema.extend(accessRequestParamsSchema.shape)
-export type V2WorkspaceAccessRequestDetailParams = z.input<
-  typeof v2WorkspaceAccessRequestDetailParamsSchema
->
+const v2WorkspaceAccessRequestDetailParamsSchema = v2WorkspaceAccessRequestParamsSchema.extend(
+  accessRequestParamsSchema.shape
+)
 
-export const v2ListAccessRequestsQuerySchema = z
+const v2ListAccessRequestsQuerySchema = z
   .object({
     status: z
       .enum(ACCESS_REQUEST_STATUSES)
@@ -70,18 +63,14 @@ export const v2ListAccessRequestsQuerySchema = z
     ...v2PaginationFields({ description: 'Maximum access requests to return per page.' }),
   })
   .strict()
-export type V2ListAccessRequestsQuery = z.input<typeof v2ListAccessRequestsQuerySchema>
-export const v2ListOrganizationAccessRequestsQuerySchema = v2ListAccessRequestsQuerySchema
+const v2ListOrganizationAccessRequestsQuerySchema = v2ListAccessRequestsQuerySchema
   .extend({
     search: v2SearchSchema.describe(
       'Case-insensitive substring match against the target label or requester name or email.'
     ),
   })
   .strict()
-export type V2ListOrganizationAccessRequestsQuery = z.input<
-  typeof v2ListOrganizationAccessRequestsQuerySchema
->
-export const v2DiscoverAccessRequestsQuerySchema = z
+const v2DiscoverAccessRequestsQuerySchema = z
   .object({
     search: v2SearchSchema.describe(
       'Case-insensitive substring match against the access item label.'
@@ -94,36 +83,57 @@ export const v2DiscoverAccessRequestsQuerySchema = z
       .enum(['allowed', 'requestable', 'unavailable'])
       .optional()
       .describe(
-        'Filter by the acting user’s current access. Requestable items can be submitted for review.'
+        'Filter by the current access of the acting user, or with `forUserId` the named member. Requestable items can be submitted for review.'
+      ),
+    forUserId: nonEmptyIdSchema
+      .optional()
+      .describe(
+        'User identifier of the organization member to discover for, as they see it in Sim. For organization owners and Admins, and organization API keys with `access-requests:create`, which must name a member.'
       ),
     ...v2SortFields(['label'] as const, { sortBy: 'label', sortOrder: 'asc' }),
     ...v2PaginationFields({ description: 'Maximum access items to return per page.' }),
   })
   .strict()
-export type V2DiscoverAccessRequestsQuery = z.input<typeof v2DiscoverAccessRequestsQuerySchema>
-export const v2CreateAccessRequestBodySchema = createAccessRequestBodySchema
+const v2AccessRequestContextSchema = v2RequestContextSchema({
+  externalRef: 'Your reference for the request, such as an approval or ticket identifier.',
+  reason: 'Why your system filed the request. Stored with the request and its audit record.',
+  context:
+    'Your record of the request, stored with it and its audit record. Every field is optional. For organization owners and Admins, and organization API keys with `access-requests:create`.',
+})
+
+const v2CreateAccessRequestBodySchema = createAccessRequestBodySchema
   .omit({ scope: true })
   .extend({
     target: createAccessRequestBodySchema.shape.target.describe(
       'Target returned by Discover Workspace Access Requests or Discover Organization Access Requests. The target must currently be requestable.'
     ),
     reason: createAccessRequestBodySchema.shape.reason.describe(
-      'Why the acting user needs this access.'
+      'Why the requester needs this access. Shown to reviewers.'
     ),
+    requesterUserId: nonEmptyIdSchema
+      .optional()
+      .describe(
+        'User identifier of the organization member to file the request for; the request is theirs. For organization owners and Admins, and organization API keys with `access-requests:create`, which must name a member.'
+      ),
+    context: v2AccessRequestContextSchema.optional(),
   })
   .strict()
-export type V2CreateAccessRequestBody = z.input<typeof v2CreateAccessRequestBodySchema>
 export const v2ResolveAccessRequestBodySchema = z.discriminatedUnion('action', [
   resolveAccessRequestBodySchema.options[0].extend({
     action: z
       .literal('apply')
-      .describe('Apply the reviewed change to the governing group or member credit cap.'),
+      .describe(
+        'Apply the reviewed change to the governing group, member credit cap, or workspace membership.'
+      ),
     expectedFingerprint:
       resolveAccessRequestBodySchema.options[0].shape.expectedFingerprint.describe(
         'Fingerprint from Preview Organization Access Request. Review its changes and impact before applying; a stale preview returns a conflict.'
       ),
     newLimitCredits: resolveAccessRequestBodySchema.options[0].shape.newLimitCredits.describe(
       'Required only for a usage-limit request: a whole-number credit cap greater than the current cap. Omit for permission requests.'
+    ),
+    permission: resolveAccessRequestBodySchema.options[0].shape.permission.describe(
+      'Only for a workspace membership request: the workspace permission to grant, at most the one requested and above any the requester holds. Omit to grant the requested permission.'
     ),
   }),
   resolveAccessRequestBodySchema.options[1].extend({
@@ -135,19 +145,15 @@ export const v2ResolveAccessRequestBodySchema = z.discriminatedUnion('action', [
     ),
   }),
 ])
-export type V2ResolveAccessRequestBody = z.input<typeof v2ResolveAccessRequestBodySchema>
-export const v2AccessRequestSettingsSchema = accessRequestSettingsSchema.extend({
+const v2AccessRequestSettingsSchema = accessRequestSettingsSchema.extend({
   allowRequests: accessRequestSettingsSchema.shape.allowRequests.describe(
     'Allow new requests and approvals. Disabling requests preserves history and still allows cancellation and decline.'
   ),
 })
 
-export type V2AccessRequestSettings = z.input<typeof v2AccessRequestSettingsSchema>
-
-export const v2AccessRequestSettingsDataSchema = v2AccessRequestSettingsSchema.meta({
+const v2AccessRequestSettingsDataSchema = v2AccessRequestSettingsSchema.meta({
   id: 'V2AccessRequestSettings',
 })
-export type V2AccessRequestSettingsData = z.output<typeof v2AccessRequestSettingsDataSchema>
 
 export const v2DiscoverWorkspaceAccessRequestsContract = defineRouteContract({
   method: 'GET',
@@ -171,7 +177,7 @@ export const v2CreateWorkspaceAccessRequestContract = defineRouteContract({
   params: v2WorkspaceAccessRequestParamsSchema,
   query: noInputSchema,
   body: v2CreateAccessRequestBodySchema,
-  response: { mode: 'json', schema: v2DataResponse(v2AccessRequestSchema) },
+  response: { mode: 'json', status: [201, 200], schema: v2DataResponse(v2AccessRequestSchema) },
 })
 
 export const v2CancelWorkspaceAccessRequestContract = defineRouteContract({
@@ -204,7 +210,7 @@ export const v2CreateOrganizationAccessRequestContract = defineRouteContract({
   params: v2OrganizationAccessRequestParamsSchema,
   query: noInputSchema,
   body: v2CreateAccessRequestBodySchema,
-  response: { mode: 'json', schema: v2DataResponse(v2AccessRequestSchema) },
+  response: { mode: 'json', status: [201, 200], schema: v2DataResponse(v2AccessRequestSchema) },
 })
 
 export const v2CancelOrganizationAccessRequestContract = defineRouteContract({

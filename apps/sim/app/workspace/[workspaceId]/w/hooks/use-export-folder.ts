@@ -1,19 +1,18 @@
 import { useCallback, useMemo, useState } from 'react'
+import { toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
-import { getFolderById } from '@/lib/folders/tree'
+import { getErrorMessage } from '@sim/utils/errors'
 import {
-  downloadFile,
-  exportFolderToZip,
-  type FolderExportData,
-  fetchWorkflowForExport,
-  sanitizePathSegment,
-  type WorkflowExportData,
-} from '@/lib/workflows/operations/import-export'
+  collectSelectedFolders,
+  collectWorkflowsInFolder,
+  getChildFolders,
+  getFolderById,
+} from '@/lib/folders/tree'
+import { loadImportExport } from '@/lib/workflows/operations/load-import-export'
+import { toastFailedItems } from '@/app/workspace/[workspaceId]/w/hooks/toast-failed-items'
 import { useFolderMap } from '@/hooks/queries/folders'
 import { useWorkflowMap } from '@/hooks/queries/workflows'
 import { useFolderStore } from '@/stores/folders/store'
-import type { WorkflowFolder } from '@/stores/folders/types'
-import type { WorkflowMetadata } from '@/stores/workflows/registry/types'
 
 const logger = createLogger('useExportFolder')
 
@@ -32,65 +31,6 @@ interface UseExportFolderProps {
   onSuccess?: () => void
 }
 
-interface CollectedWorkflow {
-  id: string
-  folderId: string | null
-}
-
-/**
- * Recursively collects all workflows within a folder and its subfolders.
- */
-function collectWorkflowsInFolder(
-  folderId: string,
-  workflows: Record<string, WorkflowMetadata>,
-  folders: Record<string, WorkflowFolder>
-): CollectedWorkflow[] {
-  const collectedWorkflows: CollectedWorkflow[] = []
-
-  for (const workflow of Object.values(workflows)) {
-    if (workflow.folderId === folderId) {
-      collectedWorkflows.push({ id: workflow.id, folderId: workflow.folderId ?? null })
-    }
-  }
-
-  for (const folder of Object.values(folders)) {
-    if (folder.parentId === folderId) {
-      const childWorkflows = collectWorkflowsInFolder(folder.id, workflows, folders)
-      collectedWorkflows.push(...childWorkflows)
-    }
-  }
-
-  return collectedWorkflows
-}
-
-/**
- * Collects all subfolders recursively under a root folder.
- * Returns folders with parentId adjusted so direct children of rootFolderId have parentId: null.
- */
-function collectSubfolders(
-  rootFolderId: string,
-  folders: Record<string, WorkflowFolder>
-): FolderExportData[] {
-  const subfolders: FolderExportData[] = []
-
-  function collect(parentId: string) {
-    for (const folder of Object.values(folders)) {
-      if (folder.parentId === parentId) {
-        subfolders.push({
-          id: folder.id,
-          name: folder.name,
-          // Direct children of root become top-level in export (parentId: null)
-          parentId: folder.parentId === rootFolderId ? null : folder.parentId,
-        })
-        collect(folder.id)
-      }
-    }
-  }
-
-  collect(rootFolderId)
-  return subfolders
-}
-
 /**
  * Hook for managing folder export to ZIP.
  */
@@ -101,7 +41,10 @@ export function useExportFolder({ workspaceId, folderId, onSuccess }: UseExportF
 
   const hasWorkflows = useMemo(() => {
     if (!folderId) return false
-    return collectWorkflowsInFolder(folderId, workflows, folders).length > 0
+    return (
+      collectWorkflowsInFolder(folderId, Object.values(workflows), Object.values(folders)).length >
+      0
+    )
   }, [folderId, workflows, folders])
 
   const handleExportFolder = useCallback(async () => {
@@ -111,6 +54,8 @@ export function useExportFolder({ workspaceId, folderId, onSuccess }: UseExportF
 
     setIsExporting(true)
     try {
+      const { downloadFile, exportFolderToZip, fetchWorkflowsForExport, sanitizePathSegment } =
+        await loadImportExport()
       const folder = getFolderById(folders, folderId)
 
       if (!folder) {
@@ -118,14 +63,21 @@ export function useExportFolder({ workspaceId, folderId, onSuccess }: UseExportF
         return
       }
 
-      const workflowsToExport = collectWorkflowsInFolder(folderId, workflows, folders)
+      const workflowsToExport = collectWorkflowsInFolder(
+        folderId,
+        Object.values(workflows),
+        Object.values(folders)
+      )
 
       if (workflowsToExport.length === 0) {
         logger.warn('No workflows found in folder to export', { folderId, folderName: folder.name })
         return
       }
 
-      const subfolders = collectSubfolders(folderId, folders)
+      const subfolders = collectSelectedFolders(
+        getChildFolders(folders, folderId).map((child) => child.id),
+        folders
+      )
 
       logger.info('Starting folder export', {
         folderId,
@@ -134,41 +86,22 @@ export function useExportFolder({ workspaceId, folderId, onSuccess }: UseExportF
         subfolderCount: subfolders.length,
       })
 
-      const workflowExportData: WorkflowExportData[] = []
+      const { exported, failed } = await fetchWorkflowsForExport(
+        workflowsToExport.map(({ id, folderId: parentId }) => ({
+          id,
+          name: workflows[id].name,
+          description: workflows[id].description,
+          folderId: parentId === folderId ? null : parentId,
+        }))
+      )
 
-      for (const collectedWorkflow of workflowsToExport) {
-        const workflowMeta = workflows[collectedWorkflow.id]
-        if (!workflowMeta) {
-          logger.warn(`Workflow ${collectedWorkflow.id} not found in registry`)
-          continue
-        }
+      const zipBlob = await exportFolderToZip(folder.name, exported, subfolders, (failure) =>
+        failed.push(failure)
+      )
+      toastFailedItems('export', failed, workflowsToExport.length)
+      if (failed.length === workflowsToExport.length) return
 
-        const remappedFolderId =
-          collectedWorkflow.folderId === folderId ? null : collectedWorkflow.folderId
-
-        const exportData = await fetchWorkflowForExport(collectedWorkflow.id, {
-          name: workflowMeta.name,
-          description: workflowMeta.description,
-          folderId: remappedFolderId,
-        })
-
-        if (exportData) {
-          workflowExportData.push(exportData)
-          logger.info(`Workflow ${collectedWorkflow.id} prepared for export`)
-        }
-      }
-
-      if (workflowExportData.length === 0) {
-        logger.warn('No workflows were successfully prepared for export', {
-          folderId,
-          folderName: folder.name,
-        })
-        return
-      }
-
-      const zipBlob = await exportFolderToZip(folder.name, workflowExportData, subfolders)
-      const zipFilename = `${sanitizePathSegment(folder.name)}-export.zip`
-      downloadFile(zipBlob, zipFilename, 'application/zip')
+      downloadFile(zipBlob, `${sanitizePathSegment(folder.name)}-export.zip`, 'application/zip')
 
       const { clearSelection } = useFolderStore.getState()
       clearSelection()
@@ -176,14 +109,16 @@ export function useExportFolder({ workspaceId, folderId, onSuccess }: UseExportF
       logger.info('Folder exported successfully', {
         folderId,
         folderName: folder.name,
-        workflowCount: workflowExportData.length,
+        workflowCount: workflowsToExport.length - failed.length,
         subfolderCount: subfolders.length,
       })
 
       onSuccess?.()
     } catch (error) {
       logger.error('Error exporting folder:', { error })
-      throw error
+      toast.error('Failed to export', {
+        description: getErrorMessage(error, 'Try again.'),
+      })
     } finally {
       setIsExporting(false)
     }

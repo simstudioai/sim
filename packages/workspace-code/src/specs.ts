@@ -42,6 +42,7 @@ interface WorkspaceKindSpec {
     | 'skills'
     | 'mcpServerDeclarations'
     | 'workflows'
+    | 'files'
     | null
   /** The kind's entry in the directory's agent guide: its files, and how a workflow names one. */
   guide: string
@@ -55,7 +56,7 @@ export const WORKSPACE_KIND_SPECS: { readonly [K in WorkspaceKind]: WorkspaceKin
     resourceKind: null,
     typeChecked: [KIND_DIRS.secret],
     manifestKey: 'secretDeclarations',
-    guide: `\`${KIND_DIRS.secret}\`: \`export default defineSecrets({ NAME: { description? } })\`, the workspace secrets workflows read, by name and description only (never a value: set one with \`sim secrets set NAME --scope workspace\`). A workflow: \`env.NAME\`; one using a declared secret the workspace has no value for is held back, and the rest apply.`,
+    guide: `\`${KIND_DIRS.secret}\`: \`export default defineSecrets({ NAME: { description? } })\`, the workspace secrets workflows read, by name and description only (never a value: set one with \`sim secrets set NAME --scope workspace\`). A workflow: \`env.NAME\`; one using a declared secret the workspace has no value for is held back, and the rest apply. A get prints only the secrets the workspace has a value for, so a declared secret without one stays only in your directory.`,
   },
   credential: {
     noun: 'credential',
@@ -87,7 +88,7 @@ export const WORKSPACE_KIND_SPECS: { readonly [K in WorkspaceKind]: WorkspaceKin
     resourceKind: 'mcp-server',
     typeChecked: [`${KIND_DIRS['mcp-server']}/*.ts`],
     manifestKey: 'mcpServerDeclarations',
-    guide: `\`${KIND_DIRS['mcp-server']}/<key>.ts\`: \`export default defineMcpServer({ name?, url, headers?, auth?, timeout?, retries?, enabled? })\`. A credential header holds \`env.NAME\` or \`'Bearer {{NAME}}'\`, never a literal secret; \`stored()\` keeps the value the server holds. A changed \`url\` replaces the server. A workflow: \`mcp('<key>').tool('<name>')\`.`,
+    guide: `\`${KIND_DIRS['mcp-server']}/<key>.ts\`: \`export default defineMcpServer({ name?, url, headers?, auth?, timeout?, retries?, enabled? })\`. A credential header holds \`env.NAME\` or \`'Bearer {{NAME}}'\`, never a literal secret; \`stored()\` keeps the value the server holds. A new host or path in \`url\` replaces the server; a new query string updates it in place. A workflow: \`mcp('<key>').tool('<name>')\`.`,
   },
   table: {
     noun: 'table',
@@ -110,8 +111,8 @@ export const WORKSPACE_KIND_SPECS: { readonly [K in WorkspaceKind]: WorkspaceKin
     keyShape: 'path',
     resourceKind: null,
     typeChecked: [],
-    manifestKey: null,
-    guide: `\`${KIND_DIRS.file}/<path>\`: every file is one workspace file at that folder path; no declaration.`,
+    manifestKey: 'files',
+    guide: `\`${KIND_DIRS.file}/<path>\`: every file is one workspace file at that folder path; no declaration. A workflow: \`file('<path>')\` (the path under \`${KIND_DIRS.file}/\`), as a file-upload field's value.`,
   },
   workflow: {
     noun: 'workflow',
@@ -127,6 +128,6 @@ export const WORKSPACE_KIND_SPECS: { readonly [K in WorkspaceKind]: WorkspaceKin
     resourceKind: null,
     typeChecked: [`${KIND_DIRS.deployment}/*.ts`],
     manifestKey: null,
-    guide: `\`${KIND_DIRS.deployment}/<workflow key>.ts\`: \`defineDeployment({ live: 'draft' | 'pinned', api?: { public? }, chat? })\` deploys \`${KIND_DIRS.workflow}/<workflow key>/\`, so its schedule, webhook, API and chat triggers run. \`live: 'draft'\` publishes the draft whenever it differs from the live version; \`'pinned'\` never redeploys and says when the draft differs. A chat password is \`env.NAME\` (or \`stored()\` to keep the stored one); chat outputs name a block by its name. Removing the file undeploys the workflow (needs \`--allow-delete\`). Deploying needs workspace admin, never a workspace API key. MCP publishing is not part of source.`,
+    guide: `\`${KIND_DIRS.deployment}/<workflow key>.ts\`: \`defineDeployment({ live: 'draft' | 'pinned', api?: { public? }, chat? })\` deploys \`${KIND_DIRS.workflow}/<workflow key>/\`, so its schedule, webhook, API and chat triggers run. \`live: 'draft'\` publishes the draft whenever it differs from the live version; \`'pinned'\` never redeploys and says when the draft differs. A chat password is \`env.NAME\` (or \`stored()\` to keep the stored one); chat outputs name a block by its name. Removing the file undeploys the workflow (needs \`--allow-delete\`). Deploying needs workspace Admin, never a workspace API key. MCP publishing is not part of source.`,
   },
 }

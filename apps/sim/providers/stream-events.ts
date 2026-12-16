@@ -61,11 +61,11 @@ export function isToolCallEndStatus(value: unknown): value is ToolCallEndStatus 
   return value === 'success' || value === 'error' || value === 'cancelled'
 }
 
-export function isTextDeltaTurn(value: unknown): value is TextDeltaTurn {
+function isTextDeltaTurn(value: unknown): value is TextDeltaTurn {
   return value === 'intermediate' || value === 'final'
 }
 
-export function isTextDeltaClassification(value: unknown): value is TextDeltaClassification {
+function isTextDeltaClassification(value: unknown): value is TextDeltaClassification {
   return isTextDeltaTurn(value) || value === 'pending'
 }
 

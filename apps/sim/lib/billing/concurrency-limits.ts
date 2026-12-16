@@ -13,7 +13,7 @@ function configuredConcurrencyLimit(value: number | string | undefined, fallback
 /**
  * Resolves operator-configured defaults for every plan limit category.
  */
-export function getBillingConcurrencyLimits(): Record<PlanCategory, number> {
+function getBillingConcurrencyLimits(): Record<PlanCategory, number> {
   return {
     free: configuredConcurrencyLimit(
       env.BILLING_CONCURRENCY_LIMIT_FREE,

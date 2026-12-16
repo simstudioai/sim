@@ -1,5 +1,5 @@
 import { AshbyIcon } from '@/components/icons'
-import { buildApplicationUpdateOutputs, buildAshbySubBlocks } from '@/triggers/ashby/utils'
+import { buildApplicationSubmitOutputs, buildAshbySubBlocks } from '@/triggers/ashby/utils'
 import type { TriggerConfig } from '@/triggers/types'
 export const ashbyApplicationUpdateTrigger: TriggerConfig = {
   id: 'ashby_application_update',
@@ -12,6 +12,6 @@ export const ashbyApplicationUpdateTrigger: TriggerConfig = {
     triggerId: 'ashby_application_update',
     eventType: 'Application Updated',
   }),
-  outputs: buildApplicationUpdateOutputs(),
+  outputs: buildApplicationSubmitOutputs(),
   webhook: { method: 'POST', headers: { 'Content-Type': 'application/json' } },
 }

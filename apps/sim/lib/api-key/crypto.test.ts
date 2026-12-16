@@ -47,6 +47,13 @@ describe('backfill idempotency — encrypted round-trip', () => {
   })
 })
 
+describe('encryptApiKey', () => {
+  it('stores the key as-is when API_ENCRYPTION_KEY is only whitespace, as when it is unset', async () => {
+    setEnv({ API_ENCRYPTION_KEY: '  ' })
+    await expect(encryptApiKey('sim_plain')).resolves.toEqual({ encrypted: 'sim_plain', iv: '' })
+  })
+})
+
 describe('generateApiKey', () => {
   it('never issues a legacy key that reads as an OAuth access token', () => {
     mockGenerateSecureToken.mockReturnValueOnce('oat_collision').mockReturnValueOnce('plain_token')

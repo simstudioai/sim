@@ -3,7 +3,13 @@
 import { useEffect, useState } from 'react'
 import type { DesktopUpdateState } from '@sim/desktop-bridge'
 import { Chip, useNativeSurfaceOcclusionReady } from '@sim/emcn'
-import { getDesktopBridge, getDesktopShellVersion, getDesktopUpdates } from '@/lib/desktop'
+import type { DesktopUpdatePlatform } from '@/lib/api/contracts/desktop-update'
+import {
+  getDesktopBridge,
+  getDesktopPlatform,
+  getDesktopShellVersion,
+  getDesktopUpdates,
+} from '@/lib/desktop'
 import { isShellOutdated } from '@/lib/desktop/min-version'
 import { useDesktopUpdateState } from '@/hooks/use-desktop-update-state'
 
@@ -19,9 +25,10 @@ function manualDownloadUrl(): string {
   const origin = window.location.origin
   // openExternal only accepts https, so an http self-hosted origin cannot
   // serve the redirect to the system browser.
-  return origin.startsWith('https://')
-    ? `${origin}${DOWNLOAD_REDIRECT_PATH}`
-    : DOWNLOAD_FALLBACK_URL
+  if (!origin.startsWith('https://')) return DOWNLOAD_FALLBACK_URL
+  // Shells that cannot report their platform predate Windows support: macOS.
+  const platform: DesktopUpdatePlatform = getDesktopPlatform() === 'win32' ? 'windows' : 'mac'
+  return `${origin}${DOWNLOAD_REDIRECT_PATH}?platform=${platform}`
 }
 
 interface GateAction {
@@ -42,11 +49,11 @@ function gateActionFor(state: DesktopUpdateState): GateAction {
   }
   switch (state.status) {
     case 'checking':
-      return { label: 'Checking for updates…', disabled: true, onClick: () => {} }
+      return { label: 'Checking for updates...', disabled: true, onClick: () => {} }
     case 'downloading':
       return {
         label:
-          state.percent !== undefined ? `Downloading ${state.percent}%` : 'Downloading update…',
+          state.percent !== undefined ? `Downloading ${state.percent}%` : 'Downloading update...',
         disabled: true,
         onClick: () => {},
       }
@@ -97,8 +104,7 @@ export function DesktopUpdateGate() {
       <div className='flex max-w-sm flex-col gap-2'>
         <h1 className='text-[var(--text-primary)] text-lg'>Update Sim to continue</h1>
         <p className='text-[var(--text-secondary)] text-sm'>
-          This version of the Sim desktop app is no longer compatible with the latest Sim. Install
-          the update to keep going.
+          This version of the Sim desktop app is no longer supported.
         </p>
       </div>
       <Chip variant='primary' disabled={action.disabled} onClick={action.onClick}>
@@ -106,7 +112,7 @@ export function DesktopUpdateGate() {
       </Chip>
       {updateState.status === 'error' && (
         <p className='text-[var(--text-error)] text-xs'>
-          The update could not be downloaded. Check your connection and try again.
+          Failed to download the update. Check your connection and try again.
         </p>
       )}
     </div>

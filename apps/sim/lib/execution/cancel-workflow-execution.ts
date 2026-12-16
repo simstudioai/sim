@@ -35,7 +35,7 @@ const PAUSED_CANCELLATION_DB_RETRY_MS = 200
 const CANCELLATION_ABORTED_MESSAGE =
   'Request aborted before workflow run cancellation could be applied.'
 
-export type CancelWorkflowExecutionReason =
+type CancelWorkflowExecutionReason =
   | 'recorded'
   | 'already_cancelled'
   | 'already_completed'

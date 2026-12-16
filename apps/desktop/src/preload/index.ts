@@ -16,6 +16,7 @@ import type {
 } from '@sim/browser-protocol'
 import type {
   BrowserAddToChatPayload,
+  BrowserBringBackResult,
   BrowserChromeImportResult,
   BrowserContinueSignInResult,
   BrowserCredentialConflictPolicy,
@@ -38,6 +39,7 @@ import type {
   DesktopNotificationPayload,
   DesktopOAuthConnectResult,
   DesktopOAuthConnectScope,
+  DesktopPlatform,
   DesktopPreferenceKey,
   DesktopPreferences,
   DesktopServerChangeResult,
@@ -47,6 +49,8 @@ import type {
   DesktopZoomPercent,
   LocalFilesystemRequest,
   LocalFilesystemResponse,
+  MeetingShortcut,
+  MeetingShortcutAction,
   QuickChatShortcut,
   SimDesktopApi,
   TerminalShortcutCommand,
@@ -62,7 +66,9 @@ import {
   type TerminalToolResponse,
 } from '@sim/terminal-protocol'
 import { contextBridge, ipcRenderer } from 'electron'
+import { meetingsBridge } from '@/preload/meetings'
 import { exposeShellTheme, observeAppTheme } from '@/preload/shell-theme'
+import { desktopFeatures } from '@/shared/platform-features'
 
 exposeShellTheme()
 observeAppTheme()
@@ -119,13 +125,21 @@ function shellVersion(): string {
   return version || '0.0.0'
 }
 
+/** Any other platform reports as Linux. */
+function bridgePlatform(): DesktopPlatform {
+  return process.platform === 'darwin' || process.platform === 'win32' ? process.platform : 'linux'
+}
+
+const features = desktopFeatures(process.platform)
+
 /**
  * The narrow bridge exposed to pages. Every channel is validated and gated in
  * the main process — nothing here grants page code any privilege by itself.
  */
 const api: SimDesktopApi = {
   version: shellVersion(),
-  ...(process.platform === 'darwin'
+  platform: bridgePlatform(),
+  ...(features.computerUse
     ? {
         computerUse: {
           stableElementIds: true,
@@ -171,6 +185,9 @@ const api: SimDesktopApi = {
     return () => {
       ipcRenderer.removeListener('desktop:oauth-connect-complete', listener)
     }
+  },
+  signingOut: (): void => {
+    ipcRenderer.send('desktop:signing-out')
   },
   offlineRetry: (): void => {
     ipcRenderer.send('offline:retry')
@@ -223,6 +240,11 @@ const api: SimDesktopApi = {
       ipcRenderer.invoke('desktop:settings:set-prevent-sleep', enabled),
     setQuickChatShortcut: (shortcut: QuickChatShortcut | null): Promise<DesktopPreferences> =>
       ipcRenderer.invoke('desktop:settings:set-quick-chat-shortcut', shortcut),
+    setMeetingShortcut: (
+      action: MeetingShortcutAction,
+      shortcut: MeetingShortcut | null
+    ): Promise<DesktopPreferences> =>
+      ipcRenderer.invoke('desktop:settings:set-meeting-shortcut', action, shortcut),
     setBrowserSearchSuggestionsEnabled: (enabled: boolean): Promise<DesktopPreferences> =>
       ipcRenderer.invoke('desktop:settings:set-browser-search-suggestions', enabled),
     notify: (payload: DesktopNotificationPayload): Promise<boolean> =>
@@ -242,6 +264,7 @@ const api: SimDesktopApi = {
     getDevice: (): Promise<DesktopExecutorDevice | null> =>
       ipcRenderer.invoke('desktop-executor:get-device'),
   },
+  ...meetingsBridge,
   updates: {
     getState: (): Promise<DesktopUpdateState> => ipcRenderer.invoke('desktop:updates:get-state'),
     check: (): void => {
@@ -425,11 +448,7 @@ const api: SimDesktopApi = {
       }
     },
   },
-  // Omitted entirely off macOS, so the web app's feature detection reflects
-  // whether an import can actually run rather than only whether the shell is
-  // new enough. Chrome's App-Bound Encryption on Windows is deliberately not
-  // worked around.
-  ...(process.platform === 'darwin'
+  ...(features.terminalThemes
     ? {
         terminalThemes: {
           listProfiles: (): Promise<TerminalThemeProfile[]> =>
@@ -437,6 +456,14 @@ const api: SimDesktopApi = {
           selectProfile: (profileId: string): Promise<DesktopPreferences | null> =>
             ipcRenderer.invoke('terminal-themes:select-profile', profileId),
         },
+      }
+    : {}),
+  // Omitted entirely where no importer runs, so the web app's feature detection
+  // reflects whether an import can actually run rather than only whether the
+  // shell is new enough. Chrome's App-Bound Encryption on Windows is
+  // deliberately not worked around.
+  ...(features.browserImport
+    ? {
         browserImport: {
           listChromeProfiles: (): Promise<BrowserImportProfile[]> =>
             ipcRenderer.invoke('browser-import:list-profiles'),
@@ -453,7 +480,7 @@ const api: SimDesktopApi = {
             scopeId: string
           ): Promise<BrowserContinueSignInResult> =>
             ipcRenderer.invoke('browser-import:continue-sign-in', profileId, scopeId),
-          bringSignInBack: (scopeId: string): Promise<BrowserImportResult> =>
+          bringSignInBack: (scopeId: string): Promise<BrowserBringBackResult> =>
             ipcRenderer.invoke('browser-import:bring-sign-in-back', scopeId),
           cancelSignIn: (scopeId: string): Promise<void> =>
             ipcRenderer.invoke('browser-import:cancel-sign-in', scopeId),
@@ -475,12 +502,21 @@ const api: SimDesktopApi = {
       ipcRenderer.invoke('browser-credentials:forget-all'),
     reveal: (id: string): Promise<string | null> =>
       ipcRenderer.invoke('browser-credentials:reveal', id),
-    copy: (id: string): Promise<boolean> => ipcRenderer.invoke('browser-credentials:copy', id),
-    importFromChrome: (
-      profileId?: string,
-      policy?: BrowserCredentialConflictPolicy
-    ): Promise<BrowserPasswordImportResult> =>
-      ipcRenderer.invoke('browser-credentials:import', profileId, policy),
+    ...(features.passwordCopy
+      ? {
+          copy: (id: string): Promise<boolean> =>
+            ipcRenderer.invoke('browser-credentials:copy', id),
+        }
+      : {}),
+    ...(features.browserImport
+      ? {
+          importFromChrome: (
+            profileId?: string,
+            policy?: BrowserCredentialConflictPolicy
+          ): Promise<BrowserPasswordImportResult> =>
+            ipcRenderer.invoke('browser-credentials:import', profileId, policy),
+        }
+      : {}),
     showChooser: (anchor: { x: number; y: number }, scopeId: string): Promise<boolean> =>
       ipcRenderer.invoke('browser-credentials:show-chooser', anchor, scopeId),
     listFillOptions: (scopeId: string): Promise<BrowserCredentialMetadata[]> =>

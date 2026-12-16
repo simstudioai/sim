@@ -291,6 +291,37 @@ describe('usePromptEditor context insertion', () => {
     expect(contextsAtSubmit).toEqual([])
     unmount()
   })
+
+  it('keeps attached quotes through edits and an emptied prompt, since no inline token marks them', () => {
+    const quote = {
+      kind: 'chat_quote',
+      label: 'Quote',
+      text: 'Use a partial index.',
+      sourceMessageId: 'assistant-1',
+      sourceRole: 'assistant',
+    } satisfies ChatContext
+    const otherQuote = { ...quote, text: 'Drop the old column.' }
+    const { result, textarea, unmount } = renderPromptEditor({ workspaceId: 'ws-1' })
+    try {
+      act(() => result().attachQuote(quote))
+      act(() => result().attachQuote(quote))
+      act(() => result().attachQuote(otherQuote))
+      expect(result().getPlainValue()).toBe('')
+      const attached = [quote, { ...otherQuote, label: 'Quote (2)' }]
+      for (const value of ['Why', '']) {
+        act(() => {
+          typeInto(textarea, value)
+          result().handleInputChange({
+            target: textarea,
+            currentTarget: textarea,
+          } as unknown as React.ChangeEvent<HTMLTextAreaElement>)
+        })
+        expect(result().getActiveContexts()).toEqual(attached)
+      }
+    } finally {
+      unmount()
+    }
+  })
 })
 
 it('addresses selected organization resources to their discovery workspace', () => {
@@ -602,8 +633,15 @@ describe('sent prompt history', () => {
     }
   })
 
-  it('round trips saved skills, MCP, resource context and attachments without a loaded picker', () => {
+  it('round trips saved quotes, skills, MCP, resource context and attachments without a loaded picker', () => {
     const contexts: ChatContext[] = [
+      {
+        kind: 'chat_quote',
+        label: 'Quote',
+        text: 'Plan.md is stale.',
+        sourceMessageId: 'assistant-a',
+        sourceRole: 'assistant',
+      },
       { kind: 'skill', skillId: 'skill-a', workspaceId: 'workspace-a', label: 'review' },
       { kind: 'mcp', serverId: 'server-a', label: 'tools' },
       { kind: 'file', fileId: 'file-a', label: 'Plan.md' },
@@ -664,6 +702,25 @@ describe('sent prompt history', () => {
       history.end()
       history.key('ArrowDown')
       expect(history.textarea.value).toBe('edited recalled message')
+    } finally {
+      history.unmount()
+    }
+  })
+
+  it('treats an attached quote as a draft, so ArrowUp on an empty prompt keeps it', () => {
+    const quote = {
+      kind: 'chat_quote',
+      label: 'Quote',
+      text: 'Use a partial index.',
+      sourceMessageId: 'assistant-1',
+      sourceRole: 'assistant',
+    } satisfies ChatContext
+    const history = renderHistoryEditor([{ id: 'first', role: 'user', content: 'sent' }])
+    try {
+      act(() => history.editor().attachQuote(quote))
+      expect(history.key('ArrowUp')).toBe(false)
+      expect(history.textarea.value).toBe('')
+      expect(history.editor().getActiveContexts()).toEqual([quote])
     } finally {
       history.unmount()
     }

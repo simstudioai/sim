@@ -30,7 +30,7 @@ export interface PollWebhookContext {
 export type WebhookRecord = typeof webhook.$inferSelect
 export type WorkflowRecord = typeof workflow.$inferSelect
 
-export function getProviderConfigRecord(
+function getProviderConfigRecord(
   providerConfig: WebhookRecord['providerConfig']
 ): Record<string, unknown> {
   return toRecord(providerConfig)

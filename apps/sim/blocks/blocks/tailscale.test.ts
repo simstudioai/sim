@@ -5,7 +5,6 @@
 import { describe, expect, it } from 'vitest'
 import { TailscaleBlock } from '@/blocks/blocks/tailscale'
 import { tailscaleCreateAuthKeyTool } from '@/tools/tailscale/create_auth_key'
-import { tailscaleListUsersTool } from '@/tools/tailscale/list_users'
 import { tailscaleSetDnsNameserversTool } from '@/tools/tailscale/set_dns_nameservers'
 import type { ToolConfig } from '@/tools/types'
 
@@ -21,11 +20,6 @@ function requestBody(tool: ToolConfig, params: Record<string, unknown>) {
   const body = tool.request.body
   if (typeof body !== 'function') throw new Error(`${tool.id} has no request body`)
   return body(params)
-}
-
-function requestUrl(tool: ToolConfig, params: Record<string, unknown>) {
-  const url = tool.request.url
-  return typeof url === 'function' ? url(params) : url
 }
 
 describe('Tailscale block agent tool calls', () => {
@@ -45,10 +39,5 @@ describe('Tailscale block agent tool calls', () => {
     expect(requestBody(tailscaleSetDnsNameserversTool, params)).toEqual({
       dns: ['8.8.8.8', '1.1.1.1'],
     })
-  })
-
-  it('keeps the model role filter when listing users', () => {
-    const params = agentParams('list_users', { role: 'admin' })
-    expect(requestUrl(tailscaleListUsersTool, params)).toContain('role=admin')
   })
 })

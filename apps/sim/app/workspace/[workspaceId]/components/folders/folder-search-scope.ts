@@ -65,7 +65,7 @@ export function scopeFolderedItems<T>(
  * naming the workspace root there is a specific wrong answer rather than a missing one. The
  * root case is a row with no folder at all, which is genuinely at the root.
  */
-export const UNKNOWN_FOLDER_LOCATION = 'Unknown'
+const UNKNOWN_FOLDER_LOCATION = 'Unknown'
 
 /**
  * Where a row lives, for the list's location column — ancestor names root-first joined by

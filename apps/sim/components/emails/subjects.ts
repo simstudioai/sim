@@ -8,12 +8,19 @@ export type EmailSubjectType =
   | 'forget-password'
   | 'reset-password'
   | 'existing-account'
+  | 'two-factor-enabled'
+  | 'two-factor-changed'
+  | 'two-factor-disabled'
+  | 'two-factor-reset'
   | 'invitation'
-  | 'enterprise-owner-invitation'
+  | 'subscription-offer'
   | 'batch-invitation'
   | 'workspace-added'
+  | 'meeting-shared'
   | 'permission-access-request-created'
   | 'permission-access-request-decided'
+  | 'permission-access-request-filed-decided'
+  | 'permission-access-request-invitation-decided'
   | 'enterprise-subscription'
   | 'usage-threshold'
   | 'trial-usage-threshold'
@@ -24,6 +31,12 @@ export type EmailSubjectType =
   | 'abandoned-checkout'
   | 'free-tier-exhausted'
   | 'schedule-disabled'
+  | 'trigger-disabled'
+  | 'organization-webhook-disabled'
+  | 'inactive-workspaces'
+  | 'unused-documents'
+  | 'connection-needs-reconnect'
+  | 'deprecated-model'
   | 'subprocessor-change'
   | 'onboarding-followup'
   | 'welcome'
@@ -47,18 +60,32 @@ export function getEmailSubject(type: EmailSubjectType): string {
       return `Reset your Sim password`
     case 'existing-account':
       return `Sign-up attempt with your Sim email`
+    case 'two-factor-enabled':
+      return `Two-factor authentication turned on for your Sim account`
+    case 'two-factor-changed':
+      return `Your Sim authenticator app was changed`
+    case 'two-factor-disabled':
+      return `Two-factor authentication turned off for your Sim account`
+    case 'two-factor-reset':
+      return `Two-factor authentication reset on your Sim account`
     case 'invitation':
       return `You've been invited to join a team on Sim`
-    case 'enterprise-owner-invitation':
-      return `Activate your Enterprise organization on Sim`
+    case 'subscription-offer':
+      return `Your plan on Sim is ready to claim`
     case 'batch-invitation':
       return `You've been invited to join a team and workspaces on Sim`
     case 'workspace-added':
       return `You've been added to a workspace on Sim`
+    case 'meeting-shared':
+      return `A meeting was shared with you on Sim`
     case 'permission-access-request-created':
       return `An access request needs review on Sim`
     case 'permission-access-request-decided':
       return `Your access request was updated on Sim`
+    case 'permission-access-request-filed-decided':
+      return `An access request you filed was updated on Sim`
+    case 'permission-access-request-invitation-decided':
+      return `An organization admin reviewed your invitation on Sim`
     case 'enterprise-subscription':
       return `Your Enterprise Plan is now active on Sim`
     case 'usage-threshold':
@@ -79,6 +106,18 @@ export function getEmailSubject(type: EmailSubjectType): string {
       return `You've run out of free credits on Sim`
     case 'schedule-disabled':
       return `A schedule was turned off on Sim`
+    case 'trigger-disabled':
+      return `A trigger was turned off on Sim`
+    case 'organization-webhook-disabled':
+      return `A webhook endpoint was turned off on Sim`
+    case 'inactive-workspaces':
+      return `Workspaces nobody has used in 90 days on Sim`
+    case 'unused-documents':
+      return `Documents nobody has used on Sim`
+    case 'connection-needs-reconnect':
+      return `A connected account stopped working on Sim`
+    case 'deprecated-model':
+      return `A workflow uses a retired model on Sim`
     case 'subprocessor-change':
       return `Upcoming change to Sim sub-processors`
     case 'onboarding-followup':
@@ -108,6 +147,19 @@ export function getPlanWelcomeSubject(planDisplayName: string, isTrial = false):
     : `Your ${planDisplayName} plan is now active on Sim`
 }
 
+/** Names the date so the reminder reads as a deadline in the inbox. */
+export function getTrialEndingSubject(planDisplayName: string, endsOn: string): string {
+  return `Your ${planDisplayName} free trial ends ${endsOn}`
+}
+
+export function getPlanEndedSubject(planDisplayName: string): string {
+  return `Your ${planDisplayName} plan has ended on Sim`
+}
+
+export function getTrialNotStartedSubject(planDisplayName: string): string {
+  return `Your ${planDisplayName} free trial didn't start`
+}
+
 /** Echoes the sender's own subject line so the reply threads correctly. */
 export function getRequestConfirmationSubject(userSubject: string, requestType?: string): string {
   return requestType
@@ -118,6 +170,21 @@ export function getRequestConfirmationSubject(userSubject: string, requestType?:
 /** Names the resource being unlocked rather than the brand — that is what the recipient opened. */
 export function getOtpSubject(resourceLabel: string): string {
   return `Verification code for ${resourceLabel}`
+}
+
+/**
+ * Names only the organization and the integration. The requesting workflow's name is chosen by
+ * whoever built the workflow, so it never appears in a subject line, where it could pose as a
+ * message from someone else; the body shows it, cleaned and shortened.
+ */
+export function getCredentialGroupConnectionRequestSubject(input: {
+  organizationName: string
+  providerName: string
+  /** A repeat request for a connection the person was already asked for. */
+  reminder?: boolean
+}): string {
+  const subject = `${input.organizationName} asked you to connect ${input.providerName}`
+  return input.reminder ? `Reminder: ${subject}` : subject
 }
 
 /**

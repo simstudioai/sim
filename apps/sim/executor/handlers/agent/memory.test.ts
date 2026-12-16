@@ -14,7 +14,6 @@ vi.mock('@/lib/logs/execution/pii-redaction', () => piiRedactionMock)
 
 import { hashDurableSecretProvenanceValue } from '@/lib/execution/durable-secret-provenance'
 import { assertUserFileContentAccess } from '@/lib/execution/payloads/materialization.server'
-import { MEMORY } from '@/lib/memory/constants'
 import * as conversationStore from '@/lib/memory/conversation-store'
 import {
   selectConversationMessageWindow,
@@ -122,24 +121,6 @@ describe('Memory', () => {
 
       expect(result.length).toBe(1)
       expect(result[0].content).toBe(messages[0].content)
-    })
-  })
-
-  describe('validateConversationId', () => {
-    it('should throw error for too long conversationId', () => {
-      const longId = 'a'.repeat(MEMORY.MAX_CONVERSATION_ID_LENGTH + 1)
-      expect(() => {
-        ;(memoryService as any).validateConversationId(longId)
-      }).toThrow('Conversation ID too long')
-    })
-  })
-
-  describe('validateContent', () => {
-    it('should throw error for content exceeding max size', () => {
-      const largeContent = 'x'.repeat(MEMORY.MAX_MESSAGE_CONTENT_BYTES + 1)
-      expect(() => {
-        ;(memoryService as any).validateContent(largeContent)
-      }).toThrow('Message content too large')
     })
   })
 

@@ -108,18 +108,6 @@ describe('column rename application use case', () => {
     })
   }
 
-  it('reports the workflow Table blocks a rename did not migrate', async () => {
-    const result = await update({ name: 'given' })
-
-    expect(mocks.findUnmigrated).toHaveBeenCalledWith({
-      workspaceId: 'workspace-1',
-      tableId: 'table-1',
-      columnName: 'first',
-    })
-    expect(result.unmigrated).toEqual(unmigrated)
-    expect(result.changed).toBe(true)
-  })
-
   it('reports nothing rather than failing a rename that already committed when the scan fails', async () => {
     mocks.findUnmigrated.mockRejectedValue(new Error('workflow tables unavailable'))
 

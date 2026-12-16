@@ -10,14 +10,16 @@ import {
 import type { OrganizationRole } from '@/lib/api/contracts/primitives'
 import type { DeploymentShape } from '@/lib/api/contracts/workspaces'
 import { isOrganizationOnEnterprisePlan } from '@/lib/billing/core/subscription'
-import { getDeploymentShape } from '@/lib/core/config/deployment-shape'
+import { resolveServerDeploymentShape } from '@/lib/core/config/deployment-shape.server'
 import { isInvitationsDisabled } from '@/lib/core/config/env-flags'
 import { isScopedCredentialGroupsAvailable } from '@/lib/credential-groups/scoped-availability'
 import { resolveKnowledgeAccessAvailability } from '@/lib/knowledge/access/availability'
+import { isMeetingsEnabled } from '@/lib/meetings/feature-flag'
 import {
   type OrganizationChatAccess,
   projectOrganizationChatAccess,
 } from '@/lib/organizations/chat-access'
+import { readOrganizationMemberWorkspacePresence } from '@/lib/organizations/queries'
 import { getOrganizationSettingsAccess } from '@/lib/organizations/settings-access'
 import { capabilityDeniedBy } from '@/lib/permission-groups/capability-assertions'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
@@ -32,6 +34,16 @@ interface OrganizationSurfaceOrganization {
   slug: string
   logo: string | null
   memberCount: number
+  /**
+   * Whether the organization has member workspaces to browse: they are enabled, or some remain,
+   * retired ones included. Resolved for administrators only; false for others.
+   */
+  hasMemberWorkspaces: boolean
+  /**
+   * Whether any member workspace is active, so a member may have one to open, even after
+   * provisioning was turned off. Resolved for administrators only; false for others.
+   */
+  hasActiveMemberWorkspaces: boolean
 }
 
 interface OrganizationSurfaceViewer {
@@ -41,6 +53,11 @@ interface OrganizationSurfaceViewer {
   canConnectSearchIntegrations: boolean
   canUsePersonalApiKeys: boolean
   canUseSearchMcp: boolean
+  canConnectPersonalCredentials: boolean
+  /** The organization policy's `allowedOAuthApps`: `null` allows any app. */
+  allowedOAuthApps: string[] | null
+  /** The organization policy's `allowedKnowledgeConnectors`: `null` allows any connector. */
+  allowedKnowledgeConnectors: string[] | null
 }
 
 /**
@@ -54,6 +71,7 @@ export interface OrganizationSurfaceContext extends OrganizationChatAccess {
   organization: OrganizationSurfaceOrganization
   viewer: OrganizationSurfaceViewer
   connectedAccountsAvailable: boolean
+  meetingsAvailable: boolean
   settingsFeatures: OrganizationSettingsFeatures
   deployment: DeploymentShape
 }
@@ -83,20 +101,23 @@ async function resolveOrganizationSurfaceContext(
       name: organization.name,
       slug: organization.slug,
       logo: organization.logo,
+      memberWorkspacesEnabled: organization.memberWorkspacesEnabled,
     })
     .from(organization)
     .where(eq(organization.id, organizationId))
     .limit(1)
   if (!row) return null
 
-  const deployment = getDeploymentShape()
+  const deployment = resolveServerDeploymentShape()
   const [
     config,
     [{ memberCount }],
     connectedAccountsAvailable,
+    meetingsAvailable,
     searchAccess,
     hasEnterprisePlan,
     governanceActive,
+    memberWorkspacePresence,
   ] = await Promise.all([
     getUserPermissionConfigForOrganization(organizationId),
     db
@@ -104,8 +125,9 @@ async function resolveOrganizationSurfaceContext(
       .from(member)
       .where(eq(member.organizationId, organizationId)),
     isScopedCredentialGroupsAvailable({ kind: 'organization', organizationId }),
+    isMeetingsEnabled(organizationId),
     resolveKnowledgeAccessAvailability({ organizationId }),
-    deployment.hosted && access.isAdmin
+    (deployment.hosted || deployment.billingEnabled) && access.isAdmin
       ? isOrganizationOnEnterprisePlan(organizationId)
       : Promise.resolve(false),
     /**
@@ -119,6 +141,9 @@ async function resolveOrganizationSurfaceContext(
     deployment.hosted && access.isAdmin
       ? isOrganizationPermissionRegimeActive(organizationId).catch(() => false)
       : Promise.resolve(false),
+    access.isAdmin
+      ? readOrganizationMemberWorkspacePresence(organizationId)
+      : Promise.resolve({ any: false, active: false }),
   ])
   return {
     organization: {
@@ -127,6 +152,9 @@ async function resolveOrganizationSurfaceContext(
       slug: row.slug,
       logo: row.logo ?? null,
       memberCount,
+      hasMemberWorkspaces:
+        access.isAdmin && (row.memberWorkspacesEnabled || memberWorkspacePresence.any),
+      hasActiveMemberWorkspaces: memberWorkspacePresence.active,
     },
     viewer: {
       role: access.role,
@@ -138,10 +166,14 @@ async function resolveOrganizationSurfaceContext(
         !capabilityDeniedBy('personal_api_key.use', config) &&
         !capabilityDeniedBy('api_keys.manage', config),
       canUseSearchMcp:
-        !capabilityDeniedBy('personal_api_key.use', config) &&
-        !capabilityDeniedBy('oauth_apps.use', config),
+        !capabilityDeniedBy('oauth_apps.use', config) &&
+        !capabilityDeniedBy('knowledge.use', config),
+      canConnectPersonalCredentials: !capabilityDeniedBy('credentials.personal', config),
+      allowedOAuthApps: config?.allowedOAuthApps ?? null,
+      allowedKnowledgeConnectors: config?.allowedKnowledgeConnectors ?? null,
     },
     connectedAccountsAvailable,
+    meetingsAvailable,
     ...projectOrganizationChatAccess({ role: access.role, config, searchAccess }),
     settingsFeatures: getOrganizationSettingsFeatures(
       hasEnterprisePlan,

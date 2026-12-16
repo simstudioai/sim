@@ -13,8 +13,6 @@ const getBlockVisibilityQuerySchema = z.object({
   workspaceId: workspaceIdSchema,
 })
 
-export type GetBlockVisibilityQuery = z.input<typeof getBlockVisibilityQuerySchema>
-
 const blockVisibilityResponseSchema = z.object({
   /** Preview block types revealed to this viewer. */
   revealed: z.array(z.string()),

@@ -23,9 +23,9 @@ export const apiKeysKeys = {
   combined: (workspaceId: string) => [...apiKeysKeys.combineds(), workspaceId] as const,
 }
 
-export const API_KEYS_COMBINED_STALE_TIME = 60 * 1000
+const API_KEYS_COMBINED_STALE_TIME = 60 * 1000
 
-export async function fetchApiKeys(
+async function fetchApiKeys(
   workspaceId: string,
   scope: ApiKeyScope,
   signal?: AbortSignal

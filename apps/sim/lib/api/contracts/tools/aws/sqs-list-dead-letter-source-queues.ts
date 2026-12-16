@@ -1,10 +1,6 @@
 import { z } from 'zod'
 import { sqsConnectionFields, sqsQueueUrlField } from '@/lib/api/contracts/tools/aws/sqs-shared'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
 const ListDeadLetterSourceQueuesSchema = z.object({
@@ -31,12 +27,6 @@ export const awsSqsListDeadLetterSourceQueuesContract = defineRouteContract({
   body: ListDeadLetterSourceQueuesSchema,
   response: { mode: 'json', schema: ListDeadLetterSourceQueuesResponseSchema },
 })
-export type AwsSqsListDeadLetterSourceQueuesRequest = ContractBodyInput<
-  typeof awsSqsListDeadLetterSourceQueuesContract
->
 export type AwsSqsListDeadLetterSourceQueuesBody = ContractBody<
-  typeof awsSqsListDeadLetterSourceQueuesContract
->
-export type AwsSqsListDeadLetterSourceQueuesResponse = ContractJsonResponse<
   typeof awsSqsListDeadLetterSourceQueuesContract
 >

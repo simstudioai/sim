@@ -1,5 +1,5 @@
 import { constants } from 'node:fs'
-import { access, lstat, readdir, readFile, realpath } from 'node:fs/promises'
+import { access, lstat, readdir, readFile, realpath, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { isRecordLike } from '@sim/utils/object'
@@ -122,30 +122,58 @@ async function resolveReadableFiles(
   return paths
 }
 
+interface LocalStateProfileNames {
+  /** The name the profile goes by, possibly one of Chromium's placeholders. */
+  name: string
+  /** The signed-in account's name or email, when the browser knows one. */
+  account: string | null
+}
+
+interface LocalStateProfiles {
+  /** Names, keyed by profile directory. */
+  names: Map<string, LocalStateProfileNames>
+  /** The profile directory the browser last opened, when it names one. */
+  lastUsed: string | null
+}
+
 /**
- * A browser's display names, keyed by profile directory.
+ * What a browser's `Local State` says about its profiles.
  *
  * `Local State` is JSON this process does not own, so every key is checked
  * against {@link PROFILE_DIR_PATTERN} before it is used in a path — that check
  * is what keeps a crafted key from escaping the user-data directory.
  */
-async function readProfileDisplayNames(userDataDir: string): Promise<Map<string, string>> {
-  const names = new Map<string, string>()
+async function readLocalStateProfiles(userDataDir: string): Promise<LocalStateProfiles> {
+  const names = new Map<string, LocalStateProfileNames>()
+  let lastUsed: string | null = null
   try {
     const raw = await readFile(join(userDataDir, 'Local State'), 'utf8')
-    const infoCache = (JSON.parse(raw) as { profile?: { info_cache?: unknown } }).profile
-      ?.info_cache
+    const profile = (JSON.parse(raw) as { profile?: { info_cache?: unknown; last_used?: unknown } })
+      .profile
+    const infoCache = profile?.info_cache
     if (isRecordLike(infoCache)) {
       for (const [dir, info] of Object.entries(infoCache as Record<string, unknown>)) {
-        if (!PROFILE_DIR_PATTERN.test(dir)) continue
-        const name = (info as { name?: unknown })?.name
-        names.set(dir, typeof name === 'string' && name.trim().length > 0 ? name.trim() : dir)
+        if (!PROFILE_DIR_PATTERN.test(dir) || !isRecordLike(info)) continue
+        names.set(dir, {
+          name: nonEmptyText(info.name) ?? dir,
+          account:
+            nonEmptyText(info.gaia_given_name) ??
+            nonEmptyText(info.gaia_name) ??
+            nonEmptyText(info.user_name),
+        })
       }
+    }
+    if (typeof profile?.last_used === 'string' && PROFILE_DIR_PATTERN.test(profile.last_used)) {
+      lastUsed = profile.last_used
     }
   } catch {
     // No or unreadable Local State: fall back to directory scanning below.
   }
-  return names
+  return { names, lastUsed }
+}
+
+function nonEmptyText(value: unknown): string | null {
+  return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null
 }
 
 async function listProfileDirNames(userDataDir: string): Promise<string[]> {
@@ -159,13 +187,20 @@ async function listProfileDirNames(userDataDir: string): Promise<string[]> {
   }
 }
 
-/** `Default` first, then `Profile 2`, `Profile 10`, … in numeric order. */
-function compareProfileDirs(left: string, right: string): number {
-  if (left === right) return 0
-  if (left === 'Default') return -1
-  if (right === 'Default') return 1
-  const index = (dir: string): number => Number(dir.slice('Profile '.length))
-  return index(left) - index(right)
+/**
+ * The profile the browser last opened first — the one its owner is using —
+ * then `Default`, then `Profile 2`, `Profile 10`, … in numeric order.
+ */
+function compareProfileDirs(lastUsed: string | null) {
+  return (left: string, right: string): number => {
+    if (left === right) return 0
+    for (const first of [lastUsed, 'Default']) {
+      if (left === first) return -1
+      if (right === first) return 1
+    }
+    const index = (dir: string): number => Number(dir.slice('Profile '.length))
+    return index(left) - index(right)
+  }
 }
 
 /**
@@ -177,14 +212,20 @@ export async function listBrowserProfiles(
   home: string = homedir()
 ): Promise<BrowserProfile[]> {
   const userDataDir = userDataDirFor(source, home)
-  const displayNames = await readProfileDisplayNames(userDataDir)
+  const { names: displayNames, lastUsed } = await readLocalStateProfiles(userDataDir)
   const dirNames = new Set([...displayNames.keys(), ...(await listProfileDirNames(userDataDir))])
+  const candidates = [...dirNames]
+    .filter(
+      (dir) =>
+        !IGNORED_PROFILE_DIRS.has(dir) &&
+        PROFILE_DIR_PATTERN.test(dir) &&
+        !isInternalProfileName(displayNames.get(dir)?.name ?? dir)
+    )
+    .sort(compareProfileDirs(lastUsed))
 
   const profiles: BrowserProfile[] = []
-  for (const dir of [...dirNames].sort(compareProfileDirs).slice(0, MAX_PROFILES_PER_BROWSER)) {
-    if (IGNORED_PROFILE_DIRS.has(dir) || !PROFILE_DIR_PATTERN.test(dir)) continue
-    const name = displayNames.get(dir) ?? dir
-    if (isInternalProfileName(name)) continue
+  for (const dir of candidates.slice(0, MAX_PROFILES_PER_BROWSER)) {
+    const { name, account } = displayNames.get(dir) ?? { name: dir, account: null }
     const profileDir = join(userDataDir, dir)
     if (!(await isSafeProfileDirectory(profileDir))) continue
     const cookiesPath = await resolveFirstReadable(profileDir, COOKIE_DB_RELATIVE_PATHS)
@@ -195,9 +236,10 @@ export async function listBrowserProfiles(
     profiles.push({
       id: formatProfileId(source.id, dir),
       directory: dir,
-      // Empty means "the user never named this one", which lets the caller
-      // fall back to the browser's name instead of printing a placeholder.
-      label: isGenericProfileName(name, dir, source.label) ? '' : name,
+      // A placeholder name gives way to the signed-in account. Empty means
+      // neither exists, which lets the caller fall back to the browser's name
+      // instead of printing a placeholder.
+      label: isGenericProfileName(name, dir, source.label) ? (account ?? '') : name,
       source,
       cookiesPath,
       loginDataPaths,
@@ -208,18 +250,55 @@ export async function listBrowserProfiles(
   return profiles
 }
 
+async function modifiedAtMs(path: string): Promise<number> {
+  return stat(path).then(
+    ({ mtimeMs }) => mtimeMs,
+    () => 0
+  )
+}
+
 /**
- * Every importable profile on this device, across every supported browser.
+ * When the browser last wrote any of its profiles' cookies; 0 when unknown.
+ * A WAL-mode database commits to its `-wal` file first, so that counts too.
+ */
+async function lastActivityMs(profiles: readonly BrowserProfile[]): Promise<number> {
+  const paths = profiles.flatMap(({ cookiesPath }) =>
+    cookiesPath ? [cookiesPath, `${cookiesPath}-wal`] : []
+  )
+  const times = await Promise.all(paths.map(modifiedAtMs))
+  return Math.max(0, ...times)
+}
+
+/**
+ * Every importable profile on this device, across every supported browser,
+ * with the browser the user most likely means first: whatever opens their
+ * links (`defaultBrowserBundleId`), else the one they used last. Callers that
+ * offer a single choice take the first profile, so a browser the user moved
+ * away from must not win just by keeping its data on disk.
  *
  * One browser failing to enumerate must not hide the others — a broken Brave
  * install should not cost the user their Chrome and Arc profiles.
  */
-export async function listAllBrowserProfiles(
-  sources: readonly BrowserSource[] = BROWSER_SOURCES,
-  home: string = homedir()
-): Promise<BrowserProfile[]> {
+export async function listAllBrowserProfiles({
+  sources = BROWSER_SOURCES,
+  home = homedir(),
+  defaultBrowserBundleId = null,
+}: {
+  sources?: readonly BrowserSource[]
+  home?: string
+  defaultBrowserBundleId?: string | null
+} = {}): Promise<BrowserProfile[]> {
   const perBrowser = await Promise.all(
-    sources.map((source) => listBrowserProfiles(source, home).catch((): BrowserProfile[] => []))
+    sources.map(async (source) => {
+      const profiles = await listBrowserProfiles(source, home).catch((): BrowserProfile[] => [])
+      const isDefault = source.bundleId === defaultBrowserBundleId
+      return { profiles, isDefault, lastActivity: await lastActivityMs(profiles) }
+    })
   )
-  return perBrowser.flat()
+  return perBrowser
+    .sort(
+      (left, right) =>
+        Number(right.isDefault) - Number(left.isDefault) || right.lastActivity - left.lastActivity
+    )
+    .flatMap(({ profiles }) => profiles)
 }

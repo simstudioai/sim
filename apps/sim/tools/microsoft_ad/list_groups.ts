@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftAdListGroupsParams,
   MicrosoftAdListGroupsResponse,
@@ -15,6 +16,7 @@ export const listGroupsTool: ToolConfig<
   name: 'List Azure AD Groups',
   description: 'List groups in Azure AD (Microsoft Entra ID)',
   version: '1.0.0',
+  effect: 'read',
   errorExtractor: 'nested-error-object',
   oauth: {
     required: true,
@@ -69,7 +71,7 @@ export const listGroupsTool: ToolConfig<
         )
       }
       if (usesGraphAdvancedQuery(params)) queryParts.push('$count=true')
-      return `https://graph.microsoft.com/v1.0/groups?${queryParts.join('&')}`
+      return microsoftGraphUrl(`/v1.0/groups?${queryParts.join('&')}`)
     },
     method: 'GET',
     headers: (params) => graphCollectionHeaders(params),

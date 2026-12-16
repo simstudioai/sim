@@ -1,6 +1,6 @@
 ---
 title: Data Enrichment
-description: Enrich data with a Sim enrichment
+description: Look up work emails, phone numbers, and company data
 integration:
   type: "enrichment"
   color: "#9333EA"
@@ -10,20 +10,20 @@ import { ReferenceDetails } from "@/components/ui/reference-details"
 
 
 {/* MANUAL-CONTENT-START:intro */}
-Use the built-in Data Enrichment block to fill missing fields such as work email, phone number, company domain, and company information. Select a registered enrichment and map the record's input fields; Sim uses the same ordered provider cascade as table enrichments until a provider returns a match.
+Use the built-in Data Enrichment block to fill missing fields such as work email, phone number, company domain, and company information. Select an enrichment and map the record's input fields; Sim tries data providers in order until one returns a match, as table enrichments do.
 
 Read the result to determine whether a match was found and which provider supplied it. For example, map a person's name and company into **Work Email** rather than calling each provider separately.
 {/* MANUAL-CONTENT-END */}
 
 ## Use the block [#usage-instructions]
 
-Run a Sim enrichment to look up data — work email, phone number, company domain, company info, and more — from the fields you map in. Uses the same provider cascade as table enrichments.
+Look up a work email, phone number, company domain, company info, and more from the fields you map in. Sim tries data providers in order until one returns a match, as table enrichments do.
 
 ## Actions
 
 ### Run Enrichment
 
-Run a Sim enrichment (e.g. Work Email, Phone Number) and return its outputs
+Run an enrichment (e.g. Work Email, Phone Number) and return its outputs
 
 <ReferenceDetails>
 
@@ -31,13 +31,21 @@ Run a Sim enrichment (e.g. Work Email, Phone Number) and return its outputs
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `enrichmentId` | string | Yes | Registry enrichment id \(e.g. "work-email"\) |
+| `enrichmentId` | string | Yes | Enrichment ID \(e.g. "work-email"\) |
 | `inputs` | json | Yes | Map of the enrichment's input ids to values |
 
 #### Output
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `email` | string | email \(from the selected enrichment\) |
+| `status` | string | status \(from the selected enrichment\) |
+| `deliverable` | boolean | deliverable \(from the selected enrichment\) |
+| `linkedinUrl` | string | linkedin_url \(from the selected enrichment\) |
+| `phone` | string | phone \(from the selected enrichment\) |
+| `domain` | string | domain \(from the selected enrichment\) |
+| `employeeCount` | string | employee count \(from the selected enrichment\) |
+| `description` | string | description \(from the selected enrichment\) |
 | `matched` | boolean | Whether the enrichment found a result |
 | `provider` | string | Provider whose result was returned \(e.g. "Hunter", "People Data Labs"\) |
 

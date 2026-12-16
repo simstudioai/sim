@@ -20,8 +20,8 @@ import {
 
 const logger = createLogger('SkillsQueries')
 
-export const SKILL_LIST_STALE_TIME = 60 * 1000
-export const SKILL_MEMBER_LIST_STALE_TIME = 30 * 1000
+const SKILL_LIST_STALE_TIME = 60 * 1000
+const SKILL_MEMBER_LIST_STALE_TIME = 30 * 1000
 
 export type SkillDefinition = Skill
 

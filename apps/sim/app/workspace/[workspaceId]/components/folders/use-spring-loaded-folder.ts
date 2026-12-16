@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useRef } from 'react'
  * from under the drag. At 700ms a drag merely crossing a folder on its way elsewhere kept
  * triggering it; the cost of waiting is far lower than the cost of an unwanted navigation.
  */
-export const SPRING_LOAD_DELAY_MS = 1000
+const SPRING_LOAD_DELAY_MS = 1000
 
 /** How a spring-open writes the newly opened folder to the browser history. */
 export interface SpringOpenOptions {

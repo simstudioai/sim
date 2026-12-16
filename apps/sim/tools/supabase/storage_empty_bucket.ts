@@ -4,7 +4,7 @@ import {
   type SupabaseStorageEmptyBucketParams,
   type SupabaseStorageEmptyBucketResponse,
 } from '@/tools/supabase/types'
-import { encodeStorageSegment, supabaseBaseUrl } from '@/tools/supabase/utils'
+import { encodeStorageSegment, supabaseAuthHeaders, supabaseBaseUrl } from '@/tools/supabase/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const storageEmptyBucketTool: ToolConfig<
@@ -16,6 +16,7 @@ export const storageEmptyBucketTool: ToolConfig<
   description:
     'Delete all objects inside a Supabase storage bucket without deleting the bucket itself',
   version: '1.0.0',
+  effect: 'write',
   oauth: SUPABASE_CREDENTIAL_OAUTH,
 
   params: {
@@ -35,7 +36,7 @@ export const storageEmptyBucketTool: ToolConfig<
       type: 'string',
       required: true,
       visibility: 'user-only',
-      description: 'Your Supabase service role secret key',
+      description: 'Your Supabase secret key (sb_secret_...) or legacy service_role key',
     },
   },
 
@@ -46,8 +47,7 @@ export const storageEmptyBucketTool: ToolConfig<
     },
     method: 'POST',
     headers: (params) => ({
-      apikey: params.apiKey,
-      Authorization: `Bearer ${params.apiKey}`,
+      ...supabaseAuthHeaders(params.apiKey),
       'Content-Type': 'application/json',
     }),
     body: () => ({}),

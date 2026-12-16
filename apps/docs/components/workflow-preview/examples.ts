@@ -1445,14 +1445,28 @@ const GUARDRAILS_START = {
   position: { x: 0, y: 0 },
 } as const
 
-const GUARDRAILS_GATE = {
-  id: 'condition',
-  name: 'Condition',
-  type: 'condition',
-  typeLabel: 'Condition',
-  bgColor: '#FF752F',
-  position: { x: 640, y: 0 },
-} as const
+/** A Function block in a guardrails example: the passing path (top) or the error path (bottom). */
+function guardrailsFunction(id: string, name: string, code: string, path: 'pass' | 'error') {
+  return {
+    id,
+    name,
+    type: 'function',
+    typeLabel: 'Function',
+    sentence: ['Run', { subBlockId: 'Code', noun: 'code' }],
+    bgColor: '#FF402F',
+    position: { x: 640, y: path === 'pass' ? -60 : 140 },
+    rows: [{ title: 'Code', value: code }],
+  }
+}
+
+/** A guardrails example's edges: the check passes to `passId`, and fails through its error port to `errorId`. */
+function guardrailsEdges(passId: string, errorId: string): PreviewWorkflow['edges'] {
+  return [
+    { id: 'start-guardrails', source: 'start', target: 'guardrails' },
+    { id: `guardrails-${passId}`, source: 'guardrails', target: passId },
+    { id: `guardrails-${errorId}`, source: 'guardrails', target: errorId, sourceHandle: 'error' },
+  ]
+}
 
 /** Guardrails example: validate JSON before parsing it. */
 export const GUARDRAILS_JSON_WORKFLOW: PreviewWorkflow = {
@@ -1473,46 +1487,15 @@ export const GUARDRAILS_JSON_WORKFLOW: PreviewWorkflow = {
         { title: 'Validation', value: 'Valid JSON' },
       ],
     },
-    {
-      ...GUARDRAILS_GATE,
-      rows: [],
-      branches: [
-        { id: 'condition-if', label: 'If', value: '<guardrails.passed>' },
-        { id: 'condition-else', label: 'else' },
-      ],
-    },
-    {
-      id: 'parse',
-      name: 'Parse',
-      type: 'function',
-      typeLabel: 'Function',
-      sentence: ['Run', { subBlockId: 'Code', noun: 'code' }],
-      bgColor: '#FF402F',
-      position: { x: 960, y: -60 },
-      rows: [{ title: 'Code', value: 'return JSON.parse(<agent.content>);' }],
-    },
-    {
-      id: 'reject',
-      name: 'Reject',
-      type: 'function',
-      typeLabel: 'Function',
-      sentence: ['Run', { subBlockId: 'Code', noun: 'code' }],
-      bgColor: '#FF402F',
-      position: { x: 960, y: 140 },
-      rows: [{ title: 'Code', value: 'return { valid: false, error: <guardrails.error> };' }],
-    },
+    guardrailsFunction('parse', 'Parse', 'return JSON.parse(<agent.content>);', 'pass'),
+    guardrailsFunction(
+      'reject',
+      'Reject',
+      'return { valid: false, error: <guardrails.error> };',
+      'error'
+    ),
   ],
-  edges: [
-    { id: 'start-guardrails', source: 'start', target: 'guardrails' },
-    { id: 'guardrails-condition', source: 'guardrails', target: 'condition' },
-    { id: 'condition-parse', source: 'condition', target: 'parse', sourceHandle: 'condition-if' },
-    {
-      id: 'condition-reject',
-      source: 'condition',
-      target: 'reject',
-      sourceHandle: 'condition-else',
-    },
-  ],
+  edges: guardrailsEdges('parse', 'reject'),
 }
 
 /** Guardrails example: check an answer is grounded in the knowledge base. */
@@ -1541,19 +1524,15 @@ export const GUARDRAILS_HALLUCINATION_WORKFLOW: PreviewWorkflow = {
         { title: 'Model', value: 'claude-sonnet-5-5' },
       ],
     },
-    {
-      ...GUARDRAILS_GATE,
-      rows: [],
-      branches: [
-        { id: 'condition-if', label: 'If', value: '<guardrails.score> >= 3' },
-        { id: 'condition-else', label: 'else' },
-      ],
-    },
+    guardrailsFunction('answer', 'Answer', 'return <agent.content>;', 'pass'),
+    guardrailsFunction(
+      'flag',
+      'Flag',
+      'return { grounded: false, score: <guardrails.score>, reason: <guardrails.error> };',
+      'error'
+    ),
   ],
-  edges: [
-    { id: 'start-guardrails', source: 'start', target: 'guardrails' },
-    { id: 'guardrails-condition', source: 'guardrails', target: 'condition' },
-  ],
+  edges: guardrailsEdges('answer', 'flag'),
 }
 
 /** Guardrails example: block user input that contains PII. */
@@ -1586,19 +1565,15 @@ export const GUARDRAILS_PII_WORKFLOW: PreviewWorkflow = {
         { title: 'Action', value: 'Block Request' },
       ],
     },
-    {
-      ...GUARDRAILS_GATE,
-      rows: [],
-      branches: [
-        { id: 'condition-if', label: 'If', value: '<guardrails.passed>' },
-        { id: 'condition-else', label: 'else' },
-      ],
-    },
+    guardrailsFunction('process', 'Process', 'return <start.input>;', 'pass'),
+    guardrailsFunction(
+      'reject',
+      'Reject',
+      'return { rejected: true, found: <guardrails.detectedEntities> };',
+      'error'
+    ),
   ],
-  edges: [
-    { id: 'start-guardrails', source: 'start', target: 'guardrails' },
-    { id: 'guardrails-condition', source: 'guardrails', target: 'condition' },
-  ],
+  edges: guardrailsEdges('process', 'reject'),
 }
 
 /** HITL example: a human approves AI content before it ships. */

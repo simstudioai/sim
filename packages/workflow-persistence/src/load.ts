@@ -1,4 +1,5 @@
 import { db, workflow, workflowBlocks, workflowEdges, workflowSubflows } from '@sim/db'
+import { sealBlockSubBlocks } from '@sim/db/sealed-json'
 import { createLogger } from '@sim/logger'
 import type { BlockRetryConfig, BlockState, Loop, Parallel } from '@sim/workflow-types/workflow'
 import {
@@ -184,9 +185,9 @@ export async function loadWorkflowsFromNormalizedTablesRaw(
  * rows it inserts together a microsecond apart, in the order the state listed them, so those rows
  * keep that order however often they are rewritten later. Rows that share one timestamp (older
  * saves, a duplicate, a paste, realtime batch adds) load in physical (`ctid`) order, as they
- * always did: insertion order until a row is rewritten, which moves it to the end of its tie
- * group. The executor reads the order for a condition or router edge with no handle, and the
- * editor for its node order.
+ * always did: insertion order is not guaranteed, and an update or table rewrite (a save's
+ * `ON CONFLICT DO UPDATE`, a vacuum) can move them. The executor reads
+ * the order for a condition or router edge with no handle, and the editor for its node order.
  */
 export function creationOrder(table: GraphTable) {
   return [asc(table.createdAt), sql`ctid`] as const
@@ -404,7 +405,7 @@ export async function persistMigratedBlocks(
         const persisted = await db
           .update(workflowBlocks)
           .set({
-            subBlocks: block.subBlocks,
+            subBlocks: sealBlockSubBlocks(block.type, block.subBlocks),
             data: block.data,
             updatedAt: new Date(),
           })

@@ -58,6 +58,7 @@ export function getConversationBinding(providerId: ProviderId, request: Provider
         providerId,
         model: request.model,
         endpoint:
+          request.byokBaseUrl ??
           request.azureEndpoint ??
           (providerId === 'azure-openai' ? env.AZURE_OPENAI_ENDPOINT : undefined) ??
           (providerId === 'vllm'

@@ -10,6 +10,7 @@ export const jiraAddWatcherTool: ToolConfig<JiraAddWatcherParams, JiraAddWatcher
   name: 'Jira Add Watcher',
   description: 'Add a watcher to a Jira issue to receive notifications about updates',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -70,7 +71,8 @@ export const jiraAddWatcherTool: ToolConfig<JiraAddWatcherParams, JiraAddWatcher
       if (!params.accountId) {
         throw new Error('accountId is required to add a Jira watcher')
       }
-      return params.accountId as any
+      // The transport sends a string body as is, and Jira expects the ID as a JSON string.
+      return JSON.stringify(params.accountId)
     },
   },
 

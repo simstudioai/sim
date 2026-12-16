@@ -1,12 +1,10 @@
-import { getMockLogger } from '@sim/testing/mocks/logger.mock'
+import { flushMacrotask } from '@sim/testing/helpers/async'
+import { createDeferred } from '@sim/testing/helpers/deferred'
 import { describe, expect, it, vi } from 'vitest'
-import {
-  withSearchDiagnostics,
-  withSearchProviderDiagnostics,
-} from '@/lib/knowledge/search/diagnostics'
 import { readGitHub, searchGitHub } from '@/lib/sim-search/live/github'
-import { searchCalendar, searchDrive } from '@/lib/sim-search/live/google'
+import { searchCalendar, searchDrive, searchGmail } from '@/lib/sim-search/live/google'
 import { defaultLiveSearchPolicy } from '@/lib/sim-search/live/policy-schema'
+import { filtersByPerson } from '@/lib/sim-search/live/providers'
 import { searchSlack } from '@/lib/sim-search/live/slack'
 import type { NativeClient } from '@/lib/sim-search/live/types'
 
@@ -89,6 +87,33 @@ describe('native search endpoints', () => {
     ).rejects.toThrow('limited to 256 characters')
     expect(api.json).not.toHaveBeenCalled()
   })
+  it('finds a GitHub issue for a question whose common words the issue lacks', async () => {
+    const api = client()
+    const issue = {
+      number: 7,
+      title: 'GitLab group search permissions',
+      body: 'Handle access checks.',
+    }
+    // GitHub search as it runs: an item matches only when it holds every word besides qualifiers.
+    api.json.mockImplementation(async (_path, options) => {
+      const words = String(options?.query?.q ?? '')
+        .split(/\s+/)
+        .filter((word) => !word.includes(':'))
+        .map((word) => word.toLowerCase())
+      const text = `${issue.title} ${issue.body}`.toLowerCase()
+      const items = words.every((word) => text.includes(word)) ? [issue] : []
+      return { items, total_count: items.length }
+    })
+    const result = await searchGitHub(api, {
+      ...input,
+      native: {
+        provider: 'github',
+        query: 'repo:org/repo is:issue how does the gitlab group search handle permissions?',
+        kind: 'issues',
+      },
+    })
+    expect(result.documents.map(({ id }) => id)).toEqual(['7'])
+  })
   it('keeps GitHub qualifiers outside the grouped text of a dated search', async () => {
     const api = client()
     api.json.mockImplementation(async (path) =>
@@ -104,6 +129,99 @@ describe('native search endpoints', () => {
       '(launch) repo:org/repo is:issue updated:2026-09-20T00:00:00.000Z..2026-09-24T00:00:00.000Z',
       '(launch) repo:org/repo is:pull-request updated:2026-09-20T00:00:00.000Z..2026-09-24T00:00:00.000Z',
     ])
+  })
+  it('refuses a person filter beside a native involves: that GitHub would OR into a wider search', async () => {
+    const api = client()
+    await expect(
+      searchGitHub(api, {
+        ...input,
+        involving: 'me',
+        native: { provider: 'github', query: 'repo:org/repo involves:octocat', kind: 'issues' },
+      })
+    ).rejects.toThrow('ORs repeated involves:')
+    expect(api.json.mock.calls.some(([path]) => path.startsWith('/search/'))).toBe(false)
+  })
+  it('keeps a Gmail person group intact when the address holds Gmail operator characters', async () => {
+    const api = client()
+    api.json.mockResolvedValue({ messages: [] })
+    await searchGmail(api, { ...input, query: '', involving: 'a}{b|c@example.com' })
+    const address = '"a}{b|c@example.com"'
+    expect(api.json.mock.calls[0]?.[1]?.query?.q).toBe(
+      `{from:${address} to:${address} cc:${address}}`
+    )
+  })
+  it('skips Slack for a person found by email unless the account can look members up by email', () => {
+    expect(filtersByPerson('slack', 'me', [])).toBe(true)
+    expect(filtersByPerson('slack', 'jane@example.com', [])).toBe(false)
+    expect(filtersByPerson('slack', 'jane@example.com', ['users:read.email'])).toBe(true)
+  })
+  it('keeps only calendar events a person organizes or attends without declining', async () => {
+    const api = client()
+    const event = (id: string, extra: Record<string, unknown>) => ({
+      id,
+      summary: id,
+      start: { dateTime: '2026-09-24T09:00:00Z' },
+      ...extra,
+    })
+    const me = 'member@example.com'
+    api.json.mockImplementation(async (path) => {
+      if (path.endsWith('/calendarList')) return { items: [{ id: me, primary: true }] }
+      if (path.endsWith('/calendars/primary')) return { id: me }
+      return {
+        items: [
+          event('organized', { organizer: { email: me } }),
+          event('attended', { attendees: [{ email: me, responseStatus: 'accepted' }] }),
+          event('declined', { attendees: [{ email: me, responseStatus: 'declined' }] }),
+          // A shared calendar's own copy marks its owner, not the caller, as self.
+          event('shared', { organizer: { self: true, email: 'jane@example.com' } }),
+        ],
+      }
+    })
+    const result = await searchCalendar(api, { ...input, query: '', involving: 'me' })
+    expect(result.documents.map(({ id }) => id)).toEqual(['organized', 'attended'])
+  })
+  it('searches every listed calendar at once rather than a few at a time', async () => {
+    const api = client()
+    const calendars = Array.from({ length: 6 }, (_, index) => ({ id: `cal-${index}@example.com` }))
+    const events = createDeferred<unknown>()
+    api.json.mockImplementation(async (path) =>
+      path.endsWith('/calendarList') ? { items: calendars } : events.promise
+    )
+    const search = searchCalendar(api, input)
+    await flushMacrotask()
+    expect(api.json.mock.calls.filter(([path]) => path.endsWith('/events'))).toHaveLength(6)
+    events.resolve({ items: [] })
+    await expect(search).resolves.toMatchObject({ documents: [], partial: false })
+  })
+  it('reads the account address for `me` while the calendar list is still loading', async () => {
+    const api = client()
+    const me = 'member@example.com'
+    const list = createDeferred<unknown>()
+    api.json.mockImplementation(async (path) => {
+      if (path.endsWith('/calendarList')) return list.promise
+      if (path.endsWith('/calendars/primary')) return { id: me }
+      return {
+        items: [
+          { id: 'mine', organizer: { email: me }, start: { dateTime: '2026-09-24T09:00:00Z' } },
+        ],
+      }
+    })
+    const search = searchCalendar(api, { ...input, involving: 'me' })
+    await flushMacrotask()
+    expect(api.json).toHaveBeenCalledWith('/calendar/v3/calendars/primary', { memo: true })
+    list.resolve({ items: [{ id: me, primary: true }] })
+    expect((await search).documents.map(({ id }) => id)).toEqual(['mine'])
+  })
+  it('reports the calendar list failure even when the account address read also fails', async () => {
+    const api = client()
+    api.json.mockImplementation(async (path) => {
+      if (path.endsWith('/calendars/primary')) throw new Error('address failed')
+      await flushMacrotask()
+      throw new Error('calendar list failed')
+    })
+    await expect(searchCalendar(api, { ...input, involving: 'me' })).rejects.toThrow(
+      'calendar list failed'
+    )
   })
   it('bounds GitHub commit search dates to one author-date range', async () => {
     const api = client()
@@ -192,69 +310,6 @@ describe('native search endpoints', () => {
     const api = client()
     await expect(searchSlack(api, input)).rejects.toMatchObject({ status: 'reconnect' })
     expect(api.json).not.toHaveBeenCalled()
-  })
-})
-
-describe('Slack file hits', () => {
-  const fileHits = async (files: Record<string, unknown>[]) => {
-    const api = client()
-    api.json.mockResolvedValue({ ok: true, results: { files } })
-    const { documents } = await searchSlack(api, {
-      ...input,
-      scopes: ['search:read.public', 'search:read.files'],
-    })
-    return documents.map(({ content }) => content)
-  }
-  const hit = (fields: Record<string, unknown>) => ({
-    file_id: 'F1',
-    title: 'Q3 plan',
-    content: 'Q3 plan',
-    permalink: 'https://team.slack.com/files/U1/F1',
-    ...fields,
-  })
-
-  it('says what each file is and whether a read can return its text, instead of echoing its title', async () => {
-    expect(
-      await fileHits([
-        hit({ file_type: 'application/pdf', size: 245760 }),
-        hit({ file_type: 'application/vnd.slack-docs' }),
-        hit({ file_type: 'text/csv; charset=utf-8' }),
-        hit({ file_type: 'image/png' }),
-        hit({ file_type: 'application/vnd.slack-list' }),
-      ])
-    ).toEqual([
-      'PDF, 240 KB. Reading it can return its full text.',
-      'Canvas. Reading it can return its full text.',
-      'CSV. Reading it can return its full text.',
-      'Image. Its contents cannot be read here; open the source.',
-      'List. Its contents cannot be read here; open the source.',
-    ])
-  })
-
-  it('keeps text Slack returns beyond the title and describes a file of unknown type plainly', async () => {
-    expect(
-      await fileHits([
-        hit({ file_type: 'application/pdf', content: 'Revenue grew 12% in Q3' }),
-        hit({ content: '' }),
-        hit({ file_type: 'application/x-unknown', title: 'Plan v2.1 final', content: '' }),
-      ])
-    ).toEqual([
-      'PDF. Reading it can return its full text.\nRevenue grew 12% in Q3',
-      'File. Its contents cannot be read here; open the source.',
-      'File. Its contents cannot be read here; open the source.',
-    ])
-  })
-
-  it('offers no full text for a file above the read limit or an empty one', async () => {
-    expect(
-      await fileHits([
-        hit({ file_type: 'application/pdf', size: 5 * 1024 * 1024 }),
-        hit({ file_type: 'text/plain', size: 0 }),
-      ])
-    ).toEqual([
-      'PDF, 5 MB. Too large to read in full here; open the source.',
-      'Text, 0 Bytes. The file is empty.',
-    ])
   })
 })
 
@@ -486,42 +541,6 @@ describe('Slack channels', () => {
     expect(result.message).not.toContain('announce-old')
   })
 
-  it('says a filtered channel exists when none of its messages match', async () => {
-    const api = client()
-    api.json
-      .mockResolvedValueOnce(rts([]))
-      .mockResolvedValueOnce(rts([channel('C9', 'launch-team'), channel('C8', 'launch-team-ops')]))
-    const result = await searchSlack(api, {
-      ...input,
-      query: '',
-      scopes,
-      filters: { startDate: '2026-10-30T00:00:00Z' },
-      native: { provider: 'slack', query: '', modifiers: 'in:#Launch-Team' },
-    })
-    expect(result.documents).toEqual([])
-    expect(result.message).toContain(
-      '#launch-team (in:<#C9>) exists; none of its messages matched this query and date window.'
-    )
-  })
-
-  it('says no channel has the filtered name and names the similar ones', async () => {
-    const api = client()
-    api.json
-      .mockResolvedValueOnce(rts([]))
-      .mockResolvedValueOnce(rts([channel('C7', 'company-announcements')]))
-    const result = await searchSlack(api, {
-      ...input,
-      query: '',
-      scopes,
-      filters: { startDate: '2026-10-30T00:00:00Z' },
-      native: { provider: 'slack', query: '', modifiers: 'in:#announcements' },
-    })
-    expect(result.message).toContain('No channel named #announcements can be searched here.')
-    expect(result.message).toContain(
-      'Channels with similar names: #company-announcements (in:<#C7>).'
-    )
-  })
-
   it('does not call a channel missing while the lookup has more channels to return', async () => {
     const api = client()
     api.json.mockResolvedValueOnce(rts([])).mockResolvedValueOnce({
@@ -536,7 +555,7 @@ describe('Slack channels', () => {
       native: { provider: 'slack', query: '', modifiers: 'in:#announcements' },
     })
     expect(api.json.mock.calls[1]?.[1]?.body).toMatchObject({ limit: 20 })
-    expect(result.message).not.toContain('No channel named')
+    expect(result.message).not.toContain('did not return')
     expect(result.message).toContain('Channels with similar names: #company-announcements')
   })
 
@@ -553,12 +572,127 @@ describe('Slack channels', () => {
     expect(result.message).not.toContain('#announcements')
   })
 
-  it('looks up no channel when the query is already scoped to a channel ID', async () => {
+  it('does not call a channel missing when the lookup returns only similar names', async () => {
+    const api = client()
+    api.json
+      .mockResolvedValueOnce(rts([]))
+      .mockResolvedValueOnce(rts([channel('C7', 'release_archive')]))
+    const result = await searchSlack(api, {
+      ...input,
+      scopes,
+      native: { provider: 'slack', query: 'launch', modifiers: 'in:#release' },
+    })
+    expect(result.message).toContain('can miss channels')
+    expect(result.message).toContain('Adding an app to a channel does not change that')
+    expect(result.message).toContain('Channels with similar names: #release_archive (in:<#C7>)')
+  })
+
+  it.each([
+    ['query', { query: 'launch in:<#C1>' }],
+    ['modifiers', { query: 'launch', modifiers: 'in:<#C1>' }],
+  ])(
+    'says the connected account cannot see the channel ID its %s names',
+    async (_where, native) => {
+      const api = client()
+      api.json
+        .mockResolvedValueOnce(rts([]))
+        .mockResolvedValueOnce({ ok: false, error: 'channel_not_found' })
+      const result = await searchSlack(api, {
+        ...input,
+        scopes,
+        native: { provider: 'slack', ...native },
+      })
+      expect(api.json.mock.calls[1]).toEqual([
+        '/api/conversations.info',
+        { query: { channel: 'C1' } },
+      ])
+      expect(result.message).toContain('cannot see channel C1')
+      expect(result.message).toContain('Adding an app to a channel does not change that')
+    }
+  )
+
+  it('says a visible channel ID had no matching messages', async () => {
+    const api = client()
+    api.json
+      .mockResolvedValueOnce(rts([]))
+      .mockResolvedValueOnce({ ok: true, channel: { id: 'C1', name: 'release' } })
+    const result = await searchSlack(api, {
+      ...input,
+      scopes,
+      native: { provider: 'slack', query: 'launch in:<#C1>' },
+    })
+    expect(result.message).toContain('#release (in:<#C1>) exists; none of its messages matched')
+  })
+
+  it.each([
+    [
+      'a group DM while direct messages are off',
+      { id: 'C1', name: 'mpdm-alice--bob-1', is_mpim: true, is_private: true },
+      { includeDirectMessages: false },
+    ],
+    [
+      'an archived channel while archived ones are off',
+      { id: 'C1', name: 'old-release', is_archived: true },
+      { includeArchived: false },
+    ],
+    ['a channel Slack resolved to another ID', { id: 'C2', name: 'moved' }, {}],
+  ])('does not name %s', async (_case, found, settings) => {
+    const api = client()
+    api.json.mockResolvedValueOnce(rts([])).mockResolvedValueOnce({ ok: true, channel: found })
+    const result = await searchSlack(api, {
+      ...input,
+      scopes: [...scopes, 'search:read.mpim'],
+      policy: { ...defaultLiveSearchPolicy('slack'), ...settings },
+      native: { provider: 'slack', query: 'launch in:<#C1>' },
+    })
+    expect(result.message).not.toContain(found.name)
+  })
+
+  it('does not call a private channel quiet when the grant cannot search private ones', async () => {
+    const api = client()
+    api.json
+      .mockResolvedValueOnce(rts([]))
+      .mockResolvedValueOnce({ ok: true, channel: { id: 'C1', name: 'leads', is_private: true } })
+    const result = await searchSlack(api, {
+      ...input,
+      scopes: ['search:read.public'],
+      native: { provider: 'slack', query: 'launch in:<#C1>' },
+    })
+    expect(result.message).not.toContain('leads')
+  })
+
+  it('keeps an empty search when the channel ID lookup fails', async () => {
+    const api = client()
+    api.json.mockResolvedValueOnce(rts([])).mockRejectedValueOnce(new Error('socket hang up'))
+    const result = await searchSlack(api, {
+      ...input,
+      scopes,
+      native: { provider: 'slack', query: 'launch in:<#C1>' },
+    })
+    expect(result.documents).toEqual([])
+    expect(result.message).not.toContain('C1')
+  })
+
+  it('reveals nothing about a channel ID the source settings exclude', async () => {
     const api = client()
     api.json.mockResolvedValue(rts([]))
     const result = await searchSlack(api, {
       ...input,
       scopes,
+      policy: { ...defaultLiveSearchPolicy('slack'), excluded: ['C1'] },
+      native: { provider: 'slack', query: 'launch in:<#C1>' },
+    })
+    expect(api.json).toHaveBeenCalledTimes(1)
+    expect(result.message).not.toContain('C1')
+  })
+
+  it('looks up no channel for a source limited to selected channels', async () => {
+    const api = client()
+    api.json.mockResolvedValue(rts([]))
+    const result = await searchSlack(api, {
+      ...input,
+      scopes,
+      policy: { ...defaultLiveSearchPolicy('slack'), mode: 'selected', included: ['C1'] },
       native: { provider: 'slack', query: 'launch in:<#C1>', modifiers: 'in:#announcements' },
     })
     expect(api.json).toHaveBeenCalledTimes(1)
@@ -585,47 +719,6 @@ describe('Slack channels', () => {
     })
   })
 
-  it('counts what each channel lookup concluded on the Slack provider summary', async () => {
-    const api = client()
-    const filtered = (modifiers: string) =>
-      searchSlack(api, {
-        ...input,
-        query: '',
-        scopes,
-        filters: { startDate: '2026-10-30T00:00:00Z' },
-        native: { provider: 'slack', query: '', modifiers },
-      })
-    api.json
-      .mockResolvedValueOnce(rts([channel('C1', 'launch-team'), channel('C2', 'launch-ops')]))
-      .mockResolvedValueOnce(rts([]))
-      .mockResolvedValueOnce(rts([channel('C1', 'launch-team')]))
-      .mockResolvedValueOnce(rts([]))
-      .mockResolvedValueOnce(rts([]))
-      .mockResolvedValueOnce(rts([]))
-      .mockResolvedValueOnce({ ...rts([]), response_metadata: { next_cursor: 'more' } })
-      .mockResolvedValueOnce(rts([]))
-      .mockRejectedValueOnce(new Error('lookup failed'))
-    await withSearchDiagnostics({ surface: 'mcp' }, () =>
-      withSearchProviderDiagnostics({ provider: 'slack', accountIndex: 0 }, async () => {
-        await searchSlack(api, { ...input, scopes, native: { provider: 'slack', query: 'launch' } })
-        await filtered('in:#launch-team')
-        await filtered('in:#launch-tem')
-        await filtered('in:#launch')
-        await filtered('in:#launch-crew')
-      })
-    )
-    const summary = getMockLogger('KnowledgeSearchDiagnostics').info.mock.calls.find(
-      ([message]) => message === 'Live search provider completed'
-    )?.[1]
-    expect(summary?.signals).toEqual({
-      'slack.channels_listed': 2,
-      'slack.channel_filter_exists': 1,
-      'slack.channel_filter_missing': 1,
-      'slack.channel_filter_unresolved': 1,
-      'slack.channel_lookup_failed': 1,
-    })
-  })
-
   it('keeps the empty search when the channel lookup fails', async () => {
     const api = client()
     api.json
@@ -640,5 +733,226 @@ describe('Slack channels', () => {
     })
     expect(result.documents).toEqual([])
     expect(result.message).not.toContain('#announcements')
+  })
+})
+
+describe('who a source vouches for, for expert search', () => {
+  const contributors = (documents: { contributors?: readonly unknown[] }[]) =>
+    documents.map((document) => document.contributors ?? [])
+
+  it('names a GitHub commit author without identifying an account, since the git email links it', async () => {
+    const api = client()
+    api.json.mockResolvedValue({
+      total_count: 1,
+      items: [
+        {
+          sha: 'abc1234def',
+          html_url: 'https://github.com/org/repo/commit/abc1234def',
+          repository: { full_name: 'org/repo' },
+          author: { login: 'octocat' },
+          commit: { message: 'Launch', author: { name: 'Octo Cat', date: '2026-09-20T00:00:00Z' } },
+        },
+      ],
+    })
+    const { documents } = await searchGitHub(api, {
+      ...input,
+      native: { provider: 'github', query: 'repo:org/repo launch', kind: 'commits' },
+    })
+    expect(contributors(documents)).toEqual([[{ role: 'author', name: 'octocat' }]])
+  })
+
+  it('names the sender of mail the account sent or whose domain passed DMARC at Gmail, and no one else', async () => {
+    const api = client()
+    const message = (
+      id: string,
+      headers: { name: string; value: string }[],
+      labelIds = ['INBOX']
+    ) => ({
+      id,
+      labelIds,
+      payload: { headers: [{ name: 'Subject', value: 'ISO 27001 audit' }, ...headers] },
+    })
+    api.json
+      .mockResolvedValueOnce({
+        messages: [{ id: 'sent' }, { id: 'aligned' }, { id: 'forged' }, { id: 'plain' }],
+      })
+      .mockResolvedValueOnce(
+        message('sent', [{ name: 'From', value: 'Ada Lead <ada@example.com>' }], ['SENT'])
+      )
+      .mockResolvedValueOnce(
+        message('aligned', [
+          { name: 'From', value: 'Grace <grace@example.com>' },
+          {
+            name: 'Authentication-Results',
+            value:
+              'mx.google.com; dkim=pass header.i=@example.com; dmarc=pass (p=REJECT) header.from=example.com',
+          },
+        ])
+      )
+      .mockResolvedValueOnce(
+        message('forged', [
+          { name: 'From', value: 'Grace <grace@example.com>' },
+          {
+            name: 'Authentication-Results',
+            value:
+              'mx.google.com; spf=pass smtp.mailfrom=dmarc=pass@evil.test; dmarc=fail header.from=example.com',
+          },
+          {
+            name: 'Authentication-Results',
+            value: 'mx.google.com; dmarc=pass header.from=example.com',
+          },
+        ])
+      )
+      .mockResolvedValueOnce(message('plain', [{ name: 'From', value: 'grace@example.com' }]))
+    const { documents } = await searchGmail(api, { ...input, contributors: true })
+    expect(contributors(documents)).toEqual([
+      [{ role: 'author', name: 'Ada Lead', email: 'ada@example.com' }],
+      [{ role: 'author', name: 'Grace', email: 'grace@example.com' }],
+      [],
+      [],
+    ])
+    expect(api.json.mock.calls[1][1]?.query?.metadataHeaders).toContain('Authentication-Results')
+  })
+
+  it('trusts DMARC only from a server identified exactly as mx.google.com, not one whose name starts with it', async () => {
+    const api = client()
+    const message = (id: string, server: string) => ({
+      id,
+      labelIds: ['INBOX'],
+      payload: {
+        headers: [
+          { name: 'Subject', value: 'ISO 27001 audit' },
+          { name: 'From', value: 'Grace <grace@example.com>' },
+          {
+            name: 'Authentication-Results',
+            value: `${server}; dmarc=pass header.from=example.com`,
+          },
+        ],
+      },
+    })
+    api.json
+      .mockResolvedValueOnce({ messages: [{ id: 'gmail' }, { id: 'lookalike' }] })
+      .mockResolvedValueOnce(message('gmail', 'mx.google.com'))
+      .mockResolvedValueOnce(message('lookalike', 'mx.google.com.evil.test'))
+    const { documents } = await searchGmail(api, { ...input, contributors: true })
+    expect(contributors(documents)).toEqual([
+      [{ role: 'author', name: 'Grace', email: 'grace@example.com' }],
+      [],
+    ])
+  })
+
+  it('names an event organizer only when its own account created the event, whatever calendar the copy is on', async () => {
+    const api = client()
+    const event = (id: string, organizer: Record<string, unknown>, creator: string) => ({
+      id,
+      summary: 'ISO 27001 audit',
+      start: { dateTime: '2026-11-02T10:00:00Z' },
+      organizer,
+      creator: { email: creator },
+    })
+    api.json
+      .mockResolvedValueOnce({ items: [{ id: 'member@example.com', primary: true }] })
+      .mockResolvedValueOnce({
+        items: [
+          event('own', { email: 'member@example.com', self: true }, 'member@example.com'),
+          event('shared', { email: 'boss@example.com', self: true }, 'member@example.com'),
+          event(
+            'created',
+            { email: 'Grace@example.com', displayName: 'Grace' },
+            'grace@example.com'
+          ),
+          event('imported', { email: 'grace@example.com' }, 'member@example.com'),
+        ],
+      })
+    const { documents } = await searchCalendar(api, input)
+    expect(contributors(documents)).toEqual([
+      [{ role: 'organizer', email: 'member@example.com' }],
+      [],
+      [{ role: 'organizer', name: 'Grace', email: 'grace@example.com' }],
+      [],
+    ])
+  })
+
+  it('counts a Drive upload or a posted Slack file as shared, a Google Sheet or canvas as written, and a folder as nothing', async () => {
+    const drive = client()
+    const owner = [{ displayName: 'Ada', emailAddress: 'ada@example.com' }]
+    drive.json.mockResolvedValue({
+      files: [
+        {
+          id: 'doc',
+          name: 'Audit plan',
+          mimeType: 'application/vnd.google-apps.spreadsheet',
+          owners: owner,
+          lastModifyingUser: owner[0],
+        },
+        {
+          id: 'msa',
+          name: 'MSA.pdf',
+          mimeType: 'application/pdf',
+          owners: owner,
+          lastModifyingUser: owner[0],
+        },
+        { id: 'dir', name: 'Audit', mimeType: 'application/vnd.google-apps.folder', owners: owner },
+        {
+          id: 'notes',
+          name: 'Audit sync - 2026/11/02 09:00 PST - Notes by Gemini',
+          mimeType: 'application/vnd.google-apps.document',
+          owners: owner,
+        },
+        {
+          id: 'transcript',
+          name: 'Audit sync (2026-11-02 09:00 GMT-8) - Transcript',
+          mimeType: 'application/vnd.google-apps.document',
+          owners: owner,
+        },
+        {
+          id: 'interview',
+          name: 'Interview Transcript',
+          mimeType: 'application/vnd.google-apps.document',
+          owners: owner,
+        },
+        {
+          id: 'drawing',
+          name: 'Audit flow',
+          mimeType: 'application/vnd.google-apps.drawing',
+          owners: owner,
+        },
+      ],
+    })
+    const driveRoles = (await searchDrive(drive, input)).documents.map((document) =>
+      (document.contributors ?? []).map((contributor) => contributor.role)
+    )
+    expect(driveRoles).toEqual([
+      ['owner', 'editor'],
+      ['sharer', 'sharer'],
+      [],
+      ['sharer'],
+      ['sharer'],
+      ['owner'],
+      ['owner'],
+    ])
+    const slack = client()
+    slack.json.mockResolvedValue({
+      ok: true,
+      results: {
+        files: [
+          {
+            file_id: 'F1',
+            title: 'Audit',
+            file_type: 'application/vnd.slack-docs',
+            author_user_id: 'U1',
+          },
+          { file_id: 'F2', title: 'Audit', file_type: 'image/png', author_user_id: 'U1' },
+        ],
+      },
+    })
+    const { documents } = await searchSlack(slack, {
+      ...input,
+      scopes: ['search:read.public', 'search:read.files'],
+    })
+    expect(documents.map((document) => document.contributors?.[0]?.role)).toEqual([
+      'author',
+      'sharer',
+    ])
   })
 })

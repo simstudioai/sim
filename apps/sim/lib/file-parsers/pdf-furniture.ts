@@ -216,7 +216,7 @@ function romanValue(numeral: string): number {
 }
 
 /** Repeat count that marks a key as furniture, or undefined when the document is too short. */
-export function furnitureThreshold(pageCount: number): number | undefined {
+function furnitureThreshold(pageCount: number): number | undefined {
   if (pageCount < 2) return undefined
   if (pageCount === 2) return 2
   return Math.max(MIN_FURNITURE_REPEATS, Math.ceil(FURNITURE_PAGE_FRACTION * pageCount))

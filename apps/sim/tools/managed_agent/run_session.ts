@@ -24,6 +24,7 @@ export const managedAgentRunSessionTool: InternalToolConfig<
   description:
     'Open a Claude Platform Managed Agent session and return the assistant response as text.',
   version: '1.0.0',
+  effect: 'write',
   oauth: CLAUDE_PLATFORM_OAUTH,
 
   params: {
@@ -57,7 +58,7 @@ export const managedAgentRunSessionTool: InternalToolConfig<
       required: false,
       visibility: 'user-only',
       description:
-        "Environment execution model hint ('cloud' | 'self_hosted'); the actual type is re-resolved server-side for routing.",
+        "Environment type hint ('cloud' | 'self_hosted'); Sim uses the selected environment's actual type.",
     },
     userMessage: {
       type: 'string',

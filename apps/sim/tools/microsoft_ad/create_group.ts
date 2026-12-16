@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftAdCreateGroupParams,
   MicrosoftAdCreateGroupResponse,
@@ -13,6 +14,7 @@ export const createGroupTool: ToolConfig<
   name: 'Create Azure AD Group',
   description: 'Create a new group in Azure AD (Microsoft Entra ID)',
   version: '1.0.0',
+  effect: 'write',
   errorExtractor: 'nested-error-object',
   oauth: {
     required: true,
@@ -70,7 +72,7 @@ export const createGroupTool: ToolConfig<
     },
   },
   request: {
-    url: 'https://graph.microsoft.com/v1.0/groups',
+    url: () => microsoftGraphUrl('/v1.0/groups'),
     method: 'POST',
     headers: (params) => ({
       Authorization: `Bearer ${params.accessToken}`,

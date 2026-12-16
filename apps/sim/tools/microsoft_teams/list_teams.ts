@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftTeamsListTeamsResponse,
   MicrosoftTeamsToolParams,
@@ -10,7 +11,8 @@ export const listTeamsTool: ToolConfig<MicrosoftTeamsToolParams, MicrosoftTeamsL
     name: 'List Microsoft Teams',
     description: 'List the Microsoft Teams the current user is a direct member of',
     version: '1.0',
-    assistant: { effect: 'read', version: 1 },
+    effect: 'read',
+    assistant: { version: 1 },
     errorExtractor: 'nested-error-object',
     oauth: {
       required: true,
@@ -38,7 +40,7 @@ export const listTeamsTool: ToolConfig<MicrosoftTeamsToolParams, MicrosoftTeamsL
     request: {
       // Note: GET /me/joinedTeams does not support OData query parameters ($top, etc.) per Graph docs:
       // https://learn.microsoft.com/en-us/graph/api/user-list-joinedteams
-      url: () => 'https://graph.microsoft.com/v1.0/me/joinedTeams',
+      url: () => microsoftGraphUrl('/v1.0/me/joinedTeams'),
       method: 'GET',
       headers: (params) => {
         if (!params.accessToken) {

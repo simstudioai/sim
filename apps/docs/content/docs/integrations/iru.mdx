@@ -1,0 +1,775 @@
+---
+title: Iru
+description: Find and manage Apple, Windows, and Android devices in Iru (formerly Kandji)
+integration:
+  type: "iru"
+  color: "#FFFFFF"
+---
+
+import { ReferenceDetails } from "@/components/ui/reference-details"
+
+## Use the block [#usage-instructions]
+
+Search device inventory in Iru (formerly Kandji), read device details, installed apps, library item status, activity, and MDM command history, and change or clear a device’s blueprint, user, asset tag, or tags. Send a blank push, run a daily check-in, renew the MDM profile, reinstall the agent on a Mac, rename an Apple device, or unlock a locked Mac account. Lock, restart, shut down, erase, or delete a device, clear its passcode, turn Lost Mode on or off, play the Lost Mode sound, or ask an iPhone or iPad in Lost Mode to report its location. Read directory users, blueprints, vulnerabilities and the devices they affect, and the audit log. Connects with an Iru API token and the tenant API URL; each operation needs its endpoint ticked on the token.
+
+## Actions
+
+### Iru List Devices
+
+List devices in an Iru (formerly Kandji) tenant, optionally filtered by serial number, name, platform, blueprint, user, asset tag, tag, or FileVault state.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `serialNumber` | string | No | Serial number, or part of one |
+| `deviceName` | string | No | Device name to match |
+| `platform` | string | No | Platform: Mac, iPhone, iPad, AppleTV, Android, or Windows |
+| `blueprintId` | string | No | Blueprint ID the devices are assigned to |
+| `userId` | string | No | Exact ID of the assigned user |
+| `userEmail` | string | No | Assigned user email, or part of one |
+| `assetTag` | string | No | Asset tag |
+| `tagName` | string | No | Tag name \(case sensitive\) |
+| `filevaultEnabled` | boolean | No | Only Macs with FileVault on \(true\) or off \(false\) |
+| `ordering` | string | No | Comma-separated sort fields, such as -last_check_in or serial_number,platform \(prefix - for descending\) |
+| `limit` | number | No | Devices per page, 1 to 300 \(default 300\) |
+| `offset` | number | No | Number of devices to skip, for paging |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `devices` | array | Devices on this page |
+| `count` | number | Number of devices on this page |
+| `hasMore` | boolean | Whether a full page came back, so more devices may follow at the next offset \(Iru returns no total\) |
+
+</ReferenceDetails>
+
+### Iru Get Device
+
+Read the summary record of one Iru device: model, OS, user, blueprint, and tags.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `deviceId` | string | Yes | Iru device ID, as returned by List Devices |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `device` | json | Device record |
+
+</ReferenceDetails>
+
+### Iru Get Device Details
+
+Read the full inventory of one Iru device: hardware, MDM, FileVault, security, network, users, and more. Sections differ by platform.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `deviceId` | string | Yes | Iru device ID, as returned by List Devices |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `details` | json | Device inventory by section. Apple devices report general, mdm, activation_lock, filevault, lost_mode, kandji_agent, hardware_overview, volumes, network, recovery_information, users, installed_profiles, apple_business_manager, security_information, cellular, and tags; Android and Windows devices report their own sections, such as general, hardware, management, security, and tags. |
+
+</ReferenceDetails>
+
+### Iru List Device Apps
+
+List the apps installed on one Iru device. iPhone and iPad devices do not report preinstalled Apple apps.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `deviceId` | string | Yes | Iru device ID, as returned by List Devices |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `apps` | array | Installed apps. Fields differ by platform; Android apps report display_name, package_name, version_name, application_source, installer_package_name, and sha256_hash. |
+
+</ReferenceDetails>
+
+### Iru Get Device Status
+
+Read the pass or fail status of every library item and compliance parameter on one Iru device.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `deviceId` | string | Yes | Iru device ID, as returned by List Devices |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `libraryItems` | array | Library items on the device and their latest result. Empty when Iru reports none, which leaves their status unknown rather than passing |
+|   ↳ `itemId` | string | Library item ID |
+|   ↳ `name` | string | Library item name |
+|   ↳ `type` | string | Library item type |
+|   ↳ `status` | string | Status, such as PASS |
+|   ↳ `reportedAt` | string | When the status was reported |
+|   ↳ `log` | string | Latest run log |
+|   ↳ `lastAuditLog` | string | Latest audit log |
+| `parameters` | array | Compliance parameters on the device and their latest result |
+|   ↳ `itemId` | string | Parameter ID |
+|   ↳ `name` | string | Parameter name |
+|   ↳ `category` | string | Parameter category |
+|   ↳ `subcategory` | string | Parameter subcategory |
+|   ↳ `status` | string | Status, such as PASS |
+
+</ReferenceDetails>
+
+### Iru List Device Activity
+
+List the activity history of one Iru device, such as enrollment, blueprint changes, and policy updates. Fields named as a PIN, passcode, recovery key, or enrollment code are removed.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `deviceId` | string | Yes | Iru device ID, as returned by List Devices |
+| `limit` | number | No | Entries per page, 1 to 300 |
+| `offset` | number | No | Number of entries to skip, for paging |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `activity` | array | Activity entries on this page |
+|   ↳ `id` | number | Activity entry ID |
+|   ↳ `createdAt` | string | When it happened |
+|   ↳ `actionType` | string | Kind of activity, such as enrollment |
+|   ↳ `details` | json | Details for this kind of activity, without fields named as a PIN, passcode, recovery key, or enrollment code |
+|   ↳ `blueprint` | json | Blueprint involved, or null for blueprint routing entries |
+|     ↳ `id` | string | Blueprint ID |
+|     ↳ `name` | string | Blueprint name |
+| `count` | number | Total activity entries |
+| `hasMore` | boolean | Whether more entries follow this page |
+
+</ReferenceDetails>
+
+### Iru List Device Commands
+
+List the MDM commands sent to one Apple device in Iru and whether each is pending, running, done, or failed.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `deviceId` | string | Yes | Iru device ID, as returned by List Devices |
+| `limit` | number | No | Commands per page, 1 to 300 |
+| `offset` | number | No | Number of commands to skip, for paging |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `commands` | array | MDM commands on this page |
+|   ↳ `uuid` | string | Command ID |
+|   ↳ `commandType` | string | Command type, such as DeviceLock |
+|   ↳ `requestType` | string | MDM request type |
+|   ↳ `status` | number | 1 pending, 2 running, 3 completed, 4 failed, 5 "Not Now" from the device |
+|   ↳ `attempts` | number | Delivery attempts |
+|   ↳ `dateRequested` | string | When it was requested |
+|   ↳ `dateCompleted` | string | When it completed |
+|   ↳ `lastPushed` | string | When it was last pushed |
+|   ↳ `errorChain` | array | Errors the device reported for a failed command, as Iru returns them |
+| `count` | number | Total commands |
+| `hasMore` | boolean | Whether more commands follow this page |
+
+</ReferenceDetails>
+
+### Iru Update Device
+
+Change an Iru device's blueprint, assigned user, asset tag, or tags, or clear its assigned user, asset tag, or tags. Fields left blank are not changed; tags given replace the device's tags.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `deviceId` | string | Yes | Iru device ID, as returned by List Devices |
+| `newBlueprintId` | string | No | Blueprint ID to move the device to, as returned by List Blueprints |
+| `newUserId` | string | No | ID of the directory user to assign, as returned by List Users |
+| `newAssetTag` | string | No | New asset tag |
+| `tags` | string | No | Comma-separated tag names that replace the device's tags |
+| `clearFields` | array | No | Fields to clear: user \(unassigns the user\), asset_tag, and/or tags \(removes every tag\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `device` | json | Device record after the update |
+
+</ReferenceDetails>
+
+### Iru Send Blank Push
+
+Send a blank push to an Apple device in Iru, prompting it to check in with MDM and pick up pending commands.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `deviceId` | string | Yes | Iru device ID, as returned by List Devices |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `accepted` | boolean | Iru accepted the command; this does not confirm the device ran it |
+
+</ReferenceDetails>
+
+### Iru Run Daily Check-in
+
+Run an Iru device's daily check-in now: the daily MDM commands for Apple devices, or a full settings sync for Windows devices.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `deviceId` | string | Yes | Iru device ID, as returned by List Devices |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `accepted` | boolean | Iru accepted the command; this does not confirm the device ran it |
+
+</ReferenceDetails>
+
+### Iru Renew MDM Profile
+
+Reinstall the existing root MDM profile on one Apple device. Its configurations, apps, and other profiles are not affected.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `deviceId` | string | Yes | Iru device ID, as returned by List Devices |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `accepted` | boolean | Iru accepted the command; this does not confirm the device ran it |
+
+</ReferenceDetails>
+
+### Iru Reinstall Agent
+
+Reinstall the Iru agent on one Mac.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `deviceId` | string | Yes | Iru device ID, as returned by List Devices |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `accepted` | boolean | Iru accepted the command; this does not confirm the device ran it |
+
+</ReferenceDetails>
+
+### Iru Set Device Name
+
+Send an MDM command that renames an Apple device in Iru.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `deviceId` | string | Yes | Iru device ID, as returned by List Devices |
+| `newDeviceName` | string | Yes | New name for the device |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `accepted` | boolean | Iru accepted the command; this does not confirm the device ran it |
+
+</ReferenceDetails>
+
+### Iru Unlock User Account
+
+Unlock a local user account that a Mac locked after too many failed password attempts.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `deviceId` | string | Yes | Iru device ID, as returned by List Devices |
+| `userName` | string | Yes | Short name of the local account to unlock |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `accepted` | boolean | Iru accepted the command; this does not confirm the device ran it |
+
+</ReferenceDetails>
+
+### Iru Lock Device
+
+Lock one Apple or Android device. A Mac restarts and needs a PIN to unlock; Iru creates the PIN, and it is not returned here. Refuses a Mac on macOS 11.0 to 11.4, because locking an Apple silicon Mac before 11.5 deactivates it. The token also needs the Device ID permission.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `deviceId` | string | Yes | Iru device ID, as returned by List Devices |
+| `message` | string | No | Message shown on the locked device |
+| `phoneNumber` | string | No | Phone number shown on the locked device; an Intel Mac does not show it |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `accepted` | boolean | Iru accepted the command; this does not confirm the device ran it |
+
+</ReferenceDetails>
+
+### Iru Restart Device
+
+Restart one iPhone, iPad, Apple TV, or Mac, interrupting whoever is using it unless the person at a Mac is only asked to restart.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `deviceId` | string | Yes | Iru device ID, as returned by List Devices |
+| `notifyUser` | boolean | No | On macOS 11.3 or later, ask the person at the Mac to restart when convenient instead of restarting at once; they can dismiss it. A Mac at the login window with nobody signed in restarts at once |
+| `rebuildKernelCache` | boolean | No | On macOS 11 or later, rebuild the kernel cache during the restart |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `accepted` | boolean | Iru accepted the command; this does not confirm the device ran it |
+
+</ReferenceDetails>
+
+### Iru Shut Down Device
+
+Shut down one iPhone, iPad, or Mac, interrupting whoever is using it.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `deviceId` | string | Yes | Iru device ID, as returned by List Devices |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `accepted` | boolean | Iru accepted the command; this does not confirm the device ran it |
+
+</ReferenceDetails>
+
+### Iru Clear Passcode
+
+Remove the passcode from one iPhone or iPad.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `deviceId` | string | Yes | Iru device ID, as returned by List Devices |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `accepted` | boolean | Iru accepted the command; this does not confirm the device ran it |
+
+</ReferenceDetails>
+
+### Iru Enable Lost Mode
+
+Turn on Lost Mode for one supervised iPhone or iPad. Nobody can use the device, and Iru tracks its location, until Lost Mode is turned off.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `deviceId` | string | Yes | Iru device ID, as returned by List Devices |
+| `message` | string | No | Message shown on the Lost Mode screen |
+| `phoneNumber` | string | No | Phone number shown on the Lost Mode screen |
+| `footnote` | string | No | Footnote shown on the Lost Mode screen |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `accepted` | boolean | Iru accepted the command; this does not confirm the device ran it |
+
+</ReferenceDetails>
+
+### Iru Play Lost Mode Sound
+
+Play the Lost Mode sound on one iPhone or iPad that is in Lost Mode. It plays for 2 minutes, even in silent mode; pressing any side button stops it.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `deviceId` | string | Yes | Iru device ID, as returned by List Devices |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `accepted` | boolean | Iru accepted the command; this does not confirm the device ran it |
+
+</ReferenceDetails>
+
+### Iru Update Location
+
+Ask one iPhone or iPad that is in Lost Mode to report its location to Iru. The Iru API does not return the location.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `deviceId` | string | Yes | Iru device ID, as returned by List Devices |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `accepted` | boolean | Iru accepted the command; this does not confirm the device ran it |
+
+</ReferenceDetails>
+
+### Iru Disable Lost Mode
+
+Turn off Lost Mode on one iPhone or iPad, making the device usable again by whoever has it.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `deviceId` | string | Yes | Iru device ID, as returned by List Devices |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `accepted` | boolean | Iru accepted the command; this does not confirm the device ran it |
+
+</ReferenceDetails>
+
+### Iru Erase Device
+
+Permanently erase all data and settings on one device. This cannot be undone. An eSIM cellular plan on an iPhone or iPad is kept only when Preserve Data Plan is on.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `deviceId` | string | Yes | Iru device ID, as returned by List Devices |
+| `preserveDataPlan` | boolean | No | On an iPhone or iPad with an eSIM, keep its cellular data plan |
+| `disallowProximitySetup` | boolean | No | On an iPhone or iPad, turn off Proximity Setup when it restarts and skip that Setup Assistant pane |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `accepted` | boolean | Iru accepted the command; this does not confirm the device ran it |
+
+</ReferenceDetails>
+
+### Iru Delete Device
+
+Delete one device record from Iru and unenroll the device from MDM. On a Mac or Windows device, the Iru agent uninstalls itself at its next check-in. This does not erase the device.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `deviceId` | string | Yes | Iru device ID, as returned by List Devices |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `accepted` | boolean | Iru deleted the record; the device removes management when it next checks in |
+
+</ReferenceDetails>
+
+### Iru List Users
+
+List the users Iru imported from its directory integrations, optionally filtered by email, integration, or archived state.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `email` | string | No | Email address, or part of one |
+| `integrationId` | string | No | Directory integration UUID |
+| `archived` | boolean | No | Only archived users \(true\) or only active users \(false\) |
+| `limit` | number | No | Users per page, 1 to 300 \(default 25\) |
+| `cursor` | string | No | nextCursor from the previous page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `users` | array | Users on this page |
+| `nextCursor` | string | Cursor for the next page, or null on the last page |
+
+</ReferenceDetails>
+
+### Iru Get User
+
+Read one Iru directory user, including how many devices are assigned to them.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userId` | string | Yes | User ID, as returned by List Users |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `user` | json | Directory user |
+
+</ReferenceDetails>
+
+### Iru List Blueprints
+
+List the blueprints in an Iru tenant with their device counts, optionally filtered by name.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `blueprintName` | string | No | Blueprint name, or part of one |
+| `limit` | number | No | Blueprints per page |
+| `offset` | number | No | Number of blueprints to skip, for paging |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `blueprints` | array | Blueprints on this page \(enrollment codes are left out\) |
+| `count` | number | Total matching blueprints |
+| `hasMore` | boolean | Whether more blueprints follow this page |
+
+</ReferenceDetails>
+
+### Iru List Vulnerabilities
+
+List the vulnerabilities Iru found across the fleet, one per CVE. Needs Iru Vulnerability Management.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `vulnerabilityFilter` | string | No | JSON filter on cve_id, software, severity, first_detection_date, or status, such as \{"severity":\{"in":\["High"\]\}\} |
+| `vulnerabilitySort` | string | No | Sort field: age, cve_id, cvss_score, device_count, known_exploit, software, severity, or status |
+| `limit` | number | No | Results per page, 1 to 50 \(default 50\) |
+| `page` | number | No | Page number, starting at 1 |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `vulnerabilities` | array | Vulnerabilities on this page |
+|   ↳ `cveId` | string | CVE ID |
+|   ↳ `severity` | string | Severity, such as High |
+|   ↳ `cvssScore` | number | CVSS score |
+|   ↳ `kevScore` | number | KEV score Iru reports |
+|   ↳ `cveLink` | string | Link to the CVE record |
+|   ↳ `firstDetectionDate` | string | When it was first detected |
+|   ↳ `latestDetectionDate` | string | When it was last detected |
+|   ↳ `deviceCount` | number | Number of affected devices |
+|   ↳ `software` | array | Affected software |
+|   ↳ `status` | string | Status, such as Active |
+| `count` | number | Total matching vulnerabilities |
+| `hasMore` | boolean | Whether another page follows |
+
+</ReferenceDetails>
+
+### Iru Get Vulnerability
+
+Read one vulnerability Iru found, with its description and scores. Needs Iru Vulnerability Management.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `cveId` | string | Yes | CVE ID, such as CVE-2024-12345 |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `vulnerability` | json | Vulnerability |
+|   ↳ `cveId` | string | CVE ID |
+|   ↳ `severity` | string | Severity, such as High |
+|   ↳ `cvssScore` | number | CVSS score |
+|   ↳ `kevScore` | number | KEV score Iru reports |
+|   ↳ `cveLink` | string | Link to the CVE record |
+|   ↳ `firstDetectionDate` | string | When it was first detected |
+|   ↳ `latestDetectionDate` | string | When it was last detected |
+|   ↳ `deviceCount` | number | Number of affected devices |
+|   ↳ `description` | string | CVE description |
+|   ↳ `epssScore` | number | EPSS score |
+|   ↳ `softwareCount` | number | Number of affected software titles |
+|   ↳ `publishedAt` | string | When the CVE was published |
+|   ↳ `modifiedAt` | string | When the CVE was last changed |
+
+</ReferenceDetails>
+
+### Iru List Vulnerability Devices
+
+List the devices one vulnerability affects. Needs Iru Vulnerability Management.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `cveId` | string | Yes | CVE ID, such as CVE-2024-12345 |
+| `vulnerabilityFilter` | string | No | JSON filter on name or detection_datetime, such as \{"name":\{"like":\["MacBook"\]\}\} |
+| `vulnerabilitySort` | string | No | Sort field: name or detection_datetime |
+| `limit` | number | No | Results per page, 1 to 50 \(default 50\) |
+| `page` | number | No | Page number, starting at 1 |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `affectedDevices` | array | Affected devices on this page |
+|   ↳ `deviceId` | string | Iru device ID |
+|   ↳ `deviceName` | string | Device name |
+|   ↳ `serialNumber` | string | Serial number |
+|   ↳ `model` | string | Hardware model |
+|   ↳ `osVersion` | string | Operating system version |
+|   ↳ `blueprintId` | string | Assigned blueprint ID |
+|   ↳ `blueprintName` | string | Assigned blueprint name |
+|   ↳ `assignedUser` | string | Name of the assigned user |
+|   ↳ `installCount` | number | Number of affected installs on the device |
+|   ↳ `software` | json | Affected software on the device |
+|     ↳ `name` | string | Software name |
+|     ↳ `version` | string | Installed version |
+|     ↳ `path` | string | Where it is installed |
+|     ↳ `detectionDate` | string | When it was detected |
+| `count` | number | Total affected devices |
+| `hasMore` | boolean | Whether another page follows |
+
+</ReferenceDetails>
+
+### Iru List Audit Events
+
+List Iru audit log events: blueprint and library item changes, access to FileVault and recovery keys, device enrollment and removal, directory user changes, and vulnerability and EDR events. Fields named as a PIN, passcode, recovery key, or enrollment code are removed.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `startDate` | string | No | Earliest event time, as a date \(2024-11-26\) or ISO 8601 timestamp |
+| `endDate` | string | No | Latest event time, as a date \(2024-12-06\) or ISO 8601 timestamp |
+| `sortBy` | string | No | occurred_at or id, prefixed with - for newest first \(default oldest first\) |
+| `limit` | number | No | Events per page, 1 to 500 |
+| `cursor` | string | No | nextCursor from the previous page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `events` | array | Audit events on this page |
+|   ↳ `id` | string | Event ID |
+|   ↳ `action` | string | What happened, such as create, update, or delete |
+|   ↳ `occurredAt` | string | When it happened |
+|   ↳ `actorId` | string | Who did it |
+|   ↳ `actorType` | string | Kind of actor, such as user |
+|   ↳ `targetId` | string | ID of what changed |
+|   ↳ `targetType` | string | Kind of target, such as blueprint, library_item, or device |
+|   ↳ `targetComponent` | string | Part of the target that changed, such as library_items |
+|   ↳ `newState` | json | State after the change, without fields named as a PIN, passcode, recovery key, or enrollment code |
+|   ↳ `metadata` | json | Extra event metadata, without fields named as a PIN, passcode, recovery key, or enrollment code |
+| `nextCursor` | string | Cursor for the next page, or null on the last page |
+
+</ReferenceDetails>
+
+

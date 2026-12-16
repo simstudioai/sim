@@ -120,7 +120,7 @@ export const checkTagTrigger = (text: string, cursorPosition: number): { show: b
  * @param cursorPosition - Current cursor position in the text
  * @returns The search term for filtering tags, or empty string if not in tag context
  */
-export const getTagSearchTerm = (text: string, cursorPosition: number): string => {
+const getTagSearchTerm = (text: string, cursorPosition: number): string => {
   if (cursorPosition <= 0) {
     return ''
   }
@@ -1521,7 +1521,7 @@ export const TagDropdown: React.FC<TagDropdownProps> = ({
             <TagDropdownBackButton setSelectedIndex={setSelectedIndex} />
             {flatTagList.length === 0 ? (
               <div className='px-1.5 py-2 text-[color-mix(in_srgb,var(--white)_60%,transparent)] text-caption'>
-                No matching tags found
+                No tags found
               </div>
             ) : (
               <>

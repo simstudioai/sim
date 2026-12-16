@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   CleanedOutlookAttachmentMetadata,
   OutlookListAttachmentsParams,
@@ -25,6 +26,7 @@ export const outlookListAttachmentsTool: ToolConfig<
   name: 'Outlook List Attachments',
   description: 'List the attachments on an Outlook message (metadata only, without contents)',
   version: '1.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -48,7 +50,9 @@ export const outlookListAttachmentsTool: ToolConfig<
 
   request: {
     url: (params) =>
-      `https://graph.microsoft.com/v1.0/me/messages/${safeUrlPathSegment(params.messageId, 'messageId', { allowSeparators: true })}/attachments?$select=id,name,contentType,size,isInline,lastModifiedDateTime`,
+      microsoftGraphUrl(
+        `/v1.0/me/messages/${safeUrlPathSegment(params.messageId, 'messageId', { allowSeparators: true })}/attachments?$select=id,name,contentType,size,isInline,lastModifiedDateTime`
+      ),
     method: 'GET',
     headers: (params) => {
       if (!params.accessToken) {

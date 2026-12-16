@@ -5,6 +5,10 @@ import type { ToolMetadata } from '@/tools/metadata'
 export const ASSISTANT_TOOLS = new Set([
   'search_workspace',
   'read_document',
+  'search_people',
+  'list_my_chat_history',
+  'list_my_activity',
+  'search_experts',
   'oauth_get_auth_link',
   'run_function',
 ])
@@ -82,5 +86,5 @@ export function assertAssistantIntegrationCall(
       'Select one of your connected accounts for this integration.'
     )
   }
-  return { credentialId, operation: tool.assistant }
+  return { credentialId, operation: { effect: tool.effect, version: tool.assistant.version } }
 }

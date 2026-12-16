@@ -1,8 +1,10 @@
-import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { isRecordLike } from '@sim/utils/object'
+import { isSameOrigin } from '@/lib/core/utils/validation'
+import { readSearchCandidates } from '@/lib/sim-search/live/candidates'
 import { dateSortDirection, hasDateBounds, nativeText } from '@/lib/sim-search/live/dates'
 import { NativeSearchError, object } from '@/lib/sim-search/live/http'
 import type { ManagedSearchMcpClient } from '@/lib/sim-search/live/managed-mcp'
+import { isMcpToolError } from '@/lib/sim-search/live/managed-mcp-payload'
 import type { NativeDocument, NativePage, NativeSearchInput } from '@/lib/sim-search/live/types'
 
 const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i
@@ -12,6 +14,12 @@ const MAX_CONTENT_BYTES = 512 * 1024
 
 function invalid(message: string): never {
   throw new NativeSearchError('unavailable', message)
+}
+
+/** The origin of the connected Hex host, which its search responses and editor links use. */
+function hexOrigin(client: ManagedSearchMcpClient): string {
+  if (!client.serverUrl) invalid('Hex connection has no workspace host.')
+  return new URL(client.serverUrl).origin
 }
 
 async function workspace(client: ManagedSearchMcpClient): Promise<string> {
@@ -25,7 +33,8 @@ async function workspace(client: ManagedSearchMcpClient): Promise<string> {
 async function project(
   client: ManagedSearchMcpClient,
   id: string,
-  workspaceId: string
+  workspaceId: string,
+  origin: string
 ): Promise<NativeDocument | undefined> {
   const row = object(await client.call('get_project', { projectId: id }))
   if (
@@ -48,7 +57,7 @@ async function project(
     container: workspaceId,
     kind: 'project',
     title: row.title || 'Untitled Hex project',
-    url: `https://app.hex.tech/${workspaceId}/hex/${id}/draft/logic`,
+    url: `${origin}/${workspaceId}/hex/${id}/draft/logic`,
     modifiedAt,
     revision: modifiedAt,
     content,
@@ -73,11 +82,13 @@ export async function searchHexMcp(
     input.native?.kind
   )
     invalid('Hex supports plain project search terms; other selectors are unsupported.')
+  const origin = hexOrigin(client)
   const workspaceId = await workspace(client)
   const result = object(await client.call('search_projects', { query }))
   if (
     result.orgId !== workspaceId ||
-    result.baseUrl !== 'https://app.hex.tech' ||
+    typeof result.baseUrl !== 'string' ||
+    !isSameOrigin(result.baseUrl, origin) ||
     !Array.isArray(result.projects) ||
     result.projects.length > 200
   )
@@ -97,29 +108,27 @@ export async function searchHexMcp(
     ids.add(row.projectId)
   }
   const limit = Math.max(1, Math.min(MAX_CANDIDATES, input.limit))
-  const documents = await mapWithConcurrency([...ids].slice(0, limit), 3, async (id) => {
-    try {
-      const document = await project(client, id, workspaceId)
-      if (!document) dropped = true
-      return document
-    } catch (error) {
-      if (!(error instanceof NativeSearchError) || error.diagnosticCode !== 'mcp_tool_error')
-        throw error
-      dropped = true
-      return undefined
-    }
-  })
+  const read = await readSearchCandidates(
+    [...ids].slice(0, limit),
+    3,
+    (id) => project(client, id, workspaceId, origin),
+    isMcpToolError
+  )
+  dropped ||= read.dropped
   const capped = ids.size > limit
   const localDates = hasDateBounds(input.filters) || Boolean(dateSortDirection(input.filters))
   return {
-    documents: documents.filter((document) => document !== undefined),
-    hasMore: capped,
-    partial: dropped || capped || localDates,
+    documents: read.results,
+    hasMore: capped || read.interrupted,
+    partial: dropped || capped || localDates || read.interrupted,
     message:
       'Hex searches published and unpublished projects. Previews contain project metadata, not notebook evidence. Read a result for its available draft source cells. Search is bounded and has no continuation.' +
       (localDates ? ' Dates and date sorting cover only the retrieved candidates.' : '') +
       (capped ? ' The candidate limit was reached; narrow the query.' : '') +
-      (dropped ? ' Unsupported or no-longer-readable project metadata was excluded.' : ''),
+      (dropped ? ' Unsupported or no-longer-readable project metadata was excluded.' : '') +
+      (read.interrupted
+        ? ' Hex stopped answering before every project was checked, so only the projects read in time are listed. Search again for the rest.'
+        : ''),
   }
 }
 
@@ -135,10 +144,11 @@ export async function readHexMcp(
     reference.kind !== 'project'
   )
     invalid('Invalid Hex project reference. Search again.')
+  const origin = hexOrigin(client)
   const workspaceId = await workspace(client)
   if (workspaceId !== reference.container)
     invalid('The Hex workspace changed. Search again using the connected workspace.')
-  const before = await project(client, reference.id, workspaceId)
+  const before = await project(client, reference.id, workspaceId, origin)
   if (!before || !reference.revision || before.revision !== reference.revision)
     invalid('The Hex project changed or is no longer readable. Search again.')
   const parts: string[] = []
@@ -210,7 +220,7 @@ export async function readHexMcp(
     }
     const next = result.pagination.after
     if (next === undefined || next === null || next === '') {
-      const current = await project(client, reference.id, workspaceId)
+      const current = await project(client, reference.id, workspaceId, origin)
       if (!current || current.revision !== before.revision)
         invalid('The Hex project changed while it was being read. Search again.')
       if ((await workspace(client)) !== workspaceId)

@@ -1,7 +1,7 @@
 import { selectTableRowSecretProvenance } from '@/lib/table/secret-provenance-selection'
 import { enrichTableToolSchema } from '@/tools/schema-enrichers'
 import { TABLE_ID_PARAM } from '@/tools/table/params'
-import { tableSuccess } from '@/tools/table/response'
+import { placeholderRow, tableSuccess } from '@/tools/table/response'
 import {
   IGNORED_COLUMNS_OUTPUT,
   type TableRowInsertParams,
@@ -15,6 +15,7 @@ export const tableInsertRowTool: InternalToolConfig<TableRowInsertParams, TableR
   description:
     'Insert a new row into a table. IMPORTANT: You must use the "data" parameter (not "values", "row", "fields", or other variations) to specify the row contents.',
   version: '1.0.0',
+  effect: 'write',
 
   toolEnrichment: {
     dependsOn: 'tableId',
@@ -50,6 +51,12 @@ export const tableInsertRowTool: InternalToolConfig<TableRowInsertParams, TableR
       }
     },
   },
+
+  /** A dry run's placeholder holds the row the call writes, its id and position placeholders. */
+  dryRunOutput: (params) => ({
+    row: { ...placeholderRow(params.data, 0), executions: {} },
+    ignoredColumns: [],
+  }),
 
   transformResponse: async (response): Promise<TableRowWriteResponse> => {
     const result = await response.json()

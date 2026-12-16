@@ -308,6 +308,8 @@ function buildExecutionSnapshot(
     /** Preserve the run-level agent-events opt-in across HITL pause/resume. */
     agentEvents: metadataFromContext?.agentEvents === true ? true : undefined,
     stopAfterBlockId: metadataFromContext?.stopAfterBlockId,
+    /** A resume by someone other than the run's person stays on the run for every later segment. */
+    resumedBy: metadataFromContext?.resumedBy,
   }
 
   const snapshot = new ExecutionSnapshot(

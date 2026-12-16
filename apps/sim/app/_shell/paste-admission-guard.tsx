@@ -98,7 +98,7 @@ export function PasteAdmissionGuard() {
           ? `${rejection.limit.toLocaleString()} characters`
           : formatPasteLimit(rejection.limit)
       notifyRef.current.warning('Paste is too large for this editor', {
-        description: `The clipboard content was left unchanged. This editor supports up to ${limit}.`,
+        description: `This editor supports up to ${limit}.`,
       })
     }
 

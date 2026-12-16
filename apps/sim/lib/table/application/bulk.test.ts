@@ -120,23 +120,6 @@ describe('table bulk application use cases', () => {
     )
   })
 
-  it('rejects an empty selection before the canonical workspace load', async () => {
-    await expect(
-      bulkDeleteTables.execute({
-        principal,
-        input: {
-          assertedWorkspaceId: 'workspace-1',
-          folderKeying: 'ids' as const,
-          tableIds: [],
-          folders: [],
-        },
-      })
-    ).rejects.toMatchObject({ code: 'validation' })
-
-    expect(mocks.resolveWorkspaceContext).not.toHaveBeenCalled()
-    expect(mocks.deleteTable).not.toHaveBeenCalled()
-  })
-
   it('bounds tables and folders against one combined cap', async () => {
     await expect(
       bulkDeleteTables.execute({

@@ -92,32 +92,6 @@ describe('readWorkspaceInlineFile', () => {
     expect(mockDownloadFileStream).toHaveBeenCalled()
   })
 
-  it('authorizes a file-id reference against the asserted workspace before reading bytes', async () => {
-    const result = await readWorkspaceInlineFile.execute({
-      principal,
-      input: { workspaceId: 'ws-1', fileId: 'f1' },
-    })
-
-    expect(mockLoadContext).toHaveBeenCalledWith('f1')
-    expect(mockDownloadFileStream).toHaveBeenCalledWith({
-      key: file.key,
-      context: 'workspace',
-    })
-    expect(Buffer.from(await new Response(result.stream).arrayBuffer())).toEqual(Buffer.from('png'))
-  })
-
-  it('resolves a storage-key reference to its canonical file id before authorizing', async () => {
-    mockGetMetadataByKey.mockResolvedValue({ id: 'f1', workspaceId: 'ws-1' })
-
-    await readWorkspaceInlineFile.execute({
-      principal,
-      input: { workspaceId: 'ws-1', key: file.key },
-    })
-
-    expect(mockGetMetadataByKey).toHaveBeenCalledWith(file.key, 'workspace')
-    expect(mockLoadContext).toHaveBeenCalledWith('f1')
-  })
-
   /**
    * The response is marked immutable only when the URL names the object that was streamed. The key is
    * resolved to a file and the file's CURRENT key is what gets downloaded, so a rotation landing

@@ -5,10 +5,9 @@ import { type ContractJsonResponse, defineRouteContract } from '@/lib/api/contra
 import { createWorkspaceInputSchema } from '@/lib/workspaces/create-input'
 import { workspacePermissionUpdatesSchema } from '@/lib/workspaces/permissions/input'
 
-export const workspaceScopeSchema = z.enum(['active', 'archived', 'all'])
-export const workspaceModeSchema = z.enum(['personal', 'organization', 'grandfathered_shared'])
+const workspaceScopeSchema = z.enum(['active', 'archived', 'all'])
+const workspaceModeSchema = z.enum(['personal', 'organization', 'grandfathered_shared'])
 export const workspacePermissionSchema = z.enum(['admin', 'write', 'read'])
-export type WorkspaceMode = z.output<typeof workspaceModeSchema>
 export type WorkspacePermission = z.output<typeof workspacePermissionSchema>
 
 export const workspaceSchema = z.object({
@@ -39,6 +38,8 @@ export const workspaceSchema = z.object({
   archivedAt: z.string().datetime().nullable().optional(),
   organizationAssignedAt: z.string().datetime().nullable().optional(),
   forkSyncNewWorkflowsExcluded: z.boolean().optional(),
+  /** Created by the organization through its API: only organization owners and admins delete it. */
+  managedByOrganization: z.boolean().optional(),
   createdAt: z.string().datetime().optional(),
   updatedAt: z.string().datetime().optional(),
   inviteMembersEnabled: z.boolean().optional(),
@@ -51,7 +52,7 @@ export const workspaceSchema = z.object({
 
 export type Workspace = z.output<typeof workspaceSchema>
 
-export const workspaceCreationPolicySchema = z.object({
+const workspaceCreationPolicySchema = z.object({
   canCreate: z.boolean(),
   workspaceMode: workspaceModeSchema,
   organizationId: z.string().nullable(),
@@ -75,7 +76,7 @@ export const listWorkspacesQuerySchema = z.object({
 
 export type WorkspaceQueryScope = NonNullable<z.input<typeof listWorkspacesQuerySchema>['scope']>
 
-export const createWorkspaceBodySchema = createWorkspaceInputSchema
+const createWorkspaceBodySchema = createWorkspaceInputSchema
 
 export const workspaceParamsSchema = z.object({
   id: z.string().min(1),
@@ -95,7 +96,7 @@ export const updateWorkspaceBodySchema = z.object({
 
 export const deleteWorkspaceBodySchema = z.object({})
 
-export const workspaceUserSchema = z.object({
+const workspaceUserSchema = z.object({
   userId: z.string(),
   email: z.string(),
   name: z.string().nullable(),
@@ -108,17 +109,13 @@ export const workspaceUserSchema = z.object({
   isBilledAccount: z.boolean(),
 })
 
-export type WorkspaceUser = z.output<typeof workspaceUserSchema>
-
-export const workspacePermissionsViewerSchema = z.object({
+const workspacePermissionsViewerSchema = z.object({
   userId: z.string(),
   isAdmin: z.boolean(),
   permissionType: workspacePermissionSchema,
 })
 
-export type WorkspacePermissionsViewer = z.output<typeof workspacePermissionsViewerSchema>
-
-export const workspacePermissionsResponseSchema = z.object({
+const workspacePermissionsResponseSchema = z.object({
   users: z.array(workspaceUserSchema),
   total: z.number().int(),
   viewer: workspacePermissionsViewerSchema.optional(),
@@ -134,7 +131,7 @@ export type WorkspacePermissions = z.output<typeof workspacePermissionsResponseS
  */
 export const updateWorkspacePermissionsBodySchema = workspacePermissionUpdatesSchema
 
-export const workspaceMemberSchema = z.object({
+const workspaceMemberSchema = z.object({
   userId: z.string(),
   name: z.string(),
   image: z.string().nullable(),
@@ -209,7 +206,7 @@ export const getWorkspaceContract = defineRouteContract({
  * data. Feed to `getSubscriptionAccessState` to gate workspace features on the
  * owner's plan instead of the signed-in viewer's. No usage/credit data.
  */
-export const workspaceOwnerBillingSchema = z.object({
+const workspaceOwnerBillingSchema = z.object({
   plan: z.string(),
   status: z.string().nullable(),
   isPaid: z.boolean(),
@@ -230,7 +227,7 @@ export type WorkspaceOwnerBilling = z.output<typeof workspaceOwnerBillingSchema>
  * `@sim/deployment-config/enterprise-features`, resolved in `@/lib/core/config/env-flags`).
  * `sandboxes` is availability (entitlement and a ready provider), not the entitlement alone.
  */
-export const deploymentFeaturesSchema = z.object({
+const deploymentFeaturesSchema = z.object({
   accessControl: z.boolean(),
   auditLogs: z.boolean(),
   /** Optional for rolling compatibility with app versions that predate projecting it. */
@@ -273,11 +270,42 @@ export const deploymentShapeSchema = z.object({
    * with app versions that predate projecting it; readers treat absent as `open`.
    */
   registrationMode: z.enum(REGISTRATION_MODES).optional(),
+  /**
+   * Server-only switches, resolved on the server and projected for the browser. Optional
+   * for rolling compatibility with app versions that predate projecting them; readers
+   * treat absent as `false`. `e2bEnabled` means the selected sandbox provider runs Pi's
+   * cloud modes; it keeps the name it had before providers were selectable.
+   * `remoteCodeEnabled` means the selected provider runs Function code (Python, Shell,
+   * JavaScript with imports), independent of the custom-Sandbox entitlement.
+   */
+  e2bEnabled: z.boolean().optional(),
+  remoteCodeEnabled: z.boolean().optional(),
+  slackExtendedScopes: z.boolean().optional(),
+  invitationsDisabled: z.boolean().optional(),
+  publicApiDisabled: z.boolean().optional(),
+  /**
+   * Whether a Bedrock call without AWS keys or a saved AWS credential may sign with the
+   * deployment's own AWS credentials (`BEDROCK_USE_DEPLOYMENT_CREDENTIALS`); when true the
+   * Bedrock key fields are hidden while empty. Never true on hosted Sim. Optional for rolling compatibility
+   * with app versions that predate projecting it; readers treat absent as `false`.
+   */
+  bedrockDeploymentCredentials: z.boolean().optional(),
+  /**
+   * The model each built-in declared default runs on this deployment (`resolveModelDefaults`),
+   * keyed by the declared default: the Agent, Router and Evaluator default maps to the
+   * deployment's default model (`DEFAULT_MODEL`, checked against the catalog and the
+   * deployment's model settings), and Pi's to the first model Pi can run here, or `''` when it
+   * can run none, so the field starts empty. A model field
+   * declaring a key starts on, and when empty runs, its value. Projected only by
+   * `resolveServerDeploymentShape`, since the catalog is too heavy for the browser's graph.
+   * Optional for rolling compatibility; readers treat an absent map or key as the declared default.
+   */
+  modelDefaults: z.record(z.string(), z.string()).optional(),
 })
 
 export type DeploymentShape = z.output<typeof deploymentShapeSchema>
 
-export const workspaceHostContextSchema = z.object({
+const workspaceHostContextSchema = z.object({
   workspace: z.object({
     id: nonEmptyIdSchema,
     name: z.string().min(1),
@@ -327,9 +355,9 @@ export const getWorkspaceHostContextContract = defineRouteContract({
   },
 })
 
-export const workspaceCreditAvailabilitySchema = z.object({
+const workspaceCreditAvailabilitySchema = z.object({
   remainingDollars: z.number().nonnegative().nullable(),
-  scope: z.enum(['payer', 'member', 'effective']),
+  scope: z.enum(['payer', 'member', 'workspace', 'effective']),
 })
 
 export type WorkspaceCreditAvailability = z.output<typeof workspaceCreditAvailabilitySchema>
@@ -344,10 +372,10 @@ export const getWorkspaceCreditAvailabilityContract = defineRouteContract({
   },
 })
 
-export const workspaceUsageGateSchema = z.object({
+const workspaceUsageGateSchema = z.object({
   isExceeded: z.boolean(),
   message: z.string().min(1).nullable(),
-  scope: z.enum(['actor', 'payer', 'member']).nullable(),
+  scope: z.enum(['actor', 'payer', 'member', 'workspace']).nullable(),
 })
 
 export type WorkspaceUsageGate = z.output<typeof workspaceUsageGateSchema>

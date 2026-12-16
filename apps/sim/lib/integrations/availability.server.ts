@@ -12,11 +12,6 @@ import {
 } from '@/lib/integrations/availability'
 import type { OAuthServiceMetadata } from '@/lib/oauth/types'
 
-export type {
-  IntegrationAvailability,
-  IntegrationAvailabilityState,
-} from '@/lib/integrations/availability'
-
 let integrationAvailabilityByType: ReadonlyMap<string, IntegrationAvailability> | null = null
 const oauthServiceAvailability = new Map<string, boolean>()
 
@@ -85,9 +80,8 @@ export function isOAuthServiceDeploymentAvailable(serviceId: string): boolean {
   const normalized = serviceId.toLowerCase()
   const cached = oauthServiceAvailability.get(normalized)
   if (cached !== undefined) return cached
-  const capabilityId = resolveOAuthClientCapabilityId(normalized)
-  const available = capabilityId
-    ? inspectOAuthClientCapability(capabilityId, env).state === 'ready'
+  const available = resolveOAuthClientCapabilityId(normalized)
+    ? inspectOAuthClientCapability(normalized, env).state === 'ready'
     : true
   oauthServiceAvailability.set(normalized, available)
   return available

@@ -24,9 +24,9 @@ vi.mock('@/main/browser-import', () => ({
     pending: { site: 'example.com', browserLabel: 'Chrome' },
   })),
   bringSignInBack: vi.fn(async () => ({
-    result: { cookiesImported: 2, cookiesSkipped: 0 },
+    result: { cookiesImported: 2, cookiesSkipped: 0, retired: false },
     handoff: { tabId: 'tab-1', url: 'https://signin.example.com/login' },
-    current: true,
+    scopeId: 'chat-signin',
   })),
   cancelSignIn: vi.fn(),
   getPendingSignIn: vi.fn(() => null),
@@ -319,10 +319,13 @@ describe('registerIpcHandlers', () => {
     deps = {
       appOrigin: () => APP,
       getExecutorDevice: () => null,
+      platform: 'darwin',
+      osVersion: '15.0',
       allowHttpLocalhost: () => false,
       accountDataAvailable: () => true,
       isLocalPageUrl,
       retryLoad: vi.fn(),
+      expectSignOut: vi.fn(),
       beginOAuthConnect: vi.fn(async () => true),
       prepareSourceConnect: vi.fn(() => 's'.repeat(32)),
       cancelSourceConnect: vi.fn(() => true),
@@ -341,6 +344,7 @@ describe('registerIpcHandlers', () => {
         setBrowserSearchSuggestionsEnabled: vi.fn(),
         setFullFileAccess: vi.fn(),
         setPreventSleepWhileRunning: vi.fn(),
+        setMeetingShortcut: vi.fn(() => DEFAULT_DESKTOP_PREFERENCES),
         setQuickChatShortcut: vi.fn(),
         setAppearancePreference: vi.fn(),
         setBrowserDefaultZoom: vi.fn(),
@@ -383,6 +387,59 @@ describe('registerIpcHandlers', () => {
     for (const root of computerRoots.splice(0)) rmSync(root, { recursive: true, force: true })
   })
 
+  it.each([
+    'terminal-themes:list-profiles',
+    'computer-use:execute-tool',
+    'browser-import:all',
+    'browser-import:continue-sign-in',
+    'browser-import:bring-sign-in-back',
+    'browser-import:cancel-sign-in',
+    'browser-import:pending-sign-in',
+    'browser-credentials:import',
+    'browser-credentials:copy',
+  ])('registers no handler on Windows for %s, which that shell does not ship', (channel) => {
+    expect(collectHandlers().invoke.has(channel) || collectHandlers().on.has(channel)).toBe(true)
+    vi.mocked(ipcMain.handle).mockClear()
+    vi.mocked(ipcMain.on).mockClear()
+
+    registerIpcHandlers({ ...deps, platform: 'win32' })
+
+    const { invoke, on } = collectHandlers()
+    expect(invoke.has(channel) || on.has(channel)).toBe(false)
+  })
+
+  it.each([
+    ['14.1', 'absent'],
+    ['14.2', 'present'],
+  ])('records meetings on macOS %s (%s), only for a click in Sim itself', async (version) => {
+    const record = vi.fn(async () => ({ ok: true }))
+    vi.mocked(ipcMain.handle).mockClear()
+    const meetings = { record } as unknown as IpcDeps['meetings']
+    registerIpcHandlers({ ...deps, osVersion: version, meetings })
+
+    const start = collectHandlers().invoke.get('meetings:start')
+    if (version === '14.1') {
+      expect(start).toBeUndefined()
+      return
+    }
+    const input = { organizationId: 'org-1' }
+    const refused = { ok: false, reason: 'failed' }
+    for (const event of [evilEvent, localPageEvent, inactiveAppEvent]) {
+      expect(await start?.(event, input)).toEqual(refused)
+    }
+    expect(await start?.(activeAppEvent, { organizationId: '../admin' })).toEqual(refused)
+    expect(record).not.toHaveBeenCalled()
+    expect(await start?.(activeAppEvent, input)).toEqual({ ok: true })
+  })
+
+  it('keeps password reveal on Windows while copy and import are withheld', () => {
+    vi.mocked(ipcMain.handle).mockClear()
+    vi.mocked(ipcMain.on).mockClear()
+    registerIpcHandlers({ ...deps, platform: 'win32' })
+
+    expect(collectHandlers().invoke.has('browser-credentials:reveal')).toBe(true)
+  })
+
   it('opens validated external URLs only after recent user input', async () => {
     const { invoke } = collectHandlers()
     const handler = invoke.get('desktop:open-external')
@@ -404,8 +461,9 @@ describe('registerIpcHandlers', () => {
 
     expect(await handler?.(evilEvent)).toBe(false)
     expect(await handler?.(appEvent)).toBe(false)
-    expect(await handler?.(activeAppEvent)).toBe(process.platform === 'darwin')
-    expect(shell.openExternal).toHaveBeenCalledTimes(process.platform === 'darwin' ? 1 : 0)
+    const hasPrivacySettings = process.platform === 'darwin' || process.platform === 'win32'
+    expect(await handler?.(activeAppEvent)).toBe(hasPrivacySettings)
+    expect(shell.openExternal).toHaveBeenCalledTimes(hasPrivacySettings ? 1 : 0)
   })
 
   it('restricts the OAuth connect handoff to an activated app origin', async () => {
@@ -597,6 +655,7 @@ describe('registerIpcHandlers', () => {
           method === 'list_apps' ? { kind: 'apps', apps: [] } : status
       ),
       stop: vi.fn(),
+      restartIfIdle: vi.fn(() => true),
     }
     const approveApp = vi.fn(
       async (_app: ComputerUseAppPermission, _signal: AbortSignal): Promise<'once' | 'deny'> =>
@@ -1289,62 +1348,36 @@ describe('registerIpcHandlers', () => {
         cookiesImported: 0,
         cookiesSkipped: 0,
         error: 'unknown',
+        retired: false,
       })
       expect(await bringBack(evilEvent, 'chat-signin')).toMatchObject({ error: 'unknown' })
       expect(bringSignInBack).not.toHaveBeenCalled()
     })
 
-    it('reopens the handed-off page in its own tab', async () => {
-      await expect(bringBack(activeAppEvent, 'chat-signin')).resolves.toEqual({
-        cookiesImported: 2,
-        cookiesSkipped: 0,
+    it('leaves the tabs alone when the handoff was retired after its cookies were written', async () => {
+      vi.mocked(bringSignInBack).mockResolvedValueOnce({
+        result: { cookiesImported: 2, cookiesSkipped: 0, retired: false },
+        handoff: { tabId: 'tab-1', url: 'https://signin.example.com/login' },
       })
-      expect(bringSignInBack).toHaveBeenCalledWith('chat-signin')
+
+      await bringBack(activeAppEvent, 'chat-signin')
+
+      expect(panelAction).not.toHaveBeenCalled()
+    })
+
+    it('reopens the page in the chat the handoff migrated to mid-import', async () => {
+      vi.mocked(bringSignInBack).mockResolvedValueOnce({
+        result: { cookiesImported: 2, cookiesSkipped: 0, retired: false },
+        handoff: { tabId: 'tab-1', url: 'https://signin.example.com/login' },
+        scopeId: 'chat-saved',
+      })
+
+      await bringBack(activeAppEvent, 'chat-signin')
+
       expect(panelAction.mock.calls).toEqual([
-        ['chat-signin', { action: 'switch-tab', tabId: 'tab-1' }],
-        ['chat-signin', { action: 'navigate', url: 'https://signin.example.com/login' }],
+        ['chat-saved', { action: 'switch-tab', tabId: 'tab-1' }],
+        ['chat-saved', { action: 'navigate', url: 'https://signin.example.com/login' }],
       ])
-    })
-
-    it('reopens the page in a new tab when its tab was closed', async () => {
-      peek.mockReturnValue(tabsWith('tab-2'))
-      const tabContents = { loadURL: vi.fn(async () => {}), isDestroyed: () => false }
-      const add = vi
-        .spyOn(browserSession, 'addTab')
-        .mockReturnValue({ view: { webContents: tabContents } } as never)
-      const focus = vi.spyOn(browserSession, 'focusPageForUser').mockImplementation(() => {})
-
-      await bringBack(activeAppEvent, 'chat-signin')
-
-      expect(add).toHaveBeenCalledOnce()
-      expect(tabContents.loadURL).toHaveBeenCalledWith('https://signin.example.com/login')
-      expect(panelAction).not.toHaveBeenCalled()
-      add.mockRestore()
-      focus.mockRestore()
-    })
-
-    it('leaves the tabs alone when a newer continue retired the handoff mid-import', async () => {
-      vi.mocked(bringSignInBack).mockResolvedValueOnce({
-        result: { cookiesImported: 2, cookiesSkipped: 0 },
-        handoff: { tabId: 'tab-1', url: 'https://signin.example.com/login' },
-        current: false,
-      })
-
-      await bringBack(activeAppEvent, 'chat-signin')
-
-      expect(panelAction).not.toHaveBeenCalled()
-    })
-
-    it('leaves the tabs alone when nothing came back', async () => {
-      vi.mocked(bringSignInBack).mockResolvedValueOnce({
-        result: { cookiesImported: 0, cookiesSkipped: 0 },
-        handoff: { tabId: 'tab-1', url: 'https://signin.example.com/login' },
-        current: true,
-      })
-
-      await bringBack(activeAppEvent, 'chat-signin')
-
-      expect(panelAction).not.toHaveBeenCalled()
     })
   })
 

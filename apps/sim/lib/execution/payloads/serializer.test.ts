@@ -11,10 +11,7 @@ import {
   LARGE_ARRAY_MANIFEST_VERSION,
   readLargeArrayManifestSlice,
 } from '@/lib/execution/payloads/large-array-manifest'
-import {
-  getLargeValueMaterializationError,
-  isLargeValueRef,
-} from '@/lib/execution/payloads/large-value-ref'
+import { isLargeValueRef } from '@/lib/execution/payloads/large-value-ref'
 import {
   compactBlockLogs,
   compactBlockOutput,
@@ -104,21 +101,6 @@ describe('compactExecutionPayload', () => {
     await expect(
       readLargeArrayManifestSlice(compacted.results, 1, 1, TEST_EXECUTION_CONTEXT)
     ).resolves.toEqual([[{ event: { id: 'event-1' } }]])
-  })
-
-  it('keeps oversized strings and objects as large value refs', async () => {
-    const compacted = await compactExecutionPayload(
-      {
-        text: 'x'.repeat(2048),
-        metadata: Object.fromEntries(
-          Array.from({ length: 100 }, (_, index) => [`key-${index}`, `value-${index}`])
-        ),
-      },
-      { thresholdBytes: 1024, ...TEST_EXECUTION_CONTEXT }
-    )
-
-    expect(isLargeValueRef(compacted.text)).toBe(true)
-    expect(isLargeValueRef(compacted.metadata)).toBe(true)
   })
 
   it('rejects oversized values before preserving or spilling them when requested', async () => {
@@ -331,6 +313,29 @@ describe('compactExecutionPayload', () => {
     expect(over.map((result) => isLargeValueRef(result))).toEqual([true, false, true, true])
   })
 
+  it('spills many subflow results a few at a time, keeping their order', async () => {
+    let inFlight = 0
+    let peakInFlight = 0
+    mockUploadFile.mockImplementation(async ({ customKey }) => {
+      inFlight++
+      peakInFlight = Math.max(peakInFlight, inFlight)
+      await new Promise((resolve) => setImmediate(resolve))
+      inFlight--
+      return { key: customKey }
+    })
+    const results = Array.from({ length: 40 }, (_, index) => ({ row: 'r'.repeat(index + 1) }))
+
+    const spilled = await compactSubflowResults(results, {
+      thresholdBytes: 100,
+      ...TEST_EXECUTION_CONTEXT,
+    })
+
+    expect(peakInFlight).toBe(8)
+    expect(spilled.map((ref) => (isLargeValueRef(ref) ? ref.size : undefined))).toEqual(
+      results.map((result) => Buffer.byteLength(JSON.stringify(result), 'utf8'))
+    )
+  })
+
   it('reuses already-compacted subflow entries instead of rebuilding them', async () => {
     const unchanged = { rows: [{ id: 1, data: { name: 'a' } }], meta: { count: 1 } }
     const file = { id: 'f1', key: 'k1', url: 'u', name: 'a.txt', size: 3, type: 'text/plain' }
@@ -405,19 +410,6 @@ describe('compactExecutionPayload', () => {
         key: 'https://example.com/large-value-lv_ABCDEFGHIJKL.json',
       })
     ).toBe(false)
-  })
-
-  it('omits opaque ref IDs from user-facing materialization errors', () => {
-    const error = getLargeValueMaterializationError({
-      __simLargeValueRef: true,
-      version: 1,
-      id: 'lv_CQcekP8gSJI5',
-      kind: 'string',
-      size: 23_259_101,
-    })
-
-    expect(error.message).toContain('This execution value is too large to inline (22.2 MB)')
-    expect(error.message).not.toContain('lv_CQcekP8gSJI5')
   })
 })
 

@@ -23,7 +23,7 @@ import type {
 } from '@/tools/tts/types'
 
 const logger = createLogger('TtsClient')
-export const MAX_TTS_AUDIO_BYTES = 25 * 1024 * 1024
+const MAX_TTS_AUDIO_BYTES = 25 * 1024 * 1024
 export const MAX_TTS_TEXT_BYTES = 10 * 1024 * 1024
 const MAX_TTS_ERROR_BYTES = 64 * 1024
 const MAX_TTS_JSON_BYTES = Math.ceil((MAX_TTS_AUDIO_BYTES * 4) / 3) + 256 * 1024

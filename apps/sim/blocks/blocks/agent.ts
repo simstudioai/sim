@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { AgentIcon } from '@/components/icons'
 import { getModelFallbackSubBlock, MODEL_FALLBACK_INPUTS } from '@/blocks/model-fallbacks'
+import { MODEL_PROVIDER_ACCESS_IDS } from '@/blocks/model-provider-access'
 import type { BlockConfig } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
 import {
@@ -168,6 +169,7 @@ Return ONLY the JSON array.`,
       canonicalParamId: 'files',
       placeholder: 'Upload files for the agent',
       multiple: true,
+      checksModelInputs: true,
       mode: 'basic',
       required: false,
     },
@@ -202,7 +204,7 @@ Return ONLY the JSON array.`,
         return [autoOption, ...validOptions.map((opt) => ({ label: opt, id: opt }))]
       },
       mode: 'advanced',
-      condition: getModelCapabilityCondition(MODELS_WITH_REASONING_EFFORT),
+      condition: getModelCapabilityCondition(MODELS_WITH_REASONING_EFFORT, { gatewayModels: true }),
     },
     {
       id: 'verbosity',
@@ -243,7 +245,7 @@ Return ONLY the JSON array.`,
         return [noneOption, ...validOptions.map((opt) => ({ label: opt, id: opt }))]
       },
       mode: 'advanced',
-      condition: getModelCapabilityCondition(MODELS_WITH_THINKING),
+      condition: getModelCapabilityCondition(MODELS_WITH_THINKING, { gatewayModels: true }),
     },
     {
       id: 'promptCaching',
@@ -415,18 +417,9 @@ Return ONLY the JSON array.`,
     },
   ],
   tools: {
-    access: [
-      'openai_chat',
-      'anthropic_chat',
-      'google_chat',
-      'xai_chat',
-      'deepseek_chat',
-      'deepseek_reasoner',
-    ],
+    access: [...MODEL_PROVIDER_ACCESS_IDS],
     config: {
-      tool: (params: Record<string, any>) => {
-        return resolveModelProviderId(params.model)
-      },
+      tool: (params: Record<string, any>) => resolveModelProviderId(params.model),
       params: (params: Record<string, any>) => {
         const normalizedFiles = normalizeFileInput(params.files)
         const baseParams = normalizedFiles ? { ...params, files: normalizedFiles } : params

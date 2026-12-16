@@ -8,6 +8,7 @@ export const listProjectsTool: ToolConfig<HexListProjectsParams, HexListProjects
   name: 'Hex List Projects',
   description: 'List all projects in your Hex workspace with optional filtering by status.',
   version: '1.0.0',
+  effect: 'read',
   oauth: HEX_CREDENTIAL_OAUTH,
 
   params: {
@@ -34,7 +35,7 @@ export const listProjectsTool: ToolConfig<HexListProjectsParams, HexListProjects
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Filter by status: PUBLISHED, DRAFT, or ALL',
+      description: 'Only return projects with this workspace status name',
     },
     includeComponents: {
       type: 'boolean',
@@ -190,7 +191,7 @@ export const listProjectsTool: ToolConfig<HexListProjectsParams, HexListProjects
             type: 'object',
             description: 'Project status',
             properties: {
-              name: { type: 'string', description: 'Status name (e.g., PUBLISHED, DRAFT)' },
+              name: { type: 'string', description: 'Workspace status name' },
             },
           },
           type: { type: 'string', description: 'Project type (PROJECT or COMPONENT)' },

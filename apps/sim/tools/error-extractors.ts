@@ -19,9 +19,22 @@
  * 2. Add the ID to ErrorExtractorId constant at the bottom of this file
  */
 
-import { isRecordLike } from '@sim/utils/object'
+import { isRecordLike, toRecord } from '@sim/utils/object'
 import { truncateAtCodePoint } from '@sim/utils/string'
-import { parseGraphErrorFromData } from '@/tools/microsoft_excel/utils'
+import { describeAirtableError } from '@/tools/airtable/errors'
+import { formatAutodeskError, redactAutodeskData } from '@/tools/autodesk/shared'
+import { describeBambooHRError } from '@/tools/bamboohr/errors'
+import { describeDuoHttpFailure } from '@/tools/duo/failure'
+import { describeFreshserviceError } from '@/tools/freshservice/errors'
+import {
+  explainGoogleCalendarDeleteError,
+  explainGoogleCalendarError,
+  explainGoogleCalendarOwnerError,
+} from '@/tools/google_calendar/errors'
+import { describeIruError } from '@/tools/iru/errors'
+import { describeJamfError } from '@/tools/jamf/errors'
+import { formatExcelGraphError, parseGraphErrorFromData } from '@/tools/microsoft_excel/utils'
+import { describeOneNoteError } from '@/tools/microsoft_onenote/utils'
 import { formatQuickBooksFaultDetail, sanitizeQuickBooksFaultData } from '@/tools/quickbooks/fault'
 
 export interface ErrorInfo {
@@ -61,6 +74,7 @@ const CODA_MAX_VALIDATION_MESSAGES = 5
 const HELPSCOUT_MAX_FIELD_ERRORS = 5
 /** Caps a plain-text or HTML error body (a proxy or gateway page) so it is not dumped whole. */
 const TAVILY_MAX_TEXT_ERROR_LENGTH = 500
+const FOUNDRY_MAX_PARAMETERS_LENGTH = 500
 
 /**
  * Flattens Coda's validation detail (`validationErrors` or nested schema `issues`) into
@@ -93,6 +107,28 @@ function collectCodaValidationMessages(detail: unknown): string[] {
     if (Array.isArray(issues)) issues.forEach(visit)
   }
   return [...messages]
+}
+
+/** An `error` field holding a string, or an object whose `message` (or JSON) is the message. */
+function extractNestedErrorObject(errorInfo?: ErrorInfo): string | undefined {
+  const error = errorInfo?.data?.error
+  if (!error) return undefined
+  if (typeof error === 'string') return error
+  if (typeof error === 'object') {
+    return error.message || JSON.stringify(error)
+  }
+  return undefined
+}
+
+/** An `error` object's `message` joined with the `detail` that explains it. */
+function extractErrorMessageWithDetail(errorInfo?: ErrorInfo): string | undefined {
+  const error = errorInfo?.data?.error
+  if (!error || typeof error !== 'object') return undefined
+  const message = typeof error.message === 'string' ? error.message.trim() : ''
+  const detail = typeof error.detail === 'string' ? error.detail.trim() : ''
+  if (!message) return detail || undefined
+  if (!detail || detail === message) return message
+  return `${message}: ${detail}`
 }
 
 const PITCHBOOK_UNAUTHORIZED_MESSAGE =
@@ -268,6 +304,15 @@ const ERROR_EXTRACTORS: ErrorExtractorConfig[] = [
     },
   },
   {
+    id: 'autodesk-errors',
+    description:
+      'Autodesk Platform Services errors (Data Management warnings and JSON:API errors, Model Derivative diagnostics, OSS reason, gateway developerMessage), with token-shaped text removed and a provisioning hint on app-access 403s',
+    examples: ['Autodesk Platform Services', 'Autodesk Construction Cloud'],
+    explicitOnly: true,
+    extract: (errorInfo) => formatAutodeskError(errorInfo?.status, errorInfo?.data),
+    redactData: (errorInfo) => redactAutodeskData(errorInfo?.data),
+  },
+  {
     id: 'helpscout-errors',
     description:
       'Help Scout vnd.error responses: the top-level message plus each embedded field error as `path: message`, without the rejected value. Help Scout answers a missing resource with an empty 404 body.',
@@ -295,6 +340,15 @@ const ERROR_EXTRACTORS: ErrorExtractorConfig[] = [
       if (details.length === 0) return message || undefined
       return `${message || 'Request failed'}: ${details.join('; ')}`
     },
+  },
+  {
+    id: 'jamf-errors',
+    description:
+      'Jamf Pro API errors ({ httpStatus, errors: [{ code, field, description }] }). The Classic API answers with HTML, which is replaced with what the status means.',
+    examples: ['Jamf Pro'],
+    explicitOnly: true,
+    extract: (errorInfo) => describeJamfError(errorInfo?.status, errorInfo?.data),
+    redactData: (errorInfo) => (typeof errorInfo?.data === 'string' ? undefined : errorInfo?.data),
   },
   {
     id: 'telegram-description',
@@ -427,33 +481,55 @@ const ERROR_EXTRACTORS: ErrorExtractorConfig[] = [
     extract: (errorInfo) => parseGraphErrorFromData(errorInfo?.data),
   },
   {
+    id: 'microsoft-excel-errors',
+    description:
+      'Microsoft Graph error format plus plain explanations for expired or unusable Excel workbook sessions and SharePoint file access denials. See https://learn.microsoft.com/en-us/graph/workbook-error-handling',
+    examples: ['Microsoft Excel'],
+    extract: (errorInfo) => formatExcelGraphError(errorInfo?.data, errorInfo?.status),
+    explicitOnly: true,
+  },
+  {
+    id: 'microsoft-onenote-errors',
+    description:
+      'Microsoft Graph OneNote errors, with advice for full sections (507), oversized requests (413), throttling (429, sent without Retry-After), and OneNote error codes. See https://learn.microsoft.com/en-us/graph/onenote-error-codes',
+    examples: ['Microsoft OneNote'],
+    explicitOnly: true,
+    extract: (errorInfo) => {
+      const graphMessage = parseGraphErrorFromData(errorInfo?.data)
+      const advice = describeOneNoteError(errorInfo?.status, errorInfo?.data?.error?.code)
+      if (!advice) return graphMessage
+      return graphMessage ? `${advice} (${graphMessage})` : advice
+    },
+  },
+  {
+    id: 'airtable-errors',
+    description:
+      'Airtable error body: {error: "TYPE"} or {error: {type, message}}, with recovery advice for an expired list offset',
+    examples: ['Airtable Web API'],
+    explicitOnly: true,
+    extract: (errorInfo) => describeAirtableError(errorInfo?.data),
+  },
+  {
     id: 'nested-error-object',
     description: 'Error field containing nested object or string',
-    examples: ['Airtable', 'Google APIs'],
-    extract: (errorInfo) => {
-      const error = errorInfo?.data?.error
-      if (!error) return undefined
-      if (typeof error === 'string') return error
-      if (typeof error === 'object') {
-        return error.message || JSON.stringify(error)
-      }
-      return undefined
-    },
+    examples: ['Google APIs'],
+    extract: extractNestedErrorObject,
   },
   {
     id: 'bitbucket-errors',
     description:
       'Bitbucket error envelope: {type:"error", error:{message, detail}}. `message` is the class of failure and `detail` names the offending branch, file, or property, which the bare message does not',
     examples: ['Bitbucket Cloud REST API v2'],
-    extract: (errorInfo) => {
-      const error = errorInfo?.data?.error
-      if (!error || typeof error !== 'object') return undefined
-      const message = typeof error.message === 'string' ? error.message.trim() : ''
-      const detail = typeof error.detail === 'string' ? error.detail.trim() : ''
-      if (!message) return detail || undefined
-      if (!detail || detail === message) return message
-      return `${message}: ${detail}`
-    },
+    extract: extractErrorMessageWithDetail,
+  },
+  {
+    id: 'servicenow-errors',
+    description:
+      'ServiceNow error envelope: {error: {message, detail}, status: "failure"}. `message` is often generic ("Operation Failed"); `detail` carries the reason',
+    examples: ['ServiceNow'],
+    explicitOnly: true,
+    extract: (errorInfo) =>
+      extractErrorMessageWithDetail(errorInfo) ?? extractErrorMessage(errorInfo),
   },
   {
     id: 'dynatrace-errors',
@@ -634,6 +710,22 @@ const ERROR_EXTRACTORS: ErrorExtractorConfig[] = [
     },
   },
   {
+    id: 'bamboohr-errors',
+    description:
+      'BambooHR errors: {error: {code, message}} from the employee endpoints, an RFC 9457 problem (title, detail, fields) from the newer ones, or plain text. Many refusals have no body and put the reason in a header, so 401, 403, 404 and 429 are explained by status',
+    examples: ['BambooHR API'],
+    explicitOnly: true,
+    extract: (errorInfo) => describeBambooHRError(errorInfo?.status, errorInfo?.data),
+  },
+  {
+    id: 'duo-errors',
+    description:
+      'Duo failure body: {stat: "FAIL", code, message, message_detail}, where message_detail names the rejected parameter. A 403 means the credential is for the other Duo API or lacks a permission',
+    examples: ['Duo Admin API', 'Duo Auth API'],
+    explicitOnly: true,
+    extract: (errorInfo) => describeDuoHttpFailure(errorInfo?.status, errorInfo?.data),
+  },
+  {
     id: 'plain-text-data',
     description: 'Plain text error response',
     examples: ['APIs returning plain text errors like Apollo'],
@@ -680,6 +772,81 @@ const ERROR_EXTRACTORS: ErrorExtractorConfig[] = [
       if (typeof data?.message === 'string') return data.message
       return errorInfo?.statusText
     },
+  },
+  {
+    id: 'gmail-history-errors',
+    description:
+      'Gmail users.history.list: a 404 means startHistoryId is invalid or too old, and Google directs the caller to perform a full sync; other errors use the nested Google error object',
+    examples: ['Gmail List History'],
+    explicitOnly: true,
+    extract: (errorInfo) => {
+      if (errorInfo?.status === 404) {
+        return 'Gmail history ID is invalid or too old (history is typically kept for about a week, sometimes only hours). Do a full sync instead: capture the current historyId with Get Profile, search or list every page of messages, then replay history starting from the captured ID.'
+      }
+      return extractNestedErrorObject(errorInfo)
+    },
+  },
+  {
+    id: 'palantir-foundry-errors',
+    description:
+      'Palantir Foundry API error envelope: {errorCode, errorName, errorInstanceId, parameters}. It has no message field, so the name and its parameters are the explanation',
+    examples: ['Palantir Foundry'],
+    explicitOnly: true,
+    extract: (errorInfo) => {
+      const data = errorInfo?.data
+      if (!isRecordLike(data) || typeof data.errorName !== 'string') {
+        return errorInfo?.status === 404
+          ? 'Foundry has no such API or resource (404)'
+          : errorInfo?.statusText
+      }
+      const parameters = toRecord(data.parameters)
+      const detail =
+        Object.keys(parameters).length > 0
+          ? `: ${truncateAtCodePoint(JSON.stringify(parameters), FOUNDRY_MAX_PARAMETERS_LENGTH, '…')}`
+          : ''
+      const instance =
+        typeof data.errorInstanceId === 'string' ? ` (error ${data.errorInstanceId})` : ''
+      return `${data.errorName}${detail}${instance}`
+    },
+  },
+  {
+    id: 'freshservice-errors',
+    description: 'Freshservice errors, naming the request field each one is about',
+    examples: ['Freshservice'],
+    explicitOnly: true,
+    extract: (errorInfo) => describeFreshserviceError(errorInfo?.data) ?? errorInfo?.statusText,
+  },
+  {
+    id: 'iru-errors',
+    description:
+      'Iru (Kandji) errors: a bare JSON string, a list of strings, or { detail }. An unknown path answers with an HTML page, which is replaced with the status text.',
+    examples: ['Iru'],
+    explicitOnly: true,
+    extract: (errorInfo) => describeIruError(errorInfo?.data) ?? errorInfo?.statusText,
+  },
+  {
+    id: 'google-calendar-errors',
+    description:
+      "Google Calendar error envelope {error:{message, errors[{reason}]}}: Google's message plus a short explanation for an expired sync token, a too-old updatedMin, or a change Gmail-created events don't allow",
+    examples: ['Google Calendar'],
+    explicitOnly: true,
+    extract: explainGoogleCalendarError,
+  },
+  {
+    id: 'google-calendar-delete-calendar-errors',
+    description:
+      "Google Calendar calendar deletion errors: Google's message plus the single-data-owner rule when the delete is refused as forbidden or below the required access level",
+    examples: ['Google Calendar'],
+    explicitOnly: true,
+    extract: explainGoogleCalendarDeleteError,
+  },
+  {
+    id: 'google-calendar-owner-errors',
+    description:
+      "Google Calendar sharing errors: Google's message plus the single-data-owner rule when Google's message names the owner",
+    examples: ['Google Calendar'],
+    explicitOnly: true,
+    extract: explainGoogleCalendarOwnerError,
   },
   {
     id: 'http-status-text',
@@ -746,8 +913,13 @@ export function extractErrorMessage(errorInfo?: ErrorInfo, extractorId?: string)
 }
 
 export const ErrorExtractorId = {
+  PALANTIR_FOUNDRY_ERRORS: 'palantir-foundry-errors',
+  GMAIL_HISTORY_ERRORS: 'gmail-history-errors',
   ATLASSIAN_ERRORS: 'atlassian-errors',
+  AIRTABLE_ERRORS: 'airtable-errors',
   MICROSOFT_GRAPH_ERRORS: 'microsoft-graph-errors',
+  MICROSOFT_EXCEL_ERRORS: 'microsoft-excel-errors',
+  MICROSOFT_ONENOTE_ERRORS: 'microsoft-onenote-errors',
   GRAPHQL_ERRORS: 'graphql-errors',
   TWITTER_ERRORS: 'twitter-errors',
   DETAILS_ARRAY: 'details-array',
@@ -762,6 +934,8 @@ export const ErrorExtractorId = {
   HARMONIC_ERRORS: 'harmonic-errors',
   CODA_ERRORS: 'coda-errors',
   HELPSCOUT_ERRORS: 'helpscout-errors',
+  AUTODESK_ERRORS: 'autodesk-errors',
+  JAMF_ERRORS: 'jamf-errors',
   SOAP_FAULT: 'soap-fault',
   OAUTH_ERROR_DESCRIPTION: 'oauth-error-description',
   NESTED_ERROR_OBJECT: 'nested-error-object',
@@ -774,8 +948,16 @@ export const ErrorExtractorId = {
   WIZA_ERRORS: 'wiza-errors',
   CRUNCHBASE_ERRORS: 'crunchbase-errors',
   PITCHBOOK_ERRORS: 'pitchbook-errors',
+  SERVICENOW_ERRORS: 'servicenow-errors',
   SPLUNK_ERRORS: 'splunk-errors',
   TAVILY_ERRORS: 'tavily-errors',
+  BAMBOOHR_ERRORS: 'bamboohr-errors',
+  DUO_ERRORS: 'duo-errors',
   PLAIN_TEXT_DATA: 'plain-text-data',
+  FRESHSERVICE_ERRORS: 'freshservice-errors',
+  IRU_ERRORS: 'iru-errors',
+  GOOGLE_CALENDAR_ERRORS: 'google-calendar-errors',
+  GOOGLE_CALENDAR_DELETE_CALENDAR_ERRORS: 'google-calendar-delete-calendar-errors',
+  GOOGLE_CALENDAR_OWNER_ERRORS: 'google-calendar-owner-errors',
   HTTP_STATUS_TEXT: 'http-status-text',
 } as const

@@ -118,7 +118,7 @@ export const startKnowledgeConnectorMemberEnrollment = defineAuthorizedKnowledge
       if (!context.knowledgeBase.isSearchIndex) return invitationLink
       const url = new URL(invitationLink)
       url.searchParams.set('optionId', optionId)
-      url.searchParams.set('returnTo', 'search')
+      url.searchParams.set('origin', 'search')
       return url.toString()
     }
     if (connector.accessMode === 'admin') {

@@ -24,8 +24,9 @@ import {
   v2SortFields,
   v2TimestampSchema,
 } from '@/lib/api/contracts/v2/shared'
+import { defaultMemberCreditLimitUpdateSchema } from '@/lib/billing/application/usage-limit-validation'
 
-export const v2OrganizationMemberUsageLimitSchema = organizationMemberUsageLimitDataSchema
+const v2OrganizationMemberUsageLimitSchema = organizationMemberUsageLimitDataSchema
   .extend({
     billingInterval: organizationMemberUsageLimitDataSchema.shape.billingInterval.describe(
       'Organization billing interval used for the credit cap.'
@@ -37,25 +38,65 @@ export const v2OrganizationMemberUsageLimitSchema = organizationMemberUsageLimit
       .number()
       .nullable()
       .describe(
-        'Per-person credit cap. Null means no per-person cap; organization limits still apply. Zero prevents further credit-consuming usage.'
+        'Credit cap that applies to this person: their own cap, else the organization default. Null means no per-person cap; organization limits still apply. Zero prevents further credit-consuming usage.'
       ),
+    limitSource: organizationMemberUsageLimitDataSchema.shape.limitSource.describe(
+      'Where creditLimit comes from: member for the person’s own credit limit, organization_default for the default member credit limit, or none when neither sets a cap.'
+    ),
+    memberCreditLimit: organizationMemberUsageLimitDataSchema.shape.memberCreditLimit.describe(
+      'The person’s own credit limit in whole credits, or null when they follow the default member credit limit.'
+    ),
+    defaultCreditLimit: organizationMemberUsageLimitDataSchema.shape.defaultCreditLimit.describe(
+      'The organization’s default member credit limit, or null when it sets none.'
+    ),
   })
   .meta({ id: 'V2OrganizationMemberUsageLimit' })
-export type V2OrganizationMemberUsageLimit = z.output<typeof v2OrganizationMemberUsageLimitSchema>
 
-export const v2UpdateOrganizationMemberUsageLimitBodySchema =
-  updateOrganizationMemberUsageLimitBodySchema
-    .extend({
-      creditLimit: updateOrganizationMemberUsageLimitBodySchema.shape.creditLimit.describe(
-        'Credit cap for this person. Send null to clear the cap or 0 to prevent further credit-consuming usage. Organization limits still apply.'
+const v2UpdateOrganizationMemberUsageLimitBodySchema = updateOrganizationMemberUsageLimitBodySchema
+  .extend({
+    creditLimit: updateOrganizationMemberUsageLimitBodySchema.shape.creditLimit.describe(
+      'Credit cap for this person in whole credits; 0 prevents further credit-consuming usage. Send null to clear their own cap so the default member credit limit applies. Organization limits still apply.'
+    ),
+  })
+  .strict()
+
+const v2OrganizationDefaultMemberUsageLimitSchema = z
+  .object({
+    creditLimit: z
+      .number()
+      .nullable()
+      .describe(
+        'Credit cap per billing period for every person without their own credit limit, owners and admins included. Null sets no default.'
       ),
-    })
-    .strict()
-export type V2UpdateOrganizationMemberUsageLimitBody = z.input<
-  typeof v2UpdateOrganizationMemberUsageLimitBodySchema
->
+  })
+  .meta({ id: 'V2OrganizationDefaultMemberUsageLimit' })
 
-export const v2OrganizationMemberUsageLimitParamsSchema = v2OrganizationMemberParamsSchema.extend({
+const v2UpdateOrganizationDefaultMemberUsageLimitBodySchema = defaultMemberCreditLimitUpdateSchema
+  .extend({
+    creditLimit: defaultMemberCreditLimitUpdateSchema.shape.creditLimit.describe(
+      'Default credit cap in whole credits for every person without their own credit limit; 0 prevents their further credit-consuming usage. Send null to remove the default.'
+    ),
+  })
+  .strict()
+
+export const v2GetOrganizationDefaultMemberUsageLimitContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/v2/organizations/[organizationId]/usage-limits/default',
+  params: v2OrganizationParamsSchema,
+  query: noInputSchema,
+  response: { mode: 'json', schema: v2DataResponse(v2OrganizationDefaultMemberUsageLimitSchema) },
+})
+
+export const v2UpdateOrganizationDefaultMemberUsageLimitContract = defineRouteContract({
+  method: 'PUT',
+  path: '/api/v2/organizations/[organizationId]/usage-limits/default',
+  params: v2OrganizationParamsSchema,
+  query: noInputSchema,
+  body: v2UpdateOrganizationDefaultMemberUsageLimitBodySchema,
+  response: { mode: 'json', schema: v2DataResponse(v2OrganizationDefaultMemberUsageLimitSchema) },
+})
+
+const v2OrganizationMemberUsageLimitParamsSchema = v2OrganizationMemberParamsSchema.extend({
   userId: v2OrganizationMemberParamsSchema.shape.userId.describe(
     'User ID of an organization member or external collaborator with workspace access in this organization. Use List Organization Members or List Workspace Members to find it.'
   ),
@@ -148,13 +189,12 @@ function validateWindow(
     })
 }
 
-export const v2OrganizationUsageSummaryQuerySchema = organizationUsageSummaryQuerySchema
+const v2OrganizationUsageSummaryQuerySchema = organizationUsageSummaryQuerySchema
   .extend(windowFields)
   .strict()
   .superRefine(validateWindow)
-export type V2OrganizationUsageSummaryQuery = z.input<typeof v2OrganizationUsageSummaryQuerySchema>
 
-export const v2OrganizationUsageBreakdownQuerySchema = organizationUsageBreakdownQuerySchema
+const v2OrganizationUsageBreakdownQuerySchema = organizationUsageBreakdownQuerySchema
   .extend({
     ...windowFields,
     limit: v2PaginationFields({
@@ -163,11 +203,8 @@ export const v2OrganizationUsageBreakdownQuerySchema = organizationUsageBreakdow
   })
   .strict()
   .superRefine(validateWindow)
-export type V2OrganizationUsageBreakdownQuery = z.input<
-  typeof v2OrganizationUsageBreakdownQuerySchema
->
 
-export const v2OrganizationUsageEventsQuerySchema = organizationUsageSummaryQuerySchema
+const v2OrganizationUsageEventsQuerySchema = organizationUsageSummaryQuerySchema
   .omit({ workspaceId: true })
   .extend({
     ...windowFields,
@@ -177,9 +214,8 @@ export const v2OrganizationUsageEventsQuerySchema = organizationUsageSummaryQuer
   })
   .strict()
   .superRefine(validateWindow)
-export type V2OrganizationUsageEventsQuery = z.input<typeof v2OrganizationUsageEventsQuerySchema>
 
-export const v2OrganizationUsageEventSchema = z
+const v2OrganizationUsageEventSchema = z
   .object({
     id: z.string().describe('Usage event identifier.'),
     createdAt: v2TimestampSchema.describe('When the usage event was recorded.'),
@@ -195,7 +231,6 @@ export const v2OrganizationUsageEventSchema = z
       .describe('Whether the event consumed credits before rounding, including sub-credit usage.'),
   })
   .meta({ id: 'V2OrganizationUsageEvent' })
-export type V2OrganizationUsageEvent = z.output<typeof v2OrganizationUsageEventSchema>
 
 export const v2GetOrganizationUsageSummaryContract = defineRouteContract({
   method: 'GET',

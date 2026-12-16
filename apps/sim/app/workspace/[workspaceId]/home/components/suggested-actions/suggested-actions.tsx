@@ -5,14 +5,15 @@ import { INTEGRATION_METADATA } from '@sim/deployment-config/integration-metadat
 import { ArrowRight, cn, OverflowText } from '@sim/emcn'
 import { Table } from '@sim/emcn/icons'
 import { stripVersionSuffix } from '@sim/utils/string'
-import { useParams } from 'next/navigation'
-import { usePostHog } from 'posthog-js/react'
+import { useParams, useRouter } from 'next/navigation'
 import { HomeSection } from '@/components/home/home-section'
 import { GmailIcon, SlackIcon } from '@/components/icons'
+import { isIntegrationPermitted } from '@/lib/integrations/access'
 import {
   resolveOAuthServiceForIntegration,
   resolveOAuthServiceForSlug,
 } from '@/lib/integrations/oauth-service'
+import { isServiceConnected, type ServiceProviderIdentity } from '@/lib/oauth/utils'
 import { captureEvent } from '@/lib/posthog/client'
 import { ConnectOAuthModal } from '@/app/workspace/[workspaceId]/components/connect-oauth-modal'
 import { unconnectedIntegrations } from '@/app/workspace/[workspaceId]/home/components/suggested-actions/connect-candidates'
@@ -22,35 +23,44 @@ import type {
   OAuthConnectTarget,
 } from '@/app/workspace/[workspaceId]/home/components/suggested-actions/types'
 import { weightedSample } from '@/app/workspace/[workspaceId]/home/components/suggested-actions/weighted-sample'
+import {
+  CONNECT_MODE,
+  CONNECT_QUERY_PARAM,
+} from '@/app/workspace/[workspaceId]/integrations/connect-route'
 import { BrandIcon } from '@/blocks/brand-icon'
-import { getAllBlockMeta } from '@/blocks/registry'
+import { BLOCK_TEMPLATES } from '@/blocks/generated/templates'
 import type { ModuleTag } from '@/blocks/types'
 import { useWorkspaceCredentials } from '@/hooks/queries/credentials'
 import { useKnowledgeBasesQuery } from '@/hooks/queries/kb/knowledge'
 import { useOAuthConnections } from '@/hooks/queries/oauth/connections'
 import { useTablesList } from '@/hooks/queries/tables'
+import { useIntegrationAccess } from '@/hooks/use-integration-access'
+import { usePermissionConfig } from '@/hooks/use-permission-config'
+import { usePostHog } from '@/hooks/use-posthog'
 
-/** Lookup base block type by catalog slug, for the connect-row popularity weight. */
+/** Lookup block type by catalog slug. */
 const TYPE_BY_SLUG: ReadonlyMap<string, string> = new Map(
-  INTEGRATION_METADATA.map((i) => [i.slug, stripVersionSuffix(i.type)])
+  INTEGRATION_METADATA.map((i) => [i.slug, i.type])
 )
 
 /**
  * A scored suggestion candidate derived from the block template catalog (plus
- * a few generic table starters). `providerId` is set when the owning block is
- * an OAuth integration, enabling connectivity-aware scoring.
+ * a few generic table starters). `service` is set when the owning block
+ * connects through a saved credential, enabling connectivity-aware scoring.
  */
 interface Candidate {
   id: string
   /** Diversity key — at most one suggestion per block is ever shown. */
   blockType: string
+  /** Every integration the prompt names; empty for a table starter. */
+  integrationTypes: readonly string[]
   label: string
   prompt: string
   icon: ActionIcon
   modules: readonly ModuleTag[]
   featured: boolean
   popular: boolean
-  providerId: string | null
+  service: ServiceProviderIdentity | null
 }
 
 /** Generic table starters for workspaces without integration context. */
@@ -63,22 +73,23 @@ const TABLE_STARTERS: readonly Candidate[] = [
 ].map(({ label, prompt }, i) => ({
   id: `table-starter-${i}`,
   blockType: `table-starter-${i}`,
+  integrationTypes: [],
   label,
   prompt,
   icon: Table,
   modules: ['tables'] as const,
   featured: false,
   popular: true,
-  providerId: null,
+  service: null,
 }))
 
 /**
  * The full suggestion pool, built once at module load from the curated block
- * template catalog (`getAllBlockMeta`). Each block's templates are hand-written
+ * template catalog (`BLOCK_TEMPLATES`). Each block's templates are hand-written
  * catalog prompts; the owning block links a template to its integration so
  * connectivity can inform scoring. Blocks without a catalog entry (internal
  * blocks) are skipped. Catalog types may carry version suffixes (`gmail_v2`)
- * while meta-registry keys are base types (`gmail`), so the integration map
+ * while template-catalog keys are base types (`gmail`), so the integration map
  * is keyed by both forms.
  */
 const CANDIDATES: readonly Candidate[] = (() => {
@@ -89,21 +100,27 @@ const CANDIDATES: readonly Candidate[] = (() => {
     ])
   )
   const out: Candidate[] = [...TABLE_STARTERS]
-  for (const [blockType, meta] of Object.entries(getAllBlockMeta())) {
+  for (const [blockType, templates] of Object.entries(BLOCK_TEMPLATES)) {
     const integration = integrationByType.get(blockType)
     if (!integration) continue
-    const providerId = resolveOAuthServiceForIntegration(integration)?.providerId ?? null
-    for (const [i, template] of (meta.templates ?? []).entries()) {
+    const service = resolveOAuthServiceForIntegration(integration)
+    for (const [i, template] of templates.entries()) {
       out.push({
         id: `${blockType}-${i}`,
         blockType,
+        integrationTypes: [
+          integration.type,
+          ...(template.alsoIntegrations ?? []).flatMap(
+            (type) => integrationByType.get(type)?.type ?? []
+          ),
+        ],
         label: template.title,
         prompt: template.prompt,
         icon: template.icon as ActionIcon,
         modules: template.modules,
         featured: template.featured ?? false,
         popular: template.category === 'popular',
-        providerId,
+        service,
       })
     }
   }
@@ -114,10 +131,25 @@ const CANDIDATES: readonly Candidate[] = (() => {
 const TEMPLATE_COUNT_BY_TYPE: ReadonlyMap<string, number> = (() => {
   const counts = new Map<string, number>()
   for (const c of CANDIDATES) {
-    if (c.providerId) counts.set(c.blockType, (counts.get(c.blockType) ?? 0) + 1)
+    if (c.service) counts.set(c.blockType, (counts.get(c.blockType) ?? 0) + 1)
   }
   return counts
 })()
+
+/** What the viewer may be offered here, so no suggestion leads to a refusal. */
+interface OfferPolicy {
+  isIntegrationOffered: (blockType: string) => boolean
+  canConnect: boolean
+  /** Modules the viewer may not build in, which a prompt would ask Chat to do. */
+  withheldModules: ReadonlySet<ModuleTag>
+}
+
+function isCandidateOffered(candidate: Candidate, policy: OfferPolicy): boolean {
+  return (
+    !candidate.modules.some((module) => policy.withheldModules.has(module)) &&
+    candidate.integrationTypes.every(policy.isIntegrationOffered)
+  )
+}
 
 interface Signals {
   connectedProviders: ReadonlySet<string>
@@ -137,8 +169,8 @@ function scoreCandidate(c: Candidate, signals: Signals): number {
   let weight = 1
   if (c.featured) weight *= 3
   if (c.popular) weight *= 1.5
-  if (c.providerId) {
-    weight *= signals.connectedProviders.has(c.providerId) ? 4 : 0.4
+  if (c.service) {
+    weight *= isServiceConnected(signals.connectedProviders, c.service) ? 4 : 0.4
   }
   if (c.modules.includes('tables') && !signals.hasTables) weight *= 1.5
   if (c.modules.includes('knowledge-base') && signals.hasKnowledgeBases) weight *= 0.6
@@ -172,22 +204,31 @@ function toIntegrationAction(service: ServiceInfo, slug: string): Action {
  * Workspaces with at least one connection get a single connect row and three
  * prompts; fresh workspaces get two of each.
  */
-function computeActions(services: readonly ServiceInfo[], signals: Signals): Action[] {
-  const connectCandidates = unconnectedIntegrations(
-    services,
-    signals.connectedProviders,
-    INTEGRATION_METADATA
-  )
+function computeActions(
+  services: readonly ServiceInfo[],
+  signals: Signals,
+  policy: OfferPolicy
+): Action[] {
+  const connectCandidates = policy.canConnect
+    ? unconnectedIntegrations(
+        services,
+        signals.connectedProviders,
+        INTEGRATION_METADATA.filter(({ type }) => policy.isIntegrationOffered(type))
+      )
+    : []
   const connectCount = signals.connectedProviders.size === 0 ? 2 : 1
   const integrations = weightedSample(
     connectCandidates,
     connectCount,
-    ({ slug }) => (TEMPLATE_COUNT_BY_TYPE.get(TYPE_BY_SLUG.get(slug) ?? '') ?? 0) + 1
+    ({ slug }) =>
+      (TEMPLATE_COUNT_BY_TYPE.get(stripVersionSuffix(TYPE_BY_SLUG.get(slug) ?? '')) ?? 0) + 1
   ).map(({ service, slug }) => toIntegrationAction(service, slug))
 
-  const scored = CANDIDATES.map((c) => ({ c, weight: scoreCandidate(c, signals) })).filter(
-    (entry) => entry.weight > 0
-  )
+  const isReachable = (c: Candidate) =>
+    policy.canConnect || !c.service || isServiceConnected(signals.connectedProviders, c.service)
+  const scored = CANDIDATES.filter((c) => isCandidateOffered(c, policy) && isReachable(c))
+    .map((c) => ({ c, weight: scoreCandidate(c, signals) }))
+    .filter((entry) => entry.weight > 0)
   const prompts: Action[] = []
   const usedBlockTypes = new Set<string>()
   while (prompts.length < 4 - integrations.length) {
@@ -201,11 +242,16 @@ function computeActions(services: readonly ServiceInfo[], signals: Signals): Act
   return [...integrations, ...prompts]
 }
 
+const INITIAL_PROMPTS: readonly Candidate[] = [
+  TABLE_STARTERS[0],
+  ...CANDIDATES.filter((c) => c.blockType === 'github' && c.featured).slice(0, 1),
+]
+
 /**
- * Initial actions rendered on first paint, before OAuth/credentials queries
- * resolve. For users with no connections this is also the final result, so the
- * section never flashes. Users with existing connections briefly see this
- * before the personalized recompute replaces it.
+ * Initial actions rendered on first paint, before the OAuth, credentials and access queries
+ * resolve. For a viewer with no connections whose policy allows all of them this is also the
+ * final result, so the section never flashes. Everyone else briefly sees this before the
+ * recompute replaces it.
  */
 const INITIAL_ACTIONS: Action[] = [
   {
@@ -222,11 +268,13 @@ const INITIAL_ACTIONS: Action[] = [
     icon: GmailIcon,
     slug: 'gmail',
   },
-  toPromptAction(TABLE_STARTERS[0]),
-  ...CANDIDATES.filter((c) => c.blockType === 'github' && c.featured)
-    .slice(0, 1)
-    .map(toPromptAction),
+  ...INITIAL_PROMPTS.map(toPromptAction),
 ]
+
+/** The integrations {@link INITIAL_ACTIONS} names. */
+const INITIAL_INTEGRATION_TYPES = INITIAL_ACTIONS.flatMap((action) =>
+  action.kind === 'integration' ? (TYPE_BY_SLUG.get(action.slug) ?? []) : []
+)
 
 interface SuggestedActionsProps {
   organizationId?: string
@@ -237,6 +285,7 @@ export function SuggestedActions({ onSelectPrompt, organizationId }: SuggestedAc
   const params = useParams<{ workspaceId?: string }>()
   const workspaceId = organizationId ? undefined : params.workspaceId
   const posthog = usePostHog()
+  const router = useRouter()
 
   const { data: credentials = EMPTY_CREDENTIALS } = useWorkspaceCredentials({
     workspaceId,
@@ -283,11 +332,46 @@ export function SuggestedActions({ onSelectPrompt, organizationId }: SuggestedAc
     [connectedProviders, tables.length, knowledgeBases.length]
   )
 
+  const { isCapabilityAllowed } = usePermissionConfig()
+  const { getAccess, isPending: isAccessPending } = useIntegrationAccess(workspaceId)
+  const canConnect =
+    isCapabilityAllowed('integrations.manage') && isCapabilityAllowed('credentials.personal')
+  const canCreateTable = isCapabilityAllowed('tables.create')
+  const canCreateBase = isCapabilityAllowed('knowledge.create')
+  const canUseFiles = isCapabilityAllowed('files.use')
+  /** Organization chat has no workspace to judge, and a pending policy keeps the first paint. */
+  const withheldTypes = useMemo(
+    () =>
+      !workspaceId || isAccessPending
+        ? ''
+        : INTEGRATION_METADATA.filter(({ type }) => !isIntegrationPermitted(getAccess(type)))
+            .map(({ type }) => type)
+            .join(','),
+    [workspaceId, isAccessPending, getAccess]
+  )
+  /** Keyed on the verdict: actions are sampled at random, so a new `getAccess` would reshuffle them. */
+  const policy = useMemo<OfferPolicy>(() => {
+    const withheld = new Set(withheldTypes.split(','))
+    return {
+      isIntegrationOffered: (blockType) => !withheld.has(blockType),
+      canConnect,
+      withheldModules: new Set<ModuleTag>([
+        ...(canCreateTable ? [] : (['tables'] as const)),
+        ...(canCreateBase ? [] : (['knowledge-base'] as const)),
+        ...(canUseFiles ? [] : (['files'] as const)),
+      ]),
+    }
+  }, [withheldTypes, canConnect, canCreateTable, canCreateBase, canUseFiles])
+
   const actions = useMemo(() => {
     const personalized = services.length > 0 && connectedProviders.size > 0
-    if (!personalized) return INITIAL_ACTIONS
-    return computeActions(services, signals)
-  }, [connectedProviders, services, signals])
+    const initialOffered =
+      policy.canConnect &&
+      INITIAL_INTEGRATION_TYPES.every(policy.isIntegrationOffered) &&
+      INITIAL_PROMPTS.every((prompt) => isCandidateOffered(prompt, policy))
+    if (!personalized && initialOffered) return INITIAL_ACTIONS
+    return computeActions(services, signals, policy)
+  }, [connectedProviders, services, signals, policy])
 
   const handleSelect = (action: Action, position: number) => {
     if (workspaceId)
@@ -308,7 +392,14 @@ export function SuggestedActions({ onSelectPrompt, organizationId }: SuggestedAc
       return
     }
     const target = resolveOAuthServiceForSlug(action.slug)
-    if (target) setOAuthTarget(target)
+    if (!target) return
+    if (target.authType === 'oauth') {
+      setOAuthTarget(target)
+      return
+    }
+    router.push(
+      `/workspace/${workspaceId}/integrations/${action.slug}?${CONNECT_QUERY_PARAM}=${CONNECT_MODE.serviceAccount}`
+    )
   }
 
   const handleToggleExpanded = () => {

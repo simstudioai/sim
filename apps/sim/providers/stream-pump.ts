@@ -30,7 +30,7 @@ import {
  */
 export const DEFAULT_MAX_THINKING_CHARS = 512 * 1024
 
-export type AgentStreamPumpCancelReason = 'user' | 'timeout' | 'unknown'
+type AgentStreamPumpCancelReason = 'user' | 'timeout' | 'unknown'
 
 export interface CreateAgentStreamPumpOptions {
   source: ReadableStream<unknown>
@@ -44,7 +44,7 @@ export interface CreateAgentStreamPumpOptions {
   abortSignal?: AbortSignal
 }
 
-export interface AgentStreamPumpResult {
+interface AgentStreamPumpResult {
   /** Final-turn answer text only (`turn: 'intermediate'` excluded). */
   answerText: string
   fullyDrained: boolean
@@ -466,6 +466,9 @@ export function projectStreamingExecutionToByteStream(streamingExec: {
   return new ReadableStream<Uint8Array>({
     async start(controller) {
       const runPromise = pump.run()
+      // A source that fails midway rejects the run as well as the read below; the read's error
+      // is the one this stream reports, so the run's rejection is observed here, not dropped.
+      runPromise.catch(() => {})
       reader = textStream.getReader()
       try {
         while (true) {

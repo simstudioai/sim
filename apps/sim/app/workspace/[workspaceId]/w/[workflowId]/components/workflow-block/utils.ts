@@ -48,24 +48,6 @@ export function shouldSkipBlockRender(
 }
 
 /**
- * Creates a debounced version of a function
- *
- * @param func - The function to debounce
- * @param wait - The delay in milliseconds
- * @returns The debounced function
- */
-export function debounce<T extends (...args: any[]) => void>(
-  func: T,
-  wait: number
-): (...args: Parameters<T>) => void {
-  let timeout: NodeJS.Timeout
-  return (...args: Parameters<T>) => {
-    clearTimeout(timeout)
-    timeout = setTimeout(() => func(...args), wait)
-  }
-}
-
-/**
  * Generates a stable key for a subblock that accounts for dynamic state changes
  * This is especially important for MCP blocks where server/tool selection affects rendering
  *

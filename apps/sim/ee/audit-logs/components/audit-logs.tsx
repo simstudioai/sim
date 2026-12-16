@@ -450,7 +450,7 @@ export function AuditLogs({ organizationId }: AuditLogsProps) {
         return
       }
       if (response.headers.get('X-Export-Truncated') === '1') {
-        toast.info('Export truncated — narrow the date range to see everything')
+        toast.info('Export cut short. Narrow the date range to get everything.')
       }
 
       const blob = await response.blob()
@@ -582,16 +582,14 @@ export function AuditLogs({ organizationId }: AuditLogsProps) {
         emptyState={
           isLoading || isWorkspaceScopePending ? undefined : isWorkspaceScopeUnavailable ? (
             <SettingsEmptyState>
-              Couldn't check that workspace. Refresh to try again.
+              Failed to load that workspace. Refresh to try again.
             </SettingsEmptyState>
           ) : isWorkspaceScopeUnresolved ? (
             <SettingsEmptyState>
               That workspace is not part of this organization.
             </SettingsEmptyState>
           ) : debouncedSearch ? (
-            <SettingsEmptyState variant='inline'>
-              No results for "{debouncedSearch}"
-            </SettingsEmptyState>
+            <SettingsEmptyState variant='inline'>No audit logs found</SettingsEmptyState>
           ) : (
             <SettingsEmptyState>No audit logs found</SettingsEmptyState>
           )

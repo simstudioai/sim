@@ -12,14 +12,14 @@ export type AudioType = 'speech' | 'music' | 'sfx'
 
 // Latest-generation fal.ai audio models (2026). Speech leads the TTS arena;
 // no GPT-4-tier voices. `model` on the tool can override any of these.
-export const DEFAULT_AUDIO_MODELS: Record<AudioType, string> = {
+const DEFAULT_AUDIO_MODELS: Record<AudioType, string> = {
   speech: 'fal-ai/gemini-3.1-flash-tts',
   music: 'fal-ai/minimax-music/v2.6',
   sfx: 'fal-ai/elevenlabs/sound-effects/v2',
 }
 
 // Zero-shot voice cloning from a reference sample (F5-TTS: ref_audio_url + gen_text).
-export const DEFAULT_CLONE_MODEL = 'fal-ai/f5-tts'
+const DEFAULT_CLONE_MODEL = 'fal-ai/f5-tts'
 
 /** The prebuilt voices fal's Gemini TTS endpoints accept; any other `voice` is a 422. */
 const GEMINI_TTS_VOICES = [

@@ -6,37 +6,6 @@ import type {
 } from '@/app/workspace/[workspaceId]/home/types'
 import type { ChatContext } from '@/stores/panel'
 
-export interface SpeechRecognitionEvent extends Event {
-  resultIndex: number
-  results: SpeechRecognitionResultList
-}
-
-export interface SpeechRecognitionErrorEvent extends Event {
-  error: string
-}
-
-export interface SpeechRecognitionInstance extends EventTarget {
-  continuous: boolean
-  interimResults: boolean
-  lang: string
-  start(): void
-  stop(): void
-  abort(): void
-  onstart: ((ev: Event) => void) | null
-  onend: ((ev: Event) => void) | null
-  onresult: ((ev: SpeechRecognitionEvent) => void) | null
-  onerror: ((ev: SpeechRecognitionErrorEvent) => void) | null
-}
-
-interface SpeechRecognitionStatic {
-  new (): SpeechRecognitionInstance
-}
-
-export type WindowWithSpeech = Window & {
-  SpeechRecognition?: SpeechRecognitionStatic
-  webkitSpeechRecognition?: SpeechRecognitionStatic
-}
-
 export interface PlusMenuHandle {
   /** Opens the menu anchored at a viewport position (caret or trigger rect). */
   open: (anchor: { left: number; top: number }, options?: { mention?: boolean }) => void
@@ -65,7 +34,7 @@ export const PROMPT_TEXT_CLASSES =
  * (transparent) textarea text. The task modal inherits the same responsive
  * prompt scale so its editor and the chat input wrap identically.
  */
-export const PROMPT_FIELD_CLASSES = cn(
+const PROMPT_FIELD_CLASSES = cn(
   'm-0 box-border min-h-[24px] w-full [overflow-wrap:anywhere] border-0 bg-transparent',
   'px-1 py-1',
   PROMPT_TEXT_CLASSES
@@ -100,8 +69,6 @@ export const SCROLLER_CLASSES = cn(
   'relative overflow-y-auto overflow-x-hidden max-md:overscroll-y-contain',
   '[-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
 )
-
-export const SPEECH_RECOGNITION_LANG = 'en-US'
 
 /**
  * Maps a {@link MothershipResource} (resource-picker domain) to a

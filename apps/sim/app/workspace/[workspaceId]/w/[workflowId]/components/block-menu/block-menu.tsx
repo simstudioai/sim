@@ -120,13 +120,13 @@ export function BlockMenu({
   const getToggleEnabledLabel = () => {
     if (allEnabled) return 'Disable'
     if (allDisabled) return 'Enable'
-    return 'Toggle Enabled'
+    return 'Toggle enabled'
   }
 
   const getToggleLockedLabel = () => {
     if (allLocked) return 'Unlock'
     if (allUnlocked) return 'Lock'
-    return 'Toggle Lock'
+    return 'Toggle lock'
   }
 
   return (
@@ -209,7 +209,7 @@ export function BlockMenu({
               onClose()
             }}
           >
-            Remove from Subflow
+            Remove from subflow
           </PopoverItem>
         )}
         {canAdmin && onToggleLocked && (
@@ -247,7 +247,7 @@ export function BlockMenu({
               onClose()
             }}
           >
-            Add Image
+            Add image
           </PopoverItem>
         )}
         {/* Not for a note: the panel editor renders nothing for one and clears
@@ -259,7 +259,7 @@ export function BlockMenu({
               onClose()
             }}
           >
-            Open Editor
+            Open editor
           </PopoverItem>
         )}
 

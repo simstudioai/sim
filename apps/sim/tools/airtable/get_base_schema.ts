@@ -1,3 +1,5 @@
+import { airtableBaseTablesUrl } from '@/tools/airtable/utils'
+import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { ToolConfig, ToolResponse } from '@/tools/types'
 
 export interface AirtableGetBaseSchemaParams {
@@ -44,6 +46,8 @@ export const airtableGetBaseSchemaTool: ToolConfig<
   name: 'Airtable Get Base Schema',
   description: 'Get the schema of all tables, fields, and views in an Airtable base',
   version: '1.0.0',
+  effect: 'read',
+  errorExtractor: ErrorExtractorId.AIRTABLE_ERRORS,
 
   oauth: {
     required: true,
@@ -66,7 +70,7 @@ export const airtableGetBaseSchemaTool: ToolConfig<
   },
 
   request: {
-    url: (params) => `https://api.airtable.com/v0/meta/bases/${params.baseId?.trim()}/tables`,
+    url: (params) => airtableBaseTablesUrl(params.baseId),
     method: 'GET',
     headers: (params) => ({
       Authorization: `Bearer ${params.accessToken}`,

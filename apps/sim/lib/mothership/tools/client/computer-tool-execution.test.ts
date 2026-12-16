@@ -271,14 +271,6 @@ describe('computer action delivery', () => {
     )
     expect(mocks.execute).not.toHaveBeenCalled()
   })
-  it('retries result delivery without repeating a native effect', async () => {
-    const id = nextId()
-    mocks.complete.mockRejectedValueOnce(new Error('offline'))
-    await executeComputerToolOnClient(id, { action: 'list_apps' }, now())
-    await executeComputerToolOnClient(id, { action: 'list_apps' }, now())
-    expect(mocks.execute).toHaveBeenCalledTimes(1)
-    expect(mocks.complete).toHaveBeenCalledTimes(2)
-  })
   it('reports partial input and its observation without repeating the batch on delivery retry', async () => {
     const id = nextId()
     mocks.execute.mockResolvedValueOnce({

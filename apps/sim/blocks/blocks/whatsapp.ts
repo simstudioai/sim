@@ -101,7 +101,7 @@ export const WhatsAppBlock: BlockConfig = {
         { label: 'Upload Media', id: 'upload_media' },
         { label: 'Download Media', id: 'get_media' },
       ],
-      defaultValue: 'send_message',
+      value: () => 'send_message',
     },
     {
       id: 'phoneNumber',

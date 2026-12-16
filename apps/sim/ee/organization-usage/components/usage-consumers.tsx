@@ -38,12 +38,15 @@ import {
   SimAutoIcon,
   TogetherIcon,
   TypeSafeIcon,
+  VercelIcon,
   VertexIcon,
   VllmIcon,
   xAIIcon,
   ZaiIcon,
 } from '@/components/icons'
+import { MiniMaxIcon } from '@/components/icons/minimax'
 import { NebiusIcon } from '@/components/icons/nebius'
+import { QwenIcon } from '@/components/icons/qwen'
 import { ThinkingMachinesIcon } from '@/components/icons/thinking-machines'
 import type {
   OrganizationUsageBreakdown,
@@ -72,6 +75,7 @@ import { USAGE_TAB_EMPTY_COPY } from '@/ee/organization-usage/constants'
  * the two drift, so the coverage is checked rather than remembered.
  */
 const PROVIDER_ICONS: Readonly<Record<string, ComponentType<{ className?: string }>>> = {
+  alibaba: QwenIcon,
   anthropic: AnthropicIcon,
   baseten: BasetenIcon,
   bedrock: BedrockIcon,
@@ -84,6 +88,7 @@ const PROVIDER_ICONS: Readonly<Record<string, ComponentType<{ className?: string
   kimi: KimiIcon,
   litellm: LitellmIcon,
   meta: MetaIcon,
+  minimax: MiniMaxIcon,
   mistral: MistralIcon,
   nebius: NebiusIcon,
   nvidia: NvidiaIcon,
@@ -95,6 +100,7 @@ const PROVIDER_ICONS: Readonly<Record<string, ComponentType<{ className?: string
   thinkingmachines: ThinkingMachinesIcon,
   together: TogetherIcon,
   typesafe: TypeSafeIcon,
+  'vercel-ai-gateway': VercelIcon,
   vertex: VertexIcon,
   vllm: VllmIcon,
   xai: xAIIcon,
@@ -140,7 +146,7 @@ const TRAILING_SLOT_CLASSES = {
  * `SettingsResourceRow` in `sim-settings-pages.md`. One definition, so the breakdown
  * rows, the `Other` row, and the events ledger cannot drift apart.
  */
-export const USAGE_ROW_CLASSES = 'flex w-full items-center gap-2.5 rounded-lg p-2 text-left'
+const USAGE_ROW_CLASSES = 'flex w-full items-center gap-2.5 rounded-lg p-2 text-left'
 
 interface UsageInfoProps {
   label: string
@@ -271,10 +277,10 @@ export function UsageConsumers({
   onExpandOther,
 }: UsageConsumersProps) {
   if (isError) {
-    return <SettingsEmptyState variant='inline'>Couldn't load this view.</SettingsEmptyState>
+    return <SettingsEmptyState variant='inline'>Failed to load usage</SettingsEmptyState>
   }
   if (isLoading || !breakdown) {
-    return <SettingsEmptyState variant='inline'>Loading…</SettingsEmptyState>
+    return <SettingsEmptyState variant='inline'>Loading...</SettingsEmptyState>
   }
   if (breakdown.rows.length === 0) {
     return (

@@ -15,7 +15,7 @@ export const microsoftTeamsChatSubscriptionTrigger: TriggerConfig = {
       id: 'triggerCredentials',
       title: 'Credentials',
       type: 'oauth-input',
-      description: 'This trigger requires microsoft teams credentials to access your account.',
+      description: 'The Microsoft Teams account used to register the webhook.',
       serviceId: 'microsoft-teams',
       requiredScopes: [
         'openid',

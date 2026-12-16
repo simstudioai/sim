@@ -13,7 +13,7 @@ import { member, organization, permissions, user, workflow, workspace } from '@s
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { envFlagsMock, resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
-import { featureFlagsMock, featureFlagsMockFns } from '@sim/testing/mocks/feature-flags.mock'
+import { featureFlagsMock } from '@sim/testing/mocks/feature-flags.mock'
 import { realtimeNotifyMock } from '@sim/testing/mocks/realtime-notify.mock'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
@@ -216,9 +216,6 @@ async function loadStored(workflowId: string) {
 }
 
 beforeAll(async () => {
-  featureFlagsMockFns.mockIsFeatureEnabled.mockImplementation(
-    async (flag: string) => flag === 'workflow-code'
-  )
   setEnvFlags({ isAppConfigEnabled: true })
   mockFetchProfile.mockImplementation(
     async (ids: { profile: string }, parse: (doc: unknown) => unknown) =>

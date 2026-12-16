@@ -15,7 +15,7 @@ import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 import { useSubBlockStore } from '@/stores/workflows/subblock/store'
 import { useWorkflowStore } from '@/stores/workflows/workflow/store'
 
-export interface FetchedOption {
+interface FetchedOption {
   label: string
   id: string
 }

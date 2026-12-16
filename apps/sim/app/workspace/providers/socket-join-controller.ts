@@ -1,5 +1,5 @@
 export const SOCKET_JOIN_RETRY_BASE_DELAY_MS = 1000
-export const SOCKET_JOIN_RETRY_MAX_DELAY_MS = 10000
+const SOCKET_JOIN_RETRY_MAX_DELAY_MS = 10000
 
 export type SocketJoinCommand =
   | { type: 'cancel-retry' }

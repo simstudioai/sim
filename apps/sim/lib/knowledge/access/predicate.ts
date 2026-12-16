@@ -16,7 +16,10 @@ import { EXTERNAL_GROUP_STALE_AFTER_MS } from '@/lib/knowledge/access/external-g
 import { SOURCE_ACL_MAX_AGE_MS } from '@/lib/knowledge/access/freshness'
 import { confluenceReaderGroupCondition } from '@/lib/knowledge/access/group-membership'
 import type { KnowledgeAccessScope, SystemAccessScope } from '@/lib/knowledge/access/types'
-import { documentConnectorIsActive } from '@/lib/knowledge/documents/connector-lifecycle'
+import {
+  connectorShowsDocuments,
+  documentConnectorIsActive,
+} from '@/lib/knowledge/documents/connector-lifecycle'
 import { searchIntegrationAccessCondition } from '@/lib/knowledge/search/integration-policy'
 import { GITHUB_INSTALLATION_PROVIDER_ID } from '@/lib/oauth/github-installation-types'
 import { ATLASSIAN_SERVICE_ACCOUNT_PROVIDER_ID } from '@/lib/oauth/types'
@@ -193,7 +196,7 @@ export function knowledgeMetadataCandidateAccessCondition(
 }
 
 /** Every requirement clause must reach the caller, which preserves source permission intersections. */
-export function aclRequirementsSatisfied(tokens: SQL): SQL {
+function aclRequirementsSatisfied(tokens: SQL): SQL {
   return sql`NOT EXISTS (
       SELECT 1 FROM jsonb_array_elements(${document.aclRequirements}) AS required_clause(tokens)
       WHERE NOT (required_clause.tokens ?| ${tokens})
@@ -231,12 +234,12 @@ export function sourceAclFreshnessCutoff(): SQL {
 }
 
 /** A document readable by the whole workspace: the ACL is exactly the workspace token. */
-export function documentHasWorkspaceAcl(): SQL {
+function documentHasWorkspaceAcl(): SQL {
   return sql`${document.acl} = ARRAY['ws']::text[]`
 }
 
 /** A document carrying mirrored source permissions rather than the workspace token. */
-export function documentHasMirroredAcl(): SQL {
+function documentHasMirroredAcl(): SQL {
   return sql`${document.acl} <> ARRAY['ws']::text[]`
 }
 
@@ -256,8 +259,7 @@ function storedKnowledgeAccessCondition(
       OR EXISTS (
         SELECT 1 FROM ${knowledgeConnector}
         WHERE ${knowledgeConnector.id} = ${document.connectorId}
-          AND ${knowledgeConnector.deletedAt} IS NULL
-          AND ${knowledgeConnector.archivedAt} IS NULL
+          AND ${connectorShowsDocuments()}
           AND ${knowledgeConnector.accessRewritePending} = false
           AND ${searchIntegrationAccessCondition()}
           AND ${liveSourceAccess}
@@ -277,6 +279,6 @@ function storedKnowledgeAccessCondition(
  * The token half of the stored access predicate: one spelling of the overlap, so the indexed
  * search probe's reach and the full predicate cannot drift.
  */
-export function aclOverlap(tokens: SQL): SQL {
+function aclOverlap(tokens: SQL): SQL {
   return sql`${document.acl} && ${tokens}`
 }

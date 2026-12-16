@@ -35,6 +35,8 @@ import {
   SAILPOINT_ENTITLEMENT_V2_OUTPUT_PROPERTIES,
   SAILPOINT_IDENTITY_ENTITLEMENT_OUTPUT_PROPERTIES,
   SAILPOINT_IDENTITY_OUTPUT_PROPERTIES,
+  SAILPOINT_IDENTITY_PROFILE_OUTPUT_PROPERTIES,
+  SAILPOINT_LIFECYCLE_STATE_OUTPUT_PROPERTIES,
   SAILPOINT_LOAD_ACCOUNTS_TASK_OUTPUT_PROPERTIES,
   SAILPOINT_LOAD_ENTITLEMENTS_TASK_OUTPUT_PROPERTIES,
   SAILPOINT_PENDING_APPROVAL_OUTPUT_PROPERTIES,
@@ -45,6 +47,7 @@ import {
 } from '@/tools/sailpoint/outputs'
 import type {
   SailPointAccessRequestStatusParams,
+  SailPointAccountStateParams,
   SailPointApprovalDecisionParams,
   SailPointCancelAccessRequestParams,
   SailPointCertificationDecision,
@@ -59,6 +62,7 @@ import type {
   SailPointListCertificationsParams,
   SailPointListEntitlementsParams,
   SailPointListIdentitiesParams,
+  SailPointListLifecycleStatesParams,
   SailPointListParams,
   SailPointListPendingApprovalsParams,
   SailPointListReviewItemsParams,
@@ -72,7 +76,9 @@ import type {
   SailPointSearchCountParams,
   SailPointSearchParams,
   SailPointSegmentedListParams,
+  SailPointSetLifecycleStateParams,
   SailPointSourceItemRef,
+  SailPointUnlockAccountParams,
 } from '@/tools/sailpoint/types'
 import { SAILPOINT_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { InternalToolConfig, ToolConfig, ToolParameterItemSchema } from '@/tools/types'
@@ -200,31 +206,40 @@ interface SailPointDefinition<P extends SailPointCredentials> {
   id: string
   name: string
   description: string
+  effect: ToolConfig['effect']
   params: ToolParams
   input: (params: P) => Record<string, unknown>
   outputs: ToolConfig['outputs']
+  errorExtractor?: ToolConfig['errorExtractor']
 }
 
 function defineSailPointTool<P extends SailPointCredentials>({
   id,
   name,
   description,
+  effect,
   params,
   input,
   outputs,
+  errorExtractor,
 }: SailPointDefinition<P>): InternalToolConfig<P> {
   return {
     id,
     name,
     description,
     version: '1.0.0',
+    effect,
     oauth: SAILPOINT_CREDENTIAL_OAUTH,
     params,
     operation: { input: (params) => createSailPointOperationInput(id, params, input(params)) },
     transformResponse: (response) => unwrapSailPointOutput(response),
     outputs,
+    ...(errorExtractor ? { errorExtractor } : {}),
   }
 }
+
+/** The SailPoint operation answers a failure with `{ success: false, error }`. */
+const SAILPOINT_ERROR_EXTRACTOR = 'nested-error-object'
 
 function getInput(params: SailPointGetByIdParams, label: string): Record<string, unknown> {
   return { id: requireNonEmptyString(params.id, label) }
@@ -514,6 +529,7 @@ export const sailpointSearchTool = defineSailPointTool<SailPointSearchParams>({
   id: 'sailpoint_search',
   name: 'SailPoint Search',
   description: 'Search current SailPoint indices with every documented search query mode.',
+  effect: 'read',
   params: { ...searchParams(), ...sailpointSearchPaginationParams },
   input: (params) => {
     validatePagination(params.limit, params.offset, SEARCH_LIMIT_MAX)
@@ -531,6 +547,7 @@ export const sailpointSearchCountTool = defineSailPointTool<SailPointSearchCount
   id: 'sailpoint_search_count',
   name: 'SailPoint Search Count',
   description: 'Count documents matching a complete SailPoint search body.',
+  effect: 'read',
   params: searchParams(),
   input: (params) => searchInput(params, true),
   outputs: { total: { type: 'number', description: 'Number of matching documents' } },
@@ -540,6 +557,7 @@ export const sailpointSearchAggregateTool = defineSailPointTool<SailPointSearchA
   id: 'sailpoint_search_aggregate',
   name: 'SailPoint Search Aggregate',
   description: 'Run an Elasticsearch DSL or SailPoint aggregation over current search indices.',
+  effect: 'read',
   params: { ...searchParams(), ...sailpointPaginationParams },
   input: (params) => {
     validatePagination(params.limit, params.offset)
@@ -557,6 +575,7 @@ export const sailpointGetIdentityTool = defineSailPointTool<SailPointGetByIdPara
   id: 'sailpoint_get_identity',
   name: 'SailPoint Get Identity',
   description: 'Get an identity from the current /identities/v1 service by ID.',
+  effect: 'read',
   params: { ...sailpointCredentialParams, id: { ...ID_PARAM, description: 'Identity ID' } },
   input: (params) => getInput(params, 'Identity ID'),
   outputs: createSailPointResourceOutput(
@@ -570,6 +589,7 @@ export const sailpointListIdentitiesTool = defineSailPointTool<SailPointListIden
   id: 'sailpoint_list_identities',
   name: 'SailPoint List Identities',
   description: 'List identities with documented filtering, sorting, and pagination.',
+  effect: 'read',
   params: {
     ...sailpointCredentialParams,
     filters: FILTERS_PARAM,
@@ -593,6 +613,7 @@ export const sailpointGetAccountTool = defineSailPointTool<SailPointGetByIdParam
   id: 'sailpoint_get_account',
   name: 'SailPoint Get Account',
   description: 'Get an account from the current /accounts/v1 service by ID.',
+  effect: 'read',
   params: { ...sailpointCredentialParams, id: { ...ID_PARAM, description: 'Account ID' } },
   input: (params) => getInput(params, 'Account ID'),
   outputs: createSailPointResourceOutput(
@@ -606,6 +627,7 @@ export const sailpointListAccountsTool = defineSailPointTool<SailPointListAccoun
   id: 'sailpoint_list_accounts',
   name: 'SailPoint List Accounts',
   description: 'List accounts with documented filtering, sorting, detail, and pagination.',
+  effect: 'read',
   params: {
     ...sailpointCredentialParams,
     filters: FILTERS_PARAM,
@@ -627,6 +649,7 @@ export const sailpointGetAccountEntitlementsTool =
     id: 'sailpoint_get_account_entitlements',
     name: 'SailPoint Get Account Entitlements',
     description: 'List entitlements granted to one account.',
+    effect: 'read',
     params: {
       ...sailpointCredentialParams,
       id: { ...ID_PARAM, description: 'Account ID' },
@@ -646,6 +669,7 @@ export const sailpointGetAccountActivityTool = defineSailPointTool<SailPointGetB
   id: 'sailpoint_get_account_activity',
   name: 'SailPoint Get Account Activity',
   description: 'Get an account activity by ID.',
+  effect: 'read',
   params: {
     ...sailpointCredentialParams,
     id: { ...ID_PARAM, description: 'Account activity ID' },
@@ -663,6 +687,7 @@ export const sailpointListAccountActivitiesTool =
     id: 'sailpoint_list_account_activities',
     name: 'SailPoint List Account Activities',
     description: 'List provisioning activities with identity, filter, sort, and page controls.',
+    effect: 'read',
     params: {
       ...sailpointCredentialParams,
       requestedFor: {
@@ -707,6 +732,7 @@ export const sailpointGetSourceTool = defineSailPointTool<SailPointGetByIdParams
   id: 'sailpoint_get_source',
   name: 'SailPoint Get Source',
   description: 'Get an identity source by ID.',
+  effect: 'read',
   params: { ...sailpointCredentialParams, id: { ...ID_PARAM, description: 'Source ID' } },
   input: (params) => getInput(params, 'Source ID'),
   outputs: createSailPointResourceOutput(
@@ -721,6 +747,7 @@ export const sailpointListSourcesTool = defineSailPointTool<SailPointListSources
   name: 'SailPoint List Sources',
   description:
     'List identity sources with visibility, filtering, sorting, and pagination controls.',
+  effect: 'read',
   params: {
     ...sailpointCredentialParams,
     filters: FILTERS_PARAM,
@@ -746,6 +773,7 @@ export const sailpointGetEntitlementTool = defineSailPointTool<SailPointGetByIdP
   id: 'sailpoint_get_entitlement',
   name: 'SailPoint Get Entitlement',
   description: 'Get an entitlement by ID.',
+  effect: 'read',
   params: { ...sailpointCredentialParams, id: { ...ID_PARAM, description: 'Entitlement ID' } },
   input: (params) => getInput(params, 'Entitlement ID'),
   outputs: createSailPointResourceOutput(
@@ -760,6 +788,7 @@ export const sailpointGetEntitlementRequestConfigTool = defineSailPointTool<Sail
     id: 'sailpoint_get_entitlement_request_config',
     name: 'SailPoint Get Entitlement Request Config',
     description: 'Get grant, revocation, duration, approval, and form settings for an entitlement.',
+    effect: 'read',
     params: {
       ...sailpointCredentialParams,
       id: { ...ID_PARAM, description: 'Entitlement ID' },
@@ -777,6 +806,7 @@ export const sailpointListEntitlementsTool = defineSailPointTool<SailPointListEn
   id: 'sailpoint_list_entitlements',
   name: 'SailPoint List Entitlements',
   description: 'List entitlements with current segmentation, cursor, filter, and page controls.',
+  effect: 'read',
   params: {
     ...sailpointCredentialParams,
     segmentedForIdentity: {
@@ -823,6 +853,7 @@ export const sailpointListIdentityEntitlementsTool =
     id: 'sailpoint_list_identity_entitlements',
     name: 'SailPoint List Identity Entitlements',
     description: 'List tagged entitlement references held by one identity.',
+    effect: 'read',
     params: {
       ...sailpointCredentialParams,
       id: { ...ID_PARAM, description: 'Identity ID' },
@@ -842,6 +873,7 @@ export const sailpointGetAccessProfileTool = defineSailPointTool<SailPointGetByI
   id: 'sailpoint_get_access_profile',
   name: 'SailPoint Get Access Profile',
   description: 'Get an access profile by ID.',
+  effect: 'read',
   params: {
     ...sailpointCredentialParams,
     id: { ...ID_PARAM, description: 'Access profile ID' },
@@ -858,6 +890,7 @@ export const sailpointListAccessProfilesTool = defineSailPointTool<SailPointSegm
   id: 'sailpoint_list_access_profiles',
   name: 'SailPoint List Access Profiles',
   description: 'List access profiles with current visibility and segmentation controls.',
+  effect: 'read',
   params: {
     ...sailpointCredentialParams,
     forSubadmin: FOR_SUBADMIN_PARAM,
@@ -879,6 +912,7 @@ export const sailpointGetAccessProfileEntitlementsTool =
     id: 'sailpoint_get_access_profile_entitlements',
     name: 'SailPoint Get Access Profile Entitlements',
     description: 'List entitlements in one access profile.',
+    effect: 'read',
     params: {
       ...sailpointCredentialParams,
       id: { ...ID_PARAM, description: 'Access profile ID' },
@@ -900,6 +934,7 @@ export const sailpointGetRoleTool = defineSailPointTool<SailPointGetByIdParams>(
   id: 'sailpoint_get_role',
   name: 'SailPoint Get Role',
   description: 'Get a role by ID.',
+  effect: 'read',
   params: { ...sailpointCredentialParams, id: { ...ID_PARAM, description: 'Role ID' } },
   input: (params) => getInput(params, 'Role ID'),
   outputs: createSailPointResourceOutput(
@@ -914,6 +949,7 @@ export const sailpointListRolesTool = defineSailPointTool<SailPointSegmentedList
   name: 'SailPoint List Roles',
   description:
     'List roles with current visibility, segmentation, filtering, and pagination controls.',
+  effect: 'read',
   params: {
     ...sailpointCredentialParams,
     forSubadmin: FOR_SUBADMIN_PARAM,
@@ -932,6 +968,7 @@ export const sailpointGetRoleEntitlementsTool =
     id: 'sailpoint_get_role_entitlements',
     name: 'SailPoint Get Role Entitlements',
     description: 'List entitlements in one role using the current non-experimental roles service.',
+    effect: 'read',
     params: {
       ...sailpointCredentialParams,
       id: { ...ID_PARAM, description: 'Role ID' },
@@ -953,6 +990,7 @@ export const sailpointGetCampaignTool = defineSailPointTool<SailPointGetCampaign
   id: 'sailpoint_get_campaign',
   name: 'SailPoint Get Campaign',
   description: 'Get a certification campaign by ID.',
+  effect: 'read',
   params: {
     ...sailpointCredentialParams,
     id: { ...ID_PARAM, description: 'Campaign ID' },
@@ -978,6 +1016,7 @@ export const sailpointListCampaignsTool = defineSailPointTool<SailPointListCampa
   id: 'sailpoint_list_campaigns',
   name: 'SailPoint List Campaigns',
   description: 'List certification campaigns with detail, filtering, sorting, and pagination.',
+  effect: 'read',
   params: {
     ...sailpointCredentialParams,
     detail: {
@@ -1001,6 +1040,7 @@ export const sailpointGetCertificationTool = defineSailPointTool<SailPointGetByI
   id: 'sailpoint_get_certification',
   name: 'SailPoint Get Certification',
   description: 'Get an identity certification by ID.',
+  effect: 'read',
   params: {
     ...sailpointCredentialParams,
     id: { ...ID_PARAM, description: 'Certification ID' },
@@ -1018,6 +1058,7 @@ export const sailpointListCertificationsTool =
     id: 'sailpoint_list_certifications',
     name: 'SailPoint List Certifications',
     description: 'List identity certifications assigned to a reviewer.',
+    effect: 'read',
     params: {
       ...sailpointCredentialParams,
       reviewerIdentity: {
@@ -1043,6 +1084,7 @@ export const sailpointListCertificationReviewItemsTool =
     id: 'sailpoint_list_certification_review_items',
     name: 'SailPoint List Certification Review Items',
     description: 'List access-review items in one identity certification.',
+    effect: 'read',
     params: {
       ...sailpointCredentialParams,
       id: { ...ID_PARAM, description: 'Certification ID' },
@@ -1120,6 +1162,7 @@ export const sailpointDecideCertificationReviewItemsTool =
     id: 'sailpoint_decide_certification_review_items',
     name: 'SailPoint Decide Certification Review Items',
     description: 'Approve or revoke 1-250 review items in an identity certification.',
+    effect: 'write',
     params: {
       ...sailpointCredentialParams,
       id: { ...ID_PARAM, description: 'Certification ID' },
@@ -1181,6 +1224,7 @@ export const sailpointSignOffCertificationTool = defineSailPointTool<SailPointGe
   id: 'sailpoint_sign_off_certification',
   name: 'SailPoint Sign Off Certification',
   description: 'Sign off a completed identity certification.',
+  effect: 'write',
   params: {
     ...sailpointCredentialParams,
     id: { ...ID_PARAM, description: 'Certification ID' },
@@ -1193,10 +1237,228 @@ export const sailpointSignOffCertificationTool = defineSailPointTool<SailPointGe
   ),
 })
 
+const ACCOUNT_STATE_PARAMS = {
+  ...sailpointCredentialParams,
+  id: { ...ID_PARAM, description: 'Account ID' },
+  forceProvisioning: {
+    type: 'boolean',
+    required: false,
+    visibility: 'user-or-llm',
+    description:
+      'Force the change to be provisioned to the account on the source, for accounts that are not in sync with it',
+  },
+} as const
+
+const ACCOUNT_STATE_TASK_OUTPUTS = {
+  ...sailpointAcceptedOutputs,
+  taskId: {
+    type: 'string',
+    description: 'ID of the SailPoint task that carries out the change; it runs asynchronously',
+    nullable: true,
+  },
+} as const satisfies ToolConfig['outputs']
+
+function accountStateInput(params: SailPointAccountStateParams): Record<string, unknown> {
+  return {
+    ...getInput(params, 'Account ID'),
+    forceProvisioning:
+      typeof params.forceProvisioning === 'boolean' ? params.forceProvisioning : undefined,
+  }
+}
+
+export const sailpointDisableAccountTool = defineSailPointTool<SailPointAccountStateParams>({
+  id: 'sailpoint_disable_account',
+  name: 'SailPoint Disable Account',
+  description:
+    'Submit a task to disable a source account (POST /accounts/v1/{id}/disable). SailPoint runs the change asynchronously and returns the task ID. Requires the idn:accounts-state:manage scope and the ORG_ADMIN, SOURCE_ADMIN, SOURCE_SUBADMIN, or HELPDESK user level.',
+  effect: 'write',
+  errorExtractor: SAILPOINT_ERROR_EXTRACTOR,
+  params: ACCOUNT_STATE_PARAMS,
+  input: accountStateInput,
+  outputs: ACCOUNT_STATE_TASK_OUTPUTS,
+})
+
+export const sailpointEnableAccountTool = defineSailPointTool<SailPointAccountStateParams>({
+  id: 'sailpoint_enable_account',
+  name: 'SailPoint Enable Account',
+  description:
+    'Submit a task to enable a source account (POST /accounts/v1/{id}/enable). SailPoint runs the change asynchronously and returns the task ID. Requires the idn:accounts-state:manage scope and the ORG_ADMIN, SOURCE_ADMIN, SOURCE_SUBADMIN, or HELPDESK user level.',
+  effect: 'write',
+  errorExtractor: SAILPOINT_ERROR_EXTRACTOR,
+  params: ACCOUNT_STATE_PARAMS,
+  input: accountStateInput,
+  outputs: ACCOUNT_STATE_TASK_OUTPUTS,
+})
+
+export const sailpointUnlockAccountTool = defineSailPointTool<SailPointUnlockAccountParams>({
+  id: 'sailpoint_unlock_account',
+  name: 'SailPoint Unlock Account',
+  description:
+    'Submit a task to unlock a source account (POST /accounts/v1/{id}/unlock). SailPoint runs the change asynchronously and returns the task ID. Requires the idn:accounts-state:manage scope (plus idn:accounts-provisioning:manage when forcing provisioning) and the ORG_ADMIN, SOURCE_ADMIN, SOURCE_SUBADMIN, or HELPDESK user level.',
+  effect: 'write',
+  errorExtractor: SAILPOINT_ERROR_EXTRACTOR,
+  params: {
+    ...ACCOUNT_STATE_PARAMS,
+    unlockIdnAccount: {
+      type: 'boolean',
+      required: false,
+      visibility: 'user-or-llm',
+      description: "Also unlock the identity's SailPoint account once the unlock completes",
+    },
+  },
+  input: (params) => ({
+    ...accountStateInput(params),
+    unlockIdnAccount:
+      typeof params.unlockIdnAccount === 'boolean' ? params.unlockIdnAccount : undefined,
+  }),
+  outputs: ACCOUNT_STATE_TASK_OUTPUTS,
+})
+
+export const sailpointRemoveAccountTool = defineSailPointTool<SailPointGetByIdParams>({
+  id: 'sailpoint_remove_account',
+  name: 'SailPoint Remove Account',
+  description:
+    'Submit a task to remove an account from SailPoint without changing it on the source (POST /accounts/v1/{id}/remove), for example an account that no longer exists there. The next aggregation re-creates the account if the source still has it. Returns the task ID. Requires the idn:accounts:manage scope and the ORG_ADMIN user level.',
+  effect: 'write',
+  errorExtractor: SAILPOINT_ERROR_EXTRACTOR,
+  params: { ...sailpointCredentialParams, id: { ...ID_PARAM, description: 'Account ID' } },
+  input: (params) => getInput(params, 'Account ID'),
+  outputs: ACCOUNT_STATE_TASK_OUTPUTS,
+})
+
+const IDENTITY_ACCOUNT_STATE_OUTPUTS = {
+  accepted: sailpointAcceptedOutputs.accepted,
+  status: { type: 'number', description: 'Provider response status (normally 202)' },
+} as const satisfies ToolConfig['outputs']
+
+export const sailpointDisableIdentityTool = defineSailPointTool<SailPointGetByIdParams>({
+  id: 'sailpoint_disable_identity',
+  name: 'SailPoint Disable Identity Login',
+  description:
+    "Submit a task to disable an identity's own SailPoint (IdentityNow) account so the person can no longer sign in to SailPoint (POST /identities-accounts/v1/{id}/disable). Source accounts are not changed; use Disable Account for those. SailPoint runs the change asynchronously. Requires the ORG_ADMIN user level and the idn:accounts-state:manage scope; a personal access token also needs idn:accounts-provisioning:manage.",
+  effect: 'write',
+  errorExtractor: SAILPOINT_ERROR_EXTRACTOR,
+  params: { ...sailpointCredentialParams, id: { ...ID_PARAM, description: 'Identity ID' } },
+  input: (params) => getInput(params, 'Identity ID'),
+  outputs: IDENTITY_ACCOUNT_STATE_OUTPUTS,
+})
+
+export const sailpointEnableIdentityTool = defineSailPointTool<SailPointGetByIdParams>({
+  id: 'sailpoint_enable_identity',
+  name: 'SailPoint Enable Identity Login',
+  description:
+    "Submit a task to enable an identity's own SailPoint (IdentityNow) account so the person can sign in to SailPoint again (POST /identities-accounts/v1/{id}/enable). Source accounts are not changed; use Enable Account for those. SailPoint runs the change asynchronously. Requires the ORG_ADMIN user level and the idn:accounts-state:manage scope; a personal access token also needs idn:accounts-provisioning:manage.",
+  effect: 'write',
+  errorExtractor: SAILPOINT_ERROR_EXTRACTOR,
+  params: { ...sailpointCredentialParams, id: { ...ID_PARAM, description: 'Identity ID' } },
+  input: (params) => getInput(params, 'Identity ID'),
+  outputs: IDENTITY_ACCOUNT_STATE_OUTPUTS,
+})
+
+export const sailpointListIdentityProfilesTool = defineSailPointTool<SailPointListParams>({
+  id: 'sailpoint_list_identity_profiles',
+  name: 'SailPoint List Identity Profiles',
+  description:
+    'List identity profiles (GET /identity-profiles/v1) to find the identity profile ID that List Lifecycle States needs. Filters support id and name (eq, ne, ge, gt, in, le, sw) and priority (eq, ne). Requires the idn:identity-profile:read scope and the ORG_ADMIN or API user level.',
+  effect: 'read',
+  errorExtractor: SAILPOINT_ERROR_EXTRACTOR,
+  params: {
+    ...sailpointCredentialParams,
+    filters: {
+      ...FILTERS_PARAM,
+      description:
+        'SailPoint collection filter over id, name (eq, ne, ge, gt, in, le, sw), or priority (eq, ne), for example name eq "Employees"',
+    },
+    sorters: {
+      ...SORTERS_PARAM,
+      description:
+        'Comma-separated sort fields (id, name, priority, created, modified, owner.id, owner.name), prefixed with - for descending order',
+    },
+    ...sailpointPaginationParams,
+  },
+  input: (params) => listInput(params),
+  outputs: createSailPointListOutputs(
+    SAILPOINT_IDENTITY_PROFILE_OUTPUT_PROPERTIES,
+    'Identity profiles in this page'
+  ),
+})
+
+export const sailpointListLifecycleStatesTool =
+  defineSailPointTool<SailPointListLifecycleStatesParams>({
+    id: 'sailpoint_list_lifecycle_states',
+    name: 'SailPoint List Lifecycle States',
+    description:
+      "List an identity profile's lifecycle states (GET /identity-profiles/v1/{identity-profile-id}/lifecycle-states) to find the lifecycle state ID that Set Lifecycle State needs. Requires the idn:identity-profile-lifecycle-state:read scope and the ORG_ADMIN user level.",
+    effect: 'read',
+    errorExtractor: SAILPOINT_ERROR_EXTRACTOR,
+    params: {
+      ...sailpointCredentialParams,
+      identityProfileId: {
+        ...ID_PARAM,
+        description:
+          'Identity profile ID, from List Identity Profiles or identityProfile.id in Search results on the identities index',
+      },
+      sorters: {
+        ...SORTERS_PARAM,
+        description:
+          'Comma-separated sort fields (name, priority, created, modified), prefixed with - for descending order',
+      },
+      ...sailpointPaginationParams,
+    },
+    input: (params) => {
+      validatePagination(params.limit, params.offset)
+      return {
+        identityProfileId: requireNonEmptyString(params.identityProfileId, 'Identity profile ID'),
+        sorters: optionalNonEmptyString(params.sorters),
+        limit: params.limit,
+        offset: params.offset,
+        count: params.count,
+      }
+    },
+    outputs: createSailPointListOutputs(
+      SAILPOINT_LIFECYCLE_STATE_OUTPUT_PROPERTIES,
+      'Lifecycle states in this page'
+    ),
+  })
+
+export const sailpointSetLifecycleStateTool = defineSailPointTool<SailPointSetLifecycleStateParams>(
+  {
+    id: 'sailpoint_set_lifecycle_state',
+    name: 'SailPoint Set Lifecycle State',
+    description:
+      "Set an identity's lifecycle state, for example to move a leaver to an inactive state (POST /identities/v1/{identity-id}/set-lifecycle-state). SailPoint applies the state's account actions asynchronously and returns the account activity that tracks them. Requires a personal access token with the idn:identity-lifecycle-state:manage scope from an ORG_ADMIN; SailPoint documents no API-client access for this call.",
+    effect: 'write',
+    errorExtractor: SAILPOINT_ERROR_EXTRACTOR,
+    params: {
+      ...sailpointCredentialParams,
+      identityId: { ...ID_PARAM, description: 'Identity ID' },
+      lifecycleStateId: {
+        ...ID_PARAM,
+        description: 'ID of the lifecycle state to set, from the identity profile',
+      },
+    },
+    input: (params) => ({
+      identityId: requireNonEmptyString(params.identityId, 'Identity ID'),
+      lifecycleStateId: requireNonEmptyString(params.lifecycleStateId, 'Lifecycle state ID'),
+    }),
+    outputs: {
+      accepted: sailpointAcceptedOutputs.accepted,
+      status: { type: 'number', description: 'Provider response status (normally 200)' },
+      accountActivityId: {
+        type: 'string',
+        description:
+          'Account activity (identity request) ID that tracks the change; read it with Get Account Activity',
+        nullable: true,
+      },
+    },
+  }
+)
+
 export const sailpointGetTaskStatusTool = defineSailPointTool<SailPointGetByIdParams>({
   id: 'sailpoint_get_task_status',
   name: 'SailPoint Get Task Status',
   description: 'Get the current status of a SailPoint background task by ID.',
+  effect: 'read',
   params: { ...sailpointCredentialParams, id: { ...ID_PARAM, description: 'Task ID' } },
   input: (params) => getInput(params, 'Task ID'),
   outputs: createSailPointResourceOutput(
@@ -1408,6 +1670,7 @@ export const sailpointRequestAccessTool = defineSailPointTool<SailPointRequestAc
   id: 'sailpoint_request_access',
   name: 'SailPoint Request Access',
   description: 'Submit a current human or machine identity access request.',
+  effect: 'write',
   params: {
     ...sailpointCredentialParams,
     requestType: {
@@ -1490,6 +1753,7 @@ export const sailpointGetAccountSelectionsTool = defineSailPointTool<SailPointRe
   name: 'SailPoint Get Account Selections',
   description:
     'Resolve eligible source accounts before submitting a machine or multi-account access request.',
+  effect: 'read',
   params: {
     ...sailpointRequestAccessTool.params,
     requestedItems: {
@@ -1510,6 +1774,7 @@ export const sailpointGetAccessRequestConfigTool = defineSailPointTool<SailPoint
   name: 'SailPoint Get Access Request Config',
   description:
     'Get tenant access-request, request-on-behalf-of, and machine-identity configuration.',
+  effect: 'read',
   params: sailpointCredentialParams,
   input: () => ({}),
   outputs: createSailPointResourceOutput(
@@ -1524,6 +1789,7 @@ export const sailpointCancelAccessRequestTool =
     id: 'sailpoint_cancel_access_request',
     name: 'SailPoint Cancel Access Request',
     description: 'Cancel an access request that has not passed approval.',
+    effect: 'write',
     params: {
       ...sailpointCredentialParams,
       accountActivityId: {
@@ -1551,6 +1817,7 @@ export const sailpointGetAccessRequestStatusTool =
     id: 'sailpoint_get_access_request_status',
     name: 'SailPoint Get Access Request Status',
     description: 'List requested-item status records for access requests.',
+    effect: 'read',
     params: {
       ...sailpointCredentialParams,
       requestedFor: {
@@ -1610,6 +1877,7 @@ export const sailpointListPendingAccessRequestApprovalsTool =
     id: 'sailpoint_list_pending_access_request_approvals',
     name: 'SailPoint List Pending Access Request Approvals',
     description: 'List pending access-request approvals visible to the caller.',
+    effect: 'read',
     params: {
       ...sailpointCredentialParams,
       ownerId: {
@@ -1634,6 +1902,7 @@ export const sailpointApproveAccessRequestTool =
     id: 'sailpoint_approve_access_request',
     name: 'SailPoint Approve Access Request',
     description: 'Approve one pending access-request approval.',
+    effect: 'write',
     params: {
       ...sailpointCredentialParams,
       approvalId: {
@@ -1660,6 +1929,7 @@ export const sailpointRejectAccessRequestTool = defineSailPointTool<SailPointRej
   id: 'sailpoint_reject_access_request',
   name: 'SailPoint Reject Access Request',
   description: 'Reject one pending access-request approval with a reviewer comment.',
+  effect: 'write',
   params: {
     ...sailpointCredentialParams,
     approvalId: {
@@ -1686,6 +1956,7 @@ export const sailpointLoadAccountsTool = defineSailPointTool<SailPointLoadAccoun
   id: 'sailpoint_load_accounts',
   name: 'SailPoint Load Accounts',
   description: 'Start account aggregation for a source, optionally using a CSV file.',
+  effect: 'write',
   params: {
     ...sailpointCredentialParams,
     sourceId: {
@@ -1726,6 +1997,7 @@ export const sailpointLoadEntitlementsTool = defineSailPointTool<SailPointLoadEn
   id: 'sailpoint_load_entitlements',
   name: 'SailPoint Load Entitlements',
   description: 'Start entitlement aggregation for a source, optionally using a CSV file.',
+  effect: 'write',
   params: {
     ...sailpointCredentialParams,
     sourceId: {

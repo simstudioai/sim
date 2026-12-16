@@ -11,6 +11,7 @@ export const netsuiteUpdateRecordTool: InternalToolConfig<
   name: 'NetSuite Update Record',
   description: 'Update fields on an existing NetSuite record with PATCH.',
   version: '1.0.0',
+  effect: 'write',
   oauth: NETSUITE_OAUTH,
   params: {
     ...netsuiteAuthParamFields,
@@ -46,7 +47,7 @@ export const netsuiteUpdateRecordTool: InternalToolConfig<
     status: { type: 'number', description: 'HTTP status returned by NetSuite' },
     data: {
       type: 'json',
-      description: 'Empty for the documented HTTP 204 No Content response',
+      description: 'Empty: NetSuite returns no response body for this action',
       nullable: true,
     },
     location: {

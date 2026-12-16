@@ -23,8 +23,8 @@ function cleanupQuerySchema(types: readonly CleanupType[]) {
       return query
     })
 }
-export const logsCleanupQuerySchema = cleanupQuerySchema(LOG_CLEANUP_TYPES)
-export const softDeletesCleanupQuerySchema = cleanupQuerySchema(SOFT_DELETE_CLEANUP_TYPES)
+const logsCleanupQuerySchema = cleanupQuerySchema(LOG_CLEANUP_TYPES)
+const softDeletesCleanupQuerySchema = cleanupQuerySchema(SOFT_DELETE_CLEANUP_TYPES)
 const responseSchema = z.union([
   z.object({
     triggered: z.literal(true),

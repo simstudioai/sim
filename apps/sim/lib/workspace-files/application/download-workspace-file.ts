@@ -23,7 +23,7 @@ import { fileOperations } from '@/lib/workspace-files/application/operations'
 import { resolveRenderedWorkspaceArtifact } from '@/lib/workspace-files/application/resolve-rendered-workspace-artifact'
 import { createFileReadReceipt, type FileReadReceipt } from '@/lib/workspace-files/read-receipt'
 
-export type DownloadWorkspaceFileInput = WorkspaceFileTargetInput
+type DownloadWorkspaceFileInput = WorkspaceFileTargetInput
 
 export interface DownloadWorkspaceFileResult {
   file: NonNullable<Awaited<ReturnType<typeof getWorkspaceFile>>>
@@ -105,7 +105,7 @@ async function executeDownloadWorkspaceFileStream({
   if (!file) throw new OrchestrationError('not_found', 'File not found')
   await requireAdmittedWorkspaceFile(principal, context.workspaceId, file, 'opaque')
   const result = await streamWorkspaceFileRecord(file, principal)
-  const provenance = await finishFileDelivery({
+  await finishFileDelivery({
     principal,
     // Recheck the file the reference resolved to, not whatever its path names by now.
     authorize: () =>
@@ -119,14 +119,9 @@ async function executeDownloadWorkspaceFileStream({
         { ...file, contentUpdatedAt: file.contentUpdatedAt ?? file.updatedAt },
       ]),
     stream: result.stream,
+    admit: { workspaceId: context.workspaceId, file, view: 'opaque' },
   })
-  try {
-    await requireAdmittedWorkspaceFile(principal, context.workspaceId, file, 'opaque', provenance)
-    return result
-  } catch (error) {
-    await result.stream.cancel(error).catch(() => undefined)
-    throw error
-  }
+  return result
 }
 
 /**

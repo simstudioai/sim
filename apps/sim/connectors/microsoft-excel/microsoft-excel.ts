@@ -1,5 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage, toError } from '@sim/utils/errors'
+import { isMicrosoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import { fetchWithRetry } from '@/lib/knowledge/documents/secure-fetch.server'
 import type { RetryOptions } from '@/lib/knowledge/documents/utils'
 import { VALIDATE_RETRY_OPTIONS } from '@/lib/knowledge/documents/utils'
@@ -45,13 +46,6 @@ const CONTENT_FORMAT_VERSION = 'v2'
  * purging the sheets past the cap.
  */
 const MAX_WORKSHEETS = 500
-
-/**
- * Origin every Graph response must stay on. `@odata.nextLink` is server-supplied
- * and carries the bearer token when followed, so a link pointing anywhere else is
- * dropped rather than requested.
- */
-const GRAPH_API_BASE = 'https://graph.microsoft.com/'
 
 /** Maximum rows read from a single worksheet's used range. */
 const MAX_ROWS = 5000
@@ -125,7 +119,7 @@ interface CellRect {
 }
 
 /** Converts an A1 column label (`A`, `Z`, `AA`) to its 1-based index. */
-export function columnLabelToIndex(label: string): number {
+function columnLabelToIndex(label: string): number {
   let index = 0
   for (const char of label.toUpperCase()) {
     index = index * 26 + (char.charCodeAt(0) - 64)
@@ -134,7 +128,7 @@ export function columnLabelToIndex(label: string): number {
 }
 
 /** Converts a 1-based column index to its A1 label (`1` → `A`, `27` → `AA`). */
-export function columnIndexToLabel(index: number): string {
+function columnIndexToLabel(index: number): string {
   let remaining = index
   let label = ''
   while (remaining > 0) {
@@ -151,7 +145,7 @@ export function columnIndexToLabel(index: number): string {
  * `!` inside a quoted sheet name. Returns `null` when the address is not an
  * absolute A1 rectangle we can bound.
  */
-export function parseRangeAddress(address: string): CellRect | null {
+function parseRangeAddress(address: string): CellRect | null {
   const bangIndex = address.lastIndexOf('!')
   const local = bangIndex === -1 ? address : address.slice(bangIndex + 1)
   const cellPattern = /^\$?([A-Za-z]+)\$?(\d+)$/
@@ -177,7 +171,7 @@ export function parseRangeAddress(address: string): CellRect | null {
  * row survives; the column cap is applied first, then the row cap is tightened
  * further until the remaining rectangle fits {@link MAX_CELLS}.
  */
-export function capRect(rect: CellRect): { rect: CellRect; capped: boolean } {
+function capRect(rect: CellRect): { rect: CellRect; capped: boolean } {
   const cappedEndColumn = Math.min(rect.endColumn, rect.startColumn + MAX_COLUMNS - 1)
   const columns = cappedEndColumn - rect.startColumn + 1
   const rowBudget = Math.max(1, Math.min(MAX_ROWS, Math.floor(MAX_CELLS / columns)))
@@ -207,7 +201,7 @@ function cellToString(value: ExcelCellValue): string {
  * row by index and each cell by its header name. Mirrors the Google Sheets
  * connector so both spreadsheet sources chunk identically.
  */
-export function formatSheetContent(headers: string[], rows: ExcelCellValue[][]): string {
+function formatSheetContent(headers: string[], rows: ExcelCellValue[][]): string {
   if (headers.length === 0) return ''
 
   const lines: string[] = []
@@ -299,7 +293,8 @@ async function fetchWorksheets(
     worksheets.push(...(data.value ?? []))
 
     const next = data['@odata.nextLink']
-    if (next && !next.startsWith(GRAPH_API_BASE)) {
+    // A server-supplied link carries the bearer token when followed, so one off the Graph origin is dropped.
+    if (next && !isMicrosoftGraphUrl(next)) {
       logger.warn('Dropping off-origin @odata.nextLink while listing worksheets', { basePath })
       truncated = true
       url = undefined
@@ -442,7 +437,7 @@ function buildExternalId(spreadsheetId: string, worksheetId: string): string {
 }
 
 /** Splits an external ID back into its workbook and worksheet IDs. */
-export function parseExternalId(
+function parseExternalId(
   externalId: string
 ): { spreadsheetId: string; worksheetId: string } | null {
   const index = externalId.indexOf(SHEET_SEPARATOR)

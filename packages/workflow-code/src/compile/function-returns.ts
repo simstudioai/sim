@@ -10,7 +10,7 @@
  * literal and each sets it to an expression whose kind is certain (a literal, arithmetic, a
  * comparison, `String(…)`, the `.length` of a string or an array, a local variable never
  * reassigned to another kind, …). Anything else stays unknown, and the reference keeps its
- * warning: a wrong "typed" would store a string bare and break the JSON at run time.
+ * warning: a wrong "typed" would store a string bare, where text that reads as JSON stops being text.
  */
 
 import { parse } from '@babel/parser'
@@ -488,12 +488,13 @@ function readReturns(code: string): ReturnedKinds | null {
   if (returns.length === 0) return null
   const inference = new Inference(collectBindings(program))
   const whole = wholeKind(program, returns, inference)
-  const objects = returns.filter((argument) => argument?.type === 'ObjectExpression')
+  const objects = returns.filter(
+    (argument): argument is ObjectExpression => argument?.type === 'ObjectExpression'
+  )
   const kinds = new Map<string, ReturnedKind>()
   if (objects.length !== returns.length) return { whole, fields: kinds }
   let agreed: Map<string, JsKind | undefined> | null = null
   for (const argument of objects) {
-    if (argument?.type !== 'ObjectExpression') continue
     const fields = returnedFields(argument, inference)
     if (agreed === null) {
       agreed = fields

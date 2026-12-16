@@ -12,7 +12,6 @@ interface WorkerTestApi {
     metadata: Array<Record<string, unknown>>,
     driver: Record<string, unknown>
   ) => void
-  buildConnectString: (connection: Record<string, unknown>) => string
   buildConnectionOptions: (connection: Record<string, unknown>) => Record<string, unknown>
   consumeResultSet: (
     result: Record<string, unknown>,
@@ -143,24 +142,6 @@ function request(overrides: Record<string, unknown> = {}) {
 
 describe('Oracle Database worker hardening', () => {
   afterEach(() => worker._test.setCancelled(false))
-
-  it('builds service-name and SID descriptors without accepting raw descriptors', () => {
-    expect(worker._test.buildConnectString(CONNECTION)).toBe(
-      '(DESCRIPTION=(ADDRESS=(PROTOCOL=TCP)(HOST=db.example.com)(PORT=1521))(CONNECT_DATA=(SERVICE_NAME=FREEPDB1)))'
-    )
-    expect(
-      worker._test.buildConnectString({
-        ...CONNECTION,
-        protocol: 'tcps',
-        connectionType: 'sid',
-        serviceName: undefined,
-        sid: 'ORCL',
-      })
-    ).toContain('(PROTOCOL=TCPS)')
-    expect(worker._test.buildConnectString({ ...CONNECTION, host: '[2001:db8::10]' })).toContain(
-      '(HOST=2001:db8::10)'
-    )
-  })
 
   it('pins TCP and TCPS through loopback while keeping wallet material in memory', () => {
     expect(worker._test.buildConnectionOptions(CONNECTION)).toMatchObject({

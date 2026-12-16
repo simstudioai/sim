@@ -11,6 +11,7 @@ export const netsuiteCreateRecordTool: InternalToolConfig<
   name: 'NetSuite Create Record',
   description: 'Create a NetSuite record using the account-specific record metadata schema.',
   version: '1.0.0',
+  effect: 'write',
   oauth: NETSUITE_OAUTH,
   params: {
     ...netsuiteAuthParamFields,
@@ -41,7 +42,7 @@ export const netsuiteCreateRecordTool: InternalToolConfig<
     data: {
       type: 'json',
       description:
-        'Empty for standard HTTP 204 creation; replacement creation can return the documented HTTP 201 post-state object',
+        'Empty unless replace is set; with replace, NetSuite can return the created record',
       nullable: true,
     },
     location: {

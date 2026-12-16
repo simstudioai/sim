@@ -99,7 +99,7 @@ export function changedFields(before: Json, after: Json): string[] {
 
 /**
  * Plans one declared resource. `claimed` maps each name the directory declares so far to its key,
- * so two declarations of one name refuse; `file` is where findings about it point.
+ * so two declarations of one name refuse.
  */
 export function planNamed<K extends NamedKindName, S>(
   named: NamedKind<K, S>,
@@ -108,13 +108,12 @@ export function planNamed<K extends NamedKindName, S>(
   stored: StoredSet<S>,
   desired: ReadonlyMap<string, DeclOf<K>>,
   ctx: PlanContext,
-  file: string,
   claimed: Map<string, string>
 ): KindChange<K> {
   const { kind } = named
   const name = named.nameOf(decl)
   const change: KindChange<K> = { kind, key, action: 'noop', decl, diagnostics: [] }
-  refuseDeclaredTwice(claimed, change, name, name, file)
+  refuseDeclaredTwice(claimed, change, name)
 
   const resolution = resolveDeclared({
     local: fingerprintOf(named.codec.canonical(decl)),
@@ -127,14 +126,14 @@ export function planNamed<K extends NamedKindName, S>(
   const holderOf = (self?: string) => {
     const holder = nameHolder(stored, name, { self })
     const refused = change.diagnostics.some((finding) => finding.code === 'E_NAME_TAKEN')
-    if (holder && !refused) change.diagnostics.push(nameTakenFinding(kind, key, name, holder, file))
+    if (holder && !refused) change.diagnostics.push(nameTakenFinding(kind, key, name, holder))
   }
   const planned = settle(resolution, change, (record) => baseOf(named, record))
   if ('settled' in planned) return planned.settled
   switch (planned.action) {
     case 'create': {
       const holder = nameHolder(stored, name)
-      const renamed = holder && keyRenamedChange(change, holder, desired, ctx, file)
+      const renamed = holder && keyRenamedChange(change, holder, desired, ctx)
       if (renamed) return renamed
       holderOf()
       return {

@@ -52,19 +52,6 @@ describe('MSSQLBlock', () => {
       buildParams({ ...connection, operation: 'insert', table: 'users', data: '{not json' })
     ).toThrow(/Invalid JSON data format/)
   })
-
-  /**
-   * The mapper leaves `connectionTimeout` unassigned when it is blank, but the
-   * merge means the empty subBlock string reaches the tool regardless — so the
-   * omission is not what makes this safe. The tool's own `params.connectionTimeout ? …`
-   * guard is, and the route contract then applies its 15000 ms default.
-   */
-  it('lets a blank connectionTimeout through the merge as the raw empty string', () => {
-    const inputs = { ...connection, operation: 'query', query: 'SELECT 1', connectionTimeout: '' }
-    const finalInputs = { ...inputs, ...buildParams(inputs) }
-
-    expect(finalInputs.connectionTimeout).toBe('')
-  })
 })
 
 describe('Microsoft SQL Server tool declarations', () => {

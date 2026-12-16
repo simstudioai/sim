@@ -84,9 +84,7 @@ export const SKILLS_CODEC: StructuredCodec = {
     // `SkillRef[]` types only `skill('key')`; an entry kept verbatim prints as `raw(...)`.
     return arrayExpr(
       value.map((item) =>
-        !isSimNode(item) && isJson(item)
-          ? values.call('raw', [values.json(item)])
-          : values.value(item, context)
+        !isSimNode(item) && isJson(item) ? values.raw(item) : values.value(item, context)
       )
     )
   },

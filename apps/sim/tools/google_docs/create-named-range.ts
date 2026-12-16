@@ -6,6 +6,7 @@ import {
   buildBatchUpdateMetadata,
   buildContentRange,
   resolveDocumentId,
+  resolveTabId,
 } from '@/tools/google_docs/utils'
 import type { ToolConfig } from '@/tools/types'
 
@@ -18,6 +19,7 @@ export const createNamedRangeTool: ToolConfig<
   description:
     'Create a named range over a span of content in a Google Docs document so it can be referenced or deleted later. The name may be 1-256 characters and need not be unique.',
   version: '1.0',
+  effect: 'write',
   oauth: {
     required: true,
     provider: 'google-docs',
@@ -54,6 +56,13 @@ export const createNamedRangeTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'The end character index of the range (exclusive)',
     },
+    tabId: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'ID of the tab holding the range (from Read with includeTabsContent). When omitted, the first tab is used.',
+    },
   },
   request: {
     url: (params) => {
@@ -78,7 +87,11 @@ export const createNamedRangeTool: ToolConfig<
       if (name.length > 256) {
         throw new Error('name must be 256 characters or fewer')
       }
-      const range = buildContentRange(params.startIndex, params.endIndex)
+      const range = buildContentRange(
+        params.startIndex,
+        params.endIndex,
+        resolveTabId(params.tabId)
+      )
       return {
         requests: [
           {

@@ -1,8 +1,9 @@
+import { toBooleanFromInput } from '@sim/utils/coerce'
 import type { GoogleDocsReadResponse, GoogleDocsToolParams } from '@/tools/google_docs/types'
 import {
   extractTextFromDocument,
   flattenDocumentTabs,
-  parseOptionalBoolean,
+  listDocumentTables,
   resolveDocumentId,
 } from '@/tools/google_docs/utils'
 import type { ToolConfig } from '@/tools/types'
@@ -19,6 +20,7 @@ export const readTool: ToolConfig<GoogleDocsToolParams, GoogleDocsReadResponse> 
   name: 'Read Google Docs Document',
   description: 'Read content from a Google Docs document',
   version: '1.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -58,7 +60,7 @@ export const readTool: ToolConfig<GoogleDocsToolParams, GoogleDocsReadResponse> 
     url: (params) => {
       const documentId = resolveDocumentId(params)
       const url = new URL(`https://docs.googleapis.com/v1/documents/${documentId}`)
-      if (parseOptionalBoolean(params.includeTabsContent)) {
+      if (toBooleanFromInput(params.includeTabsContent)) {
         url.searchParams.set('includeTabsContent', 'true')
       }
       const mode = params.suggestionsViewMode?.trim().toUpperCase()
@@ -92,6 +94,7 @@ export const readTool: ToolConfig<GoogleDocsToolParams, GoogleDocsReadResponse> 
       tabs.length > 0 && !data.body
         ? tabs.map((tab) => tab.content).join('')
         : extractTextFromDocument(data)
+    const tables = data.body ? listDocumentTables(data) : (tabs[0]?.tables ?? [])
 
     const metadata = {
       documentId: data.documentId,
@@ -106,6 +109,7 @@ export const readTool: ToolConfig<GoogleDocsToolParams, GoogleDocsReadResponse> 
       output: {
         content,
         metadata,
+        tables,
         tabs,
       },
     }
@@ -113,6 +117,19 @@ export const readTool: ToolConfig<GoogleDocsToolParams, GoogleDocsReadResponse> 
 
   outputs: {
     content: { type: 'string', description: 'Extracted document text content' },
+    tables: {
+      type: 'array',
+      description:
+        'Top-level tables in the document body (the first tab when every tab is read), in order. Pass a startIndex as tableStartIndex to the table row and column operations.',
+      items: {
+        type: 'object',
+        properties: {
+          startIndex: { type: 'number', description: 'Index where the table starts' },
+          rows: { type: 'number', description: 'Number of rows', nullable: true },
+          columns: { type: 'number', description: 'Number of columns', nullable: true },
+        },
+      },
+    },
     metadata: {
       type: 'json',
       description: 'Document metadata including ID, title, and URL',
@@ -146,6 +163,18 @@ export const readTool: ToolConfig<GoogleDocsToolParams, GoogleDocsReadResponse> 
           },
           nestingLevel: { type: 'number', description: 'Depth of the tab', optional: true },
           content: { type: 'string', description: 'Extracted text content of the tab' },
+          tables: {
+            type: 'array',
+            description: 'Top-level tables in the tab: [{startIndex, rows, columns}]',
+            items: {
+              type: 'object',
+              properties: {
+                startIndex: { type: 'number', description: 'Index where the table starts' },
+                rows: { type: 'number', description: 'Number of rows', nullable: true },
+                columns: { type: 'number', description: 'Number of columns', nullable: true },
+              },
+            },
+          },
         },
       },
     },

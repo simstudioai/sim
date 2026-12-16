@@ -4,13 +4,14 @@ import { createLogger } from '@sim/logger'
 import { describeError, toError } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { truncate } from '@sim/utils/string'
-import { and, asc, desc, eq, inArray, lte, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, lte, ne, sql } from 'drizzle-orm'
 import {
   dueOutboxWorkQuery,
   isStuckProcessing,
   readyEventTypesQuery,
   STUCK_PROCESSING_THRESHOLD_MS,
 } from '@/lib/core/outbox/queries'
+import type { DbOrTx } from '@/lib/db/types'
 
 const logger = createLogger('OutboxService')
 
@@ -33,6 +34,17 @@ const MAX_BACKOFF_MS = 60 * 60 * 1000 // 1 hour
 const BASE_BACKOFF_MS = 1000 // 1 second, doubled per attempt
 /** Ordinary handlers keep a short window; longer handlers explicitly opt in below the stale-lease limit. */
 const DEFAULT_HANDLER_TIMEOUT_MS = 90 * 1000
+
+/**
+ * A handler failure no retry can fix: the event moves straight to `dead_letter` with the message
+ * as its last error, for an operator to act on, instead of retrying until its attempts run out.
+ */
+export class OutboxPermanentError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'OutboxPermanentError'
+  }
+}
 
 class OutboxHandlerTimeoutError extends Error {
   constructor(timeoutMs: number) {
@@ -256,6 +268,12 @@ export interface CoalescedOutboxEnqueueOptions extends EnqueueOptions {
     payloadKey: string
     payloadValue: string
   }
+  /**
+   * Which time a pending event keeps when it already has one: the later (default), so a burst of
+   * mutations settles before the side effect runs, or the earlier, so new information that the
+   * work is ready now cuts a wait short.
+   */
+  keep?: 'later' | 'earlier'
 }
 
 /**
@@ -297,8 +315,11 @@ export async function enqueueOrReschedulePendingOutboxEvent<T>(
   }
 
   const requestedAvailableAt = options.availableAt ?? new Date()
-  const availableAt =
-    existing.availableAt > requestedAvailableAt ? existing.availableAt : requestedAvailableAt
+  const keepExisting =
+    options.keep === 'earlier'
+      ? existing.availableAt < requestedAvailableAt
+      : existing.availableAt > requestedAvailableAt
+  const availableAt = keepExisting ? existing.availableAt : requestedAvailableAt
   const [rescheduled] = await executor
     .update(outboxEvent)
     .set({ availableAt })
@@ -317,6 +338,32 @@ export async function enqueueOrReschedulePendingOutboxEvent<T>(
   // A worker won the status transition before this row lock was acquired.
   // Preserve the requested side effect with a fresh event rather than losing it.
   return enqueueOutboxEvent(executor, eventType, payload, options)
+}
+
+/**
+ * Whether a `pending` event of the type for the same subject exists other than `excludeId`,
+ * matching a subject the way {@link enqueueOrReschedulePendingOutboxEvent} coalesces on it. Lets
+ * the handler of a coalesced event stand down when another pending event will do its work.
+ */
+export async function hasOtherPendingOutboxEvent(
+  executor: Pick<typeof db, 'select'>,
+  eventType: string,
+  coalesceOn: OutboxPayloadSubject,
+  excludeId: string
+): Promise<boolean> {
+  const [other] = await executor
+    .select({ id: outboxEvent.id })
+    .from(outboxEvent)
+    .where(
+      and(
+        eq(outboxEvent.eventType, eventType),
+        eq(outboxEvent.status, 'pending'),
+        ne(outboxEvent.id, excludeId),
+        sql`${outboxEvent.payload} ->> ${coalesceOn.payloadKey} = ${coalesceOn.payloadValue}`
+      )
+    )
+    .limit(1)
+  return Boolean(other)
 }
 
 /**
@@ -455,8 +502,11 @@ export async function resolveDeadLetteredOutboxEvent(
 }
 
 /** The event's current payload, read fresh rather than from the copy its handler was claimed with. */
-export async function readOutboxEventPayload(eventId: string): Promise<unknown> {
-  const [row] = await db
+export async function readOutboxEventPayload(
+  eventId: string,
+  executor: DbOrTx = db
+): Promise<unknown> {
+  const [row] = await executor
     .select({ payload: outboxEvent.payload })
     .from(outboxEvent)
     .where(eq(outboxEvent.id, eventId))
@@ -465,7 +515,7 @@ export async function readOutboxEventPayload(eventId: string): Promise<unknown> 
 }
 
 /** Statuses of an event whose side effect may still run. */
-const INFLIGHT_OUTBOX_STATUSES = ['pending', 'processing'] as const
+export const INFLIGHT_OUTBOX_STATUSES = ['pending', 'processing'] as const
 /**
  * Statuses an event can still run from: in flight, or dead-lettered, which every operator retry
  * path resets to `pending`. A `completed` event never runs again.
@@ -874,7 +924,7 @@ async function runHandler(
     }
 
     const nextAttempts = event.attempts + 1
-    const isDead = nextAttempts >= event.maxAttempts
+    const isDead = error instanceof OutboxPermanentError || nextAttempts >= event.maxAttempts
     const errMsg = toPersistedHandlerError(error)
 
     if (isDead) {
@@ -892,7 +942,7 @@ async function runHandler(
         })
         return 'lease_lost'
       }
-      logger.error('Outbox event dead-lettered after max attempts', {
+      logger.error('Outbox event dead-lettered', {
         eventId: event.id,
         eventType: event.eventType,
         attempts: nextAttempts,

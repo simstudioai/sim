@@ -28,13 +28,13 @@ const logger = createLogger('ChatMutations')
 /**
  * Query keys for chat-related queries
  */
-export const chatKeys = {
+const chatKeys = {
   all: ['chats'] as const,
   configs: () => [...chatKeys.all, 'config'] as const,
   config: (identifier?: string) => [...chatKeys.configs(), identifier ?? ''] as const,
 }
 
-export const DEPLOYED_CHAT_CONFIG_STALE_TIME = 60 * 1000
+const DEPLOYED_CHAT_CONFIG_STALE_TIME = 60 * 1000
 
 /**
  * Auth types for chat access control

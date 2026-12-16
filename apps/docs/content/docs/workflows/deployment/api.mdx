@@ -250,7 +250,7 @@ A completed response includes the result when requested:
 | Status | Meaning |
 | --- | --- |
 | `queued` | Waiting to be picked up |
-| `pending` | Durable record exists; execution has not started |
+| `pending` | Accepted and recorded; execution has not started |
 | `running` | Executing |
 | `paused` | Waiting for a resume condition or submitted input |
 | `redacting` | Finished execution; output is still being scrubbed |
@@ -285,17 +285,17 @@ Treat this as an opaque placeholder. `version` is part of the contract; `id`, `k
 
 File outputs contain metadata by default; request inline base64 only when needed. JavaScript Function code can read large files, value references, and manifest-backed arrays with `sim.files` and `sim.values` under memory caps. See [Function](/workflows/blocks/function).
 
-## Manual draft execution
+## Draft runs
 
-V2 supports explicit `run.source: "manual"` for a personal API-key or OAuth caller with Write access. Workspace keys and anonymous callers cannot use it. Choose `run.entry.blockId` when several triggers are runnable; mock payloads and explicit input cannot be combined.
+`run.source: "draft"` runs the saved draft, for a personal API-key or OAuth caller with Write access. Workspace keys and anonymous callers cannot use it. Choose `run.entry.blockId` when several triggers are runnable; `run.entry.sample: true` runs with the trigger's sample payload, which cannot be combined with `input`.
 
-Manual mode uses the saved draft and supports sync or streaming, not async. Run-from-block and stop-after options have additional validation. See [Execute workflow](/api-reference/workflows/executeWorkflowV2) for the full request.
+A draft run supports sync or streaming, not async; `run.dry` runs it without sending its writes. Run-from-block and stop-after options have additional validation. See [Execute workflow](/api-reference/workflows/executeWorkflowV2) for the full request.
 
 ## Limits and recovery
 
 ### Execution time limits
 
-See [run duration](/workflows/how-it-runs#how-long-a-run-can-take) for current billing-enabled defaults and self-hosted configuration. Async callers can shorten, but never extend, the account policy.
+See [run duration](/workflows/how-it-runs#how-long-a-run-can-take) for billing-enabled defaults and self-hosted configuration. Async callers can shorten, but never extend, the account policy.
 
 ### Execution retention
 
@@ -314,11 +314,11 @@ A request rejected for rate or capacity limits can return `429` or `503`. V2 use
 }
 ```
 
-Use the HTTP status and `Retry-After` header for retry timing. If an async enqueue outcome is uncertain and the error includes a run ID, reconcile that run before repeating a request. `X-Run-Id` claims are one-shot identifiers, not cached-response replay keys; a conflict or missing run does not prove the first call had no effects.
+Use the HTTP status and `Retry-After` header for retry timing. To retry safely, send your own run ID in the `X-Run-Id` request header (API-key and OAuth callers). Reusing an ID returns `409` with `RUN_ID_CONFLICT` instead of starting another run; it does not return the first call's result. If a response leaves it unclear whether the run started, such as a `503` that includes a run ID, check that run before retrying, and don't retry with a new or omitted ID, which can start a second run. A `409` or a `404` for that run does not prove the first call had no effects.
 
 ### Rate limits
 
-Plan and deployment policy govern rate and concurrent execution limits. `X-RateLimit-*` headers describe the applicable request limit. Async mode remains subject to admission and execution limits; it does not bypass them.
+Plan and deployment policy govern rate and concurrent execution limits. `X-RateLimit-*` headers describe the applicable request limit. Async runs are subject to the same rate and execution limits.
 
 ### API key management
 

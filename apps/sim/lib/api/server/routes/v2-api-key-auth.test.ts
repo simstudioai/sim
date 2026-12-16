@@ -16,9 +16,15 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { updateLastUsed } = vi.hoisted(() => ({ updateLastUsed: vi.fn() }))
 
-vi.mock('@/lib/api-key/crypto', () => ({ hashApiKey: (value: string) => `hash:${value}` }))
+vi.mock('@/lib/api-key/crypto', () => ({
+  hashApiKey: (value: string) => `hash:${value}`,
+  isOrganizationApiKeyFormat: () => false,
+}))
 vi.mock('@sim/security/hash', () => ({ sha256Hex: (value: string) => `oauth-hash:${value}` }))
-vi.mock('@/lib/api-key/service', () => ({ updateApiKeyLastUsed: updateLastUsed }))
+vi.mock('@/lib/api-key/service', () => ({
+  updateApiKeyLastUsed: updateLastUsed,
+  updateOrganizationApiKeyLastUsed: vi.fn(),
+}))
 vi.mock('@/lib/billing/core/attribution', () => billingAttributionMock)
 vi.mock('@/lib/billing/core/subscription', () => billingSubscriptionMock)
 

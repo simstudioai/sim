@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  ACCESS_TOKEN_PATTERN,
   groupToken,
   isAccessToken,
   isDirectoryMemberToken,
@@ -35,10 +34,6 @@ describe('access token shape', () => {
     'u:alice',
   ])('rejects %j', (token) => {
     expect(isAccessToken(token)).toBe(false)
-  })
-
-  it('mirrors the database check constraint per element', () => {
-    expect(ACCESS_TOKEN_PATTERN.source).toContain('[gs]:[^\\n:]+:[^\\n:]+:[^\\n]+')
   })
 })
 

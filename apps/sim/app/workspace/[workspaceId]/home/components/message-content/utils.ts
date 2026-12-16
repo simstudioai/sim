@@ -34,7 +34,7 @@ import type { ToolCallStatus } from '@/app/workspace/[workspaceId]/home/types'
 
 export type IconComponent = ComponentType<SVGProps<SVGSVGElement>>
 
-export const TOOL_ICONS: Readonly<Record<string, IconComponent>> = {
+const TOOL_ICONS: Readonly<Record<string, IconComponent>> = {
   agent: Brain,
   apply_file_edit: File,
   auth: Integration,
@@ -158,6 +158,7 @@ export const TOOL_ICONS: Readonly<Record<string, IconComponent>> = {
   search_sources: Search,
   settings: Settings,
   list_workspaces: Search,
+  list_my_activity: Search,
   workspaces: Search,
   set_block_enabled: Pencil,
   set_environment_variables: Settings,

@@ -21,8 +21,9 @@ export const deletePersonTool: ToolConfig<PostHogDeletePersonParams, PostHogDele
     id: 'posthog_delete_person',
     name: 'PostHog Delete Person',
     description:
-      'Request deletion of one PostHog person. Associated event and recording deletion is not requested. Deletion can be queued asynchronously even when the current result reports no person deleted.',
+      'Request deletion of one PostHog person. Their events and recordings are not deleted. PostHog may queue the deletion, which is reported as success with the status "Person deletion queued".',
     version: '1.0.0',
+    effect: 'write',
     errorExtractor: 'posthog-errors',
 
     params: {

@@ -227,6 +227,12 @@ export interface ExternalDocumentList {
   nextCursor?: string
   /** Stable replay position for this page, persisted before its content is hydrated. */
   currentCursor?: string
+  /**
+   * State the page at `nextCursor` needs, saved beside it and handed back as
+   * `syncContext.listingState`. Absent when a version that predates it saved the
+   * cursor, so a connector must be safe without it.
+   */
+  listingState?: Record<string, unknown>
   hasMore: boolean
   /**
    * Whether absence from this listing is authoritative enough for deletion
@@ -270,7 +276,7 @@ export interface ExternalChangeList {
   hasMore: boolean
 }
 
-export const SYNC_SKIP_REASONS = [
+const SYNC_SKIP_REASONS = [
   'connector_unavailable',
   'knowledge_base_deleted',
   'connector_not_syncable',

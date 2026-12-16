@@ -14,6 +14,7 @@ export const storageUploadTool: InternalToolConfig<
   name: 'Supabase Storage Upload',
   description: 'Upload a file to a Supabase storage bucket',
   version: '1.0.0',
+  effect: 'write',
   oauth: SUPABASE_CREDENTIAL_OAUTH,
 
   params: {
@@ -71,7 +72,7 @@ export const storageUploadTool: InternalToolConfig<
       type: 'string',
       required: true,
       visibility: 'user-only',
-      description: 'Your Supabase service role secret key',
+      description: 'Your Supabase secret key (sb_secret_...) or legacy service_role key',
     },
   },
 

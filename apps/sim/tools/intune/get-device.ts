@@ -15,6 +15,7 @@ export const intuneGetDeviceTool: ToolConfig<IntuneGetDeviceParams, IntuneGetDev
   name: 'Microsoft Intune Get Device',
   description: 'Read device details from Microsoft Intune',
   version: '1.0.0',
+  effect: 'read',
   oauth: { required: true, provider: 'microsoft-intune' },
   params: {
     ...INTUNE_AUTH_PARAMS,
@@ -27,7 +28,9 @@ export const intuneGetDeviceTool: ToolConfig<IntuneGetDeviceParams, IntuneGetDev
   },
   request: {
     url: (params) =>
-      buildIntuneResourceUrl(buildIntuneResourcePath('managedDevices', params.managedDeviceId)),
+      buildIntuneResourceUrl(
+        buildIntuneResourcePath('deviceManagement/managedDevices', params.managedDeviceId)
+      ),
     method: 'GET',
     headers: intuneHeaders,
     redirectPolicy: () => ({ mode: 'standard', sendCredentialsOnCrossOriginRedirect: false }),

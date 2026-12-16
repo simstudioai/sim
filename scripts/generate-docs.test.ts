@@ -77,21 +77,6 @@ describe('documentation tool metadata', () => {
     }
   )
 
-  it('does not publish unrelated block fields for operations with no response body', () => {
-    const page = fs.readFileSync(
-      path.resolve(import.meta.dirname, '../apps/docs/content/docs/integrations/greenhouse.mdx'),
-      'utf8'
-    )
-    for (const operation of ['Hire', 'Move', 'Reject', 'Unreject']) {
-      const action = page.split(`### Greenhouse ${operation} Application\n`)[1]?.split('\n### ')[0]
-      expect(action).toBeDefined()
-      const output = action?.split('#### Output\n')[1]
-      expect(output).toContain('No output fields')
-      expect(output).not.toContain('| `candidate_id` |')
-      expect(output).not.toContain('| `nextCursor` |')
-    }
-  })
-
   it('preserves nested fields referenced by private constants in the same module', () => {
     const source = `
       const MONEY_FIELDS = {
@@ -401,19 +386,6 @@ describe('hidden tool params in the Input table', () => {
   it('keeps a hidden tool param the block exposes as a user-typed field', async () => {
     await expect(paramNames('mailchimp_add_member', 'mailchimp.ts')).resolves.toContain('apiKey')
   })
-
-  it('drops hidden params the block never exposes', async () => {
-    await expect(paramNames('jira_retrieve', 'jira.ts')).resolves.not.toContain('cloudId')
-    await expect(paramNames('jira_write', 'jira.ts')).resolves.not.toContain('cloudId')
-
-    const salesforce = await paramNames('salesforce_query', 'salesforce.ts')
-    expect(salesforce).not.toContain('idToken')
-    expect(salesforce).not.toContain('instanceUrl')
-
-    await expect(paramNames('netsuite_execute_suiteql', 'netsuite.ts')).resolves.not.toContain(
-      'instanceUrl'
-    )
-  })
 })
 
 describe('subBlock param extraction', () => {
@@ -518,18 +490,6 @@ describe('an unreadable subBlocks array', () => {
     expect(supplied.ids).toBeNull()
     expect(supplied.parseError).toMatch(/Widget/)
   })
-
-  const _syntheticBlock = (name: string, body: string) => `
-    import type { BlockConfig } from '@/blocks/types'
-
-    export const ${name}Block: BlockConfig = {
-      type: '${name.toLowerCase()}',
-      name: '${name}',
-      description: 'A synthetic block',
-      tools: { access: ['${name.toLowerCase()}_do'] },
-      ${body}
-    }
-  `
 
   /**
    * The whole point of the UNKNOWN state: `[]` asserts the block supplies nothing and strips

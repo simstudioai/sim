@@ -122,16 +122,6 @@ export function parseOutputContentSafely(output: any): any {
 }
 
 /**
- * Check if a set of output IDs contains response format selections for a specific block
- */
-export function hasResponseFormatSelection(selectedOutputs: string[], blockId: string): boolean {
-  return selectedOutputs.some((outputId) => {
-    const blockIdForOutput = extractBlockIdFromOutputId(outputId)
-    return blockIdForOutput === blockId && outputId.includes('_')
-  })
-}
-
-/**
  * Internal helper to traverse an object path without parsing
  * @param obj The object to traverse
  * @param path The dot-separated path (e.g., "result.data.value")

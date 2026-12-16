@@ -1,4 +1,4 @@
-import { authParams } from '@/tools/servicenow/params'
+import { authParams, SERVICENOW_TOOL_BASE } from '@/tools/servicenow/params'
 import type {
   ServiceNowGetKnowledgeArticleParams,
   ServiceNowGetKnowledgeArticleResponse,
@@ -13,7 +13,6 @@ import {
   toRecordObject,
   withQueryString,
 } from '@/tools/servicenow/utils'
-import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
 export const getKnowledgeArticleTool: ToolConfig<
@@ -25,7 +24,8 @@ export const getKnowledgeArticleTool: ToolConfig<
   description:
     'Retrieve the full content of a ServiceNow knowledge article by sys_id or KB number through the Knowledge Management API.',
   version: '1.0.0',
-  oauth: SERVICENOW_CREDENTIAL_OAUTH,
+  effect: 'read',
+  ...SERVICENOW_TOOL_BASE,
 
   params: {
     ...authParams,

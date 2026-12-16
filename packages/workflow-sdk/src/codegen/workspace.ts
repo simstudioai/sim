@@ -1,8 +1,8 @@
 /**
  * `generateWorkspaceTypes(manifest)`: one `workspace.d.ts` that narrows the SDK to a workspace's
  * resources. It fills the `Workspace*` interfaces `core.d.ts` declares, so `table('leads')` types
- * its rows, a misspelled `knowledgeBase('dosc')`, `skill('tirage')`, `mcp('github').tool('crate_issue')`
- * or `env.STRIPE_KYE` is an error, and so on.
+ * its rows, a misspelled `knowledgeBase('dosc')`, `skill('tirage')`, `mcp('github').tool('crate_issue')`,
+ * `file('docs/plna.md')` or `env.STRIPE_KYE` is an error, and so on.
  * Written by `sim workflows source get --dir` from the workspace source resources; without it
  * every key is a plain string.
  */
@@ -13,7 +13,7 @@ import { arrayOf, union } from './emit'
 import type { SdkTypeFile } from './generate'
 
 /** A table column, as the table's schema declares it (apps/sim/lib/table/column-types). */
-export interface WorkspaceManifestColumn {
+interface WorkspaceManifestColumn {
   /** The column type id: `string`, `number`, `currency`, `boolean`, `date`, `json`, `select`, ... */
   type: string
   /** Option names of a `select` column, as table blocks read and write them. */
@@ -84,11 +84,11 @@ export interface WorkspaceManifest {
    * the stored ones; one not stored yet takes any tool name until it is applied and read again.
    */
   mcpServerDeclarations?: string[]
+  /** Workspace files by their folder path and name (`docs/report.pdf`), for `file('<path>')`. */
+  files?: string[]
   /** Environment variable names (never values). */
   env?: string[]
 }
-
-export type GenerateWorkspaceTypesFn = (manifest: WorkspaceManifest) => SdkTypeFile
 
 /** The `@sim/workflow-sdk` types `workspace.d.ts` may name, in import order. */
 const SDK_TYPES = ['Json', 'SimFile'] as const
@@ -192,7 +192,7 @@ function declarationModules(manifest: WorkspaceManifest): WorkspaceDeclarationMo
 }
 
 /** Generates `workspace.d.ts`. Deterministic: keys are sorted. */
-export const generateWorkspaceTypes: GenerateWorkspaceTypesFn = (manifest) => {
+export function generateWorkspaceTypes(manifest: WorkspaceManifest): SdkTypeFile {
   const used: UsedNames = { sdk: new Set(), workspace: new Set() }
   const declared = [...new Set(manifest.tableDeclarations ?? [])].sort(compareStrings)
   const declaredTables = declared.map(
@@ -248,6 +248,7 @@ export const generateWorkspaceTypes: GenerateWorkspaceTypesFn = (manifest) => {
     ...interfaceBlock('WorkspaceSkills', keyMembers(manifest.skills)),
     ...interfaceBlock('WorkspaceCustomTools', keyMembers(manifest.customTools)),
     ...interfaceBlock('WorkspaceMcpServers', mcpServers),
+    ...interfaceBlock('WorkspaceFiles', keyMembers(manifest.files)),
     ...interfaceBlock(
       'WorkspaceEnv',
       env,

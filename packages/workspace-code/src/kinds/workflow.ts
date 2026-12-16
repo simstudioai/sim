@@ -63,6 +63,7 @@ export const workflowCodec: KindCodec<WorkflowDecl> = {
   budget: 'workflow',
   isUnchanged: (decl) => Object.keys(decl.files).length === 0,
   group: (paths) => groupByFolder(KIND_DIRS.workflow, paths),
+  declarationPath: (key) => `${workflowFolder(key)}/${SOURCE_ENTRY_FILE}`,
   parse(key, text) {
     const folder = `${workflowFolder(key)}/`
     const decl: WorkflowDecl = { files: {} }

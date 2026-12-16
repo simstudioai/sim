@@ -8,8 +8,7 @@ import { formatLowerBound } from '@sim/utils/formatting'
  * action is one operation an agent can call on it.
  */
 export const INTEGRATION_COUNT_LABEL = formatLowerBound(INTEGRATION_TOTALS.integrations)
-export const INTEGRATION_ACTION_COUNT_LABEL = formatLowerBound(INTEGRATION_TOTALS.actions)
-export const INTEGRATION_TRIGGER_COUNT_LABEL = formatLowerBound(INTEGRATION_TOTALS.triggers)
+const INTEGRATION_ACTION_COUNT_LABEL = formatLowerBound(INTEGRATION_TOTALS.actions)
 
 /** Integration breadth in both units, e.g. "270+ integrations (5,400+ actions)". */
 export const INTEGRATION_REACH = `${INTEGRATION_COUNT_LABEL} integrations (${INTEGRATION_ACTION_COUNT_LABEL} actions)`

@@ -1,6 +1,6 @@
 import type { LinearListUsersParams, LinearListUsersResponse } from '@/tools/linear/types'
 import { PAGE_INFO_OUTPUT, USER_FULL_OUTPUT_PROPERTIES } from '@/tools/linear/types'
-import { linearAuthorizationHeader } from '@/tools/linear/utils'
+import { containsText, linearAuthorizationHeader, linearPage } from '@/tools/linear/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const linearListUsersTool: ToolConfig<LinearListUsersParams, LinearListUsersResponse> = {
@@ -8,6 +8,7 @@ export const linearListUsersTool: ToolConfig<LinearListUsersParams, LinearListUs
   name: 'Linear List Users',
   description: 'List all users in the Linear workspace',
   version: '1.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -25,13 +26,20 @@ export const linearListUsersTool: ToolConfig<LinearListUsersParams, LinearListUs
       type: 'number',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Number of users to return (default: 50)',
+      description: 'Number of users to return (default: 50, max: 250)',
     },
     after: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
       description: 'Cursor for pagination',
+    },
+    nameFilter: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Only users whose name, display name, or email contains this text (case-insensitive)',
     },
   },
 
@@ -47,10 +55,12 @@ export const linearListUsersTool: ToolConfig<LinearListUsersParams, LinearListUs
         Authorization: linearAuthorizationHeader(params.accessToken),
       }
     },
-    body: (params) => ({
-      query: `
-        query ListUsers($includeDisabled: Boolean, $first: Int, $after: String) {
-          users(includeDisabled: $includeDisabled, first: $first, after: $after) {
+    body: (params) => {
+      const matchingText = containsText(params.nameFilter)
+      return {
+        query: `
+        query ListUsers($filter: UserFilter, $includeDisabled: Boolean, $first: Int, $after: String) {
+          users(filter: $filter, includeDisabled: $includeDisabled, first: $first, after: $after) {
             nodes {
               id
               name
@@ -67,12 +77,21 @@ export const linearListUsersTool: ToolConfig<LinearListUsersParams, LinearListUs
           }
         }
       `,
-      variables: {
-        includeDisabled: params.includeDisabled || false,
-        first: params.first ? Number(params.first) : 50,
-        after: params.after?.trim() || undefined,
-      },
-    }),
+        variables: {
+          includeDisabled: params.includeDisabled || false,
+          filter: matchingText
+            ? {
+                or: [
+                  { name: matchingText },
+                  { displayName: matchingText },
+                  { email: matchingText },
+                ],
+              }
+            : undefined,
+          ...linearPage(params),
+        },
+      }
+    },
   },
 
   transformResponse: async (response) => {

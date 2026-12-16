@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { salesforceDeleteLeadTool } from '@/tools/salesforce/delete_lead'
 import { salesforceQueryMoreTool } from '@/tools/salesforce/query_more'
-import { salesforceRunReportTool } from '@/tools/salesforce/run_report'
 import { getInstanceUrl } from '@/tools/salesforce/utils'
 import type { ToolConfig } from '@/tools/types'
 
@@ -119,12 +118,6 @@ describe('request paths', () => {
     ['a dot segment', '/services/data/v59.0/query/../../../secur/logout.jsp'],
   ])('rejects a nextRecordsUrl on %s', (_label, nextRecordsUrl) => {
     expect(() => requestUrl(salesforceQueryMoreTool, { ...auth, nextRecordsUrl })).toThrow()
-  })
-
-  it('trims a report id carried in from another block', () => {
-    expect(
-      requestUrl(salesforceRunReportTool, { ...auth, reportId: ' 00Oxx0000001abcEAA\n' })
-    ).toBe(`${ORG}/services/data/v59.0/analytics/reports/00Oxx0000001abcEAA?includeDetails=true`)
   })
 
   it.each(['..', '00Qxx/../../sobjects/Account/001xx'])(

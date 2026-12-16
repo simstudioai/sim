@@ -51,7 +51,7 @@ interface SidebarSettingsItem<Section extends SettingsSection>
  * drawn like the workspace sidebar's Organization row, with the up-right arrow.
  * Rendered after its group's sections.
  */
-export interface SettingsSidebarOutboundLink {
+interface SettingsSidebarOutboundLink {
   id: string
   group: string
   label: string
@@ -114,7 +114,7 @@ export function SettingsSidebar<Section extends SettingsSection>({
           <button
             type='button'
             aria-label='Sim home'
-            onClick={() => requestLeave(() => router.push(LANDING_HREF))}
+            onClick={() => requestLeave(() => window.location.assign(LANDING_HREF))}
             className='flex h-[30px] shrink-0 items-center px-2 transition-opacity hover:opacity-70'
           >
             <SimWordmark />

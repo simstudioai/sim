@@ -1,5 +1,6 @@
 import type { InvitationStatus } from '@sim/db/schema'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
+import type { KeysetPage } from '@/lib/api/list-query'
 import {
   getOrganizationSeatAnalytics,
   getOrganizationSeatInfo,
@@ -31,6 +32,8 @@ import {
   type OrganizationInvitationSortBy,
   type OrganizationListOptions,
   type OrganizationSortBy,
+  type OrganizationWorkspaceFilters,
+  type OrganizationWorkspaceListSortBy,
   type OrganizationWorkspaceSortBy,
   organizationCursorKeys,
   requireOrganizationInvitationRecord,
@@ -39,6 +42,11 @@ import {
 import { refuseCapability } from '@/lib/permission-groups/capabilities'
 import { isOrganizationCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
 import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/resolve.server'
+import { type WorkspaceActivity, withWorkspaceActivity } from '@/lib/workspaces/inactivity'
+
+type OrganizationWorkspaceRecord = Awaited<
+  ReturnType<typeof listOrganizationWorkspaceRecords>
+>['data'][number]
 
 export interface OrganizationInput {
   organizationId: string
@@ -136,33 +144,51 @@ export async function requireOrganizationMemberDirectory(organizationId: string,
     refuseCapability('organization.member_directory')
 }
 
+/**
+ * An organization key reads the directory because an administrator granted it
+ * `org-members:read`, so the member-directory restriction for ordinary members
+ * does not apply to it. It is not an administrator, so it never reads usage.
+ */
 export const listOrganizationMembers = defineAuthorizedOrganizationUseCase({
   operation: organizationOperations.listMembers,
   authorizeResource: ({ input, context }) =>
-    requireOrganizationMemberDirectory(input.organizationId, context.role),
+    'role' in context
+      ? requireOrganizationMemberDirectory(input.organizationId, context.role)
+      : undefined,
   async execute({
     input,
     context,
   }: {
     input: OrganizationInput & OrganizationMemberPageInput
-    context: { role: string }
+    context: { role: string } | { organizationId: string }
   }) {
-    const hasAdminAccess = isOrgAdminRole(context.role)
+    const role = 'role' in context ? context.role : null
+    const hasAdminAccess = role !== null && isOrgAdminRole(role)
     const page = await readOrganizationMemberPage(input.organizationId, {
       ...input,
       includeUsage: Boolean(input.includeUsage && hasAdminAccess),
     })
-    return { ...page, userRole: context.role, hasAdminAccess }
+    return { ...page, userRole: role, hasAdminAccess }
   },
 })
 
+/**
+ * A page of the organization's workspaces. The inactive ones also carry their activity, so an
+ * administrator can see who owns each one and how long it has gone unused before archiving it.
+ */
 export const listOrganizationWorkspaces = defineAuthorizedOrganizationUseCase({
   operation: organizationOperations.listWorkspaces,
-  execute: ({
+  async execute({
     input,
   }: {
-    input: OrganizationInput & OrganizationListOptions<OrganizationWorkspaceSortBy>
-  }) => listOrganizationWorkspaceRecords(input.organizationId, input),
+    input: OrganizationInput &
+      OrganizationListOptions<OrganizationWorkspaceListSortBy> &
+      OrganizationWorkspaceFilters
+  }): Promise<KeysetPage<OrganizationWorkspaceRecord & { activity?: WorkspaceActivity | null }>> {
+    const page = await listOrganizationWorkspaceRecords(input.organizationId, input)
+    if (input.activity !== 'inactive') return page
+    return { ...page, data: await withWorkspaceActivity(page.data) }
+  },
 })
 
 export const listOrganizationInvitations = defineAuthorizedOrganizationUseCase({

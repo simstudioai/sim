@@ -17,7 +17,7 @@ import { customToolsKeys } from '@/hooks/queries/utils/custom-tool-keys'
 
 const logger = createLogger('CustomToolsQueries')
 
-export const CUSTOM_TOOL_LIST_STALE_TIME = 60 * 1000
+const CUSTOM_TOOL_LIST_STALE_TIME = 60 * 1000
 
 interface CustomToolSchema {
   [key: string]: unknown

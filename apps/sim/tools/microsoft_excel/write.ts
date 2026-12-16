@@ -27,7 +27,7 @@ import type { ToolConfig, ToolResponseContext } from '@/tools/types'
  * the same payload produces the same result — so we permit retries on
  * transient 429/5xx even though PATCH is not in the default idempotent set.
  */
-const EXCEL_RETRY_CONFIG = {
+const EXCEL_RANGE_WRITE_RETRY_CONFIG = {
   enabled: true,
   maxRetries: 3,
   initialDelayMs: 500,
@@ -42,7 +42,8 @@ export const writeTool: ToolConfig<MicrosoftExcelToolParams, MicrosoftExcelWrite
   name: 'Write to Microsoft Excel',
   description: 'Write data to a Microsoft Excel spreadsheet',
   version: '1.0',
-  errorExtractor: ErrorExtractorId.MICROSOFT_GRAPH_ERRORS,
+  effect: 'write',
+  errorExtractor: ErrorExtractorId.MICROSOFT_EXCEL_ERRORS,
 
   oauth: {
     required: true,
@@ -163,7 +164,7 @@ export const writeTool: ToolConfig<MicrosoftExcelToolParams, MicrosoftExcelWrite
         throw new Error('Provide values, formulas, number formatting, or row/column visibility')
       return body
     },
-    retry: EXCEL_RETRY_CONFIG,
+    retry: EXCEL_RANGE_WRITE_RETRY_CONFIG,
   },
 
   transformResponse: async (
@@ -221,9 +222,9 @@ export const writeV2Tool: ToolConfig<MicrosoftExcelV2ToolParams, MicrosoftExcelV
   name: 'Write to Microsoft Excel V2',
   description: 'Write data to a specific sheet in a Microsoft Excel spreadsheet',
   version: '2.0.0',
+  effect: 'write',
 
   assistant: {
-    effect: 'write',
     version: 1,
     reviewFields: [
       { name: 'spreadsheetId', label: 'Workbook', target: true },
@@ -232,7 +233,7 @@ export const writeV2Tool: ToolConfig<MicrosoftExcelV2ToolParams, MicrosoftExcelV
       { name: 'cellRange', label: 'Range', target: true },
     ],
   },
-  errorExtractor: ErrorExtractorId.MICROSOFT_GRAPH_ERRORS,
+  errorExtractor: ErrorExtractorId.MICROSOFT_EXCEL_ERRORS,
 
   oauth: {
     required: true,
@@ -370,7 +371,7 @@ export const writeV2Tool: ToolConfig<MicrosoftExcelV2ToolParams, MicrosoftExcelV
         throw new Error('Provide values, formulas, number formatting, or row/column visibility')
       return body
     },
-    retry: EXCEL_RETRY_CONFIG,
+    retry: EXCEL_RANGE_WRITE_RETRY_CONFIG,
   },
 
   transformResponse: async (

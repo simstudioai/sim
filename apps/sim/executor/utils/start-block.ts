@@ -7,6 +7,7 @@ import {
   isInternalFileUrl,
   parseInternalFileUrl,
 } from '@/lib/uploads/utils/file'
+import { isFileFieldType } from '@/lib/workflows/input-format'
 import {
   classifyStartBlockType,
   resolveStartCandidates,
@@ -243,6 +244,20 @@ function pathConsumesInputFormat(
 export function coerceValue(type: string | null | undefined, value: unknown): unknown {
   if (value === undefined || value === null) {
     return value
+  }
+
+  if (isFileFieldType(type)) {
+    // A child run gets its file list as JSON text; anything else (a file id, a URL) stays as passed.
+    let parsed = value
+    if (typeof value === 'string') {
+      try {
+        parsed = JSON.parse(value)
+      } catch {
+        return value
+      }
+    }
+    if (Array.isArray(parsed)) return parsed.every(isRecordLike) ? parsed : value
+    return isRecordLike(parsed) ? [parsed] : value
   }
 
   switch (type) {
@@ -501,14 +516,10 @@ function normalizeStartFile(file: unknown, workspaceId: string | undefined): Use
   }
 }
 
-function getFilesFromWorkflowInput(
-  workflowInput: unknown,
+function normalizeStartFiles(
+  files: unknown,
   workspaceId: string | undefined
 ): UserFile[] | undefined {
-  if (!isRecordLike(workflowInput)) {
-    return undefined
-  }
-  const files = workflowInput.files
   if (!Array.isArray(files)) {
     return undefined
   }
@@ -520,16 +531,38 @@ function getFilesFromWorkflowInput(
   return undefined
 }
 
+/**
+ * Sets the `files` channel. A Start block that declares a Files field named
+ * `files` feeds the channel that field's coerced list: the one
+ * `processInputFileFields` resolved for a top-level run, or the one a child run
+ * parsed from JSON text. The raw top-level `files` is then never read, so an
+ * unresolved copy sent beside a nested `input.files` cannot reach the channel;
+ * a declared value that is not a list of file objects (a file id, a URL, an
+ * empty value) leaves it empty, as the raw value did.
+ *
+ * Each declared file this workspace owns gets the channel's normalized shape,
+ * whose key and context let a sandbox mount it. Any other file is kept as
+ * passed, as any Files field keeps it: a custom block's child runs in the
+ * publisher's workspace while its consumer's files live in the consumer's.
+ */
 function mergeFilesIntoOutput(
   output: NormalizedBlockOutput,
   workflowInput: unknown,
+  structuredInput: Record<string, unknown>,
+  declaresFilesField: boolean,
   workspaceId: string | undefined
 ): NormalizedBlockOutput {
-  const files = getFilesFromWorkflowInput(workflowInput, workspaceId)
-  if (files) {
-    output.files = files
+  const declaredFiles = structuredInput.files
+  if (
+    declaresFilesField &&
+    Array.isArray(declaredFiles) &&
+    !declaredFiles.some((file) => !isRecordLike(file))
+  ) {
+    output.files = declaredFiles.map((file) => normalizeStartFile(file, workspaceId) ?? file)
   } else if (isRecordLike(workflowInput) && Object.hasOwn(workflowInput, 'files')) {
-    output.files = undefined
+    output.files = declaresFilesField
+      ? undefined
+      : normalizeStartFiles(workflowInput.files, workspaceId)
   }
   return output
 }
@@ -794,7 +827,18 @@ export function buildStartBlockOutput(options: StartBlockOutputOptions): Normali
   }
 
   if (resolution.path !== StartBlockPath.EXTERNAL_TRIGGER) {
-    output = mergeFilesIntoOutput(output, workflowInput, options.workspaceId)
+    const declaresFilesField =
+      consumesInputFormat &&
+      inputFormat.some(
+        (field) => readInputFormatFieldName(field) === 'files' && isFileFieldType(field.type)
+      )
+    output = mergeFilesIntoOutput(
+      output,
+      workflowInput,
+      structuredInput,
+      declaresFilesField,
+      options.workspaceId
+    )
   }
 
   if (runMetadataEnabled) {

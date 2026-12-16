@@ -37,8 +37,10 @@ interface ManageCreditsModalProps {
 /**
  * Modal for viewing a member's credits used in the organization's workspaces and
  * setting their per-member credit limit. "Credits used" is a read-only chip;
- * "Credit limit" is editable (blank = no limit). Hosted-only feature — surfaced
- * only from the Organization tab, which already requires hosted + Team plan.
+ * "Credit limit" is editable, and blank follows the organization's default member
+ * limit (no limit when it sets none). With a default, the footer can return a
+ * member who has their own limit to it. Hosted-only feature — surfaced only from
+ * the Organization tab, which already requires hosted + Team plan.
  */
 export function ManageCreditsModal({
   open,
@@ -63,7 +65,7 @@ export function ManageCreditsModal({
       return
     }
     if (data && !hasEditedRef.current) {
-      setDraft(data.creditLimit === null ? '' : String(data.creditLimit))
+      setDraft(typeof data.memberCreditLimit === 'number' ? String(data.memberCreditLimit) : '')
       setError(null)
     }
   }, [open, data])
@@ -72,29 +74,45 @@ export function ManageCreditsModal({
   const parsedLimit = trimmed === '' ? null : Number(trimmed)
   const isValid =
     trimmed === '' || (parsedLimit !== null && Number.isInteger(parsedLimit) && parsedLimit >= 0)
-  const currentLimit = data?.creditLimit ?? null
-  const isDirty = parsedLimit !== currentLimit
+  const currentSetting = data?.memberCreditLimit ?? null
+  const defaultLimit = data?.defaultCreditLimit ?? null
+  /** A member row with no limit: no cap applies to them, even with a default. */
+  const hasNoCapOverride = data?.limitSource === 'member' && currentSetting === null
+  /** A blank field shows the no-cap override too; only Reset to default clears it. */
+  const isDirty = parsedLimit === null ? currentSetting !== null : parsedLimit !== currentSetting
   const isSaving = updateLimit.isPending
+  const defaultLabel =
+    defaultLimit === null
+      ? null
+      : `Using organization default (${defaultLimit.toLocaleString()} credits)`
 
   const creditsUsed = data ? data.creditsUsed.toLocaleString() : '—'
   const creditsUsedTitle = data
     ? `Credits used this ${data.billingInterval === 'year' ? 'year' : 'month'}`
     : 'Credits used'
 
-  const handleSave = () => {
+  const saveSetting = (creditLimit: number | null) => {
     if (!userId) return
-    if (!isValid) {
-      setError('Enter a whole number of credits, or leave blank for no limit.')
-      return
-    }
     setError(null)
     updateLimit.mutate(
-      { orgId: organizationId, userId, creditLimit: parsedLimit },
+      { orgId: organizationId, userId, creditLimit },
       {
         onSuccess: () => onOpenChange(false),
         onError: (err) => setError(getErrorMessage(err, 'Failed to update credit limit')),
       }
     )
+  }
+
+  const handleSave = () => {
+    if (!isValid) {
+      setError(
+        defaultLimit === null
+          ? 'Enter a whole number of credits, or leave blank for no limit.'
+          : 'Enter a whole number of credits, or leave blank to use the organization default.'
+      )
+      return
+    }
+    saveSetting(parsedLimit)
   }
 
   return (
@@ -123,11 +141,7 @@ export function ManageCreditsModal({
           title={
             <span className='inline-flex items-center gap-1.5'>
               Credit limit
-              <Info side='top'>
-                {
-                  "Set in credits — Sim's usage unit (1,000 credits = $5). Caps this member's usage across this organization's workspaces each billing period."
-                }
-              </Info>
+              <Info side='top'>{'Maximum credits per billing period. 1,000 credits = $5.'}</Info>
             </span>
           }
           value={draft}
@@ -135,8 +149,20 @@ export function ManageCreditsModal({
             hasEditedRef.current = true
             setDraft(value)
           }}
-          placeholder='No limit'
-          hint='Leave blank for no limit.'
+          placeholder={
+            defaultLimit === null || hasNoCapOverride ? 'No limit' : 'Organization default'
+          }
+          hint={
+            hasNoCapOverride
+              ? defaultLimit === null
+                ? 'No limit.'
+                : 'No limit, even with the organization default.'
+              : currentSetting === null && defaultLabel
+                ? defaultLabel
+                : defaultLimit === null
+                  ? 'Leave blank for no limit.'
+                  : 'Leave blank to use the organization default.'
+          }
           disabled={isLoading || isSaving}
         />
         <ChipModalError>{error}</ChipModalError>
@@ -144,6 +170,17 @@ export function ManageCreditsModal({
       <ChipModalFooter
         onCancel={() => onOpenChange(false)}
         cancelDisabled={isSaving}
+        secondaryActions={
+          defaultLimit !== null && data?.limitSource === 'member'
+            ? [
+                {
+                  label: 'Reset to default',
+                  onClick: () => saveSetting(null),
+                  disabled: isLoading || isSaving,
+                },
+              ]
+            : undefined
+        }
         primaryAction={{
           label: isSaving ? 'Saving…' : 'Save',
           onClick: handleSave,

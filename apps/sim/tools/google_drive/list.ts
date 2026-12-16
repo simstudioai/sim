@@ -7,6 +7,7 @@ export const listTool: ToolConfig<GoogleDriveToolParams, GoogleDriveListResponse
   name: 'List Google Drive Files',
   description: 'List files and folders in Google Drive with complete metadata',
   version: '1.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -30,7 +31,8 @@ export const listTool: ToolConfig<GoogleDriveToolParams, GoogleDriveListResponse
       type: 'string',
       required: false,
       visibility: 'hidden',
-      description: 'The ID of the folder to list files from (internal use)',
+      description:
+        'ID of the folder to list files from. Takes precedence over the selected folder.',
     },
     query: {
       type: 'string',

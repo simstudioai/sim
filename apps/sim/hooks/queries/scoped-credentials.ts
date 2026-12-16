@@ -28,7 +28,7 @@ import {
 import { fetchWorkspaceCredentialList } from '@/hooks/queries/utils/fetch-workspace-credentials'
 import { invalidateSelectorQueries } from '@/hooks/queries/utils/selector-keys'
 
-export const SCOPED_CREDENTIALS_STALE_TIME = 60_000
+const SCOPED_CREDENTIALS_STALE_TIME = 60_000
 
 export function useScopedCredentials(
   input: ResourceOwner & { type?: WorkspaceCredentialType; providerId?: string; enabled?: boolean }

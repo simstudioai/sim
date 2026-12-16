@@ -3,7 +3,7 @@
  */
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { WorkflowExecutionStatusResponse } from '@/lib/api/contracts/workflows'
 import type { ExecutionEvent } from '@/lib/workflows/executor/execution-events'
 import {
@@ -295,90 +295,5 @@ describe('processSSEStream', () => {
     ).rejects.toThrow('boom')
 
     expect(stream.locked).toBe(false)
-  })
-})
-
-describe('useExecutionStream executeFromBlock', () => {
-  const fetchMock = vi.fn()
-
-  beforeEach(() => {
-    vi.stubGlobal('fetch', fetchMock)
-    fetchMock.mockResolvedValue(
-      new Response('data: [DONE]\n\n', {
-        status: 200,
-        headers: { 'X-Execution-Id': 'execution-2' },
-      })
-    )
-  })
-
-  it('sends current draft state and client identity without changing snapshot resume fields', async () => {
-    const sourceSnapshot = {
-      blockStates: { start: { output: { value: 'cached' } } },
-      executedBlocks: ['start'],
-      blockLogs: [],
-      decisions: { router: {}, condition: {} },
-      completedLoops: [],
-      activeExecutionPath: ['start'],
-    }
-    const workflowStateOverride = {
-      blocks: {
-        function: {
-          id: 'function',
-          type: 'function',
-          name: 'Function',
-          position: { x: 0, y: 0 },
-          enabled: true,
-          subBlocks: {
-            code: { id: 'code', type: 'code', value: 'return "current editor state"' },
-          },
-          outputs: {},
-        },
-      },
-      edges: [
-        {
-          id: 'start-function',
-          source: 'start',
-          target: 'function',
-          sourceHandle: null,
-          targetHandle: null,
-        },
-      ],
-      loops: {},
-      parallels: {},
-    }
-    const { result, unmount } = renderExecutionStreamHook()
-
-    await act(async () => {
-      await result().executeFromBlock({
-        workflowId: 'workflow-1',
-        startBlockId: 'function',
-        sourceSnapshot,
-        sourceExecutionId: 'execution-1',
-        input: { message: 'hello' },
-        useDraftState: true,
-        isClientSession: true,
-        workflowStateOverride,
-      })
-    })
-
-    expect(fetchMock).toHaveBeenCalledWith(
-      '/api/workflows/workflow-1/execute',
-      expect.objectContaining({ method: 'POST' })
-    )
-    const request = fetchMock.mock.calls[0]?.[1] as RequestInit
-    expect(JSON.parse(request.body as string)).toEqual({
-      stream: true,
-      input: { message: 'hello' },
-      useDraftState: true,
-      isClientSession: true,
-      workflowStateOverride,
-      runFromBlock: {
-        startBlockId: 'function',
-        executionId: 'execution-1',
-        sourceSnapshot,
-      },
-    })
-
-    unmount()
   })
 })

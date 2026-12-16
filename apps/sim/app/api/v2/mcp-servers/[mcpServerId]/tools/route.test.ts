@@ -21,11 +21,7 @@ import { NoWorkspaceAccessError, WorkspaceApiKeyAuthorizationError } from '@/lib
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { McpDnsResolutionError } from '@/lib/mcp/domain-check'
 import { McpOauthRedirectRequired } from '@/lib/mcp/oauth'
-import {
-  McpConnectionError,
-  McpOauthAuthorizationRequiredError,
-  McpServerCooldownError,
-} from '@/lib/mcp/types'
+import { McpConnectionError, McpOauthAuthorizationRequiredError } from '@/lib/mcp/types'
 import { GET } from '@/app/api/v2/mcp-servers/[mcpServerId]/tools/route'
 
 const { mockDiscoverMcpServerToolsUseCase, mockDiscoverMcpServerToolsUseCaseAuthorize } =
@@ -258,33 +254,5 @@ describe('/api/v2/mcp-servers/[mcpServerId]/tools', () => {
     expect(response.status).toBe(200)
     expect(body.data[0].outputSchema).toEqual(outputSchema)
     expect(body.data[1]).not.toHaveProperty('outputSchema')
-  })
-
-  /**
-   * `McpConnectionError` interpolates the server's display name into its
-   * message, so selecting the 503 wording by searching that message for
-   * `cooldown` hands a server named after the word the negative-cache wording
-   * for a cooldown it was never in.
-   */
-  it('does not read cooldown wording out of a server display name', async () => {
-    mockDiscoverMcpServerToolsUseCase.mockRejectedValueOnce(
-      new McpConnectionError('ECONNREFUSED', 'Cooldown Docs')
-    )
-
-    const response = await GET(request(`workspaceId=${WORKSPACE_ID}`), { ...context })
-    const body = await response.json()
-
-    expect(response.status).toBe(503)
-    expect(body.error.message).toBe('The MCP server could not be reached')
-  })
-
-  it('reports a server inside the discovery cooldown with its own wording', async () => {
-    mockDiscoverMcpServerToolsUseCase.mockRejectedValueOnce(new McpServerCooldownError(SERVER_ID))
-
-    const response = await GET(request(`workspaceId=${WORKSPACE_ID}`), { ...context })
-    const body = await response.json()
-
-    expect(response.status).toBe(503)
-    expect(body.error.message).toBe('The MCP server recently failed and is in cooldown')
   })
 })

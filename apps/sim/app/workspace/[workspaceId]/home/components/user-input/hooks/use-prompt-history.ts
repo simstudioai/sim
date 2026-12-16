@@ -8,6 +8,7 @@ import { UNAVAILABLE_CONTEXT_NOTICE } from '@/lib/mothership/chat/context'
 import type { PromptEditorInstance } from '@/app/workspace/[workspaceId]/home/components/user-input/components/prompt-editor/use-prompt-editor'
 import type { ChatMessage } from '@/app/workspace/[workspaceId]/home/types'
 import type { AttachedFile } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/copilot/components/user-input/hooks/use-file-attachments'
+import { isDetachedContext } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/copilot/components/user-input/utils'
 import type { ChatContext } from '@/stores/panel'
 
 interface UsePromptHistoryProps {
@@ -47,7 +48,9 @@ export function usePromptHistory(props: UsePromptHistoryProps) {
       position.current = null
       current = null
     }
-    if (!current && (direction === 1 || editor.getValue() || attachedFiles.length > 0)) {
+    const hasDraft =
+      editor.getValue() || attachedFiles.length > 0 || editor.contexts.some(isDetachedContext)
+    if (!current && (direction === 1 || hasDraft)) {
       return false
     }
     const messages = getMessages?.()

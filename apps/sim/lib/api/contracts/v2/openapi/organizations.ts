@@ -7,6 +7,7 @@ import {
 } from '@/lib/api/contracts/v2/openapi/shared'
 import {
   v2CreateOrganizationInvitationContract,
+  v2CreateOrganizationWorkspaceContract,
   v2GetOrganizationContract,
   v2GetOrganizationInvitationContract,
   v2GetSearchSourcePermissionsContract,
@@ -25,8 +26,10 @@ import {
   v2CreateSearchSourceContract,
   v2DeleteSearchSourceContract,
   v2GetSearchSourceContract,
+  v2GetSearchSourceDiscoveryContract,
   v2ListSearchSourcesContract,
   v2PrepareSearchSourcesContract,
+  v2StartSearchSourceDiscoveryContract,
   v2UpdateSearchSourceContract,
 } from '@/lib/api/contracts/v2/search-sources'
 import {
@@ -60,6 +63,69 @@ const searchSourcePermissionResponse = documentedSchema(
 )
 
 export const organizationOpenApiRoutes = [
+  defineOpenApiRoute(
+    v2GetSearchSourceDiscoveryContract,
+    {
+      applicationOperation: searchSourceOperations.readDiscovery,
+      operationId: 'getSearchSourceDiscovery',
+      summary: 'Get Search source discovery',
+      description:
+        'Check progress with the same administrator credential. A ready listing expires after ten minutes.',
+      tags: ['Organizations'],
+      errors: RESOURCE_CONFLICT_ERRORS,
+      success: { description: 'Current discovery status.', headers: RATE_LIMIT_HEADERS },
+    },
+    {
+      params: documentedSchema(
+        v2GetSearchSourceDiscoveryContract.params,
+        'GetSearchSourceDiscoveryParams',
+        'Get Search source discovery parameters',
+        'Organization and discovery identifiers.'
+      ),
+      query: v2GetSearchSourceDiscoveryContract.query,
+
+      response: documentedSchema(
+        v2GetSearchSourceDiscoveryContract.response.schema,
+        'GetSearchSourceDiscoveryResponse',
+        'Get Search source discovery response',
+        'Discovery progress without project names or credentials.'
+      ),
+    }
+  ),
+  defineOpenApiRoute(
+    v2StartSearchSourceDiscoveryContract,
+    {
+      applicationOperation: searchSourceOperations.startDiscovery,
+      operationId: 'startSearchSourceDiscovery',
+      summary: 'Start Search source discovery',
+      description:
+        'List GitLab group projects in the background before saving settings or replacing permissions. Supply the source and pinned revision for uploads. Start again with the import ID after uploading all parts. Single projects return ready immediately. Requires organization Admin access.',
+      tags: ['Organizations'],
+      errors: RESOURCE_CONFLICT_ERRORS,
+      success: { description: 'Current discovery status.', headers: RATE_LIMIT_HEADERS },
+    },
+    {
+      params: documentedSchema(
+        v2StartSearchSourceDiscoveryContract.params,
+        'StartSearchSourceDiscoveryParams',
+        'Start Search source discovery parameters',
+        'Organization and discovery identifiers.'
+      ),
+      query: v2StartSearchSourceDiscoveryContract.query,
+      body: documentedSchema(
+        v2StartSearchSourceDiscoveryContract.body,
+        'StartSearchSourceDiscoveryBody',
+        'Source discovery input',
+        'Settings or existing source and revision.'
+      ),
+      response: documentedSchema(
+        v2StartSearchSourceDiscoveryContract.response.schema,
+        'StartSearchSourceDiscoveryResponse',
+        'Start Search source discovery response',
+        'Discovery progress without project names or credentials.'
+      ),
+    }
+  ),
   defineOpenApiRoute(
     v2ListOrganizationsContract,
     {
@@ -152,11 +218,11 @@ export const organizationOpenApiRoutes = [
       applicationOperation: organizationOperations.listWorkspaces,
       operationId: 'listOrganizationWorkspaces',
       summary: 'List organization workspaces',
-      description: `List active workspaces owned by the organization. Requires organization Admin access; does not require Access Control. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `List the organization's workspaces that are not deleted: team workspaces, workspaces it created, and each member's member workspace, including retired ones whose member left. Filter by \`kind\`, \`status\`, or \`memberUserId\`, or search by workspace name or member name or email to find a member's workspace. Requires organization Admin access; does not require Access Control. ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Organizations'],
       errors: RESOURCE_ERRORS,
       success: {
-        description: 'A page of active workspaces owned by the organization.',
+        description: 'A page of workspaces owned by the organization.',
         headers: RATE_LIMIT_HEADERS,
       },
     },
@@ -177,8 +243,90 @@ export const organizationOpenApiRoutes = [
         v2ListOrganizationWorkspacesContract.response.schema,
         'ListOrganizationWorkspacesResponse',
         'List organization workspaces response',
-        'A page of active workspaces owned by the organization.',
-        [{ data: [{ id: 'workspace-123', name: 'Engineering' }], nextCursor: null }]
+        'A page of workspaces owned by the organization.',
+        [
+          {
+            data: [
+              {
+                id: 'workspace-123',
+                name: 'Engineering',
+                kind: 'team',
+                retiredAt: null,
+                member: null,
+              },
+              {
+                id: 'workspace-456',
+                name: "Ada's Workspace",
+                kind: 'member',
+                retiredAt: null,
+                member: { userId: 'user-123', name: 'Ada Lovelace', email: 'ada@example.com' },
+              },
+            ],
+            nextCursor: null,
+          },
+        ]
+      ),
+    }
+  ),
+  defineOpenApiRoute(
+    v2CreateOrganizationWorkspaceContract,
+    {
+      applicationOperation: organizationOperations.createWorkspace,
+      operationId: 'createOrganizationWorkspace',
+      summary: 'Create organization workspace',
+      description: `Create a team workspace for the organization, owned by one of its members, who gets admin access to it. Optionally name a permission group to govern it (Enterprise plan; the default group cannot be named). The workspace, its owner's access, its group and the audit record are created together. The organization's own workspace-creation restriction does not apply, and only organization owners and Admins can delete the workspace. Pass \`context.externalRef\` to make the call safe to repeat: the same reference with the same body returns the workspace already created, as it is now, with \`200\`; a different body, or a reference whose workspace was deleted, returns \`409\`. Requires organization Admin access, or an organization API key with \`workspaces:create\`, and a Team or Enterprise plan. ${WORKSPACE_API_KEY_DENIED}`,
+      tags: ['Organizations'],
+      errors: RESOURCE_CONFLICT_ERRORS,
+      success: {
+        description:
+          'The workspace: `201` when created, `200` when the call repeated an earlier one with the same `context.externalRef`.',
+        headers: RATE_LIMIT_HEADERS,
+      },
+    },
+    {
+      params: documentedSchema(
+        v2CreateOrganizationWorkspaceContract.params,
+        'CreateOrganizationWorkspaceParams',
+        'Create organization workspace parameters',
+        'Organization identifier.'
+      ),
+      query: v2CreateOrganizationWorkspaceContract.query,
+      body: documentedSchema(
+        v2CreateOrganizationWorkspaceContract.body,
+        'CreateOrganizationWorkspaceBody',
+        'Create organization workspace body',
+        'Workspace name, owner, optional permission group and the request it fulfils.',
+        [
+          {
+            name: 'Finance analytics',
+            ownerUserId: 'user-123',
+            permissionGroupId: 'group-123',
+            context: {
+              externalRef: 'REQ-4821',
+              reason: 'Quarter-end reporting workflows',
+              approvedBy: 'jane.doe@example.com',
+              evidence: ['https://example.com/requests/4821'],
+            },
+          },
+        ]
+      ),
+      response: documentedSchema(
+        v2CreateOrganizationWorkspaceContract.response.schema,
+        'CreateOrganizationWorkspaceResponse',
+        'Create organization workspace response',
+        'The created workspace.',
+        [
+          {
+            data: {
+              id: 'workspace-123',
+              name: 'Finance analytics',
+              ownerUserId: 'user-123',
+              permissionGroupId: 'group-123',
+              externalRef: 'REQ-4821',
+              createdAt: TIMESTAMP,
+            },
+          },
+        ]
       ),
     }
   ),

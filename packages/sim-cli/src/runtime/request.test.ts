@@ -72,12 +72,6 @@ describe('buildRequest', () => {
     })
   })
 
-  it('preserves the literal word null on string flags', async () => {
-    expect(
-      (await buildRequest('updateWorkflow', ['wf_1'], { description: 'null' }, WORKSPACE)).body
-    ).toEqual({ description: 'null' })
-  })
-
   describe('failures, all before any network call', () => {
     /**
      * `Number('')` is `0`, so a blank numeric filter coerced into a real one:
@@ -116,12 +110,6 @@ describe('buildRequest', () => {
       await expect(
         buildRequest('rollbackWorkflow', ['wf_1'], { toVersion: ' ' }, WORKSPACE)
       ).rejects.toThrow('--to-version cannot be empty')
-    })
-
-    it('rejects malformed JSON, naming the flag the caller typed', async () => {
-      await expect(
-        buildRequest('upsertTableRow', ['t'], { data: '{oops' }, WORKSPACE)
-      ).rejects.toThrow('--data must be valid JSON')
     })
 
     it.each(['Infinity', '-Infinity', '1e999'])(

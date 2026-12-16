@@ -23,9 +23,20 @@ GROUP_ERROR = "The CSV contains projects outside the configured GitLab group."
 REVISION_ERROR = "Permissions changed. Export a new snapshot using the current revision."
 
 
+DISCOVERY = '/api/v2/organizations/org-fixture/search/sources/discoveries'
+
+
 class ImportFixture(BaseHTTPRequestHandler):
     def log_message(self, *_args):
         pass
+
+    def do_GET(self):
+        state = self.server.state
+        state["requests"].append((self.command, self.path, b"", time.monotonic()))
+        assert self.headers.get("X-API-Key") == TOKEN
+        assert self.path == DISCOVERY + "/" + state["discovery"]
+        state["ready"] = True
+        return self.reply(200, {"data": {"discoveryId": state["discovery"], "status": "ready", "projects": 50000}})
 
     def do_POST(self):
         self.handle_request()
@@ -36,20 +47,38 @@ class ImportFixture(BaseHTTPRequestHandler):
     def handle_request(self):
         state = self.server.state
         raw = self.rfile.read(int(self.headers["Content-Length"]))
+
         state["requests"].append((self.command, self.path, raw, time.monotonic()))
         if self.headers.get("X-API-Key") != TOKEN:
             return self.reply(401, {})
         payload = json.loads(raw)
+        if self.path == DISCOVERY:
+            assert self.command == "POST"
+            assert payload["sourceId"] == "source-fixture" and payload["expectedRevision"] == 17
+            if state["scenario"] == "retry" and state["creates"] and not state.get("throttled"):
+                state["throttled"] = True
+                return self.reply(429, {}, {"Retry-After": "1"})
+            if state["scenario"] != "record-bound":
+                return self.reply(200, {"data": {"status": "ready", "projects": 0}})
+            if state["creates"]:
+                assert payload["importId"] == "import-fixture" and len(state["parts"]) == 3
+            state["discovery"] = "initial" if not state["creates"] else "final"
+            state["ready"] = False
+            return self.reply(200, {"data": {"discoveryId": state["discovery"], "status": "pending", "projects": 100}})
+        if state["scenario"] == "record-bound" and self.command == "POST":
+            assert state["ready"] and payload["discoveryId"] == ("initial" if self.path == PREFIX else "final")
         if self.path == PREFIX:
+            assert self.command == "POST"
             state["creates"] += 1
             if state["scenario"] == "redirect":
                 self.send_response(307)
                 self.send_header("Location", "/trap")
                 self.end_headers()
                 return
+            if state["scenario"] == "create-throttled":
+                return self.reply(429, {}, {"Retry-After": "1"})
             if state["scenario"] == "create-unavailable":
                 return self.reply(503, {"error": {"message": TOKEN}})
-            assert self.command == "POST"
             assert payload["provider"] == "gitlab" and payload["expectedRevision"] == 17
             state["manifest"] = payload
             return self.reply(201, {"data": {"id": "import-fixture", "expiresAt": "2099-01-01T00:00:00Z"}})
@@ -79,6 +108,9 @@ class ImportFixture(BaseHTTPRequestHandler):
                 if state["scenario"] == "padded-headers":
                     rows = [[cell.strip() for cell in row] for row in rows]
                 header = ["user_id", "email"] if expected_field == "userMapping" else ["project_path", "user_id"]
+                if state["scenario"] in ("compact", "pack-pairs") and expected_field == "projectPermissions":
+                    header = ["project_path", "user_ids"]
+                    assert state["manifest"][expected_field]["format"] == "project-readers"
                 assert rows[0] == header and 1 <= len(rows) - 1 <= 5000
                 state["parts"][number] = payload
                 state["rows"][expected_field].extend(rows[1:])
@@ -88,8 +120,9 @@ class ImportFixture(BaseHTTPRequestHandler):
                 return
             return self.reply(200, {"data": {"nextPart": number + 1}})
         if self.path == PREFIX + "/import-fixture/complete":
+            assert self.command == "POST"
             state["completes"] += 1
-            assert payload == {}
+            assert payload == ({"discoveryId": "final"} if state["scenario"] == "record-bound" else {})
             assert len(state["parts"]) == sum(state["manifest"][key]["parts"] for key in state["rows"])
             for key in state["rows"]:
                 assert len(state["rows"][key]) == state["manifest"][key]["rowCount"]
@@ -128,7 +161,7 @@ def run():
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()
             try:
-                for scenario in ("parts", "record-bound", "padded-headers", "retry", "validation-error", "conflict", "redirect", "create-unavailable",
+                for scenario in ("parts", "compact", "pack-pairs", "split-project", "malformed-pair", "record-bound", "padded-headers", "retry", "validation-error", "conflict", "redirect", "create-unavailable", "create-throttled",
                                  "malformed", "invalid-utf8", "empty", "too-many-users"):
                     started = time.monotonic()
                     state = {"scenario": scenario, "requests": [], "creates": 0, "completes": 0,
@@ -142,6 +175,19 @@ def run():
                         writer = csv.writer(handle, quoting=csv.QUOTE_ALL)
                         writer.writerow(["project_path", "user_id"])
                         writer.writerows(expected)
+                    if scenario == "compact":
+                        expected = [[f"team/repo-{i}", " ".join(map(str, range(1, 4001)))] for i in range(65)]
+                        with grants.open("w", newline="") as handle:
+                            writer = csv.writer(handle)
+                            writer.writerow(["project_path", "user_ids"])
+                            writer.writerows(expected)
+                    elif scenario == "split-project":
+                        grants.write_text("team/a,1\nteam/b,1\nteam/a,2\n")
+                    elif scenario == "malformed-pair":
+                        grants.write_text("team/a,1 2\n")
+                    elif scenario == "pack-pairs":
+                        grants.write_text("project_path,user_id\nteam/a,1\nteam/a,2\nteam/b,1\n")
+                        expected = [["team/a", "1 2"], ["team/b", "1"]]
                     if scenario == "malformed":
                         grants.write_text('project_path,user_id\n"unclosed,1\n')
                     elif scenario == "invalid-utf8":
@@ -158,13 +204,14 @@ def run():
                         grants.write_text(" project_path , user_id \n team/project , 1 \n")
                     result = subprocess.run([
                         sys.executable, str(SCRIPT), "--provider", "gitlab", "--expected-revision", "17",
+                        *(["--compact"] if scenario in ("pack-pairs", "split-project", "malformed-pair") else []),
                         "--user-mapping", str(users), "--project-permissions", str(grants),
                     ], capture_output=True, text=True, timeout=45, env={**os.environ,
                         "SIM_BASE_URL": f"https://127.0.0.1:{server.server_port}",
                         "SIM_ORG_ID": "org-fixture", "SIM_SOURCE_ID": "source-fixture",
                         "SIM_API_KEY": TOKEN, "SSL_CERT_FILE": str(cert)})
                     assert TOKEN not in result.stdout + result.stderr, "API key leaked"
-                    if scenario in ("parts", "record-bound", "padded-headers", "retry"):
+                    if scenario in ("parts", "compact", "pack-pairs", "record-bound", "padded-headers", "retry"):
                         assert result.returncode == 0, result.stderr
                         assert json.loads(result.stdout)["revision"] == 18
                         assert state["published"] and state["creates"] == 1
@@ -172,11 +219,14 @@ def run():
                         assert state["rows"]["userMapping"] == [["1", "alice@example.com"]] * (1 if scenario == "padded-headers" else 2)
                         if scenario == "parts":
                             assert state["manifest"]["projectPermissions"]["parts"] > 2, "Did not split on UTF-8 bytes"
-                        elif scenario == "record-bound":
+                        elif scenario in ("record-bound", "compact"):
                             assert state["manifest"]["projectPermissions"]["parts"] == 2
+                            if scenario == "compact":
+                                assert result.stderr.strip(), "Multi-part imports must report progress separately from stdout"
+                                assert "alice@example.com" not in result.stderr and "team/repo-" not in result.stderr
                         elif scenario == "retry":
                             assert len(state["attempts"][0]) == 2 and len(state["attempts"][1]) == 2
-                            assert state["completes"] == 2
+                            assert state["throttled"] and state["completes"] == 2
                             for attempts in state["attempts"].values():
                                 assert len(set(attempts)) == 1, "Retry changed the request body"
                             arrivals = [entry[3] for entry in state["requests"] if entry[1].endswith("/parts/1")]
@@ -184,17 +234,17 @@ def run():
                     else:
                         assert result.returncode != 0, f"{scenario}: upload unexpectedly succeeded"
                         assert not state["published"] and state["completes"] == 0
-                        if scenario in ("malformed", "invalid-utf8", "empty", "too-many-users"):
+                        if scenario in ("malformed", "invalid-utf8", "empty", "too-many-users", "split-project", "malformed-pair"):
                             assert not state["requests"], "Started an import before validating both files"
                         elif scenario in ("validation-error", "conflict"):
-                            assert len(state["requests"]) == 2, "Retried a conflicting revision or started over"
+                            assert [r[1] for r in state["requests"]] == [DISCOVERY, PREFIX, PREFIX + "/import-fixture/parts/0"], "Retried a conflicting revision or started over"
                             expected_error = GROUP_ERROR if scenario == "validation-error" else REVISION_ERROR
                             assert expected_error in result.stderr, "Discarded Sim's actionable error message"
                             assert ("HTTP 400" if scenario == "validation-error" else "HTTP 409") in result.stderr
                             assert "private-csv-contents" not in result.stderr and "private-server-stack" not in result.stderr
                             assert len(result.stderr.splitlines()) == 1, "Diagnostic contains raw multiline server output"
                         else:
-                            assert len(state["requests"]) == 1, "Retried create or followed a redirect"
+                            assert [r[1] for r in state["requests"]] == [DISCOVERY, PREFIX], "Retried create or followed a redirect"
                     report["checks"].append({"name": scenario, "passed": True,
                                              "seconds": round(time.monotonic() - started, 3)})
                 report["passed"] = True

@@ -10,6 +10,7 @@ import {
 import { createLogger } from '@sim/logger'
 import { isPrivateIp } from '@sim/security/ssrf'
 import { getErrorMessage } from '@sim/utils/errors'
+import { isRecordLike } from '@sim/utils/object'
 import { getMaxExecutionTimeout } from '@/lib/core/execution-limits'
 import { captureOutboundScopeFallback } from '@/lib/core/network/context.server'
 import { getMcpSafeErrorDiagnostics } from '@/lib/mcp/error-diagnostics'
@@ -31,6 +32,7 @@ import {
   type McpSecurityPolicy,
   type McpServerConfig,
   type McpTool,
+  type McpToolAnnotations,
   type McpToolCall,
   type McpToolResult,
   type McpToolsChangedCallback,
@@ -80,6 +82,17 @@ interface McpToolCallOptions {
   timeoutMs?: number
 }
 
+/** A tool's declared `annotations`, only the boolean hints Sim reads; undefined when none. */
+function readMcpToolAnnotations(value: unknown): McpToolAnnotations | undefined {
+  if (!isRecordLike(value)) return undefined
+  const annotations: McpToolAnnotations = {}
+  if (typeof value.readOnlyHint === 'boolean') annotations.readOnlyHint = value.readOnlyHint
+  if (typeof value.destructiveHint === 'boolean') {
+    annotations.destructiveHint = value.destructiveHint
+  }
+  return Object.keys(annotations).length > 0 ? annotations : undefined
+}
+
 export class McpClient {
   private client: Client
   private transport: StreamableHTTPClientTransport
@@ -89,6 +102,7 @@ export class McpClient {
   private onToolsChanged?: McpToolsChangedCallback
   private authProvider?: McpClientOptions['authProvider']
   private isConnected = false
+  private closing = false
   private closeGuardedTransport?: () => Promise<void>
   private readonly resolvedSecretTraceProvenance?: McpClientOptions['resolvedSecretTraceProvenance']
 
@@ -167,12 +181,23 @@ export class McpClient {
     )
 
     this.client.onerror = (error) => {
-      logger.warn(`MCP transport error for ${this.config.name}`, {
+      const fields = {
         serverId: this.config.id,
         phase: 'transport',
         sessionIdPresent: Boolean(this.transport.sessionId),
         error: getMcpSafeErrorDiagnostics(error),
-      })
+      }
+      // Closing the session ends its streams; that is not a fault.
+      if (this.closing) {
+        logger.debug('MCP transport closed', fields)
+      } else {
+        logger.warn(`MCP transport error for ${this.config.name}`, fields)
+      }
+    }
+    // The SDK also closes the transport itself, as when a connect fails or is cancelled; the
+    // requests that close aborts then fail as teardown, not as transport faults.
+    this.client.onclose = () => {
+      this.closing = true
     }
   }
 
@@ -220,6 +245,7 @@ export class McpClient {
         signal: options.signal,
       })
       if (options.signal?.aborted || options.isCancelled?.()) {
+        this.closing = true
         await this.client.close().catch((error) => {
           logger.warn(`Error closing cancelled connection to ${this.config.name}:`, error)
         })
@@ -254,12 +280,19 @@ export class McpClient {
       await this.closeTransportAgent()
       const errorMessage = getErrorMessage(error, 'Unknown error')
       const outcome = classifyConnectionOutcome(error, this.config.authType)
-      logger.warn(`Failed to connect to MCP server ${this.config.name}`, {
+      const aborted = options.signal?.aborted === true
+      const fields = {
         ...diagnostics,
         durationMs: Date.now() - startedAt,
         error: getMcpSafeErrorDiagnostics(error),
-        outcome,
-      })
+        outcome: (aborted ? 'cancelled' : outcome) satisfies ConnectionOutcome,
+      }
+      // A caller-aborted connect is not a server fault.
+      if (aborted) {
+        logger.info(`Failed to connect to MCP server ${this.config.name}`, fields)
+      } else {
+        logger.warn(`Failed to connect to MCP server ${this.config.name}`, fields)
+      }
       if (outcome === 'authorization_required') {
         this.connectionStatus.lastError = undefined
         throw error
@@ -275,6 +308,7 @@ export class McpClient {
 
   async disconnect(): Promise<void> {
     logger.info(`Disconnecting from MCP server: ${this.config.name}`)
+    this.closing = true
 
     try {
       await this.client.close()
@@ -388,11 +422,13 @@ export class McpClient {
             break
           }
           const outputSchema = readMcpToolOutputSchema(tool.outputSchema)
+          const annotations = readMcpToolAnnotations(tool.annotations)
           tools.push({
             name: tool.name,
             description: tool.description,
             inputSchema: tool.inputSchema as McpTool['inputSchema'],
             ...(outputSchema ? { outputSchema } : {}),
+            ...(annotations ? { annotations } : {}),
             serverId: this.config.id,
             serverName: this.config.name,
           })
@@ -498,7 +534,16 @@ export class McpClient {
 
       return sdkResult as McpToolResult
     } catch (error) {
-      logger.error(`Failed to call tool ${toolCall.name} on server ${this.config.name}:`, error)
+      // A caller-aborted call is not a server fault.
+      if (options.signal?.aborted) {
+        logger.debug('MCP tool call aborted by caller', {
+          serverId: this.config.id,
+          toolName: toolCall.name,
+          error: getMcpSafeErrorDiagnostics(error),
+        })
+      } else {
+        logger.error(`Failed to call tool ${toolCall.name} on server ${this.config.name}:`, error)
+      }
       throw error
     }
   }

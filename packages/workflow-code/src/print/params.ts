@@ -6,13 +6,14 @@
 import { compareStrings } from '@sim/utils/string'
 import {
   type ActivityInputs,
+  basicOnlyHidden,
   canonicalActivityInputs,
   executableInactiveParams,
   isInactive,
   withStoredValue,
 } from '../catalog/activity'
 import { recordLookup } from '../catalog/conditions'
-import { type EditorDefault, editorDefaults } from '../catalog/defaults'
+import { type EditorDefault, editorDefaults, mintsFreshValue } from '../catalog/defaults'
 import {
   buildFieldIndex,
   declarationFor,
@@ -27,12 +28,19 @@ import type { CatalogBlock, CatalogSubBlock } from '../catalog/types'
 import { type CodeFileLanguage, checkCodeFileBijection } from '../code-files'
 import { diagnostic } from '../diagnostics/factory'
 import type { ResponseForm } from '../forms/response'
-import { JsonRef, type JsonTree, jsonFieldText, parseJsonField, refValueKind } from '../json-fields'
+import {
+  JsonRef,
+  type JsonTree,
+  jsonFieldText,
+  parseJsonField,
+  refDeclaresString,
+  refValueKind,
+} from '../json-fields'
 import { CODE_FILE_EXTENSIONS, isCodeFilePath, SOURCE_CODE_DIR } from '../limits'
 import type { AnchorKey, CanonicalBlock, ParamMode, Value } from '../model'
 import { getOwn, setOwn } from '../records'
 import type { TemplateTag } from '../sdk'
-import { holdsSecret } from '../secrets'
+import { holdsSecret, secretFieldOf } from '../secrets'
 import { structuredCodec } from '../structured'
 import { anchors } from './comments'
 import { foldCodePath, type PrintContext } from './context'
@@ -113,21 +121,36 @@ export function fieldContext(
   }
 }
 
+/**
+ * One param's printed value, `name` what source writes it as. `typed`: written as a builder
+ * param, where a code field may print as a code file (`meta.extra` takes neither form).
+ * `jsonLiteral`: a JSON code field's text may print as the object or array literal compile turns
+ * back into it.
+ */
 function printParamValue(
   ctx: PrintContext,
   block: CanonicalBlock,
   declared: CatalogBlock | undefined,
   id: string,
+  name: string,
   sb: CatalogSubBlock | undefined,
-  single = false
+  typed: boolean,
+  jsonLiteral = false
 ): PrintedValue | null {
   const param = getOwn(block.params, id)
   if (!param) return null
   if (param.kind === 'tools') return printTools(ctx, block, param.tools)
   if (holdsSecret(sb, param.value)) {
-    return storedSecret(ctx, block, sb?.id ?? id, sb?.password === true)
+    // A value creation minted (a webhook token) stays out of the file, but source never wrote it.
+    if (sb && mintsFreshValue(sb)) return ctx.values.call('stored', [])
+    return storedSecret(ctx, block, name, secretFieldOf(sb, declared?.subBlocks ?? []))
   }
-  if (single && sb?.type === 'code' && sb.valueKind === 'json' && typeof param.value === 'string') {
+  if (
+    jsonLiteral &&
+    sb?.type === 'code' &&
+    sb.valueKind === 'json' &&
+    typeof param.value === 'string'
+  ) {
     const literal = printJsonField(ctx, block, param.value)
     if (literal) return literal
   }
@@ -140,6 +163,7 @@ function printParamValue(
   if (structured) return structured
   if (
     ctx.options.functionCode === 'files' &&
+    typed &&
     sb?.valueKind === 'code' &&
     (context.tag === 'js' || context.tag === 'py' || context.tag === 'sh') &&
     typeof param.value === 'string' &&
@@ -154,13 +178,23 @@ function printParamValue(
 /**
  * JSON field text as the object or array literal compile turns back into exactly that text
  * (`json-fields.ts`), or `null` to keep the text form. A quoted token prints as a bare reference
- * when its value is a string and as `` t`${ref}` `` otherwise; a bare token prints bare, which
- * only a non-string value can be.
+ * when a declaration types its value a string ({@link refDeclaresString}) and as `` t`${ref}` ``
+ * otherwise, so its storage never rests on what other code returns; a bare token prints bare,
+ * which only a non-string value can be.
  */
 function printJsonField(ctx: PrintContext, block: CanonicalBlock, text: string): Expr | null {
   const tree = parseJsonField(text)
   if (tree === undefined) return null
   const isString = (token: string) => refValueKind(token, ctx.refTypes) === 'string'
+  const declared = new Map<string, boolean>()
+  const printsBare = (token: string) => {
+    let bare = declared.get(token)
+    if (bare === undefined) {
+      bare = refDeclaresString(token, ctx.refTypes)
+      declared.set(token, bare)
+    }
+    return bare
+  }
   let expressible = true
   const asCompiled = (node: JsonTree): JsonTree => {
     if (node instanceof JsonRef) {
@@ -168,7 +202,7 @@ function printJsonField(ctx: PrintContext, block: CanonicalBlock, text: string):
         if (isString(node.token)) expressible = false
         return node
       }
-      return isString(node.token) ? node : node.token
+      return printsBare(node.token) ? node : node.token
     }
     if (node === null || typeof node !== 'object') return node
     if (Array.isArray(node)) return node.map(asCompiled)
@@ -184,7 +218,7 @@ function printJsonField(ctx: PrintContext, block: CanonicalBlock, text: string):
     if (node instanceof JsonRef) {
       const expr = ctx.refs.resolveToken(node.token, from)
       if (expr === null) return node.quoted ? ctx.values.string(node.token) : null
-      if (!node.quoted || isString(node.token)) return refExpr(expr)
+      if (!node.quoted || printsBare(node.token)) return refExpr(expr)
       ctx.imports.add('t')
       return { doc: ['t`${', expr, '}`'], shape: 'template', depth: 2 + pathDepth(expr) }
     }
@@ -335,11 +369,17 @@ export function collectParams(
         if (hasValue(block, effective.id)) {
           if (inactiveIds.has(effective.id)) continue
           if (mode === 'basic' && member === field.basic && isDefault(effective.id)) continue
-          const printed = printParamValue(ctx, block, declared, effective.id, effective)
-          if (printed) {
-            if (typed) push(params, field.name, printed)
-            else push(extra, effective.id, printed)
-          }
+          const name = typed ? field.name : effective.id
+          const printed = printParamValue(
+            ctx,
+            block,
+            declared,
+            effective.id,
+            name,
+            effective,
+            typed
+          )
+          if (printed) push(typed ? params : extra, name, printed)
         } else if (
           typed &&
           needsTodo(block, declared, effective, declarations, pinnedValues, values)
@@ -368,13 +408,11 @@ export function collectParams(
         continue
       }
       if (inactiveIds.has(sb.id) || isDefault(sb.id)) continue
-      // A JSON code field prints as an object literal only as a builder param: compile reads
-      // `extra` verbatim, so there the stored text is written as text.
-      const printed = printParamValue(ctx, block, declared, sb.id, sb, typed)
-      if (printed) {
-        if (typed) push(params, field.name, printed)
-        else push(extra, sb.id, printed)
-      }
+      // Under `meta.extra`, which compile reads verbatim, a code field is never a code file and a
+      // JSON code field's text stays text.
+      const name = typed ? field.name : sb.id
+      const printed = printParamValue(ctx, block, declared, sb.id, name, sb, typed, typed)
+      if (printed) push(typed ? params : extra, name, printed)
     }
   }
 
@@ -382,7 +420,7 @@ export function collectParams(
     .filter((id) => !handled.has(id) && !inactiveIds.has(id))
     .sort(compareStrings)
   for (const id of rest) {
-    const printed = printParamValue(ctx, block, declared, id, undefined)
+    const printed = printParamValue(ctx, block, declared, id, id, undefined, false)
     if (printed) push(declared ? extra : params, id, printed)
   }
   return { params, extra }
@@ -427,6 +465,7 @@ export function responseFormParams(
  * A field that prints `todo()` when it holds no stored value: one the builder's type requires
  * (`requiredForBuilder`) or requires in the variant the block's values select
  * (`requiredForValues`), or a required, always-shown field with no condition, default or not.
+ * Never a basic-only field of a block in advanced mode (`basicOnlyHidden`), which no value runs.
  */
 function needsTodo(
   block: CanonicalBlock,
@@ -436,6 +475,7 @@ function needsTodo(
   pinned: Readonly<Record<string, unknown>>,
   values: Readonly<Record<string, unknown>>
 ): boolean {
+  if (basicOnlyHidden(sb, block.advancedMode)) return false
   if (requiredForBuilder(declarations, pinned)) return true
   if (requiredForValues(declared, declarations, values)) return true
   if (sb.required !== true || sb.condition !== undefined || sb.hidden || sb.readOnly) return false

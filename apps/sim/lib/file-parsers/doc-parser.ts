@@ -7,7 +7,11 @@ import { parseOfficeText } from '@/lib/file-parsers/officeparser-module'
 import { sniffFileKind } from '@/lib/file-parsers/sniff'
 import type { FileParseOptions, FileParseResult, FileParser } from '@/lib/file-parsers/types'
 import { decodeTextBuffer, sanitizeTextForUTF8 } from '@/lib/file-parsers/utils'
-import { assertOoxmlArchiveWithinLimits, isZipShaped } from '@/lib/file-parsers/zip-guard'
+import {
+  assertOoxmlArchiveWithinLimits,
+  isZipShaped,
+  WORDPROCESSING_OOXML_LIMITS,
+} from '@/lib/file-parsers/zip-guard'
 
 const logger = createLogger('DocParser')
 
@@ -69,7 +73,7 @@ export class DocParser implements FileParser {
         throw new FileParserError('empty_input', 'Empty buffer provided')
       }
 
-      assertOoxmlArchiveWithinLimits(buffer)
+      assertOoxmlArchiveWithinLimits(buffer, WORDPROCESSING_OOXML_LIMITS)
 
       if (isZipShaped(buffer)) {
         return await this.parseOoxmlContainer(buffer, options)

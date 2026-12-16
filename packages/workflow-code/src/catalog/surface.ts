@@ -33,6 +33,14 @@ export function isTriggerSurface(subBlock: SurfaceFields): boolean {
 }
 
 /**
+ * Whether a declaration is a block's model picker: the `model` combobox, whose options are the
+ * models the catalog lists but whose value may name any other.
+ */
+export function isModelField(subBlock: Pick<CatalogSubBlock, 'id' | 'type'>): boolean {
+  return subBlock.id === 'model' && subBlock.type === 'combobox'
+}
+
+/**
  * Trigger subBlocks source never states: the shared system set (setup text, sample payloads, the
  * webhook URL display, schedule info) minus the credential, which source writes, plus the
  * server-owned trigger path.
@@ -93,17 +101,18 @@ export function typedForBuilder(
   )
 }
 
-/** Controls that always hold a value (first option, off, minimum), so never required. */
-const ALWAYS_VALUED_TYPES: ReadonlySet<string> = new Set(['dropdown', 'switch', 'slider'])
-
-/** Whether a param holds a value without source writing one: a default, or an always-valued control. */
+/**
+ * Whether a param holds a value without source writing one: a declared default. A dropdown,
+ * switch or slider with none holds nothing either: block creation stores `null` for it (only the
+ * open editor panel seeds a dropdown's first option), so the serializer and the compiler's
+ * `W_REQUIRED_MISSING` both treat an omitted required one as missing.
+ */
 export function hasDefaultValue(declarations: ReadonlyArray<CatalogSubBlock>): boolean {
   return declarations.some(
     (declaration) =>
       declaration.defaultValue !== undefined ||
       (declaration.valueDefault !== undefined && 'constant' in declaration.valueDefault) ||
-      subBlockEditorDefault(declaration) !== undefined ||
-      ALWAYS_VALUED_TYPES.has(declaration.type)
+      subBlockEditorDefault(declaration) !== undefined
   )
 }
 
@@ -424,8 +433,8 @@ export function isModalPair(field: CatalogField): boolean {
  * `CredentialIdValue`); the printer writes a stored literal id as `raw()`.
  */
 export function isCredentialIdTwin(
-  subBlock: CatalogSubBlock,
-  siblings: ReadonlyArray<CatalogSubBlock>
+  subBlock: Pick<CatalogSubBlock, 'canonicalParamId' | 'resourceKind'>,
+  siblings: ReadonlyArray<Pick<CatalogSubBlock, 'canonicalParamId' | 'resourceKind'>>
 ): boolean {
   const param = subBlock.canonicalParamId
   if (param === undefined || subBlock.resourceKind === 'credential') return false

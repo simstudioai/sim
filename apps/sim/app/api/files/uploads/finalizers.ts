@@ -30,7 +30,7 @@ export interface UploadActor {
   email?: string | null
 }
 
-export interface StoredUploadResult {
+interface StoredUploadResult {
   path: string
   key: string
   name: string
@@ -38,7 +38,7 @@ export interface StoredUploadResult {
   type: string
 }
 
-export interface ExecutionUploadResult {
+interface ExecutionUploadResult {
   id: string
   name: string
   url: string

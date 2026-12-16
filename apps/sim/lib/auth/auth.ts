@@ -3,9 +3,10 @@ import { oauthProvider } from '@better-auth/oauth-provider'
 import { stripe } from '@better-auth/stripe'
 import { db } from '@sim/db'
 import * as schema from '@sim/db/schema'
+import { getOAuthServiceCloudRestriction } from '@sim/deployment-config/env-capabilities'
 import { createLogger, setRequestAuth } from '@sim/logger'
 import { getErrorMessage, toError } from '@sim/utils/errors'
-import { isRecordLike } from '@sim/utils/object'
+import { isRecordLike, toRecord } from '@sim/utils/object'
 import { type BetterAuthOptions, betterAuth, type User } from 'better-auth'
 import {
   APIError,
@@ -24,6 +25,7 @@ import {
   genericOAuth,
   oneTimeToken,
   organization,
+  twoFactor,
 } from 'better-auth/plugins'
 import { and, count, eq, inArray, sql } from 'drizzle-orm'
 import { headers } from 'next/headers'
@@ -32,20 +34,22 @@ import {
   getEmailSubject,
   renderExistingAccountEmail,
   renderOTPEmail,
-  renderPasswordResetEmail,
   renderWelcomeEmail,
 } from '@/components/emails'
 import { readAttributionProperties } from '@/lib/analytics/attribution'
-import { getAccessControlConfig, isEmailBlockedByAccessControl } from '@/lib/auth/access-control'
+import { getAccessControlConfig, isEmailAdmittedByAccessControl } from '@/lib/auth/access-control'
 import { enqueueAdminRemovedChatCleanup } from '@/lib/auth/admin-removal-chat-cleanup'
 import { holdAdminRemovalStops, stopAdminRemovedRuns } from '@/lib/auth/admin-removal-stops'
 import { createAnonymousSession, ensureAnonymousUserExists } from '@/lib/auth/anonymous'
 import { stableExternalAccountId } from '@/lib/auth/connectors/account-id'
 import { buildConnectorProviders } from '@/lib/auth/connectors/providers'
 import {
+  ACCESS_RESTRICTED_ERROR_CODE,
+  ACCESS_RESTRICTED_MESSAGE,
   applyRegistrationGate,
   getRequestedSignInProviderId,
   isSignInProviderAllowed,
+  TWO_FACTOR_ISSUER,
 } from '@/lib/auth/constants'
 import { getAuthDatabase } from '@/lib/auth/database-context'
 import { refuseDisposableAccountEmail } from '@/lib/auth/disposable-email-gate'
@@ -58,6 +62,7 @@ import {
 } from '@/lib/auth/lifecycle-audit'
 import { hashOAuthToken, revokeUserOAuthGrants } from '@/lib/auth/oauth-access-token'
 import {
+  consentRequestClientIds,
   consentRequestNamesClient,
   OAUTH_ACCESS_TOKEN_PREFIX,
   OAUTH_ACCESS_TOKEN_TTL_SECONDS,
@@ -69,17 +74,26 @@ import {
   SIM_CLI_CLIENT_ID,
 } from '@/lib/auth/oauth-provider'
 import { bindOAuthIssuedResource, oauthResourcePlugin } from '@/lib/auth/oauth-resource'
-import { getSessionCookieCacheVersion } from '@/lib/auth/security-policy'
-import { prepareSessionForCreation } from '@/lib/auth/session-hooks'
+import { sendPasswordResetEmail } from '@/lib/auth/password-reset-email'
+import { getMemberOrganizationId } from '@/lib/auth/security-policy'
+import { prepareSessionForCreation, wasSessionRefreshedRecently } from '@/lib/auth/session-hooks'
 import { clampExpiryForSession } from '@/lib/auth/session-policy'
 import { getActiveOrganizationId } from '@/lib/auth/session-response'
+import { assertSignInNotLocked, clearFailedSignIns } from '@/lib/auth/sign-in-lockout'
 import { createSimAuthAdapter } from '@/lib/auth/sim-auth-adapter'
 import { admitSsoUser } from '@/lib/auth/sso/application/admit-sso-user'
 import { refuseSsoCallbackEmailOutsideProviderDomain } from '@/lib/auth/sso/callback-email-domain'
 import { isSsoCallbackPath, resolveSsoCallbackProviderId } from '@/lib/auth/sso/callback-provider'
 import { configuredSsoPlugin } from '@/lib/auth/sso/plugin'
+import { pendingSecondFactor, twoFactorGuardPlugin } from '@/lib/auth/two-factor/guard'
+import {
+  getTwoFactorState,
+  isTwoFactorRequiredForOrganization,
+  needsTwoFactorSetup,
+} from '@/lib/auth/two-factor/policy'
 import {
   assertPersonalCheckoutAllowed,
+  assertSelfServeCheckoutRequest,
   authorizeSubscriptionReference,
   isPersonalCheckoutRequest,
 } from '@/lib/billing/authorization'
@@ -89,47 +103,42 @@ import {
   releaseCheckoutAdmission,
   resolveCheckoutReferenceId,
 } from '@/lib/billing/checkout-admission'
+import { SKIP_PRO_TRIAL_METADATA_KEY } from '@/lib/billing/constants'
 import { invalidateReportingUsagePrefixes } from '@/lib/billing/core/reporting-usage-epoch'
 import {
   getOrganizationIdForSubscriptionReference,
-  sendPlanWelcomeEmail,
   syncSubscriptionPlan,
   writeBillingInterval,
 } from '@/lib/billing/core/subscription'
 import { handleNewSignInAccount, handleNewUser } from '@/lib/billing/core/usage'
-import {
-  ensureOrganizationForTeamSubscription,
-  syncSubscriptionUsageLimits,
-} from '@/lib/billing/organization'
-import { pauseProSubscriptionForOrgCoverage } from '@/lib/billing/organizations/membership'
-import { isEnterprise, isLegacyPlan, isPro, isTeam } from '@/lib/billing/plan-helpers'
+import { ensureOrganizationForTeamSubscription } from '@/lib/billing/organization'
+import { isEnterprise, isTeam } from '@/lib/billing/plan-helpers'
 import {
   didSubscriptionPriceChange,
   getPlans,
   resolvePlanFromStripeSubscription,
 } from '@/lib/billing/plans'
 import {
-  enforceOneTrialPerCard,
-  enforceOneTrialPerCardForCheckout,
+  activateSubscription,
+  logUnresolvedStripePlan,
+  sendCheckoutEmailAfterRetry,
+} from '@/lib/billing/subscriptions/activation'
+import {
+  enforceTrialCardEligibilityForCheckout,
   getProTrialCheckoutParams,
 } from '@/lib/billing/trial'
 import { syncSeatsFromStripeQuantity } from '@/lib/billing/validation/seat-management'
 import { handleAbandonedCheckout } from '@/lib/billing/webhooks/checkout'
 import { handleChargeDispute, handleDisputeClosed } from '@/lib/billing/webhooks/disputes'
-import { handleManualEnterpriseSubscription } from '@/lib/billing/webhooks/enterprise'
+import { handleEnterpriseAutoPaySetup } from '@/lib/billing/webhooks/enterprise-auto-pay'
 import {
   handleInvoicePaymentFailed,
   handleInvoicePaymentSucceeded,
 } from '@/lib/billing/webhooks/invoices'
-import {
-  handleSubscriptionCreated,
-  handleSubscriptionDeleted,
-} from '@/lib/billing/webhooks/subscription'
-import {
-  reconcileSubscriptionSyncFromStripe,
-  recordCustomerRestoreAfterHook,
-} from '@/lib/billing/webhooks/subscription-sync'
-import { handleSubscriptionUsageUpdate } from '@/lib/billing/webhooks/subscription-usage'
+import { handleTrialWillEnd } from '@/lib/billing/webhooks/plan-notices'
+import { handleSubscriptionDeleted } from '@/lib/billing/webhooks/subscription'
+import { handleStripeSubscriptionChange } from '@/lib/billing/webhooks/subscription-events'
+import { recordCustomerRestoreAfterHook } from '@/lib/billing/webhooks/subscription-sync'
 import { env } from '@/lib/core/config/env'
 import {
   isAuthDisabled,
@@ -147,9 +156,10 @@ import {
   isSsoEnabled,
 } from '@/lib/core/config/env-flags'
 import { validateCallbackUrl } from '@/lib/core/security/input-validation'
+import { getTrustedOrigins } from '@/lib/core/security/trusted-origins'
 import { PlatformEvents } from '@/lib/core/telemetry'
 import { trustedProxies } from '@/lib/core/utils/request'
-import { getBaseUrl, isLocalhostUrl, parseOriginList } from '@/lib/core/utils/urls'
+import { getBaseUrl, isLocalhostUrl } from '@/lib/core/utils/urls'
 import { CredentialAccountConflictError } from '@/lib/credentials/draft-hooks'
 import {
   captureOAuthCredentialDraftBinding,
@@ -157,6 +167,7 @@ import {
   processCredentialDraft,
   refuseConflictingCredentialReconnect,
 } from '@/lib/credentials/draft-processor'
+import { microsoftSignInProviderOptions } from '@/lib/credentials/microsoft-endpoints'
 import { sendEmail } from '@/lib/messaging/email/mailer'
 import { getFromEmailAddress, getPersonalEmailFrom } from '@/lib/messaging/email/utils'
 import { quickValidateEmail } from '@/lib/messaging/email/validation'
@@ -189,34 +200,20 @@ import { fetchSalesforceInstanceUrl } from '@/lib/oauth/salesforce-instance.serv
 import { extractSlackTeamId, fanOutSlackTokenChain } from '@/lib/oauth/slack'
 import { getCanonicalScopesForProvider } from '@/lib/oauth/utils'
 import { joinInstanceOrganization } from '@/lib/organizations/instance-org'
+import { revokeAllUserSessions } from '@/lib/organizations/members/revocation'
 import { capabilityRefusal } from '@/lib/permission-groups/capability-assertions'
-import { isCapabilityWithheldForUser } from '@/lib/permission-groups/user-scope.server'
+import {
+  isCapabilityWithheldForUser,
+  isOAuthClientWithheldForUser,
+} from '@/lib/permission-groups/user-scope.server'
 import { captureServerEvent, getPostHogClient } from '@/lib/posthog/server'
 import { disableUserResources } from '@/lib/workflows/lifecycle'
 import { SSO_TRUSTED_PROVIDERS } from '@/ee/sso/constants'
 
 const logger = createLogger('Auth')
 
-/**
- * A Stripe price that maps to no catalog plan leaves the stored plan in place. That is expected
- * for enterprise (priced per customer) and for a legacy plan still on the price it was sold at;
- * a catalog plan, or a legacy plan moved to a new price, means a price env var is missing or wrong.
- */
-function logUnresolvedStripePlan(
-  hook: 'onSubscriptionComplete' | 'onSubscriptionUpdate',
-  details: { subscriptionId: string; dbPlan: string | null; priceId: string | undefined },
-  priceChanged: boolean
-): void {
-  if (isEnterprise(details.dbPlan) || (isLegacyPlan(details.dbPlan) && !priceChanged)) {
-    logger.info('Off-catalog Stripe price; keeping the stored plan', details, { hook })
-    return
-  }
-  logger.error(
-    'Could not resolve plan from Stripe price; keeping the stored plan — check env var configuration',
-    details,
-    { hook }
-  )
-}
+/** Providers whose token response omits `scope`; the account records the requested set instead. */
+const SCOPELESS_TOKEN_RESPONSE_PROVIDERS: ReadonlySet<string> = new Set(['box', 'autodesk'])
 
 function buildSsoAdmissionErrorUrl(code: string, callbackLocation?: string | null): string {
   const callbackUrl =
@@ -225,7 +222,7 @@ function buildSsoAdmissionErrorUrl(code: string, callbackLocation?: string | nul
   return `${getBaseUrl()}/sso?${params.toString()}`
 }
 
-const additionalTrustedOrigins = parseOriginList(env.TRUSTED_ORIGINS, (value) =>
+const trustedOrigins = getTrustedOrigins((value) =>
   logger.warn('Ignoring invalid entry in TRUSTED_ORIGINS', { value })
 )
 
@@ -323,6 +320,8 @@ async function propagateFreshSlackConnect(account: {
   }
 }
 
+const microsoftSignInOptions = microsoftSignInProviderOptions()
+
 export const auth = betterAuth({
   baseURL: getBaseUrl(),
   // Where Better Auth sends OAuth callbacks that fail before the flow state is
@@ -330,34 +329,22 @@ export const auth = betterAuth({
   // defaults to a nonexistent `/error` (a 404 dead-end), which strands the
   // desktop sign-in/connect handoffs since their loopback is never pinged.
   onAPIError: { errorURL: `${getBaseUrl()}/oauth-error` },
-  trustedOrigins: [
-    getBaseUrl(),
-    ...(env.NEXT_PUBLIC_SOCKET_URL ? [env.NEXT_PUBLIC_SOCKET_URL] : []),
-    ...additionalTrustedOrigins,
-  ].filter(Boolean),
+  trustedOrigins,
   database: (options: BetterAuthOptions) => createSimAuthAdapter(options),
+  /**
+   * The two-factor plugin's endpoints Sim does not use. Reading back the authenticator URI needs
+   * only a session for users without a password, so a stolen session could copy the secret; the
+   * emailed-code factor is not offered, because a code sent to the inbox that also resets the
+   * password is not a second factor.
+   */
+  disabledPaths: ['/two-factor/get-totp-uri', '/two-factor/send-otp', '/two-factor/verify-otp'],
   session: {
-    cookieCache: {
-      enabled: true,
-      // Better Auth's default, and deliberately short: the cached session is a
-      // signed cookie that `getSession` returns WITHOUT re-reading the database,
-      // so this is the window in which a revoked, expired, or signed-out session
-      // still authenticates. Anything longer is an un-revocable credential — at
-      // 24h a sign-out on one device left every other surface looking signed in
-      // for a day while every database-backed check (socket handshakes, the
-      // desktop handoff) failed against a row that no longer existed. The
-      // `version` below only covers org-wide invalidation, so this TTL remains
-      // the only bound on per-device sign-out latency.
-      maxAge: 5 * 60, // 5 minutes in seconds
-      /**
-       * Embeds the member org's security-policy version. Bumping the version
-       * (policy change, org-wide revocation) invalidates every cached session
-       * cookie in the org on its next request, forcing a DB session read —
-       * revocation latency becomes the policy cache TTL, not the full `maxAge`.
-       */
-      version: async (session) =>
-        getSessionCookieCacheVersion(session as { userId?: string | null }, getAuthDatabase()),
-    },
+    /**
+     * Off, so every session read checks the session row. A cached session is a signed cookie that
+     * Better Auth trusts without reading the database, which let a signed-out, revoked or reset
+     * session keep authorizing requests until the cache expired.
+     */
+    cookieCache: { enabled: false },
     expiresIn: 30 * 24 * 60 * 60, // 30 days (how long a session can last overall)
     updateAge: 24 * 60 * 60, // 24 hours (how often to refresh the expiry)
     freshAge: 0,
@@ -388,8 +375,11 @@ export const auth = betterAuth({
       create: {
         before: async (user, context) => {
           const accessControl = await getAccessControlConfig()
-          if (isEmailBlockedByAccessControl(user.email, accessControl)) {
-            throw new Error('Sign-ups from this email are not allowed.')
+          if (!isEmailAdmittedByAccessControl(user.email, accessControl)) {
+            throw new APIError('FORBIDDEN', {
+              code: ACCESS_RESTRICTED_ERROR_CODE,
+              message: ACCESS_RESTRICTED_MESSAGE,
+            })
           }
           if (isHosted) await refuseDisposableAccountEmail(user.email, context?.path)
           await refuseSsoCallbackEmailOutsideProviderDomain(user.email, context)
@@ -556,11 +546,11 @@ export const auth = betterAuth({
             modifiedAccount.refreshTokenExpiresAt = getMicrosoftRefreshTokenExpiry()
           }
 
-          // Box token response does not include a scope field, so Better Auth
+          // Box and Autodesk token responses include no scope field, so Better Auth
           // stores nothing. Populate it from the requested scopes so the
           // credential-selector can verify permissions.
-          if (account.providerId === 'box' && !account.scope) {
-            const requestedScopes = getCanonicalScopesForProvider('box')
+          if (SCOPELESS_TOKEN_RESPONSE_PROVIDERS.has(account.providerId) && !account.scope) {
+            const requestedScopes = getCanonicalScopesForProvider(account.providerId)
             if (requestedScopes.length > 0) {
               modifiedAccount.scope = requestedScopes.join(' ')
             }
@@ -881,7 +871,8 @@ export const auth = betterAuth({
       }),
       ...(!isMicrosoftAuthDisabled &&
         env.MICROSOFT_CLIENT_ID &&
-        env.MICROSOFT_CLIENT_SECRET && {
+        env.MICROSOFT_CLIENT_SECRET &&
+        microsoftSignInOptions && {
           microsoft: {
             clientId: env.MICROSOFT_CLIENT_ID,
             clientSecret: env.MICROSOFT_CLIENT_SECRET,
@@ -893,6 +884,7 @@ export const auth = betterAuth({
              */
             prompt: 'select_account' as const,
             mapProfileToUser: mapMicrosoftProfileToUser,
+            ...microsoftSignInOptions,
           },
         }),
     },
@@ -1009,26 +1001,10 @@ export const auth = betterAuth({
       ...additionalFields,
       id,
     }),
-    sendResetPassword: async ({ user, url }) => {
-      const username = user.name || ''
-
-      const html = await renderPasswordResetEmail(username, url)
-
-      const result = await sendEmail({
-        to: user.email,
-        subject: getEmailSubject('reset-password'),
-        html,
-        from: getFromEmailAddress(),
-        emailType: 'transactional',
-      })
-
-      if (!result.success) {
-        throw new Error(`Failed to send reset password email: ${result.message}`)
-      }
-    },
+    sendResetPassword: sendPasswordResetEmail,
     /**
      * Re-sweeps sessions after `onPasswordReset`, catching one created while it ran (e.g. a social
-     * sign-in). Cookie-cached sessions survive until `cookieCache.maxAge`.
+     * sign-in).
      */
     revokeSessionsOnPasswordReset: true,
     /**
@@ -1039,6 +1015,7 @@ export const auth = betterAuth({
     onPasswordReset: async ({ user: resetUser }, request) => {
       await db.delete(schema.session).where(eq(schema.session.userId, resetUser.id))
       await revokeUserOAuthGrants(resetUser.id)
+      await clearFailedSignIns(resetUser.email)
       await recordPasswordResetAudit({ kind: 'completed', userId: resetUser.id, request })
     },
   },
@@ -1064,6 +1041,15 @@ export const auth = betterAuth({
          */
         if (ctx.path === '/oauth2/authorize') await setShouldSkipSessionRefresh(true)
 
+        /** Any request that reads the session may slide it, so each one checks when it last slid. */
+        const sessionToken = await ctx.getSignedCookie(
+          ctx.context.authCookies.sessionToken.name,
+          ctx.context.secret
+        )
+        if (sessionToken && (await wasSessionRefreshedRecently(sessionToken))) {
+          await setShouldSkipSessionRefresh(true)
+        }
+
         /**
          * Restrict the unauthenticated sign-in endpoints to first-party login
          * providers. Better Auth registers every generic-OAuth integration
@@ -1084,7 +1070,7 @@ export const auth = betterAuth({
         }
 
         /**
-         * permission-group-enforced: oauth_apps.use, cli.use — account-level
+         * permission-group-enforced: oauth_apps.use, cli.use, oauth_apps.client — account-level
          * authorization uses the default group; token issuance rechecks it later.
          * Explicit denial remains available even when access has been withheld.
          */
@@ -1113,6 +1099,26 @@ export const auth = betterAuth({
                 error_description: capabilityRefusal('cli.use'),
               })
             }
+            const clientIds =
+              ctx.path === '/oauth2/authorize'
+                ? [ctx.query?.client_id].filter((id): id is string => typeof id === 'string')
+                : consentRequestClientIds(ctx.body?.oauth_query)
+            for (const clientId of clientIds) {
+              if (await isOAuthClientWithheldForUser(userId, clientId)) {
+                throw new APIError('FORBIDDEN', {
+                  message: capabilityRefusal('oauth_apps.client'),
+                  error: 'access_denied',
+                  error_description: capabilityRefusal('oauth_apps.client'),
+                })
+              }
+            }
+          }
+        }
+
+        if (ctx.path === '/oauth2/link' && typeof ctx.body?.providerId === 'string') {
+          const cloudRestriction = getOAuthServiceCloudRestriction(ctx.body.providerId, env)
+          if (cloudRestriction) {
+            throw new APIError('BAD_REQUEST', { message: cloudRestriction })
           }
         }
 
@@ -1151,43 +1157,38 @@ export const auth = betterAuth({
 
         if (isSignIn || isSignUp) {
           const accessControl = await getAccessControlConfig()
-          const requestEmail = ctx.body?.email?.toLowerCase()
+          // Better Auth validates the body after this hook; a non-string email falls through to its 400.
+          const requestEmail =
+            typeof ctx.body?.email === 'string' ? ctx.body.email.toLowerCase() : undefined
 
           // Banning an existing account is owned by better-auth's admin plugin (a
           // `session.create.before` hook that blocks banned users at sign-in across
           // all providers), so it is not re-checked here.
-          const hasAllowlist =
-            accessControl.allowedLoginEmails.length > 0 ||
-            accessControl.allowedLoginDomains.length > 0
-          if (hasAllowlist && requestEmail) {
-            const emailDomain = requestEmail.split('@')[1]
-            const isAllowed =
-              accessControl.allowedLoginEmails.includes(requestEmail) ||
-              (!!emailDomain && accessControl.allowedLoginDomains.includes(emailDomain))
-            if (!isAllowed) {
-              throw new APIError('FORBIDDEN', {
-                message: 'Access restricted. Please contact your administrator.',
-              })
-            }
+
+          // Early refusal only: a social sign-in has no email in the body here, so the user and
+          // session create hooks are what enforce this for every method.
+          if (requestEmail && !isEmailAdmittedByAccessControl(requestEmail, accessControl)) {
+            throw new APIError('FORBIDDEN', {
+              code: ACCESS_RESTRICTED_ERROR_CODE,
+              message: ACCESS_RESTRICTED_MESSAGE,
+            })
           }
 
-          // Blocked emails/domains gate both signup and sign-in. OAuth/SSO sign-ins
-          // have no email in the body here; the session.create.before hook covers them.
-          if (isEmailBlockedByAccessControl(requestEmail, accessControl)) {
-            throw new APIError('FORBIDDEN', {
-              message: isSignUp
-                ? 'Sign-ups from this email are not allowed.'
-                : 'Access restricted. Please contact your administrator.',
-            })
+          if (
+            ctx.path === '/sign-in/email' &&
+            requestEmail &&
+            typeof ctx.body.password === 'string'
+          ) {
+            await assertSignInNotLocked(requestEmail)
           }
 
           if (
             isSignupMxValidationEnabled &&
             ctx.path.startsWith('/sign-up/email') &&
-            ctx.body?.email
+            requestEmail
           ) {
             const mxCheck = await validateSignupEmailMx(
-              ctx.body.email,
+              requestEmail,
               accessControl.blockedEmailMxHosts
             )
             if (!mxCheck.allowed) {
@@ -1210,6 +1211,7 @@ export const auth = betterAuth({
           const sessionUserId = session?.user?.id
           if (sessionUserId) {
             const requestBody = ctx.body ?? {}
+            assertSelfServeCheckoutRequest(requestBody)
             const referenceId = resolveCheckoutReferenceId(
               requestBody,
               sessionUserId,
@@ -1264,6 +1266,20 @@ export const auth = betterAuth({
       }
     }),
     after: createAuthMiddleware(async (ctx) => {
+      if (ctx.path === '/sign-in/email' && ctx.context.newSession) {
+        await clearFailedSignIns(ctx.context.newSession.user.email)
+      }
+
+      if (
+        ctx.path === '/change-password' &&
+        ctx.body?.revokeOtherSessions === true &&
+        isRecordLike(ctx.context.returned) &&
+        typeof ctx.context.returned.token === 'string' &&
+        ctx.context.newSession?.user.id
+      ) {
+        await revokeUserOAuthGrants(ctx.context.newSession.user.id)
+      }
+
       if (ctx.path === '/oauth2/link' && ctx.body?.providerId === 'apollo') {
         const returned = ctx.context.returned
         if (isRecordLike(returned) && typeof returned.url === 'string') {
@@ -1286,9 +1302,15 @@ export const auth = betterAuth({
           returned: ctx.context.returned,
           request: ctx.request ?? (ctx.headers ? { headers: ctx.headers } : undefined),
         })
+        /**
+         * A sign-in that still owes a second factor has not happened yet: the guard plugin, which
+         * runs after this hook, replaces its session with a challenge. The login is recorded when
+         * the code is proven (see `recordTwoFactorAudit`).
+         */
+        const awaitingSecondFactor = (await pendingSecondFactor(ctx)) !== null
         return recordAuthenticationAudit({
           path: ctx.path,
-          userId: ctx.context.newSession?.user?.id,
+          userId: awaitingSecondFactor ? undefined : ctx.context.newSession?.user?.id,
           email: ctx.body?.email,
           logoutUserId: auditContext.authenticationAuditLogoutUserId,
           providerId: admittedSsoProviderId ?? ctx.params?.providerId ?? ctx.params?.id,
@@ -1424,6 +1446,17 @@ export const auth = betterAuth({
         ]
       : []),
     admin(),
+    /**
+     * Before `oauthProvider`, whose after hook resumes an MCP authorization on a fresh sign-in:
+     * a challenged sign-in clears the new session, so nothing resumes until the code is proven.
+     * Users without a password (Google, GitHub, SSO) can enroll too; changing an existing
+     * enrollment needs a current code instead (see `twoFactorGuardPlugin`).
+     */
+    twoFactor({
+      issuer: TWO_FACTOR_ISSUER,
+      allowPasswordless: true,
+    }),
+    twoFactorGuardPlugin(),
     oneTimeToken({
       /**
        * Minutes, and deliberately close to zero. A one-time token redeems through
@@ -1474,16 +1507,6 @@ export const auth = betterAuth({
             from: getFromEmailAddress(),
             emailType: 'transactional',
           })
-
-          if (!result.success && result.message.includes('no email service configured')) {
-            logger.info('🔑 VERIFICATION CODE FOR LOGIN/SIGNUP', {
-              email: data.email,
-              otp: data.otp,
-              type: data.type,
-              validation: validation.checks,
-            })
-            return
-          }
 
           if (!result.success) {
             throw new Error(`Failed to send verification code: ${result.message}`)
@@ -1603,7 +1626,8 @@ export const auth = betterAuth({
             },
             subscription: {
               enabled: true,
-              plans: getPlans(),
+              // Enterprise is issued by the team, never checked out, so the plugin never offers it.
+              plans: getPlans().filter((plan) => !isEnterprise(plan.name)),
               authorizeReference: async ({ user, referenceId, action }, ctx) => {
                 const body: unknown = ctx?.body
                 const requestedPlan =
@@ -1620,16 +1644,20 @@ export const auth = betterAuth({
                   requestedPlan
                 )
               },
-              getCheckoutSessionParams: async ({ user, plan, subscription }) => ({
-                params: {
-                  allow_promotion_codes: true,
-                  ...(await getProTrialCheckoutParams({
-                    userId: user.id,
-                    referenceId: subscription.referenceId,
-                    planName: plan.name,
-                  })),
-                },
-              }),
+              getCheckoutSessionParams: async ({ user, plan, subscription }, _request, ctx) => {
+                const checkoutMetadata: unknown = ctx.body?.metadata
+                return {
+                  params: {
+                    allow_promotion_codes: true,
+                    ...(await getProTrialCheckoutParams({
+                      userId: user.id,
+                      referenceId: subscription.referenceId,
+                      planName: plan.name,
+                      skipTrial: toRecord(checkoutMetadata)[SKIP_PRO_TRIAL_METADATA_KEY] === 'true',
+                    })),
+                  },
+                }
+              },
               onSubscriptionComplete: async ({
                 event,
                 stripeSubscription,
@@ -1639,109 +1667,10 @@ export const auth = betterAuth({
                 stripeSubscription: Stripe.Subscription
                 subscription: any
               }) => {
-                const { priceId, planFromStripe, isAnnual } =
-                  resolvePlanFromStripeSubscription(stripeSubscription)
-
-                logger.info('[onSubscriptionComplete] Subscription created', {
-                  subscriptionId: subscription.id,
-                  referenceId: subscription.referenceId,
-                  dbPlan: subscription.plan,
-                  planFromStripe,
-                  priceId,
-                  isAnnual,
-                  status: subscription.status,
-                })
-
-                // The plugin swallows this hook's errors, so a failed check must not skip the rest of
-                // it; `onEvent` runs the check again on the retried checkout webhook.
-                const keptTrial = await enforceOneTrialPerCard(
+                await activateSubscription({
+                  idempotencyKey: event.id,
                   stripeSubscription,
-                  subscription
-                ).catch((error: unknown) => {
-                  logger.error(
-                    '[onSubscriptionComplete] Trial card check failed; retrying via onEvent',
-                    {
-                      subscriptionId: subscription.id,
-                      error: toError(error).message,
-                    }
-                  )
-                  // Unconfirmed until the retry settles it, so the welcome email promises no trial.
-                  return false
-                })
-
-                if (!planFromStripe) {
-                  logUnresolvedStripePlan(
-                    'onSubscriptionComplete',
-                    { subscriptionId: subscription.id, dbPlan: subscription.plan, priceId },
-                    false
-                  )
-                }
-
-                const syncedPlan = await syncSubscriptionPlan(
-                  subscription.id,
-                  subscription.plan,
-                  planFromStripe,
-                  subscription.referenceId
-                )
-
-                const subscriptionForOrg = {
-                  ...subscription,
-                  plan: syncedPlan ?? subscription.plan,
-                  enterpriseOperationId: stripeSubscription.metadata?.enterpriseOperationId ?? null,
-                }
-
-                let resolvedSubscription = subscription
-                try {
-                  resolvedSubscription =
-                    await ensureOrganizationForTeamSubscription(subscriptionForOrg)
-                } catch (orgError) {
-                  logger.error(
-                    '[onSubscriptionComplete] Failed to ensure organization for team subscription',
-                    {
-                      subscriptionId: subscription.id,
-                      referenceId: subscription.referenceId,
-                      dbPlan: subscription.plan,
-                      planFromStripe,
-                      error: toError(orgError).message,
-                      stack: orgError instanceof Error ? orgError.stack : undefined,
-                    }
-                  )
-                  throw orgError
-                }
-
-                /**
-                 * Transactional fence behind the personal-checkout admission
-                 * guard: if the user joined a paid organization while their
-                 * checkout was in flight, pause the fresh personal Pro at
-                 * period end (same state a paid-org joiner's personal Pro
-                 * enters; restored automatically if they leave the org).
-                 *
-                 * Runs BEFORE the free→paid transition handling: a personal
-                 * subscription born covered is not a free→paid transition —
-                 * the org plan keeps governing the user — so the usage reset
-                 * (which would wipe org-attributed current-period usage) and
-                 * its instrumentation must not run. Gated on `covered`, not
-                 * `paused`, so event retries decide identically even when the
-                 * join path already paused the subscription.
-                 */
-                const coveredByOrganization = isPro(resolvedSubscription.plan)
-                  ? (await pauseProSubscriptionForOrgCoverage(resolvedSubscription.referenceId))
-                      .covered
-                  : false
-
-                if (!coveredByOrganization) {
-                  await handleSubscriptionCreated(resolvedSubscription, event.id)
-                }
-
-                await syncSubscriptionUsageLimits(resolvedSubscription)
-
-                await writeBillingInterval(resolvedSubscription.id, isAnnual ? 'year' : 'month')
-
-                await sendPlanWelcomeEmail(resolvedSubscription, {
-                  trialEnd:
-                    keptTrial && stripeSubscription.trial_end
-                      ? new Date(stripeSubscription.trial_end * 1000)
-                      : null,
+                  subscription,
                 })
               },
               onSubscriptionUpdate: async ({
@@ -1910,17 +1839,28 @@ export const auth = betterAuth({
                   }
                   case 'customer.subscription.created':
                   case 'customer.subscription.updated': {
-                    await handleManualEnterpriseSubscription(event)
-                    await reconcileSubscriptionSyncFromStripe(event)
-                    await handleSubscriptionUsageUpdate(event)
+                    await handleStripeSubscriptionChange(event)
                     break
                   }
                   case 'checkout.session.completed': {
-                    await enforceOneTrialPerCardForCheckout(event.data.object)
+                    const trial = await enforceTrialCardEligibilityForCheckout(event.data.object)
+                    if (trial) {
+                      await sendCheckoutEmailAfterRetry(
+                        event.id,
+                        trial.subscription,
+                        trial.stripeSubscription,
+                        trial.verdict
+                      )
+                    }
+                    await handleEnterpriseAutoPaySetup(event.data.object)
                     break
                   }
                   case 'checkout.session.expired': {
                     await handleAbandonedCheckout(event)
+                    break
+                  }
+                  case 'customer.subscription.trial_will_end': {
+                    await handleTrialWillEnd(event.data.object)
                     break
                   }
                   case 'charge.dispute.created': {
@@ -1984,10 +1924,62 @@ async function getSessionImpl() {
 
   const hdrs = await headers()
   return recordSessionAuth(
-    await auth.api.getSession({
-      headers: hdrs,
-    })
+    await enforceTwoFactorRequirement(
+      await auth.api.getSession({
+        headers: hdrs,
+      })
+    )
   )
+}
+
+type ResolvedSession = Awaited<ReturnType<typeof auth.api.getSession>>
+
+/**
+ * Signs out a member whose organization requires two-factor authentication they have not set up.
+ * Sign-in already refuses such a session, so this catches the ones that predate the requirement or
+ * the membership: someone who joined, or whose organization turned the requirement on, while
+ * signed in. Every one of their sessions and OAuth grants ends together, through the same
+ * revocation as removal and suspension, so an MCP client authorized from a session does not
+ * outlive it; the app's stale-session recovery
+ * then sends them to sign in, where they are asked to enroll. Every server read of the current session
+ * goes through this — `getSession` and the desktop pages that read the session directly.
+ *
+ * A requirement that cannot be read leaves the session as it is. This is a sweep behind the
+ * controls that fail closed — sign-in refuses an unenrolled member, and turning the requirement on
+ * revokes their sessions and grants at once — while treating a session as signed out here starts
+ * the app's stale-session recovery, which signs the person out: a database blip would end sessions
+ * that comply. The next request that can read the requirement sweeps the session.
+ */
+export async function enforceTwoFactorRequirement(
+  session: ResolvedSession
+): Promise<ResolvedSession> {
+  if (!session?.user?.id) return session
+  /** Better Auth's inferred session type omits plugin fields; read them untyped. */
+  const user: Record<string, unknown> = session.user
+  const current: Record<string, unknown> = session.session
+  if (user.twoFactorEnabled === true) return session
+  /** Platform-admin impersonation stays available for supporting a member who cannot enroll. */
+  if (current.impersonatedBy) return session
+  /** Swallows a failed read as "no organization", the same leave-it-be answer the catch gives. */
+  const organizationId = await getMemberOrganizationId(session.user.id)
+  try {
+    if (!(await isTwoFactorRequiredForOrganization(organizationId))) return session
+    if (!needsTwoFactorSetup(await getTwoFactorState(session.user.id))) return session
+  } catch (error) {
+    logger.error('Could not check the organization two-factor requirement', {
+      userId: session.user.id,
+      organizationId,
+      error,
+    })
+    return session
+  }
+
+  logger.warn('Revoking a session that does not meet its organization two-factor requirement', {
+    userId: session.user.id,
+    organizationId,
+  })
+  await revokeAllUserSessions(session.user.id, { revokeOAuthGrants: true })
+  return null
 }
 
 /**

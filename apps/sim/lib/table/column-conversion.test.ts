@@ -5,7 +5,6 @@
 
 import { resolveSelectOptionId } from '@sim/table-cells/select'
 import { describe, expect, it } from 'vitest'
-import { COLUMN_TYPE_REGISTRY } from '@/lib/table/column-types'
 import {
   applyPendingRename,
   isValueCompatibleWithColumn,
@@ -62,10 +61,6 @@ describe('isValueCompatibleWithType — empty strings', () => {
     expect(isValueCompatibleWithType('', 'number')).toBe(false)
     expect(isValueCompatibleWithType('', 'boolean')).toBe(false)
     expect(isValueCompatibleWithType('', 'date')).toBe(false)
-  })
-
-  it('still allows a cleared select cell to convert', () => {
-    expect(isValueCompatibleWithType('', 'select', OPTIONS)).toBe(true)
   })
 })
 
@@ -128,23 +123,6 @@ describe('isValueCompatibleWithType — currency', () => {
   })
 })
 
-describe('blank cells during conversion', () => {
-  // A text column with a single empty cell could not be converted to a number
-  // at all: `''` is incompatible with every numeric type, and the scan counted
-  // it as a hard blocker even when the target was optional — reporting it with
-  // an error that said "to a required ..." regardless.
-  it('treats an empty cell as incompatible with the numeric types', () => {
-    for (const type of ['number', 'currency'] as const) {
-      expect(isValueCompatibleWithType('', type)).toBe(false)
-    }
-  })
-
-  it('lets a cleared select cell through only when the target is optional', () => {
-    expect(isValueCompatibleWithType('', 'select', OPTIONS, false, false)).toBe(true)
-    expect(isValueCompatibleWithType('', 'select', OPTIONS, false, true)).toBe(false)
-  })
-})
-
 describe('rename folded into another write', () => {
   // A rename is metadata-only — rows key on the stable column id — so nothing
   // forces it to be its own transaction. Folding it into whichever write a
@@ -190,29 +168,5 @@ describe('select accepts scalar cells', () => {
     expect(isValueCompatibleWithType(123, 'select', NUMERIC_OPTIONS)).toBe(true)
     expect(isValueCompatibleWithType(true, 'select', NUMERIC_OPTIONS)).toBe(true)
     expect(isValueCompatibleWithType(999, 'select', NUMERIC_OPTIONS)).toBe(false)
-  })
-})
-
-describe('constraint validation reads post-migration values', () => {
-  // The ordering that matters: `updateColumnOptions` rewrites stored cells (a
-  // single<->multi toggle changes the shape; removing an option clears cells),
-  // and `updateColumnType` rewrites them through the coercion write-back. A
-  // `unique` scan run BEFORE those would read values that no longer exist by
-  // the time the constraint is persisted, pass, and let the rewrite produce the
-  // duplicates it was supposed to prevent.
-  //
-  // The coercion case is the concrete one: two distinct strings can collapse to
-  // one number.
-  it('shows how a conversion manufactures duplicates the pre-scan cannot see', () => {
-    const column: ColumnDefinition = { name: 'sku', type: 'number' }
-    const before = ['5', '5.0']
-    expect(new Set(before).size).toBe(2)
-
-    const after = before.map((value) => {
-      const coerced = COLUMN_TYPE_REGISTRY.number.coerce(value, column)
-      return coerced.ok ? coerced.value : value
-    })
-    expect(after).toEqual([5, 5])
-    expect(new Set(after).size).toBe(1)
   })
 })

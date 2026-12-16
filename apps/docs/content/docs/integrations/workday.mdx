@@ -10,7 +10,7 @@ import { ReferenceDetails } from "@/components/ui/reference-details"
 
 
 {/* MANUAL-CONTENT-START:intro */}
-Use [Workday](https://www.workday.com/) to read workers and organizations, create pre-hires, hire employees, update worker fields, assign onboarding plans, process job changes or terminations, and retrieve compensation details.
+Use [Workday](https://www.workday.com/) to read workers and organizations, create pre-hires, hire employees, update worker fields, assign onboarding plans, process job changes or terminations, and retrieve compensation details. List Workers can return only active workers, only employees or contingent workers, or only workers changed in a time window, and Get Worker can look a worker up by Employee ID, Contingent Worker ID, or WID; both can include the management chain.
 
 Provide the Workday instance URL, tenant, and Integration System User credentials with permission for the required business processes. Hiring, job-change, and termination requests can be subject to your tenant's approvals; a returned event ID does not by itself prove that the business process completed.
 {/* MANUAL-CONTENT-END */}
@@ -35,19 +35,21 @@ Retrieve a specific worker profile including personal, employment, and organizat
 | `tenant` | string | Yes | Workday tenant name |
 | `username` | string | Yes | Integration System User username |
 | `password` | string | Yes | Integration System User password |
-| `workerId` | string | Yes | Employee ID of the worker to retrieve \(e.g., 21001\) |
+| `workerId` | string | Yes | ID of the worker to retrieve \(e.g., 21001\) |
+| `workerIdType` | string | No | Type of workerId: Employee_ID \(default\), Contingent_Worker_ID, or WID |
+| `includeManagementChain` | boolean | No | Include the worker's supervisory and matrix management chain \(managementChainData\) |
 
 #### Output
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `worker` | json | Worker profile with personal, employment, and organization data |
+| `worker` | json | Worker profile with personal, employment, compensation, and organization data, plus managementChainData when requested |
 
 </ReferenceDetails>
 
 ### List Workday Workers
 
-List or search workers with optional filtering and pagination.
+List employees and contingent workers, optionally only active ones, or only those with changes entered or effective in a time window or of given business process types (from the Workday transaction log), with pagination.
 
 <ReferenceDetails>
 
@@ -61,6 +63,14 @@ List or search workers with optional filtering and pagination.
 | `password` | string | Yes | Integration System User password |
 | `limit` | number | No | Maximum number of workers to return, 1-999 \(default: 20\) |
 | `offset` | number | No | Number of records to skip for pagination |
+| `activeOnly` | boolean | No | Leave out terminated employees and contingent workers whose contracts have ended |
+| `workerType` | string | No | Which workers to list: all \(default\), employees, or contingent |
+| `changedSince` | string | No | Only workers with a change entered in Workday at or after this ISO 8601 date-time \(UTC when no offset is given\) |
+| `changedThrough` | string | No | End of the changed-since window, ISO 8601 \(default and latest: one minute ago\). Requires changedSince. When paging with offset, send the first page's changedThrough output on every later page so each page searches the same window |
+| `effectiveSince` | string | No | Only workers with a change effective at or after this ISO 8601 date-time, whenever it was entered. Finds future-dated changes, such as a termination entered weeks earlier, once they take effect |
+| `effectiveThrough` | string | No | End of the effective-date window, ISO 8601 \(default: now; may be in the future\). Requires effectiveSince. When paging with offset, send the first page's effectiveThrough output on every later page |
+| `transactionTypes` | string | No | Comma-separated Workday business process type reference IDs \(Business_Process_Type\) to match in the transaction log, as configured in the tenant. Combine with changedSince or effectiveSince to list only workers with those events, such as terminations |
+| `includeManagementChain` | boolean | No | Include each worker's supervisory and matrix management chain \(managementChainData\) |
 
 #### Output
 
@@ -68,6 +78,8 @@ List or search workers with optional filtering and pagination.
 | --------- | ---- | ----------- |
 | `workers` | array | Array of worker profiles |
 | `total` | number | Total number of matching workers |
+| `changedThrough` | string | End of the changed-since window that was searched; pass it as changedSince on the next poll |
+| `effectiveThrough` | string | End of the effective-date window that was searched; pass it as effectiveSince on the next poll |
 
 </ReferenceDetails>
 

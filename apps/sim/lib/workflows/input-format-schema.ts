@@ -30,7 +30,7 @@ export function canonicalInputFormatFieldType(
 }
 
 /** Stored fields shared by the input editor and catalog authoring contract. */
-export const inputFormatFieldStateSchema = z.object({
+const inputFormatFieldStateSchema = z.object({
   id: z.string(),
   name: z.string(),
   type: z.enum(INPUT_FORMAT_FIELD_TYPES),

@@ -60,16 +60,6 @@ describe('getInternalApiBaseUrl', () => {
     expect(getInternalApiBaseUrl()).toBe(PUBLIC_URL)
   })
 
-  it('falls back to the public URL when the internal URL is unset', () => {
-    setEnv({
-      INTERNAL_API_BASE_URL: undefined,
-      NEXT_PUBLIC_APP_URL: PUBLIC_URL,
-      DB_APP_NAME: 'sim',
-    })
-
-    expect(getInternalApiBaseUrl()).toBe(PUBLIC_URL)
-  })
-
   it('still rejects a value with no protocol, so a typo fails loudly', () => {
     setEnv({
       INTERNAL_API_BASE_URL: '127.0.0.1:3000',

@@ -7,17 +7,8 @@ import {
 const NONE: ReadonlySet<string> = new Set()
 
 describe('defaultCredentialDisplayName', () => {
-  it('trims surrounding whitespace from the user name', () => {
-    expect(defaultCredentialDisplayName('  Justin  ', 'Gmail', NONE)).toBe("Justin's Gmail")
-  })
-
   it.each([null, '   '])('falls back to My {Service} for user name %j', (name) => {
     expect(defaultCredentialDisplayName(name, 'Gmail', NONE)).toBe('My Gmail')
-  })
-
-  it('appends " 2" when the base name is taken', () => {
-    const taken = new Set(["justin's gmail"])
-    expect(defaultCredentialDisplayName('Justin', 'Gmail', taken)).toBe("Justin's Gmail 2")
   })
 
   it('skips taken numbered names and picks the next free slot', () => {

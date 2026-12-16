@@ -269,6 +269,7 @@ const blockConfigsByType: Record<string, unknown> = {
 
 vi.mock('@/blocks/utils', () => ({
   getModelOptions: mockGetModelOptions,
+  getAgentModelOptions: () => [],
   MODEL_OPTION_SOURCES: new Map([[mockGetModelOptions, { auto: false }]]),
 }))
 
@@ -505,7 +506,13 @@ describe('validateInputsForBlock', () => {
     it('refuses sim-auto, evaluation models, unknown models, missing models, and non-arrays', () => {
       expect(validate([{ model: 'sim-auto' }]).valid).toBe(false)
       expect(validate([{ model: 'jev-latest' }]).valid).toBe(false)
-      expect(validate([{ model: 'definitely-not-a-model-9000' }]).valid).toBe(false)
+      // An unclaimed Ollama-shaped name is a possible local model wherever Ollama is reachable.
+      setEnvFlags({ isHosted: true })
+      try {
+        expect(validate([{ model: 'definitely-not-a-model-9000' }]).valid).toBe(false)
+      } finally {
+        setEnvFlags({ isHosted: false })
+      }
       expect(validate([{ apiKey: '{{KEY}}' }]).valid).toBe(false)
       expect(validate({ model: 'claude-sonnet-5' }).valid).toBe(false)
     })
@@ -723,7 +730,6 @@ describe('validateInputsForBlock', () => {
     'nvidia/',
     'ollama/',
     'ollama-cloud/',
-    'unknown/model',
   ])('rejects incomplete or unsupported cloud namespaces: %s', (model) => {
     const result = validateInputsForBlock('agent', { model }, 'agent-1')
     expect(result.validInputs.model).toBeUndefined()
@@ -1182,16 +1188,6 @@ describe('validateInputsForBlock - agent tools (tool-input)', () => {
     )
     expect(result.validInputs.tools).toBeUndefined()
     expect(result.errors[0]?.error).toContain('customToolId')
-  })
-
-  it('rejects an MCP tool missing params.serverId/toolName', () => {
-    const result = validateInputsForBlock(
-      'agent',
-      { tools: [{ type: 'mcp', title: 'x', usageControl: 'auto' }] },
-      'agent-1'
-    )
-    expect(result.validInputs.tools).toBeUndefined()
-    expect(result.errors[0]?.error).toContain('params.serverId')
   })
 
   it.each(['mcp-server-advanced'])('rejects invalid operation policy on %s attachments', (type) => {

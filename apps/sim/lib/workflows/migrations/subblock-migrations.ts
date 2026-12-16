@@ -151,6 +151,7 @@ export const SUBBLOCK_ID_MIGRATIONS: Record<string, readonly SubblockIdMigration
     { from: 'listHitsPerPage', to: 'hitsPerPage' },
   ],
   kalshi: [{ from: 'settlementStatus', to: '_removed_settlementStatus' }],
+  intune: [{ from: 'confirmAction', to: '_removed_confirmAction' }],
   dynamodb: [
     { from: 'key', to: 'getKey' },
     { from: 'filterExpression', to: 'queryFilterExpression' },
@@ -376,6 +377,9 @@ export const SUBBLOCK_ID_MIGRATIONS: Record<string, readonly SubblockIdMigration
    * stays put.
    */
   quickbooks: [
+    { from: 'confirmVoid', to: '_removed_confirmVoid' },
+    { from: 'confirmPosting', to: '_removed_confirmPosting' },
+    { from: 'confirmSend', to: '_removed_confirmSend' },
     {
       from: 'transactionId',
       to: 'readTransactionId',
@@ -644,7 +648,7 @@ export function migrateSubblockIds(blocks: Record<string, BlockState>): {
  * typed a reference has both — and `resolveCanonicalMode` prefers basic, which
  * would silently swap which value the run uses.
  */
-export interface CanonicalIdMigration {
+interface CanonicalIdMigration {
   /** The canonical id a legacy saved state stores the mode under. */
   from: string
   /** The canonical id the block definition declares now. */
@@ -652,7 +656,7 @@ export interface CanonicalIdMigration {
 }
 
 /** Canonical-id renames per block type. */
-export const CANONICAL_ID_MIGRATIONS: Record<string, readonly CanonicalIdMigration[]> = {
+const CANONICAL_ID_MIGRATIONS: Record<string, readonly CanonicalIdMigration[]> = {
   /**
    * The tool parameter is `file`, and `check-block-registry.ts` requires the
    * canonical id to match it once the parameter is `user-only` — which it

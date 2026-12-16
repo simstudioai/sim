@@ -27,7 +27,7 @@ export function calculateUploadTimeoutMs(fileSize: number): number {
   return Math.min(BASE_TIMEOUT_MS + sizeInMb * TIMEOUT_PER_MB_MS, MAX_TIMEOUT_MS)
 }
 
-export class UploadSessionTransportError extends Error {
+class UploadSessionTransportError extends Error {
   constructor(
     message: string,
     readonly status?: number,

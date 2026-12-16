@@ -64,7 +64,7 @@ The second argument is the field's `feature` (`PlatformFeatureMeta`); `PLATFORM_
 - **The default must be the permissive value.** Every stored `permission_group.config` row predates your key; `parsePermissionGroupConfig` fills the gap from the default and the update route merges a partial write over the stored config, so a restrictive default silently applies a new restriction to every existing group in every enterprise org. The builders hardcode `false` / `null` / `[]`, so a new key must be *phrased* so the permissive value is falsy: a `requireWidgetApproval` whose safe default is `true` must be inverted before it can use `booleanRestriction`.
 - **The checkbox is inverted.** `group-detail.tsx` renders `checked={!editingConfig[feature.configKey]}` — ticked means *allowed*, so an `allowX` name renders backwards.
 - **The hint must describe access withheld, never a surface hidden.** A `'capability'` key refuses at the API; "Hide the Tables module from the sidebar" tells an admin they are tidying a nav bar while they revoke a module. The same string is read again by `getActivePermissionGroupRestrictions` in `features.ts` as the prose for an *active* restriction — reaching users through the Copilot workspace VFS and the enterprise platform context — where "hide" is simply false. Write "Revoke the Tables module. Members cannot read or write any table." `PlatformFeatureMeta.hint` carries the rule in its TSDoc.
-- **The category must be in `PLATFORM_CATEGORY_ORDER`** (`features.ts`): `Modules`, `Knowledge Base`, `Tables`, `Files`, `Deployment`, `Tools`, `Logs`, `Collaboration`, `Credentials & Access`. An unlisted category renders last. Categories name what is withheld — no surface-shaped section like "Sidebar".
+- **The category must be in `PLATFORM_CATEGORY_ORDER`** (`features.ts`): `Modules`, `Knowledge Base`, `Tables`, `Files`, `Deployment`, `Tools`, `Logs`, `Collaboration`, `Credentials & Access`, `Privacy`. An unlisted category renders last. Categories name what is withheld — no surface-shaped section like "Sidebar".
 
 ## Step 2: Only booleans get an admin UI for free
 
@@ -182,6 +182,14 @@ When the subject is **persisted and read back later** — the table dispatch pip
 - **Raw internal table routes** (`/api/table/**`) share one gate in `checkAccess` (`app/api/table/utils.ts`), whose signature takes a `TableAccessPrincipal` union — `{ kind: 'user'; userId }` or `{ kind: 'workspace_api_key'; keyCreatorUserId }` — so a bare id does not type-check and only the kind that says so skips the gate. `tableAccessPrincipal(rateLimit)` builds it for v1.
 - **The route-wrapper graph.** `withRouteHandler` imports `request-scope.server.ts` and nothing heavier. Import a resolver at the *call site*, never from the wrapper or `lib/core/application` — see Step 6.
 
+### Leave the action out of every page
+
+A gate alone leaves a button that can only fail. Ask `usePermissionConfig().isCapabilityAllowed('<id>')` wherever a page offers the action, and omit the action when it is denied; `disabled` stays for workspace roles and in-flight work. Cover every entry point: header actions, the empty state, context menus, the command palette (an action's `allowed` field in `search-modal.tsx`), and URL params that open a modal. Never read `config.<key>` for this: the rule can honor more keys than the one you would name.
+
+For an allowlist, filter the options with the parameterized form, `isCapabilityAllowed('knowledge.connectors', type)`. End the list with `RequestMoreAccess`, which shows only when an admin lets members request more. Keep whatever a member needs to undo existing exposure, such as unsharing a file. Under `/o/[organizationId]` there is no workspace, so send the decision in `lib/organizations/surface.ts` instead.
+
+`check:permission-group-enforcement` fails on a capability no page reads. `NO_PAGE_READS` in that script is for a capability whose decision the server sends to the page another way, or that no page offers, with the reason.
+
 ## Step 5: Add it to the golden corpus
 
 Add the key to **both** the `input` and `expected` objects of the `'a fully populated config'` fixture in `lib/permission-groups/fields.test.ts`, set to a non-default value. That fixture is the pinned coercion corpus: a row that changes in a later diff is a semantic decision someone defends rather than a silent regression. The file's other assertions derive from `DEFAULT_PERMISSION_GROUP_CONFIG` (wire order, idempotence, read-schema acceptance, the 2000-iteration seeded fuzz, write/default/read key-set agreement, boolean-to-`PLATFORM_FEATURES` coverage) and pick your key up for free, as does `features.test.ts`.
@@ -263,6 +271,7 @@ What a run *does* is still governed by `assertPermissionsAllowed`. An item that 
 - [ ] Capability id in `CAPABILITY_IDS`, rule in `CAPABILITY_RULES` under `satisfies`, `configKeys` lists every key `deniedBy` reads
 - [ ] A narrower capability replacing a broader one also reads the broader key
 - [ ] Declared on every operation it governs, or asserted from the use case with a `// permission-group-enforced:` annotation raising through `refuseCapability` / `capabilityRefusal`
+- [ ] Every page entry point leaves the action out through `isCapabilityAllowed`
 - [ ] New operations minted through a `define*Operation` builder and exported from an `*Operations` registry
 - [ ] Any `capability: 'none'` carries a `// permission-group-exempt:` reason
 - [ ] Every gate's subject comes from the `capabilityGoverned*` helper for the identity it holds, and a persisted subject is a required `string | null`

@@ -39,6 +39,7 @@ import { OrganizationAccountProviders } from '@/ee/credential-groups/components/
 
 const group: NonNullable<OrganizationAccountsSettings['credentialGroup']> = {
   id: 'group-1',
+  publicId: 'group-public-1',
   organizationId: 'org-1',
   workspaceId: null,
   name: 'Connected accounts',
@@ -174,7 +175,20 @@ describe('organization provider configuration UI', () => {
       requiredScopes: ['search:read'],
     }
     await render([], [github, gmail, slack])
-    await clickButton('Update configurations')
+    const menu = document.querySelector<HTMLButtonElement>(
+      'button[aria-label="Integration actions"]'
+    )
+    expect(menu).not.toBeNull()
+    await act(async () =>
+      menu?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    )
+    const reapply = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+      (node) => node.textContent?.trim() === 'Re-apply app configuration'
+    )
+    expect(reapply).toBeDefined()
+    await act(async () => reapply?.click())
+    expect(mocks.update).not.toHaveBeenCalled()
+    await clickButton('Re-apply')
     expect(mocks.update).toHaveBeenCalledExactlyOnceWith(
       {
         organizationId: 'org-1',
@@ -207,7 +221,6 @@ describe('organization provider configuration UI', () => {
     )
     expect(mocks.add).not.toHaveBeenCalled()
     expect(mocks.remove).not.toHaveBeenCalled()
-    expect(toast.success).toHaveBeenCalledWith('Provider configurations updated')
   })
 
   it('loads existing settings for Configure and preserves a saved secret left blank', async () => {

@@ -70,7 +70,7 @@ export const jsmRequestTypesToolBodySchema = jsmServiceDeskScopedBodySchema.exte
   expand: z.string().optional(),
 })
 
-export const jsmRequestTypeFieldsBodySchema = jsmBaseBodySchema.extend({
+const jsmRequestTypeFieldsBodySchema = jsmBaseBodySchema.extend({
   serviceDeskId: jsmServiceDeskIdField,
   requestTypeId: z
     .string({ error: 'Request Type ID is required' })
@@ -90,7 +90,7 @@ export const jsmRequestsBodySchema = jsmBaseBodySchema.extend({
   limit: jsmPaginationField,
 })
 
-export const jsmRequestBodySchema = jsmBaseBodySchema.extend({
+const jsmRequestBodySchema = jsmBaseBodySchema.extend({
   issueIdOrKey: z.string().optional(),
   serviceDeskId: z.string().optional(),
   requestTypeId: z.string().optional(),
@@ -104,7 +104,7 @@ export const jsmRequestBodySchema = jsmBaseBodySchema.extend({
   expand: z.string().optional(),
 })
 
-export const jsmCommentBodySchema = jsmBaseBodySchema.extend({
+const jsmCommentBodySchema = jsmBaseBodySchema.extend({
   issueIdOrKey: jsmIssueIdOrKeyField,
   body: z.string({ error: 'Comment body is required' }).min(1, 'Comment body is required'),
   isPublic: z.boolean().optional(),
@@ -119,7 +119,7 @@ export const jsmCommentsBodySchema = jsmBaseBodySchema.extend({
   limit: jsmPaginationField,
 })
 
-export const jsmTransitionBodySchema = jsmBaseBodySchema.extend({
+const jsmTransitionBodySchema = jsmBaseBodySchema.extend({
   issueIdOrKey: jsmIssueIdOrKeyField,
   transitionId: z
     .string({ error: 'Transition ID is required' })
@@ -159,44 +159,44 @@ export const jsmCustomersBodySchema = jsmBaseBodySchema.extend({
   emails: jsmIdListSchema,
 })
 
-export const jsmOrganizationBodySchema = jsmBaseBodySchema.extend({
+const jsmOrganizationBodySchema = jsmBaseBodySchema.extend({
   action: z.string({ error: 'Action is required' }).min(1, 'Action is required'),
   name: z.string().optional(),
   serviceDeskId: z.string().optional(),
   organizationId: z.string().optional(),
 })
 
-export const jsmIssueFormsBodySchema = jsmBaseBodySchema.extend({
+const jsmIssueFormsBodySchema = jsmBaseBodySchema.extend({
   issueIdOrKey: jsmIssueIdOrKeyField,
 })
 
-export const jsmIssueFormBodySchema = jsmIssueFormsBodySchema.extend({
+const jsmIssueFormBodySchema = jsmIssueFormsBodySchema.extend({
   formId: jsmFormIdField,
 })
 
-export const jsmAttachFormBodySchema = jsmIssueFormsBodySchema.extend({
+const jsmAttachFormBodySchema = jsmIssueFormsBodySchema.extend({
   formTemplateId: z
     .string({ error: 'Form template ID is required' })
     .min(1, 'Form template ID is required'),
 })
 
-export const jsmSaveFormAnswersBodySchema = jsmIssueFormBodySchema.extend({
+const jsmSaveFormAnswersBodySchema = jsmIssueFormBodySchema.extend({
   answers: z.custom<Record<string, unknown>>(isRecordLike, {
     message: 'Answers object is required',
   }),
 })
 
-export const jsmProjectFormTemplatesBodySchema = jsmBaseBodySchema.extend({
+const jsmProjectFormTemplatesBodySchema = jsmBaseBodySchema.extend({
   projectIdOrKey: z
     .string({ error: 'Project ID or key is required' })
     .min(1, 'Project ID or key is required'),
 })
 
-export const jsmProjectFormStructureBodySchema = jsmProjectFormTemplatesBodySchema.extend({
+const jsmProjectFormStructureBodySchema = jsmProjectFormTemplatesBodySchema.extend({
   formId: jsmFormIdField,
 })
 
-export const jsmCopyFormsBodySchema = jsmBaseBodySchema.extend({
+const jsmCopyFormsBodySchema = jsmBaseBodySchema.extend({
   sourceIssueIdOrKey: z
     .string({ error: 'Source issue ID or key is required' })
     .min(1, 'Source issue ID or key is required'),
@@ -212,22 +212,22 @@ const jsmAssetsBaseBodySchema = jsmBaseBodySchema.extend({
 
 const jsmAssetsPaginationField = z.union([z.string(), z.number()]).optional()
 
-export const jsmListObjectSchemasBodySchema = jsmAssetsBaseBodySchema.extend({
+const jsmListObjectSchemasBodySchema = jsmAssetsBaseBodySchema.extend({
   startAt: jsmAssetsPaginationField,
   maxResults: jsmAssetsPaginationField,
   includeCounts: z.union([z.string(), z.boolean()]).optional(),
 })
 
-export const jsmObjectSchemaBodySchema = jsmAssetsBaseBodySchema.extend({
+const jsmObjectSchemaBodySchema = jsmAssetsBaseBodySchema.extend({
   schemaId: z.string({ error: 'Schema ID is required' }).min(1, 'Schema ID is required'),
 })
 
-export const jsmObjectTypesBodySchema = jsmAssetsBaseBodySchema.extend({
+const jsmObjectTypesBodySchema = jsmAssetsBaseBodySchema.extend({
   schemaId: z.string({ error: 'Schema ID is required' }).min(1, 'Schema ID is required'),
   excludeAbstract: z.union([z.string(), z.boolean()]).optional(),
 })
 
-export const jsmObjectTypeAttributesBodySchema = jsmAssetsBaseBodySchema.extend({
+const jsmObjectTypeAttributesBodySchema = jsmAssetsBaseBodySchema.extend({
   objectTypeId: z
     .string({ error: 'Object type ID is required' })
     .min(1, 'Object type ID is required'),
@@ -235,7 +235,7 @@ export const jsmObjectTypeAttributesBodySchema = jsmAssetsBaseBodySchema.extend(
   query: z.string().optional(),
 })
 
-export const jsmSearchObjectsAqlBodySchema = jsmAssetsBaseBodySchema.extend({
+const jsmSearchObjectsAqlBodySchema = jsmAssetsBaseBodySchema.extend({
   qlQuery: z.string({ error: 'AQL query is required' }).min(1, 'AQL query is required'),
   page: jsmAssetsPaginationField,
   resultsPerPage: jsmAssetsPaginationField,
@@ -244,7 +244,7 @@ export const jsmSearchObjectsAqlBodySchema = jsmAssetsBaseBodySchema.extend({
   objectSchemaId: z.string().optional(),
 })
 
-export const jsmGetObjectBodySchema = jsmAssetsBaseBodySchema.extend({
+const jsmGetObjectBodySchema = jsmAssetsBaseBodySchema.extend({
   objectId: z.string({ error: 'Object ID is required' }).min(1, 'Object ID is required'),
 })
 
@@ -259,7 +259,7 @@ const jsmAssetAttributeInputSchema = z.object({
     .min(1, 'Each attribute needs at least one value'),
 })
 
-export const jsmCreateObjectBodySchema = jsmAssetsBaseBodySchema.extend({
+const jsmCreateObjectBodySchema = jsmAssetsBaseBodySchema.extend({
   objectTypeId: z
     .string({ error: 'Object type ID is required' })
     .min(1, 'Object type ID is required'),
@@ -268,7 +268,7 @@ export const jsmCreateObjectBodySchema = jsmAssetsBaseBodySchema.extend({
     .min(1, 'At least one attribute is required'),
 })
 
-export const jsmUpdateObjectBodySchema = jsmAssetsBaseBodySchema.extend({
+const jsmUpdateObjectBodySchema = jsmAssetsBaseBodySchema.extend({
   objectId: z.string({ error: 'Object ID is required' }).min(1, 'Object ID is required'),
   objectTypeId: z.string().optional(),
   attributes: z
@@ -276,11 +276,11 @@ export const jsmUpdateObjectBodySchema = jsmAssetsBaseBodySchema.extend({
     .min(1, 'At least one attribute is required'),
 })
 
-export const jsmDeleteObjectBodySchema = jsmAssetsBaseBodySchema.extend({
+const jsmDeleteObjectBodySchema = jsmAssetsBaseBodySchema.extend({
   objectId: z.string({ error: 'Object ID is required' }).min(1, 'Object ID is required'),
 })
 
-export const defineJsmToolContract = <TBody extends z.ZodType>(path: string, body: TBody) =>
+const defineJsmToolContract = <TBody extends z.ZodType>(path: string, body: TBody) =>
   defineRouteContract({
     method: 'POST',
     path,

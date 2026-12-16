@@ -1,9 +1,5 @@
 import { z } from 'zod'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import { validateAwsRegion } from '@/lib/core/security/input-validation'
 
@@ -32,12 +28,6 @@ export const awsSesPutSuppressedDestinationContract = defineRouteContract({
   body: PutSuppressedDestinationSchema,
   response: { mode: 'json', schema: PutSuppressedDestinationResponseSchema },
 })
-export type AwsSesPutSuppressedDestinationRequest = ContractBodyInput<
-  typeof awsSesPutSuppressedDestinationContract
->
 export type AwsSesPutSuppressedDestinationBody = ContractBody<
-  typeof awsSesPutSuppressedDestinationContract
->
-export type AwsSesPutSuppressedDestinationResponse = ContractJsonResponse<
   typeof awsSesPutSuppressedDestinationContract
 >

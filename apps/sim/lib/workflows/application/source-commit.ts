@@ -55,6 +55,7 @@ import {
   saveWorkflowToNormalizedTables,
 } from '@/lib/workflows/persistence/utils'
 import { parseWorkflowVariables } from '@/lib/workflows/variables/parse'
+import { validateEdges } from '@/stores/workflows/workflow/edge-validation'
 
 /** What a commit (or a dry run's preview of one) stores, after persistence preparation. */
 interface CommittedGraph {
@@ -318,8 +319,12 @@ export async function commitSourceReplace(args: ExistingDraftCommit): Promise<Co
         blocks: mergeConcurrentLayout(plan.blocks, current.state.blocks, args.stored.state.blocks),
         edges: plan.edges,
       }
+      // A save drops these edges whatever the merge keeps, and the plan never holds them.
       assertLockedBlocksPreserved(
-        { blocks: current.state.blocks, edges: current.state.edges },
+        {
+          blocks: current.state.blocks,
+          edges: validateEdges(current.state.edges, current.state.blocks).valid,
+        },
         next
       )
       return plan.variables === undefined ? next : { ...next, variables: plan.variables }

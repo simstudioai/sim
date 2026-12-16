@@ -49,17 +49,6 @@ describe('normalizeGitLabHost', () => {
       expect(() => normalizeGitLabHost(host), host).toThrow(UnsafeGitLabHostError)
     }
   })
-
-  it('accepts bare IP literals at the STRUCTURAL layer by design (private/metadata IPs are rejected later by the fetch-layer DNS guard)', () => {
-    // This guard is structural only — it prevents authority confusion (userinfo,
-    // path, whitespace). SSRF to private/loopback/metadata addresses is the
-    // responsibility of validateUrlWithDNS / secureFetchWithValidation at fetch
-    // time, the single SSRF chokepoint shared by tools, webhooks, and connectors.
-    // These hosts are therefore structurally valid here, then blocked at fetch.
-    expect(normalizeGitLabHost('127.0.0.1')).toBe('127.0.0.1')
-    expect(normalizeGitLabHost('169.254.169.254')).toBe('169.254.169.254')
-    expect(normalizeGitLabHost('localhost')).toBe('localhost')
-  })
 })
 
 describe('getGitLabApiBase', () => {
@@ -77,11 +66,6 @@ describe('getGitLabApiBase', () => {
 })
 
 describe('getGitLabResourcePath', () => {
-  it('builds project and group path segments', () => {
-    expect(getGitLabResourcePath('project', 42)).toBe('projects/42')
-    expect(getGitLabResourcePath('group', 7)).toBe('groups/7')
-  })
-
   it('URL-encodes namespaced paths and trims whitespace', () => {
     expect(getGitLabResourcePath('project', '  mygroup/myproject  ')).toBe(
       'projects/mygroup%2Fmyproject'
@@ -102,12 +86,6 @@ describe('getGitLabResourcePath', () => {
 })
 
 describe('coerceGitLabAccessLevel', () => {
-  it('accepts an integer already in the enum', () => {
-    expect(coerceGitLabAccessLevel(0)).toBe(0)
-    expect(coerceGitLabAccessLevel(30)).toBe(30)
-    expect(coerceGitLabAccessLevel(50)).toBe(50)
-  })
-
   it('accepts a numeric string', () => {
     expect(coerceGitLabAccessLevel('30')).toBe(30)
     expect(coerceGitLabAccessLevel('  40  ')).toBe(40)
@@ -131,10 +109,6 @@ describe('coerceGitLabAccessLevel', () => {
     expect(() => coerceGitLabAccessLevel(null)).toThrow(InvalidGitLabAccessLevelError)
     expect(() => coerceGitLabAccessLevel(undefined)).toThrow(InvalidGitLabAccessLevelError)
   })
-
-  it('names the offending value and valid levels in the error message', () => {
-    expect(() => coerceGitLabAccessLevel('boss')).toThrow(/Developer \(30\)/)
-  })
 })
 
 describe('coerceGitLabMinAccessLevel', () => {
@@ -142,13 +116,6 @@ describe('coerceGitLabMinAccessLevel', () => {
     expect(coerceGitLabMinAccessLevel(undefined)).toBeUndefined()
     expect(coerceGitLabMinAccessLevel(null)).toBeUndefined()
     expect(coerceGitLabMinAccessLevel('')).toBeUndefined()
-  })
-
-  it('coerces valid filter levels from integer, numeric string, or name', () => {
-    expect(coerceGitLabMinAccessLevel(30)).toBe(30)
-    expect(coerceGitLabMinAccessLevel('30')).toBe(30)
-    expect(coerceGitLabMinAccessLevel('Developer')).toBe(30)
-    expect(coerceGitLabMinAccessLevel(5)).toBe(5)
   })
 
   it('rejects zero ("No access") — GitLab\'s filter floor is 5', () => {

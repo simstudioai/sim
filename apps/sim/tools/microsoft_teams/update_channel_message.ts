@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftTeamsUpdateMessageParams,
   MicrosoftTeamsWriteResponse,
@@ -14,6 +15,7 @@ export const updateChannelMessageTool: ToolConfig<
   name: 'Update Microsoft Teams Channel Message',
   description: 'Update an existing message in a Microsoft Teams channel',
   version: '1.0',
+  effect: 'write',
   errorExtractor: 'nested-error-object',
   oauth: {
     required: true,
@@ -76,7 +78,9 @@ export const updateChannelMessageTool: ToolConfig<
       if (!teamId || !channelId || !messageId) {
         throw new Error('Team ID, Channel ID, and Message ID are required')
       }
-      return `https://graph.microsoft.com/v1.0/teams/${safeUrlPathSegment(teamId, 'Team ID')}/channels/${safeUrlPathSegment(channelId, 'Channel ID')}/messages/${safeUrlPathSegment(messageId, 'Message ID')}`
+      return microsoftGraphUrl(
+        `/v1.0/teams/${safeUrlPathSegment(teamId, 'Team ID')}/channels/${safeUrlPathSegment(channelId, 'Channel ID')}/messages/${safeUrlPathSegment(messageId, 'Message ID')}`
+      )
     },
     method: 'PATCH',
     headers: (params) => {

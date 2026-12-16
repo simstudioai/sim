@@ -156,6 +156,7 @@ export interface DocumentData {
   processingError?: string | null
   enabled: boolean
   uploadedAt: string
+  lastUsedAt?: string | null
   tag1?: string | null
   tag2?: string | null
   tag3?: string | null
@@ -210,4 +211,3 @@ export interface ChunkData {
 
 /** The member engine's states, as stored on `knowledge_connector.member_sync_status`. */
 export const MEMBER_SYNC_STATUSES = ['idle', 'pending', 'running', 'error', 'disabled'] as const
-export type MemberSyncStatus = (typeof MEMBER_SYNC_STATUSES)[number]

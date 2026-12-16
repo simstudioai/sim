@@ -13,8 +13,8 @@
  *
  * Generated-artifact checks follow the same rule: name the pair `generate:<x>` / `check:<x>`
  * and the check runs here. The suffix form `<x>:check` is reserved for checks this job cannot
- * run: the mothership tool catalog (`mship-tools:check`) needs the sibling copilot repo, `images:check` renders the Helm chart (it runs in
- * `.github/workflows/helm.yml`), and `library:covers:check` is only deterministic per machine.
+ * run: the mothership tool catalog (`mship-tools:check`) needs the sibling copilot repo, and `images:check` renders the Helm chart (it runs in
+ * `.github/workflows/helm.yml`).
  */
 import path from 'node:path'
 
@@ -38,6 +38,24 @@ interface AuditResult {
 
 function auditScripts(scripts: Record<string, string>): string[] {
   return Object.keys(scripts).filter((name) => name.startsWith('check:') && !(name in EXCLUDED))
+}
+
+/**
+ * `--skip <check:name>` audits, for a CI job that runs them in another job (one that needs a
+ * prerequisite this job does not build). An unknown name fails, so a rename cannot drop an audit.
+ */
+function skippedAudits(argv: string[], audits: string[]): Set<string> {
+  const skipped = new Set<string>()
+  for (let index = 0; index < argv.length; index++) {
+    if (argv[index] !== '--skip') continue
+    const name = argv[++index]
+    if (!name || !audits.includes(name)) {
+      console.error(`--skip names no audit this runner owns: ${name ?? '(missing)'}`)
+      process.exit(1)
+    }
+    skipped.add(name)
+  }
+  return skipped
 }
 
 /**
@@ -70,7 +88,9 @@ async function runAudit(script: string, command: string): Promise<AuditResult> {
 
 const manifest = await Bun.file(path.join(ROOT, 'package.json')).json()
 const commands = manifest.scripts as Record<string, string>
-const queue = auditScripts(commands)
+const audits = auditScripts(commands)
+const skipped = skippedAudits(process.argv.slice(2), audits)
+const queue = audits.filter((script) => !skipped.has(script))
 const total = queue.length
 // The coordinator only awaits, so it does not need a core reserved for it.
 const workers = Math.min(Math.max(2, navigator.hardwareConcurrency), total)

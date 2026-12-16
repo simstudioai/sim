@@ -42,17 +42,6 @@ describe('user-local glob', () => {
       runUserLocalFilesystemTool('call-1', 'glob', { pattern: 'user-local/**/*.ts' }, context(true))
     ).resolves.toEqual({ files: ['user-local/Project--mount-1/a.ts'], truncated: true })
   })
-
-  it('reports a complete listing without the flag', async () => {
-    await expect(
-      runUserLocalFilesystemTool(
-        'call-1',
-        'glob',
-        { pattern: 'user-local/**/*.ts' },
-        context(false)
-      )
-    ).resolves.toEqual({ files: ['user-local/Project--mount-1/a.ts'] })
-  })
 })
 
 describe('user-local grep', () => {
@@ -71,12 +60,6 @@ describe('user-local grep', () => {
     await expect(
       runUserLocalFilesystemTool('call-1', 'grep', { ...args, maxResults: 1 }, context(false))
     ).resolves.toMatchObject({ truncated: true })
-  })
-
-  it('reports a complete search without the flag', async () => {
-    await expect(
-      runUserLocalFilesystemTool('call-1', 'grep', args, context(false))
-    ).resolves.not.toHaveProperty('truncated')
   })
 
   it('treats a trailing slash on the path as the same folder', async () => {

@@ -37,6 +37,7 @@ interface CalendarListEntry {
   }
   primary?: boolean
   deleted?: boolean
+  dataOwner?: string
   conferenceProperties?: {
     allowedConferenceSolutionTypes: string[]
   }
@@ -81,6 +82,7 @@ export const listCalendarsTool: ToolConfig<
   name: 'Google Calendar List Calendars',
   description: "List all calendars in the user's calendar list",
   version: '1.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -203,6 +205,7 @@ interface GoogleCalendarListCalendarsV2Response {
       primary: boolean | null
       hidden: boolean | null
       selected: boolean | null
+      dataOwner: string | null
     }>
   }
 }
@@ -212,10 +215,11 @@ export const listCalendarsV2Tool: ToolConfig<
   GoogleCalendarListCalendarsV2Response
 > = {
   id: 'google_calendar_list_calendars_v2',
-  assistant: { effect: 'read', version: 1 },
+  assistant: { version: 1 },
   name: 'Google Calendar List Calendars',
   description: "List all calendars in the user's calendar list.",
   version: '2.0.0',
+  effect: 'read',
   oauth: listCalendarsTool.oauth,
   params: listCalendarsTool.params,
   request: listCalendarsTool.request,
@@ -239,6 +243,7 @@ export const listCalendarsV2Tool: ToolConfig<
           primary: calendar.primary ?? null,
           hidden: calendar.hidden ?? null,
           selected: calendar.selected ?? null,
+          dataOwner: calendar.dataOwner ?? null,
         })),
       },
     }
@@ -272,6 +277,12 @@ export const listCalendarsV2Tool: ToolConfig<
           selected: {
             type: 'boolean',
             description: 'Whether the calendar is selected',
+            optional: true,
+          },
+          dataOwner: {
+            type: 'string',
+            description:
+              'Email of the data owner of a secondary calendar, the only person who can delete it',
             optional: true,
           },
         },

@@ -12,6 +12,7 @@ import { auth } from '@/lib/auth'
 import * as tokenStore from '@/lib/auth/oauth-access-token'
 import * as provider from '@/lib/auth/oauth-provider'
 import { getRedisClient } from '@/lib/core/config/redis'
+import { capabilityRefusal } from '@/lib/permission-groups/capability-assertions'
 import { isCapabilityWithheldForUser } from '@/lib/permission-groups/user-scope.server'
 import { POST as revokeRoute } from '@/app/api/auth/oauth2/revoke/route'
 import { POST as tokenRoute } from '@/app/api/auth/oauth2/token/route'
@@ -258,6 +259,141 @@ describe('OAuth token route in PostgreSQL', () => {
     },
     30_000
   )
+
+  it('refuses an app the group no longer allows at authorize and at a consent already opened', async () => {
+    const userId = generateId()
+    const clientId = generateId()
+    const sessionToken = generateId()
+    const organizationId = generateId()
+    const groupId = generateId()
+    const baseUrl = 'https://test.sim.ai'
+    const redirectUri = 'cursor://anysphere.cursor-mcp/oauth/callback'
+    const scopes = ['api:read', 'offline_access']
+    const now = new Date()
+    const signature = await makeSignature(sessionToken, authSecret)
+    const cookie = `__Secure-better-auth.session_token=${encodeURIComponent(`${sessionToken}.${signature}`)}`
+    const refusal = capabilityRefusal('oauth_apps.client')
+
+    const authorize = async () => {
+      const verifier = randomBytes(32).toString('base64url')
+      const challenge = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))
+      const url = new URL('/api/auth/oauth2/authorize', baseUrl)
+      url.search = new URLSearchParams({
+        client_id: clientId,
+        response_type: 'code',
+        redirect_uri: redirectUri,
+        scope: scopes.join(' '),
+        code_challenge: Buffer.from(challenge).toString('base64url'),
+        code_challenge_method: 'S256',
+        state: generateId(),
+        prompt: 'consent',
+      }).toString()
+      return auth.handler(new Request(url, { headers: { cookie } }))
+    }
+    const submitConsent = (accept: boolean, query: string) =>
+      auth.handler(
+        new Request(`${baseUrl}/api/auth/oauth2/consent`, {
+          method: 'POST',
+          headers: { cookie, 'content-type': 'application/json', origin: baseUrl },
+          body: JSON.stringify({ accept, oauth_query: query }),
+        })
+      )
+
+    try {
+      await db.insert(schema.user).values({
+        id: userId,
+        name: 'OAuth app policy test',
+        email: `${userId}@example.com`,
+        emailVerified: true,
+        createdAt: now,
+        updatedAt: now,
+      })
+      await db.insert(schema.session).values({
+        id: generateId(),
+        token: sessionToken,
+        userId,
+        expiresAt: new Date(now.getTime() + 86_400_000),
+        createdAt: now,
+        updatedAt: now,
+      })
+      await db.insert(schema.oauthClient).values({
+        id: clientId,
+        clientId,
+        name: 'OAuth app policy test',
+        public: true,
+        type: 'native',
+        requirePKCE: true,
+        tokenEndpointAuthMethod: 'none',
+        grantTypes: ['authorization_code', 'refresh_token'],
+        redirectUris: [redirectUri],
+        scopes,
+      })
+      await db.insert(schema.organization).values({
+        id: organizationId,
+        name: 'OAuth app policy fixture',
+        slug: organizationId,
+        createdAt: now,
+      })
+      await db
+        .insert(schema.member)
+        .values({ id: generateId(), userId, organizationId, role: 'owner' })
+      await db.insert(schema.subscription).values({
+        id: generateId(),
+        plan: 'enterprise',
+        referenceId: organizationId,
+        status: 'active',
+        seats: 5,
+        periodStart: now,
+        periodEnd: new Date(now.getTime() + 86_400_000),
+        metadata: { plan: 'enterprise', referenceId: organizationId, seats: 5, monthlyPrice: 100 },
+      })
+      await db.insert(schema.permissionGroup).values({
+        id: groupId,
+        organizationId,
+        createdBy: userId,
+        name: 'Default',
+        isDefault: true,
+        config: { allowedOAuthApps: ['claude', 'cursor'] },
+      })
+
+      const opened = await authorize()
+      expect(opened.status).toBe(302)
+      const consentLocation = new URL(opened.headers.get('location') ?? '', baseUrl)
+      expect(consentLocation.pathname).toBe('/oauth/consent')
+      const signedQuery = consentLocation.search.slice(1)
+
+      await db
+        .update(schema.permissionGroup)
+        .set({ config: { allowedOAuthApps: ['claude', 'command-line'] } })
+        .where(eq(schema.permissionGroup.id, groupId))
+
+      const blockedAuthorize = await authorize()
+      expect(blockedAuthorize.status).toBe(403)
+      await expect(blockedAuthorize.json()).resolves.toMatchObject({
+        error: 'access_denied',
+        error_description: refusal,
+      })
+      const blockedAccept = await submitConsent(true, signedQuery)
+      expect(blockedAccept.status).toBe(403)
+      await expect(blockedAccept.json()).resolves.toMatchObject({
+        error: 'access_denied',
+        error_description: refusal,
+      })
+      const denial = await submitConsent(false, signedQuery)
+      expect(denial.status).toBe(200)
+      const denialUrl = new URL(((await denial.json()) as { url: string }).url)
+      expect(denialUrl.searchParams.get('error')).toBe('access_denied')
+      expect(denialUrl.searchParams.has('code')).toBe(false)
+    } finally {
+      await db.delete(schema.verification).where(like(schema.verification.value, `%${userId}%`))
+      await db.delete(schema.oauthClient).where(eq(schema.oauthClient.clientId, clientId))
+      await db.delete(schema.user).where(eq(schema.user.id, userId))
+      await db
+        .delete(schema.subscription)
+        .where(eq(schema.subscription.referenceId, organizationId))
+      await db.delete(schema.organization).where(eq(schema.organization.id, organizationId))
+    }
+  }, 30_000)
 
   it('issues, rotates, contains replay, and revokes a real Better Auth PKCE grant', async () => {
     const exchangeToken = (request: NextRequest) => tokenRoute(request, {})

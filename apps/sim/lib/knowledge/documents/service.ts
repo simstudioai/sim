@@ -1,6 +1,7 @@
 import { db } from '@sim/db'
 import {
   document,
+  documentLastUsed,
   documentSecretProvenance,
   embedding,
   embeddingSecretProvenance,
@@ -445,8 +446,6 @@ async function withTimeout<T>(
 const PROCESSING_CONFIG = {
   maxConcurrentDocuments: envNumber(env.KB_CONFIG_DOCUMENT_CONCURRENCY, 4, { min: 1 }),
   batchSize: envNumber(env.KB_CONFIG_DOCUMENT_BATCH_SIZE, 10, { min: 1 }),
-  delayBetweenBatches: envNumber(env.KB_CONFIG_DELAY_BETWEEN_BATCHES, 100) * 2,
-  delayBetweenDocuments: envNumber(env.KB_CONFIG_DELAY_BETWEEN_DOCUMENTS, 50) * 2,
 }
 
 export function getProcessingConfig() {
@@ -2493,6 +2492,9 @@ export async function processDocumentAsync(
             status: error.status,
           }
         : {}),
+      ...(ocrRequestRejected
+        ? { code: ocrRequestRejected.code, status: ocrRequestRejected.status }
+        : {}),
     }
     const logMessage = deferredUntil
       ? `Deferred document processing after ${processingTime}ms:`
@@ -2932,16 +2934,54 @@ export async function createDocumentRecords(
   return returnData
 }
 
+interface DocumentListFilter {
+  enabledFilter?: 'all' | 'enabled' | 'disabled'
+  search?: string
+  tagFilters?: TagFilterCondition[]
+}
+
+/**
+ * The documents a filtered list shows. The list and the bulk operations made
+ * from it share this, so a bulk operation can never reach a document its list
+ * would not have shown.
+ */
+function documentListConditions(
+  knowledgeBaseId: string,
+  { enabledFilter, search, tagFilters = [] }: DocumentListFilter
+): (SQL | undefined)[] {
+  const conditions: (SQL | undefined)[] = [
+    eq(document.knowledgeBaseId, knowledgeBaseId),
+    eq(document.userExcluded, false),
+    isNull(document.archivedAt),
+    isNull(document.deletedAt),
+  ]
+
+  if (enabledFilter === 'enabled') {
+    conditions.push(eq(document.enabled, true))
+  } else if (enabledFilter === 'disabled') {
+    conditions.push(eq(document.enabled, false))
+  }
+
+  if (search) {
+    conditions.push(searchFilter(document.filename, search))
+  }
+
+  for (const filter of tagFilters) {
+    const condition = buildTagFilterCondition(filter)
+    if (!condition) throw uncompilableTagFilterError(filter)
+    conditions.push(condition)
+  }
+
+  return conditions
+}
+
 export async function getDocuments(
   knowledgeBaseId: string,
-  options: {
-    enabledFilter?: 'all' | 'enabled' | 'disabled'
-    search?: string
+  options: DocumentListFilter & {
     limit?: number
     offset?: number
     sortBy?: DocumentSortField
     sortOrder?: SortOrder
-    tagFilters?: TagFilterCondition[]
   },
   requestId: string,
   access: KnowledgeReadAccess
@@ -2965,6 +3005,7 @@ export async function getDocuments(
     processingError: string | null
     enabled: boolean
     uploadedAt: Date
+    lastUsedAt: Date | null
     tag1: string | null
     tag2: string | null
     tag3: string | null
@@ -2993,40 +3034,9 @@ export async function getDocuments(
     hasMore: boolean
   }
 }> {
-  const {
-    enabledFilter = 'all',
-    search,
-    limit = 50,
-    offset = 0,
-    sortBy = 'filename',
-    sortOrder = 'asc',
-    tagFilters,
-  } = options
+  const { limit = 50, offset = 0, sortBy = 'filename', sortOrder = 'asc' } = options
 
-  const whereConditions: (SQL | undefined)[] = [
-    eq(document.knowledgeBaseId, knowledgeBaseId),
-    eq(document.userExcluded, false),
-    isNull(document.archivedAt),
-    isNull(document.deletedAt),
-  ]
-
-  if (enabledFilter === 'enabled') {
-    whereConditions.push(eq(document.enabled, true))
-  } else if (enabledFilter === 'disabled') {
-    whereConditions.push(eq(document.enabled, false))
-  }
-
-  if (search) {
-    whereConditions.push(searchFilter(document.filename, search))
-  }
-
-  if (tagFilters && tagFilters.length > 0) {
-    for (const filter of tagFilters) {
-      const condition = buildTagFilterCondition(filter)
-      if (!condition) throw uncompilableTagFilterError(filter)
-      whereConditions.push(condition)
-    }
-  }
+  const whereConditions = documentListConditions(knowledgeBaseId, options)
 
   const getOrderByColumn = () => {
     switch (sortBy) {
@@ -3074,6 +3084,7 @@ export async function getDocuments(
         processingError: document.processingError,
         enabled: document.enabled,
         uploadedAt: document.uploadedAt,
+        lastUsedAt: documentLastUsed.lastUsedAt,
         tag1: document.tag1,
         tag2: document.tag2,
         tag3: document.tag3,
@@ -3097,6 +3108,7 @@ export async function getDocuments(
       })
       .from(document)
       .leftJoin(knowledgeConnector, eq(document.connectorId, knowledgeConnector.id))
+      .leftJoin(documentLastUsed, eq(documentLastUsed.documentId, document.id))
 
   let total = 0
   for await (const accessCondition of knowledgeReadAccessBatches(access, whereConditions)) {
@@ -3193,6 +3205,7 @@ export async function getDocuments(
       processingError: doc.processingError,
       enabled: doc.enabled,
       uploadedAt: doc.uploadedAt,
+      lastUsedAt: doc.lastUsedAt,
       tag1: doc.tag1,
       tag2: doc.tag2,
       tag3: doc.tag3,
@@ -3900,7 +3913,7 @@ export async function bulkDocumentOperation(
 export async function bulkDocumentOperationByFilter(
   knowledgeBaseId: string,
   operation: 'enable' | 'disable' | 'delete',
-  enabledFilter: 'all' | 'enabled' | 'disabled' | undefined,
+  filter: DocumentListFilter,
   access: KnowledgeReadAccess,
   requestId: string
 ): Promise<{
@@ -3912,23 +3925,16 @@ export async function bulkDocumentOperationByFilter(
     deletedAt?: Date | null
   }>
 }> {
-  logger.info(
-    `Starting bulk ${operation} operation on all documents (filter: ${enabledFilter || 'all'}) in knowledge base ${knowledgeBaseId}`,
-    { requestId }
-  )
+  logger.info('Starting bulk operation on all matching documents', {
+    requestId,
+    operation,
+    knowledgeBaseId,
+    enabledFilter: filter.enabledFilter ?? 'all',
+    hasSearch: Boolean(filter.search),
+    tagFilterCount: filter.tagFilters?.length ?? 0,
+  })
 
-  const whereConditions = [
-    eq(document.knowledgeBaseId, knowledgeBaseId),
-    eq(document.userExcluded, false),
-    isNull(document.archivedAt),
-    isNull(document.deletedAt),
-  ]
-
-  if (enabledFilter === 'enabled') {
-    whereConditions.push(eq(document.enabled, true))
-  } else if (enabledFilter === 'disabled') {
-    whereConditions.push(eq(document.enabled, false))
-  }
+  const whereConditions = documentListConditions(knowledgeBaseId, filter)
 
   const updateResult: Array<{
     id: string
@@ -4872,4 +4878,13 @@ async function excludeConnectorKnowledgeDocuments(
     })
   }
   return updated.length
+}
+
+/** When a document's content was last used (`document_last_used`), or null if not since tracking began. */
+export async function getDocumentLastUsedAt(documentId: string): Promise<Date | null> {
+  const [row] = await db
+    .select({ lastUsedAt: documentLastUsed.lastUsedAt })
+    .from(documentLastUsed)
+    .where(eq(documentLastUsed.documentId, documentId))
+  return row?.lastUsedAt ?? null
 }

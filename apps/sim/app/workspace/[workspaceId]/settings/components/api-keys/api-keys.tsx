@@ -5,13 +5,14 @@ import { Chip, ChipConfirmModal, ChipTag, Label, Switch, Tooltip, toast } from '
 import { CircleInfo, Plus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import { formatDate } from '@sim/utils/formatting'
 import { useParams } from 'next/navigation'
 import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
 import type { ApiKey } from '@/lib/api/contracts/api-keys'
 import { useSession } from '@/lib/auth/client'
+import { capabilityDeniedBy } from '@/lib/permission-groups/capabilities'
 import { useOptionalWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import { formatApiKeyCaption } from '@/app/workspace/[workspaceId]/settings/components/api-keys/utils'
 import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import type { SettingsAction } from '@/app/workspace/[workspaceId]/settings/components/settings-header/settings-header'
@@ -43,32 +44,17 @@ function copyKeyName(name: string) {
   toast.success('Copied name to clipboard')
 }
 
-/** Formats an API key's last-used timestamp, or "Never" when unused. */
-function formatLastUsed(dateString?: string | null): string {
-  if (!dateString) return 'Never'
-  return formatDate(new Date(dateString))
-}
-
 interface ApiKeyRowBadgeProps {
   apiKey: ApiKey
 }
 
 /** The row caption: last use and expiry, after a tag when the key is read-only. */
 function ApiKeyRowBadge({ apiKey }: ApiKeyRowBadgeProps) {
-  const parts = [`last used ${formatLastUsed(apiKey.lastUsed).toLowerCase()}`]
-  if (apiKey.expiresAt) {
-    const expiresAt = new Date(apiKey.expiresAt)
-    parts.push(
-      expiresAt.getTime() <= Date.now()
-        ? 'expired'
-        : `expires ${formatDate(expiresAt).toLowerCase()}`
-    )
-  }
   return (
     <span className='flex items-center gap-2'>
       {apiKey.access === 'read' && <ChipTag variant='gray'>Read only</ChipTag>}
       <span className='whitespace-nowrap text-[var(--text-muted)] text-caption'>
-        {parts.join(' · ')}
+        {formatApiKeyCaption(apiKey)}
       </span>
     </span>
   )
@@ -179,7 +165,7 @@ export function ApiKeys({ scope = 'workspace' }: ApiKeysProps) {
   const allowPersonalApiKeys =
     storedAllowPersonalApiKeys &&
     permissionPolicyReady &&
-    !permissionConfigQuery.data?.config?.disablePersonalApiKeys
+    !capabilityDeniedBy('personal_api_key.use', permissionConfigQuery.data?.config ?? null)
 
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false)
   const [deleteKey, setDeleteKey] = useState<ApiKey | null>(null)
@@ -274,7 +260,7 @@ export function ApiKeys({ scope = 'workspace' }: ApiKeysProps) {
             {getErrorMessage(apiKeysError, 'Failed to load API keys')}
           </SettingsEmptyState>
         ) : isLoading ? null : personalKeys.length === 0 && workspaceKeys.length === 0 ? (
-          <SettingsEmptyState>Click "Create API key" above to get started</SettingsEmptyState>
+          <SettingsEmptyState>No API keys yet</SettingsEmptyState>
         ) : (
           <div className='flex flex-col gap-6'>
             {showsWorkspaceKeys && !searchTerm.trim() ? (
@@ -387,9 +373,8 @@ export function ApiKeys({ scope = 'workspace' }: ApiKeysProps) {
                       <Chip leftIcon={CircleInfo} aria-label='About personal API keys' />
                     </Tooltip.Trigger>
                     <Tooltip.Content side='top' className='max-w-xs text-small'>
-                      Allow collaborators to authenticate with their own keys. Hosted usage is
-                      billed to this workspace, attributed to the key owner, and counted toward
-                      their member cap.
+                      Hosted usage is billed to this workspace and counts toward the key owner’s
+                      limit.
                     </Tooltip.Content>
                   </Tooltip.Root>
                 </div>
@@ -439,7 +424,7 @@ export function ApiKeys({ scope = 'workspace' }: ApiKeysProps) {
           { text: deleteKey?.name ?? 'this key', bold: true },
           ' ',
           { text: 'will immediately revoke access for any integrations using it.', error: true },
-          ' This action cannot be undone.',
+          ' This cannot be undone.',
         ]}
         confirm={{
           label: 'Delete',

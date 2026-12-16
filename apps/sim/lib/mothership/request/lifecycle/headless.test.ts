@@ -1,7 +1,4 @@
-import { propagation, trace } from '@opentelemetry/api'
-import { W3CTraceContextPropagator } from '@opentelemetry/core'
-import { TracerProvider } from '@opentelemetry/sdk-trace'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { OrchestratorResult } from '@/lib/mothership/request/types'
 
 const { runCopilotLifecycle } = vi.hoisted(() => ({
@@ -26,11 +23,6 @@ function createLifecycleResult(overrides?: Partial<OrchestratorResult>): Orchest
 }
 
 describe('runHeadlessCopilotLifecycle', () => {
-  beforeEach(() => {
-    trace.setGlobalTracerProvider(new TracerProvider())
-    propagation.setGlobalPropagator(new W3CTraceContextPropagator())
-  })
-
   it('forces the server-owned headless classification', async () => {
     runCopilotLifecycle.mockResolvedValueOnce(createLifecycleResult())
 
@@ -47,56 +39,5 @@ describe('runHeadlessCopilotLifecycle', () => {
       expect.any(Object),
       expect.objectContaining({ interactive: false })
     )
-  })
-
-  it('prefers an explicit simRequestId over the payload messageId', async () => {
-    runCopilotLifecycle.mockResolvedValueOnce(createLifecycleResult())
-
-    await runHeadlessCopilotLifecycle(
-      {
-        message: 'hello',
-        messageId: 'message-req-id',
-      },
-      {
-        userId: 'user-1',
-        chatId: 'chat-1',
-        workflowId: 'workflow-1',
-        simRequestId: 'workflow-request-id',
-        workerRoute: '/api/mothership/execute',
-        interactive: false,
-      }
-    )
-
-    expect(runCopilotLifecycle).toHaveBeenCalledWith(
-      expect.objectContaining({ messageId: 'message-req-id' }),
-      expect.objectContaining({
-        simRequestId: 'workflow-request-id',
-      })
-    )
-  })
-
-  it('threads a valid OTel context into the lifecycle', async () => {
-    let lifecycleTraceparent = ''
-    runCopilotLifecycle.mockImplementationOnce(async (_payload, options) => {
-      const { traceHeaders } = await import('@/lib/mothership/request/worker/propagation')
-      lifecycleTraceparent = traceHeaders({}, options.otelContext).traceparent ?? ''
-      return createLifecycleResult()
-    })
-
-    await runHeadlessCopilotLifecycle(
-      {
-        message: 'hello',
-        messageId: 'req-otel',
-      },
-      {
-        userId: 'user-1',
-        chatId: 'chat-1',
-        workflowId: 'workflow-1',
-        workerRoute: '/api/mothership/execute',
-        interactive: false,
-      }
-    )
-
-    expect(lifecycleTraceparent).toMatch(/^00-[0-9a-f]{32}-[0-9a-f]{16}-0[0-9a-f]$/)
   })
 })

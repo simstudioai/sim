@@ -12,10 +12,12 @@ import {
   useScrollEdges,
 } from '@sim/emcn'
 import { ChevronDown, Search } from '@sim/emcn/icons'
+import { CohereIcon, FalIcon } from '@/components/icons'
 import {
   ORGANIZATION_SCOPED_FEATURE_NOTE,
   type PermissionGroupPlatformFeature,
 } from '@/lib/permission-groups/features'
+import type { MODEL_VENDORS } from '@/lib/permission-groups/model-vendors'
 import {
   SettingsEmptyState,
   SettingsQueryErrorState,
@@ -246,7 +248,7 @@ export function PermissionGrid({
       .sort((a, b) => a.label.localeCompare(b.label))
   }, [items, search])
   const targetFor = (id: string): AccessRequestTarget => ({ kind, id }) as AccessRequestTarget
-  if (loading) return <SettingsEmptyState variant='inline'>Loading…</SettingsEmptyState>
+  if (loading) return <SettingsEmptyState variant='inline'>Loading...</SettingsEmptyState>
   if (!items.length) return <SettingsEmptyState variant='inline'>{emptyLabel}</SettingsEmptyState>
   return (
     <div className='flex flex-col gap-2'>
@@ -260,9 +262,7 @@ export function PermissionGrid({
         />
         <PermissionBulkSelect targets={filtered.map((item) => targetFor(item.id))} {...controls} />
       </div>
-      {!filtered.length && (
-        <SettingsEmptyState variant='inline'>No items match your search.</SettingsEmptyState>
-      )}
+      {!filtered.length && <SettingsEmptyState variant='inline'>No items found</SettingsEmptyState>}
       <div
         ref={setScrollElement}
         role='region'
@@ -301,7 +301,7 @@ function DynamicProviderModels({ provider, workspaceId, ...controls }: DynamicPr
     return (
       <SettingsQueryErrorState
         error={error}
-        fallback='Could not load models'
+        fallback='Failed to load models'
         isRetrying={isFetching}
         onRetry={() => void refetch()}
         variant='inline'
@@ -314,7 +314,7 @@ function DynamicProviderModels({ provider, workspaceId, ...controls }: DynamicPr
       kind='model'
       loading={isPending}
       searchPlaceholder='Search models...'
-      emptyLabel='No models available for this provider.'
+      emptyLabel='No models available'
       {...controls}
     />
   )
@@ -354,11 +354,31 @@ export function ProviderRow({ providerId, workspaceId, ...controls }: ProviderRo
           items={items}
           kind='model'
           searchPlaceholder='Search models...'
-          emptyLabel='No models available for this provider.'
+          emptyLabel='No models available'
           {...childControls}
         />
       )}
     </PermissionRow>
+  )
+}
+
+const VENDOR_ICONS = { cohere: CohereIcon, falai: FalIcon } as const
+
+interface ModelVendorRowProps extends PermissionEditorControls {
+  vendor: (typeof MODEL_VENDORS)[number]
+}
+
+/** Edits a vendor of non-chat models, which has no model choices of its own. */
+export function ModelVendorRow({ vendor, ...controls }: ModelVendorRowProps) {
+  const VendorIcon = VENDOR_ICONS[vendor.id]
+  return (
+    <PermissionRow
+      target={{ kind: 'provider', id: vendor.id }}
+      label={vendor.name}
+      description={vendor.description}
+      icon={<VendorIcon className='size-4 shrink-0' />}
+      {...controls}
+    />
   )
 }
 
@@ -403,7 +423,7 @@ export function BlockToolRow({ block, ...controls }: BlockToolRowProps) {
           items={items}
           kind='tool'
           searchPlaceholder='Search tools...'
-          emptyLabel='This integration exposes no configurable tools.'
+          emptyLabel='No tools available'
           {...childControls}
         />
       ) : null}

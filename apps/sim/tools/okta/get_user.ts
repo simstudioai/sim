@@ -13,6 +13,7 @@ export const oktaGetUserTool: ToolConfig<OktaGetUserParams, OktaGetUserResponse>
   name: 'Get User from Okta',
   description: 'Get a specific user by ID or login from your Okta organization',
   version: '1.0.0',
+  effect: 'read',
   oauth: OKTA_CREDENTIAL_OAUTH,
 
   params: {
@@ -77,6 +78,7 @@ export const oktaGetUserTool: ToolConfig<OktaGetUserParams, OktaGetUserResponse>
         lastUpdated: user.lastUpdated,
         statusChanged: user.statusChanged ?? null,
         passwordChanged: user.passwordChanged ?? null,
+        profile: user.profile ?? {},
         success: true,
       },
     }
@@ -106,6 +108,11 @@ export const oktaGetUserTool: ToolConfig<OktaGetUserParams, OktaGetUserResponse>
     lastUpdated: { type: 'string', description: 'Last update timestamp' },
     statusChanged: { type: 'string', description: 'Status change timestamp', optional: true },
     passwordChanged: { type: 'string', description: 'Password change timestamp', optional: true },
+    profile: {
+      type: 'json',
+      description:
+        'Full user profile, including custom attributes your org defines and base attributes not listed above',
+    },
     success: { type: 'boolean', description: 'Operation success status' },
   },
 }

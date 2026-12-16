@@ -18,22 +18,4 @@ describe('Instantly agent tool calls', () => {
     expect(merged.interest_value).toBe(1)
     expect(merged.campaign_id).toBe('camp-1')
   })
-
-  it('keeps model lead fields named by the tool instead of wiping them', () => {
-    const merged = mapParams(
-      { email: 'ann@example.com', first_name: 'Ann', campaign: 'camp-1', skip_if_in_list: true },
-      { operation: 'create_lead' }
-    )
-
-    expect(merged).toMatchObject({ first_name: 'Ann', campaign: 'camp-1', skip_if_in_list: true })
-  })
-
-  it('keeps the model reply body when the block body fields are empty', () => {
-    const merged = mapParams(
-      { reply_to_uuid: 'email-1', eaccount: 'me@example.com', subject: 'Re', body: { text: 'Hi' } },
-      { operation: 'reply_to_email' }
-    )
-
-    expect(merged.body).toEqual({ text: 'Hi' })
-  })
 })

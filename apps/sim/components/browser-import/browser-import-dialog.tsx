@@ -11,18 +11,26 @@ import { ImportModal } from '@/components/browser-import/import-modal'
 import { getDesktopBridge } from '@/lib/desktop'
 import { useBrowserImportProfiles } from '@/hooks/queries/browser-import'
 
-export const IMPORT_ERROR_MESSAGES: Record<BrowserImportError, string> = {
+const IMPORT_ERROR_MESSAGES: Record<BrowserImportError, string> = {
   'unsupported-platform': 'Importing from another browser is only supported on macOS.',
-  'chrome-not-found': 'Could not find that browser profile.',
+  'chrome-not-found': 'Failed to find that browser profile.',
   'keychain-unavailable':
     'Sim needs your permission to read that browser’s saved data. Allow the Keychain prompt and try again.',
+  'keychain-item-missing': 'Open that browser once, then import again.',
   'profile-unreadable':
-    'Could not read that browser’s data. Try quitting the other browser, then import again.',
-  'unsupported-schema': 'That browser stores its data in a format Sim cannot read yet.',
+    'Failed to read that browser’s data. Try quitting the other browser, then import again.',
+  'unsupported-schema': 'Sim cannot read that browser’s data format yet.',
   'nothing-imported': 'Nothing from that profile could be imported.',
   'vault-unavailable':
     'This device cannot store passwords securely, so saved passwords were not imported.',
-  unknown: 'Could not import from that browser.',
+  unknown: 'Failed to import from that browser.',
+}
+
+/** A newer desktop shell can report an error this page does not know yet; it reads as unknown. */
+export function importErrorMessage(error: BrowserImportError): string {
+  return Object.hasOwn(IMPORT_ERROR_MESSAGES, error)
+    ? IMPORT_ERROR_MESSAGES[error]
+    : IMPORT_ERROR_MESSAGES.unknown
 }
 
 /** Counts only what landed; importing a cookie does not guarantee a signed-in session. */
@@ -51,7 +59,7 @@ export function BrowserImportDialog({ open, onOpenChange, onImported }: BrowserI
   const error = !available
     ? 'Browser import is not available on this device.'
     : profilesQuery.isError
-      ? 'Could not load browser profiles. Close this dialog and try again.'
+      ? 'Failed to load browser profiles. Close this dialog and try again.'
       : undefined
 
   async function importFromBrowser(profile: BrowserImportProfile) {
@@ -65,10 +73,10 @@ export function BrowserImportDialog({ open, onOpenChange, onImported }: BrowserI
       const summary = importSummary(result)
       const failures: string[] = []
       if (result.cookies.error) {
-        failures.push(`Cookies: ${IMPORT_ERROR_MESSAGES[result.cookies.error]}`)
+        failures.push(`Cookies: ${importErrorMessage(result.cookies.error)}`)
       }
       if (result.passwords.error) {
-        failures.push(`Passwords: ${IMPORT_ERROR_MESSAGES[result.passwords.error]}`)
+        failures.push(`Passwords: ${importErrorMessage(result.passwords.error)}`)
       }
       if (failures.length > 0) {
         const message = [summary && `${summary} from ${profile.label}.`, ...failures]
@@ -78,14 +86,14 @@ export function BrowserImportDialog({ open, onOpenChange, onImported }: BrowserI
         else toast.error(message)
       } else {
         if (summary) toast.success(`${summary} from ${profile.label}`)
-        else toast.info('No new data was imported. Existing saved passwords were kept.')
+        else toast.info(`Nothing new to import from ${profile.label}`)
         onOpenChange(false)
       }
       await onImported().catch(() => {
         toast.error('Import finished, but the browser could not refresh. Try reopening it.')
       })
     } catch {
-      toast.error('Could not import from that browser')
+      toast.error('Failed to import from that browser')
     } finally {
       importInFlight.current = false
       setPending(false)

@@ -16,8 +16,6 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true })
 })
 
-const _UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
-
 describe('telemetry state', () => {
   it('round-trips through the file, readable by the owner only', () => {
     const state: TelemetryState = {

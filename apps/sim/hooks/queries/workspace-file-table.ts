@@ -9,7 +9,7 @@ import {
  * Query keys for the streamed CSV file-viewer preview. `key` (storage object key) and
  * `version` (the record's `updatedAt`) are folded in so a re-upload or edit busts the cache.
  */
-export const WORKSPACE_CSV_PREVIEW_STALE_TIME = 30 * 1000
+const WORKSPACE_CSV_PREVIEW_STALE_TIME = 30 * 1000
 
 const workspaceFileTableKeys = {
   all: ['workspaceFileTable'] as const,

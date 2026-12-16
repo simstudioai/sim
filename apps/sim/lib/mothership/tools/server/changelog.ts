@@ -5,22 +5,9 @@ import {
   publishChangelogRelease,
   updateChangelogRelease,
 } from '@/lib/changelog/application/changelog'
-import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { executeChangelogUseCase } from '@/lib/mothership/application/execute-changelog-use-case'
-import { requireTrustedCopilotExecutionContext } from '@/lib/mothership/auth/application-delegation'
-import {
-  assertServerToolNotAborted,
-  type BaseServerTool,
-  type ServerToolContext,
-} from '@/lib/mothership/tools/server/base-tool'
-
-function workspaceFor(input: { workspaceId?: string }, context?: ServerToolContext): string {
-  const trusted = requireTrustedCopilotExecutionContext(context)
-  if (input.workspaceId && input.workspaceId !== trusted.workspaceId)
-    throw new OrchestrationError('not_found', 'Workspace not found in this invocation')
-  assertServerToolNotAborted(context)
-  return trusted.workspaceId
-}
+import type { BaseServerTool, ServerToolContext } from '@/lib/mothership/tools/server/base-tool'
+import { requireInvocationWorkspace } from '@/lib/mothership/tools/server/workspace-scope'
 
 /**
  * A change Sim records without a chat came from the workspace chat publishing it. An organization
@@ -41,7 +28,7 @@ export const changelogServerTool: BaseServerTool = {
   writes: (args) => !CHANGELOG_READ_ACTIONS.has(mothershipChangelogInputSchema.parse(args).action),
   async execute(raw, context) {
     const input = mothershipChangelogInputSchema.parse(raw)
-    const workspaceId = workspaceFor(input, context)
+    const workspaceId = requireInvocationWorkspace(input, context)
     switch (input.action) {
       case 'list':
         return executeChangelogUseCase(context, listChangelogReleases, {

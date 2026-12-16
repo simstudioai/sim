@@ -57,7 +57,7 @@ const logger = createLogger('CopilotClientToolWaiter')
  * - `background`: the browser detached on `pagehide`, so the server should stop
  *   waiting for a foreground result
  */
-export async function waitForToolCompletion(
+async function waitForToolCompletion(
   toolCallId: string,
   timeoutMs: number | null,
   abortSignal?: AbortSignal,

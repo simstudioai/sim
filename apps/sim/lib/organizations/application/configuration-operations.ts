@@ -40,6 +40,3 @@ export const organizationConfigurationOperations = {
     capability: 'none',
   }),
 } as const
-
-export type OrganizationConfigurationOperation =
-  (typeof organizationConfigurationOperations)[keyof typeof organizationConfigurationOperations]

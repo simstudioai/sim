@@ -122,8 +122,9 @@ interface CodeFileBudget {
   /** Bytes of the entry plus the distinct code files read so far. */
   bytes: number
   /**
-   * The `$ref` chains and `$env` names of each distinct JavaScript file read, checked against the declared blocks
-   * once every block is known (`checkCodeFileRefs`).
+   * The references of each distinct code file read: `$ref` chains and `$env` names (JavaScript)
+   * plus `<key.path>` tags (every language), checked once every block is known
+   * (`checkCodeFileRefs`).
    */
   chains: Array<{ path: string; blockKey: BlockKey; refs: CodeFileRef[] }>
   /**
@@ -171,8 +172,11 @@ export interface CompileContext {
   envNames: ReadonlySet<string> | undefined
   /** `CompileInput.envDeclaredIn`: the file the env names are declared in, when there is one. */
   envDeclaredIn: string | undefined
-  /** Every env name the source reads, whether or not `envNames` holds it. */
-  envReferences: Set<string>
+  /**
+   * Every env name the source reads, whether or not `envNames` holds it, with where it is first
+   * read.
+   */
+  envReferences: Map<string, SourceSpan>
   /**
    * JSON code fields written as literals. Their text depends on the output types of the blocks
    * they reference (`json-fields.ts`), so it is written once every block is compiled.
@@ -197,10 +201,17 @@ export interface CompileContext {
    */
   refusedBranches: Map<BlockKey, Set<string>>
   /**
-   * Names of consts refused for holding a value rather than a block, so a reference to one says to
-   * write the value there instead of offering a did-you-mean.
+   * Names of consts refused for holding a value rather than a block, with why a const of literals
+   * was not written at its reads (`null` for any other value), so a reference to one says that
+   * instead of offering a did-you-mean.
    */
-  valueConsts: Set<string>
+  valueConsts: Map<string, string | null>
+  /**
+   * Why each const statement of literals was not written at its reads (a name bound more than
+   * once, a name its template reads bound more than once or nowhere, or a top-level template
+   * reading outputs): the hint of its refusal.
+   */
+  declinedConsts: ReadonlyMap<Node, string>
 }
 
 /** A `<Name.path>` in literal text whose head is no declared block's key. */
@@ -232,6 +243,16 @@ export interface JsonFieldEntry {
 interface Located {
   start?: number | null
   end?: number | null
+}
+
+/** Whether the lock of an unread stored workflow (`storedUnread`) binds `decl`, by key or ident. */
+export function lockBinds(ctx: CompileContext, decl: BlockDecl): boolean {
+  const lock = ctx.storedUnread
+  return (
+    lock !== undefined &&
+    (Object.hasOwn(lock.blocks, decl.key) ||
+      (decl.ident !== null && ctx.storedUnreadIdents.has(decl.ident)))
+  )
 }
 
 /** The range a node covers in the entry file. */
@@ -269,6 +290,13 @@ export function lookup(scope: Scope, name: string): Binding | null {
     if (binding) return binding
   }
   return null
+}
+
+/** Whether `node` is the SDK's `stored()` as `scope` binds it, called with no arguments. */
+export function isStoredCall(scope: Scope, node: Node): boolean {
+  if (node.type !== 'CallExpression' || node.callee.type !== 'Identifier') return false
+  const binding = lookup(scope, node.callee.name)
+  return binding?.kind === 'sdk' && binding.name === 'stored' && node.arguments.length === 0
 }
 
 /** Every identifier visible from `scope`, innermost first, for did-you-mean. */
@@ -364,7 +392,7 @@ export function reportUnresolvedIdentifier(
 /** The fix for an identifier nothing binds. */
 function unresolvedHint(ctx: CompileContext, scope: Scope, name: string): string | undefined {
   if (ctx.valueConsts.has(name)) {
-    return `${name} is a const that holds a value, which a workflow file cannot name: write the value here.`
+    return ctx.valueConsts.get(name) ?? `${name} names a value, not a block: write the value here.`
   }
   if (name === 'undefined') return 'Write null to store the param absent, or leave the param out.'
   if (name === 'NaN' || name === 'Infinity') {

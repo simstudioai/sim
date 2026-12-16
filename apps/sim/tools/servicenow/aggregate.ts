@@ -1,5 +1,5 @@
 import { createLogger } from '@sim/logger'
-import { SERVICENOW_CREDENTIAL_PARAMS } from '@/tools/servicenow/params'
+import { SERVICENOW_CREDENTIAL_PARAMS, SERVICENOW_TOOL_BASE } from '@/tools/servicenow/params'
 import type {
   ServiceNowAggregateParams,
   ServiceNowAggregateResponse,
@@ -11,7 +11,6 @@ import {
   toRecordArray,
   toRecordObject,
 } from '@/tools/servicenow/utils'
-import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
@@ -23,7 +22,8 @@ export const aggregateTool: ToolConfig<ServiceNowAggregateParams, ServiceNowAggr
   description:
     'Compute aggregate statistics (count, sum, average, min, max, group by) over a ServiceNow table',
   version: '1.0.0',
-  oauth: SERVICENOW_CREDENTIAL_OAUTH,
+  effect: 'read',
+  ...SERVICENOW_TOOL_BASE,
 
   params: {
     instanceUrl: {

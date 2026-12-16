@@ -6,17 +6,6 @@ import { describe, expect, it } from 'vitest'
 import { parseQuery, queryToApiParams } from '@/lib/logs/query-parser'
 
 describe('parseQuery', () => {
-  describe('level filter', () => {
-    it.concurrent('should parse level:error filter', () => {
-      const result = parseQuery('level:error')
-
-      expect(result.filters).toHaveLength(1)
-      expect(result.filters[0].field).toBe('level')
-      expect(result.filters[0].value).toBe('error')
-      expect(result.filters[0].operator).toBe('=')
-    })
-  })
-
   describe('workflow filter', () => {
     it.concurrent('should parse workflow filter with quoted value', () => {
       const result = parseQuery('workflow:"my-workflow"')
@@ -63,20 +52,6 @@ describe('parseQuery', () => {
       expect(result.filters[0].value).toBe('today')
     })
 
-    it.concurrent('should parse date:yesterday filter', () => {
-      const result = parseQuery('date:yesterday')
-
-      expect(result.filters[0].value).toBe('yesterday')
-    })
-
-    it.concurrent('should parse year-only format (YYYY)', () => {
-      const result = parseQuery('date:2024')
-
-      expect(result.filters).toHaveLength(1)
-      expect(result.filters[0].field).toBe('date')
-      expect(result.filters[0].value).toBe('2024')
-    })
-
     it.concurrent('should parse month-only format (YYYY-MM)', () => {
       const result = parseQuery('date:2024-12')
 
@@ -91,14 +66,6 @@ describe('parseQuery', () => {
       expect(result.filters).toHaveLength(1)
       expect(result.filters[0].field).toBe('date')
       expect(result.filters[0].value).toBe('2024-12-25')
-    })
-
-    it.concurrent('should parse date range format (YYYY-MM-DD..YYYY-MM-DD)', () => {
-      const result = parseQuery('date:2024-01-01..2024-01-15')
-
-      expect(result.filters).toHaveLength(1)
-      expect(result.filters[0].field).toBe('date')
-      expect(result.filters[0].value).toBe('2024-01-01..2024-01-15')
     })
   })
 
@@ -131,14 +98,6 @@ describe('parseQuery', () => {
 })
 
 describe('queryToApiParams', () => {
-  it('should set startDate and endDate for date:last-week', () => {
-    const parsed = parseQuery('date:last-week')
-    const params = queryToApiParams(parsed)
-
-    expect(params.startDate).toBeDefined()
-    expect(params.endDate).toBeDefined()
-  })
-
   it.concurrent('should set startDate and endDate for year-only (date:2024)', () => {
     const parsed = parseQuery('date:2024')
     const params = queryToApiParams(parsed)

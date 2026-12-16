@@ -98,11 +98,11 @@ describe('Credential Group MCP OAuth state', () => {
       ...ATTEMPT,
       state: 'mcp_cg_direct',
       completionId,
-      returnTo: 'integrations',
+      origin: 'integrations',
     })
     await expect(consumeCredentialGroupMcpOAuthAttempt('mcp_cg_direct')).resolves.toMatchObject({
       completionId,
-      returnTo: 'integrations',
+      origin: 'integrations',
     })
     await expect(consumeCredentialGroupMcpOAuthAttempt('mcp_cg_direct')).resolves.toBeNull()
   })

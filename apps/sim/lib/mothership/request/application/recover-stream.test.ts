@@ -197,6 +197,7 @@ describe('authorized chat stream recovery', () => {
       workerRoute: '/api/mothership',
       userPermission: 'read',
       interactive: true,
+      memberActivitySurface: 'agent',
       clientToolPickupExpected: false,
       recovery: {
         streamId: '11111111-1111-4111-8111-111111111111',
@@ -257,6 +258,7 @@ describe('authorized chat stream recovery', () => {
         orchestrateOptions: expect.objectContaining({
           organizationId,
           workspaceId: undefined,
+          memberActivitySurface: 'assistant',
           recovery: expect.objectContaining({ requestMode: 'assistant' }),
         }),
       })
@@ -265,6 +267,20 @@ describe('authorized chat stream recovery', () => {
     mocks.start.mockClear()
     await expect(readChatStream.execute({ principal, input })).rejects.toThrow('membership revoked')
     expect(mocks.start).not.toHaveBeenCalled()
+  })
+
+  it('counts nothing for a recovered unattended turn', async () => {
+    mocks.run.mockResolvedValue({
+      ...run,
+      requestContext: {
+        ...run.requestContext,
+        recovery: { ...run.requestContext.recovery, kind: 'unattended_stream' },
+      },
+    })
+    await readChatStream.execute({ principal, input })
+    const params = mocks.start.mock.calls[0][0]
+    expect(params.orchestrateOptions.interactive).toBe(false)
+    expect(params.orchestrateOptions).not.toHaveProperty('memberActivitySurface')
   })
 
   it('refuses a run from a different organization before taking its controller', async () => {

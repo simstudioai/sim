@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   SharepointToolParams,
   SharepointUpdateListItemResponse,
@@ -13,6 +14,7 @@ export const updateListItemTool: ToolConfig<
   name: 'Update SharePoint List Item',
   description: 'Update the properties (fields) on a SharePoint list item',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -36,7 +38,8 @@ export const updateListItemTool: ToolConfig<
       type: 'string',
       required: false,
       visibility: 'hidden',
-      description: 'The ID of the SharePoint site (internal use)',
+      description:
+        'The ID of the SharePoint site, set by the block from the selected or entered site',
     },
     listId: {
       type: 'string',
@@ -69,7 +72,9 @@ export const updateListItemTool: ToolConfig<
         throw new Error('listId must be provided')
       }
       const listSegment = graphPathSegment(listId, 'listId')
-      return `https://graph.microsoft.com/v1.0/sites/${graphPathSegment(siteId, 'siteId')}/lists/${listSegment}/items/${graphPathSegment(itemId, 'itemId')}/fields`
+      return microsoftGraphUrl(
+        `/v1.0/sites/${graphPathSegment(siteId, 'siteId')}/lists/${listSegment}/items/${graphPathSegment(itemId, 'itemId')}/fields`
+      )
     },
     method: 'PATCH',
     headers: (params) => ({

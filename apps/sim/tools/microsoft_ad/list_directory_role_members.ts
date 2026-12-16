@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftAdListDirectoryRoleMembersParams,
   MicrosoftAdListDirectoryRoleMembersResponse,
@@ -16,6 +17,7 @@ export const listDirectoryRoleMembersTool: ToolConfig<
   description:
     'List the principals holding an administrator role. Returns up to 1000 members; this endpoint does not support paging.',
   version: '1.0.0',
+  effect: 'read',
   errorExtractor: 'nested-error-object',
   oauth: {
     required: true,
@@ -39,7 +41,9 @@ export const listDirectoryRoleMembersTool: ToolConfig<
     url: (params) => {
       const directoryRoleId = params.directoryRoleId?.trim()
       if (!directoryRoleId) throw new Error('Directory role ID is required')
-      return `https://graph.microsoft.com/v1.0/directoryRoles/${safeUrlPathSegment(directoryRoleId, 'directoryRoleId')}/members?$select=id,displayName,mail,userPrincipalName`
+      return microsoftGraphUrl(
+        `/v1.0/directoryRoles/${safeUrlPathSegment(directoryRoleId, 'directoryRoleId')}/members?$select=id,displayName,mail,userPrincipalName`
+      )
     },
     method: 'GET',
     headers: (params) => ({

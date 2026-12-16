@@ -13,9 +13,9 @@ import type { ColumnDefinition } from '@/lib/table/types'
 export const CHART_ROWS_MAX = 5000
 export const CHART_ROWS_DEFAULT = 1000
 
-export type ChartAggregateOp = 'sum' | 'avg' | 'min' | 'max' | 'count'
+type ChartAggregateOp = 'sum' | 'avg' | 'min' | 'max' | 'count'
 
-export const CHART_AGGREGATE_OPS = new Set<string>(['sum', 'avg', 'min', 'max', 'count'])
+const CHART_AGGREGATE_OPS = new Set<string>(['sum', 'avg', 'min', 'max', 'count'])
 
 export interface ChartTableSource {
   type: 'table'
@@ -31,7 +31,7 @@ export interface ChartTableSource {
   pivot?: string
 }
 
-export interface ChartStaticSource {
+interface ChartStaticSource {
   type: 'static'
   rows?: Array<Record<string, unknown>>
 }

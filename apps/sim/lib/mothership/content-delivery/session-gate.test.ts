@@ -50,18 +50,6 @@ describe('createSessionContentGate', () => {
     ])
   })
 
-  it('reports every item one admission refuses as one batch, not one line per item', async () => {
-    telemetry.reportDurableSecretProvenanceRefusals.mockClear()
-    const refused = Array.from({ length: 50 }, (_, index) =>
-      item(`tainted-${index}`, { status: 'unknown' })
-    )
-    expect(await gate().admit(refused)).toEqual(refused.map(() => 'unknown'))
-    expect(telemetry.reportDurableSecretProvenanceRefusals).toHaveBeenCalledTimes(1)
-    const [reports] = telemetry.reportDurableSecretProvenanceRefusals.mock.calls[0]
-    expect(reports).toHaveLength(50)
-    expect(telemetry.reportDurableSecretProvenanceRefusal).not.toHaveBeenCalled()
-  })
-
   it('admits secret-bearing bytes, even opaque, after merging their entries into the history', async () => {
     const verdicts = await gate().admit([
       item('config', { status: 'exact', entries: [ENTRY] }),

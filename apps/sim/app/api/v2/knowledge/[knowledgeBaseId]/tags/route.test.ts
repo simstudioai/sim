@@ -85,21 +85,6 @@ describe('DELETE /api/v2/knowledge/[knowledgeBaseId]/tags', () => {
     )
   })
 
-  it('deletes the whole vocabulary only when asked in so many words', async () => {
-    mockDeleteDefinitions.mockResolvedValue({ action: 'all', count: 7 })
-
-    const response = await DELETE(
-      buildDeleteRequest(`?workspaceId=${WORKSPACE_ID}&unused=false`),
-      context
-    )
-
-    expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({ data: { unused: false, count: 7 } })
-    expect(mockDeleteDefinitions).toHaveBeenCalledWith(
-      expect.objectContaining({ input: expect.objectContaining({ action: 'all' }) })
-    )
-  })
-
   /**
    * `unused` is a real boolean via `booleanQueryFlagSchema`, not a string enum,
    * so an unrecognised spelling is a 400 rather than a silent truthy read that

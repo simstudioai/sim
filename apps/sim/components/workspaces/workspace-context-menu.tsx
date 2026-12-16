@@ -28,6 +28,7 @@ export function WorkspaceContextMenu({
   ...props
 }: WorkspaceContextMenuProps) {
   const canAdmin = workspace?.permissions === 'admin'
+  const canDelete = canAdmin && (!workspace?.managedByOrganization || workspace.isOrgAdmin)
   const canLeave = Boolean(
     workspace && sessionUserId && sessionUserId !== workspace.ownerId && !workspace.isOrgAdmin
   )
@@ -41,7 +42,7 @@ export function WorkspaceContextMenu({
       showLeave={canLeave && Boolean(props.onLeave)}
       disableRename={!canAdmin}
       disableUploadLogo={!canAdmin}
-      disableDelete={!canAdmin || workspaceCount <= 1}
+      disableDelete={!canDelete || workspaceCount <= 1}
     />
   )
 }

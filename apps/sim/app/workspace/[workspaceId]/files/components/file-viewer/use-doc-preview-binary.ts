@@ -4,13 +4,12 @@ import { useRef } from 'react'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
 import { useWorkspaceFileBinary } from '@/hooks/queries/workspace-files'
 
-export type DocPreviewState = 'empty' | 'loading' | 'ready' | 'stale'
+type DocPreviewState = 'empty' | 'loading' | 'ready' | 'stale'
 
 export interface DocPreviewBinary {
   data: ArrayBuffer | null
   state: DocPreviewState
   error: Error | null
-  dataUpdatedAt: number
 }
 
 type DocPreviewFile = Pick<WorkspaceFileRecord, 'id' | 'key' | 'size' | 'updatedAt'>
@@ -41,7 +40,7 @@ interface ResolvedDocPreview {
  * yields `loading` (committed, still fetching) or `empty` (nothing committed). An
  * error is surfaced only when there is no binary to render.
  */
-export function resolveDocPreviewBinary({
+function resolveDocPreviewBinary({
   data,
   isPlaceholderData,
   error,
@@ -156,6 +155,5 @@ export function useDocPreviewBinary(workspaceId: string, file: DocPreviewFile): 
     data: step.resolved.data,
     state: step.resolved.state,
     error: step.resolved.error,
-    dataUpdatedAt: query.dataUpdatedAt,
   }
 }

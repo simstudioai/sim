@@ -100,7 +100,6 @@ export type {
   SandboxExecutionRequest,
   SandboxExecutionResult,
   SandboxFile,
-  SandboxPrivateInput,
   SandboxShellExecutionRequest,
 } from '@/lib/execution/remote-sandbox/types'
 
@@ -308,6 +307,19 @@ async function launchWithVerifiedCli<T>(
 
 function throwIfSandboxTimedOut(result: { timedOut?: boolean }): void {
   if (result.timedOut) throw new DOMException('timeout', 'AbortError')
+}
+
+/**
+ * The level a failed run logs at: `error` for the sandbox's own faults (a provider limit, SIGKILL's
+ * 137, usually out of memory, or a provider's -1), `warn` for user code that exited non-zero.
+ */
+function failedRunLogLevel(result: {
+  exitCode?: number
+  providerFailure?: 'provider_limit'
+}): 'error' | 'warn' {
+  return result.providerFailure || result.exitCode === 137 || result.exitCode === -1
+    ? 'error'
+    : 'warn'
 }
 
 /** Bounds the output-directory listing a timeout report adds; a slow listing reports no files. */
@@ -1048,13 +1060,17 @@ async function executeInSandboxWithinBudget(
       signal,
       persistent: Boolean(lease.session),
     })
-    await ensureSandboxOutputDir(sandbox, req.outputSandboxDir, signal)
-    privateInputFiles = await writeSandboxPrivateInputs(
-      sandbox,
-      req.privateInputs,
-      signal,
-      Boolean(lease.session)
-    )
+    // Separate paths, so the two writes overlap; private inputs that landed are still cleaned up
+    // when the output directory fails.
+    const [outputDir, privateInputs] = await Promise.allSettled([
+      ensureSandboxOutputDir(sandbox, req.outputSandboxDir, signal),
+      writeSandboxPrivateInputs(sandbox, req.privateInputs, signal, Boolean(lease.session)),
+    ])
+    if (privateInputs.status === 'rejected') {
+      throw outputDir.status === 'rejected' ? outputDir.reason : privateInputs.reason
+    }
+    privateInputFiles = privateInputs.value
+    if (outputDir.status === 'rejected') throw outputDir.reason
     endPrepare()
     const executionEnvironment = {
       ...selected?.envs,
@@ -1110,8 +1126,9 @@ async function executeInSandboxWithinBudget(
 
     if (execution.error) {
       const errorMessage = `${execution.error.name}: ${execution.error.value}`
-      logger.error('Sandbox execution failed', {
+      logger[failedRunLogLevel(execution)]('Sandbox execution failed', {
         sandboxId,
+        exitCode: execution.exitCode,
         hasTraceback: Boolean(execution.error.traceback),
       })
       const executionResult = {
@@ -1273,12 +1290,15 @@ async function executeShellInSandboxWithinBudget(
           : (req.session.inputProvenance?.() ?? sandboxSessionInputProvenance())
       )
     await provisionWithinBudget(sandbox, selected, signal)
+    // Before the inputs: a URL mount fetched as root leaves the shared `/tmp/sim` parent
+    // root-owned, and a provider whose file writes run as the sandbox user (Kubernetes) could
+    // then no longer create the output directory beside it.
+    await ensureSandboxOutputDir(sandbox, req.outputSandboxDir, signal)
     await writeSandboxInputs(sandbox, req.sandboxFiles, {
       rootUser: !lease.session,
       signal,
       persistent: Boolean(lease.session),
     })
-    await ensureSandboxOutputDir(sandbox, req.outputSandboxDir, signal)
     privateInputFiles = await writeSandboxPrivateInputs(
       sandbox,
       req.privateInputs,
@@ -1341,7 +1361,7 @@ async function executeShellInSandboxWithinBudget(
       const errorMessage = output
         ? `${describeProcessExit(result.exitCode)}: ${output}`
         : describeProcessExit(result.exitCode)
-      logger.error('Sandbox shell execution error', {
+      logger[failedRunLogLevel(result)]('Sandbox shell execution error', {
         sandboxId,
         exitCode: result.exitCode,
       })
@@ -1433,7 +1453,7 @@ export function executeShellInSandbox(
 }
 
 /** Result of one command run inside a Pi sandbox. */
-export interface PiSandboxCommandResult {
+interface PiSandboxCommandResult {
   stdout: string
   stderr: string
   exitCode: number

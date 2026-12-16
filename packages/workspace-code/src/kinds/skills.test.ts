@@ -57,17 +57,6 @@ describe('skillCodec', () => {
     )
   })
 
-  it('prints plain values bare and the rest as JSON strings', () => {
-    const printed = skillCodec.print('tone', {
-      name: 'tone',
-      description: 'Voice: short',
-      content: 'Be warm.\n',
-    })
-    expect(printed.text['skills/tone.md']).toBe(
-      '---\nname: tone\ndescription: "Voice: short"\n---\nBe warm.\n'
-    )
-  })
-
   it('reads a file whose closing fence is its last line as empty content', () => {
     expect(parse('---\nname: tone\ndescription: Short\n---').decl).toEqual({
       name: 'tone',

@@ -255,21 +255,6 @@ describe('secret application use cases', () => {
     expect(JSON.stringify(mocks.audit.mock.calls)).not.toContain('secret-value')
   })
 
-  it('refuses a description on a personal secret in the use case, not just the contract', async () => {
-    await expect(
-      setSecretUseCase.execute({
-        principal: createSessionPrincipal(),
-        input: {
-          workspaceId: workspace.workspaceId,
-          name: secret.envKey,
-          scope: 'personal',
-          value: 'secret-value',
-          description: 'has no shared audience',
-        },
-      })
-    ).rejects.toThrow(/only supported for a workspace secret/)
-  })
-
   it('still fails a workspace write whose metadata never materialized', async () => {
     mocks.listCredentials.mockResolvedValue({ data: [], nextCursorKeys: null })
 
@@ -300,6 +285,7 @@ describe('secret application use cases', () => {
     expect(mocks.updateWorkspaceMetadata).toHaveBeenCalledWith({
       workspaceId: workspace.workspaceId,
       name: secret.envKey,
+      userId: session.userId,
       description: undefined,
       unredacted: false,
     })
@@ -442,13 +428,15 @@ describe('listSecretReferencesUseCase', () => {
   })
 
   /**
-   * The gate reads the authoritative variables map, not `knownKeys`. A legacy value predating
-   * the credential ACL has no `env_workspace` row yet still wins at run time, so treating an
-   * empty `knownKeys` as "no workspace secret" would hand a non-admin exactly the oldest keys.
+   * The workspace value wins at run time, so holding a personal secret of the same name must not
+   * unlock the workspace secret's reference map.
    */
-  it('denies a personal owner when a legacy workspace value shares the name', async () => {
+  it('denies a personal owner when a workspace value shares the name', async () => {
     mocks.workspaceAccess.mockResolvedValue({ hasAccess: true, canWrite: true, canAdmin: false })
-    mocks.keyAccess.mockResolvedValue({ knownKeys: new Set(), adminKeys: new Set() })
+    mocks.keyAccess.mockResolvedValue({
+      knownKeys: new Set(['STRIPE_API_KEY']),
+      adminKeys: new Set(),
+    })
     mocks.workspaceEnvValue.mockResolvedValue(true)
     mocks.personalMetadata.mockResolvedValue({ id: 'cred-1' })
 

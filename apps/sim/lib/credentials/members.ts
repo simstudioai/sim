@@ -1,7 +1,7 @@
 import { db } from '@sim/db'
 import { credential, credentialMember, member, permissions, user } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
-import { and, eq, exists, inArray, notInArray, or, sql } from 'drizzle-orm'
+import { and, eq, exists, inArray, notInArray, or, type SQL, sql } from 'drizzle-orm'
 import {
   type CursorKey,
   keysetColumns,
@@ -12,7 +12,11 @@ import {
   textKey,
 } from '@/lib/api/list-query'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { isSharedCredentialType, requireOrdinaryCredentialType } from '@/lib/credentials/access'
+import {
+  isSharedCredentialType,
+  lockCredentialForAdminWrite,
+  requireOrdinaryCredentialType,
+} from '@/lib/credentials/access'
 import type { CredentialAuthorizationContext } from '@/lib/credentials/application/authorized-credential-use-case'
 import type { CredentialRow } from '@/lib/credentials/queries'
 import {
@@ -37,8 +41,13 @@ export interface CredentialMemberView {
   explicitAdmin: boolean
 }
 
+/**
+ * Effective credential membership. `includeInheritedAdmins: false` drops organization admins whose
+ * only tie to the credential is inherited access to its workspace; see `canViewInheritedAdmins`.
+ */
 export async function listCredentialMembers(
-  credential: CredentialRow
+  credential: CredentialRow,
+  { includeInheritedAdmins }: { includeInheritedAdmins: boolean }
 ): Promise<CredentialMemberView[]> {
   if (!credential.workspaceId) throw new OrchestrationError('not_found', 'Credential not found')
   const explicitMembers = await db
@@ -76,7 +85,7 @@ export async function listCredentialMembers(
         existing.role = 'admin'
         existing.status = 'active'
         existing.roleSource = 'workspace-admin'
-      } else {
+      } else if (includeInheritedAdmins || workspaceMember.hasWorkspaceGrant) {
         byUser.set(workspaceMember.userId, {
           id: `workspace-admin-${workspaceMember.userId}`,
           userId: workspaceMember.userId,
@@ -103,24 +112,26 @@ export interface CredentialMemberPageInput {
   cursorKeys?: CursorKey[]
 }
 
-/** Reads effective credential membership with a bounded SQL keyset, including inherited admins. */
+/** Reads effective credential membership with a bounded SQL keyset. */
 export async function listCredentialMembersPage(
   context: CredentialAuthorizationContext,
-  input: CredentialMemberPageInput
+  input: CredentialMemberPageInput & { includeInheritedAdmins: boolean }
 ) {
-  const workspaceAdmin = exists(
-    db
-      .select({ found: sql`1` })
-      .from(permissions)
-      .where(
-        and(
-          eq(permissions.userId, user.id),
-          eq(permissions.entityType, 'workspace'),
-          eq(permissions.entityId, context.workspaceId),
-          eq(permissions.permissionType, 'admin')
+  const hasWorkspaceGrant = (grant?: SQL) =>
+    exists(
+      db
+        .select({ found: sql`1` })
+        .from(permissions)
+        .where(
+          and(
+            eq(permissions.userId, user.id),
+            eq(permissions.entityType, 'workspace'),
+            eq(permissions.entityId, context.workspaceId),
+            grant
+          )
         )
-      )
-  )
+    )
+  const workspaceAdmin = hasWorkspaceGrant(eq(permissions.permissionType, 'admin'))
   const organizationAdmin = context.workspaceOrganizationId
     ? exists(
         db
@@ -138,6 +149,9 @@ export async function listCredentialMembersPage(
   const inheritedAdmin = isSharedCredentialType(context.credential.type)
     ? sql<boolean>`(${workspaceAdmin} or ${organizationAdmin})`
     : sql<boolean>`false`
+  const listedAdmin = input.includeInheritedAdmins
+    ? inheritedAdmin
+    : and(inheritedAdmin, hasWorkspaceGrant())
   const sortKeys = [
     input.sortBy === 'name'
       ? textKey(user.name, (row: CredentialMemberView) => row.userName ?? '')
@@ -173,7 +187,7 @@ export async function listCredentialMembersPage(
     )
     .where(
       and(
-        or(sql`${credentialMember.id} is not null`, inheritedAdmin),
+        or(sql`${credentialMember.id} is not null`, listedAdmin),
         resumeKeyset(sortKeys, input.cursorKeys, input.sortOrder)
       )
     )
@@ -222,19 +236,22 @@ export async function upsertCredentialMember(
   }
 
   return db.transaction(async (tx) => {
-    const [locked] = await tx
-      .select({ id: credential.id })
-      .from(credential)
-      .where(eq(credential.id, params.credential.id))
-      .limit(1)
-      .for('update')
-    if (!locked) throw new OrchestrationError('not_found', 'Credential not found')
+    const actorAccess = await lockCredentialForAdminWrite(tx, {
+      credentialId: params.credential.id,
+      userId: params.actorUserId,
+    })
+    if (actorAccess === 'not_found') {
+      throw new OrchestrationError('not_found', 'Credential not found')
+    }
+    if (actorAccess === 'not_admin') {
+      throw new OrchestrationError('forbidden', 'Credential admin permission required')
+    }
     const [existing] = await tx
       .select({ id: credentialMember.id, role: credentialMember.role })
       .from(credentialMember)
       .where(
         and(
-          eq(credentialMember.credentialId, locked.id),
+          eq(credentialMember.credentialId, params.credential.id),
           eq(credentialMember.userId, params.targetUserId)
         )
       )
@@ -250,7 +267,7 @@ export async function upsertCredentialMember(
     }
     await tx.insert(credentialMember).values({
       id: generateId(),
-      credentialId: locked.id,
+      credentialId: params.credential.id,
       userId: params.targetUserId,
       role: params.role,
       status: 'active',

@@ -118,13 +118,10 @@ const sqsSettableQueueAttributeNames = [
  * documents that "You can provide this attribute only during queue creation. You
  * can't change it for an existing queue."
  */
-export const sqsCreateQueueAttributeNameSchema = z.enum([
-  ...sqsSettableQueueAttributeNames,
-  'FifoQueue',
-])
+const sqsCreateQueueAttributeNameSchema = z.enum([...sqsSettableQueueAttributeNames, 'FifoQueue'])
 
 /** Attribute names SetQueueAttributes accepts, which excludes create-only `FifoQueue`. */
-export const sqsSetQueueAttributeNameSchema = z.enum(sqsSettableQueueAttributeNames)
+const sqsSetQueueAttributeNameSchema = z.enum(sqsSettableQueueAttributeNames)
 
 /** Documented `QueueAttributeName` values, including the read-only `All` pseudo-name. */
 export const sqsQueueAttributeNameSchema = z.enum([
@@ -201,7 +198,7 @@ export const sqsMessageDeduplicationIdField = sqsFifoTokenField('messageDeduplic
  * The documented cap on user-supplied message attributes: "Each message can have
  * up to 10 attributes."
  */
-export const SQS_MAX_MESSAGE_ATTRIBUTES = 10
+const SQS_MAX_MESSAGE_ATTRIBUTES = 10
 
 /**
  * User-supplied message attributes. Only the string-valued data types are

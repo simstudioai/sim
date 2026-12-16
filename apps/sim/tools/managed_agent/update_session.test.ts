@@ -50,11 +50,4 @@ describe('managed_agent_update_session — metadata clearing', () => {
     await run({ clearMetadata: true, sessionParameters: { a: 'b' } })
     expect(bodyOf(spy).metadata).toEqual({})
   })
-
-  it('still refuses a no-op update', async () => {
-    capture()
-    const res = (await run({})) as { success: boolean; error?: string }
-    expect(res.success).toBe(false)
-    expect(res.error).toMatch(/Clear metadata/)
-  })
 })

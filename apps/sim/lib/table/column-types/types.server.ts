@@ -11,7 +11,7 @@ import type { ColumnTypeDefinition } from '@/lib/table/column-types/types'
 import type { DbTransaction } from '@/lib/table/planner'
 import type { ColumnDefinition, JsonValue } from '@/lib/table/types'
 
-export interface ColumnCellMigrationContext {
+interface ColumnCellMigrationContext {
   trx: DbTransaction
   tableId: string
   workspaceId: string
@@ -30,7 +30,7 @@ export interface ColumnCellMigrationContext {
 
 export type ColumnCellMigration = (context: ColumnCellMigrationContext) => Promise<void>
 
-export interface ColumnTypeServerDefinition {
+interface ColumnTypeServerDefinition {
   /**
    * Rewrites cells into this type's canonical storage shape when a column is
    * converted **to** it. Omitted when the stored bytes are already correct.

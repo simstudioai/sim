@@ -20,7 +20,7 @@ import {
  * Counts of cascaded resources returned by a folder delete/restore, keyed per resource
  * type so a caller can render "3 workflows" vs "3 tables" without inspecting the folder.
  */
-export type FolderChildCountKey = 'workflows' | 'files' | 'knowledgeBases' | 'tables'
+type FolderChildCountKey = 'workflows' | 'files' | 'knowledgeBases' | 'tables'
 
 /**
  * A table whose rows hang off a foldered resource and share its soft-delete lifecycle —
@@ -31,7 +31,7 @@ export type FolderChildCountKey = 'workflows' | 'files' | 'knowledgeBases' | 'ta
  * beyond a row update (deactivating deployments, notifying the socket, external webhook
  * teardown) and is owned by {@link FolderResourceConfig.archiveChildren}.
  */
-export interface FolderDependentTable {
+interface FolderDependentTable {
   table: PgTable
   /** Column on `table` holding the parent resource's id. */
   childIdColumn: PgColumn
@@ -42,7 +42,7 @@ export interface FolderDependentTable {
 }
 
 /** Everything the cascade needs to archive or restore the resources inside a folder. */
-export interface CascadeChildrenContext {
+interface CascadeChildrenContext {
   workspaceId: string
   /** The folder plus every descendant folder in the cascade, already resolved. */
   folderIds: string[]
@@ -54,7 +54,7 @@ export interface CascadeChildrenContext {
  * Reason a delete must be refused. `locked` maps to 423, matching what the table domain
  * returns when a mutation lock blocks the equivalent single-resource delete.
  */
-export interface FolderDeleteRejection {
+interface FolderDeleteRejection {
   error: string
   errorCode: 'validation' | 'conflict' | 'locked'
 }

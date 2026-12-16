@@ -96,7 +96,7 @@ export function ConnectorDocuments({
               error={query.error}
               isRetrying={query.isFetching}
               onRetry={() => query.refetch()}
-              fallback='Could not load documents'
+              fallback='Failed to load documents'
               variant='inline'
             />
           ) : isLoading ? (
@@ -107,7 +107,7 @@ export function ConnectorDocuments({
           ) : visibleDocumentCount === 0 ? (
             <SettingsEmptyState variant='inline'>
               {search?.trim()
-                ? 'No documents match your search'
+                ? 'No documents found'
                 : filter === 'excluded'
                   ? 'No excluded documents'
                   : filter === 'failed'
@@ -188,14 +188,14 @@ export function ConnectorDocuments({
           {query.isFetchNextPageError ? (
             <SettingsQueryErrorState
               error={query.error}
-              fallback='Could not load more documents'
+              fallback='Failed to load more documents'
               isRetrying={isFetchingNextPage}
               onRetry={() => void fetchNextPage()}
               variant='inline'
             />
           ) : !isLoading && hasMoreVisibleDocuments ? (
             <Chip disabled={isFetchingNextPage} onClick={() => fetchNextPage()}>
-              {isFetchingNextPage ? 'Loading…' : 'Load more documents'}
+              {isFetchingNextPage ? 'Loading...' : 'Load more documents'}
             </Chip>
           ) : null}
         </div>

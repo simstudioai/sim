@@ -1,7 +1,7 @@
 import { selectTableRowSecretProvenance } from '@/lib/table/secret-provenance-selection'
 import { enrichTableToolSchema } from '@/tools/schema-enrichers'
 import { TABLE_ID_PARAM } from '@/tools/table/params'
-import { tableSuccess } from '@/tools/table/response'
+import { placeholderRow, tableSuccess } from '@/tools/table/response'
 import {
   IGNORED_COLUMNS_OUTPUT,
   type TableRowInsertParams,
@@ -15,6 +15,7 @@ export const tableUpsertRowTool: InternalToolConfig<TableRowInsertParams, TableU
   description:
     'Insert or update a row based on unique column constraints. If a row with matching unique field exists, update it; otherwise insert a new row. IMPORTANT: You must use the "data" parameter (not "values", "row", "fields", or other variations) to specify the row contents.',
   version: '1.0.0',
+  effect: 'write',
 
   toolEnrichment: {
     dependsOn: 'tableId',
@@ -58,6 +59,12 @@ export const tableUpsertRowTool: InternalToolConfig<TableRowInsertParams, TableU
       }
     },
   },
+
+  /**
+   * A dry run's placeholder holds the row the call writes, its id and position placeholders; whether
+   * it inserts or updates is stored state.
+   */
+  dryRunOutput: (params) => ({ row: placeholderRow(params.data, 0), ignoredColumns: [] }),
 
   transformResponse: async (response): Promise<TableUpsertResponse> => {
     const result = await response.json()

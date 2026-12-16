@@ -28,7 +28,7 @@ import {
   type BillingAttributionSnapshot,
 } from '@/lib/billing/core/attribution'
 import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
-import { EGRESS_UNAVAILABLE_MESSAGE, isUnavailableFailure } from '@/lib/core/orchestration/types'
+import { asOrchestrationError } from '@/lib/core/orchestration/types'
 import { resourceScopeFields, resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
 import {
@@ -134,6 +134,7 @@ import {
   sweepStuckDocuments,
 } from '@/lib/knowledge/connectors/sync-primitives'
 import { getRetryAfterMs } from '@/lib/knowledge/documents/utils'
+import { isWorkspaceRetired } from '@/lib/workspaces/retirement/state'
 import { getConnectorRequiredScopes } from '@/connectors/auth'
 import { CONNECTOR_REGISTRY } from '@/connectors/registry.server'
 import type {
@@ -378,7 +379,7 @@ export function buildMemberSyncTransientRetryUpdate(
  * Whether a members-mode run moved the sync forward: it completed a member, or wrote documents.
  * `docsDeleted` holds the document lifecycle's purges, which the run log records as `docs_purged`.
  */
-export function memberRunMadeProgress(result: MemberSyncResult): boolean {
+function memberRunMadeProgress(result: MemberSyncResult): boolean {
   return result.membersCompleted + result.docsAdded + result.docsUpdated + result.docsDeleted > 0
 }
 
@@ -425,11 +426,12 @@ export async function resolveMemberSyncFailureUpdate(
       })
     )
   }
-  if (isUnavailableFailure(error)) {
+  const classified = asOrchestrationError(error)
+  if (classified?.code === 'unavailable') {
     return buildMemberSyncTransientRetryUpdate(
       now,
       failure.previousFailures,
-      EGRESS_UNAVAILABLE_MESSAGE,
+      classified.message,
       EGRESS_RETRY_DELAY_MS
     )
   }
@@ -446,7 +448,7 @@ export async function resolveMemberSyncFailureUpdate(
  * jitter, so they are due whenever the connector's own (jittered) run lands.
  * Null on a manual-only connector: with its next manual run.
  */
-export function memberNextAttemptAt(now: Date, syncIntervalMinutes: number): Date | null {
+function memberNextAttemptAt(now: Date, syncIntervalMinutes: number): Date | null {
   const interval = effectiveConnectorSyncIntervalMinutes('members', syncIntervalMinutes)
   return interval > 0 ? new Date(now.getTime() + interval * 60_000) : null
 }
@@ -2080,6 +2082,25 @@ export async function executeMemberSync(
   }
   if (!requiresConnectorIndexing(kbRow.isSearchIndex))
     return skipped(result, 'connector_not_syncable')
+  /**
+   * Queued before its workspace retired; the cron selects none while it is retired. Its claim is
+   * released, not failed, so the members sync as they were once the workspace is restored.
+   */
+  if (kbRow.workspaceId && (await isWorkspaceRetired(kbRow.workspaceId))) {
+    logger.info('Skipping member sync: workspace is retired', { connectorId })
+    if (options.dispatchToken) {
+      await db
+        .update(knowledgeConnector)
+        .set({ memberSyncLockToken: null, memberSyncLockLeaseAt: null, updatedAt: new Date() })
+        .where(
+          and(
+            eq(knowledgeConnector.id, connectorId),
+            eq(knowledgeConnector.memberSyncLockToken, options.dispatchToken)
+          )
+        )
+    }
+    return skipped(result, 'connector_not_syncable')
+  }
 
   if (!kbRow.workspaceId && !kbRow.organizationId) {
     throw new Error(

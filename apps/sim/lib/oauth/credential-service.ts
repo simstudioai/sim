@@ -1,11 +1,10 @@
 import { createHash, createHmac, createSign } from 'crypto'
 import { db } from '@sim/db'
 import { account, credential } from '@sim/db/schema'
-import { sealedTextEquals } from '@sim/db/sealed-text'
 import { createLogger } from '@sim/logger'
 import { getPostgresErrorCode, toError } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
-import { and, desc, eq, isNotNull, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm'
 import { withLeaderLock } from '@/lib/concurrency/leader-lock'
 import { coalesceLocally } from '@/lib/concurrency/singleflight'
 import { env } from '@/lib/core/config/env'
@@ -16,6 +15,7 @@ import { waitWithAbort } from '@/lib/core/utils/concurrency'
 import { mintAtlassianServiceAccountToken } from '@/lib/credentials/atlassian-client-credentials'
 import {
   isClientCredentialAccountProviderId,
+  QUALYS_SERVICE_ACCOUNT_PROVIDER_ID,
   VANTA_SERVICE_ACCOUNT_PROVIDER_ID,
 } from '@/lib/credentials/client-credential-accounts/descriptors'
 import {
@@ -27,6 +27,7 @@ import {
   GOOGLE_SERVICE_ACCOUNT_EXCLUDED_SCOPES,
   isGoogleWorkloadIdentitySecret,
 } from '@/lib/credentials/google-workload-identity'
+import { enqueueConnectionReconnectNotices } from '@/lib/credentials/reconnect-notice-queue'
 import {
   assessTokenRequestFailure,
   requestTokenWithRetry,
@@ -132,6 +133,11 @@ export interface CredentialTokenResolutionOptions {
    * waiting on an OAuth refresh without cancelling the refresh other callers share.
    */
   signal?: AbortSignal
+  /**
+   * Throw {@link CredentialRevokedError} instead of returning `null` when the provider revoked the
+   * grant, for a caller that acts differently on a credential only its owner can restore.
+   */
+  throwIfRevoked?: boolean
 }
 
 function privateCredentialIdentity(namespace: string, value: string): string {
@@ -912,6 +918,7 @@ function resolveClientCredentialAccountToken(
           instanceUrl: mint.instanceUrl,
           apiDomain: mint.apiDomain,
           ...(mint.domain ? { domain: mint.domain } : {}),
+          ...(mint.providerWorkspaceId ? { providerWorkspaceId: mint.providerWorkspaceId } : {}),
           ...(mint.applicationKey ? { applicationKey: mint.applicationKey } : {}),
           ...(mint.authStyle ? { authStyle: mint.authStyle } : {}),
         },
@@ -919,7 +926,8 @@ function resolveClientCredentialAccountToken(
       }
     },
     options,
-    providerId === VANTA_SERVICE_ACCOUNT_PROVIDER_ID
+    providerId === VANTA_SERVICE_ACCOUNT_PROVIDER_ID ||
+      providerId === QUALYS_SERVICE_ACCOUNT_PROVIDER_ID
   )
 }
 
@@ -1285,7 +1293,8 @@ function chainRowsFilter(accountId: string, slackTeamId: string | null) {
  * that no writer touched since `chainVersion` was read: a refresh that lost a race to a reconnect
  * (which may keep the same refresh token) or a newer rotation matches nothing and cannot mark the
  * live chain revoked. Leaves `updated_at` alone, so it stays the chain version. Recording again
- * restarts the re-probe window.
+ * restarts the re-probe window. The owner's reconnect email is queued in the same transaction,
+ * except on a re-probe of a revocation already announced.
  */
 async function recordRefreshRevocation(
   scope: { accountId: string; slackTeamId: string | null },
@@ -1293,27 +1302,50 @@ async function recordRefreshRevocation(
   errorCode: string,
   chainVersion: Date | undefined
 ): Promise<boolean> {
-  const marked = await db
-    .update(account)
-    .set({
-      refreshRevokedAt: new Date(),
-      refreshRevokedCode: errorCode,
-      refreshRevokedTokenHash: refreshTokenFingerprint(rejectedRefreshToken),
-    })
-    .where(
-      and(
-        chainRowsFilter(scope.accountId, scope.slackTeamId),
-        sealedTextEquals(account.refreshToken, rejectedRefreshToken),
-        // Raw sql params skip drizzle's column mapping, so the Date is serialized explicitly;
-        // truncation keeps a version read back at millisecond precision comparable. A row that
-        // vanished before it could be read has no version and matches nothing anyway.
-        chainVersion
-          ? sql`date_trunc('milliseconds', ${account.updatedAt}) <= ${chainVersion.toISOString()}`
-          : undefined
+  const revokedTokenHash = refreshTokenFingerprint(rejectedRefreshToken)
+  return db.transaction(async (tx) => {
+    const chain = await tx
+      .select({
+        id: account.id,
+        refreshToken: account.refreshToken,
+        notifiedHash: account.refreshRevokedNotifiedHash,
+      })
+      .from(account)
+      .where(
+        and(
+          chainRowsFilter(scope.accountId, scope.slackTeamId),
+          // Raw sql params skip drizzle's column mapping, so the Date is serialized explicitly;
+          // truncation keeps a version read back at millisecond precision comparable. A row that
+          // vanished before it could be read has no version and matches nothing anyway.
+          chainVersion
+            ? sql`date_trunc('milliseconds', ${account.updatedAt}) <= ${chainVersion.toISOString()}`
+            : undefined
+        )
       )
-    )
-    .returning({ id: account.id })
-  return marked.length > 0
+      .orderBy(account.id)
+      .for('no key update')
+    const revoked = chain.filter((row) => row.refreshToken === rejectedRefreshToken)
+    if (revoked.length === 0) return false
+
+    await tx
+      .update(account)
+      .set({
+        refreshRevokedAt: new Date(),
+        refreshRevokedCode: errorCode,
+        refreshRevokedTokenHash: revokedTokenHash,
+      })
+      .where(
+        inArray(
+          account.id,
+          revoked.map((row) => row.id)
+        )
+      )
+    await enqueueConnectionReconnectNotices(tx, {
+      kind: 'account',
+      ids: revoked.flatMap((row) => (row.notifiedHash === revokedTokenHash ? [] : [row.id])),
+    })
+    return true
+  })
 }
 
 /**
@@ -1563,6 +1595,28 @@ interface StoredChain extends RevocableChain {
   updatedAt: Date
 }
 
+/**
+ * Writes a refreshed chain only if the account still holds the refresh token the refresh started
+ * from, compared as plaintext under a row lock. False when another writer rotated first or the
+ * account is gone.
+ */
+async function rotateIfChainUnchanged(
+  accountId: string,
+  startedFrom: string,
+  updateData: Record<string, unknown>
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const [current] = await tx
+      .select({ refreshToken: account.refreshToken })
+      .from(account)
+      .where(eq(account.id, accountId))
+      .for('no key update')
+    if (current?.refreshToken !== startedFrom) return false
+    await tx.update(account).set(updateData).where(eq(account.id, accountId))
+    return true
+  })
+}
+
 /** The chain an account row holds now, or nothing when the account is gone. */
 async function readStoredChain(accountId: string): Promise<StoredChain | undefined> {
   const [stored] = await db
@@ -1720,9 +1774,10 @@ async function performCoalescedRefresh({
               }
               quickBooksClientConfig = await decryptQuickBooksOAuthClientConfig(oauthConfig)
             }
-            const result = quickBooksClientConfig
-              ? await refreshOAuthToken(providerId, refreshTokenToUse, quickBooksClientConfig)
-              : await refreshOAuthToken(providerId, refreshTokenToUse)
+            const result = await refreshOAuthToken(providerId, refreshTokenToUse, {
+              clientOverride: quickBooksClientConfig,
+              providerAccountId,
+            })
 
             if (!result.ok) {
               const { errorCode } = result
@@ -1829,17 +1884,8 @@ async function performCoalescedRefresh({
                * matches, another writer rotated first: its chain is the live one, so this
                * caller uses what is stored and never retries the provider.
                */
-              const rotated = await db
-                .update(account)
-                .set(updateData)
-                .where(
-                  and(
-                    eq(account.id, accountId),
-                    sealedTextEquals(account.refreshToken, refreshToken)
-                  )
-                )
-                .returning({ id: account.id })
-              if (rotated.length === 0) {
+              const rotated = await rotateIfChainUnchanged(accountId, refreshToken, updateData)
+              if (!rotated) {
                 const stored = await readStoredChain(accountId)
                 if (!stored) {
                   logger.warn('Rotation write found no account; the credential is gone', logContext)
@@ -2084,7 +2130,12 @@ export async function resolveCredentialTokenBundle(
     logger.warn('OAuth access token expired and cannot be refreshed; reconnect the account')
     return null
   }
-  if (result.kind === 'failed') return null
+  if (result.kind === 'failed') {
+    if (options?.throwIfRevoked && result.outcome?.kind === 'revoked') {
+      throw revokedCredentialError(credential.providerId, result.outcome.errorCode)
+    }
+    return null
+  }
   if (!result.accessToken) {
     // We have no access token and either no refresh token or not eligible to refresh
     logger.error('Missing access token for credential', { requestId })
@@ -2151,10 +2202,14 @@ export async function refreshTokenIfNeeded(
     }
   }
   if (result.outcome?.kind === 'revoked') {
-    throw new CredentialRevokedError(
-      `The ${credential.providerId} credential was revoked by the provider (${result.outcome.errorCode}). Reconnect it to continue.`,
-      { providerId: credential.providerId, errorCode: result.outcome.errorCode }
-    )
+    throw revokedCredentialError(credential.providerId, result.outcome.errorCode)
   }
   throw new Error('Failed to refresh token')
+}
+
+function revokedCredentialError(providerId: string, errorCode: string): CredentialRevokedError {
+  return new CredentialRevokedError(
+    `The ${providerId} credential was revoked by the provider (${errorCode}). Reconnect it to continue.`,
+    { providerId, errorCode }
+  )
 }

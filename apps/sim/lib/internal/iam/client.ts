@@ -1,5 +1,6 @@
 import type {
   AccessKeyMetadata,
+  AssignmentStatusType,
   AttachedPolicy,
   ContextEntry,
   Group,
@@ -20,11 +21,20 @@ import {
   CreateAccessKeyCommand,
   CreateRoleCommand,
   CreateUserCommand,
+  DeactivateMFADeviceCommand,
   DeleteAccessKeyCommand,
+  DeleteLoginProfileCommand,
   DeleteRoleCommand,
+  DeleteServiceSpecificCredentialCommand,
+  DeleteSigningCertificateCommand,
+  DeleteSSHPublicKeyCommand,
   DeleteUserCommand,
+  DeleteUserPermissionsBoundaryCommand,
+  DeleteUserPolicyCommand,
+  DeleteVirtualMFADeviceCommand,
   DetachRolePolicyCommand,
   DetachUserPolicyCommand,
+  GetAccessKeyLastUsedCommand,
   GetPolicyCommand,
   GetRoleCommand,
   GetUserCommand,
@@ -33,9 +43,16 @@ import {
   ListAttachedRolePoliciesCommand,
   ListAttachedUserPoliciesCommand,
   ListGroupsCommand,
+  ListGroupsForUserCommand,
+  ListMFADevicesCommand,
   ListPoliciesCommand,
   ListRolesCommand,
+  ListServiceSpecificCredentialsCommand,
+  ListSigningCertificatesCommand,
+  ListSSHPublicKeysCommand,
+  ListUserPoliciesCommand,
   ListUsersCommand,
+  ListVirtualMFADevicesCommand,
   RemoveUserFromGroupCommand,
   SimulatePrincipalPolicyCommand,
   UpdateAccessKeyCommand,
@@ -376,6 +393,33 @@ export async function deleteAccessKey(
   await client.send(command, { abortSignal: signal })
 }
 
+function mapGroup(group: Group) {
+  return {
+    groupName: group.GroupName ?? '',
+    groupId: group.GroupId ?? '',
+    arn: group.Arn ?? '',
+    path: group.Path ?? '',
+    createDate: group.CreateDate?.toISOString() ?? null,
+  }
+}
+
+/** The optional pagination fields every IAM list action accepts. */
+interface IAMPageOptions {
+  maxItems?: number | null
+  marker?: string | null
+}
+
+function pageInput(page: IAMPageOptions) {
+  return {
+    ...(page.maxItems ? { MaxItems: page.maxItems } : {}),
+    ...(page.marker ? { Marker: page.marker } : {}),
+  }
+}
+
+function pageOutput(response: { IsTruncated?: boolean; Marker?: string }) {
+  return { isTruncated: response.IsTruncated ?? false, marker: response.Marker ?? null }
+}
+
 export async function listGroups(
   client: IAMClient,
   pathPrefix?: string | null,
@@ -390,13 +434,7 @@ export async function listGroups(
   })
 
   const response = await client.send(command, { abortSignal: signal })
-  const groups = (response.Groups ?? []).map((group: Group) => ({
-    groupName: group.GroupName ?? '',
-    groupId: group.GroupId ?? '',
-    arn: group.Arn ?? '',
-    path: group.Path ?? '',
-    createDate: group.CreateDate?.toISOString() ?? null,
-  }))
+  const groups = (response.Groups ?? []).map(mapGroup)
 
   return {
     groups,
@@ -638,4 +676,260 @@ export async function updateAccessKey(
     ...(userName ? { UserName: userName } : {}),
   })
   await client.send(command, { abortSignal: signal })
+}
+
+export async function listGroupsForUser(
+  client: IAMClient,
+  userName: string,
+  page: IAMPageOptions,
+  signal?: AbortSignal
+) {
+  const command = new ListGroupsForUserCommand({ UserName: userName, ...pageInput(page) })
+  const response = await client.send(command, { abortSignal: signal })
+  const groups = (response.Groups ?? []).map(mapGroup)
+  return { groups, ...pageOutput(response), count: groups.length }
+}
+
+export async function deleteLoginProfile(
+  client: IAMClient,
+  userName: string,
+  signal?: AbortSignal
+) {
+  await client.send(new DeleteLoginProfileCommand({ UserName: userName }), {
+    abortSignal: signal,
+  })
+}
+
+export async function listMfaDevices(
+  client: IAMClient,
+  userName: string | null | undefined,
+  page: IAMPageOptions,
+  signal?: AbortSignal
+) {
+  const command = new ListMFADevicesCommand({
+    ...(userName ? { UserName: userName } : {}),
+    ...pageInput(page),
+  })
+  const response = await client.send(command, { abortSignal: signal })
+  const mfaDevices = (response.MFADevices ?? []).map((device) => ({
+    userName: device.UserName ?? '',
+    serialNumber: device.SerialNumber ?? '',
+    enableDate: device.EnableDate?.toISOString() ?? null,
+  }))
+  return { mfaDevices, ...pageOutput(response), count: mfaDevices.length }
+}
+
+export async function deactivateMfaDevice(
+  client: IAMClient,
+  userName: string,
+  serialNumber: string,
+  signal?: AbortSignal
+) {
+  const command = new DeactivateMFADeviceCommand({
+    UserName: userName,
+    SerialNumber: serialNumber,
+  })
+  await client.send(command, { abortSignal: signal })
+}
+
+export async function deleteVirtualMfaDevice(
+  client: IAMClient,
+  serialNumber: string,
+  signal?: AbortSignal
+) {
+  await client.send(new DeleteVirtualMFADeviceCommand({ SerialNumber: serialNumber }), {
+    abortSignal: signal,
+  })
+}
+
+/**
+ * Lists the account's virtual MFA devices. The seed and QR code AWS can return are never
+ * mapped; `userName`/`userArn` are null for a device not assigned to a user.
+ */
+export async function listVirtualMfaDevices(
+  client: IAMClient,
+  assignmentStatus: AssignmentStatusType | null | undefined,
+  page: IAMPageOptions,
+  signal?: AbortSignal
+) {
+  const command = new ListVirtualMFADevicesCommand({
+    ...(assignmentStatus ? { AssignmentStatus: assignmentStatus } : {}),
+    ...pageInput(page),
+  })
+  const response = await client.send(command, { abortSignal: signal })
+  const virtualMfaDevices = (response.VirtualMFADevices ?? []).map((device) => ({
+    serialNumber: device.SerialNumber ?? '',
+    enableDate: device.EnableDate?.toISOString() ?? null,
+    userName: device.User?.UserName ?? null,
+    userArn: device.User?.Arn ?? null,
+  }))
+  return { virtualMfaDevices, ...pageOutput(response), count: virtualMfaDevices.length }
+}
+
+export async function deleteUserPermissionsBoundary(
+  client: IAMClient,
+  userName: string,
+  signal?: AbortSignal
+) {
+  await client.send(new DeleteUserPermissionsBoundaryCommand({ UserName: userName }), {
+    abortSignal: signal,
+  })
+}
+
+export async function listUserPolicies(
+  client: IAMClient,
+  userName: string,
+  page: IAMPageOptions,
+  signal?: AbortSignal
+) {
+  const command = new ListUserPoliciesCommand({ UserName: userName, ...pageInput(page) })
+  const response = await client.send(command, { abortSignal: signal })
+  const policyNames = response.PolicyNames ?? []
+  return { policyNames, ...pageOutput(response), count: policyNames.length }
+}
+
+export async function deleteUserPolicy(
+  client: IAMClient,
+  userName: string,
+  policyName: string,
+  signal?: AbortSignal
+) {
+  const command = new DeleteUserPolicyCommand({ UserName: userName, PolicyName: policyName })
+  await client.send(command, { abortSignal: signal })
+}
+
+export async function listSigningCertificates(
+  client: IAMClient,
+  userName: string | null | undefined,
+  page: IAMPageOptions,
+  signal?: AbortSignal
+) {
+  const command = new ListSigningCertificatesCommand({
+    ...(userName ? { UserName: userName } : {}),
+    ...pageInput(page),
+  })
+  const response = await client.send(command, { abortSignal: signal })
+  const certificates = (response.Certificates ?? []).map((certificate) => ({
+    userName: certificate.UserName ?? '',
+    certificateId: certificate.CertificateId ?? '',
+    status: certificate.Status ?? '',
+    uploadDate: certificate.UploadDate?.toISOString() ?? null,
+  }))
+  return { certificates, ...pageOutput(response), count: certificates.length }
+}
+
+export async function deleteSigningCertificate(
+  client: IAMClient,
+  userName: string,
+  certificateId: string,
+  signal?: AbortSignal
+) {
+  const command = new DeleteSigningCertificateCommand({
+    UserName: userName,
+    CertificateId: certificateId,
+  })
+  await client.send(command, { abortSignal: signal })
+}
+
+export async function listSshPublicKeys(
+  client: IAMClient,
+  userName: string | null | undefined,
+  page: IAMPageOptions,
+  signal?: AbortSignal
+) {
+  const command = new ListSSHPublicKeysCommand({
+    ...(userName ? { UserName: userName } : {}),
+    ...pageInput(page),
+  })
+  const response = await client.send(command, { abortSignal: signal })
+  const sshPublicKeys = (response.SSHPublicKeys ?? []).map((key) => ({
+    userName: key.UserName ?? '',
+    sshPublicKeyId: key.SSHPublicKeyId ?? '',
+    status: key.Status ?? '',
+    uploadDate: key.UploadDate?.toISOString() ?? null,
+  }))
+  return { sshPublicKeys, ...pageOutput(response), count: sshPublicKeys.length }
+}
+
+export async function deleteSshPublicKey(
+  client: IAMClient,
+  userName: string,
+  sshPublicKeyId: string,
+  signal?: AbortSignal
+) {
+  const command = new DeleteSSHPublicKeyCommand({
+    UserName: userName,
+    SSHPublicKeyId: sshPublicKeyId,
+  })
+  await client.send(command, { abortSignal: signal })
+}
+
+/** `allUsers` lists every user's credentials; AWS rejects it together with `userName`. */
+export async function listServiceSpecificCredentials(
+  client: IAMClient,
+  scope: {
+    userName?: string | null
+    allUsers?: boolean | null
+    serviceName?: string | null
+  },
+  page: IAMPageOptions,
+  signal?: AbortSignal
+) {
+  const command = new ListServiceSpecificCredentialsCommand({
+    ...(scope.userName ? { UserName: scope.userName } : {}),
+    ...(scope.allUsers ? { AllUsers: true } : {}),
+    ...(scope.serviceName ? { ServiceName: scope.serviceName } : {}),
+    ...pageInput(page),
+  })
+  const response = await client.send(command, { abortSignal: signal })
+  const serviceSpecificCredentials = (response.ServiceSpecificCredentials ?? []).map(
+    (credential) => ({
+      userName: credential.UserName ?? '',
+      serviceName: credential.ServiceName ?? '',
+      serviceUserName: credential.ServiceUserName ?? null,
+      serviceCredentialAlias: credential.ServiceCredentialAlias ?? null,
+      serviceSpecificCredentialId: credential.ServiceSpecificCredentialId ?? '',
+      status: credential.Status ?? '',
+      createDate: credential.CreateDate?.toISOString() ?? null,
+      expirationDate: credential.ExpirationDate?.toISOString() ?? null,
+    })
+  )
+  return {
+    serviceSpecificCredentials,
+    ...pageOutput(response),
+    count: serviceSpecificCredentials.length,
+  }
+}
+
+export async function deleteServiceSpecificCredential(
+  client: IAMClient,
+  userName: string,
+  serviceSpecificCredentialId: string,
+  signal?: AbortSignal
+) {
+  const command = new DeleteServiceSpecificCredentialCommand({
+    UserName: userName,
+    ServiceSpecificCredentialId: serviceSpecificCredentialId,
+  })
+  await client.send(command, { abortSignal: signal })
+}
+
+/**
+ * AWS reports `N/A` for the service and region, and no date, when the key has never been used
+ * since IAM began tracking it.
+ */
+export async function getAccessKeyLastUsed(
+  client: IAMClient,
+  accessKeyId: string,
+  signal?: AbortSignal
+) {
+  const command = new GetAccessKeyLastUsedCommand({ AccessKeyId: accessKeyId })
+  const response = await client.send(command, { abortSignal: signal })
+  const lastUsed = response.AccessKeyLastUsed
+  return {
+    userName: response.UserName ?? '',
+    lastUsedDate: lastUsed?.LastUsedDate?.toISOString() ?? null,
+    serviceName: lastUsed?.ServiceName ?? '',
+    region: lastUsed?.Region ?? '',
+  }
 }

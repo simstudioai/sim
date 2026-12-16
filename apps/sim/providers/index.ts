@@ -1,10 +1,12 @@
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
-import { getApiKeyWithBYOK } from '@/lib/api-key/byok'
+import { getApiKeyWithBYOK, MissingApiKeyError } from '@/lib/api-key/byok'
+import { HostedKeyRequiresPaidPlanError } from '@/lib/billing/core/hosted-key-access'
 import { env, envNumber } from '@/lib/core/config/env'
 import type { ConversationUsageTotal } from '@/lib/memory/conversation-types'
 import { filterModelSafeWorkspaceFileAttachments } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
 import { appendUnavailableAttachmentNotice } from '@/lib/uploads/utils/model-input'
+import { resolveFallbackTuning } from '@/lib/workflows/blocks/fallback-models'
 import type { StreamingExecution } from '@/executor/types'
 import {
   continuePendingConversationCalls,
@@ -33,15 +35,26 @@ import {
 } from '@/providers/cost-policy'
 import {
   attachLargeFileRemoteUrls,
+  type ProviderFileRemoval,
   uploadLargeFilesToProvider,
 } from '@/providers/file-attachments.server'
-import { isEvaluationModel, isKnownModelId, supportsTemperature } from '@/providers/models'
+import {
+  getModelSuccessor,
+  isEvaluationModel,
+  isKnownModelId,
+  supportsTemperature,
+} from '@/providers/models'
 import { getProviderExecutor } from '@/providers/registry'
-import { addSettledCost, recordJournaledModelCost } from '@/providers/run-usage-limit'
+import {
+  addSettledCost,
+  recordJournaledModelCost,
+  releaseHeldCallCost,
+} from '@/providers/run-usage-limit'
 import {
   type ProviderRuntimeContext,
   runWithProviderRuntimeContext,
 } from '@/providers/runtime-context'
+import { isStreamingExecution } from '@/providers/streaming-execution'
 import {
   assignProviderToolIdentities,
   projectProviderResponseToolIdentities,
@@ -198,8 +211,34 @@ function sanitizeRequest(request: ProviderRequest): ProviderRequest {
   return sanitizedRequest
 }
 
-function isStreamingExecution(response: any): response is StreamingExecution {
-  return response && typeof response === 'object' && 'stream' in response && 'execution' in response
+/**
+ * Points a request for a retired model at the successor its catalog entry names, so a
+ * workflow pinned to it keeps running. The request's tuning carries over the way it does
+ * to a fallback model: kept where the successor accepts it, left to the provider default
+ * where it does not, and temperature and max tokens clamped to the successor's caps.
+ * Everything after this — key resolution, pricing, the response's `model` — sees the
+ * successor.
+ */
+function retargetRetiredModel(request: ProviderRequest): ProviderRequest {
+  const successor = getModelSuccessor(request.model)
+  if (!successor) return request
+  const { adjustments, ...tuning } = resolveFallbackTuning(
+    { model: successor },
+    request.model,
+    request
+  )
+  logger.info('Retired model runs on its successor', {
+    retiredModel: request.model,
+    model: successor,
+    adjustments,
+  })
+  return {
+    ...request,
+    ...tuning,
+    temperature: tuning.temperature === undefined ? undefined : Number(tuning.temperature),
+    maxTokens: tuning.maxTokens === undefined ? undefined : Number(tuning.maxTokens),
+    model: successor,
+  }
 }
 
 function isReadableStream(response: any): response is ReadableStream {
@@ -235,9 +274,10 @@ function applyStreamingCostPolicy(
 
 export async function executeProviderRequest(
   providerId: string,
-  request: ProviderRequest,
+  requested: ProviderRequest,
   runtimeContext?: ProviderRuntimeContext
 ): Promise<ProviderResponse | ReadableStream | StreamingExecution> {
+  const request = retargetRetiredModel(requested)
   const provider = await getProviderExecutor(providerId as ProviderId)
   if (!provider) {
     throw new Error(`Provider not found: ${providerId}`)
@@ -251,7 +291,7 @@ export async function executeProviderRequest(
     throw new Error('The selected model and request must use the same evaluation or chat modality')
   }
 
-  let resolvedRequest = sanitizeRequest(request)
+  let resolvedRequest: ProviderRequest = { ...sanitizeRequest(request), byokBaseUrl: undefined }
   let isBYOK = false
 
   if (request.workspaceId) {
@@ -264,7 +304,11 @@ export async function executeProviderRequest(
         request.abortSignal,
         runtimeContext?.executionContext?.metadata.billingAttribution
       )
-      resolvedRequest = { ...resolvedRequest, apiKey: result.apiKey }
+      resolvedRequest = {
+        ...resolvedRequest,
+        apiKey: result.apiKey,
+        byokBaseUrl: result.baseUrl ?? undefined,
+      }
       isBYOK = result.isBYOK
       logger.info('API key resolved', {
         provider: providerId,
@@ -273,11 +317,15 @@ export async function executeProviderRequest(
         isBYOK,
       })
     } catch (error) {
-      logger.error('Failed to resolve API key:', {
-        provider: providerId,
-        model: request.model,
-        error: toError(error).message,
-      })
+      const details = { provider: providerId, model: request.model, error: toError(error).message }
+      // A free payer refused Sim's hosted key is an expected outcome, not a fault.
+      if (error instanceof HostedKeyRequiresPaidPlanError) {
+        logger.info('Hosted key refused for a free payer', details)
+      } else if (error instanceof MissingApiKeyError) {
+        logger.info('No API key for the model', details)
+      } else {
+        logger.error('Failed to resolve API key:', details)
+      }
       throw error
     }
   }
@@ -393,8 +441,6 @@ export async function executeProviderRequest(
         modelSafeRequest
       )
     }
-    await attachLargeFileRemoteUrls(modelSafeRequest, providerId, runtimeContext?.executionContext)
-    await uploadLargeFilesToProvider(modelSafeRequest, providerId, runtimeContext?.executionContext)
     if (final && session) {
       modelSafeRequest.abortSignal?.throwIfAborted()
       const usage = session.getUsage()
@@ -419,7 +465,30 @@ export async function executeProviderRequest(
       }
       return cachedFinalResponse
     }
-    return provider.executeRequest(modelSafeRequest)
+    await attachLargeFileRemoteUrls(modelSafeRequest, providerId, runtimeContext?.executionContext)
+    /**
+     * A run under a side-effect policy (a dry run, or a workflow test) leaves nothing on the
+     * provider account: every file it uploaded is deleted once the call settles, or once an
+     * upload fails. Such a run waits for its result and never streams, so the call has settled
+     * when it returns here.
+     */
+    const uploadRemovals: ProviderFileRemoval[] = []
+    try {
+      await uploadLargeFilesToProvider(
+        modelSafeRequest,
+        providerId,
+        runtimeContext?.executionContext,
+        uploadRemovals
+      )
+      return await provider.executeRequest(modelSafeRequest)
+    } catch (error) {
+      await releaseHeldCallCost(requestRuntimeContext)
+      throw error
+    } finally {
+      if (runtimeContext?.executionContext?.sideEffects) {
+        await Promise.all(uploadRemovals.map((remove) => remove()))
+      }
+    }
   })
 
   if (cachedFinalResponse) return cachedFinalResponse

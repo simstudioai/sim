@@ -22,8 +22,9 @@ export const quickbooksVoidCustomerPaymentTool: ToolConfig<
 > = {
   id: 'quickbooks_void_customer_payment',
   name: 'QuickBooks Void Customer Payment',
-  description: 'Void a customer payment after explicit confirmation',
+  description: 'Void a customer payment',
   version: '1.0.0',
+  effect: 'write',
   params: {
     accessToken: {
       type: 'string',
@@ -55,12 +56,6 @@ export const quickbooksVoidCustomerPaymentTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Current payment sync token',
     },
-    confirmVoid: {
-      type: 'boolean',
-      required: true,
-      visibility: 'user-only',
-      description: 'Explicit confirmation that the payment should be voided',
-    },
   },
   oauth: {
     required: true,
@@ -79,7 +74,6 @@ export const quickbooksVoidCustomerPaymentTool: ToolConfig<
     method: 'POST',
     headers: (params) => getQuickBooksToolHeaders(params.accessToken, 'application/json'),
     body: (params) => {
-      if (params.confirmVoid !== true) throw new Error('Confirm void before voiding the payment')
       const body = {
         Id: requiredQuickBooksString(params.transactionId, 'transactionId'),
         SyncToken: requiredQuickBooksString(params.syncToken, 'syncToken'),

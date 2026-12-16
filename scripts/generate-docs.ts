@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 import fs from 'fs'
 import path from 'path'
-import { fileURLToPath, pathToFileURL } from 'url'
+import { fileURLToPath } from 'url'
 import { isVersionedType, stripVersionSuffix } from '@sim/utils/string'
 import ts from '@typescript/typescript6'
 import { glob } from 'glob'
@@ -44,10 +44,6 @@ const ICONS_PATH = path.join(rootDir, 'apps/sim/components/icons.tsx')
 const DOCS_ICONS_PATH = path.join(rootDir, 'apps/docs/components/icons.tsx')
 const INTEGRATIONS_DATA_PATH = path.join(rootDir, 'apps/sim/lib/integrations')
 const INTEGRATIONS_CATALOG_PATH = path.join(rootDir, 'packages/deployment-config/src')
-const LANDING_INTEGRATIONS_DATA_PATH = path.join(
-  rootDir,
-  'apps/sim/app/(landing)/integrations/data'
-)
 const TRIGGERS_PATH = path.join(rootDir, 'apps/sim/triggers')
 const sourceFileCache = new Map<string, string>()
 const sourceGlobCache = new Map<string, Promise<string[]>>()
@@ -184,6 +180,7 @@ const NATIVE_RESOURCE_BLOCK_TYPES = new Set([
   'enrichment',
   'logs',
   'deployments',
+  'organization',
 ])
 
 /** Trigger doc pages that are hand-written and must never be overwritten. */
@@ -206,6 +203,7 @@ const SKIP_TRIGGER_PROVIDERS = new Set(['generic', 'rss', 'table', 'sim', 'slack
  * colours from the block registry.
  */
 const PROVIDER_TO_BLOCK_TYPE: Record<string, string> = {
+  'microsoft-ad': 'microsoft_ad',
   'microsoft-teams': 'microsoft_teams',
   'google-calendar': 'google_calendar',
   'google-drive': 'google_drive',
@@ -240,6 +238,7 @@ const TRIGGER_PROVIDER_DISPLAY_NAMES: Record<string, string> = {
   jira: 'Jira',
   lemlist: 'Lemlist',
   linear: 'Linear',
+  'microsoft-ad': 'Azure AD',
   'microsoft-teams': 'Microsoft Teams',
   notion: 'Notion',
   outlook: 'Outlook',
@@ -298,6 +297,12 @@ interface BlockConfig {
   }
   operations?: BlockOperation[]
   /**
+   * Source text of `tools.access` entries and `operation` options this scanner cannot read as
+   * string literals. They drop out of the page silently, so an integration block with any fails
+   * generation (`writeIntegrationsJson`).
+   */
+  unreadableActions?: string[]
+  /**
    * Param names the block itself supplies — via a `subBlocks` field (id or
    * `canonicalParamId`) or via its `tools.config.params` mapper.
    *
@@ -314,8 +319,7 @@ interface BlockConfig {
  * True when a block's source text marks it as an unreleased `preview: true`
  * block. THE single preview gate for this script — every surface it emits
  * (docs .mdx, integrations.json, icon mapping) must consult this, because a
- * missed gate publishes an unreleased block to docs.sim.ai, the catalog, the
- * sitemap, and OG images. Mirrors the `hideFromToolbar` source-text checks.
+ * missed gate publishes an unreleased block to docs.sim.ai and the catalog. Mirrors the `hideFromToolbar` source-text checks.
  */
 function isPreviewSource(blockContent: string): boolean {
   return /preview\s*:\s*true/.test(blockContent)
@@ -366,8 +370,9 @@ interface TriggerInfo {
 }
 
 interface TriggerConfigField {
-  id: string
+  /** The label the editor shows for the field. */
   title: string
+  /** Reader-facing control type, such as `Selector` or `Text`. */
   type: string
   required: boolean
   description?: string
@@ -385,6 +390,9 @@ interface RegistrySubBlock {
   required?: unknown
   hidden?: boolean
   readOnly?: boolean
+  mode?: string
+  /** Shared by a selector and its manual-entry twin; the editor shows one at a time. */
+  canonicalParamId?: string
 }
 
 interface RegistryTrigger {
@@ -503,7 +511,6 @@ interface IntegrationEntry {
   category: BlockCategory
   integrationType: IntegrationType
   tags?: string[]
-  landingContent?: Record<string, unknown>
 }
 
 /** A block icon component together with the module it must be imported from. */
@@ -638,7 +645,7 @@ async function addTriggerProviderIcons(
 /**
  * Generate icon mapping from block definitions.
  * Docs need hidden historical version keys so older integration pages and
- * versioned docs links still render icons, while landing only needs visible blocks.
+ * versioned docs links still render icons, while the app only needs visible blocks.
  */
 export async function generateIconMappings(): Promise<{
   docs: Record<string, IconRef>
@@ -1309,19 +1316,42 @@ export function extractBlockSuppliedParamIds(
 }
 
 /**
+ * Replaces each `...NAME` in an operation options array with the elements of the same-file
+ * `const NAME = [...]`, so block versions can share one list. A spread that names no such array is
+ * left in place, for the caller to report as unreadable.
+ */
+function resolveConstArraySpreads(arrayContent: string, fileContent: string): string {
+  return arrayContent.replace(/\.\.\.(\w+)(?=\s*(?:,|$))/g, (spread, name: string) => {
+    const declaration = new RegExp(`^const ${name} = \\[`, 'm').exec(fileContent)
+    if (!declaration) return spread
+    const start = declaration.index + declaration[0].length - 1
+    const end = findMatchingClose(fileContent, start, '[', ']')
+    return end === -1 ? spread : fileContent.substring(start + 1, end - 1)
+  })
+}
+
+/**
  * Extract operation options from the subBlock with id: 'operation' (if present).
  * Preserves labels, operation identifiers and optional groups from the operation selector.
  * Identifiers construct tool IDs as `{blockType}_{id}`.
  * Parses the subBlocks array using brace/bracket counting to safely traverse
  * the nested structure without eval or a full AST parser.
  */
-function extractOperationsFromContent(blockContent: string): BlockOperation[] {
+function extractOperationsFromContent(
+  blockContent: string,
+  fileContent: string
+): {
+  operations: BlockOperation[]
+  unreadable: string[]
+} {
+  const unreadable: string[] = []
+  const none = { operations: [], unreadable }
   const subBlocksMatch = /subBlocks\s*:\s*\[/.exec(blockContent)
-  if (!subBlocksMatch) return []
+  if (!subBlocksMatch) return none
 
   const arrayStart = subBlocksMatch.index + subBlocksMatch[0].length - 1
   const arrayEnd = findMatchingClose(blockContent, arrayStart, '[', ']')
-  if (arrayEnd === -1) return []
+  if (arrayEnd === -1) return none
   const subBlocksContent = blockContent.substring(arrayStart + 1, arrayEnd - 1)
 
   // Iterate over top-level objects in the subBlocks array, looking for id: 'operation'
@@ -1334,12 +1364,23 @@ function extractOperationsFromContent(blockContent: string): BlockOperation[] {
 
       if (/\bid\s*:\s*['"]operation['"]/.test(objContent)) {
         const optionsMatch = /options\s*:\s*\[/.exec(objContent)
-        if (!optionsMatch) return []
+        if (!optionsMatch) {
+          const options = /\boptions\s*:\s*([^\n]*)/.exec(objContent)?.[1]
+          if (options) unreadable.push(`operation options: ${options.trim()}`)
+          return none
+        }
 
         const optArrayStart = optionsMatch.index + optionsMatch[0].length - 1
         const optArrayEnd = findMatchingClose(objContent, optArrayStart, '[', ']')
-        if (optArrayEnd === -1) return []
-        const optionsContent = objContent.substring(optArrayStart + 1, optArrayEnd - 1)
+        if (optArrayEnd === -1) return none
+        const optionsContent = resolveConstArraySpreads(
+          objContent.substring(optArrayStart + 1, optArrayEnd - 1),
+          fileContent
+        )
+        const nonObjectOptions = stripSourceComments(optionsContent)
+          .replace(/\{[^{}]*\}/g, '')
+          .replace(/[\s,]/g, '')
+        if (nonObjectOptions) unreadable.push(`operation options: ${nonObjectOptions}`)
 
         const pairs: BlockOperation[] = []
         const optionObjectRegex = /\{[^{}]*\}/g
@@ -1348,6 +1389,7 @@ function extractOperationsFromContent(blockContent: string): BlockOperation[] {
           const optObj = m[0]
           const labelMatch = /label\s*:\s*['"]([^'"]+)['"]/.exec(optObj)
           const idMatch = /\bid\s*:\s*['"]([^'"]+)['"]/.exec(optObj)
+          if (!idMatch) unreadable.push(`operation option: ${optObj.replace(/\s+/g, ' ')}`)
           if (labelMatch) {
             const group = extractStringPropertyFromContent(optObj, 'group')
             pairs.push({
@@ -1357,14 +1399,14 @@ function extractOperationsFromContent(blockContent: string): BlockOperation[] {
             })
           }
         }
-        return pairs
+        return { operations: pairs, unreadable }
       }
       i = j
     } else {
       i++
     }
   }
-  return []
+  return none
 }
 
 /**
@@ -2029,18 +2071,6 @@ async function writeIntegrationsJson(iconMapping: Record<string, IconRef>): Prom
     const { desc: toolDescMap, name: toolNameMap } = await buildToolDescriptionMap()
     const toolMetadataById = await loadToolMetadata()
 
-    // Hand-authored, integration-specific landing content (install walkthrough,
-    // privacy blurb), keyed by slug. Imported as pure data — its only import is
-    // type-only and erased at runtime — and baked into the entries below so the
-    // landing page reads a single source instead of augmenting at render time.
-    const landingContentModule = await import(
-      pathToFileURL(path.join(LANDING_INTEGRATIONS_DATA_PATH, 'landing-content.ts')).href
-    )
-    const landingContentMap = (landingContentModule.INTEGRATION_LANDING_CONTENT ?? {}) as Record<
-      string,
-      Record<string, unknown>
-    >
-
     const integrations: IntegrationEntry[] = []
     const seenBaseTypes = new Set<string>()
     const blockFiles = (await sourceGlob(`${BLOCKS_PATH}/*.ts`)).sort()
@@ -2056,6 +2086,15 @@ async function writeIntegrationsJson(iconMapping: Record<string, IconRef>): Prom
         // Canonical integrations filter: only third-party tool blocks visible in the toolbar.
         // `isIntegrationBlock` is the single source of truth for "is integration".
         if (!isIntegrationBlock(config)) continue
+
+        if (config.unreadableActions?.length) {
+          throw new Error(
+            `Block "${blockType}" has actions the docs generator cannot read, so they would be ` +
+              `missing from its page:\n  ${config.unreadableActions.join('\n  ')}\n` +
+              'Write each `tools.access` entry and `operation` option id as a string literal ' +
+              '(a spread of a same-file `const` array of string literals also works).'
+          )
+        }
 
         // Every tools-category block MUST declare an `integrationType` from the canonical
         // 16-value enum (apps/sim/blocks/types.ts). Fail loudly so the catalog never
@@ -2145,7 +2184,7 @@ async function writeIntegrationsJson(iconMapping: Record<string, IconRef>): Prom
           .replace(/^-|-$/g, '')
 
         const authType = extractAuthType(fileContent)
-        const oauthServiceId = authType === 'oauth' ? extractOAuthServiceId(fileContent) : undefined
+        const oauthServiceId = extractOAuthServiceId(fileContent)
         // OAuth integrations resolve their connect UI through the service id
         // (see `resolveOAuthServiceForIntegration`), so fail loudly rather than
         // shipping a catalog entry that silently falls back to the API-key path.
@@ -2174,7 +2213,6 @@ async function writeIntegrationsJson(iconMapping: Record<string, IconRef>): Prom
           category: 'tools',
           integrationType,
           ...(config.tags ? { tags: config.tags } : {}),
-          ...(landingContentMap[slug] ? { landingContent: landingContentMap[slug] } : {}),
         })
       }
     }
@@ -2205,6 +2243,10 @@ export interface IntegrationMetadata {
   slug: string
   name: string
   authType: 'oauth' | 'api-key' | 'none'
+  /**
+   * \`OAUTH_PROVIDERS\` service behind the block's credential picker. Present for
+   * every block with one, including API-key blocks that save a service-account credential.
+   */
   oauthServiceId?: string
   bgColor: string
   integrationType: string
@@ -2231,7 +2273,7 @@ export const INTEGRATION_METADATA: readonly IntegrationMetadata[] = JSON.parse($
         `/**
  * Generated by scripts/generate-docs.ts from the public integration catalog.
  * Catalog-wide counts that every public integration claim is derived from, kept
- * apart from the catalog itself so marketing surfaces import the counts, not the list.
+ * apart from the catalog itself so claims import the counts, not the list.
  */
 export const INTEGRATION_TOTALS = ${JSON.stringify(totals)} as const
 `,
@@ -2255,7 +2297,7 @@ export const INTEGRATION_TOTALS = ${JSON.stringify(totals)} as const
       )
 
     // Each entry keeps its own `updatedAt` until that entry's content changes, so one
-    // integration's edit never re-dates every other page's sitemap/JSON-LD freshness.
+    // integration's edit never re-dates every other entry.
     // The catalog-wide `updatedAt` is re-stamped on any real change (it dates the hub).
     const previous = fs.existsSync(jsonPath)
       ? (JSON.parse(fs.readFileSync(jsonPath, 'utf-8')) as {
@@ -2325,8 +2367,7 @@ export function extractAllBlockConfigs(fileContent: string): BlockConfig[] {
       }
 
       // Unreleased preview blocks stay out of every generated surface: docs
-      // .mdx pages, integrations.json (landing + workspace catalog + sitemap +
-      // OG images), and the icon mapping.
+      // .mdx pages, integrations.json (the workspace catalog), and the icon mapping.
       if (isPreviewSource(blockContent)) {
         console.log(`Skipping ${blockName}Block - preview is true`)
         continue
@@ -2368,7 +2409,9 @@ function extractSpreadSubBlocksOperations(
   const declarations = blockDeclarations(fileContent)
   for (const match of blockContent.matchAll(/\.\.\.(\w+Block)\.subBlocks\s*[,\]]/g)) {
     const declaration = declarations.find((candidate) => candidate.name === match[1])
-    const operations = declaration ? extractOperationsFromContent(declaration.content) : []
+    const operations = declaration
+      ? extractOperationsFromContent(declaration.content, fileContent).operations
+      : []
     if (operations.length > 0) return operations
   }
   return []
@@ -2401,13 +2444,13 @@ export function extractInheritedBlockCategory(
 function extractBlockConfigFromContent(
   blockContent: string,
   blockName: string,
-  fileContent?: string
+  fileContent: string
 ): BlockConfig | null {
   try {
     const spreadBase = extractSpreadBase(blockContent)
     let baseConfig: BlockConfig | null = null
 
-    if (spreadBase && fileContent) {
+    if (spreadBase) {
       const declaration = blockDeclarations(fileContent).find(
         (candidate) => candidate.name === spreadBase
       )
@@ -2454,7 +2497,10 @@ function extractBlockConfigFromContent(
       : inheritsOutputs
         ? { ...baseConfig?.outputs, ...ownOutputs }
         : ownOutputs
-    const toolsAccess = extractToolsAccessFromContent(blockContent)
+    const { ids: toolsAccess, unreadable: unreadableAccess } = extractToolsAccessFromContent(
+      blockContent,
+      fileContent
+    )
 
     /** Versioned mapped spreads retain their base tools alongside explicit additions. */
     let finalToolsAccess = toolsAccess
@@ -2481,7 +2527,15 @@ function extractBlockConfigFromContent(
       }
     }
 
-    const ownOperations = extractOperationsFromContent(blockContent)
+    const { operations: ownOperations, unreadable: unreadableOperations } =
+      extractOperationsFromContent(blockContent, fileContent)
+    const unreadableActions = [
+      ...unreadableAccess,
+      ...unreadableOperations,
+      ...(finalToolsAccess.length === 0 || ownOperations.length === 0
+        ? (baseConfig?.unreadableActions ?? [])
+        : []),
+    ]
     const baseOperations = baseConfig?.operations ?? []
     const operations =
       ownOperations.length > 0
@@ -2578,6 +2632,7 @@ function extractBlockConfigFromContent(
         access: finalToolsAccess.length > 0 ? finalToolsAccess : baseConfig?.tools?.access || [],
       },
       operations,
+      unreadableActions,
       userSettableParamIds,
       triggerIds: triggerIds.length > 0 ? triggerIds : (baseConfig as any)?.triggerIds || [],
       docsLink,
@@ -2875,20 +2930,51 @@ function extractOmittedOutputs<T>(
   return outputs
 }
 
-function extractToolsAccessFromContent(content: string): string[] {
+/** The elements of a top-level `const NAME = ['a', 'b'] as const` in the file, or null. */
+function resolveConstStringArray(source: ts.SourceFile, name: string): string[] | null {
+  for (const statement of source.statements) {
+    if (!ts.isVariableStatement(statement)) continue
+    for (const declaration of statement.declarationList.declarations) {
+      if (!ts.isIdentifier(declaration.name) || declaration.name.text !== name) continue
+      if (!declaration.initializer) return null
+      const array = unwrapExpression(declaration.initializer).expression
+      if (!ts.isArrayLiteralExpression(array)) return null
+      const ids = array.elements.flatMap((element) =>
+        ts.isStringLiteral(element) ? [element.text] : []
+      )
+      return ids.length === array.elements.length ? ids : null
+    }
+  }
+  return null
+}
+
+/** The versioned spread of a base block's access (`...(XBlock.tools?.access || []).map(…_v2)`). */
+const VERSIONED_ACCESS_SPREAD =
+  /^\.\.\.\(\s*\w+Block\.tools\?\.access\s*\|\|\s*\[\]\s*\)\.map\s*\(\s*\(\s*\w+\s*\)\s*=>\s*`\$\{\s*\w+\s*\}_v\d+`\s*\)$/
+
+/**
+ * Reads `tools.access` from source. Entries are string literals, or a spread of a same-file
+ * `const` array of string literals; anything else lands in `unreadable`, except the versioned
+ * base-access spread the caller maps itself.
+ */
+function extractToolsAccessFromContent(
+  content: string,
+  fileContent: string
+): { ids: string[]; unreadable: string[] } {
+  const none = { ids: [], unreadable: [] }
   const toolsMatch = /\btools\s*:\s*\{/.exec(content)
-  if (!toolsMatch) return []
+  if (!toolsMatch) return none
 
   const toolsStart = toolsMatch.index + toolsMatch[0].lastIndexOf('{')
   const toolsEnd = findMatchingClose(content, toolsStart)
-  if (toolsEnd === -1) return []
+  if (toolsEnd === -1) return none
 
   const toolsContent = content.substring(toolsStart, toolsEnd)
   const accessMatch = /access\s*:\s*\[/.exec(toolsContent)
-  if (!accessMatch) return []
+  if (!accessMatch) return none
   const start = accessMatch.index + accessMatch[0].lastIndexOf('[')
   const end = findMatchingClose(toolsContent, start, '[', ']')
-  if (end === -1) return []
+  if (end === -1) return none
   const source = ts.createSourceFile(
     'tool-access.ts',
     `const access = ${toolsContent.slice(start, end)}`,
@@ -2896,10 +2982,28 @@ function extractToolsAccessFromContent(content: string): string[] {
     true
   )
   const statement = source.statements[0]
-  if (!statement || !ts.isVariableStatement(statement)) return []
+  if (!statement || !ts.isVariableStatement(statement)) return none
   const array = statement.declarationList.declarations[0]?.initializer
-  if (!array || !ts.isArrayLiteralExpression(array)) return []
-  return array.elements.flatMap((element) => (ts.isStringLiteral(element) ? [element.text] : []))
+  if (!array || !ts.isArrayLiteralExpression(array)) return none
+  const ids: string[] = []
+  const unreadable: string[] = []
+  let fileSource: ts.SourceFile | undefined
+  const parseFile = () =>
+    (fileSource ??= ts.createSourceFile('block.ts', fileContent, ts.ScriptTarget.Latest, true))
+  for (const element of array.elements) {
+    if (ts.isStringLiteral(element)) {
+      ids.push(element.text)
+      continue
+    }
+    if (VERSIONED_ACCESS_SPREAD.test(element.getText(source))) continue
+    const spread =
+      ts.isSpreadElement(element) && ts.isIdentifier(element.expression)
+        ? resolveConstStringArray(parseFile(), element.expression.text)
+        : null
+    if (spread) ids.push(...spread)
+    else unreadable.push(`tools.access: ${element.getText(source)}`)
+  }
+  return { ids, unreadable }
 }
 
 /**
@@ -4445,6 +4549,9 @@ export async function getToolInfo(
         description: typeof param.description === 'string' ? param.description : '',
       }))
 
+    /** Source parsing drops outputs it cannot resolve, so it is used only when it found them all. */
+    const sourceOutputs = sourceInfo?.outputs
+
     return {
       description: metadata.description ?? sourceInfo?.description ?? 'No description available',
       params,
@@ -4455,10 +4562,14 @@ export async function getToolInfo(
         toolPrefix === 'sailpoint' ||
         toolPrefix === 'otter' ||
         toolPrefix === 'plane' ||
+        toolPrefix === 'qualys' ||
         toolName === 'file_edit' ||
         hasWrappedToolBase(toolName, toolFileContent)
           ? (generatedOutputs ?? sourceInfo?.outputs ?? {})
-          : (sourceInfo?.outputs ?? generatedOutputs ?? {}),
+          : sourceOutputs &&
+              Object.keys(generatedOutputs ?? {}).every((key) => key in sourceOutputs)
+            ? sourceOutputs
+            : (generatedOutputs ?? {}),
     }
   } catch (error) {
     console.error(`Error getting info for tool ${toolName}:`, error)
@@ -4896,9 +5007,9 @@ async function buildOAuthScopesSection(
 
   let section = `${OAUTH_SCOPES_HEADING}\n\n`
   const article = /^[aeiou]/i.test(service.name) ? 'an' : 'a'
-  section += requested.length
-    ? `Sim requests these scopes when someone connects ${article} ${service.name} account. `
-    : `Sim requests no OAuth scopes for ${service.name}. `
+  if (requested.length) {
+    section += `Sim requests these scopes when someone connects ${article} ${service.name} account. `
+  }
   section += `For a self-hosted deployment, register your own app with the provider using the settings below. See [Integrations and OAuth](${SELF_HOSTING_OAUTH_GUIDE}) for setup.\n\n`
 
   const providerIds = [service.providerId, ...(service.additionalProviderIds ?? [])]
@@ -4937,7 +5048,7 @@ async function buildOAuthScopesSection(
 
   if (gatedScopes.length) {
     section +=
-      'Requested only when `SLACK_EXTENDED_SCOPES` and `NEXT_PUBLIC_SLACK_EXTENDED_SCOPES` are enabled. Enable them only after Slack approves the app for these scopes:\n\n'
+      'Requested only when `SLACK_EXTENDED_SCOPES` is enabled. Enable it only after adding these bot scopes to your Slack app (a Slack Marketplace app needs Slack to approve them first):\n\n'
     section += scopeTable(gatedScopes, describe)
   }
 
@@ -5203,25 +5314,62 @@ function normalizeTriggerOutputNode(node: Record<string, any>): Record<string, a
  * declare it. Wrong config is worse than absent config, so this evaluates the real objects.
  */
 function triggerConfigFields(trigger: RegistryTrigger | undefined): TriggerConfigField[] {
+  const visible = (trigger?.subBlocks ?? []).filter(
+    (subBlock) =>
+      subBlock.id &&
+      subBlock.hidden !== true &&
+      !TRIGGER_UI_ONLY_IDS.has(subBlock.id) &&
+      subBlock.type !== 'text' &&
+      subBlock.readOnly !== true
+  )
   const fields: TriggerConfigField[] = []
-  for (const subBlock of trigger?.subBlocks ?? []) {
-    if (!subBlock.id || subBlock.hidden === true || TRIGGER_UI_ONLY_IDS.has(subBlock.id)) continue
-    if (subBlock.type === 'text' || subBlock.readOnly === true) continue
+  for (const subBlock of visible) {
+    const isManualEntry = subBlock.mode === 'trigger-advanced'
+    // A selector and its manual-entry twin share a canonicalParamId and the editor shows one
+    // at a time, so the pair is documented as one row on the selector.
+    const twin = subBlock.canonicalParamId
+      ? visible.find(
+          (other) =>
+            other !== subBlock &&
+            other.canonicalParamId === subBlock.canonicalParamId &&
+            (other.mode === 'trigger-advanced') !== isManualEntry
+        )
+      : undefined
+    if (twin && isManualEntry) continue
+    const type = triggerFieldType(subBlock.type)
     fields.push({
-      id: subBlock.id,
-      title: subBlock.title ?? subBlock.id,
-      type: subBlock.type ?? 'short-input',
+      title: subBlock.title ?? subBlock.id ?? '',
+      type: twin ? `${type} or manual entry` : type,
       // Only an unconditional `true` counts. `required` is also allowed to be a
       // condition object (`{ field, value }`), which makes the field required for
       // some configurations and not others — "No" is the honest summary there.
       required: subBlock.required === true,
       placeholder: typeof subBlock.placeholder === 'string' ? subBlock.placeholder : undefined,
-      // Falling back to the title keeps oauth-input and other description-less
-      // fields from rendering an empty cell.
-      description: subBlock.description ?? subBlock.title,
+      description: twin
+        ? withManualEntryDetail(
+            subBlock.description,
+            twin.description ??
+              (typeof twin.placeholder === 'string' ? twin.placeholder : undefined)
+          )
+        : subBlock.description,
     })
   }
   return fields
+}
+
+/**
+ * Keeps what the manual-entry field tells the reader to type, such as an accepted ID format:
+ * appended as-is when it extends the selector's wording, otherwise as a "Manual entry" note.
+ */
+function withManualEntryDetail(description: string | undefined, manual: string | undefined) {
+  if (!manual || manual === description) return description
+  if (!description) return `Manual entry: ${manual}`
+  if (manual.startsWith(description)) {
+    const extra = manual.slice(description.length).trim()
+    return extra ? `${description} ${extra}` : description
+  }
+  const separator = /[.!?]$/.test(description.trim()) ? ' ' : '. '
+  return `${description.trim()}${separator}Manual entry: ${manual}`
 }
 
 /**
@@ -5355,25 +5503,28 @@ function groupTriggersByProvider(
   return groups
 }
 
-/**
- * Map subBlock UI type identifiers to semantic data types for documentation.
- * Users care about the data type (string/boolean/number), not the UI widget.
- */
-const SUBBLOCK_TYPE_TO_SEMANTIC: Record<string, string> = {
-  'short-input': 'string',
-  'long-input': 'string',
-  dropdown: 'string',
-  switch: 'boolean',
-  slider: 'number',
-  'oauth-input': 'string',
-  code: 'string',
-  'file-upload': 'string',
-  'model-fallback-list': 'json',
-  text: 'string',
+/** Reader-facing names for the controls a trigger's configuration renders. */
+const TRIGGER_FIELD_TYPES: Record<string, string> = {
+  'short-input': 'Text',
+  'long-input': 'Text',
+  code: 'Code',
+  dropdown: 'Dropdown',
+  combobox: 'Dropdown',
+  switch: 'Toggle',
+  slider: 'Number',
+  'oauth-input': 'Credential',
+  'file-upload': 'File',
+  table: 'Table',
+  'input-format': 'Field list',
+  'checkbox-list': 'Checkboxes',
+  'time-input': 'Time',
+  modal: 'Setup dialog',
 }
 
-function toSemanticType(uiType: string): string {
-  return SUBBLOCK_TYPE_TO_SEMANTIC[uiType] ?? uiType
+function triggerFieldType(subBlockType: string | undefined): string {
+  if (!subBlockType) return 'Text'
+  if (subBlockType.endsWith('-selector')) return 'Selector'
+  return TRIGGER_FIELD_TYPES[subBlockType] ?? subBlockType
 }
 
 /**
@@ -5397,12 +5548,11 @@ function buildTriggersSection(triggers: TriggerFullInfo[]): string {
     let configSection = ''
     if (trigger.configFields.length > 0) {
       configSection = '#### Configuration\n\n'
-      configSection += '| Parameter | Type | Required | Description |\n'
-      configSection += '| --------- | ---- | -------- | ----------- |\n'
+      configSection += '| Field | Type | Required | Description |\n'
+      configSection += '| ----- | ---- | -------- | ----------- |\n'
       for (const field of trigger.configFields) {
-        const type = toSemanticType(field.type)
         const desc = escapeMdxCell(field.description ?? field.placeholder ?? '')
-        configSection += `| \`${field.id}\` | ${type} | ${field.required ? 'Yes' : 'No'} | ${desc} |\n`
+        configSection += `| ${escapeMdxCell(field.title)} | ${field.type} | ${field.required ? 'Yes' : 'No'} | ${desc} |\n`
       }
       configSection += '\n'
     }

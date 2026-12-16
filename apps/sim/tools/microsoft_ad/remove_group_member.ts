@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftAdRemoveGroupMemberParams,
   MicrosoftAdRemoveGroupMemberResponse,
@@ -13,6 +14,7 @@ export const removeGroupMemberTool: ToolConfig<
   name: 'Remove Azure AD Group Member',
   description: 'Remove a member from a group in Azure AD (Microsoft Entra ID)',
   version: '1.0.0',
+  effect: 'write',
   errorExtractor: 'nested-error-object',
   oauth: {
     required: true,
@@ -44,7 +46,9 @@ export const removeGroupMemberTool: ToolConfig<
       const memberId = params.memberId?.trim()
       if (!groupId) throw new Error('Group ID is required')
       if (!memberId) throw new Error('Member ID is required')
-      return `https://graph.microsoft.com/v1.0/groups/${safeUrlPathSegment(groupId, 'groupId')}/members/${safeUrlPathSegment(memberId, 'memberId')}/$ref`
+      return microsoftGraphUrl(
+        `/v1.0/groups/${safeUrlPathSegment(groupId, 'groupId')}/members/${safeUrlPathSegment(memberId, 'memberId')}/$ref`
+      )
     },
     method: 'DELETE',
     headers: (params) => ({

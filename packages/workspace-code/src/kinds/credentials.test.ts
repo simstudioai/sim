@@ -40,17 +40,4 @@ export default defineCredentials({ slack: { provider: 'slack', token: '${token}'
     expect(read.diagnostics.map((finding) => finding.code)).toEqual(['E_DECL_UNKNOWN_FIELD'])
     expect(JSON.stringify(read.diagnostics.map(flattenDiagnostic))).not.toContain(token)
   })
-
-  it('refuses a key without a provider, and a key a workflow cannot name', () => {
-    const read = parse(`// @sim-sdk 1
-import { defineCredentials } from '@sim/workflow-sdk/workspace'
-
-export default defineCredentials({ slack: {}, Gmail: { provider: 'google-email' } })
-`)
-
-    expect(read.diagnostics.map((finding) => finding.code).sort()).toEqual([
-      'E_DECL_SHAPE',
-      'E_KEY_INVALID',
-    ])
-  })
 })

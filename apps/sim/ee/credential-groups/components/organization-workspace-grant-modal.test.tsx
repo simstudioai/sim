@@ -1,8 +1,15 @@
 /** @vitest-environment jsdom */
 import { act } from 'react'
+import {
+  organizationAccountsQueriesMock,
+  organizationAccountsQueriesMockFns,
+} from '@sim/testing/mocks/organization-accounts-queries.mock'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { OrganizationAccountWorkspaceAccess } from '@/lib/api/contracts/organization-accounts'
+
+vi.mock('@/hooks/queries/organization-accounts', () => organizationAccountsQueriesMock)
+
 import { OrganizationWorkspaceGrantModal } from '@/ee/credential-groups/components/organization-workspace-grant-modal'
 
 describe('workspace integration grant editor', () => {
@@ -21,6 +28,12 @@ describe('workspace integration grant editor', () => {
     container = document.createElement('div')
     document.body.appendChild(container)
     root = createRoot(container)
+    organizationAccountsQueriesMockFns.mockUseOrganizationAccountWorkspaceSearch.mockReturnValue({
+      data: { workspaces: [{ id: 'finance', name: 'Finance' }] },
+      error: null,
+      isPending: false,
+      isPlaceholderData: false,
+    })
   })
   afterEach(async () => {
     await act(async () => root.unmount())
@@ -40,7 +53,7 @@ describe('workspace integration grant editor', () => {
                 workspaceName: 'Finance',
                 onRemove: remove,
               } as const)
-            : ({ mode: 'create', workspaces: [{ id: 'finance', name: 'Finance' }] } as const))}
+            : ({ mode: 'create', organizationId: 'org-1', hasGrants: true } as const))}
           credentialTypes={credentialTypes}
           disabled={disabled}
           onSave={save}
@@ -79,15 +92,16 @@ describe('workspace integration grant editor', () => {
     await act(async () => button(label).click())
   }
   async function selectWorkspace() {
-    const trigger = button('Select workspace')
-    await act(async () =>
-      trigger.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }))
-    )
-    const option = [...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')].find(
+    const trigger = document.querySelector<HTMLElement>('[role="combobox"][aria-label="Workspace"]')
+    expect(trigger).not.toBeNull()
+    await act(async () => trigger?.click())
+    const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
       (element) => element.textContent === 'Finance'
     )
     expect(option).toBeDefined()
-    await act(async () => option?.click())
+    await act(async () =>
+      option?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
+    )
   }
 
   it('allows explicitly granting all current and future integrations', async () => {

@@ -1,7 +1,7 @@
 import { setupGlobalFetchMock } from '@sim/testing/mocks'
 import { apiKeyByokMock, apiKeyByokMockFns } from '@sim/testing/mocks/api-key-byok.mock'
 import { setEnv } from '@sim/testing/mocks/env.mock'
-import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
+import { envFlagsMockFns, resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   AtomicAdmissionOptions,
@@ -24,7 +24,7 @@ vi.mock('@/lib/core/rate-limiter/storage/factory', () => ({
 
 import { env } from '@/lib/core/config/env'
 import { runWithKnowledgeModelInputProvenance } from '@/lib/knowledge/model-input-provenance'
-import { rerank } from '@/lib/knowledge/reranker'
+import { hasRerankerCredential, rerank } from '@/lib/knowledge/reranker'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 const getBYOKKey = apiKeyByokMockFns.mockGetBYOKKey
@@ -71,13 +71,18 @@ describe('Knowledge reranker model boundary', () => {
     Object.assign(env, envSnapshot)
   })
 
-  it('fails before admission when no credential is configured', async () => {
-    setEnv({ COHERE_API_KEY: undefined })
+  it('never calls Cohere when ALLOWED_MODEL_PROVIDERS leaves it out, a workspace key included', async () => {
+    getBYOKKey.mockResolvedValue({ apiKey: 'workspace-cohere-key', scope: 'workspace' })
+    envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReturnValue(['bedrock'])
+
+    expect(await hasRerankerCredential('workspace-1')).toBe(false)
     await expect(
-      rerank('query', [{ id: 'one', text: 'content' }], { model: 'rerank-v4.0-fast' })
-    ).rejects.toThrow('No Cohere API key configured')
-    expect(admission.consume).not.toHaveBeenCalled()
-    expect(fetch).not.toHaveBeenCalled()
+      rerank('query', [{ id: 'chunk-1', text: 'content' }], {
+        model: 'rerank-v4.0-fast',
+        workspaceId: 'workspace-1',
+      })
+    ).rejects.toThrow('ALLOWED_MODEL_PROVIDERS does not include cohere')
+    expect(vi.mocked(fetch)).not.toHaveBeenCalled()
   })
 
   it('projects query and documents at egress while returning the original item', async () => {

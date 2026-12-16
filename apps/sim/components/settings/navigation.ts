@@ -13,6 +13,7 @@ import {
   ListChecks,
   Lock,
   LogIn,
+  Mic,
   PanelLeft,
   Send,
   Server,
@@ -24,6 +25,7 @@ import {
   Trash,
   Upload,
   Users,
+  Workspaces,
   Wrench,
 } from '@sim/emcn/icons'
 import { type PermissionType, permissionSatisfies } from '@sim/platform-authz/predicates'
@@ -56,6 +58,7 @@ export type OrganizationSettingsSection =
   | 'search-mcp'
   | 'search-slack'
   | 'members'
+  | 'workspaces'
   | 'billing'
   | 'usage'
   | 'access-control'
@@ -65,6 +68,8 @@ export type OrganizationSettingsSection =
   | 'security'
   | 'data-retention'
   | 'data-drains'
+  | 'meetings'
+  | 'api-keys'
 
 export type WorkspaceSettingsSection =
   | 'requests'
@@ -202,7 +207,7 @@ type SettingsPlaneProjections = {
   readonly [Plane in SettingsPlane]?: SettingsPlaneProjection<SettingsPlaneSectionMap[Plane]>
 }
 
-export interface SettingsSectionRegistryEntry {
+interface SettingsSectionRegistryEntry {
   label: string
   icon: ComponentType<{ className?: string }>
   docsLink?: string
@@ -341,7 +346,7 @@ export const SELFHOST_SETTINGS_GROUPS = [
   { key: 'developer', title: 'Developer' },
 ] as const
 
-export const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
+const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
   {
     label: 'General',
     icon: Settings,
@@ -493,7 +498,7 @@ export const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] 
     icon: Users,
     unified: {
       id: 'organization',
-      description: 'Members and workspace access in your organization.',
+      description: 'Manage members and workspace access in your organization.',
       group: 'organization',
       order: 0,
       organizationSection: 'members',
@@ -714,7 +719,8 @@ export const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] 
     docsLink: 'https://docs.sim.ai/platform/enterprise/security',
     unified: {
       id: 'security',
-      description: 'Manage session policies and view outbound IP addresses.',
+      description:
+        'Require two-factor authentication, manage session policies, and view outbound IP addresses.',
       group: 'organization',
       order: 8,
       requiresHosted: true,
@@ -729,8 +735,7 @@ export const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] 
     docsLink: 'https://docs.sim.ai/platform/enterprise/data-retention',
     unified: {
       id: 'data-retention',
-      description:
-        'Control data retention windows and PII redaction. Workspaces without an override inherit the organization defaults.',
+      description: 'Control data retention and PII redaction.',
       group: 'organization',
       order: 9,
       requiresHosted: true,
@@ -893,16 +898,19 @@ const ORGANIZATION_SECTION_GROUPS: Record<OrganizationSettingsSection, Organizat
     billing: 'account',
     'knowledge-graphs': 'account',
     members: 'organization',
+    workspaces: 'organization',
     'connected-accounts': 'organization',
     usage: 'organization',
     'recently-deleted': 'organization',
     requests: 'organization',
+    'api-keys': 'organization',
     'audit-logs': 'governance',
     'access-control': 'governance',
     sso: 'governance',
     security: 'governance',
     'data-retention': 'governance',
     'data-drains': 'governance',
+    meetings: 'governance',
     integrations: 'sim-search',
     'search-mcp': 'sim-search',
     'search-slack': 'sim-search',
@@ -916,8 +924,7 @@ export const ORGANIZATION_SETTINGS_ITEMS: SettingsNavigationItem<OrganizationSet
     return {
       id,
       label: 'Knowledge graphs',
-      description:
-        'Your private knowledge across this organization’s workspaces. New chats use the active graph; existing chats keep their original graph.',
+      description: 'Manage your private knowledge in this organization.',
       icon: Database,
       group,
     }
@@ -946,6 +953,33 @@ export const ORGANIZATION_SETTINGS_ITEMS: SettingsNavigationItem<OrganizationSet
       label: 'Sources',
       description: '',
       icon: Integration,
+      group,
+    }
+  }
+  if (id === 'meetings') {
+    return {
+      id,
+      label: 'Meeting notes',
+      description: 'Manage meeting recording and sharing.',
+      icon: Mic,
+      group,
+    }
+  }
+  if (id === 'workspaces') {
+    return {
+      id,
+      label: 'Workspaces',
+      description: "Find and open your organization's workspaces.",
+      icon: Workspaces,
+      group,
+    }
+  }
+  if (id === 'api-keys') {
+    return {
+      id,
+      label: 'API keys',
+      description: "Create keys for your organization's automation.",
+      icon: TerminalWindow,
       group,
     }
   }
@@ -1068,6 +1102,7 @@ export function getOrganizationSettingsFeatures(
       'data-retention': features.dataRetention,
       'data-drains': features.dataDrains,
       usage: features.usageMonitoring,
+      'api-keys': !deployment.billingEnabled || hasEnterprisePlan,
     },
   }
 }
@@ -1082,10 +1117,12 @@ export function isOrganizationSettingsSectionAvailable(
 ): boolean {
   if (
     section === 'members' ||
+    section === 'workspaces' ||
     section === 'search-mcp' ||
     section === 'knowledge-graphs' ||
     section === 'recently-deleted' ||
-    section === 'requests'
+    section === 'requests' ||
+    section === 'meetings'
   )
     return true
   if (section === 'billing') return features.billingEnabled
@@ -1131,7 +1168,7 @@ export function getSettingsPermissionConfigKey(section: UnifiedSettingsSection) 
   return workspaceSection ? WORKSPACE_PERMISSION_CONFIG_KEYS[workspaceSection] : undefined
 }
 
-export interface WorkspaceSettingsEntitlements {
+interface WorkspaceSettingsEntitlements {
   customBlocks: boolean
   forks: boolean
   inbox: boolean

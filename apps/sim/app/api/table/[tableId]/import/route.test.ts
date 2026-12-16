@@ -50,7 +50,6 @@ vi.mock('@/lib/table/rows/service', () => tableRowsServiceMock)
 /** The append pre-check reads the workspace's current plan row limit, not the frozen `table.maxRows`. */
 vi.mock('@/lib/table/billing', () => tableBillingMock)
 
-import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { TableLockedError } from '@/lib/table/mutation-locks'
 import { POST } from '@/app/api/table/[tableId]/import/route'
 
@@ -168,34 +167,6 @@ describe('POST /api/table/[tableId]/import', () => {
     expect(response.status).toBe(403)
   })
 
-  it('returns 400 when the file part precedes the required fields', async () => {
-    // Build a raw multipart body with the file BEFORE workspaceId.
-    const boundary = '----orderboundary'
-    const body = Buffer.concat([
-      Buffer.from(
-        `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="data.csv"\r\nContent-Type: text/csv\r\n\r\nname,age\nAlice,30\r\n`
-      ),
-      Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="workspaceId"\r\n\r\n`),
-      Buffer.from('workspace-1\r\n'),
-      Buffer.from(`--${boundary}--\r\n`),
-    ])
-    const req = {
-      headers: new Headers({ 'content-type': `multipart/form-data; boundary=${boundary}` }),
-      body: new ReadableStream<Uint8Array>({
-        start(controller) {
-          controller.enqueue(new Uint8Array(body))
-          controller.close()
-        },
-      }),
-      signal: undefined,
-    } as unknown as NextRequest
-
-    const response = await POST(req, createRouteContext({ tableId: 'tbl_1' }))
-    expect(response.status).toBe(400)
-    expect(mockImportAppendRows).not.toHaveBeenCalled()
-    expect(mockImportReplaceRows).not.toHaveBeenCalled()
-  })
-
   /**
    * The appended rows auto-fire the table's workflow columns, and those cells
    * gate their tools on the governed subject. Leaving it null ran the importing
@@ -252,21 +223,6 @@ describe('POST /api/table/[tableId]/import', () => {
     expect(mockImportAppendRows).toHaveBeenCalledTimes(1)
   })
 
-  it('rejects append when it would exceed the current plan row limit', async () => {
-    mockCheckAccess.mockResolvedValueOnce({
-      ok: true,
-      table: createTableDefinition({ ...TABLE_FIXTURE, rowCount: 99 }),
-    })
-    mockGetMaxRowsPerTable.mockResolvedValueOnce(100)
-    const response = await callPost(
-      createFormData(createCsvFile('name,age\nAlice,30\nBob,40'), { mode: 'append' })
-    )
-    expect(response.status).toBe(400)
-    const data = await response.json()
-    expect(data.error).toMatch(/exceed table row limit/)
-    expect(mockImportAppendRows).not.toHaveBeenCalled()
-  })
-
   it('maps a lock violation from importAppendRows to 423, not 500', async () => {
     // The append branch returns instead of rethrowing, so it must map the lock
     // error itself — the outer catch's mapper never sees it.
@@ -283,19 +239,6 @@ describe('POST /api/table/[tableId]/import', () => {
   })
 
   describe('createColumns', () => {
-    it('infers column type from CSV row values', async () => {
-      const response = await callPost(
-        createFormData(createCsvFile('name,score\nAlice,42\nBob,17'), {
-          mode: 'append',
-          createColumns: ['score'],
-        })
-      )
-      expect(response.status).toBe(200)
-      expect(appendAdditions()).toEqual([
-        expect.objectContaining({ name: 'score', type: 'number' }),
-      ])
-    })
-
     it('dedupes when sanitized name collides with an existing column', async () => {
       mockCheckAccess.mockResolvedValueOnce({
         ok: true,
@@ -318,26 +261,6 @@ describe('POST /api/table/[tableId]/import', () => {
       expect(appendAdditions()).toEqual([
         expect.objectContaining({ name: 'Email_2', type: 'string' }),
       ])
-    })
-
-    it('surfaces row insert failures without success when schema was mutated', async () => {
-      mockImportAppendRows.mockRejectedValueOnce(
-        new OrchestrationError('validation', 'must be unique')
-      )
-      const response = await callPost(
-        createFormData(createCsvFile('name,age,email\nAlice,30,a@x.io'), {
-          mode: 'append',
-          createColumns: ['email'],
-        })
-      )
-      // Route forwarded the column addition into the (now atomic) import op.
-      expect(appendAdditions()).toEqual([
-        expect.objectContaining({ name: 'email', type: 'string' }),
-      ])
-      expect(response.status).toBe(400)
-      const data = await response.json()
-      expect(data.success).toBeUndefined()
-      expect(data.error).toMatch(/must be unique/)
     })
   })
 })

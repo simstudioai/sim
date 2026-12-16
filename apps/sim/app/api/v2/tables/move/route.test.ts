@@ -55,29 +55,6 @@ describe('POST /api/v2/tables/move', () => {
     })
   })
 
-  it('delegates the selection under path keying without resolving anything itself', async () => {
-    const invocation = call(BULK_MOVE, 'bulk-move', {
-      workspaceId: WORKSPACE_ID,
-      tableIds: ['table-1'],
-      folderPaths: ['/Sales'],
-      targetFolderPath: '/Revenue',
-    })
-    const response = await invocation.response
-
-    expect(response.status).toBe(200)
-    expect(mocks.move).toHaveBeenCalledWith({
-      principal: PRINCIPAL,
-      input: {
-        assertedWorkspaceId: WORKSPACE_ID,
-        folderKeying: 'paths',
-        tableIds: ['table-1'],
-        folders: ['/Sales'],
-        targetFolder: '/Revenue',
-      },
-      request: invocation.request,
-    })
-  })
-
   /**
    * Omission is the workspace root, matching `POST /api/v2/files/move`. The use
    * case still requires an explicit choice, so the route supplies the `null`.

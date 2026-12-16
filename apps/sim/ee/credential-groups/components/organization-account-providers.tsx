@@ -2,18 +2,22 @@
 
 import { useState } from 'react'
 import {
+  Badge,
   Chip,
+  ChipConfirmModal,
   ChipModal,
   ChipModalBody,
   ChipModalError,
   ChipModalFooter,
   ChipModalHeader,
   toast,
+  writeTextToClipboard,
 } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryState } from 'nuqs'
 import type { OrganizationAccountsSettings } from '@/lib/api/contracts/organization-accounts'
+import { buildCredentialGroupConnectUrl } from '@/lib/credential-groups/connect-url'
 import { getManagedMcpConnectorIcon } from '@/lib/credential-groups/managed-mcp-connector-icons'
 import {
   MANAGED_MCP_CONNECTORS,
@@ -22,6 +26,7 @@ import {
 import { getOrganizationAccountUpdateOptions } from '@/lib/credential-groups/organization-account-options'
 import {
   type CredentialGroupProvider,
+  getCredentialGroupProviderId,
   getCredentialGroupProviderService,
 } from '@/lib/credential-groups/providers'
 import {
@@ -38,6 +43,7 @@ import {
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { CredentialGroupProviderTile } from '@/ee/credential-groups/components/credential-group-provider-tile'
 import { DatabricksMcpConnectorModal } from '@/ee/credential-groups/components/databricks-mcp-connector-modal'
+import { HexMcpConnectorModal } from '@/ee/credential-groups/components/hex-mcp-connector-modal'
 import {
   OrganizationAccountProviderCatalog,
   type OrganizationAccountProviderChoice,
@@ -50,12 +56,29 @@ import {
 } from '@/hooks/queries/organization-accounts'
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
 
+/**
+ * Copies the stable connect URL for one integration. The URL carries no secret: whoever opens it
+ * signs in and only reaches their own enrollment.
+ */
+function copyConnectLink(publicId: string, provider: CredentialGroupProvider) {
+  void writeTextToClipboard(
+    buildCredentialGroupConnectUrl({ publicId, provider: getCredentialGroupProviderId(provider) })
+  ).then(
+    () =>
+      toast.success('Link copied', {
+        description: 'Works for organization members and people you’ve asked to connect.',
+      }),
+    () => toast.error('Could not copy the link')
+  )
+}
+
 interface OrganizationAccountProvidersProps {
   organizationId: string
   group: NonNullable<OrganizationAccountsSettings['credentialGroup']>
   availableProviders: CredentialGroupProvider[]
   availableMcpConnectors?: readonly ManagedMcpConnectorId[]
-  visibleProviders?: readonly CredentialGroupProvider[]
+  /** People's connections needing a reconnect, keyed by integration row id. */
+  needsReconnectCounts?: Readonly<Record<string, number>>
 }
 
 export function OrganizationAccountProviders({
@@ -63,7 +86,7 @@ export function OrganizationAccountProviders({
   group,
   availableProviders,
   availableMcpConnectors,
-  visibleProviders,
+  needsReconnectCounts,
 }: OrganizationAccountProvidersProps) {
   const [searchTerm, setSearchParam] = useQueryState(credentialGroupProviderSearchParam.key, {
     ...credentialGroupProviderSearchParam.parser,
@@ -74,18 +97,22 @@ export function OrganizationAccountProviders({
   const [removing, setRemoving] = useState<OrganizationAccountProviderChoice | null>(null)
   const [slackOpen, setSlackOpen] = useState(false)
   const [databricksOpen, setDatabricksOpen] = useState(false)
+  const [hexOpen, setHexOpen] = useState(false)
+  const [reapplyOpen, setReapplyOpen] = useState(false)
   const update = useUpdateOrganizationAccounts()
   const addMcp = useAddOrganizationAccountMcpProvider()
   const removeMcp = useRemoveOrganizationAccountMcpProvider()
   const pending = update.isPending || addMcp.isPending || removeMcp.isPending
   const options = getOrganizationAccountUpdateOptions(group)
-  const updateConfigurations = () => {
+  const reapplyConfiguration = () => {
     if (pending) return
     update.mutate(
       { organizationId, groupId: group.id, update: { options } },
       {
-        onSuccess: () => toast.success('Provider configurations updated'),
-        onError: (error) => toast.error(error.message),
+        onSuccess: () => {
+          setReapplyOpen(false)
+          toast.success('App configuration re-applied')
+        },
       }
     )
   }
@@ -94,6 +121,11 @@ export function OrganizationAccountProviders({
       if (choice.connectorId === 'databricks') {
         setCatalogOpen(false)
         setDatabricksOpen(true)
+        return
+      }
+      if (choice.connectorId === 'hex') {
+        setCatalogOpen(false)
+        setHexOpen(true)
         return
       }
       addMcp.mutate(
@@ -132,7 +164,7 @@ export function OrganizationAccountProviders({
     if (!removing || pending) return
     const onSuccess = () => {
       setRemoving(null)
-      toast.success('Provider removed')
+      toast.success('Integration removed')
     }
     if (removing.kind === 'mcp') {
       removeMcp.mutate({ organizationId, connectorId: removing.connectorId }, { onSuccess })
@@ -148,18 +180,20 @@ export function OrganizationAccountProviders({
     }
   }
   const rows = [
-    ...group.options
-      .filter((option) => !visibleProviders || visibleProviders.includes(option.provider))
-      .map((option) => {
-        const service = getCredentialGroupProviderService(option.provider)
-        return {
-          id: option.id,
-          name: service.name,
-          icon: service.icon,
-          configure: option.provider === 'slack' ? () => setSlackOpen(true) : undefined,
-          choice: { kind: 'oauth', provider: option.provider } as const,
-        }
-      }),
+    ...group.options.map((option) => {
+      const service = getCredentialGroupProviderService(option.provider)
+      return {
+        id: option.id,
+        name: service.name,
+        icon: service.icon,
+        configure: option.provider === 'slack' ? () => setSlackOpen(true) : undefined,
+        copyLink:
+          option.status === 'active'
+            ? () => copyConnectLink(group.publicId, option.provider)
+            : undefined,
+        choice: { kind: 'oauth', provider: option.provider } as const,
+      }
+    }),
     ...group.mcpServers
       .filter((server) => server.managedConnectorId !== 'databricks' || server.enabled)
       .map((server) => ({
@@ -170,7 +204,12 @@ export function OrganizationAccountProviders({
             : MANAGED_MCP_CONNECTORS[server.managedConnectorId].name,
         icon: getManagedMcpConnectorIcon(server.managedConnectorId),
         configure:
-          server.managedConnectorId === 'databricks' ? () => setDatabricksOpen(true) : undefined,
+          server.managedConnectorId === 'databricks'
+            ? () => setDatabricksOpen(true)
+            : server.managedConnectorId === 'hex'
+              ? () => setHexOpen(true)
+              : undefined,
+        copyLink: undefined,
         choice: { kind: 'mcp', connectorId: server.managedConnectorId } as const,
       })),
   ].sort((left, right) => left.name.localeCompare(right.name))
@@ -190,12 +229,7 @@ export function OrganizationAccountProviders({
       <SettingsSection
         label='Integrations'
         action={
-          <div className='flex flex-wrap gap-2'>
-            {options.length > 0 && (
-              <Chip disabled={pending} onClick={updateConfigurations}>
-                Update configurations
-              </Chip>
-            )}
+          <div className='flex flex-wrap items-center gap-2'>
             <Chip
               leftAdornment={<Plus className='size-[14px]' />}
               disabled={pending}
@@ -208,54 +242,74 @@ export function OrganizationAccountProviders({
             >
               Add integration
             </Chip>
+            {options.length > 0 && (
+              <RowActionsMenu
+                label='Integration actions'
+                actions={[
+                  {
+                    label: 'Re-apply app configuration',
+                    disabled: pending,
+                    onSelect: () => {
+                      update.reset()
+                      setReapplyOpen(true)
+                    },
+                  },
+                ]}
+              />
+            )}
           </div>
         }
       >
-        {options.length > 0 && (
-          <p className='mb-3 text-[var(--text-muted)] text-small'>
-            Apply the current app configuration. Accounts whose app configuration changed will need
-            to reconnect.
-          </p>
-        )}
         <div className={RESOURCE_LIST_STACK}>
-          {visibleRows.map(({ id, name, icon: Icon, configure, choice }) => (
-            <SettingsResourceRow
-              key={id}
-              iconVariant='custom'
-              icon={
-                <CredentialGroupProviderTile
-                  provider={choice.kind === 'oauth' ? choice.provider : choice.connectorId}
-                  icon={Icon}
-                />
-              }
-              title={name}
-              trailing={
-                <div className='flex items-center gap-2'>
-                  {configure && (
-                    <Chip disabled={pending} onClick={configure}>
-                      Configure
-                    </Chip>
-                  )}
-                  <RowActionsMenu
-                    label={`${name} actions`}
-                    actions={[
-                      {
-                        label: 'Remove',
-                        destructive: true,
-                        disabled: pending,
-                        onSelect: () => {
-                          update.reset()
-                          addMcp.reset()
-                          removeMcp.reset()
-                          setRemoving(choice)
-                        },
-                      },
-                    ]}
+          {visibleRows.map(({ id, name, icon: Icon, configure, copyLink, choice }) => {
+            const reconnectCount = needsReconnectCounts?.[id] ?? 0
+            return (
+              <SettingsResourceRow
+                key={id}
+                iconVariant='custom'
+                icon={
+                  <CredentialGroupProviderTile
+                    provider={choice.kind === 'oauth' ? choice.provider : choice.connectorId}
+                    icon={Icon}
                   />
-                </div>
-              }
-            />
-          ))}
+                }
+                title={name}
+                badge={
+                  reconnectCount > 0 ? (
+                    <Badge variant='amber' size='sm' dot>
+                      {reconnectCount} {reconnectCount === 1 ? 'needs' : 'need'} reconnect
+                    </Badge>
+                  ) : undefined
+                }
+                trailing={
+                  <div className='flex items-center gap-2'>
+                    {configure && (
+                      <Chip disabled={pending} onClick={configure}>
+                        Configure
+                      </Chip>
+                    )}
+                    <RowActionsMenu
+                      label={`${name} actions`}
+                      actions={[
+                        ...(copyLink ? [{ label: 'Copy connect link', onSelect: copyLink }] : []),
+                        {
+                          label: 'Remove',
+                          destructive: true,
+                          disabled: pending,
+                          onSelect: () => {
+                            update.reset()
+                            addMcp.reset()
+                            removeMcp.reset()
+                            setRemoving(choice)
+                          },
+                        },
+                      ]}
+                    />
+                  </div>
+                }
+              />
+            )
+          })}
           {!visibleRows.length && (
             <SettingsEmptyState variant='inline'>
               {normalizedSearch
@@ -287,6 +341,15 @@ export function OrganizationAccountProviders({
           onOpenChange={setDatabricksOpen}
         />
       )}
+      {hexOpen && (
+        <HexMcpConnectorModal
+          key={organizationId}
+          open
+          organizationId={organizationId}
+          configured={group.mcpServers.some((server) => server.managedConnectorId === 'hex')}
+          onOpenChange={setHexOpen}
+        />
+      )}
       {slackOpen && (
         <SlackManagedUsersModal
           open
@@ -300,6 +363,25 @@ export function OrganizationAccountProviders({
             group.options.find((option) => option.provider === 'slack')?.requiredScopes
           }
         />
+      )}
+      {reapplyOpen && (
+        <ChipConfirmModal
+          open
+          onOpenChange={(open) => {
+            if (!open && !update.isPending) setReapplyOpen(false)
+          }}
+          title='Re-apply app configuration'
+          text='This updates every integration. Some accounts may need to reconnect.'
+          confirm={{
+            label: 'Re-apply',
+            pendingLabel: 'Re-applying…',
+            pending: update.isPending,
+            variant: 'primary',
+            onClick: reapplyConfiguration,
+          }}
+        >
+          <ChipModalError>{update.error ? getErrorMessage(update.error) : null}</ChipModalError>
+        </ChipConfirmModal>
       )}
       {removing && (
         <ChipModal
@@ -316,7 +398,7 @@ export function OrganizationAccountProviders({
           </ChipModalHeader>
           <ChipModalBody>
             <p className='px-2 text-[var(--text-body)] text-sm'>
-              Remove this provider and its connected accounts from the organization?
+              Remove this integration and its connected accounts from the organization?
             </p>
             <ChipModalError>{error ? getErrorMessage(error) : null}</ChipModalError>
           </ChipModalBody>

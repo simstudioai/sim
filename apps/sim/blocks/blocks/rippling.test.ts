@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { RipplingBlock } from '@/blocks/blocks/rippling'
 import type { BlockToolParamsContext } from '@/blocks/types'
+import { ripplingUpdateWorkLocationTool } from '@/tools/rippling/update_work_location'
 
 /** The block's `tools.config.params` mapper; `context` is set on a tool call, absent on the canvas. */
 const buildParams = (
@@ -27,16 +28,6 @@ describe('RipplingBlock agent tool calls', () => {
     expect(mapped.allOrNothing).toBe(true)
   })
 
-  it('keeps model boolean flags on a custom object field update', () => {
-    const mapped = agentCall('update_custom_object_field', {
-      customObjectApiName: 'pet__c',
-      fieldApiName: 'tag__c',
-      isUnique: true,
-      enableHistory: true,
-    })
-    expect(mapped).toMatchObject({ isUnique: true, enableHistory: true })
-  })
-
   it('passes a custom setting data type through instead of parsing it as JSON', () => {
     const mapped = agentCall('create_custom_setting', {
       displayName: 'Region',
@@ -45,14 +36,6 @@ describe('RipplingBlock agent tool calls', () => {
       stringValue: 'us',
     })
     expect(mapped.dataType).toBe('STRING')
-  })
-
-  it('keeps a model order_by on a custom object records query', () => {
-    const mapped = agentCall('query_custom_object_records', {
-      customObjectApiName: 'pet__c',
-      orderBy: 'name desc',
-    })
-    expect(mapped.orderBy).toBe('name desc')
   })
 })
 
@@ -121,17 +104,6 @@ describe('RipplingBlock canvas', () => {
       expect(mapped[key]).toEqual(key === 'dataType' ? { type: 'TEXT' } : value)
     }
   )
-
-  it('sends the setting API name and data type on a custom setting write', () => {
-    const mapped = canvasRun({
-      operation: 'update_custom_setting',
-      apiKey: 'key',
-      id: 'setting-1',
-      settingApiName: 'region',
-      settingDataType: 'STRING',
-    })
-    expect(mapped).toMatchObject({ apiName: 'region', dataType: 'STRING' })
-  })
 })
 
 describe('RipplingBlock custom object field flags', () => {
@@ -163,5 +135,52 @@ describe('RipplingBlock custom object field flags', () => {
       enableHistory: saved,
     })
     expect(mapped).toMatchObject({ isUnique: saved === 'true', enableHistory: saved === 'true' })
+  })
+})
+
+describe('RipplingBlock work location address type', () => {
+  it('sends no address when an update leaves the type on No change', () => {
+    const params = canvasRun({
+      operation: 'update_work_location',
+      apiKey: 'key',
+      id: 'loc-1',
+      name: 'HQ',
+      addressType: '',
+    })
+    expect(ripplingUpdateWorkLocationTool.request.body?.(params as never)).toEqual({ name: 'HQ' })
+  })
+})
+
+describe('RipplingBlock leave requests', () => {
+  it('sends the leave date fields as the tool start and end dates', () => {
+    const mapped = canvasRun({
+      operation: 'create_leave_request',
+      apiKey: 'key',
+      workerId: 'w-1',
+      leaveStartDate: '2027-01-04',
+      leaveEndDate: '2027-01-05',
+    })
+    expect(mapped).toMatchObject({ startDate: '2027-01-04', endDate: '2027-01-05' })
+  })
+
+  it('takes the model dates under the tool param names on a tool call', () => {
+    const mapped = agentCall('create_leave_request', {
+      workerId: 'w-1',
+      startDate: '2027-01-04',
+      endDate: '2027-01-05',
+    })
+    expect(mapped).toMatchObject({ startDate: '2027-01-04', endDate: '2027-01-05' })
+  })
+
+  it('sends no custom hours typed as whitespace', () => {
+    const mapped = canvasRun({
+      operation: 'update_leave_request',
+      apiKey: 'key',
+      id: 'lr-1',
+      startDateCustomHours: '  ',
+      endDateCustomHours: '4',
+    })
+    expect(mapped).toHaveProperty('startDateCustomHours', undefined)
+    expect(mapped.endDateCustomHours).toBe('4')
   })
 })

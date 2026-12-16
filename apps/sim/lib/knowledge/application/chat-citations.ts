@@ -1,4 +1,9 @@
 import { isPlainRecord } from '@sim/utils/object'
+import {
+  citationResults,
+  parseCitationRecord,
+  toCitationResult,
+} from '@/lib/mothership/chat/citation-evidence'
 import { compactRetrievalCitations } from '@/lib/mothership/chat/retrieval-citations'
 import type { ToolCallSummary } from '@/lib/mothership/request/types'
 
@@ -6,6 +11,8 @@ export interface SearchChatCitation {
   id: string
   title: string
   url: string
+  /** The cited document as search names it, for read_document; absent for a web page. */
+  documentId?: string
 }
 
 /** Cards the Chat UI renders from a JSON payload; an MCP text answer drops them. */
@@ -43,6 +50,24 @@ export function stripInteractiveCards(content: string): string {
     .replace(UNCLOSED_CARD, '')
 }
 
+/**
+ * The document each citation of one tool result names, from the full result: the saved,
+ * compacted evidence leaves document IDs out.
+ */
+function citedDocumentIds(toolName: string, raw: unknown): Map<string, string> {
+  const output = parseCitationRecord(raw)
+  const data = output && isPlainRecord(output.data) ? output.data : output
+  const ids = new Map<string, string>()
+  if (!data) return ids
+  for (const item of citationResults(toolName, data)) {
+    if (!isPlainRecord(item)) continue
+    const { citationId, documentId } = toCitationResult(toolName, item)
+    if (typeof citationId === 'string' && typeof documentId === 'string')
+      ids.set(citationId, documentId)
+  }
+  return ids
+}
+
 /** Resolves Assistant source tags only against successful, bounded retrieval evidence. */
 export function resolveSearchChatCitations(content: string, toolCalls: ToolCallSummary[]) {
   const evidence = new Map<string, SearchChatCitation>()
@@ -52,6 +77,7 @@ export function resolveSearchChatCitations(content: string, toolCalls: ToolCallS
     if (!isPlainRecord(compact) || !isPlainRecord(compact.data)) continue
     const results = compact.data.results
     if (!Array.isArray(results)) continue
+    const documentIds = citedDocumentIds(tool.name, tool.result)
     for (const result of results) {
       if (
         evidence.size >= 50 ||
@@ -68,6 +94,9 @@ export function resolveSearchChatCitations(content: string, toolCalls: ToolCallS
         id: result.citationId,
         title: typeof result.documentName === 'string' ? result.documentName : 'Source',
         url: url.href,
+        ...(documentIds.has(result.citationId)
+          ? { documentId: documentIds.get(result.citationId) }
+          : {}),
       })
     }
   }

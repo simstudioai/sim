@@ -1,3 +1,4 @@
+import type { PermissionType } from '@sim/platform-authz/predicates'
 import {
   type BooleanPermissionGroupConfigKey,
   PLATFORM_FEATURES,
@@ -14,6 +15,7 @@ import {
   resolveAccessControlBlockType,
   toAccessControlAllowlist,
 } from '@/lib/permission-groups/integration-allowlist'
+import { asModelVendorId } from '@/lib/permission-groups/model-vendors'
 
 export type AccessRequestScope =
   | { kind: 'workspace'; workspaceId: string }
@@ -25,6 +27,34 @@ export type AccessRequestTarget =
   | { kind: 'file_share_auth' | 'chat_deploy_auth'; id: (typeof FILE_SHARE_AUTH_TYPES)[number] }
   | { kind: 'usage_limit'; id: 'member' }
 
+/**
+ * Adding an organization member to one workspace at `permission`. Filed only by a workspace
+ * admin's invitation under a group that requires invitation approval, so it is stored and
+ * reviewed like any request but never discovered or created through the request API.
+ */
+export interface WorkspaceMembershipTarget {
+  kind: 'workspace_membership'
+  id: 'member'
+  permission: PermissionType
+}
+
+/** Every target a stored request may hold: the requestable ones and those filed by other flows. */
+export type StoredAccessRequestTarget = AccessRequestTarget | WorkspaceMembershipTarget
+
+/** Every membership request has this key, whatever permission it asks for. */
+export const WORKSPACE_MEMBERSHIP_TARGET_KEY = getAccessRequestTargetKey({
+  kind: 'workspace_membership',
+  id: 'member',
+  permission: 'read',
+})
+
+export function isWorkspaceMembershipTarget(
+  target: StoredAccessRequestTarget
+): target is WorkspaceMembershipTarget {
+  return target.kind === 'workspace_membership'
+}
+
+/** The kinds discovery lists and the request API accepts. */
 export const ACCESS_REQUEST_TARGET_KINDS = [
   'feature',
   'integration',
@@ -56,6 +86,8 @@ export interface AccessRequestCatalogInput {
   models: readonly AccessRequestModelItem[]
   tools: readonly AccessRequestToolItem[]
   knowledgeConnectors: readonly AccessRequestCatalogItem[]
+  /** Features this organization is not offered, so nobody can ask for them. */
+  unavailableFeatures?: readonly BooleanPermissionGroupConfigKey[]
 }
 
 /** Catalogs come from authorized discovery; executable registries stay out of this module. */
@@ -65,6 +97,7 @@ export interface AccessRequestCatalog {
   models: ReadonlyMap<string, AccessRequestModelItem>
   tools: ReadonlyMap<string, AccessRequestToolItem>
   knowledgeConnectors: ReadonlyMap<string, AccessRequestCatalogItem>
+  unavailableFeatures: ReadonlySet<BooleanPermissionGroupConfigKey>
 }
 
 export interface AccessRequestTargetDescription {
@@ -73,9 +106,9 @@ export interface AccessRequestTargetDescription {
   minimumRole: 'read' | 'write'
 }
 
-export type AccessRequestPolicyValue = boolean | string[] | null
+type AccessRequestPolicyValue = boolean | string[] | null
 
-export interface AccessRequestPolicyChange {
+interface AccessRequestPolicyChange {
   configKey: PermissionGroupRestrictionKey
   label: string
   before: AccessRequestPolicyValue
@@ -135,6 +168,7 @@ const LIST_FIELD_LABELS = {
   allowedIntegrations: 'Allowed integrations and blocks',
   allowedModelProviders: 'Allowed model providers',
   deniedModels: 'Blocked models',
+  deniedModelVendors: 'Blocked model vendors',
   deniedTools: 'Blocked tools',
   allowedKnowledgeConnectors: 'Allowed knowledge base connectors',
   allowedFileShareAuthTypes: 'Allowed file sharing authentication',
@@ -167,6 +201,7 @@ export function createAccessRequestCatalog(input: AccessRequestCatalogInput): Ac
     models: indexItems(input.models, (id) => id.toLowerCase()),
     tools: indexItems(input.tools),
     knowledgeConnectors: indexItems(input.knowledgeConnectors),
+    unavailableFeatures: new Set(input.unavailableFeatures),
   }
 }
 
@@ -177,7 +212,10 @@ export function validateAccessRequestTarget(
 ): AccessRequestTarget | null {
   switch (target.kind) {
     case 'feature':
-      return FEATURES_BY_KEY.has(target.configKey) ? { ...target } : null
+      return FEATURES_BY_KEY.has(target.configKey) &&
+        !catalog.unavailableFeatures.has(target.configKey)
+        ? { ...target }
+        : null
     case 'integration': {
       const id = normalizeIntegration(target.id)
       return catalog.integrations.has(id) ? { kind: target.kind, id } : null
@@ -213,7 +251,7 @@ export function validateAccessRequestTarget(
 }
 
 /** Stable key for a target already canonicalized by validateAccessRequestTarget. */
-export function getAccessRequestTargetKey(target: AccessRequestTarget): string {
+export function getAccessRequestTargetKey(target: StoredAccessRequestTarget): string {
   return `${target.kind}:${encodeURIComponent(target.kind === 'feature' ? target.configKey : target.id)}`
 }
 
@@ -338,10 +376,13 @@ function directlyDenied(target: AccessRequestTarget, config: PermissionGroupConf
       return config[target.configKey]
     case 'integration':
       return integrationDenied(config, target.id)
-    case 'provider':
+    case 'provider': {
+      const vendor = asModelVendorId(target.id)
+      if (vendor) return config.deniedModelVendors.includes(vendor)
       return (
         config.allowedModelProviders !== null && !config.allowedModelProviders.includes(target.id)
       )
+    }
     case 'model':
       return config.deniedModels.some((id) => id.toLowerCase() === target.id.toLowerCase())
     case 'tool':
@@ -416,7 +457,11 @@ export function buildAccessRequestPolicyDelta(
       allowIntegration(next, canonical.id)
       break
     case 'provider':
-      next.allowedModelProviders = allowMember(next.allowedModelProviders, canonical.id)
+      if (asModelVendorId(canonical.id)) {
+        next.deniedModelVendors = next.deniedModelVendors.filter((id) => id !== canonical.id)
+      } else {
+        next.allowedModelProviders = allowMember(next.allowedModelProviders, canonical.id)
+      }
       break
     case 'model': {
       const model = catalog.models.get(canonical.id.toLowerCase())

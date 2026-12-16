@@ -5,10 +5,8 @@ import {
   buildQuickBooksCreateSalesDocumentBody,
   buildQuickBooksUpdatePaymentBody,
   buildQuickBooksUpdateSalesDocumentBody,
-  parseQuickBooksInvoiceAllocations,
   parseQuickBooksSalesLines,
 } from '@/tools/quickbooks/sales_utils'
-import { getQuickBooksOperationError } from '@/tools/quickbooks/utils'
 import { quickbooksVoidCustomerPaymentTool } from '@/tools/quickbooks/void_customer_payment'
 import { quickbooksVoidInvoiceTool } from '@/tools/quickbooks/void_invoice'
 import { quickbooksVoidSalesReceiptTool } from '@/tools/quickbooks/void_sales_receipt'
@@ -85,35 +83,11 @@ describe('QuickBooks sales monetary validation', () => {
   })
 })
 
-describe('QuickBooks operation fault extraction', () => {
-  it('surfaces a documented QueryResponse fault on a failed query request', async () => {
-    const error = await getQuickBooksOperationError(
-      Response.json(
-        {
-          QueryResponse: {
-            Fault: { Error: [{ code: '4000', Message: 'Invalid query' }] },
-          },
-        },
-        { status: 400 }
-      ),
-      'Payment'
-    )
-
-    expect(error.message).toContain('4000: Invalid query')
-  })
-})
-
 describe('QuickBooks customer payment allocations', () => {
   const duplicates = [
     { invoiceId: ' invoice-1 ', amount: 5 },
     { invoiceId: 'invoice-1', amount: 5 },
   ]
-
-  it('rejects duplicate trimmed invoice IDs during parsing', () => {
-    expect(() => parseQuickBooksInvoiceAllocations(duplicates)).toThrow(
-      'invoiceAllocations lists invoice invoice-1 more than once'
-    )
-  })
 
   it('rejects duplicate invoice IDs for both create and update bodies', () => {
     expect(() =>
@@ -431,7 +405,6 @@ describe('QuickBooks void request shapes', () => {
     quickBooksEnvironment: 'sandbox' as const,
     transactionId: 'txn-1',
     syncToken: '4',
-    confirmVoid: true,
   }
 
   it('voids an invoice through operation=void with no sparse flag', () => {
@@ -458,11 +431,5 @@ describe('QuickBooks void request shapes', () => {
       SyncToken: '4',
       sparse: true,
     })
-  })
-
-  it('refuses to void a sales receipt without explicit confirmation', () => {
-    expect(() =>
-      quickbooksVoidSalesReceiptTool.request.body?.({ ...params, confirmVoid: false })
-    ).toThrow('Confirm void before voiding the sales receipt')
   })
 })

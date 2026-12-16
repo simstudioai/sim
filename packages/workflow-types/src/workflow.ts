@@ -29,15 +29,6 @@ export interface ParallelConfig {
   batchSize?: number
 }
 
-export interface Subflow {
-  id: string
-  workflowId: string
-  type: SubflowType
-  config: LoopConfig | ParallelConfig
-  createdAt: Date
-  updatedAt: Date
-}
-
 export interface Position {
   x: number
   y: number
@@ -59,10 +50,17 @@ export interface BlockData {
   canonicalModes?: Record<string, 'basic' | 'advanced'>
 }
 
-export interface BlockLayoutState {
+interface BlockLayoutState {
   measuredWidth?: number
   measuredHeight?: number
 }
+
+/**
+ * Ceilings on one workflow's graph, shared by every write path that bounds it: the v2 graph
+ * routes, workflows-as-code source and the realtime batch add.
+ */
+export const MAX_WORKFLOW_BLOCKS = 2_000
+export const MAX_WORKFLOW_EDGES = 10_000
 
 /**
  * Inclusive bounds for {@link BlockRetryConfig.maxTries}: a retrying block tries
@@ -671,6 +669,33 @@ export function getWorkflowEdgeScopeDropReason(
   return `blocks are in different scopes (${sourceParent ?? 'root'} -> ${targetParent ?? 'root'})`
 }
 
+/** Why every save drops a stored edge; `scope` is an edge crossing a loop's or parallel's boundary. */
+export type WorkflowEdgeDropKind = 'missing_block' | 'annotation_only' | 'trigger_target' | 'scope'
+
+/**
+ * The rule every save applies to a stored edge, in order: an edge to or from a missing block, to
+ * or from a note, into a trigger, or across loop or parallel scopes is dropped. `isTriggerTarget`
+ * decides the trigger rule, since a block's `triggers` category lives in the block registry (see
+ * {@link isKnownWorkflowTriggerBlock}). Returns `null` for an edge a save keeps.
+ */
+export function getWorkflowEdgeDropKind<B extends WorkflowEdgeScopeBlock>(
+  edge: WorkflowEdgeEndpoints,
+  blocks: Record<string, B>,
+  isTriggerTarget: (block: B) => boolean
+): WorkflowEdgeDropKind | null {
+  const source = blocks[edge.source]
+  const target = blocks[edge.target]
+  if (!source || !target) return 'missing_block'
+  if (
+    isWorkflowAnnotationOnlyBlockType(source.type) ||
+    isWorkflowAnnotationOnlyBlockType(target.type)
+  ) {
+    return 'annotation_only'
+  }
+  if (isTriggerTarget(target)) return 'trigger_target'
+  return getWorkflowEdgeScopeDropReason(edge, blocks) === null ? null : 'scope'
+}
+
 /** True when a block's type is the annotation-only "note" block, which cannot participate in edges. */
 export function isWorkflowAnnotationOnlyBlockType(blockType: string | undefined): boolean {
   return blockType === WORKFLOW_ANNOTATION_ONLY_BLOCK_TYPE
@@ -856,33 +881,6 @@ export interface SubBlockState {
   id: string
   type: SubBlockType
   value: string | number | string[][] | null
-}
-
-export interface LoopBlock {
-  id: string
-  loopType: 'for' | 'forEach'
-  count: number
-  collection: string
-  width: number
-  height: number
-  executionState: {
-    isExecuting: boolean
-    startTime: null | number
-    endTime: null | number
-  }
-}
-
-export interface ParallelBlock {
-  id: string
-  collection: string
-  width: number
-  height: number
-  executionState: {
-    currentExecution: number
-    isExecuting: boolean
-    startTime: null | number
-    endTime: null | number
-  }
 }
 
 export interface Loop {

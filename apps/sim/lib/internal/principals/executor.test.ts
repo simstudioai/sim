@@ -3,11 +3,12 @@ import {
   authInternalDelegationMockFns,
 } from '@sim/testing/mocks/auth-internal-delegation.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ExecutionContext } from '@/executor/types'
+import type { ExecutionContext, ExecutorDelegationOrigin } from '@/executor/types'
 
 vi.mock('@/lib/auth/internal-delegation', () => authInternalDelegationMock)
 
 import { createExecutorPrincipalFromExecutionContext } from '@/lib/internal/principals/executor'
+import { ExecutorDelegationOriginRequiredError } from '@/lib/internal/tool-operations/identity-faults'
 
 const { mockBindInternalExecutorDelegation } = authInternalDelegationMockFns
 
@@ -253,6 +254,16 @@ describe('createExecutorPrincipalFromExecutionContext', () => {
         audience: 'sim:tables',
       })
     ).rejects.toThrow('Executor delegation origin is required')
+    expect(mockBindInternalExecutorDelegation).not.toHaveBeenCalled()
+  })
+  it('refuses a workflowless origin, as from a workspace chat, as an identity fault rather than a crash', async () => {
+    const refusal = createExecutorPrincipalFromExecutionContext({
+      context: executionContext({
+        executorDelegationOrigin: { subjectUserId: 'user-origin' } as ExecutorDelegationOrigin,
+      }),
+      audience: 'sim:tables',
+    })
+    await expect(refusal).rejects.toBeInstanceOf(ExecutorDelegationOriginRequiredError)
     expect(mockBindInternalExecutorDelegation).not.toHaveBeenCalled()
   })
 })

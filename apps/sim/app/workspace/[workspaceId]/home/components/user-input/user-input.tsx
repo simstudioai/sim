@@ -7,6 +7,7 @@ import {
   useCallback,
   useEffect,
   useImperativeHandle,
+  useMemo,
   useRef,
   useState,
 } from 'react'
@@ -53,9 +54,7 @@ import { useSettingsNavigation } from '@/hooks/use-settings-navigation'
 import { useVoiceInput } from '@/hooks/use-voice-input'
 import { useChatPlanModalStore } from '@/stores/modals/chat-plan/store'
 import { type DraftPayload, useMothershipDraftsStore } from '@/stores/mothership-drafts/store'
-import type { ChatContext } from '@/stores/panel'
-
-export type { FileAttachmentForApi } from '@/app/workspace/[workspaceId]/home/types'
+import type { ChatContext, ChatQuoteContext } from '@/stores/panel'
 
 const logger = createLogger('UserInput')
 
@@ -91,6 +90,15 @@ export interface UserInputHandle {
    * names chip with brand icons. Focuses the input and places the caret at the
    * end. Does NOT submit. Safe to call with the same text twice in a row. */
   populatePrompt: (text: string) => void
+  /** Attaches an excerpt of an earlier chat message for the next message to reply to,
+   * then focuses the input. Attaching the same excerpt again is a no-op. */
+  attachQuote: (quote: ChatQuoteContext) => void
+  /** Focuses the input with the caret after any draft already typed. */
+  focus: () => void
+}
+
+function isChatQuote(context: ChatContext): context is ChatQuoteContext {
+  return context.kind === 'chat_quote'
 }
 
 /**
@@ -341,8 +349,8 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
    * paste / draft restore flows.
    *
    * Deliberately does NOT run `mentionifyIntegrations` here: `defaultValue` is
-   * seeded from `LandingPromptStorage`, whose producers include the free-form
-   * landing prompt panel as well as curated CTAs. Curated producers opt their
+   * seeded from `LandingPromptStorage`, whose producers may store free-form
+   * prose as well as curated prompts. Curated producers opt their
    * bare names in at the store seam (`storeCuratedPrompt`), so prose seeded here
    * is never bare-chipped (the scunthorpe constraint).
    * An empty seed must not erase a queued message loaded for editing.
@@ -353,12 +361,12 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
     if (defaultValue) editorRef.current.setValue(defaultValue)
   }, [defaultValue])
 
-  function handleUsageLimitExceeded(message?: string, isMemberLimit?: boolean) {
-    // A per-member cap can only be raised by an org admin, so don't offer Upgrade
-    // (the member can't act on it) — the message already tells them to ask an admin.
+  function handleUsageLimitExceeded(message?: string, adminMustRaise?: boolean) {
+    // A per-member cap or workspace budget can only be raised by an admin, so don't offer
+    // Upgrade (the member can't act on it) — the message already tells them whom to ask.
     toast.error(
       message || 'You are out of credits.',
-      isMemberLimit
+      adminMustRaise
         ? undefined
         : {
             action: {
@@ -423,6 +431,8 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
         editorRef.current.setValue(mentionifyIntegrations(text))
         editorRef.current.focusAtEnd()
       },
+      attachQuote: (quote: ChatQuoteContext) => editorRef.current.attachQuote(quote),
+      focus: () => editorRef.current.focusAtEnd(),
     }),
     []
   )
@@ -437,6 +447,11 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
 
   const handleRemoveFile = useCallback((id: string) => {
     filesRef.current.removeFile(id)
+  }, [])
+
+  const quotes = useMemo(() => editor.contexts.filter(isChatQuote), [editor.contexts])
+  const handleRemoveQuote = useCallback((quote: ChatQuoteContext) => {
+    editorRef.current.removeContext(quote)
   }, [])
 
   const handleContainerDragOver = useCallback((e: React.DragEvent) => {
@@ -601,10 +616,15 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
 
   /**
    * ArrowUp-on-empty policy: recall the queued tail message for editing. Only
-   * claims the key when there are no attachments and a queue handler exists.
+   * claims the key when there are no attachments or quotes and a queue handler exists.
    */
   const handleArrowUpOnEmpty = useCallback((): boolean => {
-    if (hasAdditionalAttachments || filesRef.current.attachedFiles.length > 0) return false
+    if (
+      hasAdditionalAttachments ||
+      filesRef.current.attachedFiles.length > 0 ||
+      editorRef.current.contexts.some(isChatQuote)
+    )
+      return false
     const onEditQueuedTail = onEditQueuedTailRef.current
     if (!onEditQueuedTail) return false
     return onEditQueuedTail()
@@ -649,6 +669,8 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
         additionalAttachments={attachments}
         onFileClick={handleFileClick}
         onRemoveFile={handleRemoveFile}
+        quotes={quotes}
+        onRemoveQuote={handleRemoveQuote}
       />
 
       <PromptEditor

@@ -40,21 +40,19 @@ type EnvelopeToStreamEvent<T> = T extends MothershipStreamV1Envelope<infer TType
     }
   : never
 
-export type SyntheticFilePreviewPhase = (typeof FILE_PREVIEW_PHASE)[keyof typeof FILE_PREVIEW_PHASE]
-
-export interface SyntheticFilePreviewTarget {
+interface SyntheticFilePreviewTarget {
   kind: FilePreviewTargetKind
   fileId?: string
   fileName?: string
 }
 
-export interface SyntheticFilePreviewStartPayload {
+interface SyntheticFilePreviewStartPayload {
   previewPhase: typeof FILE_PREVIEW_PHASE.start
   toolCallId: string
   toolName: 'prepare_file_edit'
 }
 
-export interface SyntheticFilePreviewTargetPayload {
+interface SyntheticFilePreviewTargetPayload {
   operation?: string
   previewPhase: typeof FILE_PREVIEW_PHASE.target
   target: SyntheticFilePreviewTarget
@@ -63,14 +61,14 @@ export interface SyntheticFilePreviewTargetPayload {
   toolName: 'prepare_file_edit'
 }
 
-export interface SyntheticFilePreviewEditMetaPayload {
+interface SyntheticFilePreviewEditMetaPayload {
   edit: JsonRecord
   previewPhase: typeof FILE_PREVIEW_PHASE.editMeta
   toolCallId: string
   toolName: 'prepare_file_edit'
 }
 
-export interface SyntheticFilePreviewContentPayload {
+interface SyntheticFilePreviewContentPayload {
   content: string
   contentMode: 'delta' | 'snapshot'
   edit?: JsonRecord
@@ -84,7 +82,7 @@ export interface SyntheticFilePreviewContentPayload {
   toolName: 'prepare_file_edit'
 }
 
-export interface SyntheticFilePreviewCompletePayload {
+interface SyntheticFilePreviewCompletePayload {
   fileId?: string
   output?: unknown
   previewPhase: typeof FILE_PREVIEW_PHASE.complete
@@ -100,7 +98,7 @@ export type SyntheticFilePreviewPayload =
   | SyntheticFilePreviewContentPayload
   | SyntheticFilePreviewCompletePayload
 
-export type SyntheticFilePreviewEventEnvelope = MothershipStreamV1Envelope<
+type SyntheticFilePreviewEventEnvelope = MothershipStreamV1Envelope<
   'tool',
   SyntheticFilePreviewPayload
 >
@@ -109,8 +107,8 @@ export type PersistedStreamEventEnvelope =
   | MothershipStreamV1EventEnvelope
   | SyntheticFilePreviewEventEnvelope
 
-export type ContractStreamEvent = EnvelopeToStreamEvent<MothershipStreamV1EventEnvelope>
-export type SyntheticStreamEvent = EnvelopeToStreamEvent<SyntheticFilePreviewEventEnvelope>
+type ContractStreamEvent = EnvelopeToStreamEvent<MothershipStreamV1EventEnvelope>
+type SyntheticStreamEvent = EnvelopeToStreamEvent<SyntheticFilePreviewEventEnvelope>
 export type SessionStreamEvent = ContractStreamEvent | SyntheticStreamEvent
 export type StreamEvent = SessionStreamEvent
 export type ToolCallStreamEvent = Extract<
@@ -130,7 +128,7 @@ export type SubagentSpanStreamEvent = Extract<
   { type: 'span'; payload: { kind: 'subagent' } }
 >
 
-export interface ParseStreamEventEnvelopeSuccess {
+interface ParseStreamEventEnvelopeSuccess {
   ok: true
   event: PersistedStreamEventEnvelope
 }
@@ -185,11 +183,17 @@ function isStreamScope(value: unknown): value is MothershipStreamV1StreamScope {
 //
 // Validates the envelope shell (v, seq, ts, stream, trace?, scope?) and that
 // `type` is one of the known event types with a non-null payload object.
-// Per-payload-variant validation is intentionally lightweight: the server
-// already performs strict schema validation; the client only needs enough
-// structural checking to safely dispatch inside the switch statement.
+// This is the one verdict on every stream frame: on Sim's server (worker ingest,
+// Redis buffer reads) and in the browser. Only a resource payload is checked
+// against its generated schema (ResourcePayload). The generated envelope schema
+// (MothershipStreamV1EventEnvelopeSchema) is not enforced at runtime: the
+// worker's emitter is only typed against it, and on worker ingest it only
+// shadows this verdict, counting disagreements (contract-shadow.ts).
 
-const KNOWN_EVENT_TYPES: ReadonlySet<string> = new Set(Object.values(MothershipStreamV1EventType))
+/** The event types the contract names; a frame of any other type is invalid. */
+export const KNOWN_EVENT_TYPES: ReadonlySet<string> = new Set(
+  Object.values(MothershipStreamV1EventType)
+)
 
 function isValidEnvelopeShell(value: unknown): value is JsonRecord & {
   v: 1
@@ -388,7 +392,7 @@ function isSyntheticFilePreviewPayload(value: unknown): value is SyntheticFilePr
   }
 }
 
-export function isSyntheticFilePreviewEventEnvelope(
+function isSyntheticFilePreviewEventEnvelope(
   value: unknown
 ): value is SyntheticFilePreviewEventEnvelope {
   return isSyntheticEnvelopeBase(value) && isSyntheticFilePreviewPayload(value.payload)

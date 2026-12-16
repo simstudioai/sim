@@ -2,7 +2,7 @@ import { cache } from 'react'
 import type { WorkspaceHostContext } from '@/lib/api/contracts/workspaces'
 import { payerHasChatAccess } from '@/lib/billing/core/chat-access'
 import { getWorkspaceOwnerSubscriptionAccess } from '@/lib/billing/core/workspace-access'
-import { resolveDeploymentShape } from '@/lib/core/config/deployment-shape'
+import { resolveServerDeploymentShape } from '@/lib/core/config/deployment-shape.server'
 import { isScopedCredentialGroupsAvailable } from '@/lib/credential-groups/scoped-availability'
 import {
   isKnowledgeMemberAccessAvailable,
@@ -49,7 +49,7 @@ async function resolveWorkspaceHostContextForViewer(
       billingEntity: ownerBilling.organizationId
         ? { type: 'organization', id: ownerBilling.organizationId }
         : { type: 'user', id: access.workspace.billedAccountUserId },
-      payerSubscription: { plan: ownerBilling.plan },
+      payerSubscription: { plan: ownerBilling.plan, status: ownerBilling.status },
     }),
   ])
 
@@ -76,7 +76,7 @@ async function resolveWorkspaceHostContextForViewer(
       knowledgeSourceMirroredAccess: knowledgeAccess.sourceMirrored,
       chat,
     },
-    deployment: resolveDeploymentShape(),
+    deployment: resolveServerDeploymentShape(),
   }
 }
 

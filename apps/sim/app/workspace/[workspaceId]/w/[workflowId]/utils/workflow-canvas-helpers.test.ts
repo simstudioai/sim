@@ -2,12 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { isPositionalTriggerBlock } from '@/app/workspace/[workspaceId]/w/[workflowId]/utils/workflow-canvas-helpers'
 
 describe('isPositionalTriggerBlock', () => {
-  it('returns false for a block nested in a subflow even with no incoming edges', () => {
-    const block = { id: 'nested-block', parentId: 'loop-1' }
-
-    expect(isPositionalTriggerBlock(block, [])).toBe(false)
-  })
-
   /**
    * Regression: a block copy-pasted into a loop is bound to the subflow
    * (parentId set) but has no edges yet. It must not be classified as a

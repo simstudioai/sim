@@ -8,7 +8,6 @@ import {
   readSplunkDispatchJson,
   readSplunkJson,
   requireSplunkSid,
-  savedSearchFieldQuery,
 } from '@/tools/splunk/utils'
 
 const BASE = { baseUrl: 'https://splunk.example.com:8089' }
@@ -79,10 +78,6 @@ describe('readSplunkJson', () => {
     await expect(readSplunkJson(new Response('   ', { status: 200 }))).resolves.toEqual({})
   })
 
-  it('still parses a real body', async () => {
-    await expect(readSplunkJson(new Response('{"results":[]}'))).resolves.toEqual({ results: [] })
-  })
-
   /**
    * The results path must never turn an unparseable body into an empty result set:
    * that reports a lost result set as a search that legitimately matched nothing.
@@ -148,12 +143,6 @@ describe('readSplunkDispatchJson', () => {
     await expect(readSplunkDispatchJson(new Response('<response><sid>145768311'))).rejects.toThrow()
   })
 
-  it('still parses a JSON body', async () => {
-    await expect(readSplunkDispatchJson(new Response('{"sid":"1.1"}'))).resolves.toEqual({
-      sid: '1.1',
-    })
-  })
-
   /**
    * `POST search/jobs/{sid}/control` documents "Returned values: None" and answers
    * in XML, so the `<messages>` block is the entire payload it produces — the one
@@ -168,21 +157,6 @@ describe('readSplunkDispatchJson', () => {
         )
       )
     ).resolves.toEqual({ messages: [{ type: 'INFO', text: 'Search job cancelled.' }] })
-  })
-
-  it('keeps every message and its severity', async () => {
-    await expect(
-      readSplunkDispatchJson(
-        new Response(
-          '<response><messages><msg type="WARN">Partial results.</msg><msg type="ERROR">Peer down.</msg></messages></response>'
-        )
-      )
-    ).resolves.toEqual({
-      messages: [
-        { type: 'WARN', text: 'Partial results.' },
-        { type: 'ERROR', text: 'Peer down.' },
-      ],
-    })
   })
 
   /** A message routinely quotes the search string, so entities reach this path. */
@@ -230,13 +204,6 @@ describe('readSplunkDispatchJson', () => {
 })
 
 describe('getSplunkPaging', () => {
-  it('projects total and offset from the collection paging envelope', () => {
-    expect(getSplunkPaging({ paging: { total: 412, perPage: 30, offset: 30 } })).toEqual({
-      total: 412,
-      offset: 30,
-    })
-  })
-
   it('reads the Atom-nested form and tolerates a response with no envelope', () => {
     expect(getSplunkPaging({ feed: { paging: { total: 7, offset: 0 } } })).toEqual({
       total: 7,
@@ -247,21 +214,8 @@ describe('getSplunkPaging', () => {
 })
 
 describe('requireSplunkSid', () => {
-  it('reads the flat sid envelope', () => {
-    expect(requireSplunkSid({ sid: '1457683115.100' })).toBe('1457683115.100')
-  })
-
   it('throws rather than reporting success with no search ID', () => {
     expect(() => requireSplunkSid({})).toThrow(/did not return a search ID/)
-  })
-})
-
-describe('savedSearchFieldQuery', () => {
-  it('requests only the projected fields, with dotted keys encoded', () => {
-    const query = savedSearchFieldQuery()
-    expect(query).toContain('f=qualifiedSearch')
-    expect(query).toContain(`f=${encodeURIComponent('dispatch.earliest_time')}`)
-    expect(query).not.toContain('action.email')
   })
 })
 

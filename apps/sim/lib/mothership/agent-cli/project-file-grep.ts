@@ -76,7 +76,8 @@ export function grepProjectFiles(
           }
           if (selectedFiles.length >= MAX_GREP_FILES) {
             reportIncomplete(
-              `files: searched the first ${MAX_GREP_FILES} selected files; narrow with --in files/<name-or-id>.`
+              `files: searched the first ${MAX_GREP_FILES} selected files; narrow with --in files/<name-or-id>.`,
+              { bounded: true }
             )
             break inventory
           }
@@ -85,7 +86,7 @@ export function grepProjectFiles(
         if (!page.nextKeys) break
         after = page.nextKeys
         if (pageNumber === MAX_GREP_LIST_PAGES - 1)
-          reportIncomplete(grepListingStoppedMessage('files'))
+          reportIncomplete(grepListingStoppedMessage('files'), { bounded: true })
       }
       const searched = await mapGrepFileReads(
         selectedFiles,
@@ -99,7 +100,13 @@ export function grepProjectFiles(
                 executeCopilotProjectFileUseCase(
                   context,
                   readProjectFileText,
-                  { ...target, maxBytes: MAX_GREP_BYTES_PER_FILE, skipFolderPath: true },
+                  {
+                    ...target,
+                    maxBytes: MAX_GREP_BYTES_PER_FILE,
+                    skipFolderPath: true,
+                    // A scan: the grep records the files it returns matching lines from.
+                    recordUse: false,
+                  },
                   target
                 ),
               context.signal
@@ -127,7 +134,13 @@ export function grepProjectFiles(
               `files/${label} (${item.id}): text extraction is ${read.degraded ? 'degraded' : 'truncated'}; use files read or files get to inspect it.`
             )
           }
-          return { scope: 'files', id: item.id, label, text: read.degraded ? null : read.text }
+          return {
+            scope: 'files',
+            id: item.id,
+            label,
+            text: read.degraded ? null : read.text,
+            usedFileIds: read.usedFileIds,
+          }
         }
       )
       return [...searched, ...skipped]

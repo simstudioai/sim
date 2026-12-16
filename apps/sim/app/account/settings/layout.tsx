@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation'
 import { StandaloneSettingsShell } from '@/components/settings/standalone-settings-shell'
 import { getSession } from '@/lib/auth'
-import { resolveDeploymentShape } from '@/lib/core/config/deployment-shape'
+import { resolveServerDeploymentShape } from '@/lib/core/config/deployment-shape.server'
 import { isPlatformAdmin } from '@/lib/permissions/super-user'
 import { FeatureFlagsProvider } from '@/app/workspace/[workspaceId]/providers/feature-flags-provider'
 
@@ -16,7 +16,6 @@ export default async function AccountSettingsLayout({ children }: { children: Re
       flags={{
         dashboards: false,
         'workflow-tests': false,
-        'workflow-code': false,
         changelog: false,
         'mothership-model-selector': false,
         'mothership-plan-mode': false,
@@ -25,7 +24,7 @@ export default async function AccountSettingsLayout({ children }: { children: Re
       <StandaloneSettingsShell
         plane='account'
         isSuperUser={isSuperUser}
-        deployment={resolveDeploymentShape()}
+        deployment={resolveServerDeploymentShape()}
       >
         {children}
       </StandaloneSettingsShell>

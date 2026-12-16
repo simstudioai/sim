@@ -15,7 +15,7 @@ import type {
 const logger = createLogger('WebhookProvider:TikTok')
 
 /** TikTok recommends rejecting replayed signatures; 5 minutes matches Linear/common practice. */
-export const TIKTOK_WEBHOOK_TIMESTAMP_SKEW_SECONDS = 5 * 60
+const TIKTOK_WEBHOOK_TIMESTAMP_SKEW_SECONDS = 5 * 60
 
 export interface TikTokSignatureParts {
   timestamp: string
@@ -98,7 +98,7 @@ export function verifyTikTokSignature(
 /**
  * Parse the TikTok envelope `content` field (a JSON string) into an object.
  */
-export function parseTikTokContent(content: unknown): Record<string, unknown> {
+function parseTikTokContent(content: unknown): Record<string, unknown> {
   if (typeof content !== 'string' || content.length === 0) {
     return toRecord(content)
   }

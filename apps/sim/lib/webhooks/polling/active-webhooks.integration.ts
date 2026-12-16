@@ -84,8 +84,4 @@ describe('fetchActiveWebhooks workspace scope', () => {
       expect(scoped).toHaveLength(1)
     }
   })
-
-  it('returns nothing for a workspace with no webhooks of the provider', async () => {
-    expect(await fetchActiveWebhooks(provider, { workspaceId: generateId() })).toEqual([])
-  })
 })

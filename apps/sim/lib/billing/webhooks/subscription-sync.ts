@@ -292,9 +292,10 @@ export async function recordCustomerRestoreAfterHook(ctx: {
  * each sync that can still run. Undefined for an event enqueued before values were recorded.
  */
 export async function readRecordedSyncValue(
-  eventId: string
+  eventId: string,
+  executor?: DbOrTx
 ): Promise<{ cancelAtPeriodEnd?: boolean; seats?: number } | undefined> {
-  const payload = toRecord(await readOutboxEventPayload(eventId))
+  const payload = toRecord(await readOutboxEventPayload(eventId, executor))
   if (typeof payload.committedAt !== 'number') return undefined
   return {
     ...(typeof payload.cancelAtPeriodEnd === 'boolean'

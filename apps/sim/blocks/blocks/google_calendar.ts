@@ -3,8 +3,10 @@ import { getScopesForService } from '@/lib/oauth/utils'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
 import {
+  blockFieldOrToolArg,
   createVersionedToolSelector,
   mapperOperation,
+  parseOptionalBooleanInput,
   SERVICE_ACCOUNT_SUBBLOCKS,
   toolCallArg,
 } from '@/blocks/utils'
@@ -12,6 +14,12 @@ import { getTrigger } from '@/triggers'
 
 const CALENDAR_FIELD = ['calendarId', 'manualCalendarId'] as const
 const DESTINATION_CALENDAR_FIELD = ['destinationCalendar', 'manualDestinationCalendarId'] as const
+
+/** Shows a working-location detail field only on a Create Event set to that working-location type. */
+const workingLocationCondition = (types: string[]) => (values?: Record<string, unknown>) =>
+  values?.eventType === 'workingLocation'
+    ? { field: 'workingLocationType', value: types, and: { field: 'operation', value: 'create' } }
+    : { field: 'eventType', value: 'workingLocation', and: { field: 'operation', value: 'create' } }
 
 export const GoogleCalendarBlock: BlockConfig = {
   type: 'google_calendar',
@@ -192,7 +200,14 @@ export const GoogleCalendarBlock: BlockConfig = {
       mode: 'basic',
       condition: {
         field: 'operation',
-        value: ['list_calendars', 'create_calendar', 'freebusy'],
+        value: [
+          'list_calendars',
+          'create_calendar',
+          'freebusy',
+          'get_colors',
+          'list_settings',
+          'add_calendar_to_list',
+        ],
         not: true,
       },
     },
@@ -206,7 +221,14 @@ export const GoogleCalendarBlock: BlockConfig = {
       mode: 'advanced',
       condition: {
         field: 'operation',
-        value: ['list_calendars', 'create_calendar', 'freebusy'],
+        value: [
+          'list_calendars',
+          'create_calendar',
+          'freebusy',
+          'get_colors',
+          'list_settings',
+          'add_calendar_to_list',
+        ],
         not: true,
       },
     },
@@ -232,7 +254,7 @@ Return ONLY the event title - no explanations, no extra text.`,
       title: 'Description',
       type: 'long-input',
       placeholder: 'Event description',
-      condition: { field: 'operation', value: 'create' },
+      condition: { field: 'operation', value: ['create', 'import_event'] },
       wandConfig: {
         enabled: true,
         prompt: `Generate a helpful calendar event description based on the user's request.
@@ -251,14 +273,14 @@ Return ONLY the description - no explanations, no extra text.`,
       title: 'Location',
       type: 'short-input',
       placeholder: 'Conference Room A',
-      condition: { field: 'operation', value: 'create' },
+      condition: { field: 'operation', value: ['create', 'import_event'] },
     },
     {
       id: 'startDateTime',
       title: 'Start Date & Time',
       type: 'short-input',
       placeholder: '2025-06-03T10:00:00-08:00',
-      condition: { field: 'operation', value: 'create' },
+      condition: { field: 'operation', value: ['create', 'import_event'] },
       required: true,
       wandConfig: {
         enabled: true,
@@ -279,7 +301,7 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
       title: 'End Date & Time',
       type: 'short-input',
       placeholder: '2025-06-03T11:00:00-08:00',
-      condition: { field: 'operation', value: 'create' },
+      condition: { field: 'operation', value: ['create', 'import_event'] },
       required: true,
       wandConfig: {
         enabled: true,
@@ -300,7 +322,7 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
       title: 'Attendees (comma-separated emails)',
       type: 'short-input',
       placeholder: 'john@example.com, jane@example.com',
-      condition: { field: 'operation', value: 'create' },
+      condition: { field: 'operation', value: ['create', 'import_event'] },
     },
 
     {
@@ -308,7 +330,7 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
       title: 'Recurrence Rule',
       type: 'long-input',
       placeholder: 'RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR',
-      condition: { field: 'operation', value: ['create', 'update'] },
+      condition: { field: 'operation', value: ['create', 'update', 'import_event'] },
       mode: 'advanced',
       wandConfig: {
         enabled: true,
@@ -340,7 +362,7 @@ Return ONLY the RRULE string - no explanations, no extra text.`,
       title: 'Time Zone',
       type: 'short-input',
       placeholder: 'America/Los_Angeles',
-      condition: { field: 'operation', value: ['create', 'update'] },
+      condition: { field: 'operation', value: ['create', 'update', 'import_event'] },
       mode: 'advanced',
     },
     {
@@ -355,7 +377,7 @@ Return ONLY the RRULE string - no explanations, no extra text.`,
       id: 'visibility',
       title: 'Visibility',
       type: 'dropdown',
-      condition: { field: 'operation', value: ['create', 'update'] },
+      condition: { field: 'operation', value: ['create', 'update', 'import_event'] },
       mode: 'advanced',
       options: [
         { label: 'Calendar default (unchanged on update)', id: '' },
@@ -370,7 +392,7 @@ Return ONLY the RRULE string - no explanations, no extra text.`,
       id: 'transparency',
       title: 'Show As',
       type: 'dropdown',
-      condition: { field: 'operation', value: ['create', 'update'] },
+      condition: { field: 'operation', value: ['create', 'update', 'import_event'] },
       mode: 'advanced',
       options: [
         { label: 'Calendar default (unchanged on update)', id: '' },
@@ -384,7 +406,7 @@ Return ONLY the RRULE string - no explanations, no extra text.`,
       title: 'Color ID',
       type: 'short-input',
       placeholder: '1-11',
-      condition: { field: 'operation', value: ['create', 'update'] },
+      condition: { field: 'operation', value: ['create', 'update', 'import_event'] },
       mode: 'advanced',
     },
     {
@@ -392,7 +414,129 @@ Return ONLY the RRULE string - no explanations, no extra text.`,
       title: 'Reminders',
       type: 'long-input',
       placeholder: '[{"method":"popup","minutes":10},{"method":"email","minutes":60}]',
-      condition: { field: 'operation', value: ['create', 'update'] },
+      condition: { field: 'operation', value: ['create', 'update', 'import_event'] },
+      mode: 'advanced',
+    },
+    {
+      id: 'attachments',
+      title: 'Attachments',
+      type: 'long-input',
+      placeholder: '[{"fileUrl":"https://drive.google.com/file/d/.../view","title":"Agenda"}]',
+      condition: { field: 'operation', value: ['create', 'update', 'import_event'] },
+      mode: 'advanced',
+    },
+    {
+      id: 'eventType',
+      title: 'Event Type',
+      type: 'dropdown',
+      condition: { field: 'operation', value: 'create' },
+      mode: 'advanced',
+      options: [
+        { label: 'Regular event', id: '' },
+        { label: 'Out of office', id: 'outOfOffice' },
+        { label: 'Focus time', id: 'focusTime' },
+        { label: 'Working location', id: 'workingLocation' },
+      ],
+      value: () => '',
+    },
+    {
+      id: 'autoDeclineMode',
+      title: 'Auto-Decline Invitations',
+      type: 'dropdown',
+      condition: {
+        field: 'operation',
+        value: 'create',
+        and: { field: 'eventType', value: ['outOfOffice', 'focusTime'] },
+      },
+      mode: 'advanced',
+      options: [
+        { label: 'Google default', id: '' },
+        { label: "Don't decline", id: 'declineNone' },
+        { label: 'Decline all conflicting invitations', id: 'declineAllConflictingInvitations' },
+        { label: 'Decline only new invitations', id: 'declineOnlyNewConflictingInvitations' },
+      ],
+      value: () => '',
+    },
+    {
+      id: 'declineMessage',
+      title: 'Decline Message',
+      type: 'short-input',
+      placeholder: "I'm out of office and will reply when I'm back",
+      condition: {
+        field: 'operation',
+        value: 'create',
+        and: { field: 'eventType', value: ['outOfOffice', 'focusTime'] },
+      },
+      mode: 'advanced',
+    },
+    {
+      id: 'chatStatus',
+      title: 'Chat Status',
+      type: 'dropdown',
+      condition: {
+        field: 'operation',
+        value: 'create',
+        and: { field: 'eventType', value: 'focusTime' },
+      },
+      mode: 'advanced',
+      options: [
+        { label: 'Google default', id: '' },
+        { label: 'Available', id: 'available' },
+        { label: 'Do not disturb', id: 'doNotDisturb' },
+      ],
+      value: () => '',
+    },
+    {
+      id: 'workingLocationType',
+      title: 'Working Location',
+      type: 'dropdown',
+      condition: {
+        field: 'operation',
+        value: 'create',
+        and: { field: 'eventType', value: 'workingLocation' },
+      },
+      mode: 'advanced',
+      options: [
+        { label: 'Home', id: 'homeOffice' },
+        { label: 'Office', id: 'officeLocation' },
+        { label: 'Other location', id: 'customLocation' },
+      ],
+      value: () => 'homeOffice',
+    },
+    {
+      id: 'workingLocationLabel',
+      title: 'Location Label',
+      type: 'short-input',
+      placeholder: 'HQ, 2nd floor',
+      condition: workingLocationCondition(['officeLocation', 'customLocation']),
+      mode: 'advanced',
+    },
+    {
+      id: 'officeBuildingId',
+      title: 'Building ID',
+      type: 'short-input',
+      condition: workingLocationCondition(['officeLocation']),
+      mode: 'advanced',
+    },
+    {
+      id: 'officeFloorId',
+      title: 'Floor ID',
+      type: 'short-input',
+      condition: workingLocationCondition(['officeLocation']),
+      mode: 'advanced',
+    },
+    {
+      id: 'officeFloorSectionId',
+      title: 'Floor Section ID',
+      type: 'short-input',
+      condition: workingLocationCondition(['officeLocation']),
+      mode: 'advanced',
+    },
+    {
+      id: 'officeDeskId',
+      title: 'Desk ID',
+      type: 'short-input',
+      condition: workingLocationCondition(['officeLocation']),
       mode: 'advanced',
     },
 
@@ -474,6 +618,31 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
       mode: 'advanced',
     },
     {
+      id: 'eventTypes',
+      title: 'Event Types',
+      type: 'dropdown',
+      multiSelect: true,
+      emptyIsValid: true,
+      condition: { field: 'operation', value: 'list' },
+      mode: 'advanced',
+      options: [
+        { label: 'Regular events', id: 'default' },
+        { label: 'Out of office', id: 'outOfOffice' },
+        { label: 'Focus time', id: 'focusTime' },
+        { label: 'Working location', id: 'workingLocation' },
+        { label: 'From Gmail', id: 'fromGmail' },
+        { label: 'Birthdays', id: 'birthday' },
+      ],
+    },
+    {
+      id: 'syncToken',
+      title: 'Sync Token',
+      type: 'short-input',
+      placeholder: 'nextSyncToken from a previous full list',
+      condition: { field: 'operation', value: 'list' },
+      mode: 'advanced',
+    },
+    {
       id: 'pageToken',
       title: 'Page Token',
       type: 'short-input',
@@ -482,6 +651,22 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
         field: 'operation',
         value: ['list', 'instances', 'list_calendars', 'list_acl'],
       },
+      mode: 'advanced',
+    },
+    {
+      id: 'settingsSyncToken',
+      title: 'Sync Token',
+      type: 'short-input',
+      placeholder: 'nextSyncToken from a previous full settings list',
+      condition: { field: 'operation', value: 'list_settings' },
+      mode: 'advanced',
+    },
+    {
+      id: 'settingsPageToken',
+      title: 'Page Token',
+      type: 'short-input',
+      placeholder: 'Token from a previous response (nextPageToken)',
+      condition: { field: 'operation', value: 'list_settings' },
       mode: 'advanced',
     },
 
@@ -659,7 +844,10 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
       title: 'Max Results',
       type: 'short-input',
       placeholder: '250',
-      condition: { field: 'operation', value: ['list', 'instances', 'list_calendars', 'list_acl'] },
+      condition: {
+        field: 'operation',
+        value: ['list', 'instances', 'list_calendars', 'list_acl', 'list_settings'],
+      },
     },
 
     {
@@ -1003,6 +1191,12 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
           replaceExisting,
           calendarId,
           destinationCalendarId,
+          subscribeCalendarId,
+          calendarColorId,
+          importStatus,
+          importSummary,
+          settingsSyncToken,
+          settingsPageToken,
           ...rest
         } = params
         const operation = mapperOperation(params, context)
@@ -1022,7 +1216,7 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
           processedParams.destinationCalendarId = effectiveDestinationCalendarId
         }
 
-        if (attendees && typeof attendees === 'string' && attendees.trim().length > 0) {
+        if (typeof attendees === 'string' && !attendees.trim().startsWith('[')) {
           const attendeeList = attendees
             .split(',')
             .map((email) => email.trim())
@@ -1031,6 +1225,8 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
           if (attendeeList.length > 0) {
             processedParams.attendees = attendeeList
           }
+        } else if (attendees) {
+          processedParams.attendees = attendees
         }
 
         if (operation === 'invite' && replaceExisting !== undefined) {
@@ -1064,14 +1260,58 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
           processedParams.maxResults = Number.parseInt(processedParams.maxResults, 10)
         }
 
-        for (const key of ['visibility', 'transparency', 'colorId', 'reminders', 'updatedMin']) {
+        for (const key of [
+          'visibility',
+          'transparency',
+          'colorId',
+          'reminders',
+          'updatedMin',
+          'attachments',
+          'eventType',
+          'autoDeclineMode',
+          'chatStatus',
+          'syncToken',
+          'summaryOverride',
+          'backgroundColor',
+          'foregroundColor',
+          'minAccessRole',
+        ]) {
           if (processedParams[key] === '') {
             processedParams[key] = undefined
           }
         }
 
-        if (processedParams.minAccessRole === '') {
-          processedParams.minAccessRole = undefined
+        if (operation === 'list_settings') {
+          processedParams.syncToken = blockFieldOrToolArg(
+            context,
+            settingsSyncToken,
+            processedParams.syncToken
+          )
+          processedParams.pageToken = blockFieldOrToolArg(
+            context,
+            settingsPageToken,
+            processedParams.pageToken
+          )
+        }
+
+        if (operation === 'add_calendar_to_list') {
+          processedParams.calendarId = subscribeCalendarId
+            ? String(subscribeCalendarId).trim()
+            : toolCallArg(context, effectiveCalendarId)
+          processedParams.colorId = calendarColorId
+            ? String(calendarColorId).trim()
+            : toolCallArg(context, processedParams.colorId)
+          processedParams.hidden = parseOptionalBooleanInput(processedParams.hidden)
+          processedParams.selected = parseOptionalBooleanInput(processedParams.selected)
+        }
+
+        if (operation === 'import_event') {
+          processedParams.status = importStatus || toolCallArg(context, processedParams.status)
+          processedParams.summary = blockFieldOrToolArg(
+            context,
+            importSummary,
+            processedParams.summary
+          )
         }
 
         const listTimeZone = processedParams.listTimeZone
@@ -1150,6 +1390,44 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
     comment: { type: 'string', description: 'Note included with the RSVP response' },
 
     sendUpdates: { type: 'string', description: 'Send email notifications' },
+
+    attachments: {
+      type: 'json',
+      description: 'File attachments [{ fileUrl, title, mimeType }] or a list of file URLs',
+    },
+    eventType: {
+      type: 'string',
+      description: 'Event type to create (outOfOffice, focusTime, workingLocation)',
+    },
+    autoDeclineMode: { type: 'string', description: 'Auto-decline mode for status events' },
+    declineMessage: { type: 'string', description: 'Message sent with auto-declines' },
+    chatStatus: { type: 'string', description: 'Focus-time chat status' },
+    workingLocationType: {
+      type: 'string',
+      description: 'Working location type (homeOffice, officeLocation, customLocation)',
+    },
+    workingLocationLabel: { type: 'string', description: 'Working location label' },
+    officeBuildingId: { type: 'string', description: 'Office building ID' },
+    officeFloorId: { type: 'string', description: 'Office floor ID' },
+    officeFloorSectionId: { type: 'string', description: 'Office floor section ID' },
+    officeDeskId: { type: 'string', description: 'Office desk ID' },
+    eventTypes: { type: 'json', description: 'Event types to list' },
+    syncToken: { type: 'string', description: 'Sync token from a previous list' },
+    settingsSyncToken: { type: 'string', description: 'Sync token from a previous settings list' },
+    settingsPageToken: {
+      type: 'string',
+      description: 'Pagination token from a previous settings list',
+    },
+    iCalUID: { type: 'string', description: 'iCalendar UID of the event to import' },
+    importStatus: { type: 'string', description: 'Imported event status' },
+    importSummary: { type: 'string', description: 'Imported event title' },
+    subscribeCalendarId: { type: 'string', description: 'Calendar ID to add to the list' },
+    calendarColorId: { type: 'string', description: 'Calendar color ID' },
+    backgroundColor: { type: 'string', description: 'Calendar background color (hex)' },
+    foregroundColor: { type: 'string', description: 'Calendar foreground color (hex)' },
+    hidden: { type: 'string', description: 'Hide the calendar from the list' },
+    selected: { type: 'string', description: "Show the calendar's events" },
+    summaryOverride: { type: 'string', description: 'Display name for the calendar' },
   },
   outputs: {
     content: { type: 'string', description: 'Operation response content' },
@@ -1168,6 +1446,152 @@ export const GoogleCalendarV2Block: BlockConfig = {
   name: 'Google Calendar',
   hideFromToolbar: false,
   integrationType: IntegrationType.Productivity,
+  canvasPresentation: {
+    ...GoogleCalendarBlock.canvasPresentation,
+    defaultTitle: 'Google Calendar',
+    sentences: {
+      byOperation: {
+        ...GoogleCalendarBlock.canvasPresentation?.sentences?.byOperation,
+        get_colors: ['Get calendar and event colors'],
+        list_settings: ['List calendar settings'],
+        add_calendar_to_list: [
+          { text: 'Add calendar', field: 'subscribeCalendarId', core: true },
+          'to the calendar list',
+        ],
+        import_event: [
+          { text: 'Import event', field: 'iCalUID', core: true },
+          { text: 'into', field: CALENDAR_FIELD },
+        ],
+      },
+    },
+  },
+  subBlocks: [
+    {
+      id: 'operation',
+      title: 'Operation',
+      type: 'dropdown',
+      options: [
+        { label: 'Create Event', id: 'create' },
+        { label: 'List Events', id: 'list' },
+        { label: 'Get Event', id: 'get' },
+        { label: 'Update Event', id: 'update' },
+        { label: 'Delete Event', id: 'delete' },
+        { label: 'Move Event', id: 'move' },
+        { label: 'Get Recurring Instances', id: 'instances' },
+        { label: 'List Calendars', id: 'list_calendars' },
+        { label: 'Quick Add (Natural Language)', id: 'quick_add' },
+        { label: 'Invite Attendees', id: 'invite' },
+        { label: 'Respond to Invitation (RSVP)', id: 'respond' },
+        { label: 'Check Free/Busy', id: 'freebusy' },
+        { label: 'Create Calendar', id: 'create_calendar' },
+        { label: 'Update Calendar', id: 'update_calendar' },
+        { label: 'Delete Calendar', id: 'delete_calendar' },
+        { label: 'Share Calendar', id: 'share_calendar' },
+        { label: 'Update Sharing', id: 'update_acl' },
+        { label: 'List Sharing', id: 'list_acl' },
+        { label: 'Remove Sharing', id: 'unshare_calendar' },
+        { label: 'Get Colors', id: 'get_colors' },
+        { label: 'List Settings', id: 'list_settings' },
+        { label: 'Add Calendar to List', id: 'add_calendar_to_list' },
+        { label: 'Import Event', id: 'import_event' },
+      ],
+      value: () => 'create',
+    },
+    ...GoogleCalendarBlock.subBlocks.filter((subBlock) => subBlock.id !== 'operation'),
+    {
+      id: 'iCalUID',
+      title: 'iCalendar UID',
+      type: 'short-input',
+      placeholder: '040000008200E00074C5B7101A82E008...@example.com',
+      condition: { field: 'operation', value: 'import_event' },
+      required: true,
+    },
+    {
+      id: 'importSummary',
+      title: 'Event Title',
+      type: 'short-input',
+      placeholder: 'Meeting with team',
+      condition: { field: 'operation', value: 'import_event' },
+    },
+    {
+      id: 'importStatus',
+      title: 'Status',
+      type: 'dropdown',
+      condition: { field: 'operation', value: 'import_event' },
+      mode: 'advanced',
+      options: [
+        { label: 'Confirmed', id: 'confirmed' },
+        { label: 'Tentative', id: 'tentative' },
+        { label: 'Cancelled', id: 'cancelled' },
+      ],
+      value: () => 'confirmed',
+    },
+    {
+      id: 'subscribeCalendarId',
+      title: 'Calendar ID to Add',
+      type: 'short-input',
+      placeholder: 'colleague@example.com or ...@group.calendar.google.com',
+      condition: { field: 'operation', value: 'add_calendar_to_list' },
+      required: true,
+    },
+    {
+      id: 'summaryOverride',
+      title: 'Display Name',
+      type: 'short-input',
+      placeholder: 'Team calendar',
+      condition: { field: 'operation', value: 'add_calendar_to_list' },
+    },
+    {
+      id: 'calendarColorId',
+      title: 'Color ID',
+      type: 'short-input',
+      placeholder: '1-24 (from Get Colors)',
+      condition: { field: 'operation', value: 'add_calendar_to_list' },
+      mode: 'advanced',
+    },
+    {
+      id: 'backgroundColor',
+      title: 'Background Color',
+      type: 'short-input',
+      placeholder: '#0088aa',
+      condition: { field: 'operation', value: 'add_calendar_to_list' },
+      mode: 'advanced',
+    },
+    {
+      id: 'foregroundColor',
+      title: 'Text Color',
+      type: 'short-input',
+      placeholder: '#ffffff',
+      condition: { field: 'operation', value: 'add_calendar_to_list' },
+      mode: 'advanced',
+    },
+    {
+      id: 'hidden',
+      title: 'Hidden',
+      type: 'dropdown',
+      condition: { field: 'operation', value: 'add_calendar_to_list' },
+      mode: 'advanced',
+      options: [
+        { label: 'Google default', id: '' },
+        { label: 'Hidden', id: 'true' },
+        { label: 'Visible', id: 'false' },
+      ],
+      value: () => '',
+    },
+    {
+      id: 'selected',
+      title: 'Show Events',
+      type: 'dropdown',
+      condition: { field: 'operation', value: 'add_calendar_to_list' },
+      mode: 'advanced',
+      options: [
+        { label: 'Google default', id: '' },
+        { label: 'Show', id: 'true' },
+        { label: "Don't show", id: 'false' },
+      ],
+      value: () => '',
+    },
+  ],
   tools: {
     ...GoogleCalendarBlock.tools,
     access: [
@@ -1190,6 +1614,10 @@ export const GoogleCalendarV2Block: BlockConfig = {
       'google_calendar_update_acl_v2',
       'google_calendar_list_acl_v2',
       'google_calendar_unshare_calendar_v2',
+      'google_calendar_get_colors_v2',
+      'google_calendar_list_settings_v2',
+      'google_calendar_add_calendar_to_list_v2',
+      'google_calendar_import_event_v2',
     ],
     config: {
       ...GoogleCalendarBlock.tools?.config,
@@ -1278,6 +1706,26 @@ export const GoogleCalendarV2Block: BlockConfig = {
     calendarId: { type: 'string', description: 'Deleted calendar ID (delete calendar operation)' },
     nextPageToken: { type: 'string', description: 'Next page token' },
     timeZone: { type: 'string', description: 'Calendar time zone' },
+    calendarColors: {
+      type: 'json',
+      description: 'Calendar colors [{ id, background, foreground }] (get colors operation)',
+    },
+    eventColors: {
+      type: 'json',
+      description: 'Event colors [{ id, background, foreground }] (get colors operation)',
+    },
+    settings: {
+      type: 'json',
+      description: 'User settings [{ id, value }] (list settings operation)',
+    },
+    summaryOverride: { type: 'string', description: 'Display name set for an added calendar' },
+    accessRole: { type: 'string', description: "The user's access role on an added calendar" },
+    backgroundColor: { type: 'string', description: 'Added calendar background color' },
+    foregroundColor: { type: 'string', description: 'Added calendar foreground color' },
+    hidden: { type: 'boolean', description: 'Whether the added calendar is hidden' },
+    selected: { type: 'boolean', description: "Whether the added calendar's events are shown" },
+    primary: { type: 'boolean', description: 'Whether the calendar is the primary calendar' },
+    dataOwner: { type: 'string', description: 'Data owner of a secondary calendar' },
   },
 }
 

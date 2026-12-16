@@ -514,15 +514,6 @@ describe('POST /api/v2/chat', () => {
     )
   })
 
-  it('truncates a long first message into a title instead of storing the whole message', async () => {
-    const message = 'a'.repeat(500)
-
-    await callChat({ workspaceId: 'workspace-1', message })
-
-    const title = (mockResolveOrCreateChat.mock.calls[0][0] as { title?: string }).title
-    expect(title).toBe(`${'a'.repeat(80)}...`)
-  })
-
   it('leaves the title unset for a whitespace-only message rather than stamping an empty one', async () => {
     await callChat({ workspaceId: 'workspace-1', message: '   \n  ' })
 

@@ -48,8 +48,31 @@
     "monaco_upsert_account": "upsertAccount",
     "monaco_upsert_contact": "upsertContact"
   },
+  "triggers": {
+    "monaco_account_created": "accountCreated",
+    "monaco_account_field_changed": "accountFieldChanged",
+    "monaco_contact_created": "contactCreated",
+    "monaco_contact_field_changed": "contactFieldChanged",
+    "monaco_deal_created": "dealCreated",
+    "monaco_deal_field_changed": "dealFieldChanged",
+    "monaco_deal_stage_changed": "dealStageChanged",
+    "monaco_deal_won": "dealWon",
+    "monaco_linkedin_connection_made": "linkedinConnectionMade",
+    "monaco_meeting_booked": "meetingBooked",
+    "monaco_meeting_transcript_ready": "meetingTranscriptReady",
+    "monaco_message_received": "messageReceived",
+    "monaco_message_sent": "messageSent",
+    "monaco_sequence_replied": "sequenceReplied",
+    "monaco_tag_added": "tagAdded",
+    "monaco_tag_removed": "tagRemoved",
+    "monaco_task_created": "taskCreated",
+    "monaco_task_updated": "taskUpdated"
+  },
   "paramAliases": {
     "action": {
+      "oauthCredential": "credential"
+    },
+    "trigger": {
       "oauthCredential": "credential"
     }
   }

@@ -8,7 +8,7 @@ Google Meet Search finds recent finalized transcripts and generated-note links. 
 ## Connect
 
 1. An admin adds **Google Meet → Member accounts** in **Settings → Sources**.
-2. In **Integrations**, open the Google Meet **⋯** menu and select **Connect** and authorize your Google account. Your Workspace administrator may need to approve the app.
+2. Open **Integrations → Google Meet → Connect** and authorize your Google account. Your Workspace administrator may need to approve the app.
 3. Return to Sim, confirm the account appears, then search a phrase from a recent meeting and read the result.
 
 No service account is required. Search only reads conference records and artifacts, using the connection's `meetings.space.readonly` scope. Its `meetings.space.created` scope supports workflow actions.
@@ -24,7 +24,7 @@ Use plain words or a phrase with optional meeting start dates. Native queries su
 | No kind | Searches both artifact types. |
 | `project` | Known `spaces/ID` or meeting code. |
 
-Meet has no title or full-text search endpoint. Sim matches terms locally within at most three recent conferences and five finalized artifacts per call, reporting bounded coverage. Narrow dates or supply a known space; missing results do not establish absence.
+Meet has no title or full-text search, so each search checks only the three most recent meetings that match your dates or space, and at most five of their transcripts or notes. To reach an older meeting, narrow the dates or supply its space or meeting code; a missing result doesn't mean the meeting didn't happen.
 
 Dates use actual conference start, with an exclusive upper bound. Boolean operators, ownership filters, and modification-date filters are unsupported.
 
@@ -40,7 +40,7 @@ Connect **Google Calendar** for scheduled meetings and invitations. A calendar e
 
 ## Disconnect and troubleshoot
 
-Disconnect through the **…** menu beside Google Meet in **Integrations** and confirm. Workflows using the connection lose access too. This does not delete Drive transcripts or notes.
+Open **Integrations → Google Meet**, choose **Disconnect** beside your account, and confirm. Workflows using the connection lose access too. This does not delete Drive transcripts or notes.
 
 | Problem | Check |
 | --- | --- |

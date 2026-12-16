@@ -331,11 +331,13 @@ export function getEmbedInfo(url: string): EmbedInfo | null {
     }
   }
 
-  if (/\.(mp4|webm|ogg|mov)(\?|$)/i.test(url)) {
+  // Match the extension on the path only, and return the full URL so a query or #t= fragment survives.
+  const path = url.split(/[?#]/, 1)[0]
+  if (/\.(mp4|webm|ogg|mov)$/i.test(path)) {
     return { url, type: 'video' }
   }
 
-  if (/\.(mp3|wav|m4a|aac)(\?|$)/i.test(url)) {
+  if (/\.(mp3|wav|m4a|aac)$/i.test(path)) {
     return { url, type: 'audio' }
   }
 

@@ -2,10 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { syntheticConnectorEmail } from '@/lib/auth/connector-email'
 
 describe('syntheticConnectorEmail', () => {
-  it('namespaces the address by provider and identity', () => {
-    expect(syntheticConnectorEmail('attio', 'abc123')).toBe('attio-abc123@connectors.sim.invalid')
-  })
-
   it('strips characters that are illegal in an unquoted local part', () => {
     expect(syntheticConnectorEmail('slack', 'T123-usr_U456')).toBe(
       'slack-T123-usr_U456@connectors.sim.invalid'

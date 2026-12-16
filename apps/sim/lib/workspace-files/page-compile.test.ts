@@ -1,3 +1,4 @@
+import { MarkdownManager } from '@tiptap/markdown'
 import { describe, expect, it } from 'vitest'
 import {
   collectSimPageDiagnostics,
@@ -6,6 +7,7 @@ import {
   isSimPageSource,
   SIM_PAGE_MARKER,
 } from '@/lib/workspace-files/page-compile'
+import { MarkdownMention } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/mention/mention-node'
 
 const SOURCE = `---
 title: Workspace Overview
@@ -110,6 +112,15 @@ describe('compileSimPage', () => {
     expect(html).not.toContain('/api/files/view/')
     expect(html.match(/href="sim:file\//g)).toHaveLength(links.length)
     expect(html.match(/src="sim:file\//g)).toHaveLength(links.length)
+  })
+
+  // The rich editor registers its mention tokenizer on the `marked` singleton, which a page must not see.
+  it('renders sim links after the editor registers its Markdown extensions in the same process', () => {
+    new MarkdownManager({ extensions: [MarkdownMention] })
+    const html = compileSimPage('---\ntitle: T\n---\n[open](sim:file/img9)', {
+      workspaceId: 'workspace-1',
+    })
+    expect(html).toContain('href="/workspace/workspace-1/files/img9"')
   })
 
   it('escapes html in yaml-derived values', () => {

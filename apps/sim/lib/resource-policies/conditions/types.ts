@@ -1,4 +1,4 @@
-export const RESOURCE_POLICY_CONDITION_OPERATORS = ['Bool', 'StringEquals'] as const
+const RESOURCE_POLICY_CONDITION_OPERATORS = ['Bool', 'StringEquals'] as const
 
 export type ResourcePolicyConditionOperator = (typeof RESOURCE_POLICY_CONDITION_OPERATORS)[number]
 
@@ -14,16 +14,16 @@ export interface ResourcePolicyConditionEvaluationFacts {
   }
 }
 
-export interface ResourcePolicyConditionOption {
+interface ResourcePolicyConditionOption {
   value: string | boolean
   label: string
 }
 
-export type ResourcePolicyConditionSelector =
+type ResourcePolicyConditionSelector =
   | { type: 'static'; options: readonly ResourcePolicyConditionOption[] }
   | { type: 'internal' }
 
-export type ResourcePolicyConditionValueType = 'boolean' | 'string'
+type ResourcePolicyConditionValueType = 'boolean' | 'string'
 
 export interface ResourcePolicyConditionDefinition {
   key: ResourcePolicyConditionKey

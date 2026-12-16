@@ -6,6 +6,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { requestRaw } from '@/lib/api/client'
 import { isApiClientError } from '@/lib/api/client/errors'
 import { wandGenerateStreamContract } from '@/lib/api/contracts'
+import { isAdminRaisedScope } from '@/lib/billing/limit-scope'
 import { readSSEStream } from '@/lib/core/utils/sse'
 import { shouldStripCodeFences, stripCodeFences } from '@/lib/wand/strip-code-fences'
 import type { GenerationType } from '@/blocks/types'
@@ -73,7 +74,7 @@ function buildWandContextInfo({
   return contextInfo
 }
 
-export interface WandConfig {
+interface WandConfig {
   enabled: boolean
   prompt: string
   generationType?: GenerationType
@@ -305,12 +306,11 @@ export function useWand({
         if (error.name === 'AbortError') {
           logger.debug('Wand generation cancelled')
         } else if (isApiClientError(error) && error.status === 402) {
-          // A per-member cap is only raisable by an org admin, so skip the Upgrade
-          // affordance the member can't act on.
-          const isMemberLimit = (error.body as { scope?: string } | null)?.scope === 'member'
+          // A per-member cap or workspace budget is only raisable by an admin, so skip the
+          // Upgrade affordance the member can't act on.
           toast.error(
             error.message || 'Usage limit reached',
-            isMemberLimit
+            isAdminRaisedScope((error.body as { scope?: string } | null)?.scope)
               ? undefined
               : {
                   action: {

@@ -70,7 +70,7 @@ async function copyLink(name: string) {
     toast.success('Link copied')
   } catch (error) {
     logger.error('Failed to copy Sim link', { error })
-    toast.error('Unable to copy link')
+    toast.error('Failed to copy link')
   }
 }
 

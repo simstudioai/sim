@@ -1,10 +1,10 @@
 import { z } from 'zod'
 
 export const MAX_ORGANIZATION_SECRETS = 200
-export const MAX_SECRET_VALUE_BYTES = 64 * 1024
+const MAX_SECRET_VALUE_BYTES = 64 * 1024
 export const MAX_SECRET_ENVIRONMENT_BYTES = 256 * 1024
 export const MAX_SECRET_CIPHERTEXT_BYTES = 1024 * 1024
-export const MAX_MOUNTED_SECRET_NAMES = 100
+const MAX_MOUNTED_SECRET_NAMES = 100
 
 export const secretSourceModeSchema = z.enum(['organization', 'member'])
 export type SecretSourceMode = z.infer<typeof secretSourceModeSchema>

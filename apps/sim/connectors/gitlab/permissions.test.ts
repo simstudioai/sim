@@ -1,3 +1,4 @@
+import { createDeferred, flushMacrotask, flushMicrotasks } from '@sim/testing'
 import { knowledgeDocumentsUtilsMock } from '@sim/testing/mocks/knowledge-documents-utils.mock'
 import {
   knowledgeSecureFetchMock,
@@ -19,6 +20,13 @@ import {
 import type { ExternalDocument } from '@/connectors/types'
 
 const fetchSource = knowledgeSecureFetchMockFns.mockSecureFetchWithRetry
+
+/** The GitLab answers the suite installed, so a test can delay some of them. */
+function installedAnswer() {
+  const answer = fetchSource.getMockImplementation()
+  if (!answer) throw new Error('The GitLab fetch mock has no answers installed')
+  return answer
+}
 
 const project: GitLabPermissionProject = {
   id: 42,
@@ -186,6 +194,47 @@ describe('GitLab source permission audiences', () => {
     }
   })
 
+  it('discovers the source policy while the project members are still listing', async () => {
+    const listed = createDeferred<void>()
+    const answer = installedAnswer()
+    fetchSource.mockImplementation(async (...request: Parameters<typeof answer>) => {
+      if (new URL(request[0]).pathname.endsWith('/members/all')) await listed.promise
+      return answer(...request)
+    })
+    const reading = getGitLabDocumentAcls('test-token', config, [document('commit:4109c2d8')])
+    await flushMacrotask()
+    expect(fetchSource.mock.calls.map(([raw]) => new URL(raw).pathname)).toContain(
+      '/api/v4/application/settings'
+    )
+    listed.resolve()
+    expect((await reading)['commit:4109c2d8']).toEqual([
+      'g:gitlab:gitlab.example.com%3A8443/42:project:42:repository',
+    ])
+  })
+
+  it('reports a member listing failure over a policy failure and stops the policy reads', async () => {
+    const answer = installedAnswer()
+    const policySignals: AbortSignal[] = []
+    fetchSource.mockImplementation(
+      async (raw: string, options: { signal: AbortSignal }, ...rest: unknown[]) => {
+        const path = new URL(raw).pathname
+        if (path === '/api/v4/version') {
+          policySignals.push(options.signal)
+          return new Response(null, { status: 403 })
+        }
+        if (path.endsWith('/members/all')) {
+          await flushMicrotasks(20)
+          return new Response(null, { status: 403 })
+        }
+        return answer(raw, options, ...rest)
+      }
+    )
+    await expect(
+      getGitLabDocumentAcls('test-token', config, [document('commit:4109c2d8')])
+    ).rejects.toThrow('permission listing failed (403)')
+    expect(policySignals.map((signal) => signal.aborted)).toEqual([true])
+  })
+
   it('checks merge-request feature access separately from repository access', async () => {
     expect(
       gitLabFeatureAudience(
@@ -225,6 +274,18 @@ describe('GitLab source permission audiences', () => {
     expect(acls['merge_request:7']).toEqual([
       'g:gitlab:gitlab.example.com%3A8443/42:project:42:merge_requests',
     ])
+  })
+
+  it('grants a commit to the repository audience only, withdrawn with repository access', async () => {
+    const commit = document('commit:4109c2d8', {})
+    const acls = await getGitLabDocumentAcls('test-token', config, [commit])
+    expect(acls['commit:4109c2d8']).toEqual([
+      'g:gitlab:gitlab.example.com%3A8443/42:project:42:repository',
+    ])
+    sourceProject = { ...project, repository_access_level: 'disabled' }
+    expect(
+      (await getGitLabDocumentAcls('test-token', config, [commit]))['commit:4109c2d8']
+    ).toEqual([])
   })
 
   it('rejects a project path reassigned between directory identity and permission reads', async () => {

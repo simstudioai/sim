@@ -32,7 +32,7 @@ import {
  * `ipAddress`/`userAgent` are intentionally excluded for privacy. `metadata` is
  * genuinely arbitrary per-action JSON.
  */
-export const v2AuditLogEntrySchema = z
+const v2AuditLogEntrySchema = z
   .object({
     id: z
       .string()
@@ -76,9 +76,7 @@ export const v2AuditLogEntrySchema = z
     description: 'Public enterprise audit-log entry with privacy-sensitive request data omitted.',
   })
 
-export type V2AuditLogEntry = z.output<typeof v2AuditLogEntrySchema>
-
-export const v2ListAuditLogsQuerySchema = v1ListAuditLogsQuerySchema
+const v2ListAuditLogsQuerySchema = v1ListAuditLogsQuerySchema
   .omit({ actorId: true })
   .extend({
     action: v1ListAuditLogsQuerySchema.shape.action.describe('Filter by exact action name.'),
@@ -144,11 +142,11 @@ export const v2ListAuditLogsQuerySchema = v1ListAuditLogsQuerySchema
   })
   .strict()
 
-export const v2AuditLogParamsSchema = v1AuditLogParamsSchema.omit({ id: true }).extend({
+const v2AuditLogParamsSchema = v1AuditLogParamsSchema.omit({ id: true }).extend({
   auditLogId: v1AuditLogParamsSchema.shape.id.describe('Audit-log entry identifier.'),
 })
 
-export const v2GetAuditLogQuerySchema = z
+const v2GetAuditLogQuerySchema = z
   .object({
     /** Derived from the caller when omitted — see {@link v2ListAuditLogsQuerySchema}. */
     organizationId: organizationIdSchema

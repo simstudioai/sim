@@ -6,8 +6,10 @@ import { createLogger } from '@sim/logger'
 import { isOrgAdminRole } from '@sim/platform-authz/predicates'
 import { getErrorMessage } from '@sim/utils/errors'
 import { formatDate } from '@sim/utils/formatting'
+import { useRouter } from 'next/navigation'
 import {
   type OrgRole,
+  organizationRoleLockReason,
   type PermissionType,
   RoleLockTooltip,
   workspaceRoleLockReason,
@@ -41,6 +43,7 @@ import {
   useUpdateInvitation,
   useUpdateOrganizationMemberRole,
 } from '@/hooks/queries/organization'
+import { useMemberWorkspaceLookup } from '@/hooks/queries/organization-workspaces'
 
 const logger = createLogger('OrganizationMemberLists')
 
@@ -69,6 +72,8 @@ function buildActionsMenu(actions: RowAction[]) {
 
 interface OrganizationMemberListsProps {
   canManage: boolean
+  /** Offers "Open member workspace" on member rows, resolved when chosen. */
+  canOpenMemberWorkspaces: boolean
   organizationId: string
   roster: OrganizationRoster | null | undefined
   isLoadingRoster: boolean
@@ -91,6 +96,7 @@ interface OrganizationMemberListsProps {
  */
 export function OrganizationMemberLists({
   canManage,
+  canOpenMemberWorkspaces,
   organizationId,
   roster,
   isLoadingRoster,
@@ -107,6 +113,21 @@ export function OrganizationMemberLists({
   const removeWorkspaceMember = useRemoveWorkspaceMember()
   const cancelInvitation = useCancelInvitation()
   const resendInvitation = useResendInvitation()
+  const router = useRouter()
+  const lookUpMemberWorkspace = useMemberWorkspaceLookup(organizationId)
+
+  const openMemberWorkspace = async (member: RosterMember) => {
+    try {
+      const workspaceId = await lookUpMemberWorkspace(member.userId)
+      if (workspaceId) router.push(`/workspace/${workspaceId}`)
+      else toast.error(`${member.name} has no member workspace`)
+    } catch (error) {
+      logger.error('Failed to find member workspace', { error })
+      toast.error("Couldn't open member workspace", {
+        description: getErrorMessage(error, 'Please try again in a moment.'),
+      })
+    }
+  }
 
   const members = useMemo(() => roster?.members ?? [], [roster])
   const pendingInvitations = useMemo(() => roster?.pendingInvitations ?? [], [roster])
@@ -138,27 +159,37 @@ export function OrganizationMemberLists({
         }
         roleControl={
           editable ? (
-            <ChipDropdown
-              value={member.role}
-              onChange={(role) =>
-                updateMemberRole
-                  .mutateAsync({
-                    orgId: organizationId,
-                    userId: member.userId,
-                    role: role as OrgRole,
-                  })
-                  .catch((error) => logger.error('Failed to update member role', { error }))
-              }
-              options={ORG_ROLE_OPTIONS}
-              matchTriggerWidth={false}
-              disabled={updateMemberRole.isPending}
-            />
+            <RoleLockTooltip reason={organizationRoleLockReason(member.isRoleDirectoryManaged)}>
+              <ChipDropdown
+                value={member.role}
+                onChange={(role) =>
+                  updateMemberRole
+                    .mutateAsync({
+                      orgId: organizationId,
+                      userId: member.userId,
+                      role: role as OrgRole,
+                    })
+                    .catch((error) => logger.error('Failed to update member role', { error }))
+                }
+                options={ORG_ROLE_OPTIONS}
+                matchTriggerWidth={false}
+                disabled={updateMemberRole.isPending || member.isRoleDirectoryManaged}
+              />
+            </RoleLockTooltip>
           ) : (
             <ChipTag variant='mono'>{capitalize(member.role)}</ChipTag>
           )
         }
         menu={buildActionsMenu([
           { label: 'Copy email', onSelect: () => copyToClipboard(member.email) },
+          ...(canOpenMemberWorkspaces && !isExternal
+            ? [
+                {
+                  label: 'Open member workspace',
+                  onSelect: () => void openMemberWorkspace(member),
+                },
+              ]
+            : []),
           ...(canManage && !isOwner
             ? [
                 {

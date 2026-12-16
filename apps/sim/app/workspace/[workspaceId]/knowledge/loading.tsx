@@ -16,7 +16,7 @@ const COLUMNS = [
   { id: 'connectors', header: 'Connectors', widthMultiplier: 0.7 },
   { id: 'created', header: 'Created' },
   { id: 'owner', header: 'Owner' },
-  { id: 'updated', header: 'Last Updated' },
+  { id: 'updated', header: 'Last updated' },
 ]
 
 const ACTIONS: ChromeActionSpec[] = [

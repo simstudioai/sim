@@ -1,6 +1,5 @@
 import { createLogger } from '@sim/logger'
-import { toStringOrNull } from '@sim/utils/coerce'
-import { toRecord } from '@sim/utils/object'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import {
   AttachmentDownloadBudget,
   rethrowAttachmentDownloadError,
@@ -17,42 +16,20 @@ import {
   extractNextPageToken,
   fetchHostedContentsForChannelMessage,
   resolvePageSize,
+  senderName,
+  summarizeReplies,
 } from '@/tools/microsoft_teams/utils'
 import type { ToolConfig, ToolFileData, ToolResponseContext } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
 const logger = createLogger('MicrosoftTeamsReadChannel')
 
-function senderName(message: unknown): string {
-  const data = toRecord(message)
-  const displayName = toRecord(toRecord(data.from).user).displayName
-  if (typeof displayName === 'string' && displayName) return displayName
-  if (data.messageType === 'systemEventMessage') return 'System'
-  return 'Unknown'
-}
-
-function summarizeReplies(message: unknown): MicrosoftTeamsMessageSummary[] {
-  const replies = toRecord(message).replies
-  if (!Array.isArray(replies)) return []
-  return replies.map((reply) => {
-    const data = toRecord(reply)
-    return {
-      ...extractMessageDetails(data),
-      id: toStringOrNull(data.id) ?? '',
-      content: toStringOrNull(toRecord(data.body).content) || 'No content',
-      sender: senderName(data),
-      timestamp: toStringOrNull(data.createdDateTime) ?? '',
-      messageType: toStringOrNull(data.messageType) || 'message',
-      attachments: extractMessageAttachments(data),
-    }
-  })
-}
-
 export const readChannelTool: ToolConfig<MicrosoftTeamsToolParams, MicrosoftTeamsReadResponse> = {
   id: 'microsoft_teams_read_channel',
   name: 'Read Microsoft Teams Channel',
   description: 'Read content from a Microsoft Teams channel',
   version: '1.0',
+  effect: 'read',
   errorExtractor: 'nested-error-object',
 
   oauth: {
@@ -122,7 +99,9 @@ export const readChannelTool: ToolConfig<MicrosoftTeamsToolParams, MicrosoftTeam
         .join('&')
 
       // Graph defaults to 20 channel messages per page; 50 is the documented maximum.
-      return `https://graph.microsoft.com/v1.0/teams/${encodedTeamId}/channels/${encodedChannelId}/messages?${query}`
+      return microsoftGraphUrl(
+        `/v1.0/teams/${encodedTeamId}/channels/${encodedChannelId}/messages?${query}`
+      )
     },
     method: 'GET',
     headers: (params) => {

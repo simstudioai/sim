@@ -1,5 +1,11 @@
 export type { AuditLogParams } from './log'
-export { recordAudit, recordAuditBatch, recordAuditOnce, withAuditCorrelation } from './log'
+export {
+  ADMIN_API_ACTOR_ID,
+  recordAudit,
+  recordAuditBatch,
+  recordAuditOnce,
+  withAuditCorrelation,
+} from './log'
 export type { AuditRollupSummary } from './rollup'
 export { recordAuditRollup, withAuditRollupScope } from './rollup'
 export type { AuditActionType, AuditResourceTypeValue } from './types'

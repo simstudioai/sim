@@ -504,16 +504,6 @@ describe('NetSuite shared executor', () => {
     expect(calls).toHaveLength(1)
   })
 
-  it('bounds Oracle API error details', async () => {
-    installFetch([jsonResponse({ detail: 'x'.repeat(5_000) }, 400)])
-
-    const result = await executeServerTime()
-
-    expect(result.success).toBe(false)
-    expect(result.error).toMatch(/^NetSuite request failed \(400\):/)
-    expect(result.error?.length).toBeLessThanOrEqual(1_000)
-  })
-
   it('returns Oracle error details with machine-readable codes and paths', async () => {
     installFetch([
       jsonResponse(

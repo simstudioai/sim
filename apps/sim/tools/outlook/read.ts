@@ -1,5 +1,6 @@
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import {
   AttachmentDownloadBudget,
   readAttachmentJson,
@@ -13,7 +14,8 @@ import type {
   OutlookReadResponse,
 } from '@/tools/outlook/types'
 import { OUTLOOK_MESSAGE_OUTPUT_PROPERTIES } from '@/tools/outlook/types'
-import { cleanOutlookMessage } from '@/tools/outlook/utils'
+import { assertOutlookMessagesContinuation, cleanOutlookMessage } from '@/tools/outlook/utils'
+import { getGraphNextPageUrl } from '@/tools/sharepoint/utils'
 import type { ToolConfig, ToolResponseContext } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
@@ -49,7 +51,7 @@ export async function downloadAttachments(
   const fetchImpl =
     options.fetchImpl ?? ((url: string, init: RequestInit) => outboundFetch(url, init))
   const attachments: OutlookAttachment[] = []
-  const path = `https://graph.microsoft.com/v1.0/me/messages/${encodeURIComponent(messageId)}/attachments`
+  const path = microsoftGraphUrl(`/v1.0/me/messages/${encodeURIComponent(messageId)}/attachments`)
   const handleError = (error: unknown, attachment?: OutlookDownloadAttachmentMetadata) => {
     if (options.keepPartialOnLimit && isPayloadSizeLimitError(error)) {
       budget.signal?.throwIfAborted()
@@ -117,7 +119,8 @@ export const outlookReadTool: ToolConfig<OutlookReadParams, OutlookReadResponse>
   name: 'Outlook Read',
   description: 'Read emails from Outlook',
   version: '1.0.0',
-  assistant: { effect: 'read', version: 1 },
+  effect: 'read',
+  assistant: { version: 1 },
 
   oauth: {
     required: true,
@@ -149,10 +152,22 @@ export const outlookReadTool: ToolConfig<OutlookReadParams, OutlookReadResponse>
       visibility: 'user-or-llm',
       description: 'Whether to download and include email attachments',
     },
+    pageToken: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'nextLink from a previous read to fetch the next page of emails',
+    },
   },
 
   request: {
     url: (params) => {
+      if (params.pageToken) {
+        return assertOutlookMessagesContinuation(params.pageToken, {
+          folder: params.folder,
+          search: false,
+        })
+      }
       // Set max results (default to 1 for simplicity, max 10) with no negative values
       const maxResults = params.maxResults
         ? Math.max(1, Math.min(Math.abs(Number(params.maxResults)), 10))
@@ -160,11 +175,13 @@ export const outlookReadTool: ToolConfig<OutlookReadParams, OutlookReadResponse>
 
       // If folder is provided, read from that specific folder
       if (params.folder) {
-        return `https://graph.microsoft.com/v1.0/me/mailFolders/${safeUrlPathSegment(params.folder, 'folder', { allowSeparators: true })}/messages?$top=${maxResults}&$orderby=createdDateTime desc`
+        return microsoftGraphUrl(
+          `/v1.0/me/mailFolders/${safeUrlPathSegment(params.folder, 'folder', { allowSeparators: true })}/messages?$top=${maxResults}&$orderby=createdDateTime desc`
+        )
       }
 
       // Otherwise fetch from all messages (default behavior)
-      return `https://graph.microsoft.com/v1.0/me/messages?$top=${maxResults}&$orderby=createdDateTime desc`
+      return microsoftGraphUrl(`/v1.0/me/messages?$top=${maxResults}&$orderby=createdDateTime desc`)
     },
     method: 'GET',
     headers: (params) => {
@@ -190,6 +207,7 @@ export const outlookReadTool: ToolConfig<OutlookReadParams, OutlookReadResponse>
 
     // Microsoft Graph API returns messages in a 'value' array
     const messages = data.value || []
+    const nextLink = getGraphNextPageUrl(data) ?? null
 
     if (messages.length === 0) {
       return {
@@ -197,6 +215,7 @@ export const outlookReadTool: ToolConfig<OutlookReadParams, OutlookReadResponse>
         output: {
           message: 'No mail found.',
           results: [],
+          nextLink,
         },
       }
     }
@@ -233,6 +252,7 @@ export const outlookReadTool: ToolConfig<OutlookReadParams, OutlookReadResponse>
         message: `Successfully read ${cleanedMessages.length} email(s).`,
         results: cleanedMessages,
         attachments: allAttachments,
+        nextLink,
       },
     }
   },
@@ -248,5 +268,11 @@ export const outlookReadTool: ToolConfig<OutlookReadParams, OutlookReadResponse>
       },
     },
     attachments: { type: 'file[]', description: 'All email attachments flattened from all emails' },
+    nextLink: {
+      type: 'string',
+      description: 'Pass as pageToken to fetch the next page; null on the last page',
+      optional: true,
+      nullable: true,
+    },
   },
 }

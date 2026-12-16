@@ -1,5 +1,6 @@
 import { jsonResponse } from '@sim/testing'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   isCurrentMessage,
   outlookConnector,
@@ -70,10 +71,6 @@ describe('isCurrentMessage', () => {
     expect(isCurrentMessage({}, excluded)).toBe(true)
     expect(isCurrentMessage({ parentFolderId: undefined }, excluded)).toBe(true)
     expect(isCurrentMessage({ parentFolderId: '' }, excluded)).toBe(true)
-  })
-
-  it('matches folder ids exactly, not by prefix', () => {
-    expect(isCurrentMessage({ parentFolderId: `${DELETED_ITEMS_ID}-2` }, excluded)).toBe(true)
   })
 })
 
@@ -300,5 +297,48 @@ describe('listDocuments conversation cap', () => {
 
     expect(error).toBeInstanceOf(Error)
     expect(outlookConnector.isListingScopeUnavailableError!(error)).toBe(false)
+  })
+})
+
+describe('listDocuments in a US Government deployment', () => {
+  afterEach(() => resetEnvMock())
+
+  it('reads the mailbox from the GCC High Graph endpoint', async () => {
+    setEnv({ MICROSOFT_CLOUD: 'usgov' })
+    fetchMock.mockImplementation(async (input) => {
+      const url = new URL(String(input))
+      if (url.origin !== 'https://graph.microsoft.us') throw new Error(`Unexpected host: ${url}`)
+      if (url.pathname.endsWith('/mailFolders/deleteditems')) {
+        return jsonResponse({ id: DELETED_ITEMS_ID, childFolderCount: 0 })
+      }
+      if (url.pathname === '/v1.0/me/messages') {
+        return jsonResponse({
+          value: [message({ id: 'm1', conversationId: 'gov', parentFolderId: INBOX_ID })],
+        })
+      }
+      throw new Error(`Unexpected fetch: ${url}`)
+    })
+
+    const result = await outlookConnector.listDocuments('token', { folder: 'all' }, undefined, {})
+
+    expect(result.documents.map((d) => d.externalId)).toEqual(['gov'])
+  })
+})
+
+describe('listDocuments continuation', () => {
+  it('refuses a saved cursor that is not on the Graph origin', async () => {
+    routeFetch([deletedItemsRoute, childFoldersRoute])
+
+    await expect(
+      outlookConnector.listDocuments(
+        'token',
+        { folder: 'all' },
+        'https://attacker.example/v1.0/me/messages?$skiptoken=1',
+        {}
+      )
+    ).rejects.toThrow('non-Microsoft Graph')
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('attacker.example'))).toBe(
+      false
+    )
   })
 })

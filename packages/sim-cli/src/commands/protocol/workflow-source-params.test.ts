@@ -52,6 +52,7 @@ function writeBase(catalogHash?: string): void {
   writeFileSync(
     join(dir, '.sim/base.json'),
     JSON.stringify({
+      version: 1,
       workflowId: 'wf',
       workspaceId: WORKSPACE_ID,
       fingerprint: 'sf1:a',
@@ -136,6 +137,20 @@ describe('sim workflows source params', () => {
     expect(error.message).toContain('Did you mean slack.sendMessage?')
   })
 
+  it('reads the catalog of the workspace a starter directory was written for', async () => {
+    cacheCatalogText(join(dir, 'config'), WORKSPACE_ID, FIXTURE_TEXT)
+    writeFileSync(join(dir, '.sim/starter.json'), JSON.stringify({ workspaceId: WORKSPACE_ID }))
+    contextMockFns.mockProfileFrom.mockReturnValue({
+      ...mockedProfile(),
+      workspaceId: null,
+      output: 'json',
+    })
+
+    await params('agent')
+
+    expect(stdoutJson()).toMatchObject({ builder: { key: 'agent' } })
+  })
+
   it('refuses without a cached catalog, making no request', async () => {
     writeBase()
 
@@ -145,27 +160,44 @@ describe('sim workflows source params', () => {
     expect(contextMockFns.mockRequest).not.toHaveBeenCalled()
   })
 
-  it('prints a brief builder by default and every param with its docs under --full', async () => {
+  it('names the --full lookup in the JSON brief as typed, and that lookup types the optional params', async () => {
     cacheCatalogText(join(dir, 'config'), WORKSPACE_ID, FIXTURE_TEXT)
     writeBase()
-
-    await params('table.upsertRow')
-    const brief = stdoutJson() as {
-      builder: {
-        required: Array<{ key: string; type: string }>
-        optional: string[]
-        outputs: string[]
-      }
+    /** The CLI from its root, so a printed command line runs as typed. */
+    const sim = async (...argv: string[]) => {
+      const root = new Command('sim').option('--workspace <id>')
+      const source = root.command('workflows').command('source')
+      attachWorkflowSourceParams(source)
+      source.commands.forEach((command) => command.exitOverride())
+      await root.parseAsync(['node', 'sim', ...argv])
     }
-    expect(brief.builder.required.map((param) => param.key)).toEqual(['tableId', 'data'])
-    expect(brief.builder).not.toHaveProperty('params')
-    expect(brief.builder.outputs.length).toBeGreaterThan(0)
+
+    await sim(
+      '--workspace',
+      WORKSPACE_ID,
+      'workflows',
+      'source',
+      'params',
+      'slack.tool.sendMessage',
+      '--dir',
+      dir
+    )
+    const { builder, next } = stdoutJson() as {
+      builder: { optional: string[] }
+      next?: { command: string; reason: string }
+    }
+    const words = (next?.command ?? '').split(' ').map((word) => word.replace(/^'(.*)'$/, '$1'))
+    expect(words.slice(0, 3)).toEqual(['sim', '--workspace', WORKSPACE_ID])
+    expect(words).toContain('--full')
 
     vi.mocked(console.log).mockClear()
-    await params('table.upsertRow', '--full')
-    const full = stdoutJson() as { builder: { params: { common: unknown[] } } }
-    expect(full.builder.params.common.length).toBeGreaterThan(brief.builder.required.length)
-    expect(JSON.stringify(full).length).toBeGreaterThan(JSON.stringify(brief).length * 2)
+    await sim(...words.slice(1))
+    const full = stdoutJson() as {
+      builder: { key: string; params: { common: Array<{ key: string; type: string }> } }
+    }
+    expect(full.builder.key).toBe('slack.sendMessage')
+    const typed = full.builder.params.common.map((param) => param.key)
+    expect(builder.optional.every((key) => typed.includes(key))).toBe(true)
   })
 
   it('keeps the call signature of a builder whose required params core.d.ts types', async () => {

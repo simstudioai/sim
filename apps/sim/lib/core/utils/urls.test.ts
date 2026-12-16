@@ -1,7 +1,9 @@
 /**
  * @vitest-environment jsdom
  */
+
 import { envMockFns, setEnv } from '@sim/testing/mocks/env.mock'
+import { envFlagsMockFns, resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.unmock('@/lib/core/utils/urls')
@@ -11,8 +13,8 @@ import {
   getSocketUrl,
   isLocalhostUrl,
   isNonCanonicalSimHost,
+  isOllamaAvailable,
   isSafeHttpUrl,
-  parseOriginList,
 } from '@/lib/core/utils/urls'
 
 const mockGetEnv = envMockFns.getEnv
@@ -30,14 +32,6 @@ describe('getBaseUrl', () => {
   beforeEach(() => {
     mockGetEnv.mockReset()
     mockGetEnv.mockReturnValue(undefined)
-  })
-
-  it('uses NEXT_PUBLIC_APP_URL when set', () => {
-    mockGetEnv.mockImplementation((key) =>
-      key === 'NEXT_PUBLIC_APP_URL' ? 'https://app.example.com' : undefined
-    )
-    setLocation('https://other.example.com/workspace/w/1')
-    expect(getBaseUrl()).toBe('https://app.example.com')
   })
 
   /**
@@ -110,39 +104,6 @@ describe('getSocketUrl', () => {
     mockGetEnv.mockImplementation((key) => (key === 'NEXT_PUBLIC_SOCKET_URL' ? '   ' : undefined))
     setLocation('https://app.example.com/')
     expect(getSocketUrl()).toBe('https://app.example.com')
-  })
-})
-
-describe('parseOriginList', () => {
-  it('returns an empty array for undefined, null, or empty input', () => {
-    expect(parseOriginList(undefined)).toEqual([])
-    expect(parseOriginList(null)).toEqual([])
-    expect(parseOriginList('')).toEqual([])
-    expect(parseOriginList('   ')).toEqual([])
-  })
-
-  it('parses comma-separated origins and normalizes them', () => {
-    expect(parseOriginList('https://a.example.com, https://b.example.com/path')).toEqual([
-      'https://a.example.com',
-      'https://b.example.com',
-    ])
-  })
-
-  it('dedupes equal origins after normalization', () => {
-    expect(
-      parseOriginList('https://a.example.com,https://a.example.com/foo,https://a.example.com')
-    ).toEqual(['https://a.example.com'])
-  })
-
-  it('drops invalid entries and reports them via the callback', () => {
-    const invalid: string[] = []
-    const result = parseOriginList('https://ok.example.com, not-a-url, ', (v) => invalid.push(v))
-    expect(result).toEqual(['https://ok.example.com'])
-    expect(invalid).toEqual(['not-a-url'])
-  })
-
-  it('preserves non-default ports in the origin', () => {
-    expect(parseOriginList('http://10.0.3.36:8080')).toEqual(['http://10.0.3.36:8080'])
   })
 })
 
@@ -228,5 +189,28 @@ describe('isNonCanonicalSimHost', () => {
 
   it('does not throw on an empty host', () => {
     expect(isNonCanonicalSimHost('')).toBe(false)
+  })
+})
+
+describe('isOllamaAvailable', () => {
+  beforeEach(() => {
+    resetEnvFlagsMock()
+    setEnv({ OLLAMA_URL: undefined })
+  })
+
+  it('reaches the loopback default on a self-hosted deployment', () => {
+    expect(isOllamaAvailable()).toBe(true)
+  })
+
+  it('needs OLLAMA_URL on the hosted platform', () => {
+    setEnvFlags({ isHosted: true })
+    expect(isOllamaAvailable()).toBe(false)
+    setEnv({ OLLAMA_URL: 'http://ollama.internal:11434' })
+    expect(isOllamaAvailable()).toBe(true)
+  })
+
+  it('is never available when the provider is blacklisted', () => {
+    envFlagsMockFns.getBlacklistedProvidersFromEnv.mockReturnValue(['ollama'])
+    expect(isOllamaAvailable()).toBe(false)
   })
 })

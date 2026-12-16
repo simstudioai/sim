@@ -3,7 +3,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { useOperationQueueStore } from '@/stores/operation-queue/store'
 import { useWorkflowDiffStore } from '@/stores/workflow-diff/store'
 
-export type DeployReadinessStatus =
+type DeployReadinessStatus =
   | 'ready'
   | 'missing-workflow'
   | 'saving'
@@ -54,7 +54,7 @@ export function getDeployReadinessState(input: DeployReadinessInput) {
     return {
       status: 'saving' as const,
       label: 'Saving...',
-      tooltip: 'Saving workflow changes before deployment',
+      tooltip: 'Saving your changes...',
     }
   }
 
@@ -62,7 +62,7 @@ export function getDeployReadinessState(input: DeployReadinessInput) {
     return {
       status: 'reviewing-diff' as const,
       label: 'Reviewing...',
-      tooltip: 'Accept or reject the current copilot changes before deploying',
+      tooltip: 'Accept or reject the pending changes before deploying',
     }
   }
 
@@ -70,7 +70,7 @@ export function getDeployReadinessState(input: DeployReadinessInput) {
     return {
       status: 'syncing' as const,
       label: 'Syncing...',
-      tooltip: 'Syncing the latest workflow changes before deployment',
+      tooltip: 'Loading the latest changes...',
     }
   }
 

@@ -21,6 +21,7 @@ import {
   refreshAccessTokenIfNeeded,
   resolveOAuthAccountId,
 } from '@/lib/oauth/credential-service'
+import { getServiceAccountProviderForProviderId } from '@/lib/oauth/utils'
 import { WebhookPathClaimConflictError } from '@/lib/webhooks/path-claims'
 import { PendingWebhookVerificationTracker } from '@/lib/webhooks/pending-verification'
 import {
@@ -76,6 +77,7 @@ interface BuiltProviderConfig {
   missingFields: string[]
   credentialReference?: string
   credentialServiceId?: string
+  credentialKind?: SubBlockConfig['credentialKind']
   triggerPath: string
 }
 
@@ -318,30 +320,49 @@ export function buildProviderConfig(
     missingFields,
     credentialReference,
     credentialServiceId: credentialConfig?.serviceId,
+    credentialKind: credentialConfig?.credentialKind,
     triggerPath,
   }
 }
 
 /**
  * Resolves a trigger credential reference to its canonical platform credential ID while enforcing
- * that the credential belongs to the deployed workflow's workspace and OAuth provider.
+ * that the credential belongs to the deployed workflow's workspace and provider. A trigger whose
+ * credential field sets `credentialKind: 'service-account'` takes only the service's saved
+ * service-account credentials, one that sets `'any'` takes either kind, and every other trigger
+ * takes only OAuth ones.
  *
  * Exported for unit testing the service-to-provider boundary; not part of the public deploy API.
  */
 export async function resolveTriggerCredentialId(
   credentialReference: string,
   workspaceId: string,
-  serviceId: string
+  serviceId: string,
+  credentialKind?: SubBlockConfig['credentialKind']
 ): Promise<string | null> {
-  const providerId = getProviderIdFromServiceId(serviceId)
+  const oauthProviderId = getProviderIdFromServiceId(serviceId)
+  const serviceAccountProviderId = getServiceAccountProviderForProviderId(oauthProviderId)
+  const isOAuth = and(eq(credential.type, 'oauth'), eq(credential.providerId, oauthProviderId))
+  const isServiceAccount = serviceAccountProviderId
+    ? and(
+        eq(credential.type, 'service_account'),
+        eq(credential.providerId, serviceAccountProviderId)
+      )
+    : undefined
+  const acceptedKind = {
+    oauth: isOAuth,
+    'service-account': isServiceAccount,
+    any: or(isOAuth, isServiceAccount),
+  }[credentialKind ?? 'oauth']
+  if (!acceptedKind) return null
+
   const [resolvedCredential] = await db
     .select({ id: credential.id })
     .from(credential)
     .where(
       and(
         eq(credential.workspaceId, workspaceId),
-        eq(credential.type, 'oauth'),
-        eq(credential.providerId, providerId),
+        acceptedKind,
         or(eq(credential.id, credentialReference), eq(credential.accountId, credentialReference))
       )
     )
@@ -365,8 +386,14 @@ export async function resolveWebhookConfigForBlock(input: {
   if (!triggerId || !isTriggerValid(triggerId)) return null
 
   const triggerDef = getTrigger(triggerId)
-  const { providerConfig, missingFields, credentialReference, credentialServiceId, triggerPath } =
-    buildProviderConfig(input.block, triggerId, triggerDef)
+  const {
+    providerConfig,
+    missingFields,
+    credentialReference,
+    credentialServiceId,
+    credentialKind,
+    triggerPath,
+  } = buildProviderConfig(input.block, triggerId, triggerDef)
   /** Deploys also run from the outbox with no request scope, so `auth.test` takes the workflow's own. */
   const workflowWorkspaceId =
     typeof input.workflow.workspaceId === 'string' ? input.workflow.workspaceId : null
@@ -416,7 +443,8 @@ export async function resolveWebhookConfigForBlock(input: {
       (await resolveTriggerCredentialId(
         credentialReference,
         workflowWorkspaceId,
-        credentialServiceId
+        credentialServiceId,
+        credentialKind
       )) ?? undefined
     if (!credentialId) {
       return {
@@ -873,7 +901,10 @@ export async function prepareStableTriggerWebhooksForDeploy({
       path: resolved.config.triggerPath,
       routingKey: resolved.config.routingKey,
       providerConfig: resolved.config.providerConfig,
-      desiredConfig: projectDesiredWebhookProviderConfig(resolved.config.providerConfig),
+      desiredConfig: projectDesiredWebhookProviderConfig(
+        resolved.config.provider,
+        resolved.config.providerConfig
+      ),
     })
   }
 
@@ -985,10 +1016,11 @@ export async function saveTriggerWebhooksForDeploy({
         workflowId,
       })
       if (pathConflict) {
-        logger.warn(
-          `Webhook path conflict for "${triggerPath}": already owned by workflow ${pathConflict}`,
-          { requestId }
-        )
+        logger.warn('Webhook path conflict', {
+          requestId,
+          workflowId,
+          conflictingOwner: pathConflict,
+        })
         return {
           success: false,
           error: {

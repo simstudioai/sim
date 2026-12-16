@@ -1,9 +1,5 @@
 import { z } from 'zod'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import { validateAwsRegion } from '@/lib/core/security/input-validation'
 
@@ -51,12 +47,6 @@ export const awsCloudwatchFilterLogEventsContract = defineRouteContract({
   body: FilterLogEventsSchema,
   response: { mode: 'json', schema: FilterLogEventsResponseSchema },
 })
-export type AwsCloudwatchFilterLogEventsRequest = ContractBodyInput<
-  typeof awsCloudwatchFilterLogEventsContract
->
 export type AwsCloudwatchFilterLogEventsBody = ContractBody<
-  typeof awsCloudwatchFilterLogEventsContract
->
-export type AwsCloudwatchFilterLogEventsResponse = ContractJsonResponse<
   typeof awsCloudwatchFilterLogEventsContract
 >

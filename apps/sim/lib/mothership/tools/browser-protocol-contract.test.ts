@@ -1,8 +1,4 @@
-import {
-  CURRENT_BROWSER_TOOL_NAMES,
-  isBrowserToolName,
-  isCurrentBrowserToolName,
-} from '@sim/browser-protocol'
+import { CURRENT_BROWSER_TOOL_NAMES } from '@sim/browser-protocol'
 import { describe, expect, it } from 'vitest'
 import { TOOL_CATALOG } from '@/lib/mothership/generated/tool-catalog-v1'
 
@@ -38,10 +34,5 @@ describe('browser tool protocol contract', () => {
     expect(schemaCount * BROWSER_RESULT_SCHEMA_BASELINE.total).toBeGreaterThanOrEqual(
       BROWSER_RESULT_SCHEMA_BASELINE.covered * CURRENT_BROWSER_TOOL_NAMES.length
     )
-  })
-
-  it('recognizes retired browser history without treating it as executable', () => {
-    expect(isBrowserToolName('browser_request_takeover')).toBe(true)
-    expect(isCurrentBrowserToolName('browser_request_takeover')).toBe(false)
   })
 })

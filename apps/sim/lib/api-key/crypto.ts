@@ -1,5 +1,5 @@
 import { createLogger } from '@sim/logger'
-import { decrypt, encrypt } from '@sim/security/encryption'
+import { decrypt, encrypt, isHexEncryptionKey } from '@sim/security/encryption'
 import { sha256Hex } from '@sim/security/hash'
 import { generateSecureToken } from '@sim/security/tokens'
 import { toError } from '@sim/utils/errors'
@@ -10,13 +10,13 @@ const logger = createLogger('ApiKeyCrypto')
 
 function getApiEncryptionKey(): Buffer | null {
   const key = env.API_ENCRYPTION_KEY
-  if (!key) {
+  if (!key?.trim()) {
     logger.warn(
       'API_ENCRYPTION_KEY not set - API keys will be stored in plain text. Consider setting this for better security.'
     )
     return null
   }
-  if (key.length !== 64) {
+  if (!isHexEncryptionKey(key)) {
     throw new Error('API_ENCRYPTION_KEY must be a 64-character hex string (32 bytes)')
   }
   return Buffer.from(key, 'hex')
@@ -75,11 +75,29 @@ export function generateApiKey(): string {
 }
 
 /**
- * Generates a new encrypted API key with the 'sk-sim-' prefix
+ * The prefix of an organization API key. It tells v2 authentication which table
+ * holds the key, so a personal or workspace key never starts with it.
+ */
+const ORGANIZATION_API_KEY_PREFIX = 'sk-sim-org-'
+
+/**
+ * Generates a new encrypted API key with the 'sk-sim-' prefix, never one that
+ * reads as an organization key: base64url can spell `org-`.
  * @returns A new encrypted API key string
  */
 export function generateEncryptedApiKey(): string {
-  return `sk-sim-${generateSecureToken(24)}`
+  for (;;) {
+    const key = `sk-sim-${generateSecureToken(24)}`
+    if (!isOrganizationApiKeyFormat(key)) return key
+  }
+}
+
+export function generateOrganizationApiKey(): string {
+  return `${ORGANIZATION_API_KEY_PREFIX}${generateSecureToken(24)}`
+}
+
+export function isOrganizationApiKeyFormat(apiKey: string): boolean {
+  return apiKey.startsWith(ORGANIZATION_API_KEY_PREFIX)
 }
 
 /**

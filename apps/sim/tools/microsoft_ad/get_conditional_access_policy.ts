@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftAdGetConditionalAccessPolicyParams,
   MicrosoftAdGetConditionalAccessPolicyResponse,
@@ -16,6 +17,7 @@ export const getConditionalAccessPolicyTool: ToolConfig<
   description:
     'Get a single conditional access policy by ID, including the conditions it matches and the controls it enforces. Read-only.',
   version: '1.0.0',
+  effect: 'read',
   errorExtractor: 'nested-error-object',
   oauth: {
     required: true,
@@ -39,7 +41,9 @@ export const getConditionalAccessPolicyTool: ToolConfig<
     url: (params) => {
       const policyId = params.policyId?.trim()
       if (!policyId) throw new Error('Policy ID is required')
-      return `https://graph.microsoft.com/v1.0/identity/conditionalAccess/policies/${safeUrlPathSegment(policyId, 'policyId')}`
+      return microsoftGraphUrl(
+        `/v1.0/identity/conditionalAccess/policies/${safeUrlPathSegment(policyId, 'policyId')}`
+      )
     },
     method: 'GET',
     headers: (params) => ({

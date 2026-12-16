@@ -18,10 +18,7 @@ export function hasDisabledAncestor(
 }
 
 /** Every block nested, at any depth, inside a container. */
-export function findDescendants(
-  containerId: string,
-  blocksById: Record<string, BlockState>
-): string[] {
+function findDescendants(containerId: string, blocksById: Record<string, BlockState>): string[] {
   const descendants: string[] = []
   const stack = [containerId]
   const visited = new Set<string>()

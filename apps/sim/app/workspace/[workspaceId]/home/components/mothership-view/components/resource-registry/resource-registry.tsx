@@ -305,7 +305,7 @@ export const MENTION_PREVIEW_DEFAULT_LIMIT = 5
  * their family's folder tree — but are ordered beside it so a menu that ever does
  * surface them lands in the right place.
  */
-export const RESOURCE_MENU_ORDER: readonly MothershipResourceType[] = [
+const RESOURCE_MENU_ORDER: readonly MothershipResourceType[] = [
   'integration',
   'task',
   'dashboard',

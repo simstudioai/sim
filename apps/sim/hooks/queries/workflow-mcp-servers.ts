@@ -37,7 +37,7 @@ export const workflowMcpServerKeys = {
     [...workflowMcpServerKeys.deployedWorkflowLists(), workspaceId] as const,
 }
 
-export const WORKFLOW_MCP_SERVERS_LIST_STALE_TIME = 60 * 1000
+const WORKFLOW_MCP_SERVERS_LIST_STALE_TIME = 60 * 1000
 
 async function fetchWorkflowMcpServers(
   workspaceId: string,
@@ -65,9 +65,9 @@ export function workflowMcpServersQueryOptions(workspaceId: string) {
   })
 }
 
-export const WORKFLOW_MCP_SERVER_DETAIL_STALE_TIME = 30 * 1000
-export const WORKFLOW_MCP_TOOLS_STALE_TIME = 30 * 1000
-export const WORKFLOW_MCP_DEPLOYED_WORKFLOWS_STALE_TIME = 30 * 1000
+const WORKFLOW_MCP_SERVER_DETAIL_STALE_TIME = 30 * 1000
+const WORKFLOW_MCP_TOOLS_STALE_TIME = 30 * 1000
+const WORKFLOW_MCP_DEPLOYED_WORKFLOWS_STALE_TIME = 30 * 1000
 
 interface UseWorkflowMcpServersOptions {
   enabled?: boolean

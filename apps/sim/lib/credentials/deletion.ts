@@ -1,10 +1,9 @@
-import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
 import * as schema from '@sim/db/schema'
+import { sealBlockSubBlocks } from '@sim/db/sealed-json'
 import { createLogger } from '@sim/logger'
 import { and, eq, inArray, isNull, notExists, or, sql } from 'drizzle-orm'
 import type { AnyPgColumn, PgTable } from 'drizzle-orm/pg-core'
-import type { NextRequest } from 'next/server'
 import {
   type ResourceOwner,
   type ResourceScope,
@@ -24,67 +23,9 @@ export type CredentialDeleteReason =
   | 'copilot_delete'
   | 'env_prune'
 
-interface DeleteCredentialParams {
-  credentialId: string
-  actorId: string
-  actorName?: string | null
-  actorEmail?: string | null
-  reason: CredentialDeleteReason
-  request?: NextRequest
-}
-
 export interface DeleteConnectionCredentialParams extends ResourceOwner {
   credentialId: string
   reason: CredentialDeleteReason
-}
-
-/**
- * Clears all stored references to the credential, deletes the row, and
- * records an audit entry. Idempotent when the row no longer exists.
- */
-export async function deleteCredential(params: DeleteCredentialParams): Promise<void> {
-  const { credentialId, actorId, actorName, actorEmail, reason, request } = params
-
-  const [row] = await db
-    .select({
-      id: schema.credential.id,
-      workspaceId: schema.credential.workspaceId,
-      organizationId: schema.credential.organizationId,
-      type: schema.credential.type,
-      displayName: schema.credential.displayName,
-      providerId: schema.credential.providerId,
-      accountId: schema.credential.accountId,
-    })
-    .from(schema.credential)
-    .where(eq(schema.credential.id, credentialId))
-    .limit(1)
-
-  if (!row) return
-
-  await clearCredentialRefs(credentialId, resourceScopeFromOwner(row))
-
-  await db.delete(schema.credential).where(eq(schema.credential.id, credentialId))
-
-  recordAudit({
-    workspaceId: row.workspaceId,
-    actorId,
-    actorName: actorName ?? undefined,
-    actorEmail: actorEmail ?? undefined,
-    action: AuditAction.CREDENTIAL_DELETED,
-    resourceType: AuditResourceType.CREDENTIAL,
-    resourceId: credentialId,
-    resourceName: row.displayName,
-    description: `Deleted ${row.type} credential "${row.displayName}" (${reason})`,
-    metadata: {
-      reason,
-      credentialType: row.type,
-      providerId: row.providerId,
-      accountId: row.accountId,
-    },
-    request,
-  })
-
-  logger.info('Deleted credential', { credentialId, workspaceId: row.workspaceId, reason })
 }
 
 /** Clears references and deletes one connection without surface audit attribution. */
@@ -225,15 +166,23 @@ async function clearInWorkflowBlocks(
     id: schema.workflowBlocks.id,
     workflowId: schema.workflowBlocks.workflowId,
     value: schema.workflowBlocks.subBlocks,
+    type: schema.workflowBlocks.type,
   })
 
   let updated = 0
   for (const row of rows) {
     const next = clearCredentialInValue(row.value, credentialId)
     if (next.changed) {
+      /**
+       * The value was read as stored, so sealed secrets stay sealed; a type-only secret still
+       * written in plaintext is sealed here, as the block's other writers do.
+       */
       await db
         .update(schema.workflowBlocks)
-        .set({ subBlocks: next.value, updatedAt: new Date() })
+        .set({
+          subBlocks: row.type ? sealBlockSubBlocks(row.type, next.value) : next.value,
+          updatedAt: new Date(),
+        })
         .where(eq(schema.workflowBlocks.id, row.id))
       updated += 1
     }
@@ -326,16 +275,23 @@ async function clearInWorkflowCheckpoints(
 async function readWorkspaceCredentialRefs(
   workspaceId: string,
   needle: string,
-  source: { table: PgTable; id: AnyPgColumn; workflowId: AnyPgColumn; value: AnyPgColumn }
-): Promise<Array<{ id: string; value: unknown }>> {
-  return db.execute<{ id: string; value: unknown }>(sql`
+  source: {
+    table: PgTable
+    id: AnyPgColumn
+    workflowId: AnyPgColumn
+    value: AnyPgColumn
+    type?: AnyPgColumn
+  }
+): Promise<Array<{ id: string; value: unknown; type: string | null }>> {
+  const type = source.type ? sql`${source.type}` : sql`NULL::text`
+  return db.execute<{ id: string; value: unknown; type: string | null }>(sql`
     WITH workspace_credential_refs AS MATERIALIZED (
-      SELECT ${source.id} AS id, ${source.value} AS value
+      SELECT ${source.id} AS id, ${source.value} AS value, ${type} AS type
       FROM ${source.table}
       INNER JOIN ${schema.workflow} ON ${schema.workflow.id} = ${source.workflowId}
       WHERE ${schema.workflow.workspaceId} = ${workspaceId}
     )
-    SELECT id, value FROM workspace_credential_refs WHERE value::text LIKE ${needle}
+    SELECT id, value, type FROM workspace_credential_refs WHERE value::text LIKE ${needle}
   `)
 }
 

@@ -12,11 +12,24 @@ import { ReferenceDetails } from "@/components/ui/reference-details"
 {/* MANUAL-CONTENT-START:intro */}
 Use [Slack](https://www.slack.com/) to send and manage messages, work with canvases, and inspect channels and users. Custom bots also support Agent Sessions and streamed trigger responses.
 
+## Add Sim to your Slack workspace [#install]
+
+Sim connects to Slack through Slack’s official OAuth flow. The **Add to Slack** button lives inside your Sim account, after sign-in. Connect from there and the Sim bot is installed in your Slack workspace:
+
+1. **Create your free Sim account.** Sign up at [sim.ai](https://www.sim.ai/signup). No credit card required.
+2. **Add a Slack block.** Open a workflow, drag in a Slack block, and open its credential dropdown.
+3. **Connect Slack.** Click **Connect Slack**, choose your workspace, and approve the requested permissions. This installs the Sim bot in your Slack workspace.
+4. **Invite the bot and build.** Invite the Sim bot to the channels it should act in, pick a Slack action, wire it into your agent, and run.
+
+## Privacy [#privacy]
+
+Sim requests only the Slack permissions its actions and triggers need, and never shows private channel names or messages to people who are not members of those channels in Slack. See the [Privacy Policy](https://www.sim.ai/privacy).
+
 ## Credentials and workflow actions
 
-Select an operation in the **Slack** block. Custom bots support the expanded channel, file, bookmark, pin, user-group, profile, workspace, List, and Canvas actions. The custom-app manifest selects all available capabilities by default. Existing apps need the updated manifest and a reinstall to grant newly added scopes.
+Select an operation in the **Slack** block. Channel, file, bookmark, pin, user-group, profile, workspace, List, and Canvas actions that need additional Slack scopes require a custom bot; the Sim Bot doesn't have those scopes. The custom-app manifest selects all available capabilities by default. If your custom app is missing scopes an action needs, update it from the current manifest and reinstall it.
 
-The native Sim Slack app keeps its existing permissions. **Set Bot Presence** changes the selected custom bot’s presence. **Mark Conversation Read** moves the selected account or bot’s read cursor. Neither action changes another workspace member’s state.
+**Set Bot Presence** changes the selected custom bot’s presence. **Mark Conversation Read** moves the selected account or bot’s read cursor. Neither action changes another workspace member’s state.
 
 List actions return one page. Use the returned cursor or page information to continue. **Update User Group Members** replaces the complete member list. **Start List Export** returns a job ID; pass it to **Get List Export** with the same export options. Canvas access changes apply to standalone canvases and require the link to have been shared with the recipient first.
 
@@ -31,6 +44,9 @@ Custom-bot Slack triggers can stream workflow outputs directly back into the con
 - Loop and parallel invocations each create their own Slack response.
 - The response status label defaults to `Running` and can be customized in the trigger's advanced settings.
 - Optional thinking and tool-call updates appear as Slack tasks in a timeline or plan.
+- **Show progress from** (`streamTimelineSources`) shows an Agent's tool steps, and its thinking when enabled, without posting its text. Use it when an Agent's output is reviewed or reformatted by a later block: the steps and the first streamed answer share one Slack reply. Agents in child workflows can be selected. A block cannot be both an output to stream and a progress source.
+- **Tool step labels** (`streamToolLabels`) renames tool steps by tool name, for example `lc_cur` → `Reading AWS cost data`. Unlisted tools use a generated name. Steps never show tool arguments.
+- With PII block-output redaction on, Agent output is not streamed live, so no progress steps appear; selected outputs are still sent when their block completes.
 - Slack Agent Sessions remain in processing state for the run, return to active when it finishes, and the native Slack stop button cancels active workflow executions.
 
 Automatic trigger responses require a custom bot created by the Slack setup wizard. They are not available with the shared Sim Slack app. Where the deployment enables shared-app triggers, the Sim app can receive its subscribed event subset without automatic streaming.
@@ -41,7 +57,7 @@ Testing a block with sample input verifies its logic. To verify a Slack integrat
 
 ## Review generated content [#ai-generated-content]
 
-Review model-generated Slack messages where your communication process requires approval; model output can contain errors.
+A paid Slack plan is required to use Sim's AI agent in Slack's app container. Other Sim features continue to work on free Slack plans. Sim agents use AI models to generate messages and responses sent to Slack. AI-generated content can be inaccurate or incomplete, so review automated outputs before relying on them, especially for important communications.
 
 For help with the Slack integration, contact [help@sim.ai](mailto:help@sim.ai).
 {/* MANUAL-CONTENT-END */}
@@ -75,7 +91,7 @@ Sim requests these scopes when someone connects a Slack account. For a self-host
 | `reactions:write` | Add emoji reactions to messages |
 | `reactions:read` | View emoji reactions on messages |
 
-Requested only when `SLACK_EXTENDED_SCOPES` and `NEXT_PUBLIC_SLACK_EXTENDED_SCOPES` are enabled. Enable them only after Slack approves the app for these scopes:
+Requested only when `SLACK_EXTENDED_SCOPES` is enabled. Enable it only after adding these bot scopes to your Slack app (a Slack Marketplace app needs Slack to approve them first):
 
 | Scope | Description |
 | ----- | ----------- |
@@ -108,7 +124,7 @@ Some actions run only on a bot or service-account credential, never the OAuth co
 
 ## Use the block [#usage-instructions]
 
-Build Slack workflows with messages, conversations, files, reactions, pins, bookmarks, user groups, profiles, Lists, canvases, and Agent Sessions. Operations that need additional app scopes use custom Slack bots. Lists require lists:read/lists:write and a paid Slack plan. Native Sim connections retain their existing permissions. Page through list outputs explicitly.
+Build Slack workflows with messages, conversations, files, reactions, pins, bookmarks, user groups, profiles, Lists, canvases, and Agent Sessions. Operations that need additional app scopes require a custom Slack bot; the Sim Bot does not have them. Lists require lists:read/lists:write and a paid Slack plan. Page through list outputs explicitly.
 
 ## Actions
 
@@ -2701,7 +2717,7 @@ Remove a user from a Slack conversation, subject to workspace permissions.
 
 ### Slack Unarchive Conversation
 
-Restore an archived Slack channel. Slack does not currently let bot tokens unarchive conversations, so this fails with the Sim app or a custom bot until Slack lifts that limit.
+Restore an archived Slack channel. Slack does not let bot tokens unarchive conversations, so this fails with the Sim Bot and Custom Bot authentication methods.
 
 <ReferenceDetails>
 
@@ -3856,28 +3872,28 @@ Trigger from Slack events, interactions, and slash commands
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `eventType` | string | Yes | The single Slack event this trigger fires on. Add another trigger block for another event. |
-| `customBotCredential` | string | Yes | Choose a custom Slack bot you set up once and reuse across triggers. |
-| `manualBotCredential` | string | Yes | Set the custom bot credential ID directly. |
-| `source` | string | No | Restrict to direct messages, public channels, or private channels. Leave empty to match any. |
-| `channelFilter` | channel-selector | No | Restrict to specific channels. Leave empty to trigger on any channel the bot has been added to. |
-| `manualChannelFilter` | string | No | Comma-separated channel IDs to restrict to. Set IDs directly here. |
-| `threads` | string | No | Include thread replies, exclude them \(top-level only\), or fire only on thread replies. |
-| `streamResponse` | boolean | No | Create a Slack agent session and stream selected workflow outputs into the conversation that started this run. Custom bots only. |
-| `streamOutputs` | workflow-output-selector | No | Use `&lt;blockName&gt;.&lt;outputPath&gt;` for this workflow or `&lt;childWorkflowId&gt;.&lt;blockName&gt;.&lt;outputPath&gt;` for a child workflow. Selecting a child workflow applies to every invocation of it. Agent outputs stream live; other outputs are sent when the block completes. |
-| `streamTaskTitle` | string | No | Optional status Slack shows while each selected response is being produced. Leave empty to use Running. |
-| `streamTaskDisplayMode` | string | No | Choose how Slack displays thinking and tool progress. |
-| `streamIncludeThinking` | boolean | No | Show agent thinking as Slack task updates while the response is generated. |
-| `streamIncludeToolCalls` | boolean | No | Show Agent and Sim Chat tool execution progress as Slack task updates. |
-| `emoji` | string | No | Comma-separated emoji names to restrict to. Leave empty to match any emoji. |
-| `nameContains` | string | No | Only fire when the created channel name contains this text. |
-| `interactionFilter` | string | No | Comma-separated action_ids \(buttons/selects\) or callback_ids \(modals\) to restrict to. Leave empty to fire on any interaction. |
-| `commandFilter` | string | No | Restrict this trigger to one slash command. Leave empty to fire for every command configured on the bot. |
-| `filterBotMessages` | boolean | No | Ignore messages sent by other bots. This app's own output is always ignored. |
-| `includeOwnMessages` | boolean | No | Also fire on this app's own messages and reactions. Can cause loops — use with care. |
-| `includeFiles` | boolean | No | Download and include file attachments from messages. Requires files:read. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Event | Dropdown | Yes | The single Slack event this trigger fires on. Add another trigger block for another event. |
+| Custom Bot | Credential or manual entry | Yes | Choose a custom Slack bot you set up once and reuse across triggers. Manual entry: Set the custom bot credential ID directly. |
+| Source | Dropdown | No | Restrict to direct messages, public channels, or private channels. Leave empty to match any. |
+| Channels | Selector or manual entry | No | Restrict to specific channels. Leave empty to trigger on any channel the bot has been added to. Manual entry: Comma-separated channel IDs to restrict to. Set IDs directly here. |
+| Threads | Dropdown | No | Include thread replies, exclude them \(top-level only\), or fire only on thread replies. |
+| Enable agent session | Toggle | No | Create a Slack agent session and stream selected workflow outputs into the conversation that started this run. Custom bots only. |
+| Outputs to stream | Selector | No | Use `&lt;blockName&gt;.&lt;outputPath&gt;` for this workflow or `&lt;childWorkflowId&gt;.&lt;blockName&gt;.&lt;outputPath&gt;` for a child workflow. Selecting a child workflow applies to every invocation of it. Agent outputs stream live; other outputs are sent when the block completes. |
+| Show progress from | Selector | No | Agent blocks, including ones in child workflows, whose tool steps appear in the reply while they run. Their text is never posted. No steps appear when PII block-output redaction is on. |
+| Tool step labels | Table | No | Optional names for tool steps, keyed by tool name \(an MCP tool by its own name, like lc_cur\). Unlisted tools use a generated name. |
+| Response status label | Text | No | Optional status Slack shows while each selected response is being produced. Leave empty to use Running. |
+| Task display | Dropdown | No | Choose how Slack displays thinking and tool progress. |
+| Include thinking updates | Toggle | No | Show agent thinking as Slack task updates while the response is generated. |
+| Include tool calls | Toggle | No | Show Agent and Sim Chat tool execution progress as Slack task updates. |
+| Emoji | Text | No | Comma-separated emoji names to restrict to. Leave empty to match any emoji. |
+| Name contains | Text | No | Only fire when the created channel name contains this text. |
+| Action / Callback ID | Text | No | Comma-separated action_ids \(buttons/selects\) or callback_ids \(modals\) to restrict to. Leave empty to fire on any interaction. |
+| Command | Text | No | Restrict this trigger to one slash command. Leave empty to fire for every command configured on the bot. |
+| Ignore bot messages | Toggle | No | Ignore messages sent by other bots. This app's own output is always ignored. |
+| Include own bot messages | Toggle | No | Also fire on this app's own messages and reactions. Can cause loops — use with care. |
+| Include file attachments | Toggle | No | Download and include file attachments from messages. Requires files:read. |
 
 #### Output
 
@@ -3930,7 +3946,7 @@ Trigger from Slack events, interactions, and slash commands
 
 ### Lists
 
-Lists actions require a custom Slack bot and a paid Slack plan. **Manage Lists** is selected by default during bot setup. For an existing app, add `lists:read` and `lists:write` in Slack, reinstall it, then reconnect in Sim.
+Lists actions require a custom Slack bot and a paid Slack plan. **Manage Lists** is selected by default during bot setup. For an app set up without it, add `lists:read` and `lists:write` in Slack, reinstall it, then reconnect in Sim.
 
 - **Share List** grants access to users or channels. Choose **Share With**, enter a JSON array of Slack IDs, and select **Can view**, **Can edit**, or **Owner**. Ownership is for users only and requires the current owner. Creating a List does not automatically share it with your personal Slack account. See Slack's [sharing reference](https://docs.slack.dev/reference/methods/slackLists.access.set/).
 - Run **Read List Items** with **Include List Schema** enabled to get the column IDs used in `column_id`. Updates also need the row's `id` as `row_id`.
@@ -3939,7 +3955,7 @@ Lists actions require a custom Slack bot and a paid Slack plan. **Manage Lists**
 
 ### Canvases
 
-For custom bots, **Manage canvases** is selected by default during setup. Existing apps need `canvases:write` for changes, `canvases:read` for section lookup, and `files:read` for metadata. Reinstall the app after changing scopes, then reconnect in Sim.
+For custom bots, **Manage canvases** is selected by default during setup. An app set up without it needs `canvases:write` for changes, `canvases:read` for section lookup, and `files:read` for metadata. Reinstall the app after changing scopes, then reconnect in Sim.
 
 **Edit Canvas** can replace the whole document when **Section ID** is empty. **Get Canvas Info** and **List Canvases** return metadata, not document contents. See Slack's [Canvas guide](https://docs.slack.dev/surfaces/canvases/) for details.
 {/* MANUAL-CONTENT-END */}

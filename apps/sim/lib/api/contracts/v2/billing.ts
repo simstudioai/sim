@@ -30,7 +30,7 @@ import {
  * about its own account when it asked about a workspace. Rejecting the unknown key turns that
  * wrong answer about money into a 400.
  */
-export const v2BillingStatusQuerySchema = z
+const v2BillingStatusQuerySchema = z
   .object({
     /**
      * Resolve status against one workspace's payer. A workspace-scoped API key
@@ -63,7 +63,7 @@ export const v2BillingStatusQuerySchema = z
  * the payer that funds them — enough to monitor for `limit_exceeded` and
  * `billing_blocked`.
  */
-export const v2BillingStatusDataSchema = z
+const v2BillingStatusDataSchema = z
   .object({
     workspaceId: z
       .string()
@@ -74,18 +74,18 @@ export const v2BillingStatusDataSchema = z
         start: z
           .string()
           .describe(
-            'ISO 8601 start of the current billing period, or 1970-01-01T00:00:00.000Z when no Stripe subscription defines one.'
+            'ISO 8601 start of the current billing period, or 1970-01-01T00:00:00.000Z when no subscription defines one.'
           )
           .meta({ format: 'date-time' }),
         end: z
           .string()
           .describe(
-            'ISO 8601 end of the current billing period, or 9999-12-31T00:00:00.000Z when no Stripe subscription defines one.'
+            'ISO 8601 end of the current billing period, or 9999-12-31T00:00:00.000Z when no subscription defines one.'
           )
           .meta({ format: 'date-time' }),
       })
       .describe(
-        'Current subscription billing period. Without a Stripe subscription, including on Free, the bounds are 1970-01-01 to 9999-12-31; they do not represent a monthly window.'
+        'Current subscription billing period. When no subscription defines one, including on the Free plan, the bounds are 1970-01-01 to 9999-12-31; they do not represent a monthly window.'
       ),
     plan: z.string().describe('Current billing plan.'),
     status: z
@@ -153,7 +153,6 @@ export const v2BillingStatusDataSchema = z
     title: 'Billing status',
     description: 'Current billing standing, credit allowance, storage quota, and plan limits.',
   })
-export type V2BillingStatusData = z.output<typeof v2BillingStatusDataSchema>
 
 export const v2GetBillingStatusContract = defineRouteContract({
   method: 'GET',
@@ -277,7 +276,7 @@ export const v2BillingLogsQuerySchema = z
  * legitimately be 0 for a sub-credit event once a sibling row absorbs the
  * shared rounding remainder.
  */
-export const v2BillingLogEntrySchema = z
+const v2BillingLogEntrySchema = z
   .object({
     id: z.string().describe('Unique usage-event identifier.'),
     createdAt: z
@@ -285,7 +284,7 @@ export const v2BillingLogEntrySchema = z
       .describe('ISO 8601 timestamp when the usage event was recorded.')
       .meta({ format: 'date-time' }),
     source: usageLogSourceSchema.describe(
-      'Product surface that consumed credits. The legacy `mothership_block` value identifies the Agent block; `sim-chat` identifies Sim Chat.'
+      'Product surface that consumed credits. The legacy `mothership_block` value identifies the Agent block; `sim-chat` identifies Sim Chat; `mcp_copilot` identifies Sim Chat used through MCP.'
     ),
     workspaceId: z
       .string()
@@ -310,7 +309,6 @@ export const v2BillingLogEntrySchema = z
     title: 'Billing log entry',
     description: 'One credit-consuming usage event in the billing ledger.',
   })
-export type V2BillingLogEntry = z.output<typeof v2BillingLogEntrySchema>
 
 /**
  * Which question the page answers, reported because the two are otherwise
@@ -319,7 +317,7 @@ export type V2BillingLogEntry = z.output<typeof v2BillingLogEntrySchema>
  * scope, and nothing else in the response says which set arrived — a caller
  * auditing a workspace's spend with a user-held credential would silently undercount.
  */
-export const v2BillingLogsScopeSchema = z
+const v2BillingLogsScopeSchema = z
   .enum(['user', 'workspace'])
   .describe(
     "Whose usage this page reports. `user` contains only the OAuth or personal-key user's events, optionally narrowed by `workspaceId`; it omits other members. `workspace` contains every member's events for the workspace API key's bound workspace."

@@ -83,7 +83,6 @@ interface SealingKeys {
   key: Buffer
   keyId: string
   cipherKey: Buffer
-  ivKey: Buffer
 }
 
 let cachedSealingKeys: SealingKeys | undefined
@@ -98,9 +97,17 @@ function deriveSealingKeys(key: Buffer): SealingKeys {
     key: Buffer.from(key),
     keyId: derive('key-id', SEALED_KEY_ID_BYTES).toString('hex'),
     cipherKey: derive('cipher', 32),
-    ivKey: derive('iv', 32),
   }
   return cachedSealingKeys
+}
+
+/**
+ * Whether `value` is a 32-byte AES key written as 64 hex characters, the only format
+ * `ENCRYPTION_KEY` and `API_ENCRYPTION_KEY` work in: decoding anything else as hex yields a
+ * shorter key, which AES-256 rejects.
+ */
+export function isHexEncryptionKey(value: string | undefined): value is string {
+  return value !== undefined && /^[0-9a-f]{64}$/i.test(value)
 }
 
 /** The non-secret id that envelopes sealed under `key` carry; safe to log. */
@@ -119,20 +126,14 @@ export function sealedKeyId(value: string): string | null {
 }
 
 /**
- * Deterministic AES-256-GCM envelope, `enc:v1:<keyId>:<iv>:<ciphertext>:<authTag>` (hex). The IV
- * is an HMAC of `context` and the plaintext under a subkey derived from `key` (the SIV
- * construction), so equal plaintexts seal to equal envelopes and a stored envelope can be matched
- * with SQL equality. That reveals only whether two sealed values are equal: use it for high-entropy
- * secrets such as OAuth tokens, never for low-entropy values. `context` is authenticated, so an
- * envelope opens only under the context it was sealed for (e.g. the column that stores it).
+ * AES-256-GCM envelope, `enc:v1:<keyId>:<iv>:<ciphertext>:<authTag>` (hex). The IV is random, so
+ * sealing the same plaintext twice gives different envelopes: compare opened values, never stored
+ * ones. `context` is authenticated, so an envelope opens only under the context it was sealed for
+ * (e.g. the column that stores it).
  */
 export function seal(plaintext: string, key: Buffer, context: string): string {
-  const { keyId, cipherKey, ivKey } = deriveSealingKeys(key)
-  const iv = createHmac('sha256', ivKey)
-    .update(`${context}\0`, 'utf8')
-    .update(plaintext, 'utf8')
-    .digest()
-    .subarray(0, SEALED_IV_BYTES)
+  const { keyId, cipherKey } = deriveSealingKeys(key)
+  const iv = randomBytes(SEALED_IV_BYTES)
   const cipher = createCipheriv('aes-256-gcm', cipherKey, iv, { authTagLength: 16 })
   cipher.setAAD(Buffer.from(context, 'utf8'))
   const ciphertext = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()])
@@ -158,4 +159,30 @@ export function unseal(value: string, key: Buffer, context: string): string {
     decipher.update(Buffer.from(ciphertextHex, 'hex')),
     decipher.final(),
   ]).toString('utf8')
+}
+
+/**
+ * A keyed digest of `data` (HMAC-SHA256, hex) under a key derived from `key` for `purpose`. Use it
+ * where a stored hash covers values that may hold secrets: an unkeyed hash of a short secret can
+ * be brute-forced offline by anyone who reads the database, a keyed one cannot without the key.
+ * Each purpose derives its own key, so digests from different uses never match each other.
+ */
+export function keyedDigestHex(data: string, key: Buffer, purpose: string): string {
+  return createHmac('sha256', digestKeyFor(key, purpose)).update(data, 'utf8').digest('hex')
+}
+
+/** Derived digest keys by purpose, for the one deployment key a process holds. */
+const cachedDigestKeys = new Map<string, { key: Buffer; digestKey: Buffer }>()
+
+function digestKeyFor(key: Buffer, purpose: string): Buffer {
+  const cached = cachedDigestKeys.get(purpose)
+  if (cached && cached.key.length === key.length && timingSafeEqual(cached.key, key)) {
+    return cached.digestKey
+  }
+  assertKey(key)
+  const digestKey = Buffer.from(
+    hkdfSync('sha256', key, Buffer.alloc(0), `sim:digest:v1:${purpose}`, 32)
+  )
+  cachedDigestKeys.set(purpose, { key: Buffer.from(key), digestKey })
+  return digestKey
 }

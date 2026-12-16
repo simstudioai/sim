@@ -11,6 +11,7 @@ export const netsuiteDeleteRecordTool: InternalToolConfig<
   name: 'NetSuite Delete Record',
   description: 'Delete one NetSuite record by internal or external ID.',
   version: '1.0.0',
+  effect: 'write',
   oauth: NETSUITE_OAUTH,
   params: {
     ...netsuiteAuthParamFields,
@@ -34,7 +35,7 @@ export const netsuiteDeleteRecordTool: InternalToolConfig<
     status: { type: 'number', description: 'HTTP status returned by NetSuite' },
     data: {
       type: 'json',
-      description: 'Empty for the documented HTTP 204 No Content response',
+      description: 'Empty: NetSuite returns no response body for this action',
       nullable: true,
     },
   },

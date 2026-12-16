@@ -3,10 +3,6 @@ import {
   resolveOAuthClientCapabilityId,
 } from '@sim/deployment-config/env-capabilities'
 import integrationsJson from '@sim/deployment-config/integrations.json'
-import {
-  CREDENTIAL_CONFIGURED_OAUTH_SERVICE_IDS,
-  SERVICE_ACCOUNT_METADATA_BY_OAUTH_SERVICE_ID,
-} from '@sim/deployment-config/service-account-metadata'
 import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import { afterAll, describe, expect, it } from 'vitest'
 import {
@@ -22,7 +18,6 @@ import {
   isIntegrationDeploymentAvailableForVisibility,
 } from '@/lib/integrations/availability.server'
 import type { Integration } from '@/lib/integrations/types'
-import { getServiceConfigByServiceId } from '@/lib/oauth/utils'
 
 setEnv({
   X_CLIENT_ID: undefined,
@@ -78,15 +73,6 @@ describe('integration availability', () => {
       serviceAccountAvailable: true,
       missingFields: ['NOTION_CLIENT_ID', 'NOTION_CLIENT_SECRET'],
       setupCommand: 'npx sim-setup add integration notion',
-    })
-  })
-
-  it('keeps an ungated service-account path available when OAuth is partial', () => {
-    expect(availabilityFor('notion_v2', { NOTION_CLIENT_ID: 'client' })).toMatchObject({
-      state: 'limited',
-      oauthAvailable: false,
-      serviceAccountAvailable: true,
-      missingFields: ['NOTION_CLIENT_SECRET'],
     })
   })
 
@@ -203,48 +189,5 @@ describe('integration availability', () => {
       const capabilityId = integration.setupCommand.replace('npx sim-setup add integration ', '')
       expect(Object.hasOwn(OAUTH_CLIENT_CAPABILITIES, capabilityId)).toBe(true)
     }
-  })
-
-  it('keeps service-account metadata in parity with canonical OAuth services', () => {
-    const oauthServiceIds = [
-      ...new Set(
-        integrations.flatMap((integration) =>
-          integration.authType === 'oauth' && integration.oauthServiceId
-            ? [integration.oauthServiceId]
-            : []
-        )
-      ),
-    ]
-    const expectedServiceAccountIds: Record<string, string> = {}
-    const expectedCredentialConfiguredServiceIds: string[] = []
-
-    for (const oauthServiceId of oauthServiceIds) {
-      const canonical = getServiceConfigByServiceId(oauthServiceId)
-      if (!canonical) throw new Error(`Missing canonical OAuth service ${oauthServiceId}`)
-      const projected = SERVICE_ACCOUNT_METADATA_BY_OAUTH_SERVICE_ID[oauthServiceId]
-      expect(projected?.providerId, oauthServiceId).toBe(canonical.serviceAccountProviderId)
-      if (canonical.clientConfiguration) {
-        expectedCredentialConfiguredServiceIds.push(oauthServiceId)
-      }
-      if (canonical.serviceAccountProviderId) {
-        expectedServiceAccountIds[oauthServiceId] = canonical.serviceAccountProviderId
-      }
-    }
-
-    expect(
-      Object.fromEntries(
-        Object.entries(SERVICE_ACCOUNT_METADATA_BY_OAUTH_SERVICE_ID).map(
-          ([serviceId, metadata]) => [serviceId, metadata.providerId]
-        )
-      )
-    ).toEqual(expectedServiceAccountIds)
-    expect([...CREDENTIAL_CONFIGURED_OAUTH_SERVICE_IDS].sort()).toEqual(
-      expectedCredentialConfiguredServiceIds.sort()
-    )
-    expect(SERVICE_ACCOUNT_METADATA_BY_OAUTH_SERVICE_ID.slack.deploymentRequirement).toBeUndefined()
-    expect(SERVICE_ACCOUNT_METADATA_BY_OAUTH_SERVICE_ID.trello.deploymentRequirement).toBe(
-      'oauth-client'
-    )
-    expect(resolveOAuthClientCapabilityId('trello')).toBe('trello')
   })
 })

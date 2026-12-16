@@ -499,7 +499,7 @@ export async function fetchSlackTeamId(botToken: string): Promise<{
  * Basestring format: `v0:{timestamp}:{rawBody}`
  * Signature header format: `v0={hex}`
  */
-export function validateSlackSignature(
+function validateSlackSignature(
   signingSecret: string,
   signature: string,
   timestamp: string,
@@ -531,9 +531,7 @@ export function validateSlackSignature(
  * `channel`, reaction events under `item.channel`, and file/pin events under
  * `channel_id`.
  */
-export function resolveSlackEventChannel(
-  event: Record<string, unknown> | undefined
-): string | undefined {
+function resolveSlackEventChannel(event: Record<string, unknown> | undefined): string | undefined {
   if (!event) return undefined
   if (typeof event.channel === 'string') return event.channel
   // channel_created / channel_rename deliver `channel` as an object.
@@ -571,7 +569,7 @@ export function handleSlackChallenge(body: unknown): NextResponse | null {
  * Verify a Slack request's timestamp + HMAC signature against a signing secret.
  * Returns a 401 `NextResponse` on failure, or `null` when valid. Shared by the
  * per-workflow webhook handler (secret from providerConfig) and the native app
- * ingest route (secret from `SLACK_SIGNING_SECRET`).
+ * ingest route (secret from the registered Slack app).
  */
 export function verifySlackRequestSignature(
   signingSecret: string,

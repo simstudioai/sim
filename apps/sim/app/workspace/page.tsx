@@ -195,12 +195,12 @@ export default function WorkspacePage() {
         title='No workspace access yet'
         description={
           blockedPolicy.blockedReasonCode === 'organization-subscription-inactive'
-            ? "Your organization's subscription is inactive, so new workspaces can't be created. Ask an organization owner to reactivate it."
+            ? "Your organization's subscription is inactive, so you can't create a workspace. Ask an organization owner to reactivate it."
             : blockedPolicy.blockedReasonCode === 'permission-group-denied'
-              ? "Your permission group doesn't allow creating workspaces, and you don't have access to an existing one. Ask an organization admin for workspace access."
+              ? "You don't have a workspace, and your permission group doesn't allow creating one. Ask an organization admin for access."
               : blockedPolicy.workspaceMode === 'organization'
-                ? "Your account is linked to an organization, but you don't have access to any of its workspaces. Ask an organization admin for workspace access, then check again — or sign out and back in if you recently left the organization."
-                : 'Your plan has reached its workspace limit and none of your workspaces are active. Upgrade your plan to create another workspace, or contact support to restore an archived one.'
+                ? "You don't have access to any of your organization's workspaces. Ask an organization admin for access. If you recently left the organization, sign out and back in."
+                : 'Your plan has reached its workspace limit and none of your workspaces are active. Upgrade to create another, or contact support to restore an archived one.'
         }
         primaryLabel='Check again'
         onPrimary={() => window.location.reload()}
@@ -216,8 +216,8 @@ export default function WorkspacePage() {
   if (failedToLoad) {
     return (
       <WorkspaceStatusCard
-        title='Could not load your workspaces'
-        description='Something went wrong while loading your account. Try again, or sign out and log back in.'
+        title='Failed to load your workspaces'
+        description='Try again, or sign out and back in.'
         primaryLabel='Try again'
         onPrimary={() => window.location.reload()}
       />

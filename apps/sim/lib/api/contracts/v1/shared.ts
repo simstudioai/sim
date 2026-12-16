@@ -29,17 +29,3 @@ export const v1UserLimitsSchema = z.object({
     isExceeded: z.boolean(),
   }),
 })
-
-export type V1UserLimits = z.output<typeof v1UserLimitsSchema>
-
-/**
- * Family-A envelope helper: `{ data, limits }`. Use for the `createApiResponse`
- * detail/action surfaces (logs/[id], workflows deploy/rollback/undeploy). List
- * endpoints that also return a `nextCursor` should compose the object directly
- * (`{ data, nextCursor: z.string().optional(), limits: v1UserLimitsSchema }`).
- */
-export const withV1Limits = <T extends z.ZodType>(dataSchema: T) =>
-  z.object({
-    data: dataSchema,
-    limits: v1UserLimitsSchema,
-  })

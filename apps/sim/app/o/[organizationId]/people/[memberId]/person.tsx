@@ -141,14 +141,14 @@ export function Person({ organizationId, memberId }: PersonProps) {
         ) : (
           <SettingsQueryErrorState
             error={loadError}
-            fallback='Could not load this person'
+            fallback='Failed to load this person'
             isRetrying={query.isFetching}
             onRetry={() => void query.refetch()}
             variant='inline'
           />
         )
       ) : !data ? (
-        <SettingsEmptyState variant='inline'>Loading…</SettingsEmptyState>
+        <SettingsEmptyState variant='inline'>Loading...</SettingsEmptyState>
       ) : (
         <>
           <CredentialDetailHeading
@@ -196,6 +196,21 @@ export function Person({ organizationId, memberId }: PersonProps) {
               <SettingsField label='Start date'>
                 {data.person.startDate ? describeStartDate(data.person.startDate) : NOT_RECORDED}
               </SettingsField>
+              {data.person.costCenter && (
+                <SettingsField label='Cost center' breakAll>
+                  {data.person.costCenter}
+                </SettingsField>
+              )}
+              {data.person.division && (
+                <SettingsField label='Division' breakAll>
+                  {data.person.division}
+                </SettingsField>
+              )}
+              {data.person.employeeType && (
+                <SettingsField label='Employee type' breakAll>
+                  {data.person.employeeType}
+                </SettingsField>
+              )}
             </div>
           </DetailSection>
           <DetailSection title='Reports to'>

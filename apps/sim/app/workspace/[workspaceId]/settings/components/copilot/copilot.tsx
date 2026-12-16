@@ -134,7 +134,7 @@ export function Copilot() {
         actions={actions}
       >
         {isLoading ? null : showEmptyState ? (
-          <SettingsEmptyState>Click "Create API key" above to get started</SettingsEmptyState>
+          <SettingsEmptyState>No API keys yet</SettingsEmptyState>
         ) : (
           <div className={RESOURCE_LIST_STACK}>
             {filteredKeys.map((key) => (
@@ -182,10 +182,6 @@ export function Copilot() {
           Create new API key
         </ChipModalHeader>
         <ChipModalBody>
-          <p className='px-2 text-[var(--text-secondary)] text-sm'>
-            This key will allow access to Chat features. Make sure to copy it after creation as you
-            won't be able to see it again.
-          </p>
           <ChipModalField
             type='input'
             title='Key name'
@@ -232,7 +228,7 @@ export function Copilot() {
           Your API key has been created
         </ChipModalHeader>
         <ChipModalBody>
-          <ChipModalField type='custom' title="Copy it now — it won't be shown again">
+          <ChipModalField type='custom' title="Copy it now. You won't see it again.">
             {newKey && <SecretReveal value={newKey} />}
           </ChipModalField>
         </ChipModalBody>
@@ -266,7 +262,7 @@ export function Copilot() {
           { text: deleteKey?.name || 'Unnamed Key', bold: true },
           ' ',
           { text: 'will immediately revoke access for any integrations using it.', error: true },
-          ' This action cannot be undone.',
+          ' This cannot be undone.',
         ]}
         confirm={{
           label: 'Delete',

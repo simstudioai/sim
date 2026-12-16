@@ -71,7 +71,7 @@ class ImportRowLimitReachedError extends Error {
 }
 
 /** `create` infers a schema for a new table; `append`/`replace` map onto an existing one. */
-export type TableImportMode = 'create' | 'append' | 'replace'
+type TableImportMode = 'create' | 'append' | 'replace'
 
 export interface TableImportPayload {
   importId: string

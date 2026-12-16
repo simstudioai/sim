@@ -32,7 +32,9 @@ import {
 import { OnePasswordOperationError } from '@/lib/internal/onepassword/errors'
 import {
   applyOnePasswordPatch,
-  type JsonPatchOperation,
+  isSafeOnePasswordPatch,
+  MAX_PATCH_OPERATIONS,
+  MAX_PATCH_PATH_DEPTH,
 } from '@/lib/internal/onepassword/json-patch'
 import {
   createInternalToolFileResult,
@@ -276,14 +278,28 @@ export async function executeOnePasswordUpdateItem(
   context: OnePasswordOperationContext
 ): Promise<unknown> {
   const credentials = resolveCredentials(input)
-  const operations = JSON.parse(input.operations) as JsonPatchOperation[]
+  const operations: unknown = JSON.parse(input.operations)
+  if (!isSafeOnePasswordPatch(operations)) {
+    throw new OnePasswordOperationError(400, {
+      error: `Patch operations must be 1 to ${MAX_PATCH_OPERATIONS} add, remove or replace operations, each with a path of 1 to ${MAX_PATCH_PATH_DEPTH} segments naming the item's own fields.`,
+    })
+  }
   if (credentials.mode === 'service_account') {
     const client = await createOnePasswordClient(credentials.serviceAccountToken, context.signal)
     const existing = await runSdk(context.signal, () =>
       client.items.get(input.vaultId, input.itemId)
     )
-    const connectItem: Record<string, unknown> = { ...normalizeSdkItem(existing) }
-    for (const operation of operations) applyOnePasswordPatch(connectItem, operation)
+    // The Connect shape has no notes, but the SDK item has them and saves a patch to them.
+    const connectItem: Record<string, unknown> = {
+      ...normalizeSdkItem(existing),
+      notes: existing.notes,
+    }
+    const missed = operations.find((operation) => !applyOnePasswordPatch(connectItem, operation))
+    if (missed) {
+      throw new OnePasswordOperationError(400, {
+        error: `Patch operation "${missed.op} ${missed.path}" names nothing on this item, so the item was not changed.`,
+      })
+    }
     const result = await runSdk(context.signal, () =>
       client.items.put(connectItemToSdkItem(connectItem, existing))
     )

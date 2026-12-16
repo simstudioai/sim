@@ -11,6 +11,7 @@ import { resolveManagedOAuthCredentialToken } from '@/lib/credentials/applicatio
 import { ManagedOAuthCredentialError } from '@/lib/credentials/managed-oauth'
 import { TokenServiceAccountValidationError } from '@/lib/credentials/token-service-accounts/errors'
 import { projectAssistantConnectedAccountTool } from '@/lib/mothership/assistant/connected-account-tool'
+import { parseBambooHRAccountId } from '@/lib/oauth/bamboohr'
 import { CredentialRevokedError, OAUTH_CREDENTIAL_REVOKED } from '@/lib/oauth/credential-revoked'
 import {
   getCredential,
@@ -28,7 +29,9 @@ import { parseQuickBooksAccountId } from '@/lib/oauth/quickbooks'
 import { extractSalesforceInstanceUrl, isSalesforceOAuthProviderId } from '@/lib/oauth/salesforce'
 import {
   credentialProviderMatchesService,
+  getAdditionalToolScopes,
   getDefaultToolScopesForProvider,
+  getMissingRequiredScopes,
   getServiceConfigByProviderId,
   getServiceConfigByServiceId,
 } from '@/lib/oauth/utils'
@@ -74,6 +77,11 @@ export interface CredentialTokenPayload extends ServiceAccountTokenResult {
   idToken?: string
   realmId?: string
   quickBooksEnvironment?: QuickBooksEnvironment
+  /**
+   * Scopes the tool needs that the connection did not record being granted. A hint, never a
+   * refusal: a token refresh does not update the record, so a provider may have granted one since.
+   */
+  missingScopes?: string[]
 }
 
 interface ResolveCredentialTokenInput {
@@ -119,18 +127,14 @@ interface OAuthCredentialContext {
 function validateOAuthCredentialContext(
   credential: OAuthCredentialContext
 ): { ok: true } | { ok: false; error: string } {
-  if (credential.providerId !== 'quickbooks') return { ok: true }
-
   try {
-    parseQuickBooksAccountId(credential.accountId ?? '')
+    if (credential.providerId === 'quickbooks') parseQuickBooksAccountId(credential.accountId ?? '')
+    if (credential.providerId === 'bamboohr') parseBambooHRAccountId(credential.accountId)
     return { ok: true }
   } catch (error) {
     return {
       ok: false,
-      error: getErrorMessage(
-        error,
-        'QuickBooks company identity is invalid. Reconnect the QuickBooks credential.'
-      ),
+      error: getErrorMessage(error, 'Company identity is invalid. Reconnect the credential.'),
     }
   }
 }
@@ -226,6 +230,9 @@ function buildOAuthTokenPayload(
     accessToken,
     credentialType: 'oauth',
     idToken: credential.idToken || undefined,
+    ...(credential.providerId === 'bamboohr' && {
+      domain: parseBambooHRAccountId(credential.accountId),
+    }),
     ...(instanceUrl && { instanceUrl }),
     ...(apiDomain && { apiDomain }),
     ...(quickBooksIdentity && {
@@ -305,15 +312,16 @@ export async function completeOAuthCredentialToken(params: {
 }
 
 function validateToolCredentialKind(
-  requiredKind: OAuthConfig['credentialKind'],
+  policy: OAuthConfig | undefined,
   actualKind: NonNullable<OAuthConfig['credentialKind']>
 ): Extract<ResolveCredentialTokenResult, { ok: false }> | undefined {
-  if (requiredKind && requiredKind !== actualKind) {
+  if (policy?.credentialKind && policy.credentialKind !== actualKind) {
     return {
       ok: false,
       status: 400,
       code: 'CREDENTIAL_TYPE_MISMATCH',
-      error: 'The selected credential type is not supported by this tool',
+      error:
+        policy.credentialKindHint ?? 'The selected credential type is not supported by this tool',
     }
   }
 }
@@ -336,7 +344,7 @@ function validateToolCredentialBinding(
 ): Extract<ResolveCredentialTokenResult, { ok: false }> | undefined {
   if (!toolId) return
   const policy = toolCredentialPolicy(toolId, assistantConnectedAccount)
-  const kindError = validateToolCredentialKind(policy?.credentialKind, credentialKind)
+  const kindError = validateToolCredentialKind(policy, credentialKind)
   if (kindError) return kindError
   /**
    * A tool binds a credential through its declared provider. `required: false`
@@ -530,6 +538,7 @@ async function resolveCredentialToken(
               status: 400,
               code: error.code,
               error:
+                error.userMessage ??
                 'This credential signs in to a different Microsoft cloud than this service calls. Choose a credential registered in the cloud this service runs in',
             }
           }
@@ -579,7 +588,7 @@ async function resolveCredentialToken(
     )
     if (bindingError) return bindingError
 
-    return completeOAuthCredentialToken({
+    const result = await completeOAuthCredentialToken({
       requestId,
       credential,
       resolvedCredentialId,
@@ -588,6 +597,14 @@ async function resolveCredentialToken(
       workflowId,
       executionId,
     })
+    if (!result.ok || !input.toolId || !credential.scope) return result
+    const missingScopes = getMissingRequiredScopes(
+      { scopes: credential.scope.split(/[\s,]+/) },
+      getAdditionalToolScopes(toolCredentialPolicy(input.toolId, input.assistantConnectedAccount))
+    )
+    return missingScopes.length > 0
+      ? { ok: true, token: { ...result.token, missingScopes } }
+      : result
   } catch (error) {
     logger.error('Error getting access token', error, { requestId })
     return { ok: false, status: 500, error: 'Internal server error' }
@@ -676,7 +693,7 @@ export async function resolveCredentialAccessToken(
       error: 'This tool is not configured to use managed credentials',
     }
   }
-  const kindError = validateToolCredentialKind(toolPolicy.credentialKind, 'oauth')
+  const kindError = validateToolCredentialKind(toolPolicy, 'oauth')
   if (kindError) return kindError
 
   const requiredScopes =

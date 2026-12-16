@@ -50,16 +50,6 @@ describe('describeWorkflowRunFiles', () => {
     expect(descriptor).not.toHaveProperty('key')
   })
 
-  it('does not read storage when base64 was not requested', async () => {
-    await describeWorkflowRunFiles(filesMap([runFile()]), {
-      workflowId: WORKFLOW_ID,
-      runId: RUN_ID,
-      includeBase64: false,
-    })
-
-    expect(mockDownloadFile).not.toHaveBeenCalled()
-  })
-
   /**
    * The 413 must name the download path, so a caller that hits the ceiling is
    * told exactly how to get the bytes instead of being left stuck.

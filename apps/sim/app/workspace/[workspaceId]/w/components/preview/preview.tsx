@@ -77,7 +77,7 @@ function extractChildTraceSpans(blockExecution: BlockExecutionData | undefined):
 /**
  * Builds block execution data from trace spans
  */
-export function buildBlockExecutions(spans: TraceSpan[]): Record<string, BlockExecutionData> {
+function buildBlockExecutions(spans: TraceSpan[]): Record<string, BlockExecutionData> {
   const blockExecutionMap: Record<string, BlockExecutionData> = {}
 
   const collectBlockSpans = (traceSpans: TraceSpan[]): TraceSpan[] => {

@@ -79,6 +79,18 @@ function requireAbortSignal(options: WorkflowExecutionOptions): AbortSignal {
   return options.abortSignal
 }
 
+/**
+ * Rejects with an `AbortError` once the run's signal aborts — at once when it already has,
+ * as the real executor's `fetch` does. A stop can land before the executor is called, while
+ * it is still loading.
+ */
+function rejectOnAbort(options: WorkflowExecutionOptions, reject: (reason: unknown) => void): void {
+  const signal = requireAbortSignal(options)
+  const abort = () => reject(new DOMException('Aborted', 'AbortError'))
+  if (signal.aborted) abort()
+  else signal.addEventListener('abort', abort, { once: true })
+}
+
 /** Waits for the run tool to launch its client execution and returns the execution id. */
 async function launchedExecutionId(): Promise<string> {
   await vi.waitFor(() => expect(executeWorkflowWithFullLogging).toHaveBeenCalled())
@@ -154,13 +166,7 @@ describe('run tool execution cancellation', () => {
   it('owns the workflow for exactly as long as the client run is in flight', async () => {
     executeWorkflowWithFullLogging.mockImplementationOnce(
       async (options: WorkflowExecutionOptions) => {
-        await new Promise((_, reject) => {
-          requireAbortSignal(options).addEventListener(
-            'abort',
-            () => reject(new DOMException('Aborted', 'AbortError')),
-            { once: true }
-          )
-        })
+        await new Promise((_, reject) => rejectOnAbort(options, reject))
       }
     )
     let ownedWhenPointerSaved: boolean | undefined
@@ -710,11 +716,7 @@ describe('run tool execution cancellation', () => {
         (options: WorkflowExecutionOptions) =>
           new Promise((resolve, reject) => {
             settle.set(String(options.copilotToolCallId), resolve)
-            requireAbortSignal(options).addEventListener(
-              'abort',
-              () => reject(new DOMException('Aborted', 'AbortError')),
-              { once: true }
-            )
+            rejectOnAbort(options, reject)
           })
       )
       const launchedToolCallIds = () =>

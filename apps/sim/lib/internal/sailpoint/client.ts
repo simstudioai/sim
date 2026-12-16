@@ -273,7 +273,7 @@ async function exchangeAccessToken(
   return { token, ttlMs: Math.max(Math.floor(expiresInSeconds * 1000 - bufferMs), 1) }
 }
 
-export function invalidateSailPointToken(credentials: SailPointCredentials): void {
+function invalidateSailPointToken(credentials: SailPointCredentials): void {
   tokenCache.delete(credentialsCacheKey(credentials))
 }
 

@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type {
   MicrosoftPlannerDeletePlanResponse,
@@ -17,6 +18,7 @@ export const deletePlanTool: ToolConfig<
   name: 'Delete Microsoft Planner Plan',
   description: 'Delete a Microsoft Planner plan',
   version: '1.0',
+  effect: 'write',
   errorExtractor: ErrorExtractorId.MICROSOFT_GRAPH_ERRORS,
 
   oauth: {
@@ -51,7 +53,7 @@ export const deletePlanTool: ToolConfig<
       if (!planId) {
         throw new Error('Plan ID is required')
       }
-      return `https://graph.microsoft.com/v1.0/planner/plans/${safeUrlPathSegment(planId, 'planId')}`
+      return microsoftGraphUrl(`/v1.0/planner/plans/${safeUrlPathSegment(planId, 'planId')}`)
     },
     method: 'DELETE',
     headers: (params) => {

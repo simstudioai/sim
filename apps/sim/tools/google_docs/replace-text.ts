@@ -1,7 +1,7 @@
+import { toBooleanFromInput } from '@sim/utils/coerce'
 import type { GoogleDocsReplaceTextResponse, GoogleDocsToolParams } from '@/tools/google_docs/types'
 import {
   buildBatchUpdateMetadata,
-  parseOptionalBoolean,
   resolveDocumentId,
   resolveTabId,
 } from '@/tools/google_docs/utils'
@@ -13,6 +13,7 @@ export const replaceTextTool: ToolConfig<GoogleDocsToolParams, GoogleDocsReplace
   description:
     'Replace all occurrences of a search string with new text across a Google Docs document.',
   version: '1.0',
+  effect: 'write',
   oauth: {
     required: true,
     provider: 'google-docs',
@@ -82,7 +83,7 @@ export const replaceTextTool: ToolConfig<GoogleDocsToolParams, GoogleDocsReplace
       if (!params.searchText) {
         throw new Error('Search text is required')
       }
-      const searchByRegex = parseOptionalBoolean(params.searchByRegex)
+      const searchByRegex = toBooleanFromInput(params.searchByRegex)
       const tabId = resolveTabId(params.tabId)
       return {
         requests: [
@@ -90,7 +91,7 @@ export const replaceTextTool: ToolConfig<GoogleDocsToolParams, GoogleDocsReplace
             replaceAllText: {
               containsText: {
                 text: params.searchText,
-                matchCase: parseOptionalBoolean(params.matchCase) ?? false,
+                matchCase: toBooleanFromInput(params.matchCase) ?? false,
                 ...(searchByRegex ? { searchByRegex } : {}),
               },
               replaceText: params.replaceText ?? '',

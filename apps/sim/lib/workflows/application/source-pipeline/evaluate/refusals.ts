@@ -261,11 +261,10 @@ export async function sourceRefusals(
     replacedKeys
   )
   const renamedKeys = new Map([...blockRenames].map(([key, storedKey]) => [storedKey, key]))
-  const storedKeyOf = new Map([...renamedKeys].map(([storedKey, key]) => [key, storedKey]))
   const storedCode = (key: string) => {
     const storedBlock =
       getOwn(compiled.stored.blocks, key) ??
-      getOwn(compiled.stored.blocks, storedKeyOf.get(key) ?? key)
+      getOwn(compiled.stored.blocks, blockRenames.get(key) ?? key)
     return storedBlock && getOwn(storedBlock.params, 'code')
   }
   const compileFindings = withoutRenameSettledFindings(compiled, renamedKeys, () =>

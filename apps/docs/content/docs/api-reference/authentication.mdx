@@ -23,8 +23,8 @@ Workspace Admins can turn off **Allow personal API keys**. The workspace policy 
 
 ## Create and store a key [#generating-api-keys]
 
-1. Open **Account settings → Sim API keys** to create a personal key, or **Workspace settings → Sim API keys** to create a workspace key.
-2. Select **Create API key** and enter a name. Choose its **Access** and when it **Expires**, then create it. Workspace-key creation requires workspace **Admin** access and the applicable key-management permission.
+1. Open **Settings → Sim API keys** and select **Create API key**.
+2. Choose the **Key type**, **Personal** or **Workspace**, and enter a name. Choose its **Access** and when it **Expires**, then create it. Workspace-key creation requires workspace **Admin** access and the applicable key-management permission; without it, the dialog creates a personal key.
 3. Copy the key and store it in a server-side environment variable such as `SIM_API_KEY`.
 
 <Callout type="warn">
@@ -32,6 +32,25 @@ Sim shows the complete key once, immediately after creation. Copy it before clos
 </Callout>
 
 Delete a key from the same settings page to revoke it. Update applications that used it with a replacement key.
+
+### Organization keys [#organization-keys]
+
+On the Enterprise plan, organization Owners and Admins can create keys the organization owns, for automation that manages the organization. Create one in **Organization settings → API keys** and choose its scopes and expiration. Sim shows it once, like any other key.
+
+An organization key acts as the organization rather than a person, so it keeps working after the Admin who created it leaves. It calls only endpoints that accept organization keys, within its scopes:
+
+| Scope | Allows |
+| --- | --- |
+| **Read organization members** (`org-members:read`) | `GET /api/v2/organizations/{organizationId}/members` |
+| **Create workspaces** (`workspaces:create`) | `POST /api/v2/organizations/{organizationId}/workspaces` |
+| **Manage workspace members** (`workspace-members:write`) | `PUT` and `DELETE /api/v2/workspaces/{workspaceId}/members/{userId}`, for the organization's workspaces |
+| **Read usage** (`usage:read`) | `GET /api/v2/organizations/{organizationId}/usage/summary`, `/usage/breakdown`, `/usage/events`, `/usage-limits/default`, and `/members/{userId}/usage-limit` |
+| **Set credit limits** (`usage-limits:write`) | `PUT /api/v2/organizations/{organizationId}/usage-limits/default` and `PATCH /api/v2/organizations/{organizationId}/members/{userId}/usage-limit` |
+| **File access requests for members** (`access-requests:create`) | `GET .../access-requests/discovery` and `POST .../access-requests` under `/api/v2/organizations/{organizationId}` or one of its workspaces' `/api/v2/workspaces/{workspaceId}`, naming the member with `forUserId` or `requesterUserId` |
+| **Review access requests** (`access-requests:review`) | `GET /api/v2/organizations/{organizationId}/access-requests`, and `GET .../preview` and `POST .../resolve` under `/api/v2/organizations/{organizationId}/access-requests/{requestId}` |
+| **Manage webhooks** (`webhooks:manage`) | Every `/api/v2/organizations/{organizationId}/webhooks` endpoint |
+
+Any other `/api/v2` request with the key fails with `404`, including one for another organization. Outside `/api/v2`, such as on MCP servers, the key is refused as invalid with `401`, as is an expired key or one whose organization is no longer on the Enterprise plan. It is rate limited per key and per organization, on the organization's plan. Changes it makes are recorded in the audit log under the key's name.
 
 ### Access [#key-access]
 

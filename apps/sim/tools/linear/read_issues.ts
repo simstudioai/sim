@@ -1,6 +1,6 @@
 import type { LinearReadIssuesParams, LinearReadIssuesResponse } from '@/tools/linear/types'
 import { ISSUE_LIST_OUTPUT_PROPERTIES, PAGE_INFO_OUTPUT_PROPERTIES } from '@/tools/linear/types'
-import { linearAuthorizationHeader } from '@/tools/linear/utils'
+import { linearAuthorizationHeader, linearNestedPageSize, linearPage } from '@/tools/linear/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const linearReadIssuesTool: ToolConfig<LinearReadIssuesParams, LinearReadIssuesResponse> = {
@@ -8,6 +8,7 @@ export const linearReadIssuesTool: ToolConfig<LinearReadIssuesParams, LinearRead
   name: 'Linear Issue Reader',
   description: 'Fetch and filter issues from Linear',
   version: '1.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -43,7 +44,7 @@ export const linearReadIssuesTool: ToolConfig<LinearReadIssuesParams, LinearRead
       type: 'number',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Priority to filter by (0=No priority, 1=Urgent, 2=High, 3=Normal, 4=Low)',
+      description: 'Priority to filter by (0=No priority, 1=Urgent, 2=High, 3=Medium, 4=Low)',
     },
     labelIds: {
       type: 'array',
@@ -73,7 +74,8 @@ export const linearReadIssuesTool: ToolConfig<LinearReadIssuesParams, LinearRead
       type: 'number',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Number of issues to return (default: 50, max: 250)',
+      description:
+        'Number of issues to return (default: 50, max: 250). Above 120, each issue lists fewer than 50 labels (18 at 250)',
     },
     after: {
       type: 'string',
@@ -85,7 +87,44 @@ export const linearReadIssuesTool: ToolConfig<LinearReadIssuesParams, LinearRead
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Sort order: "createdAt" or "updatedAt" (default: "updatedAt")',
+      description: 'Sort order: "createdAt" or "updatedAt" (default: "createdAt")',
+    },
+    stateType: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Workflow state type to filter by (triage, backlog, unstarted, started, completed, canceled, duplicate)',
+    },
+    cycleId: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Cycle ID to filter by',
+    },
+    parentId: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Parent issue ID, to list its sub-issues',
+    },
+    creatorId: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'User ID to filter by creator',
+    },
+    completedAfter: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Filter issues completed on or after this date (ISO 8601 format)',
+    },
+    dueBefore: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Filter issues due on or before this date (YYYY-MM-DD)',
     },
   },
 
@@ -116,6 +155,24 @@ export const linearReadIssuesTool: ToolConfig<LinearReadIssuesParams, LinearRead
       if (params.stateId != null && params.stateId !== '') {
         filter.state = { id: { eq: params.stateId } }
       }
+      if (params.stateType) {
+        filter.state = { ...filter.state, type: { eq: params.stateType } }
+      }
+      if (params.cycleId) {
+        filter.cycle = { id: { eq: params.cycleId } }
+      }
+      if (params.parentId) {
+        filter.parent = { id: { eq: params.parentId } }
+      }
+      if (params.creatorId) {
+        filter.creator = { id: { eq: params.creatorId } }
+      }
+      if (params.completedAfter) {
+        filter.completedAt = { gte: params.completedAfter }
+      }
+      if (params.dueBefore) {
+        filter.dueDate = { lte: params.dueBefore }
+      }
       if (params.priority != null) {
         filter.priority = { eq: Number(params.priority) }
       }
@@ -134,7 +191,7 @@ export const linearReadIssuesTool: ToolConfig<LinearReadIssuesParams, LinearRead
         variables.filter = filter
       }
       if (params.first != null) {
-        variables.first = Math.min(Number(params.first), 250)
+        variables.first = linearPage(params).first
       }
       if (params.after?.trim()) {
         variables.after = params.after.trim()
@@ -142,9 +199,11 @@ export const linearReadIssuesTool: ToolConfig<LinearReadIssuesParams, LinearRead
       if (params.includeArchived != null) {
         variables.includeArchived = params.includeArchived
       }
-      if (params.orderBy != null) {
+      if (params.orderBy) {
         variables.orderBy = params.orderBy
       }
+
+      variables.labelsFirst = linearNestedPageSize(variables.first || 50)
 
       return {
         query: `
@@ -154,6 +213,7 @@ export const linearReadIssuesTool: ToolConfig<LinearReadIssuesParams, LinearRead
           $after: String
           $includeArchived: Boolean
           $orderBy: PaginationOrderBy
+          $labelsFirst: Int
         ) {
           issues(
             filter: $filter
@@ -164,6 +224,18 @@ export const linearReadIssuesTool: ToolConfig<LinearReadIssuesParams, LinearRead
           ) {
             nodes {
               id
+              identifier
+              priorityLabel
+              branchName
+              startedAt
+              creator {
+                id
+                name
+                email
+              }
+              completedAt
+              canceledAt
+              archivedAt
               title
               description
               priority
@@ -195,7 +267,7 @@ export const linearReadIssuesTool: ToolConfig<LinearReadIssuesParams, LinearRead
                 number
                 name
               }
-              labels {
+              labels(first: $labelsFirst) {
                 nodes {
                   id
                   name
@@ -242,6 +314,11 @@ export const linearReadIssuesTool: ToolConfig<LinearReadIssuesParams, LinearRead
       output: {
         issues: issues.map((issue: any) => ({
           id: issue.id,
+          identifier: issue.identifier,
+          priorityLabel: issue.priorityLabel,
+          branchName: issue.branchName,
+          startedAt: issue.startedAt,
+          creator: issue.creator,
           title: issue.title,
           description: issue.description,
           priority: issue.priority,
@@ -250,6 +327,9 @@ export const linearReadIssuesTool: ToolConfig<LinearReadIssuesParams, LinearRead
           dueDate: issue.dueDate,
           createdAt: issue.createdAt,
           updatedAt: issue.updatedAt,
+          completedAt: issue.completedAt,
+          canceledAt: issue.canceledAt,
+          archivedAt: issue.archivedAt,
           state: issue.state,
           assignee: issue.assignee,
           teamId: issue.team?.id,

@@ -31,7 +31,8 @@ interface MockCredentialUseAccess {
  * `mockRequireOrdinaryCredentialType` (throws for managed types, else returns the type),
  * `mockIsSharedCredentialType`, `mockDeriveCredentialAdmin` and `mockCanUseCredential`
  * (`hasWorkspaceAccess && (member || isAdmin)`). The loaders `mockGetCredentialActorContext`,
- * `mockResolveCredentialTokenIdentity` and `mockRevokeWorkspaceCredentialMembershipsTx` are bare.
+ * `mockResolveCredentialTokenIdentity`, `mockLockCredentialForAdminWrite` and
+ * `mockRevokeWorkspaceCredentialMembershipsTx` are bare.
  *
  * @example
  * ```ts
@@ -66,6 +67,7 @@ export const credentialsAccessMockFns = {
       access.hasWorkspaceAccess && (Boolean(access.member) || access.isAdmin)
   ),
   mockGetCredentialActorContext: vi.fn(),
+  mockLockCredentialForAdminWrite: vi.fn(),
   mockRevokeWorkspaceCredentialMembershipsTx: vi.fn(),
 }
 
@@ -89,6 +91,7 @@ export const credentialsAccessMock = {
   deriveCredentialAdmin: credentialsAccessMockFns.mockDeriveCredentialAdmin,
   canUseCredential: credentialsAccessMockFns.mockCanUseCredential,
   getCredentialActorContext: credentialsAccessMockFns.mockGetCredentialActorContext,
+  lockCredentialForAdminWrite: credentialsAccessMockFns.mockLockCredentialForAdminWrite,
   revokeWorkspaceCredentialMembershipsTx:
     credentialsAccessMockFns.mockRevokeWorkspaceCredentialMembershipsTx,
 }

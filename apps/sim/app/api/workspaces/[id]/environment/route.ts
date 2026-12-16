@@ -19,6 +19,7 @@ import {
   createWorkspaceEnvCredentials,
   deleteWorkspaceEnvCredentials,
   getPersonalEnvKeyRawAccess,
+  getUnwritableWorkspaceEnvKeys,
   getWorkspaceEnvKeyAdminAccess,
 } from '@/lib/credentials/environment'
 import {
@@ -193,7 +194,8 @@ export const GET = withRouteHandler(
 /**
  * Upserts workspace environment variables under tiered authorization: the caller
  * needs some workspace permission, editing an existing secret requires
- * credential-admin on that key, and adding a brand-new key requires workspace
+ * credential-admin on that key or workspace admin (the only option for a legacy
+ * key with no credential), and adding a brand-new key requires workspace
  * write/admin.
  */
 export const PUT = withRouteHandler(
@@ -268,8 +270,14 @@ export const PUT = withRouteHandler(
         })
       ).then((entries) => Object.fromEntries(entries))
 
-      const { merged } = await db.transaction(async (tx) => {
+      const saved = await db.transaction(async (tx) => {
         await lockWorkspaceEnvMap(tx, workspaceId)
+        const unwritable = await getUnwritableWorkspaceEnvKeys(tx, {
+          workspaceId,
+          envKeys: incomingKeys,
+          userId,
+        })
+        if (unwritable.length > 0) return { unwritable }
 
         const [existingRow] = await tx
           .select()
@@ -303,7 +311,7 @@ export const PUT = withRouteHandler(
          * by then, so the next attempt reads it as pre-existing, computes an
          * empty `newKeys`, and never creates the row.
          */
-        const newKeys = Object.keys(variables).filter((k) => !(k in existing))
+        const newKeys = Object.keys(variables).filter((k) => !Object.hasOwn(existing, k))
         await createWorkspaceEnvCredentials({
           workspaceId,
           newKeys,
@@ -313,6 +321,19 @@ export const PUT = withRouteHandler(
 
         return { merged: mergedVars }
       })
+      if ('unwritable' in saved) {
+        logger.warn('Workspace env update denied', {
+          workspaceId,
+          userId,
+          reason: 'not-secret-admin',
+          keys: saved.unwritable,
+        })
+        return NextResponse.json(
+          { error: 'You must be an admin of these secrets to edit them' },
+          { status: 403 }
+        )
+      }
+      const { merged } = saved
 
       invalidateEffectiveDecryptedEnvCache({ workspaceId })
 
@@ -351,8 +372,9 @@ export const PUT = withRouteHandler(
 
 /**
  * Removes workspace environment variables. Deleting an existing secret requires
- * credential-admin on that key; a key with no credential yet (legacy) falls back
- * to workspace write/admin.
+ * credential-admin on that key or workspace admin (the only option for a legacy
+ * key with no credential); naming a key that does not exist needs workspace
+ * write/admin.
  */
 export const DELETE = withRouteHandler(
   async (request: NextRequest, context: { params: Promise<{ id: string }> }) => {

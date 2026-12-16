@@ -27,16 +27,16 @@ import { normalizeImportedVariables } from '@/lib/workflows/variables/parse'
 import { getBlock } from '@/blocks/registry'
 import type { BlockState, WorkflowState } from '@/stores/workflows/workflow/types'
 
-export interface ImportResourceMapping {
+interface ImportResourceMapping {
   kind: PortableResourceKind
   sourceId: string
   targetId: string | null
 }
-export interface ImportFieldBinding extends ReferenceOccurrence {
+interface ImportFieldBinding extends ReferenceOccurrence {
   kind: PortableResourceKind
   targetId: string | null
 }
-export interface ImportDependentValue {
+interface ImportDependentValue {
   blockId: string
   subBlockKey: string
   value: string
@@ -46,7 +46,7 @@ export interface MappedImportOptions {
   bindings?: ImportFieldBinding[]
   dependentValues?: ImportDependentValue[]
 }
-export interface ImportBindingResolution {
+interface ImportBindingResolution {
   kind: PortableResourceKind
   sourceId: string
   targetId: string | null
@@ -61,7 +61,7 @@ export interface WorkflowImportPlan {
   unresolvedBindings: ImportBindingResolution[]
 }
 
-export function referenceOccurrenceKey(
+function referenceOccurrenceKey(
   occurrence: Pick<ReferenceOccurrence, 'blockId' | 'subBlockKey' | 'valuePath'>
 ): string {
   return JSON.stringify([occurrence.blockId, occurrence.subBlockKey, occurrence.valuePath])
@@ -184,7 +184,7 @@ function normalizePortableMcpReferences(
   }
 }
 
-export function parsePortableWorkflow(workflow: string | Record<string, unknown>): {
+function parsePortableWorkflow(workflow: string | Record<string, unknown>): {
   state: WorkflowState
   manifest?: WorkflowReferenceManifest
 } {

@@ -1,4 +1,6 @@
 import type { AirtableUpdateParams, AirtableUpdateResponse } from '@/tools/airtable/types'
+import { airtableRecordUrl } from '@/tools/airtable/utils'
+import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { ToolConfig } from '@/tools/types'
 
 export const airtableUpdateRecordTool: ToolConfig<AirtableUpdateParams, AirtableUpdateResponse> = {
@@ -6,6 +8,8 @@ export const airtableUpdateRecordTool: ToolConfig<AirtableUpdateParams, Airtable
   name: 'Airtable Update Record',
   description: 'Update an existing record in an Airtable table by ID',
   version: '1.0.0',
+  effect: 'write',
+  errorExtractor: ErrorExtractorId.AIRTABLE_ERRORS,
 
   oauth: {
     required: true,
@@ -52,8 +56,7 @@ export const airtableUpdateRecordTool: ToolConfig<AirtableUpdateParams, Airtable
   },
 
   request: {
-    url: (params) =>
-      `https://api.airtable.com/v0/${params.baseId?.trim()}/${params.tableId?.trim()}/${params.recordId?.trim()}`,
+    url: airtableRecordUrl,
     method: 'PATCH',
     headers: (params) => ({
       Authorization: `Bearer ${params.accessToken}`,
@@ -64,6 +67,12 @@ export const airtableUpdateRecordTool: ToolConfig<AirtableUpdateParams, Airtable
       ...(params.typecast != null ? { typecast: params.typecast } : {}),
     }),
   },
+
+  /** A dry run's placeholder holds the record the call names, with the fields it writes. */
+  dryRunOutput: (params) => ({
+    record: { id: params.recordId.trim(), fields: params.fields },
+    metadata: { recordCount: 1 },
+  }),
 
   transformResponse: async (response) => {
     const data = await response.json()

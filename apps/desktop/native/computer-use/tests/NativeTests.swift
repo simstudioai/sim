@@ -1,10 +1,18 @@
 import AppKit
+import Carbon
 
 @main struct NativeTests {
     static func expectError(_ code: String, _ operation: () throws -> Void) {
         do { try operation(); fatalError("Expected \(code)") }
         catch let error as ComputerError { precondition(error.code == code) }
         catch { fatalError("Unexpected \(error)") }
+    }
+    /// The character-to-key-code table of an installed system layout, read through the real Text Input Sources API.
+    static func keyboardLayout(_ id: String) throws -> LayoutKeyCodes {
+        let filter = [kTISPropertyInputSourceID as String: id] as CFDictionary
+        guard let sources = TISCreateInputSourceList(filter, true)?.takeRetainedValue() as? [TISInputSource],
+              let source = sources.first, let table = layoutKeyCodes(source) else { fatalError("Missing keyboard layout \(id)") }
+        return table
     }
     @MainActor static func main() async throws {
         let frame = CGRect(x: -1920, y: 120, width: 800, height: 600)
@@ -19,10 +27,34 @@ import AppKit
         for point in [(Double.nan, 0.0), (Double.infinity, 0.0), (-1.0, 1.0), (800.0, 0.0), (0.0, 600.0)] {
             expectError("invalid_coordinates") { _ = try mapPoint(frame: frame, x: point.0, y: point.1) }
         }
-        let (code, flags) = try parseKey("Cmd+Shift+A")
-        precondition(code == 0 && flags == [.maskCommand, .maskShift])
-        let enter = try parseKey("Enter"); precondition(enter.0 == 36)
-        let optionLeft = try parseKey("Option+Left"); precondition(optionLeft.1 == .maskAlternate)
+        let us = try keyboardLayout("com.apple.keylayout.US")
+        let chord = try parseKey("Cmd+Shift+A", layout: us)
+        precondition(chord.code == 0 && chord.flags == [.maskCommand, .maskShift])
+        let enter = try parseKey("Enter"); precondition(enter.code == 36)
+        let optionLeft = try parseKey("Option+Left"); precondition(optionLeft.flags == .maskAlternate)
+        // Shortcuts follow the characters a layout types, not the US key positions: on AZERTY Cmd+Z
+        // must not become Cmd+W, nor Cmd+A Cmd+Q; on QWERTZ Cmd+Z must not become Cmd+Y.
+        let french = try keyboardLayout("com.apple.keylayout.French")
+        let german = try keyboardLayout("com.apple.keylayout.German")
+        let russian = try keyboardLayout("com.apple.keylayout.Russian")
+        let dvorakCommand = try keyboardLayout("com.apple.keylayout.DVORAK-QWERTYCMD")
+        let expectedCodes: [(String, LayoutKeyCodes, CGKeyCode)] = [
+            ("Cmd+Z", french, 13), ("Cmd+A", french, 12), ("Cmd+W", french, 6), ("Cmd+Q", french, 0),
+            ("Cmd+Z", german, 16), ("Cmd+Y", german, 6),
+            // Non-Latin layouts reach Latin shortcuts through their Command map.
+            ("Cmd+C", russian, 8),
+            // Dvorak - QWERTY ⌘ types Dvorak but takes Command shortcuts at QWERTY positions.
+            ("Cmd+Z", dvorakCommand, 6), ("Z", dvorakCommand, 44),
+            // Named keys keep their fixed codes, and a character a layout cannot type unmodified falls back to the US position.
+            ("Enter", french, 36), ("Cmd+1", french, 18),
+        ]
+        for (key, layout, expected) in expectedCodes {
+            let chord = try parseKey(key, layout: layout)
+            precondition(chord.code == expected, "\(key) sent key code \(chord.code), expected \(expected)")
+        }
+        let frenchSelectAll = try parseKey("Cmd+A", layout: french); precondition(frenchSelectAll.isSelectAll)
+        let frenchSelectAllFocus = try keyMayChangeFocus("Cmd+A", layout: french); precondition(!frenchSelectAllFocus)
+        let frenchQuitFocus = try keyMayChangeFocus("Cmd+Q", layout: french); precondition(frenchQuitFocus)
         expectError("unsupported_key") { _ = try parseKey("F99") }
         expectError("invalid_arguments") { _ = try parseKey("Hyper+A") }
         expectError("invalid_arguments") { _ = try required(Optional<String>.none, "example") }

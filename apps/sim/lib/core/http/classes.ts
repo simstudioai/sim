@@ -1,22 +1,4 @@
 /**
- * What is known about the peer's state once a delivery has stopped being
- * retried.
- *
- * - `indeterminate` — it is unknown whether the peer committed. The request may
- *   never have arrived, or it may have been applied and the acknowledgement
- *   lost before a single response byte was written. Read it as "unknown", never
- *   as "nothing happened": a peer that commits and then dies is the single most
- *   common ambiguous failure, and it is indistinguishable from a request that
- *   never landed.
- * - `delivered-unacknowledged` — the peer sent response headers, so it accepted
- *   and committed the request; only our read of its answer failed. A duplicate
- *   would be a second real effect.
- * - `possibly-billed` — a `billable` delivery reached the post-header phase, so
- *   metering may already have happened at the peer.
- */
-export type DeliveryOutcome = 'indeterminate' | 'delivered-unacknowledged' | 'possibly-billed'
-
-/**
  * Where a `keyed` delivery's idempotency token is carried on the wire.
  *
  * `bodyField.path` is a dot path into a JSON request body
@@ -74,7 +56,7 @@ export type KeyedDeliveryDeclaration = {
  * } satisfies DeliveryDeclaration
  * ```
  */
-export type DeliveryDeclaration =
+type DeliveryDeclaration =
   /** No peer state changes. A duplicate is invisible. */
   | ({ readonly deliveryClass: 'read' } & DeliveryDeclarationBase)
   /**
@@ -119,7 +101,7 @@ export type UnkeyedDeliveryDeclaration = Exclude<DeliveryDeclaration, KeyedDeliv
  * Derived from {@link DeliveryDeclaration} rather than declared alongside it, so
  * a class can never exist without a way to declare it.
  */
-export type DeliveryClass = DeliveryDeclaration['deliveryClass']
+type DeliveryClass = DeliveryDeclaration['deliveryClass']
 
 /**
  * Identity function whose parameter type welds a runtime class list to the

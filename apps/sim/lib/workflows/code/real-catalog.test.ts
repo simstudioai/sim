@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { createBlock } from '@sim/testing/factories/block.factory'
 import {
+  builderProducedOutputs,
   canonicalEquals,
   canonicalize,
   catalogBlock,
@@ -18,10 +19,12 @@ import {
   printWorkflow,
   type ResourceKeyResolver,
 } from '@sim/workflow-code'
+import { SDK_SPECIAL_BUILDERS } from '@sim/workflow-code/sdk'
 import {
+  builderSnippet,
   COOKBOOK_EXAMPLES,
+  describeBuilder,
   generateWorkspaceTypes,
-  SPECIAL_BUILDER_KEYS,
   WORKSPACE_COOKBOOK,
   type WorkspaceManifest,
 } from '@sim/workflow-sdk/codegen'
@@ -102,9 +105,28 @@ describe('canonicalize and codegen over the real block catalog', () => {
     expect(failures).toEqual([])
   })
 
+  it("lets compile read every output each builder's tool returns", () => {
+    const missing = Object.keys(catalog.builders).flatMap((key) => {
+      const builder = catalogBuilder(catalog, key)
+      const block = builder && catalogBlock(catalog, builder.type)
+      const returned =
+        builder?.operation === undefined || builder.triggerMode
+          ? undefined
+          : block?.operationOutputs?.[builder.operation]
+      if (!builder || !block || !returned) return []
+      const { outputs: produced } = builderProducedOutputs(catalog, block, builder)
+      return returned.names
+        .filter((name) => Object.hasOwn(block.outputs, name) && !Object.hasOwn(produced, name))
+        .map((name) => `${key}.${name}`)
+    })
+    expect(missing).toEqual([])
+  })
+
   it('maps every builder core.d.ts declares to the block type its signature is written for', () => {
     expect(
-      Object.fromEntries(SPECIAL_BUILDER_KEYS.map((key) => [key, catalogBuilder(catalog, key)]))
+      Object.fromEntries(
+        Object.keys(SDK_SPECIAL_BUILDERS).map((key) => [key, catalogBuilder(catalog, key)])
+      )
     ).toEqual({
       condition: { type: 'condition' },
       router: { type: 'router_v2' },
@@ -115,6 +137,11 @@ describe('canonicalize and codegen over the real block catalog', () => {
       setVariables: { type: 'variables' },
       note: { type: 'note' },
     })
+  })
+
+  it("fills an MCP server param of a builder's example call with mcp('<key>')", () => {
+    const reference = describeBuilder(catalog, 'mcpBlock.runOperation')
+    expect(reference && builderSnippet(reference)).toContain("mcp('<key>')")
   })
 
   it('projects a registry multiSelect dropdown or combobox as a multiple subBlock', () => {
@@ -228,6 +255,61 @@ describe('canonicalize and codegen over the real block catalog', () => {
       const agent = Object.values(written.blocks).find((block) => block.type === 'agent')
       expect(agent?.subBlocks.skills?.value).toEqual(stored)
     }
+  }, 120_000)
+
+  it('prints a Table tool the agent tool picker stored as table.tool.queryRows that type-checks and compiles back', () => {
+    sdkTypesOnce()
+    const tables: ResourceKeyResolver = {
+      toKey: (kind, id) => (kind === 'table' && id === 'tbl_orders' ? 'orders' : null),
+      toId: (kind, key) => (kind === 'table' && key === 'orders' ? 'tbl_orders' : null),
+    }
+    const picked = {
+      type: 'table_v2',
+      title: 'Table',
+      toolId: 'table_query_rows',
+      operation: 'query_rows',
+      usageControl: 'auto',
+      params: { tableId: 'tbl_orders' },
+    }
+    const state: WorkflowState = {
+      blocks: {
+        a1: createBlock({
+          id: 'a1',
+          type: 'agent',
+          name: 'Agent',
+          subBlocks: {
+            model: { id: 'model', type: 'combobox', value: 'claude-sonnet-4-5' },
+            tools: { id: 'tools', type: 'tool-input', value: [picked] },
+          },
+        }),
+      },
+      edges: [],
+      loops: {},
+      parallels: {},
+    }
+    const meta = { name: 'Table tool', description: null }
+    const canonical = canonicalize(state, { catalog, meta, resources: tables }).workflow
+    const [entry] = printWorkflow({
+      workflow: canonical,
+      catalog,
+      options: { functionCode: 'inline' },
+    }).files
+    expect(entry.text).toMatch(/table\.tool\.queryRows\(\s*\{ tableId: table\('orders'\) \}/)
+    const dir = path.join(workDir, 'table-tool')
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(path.join(dir, 'table-tool.ts'), entry.text)
+    expect(typeCheckAgainstSdk(workDir, 'table-tool', [path.join(dir, '*.ts')])).toBe('')
+
+    const compiled = compileWorkflow({
+      entry,
+      files: new Map(),
+      catalog,
+      sdkMajor: catalog.sdkMajor,
+      knownKeys: new Set(Object.keys(canonical.blocks)),
+      stored: canonical,
+    })
+    expect(compiled.diagnostics.filter((d) => d.severity === 'error')).toEqual([])
+    expect(compiled.workflow && canonicalEquals(compiled.workflow, canonical)).toBe(true)
   }, 120_000)
 
   it('keeps a built-in skill entry verbatim with no unresolved-id warning, and round-trips it', () => {

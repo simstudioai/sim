@@ -20,18 +20,12 @@ describe('classifyWorkflowCellTerminalResult', () => {
     ).toEqual({ status: 'error', error: 'Execution timed out after 5 seconds' })
   })
 
-  it('preserves completed and failed outcomes', () => {
+  it('classifies a memory-guard stop as an error with the memory message', () => {
     expect(
       classifyWorkflowCellTerminalResult(
-        { success: true, status: 'completed' },
-        { timedOut: false }
+        { success: false, status: 'cancelled' },
+        { timedOut: false, stopReason: new DOMException('memory_limit', 'AbortError') }
       )
-    ).toEqual({ status: 'completed', error: null })
-    expect(
-      classifyWorkflowCellTerminalResult(
-        { success: false, status: 'error', error: 'Block failed' },
-        { timedOut: false }
-      )
-    ).toEqual({ status: 'error', error: 'Block failed' })
+    ).toEqual({ status: 'error', error: 'This run used too much memory and was stopped' })
   })
 })

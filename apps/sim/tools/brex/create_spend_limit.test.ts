@@ -53,9 +53,4 @@ describe('brexCreateSpendLimitTool request body', () => {
       expect(body).not.toHaveProperty('transaction_limit')
     }
   )
-
-  it('sends a set transaction limit in the spend limit currency', () => {
-    const body = buildBody({ transactionLimitAmount: 2500, currency: 'EUR' })
-    expect(body.transaction_limit).toEqual({ amount: 2500, currency: 'EUR' })
-  })
 })

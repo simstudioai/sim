@@ -11,21 +11,10 @@
  * Reference and `{{ENV}}` tokens never count: `Bearer {{TOKEN}}` and `<start.key>` are not secrets.
  */
 import { isRecordLike } from '@sim/utils/object'
-import { findWorkflowReferenceTokens } from '@sim/utils/workflow-references'
+import { withoutReferences } from '@sim/utils/workflow-references'
+import { isCredentialIdTwin } from './catalog/surface'
+import type { CatalogSubBlock, CatalogValueKind } from './catalog/types'
 import type { ResourceKind, Value } from './model'
-
-/** `text` with every reference and `{{ENV}}` token blanked to one space. */
-function withoutReferences(text: string): string {
-  const parts: string[] = []
-  let at = 0
-  for (const token of findWorkflowReferenceTokens(text)) {
-    if (token.start < at) continue
-    parts.push(text.slice(at, token.start), ' ')
-    at = token.end
-  }
-  parts.push(text.slice(at))
-  return parts.join('')
-}
 
 /**
  * A value in a password field that holds literal text: anything but `null`, `''` or text made
@@ -204,15 +193,42 @@ export function holdsSecret(field: { password?: boolean } | undefined, value: Va
 }
 
 /** The traits of the field a `W_LITERAL_SECRET` finding is about. */
-interface SecretField {
+export interface SecretField {
   password?: boolean
   /** Set on a resource selector; a `credential` one takes `credential('<key>')`. */
   resourceKind?: ResourceKind
+  /** `code` on a code body (a Function's code, among others), which `stored()` hides whole. */
+  valueKind?: CatalogValueKind
+}
+
+/** What {@link secretFieldOf} reads of a subBlock. */
+type SecretFieldSource = Partial<
+  Pick<CatalogSubBlock, 'password' | 'valueKind' | 'canonicalParamId' | 'resourceKind'>
+>
+
+/**
+ * The traits a `W_LITERAL_SECRET` finding reads for a value stored in `sub`, one of `siblings` (its
+ * block's subBlocks, or at least the members of its pair). Print and compile both derive them
+ * here, so one field gets one finding: a member of a pair whose picker takes a saved credential is
+ * a credential (`credential: 'xoxb-…'` lands in `manualCredential`, but the fix is
+ * `credential('<key>')`). An agent tool keys a pair's value by its canonical id, which names no
+ * subBlock: pass that id as `param` when `sub` is undefined.
+ */
+export function secretFieldOf(
+  sub: SecretFieldSource | undefined,
+  siblings: ReadonlyArray<SecretFieldSource>,
+  param?: string
+): SecretField {
+  if (isCredentialIdTwin(sub ?? { canonicalParamId: param }, siblings)) {
+    return { password: sub?.password, resourceKind: 'credential' }
+  }
+  return { password: sub?.password, resourceKind: sub?.resourceKind, valueKind: sub?.valueKind }
 }
 
 /**
  * The message and hint of `W_LITERAL_SECRET` for the param written as `name`: a password field's,
- * a credential selector holding a literal token, or a credential detected in another field.
+ * a credential selector holding a literal token, a code body (hidden whole, so the hint says how
+ * to make it editable), or a credential detected in another field.
  */
 export function literalSecretFinding(
   name: string,
@@ -230,8 +246,25 @@ export function literalSecretFinding(
       hint: `Save the token as a workspace credential and write ${name}: credential('<key>'), so the token never sits in the workflow.`,
     }
   }
+  if (field.valueKind === 'code') {
+    return {
+      message: `${name} holds what looks like a literal credential, so get prints the whole code as stored(): source can neither show nor edit it.`,
+      hint: 'Store the key as a workspace secret and read it in the code as {{NAME}} ($env.NAME in a JavaScript code file), then get again and the code prints. Code printed as stored() is changed where it can be seen, by someone who can open the block: code written in its place replaces code you cannot see.',
+    }
+  }
   return {
     message: `${name} holds what looks like a literal credential; get prints it as stored() so it never lands in a file.`,
     hint: 'Store the credential as a workspace or personal env variable and interpolate env.NAME into the value in a t template, so the key never sits in the workflow.',
+  }
+}
+
+/**
+ * The message and hint of `W_LITERAL_SECRET` for workflow variable `name` holding a detected
+ * credential: get prints its value as `stored()`, which compile resolves from the stored variable.
+ */
+export function variableSecretFinding(name: string): { message: string; hint: string } {
+  return {
+    message: `Variable ${name} holds what looks like a literal credential; get prints its value as stored() so it never lands in a file.`,
+    hint: 'Store the credential as a workspace or personal env variable and read env.NAME in the blocks that use it, so the key never sits in the workflow.',
   }
 }

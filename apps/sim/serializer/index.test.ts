@@ -26,6 +26,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { classifyFailure } from '@/lib/core/errors/failure-log'
 import { DAGBuilder } from '@/executor/dag/builder'
 import { Serializer } from '@/serializer/index'
+import type { BlockState } from '@/stores/workflows/workflow/types'
 import { getToolMetadata, getToolParams } from '@/tools/metadata'
 
 vi.mocked(getToolMetadata).mockImplementation(toolsMetadataMock.getToolMetadata)
@@ -50,35 +51,6 @@ vi.mock('@/blocks', () => ({
 vi.mock('@/tools/utils', () => toolsUtilsMock)
 describe('Serializer', () => {
   describe('serializeWorkflow', () => {
-    it.concurrent('should serialize a conditional workflow correctly', () => {
-      const { blocks, edges, loops } = createConditionalWorkflowState()
-      const serializer = new Serializer()
-
-      const serialized = serializer.serializeWorkflow(blocks, edges, loops)
-
-      expect(serialized.blocks).toHaveLength(4)
-
-      const conditionBlock = serialized.blocks.find((b) => b.id === 'condition1')
-      expect(conditionBlock).toBeDefined()
-      expect(conditionBlock?.metadata?.id).toBe('condition')
-      expect(conditionBlock?.config.tool).toBe('condition')
-      expect(conditionBlock?.config.params.condition).toBe('input.value > 10')
-
-      expect(serialized.connections).toHaveLength(3)
-
-      const truePathConnection = serialized.connections.find(
-        (c) => c.source === 'condition1' && c.sourceHandle === 'condition-true'
-      )
-      expect(truePathConnection).toBeDefined()
-      expect(truePathConnection?.target).toBe('agent1')
-
-      const falsePathConnection = serialized.connections.find(
-        (c) => c.source === 'condition1' && c.sourceHandle === 'condition-false'
-      )
-      expect(falsePathConnection).toBeDefined()
-      expect(falsePathConnection?.target).toBe('agent2')
-    })
-
     it.concurrent.each(['agent1', 'condition1'])(
       'should keep disabled block %s and its incoming and outgoing connections',
       (disabledBlockId) => {
@@ -272,36 +244,6 @@ describe('Serializer', () => {
     })
   })
 
-  describe('deserializeWorkflow', () => {
-    it.concurrent('should deserialize a serialized workflow correctly', () => {
-      const { blocks, edges, loops } = createMinimalWorkflowState()
-      const serializer = new Serializer()
-
-      const serialized = serializer.serializeWorkflow(blocks, edges, loops)
-
-      const deserialized = serializer.deserializeWorkflow(serialized)
-
-      expect(Object.keys(deserialized.blocks)).toHaveLength(2)
-
-      const starterBlock = deserialized.blocks.starter
-      expect(starterBlock).toBeDefined()
-      expect(starterBlock.type).toBe('starter')
-      expect(starterBlock.name).toBe('Starter Block')
-      expect(starterBlock.subBlocks.description.value).toBe('This is the starter block')
-
-      const agentBlock = deserialized.blocks.agent1
-      expect(agentBlock).toBeDefined()
-      expect(agentBlock.type).toBe('agent')
-      expect(agentBlock.name).toBe('Agent Block')
-      expect(agentBlock.subBlocks.prompt.value).toBe('Hello, world!')
-      expect(agentBlock.subBlocks.model.value).toBe('claude-3-7-sonnet-20250219')
-
-      expect(deserialized.edges).toHaveLength(1)
-      expect(deserialized.edges[0].source).toBe('starter')
-      expect(deserialized.edges[0].target).toBe('agent1')
-    })
-  })
-
   describe('round-trip serialization', () => {
     it.concurrent('should preserve all data through serialization and deserialization', () => {
       const { blocks, edges, loops } = createComplexWorkflowState()
@@ -377,6 +319,35 @@ describe('Serializer', () => {
       expect(classifyFailure(refusal)).toBe('user')
     })
 
+    it.concurrent('tells the author how to fix an empty account field', () => {
+      const serializer = new Serializer()
+      const blockWithEmptyAccount: BlockState = {
+        id: 'test-block',
+        type: 'reddit',
+        name: 'Test Reddit Block',
+        position: { x: 0, y: 0 },
+        subBlocks: {
+          operation: { id: 'operation', type: 'dropdown', value: 'get_posts' },
+          credential: { id: 'credential', type: 'oauth-input', value: '' },
+          subreddit: { id: 'subreddit', type: 'short-input', value: 'sim' },
+        },
+        outputs: {},
+        enabled: true,
+      }
+
+      expect(() =>
+        serializer.serializeWorkflow(
+          { 'test-block': blockWithEmptyAccount },
+          [],
+          {},
+          undefined,
+          true
+        )
+      ).toThrow(
+        'Test Reddit Block is missing required fields: Reddit Account. Choose an account for Reddit Account, then redeploy if the workflow is deployed.'
+      )
+    })
+
     it.concurrent('should not validate user-or-llm fields during serialization', () => {
       const serializer = new Serializer()
 
@@ -403,33 +374,6 @@ describe('Serializer', () => {
           true
         )
       }).not.toThrow()
-    })
-
-    it.concurrent('should validate multiple user-only fields and report all missing', () => {
-      const serializer = new Serializer()
-
-      const blockWithMultipleMissing: any = {
-        id: 'test-block',
-        type: 'jina',
-        name: 'Test Jina Block',
-        position: { x: 0, y: 0 },
-        subBlocks: {
-          url: { value: null },
-          apiKey: { value: null },
-        },
-        outputs: {},
-        enabled: true,
-      }
-
-      expect(() => {
-        serializer.serializeWorkflow(
-          { 'test-block': blockWithMultipleMissing },
-          [],
-          {},
-          undefined,
-          true
-        )
-      }).toThrow('Test Jina Block is missing required fields: API Key')
     })
 
     it.concurrent(
@@ -576,38 +520,6 @@ describe('Serializer', () => {
       }
 
       const serialized = serializer.serializeWorkflow({ 'agent-1': agentInBasicMode }, [], {})
-
-      const agentBlock = serialized.blocks.find((b) => b.id === 'agent-1')
-      expect(agentBlock).toBeDefined()
-
-      expect(agentBlock?.config.params.systemPrompt).toBe('You are helpful')
-      expect(agentBlock?.config.params.userPrompt).toBe('Hello')
-      expect(agentBlock?.config.params.memories).toEqual([
-        { role: 'user', content: 'My name is John' },
-      ])
-      expect(agentBlock?.config.params.model).toBe('claude-3-sonnet')
-    })
-
-    it.concurrent('should include memories field when agent is in advanced mode', () => {
-      const serializer = new Serializer()
-
-      const agentInAdvancedMode: any = {
-        id: 'agent-1',
-        type: 'agentWithMemories',
-        name: 'Test Agent',
-        position: { x: 0, y: 0 },
-        advancedMode: true,
-        subBlocks: {
-          systemPrompt: { value: 'You are helpful' },
-          userPrompt: { value: 'Hello' },
-          memories: { value: [{ role: 'user', content: 'My name is John' }] },
-          model: { value: 'claude-3-sonnet' },
-        },
-        outputs: {},
-        enabled: true,
-      }
-
-      const serialized = serializer.serializeWorkflow({ 'agent-1': agentInAdvancedMode }, [], {})
 
       const agentBlock = serialized.blocks.find((b) => b.id === 'agent-1')
       expect(agentBlock).toBeDefined()

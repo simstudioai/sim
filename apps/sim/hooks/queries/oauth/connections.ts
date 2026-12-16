@@ -2,7 +2,6 @@ import { createLogger } from '@sim/logger'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { requestJson } from '@/lib/api/client/request'
 import {
-  type ConnectedAccount,
   listOAuthConnectionsContract,
   type OAuthAccountSummary,
   type OAuthConnection,
@@ -15,7 +14,7 @@ import { getPerRequestOAuthLinkScopes } from '@/lib/oauth/utils'
 
 const logger = createLogger('OAuthConnectionsQuery')
 
-export const OAUTH_CONNECTIONS_STALE_TIME = 30 * 1000
+const OAUTH_CONNECTIONS_STALE_TIME = 30 * 1000
 
 /**
  * Query key factory for OAuth connection queries.
@@ -166,7 +165,7 @@ export function useConnectOAuthService() {
           draftId ? { draftId } : undefined
         )
         if (!opened) {
-          throw new Error('Could not open your browser to connect this account.')
+          throw new Error('Failed to open your browser. Try again.')
         }
         return { success: true }
       }
@@ -192,9 +191,11 @@ export function useConnectOAuthService() {
         return { success: true }
       }
 
-      if (providerId === 'quickbooks') {
+      if (providerId === 'quickbooks' || providerId === 'bamboohr') {
         if (!draftId) {
-          throw new Error('QuickBooks authorization requires a credential connection draft.')
+          throw new Error(
+            `${OAUTH_PROVIDERS[providerId].name} authorization requires a credential connection draft.`
+          )
         }
         const authorizeUrl = new URL('/api/auth/oauth2/authorize', window.location.origin)
         authorizeUrl.searchParams.set('draftId', draftId)
@@ -227,4 +228,3 @@ export function useConnectOAuthService() {
 }
 
 /** Connected OAuth account for a specific provider. */
-export type { ConnectedAccount }

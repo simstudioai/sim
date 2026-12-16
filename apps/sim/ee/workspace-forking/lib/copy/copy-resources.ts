@@ -241,12 +241,12 @@ export interface CopyResourcesParams {
   documentMappingContext: ForkDocumentMappingContext
 }
 
-export interface ForkDocumentMappingContext {
+interface ForkDocumentMappingContext {
   edgeChildWorkspaceId: string
   sourceIsParent: boolean
 }
 
-export interface ForkContentPlanEntry {
+interface ForkContentPlanEntry {
   sourceId: string
   childId: string
 }
@@ -257,7 +257,7 @@ export interface ForkContentPlanEntry {
  * workflows). The content phase fills those exact child ids (and copies the rest fresh) so a
  * remapped `document-selector` reference can never dangle.
  */
-export interface ForkContentKbEntry extends ForkContentPlanEntry {
+interface ForkContentKbEntry extends ForkContentPlanEntry {
   documentIdMap: Record<string, string>
 }
 
@@ -269,7 +269,7 @@ export interface ForkContentKbEntry extends ForkContentPlanEntry {
  * it points at the copied child resources (an unmapped target degrades to a graceful broken link,
  * never an FK/subblock reference).
  */
-export interface ForkContentSkillEntry {
+interface ForkContentSkillEntry {
   childId: string
 }
 

@@ -12,6 +12,7 @@ export const netsuiteListDatasetsTool: InternalToolConfig<
   description:
     'List one page of SuiteAnalytics Workbook datasets available to the authenticated role.',
   version: '1.0.0',
+  effect: 'read',
   oauth: NETSUITE_OAUTH,
   params: {
     ...netsuiteAuthParamFields,
@@ -38,7 +39,7 @@ export const netsuiteListDatasetsTool: InternalToolConfig<
     status: { type: 'number', description: 'HTTP status returned by NetSuite' },
     data: {
       type: 'json',
-      description: 'One documented NetSuite collection page',
+      description: 'One page of NetSuite results',
       nullable: true,
       properties: {
         links: {

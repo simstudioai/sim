@@ -17,16 +17,21 @@ import type {
   GoogleDriveMoveInput,
   GoogleDriveUploadInput,
 } from '@/lib/internal/google-drive/input'
+import {
+  RESUMABLE_UPLOAD_THRESHOLD_BYTES,
+  uploadGoogleDriveResumable,
+} from '@/lib/internal/google-drive/resumable'
 import { createInternalToolFileResult } from '@/lib/internal/tool-operations/file-result'
 import { MAX_FILE_SIZE } from '@/lib/uploads/utils/validation'
 import type { GoogleDriveFile, GoogleDriveRevision } from '@/tools/google_drive/types'
 import {
   ALL_FILE_FIELDS,
-  ALL_REVISION_FIELDS,
+  collectRevisions,
   DEFAULT_EXPORT_FORMATS,
   GOOGLE_WORKSPACE_MIME_TYPES,
   handleSheetsFormat,
   MAX_EXPORT_BYTES,
+  revisionsPageQuery,
   SOURCE_MIME_TYPES,
   VALID_EXPORT_FORMATS,
 } from '@/tools/google_drive/utils'
@@ -43,6 +48,7 @@ export interface GoogleDriveOperationContext {
 
 interface GoogleDriveRevisionsResponse {
   revisions?: GoogleDriveRevision[]
+  nextPageToken?: string
 }
 
 function operationError(status: number, error: string): GoogleDriveOperationError {
@@ -182,19 +188,20 @@ export async function executeGoogleDriveDownload(
 
   if (input.includeRevisions && metadata.capabilities?.canReadRevisions === true) {
     try {
-      const response = await requestGoogleDrive({
-        accessToken: input.accessToken,
-        label: 'revisionsUrl',
-        maxResponseBytes: MAX_JSON_API_RESPONSE_BYTES,
-        signal: context.signal,
-        url: `${DRIVE_FILES_URL}/${encodeURIComponent(input.fileId)}/revisions?fields=revisions(${ALL_REVISION_FIELDS})&pageSize=100`,
-      })
-      if (response.ok) {
-        const revisions = (await response.json()) as GoogleDriveRevisionsResponse
-        metadata.revisions = revisions.revisions
-      } else {
-        await response.text()
-      }
+      metadata.revisions = await collectRevisions(async (pageToken) => {
+        const response = await requestGoogleDrive({
+          accessToken: input.accessToken,
+          label: 'revisionsUrl',
+          maxResponseBytes: MAX_JSON_API_RESPONSE_BYTES,
+          signal: context.signal,
+          url: `${DRIVE_FILES_URL}/${encodeURIComponent(input.fileId)}/revisions?${revisionsPageQuery(pageToken)}`,
+        })
+        if (!response.ok) {
+          await response.text()
+          throw new Error(`Failed to fetch revisions (status ${response.status})`)
+        }
+        return (await response.json()) as GoogleDriveRevisionsResponse
+      }, context.signal)
     } catch (error) {
       context.signal?.throwIfAborted()
       logger.warn('Error fetching Google Drive revisions, continuing without them', {
@@ -385,15 +392,27 @@ async function uploadTextContent(
   const uploadMimeType = GOOGLE_WORKSPACE_MIME_TYPES.includes(requestedMimeType)
     ? SOURCE_MIME_TYPES[requestedMimeType] || 'text/plain'
     : requestedMimeType
-  const contentResponse = await requestGoogleDrive({
-    accessToken: input.accessToken,
-    body: prepareTextContent(input, requestedMimeType),
-    headers: { 'Content-Type': uploadMimeType },
-    label: 'uploadContentUrl',
-    method: 'PATCH',
-    signal: context.signal,
-    url: `https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(fileId)}?uploadType=media&supportsAllDrives=true`,
-  })
+  const content = Buffer.from(prepareTextContent(input, requestedMimeType), 'utf-8')
+  const contentResponse =
+    content.length > RESUMABLE_UPLOAD_THRESHOLD_BYTES
+      ? await uploadGoogleDriveResumable({
+          accessToken: input.accessToken,
+          content,
+          contentType: uploadMimeType,
+          initMethod: 'PATCH',
+          initUrl: `${DRIVE_UPLOAD_URL}/${encodeURIComponent(fileId)}?uploadType=resumable&supportsAllDrives=true`,
+          metadata: {},
+          signal: context.signal,
+        })
+      : await requestGoogleDrive({
+          accessToken: input.accessToken,
+          body: content,
+          headers: { 'Content-Type': uploadMimeType },
+          label: 'uploadContentUrl',
+          method: 'PATCH',
+          signal: context.signal,
+          url: `${DRIVE_UPLOAD_URL}/${encodeURIComponent(fileId)}?uploadType=media&supportsAllDrives=true`,
+        })
   if (!contentResponse.ok) {
     await providerJsonError(
       contentResponse,
@@ -431,32 +450,13 @@ function buildMultipartBody(
   ].join('\r\n')
 }
 
-async function uploadStoredFile(
-  input: GoogleDriveUploadInput & { file: NonNullable<GoogleDriveUploadInput['file']> },
+async function uploadMultipart(
+  input: GoogleDriveUploadInput,
+  fileBuffer: Buffer,
+  uploadMimeType: string,
+  requestedMimeType: string,
   context: GoogleDriveOperationContext
 ) {
-  const resolved = await resolveGoogleDriveUploadFile(input.file, context)
-  let fileBuffer = resolved.buffer
-  let uploadMimeType =
-    input.mimeType || resolved.contentType || resolved.userFile.type || 'application/octet-stream'
-  const requestedMimeType = uploadMimeType
-  if (GOOGLE_WORKSPACE_MIME_TYPES.includes(requestedMimeType)) {
-    uploadMimeType = SOURCE_MIME_TYPES[requestedMimeType] || 'text/plain'
-  }
-  if (requestedMimeType === 'application/vnd.google-apps.spreadsheet') {
-    try {
-      const { csv } = handleSheetsFormat(fileBuffer.toString('utf-8'))
-      if (csv !== undefined) {
-        fileBuffer = Buffer.from(csv, 'utf-8')
-        uploadMimeType = 'text/csv'
-      }
-    } catch (error) {
-      logger.warn('Could not convert Google Sheets upload to CSV, uploading as-is', {
-        error: getErrorMessage(error),
-      })
-    }
-  }
-
   const boundary = `boundary_${Date.now()}_${generateShortId(7)}`
   const body = buildMultipartBody(
     uploadMetadata(input, requestedMimeType),
@@ -483,6 +483,47 @@ async function uploadStoredFile(
       `Google Drive API error: ${uploadResponse.statusText}`
     )
   }
+  return uploadResponse
+}
+
+async function uploadStoredFile(
+  input: GoogleDriveUploadInput & { file: NonNullable<GoogleDriveUploadInput['file']> },
+  context: GoogleDriveOperationContext
+) {
+  const resolved = await resolveGoogleDriveUploadFile(input.file, context)
+  let fileBuffer = resolved.buffer
+  let uploadMimeType =
+    input.mimeType || resolved.contentType || resolved.userFile.type || 'application/octet-stream'
+  const requestedMimeType = uploadMimeType
+  if (GOOGLE_WORKSPACE_MIME_TYPES.includes(requestedMimeType)) {
+    uploadMimeType = SOURCE_MIME_TYPES[requestedMimeType] || 'text/plain'
+  }
+  if (requestedMimeType === 'application/vnd.google-apps.spreadsheet') {
+    try {
+      const { csv } = handleSheetsFormat(fileBuffer.toString('utf-8'))
+      if (csv !== undefined) {
+        fileBuffer = Buffer.from(csv, 'utf-8')
+        uploadMimeType = 'text/csv'
+      }
+    } catch (error) {
+      logger.warn('Could not convert Google Sheets upload to CSV, uploading as-is', {
+        error: getErrorMessage(error),
+      })
+    }
+  }
+
+  const uploadResponse =
+    fileBuffer.length > RESUMABLE_UPLOAD_THRESHOLD_BYTES
+      ? await uploadGoogleDriveResumable({
+          accessToken: input.accessToken,
+          content: fileBuffer,
+          contentType: uploadMimeType,
+          initMethod: 'POST',
+          initUrl: `${DRIVE_UPLOAD_URL}?uploadType=resumable&supportsAllDrives=true`,
+          metadata: uploadMetadata(input, requestedMimeType),
+          signal: context.signal,
+        })
+      : await uploadMultipart(input, fileBuffer, uploadMimeType, requestedMimeType, context)
   const uploaded = await responseObject(uploadResponse)
   const fileId = typeof uploaded.id === 'string' ? uploaded.id : ''
   if (GOOGLE_WORKSPACE_MIME_TYPES.includes(requestedMimeType)) {

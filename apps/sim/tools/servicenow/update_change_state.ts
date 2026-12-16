@@ -4,6 +4,7 @@ import {
   authParams,
   recordOutputs,
   requiredSysIdParam,
+  SERVICENOW_TOOL_BASE,
   writeParams,
 } from '@/tools/servicenow/params'
 import type {
@@ -16,7 +17,6 @@ import {
   buildTableRecordUrl,
   transformRecordResponse,
 } from '@/tools/servicenow/utils'
-import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
 export const updateChangeStateTool: ToolConfig<
@@ -28,7 +28,8 @@ export const updateChangeStateTool: ToolConfig<
   description:
     'Move a ServiceNow change request to another state. Base-system change model states are -5=New, -4=Assess, -3=Authorize, -2=Scheduled, -1=Implement, 0=Review, 3=Closed, 4=Canceled. The state machine rejects transitions whose conditions are not met.',
   version: '1.0.0',
-  oauth: SERVICENOW_CREDENTIAL_OAUTH,
+  effect: 'write',
+  ...SERVICENOW_TOOL_BASE,
 
   params: {
     ...authParams,

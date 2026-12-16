@@ -7,11 +7,7 @@ import {
   identityCenterNextTokenSchema,
   identityCenterPermissionSetArnSchema,
 } from '@/lib/api/contracts/tools/aws/identity-center-shared'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
 const Schema = z.object({
@@ -42,12 +38,6 @@ export const awsIdentityCenterListAssignmentsForAccountContract = defineRouteCon
   body: Schema,
   response: { mode: 'json', schema: ResponseSchema },
 })
-export type AwsIdentityCenterListAssignmentsForAccountRequest = ContractBodyInput<
-  typeof awsIdentityCenterListAssignmentsForAccountContract
->
 export type AwsIdentityCenterListAssignmentsForAccountBody = ContractBody<
-  typeof awsIdentityCenterListAssignmentsForAccountContract
->
-export type AwsIdentityCenterListAssignmentsForAccountResponse = ContractJsonResponse<
   typeof awsIdentityCenterListAssignmentsForAccountContract
 >

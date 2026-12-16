@@ -1,11 +1,14 @@
 import { ShieldCheckIcon } from '@/components/icons'
 import { PII_ENTITY_GROUPS, PII_LANGUAGES } from '@/lib/guardrails/pii-entities'
-import type { BlockConfig } from '@/blocks/types'
+import type { BlockConfig, SubBlockConfig } from '@/blocks/types'
 import {
+  BEDROCK_SAVED_CREDENTIAL_INPUTS,
   getModelOptions,
   getProviderCredentialSubBlocks,
+  getSelectedBedrockCredential,
   PROVIDER_CREDENTIAL_INPUTS,
 } from '@/blocks/utils'
+import { findProviderFromModel } from '@/providers/models'
 import type { ToolResponse } from '@/tools/types'
 
 export interface GuardrailsResponse extends ToolResponse {
@@ -16,6 +19,27 @@ export interface GuardrailsResponse extends ToolResponse {
     error?: string
     score?: number
     reasoning?: string
+  }
+}
+
+const HALLUCINATION_CONDITION = { field: 'validationType', value: ['hallucination'] }
+
+/**
+ * Shows a provider credential field only for the hallucination check. The
+ * field's own condition reads the block's values (the selected model, the AWS
+ * authentication mode), so it is evaluated against them on every read rather
+ * than once with none, which would hide the field whenever a model is chosen.
+ */
+function forHallucinationCheck(subBlock: SubBlockConfig): SubBlockConfig {
+  const providerCondition = subBlock.condition
+  return {
+    ...subBlock,
+    condition: (values?: Record<string, unknown>) => {
+      const clause =
+        typeof providerCondition === 'function' ? providerCondition(values) : providerCondition
+      return clause ? { ...HALLUCINATION_CONDITION, and: clause } : HALLUCINATION_CONDITION
+    },
+    dependsOn: ['validationType'],
   }
 }
 
@@ -31,10 +55,10 @@ export const GuardrailsBlock: BlockConfig = {
   - Use regex validation for format checking (emails, phone numbers, URLs, etc.)
   - Use hallucination check to validate LLM outputs against knowledge base content
   - Use PII detection to block or mask sensitive personal information
-  - Access validation result with <guardrails.passed> (true/false)
+  - A failed check leaves through the error port, not the normal output: connect the error port to handle it (in workflow code, check.onError(handler)); the handler reads why as <guardrails.error>
+  - Do not branch on <guardrails.passed> with a Condition: on a failed check the Condition never runs, and the run ends with no output
   - For hallucination check, access <guardrails.score> (0-10 confidence) and <guardrails.reasoning>
   - For PII detection, access <guardrails.detectedEntities> and <guardrails.maskedText>
-  - Chain with Condition block to handle validation failures
   `,
   docsLink: 'https://docs.sim.ai/workflows/blocks/guardrails',
   category: 'blocks',
@@ -93,8 +117,11 @@ The regex should be:
 - Valid RE2 syntax: no lookahead ((?=...), (?!...)), no lookbehind ((?<=...), (?<!...)),
   no backreferences (\\1), and no \\uXXXX escapes (use \\x41 or the literal character).
   Patterns are matched by a linear-time engine that does not implement these, and one
-  that uses them fails every check. To express "must NOT contain X", match X and invert
-  the result downstream with a Condition block instead of using negative lookahead.
+  that uses them fails every check. For "must NOT contain X", return the pattern for X:
+  content without X then fails the check and leaves through the error port, so the allowed
+  path continues from the error port, never from a Condition after this block (a failed
+  check never reaches it). A Condition or Function block checking the content directly is
+  the other way.
 - Properly escaped for special characters
 - Optimized for the use case
 
@@ -170,20 +197,7 @@ Return ONLY the regex pattern - no explanations, no quotes, no forward slashes, 
       },
       dependsOn: ['validationType'],
     },
-    // Provider credential subblocks - only shown for hallucination validation
-    ...getProviderCredentialSubBlocks().map((subBlock) => ({
-      ...subBlock,
-      // Combine with hallucination condition
-      condition: subBlock.condition
-        ? {
-            field: 'validationType' as const,
-            value: ['hallucination'],
-            and:
-              typeof subBlock.condition === 'function' ? subBlock.condition() : subBlock.condition,
-          }
-        : { field: 'validationType' as const, value: ['hallucination'] },
-      dependsOn: ['validationType'],
-    })),
+    ...getProviderCredentialSubBlocks({ bedrockSavedCredential: true }).map(forHallucinationCheck),
     {
       id: 'piiEntityTypes',
       title: 'PII Types to Detect',
@@ -246,6 +260,17 @@ Return ONLY the regex pattern - no explanations, no quotes, no forward slashes, 
   ],
   tools: {
     access: ['guardrails_validate'],
+    config: {
+      tool: () => 'guardrails_validate',
+      params: (params: Record<string, unknown>) => ({
+        bedrockCredential:
+          params.validationType === 'hallucination' &&
+          typeof params.model === 'string' &&
+          findProviderFromModel(params.model.trim()) === 'bedrock'
+            ? getSelectedBedrockCredential(params)
+            : undefined,
+      }),
+    },
   },
   inputs: {
     input: {
@@ -277,6 +302,7 @@ Return ONLY the regex pattern - no explanations, no quotes, no forward slashes, 
       description: 'LLM model for hallucination scoring (default: gpt-4o-mini)',
     },
     ...PROVIDER_CREDENTIAL_INPUTS,
+    ...BEDROCK_SAVED_CREDENTIAL_INPUTS,
     piiEntityTypes: {
       type: 'json',
       description: 'PII entity types to detect (array of strings, empty = detect all)',
@@ -309,7 +335,8 @@ Return ONLY the regex pattern - no explanations, no quotes, no forward slashes, 
     },
     passed: {
       type: 'boolean',
-      description: 'Whether validation passed (true/false)',
+      description:
+        'Whether validation passed. A failed check leaves through the error port, so the normal output only sees true',
     },
     score: {
       type: 'number',
@@ -326,7 +353,8 @@ Return ONLY the regex pattern - no explanations, no quotes, no forward slashes, 
     },
     error: {
       type: 'string',
-      description: 'Error message if validation failed',
+      description:
+        'Why validation failed, read by the block connected to the error port (onError in workflow code)',
     },
   },
 }

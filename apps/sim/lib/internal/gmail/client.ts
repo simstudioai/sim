@@ -15,7 +15,7 @@ const RESPONSE_LIMIT: ReadResponseWithLimitOptions = {
 
 export type JsonObject = Record<string, unknown>
 
-export function nested(value: unknown, ...keys: string[]): unknown {
+function nested(value: unknown, ...keys: string[]): unknown {
   let current = value
   for (const key of keys) current = toRecord(current)[key]
   return current

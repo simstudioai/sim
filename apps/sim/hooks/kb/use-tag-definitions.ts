@@ -20,7 +20,6 @@ import { knowledgeKeys } from '@/hooks/queries/utils/knowledge-keys'
  * one of these files and `TagDefinitionInput` from the other, and two structurally identical
  * declarations would let them drift with nothing to catch it.
  */
-export type { TagDefinition }
 
 export interface TagDefinitionInput {
   tagSlot: AllTagSlot

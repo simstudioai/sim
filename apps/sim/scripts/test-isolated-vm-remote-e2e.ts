@@ -51,6 +51,8 @@ interface Host {
   port: number
   token: string
   exited: Promise<number | null>
+  /** Everything the host has logged so far. */
+  logs: string[]
 }
 
 async function freePort(): Promise<number> {
@@ -86,13 +88,13 @@ function resolveNodeBinary(): string {
 
 const NODE_BINARY = resolveNodeBinary()
 
-async function startHost(maxWorkers: number, token = generateRandomHex(32)): Promise<Host> {
-  const port = await freePort()
+function spawnHost(port: number, maxWorkers: number, tokens: { token: string; previous?: string }) {
   const child = spawn(NODE_BINARY, [HOST_SCRIPT], {
     env: {
       PATH: process.env.PATH,
       NODE_ENV: 'test',
-      IVM_HOST_TOKEN: token,
+      IVM_HOST_TOKEN: tokens.token,
+      IVM_HOST_TOKEN_PREVIOUS: tokens.previous,
       IVM_HOST_PORT: String(port),
       IVM_HOST_MAX_WORKERS: String(maxWorkers),
       IVM_HOST_DRAIN_TIMEOUT_MS: '20000',
@@ -102,15 +104,30 @@ async function startHost(maxWorkers: number, token = generateRandomHex(32)): Pro
     // Its own process group, so cleanup can stop the host and its worker children together.
     detached: true,
   })
-  const relay = (data: Buffer) => logger.info(`host:${port} ${data.toString().trim()}`)
+  const logs: string[] = []
+  const relay = (data: Buffer) => {
+    const text = data.toString().trim()
+    logs.push(text)
+    logger.info(`host:${port} ${text}`)
+  }
   child.stdout?.on('data', relay)
   child.stderr?.on('data', relay)
   const exited = new Promise<number | null>((resolve) => child.on('exit', (code) => resolve(code)))
+  return { child, logs, exited }
+}
+
+async function startHost(
+  maxWorkers: number,
+  token = generateRandomHex(32),
+  previousToken?: string
+): Promise<Host> {
+  const port = await freePort()
+  const { child, logs, exited } = spawnHost(port, maxWorkers, { token, previous: previousToken })
   for (let attempt = 0; attempt < 100; attempt++) {
     try {
       const response = await fetch(`http://127.0.0.1:${port}/health`)
       if (response.ok) {
-        const host = { process: child, port, token, exited }
+        const host = { process: child, port, token, exited, logs }
         hosts.push(host)
         return host
       }
@@ -215,10 +232,10 @@ function maskedTextFrameHeader(payloadBytes: number): Buffer {
  * host's message limit) and streams 1 MiB of it without ever authenticating. Resolves with
  * whether the host closed the connection within a second.
  */
-async function streamUnauthenticated(host: Host, firstFrame?: string): Promise<'closed' | 'open'> {
+/** Upgrades a raw socket to the worker endpoint, sending `extraHeaders`; resolves once it is accepted. */
+async function rawUpgrade(host: Host, extraHeaders: string[] = []): Promise<Socket> {
   const socket = connect(host.port, '127.0.0.1')
   socket.on('error', () => {})
-  const closed = new Promise<void>((resolve) => socket.once('close', () => resolve()))
   await new Promise<void>((resolve) => socket.once('connect', () => resolve()))
   const handshake = new Promise<string>((resolve) =>
     socket.once('data', (data: Buffer) => resolve(data.toString()))
@@ -231,12 +248,19 @@ async function streamUnauthenticated(host: Host, firstFrame?: string): Promise<'
       'Connection: Upgrade',
       'Sec-WebSocket-Version: 13',
       `Sec-WebSocket-Key: ${Buffer.from(generateRandomBytes(16)).toString('base64')}`,
+      ...extraHeaders,
       '',
       '',
     ].join('\r\n')
   )
   const response = await handshake
   assert.match(response, /^HTTP\/1\.1 101/, `Expected the upgrade to be accepted: ${response}`)
+  return socket
+}
+
+async function streamUnauthenticated(host: Host, firstFrame?: string): Promise<'closed' | 'open'> {
+  const socket = await rawUpgrade(host)
+  const closed = new Promise<void>((resolve) => socket.once('close', () => resolve()))
   if (firstFrame) {
     const payload = Buffer.from(firstFrame)
     socket.write(Buffer.concat([maskedTextFrameHeader(payload.length), payload]))
@@ -252,6 +276,42 @@ async function streamUnauthenticated(host: Host, firstFrame?: string): Promise<'
   ])
   socket.destroy()
   return outcome
+}
+
+/**
+ * Upgrades a raw socket the way the load balancer forwards one, carrying `forwardedFor`, sends a
+ * refused auth frame, and resolves once the host answers with its close frame.
+ */
+async function refuseThroughBalancer(
+  host: Host,
+  forwardedFor: string,
+  presentedToken: string
+): Promise<void> {
+  const socket = await rawUpgrade(host, [`X-Forwarded-For: ${forwardedFor}`])
+  const payload = Buffer.from(authFrame(presentedToken))
+  const closeFrame = new Promise<void>((resolve) => socket.once('data', () => resolve()))
+  socket.write(Buffer.concat([maskedTextFrameHeader(payload.length), payload]))
+  await closeFrame
+  socket.destroy()
+}
+
+/** The host's refusal log lines that name `needle`, once at least one has arrived. */
+async function refusalLogs(host: Host, needle: string): Promise<string[]> {
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const lines = host.logs.filter(
+      (line) => line.includes('Rejected worker connection') && line.includes(needle)
+    )
+    if (lines.length > 0) return lines
+    await sleep(50)
+  }
+  return []
+}
+
+/** Asserts no log line of `host` contains any of `tokens`. */
+function assertNoTokenLogged(host: Host, tokens: string[]) {
+  for (const token of tokens) {
+    assert(!host.logs.some((line) => line.includes(token)), 'A host log line carries a token')
+  }
 }
 
 /** Opens a connection and sends `firstFrame`; resolves with the socket once it opens. */
@@ -273,10 +333,13 @@ function authFrame(token: string): string {
 /** Opens an authenticated worker connection; resolves once the worker is ready. */
 async function openWorker(host: Host): Promise<WebSocket> {
   const ws = await openSocket(host, authFrame(host.token))
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     ws.addEventListener('message', (event) => {
       if (JSON.parse(String(event.data)).type === 'ready') resolve(ws)
     })
+    ws.addEventListener('close', (event) =>
+      reject(new Error(`Worker connection closed before ready (code ${event.code})`))
+    )
   })
 }
 
@@ -362,8 +425,11 @@ async function run() {
   process.env.IVM_REMOTE_WORKER_TOKEN = host.token
   process.env.IVM_REMOTE_WORKER_MAX_AGE_MS = String(WORKER_MAX_AGE_MS)
   process.env.IVM_MAX_STDOUT_CHARS = String(STDOUT_LIMIT_CHARS)
-  process.env.IVM_QUEUE_TIMEOUT_MS = '5000'
-  process.env.IVM_POOL_SIZE = '2'
+  // The production queue timeout, so the host-down check proves executions fail fast rather
+  // than waiting it out.
+  process.env.IVM_QUEUE_TIMEOUT_MS = '300000'
+  // One connection, so executions that overlap share it (the oversized-frame check relies on it).
+  process.env.IVM_POOL_SIZE = '1'
   const { executeInIsolatedVM } = await import('@/lib/execution/isolated-vm')
 
   // The isolate has no timers; a slow upstream holds an execution open the way real ones run long.
@@ -390,12 +456,13 @@ async function run() {
       timeoutMs?: number
       signal?: AbortSignal
       task?: IsolatedVMExecutionRequest['task']
+      params?: Record<string, unknown>
     } = {}
   ) =>
     executeInIsolatedVM(
       {
         code,
-        params: {},
+        params: extra.params ?? {},
         envVars: {},
         contextVariables: {},
         timeoutMs: extra.timeoutMs ?? 10000,
@@ -491,6 +558,21 @@ async function run() {
     assert.equal(typeof result.result, 'string')
     assert.equal((result.result as string).length, 5 * 1024 * 1024)
   })
+
+  await check(
+    'fails only an execution too large for the host, not others on its connection',
+    async () => {
+      const neighbour = execute(slowFetch(500))
+      await sleep(100)
+      const oversized = await execute('return params.blob.length', {
+        params: { blob: '"'.repeat(70 * 1024 * 1024) },
+      })
+      assert.match(oversized.error?.message ?? '', /too large for the code sandbox/)
+      assert.notEqual(oversized.error?.isSystemError, true)
+      const result = await neighbour
+      assert.equal(result.result, 'done', result.error?.message)
+    }
+  )
 
   await check('enforces the execution timeout', async () => {
     const result = await execute('while (true) {}', { timeoutMs: 500 })
@@ -658,6 +740,44 @@ async function run() {
     assert.equal(await closeCode(ws), 4401)
   })
 
+  await check('logs where a refused connection came from, never its token', async () => {
+    // The load balancer appends the address it saw after whatever the client sent, however long.
+    const clientAddress = '203.0.113.7'
+    const forwardedFor = `${'198.51.100.1, '.repeat(30)}${clientAddress}`
+    const presented = generateRandomHex(32)
+    await refuseThroughBalancer(probeHost, forwardedFor, presented)
+    const [refusal] = await refusalLogs(probeHost, clientAddress)
+    assert(refusal, 'No refusal log names the forwarded client address')
+    assert.match(refusal, /"peerAddress":"[^"]+"/)
+    assertNoTokenLogged(probeHost, [presented, probeHost.token])
+  })
+
+  await check('accepts the previous token while one is being rotated', async () => {
+    const previous = generateRandomHex(32)
+    const rotating = await startHost(1, generateRandomHex(32), previous)
+    const ws = await openWorker({ ...rotating, token: previous })
+    ws.close()
+    const refused = await openSocket(rotating, authFrame(generateRandomHex(32)))
+    assert.equal(await closeCode(refused), 4401)
+    const presented = generateRandomHex(32)
+    await refuseThroughBalancer(rotating, '203.0.113.9', presented)
+    assert((await refusalLogs(rotating, '203.0.113.9')).length > 0, 'No refusal was logged')
+    assertNoTokenLogged(rotating, [presented, previous, rotating.token])
+    rotating.process.kill('SIGTERM')
+  })
+
+  await check('refuses to start with a previous token that is too short', async () => {
+    const { child, exited } = spawnHost(await freePort(), 1, {
+      token: generateRandomHex(32),
+      previous: 'too-short',
+    })
+    try {
+      assert.equal(await Promise.race([exited, sleep(10000).then(() => 'timeout')]), 1)
+    } finally {
+      if (child.exitCode === null && child.pid) process.kill(-child.pid, 'SIGKILL')
+    }
+  })
+
   await check('rejects a connection whose first frame is not authentication', async () => {
     const ws = await openSocket(probeHost, '{"type":"execute","executionId":1}')
     assert.equal(await closeCode(ws), 4401)
@@ -691,18 +811,39 @@ async function run() {
     assert.equal(await closed, 1007)
   })
 
-  await check('refuses connections beyond the worker capacity', async () => {
+  await check('turns away connections beyond the unauthenticated limit as busy', async () => {
+    // A one-worker host holds at most four connections awaiting authentication.
+    const pending = await Promise.all(Array.from({ length: 4 }, () => rawUpgrade(probeHost)))
+    try {
+      const overflow = new WebSocket(`ws://127.0.0.1:${probeHost.port}/v1/worker`)
+      assert.equal(await closeCode(overflow), 1013)
+    } finally {
+      for (const socket of pending) socket.destroy()
+    }
+  })
+
+  await check('turns a connection beyond the worker capacity away as busy', async () => {
     await waitForNoWorkers(probeHost)
     const first = await openWorker(probeHost)
-    assert.equal(await upgradeStatus(probeHost), 503)
+    const second = await openSocket(probeHost, authFrame(probeHost.token))
+    assert.equal(await closeCode(second), 1013)
     first.close()
   })
 
   await check('reports a worker crash as a system error, not a hang', async () => {
-    const pending = execute('while (true) {}', { timeoutMs: 30000 })
-    await sleep(300)
+    // Held on a fetch first, so the crash hits a running execution rather than a starting worker,
+    // which the pool would rightly retry on a fresh connection.
+    const held = new Promise<() => void>((resolve) => {
+      onHeld = resolve
+    })
+    const pending = execute(
+      `await fetch('http://127.0.0.1:${slowAddress.port}/hold'); while (true) {}`,
+      { timeoutMs: 30000 }
+    )
+    const release = await held
     for (const pid of workerPidsOf(host.process.pid ?? -1)) process.kill(pid, 'SIGKILL')
     const result = await pending
+    release()
     assert.equal(result.error?.isSystemError, true, JSON.stringify(result.error))
   })
 
@@ -761,13 +902,17 @@ async function run() {
     assert.notEqual(code, 'timeout', 'Host did not exit after draining')
   })
 
-  await check('fails closed within the queue timeout once the host is gone', async () => {
+  await check('fails fast with a system error once the host is gone', async () => {
     assert.notEqual(replacement.process.exitCode, null, 'Precondition: the host has exited')
     const started = Date.now()
     const result = await execute('return 1')
     assert.notEqual(result.result, 1, 'Execution ran without a host — it fell back locally')
-    assert(result.error, 'Expected an error with no host')
-    assert(Date.now() - started < 15000, 'Failure took longer than the queue timeout')
+    assert.equal(result.error?.isSystemError, true, JSON.stringify(result.error))
+    assert(Date.now() - started < 5000, 'Failure waited on the queue instead of failing fast')
+    const attempts = balancer.routed(replacement)
+    const next = await execute('return 1')
+    assert.equal(next.error?.isSystemError, true, JSON.stringify(next.error))
+    assert.equal(balancer.routed(replacement), attempts, 'Reconnected to a host known to be down')
   })
 }
 

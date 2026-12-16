@@ -80,11 +80,10 @@ async function createTarget(
 
 /**
  * A workspace source apply's update of one stored workflow, in two steps under the apply
- * operation's authorization, feature flag and mutability checks: `plan` evaluates the folder
- * without writing and records nothing; `commit` writes that plan (or, when the plan resolved a
- * stand-in id of a resource the apply has since created, plans it again first), re-checking the
- * fingerprint under the workflow row lock, and audits, records and notifies exactly as
- * `applyWorkflowSource` does.
+ * operation's authorization and mutability checks: `plan` evaluates the folder without writing and
+ * records nothing; `commit` writes that plan (or, when the plan resolved a stand-in id of a
+ * resource the apply has since created, plans it again first), re-checking the fingerprint under
+ * the workflow row lock, and audits, records and notifies exactly as `applyWorkflowSource` does.
  */
 export const workflowSourceUpdate = {
   plan: defineAuthorizedWorkflowUseCase({
@@ -152,8 +151,8 @@ interface CreateCommitInput extends CommitInput {
 
 /**
  * A workspace source apply's create of one workflow under the id it minted, in two steps under
- * the create operation's authorization, feature flag and folder mutability checks: `plan`
- * evaluates the folder and checks its name is free, recording nothing; `commit` writes the plan
+ * the create operation's authorization and folder mutability checks: `plan` evaluates the folder
+ * and checks its name is free, recording nothing; `commit` writes the plan
  * (planning again first when it must, as {@link workflowSourceUpdate} does) in one transaction with
  * `withinCreate`, and audits, records and notifies exactly as `createWorkflowFromSource` does.
  */

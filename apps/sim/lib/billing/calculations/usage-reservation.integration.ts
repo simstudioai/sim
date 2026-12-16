@@ -51,7 +51,13 @@ describe('pooled usage reservations with Redis', () => {
       plan: 'enterprise' as const,
       currentUsage: 0,
       limit: 0.05,
-      member: { organizationId: payer.id, actorUserId, currentUsage: 0, limit: 0.01 },
+      constraint: {
+        kind: 'member' as const,
+        organizationId: payer.id,
+        actorUserId,
+        currentUsage: 0,
+        limit: 0.01,
+      },
     }
   }
 
@@ -66,7 +72,7 @@ describe('pooled usage reservations with Redis', () => {
       await reserveExecutionSlot({
         ...params(),
         billingEntity: { type: 'organization', id: generateId() },
-        member: undefined,
+        constraint: undefined,
       })
     ).toEqual({ reserved: true, created: true })
   })
@@ -99,7 +105,7 @@ describe('pooled usage reservations with Redis', () => {
     expect(await refreshExecutionSlotExpiry(request.reservationId, Date.now() + 60_000)).toBe(false)
     expect(await reserveExecutionSlot({ ...params(), currentUsage: 0.05 })).toEqual({
       reserved: false,
-      reason: 'payer_headroom',
+      reason: 'payer_limit_reached',
     })
   })
 })

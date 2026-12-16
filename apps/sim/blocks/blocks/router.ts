@@ -1,5 +1,6 @@
 import { ConnectIcon } from '@/components/icons'
 import { getModelFallbackSubBlock, MODEL_FALLBACK_INPUTS } from '@/blocks/model-fallbacks'
+import { MODEL_PROVIDER_ACCESS_IDS } from '@/blocks/model-provider-access'
 import { AuthMode, type BlockConfig } from '@/blocks/types'
 import {
   BEDROCK_SAVED_CREDENTIAL_INPUTS,
@@ -186,14 +187,7 @@ export const RouterBlock: BlockConfig = {
     },
   ],
   tools: {
-    access: [
-      'openai_chat',
-      'anthropic_chat',
-      'google_chat',
-      'xai_chat',
-      'deepseek_chat',
-      'deepseek_reasoner',
-    ],
+    access: [...MODEL_PROVIDER_ACCESS_IDS],
     config: {
       tool: (params: Record<string, any>) => resolveModelProviderId(params.model),
     },
@@ -261,14 +255,7 @@ export const RouterV2Block: BlockConfig = {
     getModelFallbackSubBlock(),
   ],
   tools: {
-    access: [
-      'openai_chat',
-      'anthropic_chat',
-      'google_chat',
-      'xai_chat',
-      'deepseek_chat',
-      'deepseek_reasoner',
-    ],
+    access: [...MODEL_PROVIDER_ACCESS_IDS],
     config: {
       tool: (params: Record<string, any>) => resolveModelProviderId(params.model),
     },

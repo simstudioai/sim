@@ -17,6 +17,7 @@ import {
   type PollWebhookContext,
 } from '@/lib/webhooks/polling/types'
 import {
+  holdsCursorPastCompletedItems,
   isUncountedPollFailure,
   markWebhookFailed,
   markWebhookSuccess,
@@ -25,6 +26,11 @@ import {
   updateWebhookProviderConfig,
 } from '@/lib/webhooks/polling/utils'
 import { processPolledWebhookEvent } from '@/lib/webhooks/processor'
+
+/** How far back the first poll of a mailbox (with no stored check time) searches. */
+const FIRST_POLL_LOOKBACK_MS = 24 * 60 * 60 * 1000
+/** How far before the stored check time each later search starts. */
+const SINCE_BUFFER_MS = 60_000
 
 interface ImapWebhookConfig {
   host: string
@@ -141,6 +147,7 @@ export const imapPollingHandler: PollingProviderHandler = {
         await client.connect()
 
         const result = await fetchNewEmails(client, config, logger)
+        const { firstPollSince } = result
         emails = result.emails
         latestUidByMailbox = result.latestUidByMailbox
         uidValidityByMailbox = result.uidValidityByMailbox
@@ -164,7 +171,7 @@ export const imapPollingHandler: PollingProviderHandler = {
 
         logger.info(`Found ${emails.length} new emails for webhook ${webhookId}`)
 
-        const { processedCount, failedCount } = await processEmails(
+        const { processedCount, failedCount, refusedAt } = await processEmails(
           emails,
           webhookData,
           workflowData,
@@ -173,6 +180,27 @@ export const imapPollingHandler: PollingProviderHandler = {
           requestId,
           logger
         )
+
+        if (refusedAt !== undefined) {
+          // A refusal that holds until a person acts, after earlier emails completed: save each
+          // mailbox's cursor right before the refused email, and pin the `since` window this
+          // search used so it still reaches that email once the refusal lifts.
+          await updateImapState(
+            webhookId,
+            highestUidByMailbox(emails.slice(0, refusedAt)),
+            config.lastCheckedTimestamp ??
+              new Date(firstPollSince.getTime() + SINCE_BUFFER_MS).toISOString(),
+            config,
+            logger,
+            uidValidityByMailbox
+          )
+          await client.logout()
+          await markWebhookSuccess(webhookId, logger)
+          logger.info('Execution admission refused the webhook; left its items for a later poll', {
+            webhookId,
+          })
+          return 'skipped'
+        }
 
         await updateImapState(
           webhookId,
@@ -210,6 +238,15 @@ export const imapPollingHandler: PollingProviderHandler = {
       return 'failure'
     }
   },
+}
+
+/** The highest UID among `emails` in each mailbox they come from. */
+function highestUidByMailbox(emails: ReadonlyArray<{ uid: number; mailboxPath: string }>) {
+  const highest: Record<string, number> = {}
+  for (const { uid, mailboxPath } of emails) {
+    highest[mailboxPath] = Math.max(uid, highest[mailboxPath] ?? 0)
+  }
+  return highest
 }
 
 async function updateImapState(
@@ -274,10 +311,13 @@ async function fetchNewEmails(client: ImapFlow, config: ImapWebhookConfig, logge
 
   const maxEmails = config.maxEmailsPerPoll || 25
   let totalEmailsCollected = 0
+  /** One window for every mailbox, so a poll held by a refusal can save exactly what it searched. */
+  const firstPollSince = new Date(Date.now() - FIRST_POLL_LOOKBACK_MS)
 
   for (const mailboxPath of mailboxes) {
     if (totalEmailsCollected >= maxEmails) break
 
+    const mailboxEmails: typeof emails = []
     try {
       const mailbox = await client.mailboxOpen(mailboxPath)
 
@@ -313,11 +353,10 @@ async function fetchNewEmails(client: ImapFlow, config: ImapWebhookConfig, logge
 
       if (config.lastCheckedTimestamp) {
         const lastChecked = new Date(config.lastCheckedTimestamp)
-        const bufferTime = new Date(lastChecked.getTime() - 60000)
+        const bufferTime = new Date(lastChecked.getTime() - SINCE_BUFFER_MS)
         searchCriteria = { ...searchCriteria, since: bufferTime }
       } else {
-        const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000)
-        searchCriteria = { ...searchCriteria, since: oneDayAgo }
+        searchCriteria = { ...searchCriteria, since: firstPollSince }
       }
 
       let messageUids: number[] = []
@@ -339,7 +378,7 @@ async function fetchNewEmails(client: ImapFlow, config: ImapWebhookConfig, logge
         { uid: true, envelope: true, bodyStructure: true, source: true },
         { uid: true }
       )) {
-        emails.push({
+        mailboxEmails.push({
           uid: msg.uid,
           mailboxPath,
           envelope: msg.envelope,
@@ -354,9 +393,11 @@ async function fetchNewEmails(client: ImapFlow, config: ImapWebhookConfig, logge
     } catch {
       logger.warn(`Error processing mailbox ${mailboxPath}`)
     }
+    // Ascending UIDs, so a batch stopped by a refusal can save its cursor right before that email.
+    emails.push(...mailboxEmails.sort((a, b) => a.uid - b.uid))
   }
 
-  return { emails, latestUidByMailbox, uidValidityByMailbox }
+  return { emails, latestUidByMailbox, uidValidityByMailbox, firstPollSince }
 }
 
 function getMailboxesToCheck(config: ImapWebhookConfig): string[] {
@@ -515,7 +556,7 @@ async function processEmails(
   const lockState: { lock: MailboxLockObject | null } = { lock: null }
 
   try {
-    for (const email of emails) {
+    for (const [index, email] of emails.entries()) {
       try {
         await pollingIdempotency.executeWithIdempotency(
           'imap',
@@ -607,7 +648,11 @@ async function processEmails(
         )
         processedCount++
       } catch (error) {
-        if (isUncountedPollFailure(error) && processedCount === 0) throw error
+        if (holdsCursorPastCompletedItems(error)) throw error
+        if (isUncountedPollFailure(error)) {
+          if (processedCount === 0) throw error
+          return { processedCount, failedCount, refusedAt: index }
+        }
         logger.error(`Error processing email ${email.uid}`)
         failedCount++
       }
@@ -620,5 +665,5 @@ async function processEmails(
     }
   }
 
-  return { processedCount, failedCount }
+  return { processedCount, failedCount, refusedAt: undefined }
 }

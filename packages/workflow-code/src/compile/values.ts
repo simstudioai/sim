@@ -15,7 +15,7 @@ import {
   normalizeWorkflowBlockName,
 } from '@sim/workflow-types/workflow'
 import { literalText, memberName, memberSegment } from '../babel'
-import { builderOutputSchemas, errorOutputOf } from '../catalog/activity'
+import { builderProducedOutputs, errorOutputOf } from '../catalog/activity'
 import type { CatalogOutput } from '../catalog/types'
 import {
   ENV_VAR_NAME,
@@ -48,7 +48,14 @@ import {
   type VarNode,
 } from '../model'
 import { getOwn, setOwn } from '../records'
-import { isTemplateTag, SDK_RESOURCE_CALLS, type SdkCoreExport, TEMPLATE_TAGS } from '../sdk'
+import {
+  isTemplateTag,
+  SDK_RESOURCE_CALLS,
+  type SdkCoreExport,
+  TEMPLATE_TAGS,
+  type TemplateTag,
+  VERBATIM_TEMPLATE_TAGS,
+} from '../sdk'
 import { inputFormatFields } from '../start-inputs'
 import {
   type BlockDecl,
@@ -126,7 +133,7 @@ export const SDK_VALUE_FUNCTIONS: ReadonlySet<string> = new Set([
   'vars',
 ] as const satisfies readonly SdkCoreExport[])
 
-/** Named-form container outputs (`LoopResolver` / `ParallelResolver` `KNOWN_PROPERTIES`). */
+/** Named-form container outputs (`LoopResolver` / `ParallelResolver` `OUTPUT_PROPERTIES`). */
 const CONTAINER_OUTPUTS = ['results', 'result']
 
 function rejectNode(ctx: CompileContext, node: Node, site?: ValueSite): null {
@@ -769,7 +776,7 @@ function segmentsOf(
  * only what that file lists, not what the workspace holds, so the finding says that instead.
  */
 function checkEnvName(ctx: CompileContext, name: string, at: Range, blockKey: BlockKey): void {
-  ctx.envReferences.add(name)
+  if (!ctx.envReferences.has(name)) ctx.envReferences.set(name, ctx.reporter.span(at))
   const envNames = ctx.envNames
   if (!envNames || envNames.has(name)) return
   ctx.reporter.report(
@@ -811,7 +818,18 @@ function checkOutputPath(
         'W_UNKNOWN_OUTPUT_PATH',
         `A ${containerKind} has no output ${first.name}.`,
         at,
-        { hint: () => didYouMean(first.name, known), blockKey }
+        {
+          hint: () => {
+            const readable = known.filter(
+              (name) =>
+                !readsIterationOutOfScope(blockKey, target, name, (key) => scopeNodeOf(ctx, key))
+            )
+            return (
+              didYouMean(first.name, readable) ?? `A ${containerKind} has: ${readable.join(', ')}.`
+            )
+          },
+          blockKey,
+        }
       )
     }
     if (first.kind === 'name') checkIterationScope(ctx, at, blockKey, target, first.name)
@@ -829,7 +847,7 @@ function checkOutputPath(
   // Table rows only refine the element type of `rows`/`row`; the outputs themselves are static.
   if (!block || (block.dynamicOutputs && block.dynamicOutputs.source !== 'tableRows')) return
   const builder = target.builder.kind === 'catalog' ? target.builder.builder : undefined
-  const outputs = builderOutputSchemas(ctx.catalog, block, builder)
+  const { outputs } = builderProducedOutputs(ctx.catalog, block, builder)
   if (outputKnown(outputs, segments)) return
   const errorOutput = errorOutputOf(block, segments)
   if (errorOutput) {
@@ -920,7 +938,7 @@ export function checkDynamicOutputRefs(
     const [first] = segments
     if (fields === null || first?.kind !== 'name' || fields.includes(first.name)) continue
     const builder = target.builder.kind === 'catalog' ? target.builder.builder : undefined
-    const outputs = builderOutputSchemas(ctx.catalog, block, builder)
+    const { outputs } = builderProducedOutputs(ctx.catalog, block, builder)
     if (outputKnown(outputs, segments)) continue
     const errorOutput = errorOutputOf(block, segments)
     if (errorOutput) {
@@ -1121,7 +1139,9 @@ function subflowScopeRef(
       `A ${kind} has no property ${property ?? '(none)'}.`,
       rangeOf(ctx, node),
       {
-        hint: didYouMean(property ?? '', known, (name) => `${label}.${name}`),
+        hint:
+          didYouMean(property ?? '', known, (name) => `${label}.${name}`) ??
+          `A ${kind} has: ${known.map((name) => `${label}.${name}`).join(', ')}.`,
         blockKey: site.decl.key,
       }
     )
@@ -1139,15 +1159,40 @@ function subflowScopeRef(
   return blockRefToken(ctx, node, container, [{ kind: 'name', name: container.key }, ...path], site)
 }
 
+/**
+ * A verbatim template's text between interpolations ({@link VERBATIM_TEMPLATE_TAGS}): the raw
+ * source text with only `` \` `` and `\${` unescaped, so every other backslash stays as written.
+ * The printer's `verbatimTemplateParts` is its inverse.
+ */
+function readVerbatimText(raw: string): string {
+  let text = ''
+  for (let index = 0; index < raw.length; index += 1) {
+    const char = raw[index]
+    const next = raw[index + 1] ?? ''
+    if (char !== '\\') {
+      text += char
+    } else if (next === '`' || (next === '$' && raw[index + 2] === '{')) {
+      text += next
+      index += 1
+    } else {
+      text += char + next
+      index += 1
+    }
+  }
+  return text
+}
+
 function templateText(
   ctx: CompileContext,
   node: TaggedTemplateExpression,
+  tag: TemplateTag,
   site: ValueSite
 ): string | null {
   const { quasis, expressions } = node.quasi
+  const verbatim = VERBATIM_TEMPLATE_TAGS.has(tag)
   let text = ''
   for (const [index, quasi] of quasis.entries()) {
-    const cooked = quasi.value.cooked
+    const cooked = verbatim ? readVerbatimText(quasi.value.raw) : quasi.value.cooked
     if (cooked == null) {
       return unsupported(
         ctx,
@@ -1162,6 +1207,7 @@ function templateText(
     const expression = expressions[index]
     if (!expression) continue
     if (expression.type === 'StringLiteral') {
+      checkLiteralRefs(ctx, expression, expression.value, site)
       text += expression.value
     } else if (expression.type === 'NumericLiteral') {
       text += String(expression.value)
@@ -1397,7 +1443,7 @@ export function compileValue(
         )
       }
       if (!tag || tag.kind !== 'sdk' || !isTemplateTag(tag.name)) return rejectNode(ctx, node, site)
-      const text = templateText(ctx, node, site)
+      const text = templateText(ctx, node, tag.name, site)
       return text === null ? null : { kind: 'value', value: text, form: 'template' }
     }
     case 'Identifier':

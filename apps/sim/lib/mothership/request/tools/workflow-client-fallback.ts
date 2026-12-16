@@ -31,7 +31,7 @@ import type { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secr
 const logger = createLogger('CopilotWorkflowClientFallback')
 
 /** Which side actually ran the workflow for this tool call. */
-export type WorkflowToolWinner = 'client' | 'sim'
+type WorkflowToolWinner = 'client' | 'sim'
 
 export interface WorkflowToolRaceOutcome {
   winner: WorkflowToolWinner

@@ -77,7 +77,7 @@ export function ExtensionChat({ workspaceId, workspaceName }: ExtensionChatProps
       })
       if (!resource) {
         destination.close()
-        toast.error(`Couldn't find "${reference.title}" in this workspace`)
+        toast.error(`"${reference.title}" was not found in this workspace`)
         return
       }
       const kind =
@@ -93,7 +93,7 @@ export function ExtensionChat({ workspaceId, workspaceName }: ExtensionChatProps
       )
     } catch {
       destination.close()
-      toast.error('Could not open this resource. Try again.')
+      toast.error('Failed to open this resource. Try again.')
     }
   }
 

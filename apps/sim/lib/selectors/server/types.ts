@@ -127,7 +127,7 @@ export type ServerSelectorExecutionResult = SelectorExecutionResult & {
   diagnostics?: SelectorServerDiagnostics
 }
 
-export interface PreparedSelectorDestination {
+interface PreparedSelectorDestination {
   kind: Exclude<SelectorDestinationPolicy, 'fixed'>
   prepare(args: ExecuteServerSelectorArgs): Promise<unknown>
 }

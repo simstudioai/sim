@@ -52,7 +52,7 @@ export function useIdentifierValidation(
     }
 
     if (!IDENTIFIER_PATTERN.test(identifier)) {
-      setError('Identifier can only contain lowercase letters, numbers, and hyphens')
+      setError('URL can only contain lowercase letters, numbers, and hyphens')
       return
     }
 
@@ -64,14 +64,14 @@ export function useIdentifierValidation(
         })
 
         if (!data.available) {
-          setError(data.error || 'This identifier is already in use')
+          setError(data.error || 'This URL is already in use')
           setIsValid(false)
         } else {
           setError(null)
           setIsValid(true)
         }
       } catch {
-        setError('Error checking identifier availability')
+        setError('Failed to check this URL. Try again.')
         setIsValid(false)
       } finally {
         setIsChecking(false)

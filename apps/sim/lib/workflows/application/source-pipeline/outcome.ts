@@ -1,23 +1,29 @@
 import type { Principal } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
-import type {
-  BlockCatalog,
-  CanonicalizeResult,
-  SourceBase,
-  WorkflowLockV1,
-  WorkflowSourceMetaV1,
+import {
+  type BlockCatalog,
+  type CanonicalizeResult,
+  canonicalize,
+  type ResourceKeyResolver,
+  type SourceBase,
+  type WorkflowLockV1,
+  type WorkflowSourceMetaV1,
 } from '@sim/workflow-code'
 import type { WorkflowState } from '@sim/workflow-types/workflow'
 import { withCatalogBlockScope } from '@/lib/catalog/application/context'
 import { previewSourceCommit } from '@/lib/workflows/application/source-commit'
 import { emptyDiffSummary, type SourceDiffSummary } from '@/lib/workflows/application/source-diff'
 import type { WorkflowSourceDiagnostic } from '@/lib/workflows/application/source-error'
+import { withFallback } from '@/lib/workflows/application/source-pipeline/evaluate/resolve'
 import { type CommitTarget, targetIds } from '@/lib/workflows/application/source-pipeline/load'
 import type { PlannedSource, RefusedSource } from '@/lib/workflows/application/source-pipeline/plan'
 import { type PrintedSource, printStoredSource } from '@/lib/workflows/code/print-stored'
+import { loadResourceKeyResolver, type ResourceReferences } from '@/lib/workflows/code/resources'
 import {
-  checkDraftNeedsRedeployment,
-  checkNeedsRedeployment,
+  type DeploymentDrift,
+  readDeploymentDrift,
+  readDraftDeploymentDrift,
+  UNDEPLOYED,
 } from '@/lib/workflows/deployment-status'
 
 const logger = createLogger('ApplyWorkflowSource')
@@ -43,6 +49,8 @@ export interface SourceOutcome {
   /** Source key → id for every new block whose id was minted rather than taken from the lock. */
   mintedIds: Record<string, string>
   notes: string[]
+  /** The live deployment version, or null when none: what `needsRedeployment` compared against. */
+  deployedVersion: number | null
   needsRedeployment: boolean
   sdkMajor: number
 }
@@ -57,7 +65,8 @@ interface OutcomeFrame {
 }
 
 /** What an outcome reports beyond its frame and the printed source; the rest default to empty. */
-type OutcomeFields = Pick<SourceOutcome, 'applied' | 'diff' | 'diagnostics' | 'needsRedeployment'> &
+type OutcomeFields = Pick<SourceOutcome, 'applied' | 'diff' | 'diagnostics'> &
+  DeploymentDrift &
   Partial<Pick<SourceOutcome, 'workflowName' | 'mintedIds' | 'notes' | 'wroteSourceMeta'>>
 
 /** The one outcome shape: what is (or would be) stored, printed, and what the write did. */
@@ -97,7 +106,10 @@ export function printPlanned(
   { plan, loaded }: Pick<PlannedSource, 'plan' | 'loaded'>,
   state: WorkflowState,
   sourceMeta: WorkflowSourceMetaV1 | null,
-  lockless?: CanonicalizeResult
+  {
+    lockless,
+    resources = plan.resources,
+  }: { lockless?: CanonicalizeResult; resources?: ResourceKeyResolver } = {}
 ): PrintedSource {
   /** The function files the submission named, kept so a write never renames the author's. */
   const codeFiles: Record<string, string> = {}
@@ -108,34 +120,65 @@ export function printPlanned(
     state,
     meta: plan.meta,
     catalog: loaded.catalog,
-    resources: plan.resources,
+    resources,
     sourceMeta,
     functionCode: plan.functionCode,
     identity: plan.identity,
     codeFiles,
     ...(lockless ? { lockless } : {}),
+    ...(plan.childResults ? { childResults: plan.childResults } : {}),
   })
 }
 
-/** Prints the blocks and edges a write stores with the plan's variables and source meta. */
-export function printWritten(
+/**
+ * Prints the blocks and edges a write stores, or a dry run would, with the plan's variables and
+ * source meta, as the next read prints them. The plan's resolver knows the resources the source
+ * named by key; one the source wrote by id (a `raw()` tool's literal `tableId`) resolves through
+ * the workspace's resource keys, allocating a missing key when `allocate` (a commit) as that read
+ * does. With the plan's resolver alone such a resource would print, and fingerprint, unlike every
+ * later read and a pinned deploy's draft check.
+ */
+export async function printWritten(
   planned: Pick<PlannedSource, 'plan' | 'loaded'>,
-  written: Omit<WorkflowState, 'variables'>
-): PrintedSource {
-  return printPlanned(
-    planned,
-    { ...written, variables: planned.plan.storedVariables },
-    planned.plan.sourceMeta
+  written: Omit<WorkflowState, 'variables'>,
+  { allocate }: { allocate: boolean }
+): Promise<PrintedSource> {
+  const { plan, loaded } = planned
+  const state = { ...written, variables: plan.storedVariables }
+  const unresolved: ResourceReferences['ids'] = []
+  const recording: ResourceKeyResolver = {
+    toKey(kind, id) {
+      const key = plan.resources.toKey(kind, id)
+      if (key === null) unresolved.push({ kind, id })
+      return key
+    },
+    toId: (kind, key) => plan.resources.toId(kind, key),
+    nameOf: (kind, id) => plan.resources.nameOf?.(kind, id) ?? null,
+    isBuiltin: plan.resources.isBuiltin,
+  }
+  const lockless = canonicalize(state, {
+    catalog: loaded.catalog,
+    meta: plan.meta,
+    resources: recording,
+  })
+  if (unresolved.length === 0) return printPlanned(planned, state, plan.sourceMeta, { lockless })
+  const byId = await loadResourceKeyResolver(
+    loaded.scope.workspaceId,
+    { ids: unresolved },
+    { actorUserId: loaded.scope.subjectUserId, allocate }
   )
+  return printPlanned(planned, state, plan.sourceMeta, {
+    resources: withFallback(plan.resources, byId),
+  })
 }
 
 /**
- * Whether the draft as it is differs from its deployment, for a dry run that leaves it so (a no-op
- * or a refusal); a new workflow has none. Run only once the plan says so: a dry run that would
- * change the draft compares what it would write instead.
+ * The live version and whether the draft as it is differs from it, for a dry run that leaves it so
+ * (a no-op or a refusal); a new workflow has none. Run only once the plan says so: a dry run that
+ * would change the draft compares what it would write instead.
  */
-async function draftNeedsRedeployment(target: CommitTarget): Promise<boolean> {
-  return target.kind === 'new' ? false : checkNeedsRedeployment(target.context.workflowId)
+async function storedDraftDrift(target: CommitTarget): Promise<DeploymentDrift> {
+  return target.kind === 'new' ? UNDEPLOYED : readDeploymentDrift(target.context.workflowId)
 }
 
 /**
@@ -162,7 +205,7 @@ export async function previewSource(
         workflowName: plan.meta.name,
         diff: plan.diff,
         diagnostics: plan.diagnostics,
-        needsRedeployment: await draftNeedsRedeployment(target),
+        ...(await storedDraftDrift(target)),
       })
     }
     const preview = await previewSourceCommit(planned.workflowId, plan)
@@ -171,14 +214,14 @@ export async function previewSource(
       workspaceId: loaded.scope.workspaceId,
       principalKind: principal.kind,
     })
-    return shapeOutcome(frame, printWritten(planned, preview.state), {
+    return shapeOutcome(frame, await printWritten(planned, preview.state, { allocate: false }), {
       applied: false,
-      needsRedeployment:
-        !isNew &&
-        (await checkDraftNeedsRedeployment(planned.workflowId, {
-          ...preview.state,
-          variables: plan.storedVariables,
-        })),
+      ...(isNew
+        ? UNDEPLOYED
+        : await readDraftDeploymentDrift(planned.workflowId, {
+            ...preview.state,
+            variables: plan.storedVariables,
+          })),
       diff: plan.diff,
       diagnostics: plan.diagnostics,
       mintedIds: plan.mintedIds,
@@ -211,7 +254,7 @@ export async function refusedOutcome(
       applied: false,
       diff: emptyDiffSummary(),
       diagnostics: refused.diagnostics,
-      needsRedeployment: await draftNeedsRedeployment(target),
+      ...(await storedDraftDrift(target)),
     }
   )
 }

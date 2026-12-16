@@ -1,4 +1,8 @@
 import { resetEnvMock, setEnv } from '@sim/testing'
+import {
+  inputValidationMock,
+  inputValidationMockFns,
+} from '@sim/testing/mocks/input-validation.mock'
 import { openaiMock, openaiMockFns } from '@sim/testing/mocks/openai.mock'
 import { providersMock } from '@sim/testing/mocks/providers.mock'
 import { providersAttachmentsMock } from '@sim/testing/mocks/providers-attachments.mock'
@@ -13,6 +17,8 @@ import { toolsMock, toolsMockFns } from '@sim/testing/mocks/tools.mock'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('openai', () => openaiMock)
+
+vi.mock('@/lib/core/security/input-validation.server', () => inputValidationMock)
 
 vi.mock('@/tools', () => toolsMock)
 
@@ -371,19 +377,6 @@ describe('litellmProvider.executeRequest', () => {
     })
   })
 
-  it('uses an already-versioned base URL once', async () => {
-    clearProviderClientCacheForTests()
-    setEnv({ LITELLM_BASE_URL: 'http://litellm.test/v1/' })
-    try {
-      await run({})
-    } finally {
-      setEnv({ LITELLM_BASE_URL: 'http://litellm.test' })
-    }
-
-    const [options] = (openaiMockFns.mockOpenAI.mock.calls.at(-1) ?? []) as unknown[]
-    expect(options).toMatchObject({ baseURL: 'http://litellm.test/v1' })
-  })
-
   it('returns a streaming execution when streaming without active tools', async () => {
     mockCreate.mockResolvedValueOnce((async function* () {})())
     const result = await run({ stream: true })
@@ -401,5 +394,73 @@ describe('litellmProvider.executeRequest', () => {
 
     await expect(run({})).rejects.toBeInstanceOf(ProviderError)
     await expect(run({})).rejects.toThrow('rate limited')
+  })
+})
+
+describe('litellmProvider with a stored workspace endpoint', () => {
+  const pinnedFetch = vi.fn()
+  const STORED_ENDPOINT = 'https://litellm.example.com'
+  const lastClientOptions = () =>
+    (openaiMockFns.mockOpenAI.mock.lastCall as unknown[] | undefined)?.[0] as
+      | Record<string, unknown>
+      | undefined
+
+  beforeEach(() => {
+    clearProviderClientCacheForTests()
+    openaiMockFns.mockOpenAI.mockClear()
+    mockCreate.mockReset()
+    mockCreate.mockResolvedValue(chat({ content: 'hello' }))
+    inputValidationMockFns.mockValidateUrlWithDNS.mockReset()
+    inputValidationMockFns.mockCreatePinnedFetch.mockReset()
+    inputValidationMockFns.mockCreatePinnedFetch.mockReturnValue(pinnedFetch)
+    setEnv({ LITELLM_API_KEY: 'deployment-secret' })
+  })
+
+  afterAll(() => setEnv({ LITELLM_API_KEY: '' }))
+
+  it('refuses a stored endpoint that now resolves to a blocked address before any request', async () => {
+    inputValidationMockFns.mockValidateUrlWithDNS.mockResolvedValueOnce({
+      isValid: false,
+      error: 'LiteLLM endpoint resolves to a blocked IP address',
+    })
+
+    await expect(run({ byokBaseUrl: STORED_ENDPOINT, apiKey: 'workspace-key' })).rejects.toThrow(
+      'Invalid LiteLLM endpoint'
+    )
+
+    expect(inputValidationMockFns.mockCreatePinnedFetch).not.toHaveBeenCalled()
+    expect(openaiMockFns.mockOpenAI).not.toHaveBeenCalled()
+    expect(mockCreate).not.toHaveBeenCalled()
+  })
+
+  it('connects to the stored endpoint through a fetch pinned to the validated address', async () => {
+    inputValidationMockFns.mockValidateUrlWithDNS.mockResolvedValueOnce({
+      isValid: true,
+      resolvedIP: '203.0.113.10',
+      originalHostname: 'litellm.example.com',
+    })
+
+    await run({ byokBaseUrl: STORED_ENDPOINT, apiKey: 'workspace-key' })
+
+    expect(inputValidationMockFns.mockCreatePinnedFetch).toHaveBeenCalledWith('203.0.113.10', {
+      profile: 'selfHostedService',
+    })
+    expect(lastClientOptions()).toMatchObject({
+      baseURL: 'https://litellm.example.com/v1',
+      apiKey: 'workspace-key',
+      fetch: pinnedFetch,
+    })
+  })
+
+  it("never sends the deployment's LiteLLM key to a stored endpoint saved without a key", async () => {
+    inputValidationMockFns.mockValidateUrlWithDNS.mockResolvedValueOnce({
+      isValid: true,
+      resolvedIP: '203.0.113.10',
+      originalHostname: 'litellm.example.com',
+    })
+
+    await run({ byokBaseUrl: STORED_ENDPOINT })
+
+    expect(lastClientOptions()?.apiKey).toBe('empty')
   })
 })

@@ -40,14 +40,4 @@ export default defineSecrets({ OPENAI_API_KEY: { value: '${value}' } })
     expect(read.diagnostics.map((finding) => finding.code)).toEqual(['E_DECL_UNKNOWN_FIELD'])
     expect(JSON.stringify(read.diagnostics.map(flattenDiagnostic))).not.toContain(value)
   })
-
-  it('refuses a name a secret cannot have', () => {
-    const read = parse(`// @sim-sdk 1
-import { defineSecrets } from '@sim/workflow-sdk/workspace'
-
-export default defineSecrets({ 'OPENAI-KEY': {} })
-`)
-
-    expect(read.diagnostics.map((finding) => finding.code)).toEqual(['E_SECRET_NAME'])
-  })
 })

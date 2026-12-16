@@ -6,9 +6,9 @@ import {
   readResponseTextWithLimit,
   readResponseToBufferWithLimit,
 } from '@/lib/core/utils/stream-limits'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import { OutlookOperationError } from '@/lib/internal/outlook/errors'
 
-const MICROSOFT_GRAPH_BASE_URL = 'https://graph.microsoft.com/v1.0'
 const MICROSOFT_GRAPH_RESPONSE_MAX_BYTES = 10 * 1024 * 1024
 
 export type OutlookJsonObject = Record<string, unknown>
@@ -27,7 +27,7 @@ export class OutlookClient {
   constructor(private readonly accessToken: string) {}
 
   private url(path: string): string {
-    return `${MICROSOFT_GRAPH_BASE_URL}${path}`
+    return microsoftGraphUrl(`/v1.0${path}`)
   }
 
   async json(

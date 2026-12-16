@@ -1,5 +1,10 @@
 import { DEFAULT_DISPLAY_VALUE, SERVICENOW_TABLES } from '@/tools/servicenow/constants'
-import { authParams, listParams, recordListOutputs } from '@/tools/servicenow/params'
+import {
+  authParams,
+  listParams,
+  recordListOutputs,
+  SERVICENOW_TOOL_BASE,
+} from '@/tools/servicenow/params'
 import type {
   ServiceNowListIncidentsParams,
   ServiceNowRecordListResponse,
@@ -12,7 +17,6 @@ import {
   transformRecordListResponse,
   withQueryString,
 } from '@/tools/servicenow/utils'
-import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
 export const listIncidentsTool: ToolConfig<
@@ -24,7 +28,8 @@ export const listIncidentsTool: ToolConfig<
   description:
     'Search ServiceNow incidents by state, priority, assignment, caller, or text. All filters are ANDed together.',
   version: '1.0.0',
-  oauth: SERVICENOW_CREDENTIAL_OAUTH,
+  effect: 'read',
+  ...SERVICENOW_TOOL_BASE,
 
   params: {
     ...authParams,

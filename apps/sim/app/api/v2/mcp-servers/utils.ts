@@ -42,7 +42,7 @@ export const mcpServerResourceErrorPolicy = createV2ResourceConcealmentPolicy({
  * what lets a client branch without matching on prose. It is published in the
  * operation description.
  */
-export const MCP_SERVER_REAUTHORIZATION_REQUIRED = 'MCP_SERVER_REAUTHORIZATION_REQUIRED'
+const MCP_SERVER_REAUTHORIZATION_REQUIRED = 'MCP_SERVER_REAUTHORIZATION_REQUIRED'
 
 /**
  * Caller-safe wording for a third-party server that did not answer usefully.

@@ -60,6 +60,10 @@ import { deleteUserAccount } from '@/lib/users/account-deletion'
 import { fetchAuthorizedServableWorkspaceFileBuffer } from '@/lib/workspace-files/application/fetch-servable-workspace-file-buffer'
 import { observeWorkspaceFileDelivery } from '@/lib/workspace-files/application/file-delivery-observer'
 import { searchWorkspaceFileContent } from '@/lib/workspace-files/application/search-workspace-file-content'
+import {
+  FILE_SEARCH_BUILD_ABANDONED_REASON,
+  FILE_SEARCH_INDEX_MAX_ABANDONED_BUILDS,
+} from '@/lib/workspace-files/search/constants'
 import { prepareWorkspaceFileSearchDispatch } from '@/lib/workspace-files/search/dispatcher'
 import {
   appendFileSearchChunks,
@@ -70,6 +74,7 @@ import {
   indexWorkspaceFileForSearch,
   markWorkspaceFileSearchIndexFailed,
 } from '@/lib/workspace-files/search/indexing'
+import { fileSearchOwnerFields } from '@/lib/workspace-files/search/scope'
 
 async function requireDocxFormat() {
   const format = await getE2BDocFormat('report.docx')
@@ -1003,6 +1008,13 @@ describe('owner-scoped indexed file search on PostgreSQL and stored bytes', () =
       fileDocumentInputIdentity(owner, [dependencyRow])
     )
     await indexWorkspaceFileForSearch({ owner, ...(await claim(generated.id)) }, signal)
+    const [indexed] = await db
+      .select({ lastBuildArtifactKey: workspaceFileSearchRevision.lastBuildArtifactKey })
+      .from(workspaceFileSearchRevision)
+      .where(eq(workspaceFileSearchRevision.fileId, generated.id))
+    expect(indexed.lastBuildArtifactKey).toBe(
+      compiledArtifactKey(owner, source, 'docx', fileDocumentInputIdentity(owner, [dependencyRow]))
+    )
     const found = await searchWorkspaceFileContent.execute({
       principal: f.principal,
       input: {
@@ -1106,6 +1118,115 @@ describe('owner-scoped indexed file search on PostgreSQL and stored bytes', () =
       expect(unchanged.status).toBe('ready')
       expect(unchanged.buildId).toBe(ready.buildId)
       expect((await search(f, 'newrevisionneedle')).count).toBe(1)
+    }
+  )
+  check(
+    'keeps a killed run, its count and its stop for the same artifact, and starts afresh for changed inputs',
+    async () => {
+      const f = await fixture()
+      const dependency = await create(f, 'before', { name: 'stopped-input.txt' })
+      const source = `getFileBase64('${dependency.file.id}')`
+      const generated = await create(f, source, { name: 'stopped.docx' })
+      const [dependencyRow] = await db
+        .select()
+        .from(workspaceFiles)
+        .where(eq(workspaceFiles.id, dependency.file.id))
+      const completion = {
+        owner: f.owner,
+        file: {
+          fileId: generated.file.id,
+          key: generated.file.key,
+          contentUpdatedAt: generated.file.contentUpdatedAt,
+        },
+        dependencies: [
+          {
+            fileId: dependency.file.id,
+            key: dependency.file.key,
+            sourceContentUpdatedAt: dependency.file.contentUpdatedAt,
+          },
+        ],
+        artifactKey: compiledArtifactKey(
+          f.owner,
+          source,
+          'docx',
+          fileDocumentCacheIdentity(
+            source,
+            await requireDocxFormat(),
+            'text/plain',
+            fileDocumentInputIdentity(f.owner, [dependencyRow])
+          )
+        ),
+      }
+      const { markFileSearchArtifactReadyInTx } = await import(
+        '@/lib/workspace-files/search/artifact-ready'
+      )
+      const revisionOf = async () =>
+        (
+          await db
+            .select()
+            .from(workspaceFileSearchRevision)
+            .where(eq(workspaceFileSearchRevision.fileId, generated.file.id))
+        )[0]
+
+      const changedInputs = {
+        ...completion,
+        artifactKey: completion.artifactKey.replace(/[a-f0-9]{64}(?=\.docx$)/, 'f'.repeat(64)),
+      }
+      const setRevision = (values: Partial<typeof workspaceFileSearchRevision.$inferInsert>) =>
+        db
+          .update(workspaceFileSearchRevision)
+          .set({ buildId: null, dispatchedAt: null, ...values })
+          .where(eq(workspaceFileSearchRevision.fileId, generated.file.id))
+      const mark = (receipt: typeof completion) =>
+        db.transaction((tx) => markFileSearchArtifactReadyInTx(tx, receipt))
+      const stopped = {
+        status: 'failed' as const,
+        failureReason: FILE_SEARCH_BUILD_ABANDONED_REASON,
+        abandonedBuilds: FILE_SEARCH_INDEX_MAX_ABANDONED_BUILDS,
+        lastBuildArtifactKey: completion.artifactKey,
+      }
+
+      // A run whose build is no longer live was killed: its stamp stays for the next begin to count.
+      const claim = new Date('2026-01-01T03:00:00.000Z')
+      const killedRun = {
+        status: 'pending' as const,
+        dispatchedAt: claim,
+        buildStartedAt: claim,
+        abandonedBuilds: 1,
+        lastBuildArtifactKey: completion.artifactKey,
+      }
+      await setRevision(killedRun)
+      expect(await mark(completion)).toBe(true)
+      expect(await revisionOf()).toMatchObject({
+        status: 'pending',
+        dispatchedAt: null,
+        buildStartedAt: claim,
+        abandonedBuilds: 1,
+      })
+
+      // A live build is only superseded; its run is fenced out, not killed.
+      const liveBuild = generateId()
+      await db.insert(workspaceFileSearchBuild).values({
+        id: liveBuild,
+        fileId: generated.file.id,
+        sourceContentUpdatedAt: generated.file.contentUpdatedAt,
+        ...fileSearchOwnerFields(f.owner),
+        expiresAt: sql`clock_timestamp() + interval '1 hour'`,
+      })
+      await setRevision({ ...killedRun, buildId: liveBuild })
+      expect(await mark(completion)).toBe(true)
+      expect(await revisionOf()).toMatchObject({ buildStartedAt: null, abandonedBuilds: 1 })
+
+      await setRevision(stopped)
+      expect(await mark(completion)).toBe(false)
+      expect(await revisionOf()).toMatchObject(stopped)
+
+      expect(await mark(changedInputs)).toBe(true)
+      expect(await revisionOf()).toMatchObject({ status: 'pending', abandonedBuilds: 0 })
+
+      await setRevision(killedRun)
+      expect(await mark(changedInputs)).toBe(true)
+      expect(await revisionOf()).toMatchObject({ buildStartedAt: null, abandonedBuilds: 0 })
     }
   )
   check(

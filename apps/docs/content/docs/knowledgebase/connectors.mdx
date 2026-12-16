@@ -6,13 +6,13 @@ description: Sync external documents into a knowledge base and manage their acce
 import { Callout } from '@/components/ui/callout'
 import { Step, Steps } from '@/components/ui/steps'
 
-Connectors sync documents from external services into a knowledge base. New content is indexed, changed content is reprocessed, and content removed from the selected source scope leaves search after reconciliation.
+Connectors sync documents from external services into a knowledge base. New content is indexed, changed content is reprocessed, and content removed from the selected source scope leaves search after the next complete sync.
 
-This guide covers indexed knowledge bases. [Organization Search](/search) has its own live-provider catalog and queries supported providers on demand; adding a knowledge-base connector does not enable it there.
+This guide covers indexed knowledge bases. [Sim Search](/search) searches supported providers live and is set up separately; adding a knowledge-base connector does not add the source there.
 
 ## Choose a connection method
 
-Creating a connection requires workspace write access. For supported providers, **Connection method** controls who can search imported documents:
+Creating a connection requires workspace write access. For supported providers, **Connection method** controls who can search synced documents:
 
 | Method | Access |
 | --- | --- |
@@ -21,8 +21,6 @@ Creating a connection requires workspace write access. For supported providers, 
 | **Admin or service account** / **Service account** | An administrative credential syncs content and supported source permissions. |
 
 The available methods depend on the provider and deployment configuration. A workspace Admin must configure permission-aware methods or switch a connection out of Workspace mode. The [Search source guides](/search) explain provider-specific permission setup.
-
-For GitLab in Workspace mode, a PAT with `read_api` and access to the selected project is enough. The administrator-token and non-admin CSV permission paths apply to its permission-aware method; see [GitLab](/search/gitlab).
 
 ## Create a connection
 
@@ -35,7 +33,7 @@ Open a knowledge base, choose **New connector**, and select the service.
 
 For OAuth, select an accessible credential or choose **Connect &lt;service&gt; account**. The account picker can offer **Connect another &lt;service&gt; account** when accounts already exist. OAuth tokens refresh automatically while the grant remains valid.
 
-API-key and personal-access-token connections use the credential shown in their setup field. These examples identify the credential and any required companion fields:
+API-key and personal-access-token connections use the credential shown in their setup field. Examples:
 
 | Connector | Credential or prerequisite |
 | --- | --- |
@@ -44,17 +42,18 @@ API-key and personal-access-token connections use the credential shown in their 
 | Fireflies | Copy the API key from **Settings → Developer settings** ([setup guide](https://guide.fireflies.ai/articles/3737786777-learn-about-fireflies-api)). |
 | Typeform | Generate a [personal access token](https://help.typeform.com/hc/en-us/articles/13599952215572-Typeform-API-personal-access-token) under **Your settings → Personal tokens**. |
 | Azure DevOps | PAT with Project and Team Read, Wiki Read, Work Items Read, and Code Read. |
-| GitLab | PAT with `read_api` and access to the selected project; permission-aware methods have additional requirements. |
+| GitLab | PAT with `read_api` and access to the selected project. Permission-aware methods have additional requirements; see [GitLab](/search/gitlab). |
 | YouTube | YouTube Data API key from Google Cloud Console. |
-| Amazon S3 | Secret Access Key; enter Access Key ID, region, and bucket as configuration fields. **Authentication → Saved AWS credential** uses a workspace AWS credential instead (access keys, an assumed IAM role, or a keyless role trusted through Sim OIDC); it signs only for Amazon S3 in a commercial or GovCloud AWS region (not China or isolated regions), so it has no Access Key ID or custom endpoint. Either way, the identity needs `s3:ListBucket` on the bucket and `s3:GetObject` on the synced objects. |
+| Amazon S3 | Secret Access Key; enter Access Key ID, region, and bucket as configuration fields. **Authentication → Saved AWS credential** uses a workspace AWS credential instead (access keys, an assumed IAM role, or a keyless role trusted through Sim OIDC); it works only with Amazon S3 in a commercial or GovCloud AWS region (not China or isolated regions) and does not use an Access Key ID or custom endpoint. Either way, the identity needs `s3:ListBucket` on the bucket and `s3:GetObject` on the synced objects. |
 | Sentry | Auth token with `project:read` and `event:read`. |
 | PagerDuty | Create a [REST API key](https://support.pagerduty.com/main/docs/api-access-keys) under **Integrations → Developer Tools → API Access Keys**. |
 | SFTP | Password or unencrypted private key, plus a required SHA-256 host-key fingerprint; enter host, port, username, and root path as configuration fields. |
 | Mintlify | Access Token only when the documentation site needs a bearer token. Public sites can sync from `llms.txt` without one. |
 | Databricks | Create a [personal access token](https://docs.databricks.com/aws/en/dev-tools/auth/pat) under **Settings → Developer → Access tokens → Manage**; enter the workspace host separately. |
 | Workday Help | Register an API client for integrations and enter `clientSecret:refreshToken`; configure client ID, tenant host, and tenant name separately. |
+| Website | Nothing for a public site. A site behind a gateway can take one **Request Header** line, such as `X-Api-Key: value`. See [Website](#website). |
 
-Enter a key directly or type `{{` to select an accessible secret. A reference must be the whole value, such as `{{SOURCE_API_KEY}}`. Sim resolves it at setup and stores an encrypted token snapshot. Updating the secret later does not update that connection.
+Enter a key directly or type `{{` to select an accessible secret. A reference must be the whole value, such as `{{SOURCE_API_KEY}}`. Sim reads the secret's value when you save the connection, so updating the secret later does not update that connection.
 
 If an OAuth grant is revoked, reconnect the account. API keys and PATs do not refresh automatically; a rotated directly entered key needs a replacement connection using the new key. For credentials managed as connected accounts or service accounts, update the credential through its supported account flow. Review the removal options for the old connection before replacing it.
 
@@ -69,36 +68,29 @@ Fill in the service's source fields. Examples:
 - **GitHub:** specify a repository, branch, and optional file-extension filter.
 - **GitLab:** select one project by path or ID and an instance host, or leave the host blank for GitLab.com in Workspace mode. Choose repository files, wiki pages, issues, or merge requests. Submodules need separate connections.
 - **Confluence:** enter the Atlassian site and select spaces, or **All** for spaces accessible at each sync. Filter by content type or label if needed. See [Confluence attachments](#confluence-attachments) for files and images.
+- **ServiceNow:** enter the instance URL and username, then choose knowledge articles or incidents. Filter articles by state or category, or incidents by state or priority. See [ServiceNow article images](#servicenow-article-images) for screenshots.
 - **Azure DevOps:** choose wiki pages, work items, repository files, or all. Optional fields include work-item type/state, a WIQL query, and repository/branch/path filters.
 - **Amazon S3:** choose a bucket, optional key prefix, and file-extension allowlist. A custom endpoint supports S3-compatible stores such as Cloudflare R2 or MinIO.
 - **YouTube:** choose a channel by `@handle` or ID, or a playlist. Optional filters include published-after date and **Exclude Shorts**, which skips videos shorter than 60 seconds.
 - **Sentry:** set a query such as `is:unresolved`, environment, or time window. A custom host supports self-hosted Sentry.
 - **Obsidian:** enter the vault URL and, optionally, a folder path. The plugin's local default is `https://127.0.0.1:27124`.
 - **Fireflies:** optionally filter by host email or cap the transcript count.
+- **Website:** enter the site URL and choose how pages are found. Optional fields narrow the paths and cap the link depth and page count. See [Website](#website).
 
 <Callout type="info">
 Sim Cloud cannot connect to localhost or private-network vault URLs. An Obsidian connection needs an allowed public HTTPS endpoint. On self-hosted deployments, the vault must be reachable from the Sim server and allowed by its [outbound-network policy](/platform/self-hosting/security#the-ssrf-boundary).
 </Callout>
 
-Sim validates source configuration when saving. A missing repository, inaccessible source, or invalid configuration can fail setup; permission-aware member syncing can also discover per-account failures during a later sync.
+Sim validates source configuration when saving. A missing repository, inaccessible source, or invalid configuration can fail setup; with **Member accounts**, an individual member's account can still fail during a later sync.
 
 </Step>
 <Step>
 
 ### Choose the sync frequency
 
-| **Sync Frequency** | Interval |
-| --- | --- |
-| **Live** | Every 5 minutes. |
-| **Every hour** | Every 60 minutes. |
-| **Every 6 hours** | Every 360 minutes. |
-| **Daily** | Every 1,440 minutes; the default. |
-| **Weekly** | Every 10,080 minutes. |
-| **Manual only** | No scheduled content sync; use **Sync now**. |
+Choose a **Sync frequency**: **Live** (every 5 minutes), **Every hour**, **Every 6 hours**, **Daily** (the default), **Weekly**, or **Manual only**, which syncs only when you choose **Sync now**. On Sim Cloud, **Live** requires a Max or Enterprise plan.
 
-Sub-hourly syncing requires usable Max or Enterprise access on hosted workspaces with billing enabled. Self-hosted or billing-disabled workspaces do not have that plan gate.
-
-Permission-aware methods can check permissions hourly even when the content schedule is longer. With Manual only, documents can become unavailable after 24 hours without a successful permission check. Read the schedule hint shown for the selected connection method.
+With a permission-aware method, permissions are still checked every hour when the content schedule is longer. With **Manual only**, documents become unavailable after 24 hours without a successful permission check. The form shows a hint when this applies.
 
 </Step>
 <Step>
@@ -107,43 +99,43 @@ Permission-aware methods can check permissions hourly even when the content sche
 
 If the connector exposes **Metadata tags**, uncheck fields you do not need. Setup enables them by default. For example, Notion can populate Labels and Last Modified; GitHub can populate Repository and File Path.
 
-Tags share the base's [17-slot capacity](/knowledgebase/tags). Compatible existing definitions can be reused; new ones consume slots. When capacity is exhausted, some metadata can be omitted, or setup can fail if none of the selected tags can be mapped. Uncheck optional fields or review existing definitions before retrying.
+Tags share the base's [17-slot capacity](/knowledgebase/tags). Compatible existing tag definitions are reused; new ones use slots. When capacity is exhausted, some metadata can be omitted, or setup can fail if none of the selected tags can be mapped. Uncheck optional fields or review existing definitions before retrying.
 
-Choose tags before connecting: the Settings tab does not offer a metadata-tag editor, and changing source configuration does not automatically free existing definitions' slots.
+Choose tags before connecting: the Settings tab does not offer a metadata-tag editor, and changing source configuration does not free slots used by existing tag definitions.
 
 </Step>
 <Step>
 
 ### Connect and verify
 
-Choose **Connect & Sync** to save the connection and queue its first sync. Documents appear as they are fetched and processed; they become searchable only after indexing completes and the caller has access.
+Choose **Connect and sync** to save the connection and queue its first sync. Documents appear as they are fetched and processed; each becomes searchable once it is indexed, and only to people with access to it.
 
-Open **Connected Sources** to check the connection's status and sync history. If the initial sync could not be queued, follow its error and start **Sync now** after correcting the cause.
+Open **Connected sources** to check the connection's status and sync history. If the first sync could not be queued, read the error, fix the cause, and choose **Sync now**.
 
 </Step>
 </Steps>
 
 ## Manage a connection
 
-**Connected Sources** shows the connected service, status, document count, and available last/next sync details. Open **Connection actions** for:
+**Connected sources** shows the connected service, status, document count, and available last/next sync details. Open **Connection actions** for:
 
 | Action | Effect |
 | --- | --- |
 | **Sync now** | Queue a manual sync. Unavailable while queued or syncing; resume paused or disabled connections first. |
 | **Settings** | Edit source configuration or sync frequency and open the Documents tab. |
-| **Pause syncing** / **Resume syncing** | Stop or resume scheduled syncing. A paused connection must be resumed before a manual sync. |
+| **Pause syncing** / **Resume syncing** | Stop scheduled syncing, or resume a paused or disabled connection. Unavailable while a sync is running. |
 | **Sync history** / **Hide history** | Show or hide recent sync runs. |
-| **Remove connection** | Stop syncing and remove the connection, subject to its document-removal options. |
+| **Remove connection** | Stop syncing and remove the connection. Whether its documents are deleted depends on the connection method; see below. |
 
-After a healthy sync completes with no failed documents, a **one-minute cooldown** applies before another manual sync. Error recovery and failed runs bypass that cooldown.
+After a sync completes with no failed documents, wait **one minute** before choosing **Sync now** again. The wait doesn't apply after a partial or failed sync, or while the connection shows an error.
 
-Before removing a connection, review its document consequence. In Workspace mode, **Also delete synced documents** is optional; otherwise the documents remain as plain documents. Permission-aware connections require deletion of their synced documents when removed. Logical removal can finish before physical storage cleanup completes.
+In Workspace mode, removing a connection keeps its synced documents in the knowledge base, where they stop syncing, unless you check **Also delete synced documents**. Removing a connection that uses a permission-aware method always deletes its synced documents.
 
 ### Sync history
 
-History shows the latest **10 runs**, with time, state, document-change counts, and error or notice details. Counts identify documents added, updated, deleted, failed, or skipped; **No changes** means no content changes were recorded.
+History shows the latest **10 runs**, with time, state, document-change counts, and error or notice details. Counts show documents added, updated, deleted, failed, or skipped; **No changes** means the run changed nothing.
 
-**In progress…** means work is running. **Continuing** can mean a large listing is resuming across runs rather than failing. **Partial**, **Failed**, or **Interrupted** entries need their accompanying notice or error inspected. Member-account connections also report member sync progress and accounts that need reconnecting.
+**In progress...** means the sync is running. **Continuing** means a large sync stopped partway and picks up in the next run; it is not a failure. For **Partial**, **Failed**, or **Interrupted**, read the notice or error on that entry. **Member accounts** connections also show member sync progress and accounts that need reconnecting.
 
 ## Exclude documents
 
@@ -155,13 +147,13 @@ To reverse this, select **Excluded** and choose **Restore**. Retained completed 
 
 ## Sync behavior and recovery
 
-A sync lists the selected source scope and compares it with stored content. New documents are processed; changed documents are re-chunked and re-embedded. Unchanged content usually avoids re-indexing, although the source may still be listed or read to verify changes and permissions.
+Each sync checks the selected source for new, changed, and removed content. New and changed documents are indexed; unchanged documents usually are not, although Sim may still read them from the source to check for changes and permissions.
 
-A base can have multiple connections. Each owns its documents, and a Knowledge block can search their combined content within the caller's access. Their metadata definitions share the same tag slots.
+A base can have multiple connections. Each owns its documents, and a Knowledge block searches their combined content, limited to what the person running it can access. Their tag definitions share the same tag slots.
 
 ### Content removed from the source scope
 
-Content deleted or removed from the selected source view leaves search after a successful reconciliation. Examples include:
+Content deleted or removed from the selected source scope leaves search after the next complete sync. Examples include:
 
 - Archived Confluence pages or Webflow CMS items.
 - Asana tasks whose projects are all archived; a task still reachable through an active project remains included.
@@ -169,40 +161,102 @@ Content deleted or removed from the selected source view leaves search after a s
 - Files in Google Drive trash or Outlook messages in Deleted Items.
 - Canceled incident.io incidents under the default filter; **All (including canceled)** or an explicit selection can include them.
 
-An incomplete source listing keeps unlisted documents instead of treating them all as deleted. Incremental listings also do not prove that an unlisted item was removed. Restoring content at the source makes it eligible for a later sync; its document ID is not guaranteed to change.
+If a sync can't confirm it saw everything in the source, for example because it stopped early or fetched only recent changes, Sim keeps the documents it didn't see instead of deleting them. Content restored at the source is synced again on a later run.
 
 ### Statuses
 
 | Status | Meaning |
 | --- | --- |
 | **Active** | Available for its schedule or manual sync. |
-| **Pending** | A sync is queued. |
+| **Queued** | A sync is queued. |
 | **Syncing** | A sync is in progress. |
-| **Paused** | Syncing is suspended; resume before starting another run. |
-| **Error** | A sync failed. Read the error; scheduled retries use backoff. |
-| **Disabled** | Syncing requires intervention, including after 10 consecutive full-sync failures. |
+| **Paused** | Syncing is stopped; resume before starting another sync. |
+| **Error** | The last sync failed. Read the error; Sim retries on schedule and waits longer after each failure. |
+| **Disabled** | Syncing stopped and needs your action, for example after repeated failures. |
 
-A single-document failure can leave the rest of the sync running. Transient failures can be retried; unsupported or invalid content needs a source/configuration change. Read the Documents filters and history to distinguish failed indexing from a failed source listing.
+One failed document doesn't stop the rest of the sync. Temporary failures can be retried; unsupported or invalid content needs a change at the source or in the connection's settings. Failed documents appear under **Failed** in the **Documents** tab; a sync that failed as a whole appears in **Sync history**.
 
-Full-sync failures increase the retry delay. After **10 consecutive failures**, the connection is disabled. Correct the source or credential issue, reconnect an invalid OAuth grant when needed, and choose **Resume syncing**. Resume alone does not repair a revoked credential.
+After **10 consecutive failed syncs**, the connection is disabled. Fix the source or credential issue, reconnect a revoked OAuth grant if needed, and choose **Resume syncing**. Resuming alone does not fix a revoked credential.
 
 ## Confluence attachments
 
 Matching pages and blog posts include PDF, Word (`.docx` and Word 97–2003 `.doc`), Excel (`.xlsx`), and PowerPoint (`.pptx`) attachments as separate documents. Attachment indexing requires `read:attachment:confluence`; include it in a service account's scoped token. See [Confluence setup](/search/confluence#using-a-service-account).
 
-Attachments are checked even when the parent page is unchanged. Files over **100 MiB** appear as skipped. Convert Word 6/95 files to `.docx`, `.xls` to `.xlsx`, and `.ppt` to `.pptx`. Existing connections pick up supported attachments on later syncs.
+Attachments are checked even when the parent page is unchanged. Files over **100 MiB** appear as skipped. Convert Word 6/95 files to `.docx`, `.xls` to `.xlsx`, and `.ppt` to `.pptx`. Existing connections pick up supported attachments on later syncs. For images, see [Image attachments](#image-attachments).
 
-### Image attachments
+## ServiceNow article images
 
-**Image Attachments → Read with AI** converts PNG, JPEG, WebP, and GIF attachments into searchable text. GIF extraction uses the first frame. Tables become rows with headers, scans become extracted text, and diagrams or screenshots include visible text and a description. Decorative images remain documents with zero chunks.
+When a connection syncs knowledge articles, each image shown in a synced article becomes its own document, named after its article, linked to it, and carrying its tags. Images are read as described in [Image attachments](#image-attachments).
 
-Images smaller than **2 KiB**, SVG, HEIC, and AVIF files are not indexed through this image path. It needs a Gemini key: an available workspace key first, otherwise the deployment's key. Without a key, images are deferred until one is configured.
+Only images pasted or uploaded into knowledge articles are read. Images hosted on other sites, images from ServiceNow's image library (`.iix` links), files attached to an article but not shown in it, and incident attachments are not. **Max Items** counts articles, not their images.
 
-New knowledge-base Confluence connections enable image reading by default. Connections created before image support keep it off until you choose **Read with AI**; their next sync then indexes images.
+The connection's ServiceNow user must be able to read attachments; images it can't see are left out. If ServiceNow refuses attachment requests altogether, articles still sync and the sync reports the problem, but nothing is removed from the knowledge base until access is fixed or image reading is turned off.
 
-The default admission limit is **500 new or changed images per sync**. Remaining images wait for another sync. With **Member accounts**, each run that continues a sync can read up to 500. Self-hosted operators can configure `KB_IMAGE_EXTRACTIONS_PER_SYNC`. Unchanged images reuse their extraction, including during a full resync; transient or malformed responses can cause additional model requests.
+## Image attachments
 
-Image extraction follows [model billing](/platform/costs): BYOK usage is billed by the provider, while platform-key usage follows the deployment's Sim billing policy. Choose **Don't index** to stop image indexing; the next sync removes indexed images. Switching back processes them again and incurs the applicable model usage.
+**Image Attachments** on a Confluence or ServiceNow connection controls whether images are indexed. **Read with AI** turns each image into searchable text; **Don't index** leaves images out. New connections use **Read with AI**. Connections created before image support stay off until you choose **Read with AI**, and their next sync then indexes images.
+
+PNG, JPEG, WebP, and GIF images are read; a GIF is read from its first frame. Images smaller than **2 KiB**, and SVG, HEIC, and AVIF files, are not indexed. Tables become rows with their headers, scans become their text, and screenshots and diagrams become their visible text plus a description. Logos, icons, and other decorative images are kept as documents but add nothing to search.
+
+Each sync reads up to **500** new or changed images; the rest wait for a later sync. With **Member accounts**, each run that continues a sync can read up to 500. Self-hosted operators can change the limit with `KB_IMAGE_EXTRACTIONS_PER_SYNC`, and must [set up image reading](/platform/self-hosting/environment-variables#knowledge-bases) first; until then, images are left out.
+
+Reading images is charged as model usage; see [Costs](/platform/costs). Unchanged images are not read again, even during a full resync. Choose **Don't index** to stop reading images; the next sync removes the indexed ones. Switching back to **Read with AI** reads them again.
+
+## Website
+
+The Website connector syncs the pages of one website, such as a help center, benefits site, or public documentation, into a knowledge base.
+
+### Configure the site
+
+| Field | Behavior |
+| --- | --- |
+| **Website URL** | Required. Only pages on this host and under this path are synced. The apex and `www` hosts count as one site, and a redirect from HTTP to HTTPS stays on it. `https://example.com/help` syncs `/help` and the pages beneath it, but not `/help-old`. |
+| **Page Discovery** | **Sitemap, or follow links when there is none** (the default), **Sitemap only**, or **Follow links from the website URL**. |
+| **Sitemap URL** | A sitemap to read instead of the ones Sim discovers. It must be on the site's own host. |
+| **Include Paths** | Comma-separated path prefixes to sync, such as `/benefits, /help/*/faq`. `*` matches any characters. Leave empty to sync every page in scope. |
+| **Exclude Paths** | Comma-separated path prefixes never to sync; `*` matches any characters. |
+| **Max Link Depth** | How many links away from the website URL a crawl reads pages. The default is 3 and the maximum is 10. |
+| **Max Pages** | The most pages indexed. The default is 500 and the maximum is 5,000. |
+
+Each page can populate two metadata tags: **Section**, the first segment of its path (`/benefits/dental` is in `benefits`), and **Last Modified**, from the sitemap.
+
+**Request Header** sends one `Name: value` header with every request, for a site behind a gateway that accepts a service credential. Cookies are refused, because a session cookie is a person's sign-in. Everything the header unlocks becomes searchable by everyone with access to the knowledge base, so use a credential meant for a service. Headers the request sets itself, such as `Host` and `User-Agent`, cannot be overridden.
+
+<Callout type="info">
+Sim Cloud can only sync sites on the public internet. On self-hosted deployments, the site must be reachable from the Sim server and allowed by its [outbound-network policy](/platform/self-hosting/security#the-ssrf-boundary).
+</Callout>
+
+### How pages are found
+
+Sim reads the sitemaps the site's `robots.txt` declares. When it declares none, Sim tries `sitemap.xml` under the website URL's path and at the host root. A page whose sitemap entry has a `<lastmod>` date is refreshed only when that date changes. Other pages are read on every sync and reprocessed only when their text changes.
+
+Following links starts at the website URL and reads each in-scope page once, up to **Max Link Depth**. It skips links marked `rel="nofollow"` and links on pages that ask not to be followed. When a page names another in-scope page as its canonical URL, that page is indexed in its place, and the same page reached through different URLs is indexed once. A large or slow site is crawled across several sync runs, which history shows as **Continuing**.
+
+With the default discovery, a site with no usable sitemap is crawled instead. **Sitemap only** fails setup when the site has no sitemap with pages in scope.
+
+### What is indexed
+
+Sim reads the HTML the server returns and does not run JavaScript, so a page that builds its content in the browser can sync with little or no text. Content in the page's `<main>` or `<article>` region is preferred over the whole page, and headings, lists, and tables keep their structure.
+
+A page is left out, and any copy indexed before is removed, when it:
+
+- Returns 404 or 410.
+- Redirects outside the configured scope.
+- Asks not to be indexed with `noindex` in a robots meta tag or an `X-Robots-Tag` header.
+- Is a file rather than an HTML page.
+- Has no text, or is larger than 2 MiB.
+
+If the website URL itself redirects outside the scope, for example to a sign-in page, the sync fails instead of removing pages.
+
+### Requests to the site
+
+Requests identify themselves as `SimBot/1.0` and follow the site's `robots.txt`, including `Crawl-delay` (up to 10 seconds between requests). Rules for `SimBot` apply, otherwise the rules for all crawlers. A crawl reads at most 4 pages at a time.
+
+If `robots.txt` is missing (any 4xx status except 429), every page is allowed. If it returns 429 or a server error, or cannot be reached, the sync fails.
+
+### Removed pages
+
+Pages removed from the site or the configured scope leave search after a complete sync. A sync that stops at **Max Pages**, follows links because the sitemap could not be read, or fails to read some pages keeps the pages it did not reach.
 
 ## Available connectors
 
@@ -210,9 +264,9 @@ The source picker lists the available services. Built-in connectors include:
 
 | Category | Connectors |
 | --- | --- |
-| Productivity | Coda, Notion, Confluence, Asana, Linear, Plane, Jira, Jira Service Management, Monday, Trello, ClickUp, Google Calendar, Google Sheets, Google Forms, Microsoft Excel, Typeform |
+| Productivity | Coda, Notion, Confluence, Asana, Linear, Plane, Jira, Jira Service Management, Monday.com, Trello, ClickUp, Google Calendar, Google Sheets, Google Forms, Microsoft Excel, Typeform |
 | Cloud storage | Google Drive, Dropbox, OneDrive, SharePoint, Box, Amazon S3, SFTP |
-| Documents | Google Docs, Google Slides, Mintlify, WordPress, Webflow, DocuSign |
+| Documents | Google Docs, Google Slides, Mintlify, WordPress, Webflow, Website, DocuSign |
 | Development | GitHub, GitLab, Bitbucket, Azure DevOps, Sentry |
 | Communication | Slack, Discord, Microsoft Teams, Google Chat, Reddit, X, YouTube |
 | Email | Gmail, Outlook |
@@ -221,7 +275,7 @@ The source picker lists the available services. Built-in connectors include:
 | Incident management | incident.io, Rootly, PagerDuty |
 | Data | Airtable, Databricks |
 | Note-taking | Obsidian |
-| Meetings | Zoom, Google Meet, Gong, Grain, Granola, Fathom, Fireflies, Circleback, Otter |
+| Meetings | Zoom, Google Meet, Gong, Grain, Granola, Fathom, Fireflies, Circleback, Otter.ai |
 | Recruiting | Greenhouse, Ashby |
 | HR | Workday Help |
 | Compliance | Google Vault |
@@ -231,4 +285,4 @@ The source picker lists the available services. Built-in connectors include:
 - [Tags and filtering](/knowledgebase/tags) — definitions, slot capacity, and operators.
 - [Debugging retrieval](/knowledgebase/debugging-retrieval) — verify indexed content and access.
 - [Using a knowledge base in a workflow](/knowledgebase/using-in-workflows) — retrieve synced passages.
-- [Organization Search](/search) — live providers and permission-aware source setup.
+- [Sim Search](/search) — live providers and permission-aware source setup.

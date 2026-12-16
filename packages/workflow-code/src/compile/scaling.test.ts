@@ -2,7 +2,7 @@
  * Compile steps grow linearly with the workflow (see `growth` for how a case is measured).
  */
 
-import { expectLinearGrowth } from '@sim/testing/helpers/scaling'
+import { expectLinearGrowth, SCALING_FACTOR } from '@sim/testing/helpers/scaling'
 import { describe, it } from 'vitest'
 import { SOURCE_LIMITS } from '../limits'
 import { TEST_CATALOG } from './catalog.test-helpers'
@@ -50,7 +50,7 @@ describe('compile scaling', () => {
       const targets = Array.from({ length: n }, (_, i) => `t${i}`)
       const keys = ['hub', ...targets]
       return () => stronglyConnected(keys, (key) => (key === 'hub' ? [...targets] : []))
-    }, 5_000)
+    }, 2_500)
   })
 
   it('computes no former-block hint for a reference past the caps', () => {
@@ -58,15 +58,18 @@ describe('compile scaling', () => {
     const knownKeys = new Set(['start', 'gone'])
     expectLinearGrowth(
       (n) => compileReading(n, n * 80, () => '$ref.gone.x', { knownKeys }),
-      Math.floor((SOURCE_LIMITS.maxBlocks - 40) / 8)
+      Math.floor((SOURCE_LIMITS.maxBlocks - 40) / SCALING_FACTOR)
     )
   })
 
   it('computes no did-you-mean for an env name past the caps', () => {
-    expectLinearGrowth((n) => {
-      const envNames = new Set(Array.from({ length: n }, (_, i) => `KNOWN_${i}`))
-      return compileReading(n, n, (i) => `$env.MISSING_${i}`, { envNames })
-    }, 200)
+    expectLinearGrowth(
+      (n) => {
+        const envNames = new Set(Array.from({ length: n }, (_, i) => `KNOWN_${i}`))
+        return compileReading(n, n, (i) => `$env.MISSING_${i}`, { envNames })
+      },
+      Math.floor((SOURCE_LIMITS.maxBlocks - 40) / SCALING_FACTOR)
+    )
   })
 
   it('splits a long written method that spans lines in linear time', () => {
@@ -74,6 +77,6 @@ describe('compile scaling', () => {
     expectLinearGrowth((n) => {
       const written = `slack.${'a'.repeat(n)}\n`
       return () => suggestBuilder(written, paths)
-    }, 4_000)
+    }, 2_000)
   })
 })

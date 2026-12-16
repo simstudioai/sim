@@ -2,7 +2,8 @@ AWSTemplateFormatVersion: '2010-09-09'
 Description: >-
   Prerequisites for Sim from the AWS Marketplace container listing: Amazon RDS for PostgreSQL 17
   (pgvector), Amazon ElastiCache (Valkey) with TLS and an auth token, and the IAM role the Sim
-  ServiceAccount assumes (IRSA) to check the Marketplace license in AWS License Manager. Deploy it
+  ServiceAccount assumes (IRSA) to check the Marketplace license in AWS License Manager and, with
+  UploadBuckets, to use your S3 upload buckets. Deploy it
   in the region and VPC of your EKS cluster, then use its outputs in values.yaml and the two
   Kubernetes Secrets described in the listing's usage instructions.
 
@@ -36,6 +37,19 @@ Parameters:
     Type: String
     Default: cache.m7g.large
     Description: ElastiCache node type.
+  UploadBuckets:
+    Type: CommaDelimitedList
+    Default: ''
+    Description: >-
+      Exact names of the S3 buckets you create for uploads, comma-separated without spaces
+      (S3_BUCKET_NAME and every S3_*_BUCKET_NAME in values.yaml). The license role is granted read,
+      write and multipart access to these buckets only. Empty grants no S3 access.
+
+Conditions:
+  GrantUploadBuckets: !Not [!Equals [!Join ['', !Ref UploadBuckets], '']]
+  # Fn::Join takes only a literal delimiter, so each partition's ARN prefix is spelled out.
+  InChina: !Equals [!Ref AWS::Partition, aws-cn]
+  InGovCloud: !Equals [!Ref AWS::Partition, aws-us-gov]
 
 Resources:
   DatabaseSecurityGroup:
@@ -132,7 +146,7 @@ Resources:
   LicenseRole:
     Type: AWS::IAM::Role
     Properties:
-      Description: Lets the Sim ServiceAccount check the AWS Marketplace license (IRSA)
+      Description: Lets the Sim ServiceAccount check the AWS Marketplace license and use its upload buckets (IRSA)
       # Substituted as a whole document: the condition keys embed the cluster's issuer.
       AssumeRolePolicyDocument: !Sub |
         {
@@ -164,6 +178,45 @@ Resources:
                 # resource-level permissions, so it cannot be scoped below '*'.
                 Action: license-manager:CheckoutLicense
                 Resource: '*'
+        - !If
+          - GrantUploadBuckets
+          - PolicyName: sim-upload-buckets
+            PolicyDocument:
+              Version: '2012-10-17'
+              Statement:
+                - Effect: Allow
+                  Action: s3:ListBucket
+                  Resource: !Split
+                    - ','
+                    - !Sub
+                      - 'arn:${AWS::Partition}:s3:::${Names}'
+                      - Names: !If
+                          - InChina
+                          - !Join [',arn:aws-cn:s3:::', !Ref UploadBuckets]
+                          - !If
+                            - InGovCloud
+                            - !Join [',arn:aws-us-gov:s3:::', !Ref UploadBuckets]
+                            - !Join [',arn:aws:s3:::', !Ref UploadBuckets]
+                # Large uploads are multipart: Sim aborts and lists the parts of its own uploads.
+                - Effect: Allow
+                  Action:
+                    - s3:GetObject
+                    - s3:PutObject
+                    - s3:DeleteObject
+                    - s3:AbortMultipartUpload
+                    - s3:ListMultipartUploadParts
+                  Resource: !Split
+                    - ','
+                    - !Sub
+                      - 'arn:${AWS::Partition}:s3:::${Names}/*'
+                      - Names: !If
+                          - InChina
+                          - !Join ['/*,arn:aws-cn:s3:::', !Ref UploadBuckets]
+                          - !If
+                            - InGovCloud
+                            - !Join ['/*,arn:aws-us-gov:s3:::', !Ref UploadBuckets]
+                            - !Join ['/*,arn:aws:s3:::', !Ref UploadBuckets]
+          - !Ref AWS::NoValue
 
 Outputs:
   DatabaseEndpoint:

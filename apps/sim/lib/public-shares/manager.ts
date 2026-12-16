@@ -32,7 +32,7 @@ type ShareResourceType = z.infer<typeof shareResourceTypeSchema>
 type PublicShareRow = typeof publicShare.$inferSelect
 
 /** Public share URL for a token: `{baseUrl}/f/{token}`. */
-export function buildShareUrl(token: string): string {
+function buildShareUrl(token: string): string {
   return `${getBaseUrl()}/f/${token}`
 }
 
@@ -61,30 +61,6 @@ export async function getShareForResource(
     .limit(1)
 
   return row ? mapShareRecord(row) : null
-}
-
-/**
- * Batch-fetch shares for many resources of the same type, keyed by `resourceId`.
- * Used to enrich the files list without an N+1 query.
- */
-export async function getSharesForResources(
-  resourceType: ShareResourceType,
-  resourceIds: string[]
-): Promise<Map<string, ShareRecord>> {
-  const result = new Map<string, ShareRecord>()
-  if (resourceIds.length === 0) return result
-
-  const rows = await db
-    .select()
-    .from(publicShare)
-    .where(
-      and(eq(publicShare.resourceType, resourceType), inArray(publicShare.resourceId, resourceIds))
-    )
-
-  for (const row of rows) {
-    result.set(row.resourceId, mapShareRecord(row))
-  }
-  return result
 }
 
 /**

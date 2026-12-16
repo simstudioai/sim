@@ -567,6 +567,7 @@ describe('start-block utilities', () => {
         const resolution = unifiedResolution([
           { name: 'count', type: 'number', value: '' },
           { name: 'enabled', type: 'boolean', value: '' },
+          { name: 'docs', type: 'file[]', value: '' },
         ])
 
         const coerced = buildStartBlockOutput({
@@ -579,5 +580,171 @@ describe('start-block utilities', () => {
         expect(() => buildStartBlockOutput({ resolution, workflowInput: {} })).not.toThrow()
       }
     )
+
+    /**
+     * A Workflow block resolves each input mapping value as a text template, so a
+     * parent mapping `<readFile.files>` hands its child the file list as JSON text.
+     * Top-level runs parse Files fields before the Start block; a child run does not.
+     * A field named `files` is also the Start block's file channel.
+     */
+    it.concurrent(
+      'gives a Files field the file list a calling workflow passes as JSON text',
+      () => {
+        const passedFile: UserFile = {
+          id: 'file_1',
+          name: 'sample.txt',
+          url: EXECUTION_FILE_URL,
+          size: 42,
+          type: 'text/plain',
+          key: EXECUTION_FILE_KEY,
+          context: 'execution',
+          base64: 'c2FtcGxl',
+        }
+        const resolution = unifiedResolution([
+          { name: 'docs', type: 'file[]' },
+          { name: 'legacyDocs', type: 'files' },
+          { name: 'single', type: 'file[]' },
+          { name: 'files', type: 'file[]' },
+        ])
+
+        const output = buildStartBlockOutput({
+          resolution,
+          workspaceId: WORKSPACE_ID,
+          workflowInput: {
+            docs: JSON.stringify([passedFile]),
+            legacyDocs: JSON.stringify([passedFile]),
+            single: JSON.stringify(passedFile),
+            files: JSON.stringify([passedFile]),
+          },
+        })
+
+        expect(output.docs).toEqual([passedFile])
+        expect(output.legacyDocs).toEqual([passedFile])
+        expect(output.single).toEqual([passedFile])
+        expect(output.files).toEqual([passedFile])
+      }
+    )
+
+    /**
+     * A custom block's child runs in the publisher's workspace, while the files its
+     * consumer passes live in the consumer's. A field named `files` must keep that
+     * list as any other Files field does, not drop it for naming another workspace.
+     */
+    it.concurrent(
+      "keeps a calling workflow's files from another workspace on the file channel",
+      () => {
+        const consumerKey = 'workspace/consumer-workspace/report.pdf'
+        const consumerFile: UserFile = {
+          id: 'file_1',
+          name: 'report.pdf',
+          url: `/api/files/serve/${encodeURIComponent(consumerKey)}`,
+          size: 1024,
+          type: 'application/pdf',
+          key: consumerKey,
+          context: 'workspace',
+          base64: 'cmVwb3J0',
+        }
+        const resolution = unifiedResolution([
+          { name: 'docs', type: 'file[]' },
+          { name: 'files', type: 'file[]' },
+        ])
+
+        const output = buildStartBlockOutput({
+          resolution,
+          workspaceId: WORKSPACE_ID,
+          workflowInput: {
+            docs: JSON.stringify([consumerFile]),
+            files: JSON.stringify([consumerFile]),
+          },
+        })
+
+        expect(output.docs).toEqual([consumerFile])
+        expect(output.files).toEqual([consumerFile])
+      }
+    )
+
+    /**
+     * `processInputFileFields` resolves a declared `files` field where the Start
+     * block reads it, `input.files` before a top-level `files`, under the caller's
+     * stored-file scope. A top-level copy sent beside it is never resolved, so the
+     * file channel must not admit it: its ownership check alone would let a caller
+     * limited to this run's own files name any file in the workspace.
+     */
+    it.concurrent(
+      'feeds a declared files field to the file channel, never an unresolved top-level copy',
+      () => {
+        const resolvedKey = `workspace/${WORKSPACE_ID}/resolved.pdf`
+        const unresolvedKey = `workspace/${WORKSPACE_ID}/unresolved.pdf`
+        const resolvedFile: UserFile = {
+          id: 'file_1',
+          name: 'resolved.pdf',
+          url: `/api/files/serve/${encodeURIComponent(resolvedKey)}`,
+          size: 1024,
+          type: 'application/pdf',
+          key: resolvedKey,
+          context: 'workspace',
+        }
+        const resolution = unifiedResolution([{ name: 'files', type: 'file[]' }])
+
+        const output = buildStartBlockOutput({
+          resolution,
+          workspaceId: WORKSPACE_ID,
+          workflowInput: {
+            input: { files: [resolvedFile] },
+            files: [
+              {
+                ...resolvedFile,
+                id: 'file_2',
+                name: 'unresolved.pdf',
+                url: `/api/files/serve/${encodeURIComponent(unresolvedKey)}`,
+                key: unresolvedKey,
+              },
+            ],
+          },
+        })
+
+        expect(output.files).toEqual([resolvedFile])
+
+        const emptyNested = buildStartBlockOutput({
+          resolution,
+          workspaceId: WORKSPACE_ID,
+          workflowInput: { input: { files: '' }, files: [resolvedFile] },
+        })
+        expect(emptyNested.files).toBeUndefined()
+      }
+    )
+
+    /**
+     * Parents also hand a child's Files field a workspace file id or a URL, which
+     * the child passes to a File block or a function. Those values are not file
+     * lists, so they reach the field as passed, as they did before JSON parsing,
+     * and a declared `files` field given one leaves the file channel empty.
+     */
+    it.concurrent('keeps a Files field value that is not a file list as passed', () => {
+      const resolution = unifiedResolution([
+        { name: 'docs', type: 'file[]' },
+        { name: 'files', type: 'file[]' },
+      ])
+
+      for (const docs of ['wf_Yz5sBbEBqmAWQCcFaerLD', 'https://example.com/a.pdf', '42', '']) {
+        const output = buildStartBlockOutput({
+          resolution,
+          workspaceId: WORKSPACE_ID,
+          workflowInput: { docs, files: docs },
+        })
+        expect(output.docs).toBe(docs)
+        expect(output.files).toBeUndefined()
+      }
+
+      for (const docs of ['["wf_a","wf_b"]', '[null]']) {
+        const listed = buildStartBlockOutput({
+          resolution,
+          workspaceId: WORKSPACE_ID,
+          workflowInput: { docs, files: docs },
+        })
+        expect(listed.docs).toBe(docs)
+        expect(listed.files).toBeUndefined()
+      }
+    })
   })
 })

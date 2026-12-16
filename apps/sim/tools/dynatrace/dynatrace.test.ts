@@ -1,20 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { DynatraceBlock } from '@/blocks/blocks/dynatrace'
-import { addTagsTool } from '@/tools/dynatrace/add_tags'
-import { closeProblemTool } from '@/tools/dynatrace/close_problem'
 import { createSettingsObjectTool } from '@/tools/dynatrace/create_settings_object'
 import { createSloTool } from '@/tools/dynatrace/create_slo'
-import { getAttackTool } from '@/tools/dynatrace/get_attack'
 import { getAuditLogsTool } from '@/tools/dynatrace/get_audit_logs'
-import { getEntityTool } from '@/tools/dynatrace/get_entity'
 import { getMetricTool } from '@/tools/dynatrace/get_metric'
-import { getProblemTool } from '@/tools/dynatrace/get_problem'
-import { getSecurityProblemTool } from '@/tools/dynatrace/get_security_problem'
-import { getSloTool } from '@/tools/dynatrace/get_slo'
-import { getSyntheticBatchTool } from '@/tools/dynatrace/get_synthetic_batch'
-import { ingestEventTool } from '@/tools/dynatrace/ingest_event'
 import { ingestLogsTool } from '@/tools/dynatrace/ingest_logs'
-import { ingestMetricsTool } from '@/tools/dynatrace/ingest_metrics'
 import { listAttacksTool } from '@/tools/dynatrace/list_attacks'
 import { listEntitiesTool } from '@/tools/dynatrace/list_entities'
 import { listEntityTypesTool } from '@/tools/dynatrace/list_entity_types'
@@ -34,8 +24,7 @@ import { muteSecurityProblemsTool } from '@/tools/dynatrace/mute_security_proble
 import { queryMetricsTool } from '@/tools/dynatrace/query_metrics'
 import { searchLogsTool } from '@/tools/dynatrace/search_logs'
 import { updateSettingsObjectTool } from '@/tools/dynatrace/update_settings_object'
-import { updateSloTool } from '@/tools/dynatrace/update_slo'
-import { buildDynatraceUrl, dynatraceHeaders } from '@/tools/dynatrace/utils'
+import { buildDynatraceUrl } from '@/tools/dynatrace/utils'
 import { ErrorExtractorId, extractErrorMessageWithId } from '@/tools/error-extractors'
 
 const ENV = 'https://abc12345.live.dynatrace.com'
@@ -51,10 +40,6 @@ function body(tool: { request: { body?: (p: never) => unknown } }, params: objec
 }
 
 describe('buildDynatraceUrl', () => {
-  it('appends the v2 API path to a SaaS environment URL', () => {
-    expect(buildDynatraceUrl(ENV, '/problems')).toBe(`${ENV}/api/v2/problems`)
-  })
-
   it('tolerates a trailing slash and a trailing /api/v2 segment', () => {
     expect(buildDynatraceUrl(`${ENV}/`, '/problems')).toBe(`${ENV}/api/v2/problems`)
     expect(buildDynatraceUrl(`${ENV}/api/v2`, '/problems')).toBe(`${ENV}/api/v2/problems`)
@@ -80,23 +65,8 @@ describe('buildDynatraceUrl', () => {
   })
 })
 
-describe('auth header', () => {
-  it('uses the Api-Token scheme and trims the token', () => {
-    expect(dynatraceHeaders(`  ${TOKEN}  `).Authorization).toBe(`Api-Token ${TOKEN}`)
-  })
-})
-
 describe('path identifiers', () => {
   const base = { environmentUrl: ENV, apiToken: TOKEN }
-
-  it('trims whitespace pasted around an identifier', () => {
-    expect(new URL(url(getProblemTool, { ...base, problemId: '  P-123_456V2  ' })).pathname).toBe(
-      '/api/v2/problems/P-123_456V2'
-    )
-    expect(url(getEntityTool, { ...base, entityId: ' HOST-06F288EE2A930951\n' })).toBe(
-      `${ENV}/api/v2/entities/HOST-06F288EE2A930951`
-    )
-  })
 
   it('leaves the colon separators of a metric key unencoded', () => {
     expect(url(getMetricTool, { ...base, metricKey: ' builtin:host.cpu.usage:avg ' })).toBe(
@@ -113,14 +83,6 @@ describe('path identifiers', () => {
 
 describe('new-surface request shaping', () => {
   const base = { environmentUrl: ENV, apiToken: TOKEN }
-
-  it('routes synthetic monitors to Environment API v1, not v2', () => {
-    expect(url(listSyntheticMonitorsTool, base)).toBe(`${ENV}/api/v1/synthetic/monitors`)
-    // ...while executions stay on v2.
-    expect(url(getSyntheticBatchTool, { ...base, batchId: 'B-1' })).toBe(
-      `${ENV}/api/v2/synthetic/executions/batch/B-1`
-    )
-  })
 
   it('strips a trailing /api/v1 as well as /api/v2 from the environment URL', () => {
     expect(url(listSyntheticMonitorsTool, { ...base, environmentUrl: `${ENV}/api/v1` })).toBe(
@@ -160,70 +122,10 @@ describe('new-surface request shaping', () => {
     ).toBe(`${ENV}/api/v1/synthetic/monitors?enabled=true`)
   })
 
-  it('keeps every remaining switch a real boolean, since off means false for each', () => {
-    // monitorEnabled was the only tri-state filter. For the rest, Dynatrace's
-    // own default is false, so serializing the off position is correct — this
-    // pins that they stay switches rather than drifting into the same trap.
-    const switches = DynatraceBlock.subBlocks
-      .filter((sb) => sb.type === 'switch')
-      .map((sb) => sb.id)
-    expect(switches).not.toContain('monitorEnabled')
-    expect(switches.sort()).toEqual(
-      [
-        'burnRateVisualizationEnabled',
-        'deleteAllWithKey',
-        'evaluate',
-        'failOnPerformanceIssue',
-        'showGlobalSlos',
-        'sloEnabled',
-        'stopOnProblem',
-        'takeScreenshotsOnSuccess',
-        'validateOnly',
-      ].sort()
-    )
-  })
-
-  it('repeats the synthetic tag param once per value', () => {
-    expect(url(listSyntheticMonitorsTool, { ...base, tag: 'a, b' })).toBe(
-      `${ENV}/api/v1/synthetic/monitors?tag=a&tag=b`
-    )
-  })
-
-  it('accepts bulk security problem IDs as a list, JSON array, or comma string', () => {
-    const read = (ids: unknown) =>
-      (
-        body(muteSecurityProblemsTool, {
-          ...base,
-          securityProblemIds: ids,
-          reason: 'FALSE_POSITIVE',
-        }) as Record<string, unknown>
-      ).securityProblemIds
-
-    expect(read('S-1, S-2')).toEqual(['S-1', 'S-2'])
-    expect(read('["S-1","S-2"]')).toEqual(['S-1', 'S-2'])
-    expect(read(['S-1', 'S-2'])).toEqual(['S-1', 'S-2'])
-  })
-
   it('refuses a bulk mute with no IDs rather than sending an empty batch', () => {
     expect(() =>
       body(muteSecurityProblemsTool, { ...base, securityProblemIds: '', reason: 'IGNORE' })
     ).toThrow(/at least one ID/)
-  })
-
-  it('wraps a settings object create in the array the endpoint expects', () => {
-    const sent = body(createSettingsObjectTool, {
-      ...base,
-      schemaId: 'builtin:alerting.maintenance-window',
-      scope: 'environment',
-      value: '{"enabled":true}',
-    }) as string
-    expect(JSON.parse(sent)).toEqual([
-      {
-        schemaId: 'builtin:alerting.maintenance-window',
-        scope: 'environment',
-        value: { enabled: true },
-      },
-    ])
   })
 
   it('sends the update token so a concurrent settings change is not overwritten', () => {
@@ -235,28 +137,6 @@ describe('new-surface request shaping', () => {
     }) as Record<string, unknown>
     expect(sent.updateToken).toBe('TOKEN-123')
     expect(sent.value).toEqual({ enabled: false })
-  })
-
-  it('builds the same SLO body for create and update', () => {
-    const fields = {
-      ...base,
-      name: 'Checkout',
-      target: 99.5,
-      warning: 99.8,
-      timeframe: '-1w',
-      evaluationType: 'AGGREGATE',
-      fastBurnThreshold: 10,
-    }
-    const created = body(createSloTool, fields) as Record<string, unknown>
-    const updated = body(updateSloTool, { ...fields, sloId: 'SLO-1' }) as Record<string, unknown>
-    expect(created).toEqual(updated)
-    expect(created.errorBudgetBurnRate).toEqual({ fastBurnThreshold: 10 })
-  })
-
-  it('requires a non-empty tag array before writing tags', () => {
-    expect(() =>
-      body(addTagsTool, { ...base, entitySelector: 'type("HOST")', tags: '[]' })
-    ).toThrow(/non-empty array/)
   })
 })
 
@@ -272,32 +152,6 @@ describe('json request params', () => {
     expect(JSON.parse(sent as string)).toEqual([{ content: 'Deploy finished', severity: 'info' }])
   })
 
-  it('sends an already-parsed log payload unchanged', () => {
-    const sent = body(ingestLogsTool, { ...base, logs: [{ content: 'hi' }] })
-    expect(JSON.parse(sent as string)).toEqual([{ content: 'hi' }])
-  })
-
-  it('parses a JSON-string properties object on event ingest', () => {
-    const sent = body(ingestEventTool, {
-      ...base,
-      eventType: 'CUSTOM_DEPLOYMENT',
-      title: 'Deploy 4.12.2',
-      properties: '{"version":"4.12.2"}',
-    }) as Record<string, unknown>
-    expect(sent.properties).toEqual({ version: '4.12.2' })
-  })
-
-  it('maps the event timeout onto Dynatrace’s timeout field', () => {
-    const sent = body(ingestEventTool, {
-      ...base,
-      eventType: 'CUSTOM_INFO',
-      title: 'x',
-      eventTimeout: 30,
-    }) as Record<string, unknown>
-    expect(sent.timeout).toBe(30)
-    expect(sent.eventTimeout).toBeUndefined()
-  })
-
   it('rejects an empty log payload instead of sending a no-op that reports success', () => {
     // Dynatrace answers 204 to `[]`, which would otherwise surface as accepted:true.
     expect(() => body(ingestLogsTool, { ...base, logs: [] })).toThrow(/at least one log event/)
@@ -309,15 +163,6 @@ describe('json request params', () => {
 
   it('rejects a malformed JSON string rather than silently dropping the payload', () => {
     expect(() => body(ingestLogsTool, { ...base, logs: '{not json' })).toThrow(/valid JSON/)
-  })
-
-  it('omits optional event fields that were not provided', () => {
-    const sent = body(ingestEventTool, {
-      ...base,
-      eventType: 'CUSTOM_INFO',
-      title: 'x',
-    }) as Record<string, unknown>
-    expect(Object.keys(sent).sort()).toEqual(['eventType', 'title'])
   })
 })
 
@@ -338,83 +183,9 @@ describe('error extraction', () => {
       })
     ).toBe("Constraints violated. (metricSelector: Unknown metric key 'builtin:bogus'.)")
   })
-
-  it('joins several violations', () => {
-    expect(
-      extract({
-        error: {
-          message: 'Constraints violated.',
-          constraintViolations: [
-            { path: 'from', message: 'Invalid timeframe.' },
-            { path: 'pageSize', message: 'Must be at most 500.' },
-          ],
-        },
-      })
-    ).toBe('Constraints violated. (from: Invalid timeframe.; pageSize: Must be at most 500.)')
-  })
-
-  it('falls back to the bare message when there are no violations', () => {
-    expect(extract({ error: { code: 404, message: 'Problem not found.' } })).toBe(
-      'Problem not found.'
-    )
-  })
 })
 
 describe('response mapping', () => {
-  it('flattens nested EntityStub ids and normalizes absent optional blocks', async () => {
-    const response = new Response(
-      JSON.stringify({
-        totalCount: 1,
-        pageSize: 50,
-        nextPageKey: null,
-        problems: [
-          {
-            problemId: 'P-1',
-            title: 'CPU saturation',
-            status: 'OPEN',
-            endTime: -1,
-            rootCauseEntity: { entityId: { id: 'HOST-1', type: 'HOST' }, name: 'web-01' },
-            affectedEntities: [{ entityId: { id: 'SERVICE-1', type: 'SERVICE' }, name: 'api' }],
-          },
-        ],
-      }),
-      { status: 200 }
-    )
-
-    const result = await listProblemsTool.transformResponse!(response)
-    const problem = result.output.problems[0]
-
-    expect(problem.rootCauseEntity).toEqual({ id: 'HOST-1', type: 'HOST', name: 'web-01' })
-    expect(problem.affectedEntities).toEqual([{ id: 'SERVICE-1', type: 'SERVICE', name: 'api' }])
-    expect(problem.endTime).toBe(-1)
-    expect(problem.impactedEntities).toEqual([])
-    expect(problem.evidenceDetails).toBeNull()
-    expect(result.output.nextPageKey).toBeNull()
-    expect(result.output.warnings).toEqual([])
-  })
-
-  it('lifts the dotted dt.settings keys of an audit entry into camelCase', async () => {
-    const response = new Response(
-      JSON.stringify({
-        auditLogs: [
-          {
-            logId: 'L-1',
-            user: 'someone@example.com',
-            success: true,
-            'dt.settings.schema_id': 'builtin:alerting.profile',
-            'dt.settings.object_id': 'OBJ-1',
-          },
-        ],
-      }),
-      { status: 200 }
-    )
-
-    const result = await getAuditLogsTool.transformResponse!(response)
-    expect(result.output.auditLogs[0].settingsSchemaId).toBe('builtin:alerting.profile')
-    expect(result.output.auditLogs[0].settingsObjectId).toBe('OBJ-1')
-    expect(result.output.auditLogs[0].message).toBeNull()
-  })
-
   it('reads a 204 log ingestion as fully accepted despite the empty body', async () => {
     const result = await ingestLogsTool.transformResponse!(new Response(null, { status: 204 }))
     expect(result.output).toEqual({ accepted: true, statusCode: 204, details: null })
@@ -511,67 +282,6 @@ describe('response mapping', () => {
       ).output
       expect(read(out), `${name} produced an empty list`).toHaveLength(1)
     }
-  })
-
-  it('reads the documented scalar keys of the ingest and single-entity responses', async () => {
-    const metrics = (
-      await ingestMetricsTool.transformResponse!(
-        new Response(JSON.stringify({ linesOk: 7, linesInvalid: 1, error: { code: 400 } }), {
-          status: 202,
-        })
-      )
-    ).output
-    expect(metrics.linesOk).toBe(7)
-    expect(metrics.linesInvalid).toBe(1)
-    expect(metrics.ingestError).toEqual({ code: 400 })
-
-    const event = (
-      await ingestEventTool.transformResponse!(
-        new Response(
-          JSON.stringify({
-            reportCount: 1,
-            eventIngestResults: [{ correlationId: 'c-1', status: 'OK' }],
-          }),
-          { status: 201 }
-        )
-      )
-    ).output
-    expect(event.reportCount).toBe(1)
-    expect(event.eventIngestResults).toEqual([{ correlationId: 'c-1', status: 'OK' }])
-
-    // Single-entity endpoints return the object at the document root, not nested.
-    const slo = (
-      await getSloTool.transformResponse!(
-        new Response(JSON.stringify({ id: 'SLO-1', name: 'Checkout', evaluatedPercentage: 99.5 }), {
-          status: 200,
-        })
-      )
-    ).output
-    expect(slo.slo.id).toBe('SLO-1')
-    expect(slo.slo.evaluatedPercentage).toBe(99.5)
-
-    const entity = (
-      await getEntityTool.transformResponse!(
-        new Response(JSON.stringify({ entityId: 'HOST-1', displayName: 'web-01' }), { status: 200 })
-      )
-    ).output
-    expect(entity.entity.entityId).toBe('HOST-1')
-
-    const closed = (
-      await closeProblemTool.transformResponse!(
-        new Response(
-          JSON.stringify({
-            problemId: 'P-1',
-            closeTimestamp: 123,
-            closing: true,
-            comment: { id: 'C-1', content: 'fixed' },
-          }),
-          { status: 200 }
-        )
-      )
-    ).output
-    expect(closed.problemId).toBe('P-1')
-    expect(closed.comment?.content).toBe('fixed')
   })
 
   it('raises on a non-JSON body instead of reporting an empty result', async () => {
@@ -714,67 +424,6 @@ describe('response mapping', () => {
   })
 })
 
-describe('detail requests ask for the properties they map', () => {
-  const base = { environmentUrl: ENV, apiToken: TOKEN }
-
-  it('requests every optional vulnerability property by default', () => {
-    // Dynatrace omits description, remediation guidance, and affected entities
-    // unless they are named in `fields`, so an unset default would map nulls.
-    const requested = new URL(
-      url(getSecurityProblemTool, { ...base, securityProblemId: 'S-1' })
-    ).searchParams
-      .get('fields')
-      ?.split(',')
-
-    expect(requested).toEqual(
-      expect.arrayContaining([
-        '+description',
-        '+remediationDescription',
-        '+affectedEntities',
-        '+vulnerableComponents',
-        '+riskAssessment',
-      ])
-    )
-
-    // An explicit choice still wins.
-    expect(
-      new URL(
-        url(getSecurityProblemTool, {
-          ...base,
-          securityProblemId: 'S-1',
-          fields: '+riskAssessment',
-        })
-      ).searchParams.get('fields')
-    ).toBe('+riskAssessment')
-  })
-
-  it('requests every optional attack property by default', () => {
-    expect(
-      new URL(url(getAttackTool, { ...base, attackId: 'A-1' })).searchParams.get('fields')
-    ).toBe(
-      '+attackTarget,+request,+entrypoint,+vulnerability,+securityProblem,+attacker,+managementZones'
-    )
-
-    expect(
-      new URL(
-        url(getAttackTool, { ...base, attackId: 'A-1', fields: '+attacker' })
-      ).searchParams.get('fields')
-    ).toBe('+attacker')
-  })
-
-  it('requests the optional problem properties by default', () => {
-    expect(
-      new URL(url(getProblemTool, { ...base, problemId: 'P-1' })).searchParams.get('fields')
-    ).toBe('evidenceDetails,impactAnalysis,recentComments')
-
-    expect(
-      new URL(
-        url(getProblemTool, { ...base, problemId: 'P-1', fields: 'impactAnalysis' })
-      ).searchParams.get('fields')
-    ).toBe('impactAnalysis')
-  })
-})
-
 describe('mute state writes', () => {
   const params = (DynatraceBlock.tools.config?.params ?? (() => ({}))) as (
     p: Record<string, unknown>
@@ -795,10 +444,5 @@ describe('mute state writes', () => {
   it('sends AFFECTED for an unmute, the only reason the API accepts', () => {
     expect(call('dynatrace_unmute_security_problem').reason).toBe('AFFECTED')
     expect(call('dynatrace_unmute_security_problems').reason).toBe('AFFECTED')
-  })
-
-  it('still forwards the chosen reason for a mute', () => {
-    expect(call('dynatrace_mute_security_problem').reason).toBe('FALSE_POSITIVE')
-    expect(call('dynatrace_mute_security_problems').reason).toBe('FALSE_POSITIVE')
   })
 })

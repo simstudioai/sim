@@ -8,10 +8,18 @@ export const organizationKeys = {
   billing: (id: string) => [...organizationKeys.detail(id), 'billing'] as const,
   planSeats: (id: string) => [...organizationKeys.billing(id), 'plan-seats'] as const,
   billingSummary: (id: string) => [...organizationKeys.billing(id), 'summary'] as const,
+  paymentMethod: (id: string) => [...organizationKeys.billing(id), 'payment-method'] as const,
+  sponsorship: (id: string) => [...organizationKeys.billing(id), 'sponsorship'] as const,
   members: (id: string) => [...organizationKeys.detail(id), 'members'] as const,
+  memberSearch: (id: string, search: string) =>
+    [...organizationKeys.members(id), 'search', search] as const,
   memberUsage: (id: string) => [...organizationKeys.detail(id), 'member-usage'] as const,
+  memberUsageLimits: (id: string) =>
+    [...organizationKeys.detail(id), 'member-usage-limit'] as const,
   memberUsageLimit: (id: string, userId: string) =>
-    [...organizationKeys.detail(id), 'member-usage-limit', userId] as const,
+    [...organizationKeys.memberUsageLimits(id), userId] as const,
+  defaultMemberUsageLimit: (id: string) =>
+    [...organizationKeys.detail(id), 'default-member-usage-limit'] as const,
   roster: (id: string) => [...organizationKeys.detail(id), 'roster'] as const,
   removalImpact: (id: string, userId: string) =>
     [...organizationKeys.detail(id), 'removal-impact', userId] as const,

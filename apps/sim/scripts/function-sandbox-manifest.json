@@ -1,0 +1,310 @@
+{
+  "schemaVersion": 1,
+  "runtime": {
+    "node": "20.20.2",
+    "python": "3.13.14"
+  },
+  "pythonPackages": [
+    {
+      "distribution": "numpy",
+      "importName": "numpy",
+      "version": "2.3.5"
+    },
+    {
+      "distribution": "pandas",
+      "importName": "pandas",
+      "version": "2.2.3"
+    },
+    {
+      "distribution": "scipy",
+      "importName": "scipy",
+      "version": "1.17.1"
+    },
+    {
+      "distribution": "sympy",
+      "importName": "sympy",
+      "version": "1.14.0"
+    },
+    {
+      "distribution": "numba",
+      "importName": "numba",
+      "version": "0.66.0"
+    },
+    {
+      "distribution": "xarray",
+      "importName": "xarray",
+      "version": "2025.4.0"
+    },
+    {
+      "distribution": "networkx",
+      "importName": "networkx",
+      "version": "3.7"
+    },
+    {
+      "distribution": "scikit-learn",
+      "importName": "sklearn",
+      "version": "1.6.1"
+    },
+    {
+      "distribution": "scikit-image",
+      "importName": "skimage",
+      "version": "0.25.2"
+    },
+    {
+      "distribution": "matplotlib",
+      "importName": "matplotlib",
+      "version": "3.11.2"
+    },
+    {
+      "distribution": "seaborn",
+      "importName": "seaborn",
+      "version": "0.13.2"
+    },
+    {
+      "distribution": "plotly",
+      "importName": "plotly",
+      "version": "6.0.1"
+    },
+    {
+      "distribution": "bokeh",
+      "importName": "bokeh",
+      "version": "3.9.1"
+    },
+    {
+      "distribution": "kaleido",
+      "importName": "kaleido",
+      "version": "1.3.0"
+    },
+    {
+      "distribution": "pillow",
+      "importName": "PIL",
+      "version": "13.0.0"
+    },
+    {
+      "distribution": "imageio",
+      "importName": "imageio",
+      "version": "2.37.3"
+    },
+    {
+      "distribution": "tifffile",
+      "importName": "tifffile",
+      "version": "2026.11.26"
+    },
+    {
+      "distribution": "opencv-python",
+      "importName": "cv2",
+      "version": "4.11.0.86"
+    },
+    {
+      "distribution": "librosa",
+      "importName": "librosa",
+      "version": "0.11.0"
+    },
+    {
+      "distribution": "soundfile",
+      "importName": "soundfile",
+      "version": "0.13.1"
+    },
+    {
+      "distribution": "spacy",
+      "importName": "spacy",
+      "version": "3.8.14"
+    },
+    {
+      "distribution": "nltk",
+      "importName": "nltk",
+      "version": "3.10.4"
+    },
+    {
+      "distribution": "textblob",
+      "importName": "textblob",
+      "version": "0.19.0"
+    },
+    {
+      "distribution": "gensim",
+      "importName": "gensim",
+      "version": "4.4.0"
+    },
+    {
+      "distribution": "beautifulsoup4",
+      "importName": "bs4",
+      "version": "4.15.0"
+    },
+    {
+      "distribution": "lxml",
+      "importName": "lxml",
+      "version": "6.2.1"
+    },
+    {
+      "distribution": "requests",
+      "importName": "requests",
+      "version": "2.33.0"
+    },
+    {
+      "distribution": "openpyxl",
+      "importName": "openpyxl",
+      "version": "3.1.5"
+    },
+    {
+      "distribution": "xlrd",
+      "importName": "xlrd",
+      "version": "2.0.2"
+    },
+    {
+      "distribution": "python-docx",
+      "importName": "docx",
+      "version": "1.1.2"
+    },
+    {
+      "distribution": "xmltodict",
+      "importName": "xmltodict",
+      "version": "1.0.4"
+    },
+    {
+      "distribution": "PyYAML",
+      "importName": "yaml",
+      "version": "6.0.4"
+    },
+    {
+      "distribution": "tomlkit",
+      "importName": "tomlkit",
+      "version": "0.15.0"
+    },
+    {
+      "distribution": "simplejson",
+      "importName": "simplejson",
+      "version": "4.3.0"
+    },
+    {
+      "distribution": "orjson",
+      "importName": "orjson",
+      "version": "3.11.9"
+    },
+    {
+      "distribution": "SQLAlchemy",
+      "importName": "sqlalchemy",
+      "version": "2.0.51"
+    },
+    {
+      "distribution": "rich",
+      "importName": "rich",
+      "version": "15.0.0"
+    },
+    {
+      "distribution": "typer",
+      "importName": "typer",
+      "version": "0.29.3"
+    },
+    {
+      "distribution": "click",
+      "importName": "click",
+      "version": "8.5.1"
+    },
+    {
+      "distribution": "tqdm",
+      "importName": "tqdm",
+      "version": "4.70.1"
+    },
+    {
+      "distribution": "Jinja2",
+      "importName": "jinja2",
+      "version": "3.1.6"
+    },
+    {
+      "distribution": "pydantic",
+      "importName": "pydantic",
+      "version": "2.14.4"
+    },
+    {
+      "distribution": "python-dateutil",
+      "importName": "dateutil",
+      "version": "4.0.0"
+    },
+    {
+      "distribution": "pytz",
+      "importName": "pytz",
+      "version": "2025.2"
+    },
+    {
+      "distribution": "psutil",
+      "importName": "psutil",
+      "version": "7.2.2"
+    },
+    {
+      "distribution": "filetype",
+      "importName": "filetype",
+      "version": "1.2.0"
+    },
+    {
+      "distribution": "python-slugify",
+      "importName": "slugify",
+      "version": "8.0.4"
+    },
+    {
+      "distribution": "parsedatetime",
+      "importName": "parsedatetime",
+      "version": "2.6"
+    },
+    {
+      "distribution": "pytimeparse",
+      "importName": "pytimeparse",
+      "version": "1.1.8"
+    }
+  ],
+  "pipCliPackages": [
+    {
+      "package": "yq",
+      "version": "4.1.2"
+    },
+    {
+      "package": "csvkit",
+      "version": "2.2.0"
+    }
+  ],
+  "npmCliPackages": [
+    {
+      "package": "zx",
+      "version": "8.8.5"
+    }
+  ],
+  "commands": [
+    "bash",
+    "bat",
+    "bc",
+    "bzip2",
+    "convert",
+    "csvcut",
+    "csvtool",
+    "curl",
+    "dig",
+    "dos2unix",
+    "dpkg-deb",
+    "fd",
+    "ffmpeg",
+    "file",
+    "git",
+    "gzip",
+    "http",
+    "install",
+    "ip",
+    "jq",
+    "nc",
+    "node",
+    "npm",
+    "python3",
+    "rg",
+    "sha256sum",
+    "ag",
+    "sqlite3",
+    "tar",
+    "tree",
+    "unzip",
+    "wget",
+    "xmlstarlet",
+    "xz",
+    "yq",
+    "7z",
+    "zip",
+    "zx"
+  ]
+}

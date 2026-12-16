@@ -1,1 +1,1 @@
-export { auth, getSession } from './auth'
+export { auth, enforceTwoFactorRequirement, getSession } from './auth'

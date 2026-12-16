@@ -47,7 +47,7 @@ export function ReplacementControls({
           searchable
           onSearchChange={onReplacementSearchChange}
           searchPlaceholder='Search resources...'
-          emptyMessage='No valid replacements available'
+          emptyMessage='No replacements found'
           disabled={disabled || compatibleResourceOptions.length === 0}
         />
       ) : (
@@ -78,7 +78,7 @@ export function ReplacementControls({
             disabled={disabled || isApplying || !canReplaceAll}
             onClick={onReplaceAll}
           >
-            {isApplying ? 'Replacing...' : 'Replace All'}
+            {isApplying ? 'Replacing...' : 'Replace all'}
           </Button>
         </div>
       </div>

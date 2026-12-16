@@ -7,21 +7,21 @@ metadata:
   name: {{ include "sim.fullname" . }}-app
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "sim.app.labels" . | nindent 4 }}
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "app") | nindent 4 }}
 spec:
   podSelector:
     matchLabels:
-      {{- include "sim.app.selectorLabels" . | nindent 6 }}
+      {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "app") | nindent 6 }}
   policyTypes:
   - Ingress
   - Egress
   ingress:
-  # Allow ingress from realtime pods (defensive — current traffic flows app -> realtime only)
+  # Allow ingress from realtime pods (realtime calls the app's internal API)
   {{- if .Values.realtime.enabled }}
   - from:
     - podSelector:
         matchLabels:
-          {{- include "sim.realtime.selectorLabels" . | nindent 10 }}
+          {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "realtime") | nindent 10 }}
     ports:
     - protocol: TCP
       port: {{ .Values.app.service.targetPort }}
@@ -38,10 +38,41 @@ spec:
     - protocol: TCP
       port: {{ .Values.app.service.targetPort }}
   {{- end }}
-  # Allow ingress from ingress controller (configurable peers; defaults to any)
-  {{- if .Values.ingress.enabled }}
+  # Allow ingress from the ingress controller of the public or internal Ingress (configurable peers; defaults to any)
+  {{- if or .Values.ingress.enabled .Values.ingressInternal.enabled }}
+  - ports:
+    - protocol: TCP
+      port: {{ .Values.app.service.targetPort }}
+    {{- include "sim.networkPolicy.ingressFrom" . | nindent 4 }}
+  {{- end }}
+  # Allow ingress from the Mothership, which calls the app back at SIM_ENDPOINT
+  {{- if .Values.copilot.enabled }}
   - from:
-      {{- toYaml (default (list (dict)) .Values.networkPolicy.ingressFrom) | nindent 6 }}
+    - podSelector:
+        matchLabels:
+          {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "copilot") | nindent 10 }}
+    ports:
+    - protocol: TCP
+      port: {{ .Values.app.service.targetPort }}
+  {{- end }}
+  {{- if and .Values.sandbox.kubernetes.enabled (ne (include "sim.sandbox.networkGate" .) "off") }}
+  # Network gate probes from sandbox pods. The sandbox policy refuses them; allowed
+  # here so that this policy is not what blocks them, which would hide an open one.
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: {{ .Values.sandbox.kubernetes.namespace.name | quote }}
+    ports:
+    - protocol: TCP
+      port: {{ include "sim.sandbox.networkGatePort" . }}
+  {{- end }}
+  # Allow ingress from the helm test pods (connectivity probe and self-check)
+  {{- if .Values.tests.enabled }}
+  - from:
+    - podSelector:
+        matchLabels:
+          {{- include "sim.selectorLabels" . | nindent 10 }}
+          simstudio.ai/component-group: helm-test
     ports:
     - protocol: TCP
       port: {{ .Values.app.service.targetPort }}
@@ -56,7 +87,7 @@ spec:
   - to:
     - podSelector:
         matchLabels:
-          {{- include "sim.postgresql.selectorLabels" . | nindent 10 }}
+          {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "postgresql") | nindent 10 }}
     ports:
     - protocol: TCP
       port: {{ .Values.postgresql.service.targetPort }}
@@ -66,7 +97,7 @@ spec:
   - to:
     - podSelector:
         matchLabels:
-          {{- include "sim.redis.selectorLabels" . | nindent 10 }}
+          {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "redis") | nindent 10 }}
     ports:
     - protocol: TCP
       port: 6379
@@ -76,7 +107,7 @@ spec:
   - to:
     - podSelector:
         matchLabels:
-          {{- include "sim.realtime.selectorLabels" . | nindent 10 }}
+          {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "realtime") | nindent 10 }}
     ports:
     - protocol: TCP
       port: {{ .Values.realtime.service.targetPort }}
@@ -86,7 +117,7 @@ spec:
   - to:
     - podSelector:
         matchLabels:
-          {{- include "sim.ollama.selectorLabels" . | nindent 10 }}
+          {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "ollama") | nindent 10 }}
     ports:
     - protocol: TCP
       port: {{ .Values.ollama.service.targetPort }}
@@ -96,24 +127,65 @@ spec:
   - to:
     - podSelector:
         matchLabels:
-          {{- include "sim.pii.selectorLabels" . | nindent 10 }}
+          {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "pii") | nindent 10 }}
     ports:
     - protocol: TCP
       port: {{ .Values.pii.service.targetPort }}
+  {{- end }}
+  # Allow egress to the Mothership (Chat)
+  {{- if .Values.copilot.enabled }}
+  - to:
+    - podSelector:
+        matchLabels:
+          {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "copilot") | nindent 10 }}
+    ports:
+    - protocol: TCP
+      port: {{ .Values.copilot.server.service.targetPort }}
   {{- end }}
   # Allow egress to OpenTelemetry collector (OTLP gRPC + HTTP)
   {{- if .Values.telemetry.enabled }}
   - to:
     - podSelector:
         matchLabels:
-          app.kubernetes.io/name: {{ include "sim.name" . }}
-          app.kubernetes.io/instance: {{ .Release.Name }}
-          app.kubernetes.io/component: telemetry
+          {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "telemetry") | nindent 10 }}
     ports:
     - protocol: TCP
       port: 4317
     - protocol: TCP
       port: 4318
+  {{- end }}
+  {{- if .Values.sandbox.kubernetes.enabled }}
+  # Allow egress to sandbox pods' agent port, and the network gate's probes, which this
+  # policy must not be the one to block (Kubernetes sandbox provider)
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: {{ .Values.sandbox.kubernetes.namespace.name | quote }}
+    ports:
+    - protocol: TCP
+      port: {{ include "sim.sandbox.agentPort" . }}
+    {{- if ne (include "sim.sandbox.networkGate" .) "off" }}
+    - protocol: TCP
+      port: {{ include "sim.sandbox.networkGatePort" . }}
+    {{- end }}
+  # Allow egress to the Kubernetes API, which the sandbox provider manages pods through
+  - to:
+    {{- with .Values.sandbox.kubernetes.apiServerEgress.cidrs }}
+    {{- range . }}
+    - ipBlock:
+        cidr: {{ . | quote }}
+    {{- end }}
+    {{- else }}
+    - ipBlock:
+        cidr: 0.0.0.0/0
+        except:
+          {{- include "sim.networkPolicy.egressExcept" . | nindent 10 }}
+    {{- end }}
+    ports:
+    {{- range .Values.sandbox.kubernetes.apiServerEgress.ports }}
+    - protocol: TCP
+      port: {{ . }}
+    {{- end }}
   {{- end }}
   # Allow DNS resolution
   - to: []
@@ -129,18 +201,14 @@ spec:
     - ipBlock:
         cidr: 0.0.0.0/0
         except:
-          {{- range (default (list "169.254.169.254/32" "169.254.170.2/32") .Values.networkPolicy.egressExceptCidrs) }}
-          - {{ . | quote }}
-          {{- end }}
+          {{- include "sim.networkPolicy.egressExcept" . | nindent 10 }}
   {{- else }}
   # Allow HTTPS egress for external APIs (excludes cloud metadata endpoints)
   - to:
     - ipBlock:
         cidr: 0.0.0.0/0
         except:
-          {{- range (default (list "169.254.169.254/32" "169.254.170.2/32") .Values.networkPolicy.egressExceptCidrs) }}
-          - {{ . | quote }}
-          {{- end }}
+          {{- include "sim.networkPolicy.egressExcept" . | nindent 10 }}
     ports:
     - protocol: TCP
       port: 443
@@ -159,11 +227,11 @@ metadata:
   name: {{ include "sim.fullname" . }}-realtime
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "sim.realtime.labels" . | nindent 4 }}
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "realtime") | nindent 4 }}
 spec:
   podSelector:
     matchLabels:
-      {{- include "sim.realtime.selectorLabels" . | nindent 6 }}
+      {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "realtime") | nindent 6 }}
   policyTypes:
   - Ingress
   - Egress
@@ -172,14 +240,24 @@ spec:
   - from:
     - podSelector:
         matchLabels:
-          {{- include "sim.app.selectorLabels" . | nindent 10 }}
+          {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "app") | nindent 10 }}
     ports:
     - protocol: TCP
       port: {{ .Values.realtime.service.targetPort }}
-  # Allow ingress from ingress controller (configurable peers; defaults to any)
-  {{- if .Values.ingress.enabled }}
+  # Allow ingress from the ingress controller of the public or internal Ingress (configurable peers; defaults to any)
+  {{- if or .Values.ingress.enabled .Values.ingressInternal.enabled }}
+  - ports:
+    - protocol: TCP
+      port: {{ .Values.realtime.service.targetPort }}
+    {{- include "sim.networkPolicy.ingressFrom" . | nindent 4 }}
+  {{- end }}
+  # Allow ingress from the helm test pods (connectivity probe)
+  {{- if .Values.tests.enabled }}
   - from:
-      {{- toYaml (default (list (dict)) .Values.networkPolicy.ingressFrom) | nindent 6 }}
+    - podSelector:
+        matchLabels:
+          {{- include "sim.selectorLabels" . | nindent 10 }}
+          simstudio.ai/component-group: helm-test
     ports:
     - protocol: TCP
       port: {{ .Values.realtime.service.targetPort }}
@@ -190,7 +268,7 @@ spec:
   - to:
     - podSelector:
         matchLabels:
-          {{- include "sim.postgresql.selectorLabels" . | nindent 10 }}
+          {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "postgresql") | nindent 10 }}
     ports:
     - protocol: TCP
       port: {{ .Values.postgresql.service.targetPort }}
@@ -200,7 +278,7 @@ spec:
   - to:
     - podSelector:
         matchLabels:
-          {{- include "sim.redis.selectorLabels" . | nindent 10 }}
+          {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "redis") | nindent 10 }}
     ports:
     - protocol: TCP
       port: 6379
@@ -210,9 +288,7 @@ spec:
   - to:
     - podSelector:
         matchLabels:
-          app.kubernetes.io/name: {{ include "sim.name" . }}
-          app.kubernetes.io/instance: {{ .Release.Name }}
-          app.kubernetes.io/component: telemetry
+          {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "telemetry") | nindent 10 }}
     ports:
     - protocol: TCP
       port: 4317
@@ -233,18 +309,14 @@ spec:
     - ipBlock:
         cidr: 0.0.0.0/0
         except:
-          {{- range (default (list "169.254.169.254/32" "169.254.170.2/32") .Values.networkPolicy.egressExceptCidrs) }}
-          - {{ . | quote }}
-          {{- end }}
+          {{- include "sim.networkPolicy.egressExcept" . | nindent 10 }}
   {{- else }}
   # Allow HTTPS egress for external APIs (excludes cloud metadata endpoints)
   - to:
     - ipBlock:
         cidr: 0.0.0.0/0
         except:
-          {{- range (default (list "169.254.169.254/32" "169.254.170.2/32") .Values.networkPolicy.egressExceptCidrs) }}
-          - {{ . | quote }}
-          {{- end }}
+          {{- include "sim.networkPolicy.egressExcept" . | nindent 10 }}
     ports:
     - protocol: TCP
       port: 443
@@ -264,11 +336,11 @@ metadata:
   name: {{ include "sim.fullname" . }}-postgresql
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "sim.postgresql.labels" . | nindent 4 }}
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "postgresql") | nindent 4 }}
 spec:
   podSelector:
     matchLabels:
-      {{- include "sim.postgresql.selectorLabels" . | nindent 6 }}
+      {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "postgresql") | nindent 6 }}
   policyTypes:
   - Ingress
   - Egress
@@ -277,16 +349,16 @@ spec:
   - from:
     - podSelector:
         matchLabels:
-          {{- include "sim.app.selectorLabels" . | nindent 10 }}
+          {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "app") | nindent 10 }}
     ports:
     - protocol: TCP
       port: {{ .Values.postgresql.service.targetPort }}
-  # Allow ingress from realtime pods (defensive — current traffic flows app -> realtime only)
+  # Allow ingress from realtime pods (realtime connects with DATABASE_URL)
   {{- if .Values.realtime.enabled }}
   - from:
     - podSelector:
         matchLabels:
-          {{- include "sim.realtime.selectorLabels" . | nindent 10 }}
+          {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "realtime") | nindent 10 }}
     ports:
     - protocol: TCP
       port: {{ .Values.postgresql.service.targetPort }}
@@ -310,11 +382,11 @@ metadata:
   name: {{ include "sim.fullname" . }}-ollama
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "sim.ollama.labels" . | nindent 4 }}
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "ollama") | nindent 4 }}
 spec:
   podSelector:
     matchLabels:
-      {{- include "sim.ollama.selectorLabels" . | nindent 6 }}
+      {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "ollama") | nindent 6 }}
   policyTypes:
   - Ingress
   - Egress
@@ -323,7 +395,7 @@ spec:
   - from:
     - podSelector:
         matchLabels:
-          {{- include "sim.app.selectorLabels" . | nindent 10 }}
+          {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "app") | nindent 10 }}
     ports:
     - protocol: TCP
       port: {{ .Values.ollama.service.targetPort }}
@@ -340,9 +412,7 @@ spec:
     - ipBlock:
         cidr: 0.0.0.0/0
         except:
-          {{- range (default (list "169.254.169.254/32" "169.254.170.2/32") .Values.networkPolicy.egressExceptCidrs) }}
-          - {{ . | quote }}
-          {{- end }}
+          {{- include "sim.networkPolicy.egressExcept" . | nindent 10 }}
     ports:
     - protocol: TCP
       port: 443
@@ -357,13 +427,11 @@ metadata:
   name: {{ include "sim.fullname" . }}-otel-collector
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "sim.labels" . | nindent 4 }}
-    app.kubernetes.io/component: telemetry
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "telemetry") | nindent 4 }}
 spec:
   podSelector:
     matchLabels:
-      {{- include "sim.selectorLabels" . | nindent 6 }}
-      app.kubernetes.io/component: telemetry
+      {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "telemetry") | nindent 6 }}
   policyTypes:
   - Ingress
   - Egress
@@ -372,7 +440,7 @@ spec:
   - from:
     - podSelector:
         matchLabels:
-          {{- include "sim.app.selectorLabels" . | nindent 10 }}
+          {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "app") | nindent 10 }}
     ports:
     - protocol: TCP
       port: 4317
@@ -383,7 +451,7 @@ spec:
   - from:
     - podSelector:
         matchLabels:
-          {{- include "sim.realtime.selectorLabels" . | nindent 10 }}
+          {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "realtime") | nindent 10 }}
     ports:
     - protocol: TCP
       port: 4317
@@ -395,8 +463,7 @@ spec:
   - from:
     - podSelector:
         matchLabels:
-          {{- include "sim.selectorLabels" . | nindent 10 }}
-          app.kubernetes.io/component: copilot
+          {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "copilot") | nindent 10 }}
     ports:
     - protocol: TCP
       port: 4317
@@ -416,19 +483,20 @@ spec:
     - ipBlock:
         cidr: 0.0.0.0/0
         except:
-          {{- range (default (list "169.254.169.254/32" "169.254.170.2/32") .Values.networkPolicy.egressExceptCidrs) }}
-          - {{ . | quote }}
-          {{- end }}
+          {{- include "sim.networkPolicy.egressExcept" . | nindent 10 }}
     ports:
     - protocol: TCP
       port: 443
+  # Custom egress rules, such as in-cluster Prometheus or Jaeger exporters
+  {{- with .Values.networkPolicy.egress }}
+  {{- toYaml . | nindent 2 }}
+  {{- end }}
 {{- end }}
 
 {{- /*
   Copilot + copilot-postgresql intentionally do NOT ship dedicated NetworkPolicies.
-  Copilot requires REDIS_URL (external Redis on a non-443 port), and the chart
-  cannot know the user's Redis host/port at render time — a default egress rule
-  would silently block Redis on most installs. Users running networkPolicy.enabled=true
+  Copilot may use an external Redis and PostgreSQL on non-443 ports the chart
+  cannot know at render time, so a default egress rule would silently block them. Users running networkPolicy.enabled=true
   with copilot enabled should add their own NPs (or extend networkPolicy.egress
   with the appropriate egress rules).
 */}}
@@ -441,12 +509,11 @@ metadata:
   name: {{ include "sim.fullname" . }}-redis
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "sim.labels" . | nindent 4 }}
-    app.kubernetes.io/component: redis
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "redis") | nindent 4 }}
 spec:
   podSelector:
     matchLabels:
-      {{- include "sim.redis.selectorLabels" . | nindent 6 }}
+      {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "redis") | nindent 6 }}
   policyTypes:
   - Ingress
   - Egress
@@ -455,16 +522,26 @@ spec:
   - from:
     - podSelector:
         matchLabels:
-          {{- include "sim.app.selectorLabels" . | nindent 10 }}
+          {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "app") | nindent 10 }}
     ports:
     - protocol: TCP
       port: 6379
+  # Allow ingress from the Mothership, which shares the bundled Redis by default
+  {{- if .Values.copilot.enabled }}
+  - from:
+    - podSelector:
+        matchLabels:
+          {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "copilot") | nindent 10 }}
+    ports:
+    - protocol: TCP
+      port: 6379
+  {{- end }}
   # Allow ingress from realtime (Socket.IO Redis adapter)
   {{- if .Values.realtime.enabled }}
   - from:
     - podSelector:
         matchLabels:
-          {{- include "sim.realtime.selectorLabels" . | nindent 10 }}
+          {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "realtime") | nindent 10 }}
     ports:
     - protocol: TCP
       port: 6379
@@ -489,11 +566,11 @@ metadata:
   name: {{ include "sim.fullname" . }}-pii
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "sim.pii.labels" . | nindent 4 }}
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "pii") | nindent 4 }}
 spec:
   podSelector:
     matchLabels:
-      {{- include "sim.pii.selectorLabels" . | nindent 6 }}
+      {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "pii") | nindent 6 }}
   policyTypes:
   - Ingress
   - Egress
@@ -502,7 +579,7 @@ spec:
   - from:
     - podSelector:
         matchLabels:
-          {{- include "sim.app.selectorLabels" . | nindent 10 }}
+          {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "app") | nindent 10 }}
     ports:
     - protocol: TCP
       port: {{ .Values.pii.service.targetPort }}

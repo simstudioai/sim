@@ -16,8 +16,13 @@ const SIGN_IN_HOSTS: readonly SignInHost[] = [
   { host: 'accounts.google.com' },
   { host: 'signin.aws.amazon.com' },
   { host: 'signin.aws.amazon.com', subdomains: true },
-  { host: 'awsapps.com', subdomains: true },
+  // Identity Center's `/start` is the signed-in portal; `/login` hands off to `<region>.signin.aws`.
+  { host: 'awsapps.com', subdomains: true, paths: ['/login'] },
+  { host: 'signin.aws', subdomains: true },
   { host: 'login.microsoftonline.com' },
+  // Microsoft's US Government (GCC High, DoD) and China clouds sign in here.
+  { host: 'login.microsoftonline.us' },
+  { host: 'login.partner.microsoftonline.cn' },
   { host: 'login.live.com' },
   { host: 'okta.com', subdomains: true },
   { host: 'oktapreview.com', subdomains: true },

@@ -1,6 +1,6 @@
 import { createSerializer, parseAsString, parseAsStringLiteral } from 'nuqs/server'
 
-export const organizationIntegrationsTabParam = {
+const organizationIntegrationsTabParam = {
   key: 'tab',
   parser: parseAsStringLiteral(['providers', 'people', 'stats']).withDefault('providers'),
 } as const
@@ -11,7 +11,7 @@ export const connectedAccountsParam = {
 } as const
 
 /** An absent integration includes connections from all integrations. */
-export const organizationPeopleIntegrationParam = {
+const organizationPeopleIntegrationParam = {
   key: 'integration',
   parser: parseAsString,
 } as const

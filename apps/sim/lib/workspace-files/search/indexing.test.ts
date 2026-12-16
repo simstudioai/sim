@@ -6,6 +6,7 @@ const hoisted = vi.hoisted(() => ({
   append: vi.fn(),
   publish: vi.fn(),
   fail: vi.fn(),
+  end: vi.fn(async () => {}),
   load: vi.fn(),
   extract: vi.fn(),
 }))
@@ -14,6 +15,7 @@ vi.mock('@/lib/workspace-files/search/index-state', () => ({
   appendFileSearchChunks: hoisted.append,
   publishFileSearchBuild: hoisted.publish,
   failFileSearchRevision: hoisted.fail,
+  endFileSearchBuildClaim: hoisted.end,
 }))
 vi.mock('@/lib/workspace-files/search/source', () => ({
   loadFileSearchSource: hoisted.load,

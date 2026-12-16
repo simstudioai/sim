@@ -1,0 +1,21 @@
+{
+  "title": "DeepSeek",
+  "pages": [
+    "deepseek-v4-pro",
+    "deepseek-flash",
+    "deepseek-v4-flash",
+    "deepseek-chat",
+    "deepseek-v3",
+    "deepseek-r1",
+    "deepseek-reasoner"
+  ],
+  "labels": {
+    "deepseek-v4-pro": "DeepSeek V4 Pro",
+    "deepseek-flash": "DeepSeek Flash",
+    "deepseek-v4-flash": "DeepSeek V4 Flash",
+    "deepseek-chat": "DeepSeek Chat",
+    "deepseek-v3": "DeepSeek V3",
+    "deepseek-r1": "DeepSeek R1",
+    "deepseek-reasoner": "DeepSeek Reasoner"
+  }
+}

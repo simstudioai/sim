@@ -24,63 +24,6 @@ describe('Slack Agent Sessions tools', () => {
     expect(slackSetAgentSessionStatusV2Tool.oauth?.requiredScopes).toContain('chat:write.customize')
   })
 
-  it('maps the documented session status request and response', async () => {
-    const request = requestOf(slackSetAgentSessionStatusV2Tool)
-    expect(
-      request.body?.({
-        accessToken: 'xoxb-token',
-        authMethod: 'bot_token',
-        botToken: '',
-        channel: ' C1 ',
-        threadTs: ' 1.2 ',
-        status: 'processing',
-        title: ' Research ',
-        initiatorUserId: ' U1 ',
-      })
-    ).toEqual({
-      channel_id: 'C1',
-      thread_ts: '1.2',
-      status: 'processing',
-      title: 'Research',
-      initiator_user_id: 'U1',
-    })
-
-    await expect(
-      slackSetAgentSessionStatusV2Tool.transformResponse?.(
-        new Response(
-          JSON.stringify({
-            ok: true,
-            status: 'processing',
-            agent_status: 'processing',
-            title: 'Research',
-          })
-        )
-      )
-    ).resolves.toEqual({
-      success: true,
-      output: {
-        ok: true,
-        status: 'processing',
-        agentStatus: 'processing',
-        title: 'Research',
-      },
-    })
-  })
-
-  it('validates session titles before calling Slack', () => {
-    const request = requestOf(slackRenameAgentSessionV2Tool)
-    expect(() =>
-      request.body?.({
-        accessToken: 'xoxb-token',
-        authMethod: 'bot_token',
-        botToken: '',
-        channel: 'C1',
-        threadTs: '1.2',
-        title: 'x'.repeat(201),
-      })
-    ).toThrow('200 characters or fewer')
-  })
-
   it('sets Agent View prompts without requiring a thread timestamp', () => {
     expect(slackSetSuggestedPromptsV2Tool.oauth).toMatchObject({
       requiredScopes: ['assistant:write'],

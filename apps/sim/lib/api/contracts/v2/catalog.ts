@@ -46,7 +46,7 @@ const catalogIdSchema = z
  * tool declares. Five minutes is the same order as the executor's per-tool
  * default and well inside the request budget.
  */
-export const V2_TOOL_EXECUTION_MAX_TIMEOUT_SECONDS = 300
+const V2_TOOL_EXECUTION_MAX_TIMEOUT_SECONDS = 300
 
 /** Workspace whose availability rules are applied to every catalog read. */
 const catalogWorkspaceQuerySchema = z
@@ -69,7 +69,7 @@ const catalogConditionValueSchema = z.union([
  * `value`". `not` inverts the match, and `and` adds a second clause that must
  * hold as well.
  */
-export const v2CatalogConditionSchema = z
+const v2CatalogConditionSchema = z
   .object({
     field: z.string().describe('Sibling field id whose value decides this condition.'),
     value: catalogConditionValueSchema.describe(
@@ -92,7 +92,6 @@ export const v2CatalogConditionSchema = z
     title: 'Catalog condition',
     description: 'When a configuration field applies, expressed against a sibling field.',
   })
-export type V2CatalogCondition = z.output<typeof v2CatalogConditionSchema>
 
 const catalogDependsOnSchema = z.union([
   z.array(z.string()),
@@ -238,7 +237,6 @@ export const v2BlockFieldSchema = z
     title: 'Block field',
     description: 'One configuration field on a block.',
   })
-export type V2BlockField = z.output<typeof v2BlockFieldSchema>
 
 const catalogBlockSourceSchema = z
   .enum(['builtin', 'custom'])
@@ -301,12 +299,6 @@ export const v2BlockSummarySchema = z
     title: 'Block summary',
     description: 'List view of a block: what it is and what it references, by id.',
   })
-export type V2BlockSummary = z.output<typeof v2BlockSummarySchema>
-
-const v2BlockOutputSchema = z.object({
-  type: z.string().describe('Value type of the output.'),
-  description: z.string().optional().describe('What the output holds.'),
-})
 
 /** Block-level input definition. */
 const v2BlockInputDefinitionSchema = z.object({
@@ -341,7 +333,6 @@ const v2ToolParamSchema = z
     title: 'Tool parameter',
     description: 'One declared parameter of a built-in tool.',
   })
-export type V2ToolParam = z.output<typeof v2ToolParamSchema>
 
 /**
  * One declared output field of a tool.
@@ -353,7 +344,7 @@ export type V2ToolParam = z.output<typeof v2ToolParamSchema>
  * `z.lazy` cycle publishes as an unnamed `$ref` that no generated client can
  * name. The nesting is still returned in full — only its schema is open.
  */
-export const v2ToolOutputSchema = z
+const v2ToolOutputSchema = z
   .object({
     type: z.string().describe('Value type of the output field.'),
     description: z.string().optional().describe('What the field holds.'),
@@ -399,12 +390,26 @@ export const v2ToolOutputSchema = z
     title: 'Tool output',
     description: 'One declared output field of a built-in tool.',
   })
-export type V2ToolOutput = z.output<typeof v2ToolOutputSchema>
+
+/** One declared output of a block, nesting the way a tool's output does. */
+const v2BlockOutputSchema = v2ToolOutputSchema.pick({
+  type: true,
+  description: true,
+  properties: true,
+  items: true,
+})
 
 const v2HostedApiKeySchema = z
   .enum(['always', 'conditional', 'none'])
   .describe(
     'API-key hosting on this deployment: `always`, `conditional` for some parameter combinations, or `none` when Sim does not supply a key. Supply your own key only if the tool requires one. Self-hosted deployments report `none` for every tool.'
+  )
+
+/** A tool's declared effect, shared by every catalog that names one. */
+export const v2ToolEffectSchema = z
+  .enum(['read', 'write'])
+  .describe(
+    "What running the tool does outside Sim. `read` changes nothing there: no create, update, delete, send, post, trigger, enqueue, consume, or mark-read; no asynchronous provider job or query execution started (one with its own id that can keep running, even briefly; a synchronous read-only query is fine); no run, conversation, history item, or other resource left in an account; no contact data revealed for credits; no external delivery. Usage billing for the call itself does not count. `write` is anything else, including an effect that depends on the input. Revealing a person's contact data (email, phone) for credits is `write`; company/firmographic lookups and verifications that only spend lookup credits are `read`."
   )
 
 const v2ToolOAuthSchema = z.object({
@@ -420,6 +425,7 @@ export const v2ToolSummarySchema = z
     name: z.string().describe('Display name.'),
     description: z.string().describe('What the tool does.'),
     version: z.string().optional().describe('Tool version.'),
+    effect: v2ToolEffectSchema,
     hostedApiKey: v2HostedApiKeySchema,
     oauth: v2ToolOAuthSchema.optional().describe('OAuth requirement, when the tool has one.'),
   })
@@ -428,7 +434,6 @@ export const v2ToolSummarySchema = z
     title: 'Tool summary',
     description: 'List view of a built-in tool: identity, auth, and key hosting.',
   })
-export type V2ToolSummary = z.output<typeof v2ToolSummarySchema>
 
 /** Detail view of a built-in tool. */
 export const v2ToolDetailSchema = v2ToolSummarySchema
@@ -441,7 +446,6 @@ export const v2ToolDetailSchema = v2ToolSummarySchema
     title: 'Tool',
     description: 'A built-in tool with its declared parameters and outputs.',
   })
-export type V2ToolDetail = z.output<typeof v2ToolDetailSchema>
 
 /**
  * Body for running one built-in tool.
@@ -450,7 +454,7 @@ export type V2ToolDetail = z.output<typeof v2ToolDetailSchema>
  * reads, because it decides which credentials and secrets the call may resolve
  * — the same placement every other v2 mutation uses.
  */
-export const v2ExecuteToolBodySchema = z
+const v2ExecuteToolBodySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe(
       'Workspace whose integration allowlist, credentials, and environment variables govern this call.'
@@ -483,7 +487,6 @@ export const v2ExecuteToolBodySchema = z
       ),
   })
   .strict()
-export type V2ExecuteToolBody = z.input<typeof v2ExecuteToolBodySchema>
 
 /**
  * Outcome of one tool call.
@@ -493,7 +496,7 @@ export type V2ExecuteToolBody = z.input<typeof v2ExecuteToolBodySchema>
  * answer. The envelope is reserved for failures of this API — authorization,
  * validation, an unknown tool.
  */
-export const v2ToolExecutionSchema = z
+const v2ToolExecutionSchema = z
   .object({
     toolId: z
       .string()
@@ -515,7 +518,6 @@ export const v2ToolExecutionSchema = z
     title: 'Tool execution',
     description: 'The result of running one built-in tool.',
   })
-export type V2ToolExecution = z.output<typeof v2ToolExecutionSchema>
 
 /**
  * One value an operation needs.
@@ -560,6 +562,7 @@ const v2OperationInputSchema = z
 const v2BlockOperationSchema = z.object({
   toolId: z.string().optional().describe('Built-in tool that performs this operation.'),
   toolName: z.string().optional().describe('Display name of that tool.'),
+  effect: v2ToolEffectSchema.optional().describe("That tool's effect."),
   description: z.string().optional().describe('What the operation does.'),
   inputs: z
     .record(z.string(), v2OperationInputSchema)
@@ -621,6 +624,11 @@ export const v2BlockDetailSchema = v2BlockSummarySchema
       .string()
       .optional()
       .describe('Authored guidance on using the block correctly.'),
+    effect: v2ToolEffectSchema
+      .optional()
+      .describe(
+        "The block's effect: `write` when it runs tools its user chooses (an Agent's tools) or any of its tools writes, else `read`. Absent for a block with no tools."
+      ),
     inputSchema: z
       .array(v2BlockFieldSchema)
       .describe('Configuration fields that apply regardless of the selected operation.'),
@@ -647,7 +655,7 @@ export const v2BlockDetailSchema = v2BlockSummarySchema
 export type V2BlockDetail = z.output<typeof v2BlockDetailSchema>
 
 /** One field of a connector's `sourceConfig`. */
-export const v2ConnectorConfigFieldSchema = z
+const v2ConnectorConfigFieldSchema = z
   .object({
     id: z.string().describe('Field identifier.'),
     title: z.string().describe('Human-readable label.'),
@@ -708,7 +716,6 @@ export const v2ConnectorConfigFieldSchema = z
     title: 'Connector config field',
     description: 'One field of a knowledge-base connector’s source configuration.',
   })
-export type V2ConnectorConfigField = z.output<typeof v2ConnectorConfigFieldSchema>
 
 /** A knowledge-base connector type. */
 export const v2ConnectorTypeSchema = z
@@ -785,7 +792,6 @@ export const v2ConnectorTypeSchema = z
     title: 'Connector type',
     description: 'A knowledge-base connector type and the configuration it accepts.',
   })
-export type V2ConnectorType = z.output<typeof v2ConnectorTypeSchema>
 
 /**
  * The projection `GET /api/v2/connector-types` returns unless asked for
@@ -794,7 +800,7 @@ export type V2ConnectorType = z.output<typeof v2ConnectorTypeSchema>
  * needed to pick one; the summary is what that decision takes, and the full
  * shape is one `detail=full` away.
  */
-export const v2ConnectorTypeSummarySchema = z
+const v2ConnectorTypeSummarySchema = z
   .object({
     connectorType: v2ConnectorTypeSchema.shape.connectorType,
     name: v2ConnectorTypeSchema.shape.name,
@@ -817,21 +823,20 @@ export const v2ConnectorTypeSummarySchema = z
     description:
       'A knowledge-base connector type without its configuration schema. Request `detail=full` for the config fields and tag definitions.',
   })
-export type V2ConnectorTypeSummary = z.output<typeof v2ConnectorTypeSummarySchema>
 
-export const v2ConnectorTypeDetailSchema = z.enum(['summary', 'full'])
+const v2ConnectorTypeDetailSchema = z.enum(['summary', 'full'])
 export type V2ConnectorTypeDetail = z.output<typeof v2ConnectorTypeDetailSchema>
 
 /**
  * Smaller than the v2 default of 50: the summary is the point of the default
  * projection, and a page of 25 keeps the full projection readable too.
  */
-export const V2_CONNECTOR_TYPES_DEFAULT_PAGE_SIZE = 25
+const V2_CONNECTOR_TYPES_DEFAULT_PAGE_SIZE = 25
 
-export const v2BlockSortFields = ['id', 'name', 'category'] as const
-export const v2ToolSortFields = ['id', 'name'] as const
+const v2BlockSortFields = ['id', 'name', 'category'] as const
+const v2ToolSortFields = ['id', 'name'] as const
 
-export const v2ListBlocksQuerySchema = catalogWorkspaceQuerySchema
+const v2ListBlocksQuerySchema = catalogWorkspaceQuerySchema
   .extend({
     search: v2SearchSchema.describe(
       'Case-insensitive substring match against the block id, name, and description.'
@@ -862,7 +867,7 @@ export const v2ListBlocksQuerySchema = catalogWorkspaceQuerySchema
   .strict()
 export type V2ListBlocksQuery = z.output<typeof v2ListBlocksQuerySchema>
 
-export const v2ListToolsQuerySchema = catalogWorkspaceQuerySchema
+const v2ListToolsQuerySchema = catalogWorkspaceQuerySchema
   .extend({
     search: v2SearchSchema.describe(
       'Case-insensitive substring match against the tool id, name, and description.'
@@ -884,21 +889,19 @@ export const v2ListToolsQuerySchema = catalogWorkspaceQuerySchema
   .strict()
 export type V2ListToolsQuery = z.output<typeof v2ListToolsQuerySchema>
 
-export const v2GetBlockParamsSchema = z.object({
+const v2GetBlockParamsSchema = z.object({
   blockId: catalogIdSchema.describe(
     'Block type identifier. An unversioned base type resolves to the newest visible version. The response echoes the resolved ID. A legacy or deprecated block (such as `starter`) is readable by its exact ID, and its description opens with the block that replaces it.'
   ),
 })
-export type V2GetBlockParams = z.output<typeof v2GetBlockParamsSchema>
 
-export const v2GetToolParamsSchema = z.object({
+const v2GetToolParamsSchema = z.object({
   toolId: catalogIdSchema.describe(
     'Tool identifier. An exact visible ID is retained; an unversioned name resolves to the newest visible family version. The response echoes the resolved ID.'
   ),
 })
-export type V2GetToolParams = z.output<typeof v2GetToolParamsSchema>
 
-export const v2ListConnectorTypesQuerySchema = catalogWorkspaceQuerySchema
+const v2ListConnectorTypesQuerySchema = catalogWorkspaceQuerySchema
   .extend({
     workspaceId: catalogWorkspaceQuerySchema.shape.workspaceId.describe(
       'Workspace used to authorize Knowledge Base access to the deployment’s connector-type registry. Workspace integration allowlists and revealed preview blocks do not filter this catalog.'

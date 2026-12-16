@@ -8,16 +8,14 @@ import type {
   ResourcePolicyResourceType,
 } from '@/lib/resource-policies/registry'
 
-export {
-  RESOURCE_POLICY_ACTIONS,
-  RESOURCE_POLICY_RESOURCE_TYPES,
-  type ResourcePolicyAction,
-  type ResourcePolicyResourceType,
+export type {
+  ResourcePolicyAction,
+  ResourcePolicyResourceType,
 } from '@/lib/resource-policies/registry'
 
-export type ResourcePolicyEffect = 'allow' | 'deny'
+type ResourcePolicyEffect = 'allow' | 'deny'
 
-export type ResourcePolicyCondition = Partial<
+type ResourcePolicyCondition = Partial<
   Record<ResourcePolicyConditionOperator, Partial<Record<ResourcePolicyConditionKey, unknown>>>
 >
 

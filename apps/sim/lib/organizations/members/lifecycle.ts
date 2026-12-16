@@ -70,10 +70,7 @@ export async function suspendMemberTx(
     .where(and(eq(user.id, params.userId), isNull(user.suspendedAt)))
     .returning({ id: user.id })
 
-  const sessions = await revokeUserSessionsTx(tx, {
-    userId: params.userId,
-    organizationId: params.organizationId,
-  })
+  const sessions = await revokeUserSessionsTx(tx, { userId: params.userId })
 
   const stoppedRuns = await stopLiveRunsTx(tx, { userId: params.userId })
   return { suspended: Boolean(updated), sessionsRevoked: sessions.revoked, stoppedRuns }

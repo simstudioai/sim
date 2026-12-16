@@ -3,8 +3,8 @@ import { requestJson } from '@/lib/api/client/request'
 import { getMothershipTaskStatusContract } from '@/lib/api/contracts/mothership-tasks'
 import type { TaskBlockInfo } from '@/lib/mothership/request/types'
 
-export const MOTHERSHIP_TASK_STATUS_STALE_TIME = 10_000
-export const mothershipTaskKeys = {
+const MOTHERSHIP_TASK_STATUS_STALE_TIME = 10_000
+const mothershipTaskKeys = {
   all: ['mothership-task'] as const,
   details: () => [...mothershipTaskKeys.all, 'detail'] as const,
   detail: (taskId: string) => [...mothershipTaskKeys.details(), taskId] as const,

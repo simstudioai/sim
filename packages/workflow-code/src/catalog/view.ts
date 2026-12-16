@@ -9,6 +9,7 @@
  */
 
 import { isRecordLike } from '@sim/utils/object'
+import { isKnownWorkflowTriggerBlock } from '@sim/workflow-types/workflow'
 import { getOwn, setOwn } from '../records'
 import type {
   BlockCatalog,
@@ -184,6 +185,18 @@ function expandTrigger(catalog: BlockCatalog, id: string): CatalogTrigger {
  */
 export function catalogBlock(catalog: BlockCatalog, type: string): CatalogBlock | undefined {
   return Object.hasOwn(catalog.blocks, type) ? memoBlock(catalog, type) : undefined
+}
+
+/**
+ * Whether a block is a trigger nothing may connect into, as persistence decides it
+ * (`validateEdges` through `TriggerUtils.isTriggerBlock`): trigger mode on, the legacy starter, or a
+ * `triggers`-category type. `declared` is the block's catalog entry.
+ */
+export function isTriggerTarget(
+  block: { type: string; triggerMode?: boolean },
+  declared: Pick<CatalogBlock, 'category'> | undefined
+): boolean {
+  return isKnownWorkflowTriggerBlock(block) || declared?.category === 'triggers'
 }
 
 /** The memoized expansion of a block type the catalog serves (an own key of `blocks`). */

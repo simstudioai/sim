@@ -18,7 +18,7 @@ import { createUploadSession, type UploadSessionRecord } from '@/lib/uploads/upl
 /**
  * permission-group-exempt: organization appearance is governed by organization administrator membership.
  */
-export const organizationLogoOperation = defineOrganizationOperation({
+const organizationLogoOperation = defineOrganizationOperation({
   id: 'organization.logo.update',
   minimumRole: 'admin',
   principalKinds: ['session'],

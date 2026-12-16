@@ -7,6 +7,14 @@
 import type { CatalogBlock, CatalogBuilder } from './catalog/types'
 import type { ResourceKind } from './model'
 
+/**
+ * The SDK major `core.d.ts` is written for, the one the server's block catalog serves, and the
+ * only one a workflow or declaration file's `// @sim-sdk N` header may name. A block catalog for
+ * another major describes builders these declarations cannot type, so a consumer bundling
+ * `CORE_DTS` refuses to write beside it.
+ */
+export const SDK_MAJOR = 1
+
 /** The module a workflow file imports the SDK from: the only import compile accepts. */
 export const SDK_MODULE = '@sim/workflow-sdk'
 
@@ -47,6 +55,19 @@ export const TEMPLATE_TAGS = [
 
 export type TemplateTag = (typeof TEMPLATE_TAGS)[number]
 
+/**
+ * The {@link TEMPLATE_TAGS} whose text is code or markup, kept as written: compile reads the raw
+ * text between the backticks and unescapes only `` \` `` and `\${`, so `` js`/\s+/` `` stores
+ * `/\s+/`. A `t` template is text and reads like a JS string (`\n` is a newline).
+ */
+export const VERBATIM_TEMPLATE_TAGS: ReadonlySet<string> = new Set<TemplateTag>([
+  'js',
+  'py',
+  'sh',
+  'json',
+  'md',
+])
+
 /** Whether a name is one of the {@link TEMPLATE_TAGS}. */
 export function isTemplateTag(name: string): name is TemplateTag {
   return TEMPLATE_TAGS.some((tag) => tag === name)
@@ -86,12 +107,6 @@ export const SDK_RESOURCE_CALLS = {
   file: 'file',
   'file-folder': 'folder',
 } as const satisfies Partial<Record<ResourceKind, string>>
-
-/**
- * The oldest SDK major the compiler reads. A header below it is `E_SDK_MAJOR_OLD`: no
- * down-migration exists, so such a file must be printed again for a supported major.
- */
-export const OLDEST_SDK_MAJOR = 1
 
 /** How the SDK treats one core export. An export with no traits is a value constructor or const. */
 interface SdkCoreExportTraits {
@@ -246,13 +261,18 @@ export const SDK_RESERVED_IDENTIFIERS: ReadonlySet<string> = new Set<string>([
 
 /**
  * Whether the SDK declares a builder's agent-tool form, `namespace.tool.method(params, options)`:
- * a namespaced builder of a tools-category block outside trigger mode. SDK codegen emits exactly
- * these, and the printer writes any other tool as `raw(tool)`.
+ * a namespaced builder outside trigger mode of a tools-category block or a built-in one marked
+ * `agentTool`, hidden legacy versions included. SDK codegen emits exactly these, and the printer
+ * writes any other tool as `raw(tool)`.
  */
 export function hasToolForm(
   path: string,
   builder: Pick<CatalogBuilder, 'triggerMode'>,
-  block: Pick<CatalogBlock, 'category'>
+  block: Pick<CatalogBlock, 'category' | 'agentTool'>
 ): boolean {
-  return block.category === 'tools' && builder.triggerMode !== true && path.includes('.')
+  return (
+    (block.category === 'tools' || block.agentTool === true) &&
+    builder.triggerMode !== true &&
+    path.includes('.')
+  )
 }

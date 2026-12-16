@@ -56,7 +56,7 @@ function MermaidSourcePreview({
         <span className='text-[11px] text-[var(--text-tertiary)]'>mermaid</span>
         {(isRendering || status) && (
           <span className='text-[11px] text-[var(--text-muted)]'>
-            {isRendering ? 'Rendering…' : status}
+            {isRendering ? 'Rendering...' : status}
           </span>
         )}
       </div>

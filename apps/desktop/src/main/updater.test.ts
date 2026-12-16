@@ -16,12 +16,25 @@ const autoUpdaterMock = {
   autoDownload: true,
   autoInstallOnAppQuit: false,
   autoRunAppAfterInstall: true,
+  disableWebInstaller: false,
   logger: null as unknown,
   on: vi.fn(),
   setFeedURL: vi.fn(),
   checkForUpdates: vi.fn<() => Promise<null>>(),
   downloadUpdate: vi.fn(() => Promise.resolve([])),
   quitAndInstall: vi.fn(),
+}
+
+/** Stands in for electron-updater's token: the updater only creates and cancels it. */
+class CancellationTokenMock {
+  cancelled = false
+  cancel() {
+    this.cancelled = true
+  }
+}
+
+function downloadToken(call: number): CancellationTokenMock {
+  return (autoUpdaterMock.downloadUpdate.mock.calls[call] as unknown[])[0] as CancellationTokenMock
 }
 
 import { app, dialog, shell, autoUpdater as squirrelUpdater } from 'electron'
@@ -116,6 +129,7 @@ describe('initUpdater state machine', () => {
     withRunningWork?: string
     /** Overrides the in-flight check, e.g. to make it fail. */
     describeInFlightWork?: () => Promise<string[]>
+    platform?: NodeJS.Platform
   }) {
     const states: DesktopUpdateState[] = []
     const handle = initUpdater({
@@ -124,11 +138,14 @@ describe('initUpdater state machine', () => {
       appOrigin: () => 'https://www.dev.sim.ai',
       autoDownload: () => options?.autoDownload ?? true,
       onStateChange: (state) => states.push(state),
-      loadAutoUpdater: () =>
-        autoUpdaterMock as unknown as typeof import('electron-updater')['autoUpdater'],
+      loadElectronUpdater: () =>
+        ({
+          autoUpdater: autoUpdaterMock,
+          CancellationToken: CancellationTokenMock,
+        }) as unknown as typeof import('electron-updater'),
       probeOriginFeed: options?.probeOriginFeed ?? (async () => options?.feedAvailable ?? false),
-      canSelfUpdate: async () => true,
-      platform: 'darwin',
+      canSelfUpdate: async () => 'capable',
+      platform: options?.platform ?? 'darwin',
       beforeInstall: options?.beforeInstall,
       setRelaunchPending: options?.setRelaunchPending,
       describeInFlightWork:
@@ -150,6 +167,8 @@ describe('initUpdater state machine', () => {
     autoUpdaterMock.downloadUpdate.mockClear()
     autoUpdaterMock.quitAndInstall.mockClear()
     autoUpdaterMock.autoRunAppAfterInstall = false
+    autoUpdaterMock.autoInstallOnAppQuit = false
+    autoUpdaterMock.disableWebInstaller = false
     updaterChannel = ''
     vi.mocked(dialog.showMessageBox).mockResolvedValue({ response: 0, checkboxChecked: false })
   })
@@ -424,7 +443,10 @@ describe('initUpdater state machine', () => {
     handle.install()
     expect(dialog.showMessageBox).not.toHaveBeenCalled()
 
-    await vi.advanceTimersByTimeAsync(30 * 60 * 1000)
+    for (let minute = 0; minute < 30; minute++) {
+      await vi.advanceTimersByTimeAsync(60 * 1000)
+      emit('download-progress', { percent: 50 + minute })
+    }
     expect(autoUpdaterMock.checkForUpdates).toHaveBeenCalledTimes(2)
 
     emit('update-downloaded', { version: '2.1.0' })
@@ -467,6 +489,9 @@ describe('initUpdater state machine', () => {
     emit('update-available', { version: '2.1.0' })
     await vi.advanceTimersByTimeAsync(0)
     expect(handle.getState()).toEqual({ status: 'ready', version: '2.0.0' })
+    // The failed replacement backs the next background check off by an hour.
+    await vi.advanceTimersByTimeAsync(30 * 60 * 1000)
+    expect(autoUpdaterMock.checkForUpdates).toHaveBeenCalledTimes(5)
     await vi.advanceTimersByTimeAsync(30 * 60 * 1000)
     emit('update-available', { version: '2.2.0' })
     emit('update-downloaded', { version: '2.2.0' })
@@ -638,6 +663,121 @@ describe('initUpdater state machine', () => {
     expect(autoUpdaterMock.checkForUpdates).not.toHaveBeenCalled()
   })
 
+  it('fails a download that stops making progress, cancels it, and lets the user retry', async () => {
+    const { handle } = await createUpdater()
+    handle.check()
+    await vi.advanceTimersByTimeAsync(0)
+    emit('update-available', { version: '2.0.0' })
+    await vi.advanceTimersByTimeAsync(90_000)
+    emit('download-progress', { percent: 30 })
+    await vi.advanceTimersByTimeAsync(90_000)
+    expect(handle.getState()).toEqual({ status: 'downloading', version: '2.0.0', percent: 30 })
+
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(downloadToken(0).cancelled).toBe(true)
+    expect(handle.getState()).toEqual({ status: 'error', version: '2.0.0' })
+
+    handle.check()
+    await vi.advanceTimersByTimeAsync(0)
+    emit('update-available', { version: '2.0.0' })
+    expect(autoUpdaterMock.downloadUpdate).toHaveBeenCalledTimes(2)
+    expect(handle.getState()).toEqual({ status: 'downloading', version: '2.0.0' })
+  })
+
+  it('leaves a slow native preparation to finish once the archive has downloaded', async () => {
+    const { handle } = await createUpdater()
+    handle.check()
+    await vi.advanceTimersByTimeAsync(0)
+    emit('update-available', { version: '2.0.0' })
+    emit('update-downloaded', { version: '2.0.0' })
+    await vi.advanceTimersByTimeAsync(5 * 60 * 1000)
+    emitSquirrel('update-downloaded')
+    expect(handle.getState()).toEqual({ status: 'ready', version: '2.0.0' })
+  })
+
+  it('backs off background checks after a native install failure but not a requested one', async () => {
+    const { handle } = await createUpdater()
+    handle.check()
+    await vi.advanceTimersByTimeAsync(0)
+    emit('update-available', { version: '2.0.0' })
+    emit('update-downloaded', { version: '2.0.0' })
+    emitSquirrel('error', new Error('Squirrel could not replace the app'))
+    expect(handle.getState()).toEqual({ status: 'error', version: '2.0.0' })
+
+    await vi.advanceTimersByTimeAsync(50 * 60 * 1000)
+    expect(autoUpdaterMock.checkForUpdates).toHaveBeenCalledTimes(1)
+
+    handle.check()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(autoUpdaterMock.checkForUpdates).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps backing off when an update stages but then fails to install', async () => {
+    const { handle } = await createUpdater()
+    handle.check()
+    await vi.advanceTimersByTimeAsync(0)
+    emit('update-available', { version: '2.0.0' })
+    emit('update-downloaded', { version: '2.0.0' })
+    emitSquirrel('error', new Error('Squirrel could not replace the app'))
+
+    handle.check()
+    await vi.advanceTimersByTimeAsync(0)
+    emit('update-available', { version: '2.0.0' })
+    emit('update-downloaded', { version: '2.0.0' })
+    emitSquirrel('update-downloaded')
+    handle.install()
+    await vi.advanceTimersByTimeAsync(0)
+    emitSquirrel('error', new Error('Squirrel could not replace the app'))
+    expect(autoUpdaterMock.checkForUpdates).toHaveBeenCalledTimes(2)
+
+    await vi.advanceTimersByTimeAsync(90 * 60 * 1000)
+    expect(autoUpdaterMock.checkForUpdates).toHaveBeenCalledTimes(2)
+  })
+
+  it('gives a requested check the outcome of the background check already running', async () => {
+    const probes: Array<(result: boolean | 'no-release') => void> = []
+    const { handle } = await createUpdater({
+      probeOriginFeed: () => new Promise((resolve) => probes.push(resolve)),
+    })
+    handle.check()
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(handle.getState()).toEqual({ status: 'error' })
+
+    await vi.advanceTimersByTimeAsync(30 * 60 * 1000 - 10_000)
+    expect(probes).toHaveLength(2)
+    handle.check()
+    expect(handle.getState()).toEqual({ status: 'checking' })
+
+    probes[1]('no-release')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(handle.getState()).toEqual({ status: 'idle' })
+  })
+
+  it('offers once, even to a launch that starts hidden, to move a shell outside Applications there', async () => {
+    let offered = false
+    const offer = { wasMade: () => offered, record: () => (offered = true) }
+    const hiddenWindow = { isVisible: () => false, isMinimized: () => false }
+    vi.mocked(dialog.showMessageBox).mockClear()
+    for (let launch = 0; launch < 2; launch++) {
+      initUpdater({
+        getWindow: () => hiddenWindow as unknown as import('electron').BrowserWindow,
+        events,
+        appOrigin: () => 'https://www.sim.ai',
+        canSelfUpdate: async () => 'outside-applications',
+        fetchManifest: async () => null,
+        moveToApplicationsOffer: offer,
+        platform: 'darwin',
+      })
+      await vi.advanceTimersByTimeAsync(0)
+    }
+
+    expect(dialog.showMessageBox).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(dialog.showMessageBox).mock.calls[0]).toEqual([
+      expect.objectContaining({ buttons: ['Move to Applications', 'Not Now'] }),
+    ])
+    expect(app.moveToApplicationsFolder).toHaveBeenCalledTimes(1)
+  })
+
   it('waits for a timed-out updater request to settle before retrying', async () => {
     let resolveRequest: ((result: null) => void) | undefined
     autoUpdaterMock.checkForUpdates.mockImplementationOnce(
@@ -664,6 +804,133 @@ describe('initUpdater state machine', () => {
     handle.check()
     await vi.advanceTimersByTimeAsync(0)
     expect(autoUpdaterMock.checkForUpdates).toHaveBeenCalledTimes(2)
+  })
+
+  describe('on Windows (NSIS)', () => {
+    const windowsAsset = (version: string) =>
+      `https://github.com/simstudioai/sim/releases/download/v${version}/Sim-${version}-x64.exe`
+
+    it('offers a verified download for restart without waiting for a native stage', async () => {
+      const { handle, states } = await createUpdater({ platform: 'win32' })
+
+      handle.check()
+      await vi.advanceTimersByTimeAsync(0)
+      emit('update-available', { version: '2.0.0' })
+      emit('update-downloaded', { version: '2.0.0' })
+
+      expect(states.at(-1)).toEqual({ status: 'ready', version: '2.0.0' })
+      expect(autoUpdaterMock.autoInstallOnAppQuit).toBe(true)
+      expect(autoUpdaterMock.disableWebInstaller).toBe(true)
+      expect(events.record).toHaveBeenCalledWith('update_downloaded', { version: '2.0.0' })
+      expect(squirrelUpdater.on).not.toHaveBeenCalled()
+    })
+
+    async function readyWindowsUpdater(withRunningWork?: string) {
+      const { handle } = await createUpdater({ platform: 'win32', withRunningWork })
+      handle.check()
+      await vi.advanceTimersByTimeAsync(0)
+      emit('update-available', { version: '2.0.0' })
+      emit('update-downloaded', { version: '2.0.0' })
+      return handle
+    }
+
+    it('installs silently and relaunches without a prompt when nothing is running', async () => {
+      const handle = await readyWindowsUpdater()
+
+      handle.install()
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(dialog.showMessageBox).not.toHaveBeenCalled()
+      expect(autoUpdaterMock.quitAndInstall).toHaveBeenCalledWith(true, true)
+    })
+
+    it('installs silently and relaunches once restarting over running work is confirmed', async () => {
+      const handle = await readyWindowsUpdater('claude is still running in a terminal.')
+
+      handle.install()
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(dialog.showMessageBox).toHaveBeenCalledTimes(1)
+      expect(autoUpdaterMock.quitAndInstall).toHaveBeenCalledWith(true, true)
+    })
+
+    it('installs a required update silently without asking about running work', async () => {
+      const handle = await readyWindowsUpdater('claude is still running in a terminal.')
+
+      handle.install({ mandatory: true })
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(dialog.showMessageBox).not.toHaveBeenCalled()
+      expect(autoUpdaterMock.quitAndInstall).toHaveBeenCalledWith(true, true)
+    })
+
+    it('replaces a ready update with a newer verified release', async () => {
+      const { handle } = await createUpdater({ platform: 'win32' })
+      handle.check()
+      await vi.advanceTimersByTimeAsync(0)
+      emit('update-available', { version: '2.0.0' })
+      emit('update-downloaded', { version: '2.0.0' })
+
+      await vi.advanceTimersByTimeAsync(10_000)
+      emit('update-available', { version: '2.1.0' })
+      expect(handle.getState()).toEqual({ status: 'downloading', version: '2.1.0' })
+      emit('update-downloaded', { version: '2.1.0' })
+
+      expect(handle.getState()).toEqual({ status: 'ready', version: '2.1.0' })
+    })
+
+    it('keeps a ready update when a later download fails, but not when the installer fails', async () => {
+      const { handle } = await createUpdater({ platform: 'win32' })
+      handle.check()
+      await vi.advanceTimersByTimeAsync(0)
+      emit('update-available', { version: '2.0.0' })
+      emit('update-downloaded', { version: '2.0.0' })
+
+      await vi.advanceTimersByTimeAsync(10_000)
+      autoUpdaterMock.downloadUpdate.mockRejectedValueOnce(new Error('download interrupted'))
+      emit('error', new Error('download interrupted'))
+      emit('update-available', { version: '2.1.0' })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(handle.getState()).toEqual({ status: 'ready', version: '2.0.0' })
+
+      handle.install()
+      await vi.advanceTimersByTimeAsync(0)
+      emit('error', new Error('No update filepath provided'))
+
+      expect(handle.getState()).toEqual({ status: 'error', version: '2.0.0' })
+      expect(autoUpdaterMock.autoInstallOnAppQuit).toBe(false)
+    })
+
+    it('accepts the Windows installer from an origin feed', async () => {
+      const probeOriginFeed = vi.fn(async () => true)
+      const { handle } = await createUpdater({ platform: 'win32', probeOriginFeed })
+      handle.check()
+      await vi.advanceTimersByTimeAsync(0)
+      emit('update-available', {
+        version: '2.0.0',
+        files: [{ url: windowsAsset('2.0.0'), sha512: 'checksum' }],
+      })
+
+      expect(handle.getState()).toEqual({ status: 'downloading', version: '2.0.0' })
+    })
+
+    it('blocks a macOS artifact offered to a Windows shell', async () => {
+      const { handle } = await createUpdater({ platform: 'win32', feedAvailable: true })
+      handle.check()
+      await vi.advanceTimersByTimeAsync(0)
+      emit('update-available', {
+        version: '2.0.0',
+        files: [
+          {
+            url: 'https://github.com/simstudioai/sim/releases/download/v2.0.0/Sim-2.0.0-universal.zip',
+            sha512: 'checksum',
+          },
+        ],
+      })
+
+      expect(handle.getState()).toEqual({ status: 'idle' })
+      expect(autoUpdaterMock.downloadUpdate).not.toHaveBeenCalled()
+    })
   })
 })
 
@@ -707,7 +974,7 @@ describe('initUpdater manual mode (no Developer ID signature)', () => {
       events,
       appOrigin: () => 'https://www.dev.sim.ai',
       onStateChange: (state) => states.push(state),
-      canSelfUpdate: async () => false,
+      canSelfUpdate: async () => 'unsigned',
       fetchManifest,
       platform: 'darwin',
     })
@@ -827,6 +1094,56 @@ describe('initUpdater manual mode (no Developer ID signature)', () => {
     expect(shell.openExternal).not.toHaveBeenCalled()
   })
 
+  it('offers the Windows installer from the Windows manifest', async () => {
+    const windowsManifest = [
+      'version: 9.9.9',
+      'files:',
+      '  - url: https://github.com/simstudioai/sim/releases/download/v9.9.9/Sim-9.9.9-x64.exe',
+      '    sha512: abc',
+      "releaseDate: '2026-07-23T00:00:00.000Z'",
+    ].join('\n')
+    const fetchManifest = vi.fn(async () => windowsManifest)
+    const handle = initUpdater({
+      getWindow: () => null,
+      events,
+      appOrigin: () => 'https://www.dev.sim.ai',
+      canSelfUpdate: async () => 'unsigned',
+      fetchManifest,
+      platform: 'win32',
+    })
+    await vi.advanceTimersByTimeAsync(0)
+
+    handle.check()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(fetchManifest).toHaveBeenCalledWith(
+      'https://www.dev.sim.ai/api/desktop/update/latest.yml'
+    )
+    handle.install()
+
+    expect(shell.openExternal).toHaveBeenCalledWith(
+      'https://github.com/simstudioai/sim/releases/download/v9.9.9/Sim-9.9.9-x64.exe'
+    )
+  })
+
+  it('never offers a macOS download to a Windows shell', async () => {
+    const handle = initUpdater({
+      getWindow: () => null,
+      events,
+      appOrigin: () => 'https://www.dev.sim.ai',
+      canSelfUpdate: async () => 'unsigned',
+      fetchManifest: async () => manifest('9.9.9'),
+      platform: 'win32',
+    })
+    await vi.advanceTimersByTimeAsync(0)
+
+    handle.check()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(handle.getState()).toMatchObject({ status: 'error', manual: true })
+    handle.install()
+    expect(shell.openExternal).not.toHaveBeenCalled()
+  })
+
   it('refuses assets from other repositories on github.com', async () => {
     const offRepository = manifest('9.9.9', 'simstudioai/not-desktop-releases')
     const { handle } = await createManualUpdater(async () => offRepository)
@@ -849,7 +1166,7 @@ describe('checkForUpdatesInteractive', () => {
       getWindow: () => null,
       events,
       appOrigin: () => 'https://www.dev.sim.ai',
-      canSelfUpdate: async () => false,
+      canSelfUpdate: async () => 'unsigned',
       fetchManifest: async () => manifest(version),
       platform: 'darwin',
     })
@@ -878,6 +1195,7 @@ describe('checkForUpdatesInteractive', () => {
       check: vi.fn(),
       install: vi.fn(),
       onState: () => () => {},
+      getCapability: () => 'capable',
     }
   }
 
@@ -913,6 +1231,7 @@ describe('checkForUpdatesInteractive', () => {
       check: vi.fn(),
       install: vi.fn(),
       onState: () => () => {},
+      getCapability: () => 'capable',
     }
 
     checkForUpdatesInteractive({ getWindow: () => null, events, handle })

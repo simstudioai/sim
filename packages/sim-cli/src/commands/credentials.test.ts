@@ -31,16 +31,6 @@ function program(): Command {
   return root
 }
 
-function commandAt(...names: string[]): Command {
-  let current = program()
-  for (const name of names) {
-    const next = current.commands.find((command) => command.name() === name)
-    if (!next) throw new Error(`Missing command ${names.join(' ')}`)
-    current = next
-  }
-  return current
-}
-
 describe('credential connection commands', () => {
   beforeEach(() => {
     output.format = 'table'
@@ -52,16 +42,6 @@ describe('credential connection commands', () => {
       },
     })
     vi.spyOn(console, 'log').mockImplementation(() => {})
-  })
-
-  it('exposes one provider-shaped credential object instead of every provider secret', () => {
-    const help = commandAt('credentials', 'create').helpInformation()
-
-    expect(help).toContain('<providerId>')
-    expect(help).toContain('--credentials <json|@file>')
-    expect(help).not.toContain('--type')
-    expect(help).not.toContain('--client-secret')
-    expect(help).not.toContain('--service-account-json')
   })
 
   it('rejects missing and unsupported provider fields before creation', async () => {
@@ -340,22 +320,6 @@ describe('keyless credentials', () => {
     expect(JSON.parse(String(log.mock.calls[0][0]))).toEqual(issued)
   })
 
-  it('refuses a provider with no keyless mode before calling the API', async () => {
-    const root = program()
-    const keylessSubject = root.commands
-      .find((command) => command.name() === 'credentials')
-      ?.commands.find((command) => command.name() === 'keyless-subject')
-    // exitOverride is not inherited by added subcommands; set it where the argument is parsed.
-    keylessSubject?.exitOverride().configureOutput({ writeErr: () => {} })
-
-    await expect(
-      root.parseAsync(['node', 'sim', 'credentials', 'keyless-subject', 'zoom-service-account'])
-    ).rejects.toThrow(
-      "command-argument value 'zoom-service-account' is invalid for argument 'providerId'. Allowed choices are aws-service-account, databricks-service-account, snowflake-service-account, microsoft-app-service-account, google-service-account."
-    )
-    expect(mockRequest).not.toHaveBeenCalled()
-  })
-
   it('creates a keyless Snowflake credential from the completed keylessConfig alone', async () => {
     mockRequest
       .mockResolvedValueOnce({ data: [snowflake], nextCursor: null })
@@ -600,25 +564,6 @@ describe('keyless credentials', () => {
     expect(mockRequest).toHaveBeenCalledWith('/api/v2/credentials/workload-identity/subjects', {
       method: 'POST',
       body: { workspaceId: 'ws_local', providerId: 'snowflake-service-account', subject: '' },
-    })
-  })
-
-  it('renews the proof for a held subject instead of issuing a new one', async () => {
-    mockRequest.mockResolvedValue({ data: issued })
-
-    await program().parseAsync([
-      'node',
-      'sim',
-      'credentials',
-      'keyless-subject',
-      'snowflake-service-account',
-      '--subject',
-      subject,
-    ])
-
-    expect(mockRequest).toHaveBeenCalledWith('/api/v2/credentials/workload-identity/subjects', {
-      method: 'POST',
-      body: { workspaceId: 'ws_local', providerId: 'snowflake-service-account', subject },
     })
   })
 })

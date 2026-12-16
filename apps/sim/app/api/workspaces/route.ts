@@ -14,8 +14,9 @@ import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { resolveRolledOutOrganizationId } from '@/lib/navigation/resolve-app-entry'
 import { capabilityRefusalResponse } from '@/lib/permission-groups/capability-response'
 import { captureServerEvent } from '@/lib/posthog/server'
-import { createWorkspace } from '@/lib/workspaces/create'
+import { createWorkspace, defaultWorkspaceName } from '@/lib/workspaces/create'
 import { listWorkspacesForViewer } from '@/lib/workspaces/list'
+import { ensureViewerMemberWorkspace } from '@/lib/workspaces/member-workspaces/provision'
 import {
   getWorkspaceCreationPolicy,
   WorkspaceCreationCapabilityWithheldError,
@@ -67,6 +68,22 @@ export const GET = withRouteHandler(async (request: Request) => {
   const { lastActiveWorkspaceId, pinnedWorkspaceIds, creationPolicy } = payload
 
   if (scope === 'active' && payload.workspaces.length === 0) {
+    if (await createViewerMemberWorkspace(session.user.id)) {
+      const refreshed = await listWorkspacesForViewer({
+        userId: session.user.id,
+        activeOrganizationId,
+        scope,
+      })
+      if (refreshed.workspaces.length === 0) {
+        return NextResponse.json({
+          ...refreshed,
+          forwardOrganizationId: await resolveForwardOrganizationId(session),
+        })
+      }
+      await ensureWorkflowsHaveWorkspace(session.user.id, refreshed.workspaces[0].id)
+      return NextResponse.json(refreshed)
+    }
+
     if (!creationPolicy.canCreate) {
       return NextResponse.json({
         workspaces: [],
@@ -104,7 +121,7 @@ export const GET = withRouteHandler(async (request: Request) => {
         })
         return NextResponse.json(refreshedPayload)
       }
-      /** A cached session cookie outlived the account it belongs to. */
+      /** The account was deleted while this request was in flight. */
       if (error instanceof WorkspaceOwnerMissingError) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
       }
@@ -228,7 +245,7 @@ export const POST = withRouteHandler(async (req: NextRequest) => {
         { status: 409 }
       )
     }
-    /** A cached session cookie outlived the account it belongs to. */
+    /** The account was deleted while this request was in flight. */
     if (error instanceof WorkspaceOwnerMissingError) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
@@ -262,17 +279,28 @@ async function createDefaultWorkspace(
     governingPermissionGroupOrganizationId: string | null
   }
 ) {
-  const firstName = userName?.split(' ')[0] || null
-  const workspaceName = firstName ? `${firstName}'s Workspace` : 'My Workspace'
   return createWorkspace({
     userId,
-    name: workspaceName,
+    name: defaultWorkspaceName(userName),
     organizationId: creationPolicy.organizationId,
     workspaceMode: creationPolicy.workspaceMode,
     billedAccountUserId: creationPolicy.billedAccountUserId,
     observedOrganizationId: creationPolicy.observedOrganizationId,
     governingPermissionGroupOrganizationId: creationPolicy.governingPermissionGroupOrganizationId,
   })
+}
+
+/** A failed lookup leaves the viewer on the ordinary empty-list path. */
+async function createViewerMemberWorkspace(userId: string): Promise<boolean> {
+  try {
+    return await ensureViewerMemberWorkspace(userId)
+  } catch (error) {
+    logger.warn('Could not check the viewer member workspace on first load', {
+      userId,
+      error: getErrorMessage(error),
+    })
+    return false
+  }
 }
 
 async function migrateExistingWorkflows(userId: string, workspaceId: string) {

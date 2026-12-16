@@ -322,7 +322,7 @@ const sentinelFormSpec: DestinationFormSpec<SentinelState> = {
         />
       </SettingRow>
       <p className='text-[var(--text-muted)] text-caption'>
-        Use an Azure public-cloud DCR with the Sim log schema. Test connection writes a probe event
+        Use an Azure public-cloud DCR with the Sim log schema. Test connection writes a test event
         to the configured table.
       </p>
     </>
@@ -393,6 +393,64 @@ const datadogFormSpec: DestinationFormSpec<DatadogState> = {
       tags: s.tags || undefined,
     },
     destinationCredentials: { apiKey: s.apiKey },
+  }),
+}
+
+interface SplunkState {
+  url: string
+  index: string
+  sourcetype: string
+  token: string
+}
+
+const splunkFormSpec: DestinationFormSpec<SplunkState> = {
+  displayName: 'Splunk',
+  initialState: { url: '', index: '', sourcetype: '', token: '' },
+  FormFields: ({ state, setState }) => (
+    <>
+      <SettingRow label='HEC URL' htmlFor='drain-splunk-url'>
+        <ChipInput
+          id='drain-splunk-url'
+          value={state.url}
+          onChange={(e) => setState({ ...state, url: e.target.value })}
+          placeholder='https://http-inputs-acme.splunkcloud.com'
+        />
+      </SettingRow>
+      <SettingRow label='Index (optional)' htmlFor='drain-splunk-index-optional'>
+        <ChipInput
+          id='drain-splunk-index-optional'
+          value={state.index}
+          onChange={(e) => setState({ ...state, index: e.target.value })}
+          placeholder="Token's default index"
+        />
+      </SettingRow>
+      <SettingRow label='Source type (optional)' htmlFor='drain-splunk-sourcetype-optional'>
+        <ChipInput
+          id='drain-splunk-sourcetype-optional'
+          value={state.sourcetype}
+          onChange={(e) => setState({ ...state, sourcetype: e.target.value })}
+          placeholder='sim:<source>'
+        />
+      </SettingRow>
+      <SettingRow label='HEC token' htmlFor='drain-splunk-token'>
+        <SecretInput
+          id='drain-splunk-token'
+          value={state.token}
+          onChange={(token) => setState({ ...state, token })}
+          placeholder='Paste your HTTP Event Collector token'
+        />
+      </SettingRow>
+    </>
+  ),
+  isComplete: (s) => s.url.trim().length > 0 && s.token.trim().length > 0,
+  toDestinationBranch: (s) => ({
+    destinationType: 'splunk',
+    destinationConfig: {
+      url: s.url.trim(),
+      index: s.index.trim() || undefined,
+      sourcetype: s.sourcetype.trim() || undefined,
+    },
+    destinationCredentials: { token: s.token.trim() },
   }),
 }
 
@@ -661,6 +719,7 @@ export const DESTINATION_FORM_REGISTRY: Record<DestinationType, DestinationFormS
   azure_blob: azureBlobFormSpec as DestinationFormSpec<unknown>,
   sentinel: sentinelFormSpec as DestinationFormSpec<unknown>,
   datadog: datadogFormSpec as DestinationFormSpec<unknown>,
+  splunk: splunkFormSpec as DestinationFormSpec<unknown>,
   bigquery: bigqueryFormSpec as DestinationFormSpec<unknown>,
   snowflake: snowflakeFormSpec as DestinationFormSpec<unknown>,
   webhook: webhookFormSpec as DestinationFormSpec<unknown>,

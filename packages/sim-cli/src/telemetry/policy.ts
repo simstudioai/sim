@@ -12,7 +12,7 @@ export const DO_NOT_TRACK_VARIABLE = 'DO_NOT_TRACK'
 /** The CLI's own switch, for turning reporting off in one environment or CI job. */
 export const TELEMETRY_DISABLED_VARIABLE = 'SIM_TELEMETRY_DISABLED'
 
-export type TelemetryDisabledReason =
+type TelemetryDisabledReason =
   /** `DO_NOT_TRACK` is set. */
   | 'do_not_track'
   /** `SIM_TELEMETRY_DISABLED` is set. */

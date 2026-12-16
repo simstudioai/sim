@@ -26,6 +26,7 @@ import {
   normalizeAffectedEntity,
   normalizeAlert,
   normalizeCase,
+  normalizeDevice,
   normalizeHostGroup,
   normalizeIndicator,
   normalizeVulnerability,
@@ -51,13 +52,13 @@ type ExtendedBody = Extract<CrowdstrikeQueryBody, { operation: ExtendedOperation
 
 type SensorBody = Exclude<CrowdstrikeQueryBody, ExtendedBody>
 
-export interface OperationFailure {
+interface OperationFailure {
   ok: false
   status: number
   error: string
 }
 
-export interface OperationSuccess {
+interface OperationSuccess {
   ok: true
   output: Record<string, unknown>
 }
@@ -69,7 +70,7 @@ export type OperationResult = OperationSuccess | OperationFailure
  * that as HTTP 200 would read as a success, so fall back to the per-item error
  * code the envelope supplies, and to 502 when it supplies none.
  */
-export function failureStatus(result: CrowdStrikeCallResult): number {
+function failureStatus(result: CrowdStrikeCallResult): number {
   if (!result.ok) {
     return result.status
   }
@@ -94,10 +95,7 @@ function fail(result: CrowdStrikeCallResult, fallback: string): OperationFailure
  * CrowdStrike answers 200 with a populated `errors` array when only some IDs
  * fail. Treat that as an outright failure only when nothing came back at all.
  */
-export function failedWithoutResources(
-  result: CrowdStrikeCallResult,
-  resourceCount: number
-): boolean {
+function failedWithoutResources(result: CrowdStrikeCallResult, resourceCount: number): boolean {
   return resourceCount === 0 && getEnvelopeErrors(result.data).length > 0
 }
 
@@ -268,7 +266,7 @@ async function executeSensorOperation(
  * 8 KB, so batches are sized to keep each generated URL at or under half of that,
  * leaving the rest of the budget for headers.
  */
-export const MAX_ID_URL_BYTES = 4096
+const MAX_ID_URL_BYTES = 4096
 
 /**
  * Batches by cumulative encoded length rather than by a fixed count: Falcon IDs
@@ -576,6 +574,49 @@ export async function executeCrowdStrikeOperation(
       return {
         ok: true,
         output: { affected, count: affected.length, errors: getEnvelopeErrors(result.data) },
+      }
+    }
+
+    case 'crowdstrike_query_hosts': {
+      const result = await request({
+        method: 'GET',
+        path: '/devices/queries/devices/v1',
+        query: {
+          filter: body.filter,
+          limit: body.limit,
+          offset: body.offset,
+          sort: body.sort,
+        },
+      })
+      if (!result.ok) return fail(result, 'Failed to query CrowdStrike hosts')
+
+      const deviceIds = getStringResources(result.data)
+      if (failedWithoutResources(result, deviceIds.length)) {
+        return fail(result, 'Failed to query CrowdStrike hosts')
+      }
+
+      return {
+        ok: true,
+        output: { deviceIds, count: deviceIds.length, pagination: getPagination(result.data) },
+      }
+    }
+
+    case 'crowdstrike_get_host_details': {
+      const result = await request({
+        method: 'POST',
+        path: '/devices/entities/devices/v2',
+        body: { ids: body.deviceIds },
+      })
+      if (!result.ok) return fail(result, 'Failed to fetch CrowdStrike host details')
+
+      const devices = getRecordResources(result.data).map(normalizeDevice)
+      if (failedWithoutResources(result, devices.length)) {
+        return fail(result, 'Failed to fetch CrowdStrike host details')
+      }
+
+      return {
+        ok: true,
+        output: { devices, count: devices.length, errors: getEnvelopeErrors(result.data) },
       }
     }
 

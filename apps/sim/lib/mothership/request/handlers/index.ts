@@ -70,7 +70,7 @@ export async function applyStreamEvent(
   if (receipt) context.receivedActivity = receipt
 }
 
-export function handleSubagentRouting(event: StreamEvent, _context: StreamingContext): boolean {
+function handleSubagentRouting(event: StreamEvent, _context: StreamingContext): boolean {
   if (event.scope?.lane !== 'subagent') return false
 
   // Scope-only attribution: a subagent event MUST carry its own parentToolCallId.

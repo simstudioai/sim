@@ -17,12 +17,13 @@
  */
 
 import { compareStrings } from '@sim/utils/string'
-import type { BlockCatalog, CatalogBlock, CatalogOutput, CatalogSubBlock } from '@sim/workflow-code'
-import { builderOutputSchemas, printKey, quoteString } from '@sim/workflow-code'
+import type { BlockCatalog, CatalogBlock, CatalogSubBlock } from '@sim/workflow-code'
+import { builderProducedOutputs, printKey, quoteString } from '@sim/workflow-code'
 import { type EditorDefault, subBlockEditorDefault } from '@sim/workflow-code/catalog/defaults'
 import {
   builderPins,
   hasDefaultValue,
+  isModelField,
   isWrittenInSource,
   onSurface,
   paramAliases,
@@ -66,8 +67,6 @@ interface SdkTypesOptions {
    */
   blockTypes?: ReadonlySet<string>
 }
-
-export type GenerateSdkTypesFn = (catalog: BlockCatalog, options?: SdkTypesOptions) => SdkTypeFile[]
 
 /** Names `core.d.ts` exports that generated files may reference; imported only when used. */
 const CORE_TYPE_NAMES = [
@@ -123,9 +122,14 @@ const HEADER_PREFIX = '// @sim-sdk'
  * What a builder does at run time that its params cannot show, said in its doc comment and in
  * `sim workflows source params`. `table.upsertRow`: `upsertRow` in
  * `apps/sim/lib/table/rows/service.ts` writes the stored row's whole `data`, where the update
- * builders merge cells (`jsonbMergePatch`).
+ * builders merge cells (`jsonbMergePatch`). `table.queryRows`: `rowQueryBodySchema` in
+ * `apps/sim/lib/api/contracts/tables.ts` bounds `limit` below only, and `queryRows` in the same
+ * service cuts a page at `TABLE_LIMITS.MAX_QUERY_RESULT_BYTES`, setting `nextCursor` while more
+ * rows match.
  */
 const BUILDER_NOTES: Readonly<Record<string, string>> = {
+  'table.queryRows':
+    '`limit` has no maximum and no default: omitted, every matching row comes back in one page, and the query fails past 5 MiB of rows. With a `limit`, a page can also end early at the byte budget, so page by passing `nextCursor` back as `cursor` until it is `null`; never stop on a short page.',
   'table.upsertRow':
     'Replaces the matched row: a column missing from `data` is cleared, not kept. To change some columns of existing rows, use `table.updateRowsByFilter` (or `table.updateRowById` for one row), which merge `data` into the stored row.',
 }
@@ -232,7 +236,7 @@ export interface ParamFacts {
   common: ParamFact[]
   gate: {
     key: string
-    /** The gate's value when it is omitted, if any. */
+    /** The value an omitted gate is documented as (see `defaultGateValue`), if any. */
     default?: Scalar
     variants: Array<{ values: Scalar[]; params: ParamFact[] }>
   } | null
@@ -256,31 +260,6 @@ export interface BuilderTypes {
   facts: ParamFacts
 }
 
-/**
- * The outputs of an operation builder whose tool the catalog records (`operationOutputs`): only
- * those the tool returns, and which of them may be `null`.
- */
-function operationOutputs(
-  block: CatalogBlock,
-  entry: BuilderEntry,
-  outputs: Record<string, CatalogOutput>
-): { outputs: Record<string, CatalogOutput>; nullable: ReadonlySet<string> } {
-  const operation = entry.builder.operation
-  const byOperation = block.operationOutputs
-  const returned =
-    operation !== undefined &&
-    !entry.builder.triggerMode &&
-    outputs === block.outputs &&
-    byOperation &&
-    Object.hasOwn(byOperation, operation)
-      ? byOperation[operation]
-      : undefined
-  if (!returned) return { outputs, nullable: new Set() }
-  const picked: Record<string, CatalogOutput> = {}
-  for (const name of returned.names) if (Object.hasOwn(outputs, name)) picked[name] = outputs[name]
-  return { outputs: picked, nullable: new Set(returned.nullable ?? []) }
-}
-
 /** The label of `operation` in the block's operation dropdown, if it has one. */
 export function operationLabel(block: CatalogBlock, operation: string): string | undefined {
   const dropdown = block.subBlocks.find((subBlock) => subBlock.id === 'operation')
@@ -288,12 +267,22 @@ export function operationLabel(block: CatalogBlock, operation: string): string |
   return dropdown.options.find((option) => option.id === operation)?.label
 }
 
+/**
+ * The value the params type documents an omitted gate as: its declared default, else its first
+ * option. Creation stores the declared default; a gate with none is stored `null`, so the first
+ * option holds only because its tool reads a missing value as that option (`github`'s
+ * `commentType`, `textract`'s `processingMode`, `mistral_parse`'s `inputMethod`): an optional gate
+ * with no default must keep that true. A gate the builder requires has none
+ * (`requiredForBuilder`): the compiler reports it missing.
+ */
 function defaultGateValue(
   candidates: readonly CatalogSubBlock[],
-  field: string
+  field: string,
+  pinned: VisibilityContext['pinned']
 ): Scalar | undefined {
-  const subBlock = candidates.find((candidate) => candidate.id === field)
-  if (!subBlock) return undefined
+  const declarations = candidates.filter((candidate) => candidate.id === field)
+  const [subBlock] = declarations
+  if (!subBlock || requiredForBuilder(declarations, pinned)) return undefined
   const { defaultValue } = subBlock
   if (
     typeof defaultValue === 'string' ||
@@ -351,7 +340,7 @@ function paramFacts(
     .filter((param) => !gated.has(param.name))
     .map((param) => fact(param, requiredForBuilder(param.members, pinned)))
   if (!gate) return { common, gate: null }
-  const fallback = defaultGateValue(candidates, gate.field)
+  const fallback = defaultGateValue(candidates, gate.field, pinned)
   return {
     common,
     gate: {
@@ -386,7 +375,7 @@ function renderParamsType(
   const commonType = commonLines.length > 0 ? `{\n${commonLines.join('\n')}\n}` : '{}'
   if (!gate) return commonType
   const gateParam = params.find((param) => param.name === gate.field)
-  const fallback = defaultGateValue(candidates, gate.field)
+  const fallback = defaultGateValue(candidates, gate.field, pinned)
   const nullable =
     gateParam?.members.some((member) => subBlockEditorDefault(member) !== undefined) === true
   const variants = gate.variants.map((variant) => {
@@ -450,7 +439,8 @@ function buildParams(
     const visibility = classifyParam(members, context)
     if (visibility.kind === 'never') continue
     let type = mapParamType(members)
-    if (isTableFilterPair(members)) type = 'Filter | TablePredicate | Template | string'
+    if (isTableFilterPair(members))
+      type = 'Filter | TablePredicate | RefTo<Filter | TablePredicate> | Template | string'
     if (plan && plan.param.name === name) type = plan.param.type
     else if (plan?.paramOverrides[name]) type = plan.paramOverrides[name]
     params.push({
@@ -477,11 +467,7 @@ export function builderTypes(catalog: BlockCatalog, entry: BuilderEntry): Builde
       `sdk codegen: builder \`${entry.key}\` names unknown block type \`${entry.builder.type}\``
     )
   }
-  const { outputs, nullable } = operationOutputs(
-    block,
-    entry,
-    builderOutputSchemas(catalog, block, entry.builder)
-  )
+  const { outputs, nullable } = builderProducedOutputs(catalog, block, entry.builder)
   const spec = block.dynamicOutputs ?? null
   const plan =
     spec && !entry.special ? dynamicOutputPlan(spec, outputs, entry.builder.operation) : null
@@ -492,7 +478,20 @@ export function builderTypes(catalog: BlockCatalog, entry: BuilderEntry): Builde
   const genericArgs = plan ? `<${plan.typeParameter.name}>` : ''
   const outputGeneric = plan && Object.keys(plan.outputOverrides).length > 0
   const members = builderOutputs(outputs, context, plan?.outputOverrides ?? {}, nullable)
-  const paramsDeclaration = `export type ${paramsName}${generic} = ${renderParamsType(params, gate, candidates, context.pinned)}`
+  const coreParams = entry.special?.coreParams ?? []
+  const paramsDoc =
+    coreParams.length > 0
+      ? jsdoc(
+          [
+            `\`${entry.key}()\` also takes ${coreParams.map((name) => `\`${name}\``).join(', ')}, typed on its declaration in core.d.ts.`,
+          ],
+          ''
+        )
+      : []
+  const paramsDeclaration = [
+    ...paramsDoc,
+    `export type ${paramsName}${generic} = ${renderParamsType(params, gate, candidates, context.pinned)}`,
+  ].join('\n')
   const output: BuilderOutput = {
     name: outputName,
     typeParameters: outputGeneric ? generic : '',
@@ -718,7 +717,7 @@ function modelIds(catalog: BlockCatalog): string[] {
   const ids = new Set<string>()
   for (const type of catalogBlockTypes(catalog)) {
     for (const subBlock of catalogBlock(catalog, type)?.subBlocks ?? []) {
-      if (subBlock.id !== 'model' || subBlock.type !== 'combobox') continue
+      if (!isModelField(subBlock)) continue
       if (!Array.isArray(subBlock.options)) continue
       for (const option of subBlock.options) ids.add(option.id)
     }
@@ -808,7 +807,10 @@ function generateSdkIndex(
  * Generates the declaration files and `INDEX.md` for a catalog, sorted by path: every block, or
  * only `options.blockTypes` (a directory's own copy, whose `index.d.ts` imports just those).
  */
-export const generateSdkTypes: GenerateSdkTypesFn = (catalog, options = {}) => {
+export function generateSdkTypes(
+  catalog: BlockCatalog,
+  options: SdkTypesOptions = {}
+): SdkTypeFile[] {
   const byType = new Map<string, BuilderEntry[]>()
   for (const entry of builderEntries(catalog)) {
     if (options.blockTypes && !options.blockTypes.has(entry.builder.type)) continue

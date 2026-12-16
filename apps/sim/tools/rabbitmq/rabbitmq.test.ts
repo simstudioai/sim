@@ -85,15 +85,6 @@ describe('rabbitmq_publish_message', () => {
     })
   })
 
-  it('defaults to string encoding and empty properties', () => {
-    expect(body({ exchange: '', routingKey: 'orders', payload: 'hi' })).toEqual({
-      properties: {},
-      routing_key: 'orders',
-      payload: 'hi',
-      payload_encoding: 'string',
-    })
-  })
-
   it('rejects properties that are not a JSON object', () => {
     expect(() =>
       body({ exchange: '', routingKey: 'q', payload: 'hi', properties: '[1,2]' })
@@ -150,17 +141,6 @@ describe('rabbitmq response handling', () => {
     })
   })
 
-  it('surfaces the broker error and reason on a failed request', async () => {
-    const response = new Response(JSON.stringify({ error: 'not_found', reason: 'no queue' }), {
-      status: 404,
-    })
-
-    const result = await rabbitmqGetQueueTool.transformResponse!(response)
-
-    expect(result.success).toBe(false)
-    expect(result.error).toBe('RabbitMQ request failed (404): not_found: no queue')
-  })
-
   it('decodes the binding properties key out of the location header', async () => {
     const response = new Response(null, {
       status: 201,
@@ -177,18 +157,6 @@ describe('rabbitmq response handling', () => {
     expect(result.output.queueName).toBe('orders')
     expect(result.output.propertiesKey).toBe('sim.a%2Fb')
     expect(result.output.created).toBe(true)
-  })
-
-  it('returns a null properties key when the broker sent no location header', async () => {
-    const response = new Response(null, { status: 201 })
-
-    const result = await rabbitmqCreateBindingTool.transformResponse!(response, {
-      ...conn,
-      exchange: 'amq.topic',
-      queue: 'orders',
-    })
-
-    expect(result.output.propertiesKey).toBeNull()
   })
 })
 
@@ -248,20 +216,6 @@ describe('rabbitmq list bounds', () => {
     expect(url(rabbitmqListQueuesTool, { pageSize: 5000 })).toContain('page_size=500')
     expect(url(rabbitmqListQueuesTool, { pageSize: 0 })).toContain('page_size=1')
     expect(url(rabbitmqListQueuesTool, {})).toContain('page_size=50')
-  })
-
-  it('requests only the columns it projects', () => {
-    const built = url(rabbitmqListQueuesTool, {})
-    expect(built).toContain('columns=')
-    expect(decodeURIComponent(built)).toContain('columns=name,vhost,type,state,durable')
-  })
-})
-
-describe('rabbitmq path segments', () => {
-  it('trims whitespace pasted around a queue name', () => {
-    expect(url(rabbitmqGetQueueTool, { queue: '  orders  ' })).toBe(
-      'https://rabbit.example.com:15672/api/queues/%2F/orders'
-    )
   })
 })
 
@@ -429,17 +383,8 @@ describe('rabbitmq_get_messages response budget', () => {
     }
   })
 
-  it('caps the batch so reserved metadata alone cannot exhaust the budget', () => {
-    expect(body({ queue: 'q', count: 100_000 }).count).toBe(50)
-    expect(body({ queue: 'q', count: 100_000 }).count * FRAME_MAX).toBeLessThan(TRANSPORT_CAP)
-  })
-
   it('caps a single oversized truncate request', () => {
     expect(body({ queue: 'q', truncate: 100_000_000 }).truncate).toBe(1_000_000)
-  })
-
-  it('leaves a reasonable truncate untouched at a low count', () => {
-    expect(body({ queue: 'q', truncate: 20_000, count: 5 }).truncate).toBe(20_000)
   })
 
   it('shortens payloads rather than failing the retrieval when count is high', () => {

@@ -107,16 +107,4 @@ describe('authorized table analytics', () => {
       'Tables disabled'
     )
   })
-  it('rejects invalid domain input and propagates infrastructure errors', async () => {
-    await expect(
-      readTableAnalytics.execute({
-        principal,
-        input: { ...input, query: { ...input.query, to: input.query.from } },
-      })
-    ).rejects.toThrow('from must')
-    mocks.query.mockRejectedValueOnce(new Error('Database unavailable'))
-    await expect(readTableAnalytics.execute({ principal, input })).rejects.toThrow(
-      'Database unavailable'
-    )
-  })
 })

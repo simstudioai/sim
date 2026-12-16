@@ -9,24 +9,27 @@ import type {
   WorkflowOperationsDrainResult,
 } from './types'
 
-function isBlockStillPresent(blockId: string | undefined): boolean {
-  if (!blockId) return true
-  try {
-    const { useWorkflowStore } = require('@/stores/workflows/workflow/store')
-    return Boolean(useWorkflowStore.getState().blocks[blockId])
-  } catch {
-    return true
-  }
+type OperationTarget = 'block' | 'variable'
+
+const targetChecks = new Map<OperationTarget, (id: string) => boolean>()
+
+/**
+ * Registers how to tell whether a queued operation's block or variable still exists.
+ * The canvas and variables stores register themselves when they load rather than
+ * this store importing them: the queue is part of the workspace shell on every route,
+ * and the canvas store reaches the whole block registry. Before they load nothing is
+ * queued against them, so an unchecked target counts as present.
+ */
+export function provideOperationTargetCheck(
+  target: OperationTarget,
+  isPresent: (id: string) => boolean
+): void {
+  targetChecks.set(target, isPresent)
 }
 
-function isVariableStillPresent(variableId: string | undefined): boolean {
-  if (!variableId) return true
-  try {
-    const { useVariablesStore } = require('@/stores/variables/store')
-    return Boolean(useVariablesStore.getState().variables[variableId])
-  } catch {
-    return true
-  }
+function isTargetStillPresent(target: OperationTarget, id: string | undefined): boolean {
+  if (!id) return true
+  return targetChecks.get(target)?.(id) ?? true
 }
 
 const logger = createLogger('OperationQueue')
@@ -111,9 +114,10 @@ function dropOperationForMissingTarget(operation: QueuedOperation): boolean {
   const targetId = isVariableOperation
     ? payload?.variableId || payload?.id
     : payload?.blockId || payload?.id
-  const targetStillPresent = isVariableOperation
-    ? isVariableStillPresent(targetId)
-    : isBlockStillPresent(targetId)
+  const targetStillPresent = isTargetStillPresent(
+    isVariableOperation ? 'variable' : 'block',
+    targetId
+  )
 
   if (!targetId || targetStillPresent) {
     return false

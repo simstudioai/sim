@@ -350,9 +350,7 @@ export function Sandboxes() {
     >
       {filtered.length === 0 ? (
         <SettingsEmptyState variant={searchTerm ? 'inline' : 'fill'}>
-          {searchTerm
-            ? 'No sandboxes match your search.'
-            : 'No sandboxes yet. Create one to add dependencies, system packages, and managed CLI tools to Function blocks.'}
+          {searchTerm ? 'No sandboxes match your search.' : 'No sandboxes yet'}
         </SettingsEmptyState>
       ) : (
         <div className={RESOURCE_LIST_STACK}>

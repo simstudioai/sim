@@ -1,4 +1,4 @@
-export type JevJsonValue =
+type JevJsonValue =
   | string
   | number
   | boolean
@@ -21,14 +21,14 @@ export type JevQuestion =
       criteria?: { true?: JevContent; false?: JevContent }
     }
 
-export interface JevChoiceAnswer {
+interface JevChoiceAnswer {
   type: 'choice'
   choice: string
   probabilities: Record<string, number>
   confidence: number
 }
 
-export interface JevScoreAnswer {
+interface JevScoreAnswer {
   type: 'score'
   score: number
   legend: Record<string, JevContent>
@@ -36,19 +36,19 @@ export interface JevScoreAnswer {
   confidence: number
 }
 
-export interface JevNoulAnswer {
+interface JevNoulAnswer {
   type: 'noul'
   noul: number
 }
 
 export type JevAnswer = JevChoiceAnswer | JevScoreAnswer | JevNoulAnswer
 
-export interface JevUsage {
+interface JevUsage {
   input_tokens: number
   output_tokens: number
 }
 
-export interface JevResponseMetadata {
+interface JevResponseMetadata {
   model: string
   usage: JevUsage
 }

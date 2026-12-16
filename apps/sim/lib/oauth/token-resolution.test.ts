@@ -125,6 +125,42 @@ describe('resolveCredentialAccessToken for plain credentials', () => {
     )
   })
 
+  it.each([
+    ['a scope only newer connections hold', 'openid Mail.Read', ['MailboxSettings.Read']],
+    ['nothing once it is granted', 'openid,Mail.Read,MailboxSettings.Read', undefined],
+    ['nothing when the grant is unknown', null, undefined],
+  ])('reports %s as missing', async (_case, scope, missingScopes) => {
+    mockAuthorizeCredentialUseForAuth.mockResolvedValue({
+      ok: true,
+      requesterUserId: 'user-1',
+      credentialOwnerUserId: 'owner-1',
+      workspaceId: 'ws-1',
+      resolvedCredentialId: 'account-1',
+    })
+    mockGetCredential.mockResolvedValue({ providerId: 'outlook', scope })
+    mockRefreshTokenIfNeeded.mockResolvedValue({ accessToken: 'fresh', refreshed: true })
+    mockGetToolMetadata.mockReturnValue({
+      id: 'outlook_list_rules',
+      effect: 'read',
+      params: {},
+      oauth: {
+        required: true,
+        provider: 'outlook',
+        requiredScopes: ['Mail.Read', 'MailboxSettings.Read'],
+      },
+    })
+
+    const result = await resolveCredentialAccessToken({
+      requestId: 'req-1',
+      userId: 'user-1',
+      credentialId: 'cred-1',
+      toolId: 'outlook_list_rules',
+    })
+
+    expect(result).toMatchObject({ ok: true })
+    expect(result.ok && result.token.missingScopes).toEqual(missingScopes)
+  })
+
   it('projects the realm and environment bound to the QuickBooks account identity', async () => {
     mockAuthorizeCredentialUseForAuth.mockResolvedValue({
       ok: true,
@@ -260,6 +296,7 @@ describe('resolveCredentialAccessToken', () => {
     resolveManagedPrincipal.mockResolvedValue(EXECUTOR_PRINCIPAL)
     mockGetToolMetadata.mockReturnValue({
       id: 'gmail_send',
+      effect: 'write',
       params: {},
       oauth: { required: true, provider: 'google', requiredScopes: ['scope-a'] },
     })
@@ -325,7 +362,12 @@ describe('resolveCredentialAccessToken', () => {
 
   it('rejects tools without managed OAuth support', async () => {
     mockResolveOAuthAccountId.mockResolvedValue(MANAGED_RESOLVED)
-    mockGetToolMetadata.mockReturnValue({ id: 'http_request', params: {}, oauth: undefined })
+    mockGetToolMetadata.mockReturnValue({
+      id: 'http_request',
+      effect: 'write',
+      params: {},
+      oauth: undefined,
+    })
 
     const result = await resolveCredentialAccessToken({
       requestId: 'req-1',
@@ -351,6 +393,7 @@ describe('resolveCredentialAccessToken', () => {
     })
     mockGetToolMetadata.mockReturnValueOnce({
       id: 'slack_add_bookmark',
+      effect: 'write',
       params: {},
       oauth: {
         required: true,
@@ -382,6 +425,7 @@ describe('resolveCredentialAccessToken', () => {
     mockResolveOAuthAccountId.mockResolvedValue(MANAGED_RESOLVED)
     mockGetToolMetadata.mockReturnValue({
       id: 'fixture-tool',
+      effect: 'write',
       params: {},
       oauth: { required: true, provider: 'oracle-fusion' },
     })
@@ -496,6 +540,7 @@ describe('ordinary tool credential binding', () => {
     mockRefreshTokenIfNeeded.mockResolvedValue({ accessToken: 'oauth-token' })
     mockGetToolMetadata.mockReturnValue({
       id: 'fixture-tool',
+      effect: 'write',
       params: {},
       oauth: { required: true, provider: 'oracle-fusion', credentialKind: 'service-account' },
     })
@@ -534,6 +579,7 @@ describe('ordinary tool credential binding', () => {
     beforeEach(() => {
       mockGetToolMetadata.mockReturnValue({
         id: 'dynamodb_get',
+        effect: 'write',
         params: {},
         oauth: { required: false, provider: 'aws', credentialKind: 'service-account' },
       })
@@ -605,6 +651,7 @@ describe('ordinary tool credential binding', () => {
   it('releases the application key a Datadog key pair resolves beside its API key', async () => {
     mockGetToolMetadata.mockReturnValue({
       id: 'fixture-tool',
+      effect: 'write',
       params: {},
       oauth: { required: false, provider: 'datadog', credentialKind: 'service-account' },
     })
@@ -652,6 +699,7 @@ describe('ordinary tool credential binding', () => {
     async (provider, providerId) => {
       mockGetToolMetadata.mockReturnValue({
         id: 'fixture-tool',
+        effect: 'write',
         params: {},
         oauth: { required: true, provider },
       })
@@ -679,6 +727,7 @@ describe('ordinary tool credential binding', () => {
     async (provider, providerId, allowed) => {
       mockGetToolMetadata.mockReturnValue({
         id: 'fixture-tool',
+        effect: 'write',
         params: {},
         oauth: { required: true, provider },
       })
@@ -723,6 +772,7 @@ describe('Microsoft app credential binding', () => {
   function toolFor(provider: OAuthService) {
     mockGetToolMetadata.mockReturnValue({
       id: `${provider}-tool`,
+      effect: 'write',
       params: {},
       oauth: { required: true, provider },
     })
@@ -733,6 +783,7 @@ describe('Microsoft app credential binding', () => {
     'onedrive',
     'microsoft-excel',
     'microsoft-word',
+    'microsoft-onenote',
     'microsoft-planner',
     'microsoft-teams',
   ] as const)(
@@ -802,6 +853,7 @@ describe('keyless Google Cloud credential refusals', () => {
     })
     mockGetToolMetadata.mockReturnValue({
       id: 'google-drive-tool',
+      effect: 'write',
       params: {},
       oauth: { required: true, provider: 'google-drive' },
     })
@@ -857,6 +909,7 @@ describe('Microsoft app credential cloud refusals', () => {
     })
     mockGetToolMetadata.mockReturnValue({
       id: 'powerbi-tool',
+      effect: 'write',
       params: {},
       oauth: { required: true, provider: 'microsoft-powerbi' },
     })
@@ -876,5 +929,22 @@ describe('Microsoft app credential cloud refusals', () => {
     expect(result).toMatchObject({ ok: false, status: 400, code: 'cloud_mismatch' })
     expect(result.ok ? '' : result.error).toMatch(/Microsoft cloud/)
     expect(result.ok ? '' : result.error).not.toMatch(/reconnect/)
+  })
+
+  it('shows the mismatch the credential resolver named, such as both clouds', async () => {
+    const named =
+      'This deployment calls Microsoft Graph in the US Government (GCC High) cloud, but this credential signs in to the Global (including GCC) cloud.'
+    mockResolveServiceAccountToken.mockRejectedValue(
+      new TokenServiceAccountValidationError('cloud_mismatch', 400, undefined, { message: named })
+    )
+
+    const result = await resolveCredentialAccessToken({
+      requestId: 'microsoft-cloud',
+      credentialId: 'microsoft-app-gov',
+      toolId: 'powerbi-tool',
+      userId: 'user-1',
+    })
+
+    expect(result).toMatchObject({ ok: false, status: 400, code: 'cloud_mismatch', error: named })
   })
 })

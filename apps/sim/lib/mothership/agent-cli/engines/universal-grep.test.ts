@@ -153,31 +153,6 @@ describe('universal grep', () => {
     }
   })
 
-  it('finds field ids inside block definitions and names the path-shaped line', async () => {
-    const result = await runEngine('grep', ['stream'], runtimeWith(CATALOG), {
-      scope: 'blocks',
-      i: true,
-    })
-    expect(result.exitCode).toBe(0)
-    expect(result.stdout).toContain('blocks/slack_v2:')
-    expect(result.stdout).toContain('"streamOutputs"')
-    expect(result.stdout).not.toContain('blocks/agent:')
-  })
-
-  it('narrows to one resource with --in and counts with --count', async () => {
-    const within = await runEngine('grep', ['id'], runtimeWith(CATALOG), {
-      scope: 'blocks',
-      in: 'agent',
-    })
-    expect(within.stdout).toContain('blocks/agent:')
-    expect(within.stdout).not.toContain('blocks/slack_v2:')
-    const count = await runEngine('grep', ['id'], runtimeWith(CATALOG), {
-      scope: 'blocks',
-      count: true,
-    })
-    expect(count.stdout).toMatch(/^\d+ \(blocks=\d+\)$/)
-  })
-
   it('settles a bare --in that is a block id without listing any workspace world', async () => {
     // `grep x --in file_v5` used to materialize every searched world to find one block —
     // 65 block details plus every workflow state; on dev that took 18-34s per call and
@@ -335,19 +310,6 @@ describe('universal grep', () => {
     expect(result.stderr).toContain('e.g. blocks/table_v2')
   })
 
-  it.each(['KB', 'knowledge/kb-123'])(
-    'redirects --in %s to semantic knowledge search before materializing any world',
-    async (selector) => {
-      /** An empty runtime throws on any request, so a clean refusal proves nothing was fetched. */
-      const result = await runEngine('grep', ['invoice'], runtimeWith({}), { in: selector })
-      expect(result.exitCode).toBe(1)
-      expect(result.stderr).toContain(`Unknown --in selector ${JSON.stringify(selector)}`)
-      expect(result.stderr).toContain(
-        'Knowledge bases are searched semantically — use knowledge search --kb <id> --query "…"; grep covers workflows, blocks, tools, tables, files, integrations, skills, custom-tools, secrets, credentials.'
-      )
-    }
-  )
-
   it('refuses an --in selector no resource in the searched worlds answers to', async () => {
     const bare = await runEngine('grep', ['id'], runtimeWith(CATALOG), {
       scope: 'blocks',
@@ -367,13 +329,6 @@ describe('universal grep', () => {
     })
     expect(result.exitCode).toBe(0)
     expect(result.stdout).toContain('No matches for "zzz-nope" in blocks within "agent"')
-  })
-
-  it('refuses an unknown scope with a did-you-mean and the scope list', async () => {
-    const result = await runEngine('grep', ['x'], runtimeWith({}), { scope: 'block' })
-    expect(result.exitCode).toBe(1)
-    expect(result.stderr).toContain('Did you mean blocks')
-    expect(result.stderr).toContain('workflows, blocks, tools')
   })
 
   it('materializes secrets as names only', async () => {
@@ -454,6 +409,21 @@ describe('tools world', () => {
         input: expect.objectContaining({ workspaceId: runtime.workspaceId }),
       })
     )
+  })
+
+  it('keeps its matches when the catalog exceeds the search limit', async () => {
+    mockListCatalogTools.mockResolvedValueOnce({
+      entries: [{ id: 'slack_send', name: 'Send message', description: 'Post to Slack' }],
+      hasMore: true,
+    })
+    const runtime = {
+      ...runtimeWith({}),
+      principal: { kind: 'session', userId: 'user-1', sessionId: 's-1' } as const,
+    }
+    const result = await runEngine('grep', ['Slack'], runtime, { scope: 'tools' })
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout).toContain('tools/slack_send:')
+    expect(result.stderr).toContain('catalog exceeds the search limit')
   })
 
   it('pages the catalog through the client when no principal is present', async () => {
@@ -654,6 +624,19 @@ describe('search authority and completeness', () => {
     expect(result.stderr).toMatch(/truncated|incomplete/i)
   })
 
+  it('succeeds with the files it read when the file-read limit stops the search', async () => {
+    const found = await runEngine('grep', ['needle'], runtimeWithFilePages(301, []), {
+      scope: 'files',
+    })
+    expect(found.exitCode).toBe(0)
+    expect(found.stdout).toContain('needle')
+    expect(found.stderr).toContain('searched the first 300 of 301 selected files')
+    const missing = await runEngine('grep', ['absent'], runtimeWithFilePages(301, []), {
+      scope: 'files',
+    })
+    expect(missing.exitCode).toBe(1)
+  })
+
   it('selects a named file before applying the file-read count limit', async () => {
     const requested: string[] = []
     const result = await runEngine('grep', ['needle'], runtimeWithFilePages(301, requested), {
@@ -789,7 +772,7 @@ describe('search lifecycle and coverage', () => {
     expect(request).not.toHaveBeenCalled()
   })
 
-  it('reports a capped listing and lower-bound count', async () => {
+  function cappedSecretsRuntime(): { runtime: AgentCliRuntime; calls: () => number } {
     let calls = 0
     const runtime = runtimeWith({})
     runtime.client = {
@@ -798,13 +781,26 @@ describe('search lifecycle and coverage', () => {
         return { data: [{ name: `KEY_${calls}` }], nextCursor: `page-${calls}` } as T
       },
     }
+    return { runtime, calls: () => calls }
+  }
+
+  it('reports a capped listing and lower-bound count', async () => {
+    const { runtime, calls } = cappedSecretsRuntime()
     const result = await runEngine('grep', ['^name: KEY_'], runtime, {
       scope: 'secrets',
       count: true,
     })
-    expect(calls).toBe(50)
+    expect(calls()).toBe(50)
     expect(result.stdout).toBe('50 (secrets=50)')
     expect(result.exitCode).toBe(1)
+    expect(result.stderr).toContain('50 pages')
+  })
+
+  it('keeps the matches it read when a listing reaches the page cap', async () => {
+    const { runtime } = cappedSecretsRuntime()
+    const result = await runEngine('grep', ['^name: KEY_'], runtime, { scope: 'secrets' })
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout).toContain('KEY_')
     expect(result.stderr).toContain('50 pages')
   })
 

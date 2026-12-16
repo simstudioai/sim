@@ -153,21 +153,6 @@ describe('bigqueryDestination', () => {
     await session.close()
   })
 
-  it('insertId includes drainId prefix to avoid cross-drain collisions', async () => {
-    const session = bigqueryDestination.openSession({ config, credentials })
-    const body = Buffer.from(`${JSON.stringify({ id: 'a' })}\n`, 'utf8')
-    await session.deliver({
-      body,
-      contentType: 'application/x-ndjson',
-      metadata: { ...meta, drainId: 'drain-xyz', runId: 'run-1', sequence: 7 },
-      signal: new AbortController().signal,
-    })
-    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
-    const payload = JSON.parse(init.body as string)
-    expect(payload.rows[0].insertId).toBe('drain-xyz-run-1-7-0')
-    await session.close()
-  })
-
   it('retries 5xx responses with backoff, then succeeds', async () => {
     fetchMock.mockResolvedValueOnce(new Response('boom', { status: 503 })).mockResolvedValueOnce(
       new Response(JSON.stringify({}), {

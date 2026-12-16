@@ -31,12 +31,7 @@ export function BenchmarkHistory({ organizationId, benchmarkId }: BenchmarkHisto
 
   return (
     <section className='flex flex-col gap-5'>
-      <div>
-        <h2 className='text-[var(--text-primary)] text-base'>Run history</h2>
-        <p className='mt-1 text-[var(--text-muted)] text-small'>
-          Every completed grade is saved. View a run, then choose another as its baseline.
-        </p>
-      </div>
+      <h2 className='text-[var(--text-primary)] text-base'>Run history</h2>
       {error && (
         <p role='alert' className='text-[var(--text-error)] text-small'>
           {error}
@@ -52,12 +47,10 @@ export function BenchmarkHistory({ organizationId, benchmarkId }: BenchmarkHisto
       />
       {history.isPending ? (
         <p role='status' className='text-[var(--text-muted)] text-small'>
-          Loading runs…
+          Loading runs...
         </p>
       ) : runs.length === 0 && !history.error ? (
-        <p className='text-[var(--text-muted)] text-small'>
-          No saved runs yet. Complete the Grade step to save your first result.
-        </p>
+        <p className='text-[var(--text-muted)] text-small'>No runs yet</p>
       ) : (
         <div className='overflow-x-auto rounded-lg border border-[var(--border)]'>
           <table className='w-full text-left text-small'>
@@ -149,7 +142,7 @@ export function BenchmarkHistory({ organizationId, benchmarkId }: BenchmarkHisto
       )}
       {selectedId && (selected.isPending || (baselineId && baseline.isPending)) && (
         <p role='status' className='text-[var(--text-muted)] text-small'>
-          Loading saved results…
+          Loading saved results...
         </p>
       )}
       {selected.data && (

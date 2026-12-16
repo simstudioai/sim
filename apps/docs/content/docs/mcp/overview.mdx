@@ -1,11 +1,13 @@
 ---
 title: Sim MCP
-description: Connect an AI app to Sim's JSON API operations through MCP.
+description: Connect Claude Code, Codex, Cursor, or another AI app to Sim through MCP to build, edit, deploy, and run workflows.
 ---
 
 import { Tab, Tabs } from '@/components/ui/tabs'
 
-Connect an AI app to Sim to manage workspaces, run and deploy workflows, and work with tables, files, knowledge bases, and logs. Sim MCP exposes JSON API operations through the [Model Context Protocol](https://modelcontextprotocol.io), a standard for connecting AI apps to tools. See [Tools](/mcp/tools) for supported requests and limits.
+Connect an AI app to Sim to manage workspaces, build, edit, deploy, and run workflows, and work with tables, files, knowledge bases, and logs. Sim MCP exposes JSON API operations through the [Model Context Protocol](https://modelcontextprotocol.io), a standard for connecting AI apps to tools. See [Tools](/mcp/tools) for supported requests and limits.
+
+A coding agent such as Claude Code, Codex, or Cursor can create a workflow, change its blocks or [edit it as TypeScript source](/mcp/tools#workflow-source), deploy it, and run it, all through the same server.
 
 ## Choose the server URL
 
@@ -32,7 +34,7 @@ Claude's hosted connectors call from Anthropic's infrastructure, so your server 
   <Tab value="Claude">
     Add `https://mcp.sim.ai/mcp` as a custom connector under **Customize →
     Connectors**, then connect it and sign in to Sim. For Team or Enterprise,
-    an authorized organization administrator first adds it under **Organization settings → Connectors**. If asked for an OAuth client strategy, choose **Register automatically**. See
+    an organization **Admin** first adds it under **Organization settings → Connectors**. If asked for an OAuth client strategy, choose **Register automatically**. See
     [Claude's custom connector instructions](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp).
   </Tab>
   <Tab value="Codex">

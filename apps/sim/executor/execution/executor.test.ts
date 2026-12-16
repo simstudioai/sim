@@ -315,21 +315,6 @@ describe('DAGExecutor createExecutionContext useDraftState', () => {
   })
 })
 
-describe('DAGExecutor run-scoped permission config cache', () => {
-  it('seeds one cache per run that survives per-block context copies', () => {
-    const executor = new DAGExecutor({
-      workflow: { version: '1', blocks: [], connections: [] },
-      contextExtensions: { workspaceId: 'ws-1' },
-    })
-
-    const context = createExecutionContext(executor)
-    const blockContext = { ...context }
-
-    expect(context.permissionConfigCache).toBeInstanceOf(Map)
-    expect(blockContext.permissionConfigCache).toBe(context.permissionConfigCache)
-  })
-})
-
 describe('DAGExecutor exact access key lists', () => {
   function createContext(contextExtensions: Record<string, unknown>): ExecutionContext {
     return createExecutionContext(

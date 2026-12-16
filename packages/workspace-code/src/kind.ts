@@ -107,6 +107,8 @@ export interface PrintedDeclaration {
 export interface KindLayout {
   /** Groups the kind's paths by resource key; a path no resource owns is `E_DECL_UNKNOWN_FILE`. */
   group(paths: readonly string[]): GroupedPaths
+  /** The file that declares resource `key`: where a finding about the resource points. */
+  declarationPath(key: string): string
   /**
    * The name a resource's base entry records one of its blobs under; a kind without it records
    * each blob under its workspace path.

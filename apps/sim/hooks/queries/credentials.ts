@@ -7,6 +7,7 @@ import {
   createCredentialDraftContract,
   createWorkspaceCredentialContract,
   deleteWorkspaceCredentialContract,
+  getCredentialWorkflowUsageContract,
   getSecretReferencesContract,
   getSecretUsageContract,
   getWorkspaceCredentialContract,
@@ -18,7 +19,6 @@ import {
   upsertWorkspaceCredentialMemberContract,
   type WorkspaceCredential,
   type WorkspaceCredentialMember,
-  type WorkspaceCredentialRole,
   type WorkspaceCredentialType,
 } from '@/lib/api/contracts'
 import {
@@ -38,15 +38,10 @@ import { invalidateSelectorQueries } from '@/hooks/queries/utils/selector-keys'
  */
 const OAUTH_CREDENTIALS_KEY = ['oauthCredentials'] as const
 
-export const WORKSPACE_CREDENTIAL_DETAIL_STALE_TIME = 60 * 1000
-export const WORKSPACE_CREDENTIAL_MEMBER_LIST_STALE_TIME = 30 * 1000
+const WORKSPACE_CREDENTIAL_DETAIL_STALE_TIME = 60 * 1000
+const WORKSPACE_CREDENTIAL_MEMBER_LIST_STALE_TIME = 30 * 1000
 
-export type {
-  WorkspaceCredential,
-  WorkspaceCredentialMember,
-  WorkspaceCredentialRole,
-  WorkspaceCredentialType,
-}
+export type { WorkspaceCredential, WorkspaceCredentialMember, WorkspaceCredentialType }
 
 export function useWorkspaceCredentials(params: {
   workspaceId?: string
@@ -239,6 +234,64 @@ export function useDeleteWorkspaceCredential(workspaceId?: string) {
   })
 }
 
+/**
+ * Deployments change outside this page (someone redeploys a workflow in another tab), so every
+ * dialog open refetches. The cached list stays in the query during that refetch; the dialog waits
+ * for the settled result rather than painting it.
+ */
+const CREDENTIAL_WORKFLOW_USAGE_STALE_TIME = 0
+
+/**
+ * The disconnect dialog holds Disconnect while this is pending, so a hung scan must end. One
+ * attempt, bounded: a failure shows "couldn't check" rather than retrying behind a disabled button.
+ */
+const CREDENTIAL_WORKFLOW_USAGE_TIMEOUT_MS = 15_000
+
+async function fetchCredentialWorkflowUsage(
+  credentialId: string,
+  workspaceId: string,
+  signal: AbortSignal
+) {
+  const controller = new AbortController()
+  const forwardAbort = () => controller.abort(signal.reason)
+  if (signal.aborted) forwardAbort()
+  signal.addEventListener('abort', forwardAbort, { once: true })
+  const timeout = setTimeout(
+    () => controller.abort(new Error('Timed out checking which workflows use this account')),
+    CREDENTIAL_WORKFLOW_USAGE_TIMEOUT_MS
+  )
+  try {
+    return await requestJson(getCredentialWorkflowUsageContract, {
+      params: { id: credentialId },
+      query: { workspaceId },
+      signal: controller.signal,
+    })
+  } finally {
+    clearTimeout(timeout)
+    signal.removeEventListener('abort', forwardAbort)
+  }
+}
+
+/**
+ * Reads the deployed workflows in a workspace that use a credential, for the disconnect warning.
+ * Only someone who may disconnect it (a credential admin) is authorized server-side.
+ */
+export function useCredentialWorkflowUsage(
+  { credentialId, workspaceId }: { credentialId?: string; workspaceId?: string },
+  enabled = true
+) {
+  return useQuery({
+    queryKey: workspaceCredentialKeys.workflowUsage(credentialId, workspaceId),
+    queryFn: ({ signal }) =>
+      fetchCredentialWorkflowUsage(credentialId as string, workspaceId as string, signal),
+    enabled: Boolean(credentialId && workspaceId) && enabled,
+    staleTime: CREDENTIAL_WORKFLOW_USAGE_STALE_TIME,
+    retry: false,
+    // Each dialog open already refetches; a focus refetch would rerun the scan mid-decision.
+    refetchOnWindowFocus: false,
+  })
+}
+
 export function useWorkspaceCredentialMembers(credentialId?: string) {
   return useQuery<WorkspaceCredentialMember[]>({
     queryKey: workspaceCredentialKeys.members(credentialId),
@@ -344,7 +397,7 @@ export function useLeaveCredential() {
  * The trail is written by every run that resolves the secret, so it goes stale quickly. A
  * short window keeps "last used" meaningful without refetching on every panel interaction.
  */
-export const SECRET_USAGE_STALE_TIME = 30 * 1000
+const SECRET_USAGE_STALE_TIME = 30 * 1000
 
 interface SecretUsageParams {
   workspaceId?: string
@@ -377,7 +430,7 @@ export function useSecretUsage({ workspaceId, name, scope }: SecretUsageParams, 
  * else changed. Cached data still shows while the scan refreshes, so a tab switch costs one
  * bounded, prefiltered query rather than a blank panel.
  */
-export const SECRET_REFERENCES_STALE_TIME = 0
+const SECRET_REFERENCES_STALE_TIME = 0
 
 interface SecretReferencesParams {
   workspaceId?: string

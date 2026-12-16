@@ -40,7 +40,7 @@ function buildServiceAccountMetadata(): Readonly<Record<string, ServiceAccountMe
 }
 
 /** Lightweight deployment metadata safe to consume outside the application graph. */
-export const SERVICE_ACCOUNT_METADATA_BY_OAUTH_SERVICE_ID = buildServiceAccountMetadata()
+const SERVICE_ACCOUNT_METADATA_BY_OAUTH_SERVICE_ID = buildServiceAccountMetadata()
 
 export function getServiceAccountMetadata(
   oauthServiceId: string

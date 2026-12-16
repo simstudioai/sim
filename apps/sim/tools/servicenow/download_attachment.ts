@@ -1,13 +1,12 @@
 import { createLogger } from '@sim/logger'
 import { omit } from '@sim/utils/object'
-import { SERVICENOW_CREDENTIAL_PARAMS } from '@/tools/servicenow/params'
+import { SERVICENOW_CREDENTIAL_PARAMS, SERVICENOW_TOOL_BASE } from '@/tools/servicenow/params'
 import type {
   ServiceNowDownloadAttachmentParams,
   ServiceNowDownloadAttachmentResponse,
   ServiceNowDownloadAttachmentV2Response,
 } from '@/tools/servicenow/types'
 import { buildServiceNowHeaders, normalizeInstanceUrl } from '@/tools/servicenow/utils'
-import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig, ToolFileData } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
@@ -55,7 +54,8 @@ export const downloadAttachmentTool = {
   name: 'Download ServiceNow Attachment',
   description: 'Download an attachment file from ServiceNow by its sys_id',
   version: '1.0.0',
-  oauth: SERVICENOW_CREDENTIAL_OAUTH,
+  effect: 'read',
+  ...SERVICENOW_TOOL_BASE,
 
   params: {
     instanceUrl: {

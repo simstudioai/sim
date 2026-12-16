@@ -46,6 +46,7 @@ export const zendeskUpdateTicketTool: ToolConfig<
   name: 'Update Ticket in Zendesk',
   description: 'Update an existing ticket in Zendesk with support for custom fields',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: ZENDESK_CREDENTIAL_OAUTH,
 
@@ -116,7 +117,8 @@ export const zendeskUpdateTicketTool: ToolConfig<
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Comma-separated tags (e.g., "billing, urgent")',
+      description:
+        'Comma-separated tags that replace the existing tags on the ticket (e.g., "billing, urgent")',
     },
     assigneeId: {
       type: 'string',

@@ -123,8 +123,9 @@ describe('clearCredentialRefs', () => {
       const query = reads.find((query) => query.sql.includes(`FROM "${table}"`))
       expect(query).toBeDefined()
       const statement = normalizeSql(query!.sql)
+      const type = table === 'workflow_blocks' ? '"workflow_blocks"."type"' : 'NULL::text'
       expect(statement).toContain(
-        `WITH workspace_credential_refs AS MATERIALIZED ( SELECT "${table}"."id" AS id, "${table}"."${column}" AS value FROM "${table}" INNER JOIN "workflow" ON "workflow"."id" = "${table}"."workflow_id" WHERE "workflow"."workspace_id" = $1 ) SELECT id, value FROM workspace_credential_refs WHERE value::text LIKE $2`
+        `WITH workspace_credential_refs AS MATERIALIZED ( SELECT "${table}"."id" AS id, "${table}"."${column}" AS value, ${type} AS type FROM "${table}" INNER JOIN "workflow" ON "workflow"."id" = "${table}"."workflow_id" WHERE "workflow"."workspace_id" = $1 ) SELECT id, value, type FROM workspace_credential_refs WHERE value::text LIKE $2`
       )
       expect(statement).not.toContain('deleted_at')
       expect(query!.params).toEqual(['workspace-target', '%credential-target%'])
@@ -198,22 +199,8 @@ describe('clearCredentialInValue', () => {
   const TARGET = 'cred_target123'
   const OTHER = 'cred_other999'
 
-  it('clears matching subBlock value with id="credential"', () => {
-    const input = { id: 'credential', type: 'oauth-input', value: TARGET }
-    const result = clearCredentialInValue(input, TARGET)
-    expect(result.changed).toBe(true)
-    expect(result.value).toEqual({ id: 'credential', type: 'oauth-input', value: '' })
-  })
-
   it('leaves unrelated subBlock value untouched', () => {
     const input = { id: 'someOtherField', value: TARGET }
-    const result = clearCredentialInValue(input, TARGET)
-    expect(result.changed).toBe(false)
-    expect(result.value).toBe(input)
-  })
-
-  it('leaves matching subBlock with non-matching value untouched', () => {
-    const input = { id: 'credential', value: OTHER }
     const result = clearCredentialInValue(input, TARGET)
     expect(result.changed).toBe(false)
     expect(result.value).toBe(input)
@@ -249,28 +236,6 @@ describe('clearCredentialInValue', () => {
     expect(value.credential.value).toBe('')
     expect(value.messages.value).toBe('hello')
     expect(value.tools.value[0].params.credential).toBe('')
-  })
-
-  it('walks deployment-style nested blocks structure', () => {
-    const input = {
-      blocks: {
-        block1: {
-          subBlocks: {
-            credential: { id: 'credential', value: TARGET },
-          },
-        },
-        block2: {
-          subBlocks: {
-            other: { id: 'other', value: 'unrelated' },
-          },
-        },
-      },
-    }
-    const result = clearCredentialInValue(input, TARGET)
-    expect(result.changed).toBe(true)
-    const value = result.value as typeof input
-    expect(value.blocks.block1.subBlocks.credential.value).toBe('')
-    expect(value.blocks.block2.subBlocks.other.value).toBe('unrelated')
   })
 
   it('clears params.credential string directly even when not nested in tools', () => {

@@ -100,7 +100,7 @@ function cleanRowData(
     try {
       cleaned = cleanCellValue(value, col, timeZone)
     } catch {
-      throw new Error(`Invalid JSON for field: ${col.name}`)
+      throw new Error(`Invalid JSON in ${col.name}`)
     }
     if (options.baseline && cellValueUnchanged(cleaned, options.baseline[columnId])) return
     cleanData[columnId] = cleaned
@@ -217,7 +217,7 @@ export function RowModal({
       onSuccess()
     } catch (err) {
       logger.error('Failed to delete row(s):', err)
-      setError(getErrorMessage(err, 'Failed to delete row(s)'))
+      setError(getErrorMessage(err, 'Failed to delete rows'))
     }
   }
 
@@ -234,15 +234,11 @@ export function RowModal({
       <ChipConfirmModal
         open={isOpen}
         onOpenChange={handleClose}
-        srTitle={`Delete ${isSingleRow ? 'Row' : `${deleteCount} Rows`}`}
-        title={`Delete ${isSingleRow ? 'Row' : `${deleteCount} Rows`}`}
+        srTitle={`Delete ${isSingleRow ? 'row' : `${deleteCount} rows`}`}
+        title={`Delete ${isSingleRow ? 'row' : `${deleteCount} rows`}`}
         text={[
-          `Are you sure you want to delete ${isSingleRow ? 'this row' : `these ${deleteCount} rows`}? `,
-          {
-            text: `This will permanently remove all data in ${isSingleRow ? 'this row' : 'these rows'}.`,
-            error: true,
-          },
-          ' This action cannot be undone.',
+          `Delete ${isSingleRow ? 'this row' : `these ${deleteCount} rows`}? `,
+          { text: 'This cannot be undone.', error: true },
         ]}
         confirm={{
           label: 'Delete',
@@ -260,14 +256,11 @@ export function RowModal({
     <ChipModal
       open={isOpen}
       onOpenChange={handleClose}
-      srTitle={isAddMode ? 'Add Row' : 'Edit Row'}
+      srTitle={isAddMode ? 'Add row' : 'Edit row'}
       size='lg'
     >
-      <ChipModalHeader onClose={handleClose}>{isAddMode ? 'Add Row' : 'Edit Row'}</ChipModalHeader>
+      <ChipModalHeader onClose={handleClose}>{isAddMode ? 'Add row' : 'Edit row'}</ChipModalHeader>
       <ChipModalBody>
-        <p className='px-2 text-[var(--text-tertiary)] text-small'>
-          {isAddMode ? 'Fill in values for' : 'Update values for'} {table?.name ?? 'table'}
-        </p>
         <form onSubmit={handleFormSubmit} className='contents'>
           <button type='submit' hidden disabled={isSubmitting || !canSubmit} />
           {columns.map((column) =>
@@ -303,10 +296,10 @@ export function RowModal({
           label: isAddMode
             ? isSubmitting
               ? 'Adding...'
-              : 'Add Row'
+              : 'Add row'
             : isSubmitting
               ? 'Updating...'
-              : 'Update Row',
+              : 'Update row',
           onClick: () => handleFormSubmit(),
           disabled: isSubmitting || !canSubmit,
         }}
@@ -360,7 +353,7 @@ function TimezoneBlockedColumnField({
       : value === null || value === undefined
         ? ''
         : JSON.stringify(value)
-  const displayValue = status === 'loading' ? 'Loading timezone…' : rawValue || 'No value'
+  const displayValue = status === 'loading' ? 'Loading timezone...' : rawValue || 'No value'
 
   return (
     <ChipModalField

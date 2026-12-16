@@ -27,6 +27,7 @@ vi.mock('@/lib/core/config/env', () => ({ env: { ENCRYPTION_KEY: 'ef'.repeat(32)
 vi.mock('@/lib/core/config/env-flags', async () => (await import('@sim/testing')).envFlagsMock)
 vi.mock('@sim/platform-authz/workspace', () => ({
   resolveEffectiveWorkspacePermission: async () => 'write',
+  resolveEffectiveWorkspaceAccess: async () => ({ permission: 'write', retired: false }),
   permissionSatisfies: () => true,
 }))
 vi.mock('@/lib/workspaces/application/context', () => ({

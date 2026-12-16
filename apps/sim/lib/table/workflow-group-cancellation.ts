@@ -17,7 +17,7 @@ interface CancelWorkflowGroupExecutionOptions {
   executionId: string
 }
 
-export interface CancelledWorkflowGroupExecution {
+interface CancelledWorkflowGroupExecution {
   kind: 'cancelled'
   tableId: string
   rowId: string
@@ -25,7 +25,7 @@ export interface CancelledWorkflowGroupExecution {
   blockErrors?: Record<string, string>
 }
 
-export interface AlreadyCancelledWorkflowGroupExecution {
+interface AlreadyCancelledWorkflowGroupExecution {
   kind: 'already_cancelled'
   tableId: string
   rowId: string
@@ -43,7 +43,7 @@ export type PublishableWorkflowGroupCancellation =
  * write: the transaction updates the workflow log only, the cell sidecar only,
  * or both, and `kind` alone collapses those cases.
  */
-export interface WorkflowGroupCancellationWrites {
+interface WorkflowGroupCancellationWrites {
   /** This transaction moved the workflow execution log to `cancelled`. */
   workflowLogTerminalized: boolean
   /** This transaction moved the table cell sidecar to `cancelled`. */

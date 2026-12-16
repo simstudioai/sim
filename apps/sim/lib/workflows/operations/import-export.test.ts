@@ -167,47 +167,6 @@ it('preserves variable permissions and the dormant selector through import', asy
   )
 })
 
-describe('persistImportedWorkflow description handling', () => {
-  function buildContent(description?: string) {
-    const state = createLegacyState()
-    return JSON.stringify({
-      data: {
-        version: '1.0',
-        workflow: { name: 'Imported Workflow' },
-        state: {
-          ...state,
-          metadata: { name: 'Imported Workflow', description },
-        },
-      },
-    })
-  }
-
-  async function importWithContent(content: string, descriptionOverride?: string) {
-    const createWorkflow = vi.fn().mockResolvedValue({ id: 'wf-1' })
-    await persistImportedWorkflow({
-      content,
-      filename: 'imported-workflow.json',
-      workspaceId: 'ws-1',
-      descriptionOverride,
-      createWorkflow,
-    })
-    return createWorkflow.mock.calls[0][0].description as string
-  }
-
-  it('scrubs placeholder metadata descriptions to an empty string', async () => {
-    expect(await importWithContent(buildContent('New workflow'))).toBe('')
-    expect(
-      await importWithContent(buildContent('Your first workflow - start building here!'))
-    ).toBe('')
-  })
-
-  it('falls back to meaningful metadata when the override is a placeholder', async () => {
-    expect(await importWithContent(buildContent('Metadata description'), 'New workflow')).toBe(
-      'Metadata description'
-    )
-  })
-})
-
 describe('sanitizePathSegment', () => {
   it('should preserve Korean characters (BUG REPRODUCTION)', () => {
     expect(sanitizePathSegment('한글')).toBe('한글')

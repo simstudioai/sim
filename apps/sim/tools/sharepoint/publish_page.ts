@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type { SharepointPublishPageResponse, SharepointToolParams } from '@/tools/sharepoint/types'
 import { graphPathSegment, optionalTrim } from '@/tools/sharepoint/utils'
 import type { ToolConfig } from '@/tools/types'
@@ -7,6 +8,7 @@ export const publishPageTool: ToolConfig<SharepointToolParams, SharepointPublish
   name: 'Publish SharePoint Page',
   description: 'Publish the latest version of a SharePoint page, making it available to all users',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -30,7 +32,8 @@ export const publishPageTool: ToolConfig<SharepointToolParams, SharepointPublish
       type: 'string',
       required: false,
       visibility: 'hidden',
-      description: 'The ID of the SharePoint site (internal use)',
+      description:
+        'The ID of the SharePoint site, set by the block from the selected or entered site',
     },
     pageId: {
       type: 'string',
@@ -46,7 +49,9 @@ export const publishPageTool: ToolConfig<SharepointToolParams, SharepointPublish
       const siteId = optionalTrim(params.siteId) || optionalTrim(params.siteSelector) || 'root'
       const pageId = optionalTrim(params.pageId)
       if (!pageId) throw new Error('pageId must be provided')
-      return `https://graph.microsoft.com/v1.0/sites/${graphPathSegment(siteId, 'siteId')}/pages/${graphPathSegment(pageId, 'pageId')}/microsoft.graph.sitePage/publish`
+      return microsoftGraphUrl(
+        `/v1.0/sites/${graphPathSegment(siteId, 'siteId')}/pages/${graphPathSegment(pageId, 'pageId')}/microsoft.graph.sitePage/publish`
+      )
     },
     method: 'POST',
     headers: (params) => ({

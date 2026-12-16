@@ -1,7 +1,7 @@
 import { useCallback } from 'react'
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query'
 
-export const copilotChatSelectionKeys = {
+const copilotChatSelectionKeys = {
   all: ['copilot-chat-selection'] as const,
   workflows: () => [...copilotChatSelectionKeys.all, 'workflow'] as const,
   workflow: (workflowId?: string) =>
@@ -34,5 +34,13 @@ export function useCopilotChatSelection(workflowId?: string) {
     [workflowId, queryClient]
   )
 
-  return { chatId: chatId ?? undefined, setChatId }
+  /** The workflow's selection at call time, for callbacks that outlive the render that made them. */
+  const peekChatId = useCallback(
+    () =>
+      queryClient.getQueryData<string | null>(copilotChatSelectionKeys.workflow(workflowId)) ??
+      undefined,
+    [workflowId, queryClient]
+  )
+
+  return { chatId: chatId ?? undefined, setChatId, peekChatId }
 }

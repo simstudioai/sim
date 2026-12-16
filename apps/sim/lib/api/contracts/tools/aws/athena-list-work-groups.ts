@@ -5,11 +5,7 @@ import {
   athenaMaxResultsSchema,
   athenaNextTokenSchema,
 } from '@/lib/api/contracts/tools/aws/athena-shared'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
 const ListWorkGroupsSchema = athenaConnectionSchema.extend({
@@ -40,10 +36,4 @@ export const awsAthenaListWorkGroupsContract = defineRouteContract({
   body: ListWorkGroupsSchema,
   response: { mode: 'json', schema: ListWorkGroupsResponseSchema },
 })
-export type AwsAthenaListWorkGroupsRequest = ContractBodyInput<
-  typeof awsAthenaListWorkGroupsContract
->
 export type AwsAthenaListWorkGroupsBody = ContractBody<typeof awsAthenaListWorkGroupsContract>
-export type AwsAthenaListWorkGroupsResponse = ContractJsonResponse<
-  typeof awsAthenaListWorkGroupsContract
->

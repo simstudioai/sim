@@ -53,6 +53,9 @@ export const listPeople = defineAuthorizedOrganizationUseCase({
       departmentKey?: string
       scope?: 'roots' | 'members'
       cursorKeys?: CursorKey[]
+      fields?: repository.PeopleFieldFilters
+      managerId?: string
+      underId?: string
     }
   >) => repository.listPeople(input.organizationId, input),
 })
@@ -98,15 +101,18 @@ export const listDepartments = defineAuthorizedOrganizationUseCase({
 
 /**
  * One person with the managers above them and the people who report to them, read from one
- * snapshot so a reporting-line edit made meanwhile can't leave the three disagreeing.
+ * snapshot so a reporting-line edit made meanwhile can't leave the three disagreeing. With
+ * `withOrgSize`, also the number of people under them at every level, which walks their whole org.
  */
 export const getPerson = defineAuthorizedOrganizationUseCase({
   operation: peopleOperations.get,
   authorizeResource: authorizeDirectory,
-  async execute({ input }: OrganizationUseCaseContext<PersonInput>) {
+  async execute({ input }: OrganizationUseCaseContext<PersonInput & { withOrgSize?: boolean }>) {
     const branch = await db.transaction(
       (tx) =>
-        repository.getChartBranch(tx, input.organizationId, { memberId: input.memberId }, 1, 50),
+        repository.getChartBranch(tx, input.organizationId, { memberId: input.memberId }, 1, 50, {
+          withOrgSize: input.withOrgSize,
+        }),
       { isolationLevel: 'repeatable read', accessMode: 'read only' }
     )
     if (!branch) throw new OrchestrationError('not_found', 'Person not found')
@@ -115,6 +121,7 @@ export const getPerson = defineAuthorizedOrganizationUseCase({
       chain: branch.chain,
       reports: branch.reports,
       totalReports: branch.totalReports,
+      orgSize: branch.orgSize,
     }
   },
 })

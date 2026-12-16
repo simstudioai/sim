@@ -27,6 +27,8 @@ import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/componen
 import { serializeAuditLogFilters } from '@/ee/audit-logs/search-params'
 import { ActivityPanel } from '@/ee/organization-usage/components/activity-panel'
 import { OrganizationActivityOverview } from '@/ee/organization-usage/components/activity-summary'
+import { AdoptionPanel } from '@/ee/organization-usage/components/adoption-panel'
+import { DefaultMemberLimitModal } from '@/ee/organization-usage/components/default-member-limit-modal'
 import { UsageCalendar } from '@/ee/organization-usage/components/usage-calendar'
 import { UsageConsumers } from '@/ee/organization-usage/components/usage-consumers'
 import { UsageCredits } from '@/ee/organization-usage/components/usage-credits'
@@ -94,6 +96,7 @@ export function UsageMonitoring({
   const [datePickerOpen, setDatePickerOpen] = useState(false)
   const [isExporting, setIsExporting] = useState(false)
   const [creditsTarget, setCreditsTarget] = useState<ManageCreditsTarget | null>(null)
+  const [defaultLimitOpen, setDefaultLimitOpen] = useState(false)
 
   const isOverview = tab === USAGE_OVERVIEW_TAB
   /** Resolve bookmarked workspace IDs before opening the credit drill-down. */
@@ -116,10 +119,11 @@ export function UsageMonitoring({
   const isWorkspaceDetail =
     isWorkspaceSelected && (workspaceList.isLoading || workspaceName !== undefined)
 
-  /** Overview and Activity draw no ranked list of their own; the value is never fetched. */
+  /** Overview, Activity and Adoption draw no ranked list of their own; the value is never fetched. */
+  const drawsOwnPanel = isOverview || tab === 'activity' || tab === 'adoption'
   const dimension: UsageBreakdownDimension = isWorkspaceDetail
     ? 'workflow'
-    : isOverview || tab === 'activity'
+    : drawsOwnPanel
       ? 'member'
       : (tab as UsageBreakdownDimension)
 
@@ -137,7 +141,7 @@ export function UsageMonitoring({
       : undefined
 
   const breakdown = useOrganizationUsageBreakdown(organizationId, window, dimension, {
-    enabled: !isOverview && tab !== 'activity',
+    enabled: !drawsOwnPanel,
     limit: rowLimitFor(dimension),
     ...(isWorkspaceDetail && workspace ? { workspaceId: workspace } : {}),
   })
@@ -166,6 +170,7 @@ export function UsageMonitoring({
       startDate: null,
       endDate: null,
       activityPage: 0,
+      adoptionPage: 0,
     })
   }
 
@@ -177,7 +182,13 @@ export function UsageMonitoring({
       toast.error(`Select a range of ${MAX_CUSTOM_RANGE_DAYS} days or fewer`)
       return
     }
-    void setState({ preset: 'custom', startDate: nextStart, endDate: nextEnd, activityPage: 0 })
+    void setState({
+      preset: 'custom',
+      startDate: nextStart,
+      endDate: nextEnd,
+      activityPage: 0,
+      adoptionPage: 0,
+    })
     setDatePickerOpen(false)
   }
 
@@ -192,23 +203,28 @@ export function UsageMonitoring({
     if (window.endDate) params.set('endDate', window.endDate)
 
     try {
+      const isAdoption = tab === 'adoption'
       // boundary-raw-fetch: downloads a CSV blob and reads X-Export-Truncated before saving — a plain anchor navigation can do neither
       const response = await fetch(
-        `/api/organizations/${organizationId}/usage/export?${params.toString()}`
+        `/api/organizations/${organizationId}/usage/${isAdoption ? 'adoption/' : ''}export?${params.toString()}`
       )
       if (!response.ok) {
         toast.error('Failed to export usage')
         return
       }
       if (response.headers.get('X-Export-Truncated') === '1') {
-        toast.info('Export truncated — narrow the date range to see everything')
+        toast.info(
+          isAdoption
+            ? 'Export cut short. It includes the most active members.'
+            : 'Export cut short. Narrow the date range to get everything.'
+        )
       }
 
       const blob = await response.blob()
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
-      link.download = `organization-usage-${new Date().toISOString().slice(0, 10)}.csv`
+      link.download = `organization-${isAdoption ? 'adoption' : 'usage'}-${new Date().toISOString().slice(0, 10)}.csv`
       document.body.appendChild(link)
       link.click()
       link.remove()
@@ -281,6 +297,9 @@ export function UsageMonitoring({
     <>
       <SettingsPanel
         actions={[
+          ...(hosted
+            ? [{ text: 'Default member limit', onSelect: () => setDefaultLimitOpen(true) }]
+            : []),
           {
             text: 'All events',
             onSelect: () => router.push(eventsHref),
@@ -306,6 +325,7 @@ export function UsageMonitoring({
                   workspace: null,
                   expanded: null,
                   activityPage: 0,
+                  adoptionPage: 0,
                 })
               }
             />
@@ -361,13 +381,21 @@ export function UsageMonitoring({
               isOverviewError={overview.isError}
               isOverviewPlaceholderData={overview.isPlaceholderData}
               onViewAll={(target) =>
-                void setState({ tab: target, workspace: null, expanded: null, activityPage: 0 })
+                void setState({
+                  tab: target,
+                  workspace: null,
+                  expanded: null,
+                  activityPage: 0,
+                  adoptionPage: 0,
+                })
               }
             />
             <OrganizationActivityOverview organizationId={organizationId} window={window} />
           </>
         ) : tab === 'activity' ? (
           <ActivityPanel organizationId={organizationId} />
+        ) : tab === 'adoption' ? (
+          <AdoptionPanel organizationId={organizationId} />
         ) : (
           <UsageSection dimension={dimension} unit={dimension === 'byok' ? 'tokens' : 'credits'}>
             <UsageConsumers
@@ -408,6 +436,13 @@ export function UsageMonitoring({
           }}
           organizationId={organizationId}
           member={creditsTarget}
+        />
+      )}
+      {hosted && (
+        <DefaultMemberLimitModal
+          open={defaultLimitOpen}
+          onOpenChange={setDefaultLimitOpen}
+          organizationId={organizationId}
         />
       )}
     </>

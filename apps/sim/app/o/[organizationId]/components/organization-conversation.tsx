@@ -36,7 +36,10 @@ import {
 } from '@/app/o/[organizationId]/search/search-params'
 import { ChatResourcePanel } from '@/app/workspace/[workspaceId]/home/components/chat-resource-panel'
 import { ComposerScrollArea } from '@/app/workspace/[workspaceId]/home/components/composer-scroll-area'
-import { useSearchHistoryActions } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-history-context'
+import {
+  SourceOpenSurfaceProvider,
+  useSearchHistoryActions,
+} from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-history-context'
 import { SearchIntegrationConnection } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags/search-integration-connection'
 import { MothershipChat } from '@/app/workspace/[workspaceId]/home/components/mothership-chat'
 import { SourcesResourceContent } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/sources-resource-content'
@@ -120,10 +123,12 @@ export function OrganizationConversation(props: OrganizationConversationProps) {
   if (isRestoredChatEntry || !isClient || !session?.user?.id)
     return <HomeFallback header={props.header} />
   return (
-    <OrganizationConversationContent
-      key={`${session.user.id}:${organization.id}:${props.chatId ?? 'new'}:${props.panelOptions ? 'panel' : props.requestMode}`}
-      {...props}
-    />
+    <SourceOpenSurfaceProvider surface={props.requestMode === 'assistant' ? 'assistant' : 'agent'}>
+      <OrganizationConversationContent
+        key={`${session.user.id}:${organization.id}:${props.chatId ?? 'new'}:${props.panelOptions ? 'panel' : props.requestMode}`}
+        {...props}
+      />
+    </SourceOpenSurfaceProvider>
   )
 }
 
@@ -246,7 +251,7 @@ function OrganizationConversationContent({
   ])
   const selectResource = async (ref: WorkspaceResourceRef) => {
     if (!ref.workspaceId) {
-      toast.error('This resource has no workspace address.')
+      toast.error('Failed to open this resource')
       return
     }
     const destination = panelOptions ? window.open('about:blank', '_blank') : null
@@ -267,7 +272,7 @@ function OrganizationConversationContent({
       const resource = await fetchWorkspaceResourceRef(queryClient, ref.workspaceId, ref)
       if (!resource) {
         destination?.close()
-        toast.error(`Couldn't find "${ref.title}" in its workspace`)
+        toast.error(`"${ref.title}" was not found in its workspace`)
         return
       }
       if (destination) {
@@ -285,7 +290,7 @@ function OrganizationConversationContent({
       } else addResource({ ...resource, workspaceId: ref.workspaceId })
     } catch {
       destination?.close()
-      toast.error(`Couldn't open "${ref.title}". Check your access and try again.`)
+      toast.error(`Failed to open "${ref.title}". Check your access and try again.`)
     }
   }
   const fileDropTarget = useRef<HTMLElement>(null)

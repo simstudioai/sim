@@ -4,6 +4,7 @@ import {
   validatePathSegment,
   validateSharePointSiteId,
 } from '@/lib/core/security/input-validation'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type { ServerSelectorKey } from '@/lib/selectors/manifest'
 import { resolveSelectorOAuthAccessToken } from '@/lib/selectors/server/credentials'
 import {
@@ -35,6 +36,9 @@ type MicrosoftSelectorKey = Extract<
   | 'microsoft.chats'
   | 'microsoft.channels'
   | 'microsoft.planner'
+  | 'microsoft.onenote.notebooks'
+  | 'microsoft.onenote.sections'
+  | 'microsoft.onenote.pages'
   | 'onedrive.files'
   | 'onedrive.folders'
   | 'microsoft.excel.sheets'
@@ -63,7 +67,8 @@ interface GraphPage<T> {
   nextCursor?: string
 }
 
-function graphPageUrl(cursor: string | undefined, initialUrl: string): string {
+/** Resolves a Graph `@odata.nextLink` cursor, refusing one that leaves the initial endpoint. */
+export function graphPageUrl(cursor: string | undefined, initialUrl: string): string {
   if (!cursor) return initialUrl
   let cursorUrl: string
   try {
@@ -143,7 +148,7 @@ async function listPlannerPlans(args: ExecuteServerSelectorArgs) {
   const page = await fetchGraphPage<{ id: string; title: string }>({
     args,
     serviceId: 'microsoft-planner',
-    initialUrl: 'https://graph.microsoft.com/v1.0/me/planner/plans',
+    initialUrl: microsoftGraphUrl('/v1.0/me/planner/plans'),
   })
   return {
     items: page.items.map((plan) => ({ id: plan.id, label: plan.title })),
@@ -156,7 +161,7 @@ async function listPlannerTasks(args: ExecuteServerSelectorArgs) {
   const page = await fetchGraphPage<{ id: string; title: string }>({
     args,
     serviceId: 'microsoft-planner',
-    initialUrl: `https://graph.microsoft.com/v1.0/planner/plans/${encodeURIComponent(planId)}/tasks`,
+    initialUrl: microsoftGraphUrl(`/v1.0/planner/plans/${encodeURIComponent(planId)}/tasks`),
   })
   return {
     items: page.items.map((task) => ({ id: task.id, label: task.title })),
@@ -168,7 +173,7 @@ async function listOutlookFolders(args: ExecuteServerSelectorArgs) {
   const page = await fetchGraphPage<{ id: string; displayName: string }>({
     args,
     serviceId: 'outlook',
-    initialUrl: 'https://graph.microsoft.com/v1.0/me/mailFolders?$top=999',
+    initialUrl: microsoftGraphUrl('/v1.0/me/mailFolders?$top=999'),
   })
   return {
     items: page.items.map((folder) => ({ id: folder.id, label: folder.displayName })),
@@ -182,7 +187,9 @@ async function executeOutlookFolders(args: ExecuteServerSelectorArgs) {
     const folder = await fetchGraphDetail<{ id: string; displayName: string }>({
       args,
       serviceId: 'outlook',
-      url: `https://graph.microsoft.com/v1.0/me/mailFolders/${encodeURIComponent(folderId)}?$select=id,displayName`,
+      url: microsoftGraphUrl(
+        `/v1.0/me/mailFolders/${encodeURIComponent(folderId)}?$select=id,displayName`
+      ),
     })
     return detailSelectorResult({ id: folder.id, label: folder.displayName })
   }
@@ -194,7 +201,7 @@ async function listOutlookCalendars(args: ExecuteServerSelectorArgs) {
   const page = await fetchGraphPage<{ id: string; name: string }>({
     args,
     serviceId: 'outlook',
-    initialUrl: 'https://graph.microsoft.com/v1.0/me/calendars?$top=100',
+    initialUrl: microsoftGraphUrl('/v1.0/me/calendars?$top=100'),
   })
   return {
     items: page.items.map((calendar) => ({ id: calendar.id, label: calendar.name })),
@@ -208,7 +215,9 @@ async function executeOutlookCalendars(args: ExecuteServerSelectorArgs) {
     const calendar = await fetchGraphDetail<{ id: string; name: string }>({
       args,
       serviceId: 'outlook',
-      url: `https://graph.microsoft.com/v1.0/me/calendars/${encodeURIComponent(calendarId)}?$select=id,name`,
+      url: microsoftGraphUrl(
+        `/v1.0/me/calendars/${encodeURIComponent(calendarId)}?$select=id,name`
+      ),
     })
     return detailSelectorResult({ id: calendar.id, label: calendar.name })
   }
@@ -220,7 +229,7 @@ async function listTeams(args: ExecuteServerSelectorArgs) {
   const page = await fetchGraphPage<{ id: string; displayName?: string }>({
     args,
     serviceId: 'microsoft-teams',
-    initialUrl: 'https://graph.microsoft.com/v1.0/me/joinedTeams',
+    initialUrl: microsoftGraphUrl('/v1.0/me/joinedTeams'),
   })
   return {
     items: page.items.map((team) => ({ id: team.id, label: team.displayName || team.id })),
@@ -234,7 +243,7 @@ async function executeTeams(args: ExecuteServerSelectorArgs) {
     const team = await fetchGraphDetail<{ id: string; displayName?: string }>({
       args,
       serviceId: 'microsoft-teams',
-      url: `https://graph.microsoft.com/v1.0/teams/${encodeURIComponent(teamId)}?$select=id,displayName`,
+      url: microsoftGraphUrl(`/v1.0/teams/${encodeURIComponent(teamId)}?$select=id,displayName`),
     })
     return detailSelectorResult({ id: team.id, label: team.displayName || team.id })
   }
@@ -247,7 +256,7 @@ async function listChannels(args: ExecuteServerSelectorArgs) {
   const page = await fetchGraphPage<{ id: string; displayName?: string }>({
     args,
     serviceId: 'microsoft-teams',
-    initialUrl: `https://graph.microsoft.com/v1.0/teams/${encodeURIComponent(teamId)}/channels`,
+    initialUrl: microsoftGraphUrl(`/v1.0/teams/${encodeURIComponent(teamId)}/channels`),
   })
   return {
     items: page.items.map((channel) => ({
@@ -265,7 +274,9 @@ async function executeChannels(args: ExecuteServerSelectorArgs) {
     const channel = await fetchGraphDetail<{ id: string; displayName?: string }>({
       args,
       serviceId: 'microsoft-teams',
-      url: `https://graph.microsoft.com/v1.0/teams/${encodeURIComponent(teamId)}/channels/${encodeURIComponent(channelId)}?$select=id,displayName`,
+      url: microsoftGraphUrl(
+        `/v1.0/teams/${encodeURIComponent(teamId)}/channels/${encodeURIComponent(channelId)}?$select=id,displayName`
+      ),
     })
     return detailSelectorResult({
       id: channel.id,
@@ -287,7 +298,7 @@ async function chatDisplayName(
   const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
   try {
     const members = await fetchProviderJson<{ value?: Array<{ displayName?: string }> }>(
-      `https://graph.microsoft.com/v1.0/chats/${encodeURIComponent(chat.id)}/members`,
+      microsoftGraphUrl(`/v1.0/chats/${encodeURIComponent(chat.id)}/members`),
       { headers, signal, redirect: 'error' }
     )
     const names = (members.value ?? [])
@@ -309,7 +320,9 @@ async function chatDisplayName(
         from?: { user?: { displayName?: string } }
       }>
     }>(
-      `https://graph.microsoft.com/v1.0/chats/${encodeURIComponent(chat.id)}/messages?$top=10&$orderby=createdDateTime desc`,
+      microsoftGraphUrl(
+        `/v1.0/chats/${encodeURIComponent(chat.id)}/messages?$top=10&$orderby=createdDateTime desc`
+      ),
       { headers, signal, redirect: 'error' }
     )
     for (const message of messages.value ?? []) {
@@ -339,7 +352,7 @@ async function listChats(args: ExecuteServerSelectorArgs) {
     args,
     serviceId: 'microsoft-teams',
     token,
-    initialUrl: 'https://graph.microsoft.com/v1.0/me/chats?$top=50',
+    initialUrl: microsoftGraphUrl('/v1.0/me/chats?$top=50'),
   })
   return {
     items: await mapWithConcurrency(page.items, CHAT_LABEL_CONCURRENCY, async (chat) => ({
@@ -358,7 +371,7 @@ async function executeChats(args: ExecuteServerSelectorArgs) {
       args,
       serviceId: 'microsoft-teams',
       token,
-      url: `https://graph.microsoft.com/v1.0/chats/${encodeURIComponent(chatId)}`,
+      url: microsoftGraphUrl(`/v1.0/chats/${encodeURIComponent(chatId)}`),
     })
     return detailSelectorResult({
       id: chat.id,
@@ -385,10 +398,12 @@ async function listOneDriveFiles(args: ExecuteServerSelectorArgs) {
     'id,name,file,folder,webUrl,size,createdDateTime,lastModifiedDateTime,createdBy,thumbnails'
   )
   query.set('$top', '999')
+  const driveId = requireDriveId(args.context.driveId)
+  const drivePath = driveId ? `drives/${encodeURIComponent(driveId)}` : 'me/drive'
   const page = await fetchGraphPage<DriveItem>({
     args,
     serviceId: 'onedrive',
-    initialUrl: `https://graph.microsoft.com/v1.0/me/drive/root/children?${query}`,
+    initialUrl: microsoftGraphUrl(`/v1.0/${drivePath}/root/children?${query}`),
     includeItem: (item) => (filesOnly ? Boolean(item.file && !item.folder) : true),
   })
   return {
@@ -403,7 +418,9 @@ async function listOneDriveFolders(args: ExecuteServerSelectorArgs) {
   const page = await fetchGraphPage<DriveItem>({
     args,
     serviceId: 'onedrive',
-    initialUrl: `https://graph.microsoft.com/v1.0/${drivePath}/root/children?$filter=folder ne null&$select=id,name,folder,webUrl,createdDateTime,lastModifiedDateTime&$top=999`,
+    initialUrl: microsoftGraphUrl(
+      `/v1.0/${drivePath}/root/children?$filter=folder ne null&$select=id,name,folder,webUrl,createdDateTime,lastModifiedDateTime&$top=999`
+    ),
     includeItem: (item) => Boolean(item.folder),
   })
   return {
@@ -489,7 +506,9 @@ async function executeDrives(args: ExecuteServerSelectorArgs) {
     const driveId = requireDriveId(args.request.id)
     if (!driveId) throw new SelectorContextUnavailableError()
     const drive = await fetchProviderJson<{ id: string; name: string }>(
-      `https://graph.microsoft.com/v1.0/sites/${encodeURIComponent(siteId)}/drives/${encodeURIComponent(driveId)}?$select=id,name,driveType,webUrl`,
+      microsoftGraphUrl(
+        `/v1.0/sites/${encodeURIComponent(siteId)}/drives/${encodeURIComponent(driveId)}?$select=id,name,driveType,webUrl`
+      ),
       { headers: { Authorization: `Bearer ${token}` }, signal: args.signal, redirect: 'error' }
     )
     return flatSelectorResult(args.request, [{ id: drive.id, label: drive.name }], true)
@@ -498,7 +517,9 @@ async function executeDrives(args: ExecuteServerSelectorArgs) {
     args,
     serviceId: 'microsoft-excel',
     token,
-    initialUrl: `https://graph.microsoft.com/v1.0/sites/${encodeURIComponent(siteId)}/drives?$select=id,name,driveType,webUrl&$top=999`,
+    initialUrl: microsoftGraphUrl(
+      `/v1.0/sites/${encodeURIComponent(siteId)}/drives?$select=id,name,driveType,webUrl&$top=999`
+    ),
   })
   return listSelectorResult(
     page.items.map((drive) => ({ id: drive.id, label: drive.name })),
@@ -537,7 +558,9 @@ async function listOfficeFiles(
   const page = await fetchGraphPage<DriveItem>({
     args,
     serviceId: config.serviceId,
-    initialUrl: `https://graph.microsoft.com/v1.0/${drivePath}/root/search(q='${encodeGraphSearch(searchQuery)}')?${params}`,
+    initialUrl: microsoftGraphUrl(
+      `/v1.0/${drivePath}/root/search(q='${encodeGraphSearch(searchQuery)}')?${params}`
+    ),
     includeItem: (file) =>
       file.name?.toLowerCase().endsWith(config.extension) || file.mimeType === config.mimeType,
   })
@@ -563,7 +586,7 @@ async function executePlannerPlans(args: ExecuteServerSelectorArgs) {
     const planId = requireGraphId(args.request.id, 'planId')
     const token = await graphToken(args, 'microsoft-planner')
     const plan = await fetchProviderJson<{ id: string; title: string }>(
-      `https://graph.microsoft.com/v1.0/planner/plans/${encodeURIComponent(planId)}`,
+      microsoftGraphUrl(`/v1.0/planner/plans/${encodeURIComponent(planId)}`),
       {
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         signal: args.signal,
@@ -582,7 +605,9 @@ async function executePlannerTasks(args: ExecuteServerSelectorArgs) {
     const taskId = requireGraphId(args.request.id, 'taskId')
     const token = await graphToken(args, 'microsoft-planner')
     const task = await fetchProviderJson<{ id: string; title: string; planId: string }>(
-      `https://graph.microsoft.com/v1.0/planner/tasks/${encodeURIComponent(taskId)}?$select=id,title,planId`,
+      microsoftGraphUrl(
+        `/v1.0/planner/tasks/${encodeURIComponent(taskId)}?$select=id,title,planId`
+      ),
       {
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         signal: args.signal,
@@ -594,6 +619,87 @@ async function executePlannerTasks(args: ExecuteServerSelectorArgs) {
   }
   const page = await listPlannerTasks(args)
   return listSelectorResult(page.items, page.nextCursor)
+}
+
+interface OneNoteNamedItem {
+  id: string
+  displayName?: string
+  title?: string
+  parentNotebook?: { id?: string }
+  parentSection?: { id?: string }
+}
+
+function oneNoteLabel(item: OneNoteNamedItem): string {
+  return item.displayName || item.title || item.id
+}
+
+/**
+ * Lists one level of the user's OneNote hierarchy. A section or page is shown
+ * by detail only when it still belongs to the chosen parent, so a stale choice
+ * cannot survive switching notebooks or sections.
+ */
+async function executeOneNote(
+  args: ExecuteServerSelectorArgs,
+  level: {
+    collectionUrl: string
+    itemUrl: (id: string) => string
+    belongsToParent?: (item: OneNoteNamedItem) => boolean
+  }
+) {
+  if (args.request.kind === 'detail') {
+    const id = requireGraphId(args.request.id, 'id')
+    const item = await fetchGraphDetail<OneNoteNamedItem>({
+      args,
+      serviceId: 'microsoft-onenote',
+      url: level.itemUrl(id),
+    })
+    if (level.belongsToParent && !level.belongsToParent(item)) return detailSelectorResult(null)
+    return detailSelectorResult({ id: item.id, label: oneNoteLabel(item) })
+  }
+  const page = await fetchGraphPage<OneNoteNamedItem>({
+    args,
+    serviceId: 'microsoft-onenote',
+    initialUrl: level.collectionUrl,
+  })
+  return listSelectorResult(
+    page.items.map((item) => ({ id: item.id, label: oneNoteLabel(item) })),
+    page.nextCursor
+  )
+}
+
+async function executeOneNoteNotebooks(args: ExecuteServerSelectorArgs) {
+  return executeOneNote(args, {
+    collectionUrl: microsoftGraphUrl(`/v1.0/me/onenote/notebooks?$select=id,displayName`),
+    itemUrl: (id) =>
+      microsoftGraphUrl(
+        `/v1.0/me/onenote/notebooks/${encodeURIComponent(id)}?$select=id,displayName`
+      ),
+  })
+}
+
+async function executeOneNoteSections(args: ExecuteServerSelectorArgs) {
+  const notebookId = requireGraphId(args.context.notebookId, 'notebookId')
+  return executeOneNote(args, {
+    collectionUrl: microsoftGraphUrl(
+      `/v1.0/me/onenote/notebooks/${encodeURIComponent(notebookId)}/sections?$select=id,displayName`
+    ),
+    itemUrl: (id) =>
+      microsoftGraphUrl(
+        `/v1.0/me/onenote/sections/${encodeURIComponent(id)}?$select=id,displayName&$expand=parentNotebook`
+      ),
+    belongsToParent: (section) => section.parentNotebook?.id === notebookId,
+  })
+}
+
+async function executeOneNotePages(args: ExecuteServerSelectorArgs) {
+  const sectionId = requireGraphId(args.context.sectionId, 'sectionId')
+  return executeOneNote(args, {
+    collectionUrl: microsoftGraphUrl(
+      `/v1.0/me/onenote/sections/${encodeURIComponent(sectionId)}/pages?$top=100&$select=id,title`
+    ),
+    itemUrl: (id) => microsoftGraphUrl(`/v1.0/me/onenote/pages/${encodeURIComponent(id)}`),
+    belongsToParent: (page) => page.parentSection?.id === sectionId,
+  })
 }
 
 const plannerCredential = microsoftCredential('microsoft-planner')
@@ -608,6 +714,7 @@ const oneDriveFolderCredential: SelectorCredentialPolicy = {
 }
 const excelCredential = microsoftCredential('microsoft-excel')
 const wordCredential = microsoftCredential('microsoft-word')
+const oneNoteCredential = microsoftCredential('microsoft-onenote')
 
 export const microsoftSelectorAttachments = {
   'microsoft.planner.plans': {
@@ -619,6 +726,21 @@ export const microsoftSelectorAttachments = {
     credential: plannerCredential,
     destination: 'fixed',
     execute: executePlannerTasks,
+  },
+  'microsoft.onenote.notebooks': {
+    credential: oneNoteCredential,
+    destination: 'fixed',
+    execute: executeOneNoteNotebooks,
+  },
+  'microsoft.onenote.sections': {
+    credential: oneNoteCredential,
+    destination: 'fixed',
+    execute: executeOneNoteSections,
+  },
+  'microsoft.onenote.pages': {
+    credential: oneNoteCredential,
+    destination: 'fixed',
+    execute: executeOneNotePages,
   },
   'outlook.folders': {
     credential: outlookCredential,

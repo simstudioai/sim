@@ -1,3 +1,4 @@
+import type { OrganizationDelegatedPrincipal } from '@sim/auth/principal'
 import {
   type ApplicationOperation,
   assertOperationCapability,
@@ -15,14 +16,22 @@ export type ScopedKnowledgeOperation<O extends WorkspaceOperation = WorkspaceOpe
   readonly organizationOperation: OrganizationOperation
 }
 
+/**
+ * Services that may reach an operation's organization form, besides the organization Assistant:
+ * Slack Search answers with search alone, and a workflow run searches and reads as its person.
+ */
+type OrganizationDelegatedServices = readonly OrganizationDelegatedPrincipal['serviceId'][]
+
 interface KnowledgeOperationOptions {
   organizationDelegation?: 'allow' | 'deny'
   organizationDelegationAudience?: 'sim:knowledge' | 'sim:settings'
+  organizationDelegatedServices?: OrganizationDelegatedServices
 }
 
 type AllowedKnowledgeDelegation = {
   organizationDelegation: 'allow'
   organizationDelegationAudience?: 'sim:knowledge' | 'sim:settings'
+  organizationDelegatedServices?: OrganizationDelegatedServices
 }
 type DeniedKnowledgeDelegation = { organizationDelegation?: 'deny' }
 type ExplicitKnowledgeDelegation<O extends WorkspaceOperation> = ScopedKnowledgeOperation<O> & {
@@ -64,8 +73,7 @@ function defineKnowledgeOperation<const O extends WorkspaceOperation>(
             'organization_delegated',
           ],
           delegationAudience: options?.organizationDelegationAudience ?? 'sim:knowledge',
-          delegatedServices:
-            operation.id === 'knowledge.search' ? ['copilot', 'slack-search'] : ['copilot'],
+          delegatedServices: options?.organizationDelegatedServices ?? ['copilot'],
           /** Chat reaches the organization form through the same use case, under one declaration. */
           contentDelivery: operation.contentDelivery ?? 'none',
         } as const)
@@ -406,7 +414,28 @@ export const knowledgeOperations = {
       capability: 'knowledge.use',
       contentDelivery: 'sourced',
       ...ALL_PRINCIPAL_WITH_EXECUTOR_POLICY,
-    })
+    }),
+    {
+      organizationDelegation: 'allow',
+      organizationDelegatedServices: ['copilot', 'slack-search', 'executor'],
+    }
+  ),
+  /**
+   * The caller's own activity across their connected sources. It always reads the person the
+   * principal represents, so a principal without one (a workspace API key, an actorless run) is
+   * refused rather than read as anyone else.
+   */
+  listActivity: defineKnowledgeOperation(
+    defineWorkspaceOperation({
+      id: 'knowledge.activity.list',
+      oauthScope: 'search:read',
+      minimumRole: 'read',
+      workspaceApiKey: 'deny',
+      capability: 'knowledge.use',
+      contentDelivery: 'sourced',
+      ...HUMAN_AND_COPILOT_PRINCIPAL_POLICY,
+    }),
+    { organizationDelegation: 'allow', organizationDelegatedServices: ['copilot', 'executor'] }
   ),
   listFolders: defineKnowledgeOperation(
     defineWorkspaceOperation({
@@ -474,7 +503,8 @@ export const knowledgeOperations = {
       capability: 'knowledge.use',
       contentDelivery: 'sourced',
       ...ALL_PRINCIPAL_WITH_EXECUTOR_POLICY,
-    })
+    }),
+    { organizationDelegation: 'allow', organizationDelegatedServices: ['copilot', 'executor'] }
   ),
   /**
    * The single-request upload path: the caller hands over file bytes, so the
@@ -493,13 +523,17 @@ export const knowledgeOperations = {
       ...ALL_PRINCIPAL_WITH_EXECUTOR_POLICY,
     })
   ),
+  /**
+   * A workspace file is as caller-chosen as an uploaded one, so it needs the same
+   * `knowledge.upload`; otherwise uploading to Files first would get around it.
+   */
   addWorkspaceFiles: defineKnowledgeOperation(
     defineWorkspaceOperation({
       id: 'knowledge.documents.add_workspace_files',
       oauthScope: 'api:write',
       minimumRole: 'write',
       workspaceApiKey: 'deny',
-      capability: 'knowledge.use',
+      capability: 'knowledge.upload',
       contentDelivery: 'none',
       ...HUMAN_AND_COPILOT_PRINCIPAL_POLICY,
     })
@@ -778,6 +812,7 @@ export const knowledgeOperations = {
     defineWorkspaceOperation({
       id: 'knowledge.search.personal-integrations.connect',
       minimumRole: 'read',
+      mutates: true,
       workspaceApiKey: 'deny',
       capability: 'knowledge.use',
       principalKinds: ['session'],
@@ -833,6 +868,7 @@ export const knowledgeOperations = {
     defineWorkspaceOperation({
       id: 'knowledge.connectors.members.enroll',
       minimumRole: 'read',
+      mutates: true,
       workspaceApiKey: 'deny',
       capability: 'knowledge.use',
       principalKinds: ['session'],
@@ -1033,6 +1069,20 @@ function defineKnowledgeSessionOperation<const Id extends string>(
 }
 
 export const searchSourceOperations = {
+  startDiscovery: defineOrganizationOperation({
+    id: 'knowledge.search.sources.discovery.start',
+    oauthScope: 'api:write',
+    minimumRole: 'admin',
+    principalKinds: ['session', 'personal_api_key', 'oauth_access_token'],
+    capability: 'knowledge.use',
+  }),
+  readDiscovery: defineOrganizationOperation({
+    id: 'knowledge.search.sources.discovery.read',
+    oauthScope: 'api:read',
+    minimumRole: 'admin',
+    principalKinds: ['session', 'personal_api_key', 'oauth_access_token'],
+    capability: 'knowledge.use',
+  }),
   create: defineOrganizationOperation({
     id: 'knowledge.search.sources.manage.create',
     oauthScope: 'api:write',

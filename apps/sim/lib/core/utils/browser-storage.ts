@@ -111,7 +111,6 @@ export class BrowserStorage {
 
 export const STORAGE_KEYS = {
   LANDING_PAGE_PROMPT: 'sim_landing_page_prompt',
-  LANDING_PAGE_WORKFLOW_SEED: 'sim_landing_page_workflow_seed',
   MOTHERSHIP_HANDOFF: 'sim_mothership_handoff',
 } as const
 
@@ -165,85 +164,11 @@ export class LandingPromptStorage {
   }
 
   /**
-   * Check if there's a stored prompt without consuming it
-   * @param maxAge - Maximum age of the prompt in milliseconds (default: 24 hours)
-   * @returns True if there's a valid prompt, false otherwise
-   */
-  static hasPrompt(maxAge: number = 24 * 60 * 60 * 1000): boolean {
-    const data = BrowserStorage.getItem<{ prompt: string; timestamp: number } | null>(
-      LandingPromptStorage.KEY,
-      null
-    )
-
-    if (!data || !data.prompt || !data.timestamp) {
-      return false
-    }
-
-    const age = Date.now() - data.timestamp
-    if (age > maxAge) {
-      LandingPromptStorage.clear()
-      return false
-    }
-
-    return true
-  }
-
-  /**
    * Clear the stored prompt
    * @returns True if successful, false otherwise
    */
   static clear(): boolean {
     return BrowserStorage.removeItem(LandingPromptStorage.KEY)
-  }
-}
-
-export interface LandingWorkflowSeed {
-  templateId: string
-  workflowName: string
-  workflowDescription?: string
-  workflowJson: string
-}
-
-/**
- * Specialized utility for managing a landing-page workflow seed.
- * Stores a workflow export JSON so it can be imported after signup.
- */
-export class LandingWorkflowSeedStorage {
-  private static readonly KEY = STORAGE_KEYS.LANDING_PAGE_WORKFLOW_SEED
-
-  static store(seed: LandingWorkflowSeed): boolean {
-    if (!seed.templateId || !seed.workflowName || !seed.workflowJson) {
-      return false
-    }
-
-    return BrowserStorage.setItem(LandingWorkflowSeedStorage.KEY, {
-      ...seed,
-      timestamp: Date.now(),
-    })
-  }
-
-  static consume(maxAge: number = 24 * 60 * 60 * 1000): LandingWorkflowSeed | null {
-    const data = BrowserStorage.getItem<(LandingWorkflowSeed & { timestamp: number }) | null>(
-      LandingWorkflowSeedStorage.KEY,
-      null
-    )
-
-    if (!data || !data.templateId || !data.workflowName || !data.timestamp || !data.workflowJson) {
-      return null
-    }
-
-    if (Date.now() - data.timestamp > maxAge) {
-      LandingWorkflowSeedStorage.clear()
-      return null
-    }
-
-    LandingWorkflowSeedStorage.clear()
-    const { timestamp: _timestamp, ...seed } = data
-    return seed
-  }
-
-  static clear(): boolean {
-    return BrowserStorage.removeItem(LandingWorkflowSeedStorage.KEY)
   }
 }
 

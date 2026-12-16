@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { organizationIdSchema } from '@/lib/api/contracts/primitives'
+import { booleanQueryFlagSchema, organizationIdSchema } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import {
   permissionGroupConfigSchema,
@@ -21,26 +21,24 @@ export const addPermissionGroupMemberBodySchema = z.object({
 })
 
 /** Route params for organization-scoped permission-group collection routes (`id` = organizationId). */
-export const permissionGroupParamsSchema = z.object({
+const permissionGroupParamsSchema = z.object({
   id: organizationIdSchema,
 })
-export type PermissionGroupParams = z.input<typeof permissionGroupParamsSchema>
 
 /** Route params for a single permission group (`id` = organizationId, `groupId` = permission group id). */
-export const permissionGroupDetailParamsSchema = z.object({
+const permissionGroupDetailParamsSchema = z.object({
   id: organizationIdSchema,
   groupId: z.string().min(1),
 })
-export type PermissionGroupDetailParams = z.input<typeof permissionGroupDetailParamsSchema>
 
 /** A workspace a permission group targets (id + display name). */
-export const permissionGroupWorkspaceRefSchema = z.object({
+const permissionGroupWorkspaceRefSchema = z.object({
   id: z.string(),
   name: z.string(),
 })
 export type PermissionGroupWorkspaceRef = z.output<typeof permissionGroupWorkspaceRefSchema>
 
-export const permissionGroupSchema = z.object({
+const permissionGroupSchema = z.object({
   id: z.string(),
   name: z.string(),
   description: z.string().nullable(),
@@ -61,7 +59,7 @@ export const permissionGroupSchema = z.object({
 })
 export type PermissionGroup = z.output<typeof permissionGroupSchema>
 
-export const permissionGroupWriteSchema = z.object({
+const permissionGroupWriteSchema = z.object({
   id: z.string(),
   organizationId: z.string(),
   name: z.string(),
@@ -74,9 +72,8 @@ export const permissionGroupWriteSchema = z.object({
   /** Ids of targeted workspaces (empty for the default group). */
   workspaceIds: z.array(z.string()),
 })
-export type PermissionGroupWrite = z.output<typeof permissionGroupWriteSchema>
 
-export const permissionGroupMemberSchema = z.object({
+const permissionGroupMemberSchema = z.object({
   id: z.string(),
   userId: z.string(),
   assignedAt: z.string(),
@@ -86,7 +83,7 @@ export const permissionGroupMemberSchema = z.object({
 })
 export type PermissionGroupMember = z.output<typeof permissionGroupMemberSchema>
 
-export const userPermissionConfigQuerySchema = z.object({
+const userPermissionConfigQuerySchema = z.object({
   workspaceId: z.string().min(1),
 })
 
@@ -109,11 +106,17 @@ export const userPermissionConfigSchema = z.object({
   isOrgAdmin: z
     .boolean()
     .describe('Whether the caller is an owner or administrator of the workspace’s organization.'),
+  invitationApproval: z
+    .enum(['none', 'required', 'unavailable'])
+    .optional()
+    .describe(
+      'How the caller’s group’s invitation approval applies to their invitations to this workspace: `required` when it applies here (an organization owner or admin still adds members directly), `unavailable` when it applies and they are not an owner or admin while the organization has access requests turned off, so their invitations fail, and `none` otherwise, including in a member workspace.'
+    ),
 })
 export type UserPermissionConfig = z.output<typeof userPermissionConfigSchema>
 
 /** Upper bound on how many workspaces a single group can explicitly target. */
-export const MAX_PERMISSION_GROUP_WORKSPACES = 500
+const MAX_PERMISSION_GROUP_WORKSPACES = 500
 
 const workspaceIdsSchema = z.array(z.string().min(1)).max(MAX_PERMISSION_GROUP_WORKSPACES)
 
@@ -207,14 +210,14 @@ export const updatePermissionGroupBodySchema = z
   .superRefine(refineWorkspaceScope)
 export type UpdatePermissionGroupBody = z.input<typeof updatePermissionGroupBodySchema>
 
-export const removePermissionGroupMemberQuerySchema = z.object({
+const removePermissionGroupMemberQuerySchema = z.object({
   memberId: z.string().min(1),
 })
 export type RemovePermissionGroupMemberQuery = z.input<
   typeof removePermissionGroupMemberQuerySchema
 >
 
-export const bulkAddPermissionGroupMembersBodySchema = z.object({
+const bulkAddPermissionGroupMembersBodySchema = z.object({
   userIds: z.array(z.string()).optional(),
   addAllOrganizationMembers: z.boolean().optional(),
 })
@@ -234,6 +237,8 @@ export const listPermissionGroupsContract = defineRouteContract({
     mode: 'json',
     schema: z.object({
       permissionGroups: z.array(permissionGroupSchema).optional(),
+      /** Config keys of features this organization is not offered. The groups still carry them. */
+      unavailableFeatures: z.array(z.string()).optional(),
     }),
   },
 })
@@ -362,17 +367,27 @@ export const bulkAddPermissionGroupMembersContract = defineRouteContract({
 })
 
 /**
- * List the workspaces belonging to an organization, used to populate the
- * workspace multi-select when scoping a permission group to specific workspaces.
+ * The organization's workspaces whose name matches `search`, archived ones included unless
+ * `includeArchived=false` (the permission-group workspace picker). Without `limit` every match
+ * comes back in one response, as before paging.
  */
 export const listOrganizationWorkspacesContract = defineRouteContract({
   method: 'GET',
   path: '/api/organizations/[id]/workspaces',
   params: permissionGroupParamsSchema,
+  query: z.object({
+    search: z.string().trim().max(200, 'search cannot exceed 200 characters').optional(),
+    limit: z.coerce.number().int().min(1).max(100).optional(),
+    /** Unbounded like other keyset cursors: it carries the last workspace name, which has no cap. */
+    cursor: z.string().min(1).optional(),
+    includeArchived: booleanQueryFlagSchema.optional(),
+  }),
   response: {
     mode: 'json',
     schema: z.object({
       workspaces: z.array(permissionGroupWorkspaceRefSchema),
+      /** Absent from a server that predates paging, which returned every workspace. */
+      nextCursor: z.string().nullable().optional(),
     }),
   },
 })

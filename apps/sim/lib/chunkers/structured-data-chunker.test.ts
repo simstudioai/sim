@@ -2,14 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { StructuredDataChunker } from './structured-data-chunker'
 
 describe('StructuredDataChunker', () => {
-  describe('isStructuredData', () => {
-    it('should handle inconsistent delimiter counts', () => {
-      const inconsistent = 'name,age\nAlice,30,extra\nBob'
-      const result = StructuredDataChunker.isStructuredData(inconsistent)
-      expect(typeof result).toBe('boolean')
-    })
-  })
-
   describe('chunkStructuredData', () => {
     it.each([
       0,
@@ -108,15 +100,6 @@ describe('StructuredDataChunker', () => {
 
       expect(chunks.length).toBeGreaterThan(1)
       expect(chunks.every((chunk) => chunk.tokenCount <= 20)).toBe(true)
-    })
-  })
-
-  describe('delimiter detection', () => {
-    it.concurrent('should not detect with fewer than 3 delimiters per line', async () => {
-      const sparse = `a,b
-1,2`
-      const result = StructuredDataChunker.isStructuredData(sparse)
-      expect(typeof result).toBe('boolean')
     })
   })
 })

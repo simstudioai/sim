@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 import { executeBufferTool } from '@/lib/internal/buffer/execute-tool'
 import { BufferBlock } from '@/blocks/blocks/buffer'
 import { FlowBlock } from '@/blocks/blocks/flow'
-import { HarmonicBlock } from '@/blocks/blocks/harmonic'
 import { McpBlock } from '@/blocks/blocks/mcp'
 import { getBlock } from '@/blocks/index'
 import { GenericBlockHandler } from '@/executor/handlers/generic/handler'
@@ -73,6 +72,7 @@ describe('GenericBlockHandler', () => {
       name: 'Some Custom Tool',
       description: 'Does something custom',
       version: '1.0',
+      effect: 'write',
       params: { param1: { type: 'string' } },
       request: {
         url: 'https://example.com/api',
@@ -640,46 +640,5 @@ describe('GenericBlockHandler', () => {
       complete: true,
       entries: [{ name: 'FILE', encryptedValue: 'encrypted-file' }],
     })
-  })
-
-  it('does not expose an invalid resolved Harmonic batch value in handler errors', async () => {
-    const resolvedSecret = 'sk-live-invalid-json-secret'
-    mockBlock.metadata = { id: 'harmonic', name: 'Harmonic' }
-    mockGetBlock.mockReturnValue(HarmonicBlock)
-    mockExecuteTool.mockResolvedValue({
-      success: false,
-      error: 'Harmonic "personUrns" must be a JSON array',
-    })
-
-    const registry = new ResolvedSecretTraceRegistry([
-      {
-        name: 'BATCH_IDENTIFIERS',
-        plaintext: resolvedSecret,
-        encryptedValue: 'encrypted-batch-identifiers',
-      },
-    ])
-    registry.recordResolvedAtInputPath('BATCH_IDENTIFIERS', resolvedSecret, ['personUrns'])
-    registry.recordResolvedInputProjection(['personUrns'], resolvedSecret, '{{BATCH_IDENTIFIERS}}')
-    mockContext.resolvedSecretTraceRegistry = registry
-
-    let thrown: unknown
-    try {
-      await handler.execute(mockContext, mockBlock, {
-        operation: 'harmonic_batch_get_people',
-        oauthCredential: 'credential-id',
-        personUrns: resolvedSecret,
-      })
-    } catch (error) {
-      thrown = error
-    }
-
-    expect(thrown).toBeInstanceOf(Error)
-    expect((thrown as Error).message).toBe('Harmonic "personUrns" must be a JSON array')
-    expect((thrown as Error).message).not.toContain(resolvedSecret)
-    expect(mockExecuteTool).toHaveBeenCalledWith(
-      'some_custom_tool',
-      expect.objectContaining({ personUrns: resolvedSecret }),
-      { executionContext: mockContext }
-    )
   })
 })

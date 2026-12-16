@@ -27,30 +27,12 @@ function makeAuthContext(headers: Record<string, string>, providerConfig: Record
 
 describe('zohoDeskHandler', () => {
   describe('verifyAuth', () => {
-    afterEach(() => {
-      vi.mocked(getCredentialOwner).mockReset()
-    })
-
     it('rejects requests without the X-ZDesk-JWT header', async () => {
       const result = await zohoDeskHandler.verifyAuth?.(
         makeAuthContext({}, { orgId: '1', webhookId: '2' }) as any
       )
       expect(result).not.toBeNull()
       expect(result?.status).toBe(401)
-    })
-
-    it('falls back to the credential Desk domain when the webhook row has no apiDomain', async () => {
-      vi.mocked(getCredentialOwner).mockResolvedValue({
-        accountId: 'acct-1',
-        userId: 'u1',
-      } as any)
-      await zohoDeskHandler.verifyAuth?.(
-        makeAuthContext(
-          { 'x-zdesk-jwt': 'not-a-real-jwt' },
-          { orgId: '1', externalId: '2', credentialId: 'cred-1' }
-        ) as any
-      )
-      expect(getCredentialOwner).toHaveBeenCalledWith('cred-1', 'test')
     })
   })
 
@@ -251,16 +233,6 @@ describe('zohoDeskHandler', () => {
       expect(err.message).toContain('INVALID_DATA')
       expect(err.message).toContain('/ignoreSourceId')
       expect(err.message).not.toContain('Professional edition')
-      expect(err).toBeInstanceOf(WebhookDeploymentConfigurationError)
-    })
-
-    it('only claims the edition/permission cause when Zoho indicates it', () => {
-      const err = mapZohoWebhookError(
-        403,
-        JSON.stringify({ errorCode: 'PERMISSION_DENIED', message: 'You do not have permission' })
-      )
-      expect(err.message).toContain('permission')
-      expect(err.message).toContain('Professional edition')
       expect(err).toBeInstanceOf(WebhookDeploymentConfigurationError)
     })
 

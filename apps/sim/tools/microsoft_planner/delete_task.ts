@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type {
   MicrosoftPlannerDeleteTaskResponse,
@@ -17,6 +18,7 @@ export const deleteTaskTool: ToolConfig<
   name: 'Delete Microsoft Planner Task',
   description: 'Delete a task from Microsoft Planner',
   version: '1.0',
+  effect: 'write',
   errorExtractor: ErrorExtractorId.MICROSOFT_GRAPH_ERRORS,
 
   oauth: {
@@ -51,7 +53,7 @@ export const deleteTaskTool: ToolConfig<
       if (!taskId) {
         throw new Error('Task ID is required')
       }
-      return `https://graph.microsoft.com/v1.0/planner/tasks/${safeUrlPathSegment(taskId, 'taskId')}`
+      return microsoftGraphUrl(`/v1.0/planner/tasks/${safeUrlPathSegment(taskId, 'taskId')}`)
     },
     method: 'DELETE',
     headers: (params) => {

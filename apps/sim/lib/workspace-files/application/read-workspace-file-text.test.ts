@@ -336,21 +336,6 @@ describe('readWorkspaceFileText', () => {
     expect(mocks.parseBuffer.mock.calls[0][0].toString()).toBe('%PDF-1.7 rendered')
     expect(result.text).toBe('Quarterly results')
   })
-
-  /**
-   * The stored size of a generation source bounds nothing — it is text that
-   * renders to orders of magnitude more — so the source pre-check must not be
-   * what decides, and the artifact carries its own ceiling.
-   */
-  it('bounds a generated document by its artifact, not its source size', async () => {
-    mocks.resolveContext.mockResolvedValueOnce(
-      referenceContext({ name: 'report.pdf', type: 'text/x-pdflibjs', size: 900 })
-    )
-
-    await readWorkspaceFileText.execute({ principal: principals[2], input: input() })
-
-    expect(mocks.fetchServable.mock.calls[0][2]).toMatchObject({ maxBytes: expect.any(Number) })
-  })
 })
 
 vi.mock(

@@ -1,0 +1,27 @@
+{
+  "title": "Groq",
+  "pages": [
+    "openai-gpt-oss-120b",
+    "openai-gpt-oss-20b",
+    "openai-gpt-oss-safeguard-20b",
+    "qwen-qwen3-32b",
+    "qwen-qwen3-8-27b",
+    "qwen-qwen3-6-27b",
+    "llama-3-1-8b-instant",
+    "llama-3-3-70b-versatile",
+    "meta-llama-llama-4-scout-17b-16e-instruct",
+    "moonshotai-kimi-k2-instruct-0905"
+  ],
+  "labels": {
+    "openai-gpt-oss-120b": "OpenAI GPT OSS 120B",
+    "openai-gpt-oss-20b": "OpenAI GPT OSS 20B",
+    "openai-gpt-oss-safeguard-20b": "OpenAI GPT OSS Safeguard 20B",
+    "qwen-qwen3-32b": "Qwen 3 32B",
+    "qwen-qwen3-8-27b": "Qwen 3.8 27B",
+    "qwen-qwen3-6-27b": "Qwen 3.6 27B",
+    "llama-3-1-8b-instant": "Llama 3.1 8B Instant",
+    "llama-3-3-70b-versatile": "Llama 3.3 70B Versatile",
+    "meta-llama-llama-4-scout-17b-16e-instruct": "Meta Llama 4 Scout 17B 16E Instruct",
+    "moonshotai-kimi-k2-instruct-0905": "Moonshot AI Kimi K2 Instruct 0905"
+  }
+}

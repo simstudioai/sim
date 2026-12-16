@@ -16,6 +16,7 @@ import imageCompression from 'browser-image-compression'
 import Image from 'next/image'
 import { Controller, useForm } from 'react-hook-form'
 import { z } from 'zod'
+import { resourceParam } from '@/app/workspace/[workspaceId]/home/search-params'
 
 const logger = createLogger('HelpModal')
 
@@ -39,7 +40,7 @@ const formSchema = z.object({
   subject: z.string().min(1, 'Subject is required'),
   message: z.string().min(1, 'Message is required'),
   type: z.enum(['bug', 'feedback', 'feature_request', 'other'], {
-    error: 'Please select a request type',
+    error: 'Select a request type',
   }),
 })
 
@@ -88,6 +89,13 @@ async function compressImage(file: File): Promise<File> {
   }
 }
 
+/** The path the form was sent from, plus the open chat tab, so a report names the screen it is about. */
+function currentPage(): string {
+  const { pathname, search } = window.location
+  const resource = new URLSearchParams(search).get(resourceParam.key)
+  return resource ? `${pathname}?${resourceParam.key}=${encodeURIComponent(resource)}` : pathname
+}
+
 async function submitHelpRequest({ data, images, workflowId, workspaceId }: SubmitHelpVariables) {
   const formData = new FormData()
   formData.append('subject', data.subject)
@@ -95,6 +103,7 @@ async function submitHelpRequest({ data, images, workflowId, workspaceId }: Subm
   formData.append('type', data.type)
   if (workspaceId) formData.append('workspaceId', workspaceId)
   formData.append('userAgent', navigator.userAgent)
+  formData.append('page', currentPage())
   if (workflowId) {
     formData.append('workflowId', workflowId)
   }
@@ -280,7 +289,7 @@ export function HelpModal({ open, onOpenChange, workflowId, workspaceId }: HelpM
                 title='Subject'
                 value={field.value}
                 onChange={field.onChange}
-                placeholder='Brief description of your request'
+                placeholder='Short summary'
                 error={fieldState.error?.message}
               />
             )}
@@ -294,7 +303,7 @@ export function HelpModal({ open, onOpenChange, workflowId, workspaceId }: HelpM
                 title='Message'
                 value={field.value}
                 onChange={field.onChange}
-                placeholder='Please provide details about your request...'
+                placeholder='Describe your request...'
                 rows={6}
                 error={fieldState.error?.message}
               />

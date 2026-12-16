@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { fetchStatusPageSummary } from '@/lib/status-page'
 
-export const STATUS_PAGE_POLL_INTERVAL = 60 * 1000
-export const STATUS_PAGE_STALE_TIME = 30 * 1000
+const STATUS_PAGE_POLL_INTERVAL = 60 * 1000
+const STATUS_PAGE_STALE_TIME = 30 * 1000
 
-export const statusPageKeys = {
+const statusPageKeys = {
   all: ['status-page'] as const,
   summaries: () => [...statusPageKeys.all, 'summary'] as const,
   summary: () => [...statusPageKeys.summaries(), 'sim'] as const,

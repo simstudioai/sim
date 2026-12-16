@@ -40,7 +40,7 @@ export function coerceObjectArray(value: unknown): { array: unknown[] | null; wa
   return { array: null, wasString: false }
 }
 
-export function isSystemSubBlockKey(key: string, ids: Set<string> | string[]): boolean {
+function isSystemSubBlockKey(key: string, ids: Set<string> | string[]): boolean {
   const idList = Array.isArray(ids) ? ids : Array.from(ids)
   return idList.some((id) => key === id || key.startsWith(`${id}_`))
 }

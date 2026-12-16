@@ -9,10 +9,7 @@ export {
   hasDeleteCapability,
   isResourceToolName,
 } from '@/lib/mothership/resources/extraction'
-export type {
-  MothershipResource as ChatResource,
-  MothershipResourceType as ResourceType,
-} from '@/lib/mothership/resources/types'
+export type { MothershipResource as ChatResource } from '@/lib/mothership/resources/types'
 
 const logger = createLogger('CopilotResources')
 

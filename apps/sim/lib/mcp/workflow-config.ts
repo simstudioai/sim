@@ -7,7 +7,7 @@ import {
 import { isMcpRuntimeReference, normalizeMcpOperationPolicy } from '@/lib/mcp/operation-policy'
 import { resolveActiveCanonicalValue } from '@/lib/workflows/subblocks/visibility'
 
-export const MCP_FIELD_GROUPS = {
+const MCP_FIELD_GROUPS = {
   server: { canonicalId: 'server', basicId: 'serverSelector', advancedIds: ['serverReference'] },
   tool: { canonicalId: 'tool', basicId: 'toolSelector', advancedIds: ['toolReference'] },
 } satisfies Record<string, CanonicalGroup>

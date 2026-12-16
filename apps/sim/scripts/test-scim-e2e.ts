@@ -480,7 +480,7 @@ async function run() {
   )
 
   await check(
-    'SCIM changes refresh the chart through the cron, retain the last good tree on failure, and recover',
+    'SCIM changes refresh the chart through the cron, clear a reporting loop with a warning, and recover',
     async () => {
       const syncPath = `/api/organizations/${primary.orgId}/people/sync`
       const cronPath = '/api/cron/people-directory-sync'
@@ -527,13 +527,11 @@ async function run() {
         { op: 'replace', path: `${enterprise}:manager.value`, value: aliceId },
       ])
       await tick()
-      const failed = record((await connection()).body.sync)
-      assert.equal(failed.state, 'failed')
-      assert.equal(failed.lastSuccessAt, success)
-      assert.equal(failed.retryAt, failed.nextSyncAt)
-      assert.equal(failed.retryBlocked, false)
-      assert.match(string(failed.lastError), /reporting loop/i)
-      assert(failed.lastFailedAt)
+      const looped = record((await connection()).body.sync)
+      assert.equal(looped.state, 'scheduled')
+      assert.notEqual(looped.lastSuccessAt, success)
+      assert.equal(looped.lastError, null)
+      assert.equal(record(looped.issueCounts).changed, 2)
       assert.equal((await chart()).manager, null)
       await patch(token, `/Users/${bobId}`, [{ op: 'remove', path: `${enterprise}:manager` }])
       const screenshotDir = process.env.PEOPLE_E2E_SCREENSHOT_DIR
@@ -549,23 +547,22 @@ async function run() {
             .addCookies([
               { name: 'better-auth.session_token', value: primary.cookie, url: baseUrl.origin },
             ])
-          await page.goto(
-            new URL(`/o/${primary.orgId}/people?focus=${aliceMemberId}`, baseUrl).href
-          )
           const statusUrl = new URL(syncPath, baseUrl).href
           await page.route(statusUrl, (route) =>
             route.fulfill({ status: 503, json: { error: 'Unavailable' } })
+          )
+          await page.goto(
+            new URL(`/o/${primary.orgId}/people?focus=${aliceMemberId}`, baseUrl).href
           )
           await page.getByRole('button', { name: 'Directory sync', exact: true }).click()
           const modal = page.getByRole('dialog', { name: 'Directory sync', exact: true })
           await modal.getByRole('button', { name: 'Retry connection' }).waitFor()
           await page.unroute(statusUrl)
-          await expect(modal.getByText('Sync failed', { exact: true })).toBeVisible({
+          await expect(modal.getByText('Other warnings in the CSV export')).toBeVisible({
             timeout: 60_000,
           })
-          await expect(modal.getByText(/reporting loop/)).toBeVisible()
-          await page.screenshot({ path: join(screenshotDir, 'sync-failure.png') })
-          await modal.getByRole('button', { name: 'Retry sync' }).click()
+          await page.screenshot({ path: join(screenshotDir, 'sync-warnings.png') })
+          await modal.getByRole('button', { name: 'Sync now', exact: true }).click()
           await expect(modal.getByText('Connected', { exact: true })).toBeVisible()
           await expect(modal.getByText('Last successful sync')).toBeVisible()
           await page.setViewportSize({ width: 390, height: 844 })
@@ -604,7 +601,7 @@ async function run() {
         )
         assert.equal(recovered.state, 'scheduled')
         assert.equal(recovered.lastError, null)
-        assert.equal(recovered.lastFailedAt, failed.lastFailedAt)
+        assert.equal(record(recovered.issueCounts).changed, 0)
       }
       assert.equal(record((await chart()).manager).email, bobEmail)
       await connection({ method: 'DELETE' })
@@ -736,18 +733,6 @@ async function run() {
         assert.equal(page.body.page, 2501)
         assert(Array.isArray(page.body.reports) && page.body.reports.length === 3)
         assert.equal(record(page.body.reports[2]).email, `person10003@${fixture.domain}`)
-
-        await sql`update scim_user set attributes=jsonb_set(attributes, '{enterprise,department}', to_jsonb(repeat('x',2049)))
-          where connection_id=${source.id} and user_id=${`${prefix}${size}`}`
-        const rejected = record(
-          (await request(`${directoryPath}/sync/run`, { method: 'POST', fixture })).body.sync
-        )
-        assert.equal(rejected.state, 'failed')
-        assert.match(string(rejected.lastError), /department exceeds 2048 characters/i)
-        const retained = record(
-          (await request(`${directoryPath}/${managerId}`, { fixture })).body.person
-        )
-        assert.equal(retained.department, `Team ${String(size % 71).padStart(2, '0')}`)
       } finally {
         await sql`delete from people_directory_sync where organization_id = ${fixture.orgId}`
         await sql`delete from "user" where id like ${`${prefix}%`}`
@@ -1580,7 +1565,7 @@ async function run() {
   )
 
   await check(
-    'Managed membership locks block invitations and permission edits while allowing unmanaged members',
+    'Managed membership locks block edits only on workspaces the member’s groups map, and never unmanaged members',
     async () => {
       const manualUserId = generateId()
       const manualEmail = `manual@${primary.domain}`
@@ -1589,42 +1574,61 @@ async function run() {
       await sql`insert into user_stats (id, user_id) values (${generateId()}, ${manualUserId})`
       await sql`insert into member (id, user_id, organization_id, role)
         values (${generateId()}, ${manualUserId}, ${primary.orgId}, 'member')`
+      const editAlice = (permissions: string, expected?: number) =>
+        request(`/api/workspaces/${primary.workspaceId}/permissions`, {
+          fixture: primary,
+          method: 'PATCH',
+          ...(expected ? { expected } : {}),
+          contentType: 'application/json',
+          body: { updates: [{ userId: aliceUserId, permissions }] },
+        })
       await admin(primary, '', {
         method: 'PUT',
         body: { settings: { lockManualMembership: true } },
       })
+      let lockedGroupId = ''
       try {
-        const invitationBody = {
-          workspaceIds: [primary.workspaceId],
-          permission: 'read',
-          membership: 'member',
-        }
-        const managedInvite = (
-          await request('/api/workspaces/invitations/batch', {
-            fixture: primary,
-            method: 'POST',
-            contentType: 'application/json',
-            body: { ...invitationBody, emails: [aliceEmail] },
-          })
-        ).body
-        assert.equal(managedInvite.success, false)
-        assert(Array.isArray(managedInvite.failed))
-        assert.match(string(record(managedInvite.failed[0]).error), /identity provider/)
-        assert(!JSON.stringify(managedInvite).includes('select '))
-        await request(`/api/workspaces/${primary.workspaceId}/permissions`, {
-          fixture: primary,
-          method: 'PATCH',
-          expected: 403,
-          contentType: 'application/json',
-          body: { updates: [{ userId: aliceUserId, permissions: 'write' }] },
-        })
+        await editAlice('write')
+        assert.equal(await permission(aliceUserId, primary.workspaceId), 'write')
+        await editAlice('read')
         assert.equal(await permission(aliceUserId, primary.workspaceId), 'read')
+
+        const created = await scim(token, '/Groups', {
+          method: 'POST',
+          expected: 201,
+          body: {
+            schemas: [GROUP_SCHEMA],
+            displayName: 'SCIM E2E managed workspace',
+            members: [{ value: aliceId }],
+          },
+        })
+        lockedGroupId = string(created.body.id)
+        await admin(primary, '/mappings', {
+          method: 'POST',
+          expected: 201,
+          body: {
+            groupId: lockedGroupId,
+            targetKind: 'workspace',
+            workspaceId: primary.workspaceId,
+            permissionType: 'read',
+          },
+        })
+        const refused = await editAlice('write', 403)
+        assert.match(JSON.stringify(refused.body), /identity provider/)
+        assert(!JSON.stringify(refused.body).includes('select '))
+        assert.equal(await permission(aliceUserId, primary.workspaceId), 'read')
+
         const manualInvite = (
           await request('/api/workspaces/invitations/batch', {
             fixture: primary,
             method: 'POST',
             contentType: 'application/json',
-            body: { ...invitationBody, emails: [manualEmail] },
+            body: {
+              workspaceIds: [primary.workspaceId],
+              permission: 'read',
+              membership: 'member',
+              emails: [manualEmail],
+            },
           })
         ).body
         assert.equal(manualInvite.success, true)
@@ -1637,11 +1641,15 @@ async function run() {
         })
         assert.equal(await permission(manualUserId, primary.workspaceId), 'write')
       } finally {
+        /** Unlocked first, so removing the mapping restores Alice's manual access instead of withdrawing it. */
         await admin(primary, '', {
           method: 'PUT',
           body: { settings: { lockManualMembership: false } },
         })
+        if (lockedGroupId)
+          await scim(token, `/Groups/${lockedGroupId}`, { method: 'DELETE', expected: 204 })
       }
+      assert.equal(await permission(aliceUserId, primary.workspaceId), 'read')
     }
   )
 

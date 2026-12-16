@@ -19,7 +19,11 @@ import {
   type WireFallbackOptions,
   wireFallback,
 } from '@sim/deployment-config/env-capabilities'
+import { createLogger } from '@sim/logger'
 import { env } from '@/lib/core/config/env'
+import { SELF_HOSTED_SANDBOX_DOCS_URL } from '@/lib/execution/remote-sandbox/docs'
+
+const logger = createLogger('EnvCapabilities')
 
 export function getConfiguredStorageProviderId() {
   return requireCapability(STORAGE_CAPABILITY, env).providerId
@@ -35,6 +39,24 @@ export function getSelectedSandboxProviderId() {
   if (inspection.providerId !== null) return inspection.providerId
   if (inspection.error) throw inspection.error
   throw new Error('Remote sandbox has no selected provider')
+}
+
+/**
+ * Logs why a configured remote sandbox cannot run (a half-set-up provider, a bad image ref,
+ * Kubernetes with `TRIGGER_DEV_ENABLED`), so the operator sees it at boot. Silent when no sandbox
+ * is configured.
+ */
+export function reportSandboxConfiguration(): void {
+  const { error, providerId } = inspectCapability(SANDBOX_CAPABILITY, env)
+  if (!error) return
+  logger.warn(
+    'Selected sandbox provider is misconfigured; the sandbox kinds it cannot serve will fail',
+    {
+      provider: providerId,
+      error: error.message,
+      docs: SELF_HOSTED_SANDBOX_DOCS_URL,
+    }
+  )
 }
 
 export function getConfiguredAsyncJobsProvider() {

@@ -5,6 +5,7 @@ import { type BillingAttributionSnapshot, toBillingContext } from '@/lib/billing
 import { checkSearchUsageLimits } from '@/lib/billing/core/usage-gate-cache'
 import { recordUsage } from '@/lib/billing/core/usage-log'
 import { checkAndBillPayerOverageThreshold } from '@/lib/billing/threshold-billing'
+import { recordContentUse } from '@/lib/content-use/record'
 import { admitContent } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { resourceScopeFromOwner, resourceScopeKey } from '@/lib/core/resource-scope'
@@ -51,6 +52,7 @@ import {
 import { getDocumentTagDefinitionsByKnowledgeBaseIds } from '@/lib/knowledge/tags/service'
 import type { DocumentTagDefinition } from '@/lib/knowledge/tags/types'
 import type { StructuredFilter } from '@/lib/knowledge/types'
+import { isModelVendorAllowed } from '@/lib/permission-groups/model-vendors.server'
 import { estimateTokenCount } from '@/lib/tokenization/estimators'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 import { getRerankModelPricing } from '@/providers/models'
@@ -58,7 +60,7 @@ import { calculateCost } from '@/providers/utils'
 
 const logger = createLogger('KnowledgeSearchApplication')
 
-export const KNOWLEDGE_SEARCH_COST_POLICY = {
+const KNOWLEDGE_SEARCH_COST_POLICY = {
   maxKnowledgeBases: 20,
   maxTopK: 100,
 } as const
@@ -94,6 +96,12 @@ export interface SearchKnowledgeInput {
   rerankerModel?: string
   rerankerInputCount?: number
   rerankerApiKey?: string
+  /**
+   * The person a workflow run's group gates decide about, `null` for none. Set only by the
+   * executor, whose principal can be a schedule or table with no subject; absent elsewhere, where
+   * the principal's own subject decides.
+   */
+  governedUserId?: string | null
   /** Honored only for an authenticated executor delegation. */
   skipUsageBilling?: boolean
   resolveBillingAttribution?(workspaceId: string): Promise<BillingAttributionSnapshot>
@@ -105,6 +113,11 @@ export interface SearchKnowledgeInput {
   resultSecretRegistry?: ResolvedSecretTraceRegistry
   /** Trusted adapter identity for telemetry; never accepted from a model or HTTP body. */
   surface?: 'dashboard' | 'mcp' | 'copilot' | 'workflow' | 'api' | 'slack'
+  /**
+   * False when no person or agent reads the results (the hallucination guardrail), so returning
+   * them is not a use of the documents. Trusted callers only; defaults to true.
+   */
+  recordUse?: boolean
   /** Cancellation from the trusted transport or executor, never a serialized request field. */
   signal?: AbortSignal
 }
@@ -115,7 +128,7 @@ type KnowledgeSearchContext = KnowledgeResourceContext & {
   access: KnowledgeAccessProvider
 }
 
-export interface KnowledgeSearchItem {
+interface KnowledgeSearchItem {
   /** Trusted embedding identity for provenance import; HTTP presenters omit it. */
   embeddingId: string
   /** Knowledge base the matching chunk came from; a search spans up to 20. */
@@ -174,7 +187,7 @@ interface SearchKnowledgeResult {
 }
 
 /** The request's shape, checked before anything is read for it. */
-export function validateKnowledgeSearchInput(input: SearchKnowledgeInput): void {
+function validateKnowledgeSearchInput(input: SearchKnowledgeInput): void {
   if (
     input.knowledgeBaseIds.length < 1 ||
     input.knowledgeBaseIds.length > KNOWLEDGE_SEARCH_COST_POLICY.maxKnowledgeBases
@@ -200,7 +213,7 @@ export function validateKnowledgeSearchInput(input: SearchKnowledgeInput): void 
  * The search context over bases already resolved and authorized under `context`: what the
  * caller may read across them comes from the principal, never from the input.
  */
-export function buildKnowledgeSearchContext(
+function buildKnowledgeSearchContext(
   principal: Principal,
   context: KnowledgeResourceContext,
   knowledgeBases: ActiveKnowledgeBaseReference[],
@@ -272,17 +285,37 @@ async function resolveKnowledgeSearchContext(
   return buildKnowledgeSearchContext(principal, workspaceContext, resolved, input)
 }
 
-export interface KnowledgeSearchExecution {
+interface KnowledgeSearchExecution {
   principal: Principal
   input: SearchKnowledgeInput
   context: KnowledgeSearchContext
+}
+
+/** Whether this search may spend a rerank: a Cohere key exists and the searcher's group allows Cohere. */
+async function canRerank(
+  principal: Principal,
+  input: Pick<SearchKnowledgeInput, 'rerankerApiKey' | 'governedUserId'>,
+  context: { workspaceId?: string; organizationId?: string }
+): Promise<boolean> {
+  const [hasCredential, isAllowed] = await Promise.all([
+    hasRerankerCredential(context.workspaceId, input.rerankerApiKey),
+    isModelVendorAllowed('cohere', {
+      userId:
+        input.governedUserId === undefined
+          ? (resolvePrincipalSubjectUserId(principal) ?? null)
+          : input.governedUserId,
+      workspaceId: context.workspaceId,
+      organizationId: context.organizationId,
+    }),
+  ])
+  return hasCredential && isAllowed
 }
 
 /**
  * The search itself, over a context its caller has already resolved and authorized: the
  * operation each search surface shares once it has decided which bases the request may read.
  */
-export async function runKnowledgeSearch({
+async function runKnowledgeSearch({
   principal,
   input,
   context,
@@ -413,10 +446,8 @@ export async function runKnowledgeSearch({
           getDocumentTagDefinitionsByKnowledgeBaseIds(knowledgeBaseIds)
         )
       : Promise.resolve(definitionsByKnowledgeBase),
-    /** A surface may ask to rerank; without a key for the workspace or the platform there is nothing to ask. */
-    input.rerankerEnabled && hasQuery
-      ? hasRerankerCredential(context.workspaceId, input.rerankerApiKey)
-      : false,
+    /** A surface may ask to rerank; without a key, or under a group that withholds Cohere, there is nothing to ask. */
+    input.rerankerEnabled && hasQuery ? canRerank(principal, input, context) : false,
     input.prepareModelInputProvenance
       ? measureSearchStage('input_provenance', () =>
           input.prepareModelInputProvenance!({ userId, workspaceId: context.workspaceId })
@@ -774,7 +805,7 @@ export async function runKnowledgeSearch({
 }
 
 /** Records the platform event after an authorized knowledge search. */
-export async function afterKnowledgeSearch({
+async function afterKnowledgeSearch({
   principal,
   context,
   input,
@@ -782,13 +813,15 @@ export async function afterKnowledgeSearch({
 }: {
   principal: Principal
   context: KnowledgeResourceContext
-  input: Pick<SearchKnowledgeInput, 'surface'>
+  input: Pick<SearchKnowledgeInput, 'surface' | 'recordUse'>
   result: SearchKnowledgeResult
 }): Promise<void> {
+  const documentIds = [...new Set(result.results.map((item) => item.documentId))]
+  if (input.recordUse !== false) recordContentUse({ documentIds })
   PlatformEvents.knowledgeBaseSearched({
     knowledgeBaseId: result.knowledgeBaseId,
     knowledgeBaseIds: result.knowledgeBaseIds,
-    documentIds: [...new Set(result.results.map((item) => item.documentId))],
+    documentIds,
     connectorTypes: [
       ...new Set(
         result.results.flatMap((item) => (item.connectorType ? [item.connectorType] : []))

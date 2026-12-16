@@ -1,10 +1,6 @@
 import { z } from 'zod'
 import { cloudtrailTrailNameOrArnSchema } from '@/lib/api/contracts/tools/aws/cloudtrail-shared'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import { validateAwsRegion } from '@/lib/core/security/input-validation'
 
@@ -64,12 +60,6 @@ export const awsCloudtrailDescribeTrailsContract = defineRouteContract({
   body: DescribeTrailsSchema,
   response: { mode: 'json', schema: DescribeTrailsResponseSchema },
 })
-export type AwsCloudtrailDescribeTrailsRequest = ContractBodyInput<
-  typeof awsCloudtrailDescribeTrailsContract
->
 export type AwsCloudtrailDescribeTrailsBody = ContractBody<
-  typeof awsCloudtrailDescribeTrailsContract
->
-export type AwsCloudtrailDescribeTrailsResponse = ContractJsonResponse<
   typeof awsCloudtrailDescribeTrailsContract
 >

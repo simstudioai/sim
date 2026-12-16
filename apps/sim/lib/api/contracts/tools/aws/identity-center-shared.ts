@@ -9,7 +9,7 @@ import { validateAwsRegion } from '@/lib/core/security/input-validation'
  * instead of surfacing as an opaque AWS `ValidationException`.
  */
 
-export const identityCenterRegionSchema = z
+const identityCenterRegionSchema = z
   .string()
   .min(1, 'AWS region is required')
   .refine((value) => validateAwsRegion(value).isValid, {
@@ -72,6 +72,47 @@ export const identityCenterGroupIdSchema = z
   .min(1, 'Group ID is required')
   .max(47, 'Group ID must be at most 47 characters')
   .regex(identityStoreObjectIdPattern, 'Group ID must be an Identity Store group ID')
+
+/**
+ * Identity Store group membership id. AWS also accepts a membership ARN; Sim takes the id that
+ * List Group Memberships and Create Group Membership return.
+ *
+ * @see https://docs.aws.amazon.com/singlesignon/latest/IdentityStoreAPIReference/API_DeleteGroupMembership.html
+ */
+export const identityCenterMembershipIdSchema = z
+  .string()
+  .min(1, 'Membership ID is required')
+  .max(47, 'Membership ID must be at most 47 characters')
+  .regex(identityStoreObjectIdPattern, 'Membership ID must be an Identity Store membership ID')
+
+/**
+ * `UserName` on Identity Store `CreateUser`: 1-128 letters, marks, symbols, numbers, and
+ * punctuation, with no whitespace.
+ *
+ * @see https://docs.aws.amazon.com/singlesignon/latest/IdentityStoreAPIReference/API_CreateUser.html
+ */
+export const identityCenterUserNameSchema = z
+  .string()
+  .min(1, 'User name is required')
+  .max(128, 'User name must be at most 128 characters')
+  .regex(/^[\p{L}\p{M}\p{S}\p{N}\p{P}]+$/u, 'User name cannot contain spaces or control characters')
+
+/**
+ * A free-text Identity Store user attribute (display name, name parts, email, title): 1-1024
+ * characters of the documented class, which allows tabs and line breaks.
+ *
+ * @see https://docs.aws.amazon.com/singlesignon/latest/IdentityStoreAPIReference/API_CreateUser.html
+ */
+export function identityCenterUserAttributeSchema(label: string) {
+  return z
+    .string()
+    .min(1, `${label} is required`)
+    .max(1024, `${label} must be at most 1024 characters`)
+    .regex(
+      /^[\p{L}\p{M}\p{S}\p{N}\p{P}\t\n\r \u00A0\u3000]+$/u,
+      `${label} contains unsupported characters`
+    )
+}
 
 /**
  * Identity Store service id. Narrower than the SSO Admin `IdentityStoreId`

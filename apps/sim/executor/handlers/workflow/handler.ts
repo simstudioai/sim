@@ -1,7 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { findCause, getErrorMessage, toError } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
-import { isRecordLike } from '@sim/utils/object'
+import { filterUndefined, isRecordLike } from '@sim/utils/object'
 import type { Variable, WorkflowState } from '@sim/workflow-types/workflow'
 import { resolveBillingAttribution } from '@/lib/billing/core/attribution'
 import { DelegatedWorkspaceAuthorizationError } from '@/lib/core/application'
@@ -15,16 +15,17 @@ import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.ser
 import { asOrchestrationError } from '@/lib/core/orchestration/types'
 import { getExecutionEnvironment } from '@/lib/environment/utils'
 import { buildNextCallChain, validateCallChain } from '@/lib/execution/call-chain'
+import { trackInFlightWork, waitForInFlightWork } from '@/lib/execution/in-flight-work'
 import { readWorkflowDefinitionAsExecutor } from '@/lib/internal/workflows/read-definition'
 import { LoggingSession } from '@/lib/logs/execution/logging-session'
 import { snapshotService } from '@/lib/logs/execution/snapshot/service'
 import { buildTraceSpans } from '@/lib/logs/execution/trace-spans/trace-spans'
 import type { TraceSpan } from '@/lib/logs/types'
+import { cleanupExecutionBase64Cache } from '@/lib/uploads/utils/user-file-base64.server'
 import {
   admitCustomBlockChildExecution,
   buildCustomBlockCorrelation,
   createChildCancellationSignal,
-  trackChildRun,
 } from '@/lib/workflows/custom-blocks/child-execution'
 import { getCustomBlockAuthority } from '@/lib/workflows/custom-blocks/operations'
 import {
@@ -49,8 +50,10 @@ import {
 import {
   BoundarySafeError,
   type CustomBlockErrorType,
+  type CustomBlockFailure,
   isBoundarySafeError,
 } from '@/executor/errors/boundary'
+import { ChildWorkflowPauseError, isChildWorkflowPauseError } from '@/executor/errors/child-pause'
 import {
   ChildWorkflowError,
   formatWorkflowChainMessage,
@@ -69,7 +72,7 @@ import {
   type StartBlockRunMetadata,
   type StreamingExecution,
 } from '@/executor/types'
-import { hasExecutionResult } from '@/executor/utils/errors'
+import { attachExecutionResult, hasExecutionResult } from '@/executor/utils/errors'
 import { getIterationContext } from '@/executor/utils/iteration-context'
 import { parseJSON } from '@/executor/utils/json'
 import { lazyCleanupInputMapping } from '@/executor/utils/lazy-cleanup'
@@ -350,6 +353,8 @@ export class WorkflowBlockHandler implements BlockHandler {
     }
 
     let childWorkflowSnapshotId: string | undefined
+    /** Unset for draft children, and for custom blocks so the consumer learns nothing of the source. */
+    let childDeploymentVersionId: string | undefined
     /** Set for custom blocks only: the child's own execution id / log row. */
     let childExecutionId: string | undefined
     let childSession: LoggingSession | undefined
@@ -361,7 +366,7 @@ export class WorkflowBlockHandler implements BlockHandler {
     let sharedLargeValueIds: string[] | undefined
     let childCancellation: { signal: AbortSignal; dispose: () => void } | undefined
     let childExecutorDelegationOrigin: ExecutorDelegationOrigin | undefined
-    /** Settled in `finally` once the child is fully done — see `trackChildRun`. */
+    /** Settled in `finally` once the child is fully done — see `trackInFlightWork`. */
     let settleChildRun: (() => void) | undefined
     try {
       if (!ctx.principal) {
@@ -444,6 +449,9 @@ export class WorkflowBlockHandler implements BlockHandler {
       // skipped or every custom-block invocation from another workspace throws.
       if (!isCustomBlock) {
         this.assertChildWorkflowInWorkspace(workflowId, childWorkflow.workspaceId, ctx.workspaceId)
+        // Recorded only once the child is known to be this workspace's, so a refusal never names
+        // another workspace's version.
+        childDeploymentVersionId = childWorkflow.deploymentVersionId
       }
 
       childWorkflowName = childWorkflow.name || 'Unknown Workflow'
@@ -707,7 +715,7 @@ export class WorkflowBlockHandler implements BlockHandler {
         // tracked promise spans execution AND the terminal log write. A cancelled
         // parent drains at a moment when the child is still inside `execute`, so
         // registering only the finalization step would find nothing to await.
-        trackChildRun(
+        trackInFlightWork(
           ctx.executionId,
           new Promise<void>((resolve) => {
             settleChildRun = resolve
@@ -923,9 +931,16 @@ export class WorkflowBlockHandler implements BlockHandler {
           // Propagate in-flight block-output redaction into child workflows so
           // nested blocks mask outputs too (recurses: each child forwards it).
           piiBlockOutputRedaction: ctx.piiBlockOutputRedaction,
+          // A child's file outputs carry their bytes when the invoking run's outputs do. Not a custom
+          // block's: its child reads as the publisher, so the caller's own access decides.
+          includeFileBase64: isCustomBlock ? undefined : ctx.includeFileBase64,
+          base64MaxBytes: isCustomBlock ? undefined : ctx.base64MaxBytes,
           // A workflow test's mocks and spies reach every child it runs, except a custom
           // block's: that workflow is the publisher's, so the test mocks the block whole.
           testHooks: isCustomBlock ? undefined : ctx.testHooks,
+          // Every child inherits the run's side-effect policy, a custom block's included: the
+          // policy answers a custom block whole, so its child never runs under it.
+          sideEffects: ctx.sideEffects,
           callChain: childCallChain,
           // A custom block's own session markers and the parent's live stream, fanned
           // out together — see `childCallbacks` above for why this is not two spreads.
@@ -951,6 +966,13 @@ export class WorkflowBlockHandler implements BlockHandler {
         : executeChild())
       const executionResult = this.toExecutionResult(result)
       const duration = performance.now() - startTime
+
+      // The Wait and Human handlers refuse to pause in a child; this catches any other pause.
+      if (executionResult.status === 'paused') {
+        const pauseError = new ChildWorkflowPauseError(executionResult.pausePoints?.[0]?.blockName)
+        attachExecutionResult(pauseError, executionResult)
+        throw pauseError
+      }
 
       if (childSession && childSessionStarted) {
         await this.finalizeChildSession(childSession, executionResult, duration, childWorkflowInput)
@@ -999,7 +1021,7 @@ export class WorkflowBlockHandler implements BlockHandler {
         childWorkflowName,
         instanceId,
         childTraceSpans,
-        childWorkflowSnapshotId,
+        { childWorkflowSnapshotId, childDeploymentVersionId },
         { executionId: ctx.executionId, blockId: block.id }
       )
 
@@ -1097,6 +1119,7 @@ export class WorkflowBlockHandler implements BlockHandler {
         childTraceSpans,
         executionResult,
         childWorkflowSnapshotId,
+        childDeploymentVersionId,
         childWorkflowInstanceId: instanceId,
         cause: error instanceof Error ? error : undefined,
       })
@@ -1104,6 +1127,11 @@ export class WorkflowBlockHandler implements BlockHandler {
       // A custom block inside a loop would otherwise leak one abort listener and
       // one cancellation subscription per iteration.
       childCancellation?.dispose()
+      // A stopped child abandons its own in-flight work, which is tracked under its own
+      // execution id, so only this handler can wait for it.
+      await waitForInFlightWork(childExecutionId)
+      // A custom block's child caches file contents under its own id, which no top-level run cleans up.
+      if (childExecutionId) await cleanupExecutionBase64Cache(childExecutionId)
       // Releases the invoking run's drain: reached on every exit path, including
       // when this handler's promise was abandoned by a cancelled parent engine.
       settleChildRun?.()
@@ -1113,9 +1141,8 @@ export class WorkflowBlockHandler implements BlockHandler {
   /**
    * Completes a custom-block child's own logging session, so the publisher gets a
    * full run record — trace waterfall, duration, and ledger rows — in the source
-   * workspace. A paused child goes through the normal completion path rather than
-   * `safeCompleteWithPause`: a nested child has no resume path, and the pause path
-   * deliberately skips the reservation release, which would strand a pending row.
+   * workspace. A paused child never reaches here: it has no resume path, so it fails
+   * through `failChildSession` instead.
    */
   private async finalizeChildSession(
     session: LoggingSession,
@@ -1216,7 +1243,16 @@ export class WorkflowBlockHandler implements BlockHandler {
       )
     }
 
-    const safe = isBoundarySafeError(error) ? error : undefined
+    const safe: Pick<CustomBlockFailure, 'errorType' | 'message'> | undefined = isBoundarySafeError(
+      error
+    )
+      ? error
+      : findCause(error, isChildWorkflowPauseError)
+        ? {
+            errorType: 'unsupported_pause',
+            message: `Custom block "${blockName}" pauses for an approval or an async wait, which isn't supported inside another workflow yet.`,
+          }
+        : undefined
     const errorType: CustomBlockErrorType = safe?.errorType ?? 'execution_failed'
     // The ref is the child run's own execution id — opaque to the consumer, and
     // the handle a publisher needs to find the exact failing run in their logs.
@@ -1587,7 +1623,7 @@ export class WorkflowBlockHandler implements BlockHandler {
     childWorkflowName: string,
     instanceId: string,
     childTraceSpans?: WorkflowTraceSpan[],
-    childWorkflowSnapshotId?: string,
+    childRun: { childWorkflowSnapshotId?: string; childDeploymentVersionId?: string } = {},
     parent?: { executionId?: string; blockId: string }
   ): BlockOutput {
     const success = childResult.success !== false
@@ -1606,7 +1642,7 @@ export class WorkflowBlockHandler implements BlockHandler {
         workflowChain: chain,
         rootErrorMessage,
         childTraceSpans: childTraceSpans || [],
-        childWorkflowSnapshotId,
+        ...childRun,
         childWorkflowInstanceId: instanceId,
       })
       /** The warning above is this failure's log line. */
@@ -1618,7 +1654,7 @@ export class WorkflowBlockHandler implements BlockHandler {
       success: true,
       childWorkflowName,
       childWorkflowId,
-      ...(childWorkflowSnapshotId ? { childWorkflowSnapshotId } : {}),
+      ...filterUndefined(childRun),
       result,
       childTraceSpans: childTraceSpans || [],
       _childWorkflowInstanceId: instanceId,

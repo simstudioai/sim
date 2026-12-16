@@ -23,6 +23,7 @@
     "@sim/audit": "workspace:*",
     "@sim/auth": "workspace:*",
     "@sim/db": "workspace:*",
+    "@sim/deployment-config": "workspace:*",
     "@sim/logger": "workspace:*",
     "@sim/platform-authz": "workspace:*",
     "@sim/realtime-protocol": "workspace:*",

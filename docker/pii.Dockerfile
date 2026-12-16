@@ -12,8 +12,7 @@ WORKDIR /app
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
     apt-get update && apt-get install -y --no-install-recommends \
-    build-essential curl ca-certificates \
-    && rm -rf /var/lib/apt/lists/*
+    build-essential curl ca-certificates
 
 # Pinned Python deps. Separate layer so source edits don't reinstall them.
 COPY apps/pii/requirements.txt ./requirements.txt

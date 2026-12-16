@@ -10,6 +10,7 @@ export const updateProjectTool: ToolConfig<HexUpdateProjectParams, HexUpdateProj
   description:
     'Update a Hex project status label (e.g., endorsement or custom workspace statuses).',
   version: '1.0.0',
+  effect: 'write',
   oauth: HEX_CREDENTIAL_OAUTH,
 
   params: {
@@ -83,7 +84,7 @@ export const updateProjectTool: ToolConfig<HexUpdateProjectParams, HexUpdateProj
       type: 'object',
       description: 'Updated project status',
       properties: {
-        name: { type: 'string', description: 'Status name (e.g., PUBLISHED, DRAFT)' },
+        name: { type: 'string', description: 'Workspace status name' },
       },
     },
     type: { type: 'string', description: 'Project type (PROJECT or COMPONENT)' },

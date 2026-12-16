@@ -2,13 +2,14 @@ import { db } from '@sim/db'
 import { chat } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
-import { and, eq, isNull } from 'drizzle-orm'
+import { and, eq, isNull, sql } from 'drizzle-orm'
 import { type NextRequest, NextResponse } from 'next/server'
 import { deployedChatPostContract } from '@/lib/api/contracts/chats'
 import { parseRequest } from '@/lib/api/server'
 import { releaseExecutionSlot } from '@/lib/billing/calculations/usage-reservation'
 import { admissionRejectedResponse, tryAdmit } from '@/lib/core/admission/gate'
 import { env } from '@/lib/core/config/env'
+import { getUserFacingErrorMessage } from '@/lib/core/errors/database-query-error'
 import {
   enforceIpRateLimitWithIndependentBackstop,
   enforceResourceRateLimit,
@@ -20,7 +21,8 @@ import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { preprocessExecution } from '@/lib/execution/preprocessing'
 import { LoggingSession } from '@/lib/logs/execution/logging-session'
 import { ChatFiles } from '@/lib/uploads'
-import { formatOutputSelector } from '@/lib/workflows/streaming/output-selector'
+import { formatInternalOutputSelector } from '@/lib/workflows/streaming/output-selector'
+import { workflowWorkspaceNotRetired } from '@/lib/workspaces/retirement/state'
 import { setChatAuthCookie, validateChatAuth } from '@/app/api/chat/utils'
 import { createCodedErrorResponse, createSuccessResponse } from '@/app/api/workflows/utils'
 
@@ -146,6 +148,7 @@ export const POST = withRouteHandler(
           outputConfigs: chat.outputConfigs,
           includeThinking: chat.includeThinking,
           includeToolCalls: chat.includeToolCalls,
+          workspaceRetired: sql<boolean>`NOT (${workflowWorkspaceNotRetired(chat.workflowId)})`,
         })
         .from(chat)
         .where(and(eq(chat.identifier, identifier), isNull(chat.archivedAt)))
@@ -158,8 +161,12 @@ export const POST = withRouteHandler(
 
       const deployment = deploymentResult[0]
 
-      if (!deployment.isActive) {
-        logger.warn(`Chat is not active: ${identifier}`)
+      if (!deployment.isActive || deployment.workspaceRetired) {
+        logger.warn(
+          deployment.workspaceRetired
+            ? `Chat's workspace is retired: ${identifier}`
+            : `Chat is not active: ${identifier}`
+        )
         return createCodedErrorResponse('This chat is currently unavailable', 403)
       }
 
@@ -253,7 +260,7 @@ export const POST = withRouteHandler(
         const selectedOutputs: string[] = []
         if (deployment.outputConfigs && Array.isArray(deployment.outputConfigs)) {
           for (const config of deployment.outputConfigs) {
-            const outputId = formatOutputSelector(
+            const outputId = formatInternalOutputSelector(
               config.blockId,
               config.path || 'content',
               config.workflowId
@@ -406,11 +413,17 @@ export const POST = withRouteHandler(
         // Setup failed before the workflow stream took over slot release;
         // free the reserved billing slot (idempotent if already released).
         await releaseExecutionSlot(executionId)
-        return createCodedErrorResponse(error.message || 'Failed to process request', 500)
+        return createCodedErrorResponse(
+          getUserFacingErrorMessage(error) || 'Failed to process request',
+          500
+        )
       }
     } catch (error: any) {
       logger.error('Error processing chat request:', error)
-      return createCodedErrorResponse(error.message || 'Failed to process request', 500)
+      return createCodedErrorResponse(
+        getUserFacingErrorMessage(error) || 'Failed to process request',
+        500
+      )
     } finally {
       ticket.release()
     }
@@ -437,6 +450,7 @@ export const GET = withRouteHandler(
           outputConfigs: chat.outputConfigs,
           includeThinking: chat.includeThinking,
           includeToolCalls: chat.includeToolCalls,
+          workspaceRetired: sql<boolean>`NOT (${workflowWorkspaceNotRetired(chat.workflowId)})`,
         })
         .from(chat)
         .where(and(eq(chat.identifier, identifier), isNull(chat.archivedAt)))
@@ -449,8 +463,12 @@ export const GET = withRouteHandler(
 
       const deployment = deploymentResult[0]
 
-      if (!deployment.isActive) {
-        logger.warn(`Chat is not active: ${identifier}`)
+      if (!deployment.isActive || deployment.workspaceRetired) {
+        logger.warn(
+          deployment.workspaceRetired
+            ? `Chat's workspace is retired: ${identifier}`
+            : `Chat is not active: ${identifier}`
+        )
         return createCodedErrorResponse('This chat is currently unavailable', 403)
       }
 
@@ -463,7 +481,10 @@ export const GET = withRouteHandler(
       return createSuccessResponse(toChatConfigResponse(deployment))
     } catch (error: any) {
       logger.error('Error fetching chat info:', error)
-      return createCodedErrorResponse(error.message || 'Failed to fetch chat information', 500)
+      return createCodedErrorResponse(
+        getUserFacingErrorMessage(error) || 'Failed to fetch chat information',
+        500
+      )
     }
   }
 )

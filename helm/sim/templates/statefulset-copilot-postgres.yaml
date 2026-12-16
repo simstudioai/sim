@@ -5,13 +5,14 @@ metadata:
   name: {{ include "sim.fullname" . }}-copilot-postgresql-secret
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "sim.copilotPostgresql.labels" . | nindent 4 }}
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "copilot-postgresql") | nindent 4 }}
 type: Opaque
 stringData:
   POSTGRES_USER: {{ .Values.copilot.postgresql.auth.username | quote }}
   POSTGRES_PASSWORD: {{ required "copilot.postgresql.auth.password is required when copilot is enabled" .Values.copilot.postgresql.auth.password | quote }}
   POSTGRES_DB: {{ .Values.copilot.postgresql.auth.database | quote }}
-  DATABASE_URL: "postgresql://{{ .Values.copilot.postgresql.auth.username }}:{{ .Values.copilot.postgresql.auth.password }}@{{ include "sim.fullname" . }}-copilot-postgresql:{{ .Values.copilot.postgresql.service.port }}/{{ .Values.copilot.postgresql.auth.database }}"
+  {{- /* Percent-encoded so any password parses; urlquery writes a space as "+", which a URL password does not decode. */}}
+  DATABASE_URL: "postgresql://{{ .Values.copilot.postgresql.auth.username }}:{{ .Values.copilot.postgresql.auth.password | urlquery | replace "+" "%20" }}@{{ include "sim.fullname" . }}-copilot-postgresql:{{ .Values.copilot.postgresql.service.port }}/{{ .Values.copilot.postgresql.auth.database }}"
 ---
 # ClusterIP Service used by client workloads
 apiVersion: v1
@@ -20,7 +21,7 @@ metadata:
   name: {{ include "sim.fullname" . }}-copilot-postgresql
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "sim.copilotPostgresql.labels" . | nindent 4 }}
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "copilot-postgresql") | nindent 4 }}
 spec:
   type: {{ .Values.copilot.postgresql.service.type }}
   ports:
@@ -29,7 +30,7 @@ spec:
       protocol: TCP
       name: postgresql
   selector:
-    {{- include "sim.copilotPostgresql.selectorLabels" . | nindent 4 }}
+    {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "copilot-postgresql") | nindent 4 }}
 ---
 # Headless Service for the StatefulSet (stable per-pod DNS)
 apiVersion: v1
@@ -38,7 +39,7 @@ metadata:
   name: {{ include "sim.fullname" . }}-copilot-postgresql-headless
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "sim.copilotPostgresql.labels" . | nindent 4 }}
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "copilot-postgresql") | nindent 4 }}
 spec:
   clusterIP: None
   publishNotReadyAddresses: true
@@ -48,7 +49,7 @@ spec:
       protocol: TCP
       name: postgresql
   selector:
-    {{- include "sim.copilotPostgresql.selectorLabels" . | nindent 4 }}
+    {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "copilot-postgresql") | nindent 4 }}
 ---
 apiVersion: apps/v1
 kind: StatefulSet
@@ -56,7 +57,7 @@ metadata:
   name: {{ include "sim.fullname" . }}-copilot-postgresql
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "sim.copilotPostgresql.labels" . | nindent 4 }}
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "copilot-postgresql") | nindent 4 }}
 spec:
   # Must remain {{ include "sim.fullname" . }}-copilot-postgresql (not the
   # -headless name) — spec.serviceName is immutable on a StatefulSet, and
@@ -69,11 +70,11 @@ spec:
     type: RollingUpdate
   selector:
     matchLabels:
-      {{- include "sim.copilotPostgresql.selectorLabels" . | nindent 6 }}
+      {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "copilot-postgresql") | nindent 6 }}
   template:
     metadata:
       labels:
-        {{- include "sim.copilotPostgresql.selectorLabels" . | nindent 8 }}
+        {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "copilot-postgresql") | nindent 8 }}
         {{- with .Values.podLabels }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
@@ -88,6 +89,8 @@ spec:
       nodeSelector:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      {{- include "sim.tolerations" .Values | nindent 6 }}
+      {{- include "sim.affinity" .Values | nindent 6 }}
       {{- include "sim.podSecurityContext" .Values.copilot.postgresql | nindent 6 }}
       containers:
         - name: postgresql
@@ -130,8 +133,7 @@ spec:
   volumeClaimTemplates:
     - metadata:
         name: data
-        labels:
-          {{- include "sim.copilotPostgresql.labels" . | nindent 10 }}
+        {{- include "sim.volumeClaimTemplateLabels" (dict "root" . "name" (printf "%s-copilot-postgresql" (include "sim.fullname" .)) "claim" "data" "selectorLabels" (include "sim.componentSelectorLabels" (dict "ctx" . "component" "copilot-postgresql"))) | nindent 8 }}
       spec:
         accessModes:
           {{- range .Values.copilot.postgresql.persistence.accessModes }}

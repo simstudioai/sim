@@ -11,6 +11,7 @@ export const netsuiteBatchCreateRecordsTool: InternalToolConfig<
   name: 'NetSuite Batch Create Records',
   description: 'Submit an asynchronous batch that creates up to 100 records of one type.',
   version: '1.0.0',
+  effect: 'write',
   oauth: NETSUITE_OAUTH,
   params: {
     ...netsuiteAuthParamFields,
@@ -41,7 +42,7 @@ export const netsuiteBatchCreateRecordsTool: InternalToolConfig<
     status: { type: 'number', description: 'HTTP status returned by NetSuite' },
     data: {
       type: 'json',
-      description: 'Empty for the documented HTTP 202 Accepted submission response',
+      description: 'Empty: NetSuite accepts the batch and processes it asynchronously',
       nullable: true,
     },
     location: {

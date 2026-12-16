@@ -23,6 +23,11 @@ import {
   isTimeoutAbortReason,
   type TimeoutAbortController,
 } from '@/lib/core/execution-limits'
+import {
+  EXECUTION_MEMORY_LIMIT_ERROR,
+  guardExecutionMemory,
+  isMemoryLimitAbortReason,
+} from '@/lib/core/execution-limits/memory'
 import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
 import { RateLimiter } from '@/lib/core/rate-limiter/rate-limiter'
 import {
@@ -59,6 +64,7 @@ import { flattenWorkflowOutputs } from '@/lib/workflows/blocks/flatten-outputs'
 import { normalizeInputFormatValue } from '@/lib/workflows/input-format'
 import type { DeployedWorkflowData } from '@/lib/workflows/persistence/utils'
 import { TriggerUtils } from '@/lib/workflows/triggers/triggers'
+import { isWorkspaceRetired } from '@/lib/workspaces/retirement/state'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 export type { WorkflowGroupCellPayload }
@@ -142,14 +148,20 @@ export function buildTableAbortState(args: {
   workflowId: string
   timedOut: boolean
   timeoutMs?: number
+  /** The aborted signal's reason, which tells a memory-guard stop from a cancellation. */
+  stopReason: unknown
 }): RowExecutionMetadata {
-  const { executionId, workflowId, timedOut, timeoutMs } = args
+  const { executionId, workflowId, timedOut, timeoutMs, stopReason } = args
   return {
     status: 'error',
     executionId,
     jobId: null,
     workflowId,
-    error: timedOut ? getTimeoutErrorMessage(timeoutMs) : 'Cancelled',
+    error: timedOut
+      ? getTimeoutErrorMessage(timeoutMs)
+      : isMemoryLimitAbortReason(stopReason)
+        ? EXECUTION_MEMORY_LIMIT_ERROR
+        : 'Cancelled',
     runningBlockIds: [],
   }
 }
@@ -172,6 +184,7 @@ export async function terminalizeAbortedQueuedCarrierMarker(
     workflowId: payload.enrichmentId ?? payload.workflowId,
     timedOut: isTimeoutAbortReason(signal.reason),
     timeoutMs,
+    stopReason: signal.reason,
   })
   const [updated] = await db
     .update(tableRowExecutions)
@@ -213,7 +226,7 @@ export async function terminalizeAbortedQueuedCarrierMarker(
   return true
 }
 
-/** Builds the guarded null patch used to clear a usage-blocked cell pre-stamp. */
+/** Builds the guarded null patch that clears a halted cell's pre-stamp (usage limit, retired workspace). */
 export function buildTableUsageLimitClear(args: {
   tableId: string
   rowId: string
@@ -527,6 +540,26 @@ async function runWorkflowAndWriteTerminal(
         }
       }
 
+      /**
+       * Nothing runs in a retired workspace, workflows and enrichments alike. The cell reverts to
+       * un-run rather than being marked failed, so it can simply be run again after a restore.
+       */
+      if (await isWorkspaceRetired(workspaceId)) {
+        logger.info('Workspace is retired; halting the cell', { tableId, rowId, groupId })
+        const { updateRow } = await import('@/lib/table/rows/service')
+        /** Not swallowed: a failed clear retries the job rather than leaving the cell pending. */
+        await updateRow(
+          buildTableUsageLimitClear({ tableId, rowId, workspaceId, groupId, executionId }),
+          table,
+          requestId
+        )
+        if (dispatchId) {
+          const { completeDispatchFromCell } = await import('@/lib/table/dispatcher')
+          await completeDispatchFromCell(dispatchId)
+        }
+        return 'blocked'
+      }
+
       /** Pre-execution cancellation guard: a cell cancelled while it sat in the
        *  queue (e.g. trigger.dev concurrency backlog) must not run once it
        *  dequeues. Reads the already-loaded row's exec — no extra query. */
@@ -671,6 +704,7 @@ async function runWorkflowAndWriteTerminal(
                 workflowId: statusId,
                 timedOut: timeoutController.isTimedOut(),
                 timeoutMs: timeoutController.timeoutMs,
+                stopReason: attemptSignal.reason,
               }),
               enrichmentDetails: skippedEnrichmentDetail(enrichment, { aborted: true }),
             })
@@ -714,6 +748,7 @@ async function runWorkflowAndWriteTerminal(
                 workflowId: statusId,
                 timedOut: timeoutController.isTimedOut(),
                 timeoutMs: timeoutController.timeoutMs,
+                stopReason: attemptSignal.reason,
               }),
               enrichmentDetails: detail,
             })
@@ -948,6 +983,7 @@ async function runWorkflowAndWriteTerminal(
               workflowId,
               timedOut: timeoutController.isTimedOut(),
               timeoutMs: timeoutController.timeoutMs,
+              stopReason: attemptSignal.reason,
             })
           )
           return 'error'
@@ -1183,6 +1219,7 @@ async function runWorkflowAndWriteTerminal(
         const terminalResult = classifyWorkflowCellTerminalResult(result, {
           timedOut: timeoutController.isTimedOut(),
           timeoutMs: timeoutController.timeoutMs,
+          stopReason: timeoutController.signal.reason,
         })
         const terminalState =
           terminalResult.status === 'cancelled'
@@ -1255,6 +1292,7 @@ export const workflowGroupCellTask = task({
     name: 'workflow-group-cell',
     concurrencyLimit: getMaxTableDispatchConcurrency(),
   },
-  run: (payload: QueuedWorkflowGroupCellPayload, { signal }) =>
-    executeWorkflowGroupCellJob(payload, signal),
+  run: guardExecutionMemory((payload: QueuedWorkflowGroupCellPayload, signal: AbortSignal) =>
+    executeWorkflowGroupCellJob(payload, signal)
+  ),
 })

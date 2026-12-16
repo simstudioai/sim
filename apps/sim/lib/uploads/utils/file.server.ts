@@ -1,6 +1,7 @@
 import type { Principal } from '@sim/auth/principal'
 import { createLogger, type Logger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import { recordContentUse, recordStorageKeyUse } from '@/lib/content-use/record'
 import { getMaxExecutionTimeout } from '@/lib/core/execution-limits'
 import {
   secureFetchWithPinnedIP,
@@ -139,6 +140,7 @@ export async function resolveFileInputToUrl(
         context,
         presignExpirySeconds
       )
+      recordStorageKeyUse(context, userFile.key)
       return { fileUrl }
     }
 
@@ -344,6 +346,7 @@ export async function resolveInternalFileUrl(
       context,
       presignExpirySeconds
     )
+    recordStorageKeyUse(context, storageKey)
     logger.info(`Generated presigned URL for ${context} file`, { requestId })
     return { fileUrl }
   } catch (error) {
@@ -363,6 +366,11 @@ export async function resolveInternalFileUrl(
  * twice: against the declared size before any bytes move, and against the delivered
  * buffer, because the declared size comes from the caller and may be a lie.
  *
+ * A workspace file or knowledge base original read this way is recorded as used
+ * (`recordStorageKeyUse`): this is the delivery boundary for workflow, integration and provider
+ * reads, so a later caller-side rejection still counts the read (at worst a stamp a day early). A
+ * caller that only copies or re-renders the bytes passes `recordUse: false`.
+ *
  * @param userFile - UserFile object
  * @param requestId - Request ID for logging
  * @param logger - Logger instance
@@ -373,11 +381,12 @@ export async function downloadFileFromStorage(
   userFile: UserFile,
   requestId: string,
   logger: Logger,
-  options: { maxBytes: number; signal?: AbortSignal }
+  options: { maxBytes: number; signal?: AbortSignal; recordUse?: boolean }
 ): Promise<Buffer> {
   const { maxBytes, signal } = options
   signal?.throwIfAborted()
   let buffer: Buffer
+  let storageContext: string | undefined
   assertKnownSizeWithinLimit(userFile.size, maxBytes, 'storage file download')
 
   if (isExecutionFile(userFile)) {
@@ -386,6 +395,7 @@ export async function downloadFileFromStorage(
     buffer = await downloadExecutionFile(userFile, { maxBytes, signal })
   } else if (userFile.key) {
     const context = resolveTrustedFileContext(userFile.key, userFile.context)
+    storageContext = context
     logger.info(`Downloading from ${context} storage: ${userFile.key}`, { requestId })
 
     const { downloadFile } = await import('@/lib/uploads/core/storage-service')
@@ -401,6 +411,7 @@ export async function downloadFileFromStorage(
 
   assertKnownSizeWithinLimit(buffer.length, maxBytes, 'storage file download')
   signal?.throwIfAborted()
+  if (userFile.key && options.recordUse !== false) recordStorageKeyUse(storageContext, userFile.key)
 
   return buffer
 }
@@ -436,6 +447,10 @@ export interface ServableFile {
  * `maxBytes` is required for the reason given on {@link downloadFileFromStorage}: it
  * bounds the source read. A compiled artifact is re-checked against the same ceiling
  * below, since rendering can grow a small source into a large document.
+ *
+ * Once the read and any render succeed, the file and every file it was compiled from are recorded
+ * as used: like {@link downloadFileFromStorage}, this is the delivery boundary for workflow,
+ * integration and provider reads, so a later caller-side rejection still counts the read.
  */
 export async function downloadServableFileFromStorage(
   userFile: UserFile,
@@ -446,11 +461,36 @@ export async function downloadServableFileFromStorage(
     signal?: AbortSignal
     ownerKey?: string
     filePrincipal?: Principal
+    /** False for a caller that only copies the bytes, or records their use itself once it succeeds. */
+    recordUse?: boolean
   }
+): Promise<ServableFile> {
+  const servable = await resolveServableFile(userFile, requestId, logger, options)
+  // The file and every file its rendered bytes were compiled from, once the render succeeded.
+  if (options.recordUse !== false) recordServableFileUse(userFile, servable.contributingFiles)
+  return servable
+}
+
+/** Records a servable read: the file by its storage key, and each contributor by id. */
+export function recordServableFileUse(
+  userFile: UserFile,
+  contributingFiles: ServableFile['contributingFiles']
+): void {
+  if (userFile.key && !isExecutionFile(userFile))
+    recordStorageKeyUse(resolveTrustedFileContext(userFile.key, userFile.context), userFile.key)
+  recordContentUse({ fileIds: (contributingFiles ?? []).map((source) => source.fileId) })
+}
+
+async function resolveServableFile(
+  userFile: UserFile,
+  requestId: string,
+  logger: Logger,
+  options: { maxBytes: number; signal?: AbortSignal; ownerKey?: string; filePrincipal?: Principal }
 ): Promise<ServableFile> {
   const buffer = await downloadFileFromStorage(userFile, requestId, logger, {
     maxBytes: options.maxBytes,
     signal: options.signal,
+    recordUse: false,
   })
 
   // The pdf model for pages: a page file stores its source and downloads
