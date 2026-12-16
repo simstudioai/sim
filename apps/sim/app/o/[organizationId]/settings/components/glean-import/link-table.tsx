@@ -35,13 +35,17 @@ export function LinkTable({ rows, endLabel, onTick }: LinkTableProps) {
   const found = rows.filter(({ name, url, ownerName }) =>
     [name, url ?? '', ownerName].some((text) => text.toLowerCase().includes(query))
   )
-  /** What the box at the top changes: every link, or while searching only those found. */
+  /** What the box at the top changes: every link, or while searching only those shown. */
   const tickable = found.filter(({ isTicked }) => isTicked !== null)
   const ticked = tickable.filter(({ isTicked }) => isTicked).length
   const isAll = tickable.length > 0 && ticked === tickable.length
   const count = tickable.length.toLocaleString()
   const heading =
-    !onTick || tickable.length === 0 ? 'Link' : query ? `Only the ${count} found` : `All ${count}`
+    !onTick || tickable.length === 0
+      ? 'Link'
+      : query
+        ? `Only the ${count} shown`
+        : `All ${count} links`
 
   return (
     <>
@@ -64,7 +68,7 @@ export function LinkTable({ rows, endLabel, onTick }: LinkTableProps) {
                   {onTick && (
                     <Checkbox
                       size='sm'
-                      aria-label={query ? 'Add the links found' : 'Add all links'}
+                      aria-label={query ? 'Add the links shown' : 'Add all links'}
                       checked={isAll || (ticked > 0 && 'indeterminate')}
                       disabled={tickable.length === 0}
                       onCheckedChange={() =>

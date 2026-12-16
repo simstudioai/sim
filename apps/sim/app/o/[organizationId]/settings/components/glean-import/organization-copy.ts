@@ -4,6 +4,7 @@ import type {
   GleanOrganizationResult,
   GleanOrganizationRun,
 } from '@/lib/api/contracts/glean-import'
+import { formatMoment } from '@/lib/core/utils/date-display'
 
 type Outcome = GleanOrganizationResult['outcome']
 
@@ -23,7 +24,10 @@ export const OUTCOMES = {
 const OUTCOME_ORDER = Object.keys(OUTCOMES)
 
 export function byOutcome(a: GleanOrganizationResult, b: GleanOrganizationResult): number {
-  return OUTCOME_ORDER.indexOf(a.outcome) - OUTCOME_ORDER.indexOf(b.outcome)
+  return (
+    OUTCOME_ORDER.indexOf(a.outcome) - OUTCOME_ORDER.indexOf(b.outcome) ||
+    a.name.localeCompare(b.name)
+  )
 }
 
 /** What a name conflict or a refusal needs comes before the links to add, the rest after them. */
@@ -32,7 +36,7 @@ export function byProblem(a: GleanOrganizationItem, b: GleanOrganizationItem): n
     if (problem === null) return 1
     return problem.reason === 'name_conflict' || problem.reason === 'rejected' ? 0 : 2
   }
-  return place(a) - place(b)
+  return place(a) - place(b) || a.name.localeCompare(b.name)
 }
 
 const REASONS: Record<Exclude<Outcome, 'brought' | 'rejected'>, string> = {
@@ -62,18 +66,37 @@ export const BLOCKED_TEXT: Record<NonNullable<GleanOrganizationImport['blocked']
   needs_reauth: 'Your Glean sign-in ended. Reconnect first, so Sim can find the links with it.',
 }
 
-export const RUN_ERROR_TEXT: Record<NonNullable<GleanOrganizationRun['error']>, string> = {
-  not_registered: 'Glean was no longer set up.',
-  not_signed_in: 'The Glean sign-in it used was disconnected.',
-  needs_reauth: 'The Glean sign-in it used ended.',
-  different_glean_host: 'This is a different Glean than the links came from before.',
-  not_an_admin: 'Whoever started it is no longer an admin.',
-  glean_unavailable: "Glean didn't answer.",
-  stalled: 'It stopped partway.',
+const RUN_ERROR_TEXT: Record<NonNullable<GleanOrganizationRun['error']>, string> = {
+  not_registered: 'Glean was no longer set up. Look again to bring the rest.',
+  not_signed_in: 'The Glean sign-in it used was disconnected. Look again to bring the rest.',
+  needs_reauth: 'The Glean sign-in it used ended. Look again to bring the rest.',
+  different_glean_host:
+    'This is a different Glean than the one the links came from before, so nothing was added.',
+  not_an_admin: 'Whoever started it is no longer an admin. Look again to bring the rest.',
+  glean_unavailable: "Glean didn't answer. Look again to bring the rest.",
+  stalled: 'It stopped partway. Look again to bring the rest.',
 }
 
 export function countLinks(count: number): string {
   return count === 1 ? '1 link' : `${count.toLocaleString()} links`
+}
+
+/** `Grace Admin brought in 199 links today at 5:12 PM.` */
+export function describeLast(last: NonNullable<GleanOrganizationImport['last']>): string {
+  const who = last.startedBy?.name ?? 'An admin'
+  const when = last.completedAt ? ` ${formatMoment(last.completedAt)}` : ''
+  if (last.error) {
+    return `${who}'s import stopped${when}. ${RUN_ERROR_TEXT[last.error]}`
+  }
+  const brought = last.outcomes.find(({ outcome }) => outcome === 'brought')?.count ?? 0
+  return `${who} brought in ${countLinks(brought)}${when}.`
+}
+
+/** Who ran it and when, for where the counts follow. */
+export function describeLastRun(last: NonNullable<GleanOrganizationImport['last']>): string {
+  if (last.error) return describeLast(last)
+  const when = last.completedAt ? ` ${formatMoment(last.completedAt)}` : ''
+  return `${last.startedBy?.name ?? 'An admin'} ran this${when}.`
 }
 
 /** `199 brought in, 2 already in Sim, 2 not added.` */

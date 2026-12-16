@@ -4,16 +4,15 @@ import { useState } from 'react'
 import { Chip, ChipLink, Label } from '@sim/emcn'
 import { Loader } from '@sim/emcn/icons'
 import type { GleanOrganizationImport } from '@/lib/api/contracts/glean-import'
-import { formatMoment } from '@/lib/core/utils/date-display'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { AddLinksModal } from '@/app/o/[organizationId]/settings/components/glean-import/add-links-modal'
 import { LinkResultsModal } from '@/app/o/[organizationId]/settings/components/glean-import/link-results-modal'
 import { RefreshFailed } from '@/app/o/[organizationId]/settings/components/glean-import/notice'
 import {
   BLOCKED_TEXT,
-  countLinks,
+  describeLast,
+  describeLastRun,
   describeOutcomes,
-  RUN_ERROR_TEXT,
 } from '@/app/o/[organizationId]/settings/components/glean-import/organization-copy'
 import {
   SettingsEmptyState,
@@ -77,18 +76,13 @@ function GoLinksRow({ organizationId, state, onOpenOwnImport }: GoLinksRowProps)
       const progress = `${adding.done.toLocaleString()} of ${adding.total.toLocaleString()}`
       return adding.status === 'paused'
         ? `Stopped at ${progress}. It carries on when importing is turned on again.`
-        : `Adding ${progress}. You can leave this page, and Sim keeps going.`
+        : `${adding.total > 0 ? `Adding ${progress}` : 'Starting'}. You can leave this page, and Sim keeps going.`
     }
     if (blocked) return BLOCKED_TEXT[blocked]
     if (!last) {
       return "Bring your company's go links into Sim for everyone. You choose which before anything is added."
     }
-    const who = last.startedBy?.name ?? 'An admin'
-    const when = last.completedAt ? ` ${formatMoment(last.completedAt)}` : ''
-    const brought = last.outcomes.find(({ outcome }) => outcome === 'brought')?.count ?? 0
-    return last.error
-      ? `${who}'s import stopped${when}. ${RUN_ERROR_TEXT[last.error]} Look again to bring the rest.`
-      : `${who} brought in ${countLinks(brought)}${when}.`
+    return describeLast(last)
   }
 
   const control = () => {
@@ -127,7 +121,11 @@ function GoLinksRow({ organizationId, state, onOpenOwnImport }: GoLinksRowProps)
       </div>
       {last && !adding && last.outcomes.length > 0 && (
         <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-[var(--border)] border-t pt-3'>
-          <p className='text-[var(--text-body)] text-caption'>{describeOutcomes(last.outcomes)}</p>
+          <p className='text-pretty text-[var(--text-body)] text-caption'>
+            {/* Otherwise the row above says it. */}
+            {blocked && `${describeLastRun(last)} `}
+            {describeOutcomes(last.outcomes)}
+          </p>
           <div className='flex items-center gap-1'>
             <Chip onClick={() => setDialog('results')}>See each link</Chip>
             {blocked !== 'links_off' && (

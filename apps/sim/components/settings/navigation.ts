@@ -988,7 +988,7 @@ export const ORGANIZATION_SETTINGS_ITEMS: SettingsNavigationItem<OrganizationSet
     return {
       id,
       label: 'Import',
-      description: 'Bring your Glean notes and documents into Sim.',
+      description: 'Bring what you have in Glean into Sim.',
       icon: Download,
       group,
     }

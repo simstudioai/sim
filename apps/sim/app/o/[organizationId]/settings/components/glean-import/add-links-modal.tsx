@@ -43,11 +43,19 @@ export function AddLinksModal({ organizationId, state, look, onClose }: AddLinks
   const { blocked, run, listing } = state
   const isLooking = look.isPending || (run?.action === 'listing' && run.status !== 'paused')
   const items = useGleanOrganizationItems(organizationId, isLooking ? null : listing)
-  const [isSaving, setIsSaving] = useState(false)
-  const lookAgain = { label: 'Look again', onClick: () => look.mutate() }
+  /** Here and not beside the list, which goes away as soon as the import it starts is there. */
+  const start = useStartGleanOrganizationImport(organizationId)
+  const lookAgain = {
+    label: 'Look again',
+    onClick: () => {
+      start.reset()
+      look.mutate()
+    },
+  }
 
   const body = () => {
-    if (isLooking || (listing !== null && items.isPending)) {
+    const isStarted = run !== null && start.isPending
+    if (isLooking || isStarted || (listing !== null && items.isPending)) {
       return (
         <ChipModalBody>
           <p
@@ -55,7 +63,7 @@ export function AddLinksModal({ organizationId, state, look, onClose }: AddLinks
             role='status'
           >
             <Loader animate className='size-[14px]' />
-            Looking through your company's Glean links
+            {isStarted ? 'Starting' : "Looking through your company's Glean links"}
           </p>
         </ChipModalBody>
       )
@@ -98,11 +106,10 @@ export function AddLinksModal({ organizationId, state, look, onClose }: AddLinks
     return (
       <LinksToAdd
         key={listing}
-        organizationId={organizationId}
-        listing={listing}
         items={items.data}
+        start={start}
         lookAgain={lookAgain}
-        onSavingChange={setIsSaving}
+        onConfirm={(changed) => start.mutate({ listing, items: changed }, { onSuccess: onClose })}
         onClose={onClose}
       />
     )
@@ -114,11 +121,11 @@ export function AddLinksModal({ organizationId, state, look, onClose }: AddLinks
       onOpenChange={(open) => {
         if (!open) onClose()
       }}
-      dismissDisabled={isSaving}
+      dismissDisabled={start.isPending}
       srTitle='Add go links'
       size='lg'
     >
-      <ChipModalHeader onClose={onClose} closeDisabled={isSaving}>
+      <ChipModalHeader onClose={onClose} closeDisabled={start.isPending}>
         Add go links
       </ChipModalHeader>
       {body()}
@@ -127,23 +134,14 @@ export function AddLinksModal({ organizationId, state, look, onClose }: AddLinks
 }
 
 interface LinksToAddProps {
-  organizationId: string
-  listing: string
   items: GleanOrganizationItem[]
+  start: ReturnType<typeof useStartGleanOrganizationImport>
   lookAgain: { label: string; onClick: () => void }
-  onSavingChange: (isSaving: boolean) => void
+  onConfirm: (changed: { id: string; selected: boolean }[]) => void
   onClose: () => void
 }
 
-function LinksToAdd({
-  organizationId,
-  listing,
-  items,
-  lookAgain,
-  onSavingChange,
-  onClose,
-}: LinksToAddProps) {
-  const start = useStartGleanOrganizationImport(organizationId)
+function LinksToAdd({ items, start, lookAgain, onConfirm, onClose }: LinksToAddProps) {
   /** Only the ticks that differ from what an admin chose before. */
   const [changed, setChanged] = useState<ReadonlyMap<string, boolean>>(new Map())
   const isTicked = ({ id, selected }: GleanOrganizationItem) => changed.get(id) ?? selected
@@ -160,14 +158,6 @@ function LinksToAdd({
       else next.set(id, ticked)
     }
     setChanged(next)
-  }
-
-  const confirm = () => {
-    onSavingChange(true)
-    start.mutate(
-      { listing, items: [...changed].map(([id, selected]) => ({ id, selected })) },
-      { onSuccess: onClose, onSettled: () => onSavingChange(false) }
-    )
   }
 
   const verb = updates === 0 ? 'Add' : updates === picked.length ? 'Update' : 'Add or update'
@@ -221,7 +211,7 @@ function LinksToAdd({
             ? lookAgain
             : {
                 label: start.isPending ? 'Starting...' : `${verb} ${countLinks(picked.length)}`,
-                onClick: confirm,
+                onClick: () => onConfirm([...changed].map(([id, selected]) => ({ id, selected }))),
                 disabled: start.isPending || picked.length === 0,
               }
         }
