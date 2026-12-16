@@ -7650,7 +7650,8 @@
                             "disableComputerUse": false,
                             "allowedOAuthApps": null,
                             "deniedModelVendors": [],
-                            "invitationApproval": "none"
+                            "invitationApproval": "none",
+                            "disableBrowserTelemetry": false
                           },
                           "isDefault": false,
                           "membershipMode": "inherit",
@@ -7815,7 +7816,8 @@
                           "disableComputerUse": false,
                           "allowedOAuthApps": null,
                           "deniedModelVendors": [],
-                          "invitationApproval": "none"
+                          "invitationApproval": "none",
+                          "disableBrowserTelemetry": false
                         },
                         "isDefault": false,
                         "membershipMode": "inherit",
@@ -7980,7 +7982,8 @@
                           "disableComputerUse": false,
                           "allowedOAuthApps": null,
                           "deniedModelVendors": [],
-                          "invitationApproval": "none"
+                          "invitationApproval": "none",
+                          "disableBrowserTelemetry": false
                         },
                         "isDefault": false,
                         "membershipMode": "inherit",
@@ -8153,7 +8156,8 @@
                           "disableComputerUse": false,
                           "allowedOAuthApps": null,
                           "deniedModelVendors": [],
-                          "invitationApproval": "none"
+                          "invitationApproval": "none",
+                          "disableBrowserTelemetry": false
                         },
                         "isDefault": false,
                         "membershipMode": "inherit",
@@ -24613,6 +24617,10 @@
                 "type": "string",
                 "enum": ["none", "required"],
                 "description": "Whether a workspace admin who is not an organization owner or admin needs an organization admin to approve each person they add to a workspace. `required` turns each invitation of an organization member into a request in the organization queue."
+              },
+              "disableBrowserTelemetry": {
+                "type": "boolean",
+                "description": "Revoke browser telemetry. Members' browsers send no performance or error diagnostics to Sim."
               }
             },
             "required": [
@@ -24664,7 +24672,8 @@
               "disableComputerUse",
               "allowedOAuthApps",
               "deniedModelVendors",
-              "invitationApproval"
+              "invitationApproval",
+              "disableBrowserTelemetry"
             ],
             "additionalProperties": false,
             "description": "Resolved group settings. True disables a boolean capability; null allowlists permit every value and empty allowlists permit none. defaultAgentModel selects the default for new Agent blocks without restricting model selection."
@@ -24801,7 +24810,8 @@
                   "disableComputerUse": false,
                   "allowedOAuthApps": null,
                   "deniedModelVendors": [],
-                  "invitationApproval": "none"
+                  "invitationApproval": "none",
+                  "disableBrowserTelemetry": false
                 },
                 "isDefault": false,
                 "membershipMode": "inherit",
@@ -24883,7 +24893,8 @@
                 "disableComputerUse": false,
                 "allowedOAuthApps": null,
                 "deniedModelVendors": [],
-                "invitationApproval": "none"
+                "invitationApproval": "none",
+                "disableBrowserTelemetry": false
               },
               "isDefault": false,
               "membershipMode": "inherit",
@@ -25225,6 +25236,10 @@
                 "type": "string",
                 "enum": ["none", "required"],
                 "description": "Whether a workspace admin who is not an organization owner or admin needs an organization admin to approve each person they add to a workspace. `required` turns each invitation of an organization member into a request in the organization queue."
+              },
+              "disableBrowserTelemetry": {
+                "type": "boolean",
+                "description": "Revoke browser telemetry. Members' browsers send no performance or error diagnostics to Sim."
               }
             },
             "additionalProperties": false,
@@ -25323,7 +25338,8 @@
                 "disableComputerUse": false,
                 "allowedOAuthApps": null,
                 "deniedModelVendors": [],
-                "invitationApproval": "none"
+                "invitationApproval": "none",
+                "disableBrowserTelemetry": false
               },
               "isDefault": false,
               "membershipMode": "inherit",
@@ -25403,7 +25419,8 @@
                 "disableComputerUse": false,
                 "allowedOAuthApps": null,
                 "deniedModelVendors": [],
-                "invitationApproval": "none"
+                "invitationApproval": "none",
+                "disableBrowserTelemetry": false
               },
               "isDefault": false,
               "membershipMode": "inherit",
@@ -25752,6 +25769,10 @@
                 "type": "string",
                 "enum": ["none", "required"],
                 "description": "Whether a workspace admin who is not an organization owner or admin needs an organization admin to approve each person they add to a workspace. `required` turns each invitation of an organization member into a request in the organization queue."
+              },
+              "disableBrowserTelemetry": {
+                "type": "boolean",
+                "description": "Revoke browser telemetry. Members' browsers send no performance or error diagnostics to Sim."
               }
             },
             "additionalProperties": false,
@@ -29868,6 +29889,10 @@
                     "type": "string",
                     "enum": ["none", "required"],
                     "description": "Whether a workspace admin who is not an organization owner or admin needs an organization admin to approve each person they add to a workspace. `required` turns each invitation of an organization member into a request in the organization queue."
+                  },
+                  "disableBrowserTelemetry": {
+                    "type": "boolean",
+                    "description": "Revoke browser telemetry. Members' browsers send no performance or error diagnostics to Sim."
                   }
                 },
                 "required": [
@@ -29919,7 +29944,8 @@
                   "disableComputerUse",
                   "allowedOAuthApps",
                   "deniedModelVendors",
-                  "invitationApproval"
+                  "invitationApproval",
+                  "disableBrowserTelemetry"
                 ],
                 "additionalProperties": false
               },
@@ -30709,7 +30735,8 @@
                       "hideSandboxesTab",
                       "disableOAuthAppAccess",
                       "disableKnowledgeBaseExport",
-                      "disableComputerUse"
+                      "disableComputerUse",
+                      "disableBrowserTelemetry"
                     ],
                     "description": "Feature restriction key returned by access discovery."
                   }
@@ -31022,7 +31049,8 @@
                       "hideSandboxesTab",
                       "disableOAuthAppAccess",
                       "disableKnowledgeBaseExport",
-                      "disableComputerUse"
+                      "disableComputerUse",
+                      "disableBrowserTelemetry"
                     ],
                     "description": "Feature restriction key returned by access discovery."
                   }
@@ -31519,7 +31547,8 @@
                       "hideSandboxesTab",
                       "disableOAuthAppAccess",
                       "disableKnowledgeBaseExport",
-                      "disableComputerUse"
+                      "disableComputerUse",
+                      "disableBrowserTelemetry"
                     ],
                     "description": "Feature restriction key returned by access discovery."
                   }
@@ -31975,7 +32004,8 @@
                       "hideSandboxesTab",
                       "disableOAuthAppAccess",
                       "disableKnowledgeBaseExport",
-                      "disableComputerUse"
+                      "disableComputerUse",
+                      "disableBrowserTelemetry"
                     ],
                     "description": "Feature restriction key returned by access discovery."
                   }
@@ -32387,7 +32417,8 @@
                           "hideSandboxesTab",
                           "disableOAuthAppAccess",
                           "disableKnowledgeBaseExport",
-                          "disableComputerUse"
+                          "disableComputerUse",
+                          "disableBrowserTelemetry"
                         ],
                         "description": "Feature restriction key returned by access discovery."
                       }
@@ -32738,7 +32769,7 @@
             "description": "Access request being reviewed."
           },
           "changes": {
-            "maxItems": 47,
+            "maxItems": 48,
             "type": "array",
             "items": {
               "type": "object",
@@ -32791,7 +32822,8 @@
                     "deniedPartialAccessProjectIssues",
                     "disableComputerUse",
                     "allowedOAuthApps",
-                    "deniedModelVendors"
+                    "deniedModelVendors",
+                    "disableBrowserTelemetry"
                   ],
                   "description": "Permission restriction changed by approval."
                 },
@@ -33045,7 +33077,8 @@
                           "hideSandboxesTab",
                           "disableOAuthAppAccess",
                           "disableKnowledgeBaseExport",
-                          "disableComputerUse"
+                          "disableComputerUse",
+                          "disableBrowserTelemetry"
                         ],
                         "description": "Feature restriction key returned by access discovery."
                       }
@@ -33396,7 +33429,7 @@
             "description": "Access request being reviewed."
           },
           "changes": {
-            "maxItems": 47,
+            "maxItems": 48,
             "type": "array",
             "items": {
               "type": "object",
@@ -33449,7 +33482,8 @@
                     "deniedPartialAccessProjectIssues",
                     "disableComputerUse",
                     "allowedOAuthApps",
-                    "deniedModelVendors"
+                    "deniedModelVendors",
+                    "disableBrowserTelemetry"
                   ],
                   "description": "Permission restriction changed by approval."
                 },
@@ -33691,7 +33725,8 @@
                           "hideSandboxesTab",
                           "disableOAuthAppAccess",
                           "disableKnowledgeBaseExport",
-                          "disableComputerUse"
+                          "disableComputerUse",
+                          "disableBrowserTelemetry"
                         ],
                         "description": "Feature restriction key returned by access discovery."
                       }
@@ -34042,7 +34077,7 @@
             "description": "Access request being reviewed."
           },
           "changes": {
-            "maxItems": 47,
+            "maxItems": 48,
             "type": "array",
             "items": {
               "type": "object",
@@ -34095,7 +34130,8 @@
                     "deniedPartialAccessProjectIssues",
                     "disableComputerUse",
                     "allowedOAuthApps",
-                    "deniedModelVendors"
+                    "deniedModelVendors",
+                    "disableBrowserTelemetry"
                   ],
                   "description": "Permission restriction changed by approval."
                 },

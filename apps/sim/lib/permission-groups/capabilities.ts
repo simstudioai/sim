@@ -64,6 +64,7 @@ export const CAPABILITY_IDS = [
   'oauth_apps.client',
   'meetings.record',
   'invitations.workspace',
+  'telemetry.browser',
 ] as const
 
 export type PermissionGroupCapability = (typeof CAPABILITY_IDS)[number]
@@ -412,6 +413,13 @@ export const CAPABILITY_RULES = {
     detailCode: 'PERMISSION_GROUP_CAPABILITY_BLOCKED',
     describe: 'Recording a meeting',
     deniedBy: (config) => config.disableMeetingRecording,
+  },
+  'telemetry.browser': {
+    kind: 'static',
+    configKeys: ['disableBrowserTelemetry'],
+    detailCode: 'PERMISSION_GROUP_CAPABILITY_BLOCKED',
+    describe: 'Browser telemetry',
+    deniedBy: (config) => config.disableBrowserTelemetry,
   },
   'oauth_apps.use': {
     kind: 'static',

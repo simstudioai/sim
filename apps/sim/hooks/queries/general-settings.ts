@@ -142,15 +142,14 @@ export function useTimezoneState(): TimezoneState {
   }
 }
 
-/**
- * Update general settings mutation
- */
+type EditableGeneralSettings = Omit<GeneralSettings, 'telemetryManagedByOrganization'>
+
 type UpdateSettingParams = {
-  [K in keyof GeneralSettings]: {
+  [K in keyof EditableGeneralSettings]: {
     key: K
-    value: GeneralSettings[K]
+    value: EditableGeneralSettings[K]
   }
-}[keyof GeneralSettings]
+}[keyof EditableGeneralSettings]
 
 export function useUpdateGeneralSetting() {
   const queryClient = useQueryClient()
