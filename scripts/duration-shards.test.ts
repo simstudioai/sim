@@ -118,7 +118,8 @@ describe('durationBalancedSequencer in a Vitest run', () => {
           sequencer: durationBalancedSequencer({
             durationsFile: 'weights.json',
             refreshScript: 'scripts/update-unit-durations.ts',
-            order: 'shuffled',
+            shuffle: true,
+            leadSeconds: 10,
             minimumSeconds: 0.05,
           }),
         },
@@ -142,7 +143,7 @@ describe('durationBalancedSequencer in a Vitest run', () => {
     expect(shards).toContainEqual([MEASURED[0]])
   })
 
-  it('shuffles the file order by seed, replaying the same order for the same seed', async () => {
+  it('starts the heavy file first, then shuffles the rest by seed and replays a seed', async () => {
     const orderFor = async (seed: number) => {
       const started: string[] = []
       const output = await run({
@@ -157,8 +158,11 @@ describe('durationBalancedSequencer in a Vitest run', () => {
       return started.map((file) => path.relative(root, file))
     }
     const first = await orderFor(1)
+    const second = await orderFor(2)
     expect([...first].sort()).toEqual(FILES)
+    expect(first[0]).toBe(MEASURED[0])
+    expect(second[0]).toBe(MEASURED[0])
+    expect(second).not.toEqual(first)
     expect(await orderFor(1)).toEqual(first)
-    expect(await orderFor(2)).not.toEqual(first)
   })
 })

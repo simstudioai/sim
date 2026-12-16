@@ -24,13 +24,15 @@ const UNIT_TESTS = '**/*.test.{ts,tsx}'
 
 /**
  * Splits `--shard` runs by each file's measured seconds in `vitest.unit-durations.json` (refreshed
- * by `scripts/update-unit-durations.ts`) and starts each shard's files in a seeded random order.
- * A file without a weight counts as the median measured file.
+ * by `scripts/update-unit-durations.ts`); a file without a weight counts as the median measured
+ * file. Within a shard the few files of five seconds or more start first, longest first, so none is
+ * left running alone at the end, and the rest start in a seeded random order.
  */
 const UnitSequencer = durationBalancedSequencer({
   durationsFile: 'apps/sim/vitest.unit-durations.json',
   refreshScript: 'scripts/update-unit-durations.ts',
-  order: 'shuffled',
+  shuffle: true,
+  leadSeconds: 5,
   minimumSeconds: 0.05,
 })
 const LIVE_TESTS = '**/*.live.test.ts'
@@ -72,9 +74,10 @@ export default defineConfig(({ mode }) => {
          * Unit runs reuse each worker across files but still evaluate every source module and
          * reset app globals per file (see `vitest.runner.ts`), so `vi.mock` stays per-file while
          * `node_modules` imports and the worker spawn are paid once per worker. jsdom files are
-         * the exception (see `domTestFiles`). Files run in a random order, so anything one file
-         * still leaks into the next in its worker fails a run instead of hiding behind a fixed
-         * neighbour; rerun a failure with `--sequence.seed=<seed>` from the line naming the seed.
+         * the exception (see `domTestFiles`). Files run in a random order (`UnitSequencer`), so
+         * anything one file still leaks into the next in its worker fails a run instead of hiding
+         * behind a fixed neighbour; rerun a failure with `--sequence.seed=<seed>` from the line
+         * naming the seed.
          */
         ...(!integration &&
           !live && {

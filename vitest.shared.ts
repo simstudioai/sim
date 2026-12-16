@@ -90,12 +90,16 @@ interface DurationBalancedSequencerOptions extends FileWeightOptions {
   /** The script that regenerates `durationsFile`, named when the file does not parse. */
   refreshScript: string
   /**
-   * The order files start in within a shard: `longest-first` so the slowest file never starts
-   * last and leaves the other workers idle, or `shuffled` by `sequence.seed`, printed in the run
-   * header, so anything one file leaks into the next fails a run instead of hiding behind a fixed
-   * neighbour.
+   * Shuffle the start order by `sequence.seed`, printed before the files run, so anything one file
+   * leaks into the next fails a run instead of hiding behind a fixed neighbour. Without it every
+   * file starts longest first.
    */
-  order: 'longest-first' | 'shuffled'
+  shuffle: boolean
+  /**
+   * With `shuffle`, files weighing at least this many seconds still start first, longest first:
+   * workers pull files in order, so a long file drawn late would run alone after the rest finish.
+   */
+  leadSeconds?: number
 }
 
 /**
@@ -114,7 +118,8 @@ interface DurationBalancedSequencerOptions extends FileWeightOptions {
 export function durationBalancedSequencer({
   durationsFile,
   refreshScript,
-  order,
+  shuffle,
+  leadSeconds = Number.POSITIVE_INFINITY,
   ...weightOptions
 }: DurationBalancedSequencerOptions): typeof BaseSequencer {
   return class DurationBalancedSequencer extends BaseSequencer {
@@ -137,18 +142,23 @@ export function durationBalancedSequencer({
     }
 
     override async sort(files: TestSpecification[]): Promise<TestSpecification[]> {
-      if (order === 'shuffled') {
-        const { seed } = this.ctx.config.sequence
-        this.ctx.logger.log(`Running test files in a random order with seed "${seed}"`)
-        return shuffleWithSeed(files, seed)
-      }
       const { specs, durations } = this.load(files)
       const keys = [...specs.keys()]
       const weights = weighFiles(keys, durations, weightOptions)
       const weight = (key: string) => weights.get(key) ?? 0
-      return keys
-        .sort((a, b) => weight(b) - weight(a) || compareStrings(a, b))
-        .flatMap((key) => specs.get(key) ?? [])
+      const longestFirst = (selected: string[]) =>
+        selected
+          .sort((a, b) => weight(b) - weight(a) || compareStrings(a, b))
+          .flatMap((key) => specs.get(key) ?? [])
+      if (!shuffle) return longestFirst(keys)
+      const { seed } = this.ctx.config.sequence
+      this.ctx.logger.log(`Running test files in a random order with seed "${seed}"`)
+      const lead = keys.filter((key) => weight(key) >= leadSeconds)
+      const rest = keys.filter((key) => weight(key) < leadSeconds)
+      return [
+        ...longestFirst(lead),
+        ...shuffleWithSeed(rest, seed).flatMap((key) => specs.get(key) ?? []),
+      ]
     }
   }
 }
@@ -189,7 +199,7 @@ export class FileDurationReporter implements Reporter {
 const IntegrationSequencer = durationBalancedSequencer({
   durationsFile: 'vitest.integration-durations.json',
   refreshScript: 'scripts/update-integration-durations.ts',
-  order: 'longest-first',
+  shuffle: false,
   // About the median measured file; the floor is what a file that skips every test still pays.
   unknownSeconds: 6,
   minimumSeconds: 1,
