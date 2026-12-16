@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
+import { unseenReferences } from './audit-inputs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const script = resolve(root, '.github/scripts/ci-changes.sh')
@@ -293,6 +294,27 @@ describe('CI task attribution through real Turborepo', () => {
       const plan = classify(repo, base)
       expect(plan.fallback).toBeDefined()
       expect(Object.values(plan.flags).every(Boolean)).toBe(true)
+    })
+    it('reports an audit input reached from outside the planner view, but not a comment', () => {
+      const { repo } = fixture()
+      write(repo, 'scripts/check-explicit-any.baseline.json', '{}\n')
+      write(
+        repo,
+        'apps/sim/lib/uses-audit.ts',
+        "// scripts/check-explicit-any.ts explains this\nimport { rule } from '../../../scripts/check-explicit-any'\n"
+      )
+      write(repo, 'apps/sim/scripts/audit.sh', 'bun run check:explicit-any\n')
+      write(
+        repo,
+        'apps/sim/lib/notes.ts',
+        "export const note = 'see a check-explicit-any-like name'\n"
+      )
+      git(repo, 'add', '-A')
+      git(repo, 'commit', '--quiet', '-m', 'unseen references')
+      expect(unseenReferences(repo)).toEqual([
+        "apps/sim/lib/uses-audit.ts:2:import { rule } from '../../../scripts/check-explicit-any'",
+        'apps/sim/scripts/audit.sh:1:bun run check:explicit-any',
+      ])
     })
     it.each(['delete', 'move'])('runs everything for an audit %s', (operation) => {
       const { repo } = fixture()

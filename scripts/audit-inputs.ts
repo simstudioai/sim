@@ -1,7 +1,3 @@
-import { spawnSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
-import { basename, join } from 'node:path'
-
 /**
  * Root files that only audits and the root script tests read, so the CI planner can skip
  * application suites when they change.
@@ -24,6 +20,9 @@ import { basename, join } from 'node:path'
  * the tree is held to the same rule by `check:ci-audit-inputs`, which runs on every pull request
  * whatever the plan.
  */
+import { spawnSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { basename, join } from 'node:path'
 
 /** `check:*` scripts run-audits deliberately does not own, and why. */
 const EXCLUDED_AUDITS: Record<string, string> = {
@@ -58,7 +57,7 @@ const PLANNER_VISIBLE = /^(\.github|scripts)\/|^[^/]+$|(^|\/)(package|turbo)\.js
 const CHECKS_WORKFLOW = '.github/workflows/checks.yml'
 const THIS_FILE = 'scripts/audit-inputs.ts'
 
-interface Candidate {
+interface CandidateEntry {
   references: Set<string>
   /** The audit source a data file belongs to; the file qualifies only while it does. */
   owner?: string
@@ -88,19 +87,21 @@ function mentions(line: string): string[] {
 
 /**
  * Indexes of the checks-workflow lines that run whatever the plan says: jobs other than the
- * planner (`changes`) that never read `needs.changes.outputs`, minus YAML anchors, whose steps
- * another job can reuse.
+ * planner (`changes`) that need nothing but it, have no job-level `if`, and never read another
+ * job's results, minus YAML anchors, whose steps another job can reuse.
  */
 function planIndependentLines(workflow: string): Set<number> {
   const lines = workflow.split('\n')
   const independent = new Set<number>()
   let start = -1
   const close = (end: number) => {
-    const job = lines.slice(start, end)
+    const job = lines.slice(start + 1, end)
+    const needs = job.filter((line) => /^ {4}needs:/.test(line))
     if (
       start >= 0 &&
       lines[start].trim() !== 'changes:' &&
-      !job.some((line) => line.includes('needs.changes.outputs'))
+      needs.every((line) => /^ {4}needs: \[?changes\]?\s*$/.test(line)) &&
+      !job.some((line) => /^ {4}if:/.test(line) || /needs(\.|\[)/.test(line))
     )
       for (let index = start; index < end; index++) independent.add(index)
     start = -1
@@ -136,7 +137,7 @@ function run(root: string, args: string[], allowed = [0]): string {
   return result.stdout
 }
 
-function candidates(root: string, tracked: Set<string>): Map<string, Candidate> {
+function candidates(root: string, tracked: Set<string>): Map<string, CandidateEntry> {
   const scripts: Record<string, string> =
     JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).scripts ?? {}
   const owned = new Set(ownedAudits(scripts))
@@ -145,7 +146,7 @@ function candidates(root: string, tracked: Set<string>): Map<string, Candidate> 
     const file = command.match(AUDIT_SOURCE)?.[1]
     if (file && tracked.has(file)) sources.set(name, file)
   }
-  const found = new Map<string, Candidate>()
+  const found = new Map<string, CandidateEntry>()
   for (const file of tracked) {
     if (SCRIPT_TEST.test(file) || [...sources.values()].includes(file))
       found.set(file, { references: new Set([basename(file).replace(/\.ts$/, '')]) })
@@ -173,35 +174,43 @@ function candidates(root: string, tracked: Set<string>): Map<string, Candidate> 
   return found
 }
 
-/** The references a file makes on its non-comment lines, minus the given line indexes. */
-function referencesIn(root: string, file: string, skip?: Set<number>): Set<string> {
+/**
+ * The references a file makes on its non-comment lines, minus the given line indexes. This
+ * module names audit data by design, so only its imports count.
+ */
+function referencesIn(
+  root: string,
+  file: string,
+  skip?: Set<number>,
+  importsOnly = false
+): Set<string> {
   const words = new Set<string>()
   readFileSync(join(root, file), 'utf8')
     .split('\n')
     .forEach((line, index) => {
       if (isComment(file, line) || skip?.has(index)) return
+      if (importsOnly && !/\bimport\b|\brequire\(/.test(line)) return
       for (const word of mentions(line)) words.add(word)
     })
   return words
 }
 
-function classify(root: string): { members: Set<string>; found: Map<string, Candidate> } {
+function classify(root: string): { members: Set<string>; found: Map<string, CandidateEntry> } {
   const tracked = new Set(run(root, ['ls-files', '-z']).split('\0').filter(Boolean))
   const found = candidates(root, tracked)
   const independent = tracked.has(CHECKS_WORKFLOW)
     ? planIndependentLines(readFileSync(join(root, CHECKS_WORKFLOW), 'utf8'))
     : undefined
   const referencers = [...tracked]
-    .filter(
-      (file) =>
-        PLANNER_VISIBLE.test(file) &&
-        file !== 'package.json' &&
-        file !== THIS_FILE &&
-        !DOCUMENT.test(file)
-    )
+    .filter((file) => PLANNER_VISIBLE.test(file) && file !== 'package.json' && !DOCUMENT.test(file))
     .map((file) => ({
       file,
-      words: referencesIn(root, file, file === CHECKS_WORKFLOW ? independent : undefined),
+      words: referencesIn(
+        root,
+        file,
+        file === CHECKS_WORKFLOW ? independent : undefined,
+        file === THIS_FILE
+      ),
     }))
   const members = new Set(found.keys())
   for (let shrank = true; shrank; ) {
@@ -232,13 +241,18 @@ export function auditOnlyInputs(root: string): Set<string> {
  */
 export function unseenReferences(root: string): string[] {
   const { members, found } = classify(root)
-  const paths = new Set([...members].map((file) => [...(found.get(file)?.references ?? [])][0]))
-  if (paths.size === 0) return []
+  const references = new Set(
+    [...members].flatMap((file) => [...(found.get(file)?.references ?? [])])
+  )
+  if (references.size === 0) return []
   // One fixed string per candidate class keeps the search one fast pass; `mentions` then matches
   // exact references.
   const prefilter = new Set(
-    [...paths].map(
-      (path) => ['check-', '.test', 'baseline'].find((part) => path.includes(part)) ?? path
+    [...references].map(
+      (reference) =>
+        ['check:', 'check-', '.test.ts', 'baseline'].find((part) =>
+          (reference.endsWith('.test') ? `${reference}.ts` : reference).includes(part)
+        ) ?? reference
     )
   )
   const patterns = [...prefilter].flatMap((part) => ['-e', part])
@@ -247,12 +261,14 @@ export function unseenReferences(root: string): string[] {
     .filter((hit) => {
       const [file, , ...text] = hit.split(':')
       const line = text.join(':')
+      // A script name runs only from code or a shell; JSON outside the planner's view is data.
+      const names = !file.endsWith('.json')
       return (
         hit !== '' &&
         !PLANNER_VISIBLE.test(file) &&
         !DOCUMENT.test(file) &&
         !isComment(file, line) &&
-        mentions(line).some((word) => paths.has(word))
+        mentions(line).some((word) => references.has(word) && (names || !word.includes(':')))
       )
     })
 }

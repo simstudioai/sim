@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { auditOnlyInputs } from './audit-inputs'
@@ -69,7 +69,7 @@ try {
     .filter(Boolean)
   if (files.length === 0) throw new Error('Empty diff; verify the complete suite')
   const auditOnly = auditOnlyInputs(root)
-  auditInputs = files.filter((file) => auditOnly.has(file) && existsSync(resolve(root, file)))
+  auditInputs = files.filter((file) => auditOnly.has(file))
   const attributed = files.filter((file) => !auditInputs.includes(file))
   if (attributed.length > 0) {
     if (attributed.some((file) => /^(\.github\/|scripts\/)/.test(file)))
