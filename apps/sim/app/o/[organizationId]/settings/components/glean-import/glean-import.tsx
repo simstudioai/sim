@@ -252,7 +252,7 @@ function LoadedImport({ organizationId, state, tabs }: LoadedImportProps) {
           ]
         : screen === 'report'
           ? [
-              { text: 'Choose what comes over', onSelect: () => void setView('choose') },
+              { text: 'Select contents', onSelect: () => void setView('choose') },
               {
                 text: 'Sync',
                 variant: 'primary',
@@ -362,7 +362,7 @@ function LoadedImport({ organizationId, state, tabs }: LoadedImportProps) {
             icon: ArrowLeft,
             onSelect: () => void setView(null, { history: 'replace' }),
           }}
-          title='Choose what comes over'
+          title='Select contents'
           actions={actions}
         >
           {content}
