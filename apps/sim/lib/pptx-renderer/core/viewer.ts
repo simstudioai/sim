@@ -622,8 +622,8 @@ export class PptxViewer extends EventTarget {
   ): { item: HTMLDivElement; wrapper: HTMLDivElement } {
     const item = document.createElement('div')
     item.dataset.slideIndex = String(index)
-    // The gap zooms with the slides, so a scroll offset scales by the zoom ratio alone.
-    item.style.cssText = `width: fit-content; margin: 0 auto ${20 * this.zoomFactor}px;`
+    // The gap scales with the slide, so a scroll offset scales by the zoom ratio alone.
+    item.style.cssText = `width: fit-content; margin: 0 auto ${displayWidth / 48}px;`
 
     const wrapper = document.createElement('div')
     Object.assign(wrapper.style, {

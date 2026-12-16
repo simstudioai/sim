@@ -38,7 +38,10 @@ export const PptxSandboxHost = memo(function PptxSandboxHost({
   const onRenderCompleteRef = useRef(onRenderComplete)
   const onRenderErrorRef = useRef(onRenderError)
   const zoomPercentRef = useRef(100)
-  /** Where the newest unfinished zoom will leave the scroll, so the next one builds on it. */
+  /**
+   * Where the newest zoom leaves the scroll once its render is done, so the next one builds on it. A
+   * failed render leaves the deck empty and the scroll at the top, so this still holds the place.
+   */
   const pendingScrollRef = useRef<{ left: number; top: number } | null>(null)
 
   onRenderStartRef.current = onRenderStart
@@ -88,6 +91,7 @@ export const PptxSandboxHost = memo(function PptxSandboxHost({
         const previousContainer = activeContainerRef.current
         activeHandleRef.current = handle
         activeContainerRef.current = nextContainer
+        pendingScrollRef.current = null
         setSlideCount(handle.viewer.slideCount)
         setCurrentSlide(handle.viewer.currentSlideIndex + 1)
         if (zoomPercentRef.current !== 100) {
@@ -152,10 +156,9 @@ export const PptxSandboxHost = memo(function PptxSandboxHost({
       await activeHandleRef.current?.viewer.setZoom(clampedZoom)
       container.scrollLeft = target.left
       container.scrollTop = target.top
+      if (pendingScrollRef.current === target) pendingScrollRef.current = null
     } catch (error) {
       logger.warn('PPTX zoom render failed', { error: toError(error).message })
-    } finally {
-      if (pendingScrollRef.current === target) pendingScrollRef.current = null
     }
   }, [])
 
