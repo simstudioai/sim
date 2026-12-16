@@ -6,6 +6,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { and, asc, eq, lte, notExists, or, sql } from 'drizzle-orm'
 import { asOrchestrationError } from '@/lib/core/orchestration/types'
 import { IMPORT_SOURCE, runUnfinished } from '@/lib/glean/import/conditions'
+import { deleteDepartedImports } from '@/lib/glean/import/departures'
 import { dispatchRun } from '@/lib/glean/import/dispatch'
 import { RUN_STALE_AFTER_MS, startRun } from '@/lib/glean/import/runs'
 
@@ -98,13 +99,15 @@ async function startDueRuns(now: Date): Promise<number> {
 }
 
 /**
- * Keeps every import from Glean going: scheduled runs, and runs that lost their worker. It starts
- * work and never does any, so it is safe to run often and to overlap itself.
+ * Keeps every import from Glean going: scheduled runs, and runs that lost their worker. It only
+ * starts that work, so it is safe to run often and to overlap itself. It also deletes the records of
+ * people who left long enough ago.
  */
 export async function sweepGleanImports(now = new Date()): Promise<void> {
   const pickedUp = await pickUpRuns(now)
   const started = await startDueRuns(now)
-  if (pickedUp + started > 0) {
-    logger.info('Glean imports swept', { pickedUp, started })
+  const deleted = await deleteDepartedImports(now)
+  if (pickedUp + started + deleted > 0) {
+    logger.info('Glean imports swept', { pickedUp, started, deleted })
   }
 }

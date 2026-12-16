@@ -10,7 +10,7 @@ import type { GleanKindImport, PreparedGleanItem } from '@/lib/glean/import/kind
 import type { GleanWaitReason } from '@/lib/glean/import/ledger'
 import { meetingParts } from '@/lib/glean/import/meeting-parts'
 import type { GleanRunProgress } from '@/lib/glean/import/progress'
-import { type GleanRunLease, withRun } from '@/lib/glean/import/runs'
+import { type GleanRunLease, stillHeld, withRun } from '@/lib/glean/import/runs'
 import { GleanRunStoppedError, gleanTrouble } from '@/lib/glean/import/source'
 import {
   type GleanPriorWrite,
@@ -161,13 +161,11 @@ export async function importItem(
     return 'settled'
   }
   /** Counted before the attempt, so one that takes the worker down with it is counted too. */
-  const [due] = await withRun(held, 'share', (tx) =>
-    tx
-      .update(sourceImportItem)
-      .set({ attempts: sql`${sourceImportItem.attempts} + 1` })
-      .where(and(eq(sourceImportItem.id, row.id), itemPending))
-      .returning({ id: sourceImportItem.id })
-  )
+  const [due] = await db
+    .update(sourceImportItem)
+    .set({ attempts: sql`${sourceImportItem.attempts} + 1` })
+    .where(and(eq(sourceImportItem.id, row.id), itemPending, stillHeld(held)))
+    .returning({ id: sourceImportItem.id })
   if (!due) return 'settled'
 
   let read: Awaited<ReturnType<GleanSession['read']>>

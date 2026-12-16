@@ -135,7 +135,7 @@ const STATE_LABELS: Record<GleanAdoptionState, string> = {
 
 /**
  * What the organization's adoption export says of these members' imports, as columns to add to it;
- * null where the organization has none set up. Counts only, as everywhere an admin looks.
+ * null where no admin has saved any import settings. Counts only, as everywhere an admin looks.
  */
 export async function readAdoptionColumns(
   organizationId: string,

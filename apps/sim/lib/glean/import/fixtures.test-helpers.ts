@@ -184,7 +184,7 @@ export async function addPersonalWorkspace(person: GleanImportPerson): Promise<s
   return id
 }
 
-/** An organization with its import set up, and a member with a workspace of their own. */
+/** An organization with its import turned on, and a member with a workspace of their own. */
 export async function addPerson({
   withWorkspace = true,
   settings = true,

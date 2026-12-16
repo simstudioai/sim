@@ -1,13 +1,15 @@
 import { sourceImport, sourceImportRun } from '@sim/db/schema'
 import { and, eq, inArray } from 'drizzle-orm'
 import type { DbTransaction } from '@/lib/db/types'
+import { runUnfinished } from '@/lib/glean/import/conditions'
 
 /**
- * What leaving an organization does to a person's imports there, from every source: they end, and
- * what was recorded of them goes. What came over stays, under its own rules.
- * Runs in the transaction that ends the membership, and takes the runs first, as their workers do.
+ * What leaving an organization does to a person's imports there, from every source: they stop, and
+ * their records are deleted later, unless the person comes back. Until then an item they deleted in
+ * Sim stays deleted and nothing comes over twice. Runs in the transaction that ends the membership,
+ * and takes the runs first, as their workers do.
  */
-export async function deleteMemberImports(
+export async function stopMemberImports(
   tx: DbTransaction,
   { organizationId, userId }: { organizationId: string; userId: string }
 ): Promise<void> {
@@ -15,13 +17,21 @@ export async function deleteMemberImports(
     eq(sourceImport.organizationId, organizationId),
     eq(sourceImport.userId, userId)
   )
+  const now = new Date()
   await tx
-    .delete(sourceImportRun)
+    .update(sourceImportRun)
+    .set({ status: 'canceled', completedAt: now })
     .where(
-      inArray(
-        sourceImportRun.importId,
-        tx.select({ id: sourceImport.id }).from(sourceImport).where(theirs)
+      and(
+        inArray(
+          sourceImportRun.importId,
+          tx.select({ id: sourceImport.id }).from(sourceImport).where(theirs)
+        ),
+        runUnfinished
       )
     )
-  await tx.delete(sourceImport).where(theirs)
+  await tx
+    .update(sourceImport)
+    .set({ keepImporting: false, nextRunAt: null, ownerLeftAt: now, updatedAt: now })
+    .where(theirs)
 }

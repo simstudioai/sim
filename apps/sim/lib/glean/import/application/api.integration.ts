@@ -226,7 +226,7 @@ describe('a person’s import, from start to report', () => {
     ])
   })
 
-  it('cannot start until Glean is connected and the import is set up', async () => {
+  it('cannot start until Glean is connected and the import is turned on', async () => {
     const start = () => call(person.userId, previewRoute.POST, { method: 'POST' })
     glean.status = 'not_signed_in'
     expect((await start()).status).toBe(409)

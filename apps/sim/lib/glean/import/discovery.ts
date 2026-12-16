@@ -293,39 +293,35 @@ export async function recordPage(
     }
     /** Cut short: what the listing did not reach is neither gone nor found, and the run says so. */
     const complete = !page.hasMore
-    let doubted = false
-    if (complete && listed.full) {
-      const missing = and(
-        eq(sourceImportItem.importId, held.importId),
-        eq(sourceImportItem.kind, kind),
-        isNull(sourceImportItem.goneAt),
-        sql`${sourceImportItem.lastSeenRunId} IS DISTINCT FROM ${held.runId}`
-      )
-      await tx
-        .update(sourceImportItem)
-        .set({ goneAt: now, updatedAt: now })
-        .where(and(missing, inArray(sourceImportItem.section, listed.sections)))
-      const [unexplained] = await tx
-        .select({ id: sourceImportItem.id })
-        .from(sourceImportItem)
-        .where(missing)
-        .limit(1)
-      doubted = unexplained !== undefined
-    }
     if (complete) {
+      let doubted = false
+      if (listed.full) {
+        const missing = and(
+          eq(sourceImportItem.importId, held.importId),
+          eq(sourceImportItem.kind, kind),
+          isNull(sourceImportItem.goneAt),
+          sql`${sourceImportItem.lastSeenRunId} IS DISTINCT FROM ${held.runId}`
+        )
+        await tx
+          .update(sourceImportItem)
+          .set({ goneAt: now, updatedAt: now })
+          .where(and(missing, inArray(sourceImportItem.section, listed.sections)))
+        const [unexplained] = await tx
+          .select({ id: sourceImportItem.id })
+          .from(sourceImportItem)
+          .where(missing)
+          .limit(1)
+        doubted = unexplained !== undefined
+      }
+      const trusted = listed.full && !doubted
       const state = readDiscoveryState(row.discoveryState)
       const before = state[kind]
       const after: GleanDiscoveryState = {
         ...state,
         [kind]: {
           listedAt: listed.startedAt,
-          fullyListedAt: doubted
-            ? undefined
-            : listed.full
-              ? listed.startedAt
-              : before?.fullyListedAt,
-          notImportable:
-            listed.full && !doubted ? listed.notImportable : (before?.notImportable ?? {}),
+          fullyListedAt: trusted ? listed.startedAt : doubted ? undefined : before?.fullyListedAt,
+          notImportable: trusted ? listed.notImportable : (before?.notImportable ?? {}),
         },
       }
       await tx
