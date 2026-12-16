@@ -68,6 +68,16 @@ vi.mock('@/lib/workspaces/organization-workspaces', () => ({
 
 vi.mock('@/lib/workspaces/policy', () => workspacesPolicyMock)
 
+/** No group here requires invitation approval; its own suite covers the rule against PostgreSQL. */
+vi.mock('@/ee/access-requests/lib/invitation-approval', () => ({
+  readInvitationApproval: async () => ({
+    organizationId: null,
+    groupRequires: false,
+    isApprover: false,
+  }),
+  needsInvitationApproval: () => false,
+}))
+
 vi.mock('@sim/audit', () => auditMock)
 
 import {

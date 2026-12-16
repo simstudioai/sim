@@ -272,7 +272,10 @@ async function archiveWorkspaceRecordsInTransaction(
       )
     )
 
-  await cancelPendingAccessRequestsTx(tx, { workspaceId, reason: 'The workspace was deleted.' })
+  await cancelPendingAccessRequestsTx(tx, {
+    workspaceIds: [workspaceId],
+    reason: 'The workspace was deleted.',
+  })
 
   await tx
     .delete(apiKey)

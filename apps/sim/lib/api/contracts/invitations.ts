@@ -233,6 +233,8 @@ const acceptInvitationResponseSchema = z.object({
     kind: z.enum(['organization', 'workspace']),
     organizationId: z.string().nullable(),
     acceptedWorkspaceIds: z.array(z.string()),
+    /** Workspaces whose access now waits for an organization admin to approve it. */
+    pendingApprovalWorkspaceIds: z.array(z.string()).optional(),
   }),
 })
 

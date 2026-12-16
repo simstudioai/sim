@@ -6,14 +6,10 @@ import {
   resolveEffectiveWorkspacePermission,
 } from '@sim/platform-authz/workspace'
 import { eq } from 'drizzle-orm'
+import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import type { OrchestrationRequestContext } from '@/lib/core/orchestration/types'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
-import {
-  DIRECT_GRANT_EMAIL_EVENT_TYPE,
-  type DirectGrantEmailPayload,
-} from '@/lib/invitations/direct-grant-event'
 import { boundWorkspacePermissionLockWaits } from '@/lib/workspaces/permissions/management-store'
 import {
   acquireWorkspaceMembershipLocks,
@@ -37,6 +33,7 @@ import {
   loadWorkspaceScope,
   type WorkspaceScopeState,
 } from '@/ee/access-requests/lib/workspace-scope'
+import { assertWorkspaceAccessNotScimManaged } from '@/ee/scim/lib/managed-membership'
 
 type MembershipPreview = Extract<AccessRequestPreview, { resolutionKind: 'workspace_membership' }>
 
@@ -53,14 +50,15 @@ const SCOPE_UNAVAILABLE: Record<Exclude<WorkspaceScopeState, 'live'>, string> = 
 }
 
 /**
- * Whether `actor` is party to the request: the person it is for, or the user or key that filed
- * it. An invitation that needs an organization admin's approval cannot be approved by its own
- * inviter, nor by the person it adds.
+ * Whether `actor` is party to the membership request: the person it adds, or the workspace admin
+ * whose invitation filed it. Neither may resolve it. Only people file membership requests, so a
+ * key is never party to one.
  */
 function isPartyToRequest(row: StoredAccessRequest, actor: AccessRequestActor): boolean {
-  return actor.kind === 'user'
-    ? actor.userId === row.requesterId || actor.userId === row.filedByUserId
-    : actor.keyId === row.filedByApiKeyId
+  return (
+    actor.kind === 'user' &&
+    (actor.userId === row.requesterId || actor.userId === row.filedByUserId)
+  )
 }
 
 export function assertNotPartyToRequest(row: StoredAccessRequest, actor: AccessRequestActor) {
@@ -104,6 +102,9 @@ export async function loadMembershipPreview(
       )
     : null
   const enabled = await isAccessRequestEnabled(row.organizationId, executor)
+  const directoryManagedReason = membership
+    ? await directoryManagedRefusal(executor, row.organizationId, row.requesterId, row.workspaceId)
+    : null
   const unavailableReason =
     row.status !== 'pending'
       ? 'This request has already been resolved.'
@@ -119,9 +120,11 @@ export async function loadMembershipPreview(
                 ? 'Their organization membership changed. Invite them again to send a new request.'
                 : permissionSatisfies(currentPermission, target.permission)
                   ? 'They already have this access or more.'
-                  : isPartyToRequest(row, actor)
-                    ? 'Another organization admin must resolve a request you filed or that is for you.'
-                    : null
+                  : directoryManagedReason
+                    ? directoryManagedReason
+                    : isPartyToRequest(row, actor)
+                      ? 'Another organization admin must resolve a request you filed or that is for you.'
+                      : null
   const fingerprint = createHash('sha256')
     .update(
       JSON.stringify({
@@ -159,6 +162,27 @@ export async function loadMembershipPreview(
     fingerprint,
     canApply: !unavailableReason,
     unavailableReason,
+  }
+}
+
+/** Why the directory owns the requester's access to the workspace, or null when it does not. */
+async function directoryManagedRefusal(
+  executor: DbOrTx,
+  organizationId: string,
+  userId: string,
+  workspaceId: string
+): Promise<string | null> {
+  try {
+    await assertWorkspaceAccessNotScimManaged({
+      organizationId,
+      userId,
+      workspaceIds: [workspaceId],
+      executor,
+    })
+    return null
+  } catch (error) {
+    if (error instanceof ForbiddenOperationError) return error.message
+    throw error
   }
 }
 
@@ -209,25 +233,19 @@ export async function applyMembershipRequest(
     organizationId: row.organizationId,
     userId: row.requesterId,
     role: appliedPermission,
-    actor:
-      source.actor.kind === 'user'
-        ? { kind: 'user', userId: source.actor.userId }
-        : { kind: 'organization', organizationId: row.organizationId },
+    mode: 'set',
+    actor: source.actor,
     audit: {
       operation: accessRequestOperations.resolve,
       principal: source.principal,
       request: source.request,
     },
-  })
-  if (result.outcome === 'added') {
-    const payload: DirectGrantEmailPayload = {
-      email: result.member.email,
+    notify: {
       inviterName: row.filedByName ?? 'An organization admin',
-      workspaceId,
       workspaceName: preview.membership.workspace.name,
-    }
-    await enqueueOutboxEvent(executor, DIRECT_GRANT_EMAIL_EVENT_TYPE, payload)
-  }
+    },
+    fulfillsRequestId: row.id,
+  })
   return { appliedPermission, result }
 }
 

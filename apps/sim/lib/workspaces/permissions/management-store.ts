@@ -4,6 +4,7 @@ import { createLogger } from '@sim/logger'
 import {
   isOrgAdminRole,
   ORG_ADMIN_ROLES,
+  permissionSatisfies,
   type PermissionType as WorkspacePermission,
 } from '@sim/platform-authz/workspace'
 import { getPostgresErrorCode } from '@sim/utils/errors'
@@ -14,11 +15,17 @@ import { HttpError } from '@/lib/core/utils/http-error'
 import { syncWorkspaceEnvCredentials } from '@/lib/credentials/environment'
 import { isRetryableTransactionError, withTransactionRetry } from '@/lib/db/transaction'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
+import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
 import type { WorkspacePermissionUpdate } from '@/lib/workspaces/permissions/input'
 import {
   getEffectiveWorkspacePermission,
   getWorkspaceWithOwner,
 } from '@/lib/workspaces/permissions/utils'
+import { closeSatisfiedMembershipRequestTx } from '@/ee/access-requests/lib/filing'
+import {
+  needsInvitationApproval,
+  readInvitationApproval,
+} from '@/ee/access-requests/lib/invitation-approval'
 import { assertWorkspaceAccessNotScimManaged } from '@/ee/scim/lib/managed-membership'
 
 const logger = createLogger('WorkspacesPermissionsAPI')
@@ -346,6 +353,13 @@ export async function updateWorkspacePermissionRecords(
     workspaceId,
     async (tx) => {
       /**
+       * The workspace's invitation key first, as every writer holding the workspace membership
+       * locks takes it: resolving a membership request locks the request before these rows, and
+       * closing a request this change answers would otherwise lock them the other way round.
+       */
+      await acquireInvitationMutationLocks(tx, { invitationIds: [], workspaceIds: [workspaceId] })
+      await boundWorkspacePermissionLockWaits(tx)
+      /**
        * An inherited org-admin grant lives in `member`, not `permissions`, so it
        * is fenced separately — and first, so every invocation of this route takes
        * the tables in the same order. Same order as
@@ -477,6 +491,27 @@ export async function updateWorkspacePermissionRecords(
         throw new StaleWorkspaceMembershipError(removedUserId)
       }
 
+      /**
+       * Raising a member is adding access, so where the caller's group requires invitation
+       * approval it takes an organization admin, as an invitation would. Their organization role
+       * is locked above; lowering stays theirs to do.
+       */
+      const raisesAccess = updates.some(
+        (update) =>
+          !permissionSatisfies(lockedByUserId.get(update.userId) ?? null, update.permissions)
+      )
+      if (
+        raisesAccess &&
+        needsInvitationApproval(
+          await readInvitationApproval(actorId, workspaceId, { executor: tx })
+        )
+      ) {
+        throw new WorkspacePermissionError(
+          403,
+          "Your permission group needs an organization admin to approve raising a member's access. Invite them again with the new permission to send a request."
+        )
+      }
+
       const demotedAdminIds = updates
         .filter(
           (update) =>
@@ -529,6 +564,17 @@ export async function updateWorkspacePermissionRecords(
               inArray(permissions.userId, userIds)
             )
           )
+      }
+
+      if (organizationId) {
+        for (const update of changedUpdates) {
+          await closeSatisfiedMembershipRequestTx(tx, {
+            organizationId,
+            workspaceId,
+            userId: update.userId,
+            permission: update.permissions,
+          })
+        }
       }
 
       return {

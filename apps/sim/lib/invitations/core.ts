@@ -15,7 +15,12 @@ import {
   workspaceEnvironment,
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { isOrgAdminRole, PERMISSION_RANK, type PermissionType } from '@sim/platform-authz/workspace'
+import {
+  isOrgAdminRole,
+  type PermissionType,
+  permissionSatisfies,
+  resolveEffectiveWorkspacePermission,
+} from '@sim/platform-authz/workspace'
 import { generateId } from '@sim/utils/id'
 import { normalizeEmail } from '@sim/utils/string'
 import { and, asc, count, eq, inArray, lte, sql } from 'drizzle-orm'
@@ -41,6 +46,7 @@ import {
 } from '@/lib/billing/subscriptions/utils'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { syncWorkspaceEnvCredentials } from '@/lib/credentials/environment'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
@@ -53,6 +59,12 @@ import {
 } from '@/lib/workspaces/organization-workspaces'
 import { getWorkspaceWithOwner, type WorkspaceWithOwner } from '@/lib/workspaces/permissions/utils'
 import { getInvitePlanCategoryForUser } from '@/lib/workspaces/policy'
+import { fileWorkspaceMembershipRequestTx } from '@/ee/access-requests/lib/application/membership-requests'
+import { closeSatisfiedMembershipRequestTx } from '@/ee/access-requests/lib/filing'
+import {
+  needsInvitationApproval,
+  readInvitationApproval,
+} from '@/ee/access-requests/lib/invitation-approval'
 
 const logger = createLogger('InvitationCore')
 
@@ -609,6 +621,12 @@ type AcceptInvitationSuccess = {
   success: true
   invitation: InvitationWithGrants
   acceptedWorkspaceIds: string[]
+  /**
+   * Workspaces the invitation did not grant because the inviter's group now requires an
+   * organization admin's approval, each with the request filed for it. A withheld grant no request
+   * could be filed for (the inviter is no longer a workspace admin, requests are off) is left out.
+   */
+  pendingApproval: Array<{ workspaceId: string; requestId: string }>
   redirectPath: string
   membershipAlreadyExists: boolean
 }
@@ -1302,6 +1320,7 @@ async function acceptLockedInvitation(
   }
 
   const acceptedWorkspaceIds: string[] = []
+  const pendingApproval: AcceptInvitationSuccess['pendingApproval'] = []
 
   try {
     /**
@@ -1365,20 +1384,49 @@ async function acceptLockedInvitation(
           )
         )
         .limit(1)
+      const newPermission = grant.permission
+      const keptPermission = existingPermission?.permissionType ?? null
+      const raises = !permissionSatisfies(keptPermission, newPermission)
 
-      const newPermission = grant.permission as PermissionType
-      const newRank = PERMISSION_RANK[newPermission] ?? 0
+      /**
+       * An invitation sent before the inviter's group required approval, or by an admin since
+       * demoted, adds no one the inviter could not add today: the access waits for an
+       * organization admin, as a request the inviter files, as inviting now would.
+       */
+      const approval = await readInvitationApproval(inv.inviterId, grant.workspaceId, {
+        executor: tx,
+      })
+      if (
+        raises &&
+        approval.organizationId &&
+        needsInvitationApproval(approval) &&
+        !permissionSatisfies(
+          await resolveEffectiveWorkspacePermission(
+            input.userId,
+            grant.workspaceId,
+            approval.organizationId,
+            tx
+          ),
+          newPermission
+        )
+      ) {
+        const requestId = await fileWithheldGrantRequest(
+          tx,
+          input,
+          inv,
+          grant,
+          approval.organizationId
+        )
+        if (requestId) pendingApproval.push({ workspaceId: grant.workspaceId, requestId })
+        continue
+      }
 
-      if (existingPermission) {
-        const existingRank =
-          PERMISSION_RANK[existingPermission.permissionType as PermissionType] ?? 0
-        if (newRank > existingRank) {
-          await tx
-            .update(permissions)
-            .set({ permissionType: newPermission, updatedAt: new Date() })
-            .where(eq(permissions.id, existingPermission.id))
-        }
-      } else {
+      if (raises && existingPermission) {
+        await tx
+          .update(permissions)
+          .set({ permissionType: newPermission, updatedAt: new Date() })
+          .where(eq(permissions.id, existingPermission.id))
+      } else if (raises) {
         await tx.insert(permissions).values({
           id: generateId(),
           entityType: 'workspace',
@@ -1390,6 +1438,13 @@ async function acceptLockedInvitation(
         })
       }
 
+      if (approval.organizationId)
+        await closeSatisfiedMembershipRequestTx(tx, {
+          organizationId: approval.organizationId,
+          workspaceId: grant.workspaceId,
+          userId: input.userId,
+          permission: raises ? newPermission : (keptPermission ?? newPermission),
+        })
       acceptedWorkspaceIds.push(grant.workspaceId)
     }
 
@@ -1406,7 +1461,8 @@ async function acceptLockedInvitation(
       !membershipAlreadyExists &&
       !isOrgAdminRole(inv.role) &&
       inv.grants.length > 0 &&
-      acceptedWorkspaceIds.length === 0
+      acceptedWorkspaceIds.length === 0 &&
+      pendingApproval.length === 0
     ) {
       throw new AllGrantsStaleDuringAcceptError()
     }
@@ -1447,8 +1503,54 @@ async function acceptLockedInvitation(
     success: true,
     invitation: acceptedInvitation,
     acceptedWorkspaceIds,
+    pendingApproval,
     redirectPath,
     membershipAlreadyExists,
+  }
+}
+
+/**
+ * Files the request a withheld grant waits on, in the acceptance transaction and under a
+ * savepoint, so a refusal (the inviter is no longer a workspace admin, requests are turned off, a
+ * cap is reached) leaves the rest of the acceptance standing. Returns the request, or null when
+ * none was filed.
+ */
+async function fileWithheldGrantRequest(
+  tx: DbTransaction,
+  input: AcceptInvitationInput,
+  inv: InvitationWithGrants,
+  grant: InvitationWithGrants['grants'][number],
+  organizationId: string
+): Promise<string | null> {
+  try {
+    const filed = await tx.transaction((savepoint) =>
+      fileWorkspaceMembershipRequestTx(savepoint, {
+        inviterId: inv.inviterId,
+        inviterName: inv.inviterName ?? inv.inviterEmail ?? 'A workspace admin',
+        workspaceId: grant.workspaceId,
+        organizationId,
+        invitee: { id: input.userId, email: normalizeEmail(input.userEmail) },
+        permission: grant.permission,
+        audit: {
+          actor: {
+            id: input.userId,
+            name: input.actorName ?? input.userEmail,
+            email: input.userEmail,
+          },
+          metadata: { invitationId: inv.id },
+          request: input.request,
+        },
+      })
+    )
+    return filed.outcome === 'requested' ? filed.requestId : null
+  } catch (error) {
+    if (!(error instanceof OrchestrationError)) throw error
+    logger.info('Withheld invitation grant filed no request', {
+      invitationId: inv.id,
+      workspaceId: grant.workspaceId,
+      reason: error.message,
+    })
+    return null
   }
 }
 
@@ -1618,6 +1720,7 @@ type UpdateInvitationFailureKind =
   | 'member-requires-workspace'
   | 'grant-not-found'
   | 'workspace-forbidden'
+  | 'approval-required'
 
 export type UpdateInvitationResult =
   | { success: true; invitation: InvitationWithGrants }
@@ -1678,6 +1781,21 @@ export async function updateInvitation(input: {
           kind: 'workspace-forbidden',
           workspaceId,
         }
+      }
+      /** Raising what the invitation grants is adding access, which approval governs. */
+      const current = inv.grants.find((grant) => grant.workspaceId === workspaceId)
+      const raises = grantsToApply.some(
+        (grant) =>
+          grant.workspaceId === workspaceId &&
+          !permissionSatisfies(current?.permission ?? null, grant.permission)
+      )
+      if (
+        raises &&
+        needsInvitationApproval(
+          await readInvitationApproval(input.actorId, workspaceId, { executor: tx })
+        )
+      ) {
+        return { success: false, kind: 'approval-required', workspaceId }
       }
     }
 

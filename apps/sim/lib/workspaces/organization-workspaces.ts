@@ -19,6 +19,8 @@ import { transferWorkspaceProjects } from '@/lib/projects/membership'
 import { invalidateWorkspaceTableLimitsCache } from '@/lib/table/billing'
 import { handOverRetiredWorkspacesTx } from '@/lib/workspaces/member-workspaces/handover'
 import { getOrganizationOwnerId, WORKSPACE_MODE } from '@/lib/workspaces/policy'
+import { WORKSPACE_LEFT_ORGANIZATION_REASON } from '@/ee/access-requests/lib/constants'
+import { cancelPendingAccessRequestsTx } from '@/ee/access-requests/lib/filing'
 
 const logger = createLogger('OrganizationWorkspaces')
 
@@ -582,6 +584,11 @@ export async function detachOrganizationWorkspacesTx(
         updatedAt: now,
       })
       .where(inArray(workspace.id, workspaceIds))
+    await cancelPendingAccessRequestsTx(tx, {
+      organizationId,
+      workspaceIds,
+      reason: WORKSPACE_LEFT_ORGANIZATION_REASON,
+    })
 
     await tx
       .insert(permissions)
