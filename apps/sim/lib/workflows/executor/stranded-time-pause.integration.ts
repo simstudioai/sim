@@ -3,8 +3,8 @@
  * or a short outage keeps the wait scheduled for the poller instead of stranding it, a refusal
  * that will not clear strands it once and tells the workspace once with a link to resume it (or
  * without one when no public base URL is configured), a person's refused resume is never queued
- * twice, the resume page shows a wait with why Sim is not resuming it, and a person can resume a
- * due wait by hand but never skip one that is not due.
+ * twice, the resume page shows a wait with why Sim is not resuming it and offers Resume only to
+ * editors, and a person can resume a due wait by hand but never skip one that is not due.
  */
 import { db } from '@sim/db'
 import {
@@ -31,7 +31,7 @@ import {
   webhooksProcessorMockFns,
 } from '@sim/testing/mocks/webhooks-processor.mock'
 import { generateId } from '@sim/utils/id'
-import { eq, sql } from 'drizzle-orm'
+import { eq, inArray, sql } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import {
   afterAll,
@@ -52,6 +52,7 @@ import {
   type AutomaticResumeFailureKind,
   MAX_USAGE_LIMITED_RESUME_ADMISSION_RETRIES,
 } from '@/lib/workflows/executor/resume-policy'
+import { readResumePageAccess } from '@/app/(interfaces)/resume/[workflowId]/[executionId]/resume-page-access'
 import { GET as getPauseContext } from '@/app/api/resume/[workflowId]/[executionId]/[contextId]/route'
 import { GET as getResumeExecution } from '@/app/api/resume/[workflowId]/[executionId]/route'
 import { GET as pollDueWaits } from '@/app/api/resume/poll/route'
@@ -69,6 +70,8 @@ const { mockPreprocessExecution } = executionPreprocessingMockFns
 const { mockProcessPolledWebhookEvent: deliverEvent } = webhooksProcessorMockFns
 
 const ownerId = generateId()
+const readerId = generateId()
+const outsiderId = generateId()
 const workspaceId = generateId()
 const workflowId = generateId()
 const subscriberId = generateId()
@@ -219,27 +222,38 @@ function poll() {
 
 beforeAll(async () => {
   const now = new Date()
-  await db.insert(user).values({
-    id: ownerId,
-    name: 'Stranded wait fixture',
-    email: `${ownerId}@stranded-wait.test`,
-    emailVerified: true,
-    createdAt: now,
-    updatedAt: now,
-  })
+  await db.insert(user).values(
+    [ownerId, readerId, outsiderId].map((id) => ({
+      id,
+      name: 'Stranded wait fixture',
+      email: `${id}@stranded-wait.test`,
+      emailVerified: true,
+      createdAt: now,
+      updatedAt: now,
+    }))
+  )
   await insertWorkspaceFixture(db, {
     id: workspaceId,
     name: 'Stranded wait fixture',
     ownerId,
     billedAccountUserId: ownerId,
   })
-  await db.insert(permissions).values({
-    id: generateId(),
-    userId: ownerId,
-    entityType: 'workspace',
-    entityId: workspaceId,
-    permissionType: 'admin',
-  })
+  await db.insert(permissions).values([
+    {
+      id: generateId(),
+      userId: ownerId,
+      entityType: 'workspace',
+      entityId: workspaceId,
+      permissionType: 'admin',
+    },
+    {
+      id: generateId(),
+      userId: readerId,
+      entityType: 'workspace',
+      entityId: workspaceId,
+      permissionType: 'read',
+    },
+  ])
   await db.insert(workflow).values(
     [workflowId, subscriberId].map((id) => ({
       id,
@@ -273,7 +287,7 @@ afterAll(async () => {
   await db.delete(workflow).where(eq(workflow.workspaceId, workspaceId))
   await db.delete(permissions).where(eq(permissions.entityId, workspaceId))
   await deleteWorkspaceFixture(db, eq(workspace.id, workspaceId))
-  await db.delete(user).where(eq(user.id, ownerId))
+  await db.delete(user).where(inArray(user.id, [ownerId, readerId, outsiderId]))
 })
 
 beforeEach(async () => {
@@ -614,6 +628,58 @@ describe('the resume page', () => {
     })
     const unasked = await readForResumePage(wait, false)
     expect([unasked.execution.status, unasked.context.status]).toEqual([404, 404])
+  })
+})
+
+describe('who the resume page lets resume', () => {
+  function accessOf(userId: string, wait: PausedFixture) {
+    return readResumePageAccess(createSessionPrincipal({ userId, sessionId: generateId() }), {
+      workflowId,
+      executionId: wait.executionId,
+    })
+  }
+
+  it.each([
+    { member: 'an editor', userId: ownerId, resumeRefusal: null },
+    {
+      member: 'a member who can only read',
+      userId: readerId,
+      resumeRefusal: 'You need edit access to resume this run.',
+    },
+  ])('shows $member the run, and whether they can resume it', async ({ userId, resumeRefusal }) => {
+    const wait = await pausedWait(new Date(Date.now() - 1000))
+
+    expect(await accessOf(userId, wait)).toEqual({ canRead: true, resumeRefusal })
+  })
+
+  it('shows a viewer the read refuses nothing, even when checking a resume would fail', async () => {
+    const wait = await pausedWait(new Date(Date.now() - 1000))
+    // A resume recorded under another workflow's pause binds this run to two workflows, which
+    // fails resolving the run for a resume check.
+    const otherPauseId = generateId()
+    await db.insert(pausedExecutions).values({
+      id: otherPauseId,
+      workflowId: subscriberId,
+      executionId: generateId(),
+      executionSnapshot: { snapshot: '{}', triggerIds: [] },
+      pausePoints: {},
+      totalPauseCount: 0,
+      status: 'paused',
+    })
+    await db.insert(resumeQueue).values({
+      id: generateId(),
+      pausedExecutionId: otherPauseId,
+      parentExecutionId: generateId(),
+      newExecutionId: wait.executionId,
+      contextId: 'wait',
+    })
+
+    try {
+      expect(await accessOf(outsiderId, wait)).toEqual({ canRead: false })
+      await expect(accessOf(ownerId, wait)).rejects.toThrow('conflicting canonical workflow')
+    } finally {
+      await db.delete(pausedExecutions).where(eq(pausedExecutions.id, otherPauseId))
+    }
   })
 })
 
