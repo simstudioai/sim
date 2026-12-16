@@ -131,7 +131,7 @@ async function countOutcomes(importId: string, run: OrganizationRunRow) {
 
 export async function readOrganizationImport(actor: GleanImportActor) {
   const [blocked, row] = await Promise.all([blockOf(actor), readImport(actor)])
-  if (!row) return { blocked, run: null, last: null, listing: null }
+  if (!row) return { blocked, run: null, last: null, listing: null, listingError: null }
   const [run, last, listing] = await Promise.all([
     latestRun(row.id, runUnfinished),
     readLastImport(row.id),
@@ -141,6 +141,7 @@ export async function readOrganizationImport(actor: GleanImportActor) {
     blocked,
     run,
     last: last && { ...last, outcomes: await countOutcomes(row.id, last.run) },
-    listing,
+    listing: listing.confirmable,
+    listingError: listing.error,
   }
 }

@@ -16,9 +16,10 @@ export const GET = defineInternalJsonRoute({
   contract: listGleanOrganizationItemsContract,
   operation: listGleanOrganizationItems.operation,
   useCase: listGleanOrganizationItems,
-  mapInput: ({ params, query: { cursor } }) => ({
+  mapInput: ({ params, query: { cursor, limit } }) => ({
     organizationId: params.id,
     cursorKeys: readSortedCursor(cursor, ...SORT, cursorScope(params.id)),
+    limit,
   }),
   present: ({ links, nextCursorKeys }, { input }) => ({
     items: links,

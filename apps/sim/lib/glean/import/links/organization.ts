@@ -2,15 +2,13 @@ import { db } from '@sim/db'
 import { simLink, sourceImportItem, user } from '@sim/db/schema'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import type { GleanOrganizationProblem } from '@/lib/api/contracts/glean-import'
-import type { CursorKey } from '@/lib/api/list-query'
 import { type GleanImportActor, itemLive, itemMayBeRetried } from '@/lib/glean/import/conditions'
 import type { GleanImportNote } from '@/lib/glean/import/ledger'
-import { leadsToTheSame, revisionOf, toSimLinkFields } from '@/lib/glean/import/links/fields'
+import { revisionOf, toSimLinkFields } from '@/lib/glean/import/links/fields'
 import { findCreators } from '@/lib/glean/import/links/owners'
-import { listItems } from '@/lib/glean/import/listing'
+import { type GleanItemsQuery, listItems } from '@/lib/glean/import/listing'
 import { dealtWithBy, outcomeOf, readLastImport } from '@/lib/glean/import/organization'
 import { readImport } from '@/lib/glean/import/runs'
-import { defaultUrlOf } from '@/lib/glean/listed-link'
 import {
   isVariableSimLinkUrl,
   normalizeSimLinkName,
@@ -20,6 +18,8 @@ import {
 /** The listed go links an admin looks through: those there are to add, and what became of them. */
 
 const SECTION = 'go_link'
+
+type PageQuery = Pick<GleanItemsQuery, 'cursorKeys' | 'limit'>
 
 type ItemRow = Awaited<ReturnType<typeof listItems>>['data'][number]
 
@@ -45,7 +45,6 @@ async function linksNamed(organizationId: string, rows: ItemRow[]) {
       id: simLink.id,
       normalizedName: simLink.normalizedName,
       url: simLink.url,
-      defaultUrl: simLink.defaultUrl,
     })
     .from(simLink)
     .where(and(eq(simLink.organizationId, organizationId), inArray(simLink.normalizedName, names)))
@@ -65,16 +64,15 @@ function problemOf(
   const url = row.sourceUrl ?? ''
   const wanted = toSimLinkFields({
     alias: aliasOf(row),
-    ...(isVariableSimLinkUrl(url)
-      ? { urlTemplate: url, destinationUrl: defaultUrlOf(row.previewNotes) ?? undefined }
-      : { destinationUrl: url }),
+    ...(isVariableSimLinkUrl(url) ? { urlTemplate: url } : { destinationUrl: url }),
     unlisted: false,
     editableByEveryone: false,
   })
   if (wanted.refusal) return { reason: 'rejected', detail: wanted.refusal.detail }
   const taken = named.get(normalizeSimLinkName(wanted.fields.name))
   if (!taken || taken.id === row.simObjectId) return null
-  const isSame = !existing && leadsToTheSame(taken, wanted.fields)
+  /** Where a variable link leads without a value is not kept, so only the import can compare that. */
+  const isSame = !existing && taken.url === wanted.fields.url
   return { reason: isSame ? 'already_in_sim' : 'name_conflict', detail: null }
 }
 
@@ -82,7 +80,7 @@ function problemOf(
  * One page of the links there are to add, newest first: those not in Sim yet, and those Glean has
  * changed since. Each says who it will belong to, or belongs to, and what is in its way.
  */
-export async function listLinksToAdd(actor: GleanImportActor, cursorKeys?: CursorKey[]) {
+export async function listLinksToAdd(actor: GleanImportActor, page: PageQuery = {}) {
   const { organizationId } = actor
   /** In Sim at this version, or left there as someone changed it. */
   const isDone = and(
@@ -91,8 +89,8 @@ export async function listLinksToAdd(actor: GleanImportActor, cursorKeys?: Curso
     sql`(${itemMayBeRetried}) IS NOT TRUE`
   )
   const { data, nextCursorKeys } = await listItems(actor, {
+    ...page,
     section: SECTION,
-    cursorKeys,
     where: and(itemLive, sql`(${isDone}) IS NOT TRUE`),
   })
   const emails = data.flatMap(({ ownerEmail }) => ownerEmail ?? [])
@@ -108,7 +106,6 @@ export async function listLinksToAdd(actor: GleanImportActor, cursorKeys?: Curso
       id: row.id,
       name: row.title,
       url: row.sourceUrl ?? '',
-      defaultUrl: defaultUrlOf(row.previewNotes),
       selected: row.selected,
       isInSim: existing !== undefined,
       owner: (existing ? existing.owner : creator) ?? null,
@@ -123,13 +120,13 @@ export async function listLinksToAdd(actor: GleanImportActor, cursorKeys?: Curso
  * shown as it is in Sim, since Glean may have listed something else under it since, and any other as
  * it is in Glean, such as under the new name that was taken.
  */
-export async function listLinkResults(actor: GleanImportActor, cursorKeys?: CursorKey[]) {
+export async function listLinkResults(actor: GleanImportActor, page: PageQuery = {}) {
   const row = await readImport(actor)
   const last = row && (await readLastImport(row.id))
   if (!last) return { links: [], nextCursorKeys: null }
   const { data, nextCursorKeys } = await listItems(actor, {
+    ...page,
     section: SECTION,
-    cursorKeys,
     where: dealtWithBy(last.run),
   })
   const own = await simLinksOf(actor.organizationId, data)

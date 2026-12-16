@@ -53,7 +53,7 @@ export interface GleanSessionOptions {
   userId: string
   signal: AbortSignal
   /** Whose import it reads for: the person's own, or the one their organization's admins share. */
-  scope?: SourceImportScope
+  scope: SourceImportScope
 }
 
 /**
@@ -69,7 +69,7 @@ export function createGleanSession({
   tokens,
   userId,
   signal,
-  scope = 'person',
+  scope,
 }: GleanSessionOptions): GleanSession & { close(): Promise<void> } {
   const mcp = createGleanMcp({ tokens, userId, signal })
   const rest = createGleanRest({ tokens, userId, signal })
@@ -119,6 +119,8 @@ export function createGleanSession({
   }
 
   return {
+    scope,
+
     async probe() {
       const { grantedScopes } = await tokens.getToken('mcp', signal)
       if (lacksScope(grantedScopes, 'mcp')) {

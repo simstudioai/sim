@@ -1,3 +1,5 @@
+import type { SourceImportScope } from '@sim/db/schema'
+
 /**
  * The contract between the Glean connector, which reads one person's Glean, and the import that
  * writes what it reads into Sim. The connector returns these shapes and writes nothing.
@@ -27,6 +29,8 @@ export const GLEAN_UNREADABLE_REASONS = [
 export type GleanUnreadableReason = (typeof GLEAN_UNREADABLE_REASONS)[number]
 
 export interface GleanSession {
+  /** Whose import it reads for, which decides what it lists. */
+  scope: SourceImportScope
   /** Who the person is and which kinds their sign-in can read. */
   probe(): Promise<GleanCapabilities>
   /** One page of the person's items of one kind, without their content. */

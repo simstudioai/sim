@@ -26,6 +26,8 @@ import { GLEAN_ITEM_KINDS } from '@/lib/glean/types'
 
 const GLEAN_IMPORT_PAGE_SIZE = 50
 const GLEAN_IMPORT_MAX_NAMED_ITEMS = 500
+/** The window searches and counts across every link, so it loads them all. */
+const GLEAN_ORGANIZATION_MAX_PAGE_SIZE = 500
 /** An admin looks through a whole company's links before starting, and can untick most of them. */
 const GLEAN_ORGANIZATION_MAX_CHANGED_ITEMS = 10_000
 
@@ -533,6 +535,8 @@ export const getGleanOrganizationImportContract = defineRouteContract({
        * later one is going or was cut short, which changes the items.
        */
       listing: z.string().nullable(),
+      /** Why the last look through Glean, by a listing or an import, did not get to its end. */
+      listingError: organizationRunError.nullable(),
     }),
   },
 })
@@ -552,7 +556,16 @@ export const startGleanOrganizationListingContract = defineRouteContract({
 
 const organizationPage = {
   params,
-  query: z.object({ section: organizationSection, cursor }),
+  query: z.object({
+    section: organizationSection,
+    cursor,
+    limit: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(GLEAN_ORGANIZATION_MAX_PAGE_SIZE)
+      .default(GLEAN_IMPORT_PAGE_SIZE),
+  }),
 }
 
 /** What is not in Sim yet, or has changed in Glean since, newest first. */
@@ -571,7 +584,6 @@ export const listGleanOrganizationItemsContract = defineRouteContract({
             name: z.string(),
             /** `{*}` marks where a variable link places what is typed after its name. */
             url: z.string(),
-            defaultUrl: z.string().nullable(),
             selected: z.boolean(),
             /** It was brought before, and this is Glean's newer version. */
             isInSim: z.boolean(),
@@ -581,7 +593,7 @@ export const listGleanOrganizationItemsContract = defineRouteContract({
             problem: organizationProblem.nullable(),
           })
         )
-        .max(GLEAN_IMPORT_PAGE_SIZE),
+        .max(GLEAN_ORGANIZATION_MAX_PAGE_SIZE),
       nextCursor: z.string().nullable(),
     }),
   },
@@ -631,7 +643,7 @@ export const listGleanOrganizationResultsContract = defineRouteContract({
             owner: memberSchema.nullable(),
           })
         )
-        .max(GLEAN_IMPORT_PAGE_SIZE),
+        .max(GLEAN_ORGANIZATION_MAX_PAGE_SIZE),
       nextCursor: z.string().nullable(),
     }),
   },

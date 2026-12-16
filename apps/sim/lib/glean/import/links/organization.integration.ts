@@ -7,6 +7,7 @@ import { db } from '@sim/db'
 import {
   auditLog,
   member,
+  type SourceImportScope,
   simLink,
   sourceImport,
   sourceImportItem,
@@ -84,6 +85,8 @@ type Results = z.output<typeof listGleanOrganizationResultsContract.response.sch
 const GONE_PERSON = 'left.long.ago@example.test'
 
 let glean: FakeGlean
+/** How the source hands on whose import it opens Glean for. */
+let opensAs: (scope: GleanImportActor['scope']) => SourceImportScope
 let connection: GleanConnection
 let organizationId: string
 let admin: string
@@ -103,7 +106,7 @@ const source: GleanImportSource = {
       tokens: { getToken: token, refreshToken: token },
       userId,
       signal,
-      scope,
+      scope: opensAs(scope),
     })
     return { session, host: new URL(glean.origin).host, close: session.close }
   },
@@ -126,6 +129,7 @@ beforeEach(async () => {
   glean = new FakeGlean()
   await glean.start()
   links.on = true
+  opensAs = (scope) => scope ?? 'person'
   connection = 'connected'
   wiring.source = source
   wiring.kinds = [importWith(goLinkWriter)]
@@ -252,7 +256,13 @@ describe('what an admin sees and confirms', () => {
       shortcut(4, 'ticket', emailOf(admin), { urlTemplate: template, destinationUrl: long }),
       shortcut(5, 'unwanted', null),
     ]
-    expect(await state()).toEqual({ blocked: null, run: null, last: null, listing: null })
+    expect(await state()).toEqual({
+      blocked: null,
+      run: null,
+      last: null,
+      listing: null,
+      listingError: null,
+    })
     const listing = await look()
     expect(await state()).toMatchObject({ run: null, last: null, listing })
     expect(await simLinks()).toEqual({})
@@ -269,7 +279,6 @@ describe('what an admin sees and confirms', () => {
     expect([offered['go/old'].owner, offered['go/nobodys'].owner]).toEqual([null, null])
     expect(offered['go/ticket']).toMatchObject({
       url: template,
-      defaultUrl: long,
       owner: nameOf(admin),
     })
 
@@ -343,6 +352,20 @@ describe('what an admin sees and confirms', () => {
     expect((await state()).last?.outcomes).toEqual([{ outcome: 'brought', count: 1 }])
   })
 
+  it('stores nothing at all when Glean is opened as if for the admin’s own import', async () => {
+    opensAs = () => 'person'
+    glean.overrides.set('memory_schema', () => ({
+      content: [
+        { type: 'text', text: `authenticated_user: "(Name: A) (Email: ${emailOf(admin)})"` },
+      ],
+    }))
+    glean.shortcuts = [shortcut(1, 'hush', emailOf(admin), { unlisted: true })]
+    await look()
+    expect(await db.select().from(sourceImportItem)).toEqual([])
+    expect(await toAdd()).toEqual([])
+    expect((await state()).listing).toBeNull()
+  })
+
   it('does not write one that became unlisted after it was confirmed, and says only that it is gone', async () => {
     const hidden = {
       urlTemplate: 'https://hidden.example/{*}',
@@ -374,7 +397,7 @@ describe('what an admin sees and confirms', () => {
     const listing = await look()
     glean.shortcutsPage = () => ({ shortcuts: [], meta: { hasNextPage: true } })
     await look()
-    expect((await state()).listing).toBeNull()
+    expect(await state()).toMatchObject({ listing: null })
     const refused = await confirm(listing)
     expect(refused.status).toBe(409)
     expect(await simLinks()).toEqual({})
@@ -649,7 +672,11 @@ describe('who may do it', () => {
     expect(await simLinks()).toEqual({})
 
     const second = await addAdmin()
-    expect((await state(second)).last).toMatchObject({ status: 'failed', error: 'not_an_admin' })
+    expect(await state(second)).toMatchObject({
+      last: { status: 'failed', error: 'not_an_admin' },
+      listing: null,
+      listingError: 'not_an_admin',
+    })
     await bring({ userId: second })
     expect((await simLinks()).open.createdBy).toBe(second)
   })
@@ -700,6 +727,10 @@ describe('what it needs', () => {
 it('pages through a large company, and a worker that is replaced brings exactly what was confirmed', async () => {
   glean.shortcuts = Array.from({ length: 70 }, (_, index) => shortcut(index + 1, `n${index}`, null))
   const listing = await look()
+  const whole = await ok<Items>(
+    call(admin, itemsRoute.GET, { query: '?section=go_link&limit=500' })
+  )
+  expect([whole.items.length, whole.nextCursor]).toEqual([70, null])
   const first = await ok<Items>(call(admin, itemsRoute.GET, { query: '?section=go_link' }))
   const rest = await ok<Items>(
     call(admin, itemsRoute.GET, { query: `?section=go_link&cursor=${first.nextCursor}` })
