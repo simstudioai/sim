@@ -7,9 +7,10 @@ import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import { networkConfigMock, networkConfigMockFns } from '@sim/testing/mocks/network-config.mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockSdkConnect, mockSdkListTools, mockPinnedClose } = vi.hoisted(() => ({
+const { mockSdkConnect, mockSdkListTools, mockSdkCallTool, mockPinnedClose } = vi.hoisted(() => ({
   mockSdkConnect: vi.fn().mockResolvedValue(undefined),
   mockSdkListTools: vi.fn().mockResolvedValue({ tools: [] }),
+  mockSdkCallTool: vi.fn(),
   mockPinnedClose: vi.fn().mockResolvedValue(undefined),
 }))
 
@@ -29,6 +30,7 @@ vi.mock('@modelcontextprotocol/sdk/client/index.js', () => ({
           getServerCapabilities: vi.fn().mockReturnValue({ tools: { listChanged: true } }),
           setNotificationHandler: vi.fn(),
           listTools: mockSdkListTools,
+          callTool: mockSdkCallTool,
         })
       }
     }
@@ -302,6 +304,52 @@ describe('McpClient notification handler', () => {
       expect.objectContaining({ outcome: 'unauthorized' })
     )
     expect(client.getStatus().lastError).toBe('Authentication failed')
+  })
+
+  it.each([
+    { name: 'logs a tool call its caller aborted below error level', aborted: true },
+    { name: 'logs a tool call that failed on its own as an error', aborted: false },
+  ])('$name and rethrows its error', async ({ aborted }) => {
+    const error = new Error('stream ended')
+    const controller = new AbortController()
+    mockSdkCallTool.mockImplementationOnce(async () => {
+      if (aborted) controller.abort()
+      throw error
+    })
+    const client = new McpClient({
+      config: createConfig(),
+      securityPolicy: { requireConsent: false, auditLevel: 'basic' },
+    })
+    await client.connect()
+
+    await expect(
+      client.callTool({ name: 'search', arguments: {} }, { signal: controller.signal })
+    ).rejects.toBe(error)
+
+    expect(mockLogger.error).toHaveBeenCalledTimes(aborted ? 0 : 1)
+  })
+
+  it('logs a connect its caller cancelled as cancelled, not as a warning', async () => {
+    const controller = new AbortController()
+    mockSdkConnect.mockImplementationOnce(async () => {
+      controller.abort()
+      throw new Error('This operation was aborted')
+    })
+    const client = new McpClient({
+      config: createConfig(),
+      securityPolicy: { requireConsent: false, auditLevel: 'basic' },
+    })
+
+    await expect(client.connect({ signal: controller.signal })).rejects.toThrow()
+
+    expect(mockLogger.warn).not.toHaveBeenCalledWith(
+      expect.stringContaining('Failed to connect'),
+      expect.anything()
+    )
+    expect(mockLogger.info).toHaveBeenCalledWith(
+      expect.stringContaining('Failed to connect'),
+      expect.objectContaining({ outcome: 'cancelled' })
+    )
   })
 
   it('logs tools/list failures without echoed credentials or session identifiers', async () => {
