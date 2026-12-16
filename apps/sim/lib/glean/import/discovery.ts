@@ -1,7 +1,7 @@
 import { sourceImport, sourceImportItem } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
 import { sanitizeForJsonb, truncateAtCodePoint } from '@sim/utils/string'
-import { and, asc, count, eq, inArray, isNull, or, sql } from 'drizzle-orm'
+import { and, asc, count, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm'
 import type { DbTransaction } from '@/lib/db/types'
 import { type GleanImportSection, gleanImportSectionOf } from '@/lib/glean/import/ledger'
 import { type MeetingIdentity, matchMeeting, refPartIds } from '@/lib/glean/import/meeting-parts'
@@ -324,10 +324,6 @@ export async function recordPage(
         isNull(sourceImportItem.goneAt),
         sql`${sourceImportItem.lastSeenRunId} IS DISTINCT FROM ${held.runId}`
       )
-      if (held.person.scope === 'organization') {
-        /** Also where it is not believed to be gone: hidden is reason enough. */
-        await tx.update(sourceImportItem).set(UNLISTED_VALUES).where(missing)
-      }
       if (listed.full) {
         await tx
           .update(sourceImportItem)
@@ -339,6 +335,14 @@ export async function recordPage(
           .where(missing)
           .limit(1)
         doubted = unexplained !== undefined
+      }
+      if (held.person.scope === 'organization') {
+        /** What is left is not believed to be gone, but to be hidden is reason enough. */
+        const known = or(
+          isNotNull(sourceImportItem.ownerEmail),
+          isNotNull(sourceImportItem.sourceUrl)
+        )
+        await tx.update(sourceImportItem).set(UNLISTED_VALUES).where(and(missing, known))
       }
       const trusted = listed.full && !doubted
       const state = readDiscoveryState(row.discoveryState)
