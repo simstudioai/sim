@@ -129,7 +129,7 @@ export const GLEAN_IMPORT_NOTES = [
   'default_left_out',
   /** The description was longer than Sim keeps, so its end was cut off. */
   'description_cut',
-  /** Glean did not give the agent's instructions, and no version of it in Sim has them. */
+  /** Glean did not give the agent's instructions, neither as published nor as a draft. */
   'instructions_missing',
 ] as const
 

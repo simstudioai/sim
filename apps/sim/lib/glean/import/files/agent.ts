@@ -25,6 +25,9 @@ const EXPORT_INSTRUCTIONS = [
   "If you can't export it, ask the person who made it.",
 ].join(' ')
 
+const ONLY_IN_DRAFT =
+  "Glean didn't give Sim the published version's instructions. Those of its newer draft are below."
+
 const TRIGGERS: Record<string, string> = {
   CHAT_MESSAGE: 'Someone sends it a chat message',
   INPUT_FORM: 'Someone fills in its form',
@@ -258,7 +261,7 @@ export function renderAgent(item: GleanAgentItem): {
       item.createdAt && `Created: ${day(item.createdAt)}`,
       neverPublished && 'Never published: this is its draft'
     ),
-    versionSections(2, current, EXPORT_INSTRUCTIONS, schemas),
+    versionSections(2, current, draft?.instructions ? ONLY_IN_DRAFT : EXPORT_INSTRUCTIONS, schemas),
     draft &&
       section(
         2,
@@ -288,6 +291,6 @@ export function renderAgent(item: GleanAgentItem): {
       'text/markdown',
       `${sanitizeForJsonb(text)}\n`
     ),
-    notes: current.instructions ? [] : ['instructions_missing'],
+    notes: current.instructions || draft?.instructions ? [] : ['instructions_missing'],
   }
 }

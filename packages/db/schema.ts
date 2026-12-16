@@ -11020,7 +11020,10 @@ export const sourceImportItem = pgTable(
     ownerEmail: text('owner_email'),
     title: text('title').notNull(),
     sourceUrl: text('source_url'),
-    /** The person's tick. Listing the item again never changes it. */
+    /**
+     * The person's tick. Listing the item again never takes it away, and gives it only to one found
+     * to be the person's own that no import has got to.
+     */
     selected: boolean('selected').notNull(),
     status: text('status').$type<SourceImportItemStatus>().notNull().default('found'),
     /** Set while the source no longer lists it. Its Sim object is kept. */

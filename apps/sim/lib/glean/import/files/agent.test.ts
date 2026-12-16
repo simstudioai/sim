@@ -170,6 +170,13 @@ describe('an agent’s file', () => {
     expect(draft).toContain('### Instructions\n\n```text\nPlan better.')
   })
 
+  it('does not ask for an export when its draft has the instructions', () => {
+    const item = agent({}, { draft: version({ instructions: 'Plan better.' }) })
+    expect(renderAgent(item).notes).toEqual([])
+    expect(textOf(item)).not.toContain('then Export')
+    expect(textOf(item)).toContain('Those of its newer draft are below')
+  })
+
   it('names a skill and a subagent Glean gives nothing else of', () => {
     const text = textOf(
       agent({
