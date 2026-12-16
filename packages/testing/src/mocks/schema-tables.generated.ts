@@ -408,6 +408,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'keyHash',
     'type',
     'access',
+    'scopes',
     'lastUsed',
     'createdAt',
     'updatedAt',

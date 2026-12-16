@@ -1735,6 +1735,12 @@ export const apiKey = pgTable(
     keyHash: text('key_hash'),
     type: text('type').notNull().default('personal'),
     access: apiKeyAccessEnum('access').notNull().default('write'),
+    /**
+     * What a personal key may do. Null is a key from before scopes existed, or a workspace key; a
+     * list grants only the scopes it names, so an empty or unknown one grants nothing. `access` is
+     * still written beside it: `write` only with `api:write`.
+     */
+    scopes: text('scopes').array(),
     lastUsed: timestamp('last_used'),
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
@@ -7613,7 +7619,7 @@ export const organizationMemberActivityDaily = pgTable(
       .references(() => user.id, { onDelete: 'cascade' }),
     day: date('day', { mode: 'string' }).notNull(),
     surface: text('surface')
-      .$type<'assistant' | 'agent' | 'search' | 'search_mcp' | 'slack' | 'workflows'>()
+      .$type<'assistant' | 'agent' | 'search' | 'search_mcp' | 'slack' | 'workflows' | 'api'>()
       .notNull(),
     eventCount: integer('event_count').notNull(),
     firstAt: timestamp('first_at', { withTimezone: true }).notNull(),
@@ -7628,7 +7634,7 @@ export const organizationMemberActivityDaily = pgTable(
     index('organization_member_activity_daily_user_idx').on(table.userId),
     check(
       'organization_member_activity_daily_surface_check',
-      sql`${table.surface} IN ('assistant', 'agent', 'search', 'search_mcp', 'slack', 'workflows')`
+      sql`${table.surface} IN ('assistant', 'agent', 'search', 'search_mcp', 'slack', 'workflows', 'api')`
     ),
     check('organization_member_activity_daily_count_check', sql`${table.eventCount} > 0`),
   ]
@@ -7651,7 +7657,7 @@ export const organizationSearchIntegrationDaily = pgTable(
       .references(() => organization.id, { onDelete: 'cascade' }),
     day: date('day', { mode: 'string' }).notNull(),
     surface: text('surface')
-      .$type<'assistant' | 'agent' | 'search' | 'search_mcp' | 'slack' | 'workflows'>()
+      .$type<'assistant' | 'agent' | 'search' | 'search_mcp' | 'slack' | 'workflows' | 'api'>()
       .notNull(),
     connectorType: text('connector_type').notNull(),
     userId: text('user_id')
@@ -7678,7 +7684,7 @@ export const organizationSearchIntegrationDaily = pgTable(
     index('organization_search_integration_daily_user_idx').on(table.userId),
     check(
       'organization_search_integration_daily_surface_check',
-      sql`${table.surface} IN ('assistant', 'agent', 'search', 'search_mcp', 'slack', 'workflows')`
+      sql`${table.surface} IN ('assistant', 'agent', 'search', 'search_mcp', 'slack', 'workflows', 'api')`
     ),
     check(
       'organization_search_integration_daily_connector_type_check',
