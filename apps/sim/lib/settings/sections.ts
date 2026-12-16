@@ -37,6 +37,11 @@ export const settingsSections: Record<MothershipSettingsScope, readonly Settings
   organization: [
     { id: 'general', label: 'Organization identity', uiSection: 'members' },
     { id: 'members', label: 'Members and invitations', uiSection: 'members' },
+    {
+      id: 'workspaces',
+      label: 'Organization workspaces and what departed members left',
+      uiSection: 'workspaces',
+    },
     { id: 'billing', label: 'Organization billing', uiSection: 'billing' },
     { id: 'usage', label: 'Usage tracking', uiSection: 'usage' },
     {

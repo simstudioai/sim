@@ -1,5 +1,10 @@
 import { z } from 'zod'
 import { defineRouteContract } from '@/lib/api/contracts/types'
+import {
+  RETIRED_WORKSPACE_REPORT_KINDS,
+  v2RetiredWorkspaceCountsSchema,
+  v2RetiredWorkspaceItemSchema,
+} from '@/lib/api/contracts/v2/retired-workspaces'
 
 const organizationParamsSchema = z.object({ id: z.string().min(1) })
 const retiredWorkspaceParamsSchema = organizationParamsSchema.extend({
@@ -24,4 +29,44 @@ export const deleteRetiredWorkspaceContract = defineRouteContract({
   path: '/api/organizations/[id]/retired-workspaces/[workspaceId]',
   params: retiredWorkspaceParamsSchema,
   response: { mode: 'json', schema: z.object({ success: z.literal(true) }) },
+})
+
+const retiredWorkspaceReportSchema = z.object({
+  workspace: z.object({
+    id: z.string(),
+    name: z.string(),
+    /** The departed member, while their account exists. */
+    member: z.object({ name: z.string(), email: z.string() }).nullable(),
+    retiredAt: z.string(),
+    deletesAt: z.string(),
+  }),
+  counts: v2RetiredWorkspaceCountsSchema,
+})
+
+/** What a retired workspace holds, counted by kind. Organization admins only. */
+export const getRetiredWorkspaceReportContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/organizations/[id]/retired-workspaces/[workspaceId]/report',
+  params: retiredWorkspaceParamsSchema,
+  response: { mode: 'json', schema: retiredWorkspaceReportSchema },
+})
+
+/** One page of one kind of item a retired workspace holds, in name order. */
+export const listRetiredWorkspaceItemsContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/organizations/[id]/retired-workspaces/[workspaceId]/report/items',
+  params: retiredWorkspaceParamsSchema,
+  query: z.object({
+    kind: z.enum(RETIRED_WORKSPACE_REPORT_KINDS),
+    limit: z.coerce.number().int().min(1).max(100).default(50),
+    /** Unbounded like other keyset cursors: it carries the last item name, which has no cap. */
+    cursor: z.string().min(1).optional(),
+  }),
+  response: {
+    mode: 'json',
+    schema: z.object({
+      items: z.array(v2RetiredWorkspaceItemSchema),
+      nextCursor: z.string().nullable(),
+    }),
+  },
 })

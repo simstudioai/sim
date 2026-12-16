@@ -40,6 +40,8 @@ import {
   OrganizationWebhookDisabledEmail,
   PermissionAccessRequestEmail,
   type PermissionAccessRequestEmailKind,
+  type RetiredWorkspaceEmailRow,
+  RetiredWorkspacesEmail,
   ScheduleDisabledEmail,
   type SubprocessorChange,
   SubprocessorChangeEmail,
@@ -232,6 +234,15 @@ export async function renderUnusedDocumentsEmail(params: {
   reviewLink: string
 }): Promise<string> {
   return await render(UnusedDocumentsEmail(params))
+}
+
+/** Renders the notice that departed members' workspaces were retired. */
+export async function renderRetiredWorkspacesEmail(params: {
+  organizationName: string
+  workspaces: RetiredWorkspaceEmailRow[]
+  reviewLink: string
+}): Promise<string> {
+  return await render(RetiredWorkspacesEmail(params))
 }
 
 /** Renders the email telling an owner that a connected account stopped working. */

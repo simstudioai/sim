@@ -7,20 +7,18 @@ import { generateId } from '@sim/utils/id'
 import { and, asc, eq, isNotNull, isNull, lt } from 'drizzle-orm'
 import { acquireOrganizationUserMutationLocks } from '@/lib/billing/organizations/membership'
 import { defineAuthorizedOrganizationUseCase } from '@/lib/core/application/authorized-organization-use-case'
-import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbTransaction } from '@/lib/db/types'
 import { deliverRunStops } from '@/lib/mothership/request/application/stop-delivery'
 import { archiveWorkspace } from '@/lib/workspaces/lifecycle'
 import { handOverRetiredWorkspacesTx } from '@/lib/workspaces/member-workspaces/handover'
+import { retiredWorkspaceOperations } from '@/lib/workspaces/member-workspaces/operations'
 import {
   hasRetiredMemberWorkspace,
-  RETIRED_WORKSPACE_RETENTION_DAYS,
+  RETIRED_WORKSPACE_RETENTION_MS,
 } from '@/lib/workspaces/retirement/state'
 
 const logger = createLogger('RetiredWorkspaces')
-
-const RETENTION_MS = RETIRED_WORKSPACE_RETENTION_DAYS * 24 * 60 * 60 * 1000
 
 /**
  * Candidates the daily sweep reads per run, oldest first. Wider than a run usually archives, so a
@@ -29,28 +27,6 @@ const RETENTION_MS = RETIRED_WORKSPACE_RETENTION_DAYS * 24 * 60 * 60 * 1000
 const ARCHIVE_CANDIDATE_LIMIT = 200
 /** The sweep stops starting archives after this long, inside the cron's request timeout. */
 const ARCHIVE_TIME_BUDGET_MS = 90_000
-
-export const retiredWorkspaceOperations = {
-  // permission-group-exempt: organization administrators manage departed members' workspaces, outside any workspace group
-  transfer: defineOrganizationOperation({
-    id: 'organization.retired_workspaces.transfer',
-    minimumRole: 'admin',
-    capability: 'none',
-    principalKinds: ['session'],
-  }),
-  // permission-group-exempt: organization administrators manage departed members' workspaces, outside any workspace group
-  delete: defineOrganizationOperation({
-    id: 'organization.retired_workspaces.delete',
-    minimumRole: 'admin',
-    capability: 'none',
-    principalKinds: ['session'],
-  }),
-} as const
-
-/** When the daily sweep deletes a workspace retired at `retiredAt`. */
-export function retiredWorkspaceDeletesAt(retiredAt: Date): Date {
-  return new Date(retiredAt.getTime() + RETENTION_MS)
-}
 
 /** Locks a retired workspace of the organization, or refuses with not-found. */
 async function lockRetiredWorkspace(
@@ -284,7 +260,7 @@ export const deleteRetiredWorkspace = defineAuthorizedOrganizationUseCase({
 export async function archiveExpiredRetiredWorkspaces(
   now: Date = new Date()
 ): Promise<{ archived: number; failed: number }> {
-  const cutoff = new Date(now.getTime() - RETENTION_MS)
+  const cutoff = new Date(now.getTime() - RETIRED_WORKSPACE_RETENTION_MS)
   const expired = await db
     .select({ id: workspace.id })
     .from(workspace)

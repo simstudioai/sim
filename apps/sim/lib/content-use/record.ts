@@ -290,3 +290,26 @@ async function writeBatch(
     })
   }
 }
+
+/** When recording content use began, or null before anything was recorded. */
+export async function readContentUseTrackingStartedAt(): Promise<Date | null> {
+  const [row] = await db
+    .select({ startedAt: contentUseTracking.trackingStartedAt })
+    .from(contentUseTracking)
+    .where(eq(contentUseTracking.id, TRACKER_ID))
+    .limit(1)
+  return row?.startedAt ?? null
+}
+
+/**
+ * Whether an item was used, and if it has no recorded use, whether it was never used or Sim
+ * cannot tell: only an item created after recording began has a use row for its whole life.
+ */
+export function classifyContentUse(
+  lastUsedAt: Date | null,
+  createdAt: Date,
+  trackingStartedAt: Date | null
+): 'used' | 'never_used' | 'not_tracked' {
+  if (lastUsedAt) return 'used'
+  return trackingStartedAt && createdAt >= trackingStartedAt ? 'never_used' : 'not_tracked'
+}

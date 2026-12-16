@@ -16,6 +16,7 @@ export const ORGANIZATION_WEBHOOK_EVENT_TYPES = [
   'access_request.resolved',
   'workspace.member.added',
   'workspace.member.removed',
+  'workspace.retired',
 ] as const
 
 export type OrganizationWebhookEventType = (typeof ORGANIZATION_WEBHOOK_EVENT_TYPES)[number]
@@ -63,6 +64,8 @@ export interface OrganizationWebhookEventData {
     permission: 'admin' | 'write' | 'read'
   }
   'workspace.member.removed': { workspaceId: string; userId: string }
+  /** A departed member's member workspace was retired; it is deleted at `deletesAt`. */
+  'workspace.retired': { workspaceId: string; memberUserId: string; deletesAt: string }
 }
 
 /** Records the event and fans it out to each subscribed endpoint, one delivery per endpoint. */

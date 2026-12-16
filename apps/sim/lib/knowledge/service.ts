@@ -233,7 +233,8 @@ async function readCountedKnowledgeBaseRows(
   }))
 }
 
-const ACTIVE_DOCUMENT_CONDITIONS = [
+/** A document that is live: not excluded by its owner, archived or deleted. */
+export const ACTIVE_DOCUMENT_CONDITIONS = [
   eq(document.userExcluded, false),
   isNull(document.archivedAt),
   isNull(document.deletedAt),

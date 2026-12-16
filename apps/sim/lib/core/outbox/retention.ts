@@ -31,6 +31,7 @@ import {
   WORKSPACE_FILE_LIVE_DOC_OUTBOX_EVENT,
   WORKSPACE_FILE_STORAGE_CLEANUP_OUTBOX_EVENT,
 } from '@/lib/uploads/contexts/workspace/file-outbox-events'
+import { RETIRED_WORKSPACE_NOTICE_EVENT } from '@/lib/workspaces/retirement/notice-event'
 
 const logger = createLogger('OutboxRetention')
 
@@ -76,6 +77,7 @@ const PRUNABLE_OUTBOX_EVENT_TYPES = [
   ORGANIZATION_WEBHOOK_DISABLED_NOTICE_EVENT,
   INACTIVE_WORKSPACE_REPORT_EVENT,
   UNUSED_DOCUMENT_DIGEST_EVENT,
+  RETIRED_WORKSPACE_NOTICE_EVENT,
 ] as const
 
 /**

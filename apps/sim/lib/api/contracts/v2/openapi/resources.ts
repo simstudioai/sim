@@ -38,6 +38,7 @@ import { organizationUsageOpenApiRoutes } from '@/lib/api/contracts/v2/openapi/o
 import { organizationWebhookOpenApiRoutes } from '@/lib/api/contracts/v2/openapi/organization-webhooks'
 import { organizationOpenApiRoutes } from '@/lib/api/contracts/v2/openapi/organizations'
 import { permissionGroupOpenApiRoutes } from '@/lib/api/contracts/v2/openapi/permission-groups'
+import { retiredWorkspaceOpenApiRoutes } from '@/lib/api/contracts/v2/openapi/retired-workspaces'
 import {
   documentedSchema,
   type ErrorResponseId,
@@ -2560,6 +2561,7 @@ const declaredRoutes = [
   ...permissionGroupOpenApiRoutes,
   ...organizationOpenApiRoutes,
   ...organizationWebhookOpenApiRoutes,
+  ...retiredWorkspaceOpenApiRoutes,
   ...ssoOpenApiRoutes,
   ...credentialMemberOpenApiRoutes,
   ...workspacePermissionOpenApiRoutes,

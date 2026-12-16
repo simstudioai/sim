@@ -1616,6 +1616,21 @@ blocks you add from it.`,
     command: 'organizations workspaces create',
     pathFlags: ORGANIZATION_FLAG,
   },
+  getRetiredWorkspaceReport: {
+    command: 'organizations retired-workspaces report',
+    pathFlags: ORGANIZATION_FLAG,
+  },
+  listRetiredWorkspaceItems: {
+    command: 'organizations retired-workspaces items',
+    pathFlags: ORGANIZATION_FLAG,
+    columns: [
+      { header: 'id' },
+      { header: 'name' },
+      { header: 'status' },
+      { header: 'usage' },
+      { header: 'last used', path: 'lastUsedAt', format: 'timestamp' },
+    ],
+  },
   listOrganizationMembers: {
     command: 'organizations members list',
     pathFlags: ORGANIZATION_FLAG,

@@ -83,6 +83,7 @@ import { removeWorkspaceSkillMembershipsTx } from '@/lib/skills/access'
 import { MEMBER_WORKSPACE_ENSURE_EVENT } from '@/lib/workspaces/member-workspaces/events'
 import { notAnotherMembersWorkspace } from '@/lib/workspaces/member-workspaces/scope'
 import { reassignSharedResourceOwnershipForWorkspaceMemberRemovalTx } from '@/lib/workspaces/resource-handoff'
+import { announceRetiredWorkspacesTx } from '@/lib/workspaces/retirement/notice'
 import { hasRetiredMemberWorkspace } from '@/lib/workspaces/retirement/state'
 import { WorkspaceBillingAccountRemovalError } from '@/lib/workspaces/utils'
 import { cancelPendingAccessRequestsTx } from '@/ee/access-requests/lib/filing'
@@ -637,7 +638,7 @@ async function reassignOwnedOrganizationResourcesTx({
    * A departed member's member workspace is retired, not handed over: it runs nothing, stays
    * read-only, and is restored if they rejoin (see `workspace.retiredAt`). It keeps naming them.
    */
-  await tx
+  const newlyRetired = await tx
     .update(workspace)
     .set({ retiredAt: new Date(), updatedAt: new Date() })
     .where(
@@ -648,6 +649,12 @@ async function reassignOwnedOrganizationResourcesTx({
         inArray(workspace.id, workspaceIds)
       )
     )
+    .returning({ id: workspace.id, retiredAt: workspace.retiredAt })
+  await announceRetiredWorkspacesTx(tx, {
+    organizationId,
+    memberUserId: userId,
+    workspaces: newlyRetired.flatMap(({ id, retiredAt }) => (retiredAt ? [{ id, retiredAt }] : [])),
+  })
   /**
    * Every retired workspace of theirs, including one still retired from an earlier departure
    * whose restore had not run yet when they left again: none of them is handed over.
