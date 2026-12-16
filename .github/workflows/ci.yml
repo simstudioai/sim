@@ -631,6 +631,33 @@ jobs:
             fi
           done
 
+      # SIM-1445, transitional: also give dev and staging their own repositories (`<repo>/<env>`),
+      # which only that environment's CI role can write, so their pipelines can move off the
+      # shared repositories production deploys from. Runs after the shared tags moved, so the
+      # cutover bound `promote` recorded precedes it; the copy carries the same manifest, so the
+      # deploy tag resolves to the same digest in both. Removed once Sim builds there directly.
+      - name: Copy the images into the environment's own repositories
+        if: steps.guard.outputs.fresh == 'true' && github.ref != 'refs/heads/main'
+        env:
+          SOURCE_TAG: ${{ github.ref == 'refs/heads/dev' && format('{0}-dev', github.sha) || github.sha }}
+          ENVIRONMENT: ${{ github.ref == 'refs/heads/dev' && 'dev' || 'staging' }}
+          ECR_REPOS: >-
+            ${{ secrets.ECR_MIGRATIONS }}
+            ${{ secrets.ECR_REALTIME }}
+            ${{ secrets.ECR_PII }}
+            ${{ secrets.ECR_APP }}
+        run: |
+          REGISTRY="${{ steps.login-ecr.outputs.registry }}"
+          for repo in $ECR_REPOS; do
+            target="$REGISTRY/$repo/$ENVIRONMENT"
+            # The SHA tag is immutable: a re-run keeps the copy it already made.
+            if ! docker buildx imagetools inspect "$target:$SOURCE_TAG" > /dev/null 2>&1; then
+              docker buildx imagetools create -t "$target:$SOURCE_TAG" "$REGISTRY/$repo:$SOURCE_TAG"
+            fi
+            bash .github/scripts/promote-image.sh "$REGISTRY" "$repo/$ENVIRONMENT" "$SOURCE_TAG" "$ENVIRONMENT"
+            echo "Copied $repo:$SOURCE_TAG into $repo/$ENVIRONMENT and moved its $ENVIRONMENT tag."
+          done
+
   # Staging/production: promote the parked Trigger.dev version after observing the ECS
   # traffic cutover (CodeDeploy AllowTraffic on every target). The image retag
   # triggers the ECS pipeline; this job correlates it via the digest + retag epoch
