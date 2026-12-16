@@ -452,7 +452,8 @@ const NO_ACTOR_CAP: ActorUsageCapResult = {
  * row; caps are keyed directly by organization and user.
  *
  * Hosted-only. Fails open on unexpected error: this is a secondary, additive gate, so a
- * transient fault must not block execution that the primary pooled check already allowed.
+ * transient fault must not block execution that the primary pooled check already allowed. That
+ * includes the budget read, deliberately like the member cap: an unreadable budget admits the run.
  */
 export async function checkActorUsageCaps(
   userId: string,

@@ -1058,6 +1058,11 @@ export async function recordCumulativeUsage(
       }
 
       enterStage('write')
+      /**
+       * A top-up keeps the row's budget stamp and `created_at`, so one in-flight request can count
+       * against a budget since cleared or moved, or against the budget month the row was created
+       * in. Bounded by that one request; the payer pool always counts it (SIM-1156).
+       */
       if (latest && !rolledPeriod) {
         const otherRows = chain.slice(0, -1)
         const latestCost =

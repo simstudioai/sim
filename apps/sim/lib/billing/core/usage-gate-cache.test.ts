@@ -113,6 +113,31 @@ describe('checkIngestionUsageLimits', () => {
     }
   })
 
+  it('drops a workspace budget refusal when its budget month ends', async () => {
+    useFakeTimeouts()
+    const now = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-09-30T23:59:00.000Z'))
+    try {
+      mockCheck.mockResolvedValueOnce({
+        isExceeded: true,
+        scope: 'workspace',
+        message: 'budget spent',
+        workspaceUsage: { currentUsage: 5, limit: 5 },
+      })
+      const budgeted = { ...ATTRIBUTION, workspaceId: 'workspace-1' }
+      expect((await checkIngestionUsageLimits(budgeted)).isExceeded).toBe(true)
+      expect((await checkIngestionUsageLimits(budgeted)).isExceeded).toBe(true)
+      expect(mockCheck).toHaveBeenCalledTimes(1)
+
+      now.mockReturnValue(Date.parse('2026-10-01T00:01:01.000Z'))
+      await advanceClockPast(2 * 60 * 1000)
+      expect((await checkIngestionUsageLimits(budgeted)).isExceeded).toBe(false)
+      expect(mockCheck).toHaveBeenCalledTimes(2)
+    } finally {
+      now.mockRestore()
+      restoreRealTimers()
+    }
+  })
+
   it('separates answers by actor, period, period source, payer and plan', async () => {
     await checkIngestionUsageLimits(ATTRIBUTION)
     await checkIngestionUsageLimits({ ...ATTRIBUTION, actorUserId: 'member-2' })
