@@ -12,8 +12,6 @@ import { organizationRoutes } from '@/lib/navigation/paths'
 import { DailyImporting } from '@/app/o/[organizationId]/settings/components/glean-import/choose-view'
 import {
   describeLeftToDo,
-  describeNote,
-  describeNotImportable,
   describeOutcome,
   formatDay,
   formatMoment,
@@ -156,20 +154,6 @@ export function ReportView({
     PROBLEMS.filter(({ count }) => counts[count] > 0).map((problem) => ({ section, problem }))
   )
   const kept = sections.filter(({ counts }) => counts.keptSimEdit > 0)
-  const notes = sections.flatMap(({ section, counts }) => [
-    ...counts.notes.map(({ note, count }) => ({
-      key: `${section}-${note}`,
-      text: describeNote(note, count),
-    })),
-    ...(counts.notImportable > 0
-      ? [
-          {
-            key: `${section}-left`,
-            text: `${SECTION_COPY[section].label}: ${describeNotImportable(section, counts.notImportable)}`,
-          },
-        ]
-      : []),
-  ])
   const leftToDo = report.whatsLeft.flatMap(({ action }) => describeLeftToDo(action) ?? [])
   const activity =
     run && isRunGoing(run) && run.status !== 'paused'
@@ -284,18 +268,6 @@ export function ReportView({
                 isOver={isOver}
                 onRetry={onRetry && ((id) => onRetry([id]))}
               />
-            ))}
-          </ul>
-        </SettingsSection>
-      )}
-
-      {notes.length > 0 && (
-        <SettingsSection label='Good to know'>
-          <ul className='flex flex-col gap-2 text-[var(--text-body)] text-sm'>
-            {notes.map(({ key, text }) => (
-              <li key={key} className='text-pretty'>
-                {text}
-              </li>
             ))}
           </ul>
         </SettingsSection>

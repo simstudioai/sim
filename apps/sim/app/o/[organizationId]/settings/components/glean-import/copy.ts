@@ -1,5 +1,5 @@
 import type { GleanImportItem, GleanImportRun } from '@/lib/api/contracts/glean-import'
-import type { GleanImportNote, GleanImportSection } from '@/lib/glean/import/ledger'
+import type { GleanImportSection } from '@/lib/glean/import/ledger'
 
 interface SectionCopy {
   label: string
@@ -87,18 +87,6 @@ export function describeRunError(run: GleanImportRun | null): string | null {
   if (run?.status !== 'failed' || !run.error) return null
   if (run.error === 'not_signed_in' || run.error === 'needs_reauth') return null
   return RUN_ERRORS[run.error] ?? RUN_ERRORS.stalled
-}
-
-export function describeNote(note: GleanImportNote, count: number): string {
-  const documents = count === 1 ? '1 document' : `${count.toLocaleString()} documents`
-  switch (note) {
-    case 'comments_missing':
-      return `${documents} came over without comments.`
-    case 'layout_lost':
-      return `${documents} came over as plain text, without the original layout.`
-    case 'glean_links':
-      return `${documents} ${count === 1 ? 'has' : 'have'} links that stop working when Glean shuts off.`
-  }
 }
 
 /** The steps left to the person. A step this release has nothing to say about is left out. */
