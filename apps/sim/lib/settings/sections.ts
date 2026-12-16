@@ -106,6 +106,12 @@ export const settingsSections: Record<MothershipSettingsScope, readonly Settings
       userSetup: 'Slack installation requires its OAuth setup UI.',
     },
     {
+      id: 'glean-import',
+      label: 'Import',
+      uiSection: 'glean-import',
+      userSetup: 'Each person signs in to their own Glean and chooses what comes over.',
+    },
+    {
       id: 'recently-deleted',
       label: 'Recently deleted organization chats',
       uiSection: 'recently-deleted',

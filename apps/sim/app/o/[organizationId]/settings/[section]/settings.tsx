@@ -75,6 +75,11 @@ const OrganizationMeetings = dynamic(() =>
 const DataDrainsSettings = dynamic(() =>
   import('@/ee/data-drains/components/data-drains-settings').then((m) => m.DataDrainsSettings)
 )
+const GleanImport = dynamic(() =>
+  import('@/app/o/[organizationId]/settings/components/glean-import/glean-import').then(
+    (m) => m.GleanImport
+  )
+)
 const OrganizationApiKeys = dynamic(() =>
   import(
     '@/app/o/[organizationId]/settings/components/organization-api-keys/organization-api-keys'
@@ -141,6 +146,7 @@ export function OrganizationSettings({ section }: OrganizationSettingsProps) {
       {section === 'security' && <OrganizationSecuritySettings organizationId={organizationId} />}
       {section === 'data-retention' && <DataRetentionSettings organizationId={organizationId} />}
       {section === 'meetings' && <OrganizationMeetings organizationId={organizationId} />}
+      {section === 'glean-import' && <GleanImport organizationId={organizationId} />}
       {section === 'data-drains' && <DataDrainsSettings organizationId={organizationId} />}
       {section === 'api-keys' && <OrganizationApiKeys organizationId={organizationId} />}
     </SettingsSectionProvider>

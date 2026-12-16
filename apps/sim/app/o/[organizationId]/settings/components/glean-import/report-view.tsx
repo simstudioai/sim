@@ -1,0 +1,234 @@
+'use client'
+
+import { Badge, Chip, ChipLink, OverflowText } from '@sim/emcn'
+import { Loader } from '@sim/emcn/icons'
+import type { GleanImport, GleanImportReport } from '@/lib/api/contracts/glean-import'
+import { formatMoment } from '@/lib/core/utils/date-display'
+import { isSafeHttpUrl } from '@/lib/core/utils/urls'
+import {
+  ContentList,
+  KeepImporting,
+} from '@/app/o/[organizationId]/settings/components/glean-import/content-list'
+import {
+  describeOutcome,
+  describePrivacy,
+  type ImportedSection,
+} from '@/app/o/[organizationId]/settings/components/glean-import/copy'
+import { LoadFailed } from '@/app/o/[organizationId]/settings/components/glean-import/notice'
+import {
+  blockedReason,
+  sectionsOf,
+} from '@/app/o/[organizationId]/settings/components/glean-import/screen'
+import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
+import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
+import { isRunGoing, useGleanImportItems } from '@/hooks/queries/glean-import'
+
+const PROBLEMS = [
+  { filter: 'failed', label: 'Failed', variant: 'red' },
+  { filter: 'waiting', label: 'Waiting', variant: 'amber' },
+  { filter: 'skipped', label: 'Skipped', variant: 'gray' },
+] as const
+
+/** Glean has changed these since, and Sim left the person's own version alone. */
+const KEPT = { filter: 'kept_sim_edit', label: 'Kept', variant: 'gray' } as const
+
+interface ProblemItemsProps {
+  organizationId: string
+  section: ImportedSection
+  problem: (typeof PROBLEMS)[number] | typeof KEPT
+  asOf: string
+  /** Null where trying again cannot work now. */
+  onRetry: ((id: string) => void) | null
+}
+
+/** The items of one type that share an outcome, each with its reason. */
+function ProblemItems({ organizationId, section, problem, asOf, onRetry }: ProblemItemsProps) {
+  const { filter } = problem
+  const list = useGleanImportItems(organizationId, { section, filter, asOf })
+  const items = list.data?.pages.flatMap((page) => page.items)
+  if (!items) {
+    return (
+      <li>
+        {list.isError ? (
+          <LoadFailed
+            message="Couldn't load these items"
+            isRetrying={list.isFetching}
+            onRetry={() => void list.refetch()}
+          />
+        ) : (
+          <SettingsEmptyState variant='inline'>Loading</SettingsEmptyState>
+        )}
+      </li>
+    )
+  }
+  return (
+    <>
+      {items.map((item) => (
+        <li key={item.id} className='flex items-start gap-3 py-1.5 text-sm'>
+          <Badge variant={problem.variant} size='sm' className='mt-0.5 w-[58px] justify-center'>
+            {problem.label}
+          </Badge>
+          <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
+            <OverflowText label={item.title || 'Untitled'} className='text-[var(--text-body)]' />
+            <span className='text-pretty text-[var(--text-muted)] text-caption'>
+              {describeOutcome(item, filter === KEPT.filter)}
+            </span>
+          </div>
+          <div className='flex shrink-0 items-center gap-1'>
+            {item.sourceUrl && isSafeHttpUrl(item.sourceUrl) && !item.gone && (
+              <ChipLink href={item.sourceUrl} target='_blank' rel='noreferrer'>
+                Open in Glean
+              </ChipLink>
+            )}
+            {/* A tick shows before the server has worked out what it changes. */}
+            {item.selected && item.retryable && onRetry && (
+              <Chip onClick={() => onRetry(item.id)}>Retry</Chip>
+            )}
+          </div>
+        </li>
+      ))}
+      {list.isError && !list.isFetchNextPageError && (
+        <li>
+          <LoadFailed
+            message="Couldn't refresh these items"
+            isRetrying={list.isFetching}
+            onRetry={() => void list.refetch()}
+          />
+        </li>
+      )}
+      {(list.hasNextPage || list.isFetchNextPageError) && (
+        <li>
+          <SettingsListPagination {...list} fallback="Couldn't load more items" />
+        </li>
+      )}
+    </>
+  )
+}
+
+interface ReportViewProps {
+  organizationId: string
+  state: GleanImport
+  report: GleanImportReport
+  asOf: string
+  account: React.ReactNode
+  onRetry: ((ids?: string[]) => void) | null
+}
+
+/** What came over, what didn't and why, and what is left for the person to do. */
+export function ReportView({
+  organizationId,
+  state,
+  report,
+  asOf,
+  account,
+  onRetry,
+}: ReportViewProps) {
+  const { latestRun: run } = state
+  const shown = sectionsOf(state)
+  const sections = shown.flatMap((section) => {
+    const counts = report.sections.find((row) => row.section === section)
+    return counts && counts.selected + counts.imported > 0 ? [{ section, counts }] : []
+  })
+  const retryable = sections.reduce((total, { counts }) => total + counts.retryable, 0)
+  const problems = sections.flatMap(({ section, counts }) =>
+    /** A type that is blocked whole says why on its own row, not again for every item. */
+    PROBLEMS.filter(
+      ({ filter }) =>
+        counts[filter] > 0 && !(filter === 'waiting' && blockedReason(state, section) !== null)
+    ).map((problem) => ({ section, problem }))
+  )
+  /** Ticked since the last sync, so nothing has become of them yet. */
+  const notSynced = sections.reduce(
+    (total, { section, counts }) =>
+      blockedReason(state, section) === null ? total + counts.notSynced : total,
+    0
+  )
+  const kept = sections.filter(({ counts }) => counts.keptSimEdit > 0)
+  const activity =
+    run && isRunGoing(run) && run.status !== 'paused'
+      ? run.trigger === 'retry'
+        ? 'Trying again'
+        : 'Syncing with Glean'
+      : null
+
+  return (
+    <>
+      <SettingsSection
+        label='Contents'
+        action={
+          <span
+            className='flex items-center gap-2 text-[var(--text-muted)] text-small'
+            role='status'
+          >
+            {activity ? (
+              <>
+                <Loader animate className='size-[12px]' />
+                {activity}
+              </>
+            ) : (
+              report.lastRunCompletedAt && `Last synced ${formatMoment(report.lastRunCompletedAt)}`
+            )}
+          </span>
+        }
+      >
+        <div className='flex flex-col gap-2'>
+          <ContentList organizationId={organizationId} state={state} report={report} asOf={asOf} />
+          {notSynced > 0 && !activity && state.enabled && (
+            <p className='text-pretty text-[var(--text-body)] text-caption' role='status'>
+              {notSynced === 1
+                ? "1 selected item hasn't come over yet. Sync to bring it in."
+                : `${notSynced.toLocaleString()} selected items haven't come over yet. Sync to bring them in.`}
+            </p>
+          )}
+        </div>
+      </SettingsSection>
+
+      {kept.length > 0 && (
+        <SettingsSection label='Kept as you changed it'>
+          <ul className='flex flex-col'>
+            {kept.map(({ section }) => (
+              <ProblemItems
+                key={section}
+                organizationId={organizationId}
+                section={section}
+                problem={KEPT}
+                asOf={asOf}
+                onRetry={null}
+              />
+            ))}
+          </ul>
+        </SettingsSection>
+      )}
+
+      {problems.length > 0 && (
+        <SettingsSection
+          label="Didn't come over"
+          action={onRetry && retryable > 1 && <Chip onClick={() => onRetry()}>Retry all</Chip>}
+        >
+          <ul className='flex flex-col'>
+            {problems.map(({ section, problem }) => (
+              <ProblemItems
+                key={`${section}-${problem.filter}`}
+                organizationId={organizationId}
+                section={section}
+                problem={problem}
+                asOf={asOf}
+                onRetry={onRetry && ((id) => onRetry([id]))}
+              />
+            ))}
+          </ul>
+        </SettingsSection>
+      )}
+
+      <KeepImporting organizationId={organizationId} state={state} />
+      <div className='flex items-start justify-between gap-4'>
+        <p className='text-pretty text-[var(--text-muted)] text-caption'>
+          {report.whatsLeft.some(({ action }) => action === 'share_again') &&
+            `Share again anything others need. ${describePrivacy(shown)}`}
+        </p>
+        {account}
+      </div>
+    </>
+  )
+}
