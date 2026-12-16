@@ -144,6 +144,7 @@ class Slice {
       restarts: 0,
       full: true,
       sections: [],
+      unopened: 0,
       notImportable: {},
     }
     if (this.held.trigger !== 'scheduled') return listing

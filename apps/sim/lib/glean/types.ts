@@ -69,6 +69,11 @@ export interface GleanDiscoverResult {
   coverage: 'full' | 'since'
   /** Items on this page that can never be imported, such as a meeting with only a transcript. */
   notImportable?: number
+  /**
+   * Items Glean has and did not open, so that they may be missing here or out of date, such as a
+   * meeting whose transcript it refuses. Each listing counts them anew.
+   */
+  unopened?: number
 }
 
 interface GleanRefFields {

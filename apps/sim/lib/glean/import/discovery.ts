@@ -280,6 +280,7 @@ export async function recordPage(
           ...refs.map((ref) => gleanImportSectionOf(kind, ref.ownedByCaller)),
         ]),
       ],
+      unopened: listing.unopened + (page.unopened ?? 0),
       notImportable: addCount(
         addCount(listing.notImportable, kind, page.notImportable ?? 0),
         SHARED_SECTION,
@@ -320,6 +321,7 @@ export async function recordPage(
         ...state,
         [kind]: {
           listedAt: listed.startedAt,
+          unopened: listed.unopened,
           fullyListedAt: trusted ? listed.startedAt : doubted ? undefined : before?.fullyListedAt,
           notImportable: trusted ? listed.notImportable : (before?.notImportable ?? {}),
         },
@@ -369,6 +371,7 @@ export async function restartListing(
         restarts: listing.restarts + 1,
         full: true,
         sections: [],
+        unopened: 0,
         notImportable: {},
       },
     }

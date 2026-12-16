@@ -48,10 +48,13 @@ export const TAG_SLOTS = [
 ] as const
 
 /**
- * The products a person's own content can be imported from. The database keeps no list of them, so a
+ * The products that content can be imported from. The database keeps no list of them, so a
  * new one needs no migration.
  */
 export const IMPORT_SOURCES = ['glean'] as const
+
+/** Whose an import is: one person's, or the whole organization's, which its admins run. */
+export const SOURCE_IMPORT_SCOPES = ['person', 'organization'] as const
 
 /** How an import treats the items of one section that it has not seen before. */
 export const SOURCE_IMPORT_CHOICE_MODES = ['all_except_excluded', 'only_selected'] as const

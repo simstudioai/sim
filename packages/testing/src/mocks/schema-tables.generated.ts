@@ -2660,6 +2660,7 @@ export const GENERATED_SCHEMA_TABLES = {
   sourceImport: [
     'id',
     'organizationId',
+    'scope',
     'userId',
     'source',
     'connectedAt',
@@ -2686,6 +2687,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'id',
     'importId',
     'trigger',
+    'startedBy',
     'status',
     'lease',
     'progress',

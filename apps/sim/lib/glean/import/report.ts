@@ -33,6 +33,7 @@ type GleanLeftToDo = 'share_again' | 'rename_link' | 'rebuild_agent'
 export interface GleanReport {
   sections: (GleanSectionCounts & {
     section: GleanImportSection
+    unopened: number
     mode: SourceImportChoiceMode
     tickable: number
     tickableSelected: number
@@ -126,7 +127,8 @@ export async function readReport(person: GleanImportPerson): Promise<GleanReport
     readModes(db, row.id),
     openableFolders(person, Object.values(row.destinations)),
   ])
-  const state = Object.values(readDiscoveryState(row.discoveryState))
+  const discovered = readDiscoveryState(row.discoveryState)
+  const state = Object.values(discovered)
   const notImportable = (section: GleanImportSection) =>
     state.reduce((sum, kind) => sum + (kind.notImportable[section] ?? 0), 0)
 
@@ -147,6 +149,7 @@ export async function readReport(person: GleanImportPerson): Promise<GleanReport
       waiting: found?.waiting ?? 0,
       failed: found?.failed ?? 0,
       notImportable: left,
+      unopened: section === 'shared_artifact' ? 0 : (discovered[section]?.unopened ?? 0),
       mode: modeOf(section),
       tickable: found?.tickable ?? 0,
       tickableSelected: found?.tickableSelected ?? 0,

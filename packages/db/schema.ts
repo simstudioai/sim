@@ -34,6 +34,7 @@ import {
   SOURCE_IMPORT_ITEM_STATUSES,
   type SOURCE_IMPORT_OBJECT_TYPES,
   SOURCE_IMPORT_RUN_STATUSES,
+  SOURCE_IMPORT_SCOPES,
   SOURCE_IMPORT_UNFINISHED_RUN_STATUSES,
   TAG_SLOTS,
 } from './constants'
@@ -10767,6 +10768,7 @@ export const meetingChat = pgTable(
   ]
 )
 
+export type SourceImportScope = (typeof SOURCE_IMPORT_SCOPES)[number]
 export type SourceImportChoiceMode = (typeof SOURCE_IMPORT_CHOICE_MODES)[number]
 export type SourceImportRunStatus = (typeof SOURCE_IMPORT_RUN_STATUSES)[number]
 export type SourceImportItemStatus = (typeof SOURCE_IMPORT_ITEM_STATUSES)[number]
@@ -10825,8 +10827,10 @@ export const sourceImportSettings = pgTable(
 )
 
 /**
- * One person's import from one source into one organization. Their sign-in is not recorded here: it
- * is the person's own grant on the organization's connection, looked up when it is needed.
+ * One import from one source into one organization: a person's own, or the organization's, which any
+ * of its admins may run and which outlives them all. The sign-in it reads with is not recorded here:
+ * it is a person's own grant on the organization's connection, looked up when it is needed. "They"
+ * below is that person, and what is said of them is never set on an organization's import.
  */
 export const sourceImport = pgTable(
   'source_import',
@@ -10835,15 +10839,15 @@ export const sourceImport = pgTable(
     organizationId: text('organization_id')
       .notNull()
       .references(() => organization.id, { onDelete: 'cascade' }),
-    userId: text('user_id')
-      .notNull()
-      .references(() => user.id, { onDelete: 'cascade' }),
+    scope: text('scope').$type<SourceImportScope>().notNull().default('person'),
+    /** Whose import it is; null for the organization's. */
+    userId: text('user_id').references(() => user.id, { onDelete: 'cascade' }),
     source: text('source').$type<ImportSource>().notNull(),
     /** When their account was first read. Null for someone who has only been reminded. */
     connectedAt: timestamp('connected_at'),
     /** Who they signed in to the source as. A later sign-in as someone else is refused. */
     externalAccountId: text('external_account_id'),
-    /** The host the items were listed from, so they are never compared with another tenant's. */
+    /** The host the items were listed from. The organization's import is never run against another. */
     externalHost: text('external_host'),
     /** What their sign-in could read when last checked. */
     capabilities: jsonb('capabilities'),
@@ -10874,7 +10878,11 @@ export const sourceImport = pgTable(
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
   },
   (table) => [
+    /** The organization's import has no user, so this leaves it to the index after. */
     uniqueIndex('source_import_person_unique').on(table.organizationId, table.userId, table.source),
+    uniqueIndex('source_import_organization_unique')
+      .on(table.organizationId, table.source)
+      .where(sql`${table.scope} = 'organization'`),
     index('source_import_user_idx').on(table.userId),
     index('source_import_due_idx')
       .on(table.nextRunAt)
@@ -10882,6 +10890,19 @@ export const sourceImport = pgTable(
     index('source_import_owner_left_idx')
       .on(table.ownerLeftAt)
       .where(sql`${table.ownerLeftAt} IS NOT NULL`),
+    check(
+      'source_import_scope_check',
+      sql`${table.scope} IN (${sqlTextList(SOURCE_IMPORT_SCOPES)})`
+    ),
+    check(
+      'source_import_owner_check',
+      sql`(${table.scope} = 'person') = (${table.userId} IS NOT NULL)`
+    ),
+    /** Nothing that schedules people's imports, or clears up after them, can pick up this one. */
+    check(
+      'source_import_organization_check',
+      sql`${table.scope} <> 'organization' OR (NOT ${table.keepImporting} AND ${table.nextRunAt} IS NULL AND ${table.ownerLeftAt} IS NULL)`
+    ),
   ]
 )
 
@@ -10906,7 +10927,7 @@ export const sourceImportChoice = pgTable(
   ]
 )
 
-/** One preview, import, scheduled run or retry of a person's import. */
+/** One preview, import, scheduled run or retry of an import. */
 export const sourceImportRun = pgTable(
   'source_import_run',
   {
@@ -10916,6 +10937,8 @@ export const sourceImportRun = pgTable(
       .references(() => sourceImport.id, { onDelete: 'cascade' }),
     /** What started it. */
     trigger: text('trigger').notNull(),
+    /** Who started it. Null for one nobody did, and once their account is deleted. */
+    startedBy: text('started_by').references(() => user.id, { onDelete: 'set null' }),
     status: text('status').$type<SourceImportRunStatus>().notNull().default('queued'),
     /** Grows each time a worker takes the run over, so the one it replaced can no longer write. */
     lease: integer('lease').notNull().default(0),
@@ -10935,6 +10958,10 @@ export const sourceImportRun = pgTable(
       .on(table.importId)
       .where(sql`${table.status} IN (${sqlTextList(SOURCE_IMPORT_UNFINISHED_RUN_STATUSES)})`),
     index('source_import_run_import_created_idx').on(table.importId, table.createdAt),
+    /** Deleting an account looks its runs up here. */
+    index('source_import_run_started_by_idx')
+      .on(table.startedBy)
+      .where(sql`${table.startedBy} IS NOT NULL`),
     check(
       'source_import_run_status_check',
       sql`${table.status} IN (${sqlTextList(SOURCE_IMPORT_RUN_STATUSES)})`
@@ -10943,7 +10970,7 @@ export const sourceImportRun = pgTable(
 )
 
 /**
- * One item of one person's, from the first time its source lists it. It records what the item became
+ * One item of an import, from the first time its source lists it. It records what the item became
  * in Sim and outlives that object, which is how an item deleted in Sim stays deleted.
  */
 export const sourceImportItem = pgTable(

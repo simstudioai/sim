@@ -1254,6 +1254,69 @@ describe('an empty answer from Glean', () => {
   })
 })
 
+describe('what Glean did not open', () => {
+  const unopened = async (person: GleanImportPerson) =>
+    Object.fromEntries(
+      (await readReport(person)).sections.map(({ section, unopened }) => [section, unopened])
+    )
+
+  /** Meetings listed a page at a time, with how many recordings each page could not open. */
+  function listMeetings(pages: number[], coverage: 'full' | 'since' = 'since') {
+    glean.changeDiscovery = (result) => {
+      if (glean.discoveries.at(-1)?.kind !== 'meeting') return result
+      const at = Number(glean.discoveries.at(-1)?.page.cursor ?? 0)
+      const hasMore = at + 1 < pages.length
+      const nextCursor = hasMore ? String(at + 1) : undefined
+      return { ...result, refs: [], coverage, hasMore, nextCursor, unopened: pages[at] }
+    }
+  }
+
+  it('is in the report from the latest listing that ended, complete or not', async () => {
+    const person = await addPerson()
+    listMeetings([2, 1])
+    await run(person, 'preview')
+    expect(await unopened(person)).toMatchObject({ meeting: 3, artifact: 0, shared_artifact: 0 })
+
+    glean.beforeDiscover = (kind, { cursor }) => {
+      if (kind === 'meeting' && cursor) throw throttled()
+    }
+    listMeetings([9, 9])
+    await run(person, 'manual')
+    expect((await unopened(person)).meeting, 'a listing cut short says nothing').toBe(3)
+
+    glean.beforeDiscover = () => {}
+    listMeetings([0], 'full')
+    await run(person, 'scheduled')
+    expect((await unopened(person)).meeting).toBe(0)
+  })
+
+  it('is not counted twice when the listing has to start over', async () => {
+    const person = await addPerson()
+    let refused = false
+    glean.beforeDiscover = (kind, { cursor }) => {
+      if (kind !== 'meeting' || !cursor || refused) return
+      refused = true
+      throw new ConnectorSourceError('Unknown cursor', 400, 'request_rejected')
+    }
+    listMeetings([3, 1])
+
+    await run(person, 'preview')
+
+    expect((await unopened(person)).meeting).toBe(4)
+  })
+
+  it('is none where a listing was saved before it was counted', async () => {
+    const person = await addPerson()
+    await run(person, 'preview')
+    await db
+      .update(sourceImport)
+      .set({ discoveryState: { meeting: { listedAt: new Date().toISOString() } } })
+      .where(ownImport(person))
+
+    expect((await unopened(person)).meeting).toBe(0)
+  })
+})
+
 describe('the records of someone who left', () => {
   const daysLater = (days: number) => sweepGleanImports(new Date(Date.now() + days * DAY_MS))
 
