@@ -2,7 +2,7 @@
  * Project files as files in the person's workspace, on real PostgreSQL and storage: word for word,
  * never over the person's own work, and never undone by an answer of Glean's that is out of date.
  */
-import { beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const storage = vi.hoisted(() => ({ root: '' }))
 const wiring = vi.hoisted(() => ({ source: undefined as unknown, kinds: [] as unknown[] }))
@@ -13,6 +13,10 @@ vi.mock('@/lib/uploads/core/setup.server', () => ({
 }))
 vi.mock('@/lib/glean/import/wiring', () => ({ gleanImportWiring: wiring }))
 
+import {
+  FakeGlean as FakeGleanServer,
+  type FakeMemory,
+} from '@/lib/glean/__integration__/fake-glean.test-helpers'
 import { projectFileWriter } from '@/lib/glean/import/files/project-file-writer'
 import {
   addPerson,
@@ -24,6 +28,7 @@ import {
 import { importWith } from '@/lib/glean/import/kinds'
 import { workOnRun } from '@/lib/glean/import/run'
 import { startRun } from '@/lib/glean/import/runs'
+import { createGleanSession } from '@/lib/glean/session'
 import type { GleanProjectFileItem } from '@/lib/glean/types'
 import {
   deleteWorkspaceFile,
@@ -104,4 +109,106 @@ it('stays deleted once the person deleted it, and stays once Glean no longer has
   await deleteWorkspaceFile(workspaceId, id)
   expect(texts(await importNow(file('Two', 2), other))).toEqual([['web (Cursor).md', 'Other']])
   expect(texts(await importNow(file('Two', 2)))).toEqual([['web (Cursor).md', 'Other']])
+})
+
+/** Read over HTTP too, since a tool that saves a project again gets a new entry for it. */
+describe('a project that its tool saved again', () => {
+  let server: FakeGleanServer
+
+  beforeEach(async () => {
+    server = new FakeGleanServer()
+    await server.start()
+    const token = {
+      accessToken: 'token-1',
+      grantedScopes: ['mcp'],
+      backendOrigin: server.origin,
+      mcpServerUrl: `${server.origin}/mcp/default`,
+    }
+    wiring.source = {
+      isRegistered: async () => true,
+      connection: async () => 'connected',
+      async open({ userId }: { userId: string }, signal: AbortSignal) {
+        const tokens = { getToken: async () => token, refreshToken: async () => token }
+        const { close, ...session } = createGleanSession({
+          tokens,
+          userId,
+          signal,
+          scope: 'person',
+        })
+        return { host: new URL(server.origin).host, close, session }
+      },
+    }
+  })
+  afterEach(() => server.stop())
+
+  const saved = (
+    id: string,
+    content: string,
+    minute: number,
+    project: string | null = 'api',
+    source = 'Codex'
+  ): FakeMemory => ({
+    id,
+    category: 'NativeMemories',
+    source,
+    content,
+    createdAt: at(minute).toISOString(),
+    updatedAt: at(minute).toISOString(),
+    ...(project !== null && {
+      metadata: { 'payload.project_name': project, 'payload.source': source },
+    }),
+  })
+  const importFrom = async (...memories: FakeMemory[]) => {
+    server.memories = memories
+    return importNow()
+  }
+
+  it('is the same file, and an older entry that is still listed changes nothing', async () => {
+    expect(texts(await importFrom(saved('1', 'One', 1)))).toEqual([['api (Codex).md', 'One']])
+    expect(texts(await importFrom(saved('2', 'Two', 2)))).toEqual([['api (Codex).md', 'Two']])
+    const stale = saved('1', 'One', 1)
+    expect(texts(await importFrom(stale))).toEqual([['api (Codex).md', 'Two']])
+    for (const both of [
+      [saved('3', 'Three', 3), stale],
+      [stale, saved('3', 'Three', 3)],
+    ]) {
+      expect(texts(await importFrom(...both))).toEqual([['api (Codex).md', 'Three']])
+    }
+  })
+
+  it('gets one copy beside a file the person edited, and stays deleted once they deleted it', async () => {
+    const [{ id }] = await importFrom(saved('1', 'One', 1))
+    await edit(id, 'Mine')
+    const edited = [
+      ['api (Codex) (from Glean).md', 'Three'],
+      ['api (Codex).md', 'Mine'],
+    ]
+    await importFrom(saved('2', 'Two', 2))
+    expect(texts(await importFrom(saved('3', 'Three', 3)))).toEqual(edited)
+    expect(texts(await importFrom(saved('2', 'Two', 2)))).toEqual(edited)
+
+    for (const { id } of await filesIn(workspaceId)) await deleteWorkspaceFile(workspaceId, id)
+    expect(await importFrom(saved('4', 'Four', 4))).toEqual([])
+  })
+
+  it('is told from one of the same name elsewhere, or in another tool', async () => {
+    const files = await importFrom(
+      saved('1', 'Work', 1, '/work/api'),
+      saved('2', 'Home', 1, '/home/api'),
+      saved('3', 'Cursor', 1, '/work/api', 'Cursor'),
+      saved('4', 'Nameless', 1, null),
+      saved('5', 'Nameless too', 1, null)
+    )
+    expect(files.map(({ text }) => text).sort()).toEqual([
+      'Cursor',
+      'Home',
+      'Nameless',
+      'Nameless too',
+      'Work',
+    ])
+    expect(
+      files.filter(({ name }) => name.startsWith('api (Codex)')),
+      'both keep the name of their project'
+    ).toHaveLength(2)
+  })
 })

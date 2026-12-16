@@ -76,14 +76,20 @@ export function metadataOf({ metadata = {} }: GleanMemoryEntry, name: string): s
   return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined
 }
 
-/** The tool that saved an entry, by the name people know it by. */
-export function toolOf(entry: GleanMemoryEntry): string {
+/** The tool that saved an entry, as it is named in Glean; undefined where nothing says. */
+export function toolIdOf(entry: GleanMemoryEntry): string | undefined {
   const said =
     entry.source === UNNAMED_TOOLS
       ? (metadataOf(entry, 'source') ?? metadataOf(entry, 'proposed_memory_source'))
       : entry.source.trim()
-  if (!said || said === UNNAMED_TOOLS) return 'another AI tool'
-  return TOOL_NAMES[said] ?? truncateAtCodePoint(said, TOOL_NAME_MAX_LENGTH)
+  return said && said !== UNNAMED_TOOLS ? said : undefined
+}
+
+/** The tool that saved an entry, by the name people know it by. */
+export function toolOf(entry: GleanMemoryEntry): string {
+  const id = toolIdOf(entry)
+  if (!id) return 'another AI tool'
+  return TOOL_NAMES[id] ?? truncateAtCodePoint(id, TOOL_NAME_MAX_LENGTH)
 }
 
 type EntryItem = GleanMemoryItem | GleanProjectFileItem

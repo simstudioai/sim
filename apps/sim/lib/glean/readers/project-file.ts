@@ -7,6 +7,7 @@ import {
   type GleanMemoryEntry,
   metadataOf,
   PROJECT_FILES,
+  toolIdOf,
   toolOf,
 } from '@/lib/glean/readers/memory-entries'
 import type { GleanReader } from '@/lib/glean/readers/reader'
@@ -15,9 +16,24 @@ import type { GleanProjectFileItem } from '@/lib/glean/types'
 
 const PROJECT_MAX_LENGTH = 120
 
+/** In full, since two paths can end alike. */
+const projectIdOf = (entry: GleanMemoryEntry) => metadataOf(entry, 'project_name')
+
+/**
+ * What stays the same when a tool saves its project again, for which Glean makes a new entry with an
+ * ID of its own. Only an entry that names no project has nothing better than that.
+ */
+function identityOf(entry: GleanMemoryEntry): string {
+  const project = projectIdOf(entry)
+  if (project === undefined) return entry.id
+  return `project:${sha256Hex(JSON.stringify([toolIdOf(entry) ?? null, project]))}`
+}
+
+const savedAt = ({ updatedAt }: GleanMemoryEntry) => updatedAt?.getTime() ?? 0
+
 /** The project's name: of a path its last part, since the rest can be the person's home folder. */
 function projectOf(entry: GleanMemoryEntry): string {
-  const name = metadataOf(entry, 'project_name')
+  const name = projectIdOf(entry)
     ?.split(/[\\/]+/)
     .filter((part) => part.trim() !== '')
     .at(-1)
@@ -25,11 +41,11 @@ function projectOf(entry: GleanMemoryEntry): string {
 }
 
 function fileIn(entry: GleanMemoryEntry): GleanProjectFileItem {
-  const { id, content: text, createdAt, updatedAt } = entry
+  const { content: text, createdAt, updatedAt } = entry
   const title = `${projectOf(entry)} (${toolOf(entry)})`
   return {
     kind: 'project_file',
-    externalId: id,
+    externalId: identityOf(entry),
     versionKey: sha256Hex(JSON.stringify([title, text])),
     title,
     createdAt,
@@ -45,6 +61,8 @@ export function createProjectFileReader(source: GleanMemoryEntries): GleanReader
     find: (entries) => ({
       items: entries
         .filter(({ category, content }) => category === PROJECT_FILES && content.trim() !== '')
+        /** Of two for one project the last counts, which has to be the newest. */
+        .sort((a, b) => savedAt(a) - savedAt(b))
         .map(fileIn),
       notImportable: 0,
     }),
