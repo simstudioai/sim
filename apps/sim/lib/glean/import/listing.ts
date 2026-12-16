@@ -17,6 +17,7 @@ import {
   type GleanImportActor,
   itemFailed,
   itemMatches,
+  itemRelevant,
   itemStatusNow,
 } from '@/lib/glean/import/conditions'
 import type { GleanImportSection } from '@/lib/glean/import/ledger'
@@ -83,6 +84,8 @@ export async function listItems(
         and(
           eq(sourceImportItem.importId, own.id),
           eq(sourceImportItem.section, section),
+          /** An admin's results also say what had gone before it could be brought. */
+          actor.scope === 'organization' ? undefined : itemRelevant,
           filter && itemMatches(filter),
           searchFilter(sourceImportItem.title, search),
           resumeKeyset(keys, cursorKeys, 'desc')

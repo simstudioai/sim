@@ -324,6 +324,38 @@ describe('the report', () => {
     expect(await section('artifact'), 'restored').toMatchObject({ keptSimEdit: 1 })
   })
 
+  it('leaves out what Glean stopped listing before it came over, and keeps what did', async () => {
+    glean.items = ['First', 'Second', 'Third'].map((title) => document(title, { title }))
+    await preview()
+    const { items } = await list('section=artifact&search=First')
+    const tick = (selected: boolean) =>
+      ok<{ sections: { section: string; found: number; selected: number }[] }>(
+        call(person.userId, selectionRoute.PATCH, {
+          method: 'PATCH',
+          body: { items: items.map(({ id }) => ({ id, selected })) },
+        })
+      )
+    glean.remove('Third')
+    await preview()
+    const two = { found: 2, selected: 2 }
+    expect(await section('artifact')).toMatchObject({ ...two, tickable: 2, tickableSelected: 2 })
+    expect((await list('section=artifact')).items).toHaveLength(2)
+    await tick(false)
+    expect((await tick(true)).sections).toContainEqual(
+      expect.objectContaining({ section: 'artifact', ...two })
+    )
+
+    await importAll()
+    glean.remove('Second')
+    await preview()
+    expect(await section('artifact')).toMatchObject({ ...two, imported: 2 })
+    expect((await list('section=artifact')).items).toHaveLength(2)
+
+    glean.items.push(document('Third', { title: 'Third' }))
+    await preview()
+    expect(await section('artifact'), 'listed again').toMatchObject({ found: 3, selected: 3 })
+  })
+
   it('counts what was picked and has yet to come over, whatever else already has', async () => {
     const pick = async (title: string, selected: boolean) => {
       const { items } = await list(`section=artifact&search=${title}`)
@@ -349,7 +381,7 @@ describe('the report', () => {
     glean.remove('Second')
     await preview()
     expect(await section('artifact'), 'gone from Glean').toMatchObject({
-      selected: 1,
+      selected: 0,
       notSynced: 0,
     })
   })
@@ -500,7 +532,7 @@ describe('the report', () => {
     await fail({ reason: null, selected: false })
     expect(await section('artifact')).toMatchObject({ failed: 1, retryable: 0 })
     await fail({ goneAt: new Date() })
-    expect(await section('artifact')).toMatchObject({ failed: 1, retryable: 0 })
+    expect(await section('artifact')).toMatchObject({ failed: 0, retryable: 0 })
   })
 
   it('says how new items start, as the person last chose', async () => {

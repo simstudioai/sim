@@ -10,6 +10,7 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
   askedToImport,
   type GleanImportActor,
+  itemRelevant,
   ownImport,
   tally,
 } from '@/lib/glean/import/conditions'
@@ -110,7 +111,7 @@ export async function changeSelection(
         selected: tally(sourceImportItem.selected),
       })
       .from(sourceImportItem)
-      .where(inImport)
+      .where(and(inImport, itemRelevant))
       .groupBy(sourceImportItem.section)
     const countOf = new Map(counts.map((count) => [count.section, count]))
     /**
