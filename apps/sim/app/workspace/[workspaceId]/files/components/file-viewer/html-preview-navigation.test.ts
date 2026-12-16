@@ -79,7 +79,7 @@ describe('a mounted preview', () => {
   let openWindow: ReturnType<typeof vi.spyOn>
 
   beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.useFakeTimers()
     vi.stubGlobal(
       'ResizeObserver',
       class {
@@ -165,6 +165,7 @@ describe('a mounted preview', () => {
     const routerPush = nextNavigationMockFns.router.push
     const links = ['/workspace/ws-1/files', 'https://example.com/help', 'mailto:a@example.com']
     for (const href of links) await post({ __simPageNav: href }, frameWindow(), false)
+    await post({ __simPageAlive: true }, frameWindow(), true)
     expect(routerPush).not.toHaveBeenCalled()
     expect(openWindow).not.toHaveBeenCalled()
 
@@ -208,12 +209,15 @@ describe('a mounted preview', () => {
     await post({ __simPageBlocked: { toString: 'x' } }, frameWindow())
     expect(container.querySelector('[role="status"]')).toBeNull()
 
+    const frame = container.querySelector('iframe')
     await post({ __simPageBlocked: 'https://cdn.example' }, frameWindow())
+    expect(container.querySelector('iframe')).toBe(frame)
     await post({ __simPageBlocked: '<b>Call us</b>' }, frameWindow())
     expect(container.querySelectorAll('[role="status"]')).toHaveLength(1)
     expect(container.textContent).not.toMatch(/cdn\.example|Call us/)
 
     await render('<p>page without other sites</p>')
+    await act(async () => vi.advanceTimersByTime(1_000))
     expect(container.querySelector('[role="status"]')).toBeNull()
   })
 

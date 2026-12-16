@@ -123,6 +123,8 @@ const HTML_PREVIEW_CSP = [
 
 const HTML_PREVIEW_BOOTSTRAP = `<script>
 (() => {
+  /** Captured now because the page's own scripts may declare a global named parent. */
+  const host = parent
   const isScriptHref = (href) => /^\\s*javascript:/i.test(href)
 
   document.addEventListener(
@@ -153,7 +155,7 @@ const HTML_PREVIEW_BOOTSTRAP = `<script>
       // to the host: workspace routes go through the app router, external
       // http(s) links open a new tab, mail and phone links open their app.
       if (href.startsWith('/workspace/') || /^(?:https?:\\/\\/|mailto:|tel:)/i.test(href)) {
-        parent.postMessage(
+        host.postMessage(
           { __simPageNav: href },
           { targetOrigin: '*', includeUserActivation: true }
         )
@@ -172,10 +174,8 @@ const HTML_PREVIEW_BOOTSTRAP = `<script>
 
   /**
    * Tells the host this document is alive: on load, since a check sent while it was loading is
-   * lost, and whenever the host asks. The host is captured now because the page's own scripts may
-   * declare a global named parent.
+   * lost, and whenever the host asks.
    */
-  const host = parent
   const reportAlive = () => host.postMessage({ __simPageAlive: true }, '*')
   reportAlive()
   window.addEventListener('message', (event) => {
