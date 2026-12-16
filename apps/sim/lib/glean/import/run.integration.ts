@@ -15,7 +15,7 @@ import {
 } from '@sim/db/schema'
 import { emailMailerMock, emailMailerMockFns } from '@sim/testing/mocks/email-mailer.mock'
 import { generateId } from '@sim/utils/id'
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, isNotNull, sql } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const storage = vi.hoisted(() => ({ root: '' }))
@@ -1141,10 +1141,12 @@ describe('reminding people', () => {
     expect(await remindMembers(person.organizationId, everyone)).toEqual({
       reminded: 1,
       skipped: 2,
+      hasMore: false,
     })
     expect(await remindMembers(person.organizationId, everyone)).toEqual({
       reminded: 0,
       skipped: 3,
+      hasMore: false,
     })
     const later = new Date(Date.now() + 4 * DAY_MS)
     expect(await remindMembers(person.organizationId, everyone, later)).toMatchObject({
@@ -1170,6 +1172,49 @@ describe('reminding people', () => {
     expect(emailMailerMockFns.mockSendEmail.mock.calls.map(([email]) => email.to)).toEqual([
       reached.email,
     ])
+  })
+
+  it('finds everyone who has yet to import when nobody is named, a batch at a time', async () => {
+    const person = await addPerson()
+    const { organizationId } = person
+    const done = { organizationId, userId: await addMember(organizationId) }
+    await addPersonalWorkspace(done)
+    await run(done, 'manual')
+    const recent = await addMember(organizationId)
+    await remindMembers(organizationId, [recent])
+    const others = await Promise.all(Array.from({ length: 200 }, () => addMember(organizationId)))
+
+    expect(await remindMembers(organizationId)).toEqual({
+      reminded: 200,
+      skipped: 1,
+      hasMore: true,
+    })
+    expect(await remindMembers(organizationId)).toMatchObject({ reminded: 1, hasMore: false })
+    expect(await remindMembers(organizationId)).toMatchObject({ reminded: 0, hasMore: false })
+
+    const reminded = await db
+      .select({ userId: gleanImport.userId })
+      .from(gleanImport)
+      .where(
+        and(eq(gleanImport.organizationId, organizationId), isNotNull(gleanImport.lastRemindedAt))
+      )
+    expect(reminded.map(({ userId }) => userId).sort()).toEqual(
+      [...others, recent, person.userId].sort()
+    )
+    const owed = await outboxEvents(GLEAN_IMPORT_NOTICE_EVENT, 'organizationId', organizationId)
+    expect(owed).toHaveLength(202)
+  })
+
+  it('reminds a person once when several admins ask at the same moment', async () => {
+    const { organizationId } = await addPerson({ withWorkspace: false })
+
+    const answers = await Promise.all(
+      Array.from({ length: 6 }, () => remindMembers(organizationId))
+    )
+
+    expect(answers.filter(({ reminded }) => reminded === 1)).toHaveLength(1)
+    const owed = await outboxEvents(GLEAN_IMPORT_NOTICE_EVENT, 'organizationId', organizationId)
+    expect(owed).toHaveLength(1)
   })
 
   it('waits while the organization is paused, when they could not import', async () => {

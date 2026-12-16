@@ -71,7 +71,7 @@ export const listGleanImportAdoptionMembers = defineAuthorizedOrganizationUseCas
 export const remindGleanImportMembers = defineAuthorizedOrganizationUseCase({
   operation: gleanImportOperations.remind,
   authorizeResource: requireEnabled,
-  execute: ({ input }: OrganizationUseCaseContext<OrganizationInput & { userIds: string[] }>) =>
+  execute: ({ input }: OrganizationUseCaseContext<OrganizationInput & { userIds?: string[] }>) =>
     remindMembers(input.organizationId, input.userIds),
   projectAudit: ({ input: { organizationId }, result: { reminded } }) =>
     reminded === 0

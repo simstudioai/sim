@@ -1,6 +1,19 @@
 import { db } from '@sim/db'
 import { gleanImport, member, user } from '@sim/db/schema'
-import { and, count, eq, inArray, isNotNull, isNull, type SQL, sql } from 'drizzle-orm'
+import {
+  and,
+  asc,
+  count,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  or,
+  type SQL,
+  sql,
+} from 'drizzle-orm'
 import {
   type CursorKey,
   type KeysetKey,
@@ -19,6 +32,8 @@ import { readSettings } from '@/lib/glean/import/settings'
 const PAGE_SIZE = 50
 /** A person is reminded at most this often, whoever asks. */
 const REMIND_EVERY_MS = 3 * 24 * 60 * 60_000
+/** People reminded by one request that names nobody. Each is a transaction of their own. */
+const REMIND_BATCH_SIZE = 200
 
 export type GleanAdoptionState = 'not_started' | 'connected' | 'imported'
 
@@ -153,28 +168,71 @@ export async function readAdoptionColumns(
   }
 }
 
+/** The next members to remind, and how many of those yet to import were reminded too recently. */
+async function membersToRemind(organizationId: string, remindedBefore: Date) {
+  const yetToImport = and(
+    eq(member.organizationId, organizationId),
+    isNull(gleanImport.firstImportedAt)
+  )
+  /** One snapshot, so someone another admin reminds in between is not counted on both sides. */
+  const { due, recent } = await db.transaction(
+    async (tx) => {
+      const due = await tx
+        .select({ userId: member.userId })
+        .from(member)
+        .leftJoin(gleanImport, ofMember)
+        .where(
+          and(
+            yetToImport,
+            or(isNull(gleanImport.lastRemindedAt), lte(gleanImport.lastRemindedAt, remindedBefore))
+          )
+        )
+        .orderBy(asc(member.userId))
+        .limit(REMIND_BATCH_SIZE + 1)
+      const [{ recent }] = await tx
+        .select({ recent: count() })
+        .from(member)
+        .leftJoin(gleanImport, ofMember)
+        .where(and(yetToImport, gt(gleanImport.lastRemindedAt, remindedBefore)))
+      return { due, recent }
+    },
+    { isolationLevel: 'repeatable read', accessMode: 'read only' }
+  )
+  return {
+    userIds: due.slice(0, REMIND_BATCH_SIZE).map(({ userId }) => userId),
+    recent,
+    hasMore: due.length > REMIND_BATCH_SIZE,
+  }
+}
+
 /**
- * Reminds members who have not imported yet. Someone who has, who was reminded in the last few
- * days, or who is not a member, is left alone. Marking a person reminded and owing them the email
- * are one step, so nobody is marked without getting it.
+ * Reminds members who have not imported yet: the named ones, or the next batch of all of them.
+ * Someone who has, who was reminded in the last few days, or who is not a member, is left alone.
+ * Marking a person reminded and owing them the email are one step, so nobody is marked without
+ * getting it, and asking again goes on from there.
  */
 export async function remindMembers(
   organizationId: string,
-  userIds: string[],
+  userIds?: string[],
   now = new Date()
-): Promise<{ reminded: number; skipped: number }> {
+): Promise<{ reminded: number; skipped: number; hasMore: boolean }> {
   const settings = await readSettings(organizationId)
   if (!settings) throw notSetUp()
   if (settings.shutoffAt <= now) throw shutOff()
   if (settings.pausedAt) throw paused()
   const remindedBefore = new Date(now.getTime() - REMIND_EVERY_MS)
-  const people = [...new Set(userIds)]
+  const next = userIds ? null : await membersToRemind(organizationId, remindedBefore)
+  const people = next?.userIds ?? [...new Set(userIds)]
   let reminded = 0
   for (const userId of people) {
     const sent = await remindOne({ organizationId, userId }, remindedBefore, now)
     if (sent) reminded++
   }
-  return { reminded, skipped: people.length - reminded }
+  return {
+    reminded,
+    skipped: people.length - reminded + (next?.recent ?? 0),
+    hasMore: next?.hasMore ?? false,
+  }
 }
 
 async function remindOne(

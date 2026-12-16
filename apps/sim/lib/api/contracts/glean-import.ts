@@ -171,6 +171,7 @@ const nonEmpty = (body: Record<string, unknown>) =>
 /**
  * Changes what comes over. A section's mode ticks or unticks all of it and decides how its new
  * items start; `items` ticks or unticks single ones. An item left unticked never comes over.
+ * Unticking a section's last item sets its mode to `only_selected`, unless the request gives one.
  */
 export const updateGleanImportSelectionContract = defineRouteContract({
   method: 'PATCH',
@@ -241,6 +242,12 @@ export const getGleanImportRunContract = defineRouteContract({
 const reportSectionSchema = sectionCountsSchema.extend({
   /** How the section's new items start, so whether they will come over by themselves. */
   mode,
+  /** Items that ticking the whole section picks. What someone else owns is left out, documents aside. */
+  tickable: count,
+  /** Items that are picked and in Sim. `imported` also has those unticked since. */
+  importedSelected: count,
+  /** Failed items that a retry would try: picked, and still listed by Glean. */
+  retryable: count,
   /**
    * Items the person picked that no import has got to yet and Glean still lists. One it got to is in
    * `imported`, `skipped`, `waiting` or `failed` instead.
@@ -376,19 +383,28 @@ export const listGleanImportAdoptionMembersContract = defineRouteContract({
   },
 })
 
-/** Reminds members who have not imported. Anyone reminded in the last few days is left alone. */
+/**
+ * Reminds members who have not imported: the named ones, or, when nobody is named, as many as one
+ * request takes of all of them. Anyone reminded in the last few days is left alone, so asking again
+ * while `hasMore` is true reaches the rest.
+ */
 export const remindGleanImportMembersContract = defineRouteContract({
   method: 'POST',
   path: '/api/organizations/[id]/glean-import/adoption/reminders',
   params,
   body: z.strictObject({
-    userIds: z.array(id).min(1).max(GLEAN_IMPORT_MAX_NAMED_ITEMS),
+    userIds: z.array(id).min(1).max(GLEAN_IMPORT_MAX_NAMED_ITEMS).optional(),
   }),
   response: {
     mode: 'json',
     schema: z.object({
       reminded: count,
+      /**
+       * Left alone. When nobody is named, these are the members yet to import who were reminded in the
+       * last few days, an earlier request of the same round included: show the first answer's.
+       */
       skipped: count,
+      hasMore: z.boolean(),
     }),
   },
 })

@@ -36,6 +36,7 @@ import {
 } from '@/lib/glean/import/fixtures.test-helpers'
 import { importWith } from '@/lib/glean/import/kinds'
 import type { GleanReport } from '@/lib/glean/import/report'
+import type { GleanMeetingItem } from '@/lib/glean/types'
 import { addMember } from '@/lib/meetings/fixtures.test-helpers'
 import { updateWorkspaceFileContent } from '@/lib/uploads/contexts/workspace/file-manager'
 import * as membersRoute from '@/app/api/organizations/[id]/glean-import/adoption/members/route'
@@ -331,6 +332,114 @@ describe('the report', () => {
       selected: 1,
       notSynced: 0,
     })
+  })
+
+  it('turns a section off with its last tick, and not before', async () => {
+    const change = (body: unknown) =>
+      ok<{ sections: { section: string; mode: string; selected: number }[] }>(
+        call(person.userId, selectionRoute.PATCH, { method: 'PATCH', body })
+      )
+    const untick = (ids: string[]) => change({ items: ids.map((id) => ({ id, selected: false })) })
+    glean.items = [document('a'), document('b'), document('c')]
+    await preview()
+    const [a, b, c] = (await list('section=artifact')).items.map(({ id }) => id)
+
+    await untick([a, b])
+    expect(await section('artifact')).toMatchObject({ mode: 'all_except_excluded', selected: 1 })
+    const { sections } = await untick([c])
+    expect(sections).toContainEqual(
+      expect.objectContaining({ section: 'artifact', mode: 'only_selected', selected: 0 })
+    )
+    expect(sections).toContainEqual(
+      expect.objectContaining({ section: 'meeting', mode: 'all_except_excluded' })
+    )
+
+    glean.items = [...glean.items, document('new')]
+    await preview()
+    expect(await section('artifact'), 'what is new stays out').toMatchObject({ selected: 0 })
+
+    await change({ sections: [{ section: 'artifact', mode: 'all_except_excluded' }] })
+    await change({
+      items: [
+        ...(await list('section=artifact')).items.map(({ id }) => ({ id, selected: id === a })),
+      ],
+    })
+    expect(await section('artifact'), 'one is still ticked').toMatchObject({
+      mode: 'all_except_excluded',
+      selected: 1,
+    })
+
+    await change({
+      sections: [{ section: 'artifact', mode: 'all_except_excluded' }],
+      items: (await list('section=artifact')).items.map(({ id }) => ({ id, selected: false })),
+    })
+    expect(await section('artifact'), 'the request says what it wants').toMatchObject({
+      mode: 'all_except_excluded',
+      selected: 0,
+    })
+  })
+
+  it('counts what a section tick would pick, what is picked and here, and what a retry would try', async () => {
+    const theirs: GleanMeetingItem = {
+      kind: 'meeting',
+      externalId: 'notes',
+      versionKey: 'v1',
+      title: 'Theirs',
+      ownedByCaller: false,
+      parts: { notes: { externalId: 'notes', versionKey: 'v1', markdown: 'Text' } },
+      attendees: [],
+    }
+    wiring.kinds = [
+      importWith({
+        kind: 'meeting',
+        write: async () => ({ outcome: 'skipped', reason: 'not_owned' }),
+      }),
+      importWith(gleanFileWriter),
+    ]
+    glean.items = [
+      theirs,
+      {
+        ...theirs,
+        externalId: 'own',
+        ownedByCaller: true,
+        parts: { notes: { externalId: 'own', versionKey: 'v1', markdown: 'Text' } },
+      },
+      document('a'),
+      document('b'),
+    ]
+    await preview()
+    expect(await section('meeting')).toMatchObject({ found: 2, tickable: 1 })
+
+    const [a, b] = (await list('section=artifact')).items.map(({ id }) => id)
+    const tick = (id: string, selected: boolean) =>
+      ok(
+        call(person.userId, selectionRoute.PATCH, {
+          method: 'PATCH',
+          body: { items: [{ id, selected }] },
+        })
+      )
+    await tick(b, false)
+    await importAll()
+    await tick(b, true)
+    await tick(a, false)
+    expect(await section('artifact')).toMatchObject({
+      tickable: 2,
+      selected: 1,
+      imported: 1,
+      importedSelected: 0,
+    })
+
+    const fail = (values: Partial<typeof gleanImportItem.$inferInsert>) =>
+      db
+        .update(gleanImportItem)
+        .set({ status: 'failed', selected: true, goneAt: null, ...values })
+        .where(eq(gleanImportItem.id, b))
+    await fail({})
+    expect(await section('artifact')).toMatchObject({ failed: 1, retryable: 1 })
+    await fail({ selected: false })
+    expect(await section('artifact')).toMatchObject({ failed: 1, retryable: 0 })
+    await fail({ goneAt: new Date() })
+    expect(await section('artifact')).toMatchObject({ failed: 1, retryable: 0 })
   })
 
   it('says how new items start, as the person last chose', async () => {
