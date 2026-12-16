@@ -1,0 +1,100 @@
+---
+title: Sim Search
+description: Turn on Sim Search for an organization on a self-hosted deployment
+---
+
+import { Step, Steps } from '@/components/ui/steps'
+
+[Sim Search](/search) lets members of an organization search the apps they connect. It is off by default on self-hosted deployments. This guide covers the standard configuration with billing disabled.
+
+## Before you start
+
+- Serve Sim at its public origin, with `NEXT_PUBLIC_APP_URL` set to it. Provider sign-in returns to this address.
+- Have an organization, with the people who will use Search as members. Search is not available in a personal workspace. To create one, see [Choose an organization model](/platform/enterprise/self-hosted#choose-an-organization-model).
+
+Search queries each provider when someone searches, so it needs no embedding provider.
+
+## Turn on Search
+
+<Steps>
+<Step>
+### Set the variables
+
+Set these on the app, in `.env` on Compose or `app.env` in your Helm values:
+
+```bash
+KNOWLEDGE_MEMBER_ACCESS=true
+CREDENTIAL_GROUPS=true
+ORGANIZATIONS_ENABLED=true
+```
+
+`ENTERPRISE_ENABLED=true` covers the last two, but not `KNOWLEDGE_MEMBER_ACCESS`.
+</Step>
+
+<Step>
+### Register provider apps
+
+Most sources need an OAuth app that you register with the provider. Set its credentials on the app and register its callback. [Integrations and OAuth](/platform/self-hosting/integrations-oauth) lists the variables and callbacks.
+
+Each [source page](/search#supported-sources) covers that provider's requirements. Some differ from the usual OAuth app:
+
+- [GitHub](/platform/self-hosting/integrations-oauth#github-search) uses a GitHub App.
+- [Slack](/search/slack#custom-app-and-self-hosted-setup) uses an app created from a manifest.
+- [HubSpot](/search/hubspot#self-hosted-setup-and-recovery) uses an app separate from the one for workflows.
+- [Zoom](/search/zoom) also needs `ZOOM_SEARCH=true`.
+- Coda, Fireflies, Granola, Hex, Lucid, and Notion need no app.
+- [GitLab](/search/gitlab) uses an access token.
+</Step>
+
+<Step>
+### Apply the changes
+
+On Compose, recreate the containers:
+
+```bash
+docker compose -f docker-compose.prod.yml up -d
+```
+
+On Kubernetes, run `helm upgrade` with your updated values.
+</Step>
+
+<Step>
+### Add sources and connect accounts
+
+An organization **Admin** adds each source under **Settings → Sources → Add source**. Each person, including Admins, then connects their own account under **Integrations**. GitLab needs no personal connection. See [Add your first source](/search#add-your-first-source).
+</Step>
+</Steps>
+
+## Turn on Assistant
+
+Finding and reading documents works without the Chat service. These features need it:
+
+- **Search → Assistant**, which answers questions with citations
+- **Summarize** on a search result
+- The `chat` tool in [Search MCP](/search/mcp)
+- [Sim Search in Slack](/search/slack#use-sim-search-in-slack)
+
+Connect the [Chat service](/platform/self-hosting/chat) to use them. The **Assistant** tab appears without it, even with `NEXT_PUBLIC_CHAT_DISABLED=true`, but can't answer. If you [run your own Mothership](/platform/self-hosting/chat#run-the-mothership), also configure a model provider for its Search model, as described in the `ENTERPRISE.md` of your release bundle.
+
+## Verify
+
+1. Open the organization and select **Search** in the sidebar.
+2. Search for a distinctive phrase from a document your connected account can open, then open the result.
+3. If you connected the Chat service, ask about that document in **Assistant** and check the citation.
+
+| Symptom | Check |
+| --- | --- |
+| **Search** or **Settings → Sources** is missing | Confirm `KNOWLEDGE_MEMBER_ACCESS` and `CREDENTIAL_GROUPS` are `true` in the running app, and that you opened the organization, not a workspace. **Sources** is visible only to organization owners and **Admins**. |
+| **Add source** shows **Unavailable in this deployment**, or saving a source reports that authorization is not configured | Set the provider's credentials and recreate the app. |
+| Zoom is missing from **Add source** | Set `ZOOM_SEARCH=true` and recreate the app. |
+| **Integrations** shows **Not configured** | For Slack, an **Admin** finishes the app setup in **Settings → Sources**. For other providers, check that the credentials are still set. |
+| The provider rejects the redirect | Match the registered callback to `NEXT_PUBLIC_APP_URL` exactly. |
+| Search works but **Assistant** fails | Check the [Chat service](/platform/self-hosting/chat#verify). |
+
+For missing or incomplete results, see [Search troubleshooting](/search/troubleshooting).
+
+## Related docs
+
+- [Sim Search](/search)
+- [Self-hosted enterprise](/platform/enterprise/self-hosted)
+- [Environment variables](/platform/self-hosting/environment-variables)
