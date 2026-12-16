@@ -117,8 +117,20 @@ describe('HTML preview frame', () => {
     render('<p>page</p>')
     const before = frame()
     runFrameBootstrap()
+    settle()
 
     switchTabAwayAndBack()
+    settle()
+
+    expect(frame()).toBe(before)
+  })
+
+  it('keeps a frame whose document was still loading when it was asked', () => {
+    render('<p>page</p>')
+    const before = frame()
+
+    switchTabAwayAndBack()
+    runFrameBootstrap()
     settle()
 
     expect(frame()).toBe(before)
@@ -141,7 +153,7 @@ describe('HTML preview frame', () => {
     switchTabAwayAndBack()
     act(() => {
       window.dispatchEvent(
-        new MessageEvent('message', { data: { __simPagePong: true }, source: window })
+        new MessageEvent('message', { data: { __simPageAlive: true }, source: window })
       )
     })
     settle()

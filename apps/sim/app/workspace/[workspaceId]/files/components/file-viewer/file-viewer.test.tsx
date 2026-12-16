@@ -4,22 +4,29 @@ import { act, useEffect } from 'react'
 import { flushMacrotask } from '@sim/testing/helpers/async'
 import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRoot, type Root } from 'react-dom/client'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
 import { FileViewer } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-viewer'
 import type { PdfDocumentSource } from '@/app/workspace/[workspaceId]/files/components/file-viewer/pdf-viewer'
+import { PreviewEmpty } from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-shared'
 
-const { BROKEN_BYTE, pdfMounted } = vi.hoisted(() => ({ BROKEN_BYTE: 0, pdfMounted: vi.fn() }))
+const { BROKEN_BYTE, pdfRendered, pdfMounted } = vi.hoisted(() => ({
+  BROKEN_BYTE: 0,
+  pdfRendered: vi.fn(),
+  pdfMounted: vi.fn(),
+}))
 
-/** pdf.js needs a canvas and a worker; this stand-in shows the bytes and breaks on demand. */
+/** pdf.js needs a canvas and a worker; this stand-in reports the bytes it gets and breaks on demand. */
 vi.mock('@/app/workspace/[workspaceId]/files/components/file-viewer/pdf-viewer', () => ({
   PdfViewerCore: ({ source }: { source: PdfDocumentSource }) => {
     const byte = source.kind === 'buffer' ? new Uint8Array(source.buffer)[0] : undefined
+    pdfRendered(byte)
     if (byte === BROKEN_BYTE) throw new Error('broken PDF')
     useEffect(() => {
-      pdfMounted()
+      pdfMounted(byte)
     }, [])
-    return <p>page {byte}</p>
+    return null
   },
 }))
 vi.mock('@/app/workspace/[workspaceId]/files/components/file-viewer/text-editor', () => ({
@@ -39,6 +46,8 @@ const FILE: WorkspaceFileRecord = {
   updatedAt: new Date('2026-09-03T20:00:00.000Z'),
   contentUpdatedAt: new Date('2026-09-03T20:00:00.000Z'),
 }
+
+const EMPTY_STATE = renderToStaticMarkup(<PreviewEmpty />)
 
 let container: HTMLDivElement
 let root: Root
@@ -92,35 +101,35 @@ async function refocus() {
 describe('PDF preview on refocus', () => {
   it('stays mounted while the bytes are unchanged and shows new bytes when they change', async () => {
     await render(FILE)
-    await vi.waitFor(() => expect(container.textContent).toBe('page 1'))
+    await vi.waitFor(() => expect(pdfMounted.mock.calls).toEqual([[1]]))
 
     await refocus()
-    expect(pdfMounted).toHaveBeenCalledTimes(1)
+    expect(pdfMounted.mock.calls).toEqual([[1]])
 
     servedByte = 2
     await refocus()
-    expect(container.textContent).toBe('page 2')
-    expect(pdfMounted).toHaveBeenCalledTimes(2)
+    expect(pdfMounted.mock.calls).toEqual([[1], [2]])
   })
 
   it('recovers from a render failure once the bytes change', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     servedByte = BROKEN_BYTE
     await render(FILE)
-    await vi.waitFor(() => expect(container.textContent).toContain('broken PDF'))
+    await vi.waitFor(() => expect(pdfRendered).toHaveBeenCalledWith(BROKEN_BYTE))
+    expect(pdfMounted).not.toHaveBeenCalled()
 
     servedByte = 2
     await refocus()
-    expect(container.textContent).toBe('page 2')
+    expect(pdfMounted.mock.calls).toEqual([[2]])
   })
 })
 
 describe('empty documents', () => {
   it.each(['report.pdf', 'report.docx', 'report.pptx', 'report.xlsx'])(
-    'says %s has no data instead of loading forever',
+    'shows the empty state for %s instead of loading forever',
     async (name) => {
       await render({ ...FILE, name, type: '', size: 0 })
-      expect(container.textContent).toBe('No data to display')
+      expect(container.innerHTML).toBe(EMPTY_STATE)
     }
   )
 
@@ -129,6 +138,6 @@ describe('empty documents', () => {
     ['is being written by the agent', { ...FILE, size: 0 }, true],
   ])('keeps loading a document that %s', async (_name, file, isAgentEditing) => {
     await render(file, isAgentEditing)
-    expect(container.textContent).not.toContain('No data to display')
+    expect(container.innerHTML).not.toBe(EMPTY_STATE)
   })
 })

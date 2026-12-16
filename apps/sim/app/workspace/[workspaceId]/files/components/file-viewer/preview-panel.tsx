@@ -149,14 +149,15 @@ const HTML_PREVIEW_BOOTSTRAP = `<script>
   )
 
   /**
-   * Answers the host's check that this document survived the tab being hidden. The host is captured
-   * now because the page's own scripts may declare a global named parent.
+   * Tells the host this document is alive: on load, since a check sent while it was loading is
+   * lost, and whenever the host asks. The host is captured now because the page's own scripts may
+   * declare a global named parent.
    */
   const host = parent
+  const reportAlive = () => host.postMessage({ __simPageAlive: true }, '*')
+  reportAlive()
   window.addEventListener('message', (event) => {
-    if (event.source === host && event.data?.__simPagePing) {
-      host.postMessage({ __simPagePong: true }, '*')
-    }
+    if (event.source === host && event.data?.__simPagePing) reportAlive()
   })
 })()
 </script>`
@@ -361,8 +362,8 @@ const HtmlPreview = memo(function HtmlPreview({
 
     const handleFrameReply = (event: MessageEvent) => {
       if (event.source !== iframeRef.current?.contentWindow) return
-      const data = event.data as { __simPagePong?: unknown } | null
-      if (data?.__simPagePong === true) clearTimeout(replyTimer)
+      const data = event.data as { __simPageAlive?: unknown } | null
+      if (data?.__simPageAlive === true) clearTimeout(replyTimer)
     }
 
     const handlePageShow = (event: PageTransitionEvent) => {

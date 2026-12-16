@@ -37,6 +37,7 @@ it('keeps fragment navigation local, decodes targets and preserves external hand
     HTMLAnchorElement,
     { postMessage: handoff }
   )
+  handoff.mockClear()
   const click = listeners.find(([name]) => name === 'click')![1]
   for (const [index, hash, focused] of [
     [0, '#section', 'section'],
