@@ -439,6 +439,7 @@ async function executeInvitationBatch(
       membership: input.membership,
       request,
       validateLockedWorkspace: lockedWorkspaceCheck(workspaceContext.organizationId),
+      coveredIsUnchanged: inviterIsApprover && approvalWorkspaces.length > 0,
     })
   }
   const runRoute = async (route: InvitationRoute, email: string, normalizedEmail: string) => {

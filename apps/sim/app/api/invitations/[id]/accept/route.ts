@@ -70,6 +70,7 @@ export const POST = withRouteHandler(
         organizationId: inv.organizationId,
         acceptedWorkspaceIds: result.acceptedWorkspaceIds,
         pendingApprovalWorkspaceIds: result.pendingApproval.map(({ workspaceId }) => workspaceId),
+        withheldWorkspaceIds: result.withheldWorkspaceIds,
       },
     })
   }

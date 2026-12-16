@@ -583,6 +583,18 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
     expect(await requestsFor('target')).toHaveLength(0)
   })
 
+  it('answers an organization admin inviting someone who already has that access as unchanged', async () => {
+    await grantRole('target', 'admin')
+
+    const result = await invite('orgAdmin', ['target'])
+
+    expect(result).toMatchObject({ success: true, added: [], failed: [], requested: [] })
+    expect(result.invitations).toMatchObject([
+      { email: emailOf('target'), instantAdd: true, outcome: 'unchanged', workspaceIds: [] },
+    ])
+    expect(await roleOf('target')).toBe('admin')
+  })
+
   it('refuses an organization admin adding a member once approval is turned off mid-batch', async () => {
     await setGroupConfig({ disableInvitations: true })
     /** Selection still sees approval; the write transaction reads the group as it now is. */
@@ -1000,7 +1012,7 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
     })
     await expect(
       resolve(requestId, { action: 'apply', expectedFingerprint: view.fingerprint })
-    ).rejects.toThrow('managed by the organization’s identity provider')
+    ).rejects.toMatchObject({ detailCode: 'SCIM_MANAGED_MEMBERSHIP' })
     expect(await requestsFor('target')).toMatchObject([{ status: 'pending', decision: null }])
     expect(await roleOf('target')).toBeNull()
   })
@@ -1142,6 +1154,7 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
       success: true,
       acceptedWorkspaceIds: [],
       pendingApproval: [],
+      withheldWorkspaceIds: [f.workspaceIds.main],
     })
     expect(await roleOf('outsider')).toBeNull()
     expect(await requestsFor('outsider')).toHaveLength(0)

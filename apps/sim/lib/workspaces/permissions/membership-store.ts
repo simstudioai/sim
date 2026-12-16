@@ -31,11 +31,11 @@ import {
 import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
 import { TransactionRetryRequestedError } from '@/lib/db/transaction'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
-import { revokeInvitationWorkspaceGrantTx } from '@/lib/invitations/core'
 import {
   DIRECT_GRANT_EMAIL_EVENT_TYPE,
   type DirectGrantEmailPayload,
 } from '@/lib/invitations/direct-grant-event'
+import { revokeInvitationWorkspaceGrantTx } from '@/lib/invitations/grant-revocation'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
 import {
   assertAnotherExplicitWorkspaceAdmin,

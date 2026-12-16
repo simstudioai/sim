@@ -17,6 +17,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
 import { IdentityTile } from '@/components/identity-tile/identity-tile'
 import type { MyInvitation } from '@/lib/api/contracts/invitations'
+import { describeHeldWorkspaceAccess } from '@/lib/invitations/acceptance-notice'
 import { getInvitationErrorMessage } from '@/lib/invitations/error-messages'
 import { getWorkspaceInitial } from '@/lib/workspaces/initials'
 import { buildVerifyEmailPath } from '@/app/(auth)/auth-redirect'
@@ -99,7 +100,10 @@ export function ViewInvitationsModal({ open, onOpenChange }: ViewInvitationsModa
         disclosedWorkspaceIds: inv.joinPreview?.workspaceIdsToMove,
         disclosedOutcome: inv.joinPreview?.outcome,
       })
-      toast.success(`Joined ${invitationLabel(inv)}`)
+      const notice = describeHeldWorkspaceAccess(result.invitation)
+      toast.success(
+        notice ? `Joined ${invitationLabel(inv)}. ${notice}` : `Joined ${invitationLabel(inv)}`
+      )
       onOpenChange(false)
       router.push(result.redirectPath)
     } catch (error) {

@@ -12,6 +12,7 @@ import { requestJson } from '@/lib/api/client/request'
 import { acceptInvitationContract, type MyInvitation } from '@/lib/api/contracts/invitations'
 import { useSession } from '@/lib/auth/client'
 import { signOutAndRedirect } from '@/lib/auth/sign-out'
+import { describeHeldWorkspaceAccess } from '@/lib/invitations/acceptance-notice'
 import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
 import { buildAuthCrossLink, buildVerifyEmailPath } from '@/app/(auth)/auth-redirect'
 import { InvitationDisclosure, InviteLayout, InviteStatusCard } from '@/app/invite/components'
@@ -323,6 +324,7 @@ export default function Invite({ registrationDisabled }: InviteProps) {
   const [actionError, setActionError] = useState<InviteError | null>(null)
   const [isAccepting, setIsAccepting] = useState(false)
   const [accepted, setAccepted] = useState(false)
+  const [heldAccessNotice, setHeldAccessNotice] = useState<string | null>(null)
   /** `undefined` until the effect reads storage; `null` once read and empty. */
   const [storedToken, setStoredToken] = useState<string | null | undefined>(undefined)
 
@@ -400,9 +402,12 @@ export default function Invite({ registrationDisabled }: InviteProps) {
         },
       })
 
+      const notice = describeHeldWorkspaceAccess(data.invitation)
+      setHeldAccessNotice(notice)
       setAccepted(true)
       setIsAccepting(false)
-      setTimeout(() => router.push(data.redirectPath), 1200)
+      /** Long enough to read what still waits before the redirect. */
+      setTimeout(() => router.push(data.redirectPath), notice ? 5000 : 1200)
 
       runBestEffortCacheRefresh('session', () => refreshSessionQuery(queryClient))
       runBestEffortCacheRefresh('subscription', () =>
@@ -608,7 +613,7 @@ export default function Invite({ registrationDisabled }: InviteProps) {
         <InviteStatusCard
           type='success'
           title='Welcome'
-          description={`You joined ${displayName}. Redirecting...`}
+          description={`You joined ${displayName}. ${heldAccessNotice ? `${heldAccessNotice} ` : ''}Redirecting...`}
           icon='success'
           actions={[{ label: 'Return home', onClick: returnHome }]}
         />

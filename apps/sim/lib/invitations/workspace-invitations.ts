@@ -529,6 +529,7 @@ export async function createWorkspaceInvitation({
   auditOperationId,
   request,
   validateLockedWorkspace,
+  coveredIsUnchanged = false,
 }: {
   context: WorkspaceInvitationContext
   email: string
@@ -551,6 +552,12 @@ export async function createWorkspaceInvitation({
   request?: OrchestrationRequestContext
   /** Rechecks application admission and resolves live seat policy inside each write transaction. */
   validateLockedWorkspace?: GrantWorkspaceAccessDirectlyInput['validateLockedWorkspace']
+  /**
+   * Answers an organization member who already has access to every target as an unchanged
+   * instant add instead of refusing: an organization admin adding members where their group
+   * requires invitation approval.
+   */
+  coveredIsUnchanged?: boolean
 }): Promise<WorkspaceInvitationResult> {
   const validPermissions: PermissionType[] = ['admin', 'write', 'read']
   if (!validPermissions.includes(permission as PermissionType)) {
@@ -652,7 +659,7 @@ export async function createWorkspaceInvitation({
       (target) => !accessibleWorkspaceIds.has(target.workspaceId)
     )
     if (pendingTargets.length === 0) {
-      if (existingAccessPolicy === 'ensure-at-least' && isExistingMember) {
+      if (isExistingMember && (existingAccessPolicy === 'ensure-at-least' || coveredIsUnchanged)) {
         return {
           id: existingUser.id,
           email: normalizedEmail,
