@@ -1,11 +1,11 @@
 import { Buffer } from 'node:buffer'
 import {
-  FILE_SEARCH_CANDIDATE_LITERAL_CHARS,
   FILE_SEARCH_CHUNK_BYTES,
   FILE_SEARCH_ENCODED_EXCLUSION_MIN_BYTES,
   FILE_SEARCH_ENCODED_EXCLUSION_RATIO,
   FILE_SEARCH_ENCODED_RUN_MIN_CHARS,
   FILE_SEARCH_ENCODED_WRAP_MIN_CHARS,
+  FILE_SEARCH_FRAGMENT_OVERLAP_CHARS,
   FILE_SEARCH_MAX_EXTRACTED_BYTES,
 } from '@/lib/workspace-files/search/constants'
 import type { ExtractedIndexText } from '@/lib/workspace-files/search/extract'
@@ -165,7 +165,7 @@ export function* iterateFileSearchChunks(
         if (end === lineEnd) break
         position = end
         overlap = 0
-        while (overlap < FILE_SEARCH_CANDIDATE_LITERAL_CHARS - 1 && position > lineStart) {
+        while (overlap < FILE_SEARCH_FRAGMENT_OVERLAP_CHARS && position > lineStart) {
           position--
           while (position > lineStart && (bytes[position] & 0xc0) === 0x80) position--
           overlap++
