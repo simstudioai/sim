@@ -55,6 +55,12 @@ const REVIEWED_RAW_JSON_ROUTES = new Set(['chat', 'executeWorkflow', 'resumeWork
 /** Route builders whose transport a JSON tool call cannot carry. */
 const NON_JSON_BUILDERS = new Set(['defineV2BinaryRoute', 'defineV2BodyLifecycleRoute'])
 
+/**
+ * Operations left out of the Sim MCP server on purpose. Organization Search has its own server, Search
+ * MCP, with its own consent, so an app already connected to Sim MCP never gains it.
+ */
+const NOT_OFFERED_OPERATIONS = new Set(['searchOrganization'])
+
 /** `/api/v2/tables/[tableId]/rows` → `app/api/v2/tables/[tableId]/rows/route.ts`. */
 export function routeModulePath(contractPath: string): string {
   return `app${contractPath}/route.ts`
@@ -83,6 +89,7 @@ export function classifyOperation(
   operation: Operation,
   readRoute: (relativePath: string) => string | null
 ): 'json' | 'excluded' {
+  if (NOT_OFFERED_OPERATIONS.has(operation.name)) return 'excluded'
   if (operation.contract.response.mode !== 'json') return 'excluded'
   const modulePath = routeModulePath(operation.contract.path)
   const source = readRoute(modulePath)
@@ -219,7 +226,7 @@ async function main() {
 
   writeFileSync(OUTPUT, generated)
   console.log(
-    `Wrote ${relative} — ${operations.length} operations (${excluded} excluded: unpublished, or binary or multipart transport).`
+    `Wrote ${relative} — ${operations.length} operations (${excluded} excluded: unpublished, not offered, or binary or multipart transport).`
   )
 }
 

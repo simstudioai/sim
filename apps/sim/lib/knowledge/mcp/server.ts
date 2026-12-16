@@ -7,7 +7,7 @@ import type { NextRequest } from 'next/server'
 import { chatSearchMcpSchema } from '@/lib/api/contracts/knowledge/mcp'
 import type { V2ApiKeyAuthContext } from '@/lib/api/server/routes/v2-api-key-auth'
 import { v2RateLimits } from '@/lib/api/server/routes/v2-json-route'
-import type { ApplicationOperation } from '@/lib/core/application'
+import { type ApplicationOperation, admitsPersonalApiKey } from '@/lib/core/application'
 import { refuseOrganizationApiKey } from '@/lib/core/application/organization-api-key-authorization'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { afterResponse } from '@/lib/core/utils/after-response'
@@ -20,18 +20,17 @@ import {
 } from '@/lib/internal/organization-search/catalog'
 import { organizationSearchChatOperation } from '@/lib/knowledge/application/chat-operations'
 import { ORGANIZATION_TOOLS } from '@/lib/knowledge/application/organization-tool-registry'
+import { projectOrganizationToolResult } from '@/lib/knowledge/application/organization-tool-result'
 import { callerErrorMessage } from '@/lib/knowledge/application/organization-tools'
 import {
   recordOrganizationSearchMcpActivity,
   type SearchMcpActivityInput,
 } from '@/lib/knowledge/mcp/activity'
 import { toolError } from '@/lib/mcp/tool-result'
-import { projectResolvedSecretModelContent } from '@/executor/utils/resolved-secret-content-projection'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 const logger = createLogger('KnowledgeMcp')
 
-const MAX_RESULT_BYTES = 1024 * 1024
 /** The annotations of every read-only Search MCP tool. */
 const KNOWLEDGE_MCP_READ_ONLY = {
   readOnlyHint: true,
@@ -60,21 +59,8 @@ type KnowledgeMcpToolRunner = (
   cost?: number
 ) => Promise<CallToolResult>
 
-/** A tool result projected for its resolved secrets and bounded in size. */
 function projectResult(value: unknown, registry: ResolvedSecretTraceRegistry): CallToolResult {
-  if (!registry.isComplete()) {
-    return toolError(
-      'Document secret provenance is unavailable. The content cannot be returned safely.'
-    )
-  }
-  const projected = projectResolvedSecretModelContent(value, registry, MAX_RESULT_BYTES)
-  if (!projected.safe) {
-    return toolError('This result cannot be safely returned. Try a smaller result page.')
-  }
-  const text = JSON.stringify(projected.value)
-  if (Buffer.byteLength(text) > MAX_RESULT_BYTES) {
-    return toolError('Result is too large. Request fewer results or a smaller page.')
-  }
+  const { text } = projectOrganizationToolResult(value, registry)
   return { content: [{ type: 'text', text }] }
 }
 
@@ -168,12 +154,16 @@ export function createKnowledgeMcpServer(context: KnowledgeMcpContext): McpServe
 
   /** Only a person has a chat history, activity, or sources to rank experts from; a workspace API key acts for no one. */
   const personal = Boolean(resolvePrincipalSubjectUserId(principal))
+  /** A personal key has only the tools its scopes cover; every other credential reaches them all. */
+  const reachesOperation = (operation: ApplicationOperation) =>
+    principal.kind !== 'personal_api_key' || admitsPersonalApiKey(principal, operation)
   const granted = {
     person: personal,
     people: Boolean(context.searchPeople),
   }
   /** Whether this caller has a tool, so the server lists only those and descriptions point only to them. */
   const offers = (name: OrganizationToolName): boolean => {
+    if (!reachesOperation(ORGANIZATION_TOOLS[name].operation)) return false
     const { requires }: OrganizationToolEntry = ORGANIZATION_TOOL_CATALOG[name]
     return !requires || granted[requires]
   }
@@ -223,30 +213,40 @@ export function createKnowledgeMcpServer(context: KnowledgeMcpContext): McpServe
   const [search, readDocument, ...rest] = ORGANIZATION_TOOL_NAMES
   registerOrganizationTool(search)
   registerOrganizationTool(readDocument)
-  server.registerTool(
-    'chat',
-    {
-      title: 'Chat',
-      description:
-        'Ask the Sim Assistant to research a question in your accessible organization sources and write a cited answer. It runs its own multi-step search, so it usually takes 30 to 60 seconds and returns a synthesized answer rather than the sources. To answer a question yourself, use search and read_document, which return sources in seconds; use chat only when the user asks for the Sim Assistant’s answer. Starts a new private conversation and returns its chatId; pass that chatId with the next question to ask a follow-up that builds on the earlier answers. Use source, modifiedAfter, or documentIds to narrow the evidence. Citations carry a documentId (absent for web pages) to read the source with read_document. It searches the public web only when your sources lack the answer, and makes no source changes.',
-      inputSchema: chatSearchMcpSchema,
-      annotations: {
-        readOnlyHint: false,
-        destructiveHint: false,
-        idempotentHint: false,
-        openWorldHint: true,
+  if (reachesOperation(organizationSearchChatOperation)) {
+    server.registerTool(
+      'chat',
+      {
+        title: 'Chat',
+        description:
+          'Ask the Sim Assistant to research a question in your accessible organization sources and write a cited answer. It runs its own multi-step search, so it usually takes 30 to 60 seconds and returns a synthesized answer rather than the sources. To answer a question yourself, use search and read_document, which return sources in seconds; use chat only when the user asks for the Sim Assistant’s answer. Starts a new private conversation and returns its chatId; pass that chatId with the next question to ask a follow-up that builds on the earlier answers. Use source, modifiedAfter, or documentIds to narrow the evidence. Citations carry a documentId (absent for web pages) to read the source with read_document. It searches the public web only when your sources lack the answer, and makes no source changes.',
+        inputSchema: chatSearchMcpSchema,
+        annotations: {
+          readOnlyHint: false,
+          destructiveHint: false,
+          idempotentHint: false,
+          openWorldHint: true,
+        },
       },
-    },
-    async ({ query, chatId, ...filters }, extra) =>
-      execute('chat', organizationSearchChatOperation, extra.signal, async (registry, signal) => {
-        const { organizationSearchChat } = await import('@/lib/knowledge/application/chat')
-        const result = await organizationSearchChat.execute({
-          principal,
-          input: { organizationId, query, chatId, filters, resultSecretRegistry: registry, signal },
+      async ({ query, chatId, ...filters }, extra) =>
+        execute('chat', organizationSearchChatOperation, extra.signal, async (registry, signal) => {
+          const { organizationSearchChat } = await import('@/lib/knowledge/application/chat')
+          const result = await organizationSearchChat.execute({
+            principal,
+            input: {
+              organizationId,
+              query,
+              chatId,
+              filters,
+              resultSecretRegistry: registry,
+              signal,
+            },
+            request,
+          })
+          return projectResult(result, registry)
         })
-        return projectResult(result, registry)
-      })
-  )
+    )
+  }
   for (const name of rest) registerOrganizationTool(name)
 
   return server

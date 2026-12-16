@@ -143,6 +143,7 @@ describe('organization adoption', () => {
       search_mcp: [1, 4],
       slack: [1, 1],
       workflows: [0, 0],
+      api: [0, 0],
     })
   })
 
@@ -254,6 +255,7 @@ describe('organization adoption', () => {
       search_mcp: 0,
       slack: 1,
       workflows: 0,
+      api: 0,
     })
     expect(page.rows[0]?.lastActiveAt).toBe('2026-11-28T12:00:00.000Z')
     expect(page.rows[2]?.lastActiveAt).toBeNull()

@@ -1,4 +1,5 @@
 import type { OrganizationDelegatedPrincipal } from '@sim/auth/principal'
+import type { PersonalApiKeyScope } from '@sim/db/personal-api-key-scopes'
 import {
   type ApplicationOperation,
   assertOperationCapability,
@@ -26,6 +27,8 @@ interface KnowledgeOperationOptions {
   organizationDelegation?: 'allow' | 'deny'
   organizationDelegationAudience?: 'sim:knowledge' | 'sim:settings'
   organizationDelegatedServices?: OrganizationDelegatedServices
+  /** The scopes a personal key reaches the organization form with; `search:read` for a search. */
+  organizationPersonalApiKeyScopes?: readonly PersonalApiKeyScope[]
 }
 
 type AllowedKnowledgeDelegation = {
@@ -33,7 +36,10 @@ type AllowedKnowledgeDelegation = {
   organizationDelegationAudience?: 'sim:knowledge' | 'sim:settings'
   organizationDelegatedServices?: OrganizationDelegatedServices
 }
-type DeniedKnowledgeDelegation = { organizationDelegation?: 'deny' }
+type DeniedKnowledgeDelegation = Pick<
+  KnowledgeOperationOptions,
+  'organizationPersonalApiKeyScopes'
+> & { organizationDelegation?: 'deny' }
 type ExplicitKnowledgeDelegation<O extends WorkspaceOperation> = ScopedKnowledgeOperation<O> & {
   readonly organizationDelegation: 'allow'
 }
@@ -64,6 +70,10 @@ function defineKnowledgeOperation<const O extends WorkspaceOperation>(
     minimumRole: operation.minimumRole === 'read' ? 'member' : 'admin',
     /** Setup operations may admit readers but still write; bearer clients need write consent. */
     oauthScope: operation.oauthScope ?? 'api:write',
+    /** Searching an organization is its own key scope; searching a workspace is the General API. */
+    ...(operation.oauthScope === 'search:read'
+      ? { personalApiKeyScopes: options?.organizationPersonalApiKeyScopes ?? ['search:read'] }
+      : {}),
     ...(supportsOrganizationDelegation
       ? ({
           principalKinds: [
@@ -883,7 +893,9 @@ export const knowledgeOperations = {
       capability: 'knowledge.use',
       contentDelivery: 'none',
       ...ALL_PRINCIPAL_POLICY,
-    })
+    }),
+    /** Connecting to Search MCP, whose tools divide between the two scopes. */
+    { organizationPersonalApiKeyScopes: ['search:read', 'assistant:use'] }
   ),
   prepareSearchSource: defineKnowledgeOperation(
     defineWorkspaceOperation({
@@ -1151,3 +1163,11 @@ export const knowledgeSessionOperations = {
 } as const
 
 export type KnowledgeOperation = (typeof knowledgeOperations)[keyof typeof knowledgeOperations]
+
+/**
+ * The organization form of an operation above, for a route that serves only organizations. Its
+ * capability is the one that operation declares.
+ */
+export const organizationForms = {
+  search: knowledgeOperations.search.organizationOperation,
+} as const

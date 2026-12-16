@@ -101,6 +101,8 @@ export const AuditAction = {
    * server, outside any workflow or chat. Recorded for reads and writes alike.
    */
   TOOL_EXECUTED: 'tool.executed',
+  /** Organization Search or the Assistant called with a personal API key. */
+  SEARCH_API_CALLED: 'search_api.called',
 
   DOCUMENT_UPLOADED: 'document.uploaded',
   DOCUMENT_UPDATED: 'document.updated',

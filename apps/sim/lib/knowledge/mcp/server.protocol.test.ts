@@ -11,6 +11,10 @@ const hoisted = vi.hoisted(() => ({
   liveSearch: vi.fn(),
   liveRead: vi.fn(),
 }))
+/** Who a key call is audited for is proved against PostgreSQL in `scoped-keys.integration.ts`. */
+vi.mock('@/lib/knowledge/application/api-key-audit', () => ({
+  withApiKeyCallAudit: (_call: unknown, run: () => Promise<unknown>) => run(),
+}))
 vi.mock('@/lib/core/utils/after-response', () => ({ afterResponse: vi.fn() }))
 vi.mock('@/lib/knowledge/mcp/activity', () => ({ recordOrganizationSearchMcpActivity: vi.fn() }))
 vi.mock('@/lib/api/server/routes/v2-json-route', () => ({
@@ -59,7 +63,7 @@ describe('Search MCP protocol', () => {
       organizationId: 'org-1',
       request: new NextRequest('http://localhost/api/mcp/search/organizations/org-1'),
       auth: {
-        principal: createPersonalApiKeyPrincipal(),
+        principal: createPersonalApiKeyPrincipal({ scopes: ['search:read', 'assistant:use'] }),
         keyType: 'personal',
         keyExpiresAt: null,
         rateLimitSubjectIds: ['user-1'],
