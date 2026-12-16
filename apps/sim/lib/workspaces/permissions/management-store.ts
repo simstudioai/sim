@@ -113,6 +113,16 @@ class DirectoryManagedMemberError extends HttpError {
 const PERMISSIONS_LOCK_TIMEOUT_MS = 3000
 
 /**
+ * Applies the workspace access writers' lock bound to `tx`, for a writer running in a transaction
+ * someone else opened. Advisory-lock helpers set their own bound, so call it after taking them.
+ */
+export async function boundWorkspacePermissionLockWaits(tx: DbTransaction): Promise<void> {
+  await tx.execute(
+    sql`select set_config('lock_timeout', ${`${PERMISSIONS_LOCK_TIMEOUT_MS}ms`}, true)`
+  )
+}
+
+/**
  * The transaction every workspace access writer runs in: lock waits bounded from
  * its first statement, retried when the database asks, and contention that
  * outlives every attempt answered as {@link WorkspaceBusyError} rather than a
@@ -124,9 +134,7 @@ export async function withWorkspacePermissionTransaction<T>(
 ): Promise<T> {
   try {
     return await withTransactionRetry(async (tx) => {
-      await tx.execute(
-        sql`select set_config('lock_timeout', ${`${PERMISSIONS_LOCK_TIMEOUT_MS}ms`}, true)`
-      )
+      await boundWorkspacePermissionLockWaits(tx)
       return fn(tx)
     })
   } catch (error) {

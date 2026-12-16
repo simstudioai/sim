@@ -74,7 +74,7 @@ interface AccessRequestMembership {
 }
 
 /** Whether the person's account is usable, share-locked in a transaction so suspension waits. */
-async function hasActiveAccount(
+export async function hasActiveAccount(
   executor: DbOrTx,
   userId: string,
   forUpdate: boolean

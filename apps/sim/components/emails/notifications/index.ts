@@ -1,4 +1,7 @@
-export { PermissionAccessRequestEmail } from '@/components/emails/notifications/permission-access-request-email'
+export {
+  PermissionAccessRequestEmail,
+  type PermissionAccessRequestEmailKind,
+} from '@/components/emails/notifications/permission-access-request-email'
 export { ConnectionNeedsReconnectEmail } from './connection-needs-reconnect-email'
 export { DeprecatedModelEmail } from './deprecated-model-email'
 export { MeetingSharedEmail } from './meeting-shared-email'

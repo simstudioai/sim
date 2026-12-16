@@ -171,7 +171,7 @@ beforeAll(async () => {
       filed_by_api_key_id text REFERENCES organization_api_key(id) ON DELETE SET NULL,
       filed_by_name text, request_context jsonb,
       created_at timestamp NOT NULL DEFAULT now(), updated_at timestamp NOT NULL DEFAULT now(),
-      decided_at timestamp,
+      decided_at timestamp, expires_at timestamp,
       CHECK (status IN ('pending', 'fulfilled', 'declined', 'cancelled', 'closed'))
     );
     CREATE UNIQUE INDEX pending_request_unique ON permission_access_request
