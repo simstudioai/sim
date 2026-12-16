@@ -1375,7 +1375,7 @@ blocks you add from it.`,
     ],
   },
   redeliverOrganizationWebhook: {
-    command: 'organizations webhooks redeliver',
+    command: 'organizations webhooks deliveries redeliver',
     pathFlags: ORGANIZATION_FLAG,
   },
   discoverOrganizationAccessRequests: {

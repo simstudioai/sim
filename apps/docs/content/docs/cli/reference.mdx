@@ -4728,32 +4728,12 @@ sim organizations webhooks deliveries list <webhookId> [options]
 
 API request and response schemas: [listOrganizationWebhookDeliveries](/api-reference/organizations/listOrganizationWebhookDeliveries).
 
-### sim organizations webhooks list
-
-List organization webhooks (OAuth login or personal API key required)
-
-```bash
-sim organizations webhooks list [options]
-```
-
-**Options**
-
-<CommandTable>
-
-| Option | Required | Description |
-| --- | --- | --- |
-| `--organization <value>` | Yes | Organization identifier. |
-
-</CommandTable>
-
-API request and response schemas: [listOrganizationWebhooks](/api-reference/organizations/listOrganizationWebhooks).
-
-### sim organizations webhooks redeliver
+### sim organizations webhooks deliveries redeliver
 
 Redeliver organization webhook (OAuth login or personal API key required)
 
 ```bash
-sim organizations webhooks redeliver <webhookId> <deliveryId> [options]
+sim organizations webhooks deliveries redeliver <webhookId> <deliveryId> [options]
 ```
 
 **Arguments**
@@ -4778,6 +4758,26 @@ sim organizations webhooks redeliver <webhookId> <deliveryId> [options]
 </CommandTable>
 
 API request and response schemas: [redeliverOrganizationWebhook](/api-reference/organizations/redeliverOrganizationWebhook).
+
+### sim organizations webhooks list
+
+List organization webhooks (OAuth login or personal API key required)
+
+```bash
+sim organizations webhooks list [options]
+```
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+
+</CommandTable>
+
+API request and response schemas: [listOrganizationWebhooks](/api-reference/organizations/listOrganizationWebhooks).
 
 ### sim organizations webhooks rotate-secret
 
