@@ -854,6 +854,7 @@ export const OktaBlock: BlockConfig = {
         { label: 'User', id: 'USER' },
         { label: 'Group', id: 'GROUP' },
       ],
+      fillWhenShown: 'USER',
       condition: { field: 'operation', value: 'okta_assign_user_to_app' },
       mode: 'advanced',
     },

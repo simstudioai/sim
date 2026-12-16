@@ -508,7 +508,7 @@ describe('createBlockFromParams', () => {
     })
 
     expect(block.subBlocks.redirectPolicyVersion.value).toBe('standard-v1')
-    expect(block.subBlocks.sendCredentialsOnCrossOriginRedirect.value).toBeNull()
+    expect(block.subBlocks.sendCredentialsOnCrossOriginRedirect.value).toBe(true)
   })
 
   /**
@@ -527,7 +527,7 @@ describe('createBlockFromParams', () => {
     expect(block.subBlocks.token.value).not.toBe('')
     expect(block.subBlocks.webhookUrlDisplay.value).toBeNull()
     expect(block.subBlocks.signingSecret.value).toBeNull()
-    expect(block.subBlocks.requireAuth.value).toBeNull()
+    expect(block.subBlocks.requireAuth.value).toBe(true)
   })
 
   it('never overrides an explicit input with a seeded default', () => {

@@ -547,6 +547,7 @@ export const CrowdStrikeBlock: BlockConfig = {
         { label: 'Suppress Detections', id: 'detection_suppress' },
         { label: 'Unsuppress Detections', id: 'detection_unsuppress' },
       ],
+      fillWhenShown: 'contain',
       condition: { field: 'operation', value: 'crowdstrike_perform_host_action' },
       required: { field: 'operation', value: 'crowdstrike_perform_host_action' },
     },

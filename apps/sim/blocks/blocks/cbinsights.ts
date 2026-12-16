@@ -578,6 +578,7 @@ export const CbInsightsBlock: BlockConfig = {
         { label: 'Headcount growth (12mo)', id: 'headcount12MonthGrowth' },
         { label: 'Headcount growth (24mo)', id: 'headcount24MonthGrowth' },
       ],
+      fillWhenShown: 'orgName',
       condition: { field: 'operation', value: 'search_firmographics' },
     },
     {
@@ -589,6 +590,7 @@ export const CbInsightsBlock: BlockConfig = {
         { label: 'Descending', id: 'desc' },
         { label: 'Ascending', id: 'asc' },
       ],
+      fillWhenShown: 'desc',
       condition: { field: 'operation', value: 'search_firmographics' },
     },
     {

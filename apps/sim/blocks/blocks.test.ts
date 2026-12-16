@@ -4,6 +4,11 @@ vi.unmock('@/blocks/registry')
 vi.unmock('@/tools/metadata-outputs')
 
 import { evaluateSubBlockCondition } from '@sim/workflow-code/catalog/canonical-index'
+import { resolveOperationIds } from '@/lib/catalog/projection/block-summary'
+import { probeThunk } from '@/lib/workflows/code/catalog/probe'
+import { resolveDropdownFill } from '@/lib/workflows/subblocks/defaults'
+import { getDependsOnFields } from '@/lib/workflows/subblocks/dependencies'
+import { resolveSubBlockOptions } from '@/lib/workflows/subblocks/display'
 import { getAllBlocks, getBlock } from '@/blocks/registry'
 import type { OutputCondition } from '@/blocks/types'
 import { getToolOutputsMetadata } from '@/tools/metadata-outputs'
@@ -536,6 +541,123 @@ describe.concurrent('Blocks Module', () => {
         }
       }
 
+      expect(errors).toEqual([])
+    })
+  })
+
+  describe('Untouched field defaults', () => {
+    it('resets a default that depends on the operation when the operation changes', () => {
+      const errors: string[] = []
+      for (const block of getAllBlocks()) {
+        for (const subBlock of block.subBlocks) {
+          const thunks = [subBlock.value, subBlock.fillWhenShown].filter(
+            (thunk) => typeof thunk === 'function'
+          )
+          if (!thunks.some((thunk) => probeThunk(thunk).reads.has('operation'))) continue
+          if (!getDependsOnFields(subBlock.dependsOn).includes('operation')) {
+            errors.push(`${block.type}.${subBlock.id}`)
+          }
+        }
+      }
+      expect(errors).toEqual([])
+    })
+
+    it('fills a dropdown only with an option it offers for that operation', () => {
+      const errors: string[] = []
+      for (const block of getAllBlocks()) {
+        const operations = resolveOperationIds(block)
+        for (const subBlock of block.subBlocks) {
+          if (subBlock.fillWhenShown === undefined) continue
+          for (const operation of operations.length > 0 ? operations : [undefined]) {
+            const values = operation ? { operation } : {}
+            if (!evaluateSubBlockCondition(subBlock.condition, values)) continue
+            const fill = resolveDropdownFill(subBlock, values, undefined)
+            if (fill === undefined) continue
+            const options = resolveSubBlockOptions(subBlock, values)
+            if (!options.some((option) => option.id === fill)) {
+              errors.push(`${block.type}.${subBlock.id}@${operation}: ${fill}`)
+            }
+          }
+        }
+      }
+      expect(errors).toEqual([])
+    })
+
+    it('keeps a fill only where the editor writes it: not under a value(), not repeating defaultValue', () => {
+      const errors = new Set<string>()
+      for (const block of getAllBlocks()) {
+        const operations = resolveOperationIds(block)
+        for (const subBlock of block.subBlocks) {
+          if (subBlock.fillWhenShown === undefined) continue
+          for (const operation of operations.length > 0 ? operations : [undefined]) {
+            const values = operation ? { operation } : {}
+            const fill =
+              typeof subBlock.fillWhenShown === 'function'
+                ? subBlock.fillWhenShown(values)
+                : subBlock.fillWhenShown
+            if (fill === undefined) continue
+            const declared =
+              typeof subBlock.value === 'function' ? subBlock.value(values) : undefined
+            if (declared !== undefined && declared !== null) {
+              errors.add(`${block.type}.${subBlock.id}: value() overrides the fill`)
+            } else if (subBlock.defaultValue === fill) {
+              errors.add(`${block.type}.${subBlock.id}: the fill repeats defaultValue`)
+            }
+          }
+        }
+      }
+      expect([...errors]).toEqual([])
+    })
+
+    it('never lets an optional selector combobox pick the first remote item for itself', () => {
+      const errors = new Set<string>()
+      for (const block of getAllBlocks()) {
+        for (const subBlock of block.subBlocks) {
+          if (subBlock.type !== 'combobox' || !subBlock.selectorKey || subBlock.hidden) continue
+          if (subBlock.required === true || subBlock.emptyIsValid) continue
+          if (subBlock.value !== undefined || subBlock.defaultValue !== undefined) continue
+          errors.add(`${block.type}.${subBlock.id}`)
+        }
+      }
+      expect([...errors]).toEqual([])
+    })
+
+    it('starts a dropdown that decides which fields show with a value', () => {
+      const errors: string[] = []
+      for (const block of getAllBlocks()) {
+        const drivers = new Set<string>()
+        const addFields = (clause: unknown) => {
+          if (!clause || typeof clause !== 'object') return
+          if ('field' in clause && typeof clause.field === 'string') drivers.add(clause.field)
+          if ('and' in clause) addFields(clause.and)
+        }
+        for (const subBlock of block.subBlocks) {
+          const { condition } = subBlock
+          try {
+            addFields(typeof condition === 'function' ? condition({}) : condition)
+          } catch {}
+        }
+        for (const subBlock of block.subBlocks) {
+          if (
+            subBlock.type !== 'dropdown' ||
+            subBlock.id === 'operation' ||
+            !drivers.has(subBlock.id) ||
+            subBlock.required === true ||
+            subBlock.hidden ||
+            subBlock.multiSelect ||
+            subBlock.selectorKey
+          ) {
+            continue
+          }
+          const options = typeof subBlock.options === 'function' ? [] : (subBlock.options ?? [])
+          const listsEmptyOption = options.some((option) => option.id === '')
+          const declares =
+            subBlock.value !== undefined ||
+            subBlock.defaultValue !== undefined ||
+            subBlock.fillWhenShown !== undefined
+          if (!declares && !listsEmptyOption) errors.push(`${block.type}.${subBlock.id}`)
+        }
+      }
       expect(errors).toEqual([])
     })
   })

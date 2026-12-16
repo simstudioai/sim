@@ -18,7 +18,6 @@ export default workflow('Fixture', {}, () => {
   })
   const widths = api('Widths', {
     url: 'https://example.com/a/very/long/path/that/keeps/going/and/going/until/it/overflows/the/line',
-    method: 'GET',
     headers: [
       { cells: { Key: 'Authorization', Value: t`Bearer ${env.API_TOKEN}` } },
       { cells: { Key: 'Accept', Value: 'application/json' } },

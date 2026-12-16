@@ -630,6 +630,7 @@ export const OneDriveBlock: BlockConfig = {
         { label: 'People in my organization (work or school only)', id: 'organization' },
         { label: 'Specific people', id: 'users' },
       ],
+      fillWhenShown: 'anonymous',
       placeholder: 'Select who can use the link',
       condition: { field: 'operation', value: 'create_share_link' },
     },

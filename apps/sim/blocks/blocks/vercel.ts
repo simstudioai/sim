@@ -2,6 +2,7 @@ import { VercelIcon } from '@/components/icons'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
 import {
+  defaultFor,
   isToolCall,
   mapperOperation,
   NO_CHANGE_OPTION,
@@ -803,6 +804,7 @@ export const VercelBlock: BlockConfig = {
           { label: 'System', id: 'system' },
         ]
       ),
+      fillWhenShown: defaultFor(['create_env_var'], 'plain'),
       condition: { field: 'operation', value: ['create_env_var', 'update_env_var'] },
       mode: 'advanced',
     },
@@ -866,6 +868,7 @@ export const VercelBlock: BlockConfig = {
         { label: 'CAA', id: 'CAA' },
         { label: 'HTTPS', id: 'HTTPS' },
       ],
+      fillWhenShown: 'A',
       condition: { field: 'operation', value: 'create_dns_record' },
       required: { field: 'operation', value: 'create_dns_record' },
     },
@@ -1347,6 +1350,7 @@ export const VercelBlock: BlockConfig = {
         { label: 'Yes', id: 'true' },
         { label: 'No', id: 'false' },
       ],
+      fillWhenShown: 'true',
       condition: { field: 'operation', value: 'create_check' },
       required: { field: 'operation', value: 'create_check' },
     },

@@ -1004,8 +1004,8 @@ describe('a webhook token creation minted', () => {
     token.value = null
     const got = getSource(state, catalog)
     const entry = got.files[SOURCE_ENTRY_FILE] ?? ''
-    expect(entry).toContain('{ requireAuth: true }')
-    const withNull = entry.replace('{ requireAuth: true }', '{ requireAuth: true, token: null }')
+    const withNull = entry.replace(/(trigger\.webhook\(\s*'Webhook',\s*\{)/, '$1 token: null,')
+    expect(withNull).not.toBe(entry)
     const applied = applySource(
       state,
       got,

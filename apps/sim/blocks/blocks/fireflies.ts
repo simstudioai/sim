@@ -468,6 +468,7 @@ Return ONLY the valid JSON array - no explanations, no markdown code blocks.`,
         { label: 'Video', id: 'video' },
         { label: 'Audio', id: 'audio' },
       ],
+      fillWhenShown: 'video',
       required: false,
       mode: 'advanced',
       condition: {

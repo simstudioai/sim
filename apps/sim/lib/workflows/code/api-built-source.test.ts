@@ -84,7 +84,7 @@ describe('a workflow built by the editor and the API', () => {
   it('prints the seeded start block without its blank, unnamed input row', () => {
     const run = getThenApply(builtWorkflow())
     expect(run.errors).toEqual([])
-    expect(run.text).toContain("trigger.start('Start', { inputFormat: {}, runMetadata: false })")
+    expect(run.text).toContain("trigger.start('Start', { inputFormat: {} })")
   })
 
   it('prints a function block added through operations without a language', () => {

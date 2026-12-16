@@ -21,7 +21,6 @@ export default workflow(
   },
   ({ vars }) => {
     const ticketIn = trigger.webhook('Ticket in', {
-      requireAuth: true,
       token: env.TICKETS_WEBHOOK_TOKEN,
       inputFormat: { subject: 'string', body: 'string' },
     })

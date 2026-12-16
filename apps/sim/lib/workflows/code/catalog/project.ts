@@ -285,7 +285,7 @@ function projectOptions(subBlock: SubBlockConfig): CatalogSubBlock['options'] {
  * else is `computed`.
  * A computed thunk that reads params still has one creation value: canvas creation calls it with
  * no values (`createBlockFromParams`), so that result is kept as `initial` when it is JSON and
- * the same twice.
+ * the same twice. One that returns nothing for no values has no default at all.
  */
 function projectValueDefault(
   thunk: NonNullable<SubBlockConfig['value']>,
@@ -296,7 +296,10 @@ function projectValueDefault(
   if (!first.ok) return { computed: true }
   if (first.reads.size > 0) {
     const initial = first.result
-    if (initial === undefined || initial === null || !isJson(initial)) return { computed: true }
+    // A default scoped to some operations (`defaultFor`) has none for a block with no values; it
+    // mints nothing, so a source that leaves it out clears it rather than keeping the stored value.
+    if (initial === undefined) return undefined
+    if (initial === null || !isJson(initial)) return { computed: true }
     const second = probeThunk(thunk)
     const stable = second.ok && JSON.stringify(second.result) === JSON.stringify(initial)
     return stable ? { computed: true, initial } : { computed: true }

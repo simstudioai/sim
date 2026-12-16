@@ -440,6 +440,7 @@ export const EnrichBlock: BlockConfig = {
         { label: 'Range', id: 'RANGE' },
         { label: 'Exact', id: 'EXACT' },
       ],
+      fillWhenShown: 'RANGE',
       condition: { field: 'operation', value: 'search_similar_companies' },
       mode: 'advanced',
     },

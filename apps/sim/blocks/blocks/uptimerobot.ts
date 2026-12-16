@@ -2,6 +2,7 @@ import { UptimeRobotIcon } from '@/components/icons'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
 import {
+  defaultFor,
   NO_CHANGE_OPTION,
   noChangeOptionsUnless,
   normalizeFileInput,
@@ -195,6 +196,7 @@ export const UptimeRobotBlock: BlockConfig = {
         { label: 'API', id: 'API' },
         { label: 'UDP', id: 'UDP' },
       ],
+      fillWhenShown: 'HTTP',
       condition: { field: 'operation', value: 'create_monitor' },
       required: { field: 'operation', value: 'create_monitor' },
     },
@@ -251,6 +253,7 @@ export const UptimeRobotBlock: BlockConfig = {
           { label: 'Alert when keyword does not exist', id: 'ALERT_NOT_EXISTS' },
         ]
       ),
+      fillWhenShown: defaultFor(['create_monitor'], 'ALERT_EXISTS'),
       mode: 'advanced',
       condition: { field: 'operation', value: MONITOR_EDIT_OPS },
     },
@@ -274,6 +277,7 @@ export const UptimeRobotBlock: BlockConfig = {
           { label: 'Case-insensitive', id: '1' },
         ]
       ),
+      fillWhenShown: defaultFor(['create_monitor'], '0'),
       mode: 'advanced',
       condition: { field: 'operation', value: MONITOR_EDIT_OPS },
     },
@@ -294,6 +298,7 @@ export const UptimeRobotBlock: BlockConfig = {
           { label: 'OPTIONS', id: 'OPTIONS' },
         ]
       ),
+      fillWhenShown: defaultFor(['create_monitor'], 'HEAD'),
       mode: 'advanced',
       condition: { field: 'operation', value: MONITOR_EDIT_OPS },
     },
@@ -311,6 +316,7 @@ export const UptimeRobotBlock: BlockConfig = {
           { label: 'Bearer', id: 'BEARER' },
         ]
       ),
+      fillWhenShown: defaultFor(['create_monitor'], 'NONE'),
       mode: 'advanced',
       condition: { field: 'operation', value: MONITOR_EDIT_OPS },
     },
@@ -522,6 +528,7 @@ export const UptimeRobotBlock: BlockConfig = {
           { label: 'Monthly', id: 'monthly' },
         ]
       ),
+      fillWhenShown: defaultFor(['create_maintenance_window'], 'once'),
       condition: { field: 'operation', value: MAINTENANCE_EDIT_OPS },
       required: { field: 'operation', value: 'create_maintenance_window' },
     },
@@ -633,6 +640,7 @@ export const UptimeRobotBlock: BlockConfig = {
           { label: 'Paused (unpublished)', id: 'PAUSED' },
         ]
       ),
+      fillWhenShown: defaultFor(['create_psp'], 'ENABLED'),
       mode: 'advanced',
       condition: { field: 'operation', value: PSP_EDIT_OPS },
     },

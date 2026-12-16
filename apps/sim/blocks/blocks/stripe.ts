@@ -533,6 +533,7 @@ export const StripeBlock: BlockConfig = {
         { label: 'Charge Automatically', id: 'charge_automatically' },
         { label: 'Send Invoice', id: 'send_invoice' },
       ],
+      fillWhenShown: 'charge_automatically',
       condition: {
         field: 'operation',
         value: 'create_invoice',

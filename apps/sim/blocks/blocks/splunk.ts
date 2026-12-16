@@ -236,6 +236,7 @@ Examples:
         { label: 'Smart', id: 'smart' },
         { label: 'Verbose', id: 'verbose' },
       ],
+      fillWhenShown: 'fast',
       mode: 'advanced',
       condition: {
         field: 'operation',
@@ -272,6 +273,7 @@ Examples:
         { label: 'Normal (returns sid immediately)', id: 'normal' },
         { label: 'Blocking (returns sid when done)', id: 'blocking' },
       ],
+      fillWhenShown: 'normal',
       mode: 'advanced',
       condition: { field: 'operation', value: 'splunk_create_search_job' },
     },

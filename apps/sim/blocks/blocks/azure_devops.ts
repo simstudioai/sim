@@ -2,6 +2,7 @@ import { AzureIcon } from '@/components/icons'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
 import {
+  defaultFor,
   mapperOperation,
   NO_CHANGE_OPTION,
   noChangeOptionsUnless,
@@ -509,6 +510,7 @@ export const AzureDevOpsBlock: BlockConfig = {
           { label: '4 - Low', id: '4' },
         ]
       ),
+      fillWhenShown: defaultFor(['azure_devops_create_work_item'], '1'),
       condition: {
         field: 'operation',
         value: ['azure_devops_create_work_item', 'azure_devops_update_work_item'],
