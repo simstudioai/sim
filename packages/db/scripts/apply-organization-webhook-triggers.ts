@@ -8,7 +8,7 @@ import postgres from 'postgres'
  * this after every push) never receive the raw SQL that versioned migrations install, so
  * workspace membership changes would emit no organization webhook events there. This applies the
  * current `enqueue_organization_webhook_event` function and the `permissions` triggers that call
- * it, read from migration `0508_organization_webhooks.sql`, idempotently. On a migrated database every
+ * it, read from migration `0509_organization_webhooks.sql`, idempotently. On a migrated database every
  * statement replaces an object with its identical self.
  */
 const logger = createLogger('OrganizationWebhookTriggers')
@@ -32,13 +32,13 @@ const sql = postgres(url, {
  */
 function readTriggerSql(): string {
   const migration = readFileSync(
-    fileURLToPath(new URL('../migrations/0508_organization_webhooks.sql', import.meta.url)),
+    fileURLToPath(new URL('../migrations/0509_organization_webhooks.sql', import.meta.url)),
     'utf8'
   )
   const start = migration.indexOf('CREATE OR REPLACE FUNCTION enqueue_organization_webhook_event')
   const end = migration.lastIndexOf('COMMIT;')
   if (start === -1 || end < start) {
-    throw new Error('0508_organization_webhooks.sql no longer has the expected trigger section')
+    throw new Error('0509_organization_webhooks.sql no longer has the expected trigger section')
   }
   return migration.slice(start, end).replaceAll('--> statement-breakpoint', '')
 }

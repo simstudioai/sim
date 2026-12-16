@@ -1774,7 +1774,7 @@ export const organizationApiKey = pgTable(
  *
  * Events are written by the SQL function `enqueue_organization_webhook_event`, which the
  * `permissions` statement triggers and the application both call. Migration
- * `0508_organization_webhooks.sql` installs the function and triggers, and
+ * `0509_organization_webhooks.sql` installs the function and triggers, and
  * `scripts/apply-organization-webhook-triggers.ts` installs them on push-managed databases;
  * Drizzle models neither.
  */
