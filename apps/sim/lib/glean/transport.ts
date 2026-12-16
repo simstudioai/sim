@@ -9,7 +9,12 @@ import {
   GleanUnreadableError,
 } from '@/lib/glean/errors'
 import { type GleanRequester, pauseGleanRequests, waitForGleanCapacity } from '@/lib/glean/pacing'
-import { type GleanAccessToken, type GleanTokens, gleanTokenFrom } from '@/lib/glean/token'
+import {
+  type GleanAccessToken,
+  type GleanAudience,
+  type GleanTokens,
+  gleanTokenFrom,
+} from '@/lib/glean/token'
 import {
   createRetryableHttpError,
   getRetryAfterMs,
@@ -139,8 +144,9 @@ export function createGleanTransport(options: {
   tokens: GleanTokens
   userId: string
   signal: AbortSignal
+  audience?: GleanAudience
 }): GleanTransport {
-  const { tokens, userId, signal: sessionSignal } = options
+  const { tokens, userId, signal: sessionSignal, audience = 'mcp' } = options
   const guarded = createSsrfGuardedFetchWithDispatcher({
     profile: MCP_EGRESS_PROFILE,
     maxResponseSize: MAX_REPLY_BYTES,
@@ -183,15 +189,17 @@ export function createGleanTransport(options: {
       return { response, signal }
     }
 
-    const token = await gleanTokenFrom(tokens.getToken('mcp', budget))
+    const token = await gleanTokenFrom(tokens.getToken(audience, budget))
     let { response, signal } = await send(token)
     if (response.status === 401) {
       await response.body?.cancel().catch(() => {})
       ;({ response, signal } = await send(
-        await gleanTokenFrom(tokens.refreshToken('mcp', token.accessToken, budget))
+        await gleanTokenFrom(tokens.refreshToken(audience, token.accessToken, budget))
       ))
     }
     if (response.ok) {
+      /** Read here, so that one that breaks off is an ordinary failed attempt. */
+      if (audience === 'rest') return new Response(await response.arrayBuffer())
       return request.id === undefined ? response : readReply(response, request.id, signal)
     }
     // Redirects are the SDK's to follow, and it stays on the tenant's origin.

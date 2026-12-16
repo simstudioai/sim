@@ -1,11 +1,14 @@
+import type { SourceImportScope } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { z } from 'zod'
 import { gleanPersonIdOf } from '@/lib/glean/artifacts'
 import { GleanGoneError, GleanUnreadableError } from '@/lib/glean/errors'
 import { createGleanMcp, parseGleanAnswer } from '@/lib/glean/mcp'
 import { createArtifactReader } from '@/lib/glean/readers/artifact'
+import { createGoLinkReader } from '@/lib/glean/readers/go-link'
 import { createMeetingReader } from '@/lib/glean/readers/meeting'
 import type { GleanReader } from '@/lib/glean/readers/reader'
+import { createGleanRest } from '@/lib/glean/rest'
 import type { GleanTokens } from '@/lib/glean/token'
 import {
   GLEAN_ITEM_KINDS,
@@ -49,6 +52,8 @@ export interface GleanSessionOptions {
   /** The Sim user, whose runs share one allowance of requests. */
   userId: string
   signal: AbortSignal
+  /** Whose import it reads for: the person's own, or the one their organization's admins share. */
+  scope?: SourceImportScope
 }
 
 /**
@@ -64,12 +69,30 @@ export function createGleanSession({
   tokens,
   userId,
   signal,
+  scope = 'person',
 }: GleanSessionOptions): GleanSession & { close(): Promise<void> } {
   const mcp = createGleanMcp({ tokens, userId, signal })
-  /** Chats, go links, skills, agents, projects and memory each add a reader here. */
+  const rest = createGleanRest({ tokens, userId, signal })
+  let asked: Promise<GleanPerson> | undefined
+
+  const askWhoTheyAre = async (): Promise<GleanPerson> => {
+    const answer = await mcp.call('memory_schema', {})
+    return parseGleanAnswer('memory_schema', callerSchema, answer).authenticated_user
+  }
+  /** Who the sign-in belongs to, asked of Glean once. */
+  const caller = (): Promise<GleanPerson> => {
+    asked ??= askWhoTheyAre().catch((error: unknown) => {
+      asked = undefined
+      throw error
+    })
+    return asked
+  }
+
+  /** Chats, skills, agents, projects and memory each add a reader here. */
   const readers: { [K in GleanItemKind]?: GleanReader<K> } = {
     meeting: createMeetingReader(mcp),
     artifact: createArtifactReader(mcp),
+    go_link: createGoLinkReader(rest, caller, scope),
   }
 
   const readabilityOf = (
@@ -105,11 +128,7 @@ export function createGleanSession({
         )
       }
       const tools = await mcp.toolNames()
-      const { authenticated_user: person } = parseGleanAnswer(
-        'memory_schema',
-        callerSchema,
-        await mcp.call('memory_schema', {})
-      )
+      const person = await caller()
       const readable = Object.fromEntries(
         GLEAN_ITEM_KINDS.map((kind) => [kind, readabilityOf(kind, tools, grantedScopes)])
       ) as Record<GleanItemKind, GleanKindReadability>
@@ -139,6 +158,8 @@ export function createGleanSession({
       }
     },
 
-    close: () => mcp.close(),
+    async close() {
+      await Promise.all([mcp.close(), rest.close()])
+    },
   }
 }

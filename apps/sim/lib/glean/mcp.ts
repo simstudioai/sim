@@ -96,6 +96,14 @@ function toolFailure(tool: string, message: string, { looksUpItem }: GleanCallOp
   return new GleanToolError(tool, 'provider_unavailable')
 }
 
+/** @throws {GleanUnreadableError} `unexpected_shape`, naming the field that was missing or wrong. */
+export function checkGleanAnswer<T>(source: string, schema: z.ZodType<T>, payload: unknown): T {
+  const parsed = schema.safeParse(payload)
+  if (parsed.success) return parsed.data
+  const field = parsed.error.issues[0]?.path.join('.') || 'the answer'
+  throw new GleanUnreadableError('unexpected_shape', `${source}: ${field}`)
+}
+
 /**
  * Reads an answer's fields. `detail` names the tool and the field that was missing or wrong.
  *
@@ -113,10 +121,7 @@ export function parseGleanAnswer<T>(
     if (!(error instanceof ToonDecodeError)) throw error
     throw new GleanUnreadableError('unexpected_shape', `${tool}: the answer's format`)
   }
-  const parsed = schema.safeParse(payload)
-  if (parsed.success) return parsed.data
-  const field = parsed.error.issues[0]?.path.join('.') || 'the answer'
-  throw new GleanUnreadableError('unexpected_shape', `${tool}: ${field}`)
+  return checkGleanAnswer(tool, schema, payload)
 }
 
 function notOffered(name: string): GleanUnreadableError {

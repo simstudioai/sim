@@ -99,6 +99,7 @@ const importSchema = z.object({
   /** How often the person's import runs by itself while `keepImporting` is on. */
   syncIntervalMinutes,
   connection,
+  /** A kind that Sim imports but that is turned off for the organization is left out. */
   kinds: z.array(readableKindSchema).max(GLEAN_ITEM_KINDS.length),
   keepImporting: z.boolean(),
   /** False while the person has no personal workspace for files and skills to land in. */
@@ -136,6 +137,8 @@ const itemSchema = z.object({
   gone: z.boolean(),
   /** True when the last attempt failed, which an imported item's status alone does not show. */
   failed: z.boolean(),
+  /** Whether a retry takes it: it failed or its name was taken, and trying again may help. */
+  retryable: z.boolean(),
   /** Why the last attempt wrote nothing. */
   reason: z.enum(GLEAN_ITEM_REASONS).nullable(),
   detail: z.string().max(500).nullable(),
@@ -219,8 +222,8 @@ export const updateGleanImportSelectionContract = defineRouteContract({
 })
 
 /**
- * Starts an import of everything ticked, or tries again the items whose last attempt failed: all of
- * them, or the ones named. A retry never touches an unticked item or one deleted in Sim. Returns
+ * Starts an import of everything ticked, or tries again the items whose last attempt failed or whose
+ * name was taken in Sim: all of them, or the ones named. A retry never touches an unticked item or one deleted in Sim. Returns
  * the run already going, if one is.
  */
 export const startGleanImportRunContract = defineRouteContract({
@@ -258,7 +261,10 @@ const reportSectionSchema = sectionCountsSchema.extend({
   tickableSelected: count,
   /** Items that are picked and in Sim. `imported` also has those unticked since. */
   importedSelected: count,
-  /** Failed items worth a retry: picked, still listed by Glean, and not failed for their size. */
+  /**
+   * Items worth a retry: they failed, though not for their size, or were skipped because their name
+   * was taken in Sim. All are picked and still listed by Glean.
+   */
   retryable: count,
   /**
    * Items the person picked that no import has got to yet and Glean still lists. One it got to is in

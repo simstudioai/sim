@@ -1,6 +1,8 @@
 import { gleanFileWriter } from '@/lib/glean/import/files/writer'
 import { type GleanKindImport, importWith } from '@/lib/glean/import/kinds'
+import { goLinkWriter } from '@/lib/glean/import/links/writer'
 import { type GleanImportSource, GleanSignInError } from '@/lib/glean/import/source'
+import { isSimLinksEnabled } from '@/lib/sim-links/feature-flag'
 
 /** Until the Glean connector is joined here no organization has Glean, so nothing can start. */
 const noGlean: GleanImportSource = {
@@ -18,5 +20,8 @@ export const gleanImportWiring: {
   kinds: readonly GleanKindImport[]
 } = {
   source: noGlean,
-  kinds: [importWith(gleanFileWriter)],
+  kinds: [
+    importWith(gleanFileWriter),
+    importWith(goLinkWriter, { isAvailable: isSimLinksEnabled }),
+  ],
 }

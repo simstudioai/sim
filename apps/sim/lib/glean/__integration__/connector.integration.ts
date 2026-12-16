@@ -160,8 +160,9 @@ describe('probe', () => {
         expect(readable[kind]).toEqual({ ok: false, why: expect.stringContaining(permission) })
       }
 
-      const full = await openSession(granted([scope, 'Shortcuts'])).probe()
-      expect(full.readable.go_link).toEqual({ ok: false, why: expect.stringContaining('yet') })
+      const full = await openSession(granted([scope, 'Shortcuts', 'skills'])).probe()
+      expect(full.readable.go_link).toEqual({ ok: true })
+      expect(full.readable.skill).toEqual({ ok: false, why: expect.stringContaining('yet') })
     }
   )
 

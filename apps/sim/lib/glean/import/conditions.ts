@@ -15,6 +15,7 @@ import type { GleanImportItemView } from '@/lib/api/contracts/glean-import'
 import {
   GLEAN_EDITED_IN_SIM_REASON,
   GLEAN_FAIL_REASONS,
+  GLEAN_FIXABLE_SKIP_REASONS,
   GLEAN_WAIT_REASONS,
 } from '@/lib/glean/import/ledger'
 import type { GleanImportPerson } from '@/lib/glean/import/writer'
@@ -56,9 +57,15 @@ export const itemFailed = sql<boolean>`(${or(
   )
 )}) IS TRUE`
 
+/** The person may have it tried again: it failed, or was left out for a reason they can put right. */
+export const itemMayBeRetried = or(
+  itemFailed,
+  inArray(sourceImportItem.reason, [...GLEAN_FIXABLE_SKIP_REASONS])
+)
+
 /** Trying it again may help: not so for one that failed for its size, or that Glean no longer lists. */
 export const itemRetryable = and(
-  itemFailed,
+  itemMayBeRetried,
   sql`${sourceImportItem.reason} IS DISTINCT FROM 'too_large'`,
   sourceImportItem.selected,
   isNull(sourceImportItem.goneAt)

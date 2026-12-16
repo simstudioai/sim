@@ -13,7 +13,7 @@ import {
   searchFilter,
   textKey,
 } from '@/lib/api/list-query'
-import { itemFailed, itemMatches } from '@/lib/glean/import/conditions'
+import { itemFailed, itemMatches, itemRetryable } from '@/lib/glean/import/conditions'
 import type { GleanImportSection } from '@/lib/glean/import/ledger'
 import { readImport } from '@/lib/glean/import/runs'
 import type { GleanImportPerson } from '@/lib/glean/import/writer'
@@ -32,6 +32,7 @@ const columns = {
   status: sourceImportItem.status,
   goneAt: sourceImportItem.goneAt,
   failed: itemFailed,
+  retryable: sql<boolean>`(${itemRetryable}) IS TRUE`,
   reason: sourceImportItem.reason,
   detail: sourceImportItem.detail,
   previewNotes: sourceImportItem.previewNotes,

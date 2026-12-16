@@ -60,6 +60,7 @@ interface HttpReply {
 /** A whole HTTP reply, or a stream that breaks off. */
 export type FakeReply = HttpReply | 'drop'
 
+/** Whose sign-in it answers for, unless a test says otherwise. */
 const ME = { name: 'Robin Vale', email: 'Robin@acme.example' }
 
 const FAKE_TOOLS = [
@@ -84,11 +85,45 @@ function pageSize(title: string, text: string | undefined): number {
   return title.length + 20 + (text === '' ? 0 : text.length + 2)
 }
 
+const WITHOUT_EMAIL = { createdBy: { name: 'Someone', metadata: {} } }
+
+/** A go link as `listshortcuts` writes it: what is false or empty is left out. */
+export function shortcut(
+  id: number,
+  alias: string,
+  creator: string | null,
+  values: Record<string, unknown> = {}
+): Record<string, unknown> {
+  return {
+    id,
+    inputAlias: alias,
+    alias: alias.toLowerCase().replace(/[^a-z0-9]/g, ''),
+    destinationUrl: `https://wiki.acme.example/${id}`,
+    ...(creator
+      ? { createdBy: { name: 'A person', metadata: { email: creator } } }
+      : WITHOUT_EMAIL),
+    createTime: '2025-04-01T08:00:00Z',
+    updateTime: '2026-01-10T08:00:00.123Z',
+    permissions: {},
+    ...values,
+  }
+}
+
+/** What Glean adds to a link everyone may edit. */
+export const FOR_EVERYONE = {
+  permissions: { write: { scopeType: 'OWN', create: true, update: true, delete: true } },
+  roles: [{ group: { type: 'ALL', id: 'all' }, role: 'EDITOR', unlisted: false, listed: false }],
+}
+
 export class FakeGlean {
   artifacts: FakeArtifact[] = []
   transcripts: FakeTranscript[] = []
   chats: { id: string; updated: string }[] = []
   events = 'events[0]:\nhas_more_results: false'
+  /** What `listshortcuts` gives, as Glean's REST API writes a link. */
+  shortcuts: Record<string, unknown>[] = []
+  /** Replaces one page of `listshortcuts`, asked for with this cursor. */
+  shortcutsPage?: (cursor: string | undefined) => object | undefined
   tools = [...FAKE_TOOLS]
   pageSize = 100
   token = 'token-1'
@@ -154,6 +189,12 @@ export class FakeGlean {
       response.writeHead(401).end()
       return
     }
+    if (request.url?.startsWith('/rest/')) {
+      const reply = this.rest(request.url, message)
+      if (reply) response.writeHead(200, { 'content-type': 'application/json' }).end(reply)
+      else response.writeHead(404).end()
+      return
+    }
     const session = request.headers['mcp-session-id']
     if (message.method !== 'initialize' && !this.sessions.has(String(session))) {
       response.writeHead(404).end()
@@ -176,6 +217,22 @@ export class FakeGlean {
     // The stream stays open after the reply, as the protocol allows.
     response.writeHead(200, { ...headers, 'content-type': 'text/event-stream' })
     response.write(`event: message\ndata: ${reply}\n\n`)
+  }
+
+  private rest(url: string, { cursor, pageSize }: { cursor?: string; pageSize?: number }) {
+    if (url !== '/rest/api/v1/listshortcuts') return undefined
+    const replaced = this.shortcutsPage?.(cursor)
+    if (replaced) return JSON.stringify(replaced)
+    const start = Number(cursor ?? 0)
+    const end = start + Math.min(pageSize ?? 10, this.pageSize)
+    const more = end < this.shortcuts.length
+    return JSON.stringify({
+      shortcuts: this.shortcuts.slice(start, end),
+      meta: {
+        totalItemCount: this.shortcuts.length,
+        ...(more && { hasNextPage: true, cursor: String(end) }),
+      },
+    })
   }
 
   private answer(message: { method: string; params?: Record<string, unknown> }): object {

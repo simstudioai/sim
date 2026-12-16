@@ -1,5 +1,8 @@
 import { GleanTokenFailure } from '@/lib/glean/errors'
 
+/** Which of Glean's APIs a token is for. */
+export type GleanAudience = 'mcp' | 'rest'
+
 /** What a session needs of one person's Glean sign-in. */
 export interface GleanAccessToken {
   accessToken: string
@@ -15,10 +18,10 @@ export interface GleanAccessToken {
  * so a lost sign-in, a broken registration and an outage stay apart.
  */
 export interface GleanTokens {
-  getToken(audience: 'mcp', signal?: AbortSignal): Promise<GleanAccessToken>
+  getToken(audience: GleanAudience, signal?: AbortSignal): Promise<GleanAccessToken>
   /** Called once after Glean refused `rejectedAccessToken` with a 401. */
   refreshToken(
-    audience: 'mcp',
+    audience: GleanAudience,
     rejectedAccessToken: string,
     signal?: AbortSignal
   ): Promise<GleanAccessToken>

@@ -10,6 +10,7 @@ import {
   IMPORT_SOURCE,
   itemFailed,
   itemHasObject,
+  itemMayBeRetried,
   itemPending,
   itemRetryable,
   itemUpToDate,
@@ -111,8 +112,8 @@ export async function readLatestRun(importId: string): Promise<GleanImportRunRow
   return row ?? null
 }
 
-/** Makes failed items due again: the named ones, or all of the person's that may do better now. */
-async function reopenFailed(
+/** Makes items due again that a retry may help: the named ones, or all of the person's that may do better now. */
+async function reopenForRetry(
   tx: DbTransaction,
   importId: string,
   itemIds: string[] | undefined,
@@ -128,7 +129,7 @@ async function reopenFailed(
           ? and(
               inArray(sourceImportItem.id, itemIds),
               eq(sourceImportItem.selected, true),
-              itemFailed
+              itemMayBeRetried
             )
           : itemRetryable
       )
@@ -153,7 +154,7 @@ export async function startRun(
       .from(sourceImportRun)
       .where(and(eq(sourceImportRun.importId, row.id), runUnfinished))
     if (unfinished) return { run: unfinished, started: false }
-    if (trigger === 'retry') await reopenFailed(tx, row.id, itemIds, now)
+    if (trigger === 'retry') await reopenForRetry(tx, row.id, itemIds, now)
     if (trigger === 'scheduled') {
       /** Moved on before the run, so that one which fails cannot come due again at once. */
       await tx

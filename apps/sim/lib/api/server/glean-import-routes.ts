@@ -65,6 +65,7 @@ export function presentItem(row: ItemRow): GleanImportItem {
     status: row.status,
     gone: row.goneAt !== null,
     failed: row.failed,
+    retryable: row.retryable,
     reason: row.reason as GleanImportItem['reason'],
     detail: row.detail,
     previewNotes: row.previewNotes,
