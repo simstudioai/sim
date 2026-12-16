@@ -332,9 +332,10 @@ When `autoscaling.enabled=true`, the chart omits `spec.replicas` from the Deploy
 
 ## Upgrading to 1.25.x
 
-Covers 1.25.0–1.25.26; 1.24.2 is the previous published chart. Notes for older charts are in [CHANGELOG.md](CHANGELOG.md). Check the first three items; every other value from 1.24.2 keeps working, and you can delete the ones this release made redundant.
+Covers 1.25.0–1.25.27; 1.24.2 is the previous published chart. Notes for older charts are in [CHANGELOG.md](CHANGELOG.md). Check the first three items; every other value from 1.24.2 keeps working, and you can delete the ones this release made redundant.
 
 * **`app.env.ENCRYPTION_KEY` and `API_ENCRYPTION_KEY` must be exactly 64 hex characters**, or the render fails. A key in any other format never encrypted anything, because every encryption with it failed, so replace it with the output of `openssl rand -hex 32`.
+* **Realtime needs the app's `ENCRYPTION_KEY`** (1.25.27): it opens workflow secrets sealed at rest (without it, realtime starts and warns, but sealed values do not open). The chart mounts the app Secret on realtime, so an `app.env.ENCRYPTION_KEY` or existingSecret already reaches it; a split deployment must pass the same key, or set `ENCRYPT_WORKFLOW_SECRETS: "false"` on the app, realtime and the migrations container to keep secrets unsealed.
 * **`app.env.INTERNAL_API_SECRET` must be at least 32 characters when realtime is enabled**, or the render fails. Realtime already refused to start with a shorter one.
 * **On/off settings now also read `yes`, `on`, `no`, and `off`**, in any case and trimmed. A value one of these settings used to ignore now takes effect: `EMAIL_PASSWORD_SIGNUP_ENABLED: "no"` turns email/password and OTP sign-in off, `DISABLE_REGISTRATION: "yes"` closes sign-up, and `DISABLE_AUTH: "yes"` turns authentication off. Before upgrading, search your values and Secrets for those words and set what you mean as `true` or `false`.
 * **`OLLAMA_URL` is no longer set to `http://localhost:11434` when you leave it empty.** Nothing answers there inside the pod; it only made the app treat unknown model names as Ollama models. `ollama.enabled` and an explicit `app.env.OLLAMA_URL` are unchanged.
