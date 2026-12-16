@@ -17,12 +17,15 @@ import { generateId } from '@sim/utils/id'
 import { and, eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const worker = vi.hoisted(() => ({ url: '' }))
+const worker = vi.hoisted(() => ({ url: '', failures: 0 }))
 const chat = vi.hoisted(() => ({ withheld: false }))
 const wiring = vi.hoisted(() => ({ source: undefined as unknown, kinds: [] as unknown[] }))
 vi.mock('@/lib/mothership/server/agent-url', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/mothership/server/agent-url')>()),
-  getMothershipBaseURL: async () => worker.url,
+  getMothershipBaseURL: async () => {
+    if (worker.failures-- > 0) throw new Error('No worker could be chosen')
+    return worker.url
+  },
 }))
 vi.mock('@/lib/permission-groups/resolve.server', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/permission-groups/resolve.server')>()
@@ -160,6 +163,7 @@ beforeEach(async () => {
   worker.url = await memory.start()
   glean = new FakeGlean()
   chat.withheld = false
+  worker.failures = 0
   wiring.source = glean
   wiring.kinds = [{ ...memoryKind, isAvailable: async () => true }]
 })
@@ -361,7 +365,36 @@ describe('saving', () => {
   })
 })
 
+describe('an error in Sim over one memory', () => {
+  it('stops neither the others nor the run, for a save and for a removal', async () => {
+    const person = await addPerson({ withWorkspace: false })
+    glean.items = [topic('Likes', 'Tea'), topic('Work', 'At 8')]
+    worker.failures = 1
+    expect(await run(person)).toMatchObject({ status: 'completed' })
+    expect(memory.of(person)).toEqual(['At 8', 'Tea'])
+
+    glean.items = [topic('Hobby', 'Chess')]
+    await age(11)
+    await listTwice(person)
+    worker.failures = 1
+    expect(await run(person)).toMatchObject({ status: 'completed' })
+    expect(memory.of(person)).toHaveLength(2)
+    await run(person)
+    expect(memory.of(person)).toEqual(['Chess'])
+  })
+})
+
 describe('a listing that is minutes behind', () => {
+  it('does not bring in a text without a date over one that has one', async () => {
+    const person = await addPerson({ withWorkspace: false })
+    glean.items = [topic('Likes', 'Coffee')]
+    await run(person)
+    glean.items = [{ ...topic('Likes', 'Tea'), updatedAt: undefined }]
+    await run(person)
+    expect(memory.of(person)).toEqual(['Coffee'])
+    expect(await item(person, 'Likes')).toMatchObject({ versionKey: 'Coffee', pending: false })
+  })
+
   it('does not bring back an older text', async () => {
     const person = await addPerson({ withWorkspace: false })
     const older = { ...topic('Likes', 'Tea'), updatedAt: ago(HOUR_MS) }

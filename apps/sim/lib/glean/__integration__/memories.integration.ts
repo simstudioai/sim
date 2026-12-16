@@ -203,6 +203,16 @@ describe('what is taken for deleted', () => {
     expect(await session.read(refs[0])).toMatchObject({ status: 'ok' })
   })
 
+  it('takes an answer without a date for an older one, unless it says the same', async () => {
+    glean.memories = [fromTool('t1', { updatedAt: undefined })]
+    const session = openSession()
+    const [{ refs }] = await listAll(session)
+    const listed = { ...refs[0], updatedAt: new Date('2026-11-05T09:00:00Z') }
+
+    expect(await session.read(listed)).toMatchObject({ status: 'ok' })
+    await expect(session.read({ ...listed, versionKey: 'other' })).rejects.toThrow()
+  })
+
   it('cuts a long topic name to what Sim can keep', async () => {
     glean.memories = [saved(`**${'n'.repeat(250)}**. Text.`)]
     const [{ refs }] = await listAll(openSession())
