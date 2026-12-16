@@ -25,3 +25,18 @@ tests:
       - equal:
           path: spec.jobTemplate.spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem
           value: true
+
+  - it: renders no CronJob with app.enabled=false, since every job calls the app Service
+    set:
+      app.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: does not require CRON_SECRET with app.enabled=false
+    set:
+      app.enabled: false
+      app.env.CRON_SECRET: ""
+    asserts:
+      - hasDocuments:
+          count: 0

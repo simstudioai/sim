@@ -113,7 +113,7 @@ Generated from `cronjobs.jobs` in the chart's `values.yaml`, which `docker/cront
 | `google-calendar-webhook-poll` | `/api/webhooks/poll/google-calendar` | `*/1 * * * *` | Polls Google Calendar for the Calendar trigger |
 | `hubspot-webhook-poll` | `/api/webhooks/poll/hubspot` | `*/1 * * * *` | Polls HubSpot for the HubSpot trigger |
 | `microsoft-ad-webhook-poll` | `/api/webhooks/poll/microsoft-ad` | `*/1 * * * *` | Polls Microsoft Entra ID for the Azure AD trigger |
-| `renew-subscriptions` | `/api/cron/renew-subscriptions` | `0 */12 * * *` | Renews Microsoft Teams chat subscriptions, which Microsoft Graph expires after about three days |
+| `renew-subscriptions` | `/api/cron/renew-subscriptions` | `0 */12 * * *` | Renews Microsoft Teams chat subscriptions (Graph expires them after about three days) and refreshes Airtable webhooks (disabled seven days after the last refresh) |
 | `billing-cycle-close` | `/api/cron/billing-cycle-close` | `0 */6 * * *` | Billing only: collects final overage and resets per-period usage trackers |
 | `reconcile-billing-seats` | `/api/cron/reconcile-billing-seats` | `0 * * * *` | Billing only: reconciles subscription seats; safe to disable without billing |
 | `reconcile-inbox-entitlement` | `/api/cron/reconcile-inbox-entitlement` | `0 3 * * *` | Releases Sim Mailer inboxes for workspaces whose plan lapsed |

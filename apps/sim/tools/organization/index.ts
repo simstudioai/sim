@@ -65,7 +65,7 @@ const OUTPUTS: Record<OrganizationToolName, NonNullable<ToolDefinition['outputs'
     experts: {
       type: 'array',
       description:
-        'Ranked experts: personId, name, email, title, department, location, slackUserId, manager, managerPersonId, managerEmail, score, contributions, evidence',
+        'Ranked experts: personId, name, email, title, department, costCenter, division, employeeType, location, slackUserId, manager, managerPersonId, managerEmail, score, contributions, evidence',
     },
     otherContributors: {
       type: 'array',

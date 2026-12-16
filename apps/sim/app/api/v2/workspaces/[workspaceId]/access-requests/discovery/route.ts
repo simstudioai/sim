@@ -8,12 +8,13 @@ import { workspaceAccessRequestUseCases } from '@/ee/access-requests/lib/applica
 
 function cursorFilters(
   params: { workspaceId: string },
-  query: { search?: string; targetKind?: string; state?: string }
+  query: { search?: string; targetKind?: string; state?: string; forUserId?: string }
 ) {
   return cursorScopeKey(cursorRoute(v2DiscoverWorkspaceAccessRequestsContract, params), {
     search: query.search,
     targetKind: query.targetKind,
     state: query.state,
+    forUserId: query.forUserId,
   })
 }
 

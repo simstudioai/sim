@@ -56,6 +56,7 @@ export function MyAccessRequestDetails({ scope, requestId, onClose }: MyAccessRe
               <ChipTag variant='gray'>{ACCESS_REQUEST_STATUS_LABELS[request.status]}</ChipTag>
               <span className='text-[var(--text-muted)] text-caption'>
                 {new Date(request.createdAt).toLocaleDateString()}
+                {request.filedBy && ` · Filed by ${request.filedBy.name}`}
               </span>
             </div>
             {request.reason && (

@@ -22,7 +22,7 @@ export const organizationUsageOpenApiRoutes = [
       applicationOperation: memberUsageLimitOperations.read,
       operationId: 'getOrganizationMemberUsageLimit',
       summary: 'Get organization member credit limit',
-      description: `Read a person’s credit cap and credits consumed in the organization billing period. Hosted deployments only. The \`userId\` identifies an organization member or external collaborator with workspace access in this organization; it is not a membership record ID. Null means no per-person cap, while organization limits still apply. Requires organization Admin access. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Read a person’s credit cap and credits consumed in the organization billing period. Hosted deployments only. The \`userId\` identifies an organization member or external collaborator with workspace access in this organization; it is not a membership record ID. Null means no per-person cap, while organization limits still apply. Requires organization Admin access, or an organization API key with \`usage:read\`. ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Organizations'],
       errors: RESOURCE_ERRORS,
       success: {
@@ -101,7 +101,7 @@ export const organizationUsageOpenApiRoutes = [
       applicationOperation: organizationUsageOperations.readSummary,
       operationId: 'getOrganizationUsageSummary',
       summary: 'Get organization usage summary',
-      description: `Read pooled credits, a usage series, and an exact previous-period comparison when available. Requires organization Admin access and Usage Monitoring: Enterprise when billing is enabled, or deployment enablement when billing is disabled. Defaults to 30 days. Custom dates include both dates in the selected timezone and cannot exceed 92 days. Billing windows exceeding 366 days are rejected. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Read pooled credits, a usage series, and an exact previous-period comparison when available. Requires organization Admin access, or an organization API key with \`usage:read\`, and Usage Monitoring: Enterprise when billing is enabled, or deployment enablement when billing is disabled. Defaults to 30 days. Custom dates include both dates in the selected timezone and cannot exceed 92 days. Billing windows exceeding 366 days are rejected. ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Organizations'],
       errors: RESOURCE_ERRORS,
       success: {
@@ -151,7 +151,7 @@ export const organizationUsageOpenApiRoutes = [
       applicationOperation: organizationUsageOperations.readBreakdown,
       operationId: 'getOrganizationUsageBreakdown',
       summary: 'Get organization usage breakdown',
-      description: `Read ranked usage by member, workspace, workflow, model, BYOK provider, or source. Requires organization Admin access and Usage Monitoring. \`other\` summarizes groups omitted by the limit. BYOK ranks tokens; other dimensions rank cost. More than 10,000 underlying groups returns \`413\`; narrow the window or workspace. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Read ranked usage by member, workspace, workflow, model, BYOK provider, or source. Requires organization Admin access, or an organization API key with \`usage:read\`, and Usage Monitoring. \`other\` summarizes groups omitted by the limit. BYOK ranks tokens; other dimensions rank cost. More than 10,000 underlying groups returns \`413\`; narrow the window or workspace. ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Organizations'],
       errors: [...RESOURCE_ERRORS, 'PayloadTooLarge'],
       success: {
@@ -198,7 +198,7 @@ export const organizationUsageOpenApiRoutes = [
       applicationOperation: organizationUsageOperations.listEvents,
       operationId: 'listOrganizationUsageEvents',
       summary: 'List organization usage events',
-      description: `List usage events, including zero-cost activity. Requires organization Admin access and Usage Monitoring. Defaults to 30 days. Cursors retain the initial reporting window; keep filters and sort unchanged while paging. \`sim-chat\` covers both chat surfaces. Per-event rounding can yield \`credits: 0\` with \`hasCost: true\`. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `List usage events, including zero-cost activity. Requires organization Admin access, or an organization API key with \`usage:read\`, and Usage Monitoring. Defaults to 30 days. Cursors retain the initial reporting window; keep filters and sort unchanged while paging. \`sim-chat\` covers both chat surfaces. Per-event rounding can yield \`credits: 0\` with \`hasCost: true\`. ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Organizations'],
       errors: RESOURCE_ERRORS,
       success: {

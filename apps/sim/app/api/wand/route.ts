@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { describeError } from '@sim/utils/errors'
 import { type NextRequest, NextResponse } from 'next/server'
 import { wandGenerateContract } from '@/lib/api/contracts'
 import { parseRequest } from '@/lib/api/server'
@@ -46,10 +47,10 @@ function errorDetails(error: unknown) {
   }
 }
 
-/** The provider and model a failed generation ran on, for the error log. */
-function wandTarget(error: unknown) {
+/** The provider and model a failed generation ran on, and the root error beneath it, for logs. */
+function providerFailure(error: unknown) {
   return error instanceof WandProviderError
-    ? { provider: error.providerId, model: error.model }
+    ? { provider: error.providerId, model: error.model, cause: describeError(error.cause) }
     : {}
 }
 
@@ -73,14 +74,14 @@ function refusalResponse(error: unknown, target: 'workflow' | 'workspace'): Next
     return wandError('Failed to generate content. AI response was empty.', 500)
   }
   if (error instanceof WandStreamStartError) {
-    logger.error('Failed to create stream', { ...errorDetails(error.cause), ...wandTarget(error) })
+    logger.error('Failed to create stream', { ...errorDetails(error), ...providerFailure(error) })
     return wandError('An error occurred during wand generation streaming.', 500)
   }
   return null
 }
 
 function generationFailedResponse(error: unknown): NextResponse {
-  logger.error('Wand generation failed', { ...errorDetails(error), ...wandTarget(error) })
+  logger.error('Wand generation failed', { ...errorDetails(error), ...providerFailure(error) })
 
   let clientErrorMessage = 'Wand generation failed. Please try again later.'
   let status =
@@ -96,6 +97,11 @@ function generationFailedResponse(error: unknown): NextResponse {
     clientErrorMessage =
       'Azure OpenAI deployment not found. Please check your model deployment configuration.'
     status = 404
+  } else if (status === 402) {
+    // 402 from this route means Sim's own billing refusal, which the client answers with an
+    // upgrade prompt; a model provider's account running out of credit is a provider failure.
+    clientErrorMessage = 'The model provider declined the request for billing reasons.'
+    status = 502
   } else if (status === 401) {
     clientErrorMessage = 'Authentication failed. Please check your API key configuration.'
   } else if (status === 429) {
@@ -159,7 +165,10 @@ export const POST = withRouteHandler(async (req: NextRequest) => {
   } catch (error) {
     const orchestrationError = asOrchestrationError(error)
     if (orchestrationError?.code === 'unavailable') {
-      logger.error('Wand generation unavailable', { ...errorDetails(error), ...wandTarget(error) })
+      logger.error('Wand generation unavailable', {
+        ...errorDetails(error),
+        ...providerFailure(error),
+      })
       return wandError(orchestrationError.message, statusForOrchestrationError('unavailable'))
     }
     return (target && refusalResponse(error, target)) || generationFailedResponse(error)

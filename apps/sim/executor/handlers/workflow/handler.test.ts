@@ -70,6 +70,7 @@ const {
   mockAdmitCustomBlockChildExecution,
   mockTrackInFlightWork,
   mockWaitForInFlightWork,
+  mockCleanupExecutionBase64Cache,
   mockBuildTraceSpans,
   mockDispose,
   mockReadWorkflowDefinitionAsExecutor,
@@ -80,6 +81,7 @@ const {
   mockAdmitCustomBlockChildExecution: vi.fn(),
   mockTrackInFlightWork: vi.fn(),
   mockWaitForInFlightWork: vi.fn(),
+  mockCleanupExecutionBase64Cache: vi.fn(),
   mockBuildTraceSpans: vi.fn(),
   mockDispose: vi.fn(),
   mockReadWorkflowDefinitionAsExecutor: vi.fn(),
@@ -97,6 +99,11 @@ vi.mock('@/lib/core/security/encryption', () => encryptionMock)
 vi.mock('@/lib/execution/in-flight-work', () => ({
   trackInFlightWork: mockTrackInFlightWork,
   waitForInFlightWork: mockWaitForInFlightWork,
+}))
+
+vi.mock(import('@/lib/uploads/utils/user-file-base64.server'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  cleanupExecutionBase64Cache: mockCleanupExecutionBase64Cache,
 }))
 
 vi.mock('@/lib/workflows/custom-blocks/child-execution', () => ({
@@ -1012,6 +1019,33 @@ describe('WorkflowBlockHandler', () => {
         stateHash: 'hash',
       })
       mockExecutorExecute.mockResolvedValue({ success: true, output: { data: 'ok' } })
+    })
+
+    it('releases the file contents its child cached, once the child can no longer write any', async () => {
+      const order: string[] = []
+      mockWaitForInFlightWork.mockImplementationOnce(async () => {
+        order.push('child drained')
+      })
+      mockCleanupExecutionBase64Cache.mockImplementationOnce(async (executionId: string) => {
+        order.push(executionId)
+      })
+
+      await handler.execute(customBlockContext(), customBlock(), {})
+
+      const childExecutionId = executorOptions[0].contextExtensions.executionId
+      expect(childExecutionId).not.toBe('parent-execution-id')
+      expect(order).toEqual(['child drained', childExecutionId])
+    })
+
+    it("loads no file contents as the publisher, whatever the invoking run's setting", async () => {
+      await handler.execute(
+        customBlockContext({ includeFileBase64: true, base64MaxBytes: 5_000_000 }),
+        customBlock(),
+        {}
+      )
+
+      expect(executorOptions[0].contextExtensions.includeFileBase64).toBeUndefined()
+      expect(executorOptions[0].contextExtensions.base64MaxBytes).toBeUndefined()
     })
 
     describe('live child spans for the terminal reconcile', () => {

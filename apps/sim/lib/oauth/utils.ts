@@ -301,6 +301,9 @@ export const SCOPE_DESCRIPTIONS: Record<string, string> = {
   'data.records:read': 'Read records',
   'data.records:write': 'Create, edit, and delete records',
   'schema.bases:read': 'View bases and tables',
+  'schema.bases:write': 'Create and change tables and fields',
+  'data.recordComments:read': 'View comments on records',
+  'data.recordComments:write': 'Create, edit, and delete comments on records',
   'webhook:manage': 'Create, view, and delete base webhooks and read their payloads',
 
   // Jira scopes
