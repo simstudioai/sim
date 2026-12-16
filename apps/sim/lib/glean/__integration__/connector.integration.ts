@@ -1849,6 +1849,13 @@ describe('failures on the way to Glean', () => {
     expect((await session.discover('artifact', {})).refs).toHaveLength(1)
   })
 
+  it('reads a reply whose event is split over several lines', async () => {
+    glean.artifacts = [paper('1')]
+    glean.splitReplies = true
+
+    expect((await openSession().discover('artifact', {})).refs).toHaveLength(1)
+  })
+
   it('refreshes once when the token is refused', async () => {
     glean.token = 'token-2'
     // A spent allowance on the same answer does not make it throttling.

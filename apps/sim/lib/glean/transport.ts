@@ -87,14 +87,22 @@ async function readReply(
   if (!contentType.startsWith('text/event-stream') || !response.body) return response
 
   let reply: string | undefined
+  let event: string[] = []
+  const endEvent = () => {
+    const data = event.join('\n')
+    event = []
+    if (!isReplyTo(id, data)) return false
+    reply = data
+    return true
+  }
   await readSSELines(response.body, {
     signal,
-    onData: (data) => {
-      if (!isReplyTo(id, data)) return false
-      reply = data
-      return true
+    onData: (line) => {
+      event.push(line)
     },
+    onEventEnd: endEvent,
   })
+  if (reply === undefined) endEvent()
   signal.throwIfAborted()
   await response.body.cancel().catch(() => {})
   if (reply === undefined) throw new DroppedReplyError('Glean ended the reply early')
