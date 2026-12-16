@@ -598,7 +598,7 @@ export const PERMISSION_GROUP_FIELDS = {
     id: 'disable-browser-telemetry',
     label: 'Browser Telemetry',
     category: 'Privacy',
-    hint: "Revoke browser telemetry. Members' browsers send no performance or error diagnostics to Sim.",
+    hint: "Revoke browser telemetry. Members' browsers stop sending performance and error diagnostics to Sim.",
   }),
 } satisfies Record<string, PermissionGroupField>
 

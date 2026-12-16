@@ -16,7 +16,9 @@ const { session, consent, settings, settingsOptions, start, stop } = vi.hoisted(
     },
     consent: { isResolved: false, measurement: false },
     settings: { data: undefined as { telemetryEnabled: boolean } | undefined, isError: false },
-    settingsOptions: [] as Array<{ refetchInterval?: number } | undefined>,
+    settingsOptions: [] as Array<
+      { refetchInterval?: number; refetchIntervalInBackground?: boolean } | undefined
+    >,
     start: vi.fn(() => stop),
     stop,
   }
@@ -25,7 +27,10 @@ const { session, consent, settings, settingsOptions, start, stop } = vi.hoisted(
 vi.mock('@/lib/auth/client', () => authClientMock)
 vi.mock('@/lib/consent/tracking-consent', () => ({ useTrackingConsent: () => consent }))
 vi.mock('@/hooks/queries/general-settings', () => ({
-  useGeneralSettings: (options?: { refetchInterval?: number }) => {
+  useGeneralSettings: (options?: {
+    refetchInterval?: number
+    refetchIntervalInBackground?: boolean
+  }) => {
     settingsOptions.push(options)
     return settings
   },
@@ -164,6 +169,7 @@ describe('BrowserTelemetry permission boundary', () => {
     session.isPending = false
     session.data = { user: { id: 'user-1' } }
     render(false, false)
+    expect(settingsOptions.at(-1)).toMatchObject({ refetchIntervalInBackground: true })
     expect(settingsOptions.at(-1)?.refetchInterval).toBeLessThanOrEqual(60 * 60 * 1000)
   })
 })

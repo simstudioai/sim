@@ -48,8 +48,11 @@ function TelemetryCapture({ enabled, consentRequired }: TelemetryCaptureProps) {
 }
 
 function AccountTelemetry({ consentRequired }: AccountTelemetryProps) {
-  // An open tab must notice an organization turning telemetry off without a reload.
-  const { data, isError } = useGeneralSettings({ refetchInterval: GENERAL_SETTINGS_STALE_TIME })
+  // An open tab, even in the background, must notice an organization turning telemetry off without a reload.
+  const { data, isError } = useGeneralSettings({
+    refetchInterval: GENERAL_SETTINGS_STALE_TIME,
+    refetchIntervalInBackground: true,
+  })
   return (
     <TelemetryCapture
       enabled={!isError && data?.telemetryEnabled === true}

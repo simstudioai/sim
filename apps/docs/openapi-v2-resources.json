@@ -24620,7 +24620,7 @@
               },
               "disableBrowserTelemetry": {
                 "type": "boolean",
-                "description": "Revoke browser telemetry. Members' browsers send no performance or error diagnostics to Sim."
+                "description": "Revoke browser telemetry. Members' browsers stop sending performance and error diagnostics to Sim."
               }
             },
             "required": [
@@ -25239,7 +25239,7 @@
               },
               "disableBrowserTelemetry": {
                 "type": "boolean",
-                "description": "Revoke browser telemetry. Members' browsers send no performance or error diagnostics to Sim."
+                "description": "Revoke browser telemetry. Members' browsers stop sending performance and error diagnostics to Sim."
               }
             },
             "additionalProperties": false,
@@ -25772,7 +25772,7 @@
               },
               "disableBrowserTelemetry": {
                 "type": "boolean",
-                "description": "Revoke browser telemetry. Members' browsers send no performance or error diagnostics to Sim."
+                "description": "Revoke browser telemetry. Members' browsers stop sending performance and error diagnostics to Sim."
               }
             },
             "additionalProperties": false,
@@ -29892,7 +29892,7 @@
                   },
                   "disableBrowserTelemetry": {
                     "type": "boolean",
-                    "description": "Revoke browser telemetry. Members' browsers send no performance or error diagnostics to Sim."
+                    "description": "Revoke browser telemetry. Members' browsers stop sending performance and error diagnostics to Sim."
                   }
                 },
                 "required": [

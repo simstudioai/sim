@@ -77,7 +77,8 @@ describe('account preference mutations', () => {
       principal: delegated,
       input: { telemetryEnabled: false },
     })
-    const conflict = dbChainMockFns.onConflictDoUpdate.mock.calls[0][0]
-    expect(conflict.set).toEqual({ telemetryEnabled: false, updatedAt: expect.any(Date) })
+    expect(dbChainMockFns.onConflictDoUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ set: { telemetryEnabled: false, updatedAt: expect.any(Date) } })
+    )
   })
 })

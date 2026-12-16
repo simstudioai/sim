@@ -51,7 +51,9 @@ async function addGroup(isDefault: boolean, disableBrowserTelemetry: boolean) {
 
 async function readSettings(userId: string) {
   state.userId = userId
-  const response = await GET(new NextRequest('http://localhost:3000/api/users/me/settings'))
+  const response = await GET(new NextRequest('http://localhost:3000/api/users/me/settings'), {
+    params: Promise.resolve({}),
+  })
   const { data } = await response.json()
   return {
     telemetryEnabled: data.telemetryEnabled,
