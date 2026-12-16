@@ -19,6 +19,7 @@ import { setUploadDirServer, uploadsSetupMock } from '@sim/testing/mocks/uploads
 import { generateId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
 import { afterAll, describe, expect, it, vi } from 'vitest'
+import * as XLSX from 'xlsx'
 
 vi.mock('@/lib/uploads/core/setup.server', () => uploadsSetupMock)
 
@@ -248,6 +249,27 @@ describe('workspace file use', () => {
     })
     expect(await lastUsedAt(page.id)).toBeInstanceOf(Date)
     expect(await lastUsedAt(image.id)).toBeInstanceOf(Date)
+  })
+
+  it('does not stamp a text read that returns only a placeholder', async () => {
+    await seeded
+    // A workbook with no cell content extracts as degraded: a placeholder, not content.
+    const workbook = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([]), 'Empty')
+    const blank = await uploadWorkspaceFile(
+      workspaceId,
+      ownerId,
+      XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' }),
+      `${generateId()}.xlsx`,
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      { notifyWorkspaceChange: false }
+    )
+    const result = await readWorkspaceFileText.execute({
+      principal,
+      input: { workspaceId, reference: blank.id },
+    })
+    expect(result.degraded).toBe(true)
+    expect(await lastUsedAt(blank.id)).toBeNull()
   })
 
   it('stamps a file when its text is read', async () => {

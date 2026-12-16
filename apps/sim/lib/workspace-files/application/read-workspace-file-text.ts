@@ -303,6 +303,8 @@ export const readWorkspaceFileText = defineAuthorizedWorkspaceFileUseCase({
     }),
   execute: executeReadWorkspaceFileText,
   afterSuccess: ({ input, result }) => {
-    if (input.recordUse !== false) recordContentUse({ fileIds: result.usedFileIds })
+    // A degraded read returns a placeholder, not the file's content.
+    if (input.recordUse !== false && !result.degraded)
+      recordContentUse({ fileIds: result.usedFileIds })
   },
 })

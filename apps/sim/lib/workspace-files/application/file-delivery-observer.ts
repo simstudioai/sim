@@ -21,12 +21,14 @@ export function hasWorkspaceFileDeliveryObserver(): boolean {
 }
 /**
  * Runs before the canonical use case returns bytes to its transport. An observer that refuses the
- * file throws, so its bytes are never read; otherwise a named file's content is recorded as used.
+ * file throws, so its bytes are never read; otherwise a named file's content is recorded as used,
+ * with `inputFileIds`, the files its rendered bytes were compiled from.
  */
 export async function reportWorkspaceFileDelivery(
   provenance: WorkspaceFileSecretProvenance | undefined,
-  fileId?: string
+  fileId?: string,
+  inputFileIds: readonly string[] = []
 ): Promise<void> {
   await observer.getStore()?.(provenance, fileId)
-  if (fileId) recordContentUse({ fileIds: [fileId] })
+  if (fileId) recordContentUse({ fileIds: [fileId, ...inputFileIds] })
 }

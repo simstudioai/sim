@@ -231,7 +231,8 @@ export const readWorkspaceFileVersionText = defineAuthorizedWorkspaceFileUseCase
         secretProvenance
       )
     )
-    recordContentUse({ fileIds: result.usedFileIds })
+    // A degraded read returns a placeholder, not the version's content.
+    if (!result.degraded) recordContentUse({ fileIds: result.usedFileIds })
     return { ...result, file: fileAtVersion, version }
   },
 })

@@ -517,7 +517,11 @@ function defineArtifactRead(view: ArtifactView) {
         provenance: result.secretProvenance,
         view,
       })
-      await reportWorkspaceFileDelivery(result.secretProvenance, result.file.id)
+      await reportWorkspaceFileDelivery(
+        result.secretProvenance,
+        result.file.id,
+        result.receipt.files.map((file) => file.id)
+      )
       const completion = renderedSearchArtifacts.get(result)
       renderedSearchArtifacts.delete(result)
       if (completion) await requeueRenderedSearchArtifact(completion)
