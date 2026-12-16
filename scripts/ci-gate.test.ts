@@ -13,6 +13,7 @@ type Job =
   | 'e2e-production'
   | 'desktop-live'
   | 'lint'
+  | 'docs-content'
   | 'type-check'
   | 'test'
   | 'test-types'
@@ -45,7 +46,7 @@ const ALL_FALSE = {
  * with `results` overriding individual jobs.
  */
 function needs(outputs: unknown, results: Results = {}) {
-  const jobs: Job[] = ['changes', ...GATED, 'lint', 'type-check']
+  const jobs: Job[] = ['changes', ...GATED, 'lint', 'docs-content', 'type-check']
   return Object.fromEntries(
     jobs.map((job) => [
       job,
@@ -218,7 +219,7 @@ describe('CI gate', () => {
     expect(result.reported).toEqual(reported)
   })
 
-  it.each(['integration', 'lint', 'type-check'])(
+  it.each(['integration', 'lint', 'docs-content', 'type-check'])(
     'fails if %s is missing from the aggregate gate',
     (job) => {
       const { [job]: _dropped, ...context } = needs(ALL_FALSE)
