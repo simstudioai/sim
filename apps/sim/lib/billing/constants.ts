@@ -62,11 +62,12 @@ export const BILLING_LOCK_TIMEOUT_MS = 5_000
 export const USAGE_LEDGER_STATEMENT_TIMEOUT_MS = 60_000
 
 /**
- * How long the organization billing summary waits for the payer's period usage. Its other reads
- * are indexed lookups, so this keeps the response inside five seconds for a payer of any size;
- * past it the summary is served with its usage unknown.
+ * How long an organization billing display (the billing summary, the billing overview and its
+ * member page) waits for the payer's ledger sums. Their other reads are indexed lookups, so this
+ * keeps the response inside five seconds for a payer of any size; past it the summary is served
+ * with its usage unknown and the overview answers that billing is temporarily unavailable.
  */
-export const BILLING_SUMMARY_USAGE_BUDGET_MS = 4_000
+export const BILLING_DISPLAY_USAGE_BUDGET_MS = 4_000
 
 /**
  * Available credit tiers. Each tier maps a credit amount to the underlying dollar

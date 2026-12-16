@@ -1,5 +1,5 @@
 import type { Principal } from '@sim/auth/principal'
-import { dbReplica } from '@sim/db'
+import { db, dbReplica } from '@sim/db'
 import { getUserUsageLimitInfo, updateUserUsageLimit } from '@/lib/billing'
 import { getOrganizationBillingSummary } from '@/lib/billing/application/organization-billing/get-organization-billing-summary'
 import { organizationBillingSettingsActor } from '@/lib/billing/application/organization-settings-actor'
@@ -16,6 +16,8 @@ import {
 } from '@/lib/billing/core/organization'
 import { assertOperationCapability, type OperationUseCase } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { isTimeoutOrTransientDatabaseReadError } from '@/lib/db/read-retry'
+import type { DbClient } from '@/lib/db/types'
 import type { UserAccountOperation } from '@/lib/users/application/operations'
 import { authorizeAccountPreferences } from '@/lib/users/application/preferences-authorization'
 
@@ -67,16 +69,18 @@ export type UsageLimitResult = PersonalResult | OrganizationResult
 async function loadOrganizationLimitData(
   principal: Principal,
   organizationId: string,
+  executor: DbClient,
   pagination?: { limit: number; offset: number }
 ) {
-  const data = pagination
-    ? await getOrganizationBillingData(organizationId, dbReplica, pagination)
-    : await getOrganizationBillingData(organizationId)
+  // The member-limit counts sum every member's period; nothing on this surface needs them.
+  const [data, summary] = await Promise.all([
+    getOrganizationBillingData(organizationId, executor, {
+      ...pagination,
+      includeMemberUsageCounts: false,
+    }),
+    getOrganizationBillingSummary.execute({ principal, input: { organizationId } }),
+  ])
   if (!data) return null
-  const summary = await getOrganizationBillingSummary.execute({
-    principal,
-    input: { organizationId },
-  })
   return {
     ...data,
     subscriptionState: summary.subscriptionState,
@@ -88,6 +92,21 @@ async function loadOrganizationLimitData(
     billingBlockedReason: summary.billingBlockedReason,
     blockedByOrgOwner: summary.blockedByOrgOwner,
     upgradeWorkspaceId: summary.upgradeWorkspaceId,
+  }
+}
+
+/**
+ * The billing data returned after an organization's limit is saved. The limit is already written,
+ * so a read that runs out of time or hits a transient error answers with no data rather than
+ * reporting the save as failed.
+ */
+async function loadOrganizationLimitDataAfterUpdate(principal: Principal, organizationId: string) {
+  try {
+    // On the primary, so it shows the limit just written.
+    return await loadOrganizationLimitData(principal, organizationId, db)
+  } catch (error) {
+    if (!isTimeoutOrTransientDatabaseReadError(error)) throw error
+    return null
   }
 }
 
@@ -122,7 +141,7 @@ export const readUsageLimit: OperationUseCase<
           'forbidden',
           'Usage actor must match the authenticated account'
         )
-      const data = await loadOrganizationLimitData(principal, query.organizationId, {
+      const data = await loadOrganizationLimitData(principal, query.organizationId, dbReplica, {
         limit: query.memberLimit,
         offset: query.memberOffset,
       })
@@ -181,7 +200,7 @@ export const updateUsageLimit: OperationUseCase<
         context: 'organization',
         userId: actorId,
         organizationId: command.organizationId,
-        data: await loadOrganizationLimitData(principal, command.organizationId),
+        data: await loadOrganizationLimitDataAfterUpdate(principal, command.organizationId),
       }
     }
     const actorId = await authorizeAccountPreferences(principal, usageLimitOperations.update)

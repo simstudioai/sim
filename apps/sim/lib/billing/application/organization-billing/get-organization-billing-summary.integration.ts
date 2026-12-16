@@ -1,7 +1,8 @@
 /**
- * The organization billing summary's usage read against real PostgreSQL, through the route: a
- * ledger read that cannot finish in time, or that keeps failing transiently, costs the summary its
- * usage figure, not the whole response.
+ * The organization billing displays' ledger reads against real PostgreSQL, through their routes.
+ * A read that cannot finish in time, or that keeps failing transiently, costs the summary its
+ * usage figure, not the whole response; the billing overview answers it as temporarily
+ * unavailable within the same budget, and a limit save as saved without its data.
  */
 import { db } from '@sim/db'
 import { member, organization, subscription, usageLog, user } from '@sim/db/schema'
@@ -9,7 +10,7 @@ import { readTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
 import { createRouteContext } from '@sim/testing/helpers/http'
 import { authMock, authMockFns } from '@sim/testing/mocks/auth.mock'
 import { generateId } from '@sim/utils/id'
-import { inArray } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import postgres from 'postgres'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -24,7 +25,7 @@ const { ledgerFailure } = vi.hoisted(() => {
 /** A short budget, so a blocked read shows the summary answering at its budget, far under 5 s. */
 vi.mock('@/lib/billing/constants', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/billing/constants')>()),
-  BILLING_SUMMARY_USAGE_BUDGET_MS: 1_000,
+  BILLING_DISPLAY_USAGE_BUDGET_MS: 1_000,
 }))
 
 /**
@@ -59,7 +60,9 @@ vi.mock('@sim/db', async (importOriginal) => {
 })
 vi.mock('@/lib/auth', () => authMock)
 
+import { GET as getBilling } from '@/app/api/billing/route'
 import { GET } from '@/app/api/organizations/[id]/billing-summary/route'
+import { PUT as putUsageLimit } from '@/app/api/usage/route'
 
 const DAY_MS = 86_400_000
 const organizationIds: string[] = []
@@ -164,6 +167,39 @@ async function readSummary(organizationId: string) {
   return { status: response.status, body: await response.json() }
 }
 
+async function readOverview(organizationId: string, memberOffset = 0) {
+  const response = await getBilling(
+    new NextRequest(
+      `http://localhost:3000/api/billing?context=organization&id=${organizationId}&memberOffset=${memberOffset}`
+    )
+  )
+  return { status: response.status, body: await response.json() }
+}
+
+async function saveLimit(organizationId: string, limit: number) {
+  const response = await putUsageLimit(
+    new NextRequest('http://localhost:3000/api/usage', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ context: 'organization', organizationId, limit }),
+    })
+  )
+  return { status: response.status, body: await response.json() }
+}
+
+/** Runs `read` while another session holds `usage_log` exclusively, so no ledger sum can start. */
+async function withLedgerLocked<T>(read: () => Promise<T>): Promise<T> {
+  const blocker = postgres(readTestDatabaseUrl(), { max: 1, onnotice: () => undefined })
+  try {
+    return await blocker.begin(async (tx) => {
+      await tx`LOCK TABLE usage_log IN ACCESS EXCLUSIVE MODE`
+      return read()
+    })
+  } finally {
+    await blocker.end()
+  }
+}
+
 beforeEach(() => {
   ledgerFailure.code = null
 })
@@ -253,5 +289,73 @@ describe('organization billing summary usage', () => {
     ledgerFailure.code = code
 
     expect(await readSummary(organizationId)).toMatchObject(expected)
+  })
+})
+
+describe('organization billing overview usage', () => {
+  it.each([
+    // $43 less min(35, 20) + min(8, 20) refreshed.
+    { kind: 'team', total: 15 },
+    { kind: 'reporting', total: 43 },
+    { kind: 'stripe', total: 43 },
+  ] as const)('reports $total for the $kind payer and its member', async ({ kind, total }) => {
+    const { status, body } = await readOverview(await createPayer(kind))
+
+    expect(status).toBe(200)
+    expect(body.data.totalCurrentUsage).toBe(total)
+    expect(body.data.members).toEqual([expect.objectContaining({ currentUsage: 43 })])
+  })
+
+  it.each(['team', 'reporting', 'stripe'] as const)(
+    'answers 503 inside five seconds while the %s ledger cannot be read',
+    async (kind) => {
+      const organizationId = await createPayer(kind)
+
+      const { elapsedMs, status } = await withLedgerLocked(async () => {
+        const startedAt = Date.now()
+        const { status } = await readOverview(organizationId)
+        return { elapsedMs: Date.now() - startedAt, status }
+      })
+
+      expect(elapsedMs).toBeLessThan(5_000)
+      expect(status).toBe(503)
+    }
+  )
+
+  it('answers 503 when only the total cannot be read, never showing it as no usage', async () => {
+    const organizationId = await createPayer('stripe')
+
+    // Past the only member, the page sums nobody, so the total is the one ledger read.
+    const { status } = await withLedgerLocked(() => readOverview(organizationId, 1))
+
+    expect(status).toBe(503)
+  })
+
+  it('saves a limit inside five seconds while the ledger cannot be read, without its data', async () => {
+    const organizationId = await createPayer('team')
+
+    const { elapsedMs, saved } = await withLedgerLocked(async () => {
+      const startedAt = Date.now()
+      const saved = await saveLimit(organizationId, 50_000)
+      return { elapsedMs: Date.now() - startedAt, saved }
+    })
+
+    expect(elapsedMs).toBeLessThan(5_000)
+    expect(saved).toMatchObject({ status: 200, body: { success: true, data: null } })
+    const [stored] = await db
+      .select({ orgUsageLimit: organization.orgUsageLimit })
+      .from(organization)
+      .where(eq(organization.id, organizationId))
+    expect(Number(stored?.orgUsageLimit)).toBe(50_000)
+  })
+
+  it.each([
+    { name: '503 when the read keeps failing with a retryable error', code: '40001', status: 503 },
+    { name: '500 when the read is broken rather than slow', code: '42P01', status: 500 },
+  ])('answers $name', async ({ code, status }) => {
+    const organizationId = await createPayer('team')
+    ledgerFailure.code = code
+
+    expect((await readOverview(organizationId)).status).toBe(status)
   })
 })
