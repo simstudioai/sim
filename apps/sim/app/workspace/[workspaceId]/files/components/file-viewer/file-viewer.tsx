@@ -400,7 +400,7 @@ function StreamedMediaPlayer({
   const [status, setStatus] = useState<'loading' | 'ready' | 'unplayable' | 'unavailable'>(
     'loading'
   )
-  const probeStoredBytes = useStoredBytesProbe(workspaceId, file.id)
+  const probeStoredBytes = useStoredBytesProbe({ workspaceId, fileId: file.id })
   const diagnosing = useRef(false)
 
   /** Bytes that are there but would not play are the browser's format support. */

@@ -17,7 +17,7 @@ interface ImagePreviewProps {
 
 export const ImagePreview = memo(function ImagePreview({ file, workspaceId }: ImagePreviewProps) {
   const source = useFileContentSource()
-  const probeStoredBytes = useStoredBytesProbe(workspaceId, file.id)
+  const probeStoredBytes = useStoredBytesProbe({ workspaceId, fileId: file.id })
 
   /**
    * Whether to ask for a JPEG rendition of a HEIC. The server has to read the whole file to build

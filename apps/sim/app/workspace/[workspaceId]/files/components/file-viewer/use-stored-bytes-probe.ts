@@ -3,6 +3,11 @@
 import { useCallback } from 'react'
 import { useReresolveFileRecord } from '@/hooks/queries/workspace-files'
 
+interface UseStoredBytesProbeProps {
+  workspaceId: string
+  fileId: string
+}
+
 /**
  * Tells a fetch failure from bytes the browser cannot render, for an element that loads a file by
  * URL. Such an element reports only that it failed, not why, so the URL is asked directly for its
@@ -10,7 +15,7 @@ import { useReresolveFileRecord } from '@/hooks/queries/workspace-files'
  * a moved key re-renders the preview at the new URL. Resolves to whether the stored bytes are there
  * (an empty file answers 416 to any range).
  */
-export function useStoredBytesProbe(workspaceId: string, fileId: string) {
+export function useStoredBytesProbe({ workspaceId, fileId }: UseStoredBytesProbeProps) {
   const reresolveRecord = useReresolveFileRecord(workspaceId, fileId)
   return useCallback(
     async (src: string): Promise<boolean> => {

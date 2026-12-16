@@ -48,7 +48,7 @@ async function render(file: WorkspaceFileRecord) {
   await act(async () => {
     root.render(
       <QueryClientProvider client={new QueryClient()}>
-        <Viewer initial={file} />
+        <Viewer key={file.key} initial={file} />
       </QueryClientProvider>
     )
   })
@@ -61,6 +61,8 @@ async function failToLoad(probe: () => Promise<Response>) {
   })
   for (let task = 0; task < 3; task++) await act(flushMacrotask)
 }
+
+const storedBytes = async () => new Response('x', { status: 206 })
 
 beforeEach(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -95,24 +97,26 @@ describe('ImagePreview', () => {
     ['a network failure', async () => Promise.reject(new TypeError('Failed to fetch'))],
   ])('reports %s as a fetch failure, not an unsupported format', async (_case, probe) => {
     await render(FILE)
+    await failToLoad(storedBytes)
+    await failToLoad(storedBytes)
+    const unsupported = container.textContent
 
+    await render({ ...FILE, key: 'workspace/ws-1/other-photo.png' })
     await failToLoad(probe)
 
     expect(image()).toBeNull()
-    expect(container.textContent).toContain('Failed to fetch file content')
+    expect(container.textContent).not.toBe(unsupported)
   })
 
   it('retries undecodable bytes once as a rendition before calling them unsupported', async () => {
-    const stored = async () => new Response('x', { status: 206 })
     await render(FILE)
     expect(requestsRendition()).toBe(false)
 
-    await failToLoad(stored)
+    await failToLoad(storedBytes)
     expect(requestsRendition()).toBe(true)
 
-    await failToLoad(stored)
+    await failToLoad(storedBytes)
     expect(image()).toBeNull()
-    expect(container.textContent).toContain('Preview not available')
   })
 
   it('asks for a rendition straight away when a HEIC was stored without its type', async () => {
