@@ -109,7 +109,6 @@ export async function fileWorkspaceMembershipRequestTx(
 ): Promise<FileWorkspaceMembershipRequestResult> {
   const { organizationId, workspaceId, inviterId, invitee } = input
   await acquireOrganizationMutationLock(tx, organizationId)
-  await beginAccessRequestFiling(tx, organizationId)
   const workspaceName = await assertInviterMayRequest(tx, input)
   await input.authorizeLocked?.(tx)
 
@@ -141,6 +140,12 @@ export async function fileWorkspaceMembershipRequestTx(
     workspaceIds: [workspaceId],
     executor: tx,
   })
+  /** The permission-group lock comes after the rows above, as every invitation write takes it. */
+  await beginAccessRequestFiling(tx, organizationId)
+  if (
+    !needsInvitationApproval(await readInvitationApproval(inviterId, workspaceId, { executor: tx }))
+  )
+    throw new InvitationApprovalChangedError()
 
   const scopeKey = accessRequestScopeKey({ kind: 'workspace', workspaceId })
   const pending = await findPendingAccessRequest(tx, {
@@ -208,9 +213,8 @@ export async function fileWorkspaceMembershipRequestTx(
 }
 
 /**
- * The inviter is still an active admin of a live workspace in the organization, and their group
- * there still turns invitations into requests. Locks the rows their standing rests on, as sending
- * an invitation does. Returns the workspace's name.
+ * The inviter is still an active admin of a live workspace in the organization. Locks the rows
+ * their standing rests on, as sending an invitation does. Returns the workspace's name.
  */
 async function assertInviterMayRequest(
   tx: DbTransaction,
@@ -249,9 +253,5 @@ async function assertInviterMayRequest(
       'conflict',
       'Your workspace permissions changed. Review the selection and try again.'
     )
-  if (
-    !needsInvitationApproval(await readInvitationApproval(inviterId, workspaceId, { executor: tx }))
-  )
-    throw new InvitationApprovalChangedError()
   return scope.name
 }

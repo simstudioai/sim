@@ -1361,15 +1361,19 @@ async function acceptLockedInvitation(
 
     /**
      * Holds the inviter's invitation approval, read per grant below, until commit. Filing a
-     * withheld grant's request takes the organization mutation lock, which ranks ahead of the
-     * permission-group leaf, so it is taken first.
+     * withheld grant's request takes the organization mutation lock and the inviter's and
+     * invitee's membership rows; both rank ahead of the permission-group leaf, so they are taken
+     * first. The grant workspaces' own rows are covered by the invitation locks held above.
      */
     const grantOrganizationId =
       inv.kind === 'organization' ? inv.organizationId : lockPlan.primaryWorkspace?.organizationId
     if (grantOrganizationId) await acquireOrganizationMutationLock(tx, grantOrganizationId)
     await lockInvitationApprovalGroups(
       tx,
-      inv.grants.map((grant) => grant.workspaceId)
+      inv.grants.map((grant) => grant.workspaceId),
+      grantOrganizationId
+        ? { organizationId: grantOrganizationId, userIds: [inv.inviterId, input.userId] }
+        : undefined
     )
     for (const grant of inv.grants) {
       /**
@@ -1818,8 +1822,6 @@ export async function updateInvitation(input: {
 
     const grantsToApply = input.grants ?? []
     const grantWorkspaceIds = [...new Set(grantsToApply.map((grant) => grant.workspaceId))].sort()
-    /** Holds the editor's invitation approval, read per grant below, until commit. */
-    await lockInvitationApprovalGroups(tx, grantWorkspaceIds)
     for (const workspaceId of grantWorkspaceIds) {
       if (!inv.grants.some((grant) => grant.workspaceId === workspaceId)) {
         return {
@@ -1835,7 +1837,13 @@ export async function updateInvitation(input: {
           workspaceId,
         }
       }
-      /** Raising what the invitation grants is adding access, which approval governs. */
+    }
+    /**
+     * Raising what the invitation grants is adding access, which approval governs. The editor's
+     * approval holds until commit under the permission-group lock, taken after the rows above.
+     */
+    await lockInvitationApprovalGroups(tx, grantWorkspaceIds)
+    for (const workspaceId of grantWorkspaceIds) {
       const current = inv.grants.find((grant) => grant.workspaceId === workspaceId)
       const raises = grantsToApply.some(
         (grant) =>

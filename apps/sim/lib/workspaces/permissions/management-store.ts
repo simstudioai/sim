@@ -21,6 +21,7 @@ import {
   getEffectiveWorkspacePermission,
   getWorkspaceWithOwner,
 } from '@/lib/workspaces/permissions/utils'
+import { WORKSPACE_RETIRED_MESSAGE } from '@/lib/workspaces/retirement/state'
 import { closeSatisfiedMembershipRequestTx } from '@/ee/access-requests/lib/filing'
 import {
   lockInvitationApprovalGroups,
@@ -359,8 +360,6 @@ export async function updateWorkspacePermissionRecords(
        * closing a request this change answers would otherwise lock them the other way round.
        */
       await acquireInvitationMutationLocks(tx, { invitationIds: [], workspaceIds: [workspaceId] })
-      /** Holds the caller's invitation approval, read below, until commit. */
-      await lockInvitationApprovalGroups(tx, [workspaceId])
       await boundWorkspacePermissionLockWaits(tx)
       /**
        * An inherited org-admin grant lives in `member`, not `permissions`, so it
@@ -419,6 +418,15 @@ export async function updateWorkspacePermissionRecords(
       })
       if (!lockedWorkspace || lockedWorkspace.organizationId !== organizationId) {
         throw new WorkspaceContextChangedError()
+      }
+      /** A retired workspace is read-only: access can still be taken away, not changed. */
+      const [lifecycle] = await tx
+        .select({ retiredAt: workspace.retiredAt })
+        .from(workspace)
+        .where(eq(workspace.id, workspaceId))
+        .limit(1)
+      if (lifecycle?.retiredAt) {
+        throw new ForbiddenOperationError('WORKSPACE_RETIRED', WORKSPACE_RETIRED_MESSAGE)
       }
 
       const lockedViolation = findInheritedRoleViolation(updates, {
@@ -503,6 +511,9 @@ export async function updateWorkspacePermissionRecords(
         (update) =>
           !permissionSatisfies(lockedByUserId.get(update.userId) ?? null, update.permissions)
       )
+      /** Holds the caller's approval until commit; taken after the rows, as invitation writes do. */
+      await lockInvitationApprovalGroups(tx, [workspaceId])
+      await boundWorkspacePermissionLockWaits(tx)
       if (
         raisesAccess &&
         needsInvitationApproval(
@@ -586,7 +597,8 @@ export async function updateWorkspacePermissionRecords(
       }
     }
   ).catch((error) => {
-    if (error instanceof ForbiddenOperationError) throw new DirectoryManagedMemberError(error)
+    if (error instanceof ForbiddenOperationError && error.detailCode === 'SCIM_MANAGED_MEMBERSHIP')
+      throw new DirectoryManagedMemberError(error)
     throw error
   })
 

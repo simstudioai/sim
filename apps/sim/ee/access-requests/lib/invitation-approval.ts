@@ -1,8 +1,8 @@
 import { db } from '@sim/db'
-import { workspace } from '@sim/db/schema'
+import { member, workspace } from '@sim/db/schema'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
 import { compareStrings } from '@sim/utils/string'
-import { eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import { readOrganizationRole } from '@/lib/core/application/organization-role'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
@@ -63,12 +63,33 @@ export async function readInvitationApproval(
 /**
  * Takes the permission-group lock of each organization owning `workspaceIds`, so the approval
  * read that follows holds until commit: no group can start or stop requiring approval in between.
- * The lock is a leaf: take it after every other advisory lock the transaction needs.
+ *
+ * Lock order, the same in every writer that reads approval (sending and resending invitations,
+ * filing a membership request, accepting an invitation, editing a pending invitation's grants, the
+ * role editor): advisory locks first (invitation and workspace keys, then organization mutation,
+ * billing identity and membership), then rows (organization `member` rows, the workspace, then
+ * `permissions`), and this lock last. It is a leaf advisory lock: nothing is taken after it but
+ * rows the workspace's invitation key already guards. Taking it ahead of a `member` row would
+ * deadlock against an invitation write by the same person in another workspace.
  */
 export async function lockInvitationApprovalGroups(
   tx: DbTransaction,
-  workspaceIds: readonly string[]
+  workspaceIds: readonly string[],
+  /** Membership rows a later step locks, taken here first so they precede the group lock. */
+  members?: { organizationId: string; userIds: readonly string[] }
 ): Promise<void> {
+  if (members)
+    await tx
+      .select({ id: member.id })
+      .from(member)
+      .where(
+        and(
+          eq(member.organizationId, members.organizationId),
+          inArray(member.userId, [...members.userIds])
+        )
+      )
+      .orderBy(member.userId)
+      .for('update')
   if (workspaceIds.length === 0) return
   const rows = await tx
     .selectDistinct({ organizationId: workspace.organizationId })
