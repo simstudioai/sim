@@ -42,8 +42,9 @@ Templates for each subBlock type and the full syntax of `condition`, `dependsOn`
 
 // Optional fields start unset: a dropdown's first option is never a default, and a switch
 // stays off-and-unset until toggled, so an update leaves the provider's value alone. Declare a
-// default with `value`; when create and update share the field, scope it so the update stays
-// unset, and reset it on an operation change. `check:update-defaults` lists update defaults.
+// default with `value` (or `defaultValue` on a dropdown or switch); when create and update share
+// the field, scope it with `defaultFor` so the update stays unset, and reset it on an operation
+// change. `check:update-defaults` lists update defaults.
 {
   id: 'visibility',
   title: 'Visibility',

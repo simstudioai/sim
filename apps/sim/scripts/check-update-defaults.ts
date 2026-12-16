@@ -81,7 +81,8 @@ function collect(): string[] {
 
 if (import.meta.main) {
   const current = collect()
-  if (!existsSync(BASELINE) && !process.argv.includes('--init')) {
+  const update = process.argv.includes('--update')
+  if (!existsSync(BASELINE) && !(update && process.argv.includes('--init'))) {
     console.error(
       `✗ ${path.relative(ROOT, BASELINE)} is missing. Restore it from git; create one only with --update --init.`
     )
@@ -95,7 +96,7 @@ if (import.meta.main) {
   const added = current.filter((entry) => !known.has(entry))
   const removed = baseline.filter((entry) => !now.has(entry))
 
-  if (process.argv.includes('--update')) {
+  if (update) {
     if (added.length > 0) {
       console.error(`✗ Refused to add ${added.length} entries to the baseline; scope them instead:`)
       for (const entry of added) console.error(`  ${entry}`)
