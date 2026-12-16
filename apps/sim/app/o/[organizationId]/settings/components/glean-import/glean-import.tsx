@@ -2,7 +2,7 @@
 
 import { type ReactNode, useState } from 'react'
 import { Chip, ChipConfirmModal, ChipModalError, ChipModalTabs, toast } from '@sim/emcn'
-import { ArrowLeft, CircleAlert, CirclePause } from '@sim/emcn/icons'
+import { CircleAlert, CirclePause } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryState } from 'nuqs'
 import type { SettingsAction } from '@/components/settings/settings-header'
@@ -37,6 +37,7 @@ import {
   itemsAsOf,
   useGleanImport,
   useGleanImportReport,
+  useIsSavingGleanImportSelection,
   useRefreshGleanImport,
   useStartGleanImportPreview,
   useStartGleanImportRun,
@@ -109,7 +110,6 @@ interface LoadedImportProps extends OwnImportProps {
 }
 
 function LoadedImport({ organizationId, state, tabs }: LoadedImportProps) {
-  const [view, setView] = useQueryState(gleanImportViewParam.key, gleanImportViewParam.parser)
   const { latestRun: run } = state
   const asOf = itemsAsOf(run)
   const accounts = useOrganizationAccounts(organizationId)
@@ -118,6 +118,7 @@ function LoadedImport({ organizationId, state, tabs }: LoadedImportProps) {
   const disconnect = useDisconnectPersonalOrganizationAccount()
   const preview = useStartGleanImportPreview(organizationId)
   const start = useStartGleanImportRun(organizationId)
+  const isSaving = useIsSavingGleanImportSelection(organizationId)
   const [isConnectOpen, setIsConnectOpen] = useState(false)
   const [isDisconnectOpen, setIsDisconnectOpen] = useState(false)
 
@@ -168,7 +169,6 @@ function LoadedImport({ organizationId, state, tabs }: LoadedImportProps) {
           toast.info('Sim is already looking through your Glean. Try again when it finishes.')
           return
         }
-        void setView(null, { history: 'replace' })
       },
       onError: (error) => toast.error(getErrorMessage(error, "Couldn't start the import")),
     })
@@ -184,7 +184,6 @@ function LoadedImport({ organizationId, state, tabs }: LoadedImportProps) {
     </Chip>
   )
 
-  const isChoosing = screen === 'choose' || (screen === 'report' && view === 'choose' && !isOver)
   const runError = describeRunError(run)
   const needsSignIn = screen !== 'connect' && screen !== 'unavailable' && screen !== 'closed'
   const notices = (
@@ -240,7 +239,7 @@ function LoadedImport({ organizationId, state, tabs }: LoadedImportProps) {
   const actions: SettingsAction[] =
     isOver || !state.available
       ? []
-      : isChoosing
+      : screen === 'choose'
         ? [
             {
               id: 'look-again',
@@ -252,12 +251,11 @@ function LoadedImport({ organizationId, state, tabs }: LoadedImportProps) {
           ]
         : screen === 'report'
           ? [
-              { text: 'Select contents', onSelect: () => void setView('choose') },
               {
                 text: 'Sync',
                 variant: 'primary',
                 onSelect: () => startRun({ action: 'import' }),
-                disabled: !canReadGlean || start.isPending,
+                disabled: !canReadGlean || isSaving || start.isPending,
               },
             ]
           : []
@@ -318,7 +316,7 @@ function LoadedImport({ organizationId, state, tabs }: LoadedImportProps) {
     if (screen === 'importing' && run) {
       return <ImportingView run={run} report={reportQuery.data} />
     }
-    if (isChoosing) {
+    if (screen === 'choose') {
       return (
         <ChooseView
           organizationId={organizationId}
@@ -355,24 +353,10 @@ function LoadedImport({ organizationId, state, tabs }: LoadedImportProps) {
 
   return (
     <>
-      {screen === 'report' && isChoosing ? (
-        <SettingsPanel
-          back={{
-            text: 'Import from Glean',
-            icon: ArrowLeft,
-            onSelect: () => void setView(null, { history: 'replace' }),
-          }}
-          title='Select contents'
-          actions={actions}
-        >
-          {content}
-        </SettingsPanel>
-      ) : (
-        <SettingsPanel actions={actions}>
-          {tabs}
-          {content}
-        </SettingsPanel>
-      )}
+      <SettingsPanel actions={actions}>
+        {tabs}
+        {content}
+      </SettingsPanel>
       <ConnectModal
         open={isConnectOpen}
         onOpenChange={setIsConnectOpen}

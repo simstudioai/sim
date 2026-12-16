@@ -5,6 +5,7 @@ import { Checkbox, Chip, ChipInput, cn, OverflowText } from '@sim/emcn'
 import { Search } from '@sim/emcn/icons'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import {
+  describeProgress,
   formatDay,
   type ImportedSection,
 } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
@@ -26,6 +27,9 @@ interface SectionItemsProps {
   found: number
   /** Whether items that appear in Glean later come over by themselves. */
   newComeOver: boolean
+  /** Says what became of each item, for someone who has imported before. */
+  hasImported: boolean
+  isReadOnly: boolean
   onTick: (id: string, selected: boolean) => void
 }
 
@@ -37,6 +41,8 @@ export function SectionItems({
   asOf,
   found,
   newComeOver,
+  hasImported,
+  isReadOnly,
   onTick,
 }: SectionItemsProps) {
   const [search, setSearch] = useState('')
@@ -93,6 +99,7 @@ export function SectionItems({
                     id={item.id}
                     size='sm'
                     checked={item.selected}
+                    disabled={isReadOnly}
                     onCheckedChange={(checked) => onTick(item.id, checked === true)}
                   />
                   <OverflowText
@@ -108,6 +115,11 @@ export function SectionItems({
                       className='max-w-[180px] text-[var(--text-muted)] text-caption max-sm:hidden'
                     />
                   )}
+                  {hasImported && (
+                    <span className='w-[76px] shrink-0 text-right text-[var(--text-muted)] text-caption'>
+                      {describeProgress(item)}
+                    </span>
+                  )}
                   {date && (
                     <span className='w-[84px] shrink-0 text-right text-[var(--text-muted)] text-caption'>
                       {formatDay(date)}
@@ -121,9 +133,10 @@ export function SectionItems({
       )}
       <div className='flex flex-wrap items-center justify-between gap-2'>
         <p className='order-last text-[var(--text-muted)] text-caption'>
-          {newComeOver
-            ? 'New ones come over too. Unticked ones stay out.'
-            : 'Only the ones you tick come over.'}
+          {newComeOver ? 'New ones come over too.' : 'Only the ones you tick come over.'}{' '}
+          {hasImported
+            ? 'Unticking stops updates from Glean. A copy already in Sim stays.'
+            : newComeOver && 'Unticked ones stay out.'}
         </p>
         {hasMore && (
           <Chip onClick={showMore} disabled={list.isFetchingNextPage}>

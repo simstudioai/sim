@@ -1,7 +1,6 @@
 import { createSerializer, parseAsStringLiteral } from 'nuqs/server'
 
-/** `choose` is the list of what comes over, for someone who has imported before. */
-const GLEAN_IMPORT_VIEWS = ['import', 'choose', 'setup'] as const
+const GLEAN_IMPORT_VIEWS = ['import', 'setup'] as const
 
 export const gleanImportViewParam = {
   key: 'view',

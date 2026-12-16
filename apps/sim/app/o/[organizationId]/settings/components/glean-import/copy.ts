@@ -60,6 +60,24 @@ const ITEM_REASONS: Record<NonNullable<GleanImportItem['reason']>, string> = {
   edited_in_sim: "You changed it in Sim, so Glean's newer version was left out.",
 }
 
+/** How far an item has come, in a word or two beside its title. */
+export function describeProgress({ status, selected }: GleanImportItem): string {
+  switch (status) {
+    case 'imported':
+      return 'Imported'
+    case 'failed':
+      return 'Failed'
+    case 'skipped':
+      return 'Skipped'
+    case 'waiting':
+      return 'Waiting'
+    case 'deleted_in_sim':
+      return 'Deleted'
+    case 'found':
+      return selected ? 'Not synced' : ''
+  }
+}
+
 /** What became of an item the report singles out, and why. */
 export function describeOutcome(item: GleanImportItem, wasKept: boolean): string {
   if (wasKept) {

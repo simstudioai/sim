@@ -1,15 +1,16 @@
 'use client'
 
-import { Badge, Chip, ChipLink, OverflowText, toast } from '@sim/emcn'
+import { Badge, Chip, ChipLink, OverflowText } from '@sim/emcn'
 import { Loader } from '@sim/emcn/icons'
-import { getErrorMessage } from '@sim/utils/errors'
 import type {
   GleanImport,
   GleanImportItemsQuery,
   GleanImportReport,
 } from '@/lib/api/contracts/glean-import'
-import { organizationRoutes } from '@/lib/navigation/paths'
-import { DailyImporting } from '@/app/o/[organizationId]/settings/components/glean-import/choose-view'
+import {
+  ContentList,
+  DailyImporting,
+} from '@/app/o/[organizationId]/settings/components/glean-import/content-list'
 import {
   describeLeftToDo,
   describeOutcome,
@@ -17,19 +18,13 @@ import {
   formatMoment,
   IMPORTED_SECTIONS,
   type ImportedSection,
-  SECTION_COPY,
 } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
-import { folderedResourceListHref } from '@/app/workspace/[workspaceId]/components/folders'
 import {
   SettingsEmptyState,
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
-import {
-  isRunGoing,
-  useGleanImportItems,
-  useUpdateGleanImportSelection,
-} from '@/hooks/queries/glean-import'
+import { isRunGoing, useGleanImportItems } from '@/hooks/queries/glean-import'
 
 const PROBLEMS = [
   { filter: 'failed', count: 'failed', label: 'Failed', variant: 'red' },
@@ -136,7 +131,6 @@ export function ReportView({
   account,
   onRetry,
 }: ReportViewProps) {
-  const update = useUpdateGleanImportSelection(organizationId)
   const { latestRun: run } = state
   const sections = IMPORTED_SECTIONS.flatMap((section) => {
     const counts = report.sections.find((row) => row.section === section)
@@ -152,6 +146,11 @@ export function ReportView({
   }
   const problems = sections.flatMap(({ section, counts }) =>
     PROBLEMS.filter(({ count }) => counts[count] > 0).map((problem) => ({ section, problem }))
+  )
+  /** Ticked since the last sync, so nothing has become of them yet. */
+  const isBehind = sections.some(
+    ({ counts }) =>
+      counts.selected > counts.imported + counts.failed + counts.skipped + counts.waiting
   )
   const kept = sections.filter(({ counts }) => counts.keptSimEdit > 0)
   const leftToDo = report.whatsLeft.flatMap(({ action }) => describeLeftToDo(action) ?? [])
@@ -196,40 +195,21 @@ export function ReportView({
         {account}
       </div>
 
-      <SettingsSection label='Imported'>
-        <ul className='flex flex-col gap-1'>
-          {sections.map(({ section, counts }) => (
-            <li key={section} className='flex min-h-[30px] items-center gap-3 text-sm'>
-              <span className='min-w-0 flex-1 text-[var(--text-body)]'>
-                {SECTION_COPY[section].label}
-              </span>
-              <span className='shrink-0 text-[var(--text-muted)]'>
-                {counts.imported.toLocaleString()} of{' '}
-                {Math.max(counts.selected, counts.imported).toLocaleString()}
-              </span>
-              <span className='flex w-[124px] shrink-0 justify-end'>
-                {counts.destination?.type === 'meeting' ? (
-                  <ChipLink href={organizationRoutes(organizationId).meetings}>
-                    Open Meetings
-                  </ChipLink>
-                ) : (
-                  counts.destination?.id &&
-                  counts.destination.workspaceId && (
-                    <ChipLink
-                      href={folderedResourceListHref(
-                        'file',
-                        counts.destination.workspaceId,
-                        counts.destination.id
-                      )}
-                    >
-                      Open folder
-                    </ChipLink>
-                  )
-                )}
-              </span>
-            </li>
-          ))}
-        </ul>
+      <SettingsSection label='Contents'>
+        <div className='flex flex-col gap-2'>
+          <ContentList
+            organizationId={organizationId}
+            state={state}
+            report={report}
+            asOf={asOf}
+            isReadOnly={isOver}
+          />
+          {isBehind && !activity && !isOver && (
+            <p className='text-pretty text-[var(--text-body)] text-caption' role='status'>
+              Some of what you selected hasn't come over yet. Sync to bring it in.
+            </p>
+          )}
+        </div>
       </SettingsSection>
 
       {kept.length > 0 && (
@@ -273,21 +253,7 @@ export function ReportView({
         </SettingsSection>
       )}
 
-      {!isOver && (
-        <DailyImporting
-          shutoffAt={state.shutoffAt}
-          checked={state.keepImporting}
-          onCheckedChange={(keepImporting) =>
-            update.mutate(
-              { body: { keepImporting } },
-              {
-                onError: (error) =>
-                  toast.error(getErrorMessage(error, "Couldn't change daily importing")),
-              }
-            )
-          }
-        />
-      )}
+      {!isOver && <DailyImporting organizationId={organizationId} state={state} />}
       <div className='flex flex-col gap-1 text-pretty text-[var(--text-muted)] text-caption'>
         {leftToDo.map((text) => (
           <p key={text}>{text}</p>
