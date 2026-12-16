@@ -225,6 +225,14 @@ export async function membersFixture(
     roster.members = roster.members.filter((row) => row.userId !== state.general.profile.id)
     return { success: true, transferred: true, left: true }
   }
+  if (path === `${scope}/usage-limits/default`) {
+    if (request.method === 'PUT') {
+      const { creditLimit } = toRecord(await request.json())
+      state.records.set(path, creditLimit)
+      return { success: true, data: { creditLimit } }
+    }
+    return { success: true, data: { creditLimit: state.records.get(path) ?? null } }
+  }
   if (path.startsWith(`${scope}/members/`)) {
     const [userId, action] = path.slice(`${scope}/members/`.length).split('/')
     const member = roster.members.find((row) => row.userId === userId)
@@ -235,10 +243,16 @@ export async function membersFixture(
         state.records.set(path, creditLimit)
         return { success: true, data: { creditLimit } }
       }
+      const own = state.records.get(path) ?? null
+      const fallback = state.records.get(`${scope}/usage-limits/default`) ?? null
       return {
         success: true,
         data: {
-          creditLimit: state.records.get(path) ?? null,
+          creditLimit: own ?? fallback,
+          limitSource:
+            own !== null ? 'member' : fallback !== null ? 'organization_default' : 'none',
+          memberCreditLimit: own,
+          defaultCreditLimit: fallback,
           creditsUsed: 36,
           billingInterval: 'month',
         },

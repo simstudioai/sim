@@ -1,6 +1,6 @@
 {
-  "id": "5d3381aa-36ca-449c-9112-78b243696fa2",
-  "prevId": "a3089f1c-64ef-43f0-894a-5af813075420",
+  "id": "a3089f1c-64ef-43f0-894a-5af813075420",
+  "prevId": "8e854d10-4cd6-48f8-a65e-239607289b03",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -19645,6 +19645,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "default_member_usage_limit": {
+          "name": "default_member_usage_limit",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
         "storage_used_bytes": {
           "name": "storage_used_bytes",
           "type": "bigint",
@@ -20184,7 +20190,7 @@
           "name": "usage_limit",
           "type": "numeric",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "set_by": {
           "name": "set_by",
@@ -29922,6 +29928,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "budget_workspace_id": {
+          "name": "budget_workspace_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp",
@@ -30170,6 +30182,86 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "usage_log_budget_workspace_created_at_idx": {
+          "name": "usage_log_budget_workspace_created_at_idx",
+          "columns": [
+            {
+              "expression": "budget_workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "billing_entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cost",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"usage_log\".\"budget_workspace_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "usage_log_budget_member_period_idx": {
+          "name": "usage_log_budget_member_period_idx",
+          "columns": [
+            {
+              "expression": "billing_entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "billing_period_start",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "billing_period_end",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cost",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"usage_log\".\"budget_workspace_id\" IS NOT NULL",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -35568,12 +35660,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "personal_chats_rehomed_at": {
-          "name": "personal_chats_rehomed_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -39362,6 +39448,125 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.workspace_usage_budget": {
+      "name": "workspace_usage_budget",
+      "schema": "",
+      "columns": {
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "usage_limit": {
+          "name": "usage_limit",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "period": {
+          "name": "period",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'month'"
+        },
+        "set_by": {
+          "name": "set_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "workspace_usage_budget_organization_id_idx": {
+          "name": "workspace_usage_budget_organization_id_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "workspace_usage_budget_workspace_id_workspace_id_fk": {
+          "name": "workspace_usage_budget_workspace_id_workspace_id_fk",
+          "tableFrom": "workspace_usage_budget",
+          "tableTo": "workspace",
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "workspace_usage_budget_organization_id_organization_id_fk": {
+          "name": "workspace_usage_budget_organization_id_organization_id_fk",
+          "tableFrom": "workspace_usage_budget",
+          "tableTo": "organization",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "workspace_usage_budget_set_by_user_id_fk": {
+          "name": "workspace_usage_budget_set_by_user_id_fk",
+          "tableFrom": "workspace_usage_budget",
+          "tableTo": "user",
+          "columnsFrom": [
+            "set_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "workspace_usage_budget_period_check": {
+          "name": "workspace_usage_budget_period_check",
+          "value": "\"workspace_usage_budget\".\"period\" = 'month'"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.workspace_visit": {

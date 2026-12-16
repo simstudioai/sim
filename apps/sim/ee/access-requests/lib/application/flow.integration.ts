@@ -100,7 +100,11 @@ beforeAll(async () => {
       id text PRIMARY KEY, name text NOT NULL, email text NOT NULL,
       banned boolean DEFAULT false, ban_expires timestamp, suspended_at timestamp
     );
-    CREATE TABLE organization (id text PRIMARY KEY, kind text NOT NULL DEFAULT 'team');
+    CREATE TABLE organization (
+      id text PRIMARY KEY,
+      kind text NOT NULL DEFAULT 'team',
+      default_member_usage_limit numeric
+    );
     CREATE TABLE member (
       id text PRIMARY KEY, organization_id text REFERENCES organization(id),
       user_id text REFERENCES "user"(id), role text NOT NULL
@@ -217,7 +221,7 @@ beforeEach(async () => {
       ('admin', 'Admin', 'admin@example.test'), ('member', 'Member', 'member@example.test'),
       ('peer', 'Peer', 'peer@example.test'), ('external', 'External', 'external@example.test'),
       ('outsider', 'Outsider', 'outsider@example.test');
-    INSERT INTO organization VALUES ('org'), ('other');
+    INSERT INTO organization (id) VALUES ('org'), ('other');
     INSERT INTO organization_api_key VALUES
       ('org-key', 'org', 'Provisioning bot'), ('other-key', 'other', 'Other bot');
     INSERT INTO member VALUES
@@ -620,6 +624,47 @@ describe('access request member-to-admin flow on PostgreSQL', () => {
       newLimitCredits: 3001,
       fingerprint: prepared.fingerprint,
     })
+  })
+
+  it('raises a member on the organization default by giving them their own cap', async () => {
+    await connection`UPDATE organization SET default_member_usage_limit = 10 WHERE id = 'org'`
+    const organizationScope = { kind: 'organization', organizationId: 'org' } as const
+    const { request } = await createAccessRequest.execute({
+      principal: member,
+      input: {
+        scope: organizationScope,
+        target: { kind: 'usage_limit', id: 'member' },
+        reason: 'Need more credits than the default',
+      },
+    })
+    const prepared = await preview(request.id)
+    expect(prepared).toMatchObject({
+      canApply: true,
+      resolutionKind: 'usage_limit',
+      currentLimitCredits: 2000,
+    })
+
+    await connection`UPDATE organization SET default_member_usage_limit = 12 WHERE id = 'org'`
+    const resolve = (expectedFingerprint: string, newLimitCredits: number) =>
+      resolveAccessRequest.execute({
+        principal: admin,
+        input: {
+          organizationId: 'org',
+          requestId: request.id,
+          decision: { action: 'apply', expectedFingerprint, newLimitCredits },
+        },
+      })
+    await expect(resolve(prepared.fingerprint, 3001)).rejects.toMatchObject({ code: 'conflict' })
+    const refreshed = await preview(request.id)
+    expect(refreshed).toMatchObject({ canApply: true, currentLimitCredits: 2400 })
+
+    expect(await resolve(refreshed.fingerprint, 3001)).toMatchObject({
+      changed: true,
+      request: { status: 'fulfilled' },
+    })
+    expect((await storedState()).memberLimits).toMatchObject([
+      { organization_id: 'org', user_id: 'member', usage_limit: '15.005', set_by: 'admin' },
+    ])
   })
 
   it.each(['decline', 'cancel'] as const)(

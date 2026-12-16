@@ -19,6 +19,7 @@ import {
   topRows,
   USAGE_TABS,
 } from '@/app/(product)/_lib/shared/usage'
+import { DefaultMemberLimitModal } from '@/app/(product)/o/[organizationId]/settings/_components/section-parts/default-member-limit-modal'
 import {
   type CreditsTarget,
   ManageCreditsModal,
@@ -42,11 +43,14 @@ export function UsageMonitoring({ organization }: Pick<SettingsSectionProps, 'or
   const { window, tab, workspace, expanded, startDate, endDate, periodLabel, setState } = view
   const [exporting, setExporting] = useState(false)
   const [creditsTarget, setCreditsTarget] = useState<CreditsTarget | null>(null)
+  const [defaultLimitOpen, setDefaultLimitOpen] = useState(false)
 
   const isOverview = tab === OVERVIEW_TAB
   const isWorkspaceSelected = tab === 'workspace' && Boolean(workspace)
   /** Member credit caps are enforced only on hosted deployments. */
   const canManageCredits = tab === 'member' && hosted
+  /** Hosted enforces member caps, and only a team organization holds a default for them. */
+  const canSetDefaultLimit = hosted && organization.organization.kind === 'team'
   const overview = useUsageOverview(organizationId, window, { enabled: isOverview })
   /** The full page resolves an id selected from an expanded list. */
   const workspaceList = useUsageBreakdown(organizationId, window, 'workspace', {
@@ -188,6 +192,11 @@ export function UsageMonitoring({ organization }: Pick<SettingsSectionProps, 'or
                 {body}
                 <PageOverflow>
                   <ActionRow>
+                    {canSetDefaultLimit && (
+                      <Button onClick={() => setDefaultLimitOpen(true)}>
+                        Default member limit
+                      </Button>
+                    )}
                     <Button href={view.eventsHref}>All events</Button>
                     <Button
                       disabled={exporting}
@@ -218,6 +227,9 @@ export function UsageMonitoring({ organization }: Pick<SettingsSectionProps, 'or
           member={creditsTarget}
           onClose={() => setCreditsTarget(null)}
         />
+      )}
+      {canSetDefaultLimit && defaultLimitOpen && (
+        <DefaultMemberLimitModal onClose={() => setDefaultLimitOpen(false)} />
       )}
     </>
   )

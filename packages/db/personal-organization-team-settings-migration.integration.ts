@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 
 const databaseUrl = readTestDatabaseUrl()
 
-/** Tables 0515 refuses on a personal organization. */
+/** Tables 0516 refuses on a personal organization. */
 const TEAM_ONLY_TABLES = [
   'organization_byok_keys',
   'organization_member_usage_limit',
@@ -26,11 +26,12 @@ const TEAM_ONLY_TABLES = [
   'enterprise_seat_true_up',
   'organization_api_key',
   'organization_webhook_endpoint',
+  'workspace_usage_budget',
   'aws_marketplace_usage_tally',
 ]
 
 /**
- * Applies 0514, 0515 and 0516 to a minimal schema holding a personal and a team organization (and
+ * Applies 0515, 0516 and 0517 to a minimal schema holding a personal and a team organization (and
  * the personal organization's owner).
  */
 async function createFixture() {
@@ -39,9 +40,9 @@ async function createFixture() {
   const sql = await client.reserve()
   const migrations = await Promise.all(
     [
-      '0514_personal_organization_team_settings',
-      '0515_personal_organization_team_only_tables',
-      '0516_personal_organization_single_owner',
+      '0515_personal_organization_team_settings',
+      '0516_personal_organization_team_only_tables',
+      '0517_personal_organization_single_owner',
     ].map((name) => readFile(new URL(`./migrations/${name}.sql`, import.meta.url), 'utf8'))
   )
   await sql.unsafe(`CREATE SCHEMA "${schema}"`)
@@ -52,7 +53,8 @@ async function createFixture() {
       data_retention_settings json, session_policy_settings json,
       require_sso boolean NOT NULL DEFAULT false,
       require_two_factor boolean NOT NULL DEFAULT false,
-      member_workspaces_enabled boolean NOT NULL DEFAULT false
+      member_workspaces_enabled boolean NOT NULL DEFAULT false,
+      default_member_usage_limit numeric
     );
     CREATE TABLE sso_provider (id text PRIMARY KEY, organization_id text);
     CREATE TABLE sso_domain (id text PRIMARY KEY, organization_id text NOT NULL);
@@ -120,16 +122,20 @@ describe('personal organization team-settings migration on PostgreSQL', () => {
       await expect(
         sql`UPDATE organization SET member_workspaces_enabled = true WHERE id = 'personal'`
       ).rejects.toMatchObject({ code: '23514' })
+      await expect(
+        sql`UPDATE organization SET default_member_usage_limit = 10 WHERE id = 'personal'`
+      ).rejects.toMatchObject({ code: '23514' })
       await sql`UPDATE organization SET require_sso = true, session_policy_settings = '{}' WHERE id = 'team'`
       await sql`UPDATE organization SET require_two_factor = true WHERE id = 'team'`
       await sql`UPDATE organization SET member_workspaces_enabled = true WHERE id = 'team'`
+      await sql`UPDATE organization SET default_member_usage_limit = 10 WHERE id = 'team'`
       await sql`UPDATE organization SET kind = 'team', require_sso = true WHERE id = 'personal'`
     } finally {
       await fixture.cleanup()
     }
   })
 
-  it('refuses every 0515 team-only table on a personal organization and allows it on a team', async () => {
+  it('refuses every 0516 team-only table on a personal organization and allows it on a team', async () => {
     const fixture = await createFixture()
     try {
       const { sql } = fixture

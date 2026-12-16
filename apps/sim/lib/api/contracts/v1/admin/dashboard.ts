@@ -226,7 +226,11 @@ const adminDashboardOrganizationDetailSchema = adminDashboardOrganizationSummary
       name: z.string(),
       email: z.string(),
       role: z.string(),
+      /** The person's own cap; null when they follow the default or have the no-cap override. */
       usageLimitDollars: dollarAmountSchema.nullable(),
+      /** The cap that applies: their own, else the organization default; null for none. */
+      effectiveUsageLimitDollars: dollarAmountSchema.nullable(),
+      usageLimitSource: z.enum(['member', 'organization_default', 'none']),
       usageDollars: dollarAmountSchema,
       usageCredits: z.number().int().min(0),
       workflowRuns: adminDashboardWorkflowRunsSchema,
@@ -238,7 +242,11 @@ const adminDashboardOrganizationDetailSchema = adminDashboardOrganizationSummary
       name: z.string(),
       email: z.string(),
       workspaceCount: z.number().int().min(1),
+      /** The person's own cap; null when they follow the default or have the no-cap override. */
       usageLimitDollars: dollarAmountSchema.nullable(),
+      /** The cap that applies: their own, else the organization default; null for none. */
+      effectiveUsageLimitDollars: dollarAmountSchema.nullable(),
+      usageLimitSource: z.enum(['member', 'organization_default', 'none']),
       usageDollars: dollarAmountSchema,
       usageCredits: z.number().int().min(0),
       workflowRuns: adminDashboardWorkflowRunsSchema,

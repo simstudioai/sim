@@ -1,13 +1,13 @@
 -- Organization-scoped rows a personal organization never holds, because they could not follow its
 -- owner into the team they join (retirePersonalOrganizationTx moves content, keyed state and
 -- personal-only rows, then refuses the join if anything else would cascade away): BYOK keys,
--- per-member usage limits, Search integration approvals, Generic Secrets, People directory sync
--- and Slack identities, connected-account collection (credential groups and their resource
--- policies), Slack Search apps and installations, permission-group memberships, organization API
--- keys and webhook endpoints, and Team and Enterprise billing (sponsorships, seat true-ups and AWS
--- Marketplace usage tallies, whose licenses only a team may hold). Reuses 0514's trigger function,
--- so every writer, including self-hosted deployments without plan gates and the admin API, is
--- refused.
+-- per-member usage limits and workspace budgets, Search integration approvals, Generic Secrets,
+-- People directory sync and Slack identities, connected-account collection (credential groups and
+-- their resource policies), Slack Search apps and installations, permission-group memberships,
+-- organization API keys and webhook endpoints, and Team and Enterprise billing (sponsorships, seat
+-- true-ups and AWS Marketplace usage tallies, whose licenses only a team may hold). Reuses 0515's
+-- trigger function, so every writer, including self-hosted deployments without plan gates and the
+-- admin API, is refused.
 -- Additive: the previous release never writes these rows for a personal organization's id on hosted,
 -- and a refused write fails as its plan gate would.
 DROP TRIGGER IF EXISTS organization_byok_keys_team_only ON organization_byok_keys;--> statement-breakpoint
@@ -81,6 +81,10 @@ CREATE TRIGGER organization_api_key_team_only
 DROP TRIGGER IF EXISTS organization_webhook_endpoint_team_only ON organization_webhook_endpoint;--> statement-breakpoint
 CREATE TRIGGER organization_webhook_endpoint_team_only
   BEFORE INSERT OR UPDATE OF organization_id ON organization_webhook_endpoint
+  FOR EACH ROW EXECUTE FUNCTION refuse_personal_organization_configuration();--> statement-breakpoint
+DROP TRIGGER IF EXISTS workspace_usage_budget_team_only ON workspace_usage_budget;--> statement-breakpoint
+CREATE TRIGGER workspace_usage_budget_team_only
+  BEFORE INSERT OR UPDATE OF organization_id ON workspace_usage_budget
   FOR EACH ROW EXECUTE FUNCTION refuse_personal_organization_configuration();--> statement-breakpoint
 DROP TRIGGER IF EXISTS aws_marketplace_usage_tally_team_only ON aws_marketplace_usage_tally;--> statement-breakpoint
 CREATE TRIGGER aws_marketplace_usage_tally_team_only

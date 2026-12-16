@@ -44,7 +44,8 @@ An organization key acts as the organization rather than a person, so it keeps w
 | **Read organization members** (`org-members:read`) | `GET /api/v2/organizations/{organizationId}/members` |
 | **Create workspaces** (`workspaces:create`) | `POST /api/v2/organizations/{organizationId}/workspaces` |
 | **Manage workspace members** (`workspace-members:write`) | `PUT` and `DELETE /api/v2/workspaces/{workspaceId}/members/{userId}`, for the organization's workspaces |
-| **Read usage** (`usage:read`) | `GET /api/v2/organizations/{organizationId}/usage/summary`, `/usage/breakdown`, `/usage/events`, and `/members/{userId}/usage-limit` |
+| **Read usage** (`usage:read`) | `GET /api/v2/organizations/{organizationId}/usage/summary`, `/usage/breakdown`, `/usage/events`, `/usage-limits/default`, and `/members/{userId}/usage-limit` |
+| **Set credit limits** (`usage-limits:write`) | `PUT /api/v2/organizations/{organizationId}/usage-limits/default` and `PATCH /api/v2/organizations/{organizationId}/members/{userId}/usage-limit` |
 | **File access requests for members** (`access-requests:create`) | `GET .../access-requests/discovery` and `POST .../access-requests` under `/api/v2/organizations/{organizationId}` or one of its workspaces' `/api/v2/workspaces/{workspaceId}`, naming the member with `forUserId` or `requesterUserId` |
 | **Review access requests** (`access-requests:review`) | `GET /api/v2/organizations/{organizationId}/access-requests`, and `GET .../preview` and `POST .../resolve` under `/api/v2/organizations/{organizationId}/access-requests/{requestId}` |
 | **Manage webhooks** (`webhooks:manage`) | Every `/api/v2/organizations/{organizationId}/webhooks` endpoint |

@@ -8,6 +8,7 @@ const SCOPE_LABELS: Record<OrganizationApiKeyScopeValue, string> = {
   'workspaces:create': 'Create workspaces',
   'workspace-members:write': 'Manage workspace members',
   'usage:read': 'Read usage',
+  'usage-limits:write': 'Set credit limits',
   'access-requests:create': 'File access requests for members',
   'access-requests:review': 'Review access requests',
   'webhooks:manage': 'Manage webhooks',

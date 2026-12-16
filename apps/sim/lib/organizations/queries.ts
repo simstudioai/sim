@@ -24,6 +24,7 @@ import {
 } from '@/lib/api/list-query'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
+import { isMemberWorkspace, isNotMemberWorkspace } from '@/lib/workspaces/member-workspaces/scope'
 
 export interface OrganizationListOptions<SortBy extends string> {
   sortBy: SortBy
@@ -164,13 +165,6 @@ export interface OrganizationWorkspaceFilters {
   status?: OrganizationWorkspaceStatus
   memberUserId?: string
 }
-
-/**
- * A member workspace, including a retired one whose member's account was deleted: deleting the
- * account clears `member_user_id`, but only member workspaces are ever retired.
- */
-const isMemberWorkspace = or(isNotNull(workspace.memberUserId), isNotNull(workspace.retiredAt))
-const isNotMemberWorkspace = and(isNull(workspace.memberUserId), isNull(workspace.retiredAt))
 
 const workspaceKindFilters = {
   member: isMemberWorkspace,

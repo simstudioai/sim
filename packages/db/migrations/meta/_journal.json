@@ -3589,36 +3589,43 @@
     {
       "idx": 513,
       "version": "7",
-      "when": 1797392721164,
-      "tag": "0513_personal_organizations",
+      "when": 1797397217925,
+      "tag": "0513_default_member_cap_workspace_budgets",
       "breakpoints": true
     },
     {
       "idx": 514,
       "version": "7",
-      "when": 1797392722164,
-      "tag": "0514_personal_organization_team_settings",
+      "when": 1797397218925,
+      "tag": "0514_personal_organizations",
       "breakpoints": true
     },
     {
       "idx": 515,
       "version": "7",
-      "when": 1797392723164,
-      "tag": "0515_personal_organization_team_only_tables",
+      "when": 1797397219925,
+      "tag": "0515_personal_organization_team_settings",
       "breakpoints": true
     },
     {
       "idx": 516,
       "version": "7",
-      "when": 1797392724164,
-      "tag": "0516_personal_organization_single_owner",
+      "when": 1797397220925,
+      "tag": "0516_personal_organization_team_only_tables",
       "breakpoints": true
     },
     {
       "idx": 517,
       "version": "7",
-      "when": 1797392725164,
-      "tag": "0517_personal_chats_rehomed_workspace",
+      "when": 1797397221925,
+      "tag": "0517_personal_organization_single_owner",
+      "breakpoints": true
+    },
+    {
+      "idx": 518,
+      "version": "7",
+      "when": 1797397222925,
+      "tag": "0518_personal_chats_rehomed_workspace",
       "breakpoints": true
     }
   ]

@@ -1,11 +1,6 @@
 import { AuditAction } from '@sim/audit'
 import { db } from '@sim/db'
-import {
-  organizationMemberUsageLimit,
-  permissionAccessRequest,
-  permissionGroup,
-  workspace,
-} from '@sim/db/schema'
+import { permissionAccessRequest, permissionGroup, workspace } from '@sim/db/schema'
 import { dbChainMockFns, queueTableRows, resetDbChainMock } from '@sim/testing'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import {
@@ -192,9 +187,15 @@ function queueWorkspace() {
 }
 
 function queueLimit(credits: number) {
-  const row = { usageLimit: String(credits / 200), updatedAt: new Date('2026-09-01T00:00:00Z') }
-  queueTableRows(organizationMemberUsageLimit, [row])
-  queueTableRows(organizationMemberUsageLimit, [row])
+  const cap = {
+    limit: credits / 200,
+    source: 'member',
+    memberLimit: credits / 200,
+    defaultLimit: null,
+  }
+  organizationMemberLimitsMockFns.mockGetOrgMemberUsageLimit
+    .mockResolvedValueOnce(cap)
+    .mockResolvedValueOnce(cap)
 }
 
 async function preview() {
@@ -215,6 +216,12 @@ beforeEach(() => {
   })
   mocks.membership.mockResolvedValue({ membershipId: 'membership', role: 'read' })
   mocks.enabled.mockResolvedValue(true)
+  organizationMemberLimitsMockFns.mockGetOrgMemberUsageLimit.mockResolvedValue({
+    limit: null,
+    source: 'none',
+    memberLimit: null,
+    defaultLimit: null,
+  })
   mocks.enterprise.mockResolvedValue(true)
   mocks.catalog.mockResolvedValue(catalog)
   mocks.deploymentReason.mockReturnValue(null)

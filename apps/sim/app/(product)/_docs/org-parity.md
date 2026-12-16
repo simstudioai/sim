@@ -153,7 +153,8 @@ One row per capability of the legacy organization surface. Every capability is e
 | Usage | Workspace drill-down, Open logs | Insights | Unverified | No live check yet. Open logs keeps its hosted or `auditLogs` gate |
 | Usage | Activity summary, breakdown, paging, 404 recovery | Insights | Done | "Insights keeps its window" shows the breakdown; paging and 404 recovery have no live check. The metrics keep legacy's explanations and the runs chart its note on Other |
 | Usage | Adoption: active members, coverage, stickiness, surfaces, members table, breakdowns, CSV | Insights | Unverified | No live check yet. Rebuilt on `MetricGroup`, `TrendChart` and `DataTable`; the export follows the Adoption tab |
-| Usage | Manage member credits | Insights | Unverified | No live check yet. Member tab and hosted, same gate |
+| Usage | Manage member credits: blank follows the organization default, Reset to default | Insights | Unverified | No live check yet. Member tab and hosted, same gate |
+| Usage | Default member limit | Insights | Unverified | No live check yet. Hosted team organizations; the dialog seeds only from a value read since opening |
 | Usage | Events ledger, paging | Usage events | Done | "${name} renders healthy in both themes at both widths". Paging has no live check |
 
 ## Settings: links and other

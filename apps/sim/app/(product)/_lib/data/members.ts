@@ -38,12 +38,14 @@ import {
 import {
   useCancelInvitation,
   useMemberRemovalImpact,
+  useOrganizationDefaultMemberUsageLimit,
   useOrganizationMemberUsageLimit,
   useOrganizationRoster,
   useRemoveMember,
   useResendInvitation,
   useTransferOwnership,
   useUpdateInvitation,
+  useUpdateOrganizationDefaultMemberUsageLimit,
   useUpdateOrganizationMemberRole,
   useUpdateOrganizationMemberUsageLimit,
 } from '@/hooks/queries/organization'
@@ -247,18 +249,52 @@ export function useOwnershipTransfer() {
   }
 }
 
-/** A member's credit cap. Hosted only: only hosted deployments enforce it. */
+/**
+ * A member's credit cap. Hosted only: only hosted deployments enforce it. A member without their
+ * own cap follows the organization's default; `null` saved clears their own cap back to it.
+ */
 export function useMemberCredits(userId: string) {
   const organizationId = useOrganization().organization.id
   const limit = useOrganizationMemberUsageLimit(organizationId, userId)
   const update = useUpdateOrganizationMemberUsageLimit()
+  const usage = limit.data
   return {
     loading: limit.isLoading,
     error: limit.error,
     retry: () => void limit.refetch(),
-    usage: limit.data,
+    usage,
+    /** The member's own cap; null when they follow the default (or have no cap override). */
+    ownLimit: usage?.memberCreditLimit ?? null,
+    defaultLimit: usage?.defaultCreditLimit ?? null,
+    /** A member row with no limit: no cap applies to them, even with a default. */
+    noCapOverride: usage?.limitSource === 'member' && usage.memberCreditLimit === null,
+    /** Whether the member has their own cap row that a default could replace. */
+    canResetToDefault: usage?.defaultCreditLimit != null && usage.limitSource === 'member',
+    saving: update.isPending,
     save: async (creditLimit: number | null) => {
       await update.mutateAsync({ orgId: organizationId, userId, creditLimit })
+    },
+  }
+}
+
+/**
+ * The organization's default member credit cap, the cap for everyone without their own, owners and
+ * admins included. Mount per open: the saved value is offered only once read since mounting, so a
+ * stale cached default never seeds a draft that would undo another admin's change.
+ */
+export function useDefaultMemberCredits() {
+  const organizationId = useOrganization().organization.id
+  const [openedAt] = useState(Date.now)
+  const query = useOrganizationDefaultMemberUsageLimit(organizationId)
+  const update = useUpdateOrganizationDefaultMemberUsageLimit()
+  const fresh = query.data !== undefined && query.dataUpdatedAt >= openedAt
+  return {
+    /** Undefined until read since opening; null when the organization sets no default. */
+    savedLimit: fresh ? query.data?.creditLimit : undefined,
+    error: query.isError && !query.isFetching ? query.error : null,
+    retry: () => void query.refetch(),
+    save: async (creditLimit: number | null) => {
+      await update.mutateAsync({ orgId: organizationId, creditLimit })
     },
   }
 }

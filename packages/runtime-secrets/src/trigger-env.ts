@@ -29,6 +29,10 @@ const TRIGGER_OWNED_KEYS: ReadonlySet<string> = new Set([
   // The app dials an egress gateway through the VPC load balancer; workers dial it through their
   // own endpoint, so each gateway's `url` differs. The credentials and routing source are shared.
   'OUTBOUND_GATEWAYS',
+  // The isolated-vm worker host is internal to the VPC, so runs execute code in local workers.
+  'IVM_REMOTE_WORKER_URL',
+  'IVM_REMOTE_WORKER_TOKEN',
+  'IVM_REMOTE_WORKER_MAX_AGE_MS',
   // Schema-migration credential: runs never migrate, so they never hold it.
   'MIGRATION_DATABASE_URL',
   // `syncEnvVars` refuses to sync it, so it can only ever be set by hand.

@@ -1,9 +1,5 @@
 import { db } from '@sim/db'
-import {
-  organizationMemberUsageLimit,
-  permissionAccessRequest,
-  permissionGroup,
-} from '@sim/db/schema'
+import { organization, permissionAccessRequest, permissionGroup } from '@sim/db/schema'
 import { dbChainMockFns, queueTableRows, resetDbChainMock } from '@sim/testing'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import {
@@ -296,7 +292,7 @@ describe('create access requests', () => {
       groupName: null,
     })
     mocks.membership.mockResolvedValue({ membershipId: 'org-membership', role: 'read' })
-    queueTableRows(organizationMemberUsageLimit, [{ usageLimit: '10', updatedAt: new Date() }])
+    queueTableRows(organization, [{ defaultLimit: null, memberRowId: 'cap', memberLimit: '10' }])
     dbChainMockFns.returning.mockResolvedValueOnce([cap])
     const first = await createAccessRequest.execute({
       principal,
@@ -316,7 +312,7 @@ describe('create access requests', () => {
     mocks.authorize.mockResolvedValue(
       authorizedAs({ ...context, workspaceId: 'another-workspace', membershipId: 'another-grant' })
     )
-    queueTableRows(organizationMemberUsageLimit, [{ usageLimit: '10', updatedAt: new Date() }])
+    queueTableRows(organization, [{ defaultLimit: null, memberRowId: 'cap', memberLimit: '10' }])
     queueTableRows(permissionAccessRequest, [cap])
     const second = await createAccessRequest.execute({
       principal,
