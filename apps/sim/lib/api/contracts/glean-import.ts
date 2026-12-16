@@ -248,7 +248,7 @@ const reportSectionSchema = sectionCountsSchema.extend({
   tickableSelected: count,
   /** Items that are picked and in Sim. `imported` also has those unticked since. */
   importedSelected: count,
-  /** Failed items that a retry would try: picked, and still listed by Glean. */
+  /** Failed items worth a retry: picked, still listed by Glean, and not failed for their size. */
   retryable: count,
   /**
    * Items the person picked that no import has got to yet and Glean still lists. One it got to is in
