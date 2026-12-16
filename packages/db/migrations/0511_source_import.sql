@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS "source_import" (
 	"imported_count" integer DEFAULT 0 NOT NULL,
 	"failed_count" integer DEFAULT 0 NOT NULL,
 	"last_reminded_at" timestamp,
+	"owner_left_at" timestamp,
 	"created_at" timestamp DEFAULT now() NOT NULL,
 	"updated_at" timestamp DEFAULT now() NOT NULL
 );
@@ -146,6 +147,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS "source_import_person_unique" ON "source_impor
 CREATE INDEX IF NOT EXISTS "source_import_user_idx" ON "source_import" USING btree ("user_id");
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "source_import_due_idx" ON "source_import" USING btree ("next_run_at") WHERE "source_import"."keep_importing" AND "source_import"."next_run_at" IS NOT NULL;
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "source_import_owner_left_idx" ON "source_import" USING btree ("owner_left_at") WHERE "source_import"."owner_left_at" IS NOT NULL;
 --> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS "source_import_item_identity_unique" ON "source_import_item" USING btree ("import_id","kind","external_id");
 --> statement-breakpoint

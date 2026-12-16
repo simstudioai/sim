@@ -10865,6 +10865,11 @@ export const sourceImport = pgTable(
     /** Items whose last attempt failed, counted from the items when a run ends. */
     failedCount: integer('failed_count').notNull().default(0),
     lastRemindedAt: timestamp('last_reminded_at'),
+    /**
+     * When they last left the organization, which is when its deletion falls due. Null again once a
+     * returning person opens it, so one still set can belong to a current member.
+     */
+    ownerLeftAt: timestamp('owner_left_at'),
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
   },
@@ -10874,6 +10879,9 @@ export const sourceImport = pgTable(
     index('source_import_due_idx')
       .on(table.nextRunAt)
       .where(sql`${table.keepImporting} AND ${table.nextRunAt} IS NOT NULL`),
+    index('source_import_owner_left_idx')
+      .on(table.ownerLeftAt)
+      .where(sql`${table.ownerLeftAt} IS NOT NULL`),
   ]
 )
 
