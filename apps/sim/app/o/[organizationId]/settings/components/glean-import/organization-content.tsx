@@ -119,15 +119,17 @@ function GoLinksRow({ organizationId, state, onOpenOwnImport }: GoLinksRowProps)
         </div>
         <div className='shrink-0'>{control()}</div>
       </div>
-      {last && !adding && last.outcomes.length > 0 && (
+      {last && !adding && (last.outcomes.length > 0 || last.done < last.total) && (
         <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-[var(--border)] border-t pt-3'>
           <p className='text-pretty text-[var(--text-body)] text-caption'>
             {/* Otherwise the row above says it. */}
             {blocked && `${describeLastRun(last)} `}
-            {describeOutcomes(last.outcomes)}
+            {describeOutcomes(last)}
           </p>
           <div className='flex items-center gap-1'>
-            <Chip onClick={() => setDialog('results')}>See each link</Chip>
+            {last.outcomes.length > 0 && (
+              <Chip onClick={() => setDialog('results')}>See each link</Chip>
+            )}
             {/* With imports off, the state does not say whether Sim Links is off too. */}
             {blocked !== 'links_off' && blocked !== 'imports_off' && (
               <ChipLink href={organizationRoutes(organizationId).simLinks}>Open Links</ChipLink>

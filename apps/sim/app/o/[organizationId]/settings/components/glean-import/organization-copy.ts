@@ -115,9 +115,11 @@ export function describeLastRun(last: NonNullable<GleanOrganizationImport['last'
 }
 
 /** `199 brought in, 2 already in Sim, 2 not added.` */
-export function describeOutcomes(
-  outcomes: NonNullable<GleanOrganizationImport['last']>['outcomes']
-): string {
+export function describeOutcomes({
+  outcomes,
+  total,
+  done,
+}: Pick<NonNullable<GleanOrganizationImport['last']>, 'outcomes' | 'total' | 'done'>): string {
   const of = (...names: GleanOrganizationOutcome[]) =>
     outcomes.reduce((sum, { outcome, count }) => (names.includes(outcome) ? sum + count : sum), 0)
   const kept = of('edited_in_sim')
@@ -127,6 +129,8 @@ export function describeOutcomes(
     of('already_in_sim') > 0 && `${of('already_in_sim').toLocaleString()} already in Sim`,
     kept > 0 && `${kept.toLocaleString()} kept as changed in Sim`,
     notAdded > 0 && `${notAdded.toLocaleString()} not added`,
+    /** It ended before it got to these, which happens when Sim Links is turned off meanwhile. */
+    done < total && `${(total - done).toLocaleString()} not reached yet`,
   ]
   return `${parts.filter(Boolean).join(', ')}.`
 }
