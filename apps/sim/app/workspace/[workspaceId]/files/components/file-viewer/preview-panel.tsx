@@ -319,7 +319,7 @@ const HtmlPreview = memo(function HtmlPreview({
   const wrappedContent = useInlinedPreviewImages(builtContent)
 
   const iframeRef = useRef<HTMLIFrameElement>(null)
-  const hasBlockedContent = useHtmlFrameMessages(iframeRef, wrappedContent)
+  const hasBlockedContent = useHtmlFrameMessages({ iframeRef, documentHtml: wrappedContent })
 
   const containerRef = useRef<HTMLDivElement>(null)
   const [isRenderable, setIsRenderable] = useState(false)

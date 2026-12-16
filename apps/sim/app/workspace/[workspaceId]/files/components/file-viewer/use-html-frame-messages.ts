@@ -28,17 +28,23 @@ function wasOnlyFrameClicked(lastHostInputAt: number): boolean {
   )
 }
 
+interface UseHtmlFrameMessagesProps {
+  iframeRef: RefObject<HTMLIFrameElement | null>
+  /** The document the frame is showing. */
+  documentHtml: string
+}
+
 /**
  * Acts on what the sandboxed HTML preview reports: links the reader clicked, and content from other
  * sites that the preview's CSP blocked. The page inside is untrusted and can post anything, so a
  * message only ever picks between fixed outcomes and none of its text is shown.
  *
- * @returns Whether `documentHtml`, the document the frame is showing, had content blocked.
+ * @returns Whether `documentHtml` had content blocked.
  */
-export function useHtmlFrameMessages(
-  iframeRef: RefObject<HTMLIFrameElement | null>,
-  documentHtml: string
-): boolean {
+export function useHtmlFrameMessages({
+  iframeRef,
+  documentHtml,
+}: UseHtmlFrameMessagesProps): boolean {
   const router = useRouter()
   const [blockedDocument, setBlockedDocument] = useState<string | null>(null)
   const lastHostInputAtRef = useRef(0)
