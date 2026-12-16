@@ -26,6 +26,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { classifyFailure } from '@/lib/core/errors/failure-log'
 import { DAGBuilder } from '@/executor/dag/builder'
 import { Serializer } from '@/serializer/index'
+import type { BlockState } from '@/stores/workflows/workflow/types'
 import { getToolMetadata, getToolParams } from '@/tools/metadata'
 
 vi.mocked(getToolMetadata).mockImplementation(toolsMetadataMock.getToolMetadata)
@@ -316,6 +317,35 @@ describe('Serializer', () => {
       })
       /** The author's configuration, so execution logs it at info rather than paging at error. */
       expect(classifyFailure(refusal)).toBe('user')
+    })
+
+    it.concurrent('tells the author how to fix an empty account field', () => {
+      const serializer = new Serializer()
+      const blockWithEmptyAccount: BlockState = {
+        id: 'test-block',
+        type: 'reddit',
+        name: 'Test Reddit Block',
+        position: { x: 0, y: 0 },
+        subBlocks: {
+          operation: { id: 'operation', type: 'dropdown', value: 'get_posts' },
+          credential: { id: 'credential', type: 'oauth-input', value: '' },
+          subreddit: { id: 'subreddit', type: 'short-input', value: 'sim' },
+        },
+        outputs: {},
+        enabled: true,
+      }
+
+      expect(() =>
+        serializer.serializeWorkflow(
+          { 'test-block': blockWithEmptyAccount },
+          [],
+          {},
+          undefined,
+          true
+        )
+      ).toThrow(
+        'Test Reddit Block is missing required fields: Reddit Account. Connect an account for Reddit Account, and redeploy the workflow if it is deployed.'
+      )
     })
 
     it.concurrent('should not validate user-or-llm fields during serialization', () => {

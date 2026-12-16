@@ -7,6 +7,7 @@ import {
   createCredentialDraftContract,
   createWorkspaceCredentialContract,
   deleteWorkspaceCredentialContract,
+  getCredentialWorkflowUsageContract,
   getSecretReferencesContract,
   getSecretUsageContract,
   getWorkspaceCredentialContract,
@@ -230,6 +231,35 @@ export function useDeleteWorkspaceCredential(workspaceId?: string) {
         queryClient.invalidateQueries({ queryKey: oauthConnectionsKeys.connections() }),
         invalidateSelectorQueries(queryClient),
       ]),
+  })
+}
+
+/**
+ * Deployments change outside this page (someone redeploys a workflow in another tab), so the
+ * usage list is read fresh each time the disconnect dialog opens rather than served from a window.
+ */
+const CREDENTIAL_WORKFLOW_USAGE_STALE_TIME = 0
+
+/**
+ * Reads the deployed workflows in a workspace that use a credential, for the disconnect warning.
+ * Only someone who may disconnect it (a credential admin) is authorized server-side.
+ */
+export function useCredentialWorkflowUsage(
+  { credentialId, workspaceId }: { credentialId?: string; workspaceId?: string },
+  enabled = true
+) {
+  return useQuery({
+    queryKey: workspaceCredentialKeys.workflowUsage(credentialId, workspaceId),
+    queryFn: ({ signal }) =>
+      requestJson(getCredentialWorkflowUsageContract, {
+        params: { id: credentialId as string },
+        query: { workspaceId: workspaceId as string },
+        signal,
+      }),
+    enabled: Boolean(credentialId && workspaceId) && enabled,
+    staleTime: CREDENTIAL_WORKFLOW_USAGE_STALE_TIME,
+    // Each dialog open already refetches; a focus refetch would rerun the scan mid-decision.
+    refetchOnWindowFocus: false,
   })
 }
 
