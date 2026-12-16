@@ -303,6 +303,36 @@ describe('the report', () => {
     expect(await section('artifact')).toMatchObject({ keptSimEdit: 0, separateCopies: 0 })
   })
 
+  it('counts what was picked and has yet to come over, whatever else already has', async () => {
+    const pick = async (title: string, selected: boolean) => {
+      const { items } = await list(`section=artifact&search=${title}`)
+      await ok(
+        call(person.userId, selectionRoute.PATCH, {
+          method: 'PATCH',
+          body: { items: items.map(({ id }) => ({ id, selected })) },
+        })
+      )
+    }
+    glean.items = ['First', 'Second', 'Third'].map((title) => document(title, { title }))
+    await preview()
+    await pick('Second', false)
+    await pick('Third', false)
+    expect(await section('artifact')).toMatchObject({ notSynced: 1 })
+    await importAll()
+    expect(await section('artifact')).toMatchObject({ imported: 1, notSynced: 0 })
+
+    await pick('First', false)
+    await pick('Second', true)
+    expect(await section('artifact')).toMatchObject({ selected: 1, imported: 1, notSynced: 1 })
+
+    glean.remove('Second')
+    await preview()
+    expect(await section('artifact'), 'gone from Glean').toMatchObject({
+      selected: 1,
+      notSynced: 0,
+    })
+  })
+
   it('says how new items start, as the person last chose', async () => {
     glean.items = [document('mine'), document('theirs', { ownedByCaller: false })]
     await preview()
