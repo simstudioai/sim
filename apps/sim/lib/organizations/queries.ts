@@ -109,6 +109,12 @@ const memberSortKeys = {
   joinedAt: timestampKey<MemberRow>(member.createdAt, (row) => row.createdAt),
 } satisfies Record<OrganizationMemberSortBy, KeysetKey<MemberRow>>
 
+/** A member whose name or email matches `search`. The query must join `user`. */
+export function memberSearch(search: string | undefined): SQL | undefined {
+  if (search === undefined) return undefined
+  return or(searchFilter(user.name, search), searchFilter(user.email, search))
+}
+
 export async function listOrganizationMemberRecords(
   organizationId: string,
   options: OrganizationListOptions<OrganizationMemberSortBy>
@@ -124,9 +130,7 @@ export async function listOrganizationMemberRecords(
     .where(
       and(
         eq(member.organizationId, organizationId),
-        options.search === undefined
-          ? undefined
-          : or(searchFilter(user.name, options.search), searchFilter(user.email, options.search)),
+        memberSearch(options.search),
         resumeKeyset(keys, options.cursorKeys, options.sortOrder)
       )
     )
@@ -155,7 +159,8 @@ type OrganizationWorkspaceKind = 'team' | 'member' | 'managed'
 type OrganizationWorkspaceStatus = 'active' | 'retired'
 
 export interface OrganizationWorkspaceFilters {
-  kind?: OrganizationWorkspaceKind
+  /** One kind, or any of several. */
+  kind?: OrganizationWorkspaceKind | readonly OrganizationWorkspaceKind[]
   status?: OrganizationWorkspaceStatus
   memberUserId?: string
 }
@@ -172,6 +177,12 @@ const workspaceKindFilters = {
   managed: and(isNotMemberWorkspace, eq(workspace.managedByOrganization, true)),
   team: and(isNotMemberWorkspace, eq(workspace.managedByOrganization, false)),
 } satisfies Record<OrganizationWorkspaceKind, SQL | undefined>
+
+function workspaceKindFilter(kind: OrganizationWorkspaceFilters['kind']): SQL | undefined {
+  if (kind === undefined) return undefined
+  if (typeof kind === 'string') return workspaceKindFilters[kind]
+  return or(...kind.map((each) => workspaceKindFilters[each]))
+}
 
 const workspaceStatusFilters = {
   active: isNull(workspace.retiredAt),
@@ -210,7 +221,7 @@ function presentOrganizationWorkspace(row: OrganizationWorkspaceRow) {
 type OrganizationWorkspace = ReturnType<typeof presentOrganizationWorkspace>
 
 /** `retiredAt` orders retired workspaces, so pair it with `status: 'retired'`. */
-type OrganizationWorkspaceListSortBy = OrganizationWorkspaceSortBy | 'retiredAt'
+export type OrganizationWorkspaceListSortBy = OrganizationWorkspaceSortBy | 'retiredAt'
 
 const workspaceIdKey = textKey<OrganizationWorkspace>(workspace.id, (row) => row.id)
 const workspaceSortKeys = {
@@ -230,11 +241,7 @@ const workspaceSortKeys = {
  */
 export function workspaceOrMemberSearch(search: string | undefined): SQL | undefined {
   if (search === undefined) return undefined
-  return or(
-    searchFilter(workspace.name, search),
-    searchFilter(user.name, search),
-    searchFilter(user.email, search)
-  )
+  return or(searchFilter(workspace.name, search), memberSearch(search))
 }
 
 /**
@@ -263,7 +270,7 @@ export async function listOrganizationWorkspaceRecords(
       and(
         eq(workspace.organizationId, organizationId),
         isNull(workspace.archivedAt),
-        options.kind ? workspaceKindFilters[options.kind] : undefined,
+        workspaceKindFilter(options.kind),
         options.status ? workspaceStatusFilters[options.status] : undefined,
         options.memberUserId ? eq(workspace.memberUserId, options.memberUserId) : undefined,
         workspaceOrMemberSearch(options.search),
@@ -273,6 +280,25 @@ export async function listOrganizationWorkspaceRecords(
     .orderBy(...listOrderBy(keysetColumns(keys), options.sortOrder))
     .limit(options.limit + 1)
   return keysetPage(keys, rows.map(presentOrganizationWorkspace), options.limit)
+}
+
+/** Whether the organization has any member workspace, retired ones included, and any active one. */
+export async function readOrganizationMemberWorkspacePresence(
+  organizationId: string
+): Promise<{ any: boolean; active: boolean }> {
+  const [row] = await db
+    .select({ retiredAt: workspace.retiredAt })
+    .from(workspace)
+    .where(
+      and(
+        eq(workspace.organizationId, organizationId),
+        isNull(workspace.archivedAt),
+        isMemberWorkspace
+      )
+    )
+    .orderBy(sql`${workspace.retiredAt} is not null`)
+    .limit(1)
+  return { any: row !== undefined, active: row !== undefined && row.retiredAt === null }
 }
 
 /** Expiration is projected without mutating invitations during a read. */

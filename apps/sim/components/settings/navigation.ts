@@ -25,6 +25,7 @@ import {
   Trash,
   Upload,
   Users,
+  Workspaces,
   Wrench,
 } from '@sim/emcn/icons'
 import { type PermissionType, permissionSatisfies } from '@sim/platform-authz/predicates'
@@ -57,6 +58,7 @@ export type OrganizationSettingsSection =
   | 'search-mcp'
   | 'search-slack'
   | 'members'
+  | 'workspaces'
   | 'billing'
   | 'usage'
   | 'access-control'
@@ -896,6 +898,7 @@ const ORGANIZATION_SECTION_GROUPS: Record<OrganizationSettingsSection, Organizat
     billing: 'account',
     'knowledge-graphs': 'account',
     members: 'organization',
+    workspaces: 'organization',
     'connected-accounts': 'organization',
     usage: 'organization',
     'recently-deleted': 'organization',
@@ -959,6 +962,15 @@ export const ORGANIZATION_SETTINGS_ITEMS: SettingsNavigationItem<OrganizationSet
       label: 'Meeting notes',
       description: 'Manage meeting recording and sharing.',
       icon: Mic,
+      group,
+    }
+  }
+  if (id === 'workspaces') {
+    return {
+      id,
+      label: 'Workspaces',
+      description: "Find and open your organization's workspaces.",
+      icon: Workspaces,
       group,
     }
   }
@@ -1105,6 +1117,7 @@ export function isOrganizationSettingsSectionAvailable(
 ): boolean {
   if (
     section === 'members' ||
+    section === 'workspaces' ||
     section === 'search-mcp' ||
     section === 'knowledge-graphs' ||
     section === 'recently-deleted' ||

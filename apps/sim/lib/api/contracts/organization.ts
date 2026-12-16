@@ -34,6 +34,8 @@ const organizationMemberParamsSchema = z.object({
 const organizationMemberQuerySchema = z
   .object({
     include: z.enum(['usage']).optional(),
+    /** Members whose name or email contains this. */
+    search: z.string().trim().max(200, 'search cannot exceed 200 characters').optional(),
     limit: z.coerce.number().int().min(1).max(100).default(50),
     offset: z.coerce.number().int().min(0).default(0),
   })
