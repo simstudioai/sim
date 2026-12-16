@@ -206,7 +206,7 @@ describe('organization Build admission', () => {
   it.each([
     { role: 'member', billing: true, denied: false, allowed: false },
     { role: 'owner', billing: true, denied: false, allowed: true },
-    { role: 'admin', billing: true, denied: true, allowed: false },
+    { role: 'admin', billing: true, denied: true, allowed: true },
     { role: 'member', billing: false, denied: false, allowed: true },
     { role: 'member', billing: false, denied: true, allowed: false },
   ])(
@@ -247,7 +247,8 @@ describe('organization Build admission', () => {
   it.each(['agent', 'plan'] as const)(
     'rechecks %s permission for a delegated continuation while allowing Search',
     async (mode) => {
-      authorize.mockResolvedValue({ userId: 'member-1', organizationId: 'org-1', role: 'owner' })
+      setEnvFlags({ isBillingEnabled: false })
+      authorize.mockResolvedValue({ userId: 'member-1', organizationId: 'org-1', role: 'member' })
       permissionConfig.mockResolvedValue({ disableWorkspaceCreation: true })
       dbChainMockFns.limit.mockResolvedValue([{ id: 'private-chat' }])
       await expect(

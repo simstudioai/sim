@@ -23,7 +23,7 @@ import {
 import { PrincipalKindAuthorizationError } from '@/lib/core/application/workspace-authorization'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
-import { refuseCapability } from '@/lib/permission-groups/capabilities'
+import { capabilityWithheldFrom, refuseCapability } from '@/lib/permission-groups/capabilities'
 import { capabilityDeniedBy } from '@/lib/permission-groups/capability-assertions'
 import { assertOAuthClientAllowed } from '@/lib/permission-groups/oauth-client-access'
 import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/resolve.server'
@@ -122,7 +122,8 @@ export async function requireOrganizationSubjectMembership(
     /** permission-group-enforced: oauth_apps.client — every request rechecks the app, so removing it ends existing grants. */
     await assertOAuthClientAllowed(config, userCredential.clientId, options.executor)
   }
-  if (capability !== 'none' && capabilityDeniedBy(capability, config)) refuseCapability(capability)
+  if (capability !== 'none' && capabilityWithheldFrom(capability, config, isOrgAdminRole(role)))
+    refuseCapability(capability)
   return { organizationId, userId, role }
 }
 

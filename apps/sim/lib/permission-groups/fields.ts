@@ -358,7 +358,7 @@ export const PERMISSION_GROUP_FIELDS = {
     id: 'disable-invitations',
     label: 'Invitations',
     category: 'Collaboration',
-    hint: 'Prevent members from inviting people.',
+    hint: 'Prevent members from inviting people. Organization owners and admins still can.',
   }),
   disablePublicApi: booleanRestriction('capability', {
     scope: 'workspace',
@@ -482,7 +482,7 @@ export const PERMISSION_GROUP_FIELDS = {
     id: 'disable-workspace-creation',
     label: 'Workspace Creation',
     category: 'Collaboration',
-    hint: 'Prevent members from creating workspaces.',
+    hint: 'Prevent members from creating workspaces. Organization owners and admins still can.',
   }),
   hideOrgMemberDirectory: booleanRestriction('capability', {
     scope: 'organization',

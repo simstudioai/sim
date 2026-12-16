@@ -87,6 +87,13 @@ interface CapabilityRuleBase {
  */
 export interface StaticCapabilityRule extends CapabilityRuleBase {
   readonly kind: 'static'
+  /**
+   * The restriction governs members only: owners and admins of the organization that owns the
+   * resource keep the capability. They run the organization and can edit the group anyway, so
+   * refusing them only makes them lift the restriction for everyone while they act. A gate for
+   * such a capability decides through {@link capabilityWithheldFrom}.
+   */
+  readonly exemptsOrganizationAdmins?: true
   deniedBy(config: PermissionGroupConfig): boolean
 }
 
@@ -255,6 +262,7 @@ export const CAPABILITY_RULES = {
     configKeys: ['disableInvitations'],
     detailCode: 'PERMISSION_GROUP_CAPABILITY_BLOCKED',
     describe: 'Sending invitations',
+    exemptsOrganizationAdmins: true,
     deniedBy: (config) => config.disableInvitations,
   },
   /**
@@ -267,6 +275,7 @@ export const CAPABILITY_RULES = {
     configKeys: ['disableInvitations', 'invitationApproval'],
     detailCode: 'PERMISSION_GROUP_CAPABILITY_BLOCKED',
     describe: 'Sending workspace invitations',
+    exemptsOrganizationAdmins: true,
     deniedBy: (config) => config.invitationApproval !== 'required' && config.disableInvitations,
   },
   'mcp_tools.use': {
@@ -398,6 +407,7 @@ export const CAPABILITY_RULES = {
     configKeys: ['disableWorkspaceCreation'],
     detailCode: 'PERMISSION_GROUP_CAPABILITY_BLOCKED',
     describe: 'Creating a workspace',
+    exemptsOrganizationAdmins: true,
     deniedBy: (config) => config.disableWorkspaceCreation,
   },
   'organization.member_directory': {
@@ -534,15 +544,41 @@ export function capabilityDeniedBy<C extends PermissionGroupCapability>(
   return parameter === undefined || rule.deniedBy(config, parameter)
 }
 
+/** Whether the capability stays with the organization's owners and admins when a group withholds it. */
+export function capabilityExemptsOrganizationAdmins(
+  capability: PermissionGroupCapability
+): boolean {
+  const rule: CapabilityRule = CAPABILITY_RULES[capability]
+  return rule.kind === 'static' && rule.exemptsOrganizationAdmins === true
+}
+
+/**
+ * {@link capabilityDeniedBy} for a caller that knows whether the person is an owner or admin of
+ * the organization whose group `config` is.
+ */
+export function capabilityWithheldFrom<C extends PermissionGroupCapability>(
+  capability: C,
+  config: PermissionGroupConfig | null,
+  isOrganizationAdmin: boolean,
+  ...parameter: CapabilityParameter<C>
+): boolean {
+  if (isOrganizationAdmin && capabilityExemptsOrganizationAdmins(capability)) return false
+  return capabilityDeniedBy(capability, config, ...parameter)
+}
+
 /** Decides whether the viewer's permission group allows a capability. */
 export type IsCapabilityAllowed = <C extends PermissionGroupCapability>(
   capability: C,
   ...parameter: CapabilityParameter<C>
 ) => boolean
 
-/** The capability gate for one resolved config, for a page choosing what to offer. */
-export function createCapabilityGate(config: PermissionGroupConfig | null): IsCapabilityAllowed {
-  return (capability, ...parameter) => !capabilityDeniedBy(capability, config, ...parameter)
+/** The capability gate for one viewer's resolved config, for a page choosing what to offer. */
+export function createCapabilityGate(
+  config: PermissionGroupConfig | null,
+  isOrganizationAdmin: boolean
+): IsCapabilityAllowed {
+  return (capability, ...parameter) =>
+    !capabilityWithheldFrom(capability, config, isOrganizationAdmin, ...parameter)
 }
 
 /**

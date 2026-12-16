@@ -24,8 +24,8 @@ import {
 } from '@/lib/billing/subscriptions/utils'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
+import { capabilityWithheldFrom } from '@/lib/permission-groups/capabilities'
 import {
-  capabilityDeniedBy,
   capabilityRefusal,
   isEntitledOrganizationCapabilityWithheld,
 } from '@/lib/permission-groups/capability-assertions'
@@ -46,7 +46,7 @@ export function canCreateOrganizationWorkspace(
 ): boolean {
   return (
     organizationWorkspaceCreationRoleAllowed(role) &&
-    !capabilityDeniedBy('workspace.create', config)
+    !capabilityWithheldFrom('workspace.create', config, isOrgAdminRole(role))
   )
 }
 
@@ -324,7 +324,8 @@ export async function lockWorkspaceCreationContext(
     billedAccountUserId = currentOwnerId
   }
 
-  if (governingPermissionGroupOrganizationId) {
+  /** The membership confirmed above is the governing organization's, whose admins are exempt. */
+  if (governingPermissionGroupOrganizationId && !isOrgAdminRole(currentMembership?.role)) {
     await acquirePermissionGroupOrgLock(tx, governingPermissionGroupOrganizationId, {
       lockTimeoutAlreadyBounded: true,
     })
@@ -586,7 +587,8 @@ export async function getWorkspaceCreationPolicy({
     organizationId,
     observedOrganizationId: membership?.organizationId ?? null,
   })
-  if (governingPermissionGroupOrganizationId) {
+  const governingRole = organizationId === null ? membership?.role : orgRole
+  if (governingPermissionGroupOrganizationId && !isOrgAdminRole(governingRole)) {
     /**
      * A new workspace carries no `permissionGroupWorkspace` row, so a member of
      * a scoped group would land in a workspace that group does not target — the
@@ -597,6 +599,7 @@ export async function getWorkspaceCreationPolicy({
      * Governed by the organization the caller belongs to even when the resulting
      * workspace would be personal: a personal workspace is precisely the escape,
      * so exempting it would leave the gate answering only the case it is not for.
+     * The organization's owners and admins are exempt either way.
      */
     // permission-group-enforced: workspace.create — no workspace exists yet, so the workspace-scoped funnel has nothing to resolve a group against
     if (

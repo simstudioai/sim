@@ -24391,7 +24391,7 @@
               },
               "disableInvitations": {
                 "type": "boolean",
-                "description": "Prevent members from inviting people."
+                "description": "Prevent members from inviting people. Organization owners and admins still can."
               },
               "disablePublicApi": {
                 "type": "boolean",
@@ -24495,7 +24495,7 @@
               },
               "disableWorkspaceCreation": {
                 "type": "boolean",
-                "description": "Prevent members from creating workspaces."
+                "description": "Prevent members from creating workspaces. Organization owners and admins still can."
               },
               "hideOrgMemberDirectory": {
                 "type": "boolean",
@@ -25015,7 +25015,7 @@
               },
               "disableInvitations": {
                 "type": "boolean",
-                "description": "Prevent members from inviting people."
+                "description": "Prevent members from inviting people. Organization owners and admins still can."
               },
               "disablePublicApi": {
                 "type": "boolean",
@@ -25119,7 +25119,7 @@
               },
               "disableWorkspaceCreation": {
                 "type": "boolean",
-                "description": "Prevent members from creating workspaces."
+                "description": "Prevent members from creating workspaces. Organization owners and admins still can."
               },
               "hideOrgMemberDirectory": {
                 "type": "boolean",
@@ -25548,7 +25548,7 @@
               },
               "disableInvitations": {
                 "type": "boolean",
-                "description": "Prevent members from inviting people."
+                "description": "Prevent members from inviting people. Organization owners and admins still can."
               },
               "disablePublicApi": {
                 "type": "boolean",
@@ -25652,7 +25652,7 @@
               },
               "disableWorkspaceCreation": {
                 "type": "boolean",
-                "description": "Prevent members from creating workspaces."
+                "description": "Prevent members from creating workspaces. Organization owners and admins still can."
               },
               "hideOrgMemberDirectory": {
                 "type": "boolean",
@@ -29668,7 +29668,7 @@
                   },
                   "disableInvitations": {
                     "type": "boolean",
-                    "description": "Prevent members from inviting people."
+                    "description": "Prevent members from inviting people. Organization owners and admins still can."
                   },
                   "disablePublicApi": {
                     "type": "boolean",
@@ -29772,7 +29772,7 @@
                   },
                   "disableWorkspaceCreation": {
                     "type": "boolean",
-                    "description": "Prevent members from creating workspaces."
+                    "description": "Prevent members from creating workspaces. Organization owners and admins still can."
                   },
                   "hideOrgMemberDirectory": {
                     "type": "boolean",

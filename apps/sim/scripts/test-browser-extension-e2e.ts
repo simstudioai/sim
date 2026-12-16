@@ -367,6 +367,11 @@ async function seedViewerOrganization() {
   await sql`insert into organization (id, name, slug, created_at) values (${organizationId}, 'Extension QA organization', ${organizationId}, now())`
   await sql`insert into member (id, user_id, organization_id, role) values (${generateId()}, ${userId}, ${organizationId}, 'owner')`
 }
+/** A group's workspace-creation restriction never governs an organization admin. */
+async function setViewerOrganizationRole(id: string, role: string) {
+  assert(userId)
+  await sql`update member set role = ${role} where user_id = ${userId} and organization_id = ${id}`
+}
 async function seedOtherOrganization() {
   assert(userId)
   await sql`insert into organization (id, name, slug, created_at) values (${otherOrganizationId}, 'Other QA organization', ${otherOrganizationId}, now())`
@@ -2059,7 +2064,10 @@ try {
       await sql`insert into permission_group (id, organization_id, name, config, created_by, is_default)
         values (${permissionGroupId}, ${scope.organizationId}, 'Revoked Build access',
         ${sql.json({ disableWorkspaceCreation: true })}, ${userId}, true)`
+      const [{ role }] = await sql<{ role: string }[]>`
+        select role from member where user_id = ${userId} and organization_id = ${scope.organizationId}`
       try {
+        await setViewerOrganizationRole(scope.organizationId, 'member')
         await expect(frame().getByText('This chat is unavailable.')).toBeVisible({
           timeout: ACCESS_REVALIDATION_TIMEOUT_MS,
         })
@@ -2078,6 +2086,7 @@ try {
         await expect(attachments()).toHaveCount(0)
         await captureScreenshot('assistant-after-build-revocation')
       } finally {
+        await setViewerOrganizationRole(scope.organizationId, role)
         await sql`delete from permission_group where id=${permissionGroupId}`
       }
     }
@@ -2995,6 +3004,7 @@ try {
       await sql`insert into permission_group (id, organization_id, name, config, created_by, is_default)
       values (${generateId()}, ${organizationId}, 'Search only',
       ${sql.json({ disableWorkspaceCreation: true })}, ${userId}, true)`
+      await setViewerOrganizationRole(organizationId, 'member')
       await advanceAccessRevalidation()
       await expect(frame().getByRole('button', { name: 'Attach image', exact: true })).toBeVisible({
         timeout: revalidationTimeout,

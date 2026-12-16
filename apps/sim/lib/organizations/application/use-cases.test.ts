@@ -42,7 +42,6 @@ vi.mock('@/lib/organizations/queries', async (importOriginal) => ({
 }))
 
 import { SIM_CLI_CLIENT_ID } from '@/lib/auth/oauth-provider'
-import { createOrganizationInvitation } from '@/lib/organizations/application/invitations'
 import {
   removeOrganizationMember,
   updateOrganizationMember,
@@ -200,15 +199,6 @@ describe('organization application operations', () => {
       'org',
       expect.objectContaining({ includeUsage: false })
     )
-  })
-
-  it('withheld invitations prevent creation', async () => {
-    mocks.config.mockResolvedValue({ ...DEFAULT_PERMISSION_GROUP_CONFIG, disableInvitations: true })
-    queueTableRows(member, [{ role: 'admin' }])
-    await expect(
-      createOrganizationInvitation.execute({ principal: key, input: inviteInput })
-    ).rejects.toMatchObject({ code: 'forbidden' })
-    expect(mocks.create).not.toHaveBeenCalled()
   })
 
   it('filters inaccessible organizations without concealing infrastructure failures', async () => {

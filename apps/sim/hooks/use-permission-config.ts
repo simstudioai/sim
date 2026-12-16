@@ -147,7 +147,11 @@ export function usePermissionConfig(): PermissionConfigResult {
     }
   }, [isBlockAllowed])
 
-  const isCapabilityAllowed = useMemo(() => createCapabilityGate(config), [config])
+  const isOrgAdmin = permissionData?.isOrgAdmin ?? false
+  const isCapabilityAllowed = useMemo(
+    () => createCapabilityGate(config, isOrgAdmin),
+    [config, isOrgAdmin]
+  )
 
   const isModelProviderAllowed = useMemo(
     () => (providerId: string) => {

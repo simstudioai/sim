@@ -94,6 +94,10 @@ describe('Build and Plan Generic Secrets delegation', () => {
   it.each(['agent', 'plan'])(
     'rechecks Build permission before mounting in %s',
     async (requestMode) => {
+      resetDbChainMock()
+      setEnvFlags({ isBillingEnabled: false })
+      queueTableRows(member, [{ role: 'member' }])
+      queueTableRows(copilotChats, [{ id: 'chat' }])
       mocks.config.mockResolvedValue({ disableWorkspaceCreation: true })
       await expect(
         executeOrganizationSecretUseCase({ ...context, requestMode }, useCase, { names: ['TOKEN'] })

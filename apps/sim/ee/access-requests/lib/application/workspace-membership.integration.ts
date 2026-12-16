@@ -418,19 +418,12 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
     ).toHaveLength(0)
   })
 
-  it('still refuses withheld invitations that need no approval, and organization-level invitations', async () => {
+  it('still refuses withheld invitations that need no approval', async () => {
     await setGroupConfig({ disableInvitations: true })
 
     await expect(invite('wsAdmin', ['target'])).rejects.toThrow(
       'not allowed based on your permission group'
     )
-    await setGroupConfig(APPROVAL_CONFIG)
-    await expect(
-      sendInvitationBatch.execute({
-        principal: session('orgAdmin'),
-        input: { workspaceIds: [], organizationId: f.orgId, emails: [emailOf('outsider')] },
-      })
-    ).rejects.toThrow('not allowed based on your permission group')
     expect(await requestsFor('target')).toHaveLength(0)
   })
 
@@ -450,24 +443,15 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
     expect(await requestsFor('target')).toHaveLength(0)
   })
 
-  it('refuses an organization admin adding a member once approval is turned off mid-batch', async () => {
+  it('still lets an organization admin add a member once approval is turned off mid-batch', async () => {
     await setGroupConfig({ disableInvitations: true })
     /** Selection still sees approval; the write transaction reads the group as it now is. */
     groupRequiresInvitationApproval.mockResolvedValueOnce(true)
 
     const result = await invite('orgAdmin', ['target'])
 
-    expect(result).toMatchObject({
-      added: [],
-      requested: [],
-      failed: [
-        {
-          email: emailOf('target'),
-          error: "Sending invitations is not available under your organization's permission group",
-        },
-      ],
-    })
-    expect(await roleOf('target')).toBeNull()
+    expect(result).toMatchObject({ added: [emailOf('target')], requested: [], failed: [] })
+    expect(await roleOf('target')).toBe('write')
   })
 
   it('refuses a direct add through the dialog once approval is turned on mid-batch', async () => {
@@ -508,23 +492,18 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
     expect(await requestsFor('target')).toHaveLength(0)
   })
 
-  it('still refuses an organization admin inviting someone outside the organization', async () => {
+  it('lets an organization admin invite someone outside the organization', async () => {
     const result = await invite('orgAdmin', ['outsider'])
 
     expect(result).toMatchObject({
       requested: [],
       added: [],
-      successful: [],
-      failed: [
-        {
-          email: emailOf('outsider'),
-          error: 'Invitations are not allowed based on your permission group settings',
-        },
-      ],
+      successful: [emailOf('outsider')],
+      failed: [],
     })
     expect(
       await db.select().from(invitation).where(eq(invitation.organizationId, f.orgId))
-    ).toHaveLength(0)
+    ).toMatchObject([{ email: emailOf('outsider'), status: 'pending' }])
   })
 
   it('sends an organization admin one invitation for an outsider across approval and other workspaces', async () => {

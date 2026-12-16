@@ -368,6 +368,13 @@ describe('Project foundation at the database and application boundary', () => {
     async () => {
       const f = await fixture(true, 1)
       if (!f.organizationId) throw new Error('Missing organization fixture')
+      await db.insert(member).values({
+        id: generateId(),
+        organizationId: f.organizationId,
+        userId: f.teammateId,
+        role: 'member',
+        createdAt: new Date(),
+      })
       await db.insert(permissionGroup).values({
         id: generateId(),
         organizationId: f.organizationId,
@@ -379,7 +386,7 @@ describe('Project foundation at the database and application boundary', () => {
       for (const organizationId of [f.organizationId, null]) {
         await expect(
           createProject.execute({
-            principal: f.owner,
+            principal: f.teammate,
             input: {
               organizationId,
               name: 'Forbidden project',
@@ -389,10 +396,12 @@ describe('Project foundation at the database and application boundary', () => {
           })
         ).rejects.toMatchObject({ detailCode: 'PERMISSION_GROUP_CAPABILITY_BLOCKED' })
       }
-      expect(await db.select().from(project).where(eq(project.ownerId, f.ownerId))).toHaveLength(1)
+      expect(await db.select().from(project).where(eq(project.ownerId, f.teammateId))).toHaveLength(
+        0
+      )
       expect(
-        await db.select().from(workspace).where(eq(workspace.ownerId, f.ownerId))
-      ).toHaveLength(1)
+        await db.select().from(workspace).where(eq(workspace.ownerId, f.teammateId))
+      ).toHaveLength(0)
     }
   )
 
