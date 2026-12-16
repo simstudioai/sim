@@ -41,6 +41,24 @@ function auditScripts(scripts: Record<string, string>): string[] {
 }
 
 /**
+ * `--skip <check:name>` audits, for a CI job that runs them in another job (one that needs a
+ * prerequisite this job does not build). An unknown name fails, so a rename cannot drop an audit.
+ */
+function skippedAudits(argv: string[], audits: string[]): Set<string> {
+  const skipped = new Set<string>()
+  for (let index = 0; index < argv.length; index++) {
+    if (argv[index] !== '--skip') continue
+    const name = argv[++index]
+    if (!name || !audits.includes(name)) {
+      console.error(`--skip names no audit this runner owns: ${name ?? '(missing)'}`)
+      process.exit(1)
+    }
+    skipped.add(name)
+  }
+  return skipped
+}
+
+/**
  * Runs one audit, capturing its output.
  *
  * Spawns the script directly rather than `bun run <name>`, which would start a bun process
@@ -70,7 +88,9 @@ async function runAudit(script: string, command: string): Promise<AuditResult> {
 
 const manifest = await Bun.file(path.join(ROOT, 'package.json')).json()
 const commands = manifest.scripts as Record<string, string>
-const queue = auditScripts(commands)
+const audits = auditScripts(commands)
+const skipped = skippedAudits(process.argv.slice(2), audits)
+const queue = audits.filter((script) => !skipped.has(script))
 const total = queue.length
 // The coordinator only awaits, so it does not need a core reserved for it.
 const workers = Math.min(Math.max(2, navigator.hardwareConcurrency), total)

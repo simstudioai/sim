@@ -218,11 +218,11 @@ export const organizationOpenApiRoutes = [
       applicationOperation: organizationOperations.listWorkspaces,
       operationId: 'listOrganizationWorkspaces',
       summary: 'List organization workspaces',
-      description: `List active workspaces owned by the organization. Requires organization Admin access; does not require Access Control. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `List the organization's workspaces that are not deleted: team workspaces, workspaces it created, and each member's member workspace, including retired ones whose member left. Filter by \`kind\`, \`status\`, or \`memberUserId\`, or search by workspace name or member name or email to find a member's workspace. Requires organization Admin access; does not require Access Control. ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Organizations'],
       errors: RESOURCE_ERRORS,
       success: {
-        description: 'A page of active workspaces owned by the organization.',
+        description: 'A page of workspaces owned by the organization.',
         headers: RATE_LIMIT_HEADERS,
       },
     },
@@ -243,8 +243,28 @@ export const organizationOpenApiRoutes = [
         v2ListOrganizationWorkspacesContract.response.schema,
         'ListOrganizationWorkspacesResponse',
         'List organization workspaces response',
-        'A page of active workspaces owned by the organization.',
-        [{ data: [{ id: 'workspace-123', name: 'Engineering' }], nextCursor: null }]
+        'A page of workspaces owned by the organization.',
+        [
+          {
+            data: [
+              {
+                id: 'workspace-123',
+                name: 'Engineering',
+                kind: 'team',
+                retiredAt: null,
+                member: null,
+              },
+              {
+                id: 'workspace-456',
+                name: "Ada's Workspace",
+                kind: 'member',
+                retiredAt: null,
+                member: { userId: 'user-123', name: 'Ada Lovelace', email: 'ada@example.com' },
+              },
+            ],
+            nextCursor: null,
+          },
+        ]
       ),
     }
   ),

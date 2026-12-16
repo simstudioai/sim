@@ -1207,6 +1207,7 @@ function templateText(
     const expression = expressions[index]
     if (!expression) continue
     if (expression.type === 'StringLiteral') {
+      checkLiteralRefs(ctx, expression, expression.value, site)
       text += expression.value
     } else if (expression.type === 'NumericLiteral') {
       text += String(expression.value)

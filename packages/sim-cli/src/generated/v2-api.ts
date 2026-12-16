@@ -2211,6 +2211,11 @@ type CancelOrganizationAccessRequestResponseRef0 = {
     id: string | null
     name: string
   } | null
+  decidedBy: {
+    kind: 'user' | 'organization_api_key'
+    id: string | null
+    name: string
+  } | null
   context: {
     externalRef?: string
     reason?: string
@@ -2598,6 +2603,11 @@ type CancelWorkspaceAccessRequestResponseRef0 = {
     email: string
   }
   filedBy: {
+    kind: 'user' | 'organization_api_key'
+    id: string | null
+    name: string
+  } | null
+  decidedBy: {
     kind: 'user' | 'organization_api_key'
     id: string | null
     name: string
@@ -4107,6 +4117,11 @@ type CreateOrganizationAccessRequestResponseRef0 = {
     email: string
   }
   filedBy: {
+    kind: 'user' | 'organization_api_key'
+    id: string | null
+    name: string
+  } | null
+  decidedBy: {
     kind: 'user' | 'organization_api_key'
     id: string | null
     name: string
@@ -5952,6 +5967,11 @@ type CreateWorkspaceAccessRequestResponseRef0 = {
     email: string
   }
   filedBy: {
+    kind: 'user' | 'organization_api_key'
+    id: string | null
+    name: string
+  } | null
+  decidedBy: {
     kind: 'user' | 'organization_api_key'
     id: string | null
     name: string
@@ -13034,6 +13054,11 @@ type ListMyOrganizationAccessRequestsResponseRef0 = {
     id: string | null
     name: string
   } | null
+  decidedBy: {
+    kind: 'user' | 'organization_api_key'
+    id: string | null
+    name: string
+  } | null
   context: {
     externalRef?: string
     reason?: string
@@ -13156,6 +13181,11 @@ type ListMyWorkspaceAccessRequestsResponseRef0 = {
     email: string
   }
   filedBy: {
+    kind: 'user' | 'organization_api_key'
+    id: string | null
+    name: string
+  } | null
+  decidedBy: {
     kind: 'user' | 'organization_api_key'
     id: string | null
     name: string
@@ -13283,6 +13313,11 @@ type ListOrganizationAccessRequestsResponseRef0 = {
     email: string
   }
   filedBy: {
+    kind: 'user' | 'organization_api_key'
+    id: string | null
+    name: string
+  } | null
+  decidedBy: {
     kind: 'user' | 'organization_api_key'
     id: string | null
     name: string
@@ -13565,11 +13600,21 @@ export type ListOrganizationWorkspacesQuery = {
   sortOrder?: 'asc' | 'desc'
   limit?: number
   cursor?: string
+  kind?: 'team' | 'member' | 'managed'
+  status?: 'active' | 'retired'
+  memberUserId?: string
 }
 
 type ListOrganizationWorkspacesResponseRef0 = {
   id: string
   name: string
+  kind: 'team' | 'member' | 'managed'
+  retiredAt: string | null
+  member: {
+    userId: string
+    name: string
+    email: string
+  } | null
 }
 
 export type ListOrganizationWorkspacesResponse = {
@@ -16204,6 +16249,11 @@ type PreviewOrganizationAccessRequestResponseRef0 = {
       id: string | null
       name: string
     } | null
+    decidedBy: {
+      kind: 'user' | 'organization_api_key'
+      id: string | null
+      name: string
+    } | null
     context: {
       externalRef?: string
       reason?: string
@@ -16383,6 +16433,11 @@ type PreviewOrganizationAccessRequestResponseRef1 = {
       id: string | null
       name: string
     } | null
+    decidedBy: {
+      kind: 'user' | 'organization_api_key'
+      id: string | null
+      name: string
+    } | null
     context: {
       externalRef?: string
       reason?: string
@@ -16555,6 +16610,11 @@ type PreviewOrganizationAccessRequestResponseRef2 = {
       email: string
     }
     filedBy: {
+      kind: 'user' | 'organization_api_key'
+      id: string | null
+      name: string
+    } | null
+    decidedBy: {
       kind: 'user' | 'organization_api_key'
       id: string | null
       name: string
@@ -18442,6 +18502,11 @@ type ResolveOrganizationAccessRequestResponseRef0 = {
     email: string
   }
   filedBy: {
+    kind: 'user' | 'organization_api_key'
+    id: string | null
+    name: string
+  } | null
+  decidedBy: {
     kind: 'user' | 'organization_api_key'
     id: string | null
     name: string
@@ -27701,7 +27766,8 @@ export const V2_OPERATIONS = {
     query: {
       search: {
         kind: 'string',
-        describe: 'Case-insensitive substring match against the workspace name.',
+        describe:
+          'Case-insensitive substring match against the workspace name, or the name or email of the member a member workspace belongs to.',
       },
       sortBy: {
         kind: 'enum',
@@ -27727,6 +27793,21 @@ export const V2_OPERATIONS = {
         kind: 'string',
         describe:
           'Opaque cursor from the previous page. Send it back with the same sort and filters; only `limit` may change. Change anything else and pagination must restart without a cursor.',
+      },
+      kind: {
+        kind: 'enum',
+        values: ['team', 'member', 'managed'] as const,
+        describe: 'Return only workspaces of this kind. Omit to include every kind.',
+      },
+      status: {
+        kind: 'enum',
+        values: ['active', 'retired'] as const,
+        describe:
+          'Return only active workspaces, or only retired member workspaces. Omit to include both.',
+      },
+      memberUserId: {
+        kind: 'string',
+        describe: 'Return only the member workspace of this member.',
       },
     },
   },

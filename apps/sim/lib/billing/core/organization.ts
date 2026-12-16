@@ -1,18 +1,16 @@
 import { db } from '@sim/db'
-import { member, organization, usageLog, user, userStats } from '@sim/db/schema'
+import { member, organization, user, userStats } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { and, count, eq, gte, lt, sql } from 'drizzle-orm'
+import { count, eq } from 'drizzle-orm'
 import { readPooledOrgUsageWithinBudget } from '@/lib/billing/calculations/usage-monitor'
 import { BILLING_DISPLAY_USAGE_BUDGET_MS } from '@/lib/billing/constants'
 import { isOrganizationBillingBlocked } from '@/lib/billing/core/access'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { getOrganizationBillingPolicy } from '@/lib/billing/core/billing-policy'
-import { readLedgerBounded, readWithinBudget } from '@/lib/billing/core/ledger-read'
+import { readWithinBudget } from '@/lib/billing/core/ledger-read'
 import { resolveSubscriptionUsagePeriodOrDefault } from '@/lib/billing/core/reporting-period'
-import {
-  getBillingPeriodUsageCostByUser,
-  type UsageQueryPeriod,
-} from '@/lib/billing/core/usage-log'
+import { readSoftMemberUsage } from '@/lib/billing/core/reporting-usage-cache'
+import type { UsageQueryPeriod } from '@/lib/billing/core/usage-log'
 import { formatCredits } from '@/lib/billing/credits/conversion'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { isEnterprise, isPaid } from '@/lib/billing/plan-helpers'
@@ -73,21 +71,21 @@ interface MemberUsageData {
   joinedAt: Date
 }
 
-/** Each member's ledger usage for the organization's period, keyed by userId. */
-function getOrgMemberLedgerByUser(
+/**
+ * Each member's usage for the organization's period, keyed by userId
+ * ({@link readSoftMemberUsage}).
+ */
+function readOrgMemberUsage(
   organizationId: string,
   billingPeriod: UsageQueryPeriod,
-  executor: DbClient,
-  userIds?: readonly string[],
-  budgetMs?: number
+  options: { userIds?: readonly string[]; budgetMs?: number; executor?: DbClient } = {}
 ): Promise<Map<string, number>> {
-  return getBillingPeriodUsageCostByUser(
+  return readSoftMemberUsage(
     { type: 'organization', id: organizationId },
     billingPeriod,
-    undefined,
-    executor,
-    userIds,
-    budgetMs
+    options.userIds,
+    options.budgetMs,
+    options.executor
   )
 }
 
@@ -99,66 +97,29 @@ export interface OrganizationMemberUsageSnapshot {
 const DEFAULT_ORGANIZATION_BILLING_MEMBER_LIMIT = 50
 const MAX_ORGANIZATION_BILLING_MEMBER_LIMIT = 100
 
-async function getOrganizationMemberUsageCounts(
-  organizationId: string,
-  billingPeriod: UsageQueryPeriod,
-  budgetMs: number
-): Promise<{ overLimit: number; nearLimit: number }> {
-  return readLedgerBounded(
-    db,
-    async (tx) => {
-      const currentUsage = sql<number>`coalesce(sum(${usageLog.cost}), 0)`
-        .mapWith(Number)
-        .as('current_usage')
-      const usageLimit =
-        sql<number>`coalesce(${userStats.currentUsageLimit}, ${getFreeTierLimit()})`
-          .mapWith(Number)
-          .as('usage_limit')
-      const perMemberUsage = tx
-        .select({ currentUsage, usageLimit })
-        .from(member)
-        .leftJoin(userStats, eq(userStats.userId, member.userId))
-        .leftJoin(
-          usageLog,
-          and(
-            eq(usageLog.userId, member.userId),
-            eq(usageLog.billingEntityType, 'organization'),
-            eq(usageLog.billingEntityId, organizationId),
-            ...(billingPeriod.source === 'reporting'
-              ? [
-                  gte(usageLog.createdAt, billingPeriod.start),
-                  lt(usageLog.createdAt, billingPeriod.end),
-                ]
-              : [
-                  eq(usageLog.billingPeriodStart, billingPeriod.start),
-                  eq(usageLog.billingPeriodEnd, billingPeriod.end),
-                ])
-          )
-        )
-        .where(eq(member.organizationId, organizationId))
-        .groupBy(member.userId, userStats.currentUsageLimit)
-        .as('organization_member_usage')
+/** Every member of the organization with their usage limit, for the member-limit counts. */
+function readOrgMemberLimits(organizationId: string, executor: DbClient) {
+  return executor
+    .select({ userId: member.userId, usageLimit: userStats.currentUsageLimit })
+    .from(member)
+    .leftJoin(userStats, eq(userStats.userId, member.userId))
+    .where(eq(member.organizationId, organizationId))
+}
 
-      const [counts] = await tx
-        .select({
-          overLimit:
-            sql<number>`count(*) filter (where ${perMemberUsage.currentUsage} > ${perMemberUsage.usageLimit})`.mapWith(
-              Number
-            ),
-          nearLimit:
-            sql<number>`count(*) filter (where ${perMemberUsage.usageLimit} > 0 and ${perMemberUsage.currentUsage} <= ${perMemberUsage.usageLimit} and ${perMemberUsage.currentUsage} / ${perMemberUsage.usageLimit} >= 0.8)`.mapWith(
-              Number
-            ),
-        })
-        .from(perMemberUsage)
-
-      return {
-        overLimit: counts?.overLimit ?? 0,
-        nearLimit: counts?.nearLimit ?? 0,
-      }
-    },
-    budgetMs
-  )
+/** How many members are over their usage limit, and how many are within 20% of it. */
+function countMembersByUsageLimit(
+  members: Awaited<ReturnType<typeof readOrgMemberLimits>>,
+  usageByUser: Map<string, number>
+): { overLimit: number; nearLimit: number } {
+  let overLimit = 0
+  let nearLimit = 0
+  for (const { userId, usageLimit } of members) {
+    const limit = toDecimal(usageLimit ?? getFreeTierLimit())
+    const usage = toDecimal(usageByUser.get(userId) ?? 0)
+    if (usage.gt(limit)) overLimit++
+    else if (limit.gt(0) && usage.gte(limit.times(0.8))) nearLimit++
+  }
+  return { overLimit, nearLimit }
 }
 
 /**
@@ -181,7 +142,11 @@ export async function getOrganizationMemberUsageSnapshot(
   return {
     billingPeriod,
     usageByUser: billingPeriod
-      ? await getOrgMemberLedgerByUser(organizationId, billingPeriod, executor, options.userIds)
+      ? await readOrgMemberUsage(organizationId, billingPeriod, {
+          userIds: options.userIds,
+          // A reporting window reads the primary, where its shared per-member prefix lives.
+          executor: billingPeriod.source === 'reporting' ? db : executor,
+        })
       : new Map(),
   }
 }
@@ -198,10 +163,11 @@ type OrganizationBillingMemberPage = {
 }
 
 /**
- * Reads billing and usage, optionally omitting the unpaginated member-limit aggregate, which sums
- * every member's period. `executor` serves the indexed reads only: the ledger sums always read
- * the primary within `ledgerBudgetMs`, since on a standby the largest payers' sums outlast its
- * replay delay and are cancelled.
+ * Reads billing and usage, optionally omitting the member-limit counts, which need every member's
+ * usage. Every ledger sum reads the primary within `ledgerBudgetMs`, since on a standby the
+ * largest payers' sums outlast its replay delay and are cancelled; the total and an enterprise
+ * reporting window's member sums go through the shared prefix caches. `executor` serves the
+ * indexed reads.
  */
 export function getOrganizationBillingData(
   organizationId: string,
@@ -274,21 +240,24 @@ export async function getOrganizationBillingData(
     ])
     const memberIds = membersWithUsage.map((row) => row.userId)
     const ledgerBudgetMs = memberPage.ledgerBudgetMs ?? BILLING_DISPLAY_USAGE_BUDGET_MS
-    const [usageByUser, totalCurrentUsage, memberUsageCounts, pendingSeats] = await Promise.all([
+    const includeCounts = memberPage.includeMemberUsageCounts !== false
+    // The counts need every member's usage, which also covers the page: one read serves both.
+    const [usageByUser, totalCurrentUsage, memberLimits, pendingSeats] = await Promise.all([
       readWithinBudget(
         () =>
-          getOrgMemberLedgerByUser(organizationId, billingPeriod, db, memberIds, ledgerBudgetMs),
+          readOrgMemberUsage(organizationId, billingPeriod, {
+            userIds: includeCounts ? undefined : memberIds,
+            budgetMs: ledgerBudgetMs,
+            executor: db,
+          }),
         ledgerBudgetMs
       ),
       readPooledOrgUsageWithinBudget(organizationId, subscription, billingPeriod, ledgerBudgetMs),
-      memberPage.includeMemberUsageCounts === false
-        ? null
-        : readWithinBudget(
-            () => getOrganizationMemberUsageCounts(organizationId, billingPeriod, ledgerBudgetMs),
-            ledgerBudgetMs
-          ),
+      // On the primary with the usage, so a fresh limit or member is never set against stale usage.
+      includeCounts ? readOrgMemberLimits(organizationId, db) : null,
       countPendingSeatInvitations(organizationId, executor),
     ])
+    const memberUsageCounts = memberLimits && countMembersByUsageLimit(memberLimits, usageByUser)
 
     const members: MemberUsageData[] = membersWithUsage.map((memberRecord) => {
       const currentUsage = usageByUser.get(memberRecord.userId) ?? 0

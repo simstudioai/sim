@@ -354,7 +354,7 @@ export const resolveAccessRequest = defineAuthorizedAccessRequestAdministrationU
         row.id,
         isAccessRequestExpired(row, now)
           ? { status: 'closed', decisionReason: ACCESS_REQUEST_EXPIRED_REASON }
-          : { status: 'declined', decisionReason: input.decision.reason, decidedBy: actorUserId },
+          : { status: 'declined', decisionReason: input.decision.reason, decider: actor },
         now
       )
       return { request: await presentAccessRequest(executor, updated), changed: true }
@@ -390,7 +390,7 @@ export const resolveAccessRequest = defineAuthorizedAccessRequestAdministrationU
       const updated = await decideAccessRequest(
         executor,
         row.id,
-        { status: 'fulfilled', decidedBy: actorUserId, decision },
+        { status: 'fulfilled', decider: actor, decision },
         now
       )
       return {
@@ -464,7 +464,7 @@ export const resolveAccessRequest = defineAuthorizedAccessRequestAdministrationU
     const updated = await decideAccessRequest(
       executor,
       row.id,
-      { status: 'fulfilled', decidedBy: actorUserId, decision },
+      { status: 'fulfilled', decider: actor, decision },
       now
     )
     return { request: await presentAccessRequest(executor, updated), changed: true, decision }
