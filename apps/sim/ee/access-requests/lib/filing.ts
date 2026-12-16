@@ -31,6 +31,7 @@ import {
 import { isAccessRequestEnabled } from '@/ee/access-requests/lib/settings'
 import {
   type AccessRequestScope,
+  WORKSPACE_BUDGET_TARGET_KEY,
   WORKSPACE_MEMBERSHIP_TARGET_KEY,
 } from '@/ee/access-requests/lib/targets'
 import type { AccessRequestParty } from '@/ee/access-requests/lib/types'
@@ -81,6 +82,34 @@ export async function findPendingAccessRequest(
   return pending
 }
 
+/**
+ * The workspace's pending request for a higher credit budget, whoever filed it: a workspace has
+ * at most one, which filing serializes under the organization's filing lock.
+ */
+export async function findPendingWorkspaceBudgetRequest(
+  executor: DbOrTx,
+  organizationId: string,
+  workspaceId: string
+): Promise<StoredAccessRequest | undefined> {
+  const [pending] = await executor
+    .select()
+    .from(permissionAccessRequest)
+    .where(
+      and(
+        eq(permissionAccessRequest.organizationId, organizationId),
+        eq(
+          permissionAccessRequest.scopeKey,
+          accessRequestScopeKey({ kind: 'workspace', workspaceId })
+        ),
+        eq(permissionAccessRequest.targetKey, WORKSPACE_BUDGET_TARGET_KEY),
+        eq(permissionAccessRequest.status, 'pending')
+      )
+    )
+    .orderBy(permissionAccessRequest.createdAt)
+    .limit(1)
+  return pending
+}
+
 export function isAccessRequestExpired(
   row: Pick<StoredAccessRequest, 'expiresAt'>,
   now: Date = new Date()
@@ -119,6 +148,12 @@ async function accessRequestDecisionColumns(
     decidedBy: decider.userId,
     decidedByName: person ? person.name || person.email : null,
   }
+}
+
+/** The credit limit a fulfilled credit request set, as the `access_request.resolved` event names it. */
+function appliedCreditLimit(decision: AccessRequestDecision | undefined): number | null {
+  if (decision?.resolutionKind === 'usage_limit') return decision.newLimitCredits
+  return decision?.workspaceBudget?.appliedLimitCredits ?? null
 }
 
 /** The decider as the `access_request.resolved` event names them. */
@@ -180,6 +215,7 @@ async function decideAccessRequestsTx(
           status: decision.status,
           resolvedBy: webhookResolvedBy(decider),
           appliedPermission: decision.decision?.membership?.appliedPermission ?? null,
+          appliedCreditLimit: appliedCreditLimit(decision.decision),
           resolvedAt: now.toISOString(),
         },
       },

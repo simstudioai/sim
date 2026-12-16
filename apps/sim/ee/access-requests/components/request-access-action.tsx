@@ -20,6 +20,18 @@ import { getMyAccessRequestHref } from '@/ee/access-requests/lib/navigation'
 import { getAccessRequestTargetKey } from '@/ee/access-requests/lib/targets'
 import { useCreateAccessRequest, useDiscoverAccessRequests } from '@/hooks/queries/access-requests'
 
+/** How a request for a higher credit limit is worded; null for an access request. */
+function creditRequestCopy(target: AccessRequestTarget) {
+  if (target.kind === 'usage_limit')
+    return { title: 'Request a higher credit limit', requested: 'Credit limit increase requested.' }
+  if (target.kind === 'workspace_usage_limit')
+    return {
+      title: 'Request a higher workspace budget',
+      requested: 'Workspace budget increase requested.',
+    }
+  return null
+}
+
 interface RequestAccessActionProps {
   scope: AccessRequestScope
   target: AccessRequestTarget
@@ -80,19 +92,16 @@ function RequestableAccessAction({
   onViewRequest,
 }: RequestAccessActionProps) {
   const [open, setOpen] = useState(false)
+  const creditRequest = creditRequestCopy(target)
 
   return (
     <>
       <Chip
         variant={variant}
         onClick={() => setOpen(true)}
-        aria-label={
-          target.kind === 'usage_limit'
-            ? 'Request a higher credit limit'
-            : `Request access to ${label}`
-        }
+        aria-label={creditRequest?.title ?? `Request access to ${label}`}
       >
-        {target.kind === 'usage_limit' ? 'Request increase' : 'Request access'}
+        {creditRequest ? 'Request increase' : 'Request access'}
       </Chip>
       {open && (
         <RequestAccessModal
@@ -129,8 +138,8 @@ export function RequestAccessModal({
   })
   const [reason, setReason] = useState('')
   const createRequest = useCreateAccessRequest()
-  const usageLimitRequest = target.kind === 'usage_limit'
-  const title = usageLimitRequest ? 'Request a higher credit limit' : 'Request access'
+  const creditRequest = creditRequestCopy(target)
+  const title = creditRequest?.title ?? 'Request access'
   const entry = discovery.isSuccess ? discovery.data.entries[0] : undefined
   const pendingRequestId = entry?.pendingRequestId
   const canRequest = discovery.data?.enabled && entry?.state === 'requestable' && !pendingRequestId
@@ -151,9 +160,7 @@ export function RequestAccessModal({
           toast.success(
             request.status === 'closed'
               ? (request.decisionReason ?? 'Access is already available.')
-              : usageLimitRequest
-                ? 'Credit limit increase requested.'
-                : 'Access requested.'
+              : (creditRequest?.requested ?? 'Access requested.')
           )
           onClose()
         },

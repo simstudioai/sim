@@ -41,6 +41,7 @@ import {
   beginAccessRequestFiling,
   decideAccessRequest,
   findPendingAccessRequest,
+  findPendingWorkspaceBudgetRequest,
   insertAccessRequest,
 } from '@/ee/access-requests/lib/filing'
 import {
@@ -61,6 +62,7 @@ import {
   describeAccessRequestTarget,
   getAccessRequestTargetKey,
   validateAccessRequestTarget,
+  WORKSPACE_BUDGET_TARGET_KEY,
   WORKSPACE_MEMBERSHIP_TARGET_KEY,
 } from '@/ee/access-requests/lib/targets'
 import type {
@@ -119,6 +121,29 @@ async function hasCurrentMemberLimitMembership(
     context.organizationId
   )
   return membership?.membershipId === pending.membershipId
+}
+
+/**
+ * Whether a workspace budget request's requester, whoever they are, is still the admin of its
+ * workspace who filed it, so the request can still be approved and later filers share it.
+ */
+async function isStillWorkspaceAdminWhoFiled(
+  executor: DbOrTx,
+  pending: {
+    requesterId: string
+    organizationId: string
+    workspaceId: string | null
+    membershipId: string
+  }
+): Promise<boolean> {
+  if (!pending.workspaceId) return false
+  const membership = await loadAccessRequestMembership(
+    executor,
+    pending.requesterId,
+    { kind: 'workspace', workspaceId: pending.workspaceId },
+    pending.organizationId
+  )
+  return membership?.membershipId === pending.membershipId && membership.role === 'admin'
 }
 
 export const discoverAccessRequests = defineAuthorizedAccessRequestUseCase({
@@ -182,8 +207,10 @@ export const discoverAccessRequests = defineAuthorizedAccessRequestUseCase({
         .filter((row) =>
           row.targetKey === 'usage_limit:member'
             ? memberLimitMembershipMatches
-            : row.membershipId === context.membershipId &&
-              row.groupId === (policy.group?.permissionGroupId ?? null)
+            : row.targetKey === WORKSPACE_BUDGET_TARGET_KEY
+              ? row.membershipId === context.membershipId
+              : row.membershipId === context.membershipId &&
+                row.groupId === (policy.group?.permissionGroupId ?? null)
         )
         .map((row) => [row.targetKey, row.id])
     )
@@ -310,13 +337,18 @@ export const createAccessRequest = defineAuthorizedAccessRequestUseCase({
       catalog,
       currentPolicy
     )
-    const pending = await findPendingAccessRequest(executor, {
-      organizationId,
-      requesterId: subjectUserId,
-      scopeKey,
-      targetKey,
-    })
+    const workspaceBudgetRequest = target.kind === 'workspace_usage_limit' && context.workspaceId
+    const pending = workspaceBudgetRequest
+      ? await findPendingWorkspaceBudgetRequest(executor, organizationId, workspaceBudgetRequest)
+      : await findPendingAccessRequest(executor, {
+          organizationId,
+          requesterId: subjectUserId,
+          scopeKey,
+          targetKey,
+        })
     let pendingMembershipMatches = pending?.membershipId === requestMembershipId
+    if (pending && workspaceBudgetRequest)
+      pendingMembershipMatches = await isStillWorkspaceAdminWhoFiled(executor, pending)
     if (
       pending &&
       target.kind === 'usage_limit' &&

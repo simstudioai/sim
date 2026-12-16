@@ -25,6 +25,8 @@ export type AccessRequestApplyField = Exclude<
 /** What a kind reads before the resolve transaction opens, so none of it waits under locks. */
 interface PreparedAccessRequestReview {
   policy?: PreparedAccessRequestPolicy
+  /** Credits counted against a workspace's budget this budget month. */
+  budgetCreditsUsed?: number
 }
 
 /** The locks a kind took ahead of the organization mutation lock, for its apply. */

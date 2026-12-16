@@ -23,7 +23,13 @@ export async function loadAccessRequestCatalog(
 ): Promise<AccessRequestCatalog> {
   if (
     targetKind &&
-    ['feature', 'usage_limit', 'file_share_auth', 'chat_deploy_auth'].includes(targetKind)
+    [
+      'feature',
+      'usage_limit',
+      'workspace_usage_limit',
+      'file_share_auth',
+      'chat_deploy_auth',
+    ].includes(targetKind)
   )
     return createAccessRequestCatalog({
       integrations: [],
@@ -57,6 +63,7 @@ export function listAccessRequestTargets(catalog: AccessRequestCatalog): AccessR
     ...FILE_SHARE_AUTH_TYPES.map((id): AccessRequestTarget => ({ kind: 'file_share_auth', id })),
     ...FILE_SHARE_AUTH_TYPES.map((id): AccessRequestTarget => ({ kind: 'chat_deploy_auth', id })),
     { kind: 'usage_limit', id: 'member' },
+    { kind: 'workspace_usage_limit', id: 'workspace' },
   ]
 }
 

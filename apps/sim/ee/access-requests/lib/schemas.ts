@@ -86,6 +86,16 @@ export const requestableAccessRequestTargetSchema = z.discriminatedUnion('kind',
         .describe('Request an increase to the acting user’s member credit cap.'),
     })
     .strict(),
+  z
+    .object({
+      kind: z.literal('workspace_usage_limit').describe('Kind of access being requested.'),
+      id: z
+        .literal('workspace')
+        .describe(
+          'Request a higher monthly credit budget for the workspace. Only its admins can request one, and only while it has a budget.'
+        ),
+    })
+    .strict(),
 ]) satisfies z.ZodType<DomainAccessRequestTarget>
 
 const workspaceMembershipTargetSchema = z
@@ -150,11 +160,35 @@ export const workspaceMembershipChangeSchema = z.object({
 })
 export type WorkspaceMembershipChange = z.output<typeof workspaceMembershipChangeSchema>
 
+const creditsSchema = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
+
+/** A workspace's monthly credit budget, as a budget request asks to raise it or approval set it. */
+export const workspaceBudgetChangeSchema = z.object({
+  workspace: z
+    .object({
+      id: z.string().min(1).max(128).describe('Workspace identifier.'),
+      name: z.string().describe('Workspace name.'),
+    })
+    .describe('Workspace whose budget the request raises.'),
+  currentLimitCredits: creditsSchema
+    .nullable()
+    .describe(
+      'The workspace’s monthly credit budget before approval; null once it has none. Approval requires a higher newWorkspaceLimitCredits.'
+    ),
+  creditsUsed: creditsSchema.describe(
+    'Credits counted against the budget this budget month, when the preview was read or the request applied.'
+  ),
+  appliedLimitCredits: creditsSchema
+    .nullable()
+    .describe('The monthly credit budget approval set; null before approval.'),
+})
+export type WorkspaceBudgetChange = z.output<typeof workspaceBudgetChangeSchema>
+
 export const storedAccessRequestDecisionSchema = z.object({
   resolutionKind: z
-    .enum(['permission', 'usage_limit', 'workspace_membership'])
+    .enum(['permission', 'usage_limit', 'workspace_membership', 'workspace_usage_limit'])
     .describe(
-      'Whether approval changes group permissions, a member credit cap, or one person’s workspace access.'
+      'Whether approval changes group permissions, a member credit cap, one person’s workspace access, or a workspace’s credit budget.'
     ),
   changes: z
     .array(storedAccessRequestPolicyChangeSchema)
@@ -199,6 +233,10 @@ export const storedAccessRequestDecisionSchema = z.object({
     .nullable()
     .default(null)
     .describe('The workspace access a membership approval set; null for other requests.'),
+  workspaceBudget: workspaceBudgetChangeSchema
+    .nullable()
+    .default(null)
+    .describe('The workspace credit budget a budget approval set; null for other requests.'),
 })
 export type AccessRequestDecision = z.output<typeof storedAccessRequestDecisionSchema>
 

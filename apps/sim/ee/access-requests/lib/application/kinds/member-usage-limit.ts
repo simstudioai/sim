@@ -11,7 +11,7 @@ import { actingUserId } from '@/ee/access-requests/lib/application/principal'
 import { storedAccessRequestDecisionSchema } from '@/ee/access-requests/lib/schemas'
 
 /** A whole number of credits above `current`; otherwise `refusal` is the validation error. */
-function readRaisedCreditLimit(
+export function readRaisedCreditLimit(
   value: number | undefined,
   current: number,
   refusal: string

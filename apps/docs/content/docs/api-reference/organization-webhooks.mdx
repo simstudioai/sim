@@ -42,6 +42,7 @@ Every event arrives as one JSON object:
       "status": "fulfilled",
       "resolvedBy": { "kind": "user", "id": "user-456" },
       "appliedPermission": "write",
+      "appliedCreditLimit": null,
       "resolvedAt": "2026-06-01T09:00:00.000Z"
     }
   }
@@ -53,7 +54,7 @@ Payloads carry ids and fixed values only. Look up names and details through the 
 | Type | Sent when | `data` |
 | --- | --- | --- |
 | `access_request.created` | A member requests access, or someone requests it for them | `accessRequest`: `id`, `requesterId`, `workspaceId` (null for an organization request), `target` (`kind` and the ids of what is requested), `status` (`pending`), `filedBy` (who filed it for the requester: `kind`, `user` or `organization_api_key`, and `id`; null when the requester filed it), `createdAt`, `expiresAt` (when the request closes if nobody decides it; null when it never expires) |
-| `access_request.resolved` | A request stops being pending: fulfilled, declined, cancelled, or closed because it no longer applies or expired | `accessRequest`: `id`, `requesterId`, `workspaceId`, `status`, `resolvedBy` (who decided it: `kind`, `user` or `organization_api_key`, and `id`; for a request closed because the requester was given the access another way, whoever gave it; null when Sim ended it, as on expiry or when the requester leaves), `appliedPermission` (the permission a fulfilled workspace membership request granted, `read`, `write` or `admin`; null otherwise), `resolvedAt` |
+| `access_request.resolved` | A request stops being pending: fulfilled, declined, cancelled, or closed because it no longer applies or expired | `accessRequest`: `id`, `requesterId`, `workspaceId`, `status`, `resolvedBy` (who decided it: `kind`, `user` or `organization_api_key`, and `id`; for a request closed because the requester was given the access another way, whoever gave it; null when Sim ended it, as on expiry or when the requester leaves), `appliedPermission` (the permission a fulfilled workspace membership request granted, `read`, `write` or `admin`; null otherwise), `appliedCreditLimit` (the limit a fulfilled credit request set, in credits: a member's credit limit or a workspace's monthly credit budget; null otherwise), `resolvedAt` |
 | `workspace.member.added` | Someone gains access to a workspace of the organization, including each member of a workspace that moves into it | `workspaceId`, `userId`, `permission` (`read`, `write` or `admin`) |
 | `workspace.member.removed` | Someone loses access to a workspace of the organization, including when their account is deleted and each member of a workspace that moves out of it | `workspaceId`, `userId` |
 | `workspace.retired` | A member leaves and their member workspace is retired: it runs nothing and is deleted after 90 days, or sooner if an Admin deletes it, unless an Admin transfers it or the member rejoins first. See [Get retired workspace report](/api-reference/organizations/getRetiredWorkspaceReport) for what it holds | `workspaceId`, `memberUserId`, `deletesAt` |

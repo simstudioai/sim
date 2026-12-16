@@ -114,6 +114,7 @@ function assertCurrentPreview(preview: AccessRequestPreview, expectedFingerprint
 const APPLY_FIELD_NAMES: Record<AccessRequestApplyField, string> = {
   newLimitCredits: 'A credit limit',
   permission: 'A workspace permission',
+  newWorkspaceLimitCredits: 'A workspace credit budget',
 }
 
 /** Refuses a field another kind takes, so a client hears so instead of having it ignored. */

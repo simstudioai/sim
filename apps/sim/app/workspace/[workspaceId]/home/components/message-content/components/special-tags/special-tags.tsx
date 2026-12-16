@@ -100,7 +100,7 @@ import { useOptionalWorkspaceHostContext } from '@/app/workspace/[workspaceId]/p
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 import { BrandIcon } from '@/blocks/brand-icon'
 import { useCustomBlockOverlayVersion } from '@/blocks/custom/client-overlay'
-import { MemberLimitRequestAction } from '@/ee/access-requests/components/member-limit-request-action'
+import { CreditLimitRequestAction } from '@/ee/access-requests/components/credit-limit-request-action'
 import {
   useUpdateWorkspaceCredential,
   useWorkspaceCredential,
@@ -3515,9 +3515,12 @@ function PlanUsageLimitDisplay({ data }: PlanUsageLimitDisplayProps) {
             {hostContext &&
               usageGate.isSuccess &&
               usageGate.data.isExceeded &&
-              usageGate.data.scope === 'member' && (
-                <MemberLimitRequestAction
+              (usageGate.data.scope === 'member' || usageGate.data.scope === 'workspace') && (
+                <CreditLimitRequestAction
                   scope={{ kind: 'workspace', workspaceId: hostContext.workspace.id }}
+                  targetKind={
+                    usageGate.data.scope === 'member' ? 'usage_limit' : 'workspace_usage_limit'
+                  }
                 />
               )}
           </div>

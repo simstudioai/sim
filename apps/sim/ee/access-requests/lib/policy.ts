@@ -2,6 +2,10 @@ import { permissionSatisfies } from '@sim/platform-authz/workspace'
 import { isOrganizationOnEnterprisePlan } from '@/lib/billing/core/subscription'
 import { dollarsToCredits } from '@/lib/billing/credits/conversion'
 import { getOrgMemberUsageLimit } from '@/lib/billing/organizations/member-limits'
+import {
+  loadWorkspaceBudgetTarget,
+  readWorkspaceBudgetRow,
+} from '@/lib/billing/organizations/workspace-budgets'
 import { isAccessControlEnabled, isHosted } from '@/lib/core/config/env-flags'
 import type { DbOrTx } from '@/lib/db/types'
 import { resolveDefaultGroup, resolveWorkspaceGroup } from '@/lib/permission-groups/resolve.server'
@@ -54,6 +58,35 @@ export async function loadAccessRequestPolicy(
   return { entitled, group, limit }
 }
 
+/**
+ * A workspace budget request: requestable while the team workspace has a budget, and allowed
+ * without one, since nothing then limits the workspace's runs to raise. Its admins alone reach
+ * here, through the target's minimum role.
+ */
+async function evaluateWorkspaceBudgetTarget(
+  executor: DbOrTx,
+  organizationId: string,
+  workspaceId: string | null
+) {
+  const result = (state: 'allowed' | 'requestable' | 'unavailable', reason: string | null) => ({
+    state,
+    reason,
+    group: null,
+    delta: null,
+    limit: null,
+  })
+  if (!isHosted)
+    return result('unavailable', 'Workspace credit budgets are unavailable for this deployment.')
+  const target =
+    workspaceId && (await loadWorkspaceBudgetTarget(organizationId, workspaceId, { executor }))
+  if (!workspaceId || !target || target.isMemberWorkspace)
+    return result('unavailable', 'Only team workspaces can have a credit budget.')
+  const budget = await readWorkspaceBudgetRow(executor, organizationId, workspaceId)
+  return budget
+    ? result('requestable', 'An organization administrator set this workspace’s credit budget.')
+    : result('allowed', null)
+}
+
 /** Hard deployment ceilings remain unavailable regardless of the permission group. */
 export async function evaluateAccessRequestTarget(
   executor: DbOrTx,
@@ -81,6 +114,8 @@ export async function evaluateAccessRequestTarget(
   if (deploymentReason) return unavailable(deploymentReason)
   if (!permissionSatisfies(context.role, description.minimumRole))
     return unavailable('Your workspace role does not permit this action.')
+  if (canonical.kind === 'workspace_usage_limit')
+    return evaluateWorkspaceBudgetTarget(executor, context.organizationId, context.workspaceId)
   const policy = preloaded ?? (await loadAccessRequestPolicy(executor, context, userId))
   if (canonical.kind === 'usage_limit') {
     if (!isHosted) return unavailable('Member credit limits are unavailable for this deployment.')

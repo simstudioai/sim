@@ -239,18 +239,31 @@ export const Panel = memo(function Panel() {
     scope: usageLimitScope,
     isLoading: isUsageGateLoading,
   } = useUsageLimits({ workspaceId })
-  const isMemberLimitExceeded = usageExceeded && usageLimitScope === 'member'
-  const memberLimitRequest = useDiscoverAccessRequests(
-    { kind: 'workspace', workspaceId, targetKind: 'usage_limit', limit: 1, offset: 0 },
-    isMemberLimitExceeded
+  /** A member cap or a workspace budget, which the viewer may be able to request raised. */
+  const creditLimitKind = !usageExceeded
+    ? null
+    : usageLimitScope === 'member'
+      ? 'usage_limit'
+      : usageLimitScope === 'workspace'
+        ? 'workspace_usage_limit'
+        : null
+  const creditLimitRequest = useDiscoverAccessRequests(
+    {
+      kind: 'workspace',
+      workspaceId,
+      targetKind: creditLimitKind ?? 'usage_limit',
+      limit: 1,
+      offset: 0,
+    },
+    creditLimitKind !== null
   )
   const [showLimitRequest, setShowLimitRequest] = useState(false)
-  const memberLimitTarget =
-    isMemberLimitExceeded && memberLimitRequest.isSuccess && memberLimitRequest.data.enabled
-      ? memberLimitRequest.data.entries.find((entry) => entry.state === 'requestable')
+  const creditLimitTarget =
+    creditLimitKind && creditLimitRequest.isSuccess && creditLimitRequest.data.enabled
+      ? creditLimitRequest.data.entries.find((entry) => entry.state === 'requestable')
       : undefined
 
-  if (showLimitRequest && !memberLimitTarget) {
+  if (showLimitRequest && !creditLimitTarget) {
     setShowLimitRequest(false)
   }
 
@@ -281,12 +294,12 @@ export const Panel = memo(function Panel() {
     if (isUsageGateLoading) return
 
     if (usageExceeded) {
-      if (usageLimitScope === 'member' && memberLimitTarget) {
-        if (memberLimitTarget.pendingRequestId) {
+      if (creditLimitTarget) {
+        if (creditLimitTarget.pendingRequestId) {
           router.push(
             getMyAccessRequestHref(
               { kind: 'workspace', workspaceId },
-              memberLimitTarget.pendingRequestId
+              creditLimitTarget.pendingRequestId
             )
           )
         } else {
@@ -838,11 +851,11 @@ export const Panel = memo(function Panel() {
           Workflow
         </Chip>
       </div>
-      {showLimitRequest && memberLimitTarget && (
+      {showLimitRequest && creditLimitTarget && (
         <RequestAccessModal
           scope={{ kind: 'workspace', workspaceId }}
-          target={memberLimitTarget.target}
-          label={memberLimitTarget.label}
+          target={creditLimitTarget.target}
+          label={creditLimitTarget.label}
           onClose={() => setShowLimitRequest(false)}
         />
       )}
