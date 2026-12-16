@@ -33,14 +33,16 @@ interface SeparatedNotes {
   hasGenerated: boolean
 }
 
-const squash = (text: string) => text.replace(/\s+/g, ' ').trim()
+/** A text's words, with a space at either end, so that one found in another is there as whole words. */
+const wordsOf = (text: string) => ` ${text.replace(/\s+/g, ' ').trim()} `
 
 /** Joins texts, leaving out one that another holds in full. */
 function joinDistinct(texts: string[]): string {
   let kept: string[] = []
   for (const text of texts) {
-    if (kept.some((other) => squash(other).includes(squash(text)))) continue
-    kept = [...kept.filter((other) => !squash(text).includes(squash(other))), text]
+    if (text.trim() === '') continue
+    if (kept.some((other) => wordsOf(other).includes(wordsOf(text)))) continue
+    kept = [...kept.filter((other) => !wordsOf(text).includes(wordsOf(other))), text]
   }
   return kept.join('\n\n')
 }

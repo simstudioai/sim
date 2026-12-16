@@ -569,7 +569,11 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
     return {
       // It takes the place of the summary Glean first wrote, which may be missing.
       summary: separated.summary
-        ? { ...(ref.parts.summary ?? notes.part), ...separated.summary }
+        ? {
+            externalId: (ref.parts.summary ?? notes.part).externalId,
+            versionKey: notes.part.versionKey,
+            ...separated.summary,
+          }
         : summary?.part,
       notes: { ...notes.part, markdown: separated.notes },
       isRegenerated: separated.summary !== undefined,

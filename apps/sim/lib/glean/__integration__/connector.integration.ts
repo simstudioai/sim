@@ -656,7 +656,12 @@ describe('meetings', () => {
       glean.artifacts = [placeholder(), notes()]
       const after = await readMeeting()
       expect(after.notes).toMatchObject({ externalId: NOTES, markdown: TYPED })
-      expect(after.summary).toMatchObject({ externalId: SUMMARY, markdown: REGENERATED })
+      expect(after.summary).toMatchObject({
+        externalId: SUMMARY,
+        markdown: REGENERATED,
+        // The notes' version, whose text it is.
+        versionKey: after.ref.parts.notes?.versionKey,
+      })
       expect(after.ref.externalId).toBe(before.ref.externalId)
       expect(after.ref.parts.notes?.versionKey).not.toBe(before.ref.parts.notes?.versionKey)
     })
@@ -753,6 +758,9 @@ describe('meetings', () => {
 
       glean.artifacts = [notes({ earlier: typed(TYPED, 'Ask Kim') })]
       expect((await readMeeting()).notes?.markdown).toBe(TYPED)
+
+      glean.artifacts = [notes({ earlier: typed('Call Ann', 'Call Anna') })]
+      expect((await readMeeting()).notes?.markdown).toBe('Call Ann\n\nCall Anna')
     })
 
     it('keeps the typed notes when the transcript goes before they are read', async () => {
