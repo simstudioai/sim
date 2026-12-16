@@ -29,6 +29,7 @@ export const GLEAN_LANDINGS: Record<GleanImportSection, GleanLanding> = {
   artifact: { type: 'workspace_folder', inWorkspace: true, folder: 'root' },
   shared_artifact: { type: 'workspace_folder', inWorkspace: true, folder: 'shared' },
   memory: { type: 'memory', inWorkspace: false },
+  project_file: { type: 'workspace_folder', inWorkspace: true, folder: 'root' },
   go_link: { type: 'sim_link', inWorkspace: false },
   project: { type: 'workspace_folder', inWorkspace: true, folder: 'projects' },
   agent: { type: 'workspace_folder', inWorkspace: true, folder: 'root' },

@@ -10,6 +10,8 @@ import { createArtifactReader } from '@/lib/glean/readers/artifact'
 import { createGoLinkReader } from '@/lib/glean/readers/go-link'
 import { createMeetingReader } from '@/lib/glean/readers/meeting'
 import { createMemoryReader } from '@/lib/glean/readers/memory'
+import { createMemoryEntries } from '@/lib/glean/readers/memory-entries'
+import { createProjectFileReader } from '@/lib/glean/readers/project-file'
 import type { GleanReader } from '@/lib/glean/readers/reader'
 import { createGleanRest } from '@/lib/glean/rest'
 import type { GleanTokens } from '@/lib/glean/token'
@@ -98,6 +100,7 @@ export function createGleanSession({
   /** The ID Glean knows the person by, as far as it can be told. */
   const ownId = once(() => findOwnGleanId({ mcp, rest, caller }))
 
+  const memoryEntries = createMemoryEntries(mcp)
   const goLinks = createGoLinkReader(rest, caller, scope)
   /**
    * Chats, skills and projects each add a reader here. For the organization's import
@@ -109,7 +112,8 @@ export function createGleanSession({
       : {
           meeting: createMeetingReader(mcp),
           artifact: createArtifactReader(mcp),
-          memory: createMemoryReader(mcp),
+          memory: createMemoryReader(memoryEntries),
+          project_file: createProjectFileReader(memoryEntries),
           go_link: goLinks,
           agent: createAgentReader(rest, ownId),
         }

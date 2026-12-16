@@ -39,6 +39,14 @@ export function gleanImportKindOf(section: GleanImportSection): GleanItemKind {
   return section === SHARED_SECTION_OF.agent ? 'agent' : 'artifact'
 }
 
+/**
+ * Kinds that Glean can list as they were some minutes before, so that a change seems undone. What
+ * has a later date stands.
+ */
+const LAGGING_KINDS: ReadonlySet<GleanItemKind> = new Set(['memory', 'project_file'])
+
+export const mayLag = (kind: GleanItemKind): boolean => LAGGING_KINDS.has(kind)
+
 /** How a section's new items start when the person has not said: ticked, except "Shared with you". */
 export function defaultGleanImportMode(section: GleanImportSection): SourceImportChoiceMode {
   return isSharedSection(section) ? 'only_selected' : 'all_except_excluded'

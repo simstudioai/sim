@@ -1,4 +1,5 @@
 import type { GleanImport } from '@/lib/api/contracts/glean-import'
+import type { GleanItemKind } from '@/lib/glean/types'
 import {
   IMPORTED_SECTIONS,
   type ImportedSection,
@@ -34,6 +35,9 @@ export function gleanImportScreen(state: GleanImport): GleanImportScreen {
   return listed ? 'choose' : 'start'
 }
 
+/** What comes over as files. */
+const NEEDS_WORKSPACE: ReadonlySet<GleanItemKind> = new Set(['artifact', 'project_file'])
+
 const kindOf = (section: ImportedSection) => (section === 'shared_artifact' ? 'artifact' : section)
 
 /** The types to show. One the organization has turned off is not among the kinds at all. */
@@ -46,10 +50,10 @@ export function blockedReason(state: GleanImport, section: ImportedSection): str
   const kind = kindOf(section)
   const unreadable = state.kinds.find((row) => row.kind === kind && !row.readable)
   if (unreadable) return unreadable.reason ?? 'Not available to import.'
-  if (kind === 'artifact' && !state.hasPersonalWorkspace) {
+  if (NEEDS_WORKSPACE.has(kind) && !state.hasPersonalWorkspace) {
     return state.personalWorkspacesEnabled
-      ? 'Needs your personal workspace, which is not ready yet. Everything else can come over now.'
-      : "Can't come over, because personal workspaces are turned off for your organization. Everything else can."
+      ? 'Needs your personal workspace, which is not ready yet.'
+      : "Can't come over, because personal workspaces are turned off for your organization."
   }
   return null
 }

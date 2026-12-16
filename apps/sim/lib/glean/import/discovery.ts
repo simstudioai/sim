@@ -8,6 +8,7 @@ import {
   type GleanImportSection,
   gleanImportSectionOf,
   isSharedSection,
+  mayLag,
 } from '@/lib/glean/import/ledger'
 import { type MeetingIdentity, matchMeeting, refPartIds } from '@/lib/glean/import/meeting-parts'
 import {
@@ -49,12 +50,6 @@ const NOTE_MAX_LENGTH = 480
 /** As long as an address can be. A longer one is left out, since cut short it would be another. */
 const EMAIL_MAX_LENGTH = 320
 const MAX_PREVIEW_NOTES = 20
-
-/**
- * Kinds whose listing can be a few minutes behind, so that a change seems undone. What was listed
- * with a later date stands.
- */
-const MAY_LAG: ReadonlySet<GleanItemKind> = new Set(['memory'])
 
 type ModeOf = Awaited<ReturnType<typeof readModes>>
 type ItemInsert = typeof sourceImportItem.$inferInsert
@@ -225,7 +220,7 @@ async function recordItems(
       createdAt: now,
     })
   )
-  const isOlder = MAY_LAG.has(kind)
+  const isOlder = mayLag(kind)
     ? sql`excluded.source_updated_at < ${sourceImportItem.sourceUpdatedAt}`
     : sql`false`
   const newest = (column: AnyPgColumn) =>

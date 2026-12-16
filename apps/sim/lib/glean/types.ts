@@ -9,6 +9,7 @@ export const GLEAN_ITEM_KINDS = [
   'meeting',
   'artifact',
   'memory',
+  'project_file',
   'go_link',
   'project',
   'agent',
@@ -220,6 +221,13 @@ export interface GleanMemoryItem extends GleanItemFields {
   savedBy?: string
 }
 
+/** A file with a project's instructions that an AI tool saved to Glean, such as a CLAUDE.md. */
+export interface GleanProjectFileItem extends GleanItemFields {
+  kind: 'project_file'
+  /** Exactly as Glean has it. */
+  text: string
+}
+
 export interface GleanGoLinkItem extends GleanItemFields {
   kind: 'go_link'
   alias: string
@@ -339,6 +347,7 @@ export type GleanItem =
   | GleanArtifactItem
   | GleanChatItem
   | GleanMemoryItem
+  | GleanProjectFileItem
   | GleanGoLinkItem
   | GleanProjectItem
   | GleanAgentItem

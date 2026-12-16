@@ -1,4 +1,5 @@
 import { agentFileWriter } from '@/lib/glean/import/files/agent-writer'
+import { projectFileWriter } from '@/lib/glean/import/files/project-file-writer'
 import { gleanFileWriter } from '@/lib/glean/import/files/writer'
 import { type GleanKindImport, importWith } from '@/lib/glean/import/kinds'
 import { organizationLinkKind } from '@/lib/glean/import/links/organization-writer'
@@ -29,6 +30,7 @@ export const gleanImportWiring: {
     importWith(gleanFileWriter),
     importWith(goLinkWriter, { isAvailable: isSimLinksEnabled }),
     memoryKind,
+    importWith(projectFileWriter),
     importWith(agentFileWriter),
   ],
   organizationKinds: [organizationLinkKind],

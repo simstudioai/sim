@@ -8,7 +8,7 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbTransaction } from '@/lib/db/types'
 import { itemMayBeRetried } from '@/lib/glean/import/conditions'
 import type { GleanKindImport, PreparedGleanItem } from '@/lib/glean/import/kinds'
-import type { GleanWaitReason } from '@/lib/glean/import/ledger'
+import { type GleanWaitReason, mayLag } from '@/lib/glean/import/ledger'
 import { meetingParts } from '@/lib/glean/import/meeting-parts'
 import type { GleanRunProgress } from '@/lib/glean/import/progress'
 import { saveRemotely } from '@/lib/glean/import/remote'
@@ -25,7 +25,7 @@ import {
   type GleanWriteResult,
   ledgerUpdateFor,
 } from '@/lib/glean/import/writer'
-import type { GleanItemKind, GleanItemRef, GleanSession } from '@/lib/glean/types'
+import type { GleanItem, GleanItemKind, GleanItemRef, GleanSession } from '@/lib/glean/types'
 
 const logger = createLogger('GleanImportItems')
 
@@ -128,11 +128,12 @@ async function settle(
     prior: GleanPriorWrite | null
   ) => Promise<GleanWriteResult>,
   {
-    sourceCreatedAt = seen.sourceCreatedAt,
+    item,
     alsoHold = [],
     onWritten,
   }: {
-    sourceCreatedAt?: Date | null
+    /** What was read and written, unless nothing was. */
+    item?: GleanItem
     alsoHold?: readonly string[]
     /** Called with everything written, so that only the commit is left to fail. */
     onWritten?: () => void
@@ -146,15 +147,26 @@ async function settle(
       .for('update')
     if (!row || row.settledRunId === held.runId) return null
     const result = boundedDetail(await write(tx, priorOf(row)))
+    /** It can be newer than what was listed, and a listing from before it must not undo it. */
+    const newest = item &&
+      mayLag(item.kind) && {
+        versionKey: item.versionKey,
+        sourceUpdatedAt: item.updatedAt ?? row.sourceUpdatedAt,
+      }
     const update = ledgerUpdateFor(result, {
-      versionKey: seen.versionKey,
+      versionKey: newest ? newest.versionKey : seen.versionKey,
       runId: held.runId,
       now: new Date(),
       status: row.status,
     })
     await tx
       .update(sourceImportItem)
-      .set({ ...update, sourceCreatedAt, attempts: 0 })
+      .set({
+        ...update,
+        ...newest,
+        sourceCreatedAt: item ? item.createdAt : seen.sourceCreatedAt,
+        attempts: 0,
+      })
       .where(eq(sourceImportItem.id, seen.id))
     onWritten?.()
     return result.outcome
@@ -218,7 +230,7 @@ export async function importItem(
     prepared = await kindImport.prepare({ person: held.person, ledgerItemId: row.id, item })
     const { write } = prepared
     const outcome = await settle(held, row, (tx, prior) => write(tx, { prior, destinations }), {
-      sourceCreatedAt: item.createdAt,
+      item,
       alsoHold: prepared.alsoHolds,
       onWritten: () => {
         written = true

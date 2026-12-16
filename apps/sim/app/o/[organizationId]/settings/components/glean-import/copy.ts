@@ -14,6 +14,7 @@ export const IMPORTED_SECTIONS = [
   'meeting',
   'artifact',
   'shared_artifact',
+  'project_file',
   'go_link',
   'memory',
 ] as const satisfies readonly GleanImportSection[]
@@ -37,6 +38,12 @@ export const SECTION_COPY: Record<ImportedSection, SectionCopy> = {
     label: 'Shared with you',
     reads: 'Documents shared with you',
     detail: "Other people's documents. You get your own private copy.",
+    landsIn: '“From Glean” folder',
+  },
+  project_file: {
+    label: 'Project files',
+    reads: 'Project files your AI tools saved',
+    detail: 'Instruction files your AI tools saved, such as CLAUDE.md.',
     landsIn: '“From Glean” folder',
   },
   go_link: {
@@ -69,8 +76,8 @@ export function describeNotImportable(section: ImportedSection, count: number): 
   }
   if (section === 'memory') {
     return count === 1
-      ? "1 more is something Glean learned by itself or a project file, so it can't come over."
-      : `${count.toLocaleString()} more are things Glean learned by itself or project files, so they can't come over.`
+      ? "1 more is something Glean learned by itself, so it can't come over."
+      : `${count.toLocaleString()} more are things Glean learned by itself, so they can't come over.`
   }
   return `${count.toLocaleString()} more can't come over.`
 }

@@ -117,7 +117,7 @@ describe('what comes over', () => {
     expect(after[1].versionKey).toBe(before[1].versionKey)
   })
 
-  it('leaves out what Glean learned and files of projects, counted, and logs, uncounted', async () => {
+  it('counts what Glean learned, and leaves out logs and files of projects uncounted', async () => {
     glean.memories = [
       saved('Profile', { id: 'p', category: 'ProfileSummary' }),
       saved('Log', { id: 'l', category: 'DailySessionLog' }),
@@ -127,7 +127,49 @@ describe('what comes over', () => {
     const [{ refs, notImportable }] = await listAll(openSession())
 
     expect(refs.map(({ externalId }) => externalId)).toEqual(['t1'])
-    expect(notImportable).toBe(2)
+    expect(notImportable).toBe(1)
+  })
+})
+
+describe('files of projects', () => {
+  const native = (
+    id: string,
+    metadata?: Record<string, string>,
+    content = ' # Rules\n\nBe brief. \n'
+  ) => fromTool(id, { category: 'NativeMemories', source: 'ClaudeCode', content, metadata })
+  const list = (session: ReturnType<typeof openSession>) => session.discover('project_file', {})
+
+  it('are named after the project and the tool, never after a folder around it', async () => {
+    glean.memories = [
+      native('a', { project_name: 'my-project' }),
+      native('b', { 'payload.project_name': '/Users/robin/work/api/' }),
+      native('c'),
+      native('empty', { project_name: 'empty' }, ' \n'),
+      fromTool('t1'),
+    ]
+    const session = openSession()
+    const { refs, coverage } = await list(session)
+
+    expect(coverage).toBe('full')
+    expect(refs.map(({ title }) => title)).toEqual([
+      'my-project (Claude Code)',
+      'api (Claude Code)',
+      'Project file (Claude Code)',
+    ])
+    expect(await session.read(refs[0])).toMatchObject({
+      status: 'ok',
+      item: { kind: 'project_file', text: ' # Rules\n\nBe brief. \n' },
+    })
+  })
+
+  it('are read from the same answer as memories', async () => {
+    glean.memories = [native('a'), fromTool('t1')]
+    const session = openSession()
+    const [[{ refs }], files] = [await listAll(session), await list(session)]
+
+    expect(refs.map(({ externalId }) => externalId)).toEqual(['t1'])
+    expect(files.refs.map(({ externalId }) => externalId)).toEqual(['a'])
+    expect(glean.callsTo('memory')).toHaveLength(1)
   })
 })
 
