@@ -60,7 +60,7 @@ import {
 } from '@/lib/glean/__integration__/fake-glean.test-helpers'
 import type { GleanImportActor } from '@/lib/glean/import/conditions'
 import { addPerson, importOf, withGleanFixtures } from '@/lib/glean/import/fixtures.test-helpers'
-import { importWith } from '@/lib/glean/import/kinds'
+import { type GleanKindImport, importWith } from '@/lib/glean/import/kinds'
 import { organizationLinkKind } from '@/lib/glean/import/links/organization-writer'
 import { goLinkWriter } from '@/lib/glean/import/links/writer'
 import { workOnRun } from '@/lib/glean/import/run'
@@ -344,17 +344,23 @@ describe('what an admin sees and confirms', () => {
   })
 
   it('does not write one that became unlisted after it was confirmed, and says only that it is gone', async () => {
-    glean.shortcuts = [shortcut(1, 'open', null), shortcut(2, 'soon-hidden', null)]
+    const hidden = {
+      urlTemplate: 'https://hidden.example/{*}',
+      destinationUrl: 'https://hidden.example/all',
+    }
+    glean.shortcuts = [shortcut(1, 'open', null), shortcut(2, 'soon-hidden', null, hidden)]
     const listing = await look()
     const { run } = await ok<{ run: GleanOrganizationRun }>(confirm(listing))
     glean.shortcuts = [
       shortcut(1, 'open', null),
-      shortcut(2, 'soon-hidden', null, { unlisted: true }),
+      shortcut(2, 'soon-hidden', null, { ...hidden, unlisted: true }),
     ]
     await workOnRun(run.id)
 
     expect(Object.keys(await simLinks())).toEqual(['open'])
-    expect(byName(await results())['go/soon-hidden'].outcome).toBe('gone')
+    expect(byName(await results())['go/soon-hidden']).toMatchObject({ outcome: 'gone', url: null })
+    const kept = JSON.stringify(await db.select().from(sourceImportItem))
+    expect(kept).not.toContain('hidden.example')
     expect((await state()).last?.outcomes).toEqual(
       expect.arrayContaining([
         { outcome: 'brought', count: 1 },
@@ -430,7 +436,11 @@ describe('running it again', () => {
       'go/link-3',
       'go/link-5',
     ])
-    expect(offered['go/link-1']).toMatchObject({ isInSim: true, owner: nameOf(colleague) })
+    expect(offered['go/link-1']).toMatchObject({
+      isInSim: true,
+      owner: nameOf(colleague),
+      problem: null,
+    })
     expect(offered['go/link-2'].problem?.reason).toBe('edited_in_sim')
     expect(offered['go/link-3'].problem?.reason).toBe('deleted_in_sim')
 
@@ -501,6 +511,32 @@ describe('who a new link belongs to', () => {
     const { run } = await ok<{ run: GleanOrganizationRun }>(confirm(listing))
     await leave(colleague)
     await workOnRun(run.id)
+    expect((await simLinks()).theirs.createdBy).toBe(admin)
+  })
+
+  it('is the admin when the person leaves just before it is written', async () => {
+    glean.shortcuts = [shortcut(1, 'theirs', emailOf(colleague))]
+    wiring.organizationKinds = [
+      {
+        ...organizationLinkKind,
+        async prepare(input) {
+          const prepared = await organizationLinkKind.prepare(input)
+          expect(prepared.alsoHolds).toEqual([colleague])
+          await leave(colleague)
+          return prepared
+        },
+      } satisfies GleanKindImport,
+    ]
+    await bring()
+    expect((await simLinks()).theirs.createdBy).toBe(admin)
+  })
+
+  it('is never a member of another organization', async () => {
+    const elsewhere = await addPerson({ withWorkspace: false })
+    glean.shortcuts = [shortcut(1, 'theirs', emailOf(elsewhere.userId))]
+    await look()
+    expect((await toAdd())[0].owner).toBeNull()
+    await bring()
     expect((await simLinks()).theirs.createdBy).toBe(admin)
   })
 

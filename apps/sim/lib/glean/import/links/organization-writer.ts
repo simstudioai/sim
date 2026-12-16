@@ -9,11 +9,11 @@ import { isSimLinksEnabled } from '@/lib/sim-links/feature-flag'
 async function creatorOf(
   executor: Parameters<typeof findCreators>[0],
   organizationId: string,
-  { owner }: GleanGoLinkItem
+  { ownerEmail }: GleanGoLinkItem
 ): Promise<string | null> {
-  if (!owner?.email) return null
-  const creators = await findCreators(executor, organizationId, [owner.email])
-  return creators.get(owner.email)?.userId ?? null
+  if (!ownerEmail) return null
+  const creators = await findCreators(executor, organizationId, [ownerEmail])
+  return creators.get(ownerEmail)?.userId ?? null
 }
 
 /**

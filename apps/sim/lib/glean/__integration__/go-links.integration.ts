@@ -115,7 +115,7 @@ describe('whose import it reads for', () => {
     expect(JSON.stringify(pages)).not.toContain('unlisted')
     expect(pages[0].notImportable).toBeUndefined()
     for (const id of [1, 3, 6]) expect(await session.read(refTo(id))).toEqual({ status: 'gone' })
-    expect(await session.read(refTo(4))).toMatchObject({ item: { owner: { email: OTHER } } })
+    expect(await session.read(refTo(4))).toMatchObject({ item: { ownerEmail: OTHER } })
   })
 })
 

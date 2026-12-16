@@ -20,7 +20,7 @@ import { readImport } from '@/lib/glean/import/runs'
 import { readSettings } from '@/lib/glean/import/settings'
 import type { GleanConnection } from '@/lib/glean/import/source'
 import { gleanImportWiring } from '@/lib/glean/import/wiring'
-import { readListedLinkFacts } from '@/lib/glean/listed-link'
+import { defaultUrlOf } from '@/lib/glean/listed-link'
 import { isSimLinksEnabled } from '@/lib/sim-links/feature-flag'
 import { isVariableSimLinkUrl, normalizeSimLinkName } from '@/lib/sim-links/validation'
 
@@ -194,15 +194,14 @@ export async function listLinksToAdd(actor: GleanImportActor, cursorKeys?: Curso
     cursorKeys,
     where: and(itemLive, sql`(${isDone}) IS NOT TRUE`),
   })
-  const facts = new Map(data.map((row) => [row.id, readListedLinkFacts(row.previewNotes)]))
-  const emails = [...facts.values()].flatMap(({ creatorEmail }) => creatorEmail ?? [])
+  const emails = data.flatMap(({ ownerEmail }) => ownerEmail ?? [])
   const [creators, own, named] = await Promise.all([
     findCreators(db, organizationId, emails),
     simLinksOf(organizationId, data),
     linksNamed(organizationId, data),
   ])
   const links = data.map((row) => {
-    const { creatorEmail = null, defaultUrl = null } = facts.get(row.id) ?? {}
+    const defaultUrl = defaultUrlOf(row.previewNotes)
     const url = row.sourceUrl ?? ''
     const existing = row.simObjectId ? own.get(row.simObjectId) : undefined
     const problem = (): LinkProblem | null => {
@@ -227,7 +226,7 @@ export async function listLinksToAdd(actor: GleanImportActor, cursorKeys?: Curso
     /** Null is the admin who confirms it, unless it is in Sim and has lost its owner. */
     const owner: LinkOwner | null = existing
       ? existing.owner
-      : ((creatorEmail && creators.get(creatorEmail)) ?? null)
+      : (row.ownerEmail && creators.get(row.ownerEmail)) || null
     return {
       id: row.id,
       name: row.title,
@@ -267,7 +266,7 @@ export async function listLinkResults(actor: GleanImportActor, cursorKeys?: Curs
     links: data.map((item) => ({
       id: item.id,
       name: item.title,
-      url: item.sourceUrl ?? '',
+      url: item.sourceUrl,
       outcome: outcomeById.get(item.id) ?? 'failed',
       detail: item.detail,
       owner: (item.simObjectId && own.get(item.simObjectId)?.owner) || null,

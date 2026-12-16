@@ -208,11 +208,12 @@ export function itemStillDue(held: GleanRunLease): SQL | undefined {
 }
 
 /**
- * What is recorded of an item Glean no longer has. The organization's forgets whose it was and
- * where it led: it may only have been hidden, and other admins read the record. Its title stays.
+ * What is recorded of an item Glean no longer has. The organization's forgets whose it was and all
+ * of where it led: it may only have been hidden, and other admins read the record. Its title stays.
  */
 export function goneValues({ person }: GleanRunLease, now: Date) {
-  const hidden = person.scope === 'organization' ? { ownerEmail: null, sourceUrl: null } : {}
+  const hidden =
+    person.scope === 'organization' ? { ownerEmail: null, sourceUrl: null, previewNotes: [] } : {}
   return { ...hidden, goneAt: now, updatedAt: now }
 }
 

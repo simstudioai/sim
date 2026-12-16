@@ -604,7 +604,8 @@ export const listGleanOrganizationResultsContract = defineRouteContract({
           z.object({
             id: z.string(),
             name: z.string(),
-            url: z.string(),
+            /** Null for `gone`: it may only have been hidden, so where it led is forgotten. */
+            url: z.string().nullable(),
             outcome: organizationOutcome,
             detail: z.string().max(500).nullable(),
             /** Null when it is not in Sim, or its owner's account is gone. */

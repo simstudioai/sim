@@ -32,6 +32,7 @@ const columns = {
   section: sourceImportItem.section,
   title: sourceImportItem.title,
   sourceUrl: sourceImportItem.sourceUrl,
+  ownerEmail: sourceImportItem.ownerEmail,
   selected: sourceImportItem.selected,
   status: sourceImportItem.status,
   goneAt: sourceImportItem.goneAt,
