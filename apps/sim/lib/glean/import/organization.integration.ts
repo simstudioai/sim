@@ -39,7 +39,7 @@ import type { GleanImportRunTrigger } from '@/lib/glean/import/ledger'
 import { listItems } from '@/lib/glean/import/listing'
 import { readReport } from '@/lib/glean/import/report'
 import { workOnRun } from '@/lib/glean/import/run'
-import { claimRun, startRun } from '@/lib/glean/import/runs'
+import { claimRun, GleanAdminLostError, startRun } from '@/lib/glean/import/runs'
 import { changeSelection } from '@/lib/glean/import/selection'
 import { saveSettings } from '@/lib/glean/import/settings'
 import { sweepGleanImports } from '@/lib/glean/import/sweep'
@@ -313,7 +313,9 @@ describe('who may run it', () => {
     await setRole(admin, 'member')
 
     const { session } = await glean.open(admin)
-    await importItem(claimed.lease, session, importWith(linkWriter), row, {})
+    await expect(
+      importItem(claimed.lease, session, importWith(linkWriter), row, {})
+    ).rejects.toThrow(GleanAdminLostError)
 
     expect((await itemsOf(admin))[row.externalId].attempts).toBe(0)
     expect(written).toEqual([])

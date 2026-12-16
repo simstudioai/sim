@@ -2,7 +2,7 @@ import { db } from '@sim/db'
 import { member, sourceImport, sourceImportItem, sourceImportRun } from '@sim/db/schema'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
 import { generateId } from '@sim/utils/id'
-import { and, asc, desc, eq, exists, inArray, ne, or, type SQL, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, ne, or, type SQL, sql } from 'drizzle-orm'
 import { acquireSharedOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import {
   OrganizationMembershipNotFoundError,
@@ -46,8 +46,6 @@ import { holdMembership } from '@/lib/meetings/access'
 export const RUN_STALE_AFTER_MS = 10 * 60_000
 /** Workers that may take a run up and get nowhere before it is given up. */
 const MAX_IDLE_CLAIMS = 5
-/** As `isOrgAdminRole` has them. */
-const ADMIN_ROLES = ['owner', 'admin']
 
 /** Why a run stopped, as a code. */
 export type GleanRunError =
@@ -417,29 +415,6 @@ export async function claimRun(
   })
 }
 
-/** The same question inside a statement that takes no lock, for what does no harm a moment late. */
-export function stillHeld({ runId, lease, person }: GleanRunLease): SQL | undefined {
-  const ownRun = exists(
-    db
-      .select({ id: sourceImportRun.id })
-      .from(sourceImportRun)
-      .where(
-        and(
-          eq(sourceImportRun.id, runId),
-          eq(sourceImportRun.lease, lease),
-          eq(sourceImportRun.status, 'running')
-        )
-      )
-  )
-  if (person.scope !== 'organization') return ownRun
-  const admin = and(
-    eq(member.organizationId, person.organizationId),
-    eq(member.userId, person.userId),
-    inArray(member.role, ADMIN_ROLES)
-  )
-  return and(ownRun, exists(db.select({ id: member.id }).from(member).where(admin)))
-}
-
 interface RunHold {
   /** Members the work has to find as they are, besides the one it acts as. */
   alsoHold?: readonly string[]
@@ -771,7 +746,9 @@ export async function stopForRegistration(held: GleanRunLease): Promise<void> {
     const admins = await tx
       .select({ userId: member.userId })
       .from(member)
-      .where(and(eq(member.organizationId, organizationId), inArray(member.role, ADMIN_ROLES)))
+      .where(
+        and(eq(member.organizationId, organizationId), inArray(member.role, ['owner', 'admin']))
+      )
     await enqueueOutboxEvents<GleanImportNotice>(
       tx,
       GLEAN_IMPORT_NOTICE_EVENT,
