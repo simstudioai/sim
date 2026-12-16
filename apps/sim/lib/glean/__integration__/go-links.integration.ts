@@ -164,6 +164,43 @@ it('has a listing begun by another session started over, since it may have chang
   await expect(refused).rejects.toMatchObject({ category: 'request_rejected' })
 })
 
+it('goes on without a link it cannot make out, and then calls none gone', async () => {
+  glean.shortcuts = [
+    { ...shortcut(1, 'no-id', ME, { unlisted: true }), id: undefined },
+    ...mine(1, 2),
+    shortcut(3, 'odd-date', ME, { unlisted: true, createTime: 'yesterday' }),
+  ]
+  const session = openSession()
+  const [page] = await listAll(session)
+  expect(page.refs.map(({ title }) => title)).toEqual(['go/link-2', 'go/odd-date'])
+  expect(page.coverage).toBe('since')
+  expect(await session.read(refTo(9))).toMatchObject({ status: 'unreadable' })
+
+  /** Someone else's is dropped whatever it looks like, so it takes nothing from the person's. */
+  glean.shortcuts = [{ ...shortcut(1, 'theirs', OTHER), id: undefined }, ...mine(1, 2)]
+  expect((await listAll(openSession()))[0].coverage).toBe('full')
+})
+
+it('refuses a tenant the sign-in moves to while it is being read', async () => {
+  const elsewhere = new FakeGlean()
+  await elsewhere.start()
+  elsewhere.shortcuts = mine(1)
+  glean.shortcuts = mine(1)
+  const tokens = tokensFrom()
+  let asked = 0
+  const moving = tokensFrom({
+    getToken: async (audience) => {
+      const token = await tokens.getToken(audience)
+      return audience === 'rest' && ++asked > 1
+        ? { ...token, backendOrigin: elsewhere.origin }
+        : token
+    },
+  })
+  await expect(openSession(moving).discover('go_link', {})).rejects.toThrow('registration changed')
+  expect(elsewhere.requests).toEqual([])
+  await elsewhere.stop()
+})
+
 it('changes a link’s version with what Sim keeps of it and nothing else', async () => {
   const versionOf = async (values: Record<string, unknown>) => {
     glean.shortcuts = [shortcut(1, 'plan', ME, { unlisted: true, ...values })]

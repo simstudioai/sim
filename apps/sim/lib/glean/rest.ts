@@ -33,8 +33,20 @@ export function createGleanRest(options: {
       throw error instanceof GleanTokenFailure ? error.failure : error
     }
   }
-  const origin = async () =>
-    (await asItself(gleanTokenFrom(tokens.getToken('rest', signal)))).backendOrigin
+  let pinned: Promise<string> | undefined
+  /**
+   * The tenant the session began with. Its IDs mean something only there, so one the sign-in moves
+   * to later is refused by the transport instead of answering in its place.
+   */
+  const origin = (): Promise<string> => {
+    pinned ??= asItself(gleanTokenFrom(tokens.getToken('rest', signal)))
+      .then(({ backendOrigin }) => backendOrigin)
+      .catch((error: unknown) => {
+        pinned = undefined
+        throw error
+      })
+    return pinned
+  }
 
   return {
     host: async () => new URL(await origin()).host,
