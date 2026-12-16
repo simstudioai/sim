@@ -43,7 +43,7 @@ function respond(action: typeof acceptInvitation | typeof rejectInvitation) {
 
 /** The invitee's own pending invitations, as the workspace switcher reads them. */
 async function readMyInvitations() {
-  const response = await listMyInvitations(createMockRequest('GET'), undefined)
+  const response = await listMyInvitations(createMockRequest('GET'))
   return { status: response.status, body: await response.json() }
 }
 
@@ -102,7 +102,10 @@ describe('an invitation to an account with an unverified email', () => {
     emailVerification.enforced = true
     invitationId = generateId()
     token = generateId()
-    authMockFns.mockGetSession.mockResolvedValue({ user: { id: inviteeId, email: inviteeEmail } })
+    authMockFns.mockGetSession.mockResolvedValue({
+      user: { id: inviteeId, email: inviteeEmail },
+      session: { id: generateId() },
+    })
     await db.delete(invitation).where(eq(invitation.inviterId, ownerId))
     await db.delete(permissions).where(eq(permissions.userId, inviteeId))
     await setInvitee({ email: inviteeEmail, emailVerified: false })
