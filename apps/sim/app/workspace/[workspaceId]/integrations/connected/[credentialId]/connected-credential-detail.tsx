@@ -152,9 +152,11 @@ export function ConnectedCredentialDetail({
   const expiryLabel = useSavedTokenExpiryLabel(credential?.expiresAt)
 
   const [showDeleteConfirmDialog, setShowDeleteConfirmDialog] = useState(false)
+  // Secrets are referenced by name, not credential id, so the usage read refuses them.
+  const isSecret = credential?.type === 'env_workspace' || credential?.type === 'env_personal'
   const workflowUsage = useCredentialWorkflowUsage(
     { credentialId, workspaceId },
-    showDeleteConfirmDialog
+    showDeleteConfirmDialog && !isSecret
   )
   /**
    * Every open refetches, and only a settled, successful check is shown: a cached list from an
