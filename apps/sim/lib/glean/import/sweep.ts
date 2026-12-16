@@ -54,7 +54,8 @@ async function startDueRuns(now: Date): Promise<number> {
     .select({
       id: sourceImport.id,
       organizationId: sourceImport.organizationId,
-      userId: sourceImport.userId,
+      /** Only people's imports are ever due. */
+      userId: sql<string>`${sourceImport.userId}`,
     })
     .from(sourceImport)
     .innerJoin(

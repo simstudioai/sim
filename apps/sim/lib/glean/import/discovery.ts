@@ -128,7 +128,7 @@ async function recordMeetings(
         ...added,
         id,
         importId: held.importId,
-        selected: startsTicked(ref, modeOf),
+        selected: startsTicked(ref, modeOf, held.person.scope),
         sortAt: ref.updatedAt ?? now,
         createdAt: now,
       })
@@ -187,7 +187,7 @@ async function recordItems(
       importId: held.importId,
       externalId: ref.externalId,
       versionKey: ref.versionKey,
-      selected: startsTicked(ref, modeOf),
+      selected: startsTicked(ref, modeOf, held.person.scope),
       sortAt: ref.updatedAt ?? now,
       createdAt: now,
     })

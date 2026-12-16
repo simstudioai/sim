@@ -5,12 +5,19 @@ import { describeError, isPostgresCommitRejection } from '@sim/utils/errors'
 import { sanitizeForJsonb, truncateAtCodePoint } from '@sim/utils/string'
 import { and, asc, eq, gt, inArray, ne, sql } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { itemFailed, itemPending } from '@/lib/glean/import/conditions'
+import type { DbTransaction } from '@/lib/db/types'
+import { itemFailed } from '@/lib/glean/import/conditions'
 import type { GleanKindImport, PreparedGleanItem } from '@/lib/glean/import/kinds'
 import type { GleanWaitReason } from '@/lib/glean/import/ledger'
 import { meetingParts } from '@/lib/glean/import/meeting-parts'
 import type { GleanRunProgress } from '@/lib/glean/import/progress'
-import { type GleanRunLease, stillHeld, withRun } from '@/lib/glean/import/runs'
+import {
+  type GleanRunLease,
+  itemDue,
+  itemStillDue,
+  stillHeld,
+  withRun,
+} from '@/lib/glean/import/runs'
 import { GleanRunStoppedError, gleanTrouble } from '@/lib/glean/import/source'
 import {
   type GleanPriorWrite,
@@ -41,7 +48,7 @@ export function readQueue(
       and(
         eq(sourceImportItem.importId, held.importId),
         eq(sourceImportItem.kind, kind),
-        itemPending,
+        itemDue(held),
         gt(sourceImportItem.id, afterId),
         sql`${sourceImportItem.settledRunId} IS DISTINCT FROM ${held.runId}`,
         held.trigger === 'retry' ? itemFailed : undefined,
@@ -117,15 +124,18 @@ async function settle(
     tx: Parameters<PreparedGleanItem['write']>[0],
     prior: GleanPriorWrite | null
   ) => Promise<GleanWriteResult>,
-  sourceCreatedAt: Date | null = seen.sourceCreatedAt
+  {
+    sourceCreatedAt = seen.sourceCreatedAt,
+    alsoHold = [],
+  }: { sourceCreatedAt?: Date | null; alsoHold?: readonly string[] } = {}
 ): Promise<GleanWriteResult['outcome'] | null> {
-  return withRun(held, 'share', async (tx) => {
+  const commit = async (tx: DbTransaction) => {
     const [row] = await tx
       .select()
       .from(sourceImportItem)
-      .where(eq(sourceImportItem.id, seen.id))
+      .where(and(eq(sourceImportItem.id, seen.id), itemStillDue(held)))
       .for('update')
-    if (!row?.pending || row.settledRunId === held.runId) return null
+    if (!row || row.settledRunId === held.runId) return null
     const result = boundedDetail(await write(tx, priorOf(row)))
     const update = ledgerUpdateFor(result, {
       versionKey: seen.versionKey,
@@ -138,7 +148,8 @@ async function settle(
       .set({ ...update, sourceCreatedAt, attempts: 0 })
       .where(eq(sourceImportItem.id, seen.id))
     return result.outcome
-  })
+  }
+  return withRun(held, 'share', commit, { alsoHold })
 }
 
 const record = (held: GleanRunLease, row: ItemRow, result: GleanWriteResult) =>
@@ -164,7 +175,7 @@ export async function importItem(
   const [due] = await db
     .update(sourceImportItem)
     .set({ attempts: sql`${sourceImportItem.attempts} + 1` })
-    .where(and(eq(sourceImportItem.id, row.id), itemPending, stillHeld(held)))
+    .where(and(eq(sourceImportItem.id, row.id), itemStillDue(held), stillHeld(held)))
     .returning({ id: sourceImportItem.id })
   if (!due) return 'settled'
 
@@ -200,7 +211,7 @@ export async function importItem(
         written = true
         return result
       },
-      item.createdAt
+      { sourceCreatedAt: item.createdAt, alsoHold: prepared.alsoHolds }
     )
     if (outcome === null) await discard(prepared, row)
     return 'settled'
@@ -267,7 +278,7 @@ export async function putOff(
         .where(
           and(
             inArray(sourceImportItem.id, ids),
-            itemPending,
+            itemStillDue(held),
             wasImported
               ? eq(sourceImportItem.status, 'imported')
               : ne(sourceImportItem.status, 'imported')

@@ -7,6 +7,7 @@ import {
 } from '@sim/db/schema'
 import { and, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import {
+  type GleanImportActor,
   itemFailed,
   itemHasObject,
   itemKeptSimEdit,
@@ -24,7 +25,6 @@ import {
 import { type GleanSectionCounts, readDiscoveryState } from '@/lib/glean/import/progress'
 import { readImport } from '@/lib/glean/import/runs'
 import { readModes, tickedWithSection } from '@/lib/glean/import/ticking'
-import type { GleanImportPerson } from '@/lib/glean/import/writer'
 import { checkWorkspaceAccess } from '@/lib/workspaces/permissions/utils'
 
 /** Steps only the person can take once their import is done. */
@@ -55,7 +55,7 @@ export interface GleanReport {
 
 /** The workspace of each folder that is still there, where the person can open it. */
 async function openableFolders(
-  { userId }: GleanImportPerson,
+  { userId }: GleanImportActor,
   folderIds: string[]
 ): Promise<Map<string, string>> {
   if (folderIds.length === 0) return new Map()
@@ -75,8 +75,8 @@ async function openableFolders(
  * What Sim found in a person's Glean and what became of it, counted from the items. It needs no
  * sign-in, so it can be read while the import is off and after the person's Glean is gone.
  */
-export async function readReport(person: GleanImportPerson): Promise<GleanReport> {
-  const row = await readImport(person)
+export async function readReport(actor: GleanImportActor): Promise<GleanReport> {
+  const row = await readImport(actor)
   if (!row) return { sections: [], whatsLeft: [], lastRunCompletedAt: null }
 
   const inImport = eq(sourceImportItem.importId, row.id)
@@ -90,8 +90,8 @@ export async function readReport(person: GleanImportPerson): Promise<GleanReport
         skipped: tally(eq(sourceImportItem.status, 'skipped')),
         waiting: tally(itemWaiting),
         failed: tally(itemFailed),
-        tickable: tally(tickedWithSection()),
-        tickableSelected: tally(and(sourceImportItem.selected, tickedWithSection())),
+        tickable: tally(tickedWithSection(actor.scope)),
+        tickableSelected: tally(and(sourceImportItem.selected, tickedWithSection(actor.scope))),
         importedSelected: tally(and(sourceImportItem.selected, itemHasObject)),
         retryable: tally(itemRetryable),
         notSynced: tally(
@@ -125,7 +125,7 @@ export async function readReport(person: GleanImportPerson): Promise<GleanReport
       .where(and(inImport, itemHasObject))
       .groupBy(sourceImportItem.section, sql`note.value`),
     readModes(db, row.id),
-    openableFolders(person, Object.values(row.destinations)),
+    openableFolders(actor, Object.values(row.destinations)),
   ])
   const discovered = readDiscoveryState(row.discoveryState)
   const state = Object.values(discovered)
