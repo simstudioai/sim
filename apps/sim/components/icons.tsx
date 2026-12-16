@@ -89,13 +89,10 @@ export function JamaIcon(props: JamaIconProps) {
 
 export function JamfIcon(props: SVGProps<SVGSVGElement>) {
   return (
-    <svg {...props} viewBox='0 0 24 24' fill='none' xmlns='http://www.w3.org/2000/svg'>
+    <svg {...props} viewBox='0 0 42.9 42' fill='none' xmlns='http://www.w3.org/2000/svg'>
       <path
-        d='M4 5h12v3M4 5v9h8M2 18h10M15 10h6v9h-6z'
-        stroke='currentColor'
-        strokeWidth='1.75'
-        strokeLinecap='round'
-        strokeLinejoin='round'
+        d='M33.6 7C28.1 7 24.8 9.3 23.3 14.3L19.5 26.2C18.1 30.1 15.8 31.7 11.7 31.7L2.2 31.7C1 31.7 0 32.7 0 33.9L0 40C0 41.1 0.9 42 2.1 42L40.7 42C41.9 42 42.9 41 42.9 39.8L42.9 9.1C42.9 7.9 42 7 40.8 7L33.6 7ZM2.3 0C1.1 0 0 1.1 0 2.3L0 18.5C0 19.8 1 20.8 2.3 20.8L10.5 20.8C14.2 20.8 19.4 20 20.8 13.4C20.8 13.4 22.2 6.7 23 2.8C23.3 1.3 22.2 0 20.7 0L2.3 0Z'
+        fill='#778eb1'
       />
     </svg>
   )

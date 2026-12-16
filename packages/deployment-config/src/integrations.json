@@ -16414,7 +16414,7 @@
       "name": "Jamf Pro",
       "description": "Manage Apple devices with Jamf Pro",
       "longDescription": "Search Mac, iPhone, iPad, and Apple TV inventory, find Macs by installed app version, track patch management and retry failed patches, read policies and scripts, update device details, manage static group members, plan OS updates, and send device commands such as restart, shut down, lock, Lost Mode with its sound and location, and erase. Delete computer records. Look up the department, building, site, and extension attribute details that device updates take. Start workflows from Jamf Pro webhooks. Connects with a Jamf Pro API client, and each operation needs the matching privilege on its API role. Computer inventory needs Jamf Pro 11.32 or later.",
-      "bgColor": "#475569",
+      "bgColor": "#FFFFFF",
       "iconName": "JamfIcon",
       "docsUrl": "https://docs.sim.ai/integrations/jamf",
       "operations": [
