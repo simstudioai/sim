@@ -36,6 +36,7 @@ const requestExample = {
   groupName: 'Engineering',
   requester: { id: 'user-123', name: 'Alex Example', email: 'alex@example.com' },
   filedBy: null,
+  decidedBy: null,
   context: null,
 } as const
 

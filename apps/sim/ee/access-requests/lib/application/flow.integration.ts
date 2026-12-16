@@ -1,9 +1,6 @@
 import { AuditAction, recordAudit } from '@sim/audit'
-import type {
-  OrganizationApiKeyPrincipal,
-  OrganizationApiKeyScope,
-  SessionPrincipal,
-} from '@sim/auth/principal'
+import type { OrganizationApiKeyPrincipal, SessionPrincipal } from '@sim/auth/principal'
+import type { OrganizationApiKeyScope } from '@sim/db/organization-api-key-scopes'
 import * as schema from '@sim/db/schema'
 import { readTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
 import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
@@ -169,7 +166,9 @@ beforeAll(async () => {
       decision_reason text, decided_by text REFERENCES "user"(id), decision jsonb,
       filed_by_kind text, filed_by_user_id text REFERENCES "user"(id) ON DELETE SET NULL,
       filed_by_api_key_id text REFERENCES organization_api_key(id) ON DELETE SET NULL,
-      filed_by_name text, request_context jsonb,
+      filed_by_name text, decided_by_kind text,
+      decided_by_api_key_id text REFERENCES organization_api_key(id) ON DELETE SET NULL,
+      decided_by_name text, request_context jsonb,
       created_at timestamp NOT NULL DEFAULT now(), updated_at timestamp NOT NULL DEFAULT now(),
       decided_at timestamp, expires_at timestamp,
       CHECK (status IN ('pending', 'fulfilled', 'declined', 'cancelled', 'closed'))
@@ -809,6 +808,7 @@ describe('access request member-to-admin flow on PostgreSQL', () => {
           id: accessRequest.id,
           status: accessRequest.status,
           resolvedBy: accessRequest.resolvedBy,
+          resolver: accessRequest.resolver,
         }
       })
       const created = (id: string) => ({
@@ -816,12 +816,14 @@ describe('access request member-to-admin flow on PostgreSQL', () => {
         id,
         status: 'pending',
         resolvedBy: undefined,
+        resolver: undefined,
       })
       const decided = (id: string, status: string, resolvedBy: string | null) => ({
         type: 'access_request.resolved',
         id,
         status,
         resolvedBy,
+        resolver: resolvedBy && { kind: 'user', id: resolvedBy },
       })
       expect(summary).toHaveLength(8)
       expect(summary).toEqual(
@@ -834,6 +836,17 @@ describe('access request member-to-admin flow on PostgreSQL', () => {
           decided(closed.request.id, 'closed', null),
           created(fulfilled.request.id),
           decided(fulfilled.request.id, 'fulfilled', 'admin'),
+        ])
+      )
+      const deciders = await connection`
+        SELECT id, decided_by_kind, decided_by_name FROM permission_access_request
+      `
+      expect(deciders).toHaveLength(4)
+      expect(deciders).toEqual(
+        expect.arrayContaining([
+          { id: cancelled.request.id, decided_by_kind: 'user', decided_by_name: 'Member' },
+          { id: declined.request.id, decided_by_kind: 'user', decided_by_name: 'Admin' },
+          { id: closed.request.id, decided_by_kind: null, decided_by_name: null },
         ])
       )
       expect(
@@ -869,8 +882,9 @@ describe('access requests filed for a member on PostgreSQL', () => {
 
   async function filedRows() {
     return connection`
-      SELECT requester_id, status, decided_by, filed_by_kind, filed_by_user_id,
-        filed_by_api_key_id, filed_by_name, request_context
+      SELECT requester_id, status, decided_by, decided_by_kind, decided_by_api_key_id,
+        decided_by_name, filed_by_kind, filed_by_user_id, filed_by_api_key_id, filed_by_name,
+        request_context
       FROM permission_access_request ORDER BY created_at, id
     `
   }
@@ -1141,7 +1155,7 @@ describe('access requests filed for a member on PostgreSQL', () => {
     ])
   })
 
-  it('lets the same key file and resolve a request, naming the key in both audit records', async () => {
+  it('lets the same key file and resolve a request, recording the key as its decider and in both audit records', async () => {
     const key = organizationKey()
     const { request } = await fileFor(key)
     const prepared = await previewAccessRequest.execute({
@@ -1157,8 +1171,22 @@ describe('access requests filed for a member on PostgreSQL', () => {
           decision: { action: 'apply', expectedFingerprint: prepared.fingerprint },
         },
       })
-    ).toMatchObject({ changed: true, request: { status: 'fulfilled' } })
-    expect(await filedRows()).toMatchObject([{ status: 'fulfilled', decided_by: null }])
+    ).toMatchObject({
+      changed: true,
+      request: {
+        status: 'fulfilled',
+        decidedBy: { kind: 'organization_api_key', id: 'org-key', name: 'Provisioning bot' },
+      },
+    })
+    expect(await filedRows()).toMatchObject([
+      {
+        status: 'fulfilled',
+        decided_by: null,
+        decided_by_kind: 'organization_api_key',
+        decided_by_api_key_id: 'org-key',
+        decided_by_name: 'Provisioning bot',
+      },
+    ])
     expect(
       vi.mocked(recordAudit).mock.calls.map(([entry]) => ({
         action: entry.action,

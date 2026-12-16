@@ -24,6 +24,7 @@ async function createFixture() {
       target_label text, reason text DEFAULT '', status text, decision_reason text,
       created_at timestamp DEFAULT now(), decided_at timestamp, group_name text,
       filed_by_kind text, filed_by_user_id text, filed_by_api_key_id text, filed_by_name text,
+      decided_by text, decided_by_kind text, decided_by_api_key_id text, decided_by_name text,
       request_context jsonb
     );
     INSERT INTO "user" VALUES

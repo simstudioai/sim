@@ -28,6 +28,7 @@ import {
   vector,
 } from 'drizzle-orm/pg-core'
 import { DEFAULT_FREE_CREDITS, TAG_SLOTS } from './constants'
+import type { OrganizationApiKeyScope } from './organization-api-key-scopes'
 import { sealedJson } from './sealed-json'
 import { sealedText } from './sealed-text'
 
@@ -1732,16 +1733,6 @@ export const apiKey = pgTable(
   })
 )
 
-/** Scopes an organization API key may be granted; each operation that admits keys adds its own. */
-export type OrganizationApiKeyScope =
-  | 'org-members:read'
-  | 'workspaces:create'
-  | 'workspace-members:write'
-  | 'usage:read'
-  | 'access-requests:create'
-  | 'access-requests:review'
-  | 'webhooks:manage'
-
 /**
  * An API key the organization owns, for its own automation.
  *
@@ -3088,6 +3079,17 @@ export const permissionAccessRequest = pgTable(
       .notNull(),
     decisionReason: text('decision_reason'),
     decidedBy: text('decided_by').references(() => user.id, { onDelete: 'set null' }),
+    /**
+     * Who decided the request: an organization owner or admin (`decided_by`), the requester or
+     * their filer cancelling it, or an organization API key. All null when it ended on its own,
+     * such as by expiry or a removal, and on requests decided before these columns existed.
+     * `decided_by_name` is snapshotted at the decision, like `filed_by_name`.
+     */
+    decidedByKind: text('decided_by_kind', { enum: ['user', 'organization_api_key'] }),
+    decidedByApiKeyId: text('decided_by_api_key_id').references(() => organizationApiKey.id, {
+      onDelete: 'set null',
+    }),
+    decidedByName: text('decided_by_name'),
     decision: jsonb('decision'),
     /**
      * Who filed the request for the requester: an organization owner or admin, or an organization
@@ -3135,6 +3137,10 @@ export const permissionAccessRequest = pgTable(
     filedByKindCheck: check(
       'permission_access_request_filed_by_kind_check',
       sql`${table.filedByKind} IS NULL OR ${table.filedByKind} IN ('user', 'organization_api_key')`
+    ),
+    decidedByKindCheck: check(
+      'permission_access_request_decided_by_kind_check',
+      sql`${table.decidedByKind} IS NULL OR ${table.decidedByKind} IN ('user', 'organization_api_key')`
     ),
   })
 )

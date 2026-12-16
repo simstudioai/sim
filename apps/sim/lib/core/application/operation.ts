@@ -1,4 +1,5 @@
-import type { OrganizationApiKeyScope, Principal } from '@sim/auth/principal'
+import type { Principal } from '@sim/auth/principal'
+import type { OrganizationApiKeyScope } from '@sim/db/organization-api-key-scopes'
 import type { OAuthApiScope } from '@/lib/auth/oauth-provider'
 import type { ContentDeliveryDeclaration } from '@/lib/core/application/content-delivery'
 import { requireOAuthOperationScope } from '@/lib/core/application/oauth-authorization'

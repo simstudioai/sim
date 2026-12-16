@@ -1,4 +1,4 @@
-import { permissionAccessRequest } from '@sim/db/schema'
+import { permissionAccessRequest, user } from '@sim/db/schema'
 import { chunkArray } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { and, count, eq, gt, gte, inArray, isNotNull, isNull, lte, or, type SQL } from 'drizzle-orm'
@@ -12,6 +12,7 @@ import {
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { emitOrganizationWebhookEventTx } from '@/lib/organization-webhooks'
 import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
+import type { AccessRequestActor } from '@/ee/access-requests/lib/application/principal'
 import {
   ACCESS_REQUEST_MAX_DAILY_SUBMISSIONS,
   ACCESS_REQUEST_MAX_PENDING,
@@ -22,10 +23,13 @@ import {
   PERMISSION_ACCESS_REQUEST_DECIDED_EVENT,
 } from '@/ee/access-requests/lib/notification-events'
 import type { StoredAccessRequest } from '@/ee/access-requests/lib/repository'
-import { storedAccessRequestTargetSchema } from '@/ee/access-requests/lib/schemas'
+import {
+  type AccessRequestDecision,
+  storedAccessRequestTargetSchema,
+} from '@/ee/access-requests/lib/schemas'
 import { isAccessRequestEnabled } from '@/ee/access-requests/lib/settings'
 import type { AccessRequestScope } from '@/ee/access-requests/lib/targets'
-import type { AccessRequestFiler } from '@/ee/access-requests/lib/types'
+import type { AccessRequestParty } from '@/ee/access-requests/lib/types'
 
 /**
  * Refuses filing while the organization has requests turned off, then serializes filing in the
@@ -80,10 +84,46 @@ export function isAccessRequestExpired(
   return row.expiresAt !== null && row.expiresAt <= now
 }
 
-type AccessRequestOutcome = Pick<
-  typeof permissionAccessRequest.$inferInsert,
-  'decisionReason' | 'decidedBy' | 'decision'
-> & { status: Exclude<StoredAccessRequest['status'], 'pending'> }
+interface AccessRequestOutcome {
+  status: Exclude<StoredAccessRequest['status'], 'pending'>
+  decisionReason?: string
+  /** What fulfilling the request applied. */
+  decision?: AccessRequestDecision
+  /** Who decided; omitted when the request ends on its own, as by expiry or a removal. */
+  decider?: AccessRequestActor
+}
+
+/** The columns naming who decided a request, with their name as it is now. */
+async function accessRequestDecisionColumns(
+  executor: DbTransaction,
+  decider: AccessRequestActor | undefined
+) {
+  if (!decider) return {}
+  if (decider.kind === 'organization_api_key')
+    return {
+      decidedByKind: decider.kind,
+      decidedByApiKeyId: decider.keyId,
+      decidedByName: decider.keyName,
+    }
+  const [person] = await executor
+    .select({ name: user.name, email: user.email })
+    .from(user)
+    .where(eq(user.id, decider.userId))
+    .limit(1)
+  return {
+    decidedByKind: decider.kind,
+    decidedBy: decider.userId,
+    decidedByName: person ? person.name || person.email : null,
+  }
+}
+
+/** The decider as the `access_request.resolved` event names them. */
+function webhookResolver(decider: AccessRequestActor | undefined) {
+  if (!decider) return null
+  return decider.kind === 'user'
+    ? { kind: decider.kind, id: decider.userId }
+    : { kind: decider.kind, id: decider.keyId }
+}
 
 /**
  * Records a decision on the requests `where` selects and announces each one. Every way a request
@@ -93,13 +133,22 @@ type AccessRequestOutcome = Pick<
 async function decideAccessRequestsTx(
   executor: DbTransaction,
   where: SQL,
-  decision: AccessRequestOutcome,
+  outcome: AccessRequestOutcome,
   now: Date = new Date()
 ): Promise<string[]> {
-  /** Original columns only: removals run this against whatever columns the schema has so far. */
+  const { decider, ...decision } = outcome
+  /**
+   * Original columns only, and decider columns only when someone decided: removals run this
+   * against whatever columns the schema has so far.
+   */
   const decided = await executor
     .update(permissionAccessRequest)
-    .set({ ...decision, decidedAt: now, updatedAt: now })
+    .set({
+      ...decision,
+      ...(await accessRequestDecisionColumns(executor, decider)),
+      decidedAt: now,
+      updatedAt: now,
+    })
     .where(where)
     .returning({
       id: permissionAccessRequest.id,
@@ -127,6 +176,8 @@ async function decideAccessRequestsTx(
           workspaceId: row.workspaceId,
           status: decision.status,
           resolvedBy: row.decidedBy,
+          resolver: webhookResolver(decider),
+          appliedPermission: decision.decision?.membership?.appliedPermission ?? null,
           resolvedAt: now.toISOString(),
         },
       },
@@ -138,11 +189,11 @@ async function decideAccessRequestsTx(
 export async function decideAccessRequest(
   executor: DbTransaction,
   requestId: string,
-  decision: AccessRequestOutcome,
+  outcome: AccessRequestOutcome,
   now: Date = new Date()
 ): Promise<StoredAccessRequest> {
   const where = eq(permissionAccessRequest.id, requestId)
-  const [decidedId] = await decideAccessRequestsTx(executor, where, decision, now)
+  const [decidedId] = await decideAccessRequestsTx(executor, where, outcome, now)
   const [decided] = decidedId
     ? await executor.select().from(permissionAccessRequest).where(where).limit(1)
     : []
@@ -216,13 +267,19 @@ export async function closeExpiredAccessRequestsTx(
 export type NewAccessRequest = Omit<typeof permissionAccessRequest.$inferInsert, 'id'>
 
 /** The columns naming who filed a request for its requester; all null when they filed it. */
-export function accessRequestFilingColumns(filer: AccessRequestFiler | null) {
+export function accessRequestFilingColumns(filer: AccessRequestParty | null) {
   return {
     filedByKind: filer?.kind ?? null,
     filedByUserId: filer?.kind === 'user' ? filer.id : null,
     filedByApiKeyId: filer?.kind === 'organization_api_key' ? filer.id : null,
     filedByName: filer?.name ?? null,
   }
+}
+
+/** The filer as the `access_request.created` event names them; null when the requester filed. */
+function webhookFiler(row: StoredAccessRequest) {
+  const id = row.filedByKind === 'user' ? row.filedByUserId : row.filedByApiKeyId
+  return row.filedByKind && id ? { kind: row.filedByKind, id } : null
 }
 
 /**
@@ -288,7 +345,9 @@ export async function insertAccessRequest(
         workspaceId: row.workspaceId,
         target: storedAccessRequestTargetSchema.parse(row.target),
         status: 'pending',
+        filedBy: webhookFiler(row),
         createdAt: row.createdAt.toISOString(),
+        expiresAt: row.expiresAt?.toISOString() ?? null,
       },
     },
   })
