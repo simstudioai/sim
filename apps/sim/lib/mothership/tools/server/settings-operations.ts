@@ -15,6 +15,7 @@ import {
   updatePermissionGroupBodySchema,
 } from '@/lib/api/contracts/permission-groups'
 import { v2BulkAddPermissionGroupMembersBodySchema } from '@/lib/api/contracts/v2/permission-groups'
+import { RETIRED_WORKSPACE_REPORT_KINDS } from '@/lib/api/contracts/v2/retired-workspaces'
 import { updateWorkspacePermissionsBodySchema } from '@/lib/api/contracts/workspaces'
 import { getOrganizationUsageBreakdown } from '@/lib/billing/application/organization-usage/get-organization-usage-breakdown'
 import { getOrganizationUsageSummary } from '@/lib/billing/application/organization-usage/get-organization-usage-summary'
@@ -98,6 +99,10 @@ import {
 } from '@/lib/permission-groups/application/use-cases'
 import { updateWorkspacePermissions } from '@/lib/workspaces/application/manage-permissions'
 import { removeWorkspaceMember } from '@/lib/workspaces/application/remove-member'
+import {
+  listRetiredWorkspaceReportItems,
+  readRetiredWorkspaceReport,
+} from '@/lib/workspaces/member-workspaces/report'
 
 function dates<T extends { startDate?: string; endDate?: string }>(input: T) {
   return {
@@ -471,6 +476,45 @@ export const settingsOperations: Record<string, Record<string, SettingsOperation
           principal: context.principal,
           input: { ...input, organizationId: settingsOrganizationId(context) },
         })
+    ),
+  },
+  'organization/workspaces': {
+    retired_report: settingsOperation(
+      'read',
+      z.strictObject({ workspaceId: z.string().min(1).max(200) }),
+      (context, input) =>
+        readRetiredWorkspaceReport.execute({
+          principal: context.principal,
+          input: { ...input, organizationId: settingsOrganizationId(context) },
+        })
+    ),
+    retired_report_items: settingsOperation(
+      'read',
+      z.strictObject({
+        workspaceId: z.string().min(1).max(200),
+        kind: z.enum(RETIRED_WORKSPACE_REPORT_KINDS),
+        /** The `next` of the previous page; items resume after it in name order. */
+        after: z.strictObject({ name: z.string().max(1000), id: z.string().max(200) }).optional(),
+        limit: z.number().int().min(1).max(100).default(25),
+      }),
+      async (context, input) => {
+        const page = await listRetiredWorkspaceReportItems.execute({
+          principal: context.principal,
+          input: {
+            organizationId: settingsOrganizationId(context),
+            workspaceId: input.workspaceId,
+            kind: input.kind,
+            sortOrder: 'asc',
+            limit: input.limit,
+            cursorKeys: input.after && [input.after.name, input.after.id],
+          },
+        })
+        const last = page.data.at(-1)
+        return {
+          items: page.data,
+          next: page.nextCursorKeys && last ? { name: last.name, id: last.id } : null,
+        }
+      }
     ),
   },
   'organization/requests': accessRequestSettingsActions,

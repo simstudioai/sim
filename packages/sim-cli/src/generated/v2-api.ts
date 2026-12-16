@@ -4190,6 +4190,7 @@ export type CreateOrganizationWebhookBody = {
     | 'access_request.resolved'
     | 'workspace.member.added'
     | 'workspace.member.removed'
+    | 'workspace.retired'
   >
   description?: string
 }
@@ -4203,6 +4204,7 @@ type CreateOrganizationWebhookResponseRef0 = {
     | 'access_request.resolved'
     | 'workspace.member.added'
     | 'workspace.member.removed'
+    | 'workspace.retired'
   >
   enabled: boolean
   disabledReason: 'manual' | 'failing' | null
@@ -8853,6 +8855,7 @@ type GetOrganizationWebhookResponseRef0 = {
     | 'access_request.resolved'
     | 'workspace.member.added'
     | 'workspace.member.removed'
+    | 'workspace.retired'
   >
   enabled: boolean
   disabledReason: 'manual' | 'failing' | null
@@ -9135,6 +9138,58 @@ type GetProjectFileVersionResponseRef1 = {
 
 export type GetProjectFileVersionResponse = {
   data: GetProjectFileVersionResponseRef0
+}
+
+/** `GET /api/v2/organizations/[organizationId]/retired-workspaces/[workspaceId]/report` */
+export type GetRetiredWorkspaceReportParams = {
+  organizationId: string
+  workspaceId: string
+}
+
+export type GetRetiredWorkspaceReportQuery = Record<string, never>
+
+type GetRetiredWorkspaceReportResponseRef0 = {
+  workspaceId: string
+  name: string
+  memberUserId: string | null
+  retiredAt: string
+  deletesAt: string
+  counts: {
+    workflow: {
+      pending: number
+      moved: number
+      deleted: number
+    }
+    schedule: {
+      pending: number
+      moved: number
+      deleted: number
+    }
+    deployment: {
+      pending: number
+      moved: number
+      deleted: number
+    }
+    knowledge_base: {
+      pending: number
+      moved: number
+      deleted: number
+    }
+    table: {
+      pending: number
+      moved: number
+      deleted: number
+    }
+    file: {
+      pending: number
+      moved: number
+      deleted: number
+    }
+  }
+}
+
+export type GetRetiredWorkspaceReportResponse = {
+  data: GetRetiredWorkspaceReportResponseRef0
 }
 
 /** `GET /api/v2/tables/[tableId]/rows/[rowId]/enrichment/[groupId]` */
@@ -13578,6 +13633,7 @@ type ListOrganizationWebhookDeliveriesResponseRef0 = {
     | 'access_request.resolved'
     | 'workspace.member.added'
     | 'workspace.member.removed'
+    | 'workspace.retired'
   status: 'pending' | 'succeeded' | 'failed' | 'cancelled'
   attempts: number
   nextAttemptAt: string | null
@@ -13611,6 +13667,7 @@ type ListOrganizationWebhooksResponseRef0 = {
     | 'access_request.resolved'
     | 'workspace.member.added'
     | 'workspace.member.removed'
+    | 'workspace.retired'
   >
   enabled: boolean
   disabledReason: 'manual' | 'failing' | null
@@ -13961,6 +14018,105 @@ type ListProjectFileVersionsResponseRef1 = {
 
 export type ListProjectFileVersionsResponse = {
   data: Array<ListProjectFileVersionsResponseRef0>
+  nextCursor: string | null
+}
+
+/** `GET /api/v2/organizations/[organizationId]/retired-workspaces/[workspaceId]/report/items` */
+export type ListRetiredWorkspaceItemsParams = {
+  organizationId: string
+  workspaceId: string
+}
+
+export type ListRetiredWorkspaceItemsQuery = {
+  kind: 'workflow' | 'schedule' | 'deployment' | 'knowledge_base' | 'table' | 'file'
+  sortBy?: 'name'
+  sortOrder?: 'asc' | 'desc'
+  limit?: number
+  cursor?: string
+}
+
+type ListRetiredWorkspaceItemsResponseRef0 =
+  | {
+      kind: 'workflow'
+      id: string
+      name: string
+      status: 'pending' | 'moved' | 'deleted'
+      createdAt: string
+      lastUsedAt: string | null
+      usage: 'used' | 'never_used' | 'not_tracked'
+      deletesAt: string | null
+      isDeployed: boolean
+      deployedAt: string | null
+      runCount: number
+    }
+  | {
+      kind: 'schedule'
+      id: string
+      name: string
+      status: 'pending' | 'moved' | 'deleted'
+      createdAt: string
+      lastUsedAt: string | null
+      usage: 'used' | 'never_used' | 'not_tracked'
+      deletesAt: string | null
+      workflowId: string
+      cronExpression: string | null
+      timezone: string
+      scheduleStatus: 'active' | 'disabled' | 'completed'
+      nextRunAt: string | null
+    }
+  | {
+      kind: 'deployment'
+      id: string
+      name: string
+      status: 'pending' | 'moved' | 'deleted'
+      createdAt: string
+      lastUsedAt: string | null
+      usage: 'used' | 'never_used' | 'not_tracked'
+      deletesAt: string | null
+      deploymentType: 'api' | 'chat' | 'webhook' | 'mcp_server'
+      workflowId: string | null
+      identifier: string | null
+      isPublic: boolean
+      isActive: boolean
+    }
+  | {
+      kind: 'knowledge_base'
+      id: string
+      name: string
+      status: 'pending' | 'moved' | 'deleted'
+      createdAt: string
+      lastUsedAt: string | null
+      usage: 'used' | 'never_used' | 'not_tracked'
+      deletesAt: string | null
+      documentCount: number
+      tokenCount: number
+    }
+  | {
+      kind: 'table'
+      id: string
+      name: string
+      status: 'pending' | 'moved' | 'deleted'
+      createdAt: string
+      lastUsedAt: string | null
+      usage: 'used' | 'never_used' | 'not_tracked'
+      deletesAt: string | null
+      rowCount: number
+    }
+  | {
+      kind: 'file'
+      id: string
+      name: string
+      status: 'pending' | 'moved' | 'deleted'
+      createdAt: string
+      lastUsedAt: string | null
+      usage: 'used' | 'never_used' | 'not_tracked'
+      deletesAt: string | null
+      sizeBytes: number | null
+      contentType: string
+    }
+
+export type ListRetiredWorkspaceItemsResponse = {
+  data: Array<ListRetiredWorkspaceItemsResponseRef0>
   nextCursor: string | null
 }
 
@@ -17827,6 +17983,7 @@ type RedeliverOrganizationWebhookResponseRef0 = {
     | 'access_request.resolved'
     | 'workspace.member.added'
     | 'workspace.member.removed'
+    | 'workspace.retired'
   status: 'pending' | 'succeeded' | 'failed' | 'cancelled'
   attempts: number
   nextAttemptAt: string | null
@@ -19188,6 +19345,7 @@ type RotateOrganizationWebhookSecretResponseRef0 = {
     | 'access_request.resolved'
     | 'workspace.member.added'
     | 'workspace.member.removed'
+    | 'workspace.retired'
   >
   enabled: boolean
   disabledReason: 'manual' | 'failing' | null
@@ -20400,6 +20558,7 @@ export type UpdateOrganizationWebhookBody = {
     | 'access_request.resolved'
     | 'workspace.member.added'
     | 'workspace.member.removed'
+    | 'workspace.retired'
   >
   description?: string | null
   enabled?: boolean
@@ -20414,6 +20573,7 @@ type UpdateOrganizationWebhookResponseRef0 = {
     | 'access_request.resolved'
     | 'workspace.member.added'
     | 'workspace.member.removed'
+    | 'workspace.retired'
   >
   enabled: boolean
   disabledReason: 'manual' | 'failing' | null
@@ -25573,6 +25733,18 @@ export const V2_OPERATIONS = {
     summary: 'Get Project File Version',
     workspaceKeyUnsupported: true,
   },
+  getRetiredWorkspaceReport: {
+    method: 'GET',
+    path: '/api/v2/organizations/[organizationId]/retired-workspaces/[workspaceId]/report',
+    pathParams: ['organizationId', 'workspaceId'] as const,
+    pathParamDocs: {
+      organizationId: 'Organization identifier.',
+      workspaceId: 'Identifier of the retired workspace.',
+    },
+    responseMode: 'json',
+    summary: 'Get retired workspace report',
+    workspaceKeyUnsupported: true,
+  },
   getRowEnrichment: {
     method: 'GET',
     path: '/api/v2/tables/[tableId]/rows/[rowId]/enrichment/[groupId]',
@@ -28126,6 +28298,52 @@ export const V2_OPERATIONS = {
         maximum: 100,
         describe:
           'Maximum versions to return per page. Must be a whole number from 1 to 100. Defaults to 50.',
+      },
+      cursor: {
+        kind: 'string',
+        describe:
+          'Opaque cursor from the previous page. Send it back with the same sort and filters; only `limit` may change. Change anything else and pagination must restart without a cursor.',
+      },
+    },
+  },
+  listRetiredWorkspaceItems: {
+    method: 'GET',
+    path: '/api/v2/organizations/[organizationId]/retired-workspaces/[workspaceId]/report/items',
+    pathParams: ['organizationId', 'workspaceId'] as const,
+    pathParamDocs: {
+      organizationId: 'Organization identifier.',
+      workspaceId: 'Identifier of the retired workspace.',
+    },
+    responseMode: 'json',
+    summary: 'List retired workspace items',
+    workspaceKeyUnsupported: true,
+    query: {
+      kind: {
+        kind: 'enum',
+        required: true,
+        values: ['workflow', 'schedule', 'deployment', 'knowledge_base', 'table', 'file'] as const,
+        describe:
+          'Kind of item to list: `workflow`, `schedule`, `deployment`, `knowledge_base`, `table`, `file`.',
+      },
+      sortBy: {
+        kind: 'enum',
+        values: ['name'] as const,
+        default: 'name',
+        describe:
+          'Field used to sort the result. Do not rely on case-insensitive ordering when sorting by `name`.',
+      },
+      sortOrder: {
+        kind: 'enum',
+        values: ['asc', 'desc'] as const,
+        default: 'asc',
+        describe: 'Sort direction.',
+      },
+      limit: {
+        kind: 'integer',
+        default: 50,
+        maximum: 100,
+        describe:
+          'Maximum items to return per page. Must be a whole number from 1 to 100. Defaults to 50.',
       },
       cursor: {
         kind: 'string',

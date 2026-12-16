@@ -85,6 +85,7 @@ import {
   WORKSPACE_OPERATION_OBSERVE_EVENT,
   WORKSPACE_WORKFLOWS_CHANGED_EVENT,
 } from '@/lib/workspaces/operations/outbox-events'
+import { RETIRED_WORKSPACE_NOTICE_EVENT } from '@/lib/workspaces/retirement/notice-event'
 import {
   PERMISSION_ACCESS_REQUEST_CREATED_EVENT,
   PERMISSION_ACCESS_REQUEST_DECIDED_EVENT,
@@ -313,6 +314,15 @@ export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
         '@/lib/knowledge/documents/unused-review'
       )
       return unusedDocumentReviewOutboxHandlers
+    },
+  },
+  {
+    events: [RETIRED_WORKSPACE_NOTICE_EVENT],
+    load: async () => {
+      const { retiredWorkspaceNoticeOutboxHandlers } = await import(
+        '@/lib/workspaces/retirement/notice-handler'
+      )
+      return retiredWorkspaceNoticeOutboxHandlers
     },
   },
   {

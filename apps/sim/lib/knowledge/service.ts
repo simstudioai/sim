@@ -48,6 +48,7 @@ import {
   toActiveKnowledgeBaseReference,
 } from '@/lib/knowledge/active-base-reference'
 import { mirrorsSourceAcls } from '@/lib/knowledge/connectors/access-modes'
+import { ACTIVE_DOCUMENT_CONDITIONS } from '@/lib/knowledge/documents/active'
 import { type KnowledgeReadAccess, knowledgeReadAccessBatches } from '@/lib/knowledge/read-access'
 import { lockOrganizationSearchApproval } from '@/lib/knowledge/search/integration-policy'
 import type {
@@ -232,12 +233,6 @@ async function readCountedKnowledgeBaseRows(
     tokenCount: (counts.get(kb.id)?.tokenCount ?? 0) + (liveCounts?.get(kb.id)?.tokenCount ?? 0),
   }))
 }
-
-const ACTIVE_DOCUMENT_CONDITIONS = [
-  eq(document.userExcluded, false),
-  isNull(document.archivedAt),
-  isNull(document.deletedAt),
-] as const
 
 /**
  * Document totals per knowledge base for one access predicate, one row per base `subject`

@@ -12938,6 +12938,307 @@
         }
       }
     },
+    "/api/v2/organizations/{organizationId}/retired-workspaces/{workspaceId}/report": {
+      "get": {
+        "operationId": "getRetiredWorkspaceReport",
+        "summary": "Get retired workspace report",
+        "description": "When a member leaves, their member workspace is retired: nothing in it runs, and it is deleted after 90 days, or sooner if an Admin deletes it, unless an Admin transfers it or the member rejoins first. Get what a retired workspace holds, counted by kind, and when it is deleted; list the items of one kind with List retired workspace items. Returns `404` unless the workspace is a retired member workspace of this organization that has not been deleted. Requires organization Admin access, or an organization API key with `retired-workspaces:read`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+        "x-sim-operation": "organization.retired_workspaces.report.read",
+        "x-oauth-scope": "api:read",
+        "tags": ["Organizations"],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauthBearer": ["api:read"]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "description": "Organization identifier.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Organization identifier."
+            }
+          },
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "description": "Identifier of the retired workspace.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "description": "Identifier of the retired workspace."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The retired workspace report.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetRetiredWorkspaceReportResponse"
+                },
+                "examples": {
+                  "example1": {
+                    "summary": "Response example 1",
+                    "value": {
+                      "data": {
+                        "workspaceId": "workspace-123",
+                        "name": "Lee's workspace",
+                        "memberUserId": "user-123",
+                        "retiredAt": "2026-06-01T09:00:00.000Z",
+                        "deletesAt": "2026-08-30T09:00:00.000Z",
+                        "counts": {
+                          "workflow": {
+                            "pending": 4,
+                            "moved": 0,
+                            "deleted": 0
+                          },
+                          "schedule": {
+                            "pending": 1,
+                            "moved": 0,
+                            "deleted": 0
+                          },
+                          "deployment": {
+                            "pending": 2,
+                            "moved": 0,
+                            "deleted": 0
+                          },
+                          "knowledge_base": {
+                            "pending": 1,
+                            "moved": 0,
+                            "deleted": 0
+                          },
+                          "table": {
+                            "pending": 0,
+                            "moved": 0,
+                            "deleted": 0
+                          },
+                          "file": {
+                            "pending": 12,
+                            "moved": 0,
+                            "deleted": 0
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v2/organizations/{organizationId}/retired-workspaces/{workspaceId}/report/items": {
+      "get": {
+        "operationId": "listRetiredWorkspaceItems",
+        "summary": "List retired workspace items",
+        "description": "List one kind of item a retired workspace holds, in name order, with when each was last used and whether it is still there, was moved, or was deleted. Returns `404` unless the workspace is a retired member workspace of this organization that has not been deleted. Requires organization Admin access, or an organization API key with `retired-workspaces:read`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+        "x-sim-operation": "organization.retired_workspaces.report.read",
+        "x-oauth-scope": "api:read",
+        "tags": ["Organizations"],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauthBearer": ["api:read"]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "description": "Organization identifier.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Organization identifier."
+            }
+          },
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "description": "Identifier of the retired workspace.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "description": "Identifier of the retired workspace."
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": true,
+            "description": "Kind of item to list: `workflow`, `schedule`, `deployment`, `knowledge_base`, `table`, `file`.",
+            "schema": {
+              "type": "string",
+              "enum": ["workflow", "schedule", "deployment", "knowledge_base", "table", "file"],
+              "description": "Kind of item to list: `workflow`, `schedule`, `deployment`, `knowledge_base`, `table`, `file`."
+            }
+          },
+          {
+            "name": "sortBy",
+            "in": "query",
+            "required": false,
+            "description": "Field used to sort the result. Do not rely on case-insensitive ordering when sorting by `name`.",
+            "schema": {
+              "default": "name",
+              "description": "Field used to sort the result. Do not rely on case-insensitive ordering when sorting by `name`.",
+              "type": "string",
+              "enum": ["name"]
+            }
+          },
+          {
+            "name": "sortOrder",
+            "in": "query",
+            "required": false,
+            "description": "Sort direction.",
+            "schema": {
+              "default": "asc",
+              "description": "Sort direction.",
+              "type": "string",
+              "enum": ["asc", "desc"]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Maximum items to return per page. Must be a whole number from 1 to 100. Defaults to 50.",
+            "schema": {
+              "default": 50,
+              "description": "Maximum items to return per page. Must be a whole number from 1 to 100. Defaults to 50.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "description": "Opaque cursor from the previous page. Send it back with the same sort and filters; only `limit` may change. Change anything else and pagination must restart without a cursor.",
+            "schema": {
+              "description": "Opaque cursor from the previous page. Send it back with the same sort and filters; only `limit` may change. Change anything else and pagination must restart without a cursor.",
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of items.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListRetiredWorkspaceItemsResponse"
+                },
+                "examples": {
+                  "example1": {
+                    "summary": "Response example 1",
+                    "value": {
+                      "data": [
+                        {
+                          "kind": "file",
+                          "id": "file-123",
+                          "name": "Q3 pipeline.csv",
+                          "status": "pending",
+                          "createdAt": "2026-06-01T09:00:00.000Z",
+                          "lastUsedAt": null,
+                          "usage": "not_tracked",
+                          "deletesAt": "2026-08-30T09:00:00.000Z",
+                          "sizeBytes": 48213,
+                          "contentType": "text/csv"
+                        }
+                      ],
+                      "nextCursor": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
     "/api/v2/organizations/{organizationId}/sso/providers": {
       "get": {
         "operationId": "listSsoProviders",
@@ -29887,7 +30188,8 @@
                 "access_request.created",
                 "access_request.resolved",
                 "workspace.member.added",
-                "workspace.member.removed"
+                "workspace.member.removed",
+                "workspace.retired"
               ]
             },
             "description": "Event types the endpoint receives."
@@ -30084,7 +30386,8 @@
                 "access_request.created",
                 "access_request.resolved",
                 "workspace.member.added",
-                "workspace.member.removed"
+                "workspace.member.removed",
+                "workspace.retired"
               ]
             },
             "description": "Event types the endpoint receives."
@@ -30251,7 +30554,7 @@
           },
           "eventTypes": {
             "minItems": 1,
-            "maxItems": 4,
+            "maxItems": 5,
             "type": "array",
             "items": {
               "type": "string",
@@ -30259,7 +30562,8 @@
                 "access_request.created",
                 "access_request.resolved",
                 "workspace.member.added",
-                "workspace.member.removed"
+                "workspace.member.removed",
+                "workspace.retired"
               ]
             },
             "description": "Event types the endpoint receives."
@@ -30357,7 +30661,7 @@
           },
           "eventTypes": {
             "minItems": 1,
-            "maxItems": 4,
+            "maxItems": 5,
             "type": "array",
             "items": {
               "type": "string",
@@ -30365,7 +30669,8 @@
                 "access_request.created",
                 "access_request.resolved",
                 "workspace.member.added",
-                "workspace.member.removed"
+                "workspace.member.removed",
+                "workspace.retired"
               ]
             },
             "description": "Event types the endpoint receives."
@@ -30500,7 +30805,8 @@
               "access_request.created",
               "access_request.resolved",
               "workspace.member.added",
-              "workspace.member.removed"
+              "workspace.member.removed",
+              "workspace.retired"
             ],
             "description": "Event type."
           },
@@ -30709,6 +31015,891 @@
         "type": "object",
         "properties": {},
         "additionalProperties": false
+      },
+      "V2RetiredWorkspaceReport": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Identifier of the retired workspace."
+          },
+          "name": {
+            "type": "string",
+            "description": "Workspace name."
+          },
+          "memberUserId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "User identifier of the departed member it belongs to, or null if unknown."
+          },
+          "retiredAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When the member left and the workspace was retired."
+          },
+          "deletesAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When the workspace and everything still in it are due to be deleted. An Admin can delete or transfer it sooner, and it is restored if the member rejoins."
+          },
+          "counts": {
+            "type": "object",
+            "properties": {
+              "workflow": {
+                "type": "object",
+                "properties": {
+                  "pending": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Still in the workspace."
+                  },
+                  "moved": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Moved to another workspace."
+                  },
+                  "deleted": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Deleted."
+                  }
+                },
+                "required": ["pending", "moved", "deleted"],
+                "additionalProperties": false,
+                "description": "Workflows."
+              },
+              "schedule": {
+                "type": "object",
+                "properties": {
+                  "pending": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Still in the workspace."
+                  },
+                  "moved": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Moved to another workspace."
+                  },
+                  "deleted": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Deleted."
+                  }
+                },
+                "required": ["pending", "moved", "deleted"],
+                "additionalProperties": false,
+                "description": "Schedules of deployed workflows."
+              },
+              "deployment": {
+                "type": "object",
+                "properties": {
+                  "pending": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Still in the workspace."
+                  },
+                  "moved": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Moved to another workspace."
+                  },
+                  "deleted": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Deleted."
+                  }
+                },
+                "required": ["pending", "moved", "deleted"],
+                "additionalProperties": false,
+                "description": "API deployments, chats, webhook triggers and workflow MCP servers."
+              },
+              "knowledge_base": {
+                "type": "object",
+                "properties": {
+                  "pending": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Still in the workspace."
+                  },
+                  "moved": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Moved to another workspace."
+                  },
+                  "deleted": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Deleted."
+                  }
+                },
+                "required": ["pending", "moved", "deleted"],
+                "additionalProperties": false,
+                "description": "Knowledge bases."
+              },
+              "table": {
+                "type": "object",
+                "properties": {
+                  "pending": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Still in the workspace."
+                  },
+                  "moved": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Moved to another workspace."
+                  },
+                  "deleted": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Deleted."
+                  }
+                },
+                "required": ["pending", "moved", "deleted"],
+                "additionalProperties": false,
+                "description": "Tables."
+              },
+              "file": {
+                "type": "object",
+                "properties": {
+                  "pending": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Still in the workspace."
+                  },
+                  "moved": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Moved to another workspace."
+                  },
+                  "deleted": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Deleted."
+                  }
+                },
+                "required": ["pending", "moved", "deleted"],
+                "additionalProperties": false,
+                "description": "Files."
+              }
+            },
+            "required": ["workflow", "schedule", "deployment", "knowledge_base", "table", "file"],
+            "additionalProperties": false,
+            "description": "How many items of each kind there are, by status."
+          }
+        },
+        "required": ["workspaceId", "name", "memberUserId", "retiredAt", "deletesAt", "counts"],
+        "additionalProperties": false,
+        "title": "Retired workspace report",
+        "description": "What a departed member’s retired workspace holds, counted by kind."
+      },
+      "GetRetiredWorkspaceReportResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Response data.",
+            "$ref": "#/components/schemas/V2RetiredWorkspaceReport"
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false,
+        "title": "Get retired workspace report response",
+        "description": "What the retired workspace holds, counted by kind.",
+        "examples": [
+          {
+            "data": {
+              "workspaceId": "workspace-123",
+              "name": "Lee's workspace",
+              "memberUserId": "user-123",
+              "retiredAt": "2026-06-01T09:00:00.000Z",
+              "deletesAt": "2026-08-30T09:00:00.000Z",
+              "counts": {
+                "workflow": {
+                  "pending": 4,
+                  "moved": 0,
+                  "deleted": 0
+                },
+                "schedule": {
+                  "pending": 1,
+                  "moved": 0,
+                  "deleted": 0
+                },
+                "deployment": {
+                  "pending": 2,
+                  "moved": 0,
+                  "deleted": 0
+                },
+                "knowledge_base": {
+                  "pending": 1,
+                  "moved": 0,
+                  "deleted": 0
+                },
+                "table": {
+                  "pending": 0,
+                  "moved": 0,
+                  "deleted": 0
+                },
+                "file": {
+                  "pending": 12,
+                  "moved": 0,
+                  "deleted": 0
+                }
+              }
+            }
+          }
+        ]
+      },
+      "V2RetiredWorkspaceItem": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "workflow",
+                "description": "Kind of item."
+              },
+              "id": {
+                "type": "string",
+                "description": "Item identifier."
+              },
+              "name": {
+                "type": "string",
+                "description": "Item name."
+              },
+              "status": {
+                "type": "string",
+                "enum": ["pending", "moved", "deleted"],
+                "description": "`pending` while the item is still in the retired workspace, `moved` once it was moved to another workspace, `deleted` once it was deleted."
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+                "description": "When the item was created."
+              },
+              "lastUsedAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "When the item was last used, if recorded."
+              },
+              "usage": {
+                "type": "string",
+                "enum": ["used", "never_used", "not_tracked"],
+                "description": "`used` when `lastUsedAt` is set. `never_used` when a workflow has no run counted or in its logs; only workflows and schedules return it. `not_tracked` otherwise: use of this kind is not recorded, or no use of this item was, which does not prove there was none."
+              },
+              "deletesAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "When a pending item is due to be deleted with the workspace; null once it was moved or deleted."
+              },
+              "isDeployed": {
+                "type": "boolean",
+                "description": "Whether the workflow has an active deployment."
+              },
+              "deployedAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "When it was last deployed."
+              },
+              "runCount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "How many times it has run."
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "name",
+              "status",
+              "createdAt",
+              "lastUsedAt",
+              "usage",
+              "deletesAt",
+              "isDeployed",
+              "deployedAt",
+              "runCount"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "schedule",
+                "description": "Kind of item."
+              },
+              "id": {
+                "type": "string",
+                "description": "Item identifier."
+              },
+              "name": {
+                "type": "string",
+                "description": "Item name."
+              },
+              "status": {
+                "type": "string",
+                "enum": ["pending", "moved", "deleted"],
+                "description": "`pending` while the item is still in the retired workspace, `moved` once it was moved to another workspace, `deleted` once it was deleted."
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+                "description": "When the item was created."
+              },
+              "lastUsedAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "When the item was last used, if recorded."
+              },
+              "usage": {
+                "type": "string",
+                "enum": ["used", "never_used", "not_tracked"],
+                "description": "`used` when `lastUsedAt` is set. `never_used` when a workflow has no run counted or in its logs; only workflows and schedules return it. `not_tracked` otherwise: use of this kind is not recorded, or no use of this item was, which does not prove there was none."
+              },
+              "deletesAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "When a pending item is due to be deleted with the workspace; null once it was moved or deleted."
+              },
+              "workflowId": {
+                "type": "string",
+                "description": "Workflow the schedule runs."
+              },
+              "cronExpression": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Cron expression, if any."
+              },
+              "timezone": {
+                "type": "string",
+                "description": "Timezone the cron expression is read in."
+              },
+              "scheduleStatus": {
+                "type": "string",
+                "enum": ["active", "disabled", "completed"],
+                "description": "Whether the schedule would run if the workspace were active."
+              },
+              "nextRunAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Next run it would have, if any."
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "name",
+              "status",
+              "createdAt",
+              "lastUsedAt",
+              "usage",
+              "deletesAt",
+              "workflowId",
+              "cronExpression",
+              "timezone",
+              "scheduleStatus",
+              "nextRunAt"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "deployment",
+                "description": "Kind of item."
+              },
+              "id": {
+                "type": "string",
+                "description": "Item identifier."
+              },
+              "name": {
+                "type": "string",
+                "description": "Item name."
+              },
+              "status": {
+                "type": "string",
+                "enum": ["pending", "moved", "deleted"],
+                "description": "`pending` while the item is still in the retired workspace, `moved` once it was moved to another workspace, `deleted` once it was deleted."
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+                "description": "When the item was created."
+              },
+              "lastUsedAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "When the item was last used, if recorded."
+              },
+              "usage": {
+                "type": "string",
+                "enum": ["used", "never_used", "not_tracked"],
+                "description": "`used` when `lastUsedAt` is set. `never_used` when a workflow has no run counted or in its logs; only workflows and schedules return it. `not_tracked` otherwise: use of this kind is not recorded, or no use of this item was, which does not prove there was none."
+              },
+              "deletesAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "When a pending item is due to be deleted with the workspace; null once it was moved or deleted."
+              },
+              "deploymentType": {
+                "type": "string",
+                "enum": ["api", "chat", "webhook", "mcp_server"],
+                "description": "An API deployment, a chat, a webhook trigger, or a workflow MCP server."
+              },
+              "workflowId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Workflow it serves; null for a workflow MCP server, which serves several."
+              },
+              "identifier": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The chat’s address or the webhook’s provider; null for the other types."
+              },
+              "isPublic": {
+                "type": "boolean",
+                "description": "Whether it is open to callers without a Sim API key or sign-in."
+              },
+              "isActive": {
+                "type": "boolean",
+                "description": "Whether it would answer if the workspace were active; false for a webhook or chat that is turned off, and for a chat whose workflow is not deployed."
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "name",
+              "status",
+              "createdAt",
+              "lastUsedAt",
+              "usage",
+              "deletesAt",
+              "deploymentType",
+              "workflowId",
+              "identifier",
+              "isPublic",
+              "isActive"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "knowledge_base",
+                "description": "Kind of item."
+              },
+              "id": {
+                "type": "string",
+                "description": "Item identifier."
+              },
+              "name": {
+                "type": "string",
+                "description": "Item name."
+              },
+              "status": {
+                "type": "string",
+                "enum": ["pending", "moved", "deleted"],
+                "description": "`pending` while the item is still in the retired workspace, `moved` once it was moved to another workspace, `deleted` once it was deleted."
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+                "description": "When the item was created."
+              },
+              "lastUsedAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "When the item was last used, if recorded."
+              },
+              "usage": {
+                "type": "string",
+                "enum": ["used", "never_used", "not_tracked"],
+                "description": "`used` when `lastUsedAt` is set. `never_used` when a workflow has no run counted or in its logs; only workflows and schedules return it. `not_tracked` otherwise: use of this kind is not recorded, or no use of this item was, which does not prove there was none."
+              },
+              "deletesAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "When a pending item is due to be deleted with the workspace; null once it was moved or deleted."
+              },
+              "documentCount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Documents in it."
+              },
+              "tokenCount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Tokens across its documents."
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "name",
+              "status",
+              "createdAt",
+              "lastUsedAt",
+              "usage",
+              "deletesAt",
+              "documentCount",
+              "tokenCount"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "table",
+                "description": "Kind of item."
+              },
+              "id": {
+                "type": "string",
+                "description": "Item identifier."
+              },
+              "name": {
+                "type": "string",
+                "description": "Item name."
+              },
+              "status": {
+                "type": "string",
+                "enum": ["pending", "moved", "deleted"],
+                "description": "`pending` while the item is still in the retired workspace, `moved` once it was moved to another workspace, `deleted` once it was deleted."
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+                "description": "When the item was created."
+              },
+              "lastUsedAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "When the item was last used, if recorded."
+              },
+              "usage": {
+                "type": "string",
+                "enum": ["used", "never_used", "not_tracked"],
+                "description": "`used` when `lastUsedAt` is set. `never_used` when a workflow has no run counted or in its logs; only workflows and schedules return it. `not_tracked` otherwise: use of this kind is not recorded, or no use of this item was, which does not prove there was none."
+              },
+              "deletesAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "When a pending item is due to be deleted with the workspace; null once it was moved or deleted."
+              },
+              "rowCount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Rows in it."
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "name",
+              "status",
+              "createdAt",
+              "lastUsedAt",
+              "usage",
+              "deletesAt",
+              "rowCount"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "file",
+                "description": "Kind of item."
+              },
+              "id": {
+                "type": "string",
+                "description": "Item identifier."
+              },
+              "name": {
+                "type": "string",
+                "description": "Item name."
+              },
+              "status": {
+                "type": "string",
+                "enum": ["pending", "moved", "deleted"],
+                "description": "`pending` while the item is still in the retired workspace, `moved` once it was moved to another workspace, `deleted` once it was deleted."
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+                "description": "When the item was created."
+              },
+              "lastUsedAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "When the item was last used, if recorded."
+              },
+              "usage": {
+                "type": "string",
+                "enum": ["used", "never_used", "not_tracked"],
+                "description": "`used` when `lastUsedAt` is set. `never_used` when a workflow has no run counted or in its logs; only workflows and schedules return it. `not_tracked` otherwise: use of this kind is not recorded, or no use of this item was, which does not prove there was none."
+              },
+              "deletesAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "When a pending item is due to be deleted with the workspace; null once it was moved or deleted."
+              },
+              "sizeBytes": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Size in bytes, if recorded."
+              },
+              "contentType": {
+                "type": "string",
+                "description": "MIME type."
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "name",
+              "status",
+              "createdAt",
+              "lastUsedAt",
+              "usage",
+              "deletesAt",
+              "sizeBytes",
+              "contentType"
+            ],
+            "additionalProperties": false
+          }
+        ],
+        "title": "Retired workspace item",
+        "description": "One item a retired workspace holds, with whether it was used and what became of it."
+      },
+      "ListRetiredWorkspaceItemsResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/V2RetiredWorkspaceItem"
+            },
+            "description": "Items in the current page."
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Opaque cursor for the next page. Send it back as `cursor`; `null` means there are no more pages. Do not construct a cursor yourself."
+          }
+        },
+        "required": ["data", "nextCursor"],
+        "additionalProperties": false,
+        "title": "List retired workspace items response",
+        "description": "A page of items of one kind.",
+        "examples": [
+          {
+            "data": [
+              {
+                "kind": "file",
+                "id": "file-123",
+                "name": "Q3 pipeline.csv",
+                "status": "pending",
+                "createdAt": "2026-06-01T09:00:00.000Z",
+                "lastUsedAt": null,
+                "usage": "not_tracked",
+                "deletesAt": "2026-08-30T09:00:00.000Z",
+                "sizeBytes": 48213,
+                "contentType": "text/csv"
+              }
+            ],
+            "nextCursor": null
+          }
+        ]
       },
       "ListSsoProvidersResponse": {
         "type": "object",

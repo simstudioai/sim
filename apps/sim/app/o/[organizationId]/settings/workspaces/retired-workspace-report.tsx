@@ -1,0 +1,303 @@
+'use client'
+
+import { useState } from 'react'
+import {
+  ChipButtonGroup,
+  ChipButtonGroupItem,
+  ChipConfirmModal,
+  ChipModalError,
+  ChipTag,
+} from '@sim/emcn'
+import { ArrowLeft } from '@sim/emcn/icons'
+import { formatDate } from '@sim/utils/formatting'
+import { SettingsPanel } from '@/components/settings/settings-panel'
+import { isApiClientError } from '@/lib/api/client/errors'
+import {
+  RETIRED_WORKSPACE_REPORT_KINDS,
+  type RetiredWorkspaceCounts,
+  type RetiredWorkspaceItem,
+  type RetiredWorkspaceReportKind,
+} from '@/lib/api/contracts/v2/retired-workspaces'
+import { formatFileSize } from '@/lib/uploads/utils/file'
+import { plural } from '@/app/o/[organizationId]/settings/workspaces/format'
+import { TransferWorkspaceModal } from '@/app/o/[organizationId]/settings/workspaces/transfer-workspace-modal'
+import {
+  SettingsEmptyState,
+  SettingsQueryErrorState,
+} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import {
+  RESOURCE_LIST_STACK,
+  SettingsResourceRow,
+} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import {
+  useDeleteRetiredWorkspace,
+  useRetiredWorkspaceItems,
+  useRetiredWorkspaceReport,
+} from '@/hooks/queries/organization-workspaces'
+import { useLoadMoreSentinel } from '@/hooks/use-load-more-sentinel'
+
+const KIND_LABELS: Record<RetiredWorkspaceReportKind, string> = {
+  workflow: 'Workflows',
+  schedule: 'Schedules',
+  deployment: 'Deployments',
+  knowledge_base: 'Knowledge bases',
+  table: 'Tables',
+  file: 'Files',
+}
+
+const DEPLOYMENT_LABELS = {
+  api: 'API',
+  chat: 'Chat',
+  webhook: 'Webhook trigger',
+  mcp_server: 'MCP server',
+} as const
+
+const STATUS_LABELS = { moved: 'Moved', deleted: 'Deleted' } as const
+
+const SCHEDULE_STATUS_LABELS = { disabled: 'Disabled', completed: 'Completed' } as const
+
+function total(counts: RetiredWorkspaceCounts[RetiredWorkspaceReportKind]): number {
+  return counts.pending + counts.moved + counts.deleted
+}
+
+function usageText(item: RetiredWorkspaceItem): string {
+  if (item.lastUsedAt) return `Last used ${formatDate(new Date(item.lastUsedAt))}`
+  return item.usage === 'never_used' ? 'No runs recorded' : 'No usage recorded'
+}
+
+/** What a row says about one item beside its name. */
+function itemDescription(item: RetiredWorkspaceItem): string {
+  const parts: (string | null)[] = (() => {
+    switch (item.kind) {
+      case 'workflow':
+        return [
+          item.isDeployed ? 'Deployed' : 'Not deployed',
+          plural(item.runCount, 'run'),
+          usageText(item),
+        ]
+      case 'schedule':
+        return [
+          item.cronExpression,
+          item.scheduleStatus === 'active' ? null : SCHEDULE_STATUS_LABELS[item.scheduleStatus],
+          usageText(item),
+        ]
+      case 'deployment':
+        return [
+          DEPLOYMENT_LABELS[item.deploymentType],
+          item.identifier,
+          item.isActive ? null : 'Off',
+          item.isPublic ? 'Public' : null,
+          usageText(item),
+        ]
+      case 'knowledge_base':
+        return [plural(item.documentCount, 'document'), usageText(item)]
+      case 'table':
+        return [plural(item.rowCount, 'row'), usageText(item)]
+      case 'file':
+        return [item.sizeBytes === null ? null : formatFileSize(item.sizeBytes), usageText(item)]
+    }
+  })()
+  return parts.filter(Boolean).join(' · ')
+}
+
+interface RetiredWorkspaceReportProps {
+  organizationId: string
+  workspaceId: string
+  kind: RetiredWorkspaceReportKind
+  onKindChange: (kind: RetiredWorkspaceReportKind) => void
+  onClose: () => void
+}
+
+/**
+ * What a departed member's retired workspace holds, one kind at a time, with whether each item was
+ * used and what became of it, so an administrator can decide what to keep before it is deleted.
+ * The workspace is transferred or deleted from here.
+ */
+export function RetiredWorkspaceReport({
+  organizationId,
+  workspaceId,
+  kind,
+  onKindChange,
+  onClose,
+}: RetiredWorkspaceReportProps) {
+  const report = useRetiredWorkspaceReport(organizationId, workspaceId)
+  const {
+    data,
+    error,
+    hasNextPage,
+    isFetching,
+    isFetchingNextPage,
+    isFetchNextPageError,
+    isPending,
+    fetchNextPage,
+    refetch,
+  } = useRetiredWorkspaceItems(organizationId, workspaceId, kind)
+  const rows = data?.pages.flatMap((page) => page.items) ?? []
+  const loadMoreRef = useLoadMoreSentinel({
+    onLoadMore: fetchNextPage,
+    enabled: hasNextPage && !isFetchingNextPage && !isFetchNextPageError,
+  })
+  const [action, setAction] = useState<'transfer' | 'delete' | null>(null)
+  const deleteWorkspace = useDeleteRetiredWorkspace()
+
+  const notFound = isApiClientError(report.error) && report.error.status === 404
+  /** A cached report outlives a workspace another admin has since transferred or deleted. */
+  const workspace = notFound ? undefined : report.data?.workspace
+  const counts = report.data?.counts
+
+  return (
+    <>
+      <SettingsPanel
+        back={{ text: 'Workspaces', icon: ArrowLeft, onSelect: onClose }}
+        title={workspace?.name ?? 'Retired workspace'}
+        description={
+          workspace
+            ? [
+                workspace.member?.name,
+                `Deletes ${formatDate(new Date(workspace.deletesAt))} unless you transfer it or the member rejoins`,
+              ]
+                .filter(Boolean)
+                .join(' · ')
+            : undefined
+        }
+        actions={
+          workspace
+            ? [
+                { text: 'Transfer', onSelect: () => setAction('transfer') },
+                { id: 'delete', text: 'Delete', onSelect: () => setAction('delete') },
+              ]
+            : []
+        }
+      >
+        {report.error && report.data && !notFound && (
+          <SettingsQueryErrorState
+            error={report.error}
+            fallback='Failed to refresh the workspace'
+            isRetrying={report.isFetching}
+            onRetry={() => void report.refetch()}
+            variant='inline'
+          />
+        )}
+        {notFound ? (
+          <SettingsEmptyState variant='inline'>
+            This workspace is no longer retired. It was transferred, restored or deleted.
+          </SettingsEmptyState>
+        ) : report.error && !report.data ? (
+          <SettingsQueryErrorState
+            error={report.error}
+            fallback='Failed to load the workspace'
+            isRetrying={report.isFetching}
+            onRetry={() => void report.refetch()}
+          />
+        ) : (
+          <>
+            <ChipButtonGroup
+              value={kind}
+              onValueChange={(value) => {
+                const next = RETIRED_WORKSPACE_REPORT_KINDS.find((option) => option === value)
+                if (next) onKindChange(next)
+              }}
+              aria-label='Kind of item'
+            >
+              {RETIRED_WORKSPACE_REPORT_KINDS.map((option) => (
+                <ChipButtonGroupItem key={option} value={option}>
+                  {counts
+                    ? `${KIND_LABELS[option]} ${total(counts[option]).toLocaleString()}`
+                    : KIND_LABELS[option]}
+                </ChipButtonGroupItem>
+              ))}
+            </ChipButtonGroup>
+            {error && !data ? (
+              <SettingsQueryErrorState
+                error={error}
+                fallback='Failed to load items'
+                isRetrying={isFetching}
+                onRetry={() => void refetch()}
+              />
+            ) : isPending ? (
+              <SettingsEmptyState variant='inline'>
+                <span role='status'>Loading items...</span>
+              </SettingsEmptyState>
+            ) : rows.length === 0 ? (
+              <SettingsEmptyState variant='fill'>
+                No {KIND_LABELS[kind].toLowerCase()}
+              </SettingsEmptyState>
+            ) : (
+              <div className={RESOURCE_LIST_STACK}>
+                {error && !isFetchNextPageError && (
+                  <SettingsQueryErrorState
+                    error={error}
+                    fallback='Failed to refresh items'
+                    isRetrying={isFetching}
+                    onRetry={() => void refetch()}
+                    variant='inline'
+                  />
+                )}
+                {rows.map((item) => (
+                  <SettingsResourceRow
+                    key={item.id}
+                    title={item.name}
+                    description={itemDescription(item)}
+                    badge={
+                      item.status === 'pending' ? undefined : (
+                        <ChipTag variant='gray'>{STATUS_LABELS[item.status]}</ChipTag>
+                      )
+                    }
+                  />
+                ))}
+                {isFetchNextPageError ? (
+                  <SettingsQueryErrorState
+                    error={error}
+                    fallback='Failed to load more items'
+                    isRetrying={isFetchingNextPage}
+                    onRetry={() => void fetchNextPage()}
+                    variant='inline'
+                  />
+                ) : (
+                  <div ref={loadMoreRef} aria-hidden />
+                )}
+              </div>
+            )}
+          </>
+        )}
+      </SettingsPanel>
+
+      {action === 'transfer' && workspace && (
+        <TransferWorkspaceModal
+          organizationId={organizationId}
+          workspace={workspace}
+          onClose={() => setAction(null)}
+          onTransferred={onClose}
+        />
+      )}
+      <ChipConfirmModal
+        open={action === 'delete' && Boolean(workspace)}
+        onOpenChange={(open) => {
+          if (open || deleteWorkspace.isPending) return
+          setAction(null)
+          deleteWorkspace.reset()
+        }}
+        title='Delete workspace'
+        text={
+          workspace
+            ? [
+                'Delete ',
+                { text: workspace.name, bold: true },
+                ` now instead of on ${formatDate(new Date(workspace.deletesAt))}? Its workflows, files and history are deleted with it.`,
+              ]
+            : undefined
+        }
+        confirm={{
+          label: 'Delete',
+          pendingLabel: 'Deleting...',
+          pending: deleteWorkspace.isPending,
+          disabled: deleteWorkspace.isPending,
+          onClick: () =>
+            deleteWorkspace.mutate({ organizationId, workspaceId }, { onSuccess: onClose }),
+        }}
+      >
+        <ChipModalError>{deleteWorkspace.error?.message}</ChipModalError>
+      </ChipConfirmModal>
+    </>
+  )
+}

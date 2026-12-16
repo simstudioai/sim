@@ -5393,6 +5393,71 @@ sim organizations usage events [options]
 
 API request and response schemas: [listOrganizationUsageEvents](/api-reference/organizations/listOrganizationUsageEvents).
 
+### sim organizations retired-workspaces report
+
+Get retired workspace report (OAuth login or personal API key required)
+
+```bash
+sim organizations retired-workspaces report <workspaceId> [options]
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `workspaceId` | Yes | Identifier of the retired workspace. |
+
+</CommandTable>
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+
+</CommandTable>
+
+API request and response schemas: [getRetiredWorkspaceReport](/api-reference/organizations/getRetiredWorkspaceReport).
+
+### sim organizations retired-workspaces items
+
+List retired workspace items (OAuth login or personal API key required)
+
+```bash
+sim organizations retired-workspaces items <workspaceId> [options]
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `workspaceId` | Yes | Identifier of the retired workspace. |
+
+</CommandTable>
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--kind <value>` | Yes | Kind of item to list: `workflow`, `schedule`, `deployment`, `knowledge_base`, `table`, `file`. Accepted values: `workflow`, `schedule`, `deployment`, `knowledge_base`, `table`, `file`. |
+| `--sort-by <value>` | No | Field used to sort the result. Do not rely on case-insensitive ordering when sorting by `name`. Defaults to "name". Accepted values: `name`. |
+| `--sort-order <value>` | No | Sort direction. Defaults to "asc". Accepted values: `asc`, `desc`. |
+| `--limit <n>` | No | Maximum items to return (0 for everything). Defaults to `100`. |
+| `--cursor <value>` | No | Continue from nextCursor returned by a previous result. |
+
+</CommandTable>
+
+API request and response schemas: [listRetiredWorkspaceItems](/api-reference/organizations/listRetiredWorkspaceItems).
+
 ### sim organizations list
 
 List organizations (OAuth login or personal API key required)
