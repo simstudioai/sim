@@ -31,6 +31,7 @@ import {
   updateOrganizationUsageLimitContract,
 } from '@/lib/api/contracts/organization'
 import { client } from '@/lib/auth/client'
+import { accessRequestKeys } from '@/hooks/queries/utils/access-request-keys'
 import { workspaceCredentialKeys } from '@/hooks/queries/utils/credential-keys'
 import { organizationKeys } from '@/hooks/queries/utils/organization-keys'
 import { organizationUsageKeys } from '@/hooks/queries/utils/organization-usage-keys'
@@ -415,7 +416,10 @@ interface UpdateDefaultMemberUsageLimitParams {
   >['creditLimit']
 }
 
-/** Every member on the default changes with it, so member caps refetch too. */
+/**
+ * Every member on the default changes with it, so member caps refetch too, and so do open
+ * access-request previews, whose fingerprint includes the default.
+ */
 export function useUpdateOrganizationDefaultMemberUsageLimit() {
   const queryClient = useQueryClient()
 
@@ -432,6 +436,9 @@ export function useUpdateOrganizationDefaultMemberUsageLimit() {
       })
       queryClient.invalidateQueries({
         queryKey: organizationKeys.memberUsageLimits(variables.orgId),
+      })
+      queryClient.invalidateQueries({
+        queryKey: accessRequestKeys.organizationDetails(variables.orgId),
       })
     },
   })
