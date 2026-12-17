@@ -26,6 +26,8 @@ export function vertexDecisionsAdapter(project: string, location: string): Evalu
   }
   return {
     ...geminiDecisionsFormat,
+    buildBody: (call) =>
+      geminiDecisionsFormat.buildBody({ ...call, model: call.model.replace(/^vertex\//i, '') }),
     vendor: 'Vertex AI',
     url: `https://${DECISION_HOSTS[location]}/v1beta1/projects/${project}/locations/${location}/decisions`,
     headers: (accessToken) => ({ Authorization: `Bearer ${accessToken}` }),

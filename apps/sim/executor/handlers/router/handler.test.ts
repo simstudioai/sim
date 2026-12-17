@@ -826,7 +826,7 @@ describe('RouterBlockHandler V2', () => {
               type: 'choice',
               criteria: {
                 route_1: 'Product problems',
-                route_2: 'No description provided',
+                route_2: null,
                 no_match: expect.any(String),
               },
             },
