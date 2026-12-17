@@ -14,6 +14,7 @@ import {
   transcriptUnavailable,
 } from '@/lib/meetings/access'
 import {
+  MEETING_BILLING_INTERVAL_MS,
   MEETING_HEARTBEAT_MAX_MS,
   MEETING_LINE_OVERHEAD_BYTES,
   MEETING_MAX_DURATION_MS,
@@ -24,6 +25,7 @@ import {
 } from '@/lib/meetings/constants'
 import { MeetingConflictError, MeetingGoneError, MeetingNotFoundError } from '@/lib/meetings/errors'
 import { requestSummary, summarizeLateLines } from '@/lib/meetings/summary/request'
+import { automaticTitle } from '@/lib/meetings/title'
 import { queueMeetingUsage } from '@/lib/meetings/usage'
 import { currentRealtimeSpeechModel } from '@/lib/speech/realtime'
 
@@ -180,9 +182,8 @@ function requireCurrentCapture(row: Recording, capture: number): void {
 /**
  * Lets the owner's meeting be transcribed, and tells for how long it may be. Refused unless it is
  * recording now: a paused one hears nothing, and its time is not counted. One that a heartbeat can
- * still bring back is refused for now rather than for good. The time recorded so far is billed, so
- * that a long meeting counts towards the organization's usage as it goes, at the price of the model
- * that heard it.
+ * still bring back is refused for now rather than for good. The time recorded so far is billed at
+ * the price of the model that heard it, which the new session may not be.
  */
 export async function admitSpeech(
   reader: MeetingReader,
@@ -199,8 +200,7 @@ export async function admitSpeech(
         ? new MeetingConflictError('not_recording', 'This meeting is not recording right now')
         : ended(row)
     }
-    await billUpTo(tx, row, row.recordedMs)
-    await tx.update(meeting).set({ billedMs: row.recordedMs }).where(eq(meeting.id, row.id))
+    await billSoFar(tx, row)
     return { remainingMs, sttModel: speechModel(row) }
   })
 }
@@ -293,6 +293,11 @@ async function billUpTo(tx: DbTransaction, row: Recording, recordedMs: number): 
   })
 }
 
+async function billSoFar(tx: DbTransaction, row: Recording): Promise<void> {
+  await billUpTo(tx, row, row.recordedMs)
+  await tx.update(meeting).set({ billedMs: row.recordedMs }).where(eq(meeting.id, row.id))
+}
+
 /**
  * Ends the current capture of a meeting the caller has locked, and leaves it waiting for its
  * summary. Recorded time not yet billed is billed now, so a capture that ends, reopens and ends
@@ -357,7 +362,7 @@ async function releaseActiveRecording(
 interface StartInput {
   /** Chosen by the recorder, so a start whose reply was lost can be sent again. */
   id: string
-  title: string
+  title?: string
   timeZone: string
   deviceId: string
   takeover: boolean
@@ -387,7 +392,7 @@ async function tryStart(actor: MeetingActor, input: StartInput): Promise<Recordi
         id: input.id,
         ownerUserId: actor.userId,
         organizationId: actor.organizationId,
-        title: input.title,
+        title: input.title ?? automaticTitle({ startedAt: now, timeZone: input.timeZone }),
         timeZone: input.timeZone,
         recorderDeviceId: input.deviceId,
         sttModel: currentRealtimeSpeechModel('meeting'),
@@ -697,6 +702,23 @@ export async function heartbeat(actor: MeetingActor, input: HeartbeatInput): Pro
     : first
   if (!alive) throw ended(row)
   return alive
+}
+
+/** Whether so much of a recording is unbilled that its organization's usage must be checked. */
+export function isBillingDue(row: Recording): boolean {
+  return row.recordedMs - row.billedMs >= MEETING_BILLING_INTERVAL_MS
+}
+
+/** Bills a recording still under way, so that a long one counts towards usage as it goes. */
+export async function billRecordedTime(meetingId: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    const [row] = await tx
+      .select(recordingColumns)
+      .from(meeting)
+      .where(eq(meeting.id, meetingId))
+      .for('update')
+    if (row) await billSoFar(tx, row)
+  })
 }
 
 /**

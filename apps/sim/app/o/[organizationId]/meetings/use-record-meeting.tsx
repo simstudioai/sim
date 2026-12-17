@@ -37,6 +37,7 @@ export function useRecordMeeting(organizationId: string) {
   const recording = useRecording()
   const policy = useRecordingPolicy(organizationId)
   const [elsewhere, setElsewhere] = useState(false)
+  const [onThisDevice, setOnThisDevice] = useState(false)
   const recorder = getMeetingRecorder()
   const active = recording?.phase === 'recording' || recording?.phase === 'paused'
 
@@ -44,6 +45,7 @@ export function useRecordMeeting(organizationId: string) {
     if (!recorder) return tellNoRecorder()
     const result = await recorder.start({ organizationId, takeover })
     if (!result.ok && result.reason === 'recording_elsewhere') {
+      setOnThisDevice(result.activeMeeting?.onThisDevice ?? false)
       setElsewhere(true)
       return
     }
@@ -75,9 +77,11 @@ export function useRecordMeeting(organizationId: string) {
     <ChipConfirmModal
       open={elsewhere}
       onOpenChange={setElsewhere}
-      title="You're recording on another Mac"
-      text='Recording here ends that one.'
-      confirm={{ label: 'Record here', variant: 'primary', onClick: () => void start(true) }}
+      title={
+        onThisDevice ? "You're already recording on this Mac" : "You're recording on another Mac"
+      }
+      text='Starting a new recording ends that one.'
+      confirm={{ label: 'End it and record', variant: 'primary', onClick: () => void start(true) }}
     />
   )
 

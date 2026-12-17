@@ -110,6 +110,7 @@ function launch(): void {
     onRecording: (next) => {
       recording = next
     },
+    onSettled: () => {},
     onTranscript: () => {},
   })
   service.start()

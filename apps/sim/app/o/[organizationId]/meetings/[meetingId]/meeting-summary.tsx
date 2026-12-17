@@ -1,6 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
+import { MEETING_REFUSALS } from '@sim/desktop-bridge'
 import { Chip, cn, toast } from '@sim/emcn'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import type { Meeting } from '@/lib/api/contracts/meetings'
@@ -69,6 +70,7 @@ function MissingSummary(props: MeetingSummaryProps) {
       return (
         <EmptyState
           title="The summary couldn't be written"
+          description={meeting.outOfUsage ? MEETING_REFUSALS.out_of_usage : undefined}
           action={meeting.isOwner ? <RetrySummary {...props} /> : undefined}
         />
       )
@@ -107,7 +109,9 @@ export function MeetingSummary(props: MeetingSummaryProps) {
       {meeting.status === 'processing' && <SummaryNotice>Writing the summary…</SummaryNotice>}
       {meeting.status === 'failed' && (
         <SummaryNotice action={meeting.isOwner && <RetrySummary {...props} />}>
-          The summary couldn't be updated
+          {meeting.outOfUsage
+            ? `The summary couldn't be updated. ${MEETING_REFUSALS.out_of_usage}`
+            : "The summary couldn't be updated"}
         </SummaryNotice>
       )}
       {gist && (

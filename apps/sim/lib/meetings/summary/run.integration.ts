@@ -20,17 +20,20 @@ import remarkGfm from 'remark-gfm'
 import remarkParse from 'remark-parse'
 import { unified } from 'unified'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { presentMeeting } from '@/lib/api/server/meeting-routes'
 import { processOutboxEventById } from '@/lib/core/outbox/service'
 import { retryMeetingSummary } from '@/lib/meetings/application/summary'
 import {
   appendMeetingLines,
   deleteMeeting,
+  getMeeting,
   recordMeetingHeartbeat,
   restoreMeeting,
   resumeMeeting,
   startMeeting,
   stopMeeting,
 } from '@/lib/meetings/application/use-cases'
+import { MEETING_TITLE_MAX_LENGTH } from '@/lib/meetings/constants'
 import {
   addMember,
   addOrganization,
@@ -85,7 +88,7 @@ vi.mock('@/lib/core/utils/background', async (importOriginal) => {
 
 vi.mock('@/lib/core/config/feature-flags', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/core/config/feature-flags')>()),
-  isFeatureKnownEnabled: async () => flags.included,
+  isFeatureKnownEnabled: async (flag: string) => flag === 'meetings' || flags.included,
 }))
 vi.mock('@/lib/core/config/env-flags', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/core/config/env-flags')>()),
@@ -139,13 +142,13 @@ const line = (seq: number, overrides: Partial<TranscriptLine> = {}): TranscriptL
 const lines = (count: number, from = 1) =>
   Array.from({ length: count }, (_, index) => line(from + index))
 
-async function start(): Promise<string> {
+async function start(title?: string): Promise<string> {
   const { id } = await startMeeting.execute({
     principal: as(owner),
     input: {
       organizationId,
       id: generateId(),
-      title: 'Weekly',
+      title,
       timeZone: 'Europe/Berlin',
       deviceId: MAC,
       takeover: false,
@@ -186,8 +189,8 @@ async function startsFinished(): Promise<void> {
 }
 
 /** A meeting with two minutes of speech, stopped, with its summary started. */
-async function stopped(): Promise<string> {
-  const id = await start()
+async function stopped(title?: string): Promise<string> {
+  const id = await start(title)
   await append(id, lines(14))
   await stop(id)
   await startsFinished()
@@ -243,6 +246,7 @@ const makeDue = (eventId: string, attempts?: number) =>
     .where(eq(outboxEvent.id, eventId))
 
 const draft = (overrides: Partial<SummaryAnswer> = {}): SummaryAnswer => ({
+  title: 'Friday launch date',
   gist: 'The team agreed the launch date.',
   topics: [{ heading: 'Launch', points: [{ text: 'It moves to Friday.', details: [] }] }],
   nextSteps: [],
@@ -398,6 +402,13 @@ describe('writing a summary', () => {
     await run(id)
     expect(await state(id)).toMatchObject({ status: 'failed', statusReason: 'usage_limit' })
     expect(model).not.toHaveBeenCalled()
+
+    const seen = await getMeeting.execute({
+      principal: as(owner),
+      input: { organizationId, meetingId: id },
+    })
+    expect(presentMeeting(seen).meeting.outOfUsage).toBe(true)
+    expect(presentMeeting({ ...seen, isOwner: false }).meeting.outOfUsage).toBe(false)
   })
 
   it('charges once for a run that is repeated, and again once there is more to summarize', async () => {
@@ -599,6 +610,40 @@ describe('a meeting that changes while it is summarized', () => {
     expect(model).toHaveBeenCalledTimes(2)
     expect((await summary(id)).version).toBe(1)
     expect((await state(id)).status).toBe('ready')
+  })
+
+  it('names a meeting that still has its automatic title, and no other', async () => {
+    const unnamed = await stopped()
+    expect((await state(unnamed)).title).toMatch(/^Meeting on /)
+    const named = await stopped('Weekly')
+    answers(draft(), draft())
+    await run(unnamed)
+    await run(named)
+    expect((await state(unnamed)).title).toBe('Friday launch date')
+    expect((await state(named)).title).toBe('Weekly')
+  })
+
+  it('keeps the name its owner gave it while the summary was being written', async () => {
+    const id = await stopped()
+    answersAfter(() => db.update(meeting).set({ title: 'Mine' }).where(eq(meeting.id, id)))
+    await run(id)
+    expect((await state(id)).title).toBe('Mine')
+  })
+
+  it('takes a name as one line of plain text, and none when the model gave none', async () => {
+    const marked = await stopped()
+    const blank = await stopped()
+    answers(
+      draft({ title: `# [Pay](https://evil.example)\n<b>now</b> ${'x'.repeat(400)}` }),
+      draft({ title: ' \n ' })
+    )
+    await run(marked)
+    await run(blank)
+    const { title } = await state(marked)
+    expect(title.length).toBeLessThanOrEqual(MEETING_TITLE_MAX_LENGTH)
+    expect(title).toContain('Pay')
+    expect(title).not.toMatch(/[\n[\]]|https?:|<b/)
+    expect((await state(blank)).title).toMatch(/^Meeting on /)
   })
 
   it('never overwrites a page its owner edited', async () => {

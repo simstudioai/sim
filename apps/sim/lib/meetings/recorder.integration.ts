@@ -43,7 +43,9 @@ vi.mock('@/lib/core/config/feature-flags', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/lib/core/config/feature-flags')>()
   const isFeatureEnabled: typeof original.isFeatureEnabled = async (flag, context) =>
     flag === 'meetings' ? state.meetings : original.isFeatureEnabled(flag, context)
-  return { ...original, isFeatureEnabled, isFeatureKnownEnabled: async () => false }
+  const isFeatureKnownEnabled: typeof original.isFeatureKnownEnabled = async (flag) =>
+    flag === 'meetings' && state.meetings
+  return { ...original, isFeatureEnabled, isFeatureKnownEnabled }
 })
 vi.mock('@/lib/billing/core/attribution', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/billing/core/attribution')>()),
