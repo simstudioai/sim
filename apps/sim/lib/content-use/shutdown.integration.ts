@@ -102,8 +102,11 @@ it.each([
     writes.mockRejectedValueOnce(new Error('database down'))
 
   process.emit('beforeExit', 0)
-  for (let attempt = 0; attempt < 40 && writes.mock.calls.length < 2; attempt++) await sleep(50)
-  await sleep(200)
+  if (stamped) expect(await eventually(pending)).toBe(true)
+  else {
+    const settled = () => writes.mock.settledResults[1]?.type === 'rejected'
+    for (let attempt = 0; attempt < 40 && !settled(); attempt++) await sleep(50)
+    expect(await isStamped(pending)).toBe(false)
+  }
   expect(writes).toHaveBeenCalledTimes(2)
-  expect(await isStamped(pending)).toBe(stamped)
 })

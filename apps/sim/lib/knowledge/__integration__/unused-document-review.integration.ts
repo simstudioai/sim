@@ -72,6 +72,7 @@ import {
 } from '@/lib/knowledge/application/document-review'
 import { getDocuments } from '@/lib/knowledge/documents/service'
 import {
+  archiveAwaitingDocumentsTx,
   runUnusedDocumentReview,
   unusedDocumentReviewOutboxHandlers,
 } from '@/lib/knowledge/documents/unused-review'
@@ -1074,5 +1075,22 @@ describe('unused document review', () => {
     await runWeek()
     expect(digestsByRecipient().get(uploader)).toContain(`unused-${doc}`)
     expect((await reviewOf(doc))?.requestedAt).toBeInstanceOf(Date)
+  })
+
+  it('releases an expired document whose workspace was retired after the run read its policies', async () => {
+    const uploader = await seedUser()
+    const { workspaceId, knowledgeBaseId } = await seedWorkspace(organizationOn, {
+      [uploader]: 'admin',
+    })
+    const doc = await seedDocument(knowledgeBaseId, { uploadedBy: uploader })
+    await runWeek()
+    await backdateRequest(doc, 31)
+    await db.update(workspace).set({ retiredAt: new Date() }).where(eq(workspace.id, workspaceId))
+
+    const archived = await db.transaction((tx) => archiveAwaitingDocumentsTx(tx, [doc], 'expired'))
+
+    expect(archived).toEqual([])
+    expect(await archivedAtOf(doc)).toBeNull()
+    expect((await reviewOf(doc))?.requestedAt).toBeNull()
   })
 })
