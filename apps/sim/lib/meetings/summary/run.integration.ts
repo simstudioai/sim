@@ -758,6 +758,7 @@ describe('a meeting that changes while it is summarized', () => {
         provider: 'google',
         calendarId: 'c',
         eventId: 'e',
+        linkedAt: new Date().toISOString(),
         scheduledStart: new Date().toISOString(),
         scheduledEnd: new Date().toISOString(),
         description: 'Agenda: the launch date',
@@ -777,6 +778,7 @@ describe('a meeting that changes while it is summarized', () => {
     provider: 'google' as const,
     calendarId: 'c',
     eventId,
+    linkedAt: generateId(),
     scheduledStart: new Date().toISOString(),
     scheduledEnd: new Date().toISOString(),
     description,
@@ -785,6 +787,11 @@ describe('a meeting that changes while it is summarized', () => {
     ['unlinked', invite('wrong', 'Salary review'), null],
     ['linked', null, invite('right', 'Agenda: launch')],
     ['linked to another', invite('wrong', 'Salary review'), invite('right', 'Agenda: launch')],
+    [
+      'linked again to an event since edited',
+      invite('same', 'Salary review'),
+      invite('same', 'Agenda: launch'),
+    ],
   ])(
     'is written again, as often as it takes, when the meeting is %s meanwhile',
     async (_case, before, after) => {

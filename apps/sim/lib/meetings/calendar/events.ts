@@ -35,14 +35,21 @@ const windowAround = (meeting: MeetingTime) => ({
   to: new Date(endOf(meeting) + AROUND_MS),
 })
 
+type AccountEvent = NearbyEvents['events'][number]
+
+/** Microsoft gives each occurrence of a series an iCalendar ID that no other calendar knows. */
+const hasOwnUid = ({ provider, recurringEventId }: AccountEvent) =>
+  provider === 'microsoft' && recurringEventId !== undefined
+
 /**
- * Whether events of two accounts are one. Microsoft gives each occurrence of a series an iCalendar
- * ID that no other calendar knows, so the same name at the same time will do.
+ * Whether events of two accounts are one, as their iCalendar IDs tell. Where one of those means
+ * nothing elsewhere, the same name at the same time will do.
  */
-function isSameEvent(one: CalendarEvent, other: CalendarEvent): boolean {
+function isSameEvent(one: AccountEvent, other: AccountEvent): boolean {
   if (one.startsAt.getTime() !== other.startsAt.getTime()) return false
   if (one.iCalUid && one.iCalUid === other.iCalUid) return true
   return (
+    (hasOwnUid(one) || hasOwnUid(other)) &&
     one.title !== undefined &&
     one.title === other.title &&
     one.endsAt.getTime() === other.endsAt.getTime()
@@ -57,8 +64,8 @@ export async function listNearbyEvents(
   const readings = await readCalendars(actor, windowAround(meeting))
   const events: NearbyEvents['events'] = []
   for (const { provider, account, events: found } of readings) {
-    const unseen = found.filter((event) => !events.some((earlier) => isSameEvent(earlier, event)))
-    events.push(...unseen.map((event) => ({ ...event, provider, account })))
+    const own = found.map((event) => ({ ...event, provider, account }))
+    events.push(...own.filter((event) => !events.some((earlier) => isSameEvent(earlier, event))))
   }
   const startedAt = meeting.startedAt.getTime()
   const endedAt = endOf(meeting)

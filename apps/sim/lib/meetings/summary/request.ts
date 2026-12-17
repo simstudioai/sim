@@ -100,7 +100,8 @@ export async function summarizeLateLines(tx: DbTransaction, meetingId: string): 
 
 /**
  * Summarizes a meeting again for lines, notes or a change of calendar event that came while its
- * summary was being written, once they have had time to settle. Notes are the reason at most once for each ending.
+ * summary was being written, once they have had time to settle. Notes are the reason at most once
+ * for each ending.
  */
 export async function summarizeNewMaterial(
   request: SummaryRequest,

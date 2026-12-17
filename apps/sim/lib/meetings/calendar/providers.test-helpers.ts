@@ -8,7 +8,7 @@ import { jsonResponse } from '@sim/testing/helpers/http'
  * @see https://learn.microsoft.com/en-us/graph/api/user-list-calendarview
  */
 
-export interface FakePerson {
+interface FakePerson {
   email: string
   name?: string
   organizer?: boolean

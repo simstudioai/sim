@@ -50,6 +50,7 @@ export async function linkEvent(
   await db.transaction(async (tx) => {
     const [own] = await selectOwnMeeting(tx, actor, meetingId).for('update')
     if (!own) throw new MeetingNotFoundError()
+    const now = new Date()
     const current = titleWithoutEvent(own)
     const isRenamed = title !== undefined && current.titleSource !== 'owner'
     await tx
@@ -60,6 +61,7 @@ export async function linkEvent(
           provider,
           calendarId,
           eventId,
+          linkedAt: now.toISOString(),
           iCalUid,
           recurringEventId,
           scheduledStart: event.startsAt.toISOString(),
@@ -68,7 +70,7 @@ export async function linkEvent(
           description,
           replacedTitle: isRenamed ? current : undefined,
         },
-        updatedAt: new Date(),
+        updatedAt: now,
       })
       .where(eq(meeting.id, meetingId))
     await tx.delete(meetingAttendee).where(eq(meetingAttendee.meetingId, meetingId))

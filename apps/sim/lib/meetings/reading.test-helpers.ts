@@ -75,6 +75,7 @@ export async function meetingOrganization() {
                 provider: 'google' as const,
                 calendarId: 'c',
                 eventId: 'e',
+                linkedAt: startedAt.toISOString(),
                 scheduledStart: startedAt.toISOString(),
                 scheduledEnd: startedAt.toISOString(),
                 description: values.invite,

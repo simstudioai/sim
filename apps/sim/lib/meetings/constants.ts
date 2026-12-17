@@ -53,8 +53,6 @@ export const MEETING_TRANSCRIPT_PAGE_SIZE = 500
 /** Transcript lines one search passage covers. Stored passages depend on it, so it is fixed. */
 export const MEETING_PASSAGE_LINES = 12
 export const MEETING_LIST_PAGE_SIZE = 50
-/** The most attendees one read of a meeting returns. */
-export const MEETING_ATTENDEES_MAX = 200
 
 /**
  * The most Markdown a summary or notes hold, in bytes. PostgreSQL refuses to index a text whose

@@ -65,8 +65,8 @@ function failureOf(error: unknown): SummaryFailure {
 /**
  * Writes the summary a meeting is waiting for, as it stands now. One whose ending has passed is
  * left alone, so a late or repeated run does nothing. Throws to be tried again, until the last
- * attempt, which leaves the meeting `failed`. Lines, notes or a change of calendar event meanwhile are
- * not a failure: the meeting is summarized again with them, though only once for notes.
+ * attempt, which leaves the meeting `failed`. Lines, notes or a change of calendar event meanwhile
+ * are not a failure: the meeting is summarized again with them, though only once for notes.
  */
 export async function summarizeMeeting(
   request: SummaryRequest,

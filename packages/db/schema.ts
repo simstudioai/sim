@@ -10758,6 +10758,8 @@ export interface MeetingCalendarEvent {
   provider: 'google' | 'microsoft'
   calendarId: string
   eventId: string
+  /** When it was linked, which also tells one linking of an event from the next. */
+  linkedAt: string
   iCalUid?: string
   recurringEventId?: string
   scheduledStart: string

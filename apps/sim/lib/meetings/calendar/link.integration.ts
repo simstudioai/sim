@@ -361,13 +361,23 @@ describe('the events offered', () => {
       { id: 'untitled', startsAt: START },
     ])
     await connect('microsoft', [
+      { id: 'elsewhere', title: 'Interview', startsAt: START },
       { id: 'longer', title: 'Interview', startsAt: START, minutes: 60 },
       { id: 'later', title: 'Interview', startsAt: at(5) },
       { id: 'ms-untitled', startsAt: START },
       { id: 'next-occurrence', iCalUid: 'one@google.com', startsAt: at(60) },
     ])
     expect((await listed(await addOwnMeeting())).sort()).toEqual(
-      ['later', 'longer', 'ms-untitled', 'next-occurrence', 'one', 'two', 'untitled'].sort()
+      [
+        'elsewhere',
+        'later',
+        'longer',
+        'ms-untitled',
+        'next-occurrence',
+        'one',
+        'two',
+        'untitled',
+      ].sort()
     )
   })
 
@@ -550,6 +560,7 @@ describe('linking', () => {
     expect(row.calendarEvent).toEqual({
       ...GOOGLE,
       eventId: 'weekly',
+      linkedAt: expect.any(String),
       iCalUid: 'weekly@google.com',
       recurringEventId: 'series',
       scheduledStart: START.toISOString(),

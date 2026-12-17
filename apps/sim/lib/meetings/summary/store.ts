@@ -158,25 +158,13 @@ async function notesVersion(tx: DbTransaction, meetingId: string): Promise<numbe
   return row?.version ?? null
 }
 
-/** Whether a summary was written from the invite and people of the event linked now, if any. */
-function isSameEvent(
-  one: typeof meeting.$inferSelect.calendarEvent,
-  other: typeof meeting.$inferSelect.calendarEvent
-): boolean {
-  return (
-    one?.provider === other?.provider &&
-    one?.calendarId === other?.calendarId &&
-    one?.eventId === other?.eventId
-  )
-}
-
 /**
  * Finishes a meeting with its summary, or without one. Nothing is written when the meeting has
  * moved on since `source` was loaded: resumed, deleted, finished by another run, or given what the
- * summary would be missing: more lines or its end (`transcript_changed`), another calendar event or
- * none (`event_changed`), or other notes (`notes_changed`, the first time only). A page its owner has edited stays as they left it, and a
- * transcript that has expired is summarized no more. A meeting nobody has named takes the
- * summary's title.
+ * summary would be missing: more lines or its end (`transcript_changed`), a calendar event linked
+ * or unlinked (`event_changed`), or other notes (`notes_changed`, the first time only). A page its
+ * owner has edited stays as they left it, and a transcript that has expired is summarized no more.
+ * A meeting nobody has named takes the summary's title.
  */
 export async function saveSummary(
   source: SummarySource,
@@ -211,7 +199,8 @@ export async function saveSummary(
         return 'transcript_changed'
       }
       if (summary) {
-        if (!isSameEvent(current.calendarEvent, source.calendarEvent)) return 'event_changed'
+        if (current.calendarEvent?.linkedAt !== source.calendarEvent?.linkedAt)
+          return 'event_changed'
         if (
           !source.request.isNotesRerun &&
           (await notesVersion(tx, source.id)) !== source.notesVersion
