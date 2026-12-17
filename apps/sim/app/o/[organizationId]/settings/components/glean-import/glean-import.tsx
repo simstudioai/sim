@@ -183,6 +183,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
     attemptRef.current += 1
     const attempt = attemptRef.current
     const isCanceled = () => attemptRef.current !== attempt
+    setIsSignedInAnew(false)
     connectNew.reset()
     reconnect.reset()
     try {
@@ -205,6 +206,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
 
   const cancelSignIn = () => {
     attemptRef.current += 1
+    setIsSignedInAnew(false)
     connectNew.cancel()
     reconnect.cancel()
     changeConnectOpen(false)
@@ -229,19 +231,20 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
       onError: (error) => toast.error(getErrorMessage(error, "Couldn't start the import")),
     })
 
-  const isUpToDate =
-    state.connection === 'connected' && !isSaving && !(showsReport && reportQuery.isPlaceholderData)
+  /** Read since, and not only shown: a reading that failed leaves what was there before. */
+  const isFresh = !query.isError && query.fetchStatus === 'idle' && state.connection === 'connected'
+  const isSettling = isSaving || (showsReport && reportQuery.isPlaceholderData)
   /**
    * Carries on once the page has read that they are connected, and has saved what they chose while
    * signing in. Someone who has imported gets what was held back, unless they only sync by hand.
    */
   useEffect(() => {
-    if (!isSignedInAnew || !isUpToDate) return
+    if (!isSignedInAnew || !isFresh || (canReadGlean && isSettling)) return
     setIsSignedInAnew(false)
     if (!canStart) return
     if (state.firstImportedAt === null) lookThrough()
     else if (state.keepImporting) startRun({ action: 'import' })
-  }, [isSignedInAnew, isUpToDate])
+  }, [isSignedInAnew, isFresh, canReadGlean, isSettling])
 
   const account = own && (
     <DisconnectGlean organizationId={organizationId} credentialId={own.credentialId} />

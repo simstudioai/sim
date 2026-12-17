@@ -5,13 +5,13 @@ import {
   apiClientRequestMock,
   apiClientRequestMockFns,
 } from '@sim/testing/mocks/api-client-request.mock'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { notifyManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { page, reconnect } = vi.hoisted(() => ({
-  page: { signIn: () => {} },
+  page: { signIn: () => {}, cancel: () => {} },
   reconnect: { finish: () => {} },
 }))
 
@@ -23,8 +23,9 @@ vi.mock('@/components/settings/settings-panel', () => ({
   SettingsPanel: ({ children }: { children: React.ReactNode }) => children,
 }))
 vi.mock('@/app/o/[organizationId]/settings/components/glean-import/connect-modal', () => ({
-  ConnectModal: ({ onConnect }: { onConnect: () => void }) => {
-    page.signIn = onConnect
+  ConnectModal: (props: { onConnect: () => void; onCancel: () => void }) => {
+    page.signIn = props.onConnect
+    page.cancel = props.onCancel
     return null
   },
 }))
@@ -54,6 +55,7 @@ vi.mock('@/hooks/queries/organization-accounts', () => {
 })
 
 import {
+  type GleanImportRun,
   type GleanImport as GleanImportState,
   getGleanImportContract,
   getGleanImportReportContract,
@@ -64,7 +66,10 @@ import {
 import { GleanImport } from '@/app/o/[organizationId]/settings/components/glean-import/glean-import'
 import { useUpdateGleanImportSelection } from '@/hooks/queries/glean-import'
 
-const RUN = {
+/** Shows what was read within the same `act`, and not from a timer some time after it. */
+notifyManager.setScheduler(queueMicrotask)
+
+const RUN: GleanImportRun = {
   id: 'run',
   trigger: 'manual',
   status: 'completed',
@@ -73,13 +78,14 @@ const RUN = {
   createdAt: '2026-05-31T00:00:00Z',
   startedAt: null,
   completedAt: null,
-} as const
+}
 
 let root: Root
 let client: QueryClient
 let choose: ReturnType<typeof useUpdateGleanImportSelection>
 let server: GleanImportState
 let isDown: boolean
+let reads: number
 let save: () => void
 let started: string[]
 
@@ -87,6 +93,7 @@ beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   started = []
   isDown = false
+  reads = 0
   server = {
     enabled: true,
     syncIntervalMinutes: 1440,
@@ -101,6 +108,7 @@ beforeEach(() => {
   apiClientRequestMockFns.mockRequestJson.mockReset()
   apiClientRequestMockFns.mockRequestJson.mockImplementation(async (contract, { body }) => {
     if (contract === getGleanImportContract) {
+      reads += 1
       if (isDown) throw new Error('Down')
       return { import: { ...server } }
     }
@@ -132,75 +140,95 @@ function Choices() {
   return null
 }
 
-const settle = async () => {
-  for (let turn = 0; turn < 10; turn++) await act(() => new Promise((next) => setTimeout(next, 1)))
+/** Waits until the page has read the import again and nothing else is loading. */
+async function readAgain(change: () => void) {
+  const before = reads
+  await act(async () => change())
+  await vi.waitFor(async () => {
+    await act(async () => {})
+    expect(reads).toBeGreaterThan(before)
+    expect(client.isFetching()).toBe(0)
+  })
 }
+
+const show = (shown: React.ReactNode) =>
+  root.render(
+    <NuqsTestingAdapter>
+      <QueryClientProvider client={client}>
+        {shown}
+        <Choices />
+      </QueryClientProvider>
+    </NuqsTestingAdapter>
+  )
 
 /** Opens the page of someone whose sign-in was lost, and has them start signing in again. */
 async function startSigningIn() {
-  await act(async () =>
-    root.render(
-      <NuqsTestingAdapter>
-        <QueryClientProvider client={client}>
-          <GleanImport organizationId='org-1' />
-          <Choices />
-        </QueryClientProvider>
-      </NuqsTestingAdapter>
-    )
-  )
-  await settle()
+  await readAgain(() => show(<GleanImport organizationId='org-1' />))
   await act(async () => page.signIn())
 }
 
-async function finishSigningIn() {
+function finishSigningIn() {
   server.connection = 'connected'
   reconnect.finish()
-  await settle()
 }
+
+const keepImporting = (isOn: boolean) =>
+  act(async () => choose.mutate({ body: { keepImporting: isOn } }))
 
 describe('signing in to Glean again', () => {
   it('carries on the import, once', async () => {
     await startSigningIn()
     expect(started).toEqual([])
-    await finishSigningIn()
+    await readAgain(finishSigningIn)
     expect(started).toEqual(['import'])
   })
 
   it('looks through the Glean of someone who has not imported yet, once', async () => {
     server.firstImportedAt = null
     await startSigningIn()
-    await finishSigningIn()
+    await readAgain(finishSigningIn)
     expect(started).toEqual(['preview'])
   })
 
-  it('goes by what they chose while signing in, once that is saved', async () => {
+  it('waits for a choice that is still being saved', async () => {
     await startSigningIn()
-    await act(async () => choose.mutate({ body: { keepImporting: false } }))
-    await finishSigningIn()
+    await keepImporting(true)
+    await readAgain(finishSigningIn)
     expect(started).toEqual([])
-    save()
-    await settle()
-    expect(client.isMutating()).toBe(0)
+    await readAgain(() => save())
+    expect(started).toEqual(['import'])
+  })
+
+  it('never goes by what the page showed before a reading that failed', async () => {
+    await startSigningIn()
+    await keepImporting(false)
+    await readAgain(finishSigningIn)
+    isDown = true
+    await readAgain(() => save())
+    expect(started).toEqual([])
+    isDown = false
+    await readAgain(() => void client.refetchQueries())
     expect(started).toEqual([])
   })
 
-  it('waits until the page could be read, instead of going by what it last showed', async () => {
+  it('forgets a sign-in that another one followed', async () => {
     await startSigningIn()
     isDown = true
-    await finishSigningIn()
-    expect(started).toEqual([])
+    await readAgain(finishSigningIn)
+    await act(async () => page.signIn())
+    await act(async () => page.cancel())
     isDown = false
-    await act(() => client.refetchQueries())
-    await settle()
-    expect(started).toEqual(['import'])
+    await readAgain(() => void client.refetchQueries())
+    expect(started).toEqual([])
   })
 
   it('starts nothing once they have left the page', async () => {
     await startSigningIn()
-    server.connection = 'connected'
-    reconnect.finish()
-    await act(async () => root.render(null))
-    await settle()
+    await act(async () => {
+      finishSigningIn()
+      show(null)
+    })
+    await act(() => client.refetchQueries({ type: 'all' }))
     expect(started).toEqual([])
   })
 })
