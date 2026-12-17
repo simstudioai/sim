@@ -224,22 +224,22 @@ ALTER TABLE "meeting" VALIDATE CONSTRAINT "meeting_origin_check";
 -- so the build below replaces it.
 DO $$ BEGIN
   IF EXISTS (
-    SELECT 1 FROM pg_index WHERE indexrelid = to_regclass('meeting_import_identity_unique_failed_0519')
+    SELECT 1 FROM pg_index WHERE indexrelid = to_regclass('meeting_import_identity_unique_failed_0522')
       AND (indisvalid OR indrelid <> 'meeting'::regclass)
   ) THEN
-    RAISE EXCEPTION 'Refusing to drop unexpected recovery index meeting_import_identity_unique_failed_0519';
+    RAISE EXCEPTION 'Refusing to drop unexpected recovery index meeting_import_identity_unique_failed_0522';
   END IF;
   IF EXISTS (
     SELECT 1 FROM pg_index WHERE indexrelid = to_regclass('meeting_import_identity_unique')
       AND indrelid = 'meeting'::regclass AND NOT indisvalid
   ) THEN
-    ALTER INDEX "meeting_import_identity_unique" RENAME TO "meeting_import_identity_unique_failed_0519";
+    ALTER INDEX "meeting_import_identity_unique" RENAME TO "meeting_import_identity_unique_failed_0522";
   END IF;
 END $$;
 --> statement-breakpoint
 SET lock_timeout = 0;
 --> statement-breakpoint
-DROP INDEX CONCURRENTLY IF EXISTS "meeting_import_identity_unique_failed_0519";
+DROP INDEX CONCURRENTLY IF EXISTS "meeting_import_identity_unique_failed_0522";
 --> statement-breakpoint
 CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS "meeting_import_identity_unique" ON "meeting" USING btree ("organization_id","owner_user_id","import_source","import_external_id") WHERE "meeting"."import_source" IS NOT NULL;
 --> statement-breakpoint

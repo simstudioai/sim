@@ -104,6 +104,7 @@ import {
   updateWorkspaceFileShare,
 } from '@/lib/workspace-files/application/share-workspace-file'
 import { updateWorkspaceFileContent } from '@/lib/workspace-files/application/update-workspace-file-content'
+import { decodeEditableText } from '@/lib/workspace-files/decode-editable-text'
 import { selectDirectoryEntries } from '@/lib/workspace-files/directory-listing'
 import type { WorkspaceFileContentEdit } from '@/lib/workspace-files/edit-content'
 import { toWorkspaceFileFolderPathView } from '@/lib/workspace-files/folder-display-path'
@@ -1677,7 +1678,7 @@ export async function executeFileManageOperation(
               maxBytes: MAX_WORKSPACE_FILE_CONTENT_BYTES,
             },
           })
-          const finalContent = existingBuffer.toString('utf-8') + content
+          const finalContent = decodeEditableText(existingBuffer) + content
           const fileBuffer = Buffer.from(finalContent, 'utf-8')
           const { file: appended } = await updateWorkspaceFileContent.execute({
             principal,

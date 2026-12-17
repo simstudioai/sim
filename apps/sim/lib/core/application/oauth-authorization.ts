@@ -1,4 +1,14 @@
-import { isReadOnlyApiKeyPrincipal, type Principal } from '@sim/auth/principal'
+import {
+  isReadOnlyApiKeyPrincipal,
+  type PersonalApiKeyPrincipal,
+  type Principal,
+} from '@sim/auth/principal'
+import {
+  generalApiAccess,
+  generalApiScope,
+  PERSONAL_API_KEY_SCOPES,
+  type PersonalApiKeyScope,
+} from '@sim/db/personal-api-key-scopes'
 import { READ_ONLY_API_KEY_DENIED } from '@/lib/api-key/policy-messages'
 import {
   OAUTH_API_READ_SCOPE,
@@ -31,7 +41,18 @@ export class ReadOnlyApiKeyError extends ForbiddenOperationError {
   }
 }
 
-/** What a read-only API key is granted: the operations an `api:read` OAuth token reaches. */
+/** No scope of a personal key covers the operation. Carries no OAuth challenge: a key cannot step up. */
+class ApiKeyScopeError extends ForbiddenOperationError {
+  constructor(required: readonly PersonalApiKeyScope[]) {
+    super(
+      'API_KEY_SCOPE_REQUIRED',
+      `This API key does not have the ${required.join(' or ')} scope this operation needs. Create a key that includes it.`
+    )
+    this.name = 'ApiKeyScopeError'
+  }
+}
+
+/** What a read-only workspace API key is granted: the operations an `api:read` OAuth token reaches. */
 const READ_ONLY_API_KEY_SCOPES = [OAUTH_API_READ_SCOPE] as const
 
 export class OAuthAccessTokenExpiredError extends OrchestrationError {
@@ -43,15 +64,26 @@ export class OAuthAccessTokenExpiredError extends OrchestrationError {
 
 /**
  * Enforces the client's grant independently of workspace membership and HTTP method: an OAuth
- * token's scopes, a read-only API key's `api:read`, or those {@link withDelegatedApiScopes}
- * grants a delegated principal. A delegated principal may still reach an operation that declares
- * no scope, which is internal; a read-only key may not, since nothing says that operation only
- * reads.
+ * token's scopes, a personal API key's own, a read-only workspace key's `api:read`, or those
+ * {@link withDelegatedApiScopes} grants a delegated principal. A delegated principal may still reach
+ * an operation that declares no scope, which is internal; a read-only key may not, since nothing says
+ * that operation only reads.
  */
 export function requireOAuthOperationScope(
   principal: Principal,
   operation: ApplicationOperation
 ): void {
+  if (principal.kind === 'personal_api_key') {
+    if (admitsPersonalApiKey(principal, operation)) return
+    const accepted = acceptedPersonalApiKeyScopes(operation)
+    if (
+      accepted.includes(OAUTH_API_WRITE_SCOPE) &&
+      heldPersonalApiKeyScopes(principal).includes(OAUTH_API_READ_SCOPE)
+    ) {
+      throw new ReadOnlyApiKeyError()
+    }
+    throw new ApiKeyScopeError(accepted)
+  }
   const granted = grantedApiScopes(principal)
   if (!granted) return
   if (isReadOnlyApiKeyPrincipal(principal)) {
@@ -69,6 +101,42 @@ export function requireOAuthOperationScope(
   if (operation.oauthScope && !oauthScopeSatisfies(granted, operation.oauthScope)) {
     throw new InsufficientScopeError(operation.oauthScope)
   }
+}
+
+/** What a personal key reaches. `api:write` includes `api:read`; nothing else implies anything. */
+function heldPersonalApiKeyScopes({
+  access,
+  scopes = [generalApiScope(access)],
+}: PersonalApiKeyPrincipal): readonly PersonalApiKeyScope[] {
+  return PERSONAL_API_KEY_SCOPES.filter(
+    (scope) =>
+      scopes.includes(scope) ||
+      (scope === OAUTH_API_READ_SCOPE && scopes.includes(OAUTH_API_WRITE_SCOPE))
+  )
+}
+
+/** An operation that names no scopes of its own is part of the General API. */
+function acceptedPersonalApiKeyScopes(
+  operation: ApplicationOperation
+): readonly PersonalApiKeyScope[] {
+  if (operation.personalApiKeyScopes) return operation.personalApiKeyScopes
+  return operation.oauthScope === OAUTH_API_READ_SCOPE ||
+    operation.oauthScope === OAUTH_SEARCH_READ_SCOPE
+    ? [OAUTH_API_READ_SCOPE]
+    : [OAUTH_API_WRITE_SCOPE]
+}
+
+export function admitsPersonalApiKey(
+  principal: PersonalApiKeyPrincipal,
+  operation: ApplicationOperation
+): boolean {
+  const held = heldPersonalApiKeyScopes(principal)
+  return acceptedPersonalApiKeyScopes(operation).some((scope) => held.includes(scope))
+}
+
+/** Whether `operation` takes a Search or Assistant scope, which needs the organization's grant. */
+export function usesSearchApi(operation: ApplicationOperation): boolean {
+  return generalApiAccess(acceptedPersonalApiKeyScopes(operation)) === null
 }
 
 /**
@@ -90,9 +158,13 @@ const API_SCOPES: readonly OAuthApiScope[] = [
  * The API scopes a credential can reach, as `/api/v2/meta` reports them: each scope
  * {@link requireOAuthOperationScope} would let it through, so `api:write` reports the
  * `api:read` it implies and either reports `search:read`. A credential no grant bounds,
- * such as a write key, reaches every scope.
+ * such as a workspace write key, reaches every one. A personal key reports only its own scopes and
+ * the `api:read` its `api:write` includes.
  */
-export function credentialApiScopes(principal: Principal): OAuthApiScope[] {
+export function credentialApiScopes(principal: Principal): (OAuthApiScope | PersonalApiKeyScope)[] {
+  if (principal.kind === 'personal_api_key') {
+    return [...heldPersonalApiKeyScopes(principal)]
+  }
   const granted = grantedApiScopes(principal)
   if (!granted) return [...API_SCOPES]
   return API_SCOPES.filter((scope) => oauthScopeSatisfies(granted, scope))
@@ -102,7 +174,6 @@ function grantedApiScopes(principal: Principal): readonly string[] | undefined {
   switch (principal.kind) {
     case 'oauth_access_token':
       return principal.scopes
-    case 'personal_api_key':
     case 'workspace_api_key':
       return principal.access === 'read' ? READ_ONLY_API_KEY_SCOPES : undefined
     case 'delegated':

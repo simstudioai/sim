@@ -60,6 +60,25 @@ describe('Markdown export image rewriting', () => {
     expect(downloadFile).not.toHaveBeenCalled()
   })
 
+  it('returns a document that is not UTF-8 byte for byte instead of rewriting its images', async () => {
+    const content = Buffer.from('Café ![image](/api/files/view/image-1)', 'latin1')
+    const result = await createMarkdownExport({
+      content,
+      fileName: 'legacy.md',
+      assets: [
+        {
+          imageId: 'image-1',
+          key: 'workspace/image-1',
+          context: 'workspace',
+          originalName: 'image.png',
+          size: 3,
+        },
+      ],
+    })
+    expect(result.format).toBe('markdown')
+    expect(result.buffer).toEqual(content)
+  })
+
   it('does not reinterpret escaped HTML or image markup as an embed', async () => {
     const source =
       '\\<img src=/api/files/view/image-1> &lt;img src="/api/files/view/image-1"> \\![escaped](/api/files/view/image-1)\n\n![visible](/api/files/view/image-1)'

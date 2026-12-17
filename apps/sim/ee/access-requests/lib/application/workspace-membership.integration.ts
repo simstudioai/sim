@@ -1047,7 +1047,7 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
   it('cancels the request when its workspace is deleted, and announces it', async () => {
     const requestId = await fileForTarget()
 
-    await archiveWorkspace(f.workspaceIds.main, { requestId: 'fixture' })
+    await archiveWorkspace(f.workspaceIds.main, { requestId: 'fixture', actor: { kind: 'system' } })
 
     expect(await requestsFor('target')).toMatchObject([
       { status: 'cancelled', decisionReason: 'The workspace was deleted.' },

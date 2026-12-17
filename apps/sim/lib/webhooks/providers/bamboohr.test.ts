@@ -7,7 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const { mockFetch } = vi.hoisted(() => ({ mockFetch: vi.fn() }))
 vi.mock('@/lib/core/network/outbound-fetch.server', () => ({ outboundFetch: mockFetch }))
 vi.mock('@/lib/oauth/credential-service', () => authOAuthUtilsMock)
-vi.mock('@/lib/webhooks/provider-subscription-utils', () => ({
+vi.mock('@/lib/webhooks/provider-subscription-utils', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/webhooks/provider-subscription-utils')>()),
   getNotificationUrl: (webhook: { path: string }) =>
     `https://sim.test/api/webhooks/trigger/${webhook.path}`,
   getProviderConfig: (webhook: { providerConfig: Record<string, unknown> }) =>
@@ -258,6 +259,37 @@ describe('BambooHR webhook registration', () => {
     dbChainMockFns.limit.mockResolvedValue([{ userId: 'user-1', providerAccountId: 'acme' }])
     await expect(create()).rejects.toThrow('Reconnect the BambooHR credential')
     expect(authOAuthUtilsMockFns.mockRefreshAccessTokenIfNeeded).not.toHaveBeenCalled()
+    expect(mockFetch).not.toHaveBeenCalled()
+  })
+
+  it('registers with an API key over HTTP Basic at its own company', async () => {
+    authOAuthUtilsMockFns.mockResolveOAuthAccountId.mockResolvedValue({
+      accountId: '',
+      credentialType: 'service_account',
+      providerId: 'bamboohr-service-account',
+    })
+    authOAuthUtilsMockFns.mockResolveServiceAccountToken.mockResolvedValue({
+      accessToken: 'api-key',
+      domain: 'globex',
+    })
+    await create()
+    const basic = `Basic ${Buffer.from('api-key:x').toString('base64')}`
+    expect(mockFetch.mock.calls.length).toBeGreaterThan(0)
+    for (const [url, init] of mockFetch.mock.calls) {
+      expect(url).toMatch(/^https:\/\/globex\.bamboohr\.com\//)
+      expect(init.headers.Authorization).toBe(basic)
+    }
+    expect(authOAuthUtilsMockFns.mockRefreshAccessTokenIfNeeded).not.toHaveBeenCalled()
+  })
+
+  it("never sends another provider's saved key", async () => {
+    authOAuthUtilsMockFns.mockResolveOAuthAccountId.mockResolvedValue({
+      accountId: '',
+      credentialType: 'service_account',
+      providerId: 'freshservice-service-account',
+    })
+    await expect(create()).rejects.toThrow()
+    expect(authOAuthUtilsMockFns.mockResolveServiceAccountToken).not.toHaveBeenCalled()
     expect(mockFetch).not.toHaveBeenCalled()
   })
 })

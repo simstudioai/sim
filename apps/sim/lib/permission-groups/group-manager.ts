@@ -165,10 +165,11 @@ export async function createPermissionGroupRecord(
       'validation',
       'The default group governs all workspaces and cannot target specific workspaces'
     )
-  if (!isDefault && !workspaceIds.length)
+  /** An empty list is a choice: the group governs no workspace and only gives its members grants. */
+  if (!isDefault && !input.workspaceIds)
     throw new OrchestrationError(
       'validation',
-      'Select at least one workspace when the group targets specific workspaces'
+      'Select the workspaces the group targets, or an empty list for a group that targets none'
     )
   const config = { ...DEFAULT_PERMISSION_GROUP_CONFIG, ...input.config }
   validateAgentDefault(config)

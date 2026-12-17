@@ -10,9 +10,14 @@ import { eq } from 'drizzle-orm'
 import { NextResponse } from 'next/server'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { readResponseTextWithLimit, tryParseJson } from '@/lib/core/utils/stream-limits'
+import { BAMBOOHR_SERVICE_ACCOUNT_PROVIDER_ID } from '@/lib/credentials/token-service-accounts/descriptors'
 import { getBambooHROrigin, parseBambooHRAccountId } from '@/lib/oauth/bamboohr'
 import { refreshAccessTokenIfNeeded, resolveOAuthAccountId } from '@/lib/oauth/credential-service'
-import { getNotificationUrl, getProviderConfig } from '@/lib/webhooks/provider-subscription-utils'
+import {
+  getNotificationUrl,
+  getProviderConfig,
+  getServiceAccountCredential,
+} from '@/lib/webhooks/provider-subscription-utils'
 import { WebhookDeploymentConfigurationError } from '@/lib/webhooks/providers/errors'
 import type {
   AuthContext,
@@ -36,6 +41,8 @@ const TIMESTAMP_TOLERANCE_MS = 5 * 60 * 1000
 interface BambooHRConnection {
   origin: string
   accessToken: string
+  /** `service_account` for an API key, which signs in with HTTP Basic instead of a bearer token. */
+  credentialType?: 'service_account'
 }
 
 interface BambooHRResult {
@@ -51,6 +58,15 @@ async function getConnection(
 ): Promise<BambooHRConnection | null> {
   const credentialId = toStringOrNull(config.credentialId)
   if (!credentialId) return null
+  const apiKey = await getServiceAccountCredential(
+    credentialId,
+    BAMBOOHR_SERVICE_ACCOUNT_PROVIDER_ID
+  )
+  if (apiKey) {
+    // Throws unless the stored domain is a company domain, so the key reaches no other host.
+    const origin = getBambooHROrigin(apiKey.domain ?? '')
+    return { origin, accessToken: apiKey.accessToken, credentialType: 'service_account' }
+  }
   const accountId = (await resolveOAuthAccountId(credentialId))?.accountId
   const [owner] = accountId
     ? await db
@@ -74,14 +90,14 @@ async function getConnection(
 }
 
 async function callBambooHR(
-  { origin, accessToken }: BambooHRConnection,
+  { origin, accessToken, credentialType }: BambooHRConnection,
   method: 'GET' | 'POST' | 'DELETE',
   path: string,
   body?: Record<string, unknown>
 ): Promise<BambooHRResult> {
   const response = await outboundFetch(`${origin}/api/v1/webhooks${path}`, {
     method,
-    headers: bambooHRJsonHeaders({ accessToken }),
+    headers: bambooHRJsonHeaders({ accessToken, credentialType }),
     ...(body ? { body: JSON.stringify(body) } : {}),
     redirect: 'error',
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),

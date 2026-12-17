@@ -205,7 +205,10 @@ export const archiveProject: OperationUseCase<
       ) {
         throw new OrchestrationError('forbidden', MANAGED_WORKSPACE_DELETION_REFUSED)
       }
-      const effects = await archiveProjectInTransaction(tx, context.record.id)
+      const effects = await archiveProjectInTransaction(tx, context.record.id, {
+        kind: 'user',
+        id: requirePrincipalSubjectUserId(principal),
+      })
       return { context, effects }
     })
     if (!result.context.record.archivedAt)

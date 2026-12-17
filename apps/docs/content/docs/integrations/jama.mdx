@@ -55,6 +55,17 @@ List Projects in Jama Connect using the connected user's access permissions.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `projects` | array | List Projects result |
+|   ↳ `id` | number | id |
+|   ↳ `name` | string | name |
+|   ↳ `projectKey` | string | projectKey |
+|   ↳ `description` | string | description |
+|   ↳ `isFolder` | boolean | isFolder |
+|   ↳ `createdDate` | string | createdDate |
+|   ↳ `modifiedDate` | string | modifiedDate |
+| `pageInfo` | object | Pagination metadata; advance startAt by resultCount |
+|   ↳ `startIndex` | number | Current zero-based result offset |
+|   ↳ `resultCount` | number | Results returned on this page |
+|   ↳ `totalResults` | number | Total matching results |
 
 </ReferenceDetails>
 
@@ -97,6 +108,24 @@ List Item Types in Jama Connect using the connected user's access permissions.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `itemTypes` | array | List Item Types result |
+|   ↳ `id` | number | id |
+|   ↳ `typeKey` | string | typeKey |
+|   ↳ `display` | string | display |
+|   ↳ `displayPlural` | string | displayPlural |
+|   ↳ `description` | string | description |
+|   ↳ `category` | string | category |
+|   ↳ `fields` | array |  |
+|     ↳ `id` | number | id |
+|     ↳ `name` | string | name |
+|     ↳ `label` | string | label |
+|     ↳ `fieldType` | string | fieldType |
+|     ↳ `readOnly` | boolean | readOnly |
+|     ↳ `required` | boolean | required |
+|     ↳ `pickList` | number | pickList |
+| `pageInfo` | object | Pagination metadata; advance startAt by resultCount |
+|   ↳ `startIndex` | number | Current zero-based result offset |
+|   ↳ `resultCount` | number | Results returned on this page |
+|   ↳ `totalResults` | number | Total matching results |
 
 </ReferenceDetails>
 
@@ -140,6 +169,22 @@ List Items in Jama Connect using the connected user's access permissions.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `items` | array | List Items result |
+|   ↳ `id` | number | id |
+|   ↳ `documentKey` | string | documentKey |
+|   ↳ `globalId` | string | globalId |
+|   ↳ `itemType` | number | itemType |
+|   ↳ `project` | number | project |
+|   ↳ `createdDate` | string | createdDate |
+|   ↳ `modifiedDate` | string | modifiedDate |
+|   ↳ `lastActivityDate` | string | lastActivityDate |
+|   ↳ `createdBy` | number | createdBy |
+|   ↳ `modifiedBy` | number | modifiedBy |
+|   ↳ `fields` | json | Jama field names mapped to values; fields vary by item type |
+|   ↳ `version` | number | version |
+| `pageInfo` | object | Pagination metadata; advance startAt by resultCount |
+|   ↳ `startIndex` | number | Current zero-based result offset |
+|   ↳ `resultCount` | number | Results returned on this page |
+|   ↳ `totalResults` | number | Total matching results |
 
 </ReferenceDetails>
 
@@ -167,6 +212,22 @@ Search Items in Jama Connect using the connected user's access permissions.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `items` | array | Search Items result |
+|   ↳ `id` | number | id |
+|   ↳ `documentKey` | string | documentKey |
+|   ↳ `globalId` | string | globalId |
+|   ↳ `itemType` | number | itemType |
+|   ↳ `project` | number | project |
+|   ↳ `createdDate` | string | createdDate |
+|   ↳ `modifiedDate` | string | modifiedDate |
+|   ↳ `lastActivityDate` | string | lastActivityDate |
+|   ↳ `createdBy` | number | createdBy |
+|   ↳ `modifiedBy` | number | modifiedBy |
+|   ↳ `fields` | json | Jama field names mapped to values; fields vary by item type |
+|   ↳ `version` | number | version |
+| `pageInfo` | object | Pagination metadata; advance startAt by resultCount |
+|   ↳ `startIndex` | number | Current zero-based result offset |
+|   ↳ `resultCount` | number | Results returned on this page |
+|   ↳ `totalResults` | number | Total matching results |
 
 </ReferenceDetails>
 
@@ -275,6 +336,22 @@ List Item Children in Jama Connect using the connected user's access permissions
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `items` | array | List Item Children result |
+|   ↳ `id` | number | id |
+|   ↳ `documentKey` | string | documentKey |
+|   ↳ `globalId` | string | globalId |
+|   ↳ `itemType` | number | itemType |
+|   ↳ `project` | number | project |
+|   ↳ `createdDate` | string | createdDate |
+|   ↳ `modifiedDate` | string | modifiedDate |
+|   ↳ `lastActivityDate` | string | lastActivityDate |
+|   ↳ `createdBy` | number | createdBy |
+|   ↳ `modifiedBy` | number | modifiedBy |
+|   ↳ `fields` | json | Jama field names mapped to values; fields vary by item type |
+|   ↳ `version` | number | version |
+| `pageInfo` | object | Pagination metadata; advance startAt by resultCount |
+|   ↳ `startIndex` | number | Current zero-based result offset |
+|   ↳ `resultCount` | number | Results returned on this page |
+|   ↳ `totalResults` | number | Total matching results |
 
 </ReferenceDetails>
 
@@ -297,6 +374,22 @@ List Upstream Items in Jama Connect using the connected user's access permission
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `items` | array | List Upstream Items result |
+|   ↳ `id` | number | id |
+|   ↳ `documentKey` | string | documentKey |
+|   ↳ `globalId` | string | globalId |
+|   ↳ `itemType` | number | itemType |
+|   ↳ `project` | number | project |
+|   ↳ `createdDate` | string | createdDate |
+|   ↳ `modifiedDate` | string | modifiedDate |
+|   ↳ `lastActivityDate` | string | lastActivityDate |
+|   ↳ `createdBy` | number | createdBy |
+|   ↳ `modifiedBy` | number | modifiedBy |
+|   ↳ `fields` | json | Jama field names mapped to values; fields vary by item type |
+|   ↳ `version` | number | version |
+| `pageInfo` | object | Pagination metadata; advance startAt by resultCount |
+|   ↳ `startIndex` | number | Current zero-based result offset |
+|   ↳ `resultCount` | number | Results returned on this page |
+|   ↳ `totalResults` | number | Total matching results |
 
 </ReferenceDetails>
 
@@ -319,6 +412,22 @@ List Downstream Items in Jama Connect using the connected user's access permissi
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `items` | array | List Downstream Items result |
+|   ↳ `id` | number | id |
+|   ↳ `documentKey` | string | documentKey |
+|   ↳ `globalId` | string | globalId |
+|   ↳ `itemType` | number | itemType |
+|   ↳ `project` | number | project |
+|   ↳ `createdDate` | string | createdDate |
+|   ↳ `modifiedDate` | string | modifiedDate |
+|   ↳ `lastActivityDate` | string | lastActivityDate |
+|   ↳ `createdBy` | number | createdBy |
+|   ↳ `modifiedBy` | number | modifiedBy |
+|   ↳ `fields` | json | Jama field names mapped to values; fields vary by item type |
+|   ↳ `version` | number | version |
+| `pageInfo` | object | Pagination metadata; advance startAt by resultCount |
+|   ↳ `startIndex` | number | Current zero-based result offset |
+|   ↳ `resultCount` | number | Results returned on this page |
+|   ↳ `totalResults` | number | Total matching results |
 
 </ReferenceDetails>
 
@@ -341,6 +450,15 @@ List Relationships in Jama Connect using the connected user's access permissions
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `relationships` | array | List Relationships result |
+|   ↳ `id` | number | id |
+|   ↳ `fromItem` | number | fromItem |
+|   ↳ `toItem` | number | toItem |
+|   ↳ `relationshipType` | number | relationshipType |
+|   ↳ `suspect` | boolean | suspect |
+| `pageInfo` | object | Pagination metadata; advance startAt by resultCount |
+|   ↳ `startIndex` | number | Current zero-based result offset |
+|   ↳ `resultCount` | number | Results returned on this page |
+|   ↳ `totalResults` | number | Total matching results |
 
 </ReferenceDetails>
 
@@ -425,6 +543,13 @@ List Relationship Types in Jama Connect using the connected user's access permis
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `relationshipTypes` | array | List Relationship Types result |
+|   ↳ `id` | number | id |
+|   ↳ `name` | string | name |
+|   ↳ `description` | string | description |
+| `pageInfo` | object | Pagination metadata; advance startAt by resultCount |
+|   ↳ `startIndex` | number | Current zero-based result offset |
+|   ↳ `resultCount` | number | Results returned on this page |
+|   ↳ `totalResults` | number | Total matching results |
 
 </ReferenceDetails>
 
@@ -447,6 +572,18 @@ List Item Comments in Jama Connect using the connected user's access permissions
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `comments` | array | List Item Comments result |
+|   ↳ `id` | number | id |
+|   ↳ `inReplyTo` | number | inReplyTo |
+|   ↳ `createdDate` | string | createdDate |
+|   ↳ `createdBy` | number | createdBy |
+|   ↳ `status` | string | status |
+|   ↳ `text` | string | text |
+|   ↳ `item` | number | item |
+|   ↳ `project` | number | project |
+| `pageInfo` | object | Pagination metadata; advance startAt by resultCount |
+|   ↳ `startIndex` | number | Current zero-based result offset |
+|   ↳ `resultCount` | number | Results returned on this page |
+|   ↳ `totalResults` | number | Total matching results |
 
 </ReferenceDetails>
 
@@ -492,6 +629,17 @@ List Item Versions in Jama Connect using the connected user's access permissions
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `versions` | array | List Item Versions result |
+|   ↳ `item` | number | item |
+|   ↳ `versionNumber` | number | versionNumber |
+|   ↳ `changeDetails` | string | changeDetails |
+|   ↳ `comment` | string | comment |
+|   ↳ `createdDate` | string | createdDate |
+|   ↳ `createdBy` | number | createdBy |
+|   ↳ `userName` | string | userName |
+| `pageInfo` | object | Pagination metadata; advance startAt by resultCount |
+|   ↳ `startIndex` | number | Current zero-based result offset |
+|   ↳ `resultCount` | number | Results returned on this page |
+|   ↳ `totalResults` | number | Total matching results |
 
 </ReferenceDetails>
 
@@ -535,6 +683,16 @@ List Filters in Jama Connect using the connected user's access permissions.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `filters` | array | List Filters result |
+|   ↳ `id` | number | id |
+|   ↳ `name` | string | name |
+|   ↳ `author` | number | author |
+|   ↳ `projectScope` | string | projectScope |
+|   ↳ `specifiedProject` | number | specifiedProject |
+|   ↳ `public` | boolean | public |
+| `pageInfo` | object | Pagination metadata; advance startAt by resultCount |
+|   ↳ `startIndex` | number | Current zero-based result offset |
+|   ↳ `resultCount` | number | Results returned on this page |
+|   ↳ `totalResults` | number | Total matching results |
 
 </ReferenceDetails>
 
@@ -578,6 +736,22 @@ List Filter Results in Jama Connect using the connected user's access permission
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `items` | array | List Filter Results result |
+|   ↳ `id` | number | id |
+|   ↳ `documentKey` | string | documentKey |
+|   ↳ `globalId` | string | globalId |
+|   ↳ `itemType` | number | itemType |
+|   ↳ `project` | number | project |
+|   ↳ `createdDate` | string | createdDate |
+|   ↳ `modifiedDate` | string | modifiedDate |
+|   ↳ `lastActivityDate` | string | lastActivityDate |
+|   ↳ `createdBy` | number | createdBy |
+|   ↳ `modifiedBy` | number | modifiedBy |
+|   ↳ `fields` | json | Jama field names mapped to values; fields vary by item type |
+|   ↳ `version` | number | version |
+| `pageInfo` | object | Pagination metadata; advance startAt by resultCount |
+|   ↳ `startIndex` | number | Current zero-based result offset |
+|   ↳ `resultCount` | number | Results returned on this page |
+|   ↳ `totalResults` | number | Total matching results |
 
 </ReferenceDetails>
 
@@ -600,6 +774,19 @@ List Baselines in Jama Connect using the connected user's access permissions.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `baselines` | array | List Baselines result |
+|   ↳ `id` | number | id |
+|   ↳ `baselineKey` | string | baselineKey |
+|   ↳ `name` | string | name |
+|   ↳ `description` | string | description |
+|   ↳ `createdDate` | string | createdDate |
+|   ↳ `createdBy` | number | createdBy |
+|   ↳ `project` | number | project |
+|   ↳ `sourceName` | string | sourceName |
+|   ↳ `signed` | boolean | signed |
+| `pageInfo` | object | Pagination metadata; advance startAt by resultCount |
+|   ↳ `startIndex` | number | Current zero-based result offset |
+|   ↳ `resultCount` | number | Results returned on this page |
+|   ↳ `totalResults` | number | Total matching results |
 
 </ReferenceDetails>
 
@@ -642,6 +829,22 @@ List Baseline Items in Jama Connect using the connected user's access permission
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `items` | array | List Baseline Items result |
+|   ↳ `id` | number | id |
+|   ↳ `documentKey` | string | documentKey |
+|   ↳ `globalId` | string | globalId |
+|   ↳ `itemType` | number | itemType |
+|   ↳ `project` | number | project |
+|   ↳ `createdDate` | string | createdDate |
+|   ↳ `modifiedDate` | string | modifiedDate |
+|   ↳ `lastActivityDate` | string | lastActivityDate |
+|   ↳ `createdBy` | number | createdBy |
+|   ↳ `modifiedBy` | number | modifiedBy |
+|   ↳ `fields` | json | Jama field names mapped to values; fields vary by item type |
+|   ↳ `version` | number | version |
+| `pageInfo` | object | Pagination metadata; advance startAt by resultCount |
+|   ↳ `startIndex` | number | Current zero-based result offset |
+|   ↳ `resultCount` | number | Results returned on this page |
+|   ↳ `totalResults` | number | Total matching results |
 
 </ReferenceDetails>
 
@@ -664,6 +867,22 @@ List Test Plans in Jama Connect using the connected user's access permissions.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `testPlans` | array | List Test Plans result |
+|   ↳ `id` | number | id |
+|   ↳ `documentKey` | string | documentKey |
+|   ↳ `globalId` | string | globalId |
+|   ↳ `itemType` | number | itemType |
+|   ↳ `project` | number | project |
+|   ↳ `createdDate` | string | createdDate |
+|   ↳ `modifiedDate` | string | modifiedDate |
+|   ↳ `lastActivityDate` | string | lastActivityDate |
+|   ↳ `createdBy` | number | createdBy |
+|   ↳ `modifiedBy` | number | modifiedBy |
+|   ↳ `fields` | json | Jama field names mapped to values; fields vary by item type |
+|   ↳ `version` | number | version |
+| `pageInfo` | object | Pagination metadata; advance startAt by resultCount |
+|   ↳ `startIndex` | number | Current zero-based result offset |
+|   ↳ `resultCount` | number | Results returned on this page |
+|   ↳ `totalResults` | number | Total matching results |
 
 </ReferenceDetails>
 
@@ -706,6 +925,22 @@ List Test Cycles in Jama Connect using the connected user's access permissions.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `testCycles` | array | List Test Cycles result |
+|   ↳ `id` | number | id |
+|   ↳ `documentKey` | string | documentKey |
+|   ↳ `globalId` | string | globalId |
+|   ↳ `itemType` | number | itemType |
+|   ↳ `project` | number | project |
+|   ↳ `createdDate` | string | createdDate |
+|   ↳ `modifiedDate` | string | modifiedDate |
+|   ↳ `lastActivityDate` | string | lastActivityDate |
+|   ↳ `createdBy` | number | createdBy |
+|   ↳ `modifiedBy` | number | modifiedBy |
+|   ↳ `fields` | json | Jama field names mapped to values; fields vary by item type |
+|   ↳ `version` | number | version |
+| `pageInfo` | object | Pagination metadata; advance startAt by resultCount |
+|   ↳ `startIndex` | number | Current zero-based result offset |
+|   ↳ `resultCount` | number | Results returned on this page |
+|   ↳ `totalResults` | number | Total matching results |
 
 </ReferenceDetails>
 
@@ -748,6 +983,22 @@ List Test Runs in Jama Connect using the connected user's access permissions.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `testRuns` | array | List Test Runs result |
+|   ↳ `id` | number | id |
+|   ↳ `documentKey` | string | documentKey |
+|   ↳ `globalId` | string | globalId |
+|   ↳ `itemType` | number | itemType |
+|   ↳ `project` | number | project |
+|   ↳ `createdDate` | string | createdDate |
+|   ↳ `modifiedDate` | string | modifiedDate |
+|   ↳ `lastActivityDate` | string | lastActivityDate |
+|   ↳ `createdBy` | number | createdBy |
+|   ↳ `modifiedBy` | number | modifiedBy |
+|   ↳ `fields` | json | Jama field names mapped to values; fields vary by item type |
+|   ↳ `version` | number | version |
+| `pageInfo` | object | Pagination metadata; advance startAt by resultCount |
+|   ↳ `startIndex` | number | Current zero-based result offset |
+|   ↳ `resultCount` | number | Results returned on this page |
+|   ↳ `totalResults` | number | Total matching results |
 
 </ReferenceDetails>
 
@@ -811,6 +1062,18 @@ List Releases in Jama Connect using the connected user's access permissions.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `releases` | array | List Releases result |
+|   ↳ `id` | number | id |
+|   ↳ `name` | string | name |
+|   ↳ `description` | string | description |
+|   ↳ `project` | number | project |
+|   ↳ `releaseDate` | string | releaseDate |
+|   ↳ `active` | boolean | active |
+|   ↳ `archived` | boolean | archived |
+|   ↳ `itemCount` | number | itemCount |
+| `pageInfo` | object | Pagination metadata; advance startAt by resultCount |
+|   ↳ `startIndex` | number | Current zero-based result offset |
+|   ↳ `resultCount` | number | Results returned on this page |
+|   ↳ `totalResults` | number | Total matching results |
 
 </ReferenceDetails>
 
@@ -833,6 +1096,13 @@ List Tags in Jama Connect using the connected user's access permissions.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `tags` | array | List Tags result |
+|   ↳ `id` | number | id |
+|   ↳ `name` | string | name |
+|   ↳ `project` | number | project |
+| `pageInfo` | object | Pagination metadata; advance startAt by resultCount |
+|   ↳ `startIndex` | number | Current zero-based result offset |
+|   ↳ `resultCount` | number | Results returned on this page |
+|   ↳ `totalResults` | number | Total matching results |
 
 </ReferenceDetails>
 
@@ -854,6 +1124,13 @@ List Pick Lists in Jama Connect using the connected user's access permissions.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `pickLists` | array | List Pick Lists result |
+|   ↳ `id` | number | id |
+|   ↳ `name` | string | name |
+|   ↳ `description` | string | description |
+| `pageInfo` | object | Pagination metadata; advance startAt by resultCount |
+|   ↳ `startIndex` | number | Current zero-based result offset |
+|   ↳ `resultCount` | number | Results returned on this page |
+|   ↳ `totalResults` | number | Total matching results |
 
 </ReferenceDetails>
 
@@ -876,6 +1153,16 @@ List Pick List Options in Jama Connect using the connected user's access permiss
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `options` | array | List Pick List Options result |
+|   ↳ `id` | number | id |
+|   ↳ `name` | string | name |
+|   ↳ `description` | string | description |
+|   ↳ `value` | string | value |
+|   ↳ `active` | boolean | active |
+|   ↳ `pickList` | number | pickList |
+| `pageInfo` | object | Pagination metadata; advance startAt by resultCount |
+|   ↳ `startIndex` | number | Current zero-based result offset |
+|   ↳ `resultCount` | number | Results returned on this page |
+|   ↳ `totalResults` | number | Total matching results |
 
 </ReferenceDetails>
 

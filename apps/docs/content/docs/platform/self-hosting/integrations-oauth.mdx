@@ -239,7 +239,7 @@ Every OAuth client a deployment can configure that has no section above. Each se
 | [Asana](/integrations/asana#oauth-scopes) | `ASANA_CLIENT_ID`, `ASANA_CLIENT_SECRET` | `/api/auth/oauth2/callback/asana` |
 | [Attio](/integrations/attio#oauth-scopes) | `ATTIO_CLIENT_ID`, `ATTIO_CLIENT_SECRET` | `/api/auth/oauth2/callback/attio` |
 | Autodesk | `AUTODESK_CLIENT_ID`, `AUTODESK_CLIENT_SECRET` | `/api/auth/oauth2/callback/autodesk` |
-| BambooHR | `BAMBOOHR_CLIENT_ID`, `BAMBOOHR_CLIENT_SECRET` | `/api/auth/oauth2/callback/bamboohr` |
+| [BambooHR](/integrations/bamboohr#oauth-scopes) | `BAMBOOHR_CLIENT_ID`, `BAMBOOHR_CLIENT_SECRET` | `/api/auth/oauth2/callback/bamboohr` |
 | [Bitbucket](/integrations/bitbucket#oauth-scopes) | `BITBUCKET_CLIENT_ID`, `BITBUCKET_CLIENT_SECRET` | `/api/auth/oauth2/callback/bitbucket` |
 | [Box](/integrations/box#oauth-scopes) | `BOX_CLIENT_ID`, `BOX_CLIENT_SECRET` | `/api/auth/oauth2/callback/box` |
 | [Cal.com](/integrations/calcom#oauth-scopes) | `CALCOM_CLIENT_ID` | `/api/auth/oauth2/callback/calcom` |
@@ -281,6 +281,7 @@ Some providers need more setup than a client ID, secret, and redirect URI:
 | Service | Extra setup |
 |---|---|
 | Airtable | Enable every scope on the [Airtable page](/integrations/airtable#oauth-scopes) in the OAuth integration's settings. An existing app must also enable `data.recordComments:read`, `data.recordComments:write`, and `schema.bases:write`, or connecting Airtable fails with `invalid_scope`. |
+| BambooHR | Optional. Without an app, workspaces connect with a [BambooHR API key and company domain](/integrations/bamboohr-service-account). |
 | Bitbucket | Permissions are fixed on the OAuth consumer. Enable Account read, Repositories, Pull requests, Pipelines, and Webhooks read/write; webhooks let triggers manage their subscriptions. |
 | Help Scout | Create the app under **Your Profile → My Apps**; its App ID and App Secret are the client ID and secret. Help Scout has no scopes. |
 | Instagram | Use the Instagram App ID and secret from the Meta App Dashboard (Instagram API setup with Instagram login). Publishing needs [object storage](/platform/self-hosting/object-storage): Meta fetches media from a public HTTPS URL. |

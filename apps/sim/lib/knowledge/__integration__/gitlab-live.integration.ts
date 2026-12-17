@@ -1,4 +1,5 @@
 import { deleteWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
+import { createPersonalApiKeyPrincipal } from '@sim/testing/factories/principal.factory'
 /**
  * Opt-in self-hosted GitLab test. GITLAB_LIVE_FIXTURE_FILE contains {url, token,
  * auditorToken?} for a disposable localhost HTTPS instance. The administrator
@@ -121,12 +122,8 @@ describe.skipIf(!fixtureFile)('live self-hosted GitLab ingestion and permission 
   let config: Record<string, unknown>
   let adminCookie: string
   let readerCookie: string
-  const principal = (person: GitLabPerson): Principal => ({
-    kind: 'personal_api_key',
-    userId: person.simId,
-    keyId: 'gitlab-live-fixture',
-    access: 'write',
-  })
+  const principal = (person: GitLabPerson): Principal =>
+    createPersonalApiKeyPrincipal({ userId: person.simId, keyId: 'gitlab-live-fixture' })
   const workspaceKey = (): Principal => ({
     kind: 'workspace_api_key',
     workspaceId: ids.workspaceId,
