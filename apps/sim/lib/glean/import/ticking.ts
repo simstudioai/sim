@@ -38,13 +38,13 @@ export async function readModes(
 }
 
 export function startsTicked(
-  ref: Pick<GleanItemRef, 'kind' | 'ownedByCaller'>,
+  ref: Pick<GleanItemRef, 'kind' | 'ownedByCaller' | 'startsUnticked'>,
   modeOf: (section: GleanImportSection) => SourceImportChoiceMode,
   scope: GleanImportActor['scope']
 ): boolean {
   const section = gleanImportSectionOf(ref.kind, ref.ownedByCaller)
   const named = scope === 'organization' || ref.ownedByCaller || isSharedSection(section)
-  return named && ticks(modeOf(section))
+  return named && !ref.startsUnticked && ticks(modeOf(section))
 }
 
 /**

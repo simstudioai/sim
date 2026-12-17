@@ -259,6 +259,55 @@ describe('saving', () => {
     })
   })
 
+  it('brings what Glean learned only once the person ticks it, by itself or with the rest', async () => {
+    const person = await addPerson({ withWorkspace: false })
+    const learned = (name: string, text: string) => ({
+      ...topic(name, text),
+      isLearned: true,
+      startsUnticked: true,
+    })
+    glean.items = [
+      topic('Likes', 'Tea'),
+      learned('Role', 'An engineer'),
+      learned('Team', 'Harbour'),
+    ]
+    await run(person)
+    expect(memory.of(person)).toEqual(['Tea'])
+
+    await tick(person, 'Role', true)
+    glean.items[1] = learned('Role', 'A lead engineer')
+    await run(person)
+    expect(memory.of(person)).toEqual(['A lead engineer', 'Tea'])
+
+    await changeSelection(person, {
+      sections: [{ section: 'memory', mode: 'all_except_excluded' }],
+    })
+    await run(person)
+    expect(memory.of(person)).toEqual(['A lead engineer', 'Harbour', 'Tea'])
+  })
+
+  it('tells what the person said from what Glean or a tool concluded', async () => {
+    const person = await addPerson({ withWorkspace: false })
+    glean.items = [
+      topic('Likes', 'Tea'),
+      { ...topic('Profile', 'An engineer'), isLearned: true },
+      { ...topic('Style', 'Brief'), savedBy: 'Cursor' },
+    ]
+    await run(person)
+    const sent = memory.requests.flatMap((request) =>
+      request.action === 'save' ? [request.document] : []
+    )
+    expect(
+      Object.fromEntries(
+        sent.map(({ content, status, sources }) => [content, [status, sources[0].coverage]])
+      )
+    ).toEqual({
+      Tea: ['assertion', 'Saved by the person in Glean.'],
+      'An engineer': ['inference', 'Learned by Glean.'],
+      Brief: ['inference', 'Saved by Cursor through Glean.'],
+    })
+  })
+
   it.each([
     ['answered', async () => {}],
     ['never answered', runAndDie],

@@ -29,13 +29,19 @@ const NOT_MEMORIES: ReadonlySet<string> = new Set([
 
 function titleOf(name: string | null, text: string): string {
   if (name !== null) return truncateAtCodePoint(name, TITLE_MAX_LENGTH, '')
-  return truncateAtCodePoint(text.replace(/\s+/gu, ' ').trim(), NAMELESS_TITLE_LENGTH)
+  const plain = text
+    .replace(/\*\*|^#+\s/gmu, '')
+    .replace(/\s+/gu, ' ')
+    .trim()
+  return truncateAtCodePoint(plain || text.trim(), NAMELESS_TITLE_LENGTH)
 }
 
 function memoriesIn(entry: GleanMemoryEntry): GleanMemoryItem[] {
-  const { id, source, content, createdAt, updatedAt } = entry
+  const { id, source, category, content, createdAt, updatedAt } = entry
   const savedBy = source === GLEAN ? undefined : toolOf(entry)
-  const parts = savedBy
+  const isLearned = source === GLEAN && category !== SAVED_BY_PERSON
+  const origin = savedBy ? `Saved by ${savedBy}` : isLearned ? 'Learned by Glean' : undefined
+  const parts = origin
     ? [{ externalId: id, name: null, text: content.trim() }]
     : splitMemoryTopics(content).map(({ key, name, text }) => ({
         externalId: `${id}#${key}`,
@@ -50,35 +56,30 @@ function memoriesIn(entry: GleanMemoryEntry): GleanMemoryItem[] {
         kind: 'memory' as const,
         externalId,
         /** Not Glean's date, which every topic of an entry shares. */
-        versionKey: sha256Hex(JSON.stringify([title, text, savedBy ?? null])),
+        versionKey: sha256Hex(JSON.stringify([title, text, origin ?? null])),
         title,
         updatedAt,
         createdAt,
         ownedByCaller: true,
-        previewNotes: savedBy ? [`Saved by ${savedBy}`] : undefined,
+        previewNotes: origin ? [origin] : undefined,
+        startsUnticked: isLearned,
         entryId: id,
         text,
         savedBy,
+        isLearned,
       },
     ]
   })
 }
 
 /**
- * Reads what Glean remembers for the person: what they asked it to, one memory for each topic, and
- * what other AI tools saved there. What Glean learned by itself is only counted.
+ * Reads what Glean remembers for the person: what they asked it to, one memory for each topic, what
+ * it learned by itself, and what other AI tools saved there.
  */
 export function createMemoryReader(source: GleanMemoryEntries): GleanReader<'memory'> {
   return createEntryReader<GleanMemoryItem>(source, {
-    find(entries) {
-      const memories = entries.filter(({ category }) => !NOT_MEMORIES.has(category))
-      const isLearned = ({ source, category }: GleanMemoryEntry) =>
-        source === GLEAN && category !== SAVED_BY_PERSON
-      return {
-        items: memories.filter((entry) => !isLearned(entry)).flatMap(memoriesIn),
-        notImportable: memories.filter(isLearned).length,
-      }
-    },
+    find: (entries) =>
+      entries.filter(({ category }) => !NOT_MEMORIES.has(category)).flatMap(memoriesIn),
     check({ text }) {
       if (text.length > TEXT_MAX_LENGTH) {
         throw new GleanUnreadableError('too_large', 'The memory is over the size limit')

@@ -38,19 +38,25 @@ const sourceOf = (externalId: string) => ({
   document: sha256Hex(externalId),
 })
 
-function documentOf({ title, text, savedBy, entryId, updatedAt }: GleanMemoryItem) {
+function coverageOf({ savedBy, isLearned }: GleanMemoryItem): string {
+  if (savedBy) return `Saved by ${savedBy} through Glean.`
+  return isLearned ? 'Learned by Glean.' : 'Saved by the person in Glean.'
+}
+
+function documentOf(memory: GleanMemoryItem) {
+  const { title, text, savedBy, isLearned, entryId, updatedAt } = memory
   return {
     title,
     kind: 'memory',
-    /** What another tool concluded is no statement of the person's. */
-    status: savedBy ? ('inference' as const) : ('assertion' as const),
+    /** What Glean or another tool concluded is no statement of the person's. */
+    status: savedBy || isLearned ? ('inference' as const) : ('assertion' as const),
     summary: '',
     content: text,
     sources: [
       {
         reference: `glean:${entryId}`,
         observedAt: (updatedAt ?? new Date()).toISOString(),
-        coverage: savedBy ? `Saved by ${savedBy} through Glean.` : 'Saved by the person in Glean.',
+        coverage: coverageOf(memory),
       },
     ],
   }

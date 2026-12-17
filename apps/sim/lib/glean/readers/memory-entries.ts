@@ -1,3 +1,4 @@
+import { createLogger } from '@sim/logger'
 import { truncateAtCodePoint } from '@sim/utils/string'
 import { z } from 'zod'
 import { createGleanTransientError, GleanGoneError, GleanUnreadableError } from '@/lib/glean/errors'
@@ -6,6 +7,8 @@ import { once } from '@/lib/glean/once'
 import type { GleanReader } from '@/lib/glean/readers/reader'
 import type { GleanMemoryItem, GleanOtherRef, GleanProjectFileItem } from '@/lib/glean/types'
 import { ConnectorSourceError } from '@/connectors/source-error'
+
+const logger = createLogger('GleanMemoryEntries')
 
 /** The tool gives ten when it is not told how many. */
 const LIMIT = 1_000
@@ -65,7 +68,14 @@ export function createMemoryEntries(mcp: GleanMcp): GleanMemoryEntries {
   return once(async () => {
     const answer = await mcp.call('memory', { limit: LIMIT })
     const { memories = [] } = parseGleanAnswer('memory', answerSchema, answer)
-    const entries = memories.flatMap((raw) => entrySchema.safeParse(raw).data ?? [])
+    const entries = memories.flatMap((raw) => {
+      const { data, error } = entrySchema.safeParse(raw)
+      if (data) return data
+      /** Which fields, and never what is in them. */
+      const fields = error.issues.map(({ path }) => path.join('.'))
+      logger.warn('A Glean memory is not in a form Sim knows', { fields })
+      return []
+    })
     const isWhole = !POSSIBLE_CEILINGS.has(memories.length) && entries.length === memories.length
     return { entries, isWhole }
   })
@@ -95,11 +105,6 @@ export function toolOf(entry: GleanMemoryEntry): string {
 
 type EntryItem = GleanMemoryItem | GleanProjectFileItem
 
-interface Found<Item extends EntryItem> {
-  items: Item[]
-  notImportable: number
-}
-
 /** Reads the items of one kind out of the memory tool's answer. */
 export function createEntryReader<Item extends EntryItem>(
   ask: GleanMemoryEntries,
@@ -107,7 +112,7 @@ export function createEntryReader<Item extends EntryItem>(
     find,
     check,
   }: {
-    find: (entries: readonly GleanMemoryEntry[]) => Found<Item>
+    find: (entries: readonly GleanMemoryEntry[]) => Item[]
     /** @throws {GleanUnreadableError} for an item that Sim cannot take as it is. */
     check?: (item: Item) => void
   }
@@ -116,9 +121,8 @@ export function createEntryReader<Item extends EntryItem>(
 } {
   const listing = once(async () => {
     const { entries, isWhole } = await ask()
-    const { items, notImportable } = find(entries)
-    const byId = new Map(items.map((item) => [item.externalId, item]))
-    return { byId, notImportable, isWhole }
+    const byId = new Map(find(entries).map((item) => [item.externalId, item]))
+    return { byId, isWhole }
   })
   /** Whether this session has listed the kind from the start. */
   let isListed = false
@@ -131,7 +135,7 @@ export function createEntryReader<Item extends EntryItem>(
         /** Another session's answer may have been in another order, so the job has to start over. */
         throw new ConnectorSourceError('The listing is no longer kept', 409, 'request_rejected')
       }
-      const { byId, notImportable, isWhole } = await listing()
+      const { byId, isWhole } = await listing()
       isListed = true
       const items = [...byId.values()]
       const start =
@@ -143,7 +147,6 @@ export function createEntryReader<Item extends EntryItem>(
         nextCursor: hasMore ? page[page.length - 1].externalId : undefined,
         hasMore,
         coverage: isWhole ? 'full' : 'since',
-        notImportable: cursor === undefined ? notImportable : 0,
       }
     },
 
@@ -183,6 +186,16 @@ function refOf({
   updatedAt,
   ownedByCaller,
   previewNotes,
+  startsUnticked,
 }: EntryItem): GleanOtherRef {
-  return { kind, externalId, versionKey, title, updatedAt, ownedByCaller, previewNotes }
+  return {
+    kind,
+    externalId,
+    versionKey,
+    title,
+    updatedAt,
+    ownedByCaller,
+    previewNotes,
+    startsUnticked,
+  }
 }

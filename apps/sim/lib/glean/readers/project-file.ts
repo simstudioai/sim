@@ -66,10 +66,7 @@ export function createProjectFileReader(source: GleanMemoryEntries): GleanReader
         )
       /** Of two for one project the last counts, so one that was emptied is not an older text. */
       const newest = new Map(saves.map((entry) => [identityOf(entry), entry])).values()
-      return {
-        items: [...newest].filter(({ content }) => content.trim() !== '').map(fileIn),
-        notImportable: 0,
-      }
+      return [...newest].filter(({ content }) => content.trim() !== '').map(fileIn)
     },
     check({ text }) {
       if (Buffer.byteLength(text) > GLEAN_MAX_FILE_BYTES) {
