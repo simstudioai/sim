@@ -90,8 +90,8 @@ export async function readFileReferences(
 }
 
 /**
- * Copies the binaries of a generated document to the target workspace, where nothing builds them
- * again: the current one, and those of its earlier versions, which a revert makes current.
+ * Copies what was built from a generated document to the target workspace: from its current source,
+ * and from those of its earlier versions, which a revert makes current.
  */
 export async function copyGeneratedDocuments(
   executor: DbOrTx,
@@ -114,22 +114,24 @@ export async function copyGeneratedDocuments(
   const contents = versions.some(({ key }) => key === file.key)
     ? versions
     : [...versions, { ...file, contentHash: null }]
-  const hashes = new Set<string>()
+  const sources = new Map<string, () => Promise<Buffer | null>>()
   for (const content of contents) {
     if (!needsRenderedArtifact(content.contentType, file.originalName)) continue
+    const readSource = async () =>
+      (content.sizeBytes ?? 0) > MAX_READ_BYTES ? null : readContent(content.key)
     let hash = content.contentHash
     if (hash === null) {
-      if ((content.sizeBytes ?? 0) > MAX_READ_BYTES) continue
-      const bytes = await readContent(content.key)
-      if (bytes !== null) hash = sha256Hex(bytes)
+      const source = await readSource()
+      if (source !== null) hash = sha256Hex(source)
     }
-    if (hash !== null) hashes.add(hash)
+    if (hash !== null) sources.set(hash, readSource)
   }
-  for (const hash of hashes) {
+  for (const [hash, readSource] of sources) {
     await copyCompiledDoc(
       sourceWorkspaceId,
       targetWorkspaceId,
       hash,
+      readSource,
       format.ext,
       format.contentType
     )

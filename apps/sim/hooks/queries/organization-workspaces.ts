@@ -194,12 +194,13 @@ export function useMoveRetiredWorkspaceItems() {
         void invalidateWorkspaceFileReads(queryClient, id)
       }
       for (const { kind, id } of items) {
-        queryClient.invalidateQueries({
-          queryKey:
-            kind === 'file'
-              ? workspaceFilesKeys.contentFile(workspaceId, id)
-              : knowledgeKeys.detail(id),
-        })
+        if (kind === 'file') {
+          queryClient.invalidateQueries({
+            queryKey: workspaceFilesKeys.contentFile(workspaceId, id),
+          })
+        } else {
+          queryClient.invalidateQueries({ queryKey: knowledgeKeys.detail(id) })
+        }
       }
       queryClient.invalidateQueries({ queryKey: workspaceFilesKeys.storageInfo() })
       queryClient.invalidateQueries({ queryKey: knowledgeKeys.lists() })

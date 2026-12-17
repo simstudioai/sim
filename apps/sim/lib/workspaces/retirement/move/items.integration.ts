@@ -30,6 +30,7 @@ import {
   workspaceFileVersion,
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
+import { createLogger } from '@sim/logger'
 import { createDeferred } from '@sim/testing/helpers/deferred'
 import { auditMock, auditMockFns } from '@sim/testing/mocks/audit.mock'
 import { envFlagsMock, resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
@@ -62,6 +63,8 @@ import {
 } from '@/lib/uploads/contexts/workspace/file-manager'
 import { uploadFile } from '@/lib/uploads/core/storage-service'
 import { storeCompiledDoc } from '@/lib/uploads/documents/compiled-store'
+import { fileDocumentInputIdentity } from '@/lib/uploads/documents/input-identity'
+import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { StartBlockPath } from '@/lib/workflows/triggers/triggers'
 import { revertWorkspaceFileVersion } from '@/lib/workspace-files/application/file-versions'
 import { moveRetiredWorkspaceItems } from '@/lib/workspaces/application/move-retired-workspace-items'
@@ -453,6 +456,52 @@ describe('moving items out of a retired workspace', () => {
       await move([file])
 
       expect(await open(file.key, recipientId)).toEqual({ status: 200, body: 'PK built document' })
+    })
+
+    it('keeps the published build of a document and its input for a reader with no account', async () => {
+      setEnvFlags({ isDocSandboxEnabled: true })
+      const image = await upload(PNG, 'chart.png', 'image/png')
+      const source = `doc.addImage(await getFileBase64('${image.id}'))`
+      const file = await upload(source, 'brief.docx', 'text/x-docxjs')
+      const inputs = await db.select().from(workspaceFiles).where(eq(workspaceFiles.id, image.id))
+      await storeCompiledDoc(
+        sourceId,
+        source,
+        'docx',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        Buffer.from('PK built with chart'),
+        fileDocumentInputIdentity({ entityType: 'workspace', entityId: sourceId }, inputs)
+      )
+      /** As an email attachment or a provider upload reads it. */
+      const attached = async () => {
+        const { buffer } = await downloadServableFileFromStorage(
+          {
+            id: file.id,
+            key: file.key,
+            name: 'brief.docx',
+            type: 'text/x-docxjs',
+            size: source.length,
+            url: '',
+          },
+          'request',
+          createLogger('MoveFixture'),
+          { maxBytes: 1024 }
+        )
+        return buffer.toString()
+      }
+      await retire()
+      expect(await attached()).toBe('PK built with chart')
+
+      await move([file, image])
+
+      expect(await attached()).toBe('PK built with chart')
+      await rm(path.join(storage.root, 'copilot-doc-compiled', sourceId), { recursive: true })
+      expect(await attached()).toBe('PK built with chart')
+      /** Found again under its inputs' identity, so the move left that unchanged. */
+      expect(await open(file.key, recipientId)).toEqual({
+        status: 200,
+        body: 'PK built with chart',
+      })
     })
 
     it('opens an earlier version of a generated document once the old workspace’s copies are gone', async () => {
