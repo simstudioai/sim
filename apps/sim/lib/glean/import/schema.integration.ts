@@ -330,6 +330,11 @@ describe('one record per Glean item', () => {
       'source_import_item_object_check',
     ],
     [
+      'a content hash with no Sim object it describes',
+      { contentHash: 'a1' },
+      'source_import_item_object_check',
+    ],
+    [
       'a conflict copy with no revision to tell a later edit by',
       { conflictObjectId: 'wf_2' },
       'source_import_item_conflict_check',

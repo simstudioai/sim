@@ -1,5 +1,5 @@
 {
-  "id": "cef73e5b-3784-492d-a98a-212226557bed",
+  "id": "f83b5cda-9a9a-4f2f-b0d4-aadae5108c78",
   "prevId": "a430a1c7-5a0d-42b9-ada4-12432d8b74d5",
   "version": "7",
   "dialect": "postgresql",
@@ -29353,7 +29353,7 @@
         },
         "source_import_item_object_check": {
           "name": "source_import_item_object_check",
-          "value": "(\"source_import_item\".\"sim_object_id\" IS NULL) = (\"source_import_item\".\"sim_object_type\" IS NULL) AND (\"source_import_item\".\"sim_object_id\" IS NULL) = (\"source_import_item\".\"sim_revision\" IS NULL) AND (\"source_import_item\".\"status\" <> 'imported' OR \"source_import_item\".\"sim_object_id\" IS NOT NULL)"
+          "value": "(\"source_import_item\".\"sim_object_id\" IS NULL) = (\"source_import_item\".\"sim_object_type\" IS NULL) AND (\"source_import_item\".\"sim_object_id\" IS NULL) = (\"source_import_item\".\"sim_revision\" IS NULL) AND (\"source_import_item\".\"status\" <> 'imported' OR \"source_import_item\".\"sim_object_id\" IS NOT NULL) AND (\"source_import_item\".\"sim_object_id\" IS NOT NULL OR \"source_import_item\".\"content_hash\" IS NULL)"
         },
         "source_import_item_conflict_check": {
           "name": "source_import_item_conflict_check",
