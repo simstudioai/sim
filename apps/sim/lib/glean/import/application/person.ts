@@ -69,7 +69,7 @@ export const getGleanImport = defineAuthorizedOrganizationUseCase({
         (row?.capabilities ?? null) as GleanCapabilities | null
       ),
       keepImporting: row?.keepImporting ?? true,
-      hasPersonalWorkspace: workspaceId !== null,
+      personalWorkspaceId: workspaceId,
       personalWorkspacesEnabled,
       latestRun: row && (await readLatestRun(row.id)),
       firstImportedAt: row?.firstImportedAt ?? null,

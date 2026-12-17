@@ -114,8 +114,8 @@ const importSchema = z.object({
   /** A kind that Sim imports but that is turned off for the organization is left out. */
   kinds: z.array(readableKindSchema).max(GLEAN_ITEM_KINDS.length),
   keepImporting: z.boolean(),
-  /** False while the person has no personal workspace for files and skills to land in. */
-  hasPersonalWorkspace: z.boolean(),
+  /** Where files and skills land. Null while the person has no personal workspace. */
+  personalWorkspaceId: z.string().nullable(),
   personalWorkspacesEnabled,
   /** A queued, running or paused one is the run in progress. */
   latestRun: runSchema.nullable(),
@@ -364,6 +364,9 @@ export const finishGleanImportStepContract = defineRouteContract({
   }),
   response: { mode: 'json', schema: z.object({ success: z.literal(true) }) },
 })
+export type FinishGleanImportStepBody = z.input<
+  NonNullable<typeof finishGleanImportStepContract.body>
+>
 
 const settingsSchema = z.object({
   /** True once Glean is registered for the organization's members to sign in to. */

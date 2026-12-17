@@ -1,5 +1,5 @@
 import type { GleanImportItem, GleanImportRun } from '@/lib/api/contracts/glean-import'
-import type { GleanImportSection } from '@/lib/glean/import/ledger'
+import type { GleanAgentStep, GleanImportSection } from '@/lib/glean/import/ledger'
 
 interface SectionCopy {
   label: string
@@ -16,6 +16,8 @@ export const IMPORTED_SECTIONS = [
   'shared_artifact',
   'project_file',
   'go_link',
+  'agent',
+  'shared_agent',
   'memory',
 ] as const satisfies readonly GleanImportSection[]
 
@@ -52,12 +54,58 @@ export const SECTION_COPY: Record<ImportedSection, SectionCopy> = {
     detail: 'Your unlisted links. An admin brings the links everyone can see.',
     landsIn: 'Links',
   },
+  agent: {
+    label: 'Agents',
+    reads: 'Your agents',
+    detail: 'Your agents, as files to rebuild them from.',
+    landsIn: '“From Glean” folder',
+  },
+  shared_agent: {
+    label: 'Agents shared with you',
+    reads: 'Agents shared with you',
+    detail: 'Pick the ones you want a copy of.',
+    landsIn: '“From Glean” folder',
+  },
   memory: {
     label: 'Memories',
     reads: 'What Glean remembers for you',
     detail: 'What you asked Glean to remember, and what other AI tools saved there.',
     landsIn: 'Your memory',
   },
+}
+
+/** Beside a type whose owners Glean did not tell, where the person's own may be among the rest. */
+export function describeOwnersUnknown(selected: number): string {
+  const unknown = "Sim couldn't tell which of these are yours"
+  return selected === 0 ? `${unknown}, so none are ticked.` : `${unknown}.`
+}
+
+interface StepCopy {
+  title: string
+  detail: string
+  /** How to do it, over the list. */
+  how: string
+  /** What became of an agent, said once it is off the list. */
+  done: string
+}
+
+/** What is left to do about agents that came over. */
+export function describeAgentStep(step: GleanAgentStep, count: number): StepCopy {
+  const agents = count === 1 ? '1 agent' : `${count.toLocaleString()} agents`
+  if (step === 'export_agent') {
+    return {
+      title: `Export ${agents} from Glean`,
+      detail: `Glean didn't return ${count === 1 ? 'its' : 'their'} instructions.`,
+      how: 'In Glean, open the agent, choose Edit or View agent spec, then Export in the three-dot menu. Add the export to the folder its file is in. Done moves the agent to Rebuild.',
+      done: 'is ready to rebuild.',
+    }
+  }
+  return {
+    title: `Rebuild ${agents} in Sim`,
+    detail: `Ask Sim chat to rebuild ${count === 1 ? 'it from its file' : 'each one from its file'}.`,
+    how: 'Done takes an agent off this list. Its file stays.',
+    done: 'is off the list.',
+  }
 }
 
 /** Who can see what comes over. An unlisted link is in no list, but it is not private. */
