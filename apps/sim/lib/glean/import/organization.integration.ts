@@ -550,6 +550,16 @@ describe('which Glean it reads', () => {
     expect(items.map(({ goneAt }) => goneAt)).toEqual([null, null, null])
     expect(written).toEqual([])
   })
+
+  it('may be at another address while the first was only looked at', async () => {
+    const [admin] = await admins()
+    await run(admin, 'preview')
+    glean.host = 'other-be.glean.com'
+    glean.organizationItems = [link('theirs')]
+
+    expect(await run(admin, 'preview')).toMatchObject({ status: 'completed' })
+    expect(Object.keys(await itemsOf(admin))).toEqual(['theirs'])
+  })
 })
 
 describe('beside people’s own imports', () => {

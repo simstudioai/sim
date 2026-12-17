@@ -40,8 +40,13 @@ async function pickUpRuns(now: Date): Promise<number> {
         )
       )
     )
-    // A waiting run may only be in its queue, and enough of them would fill every sweep.
-    .orderBy(desc(eq(sourceImportRun.status, 'running')), asc(sourceImportRun.heartbeatAt))
+    // A waiting run may only be in its queue, and enough of them would fill every sweep: first come
+    // those that lost a worker, then each organization's oldest before any's next.
+    .orderBy(
+      desc(eq(sourceImportRun.status, 'running')),
+      sql`row_number() OVER (PARTITION BY ${sourceImport.organizationId} ORDER BY ${sourceImportRun.heartbeatAt})`,
+      asc(sourceImportRun.heartbeatAt)
+    )
     .limit(SWEEP_LIMIT)
   await mapWithConcurrency(rows, DISPATCH_CONCURRENCY, ({ id }) => dispatchRun(id))
   return rows.length

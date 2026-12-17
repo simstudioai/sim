@@ -1,4 +1,4 @@
-import { sourceImport } from '@sim/db/schema'
+import { sourceImport, sourceImportItem } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { describeError } from '@sim/utils/errors'
@@ -8,6 +8,8 @@ import {
   resolveStorageBillingContext,
 } from '@/lib/billing/storage'
 import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
+import type { DbTransaction } from '@/lib/db/types'
+import { askedToImport } from '@/lib/glean/import/conditions'
 import {
   endCheckedListing,
   readUnlisted,
@@ -394,6 +396,27 @@ class Slice {
 }
 
 /**
+ * Forgets what was only looked at in another Glean, so that a first look at the wrong one is not the
+ * last. Answers whether it could: not once an import was asked for, or a listing of this run is under
+ * way. The import is locked.
+ */
+async function startOver(
+  tx: DbTransaction,
+  { importId, trigger }: GleanRunLease,
+  { done, listing, listed }: GleanRunProgress
+): Promise<boolean> {
+  if (trigger !== 'preview' || done.length > 0 || listing || listed) return false
+  const [{ asked }] = await tx
+    .select({ asked: askedToImport })
+    .from(sourceImport)
+    .where(eq(sourceImport.id, importId))
+  if (asked) return false
+  await tx.delete(sourceImportItem).where(eq(sourceImportItem.importId, importId))
+  await tx.update(sourceImport).set({ discoveryState: {} }).where(eq(sourceImport.id, importId))
+  return true
+}
+
+/**
  * Notes where the items come from before any is listed, and answers why it must not be read if so.
  * Items are only ever compared with the Glean they were listed from: any other would make every one
  * look gone. That is the address and, for a person, their own account there, which another company's
@@ -401,13 +424,20 @@ class Slice {
  */
 async function recordSignIn(
   held: GleanRunLease,
+  progress: GleanRunProgress,
   host: string,
   capabilities: GleanCapabilities
 ): Promise<GleanRunError | null> {
   return withRun(held, 'share', async (tx) => {
     const row = await lockImportRow(tx, held.importId)
     const now = new Date()
-    if (row.externalHost !== null && row.externalHost !== host) return 'different_glean_host'
+    if (
+      row.externalHost !== null &&
+      row.externalHost !== host &&
+      !(await startOver(tx, held, progress))
+    ) {
+      return 'different_glean_host'
+    }
     if (held.person.scope === 'organization') {
       await tx
         .update(sourceImport)
@@ -416,7 +446,11 @@ async function recordSignIn(
       return null
     }
     const { gleanPersonId: externalAccountId } = capabilities.person
-    if (row.externalAccountId !== null && row.externalAccountId !== externalAccountId) {
+    if (
+      row.externalAccountId !== null &&
+      row.externalAccountId !== externalAccountId &&
+      !(await startOver(tx, held, progress))
+    ) {
       return 'different_glean_person'
     }
     await tx
@@ -463,7 +497,7 @@ async function workOn(
       throw new Error("Glean was opened for someone else's import")
     }
     const capabilities = await session.probe()
-    const refused = await recordSignIn(held, glean.host, capabilities)
+    const refused = await recordSignIn(held, progress, glean.host, capabilities)
     if (refused) return await fail(refused)
     slice = new Slice(held, progress, session, capabilities, Date.now() + budgetMs, signal)
     await slice.work()

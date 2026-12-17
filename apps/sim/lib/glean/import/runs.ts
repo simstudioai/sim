@@ -328,8 +328,8 @@ interface StartOptions {
 
 /**
  * Starts a run of the actor's import, or answers with the one already going if that does what is
- * asked: any run lists, and one that brings what is ticked is as good as another. A retry is of items
- * that run may be past, and an import of the organization's is of what was just confirmed, so either
+ * asked: any but a retry lists, and one that brings what is ticked is as good as another. A retry is
+ * of items that run may be past, and an import of the organization's is of what was just confirmed, so either
  * is refused while a run is going.
  */
 export async function startRun(
@@ -353,7 +353,7 @@ export async function startRun(
     const confirms = ofOrganization && trigger === 'manual'
     if (unfinished) {
       const doesWhatIsAsked =
-        trigger === 'preview' ||
+        (trigger === 'preview' && unfinished.trigger !== 'retry') ||
         trigger === 'scheduled' ||
         (trigger === 'manual' && !confirms && ['manual', 'scheduled'].includes(unfinished.trigger))
       if (doesWhatIsAsked) return { run: unfinished, started: false }

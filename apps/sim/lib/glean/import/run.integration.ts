@@ -282,13 +282,21 @@ describe('one run at a time', () => {
     ['an import, which may be past the items', 'manual', 'retry'],
   ] as const)('refuses what %s', async (_, going, asked) => {
     const person = await addPerson()
-    const { run: first } = await startRun(person, going)
+    await startRun(person, going)
 
     await expect(startRun(person, asked)).rejects.toMatchObject({ code: 'conflict' })
-    expect(await startRun(person, 'preview')).toMatchObject({
-      run: { id: first.id },
+  })
+
+  it('answers a look at Glean with any run that lists it, which a retry does not', async () => {
+    const [importing, retrying] = [await addPerson(), await addPerson()]
+    const { run: going } = await startRun(importing, 'manual')
+    await startRun(retrying, 'retry')
+
+    expect(await startRun(importing, 'preview')).toMatchObject({
+      run: { id: going.id },
       started: false,
     })
+    await expect(startRun(retrying, 'preview')).rejects.toMatchObject({ code: 'conflict' })
   })
 
   it('lets a live worker be, so a second dispatch does nothing', async () => {
@@ -1213,6 +1221,24 @@ describe('when a person cannot be imported', () => {
     expect((await itemsOf(person)).a.goneAt).toBeNull()
   })
 
+  it.each([
+    ['another company’s Glean', { host: 'elsewhere-be.glean.com' }],
+    ['someone else’s Glean', { personId: 'someone-else' }],
+  ])('starts over with theirs after only a look at %s', async (_case, wrong) => {
+    const person = await addPerson()
+    const right = { host: glean.host, personId: glean.personId }
+    Object.assign(glean, wrong)
+    glean.items = [document('wrong')]
+    await run(person, 'preview')
+    Object.assign(glean, right)
+    glean.items = [document('a')]
+
+    expect(await run(person, 'preview')).toMatchObject({ status: 'completed' })
+    expect(Object.keys(await itemsOf(person))).toEqual(['a'])
+    expect(await run(person, 'manual')).toMatchObject({ status: 'completed' })
+    expect(named(await filesIn(person.workspaceId))).toEqual(['Document a.md'])
+  })
+
   it('brings everything but files until they have a workspace, and then the files', async () => {
     const person = await addPerson({ withWorkspace: false })
     glean.items = [
@@ -1452,6 +1478,27 @@ describe('scheduled runs', () => {
   })
 })
 
+/** Runs of as many members that have waited for a worker for a day. */
+async function addWaitingRuns(organizationId: string, count: number): Promise<void> {
+  const waiting = await Promise.all(Array.from({ length: count }, () => addMember(organizationId)))
+  const imports = waiting.map((userId) => ({
+    id: generateId(),
+    organizationId,
+    userId,
+    source: IMPORT_SOURCE,
+  }))
+  await db.insert(sourceImport).values(imports)
+  await db.insert(sourceImportRun).values(
+    imports.map(({ id }) => ({
+      id: generateId(),
+      importId: id,
+      trigger: 'manual',
+      heartbeatAt: ago(DAY_MS),
+      createdAt: ago(DAY_MS),
+    }))
+  )
+}
+
 describe('a run whose worker is gone', () => {
   it('is picked up by the sweep, and one that has a worker is not', async () => {
     const [silent, busy, fresh] = [await addPerson(), await addPerson(), await addPerson()]
@@ -1473,28 +1520,25 @@ describe('a run whose worker is gone', () => {
     const person = await addPerson()
     const { run: lost } = await startRun(person, 'manual')
     await abandon(lost.id)
-    const { organizationId } = person
-    const waiting = await Promise.all(Array.from({ length: 200 }, () => addMember(organizationId)))
-    const imports = waiting.map((userId) => ({
-      id: generateId(),
-      organizationId,
-      userId,
-      source: IMPORT_SOURCE,
-    }))
-    await db.insert(sourceImport).values(imports)
-    await db.insert(sourceImportRun).values(
-      imports.map(({ id }) => ({
-        id: generateId(),
-        importId: id,
-        trigger: 'manual',
-        heartbeatAt: ago(DAY_MS),
-        createdAt: ago(DAY_MS),
-      }))
-    )
+    await addWaitingRuns(person.organizationId, 200)
 
     await sweepGleanImports()
 
     expect(dispatched).toContain(lost.id)
+  })
+
+  it('is not kept waiting by another organization with more of them than a sweep takes', async () => {
+    const other = await addPerson()
+    const { run: waiting } = await startRun(other, 'manual')
+    await db
+      .update(sourceImportRun)
+      .set({ heartbeatAt: ago(HOUR_MS) })
+      .where(eq(sourceImportRun.id, waiting.id))
+    await addWaitingRuns((await addPerson()).organizationId, 200)
+
+    await sweepGleanImports()
+
+    expect(dispatched).toContain(waiting.id)
   })
 })
 
