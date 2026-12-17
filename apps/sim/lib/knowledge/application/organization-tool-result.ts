@@ -10,7 +10,7 @@ function encodeWithinLimit(value: unknown): string {
   if (Buffer.byteLength(text) > MAX_RESULT_BYTES) {
     throw new OrchestrationError(
       'payload_too_large',
-      'Result is too large. Request fewer results or a smaller page.'
+      'Result is too large. Ask a narrower question, or request fewer results or a smaller page.'
     )
   }
   return text

@@ -38,6 +38,7 @@ const UUID_PATTERN = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 const APPROVED: Record<string, string> = {
   '0f7c1a2e-9b3d-4c58-8a21-6d4e5f7a9b01': 'run id in the RUN_ID_CONFLICT error example',
   '3b1f7c92-8d4e-4a6b-9c0d-5e2f8a714b36': 'the shared workflow id placeholder',
+  '3f0d2c5e-8a41-4b7e-9c1d-6e2f7a90b134': 'chatId in the Assistant answer example',
   '4c1f9e77-2b3a-4f8d-9e10-6a2c8d4b1e05': 'KNOWLEDGE_CHUNK_ID',
   '5e8a2c4f-1d7b-4396-a0e3-8f6b2d9c1a47': 'KNOWLEDGE_IMPORT_ID',
   '7c9e6679-7425-40de-944b-e07fc1f90ae7': "KNOWLEDGE_BASE_ID, Wikipedia's canonical example UUID",

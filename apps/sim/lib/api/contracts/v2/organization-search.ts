@@ -121,6 +121,13 @@ const searchAccountSchema = z.object({
   notFilteredByPerson: noteFlag,
 })
 
+/**
+ * The largest body a search or a question to the Assistant can need. A search is the longer: up to
+ * 194,854 characters, of which nine native queries take 112,500 and twenty document IDs 80,000. Each
+ * can take six bytes, as an encoder that keeps to ASCII writes it. The rest is field names.
+ */
+export const ORGANIZATION_SEARCH_MAX_BODY_BYTES = 1280 * 1024
+
 export const v2SearchOrganizationContract = defineRouteContract({
   method: 'POST',
   path: '/api/v2/organizations/[organizationId]/search',
