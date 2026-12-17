@@ -1710,6 +1710,16 @@ cronjobs:
       requestTimeoutSeconds: 300
       activeDeadlineSeconds: 360
 
+    # Deletes the documents of knowledge base sources disconnected under a restore window once the
+    # window passes. Runs on its own: the window was promised when the source was disconnected.
+    cleanupDetachedConnectors:
+      enabled: true
+      name: cleanup-detached-connectors
+      description: "Deletes disconnected knowledge base sources whose restore window has passed"
+      schedule: "40 * * * *"
+      path: "/api/cron/cleanup-detached-connectors"
+      requestTimeoutSeconds: 120
+
     # Processes the transactional outbox (deployment side-effects retry / dead-letter)
     # and reaps stale workspace-fork background-work rows. Both are safety nets behind
     # the immediate post-commit processing, so frequent runs keep retries timely.

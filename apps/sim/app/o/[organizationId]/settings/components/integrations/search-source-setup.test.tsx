@@ -342,6 +342,8 @@ function connector(overrides: Partial<ConnectorData> = {}): ConnectorData {
     lastMemberSyncError: null,
     memberSyncConsecutiveFailures: 0,
     accessRewritePending: false,
+    restorableUntil: null,
+    keptDocumentRetentionHours: null,
     createdAt: '2026-09-04T00:00:00Z',
     updatedAt: '2026-09-04T00:00:00Z',
     ...overrides,

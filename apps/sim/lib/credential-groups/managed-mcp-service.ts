@@ -9,6 +9,7 @@ import {
 import { getPostgresErrorCode } from '@sim/utils/errors'
 import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
 import {
+  type ResourceScope,
   resourceScopeColumns,
   resourceScopeFromOwner,
   resourceScopeKey,
@@ -16,10 +17,18 @@ import {
 import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
 import { encryptSecret } from '@/lib/core/security/encryption'
 import {
+  GleanClientRegistrationError,
+  type GleanOauthClient,
+  registerGleanOauthClient,
+} from '@/lib/credential-groups/glean-client-registration'
+import {
   getManagedMcpConnector,
   hexMcpUrlFromAddress,
+  isCatalogManagedMcpConnector,
+  type ManagedMcpConnector,
   type ManagedMcpConnectorId,
   requireManagedMcpConnectorUrl,
+  type TenantRegisteredManagedMcpConnectorId,
 } from '@/lib/credential-groups/managed-mcp-connectors'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import {
@@ -37,7 +46,13 @@ import { DEFAULT_HEX_HOST } from '@/tools/hex/utils'
 export class ManagedMcpConnectorError extends Error {
   constructor(
     message: string,
-    readonly code: 'validation' | 'not_found' | 'conflict' | 'forbidden' | 'bad_gateway'
+    readonly code:
+      | 'validation'
+      | 'not_found'
+      | 'conflict'
+      | 'forbidden'
+      | 'bad_gateway'
+      | 'unavailable'
   ) {
     super(message)
     this.name = 'ManagedMcpConnectorError'
@@ -54,7 +69,7 @@ export interface ManagedMcpConnectorSummary {
 }
 
 export type CreateManagedMcpConnectorInput =
-  | { connectorId: Exclude<ManagedMcpConnectorId, 'databricks' | 'hex'> }
+  | { connectorId: Exclude<ManagedMcpConnectorId, TenantRegisteredManagedMcpConnectorId | 'hex'> }
   | {
       connectorId: 'hex'
       /** The Hex workspace address; absent means app.hex.tech. */
@@ -65,6 +80,13 @@ export type CreateManagedMcpConnectorInput =
       name: string
       url: string
       oauthClientId: string
+      oauthClientSecret?: string
+    }
+  | {
+      connectorId: 'glean'
+      url: string
+      /** The organization's own client. Without one, Sim registers itself with their Glean. */
+      oauthClientId?: string
       oauthClientSecret?: string
     }
 
@@ -151,7 +173,8 @@ export async function loadOrganizationHexHost(
   }
 }
 
-async function validateServerUrl(url: string): Promise<void> {
+/** `isTyped`: a person typed this address, so a host that does not exist is theirs to correct. */
+async function validateServerUrl(url: string, isTyped = false): Promise<void> {
   try {
     validateMcpDomain(url)
     await validateMcpServerSsrf(url)
@@ -160,7 +183,10 @@ async function validateServerUrl(url: string): Promise<void> {
       throw new ManagedMcpConnectorError(error.message, 'forbidden')
     }
     if (error instanceof McpDnsResolutionError) {
-      throw new ManagedMcpConnectorError(error.message, 'bad_gateway')
+      throw new ManagedMcpConnectorError(
+        error.message,
+        isTyped && error.hostNotFound ? 'validation' : 'bad_gateway'
+      )
     }
     throw error
   }
@@ -191,7 +217,7 @@ export async function validateManagedMcpConnectorInput(
     )
   const address = 'url' in input ? input.url : 'host' in input ? input.host : undefined
   const url = resolveManagedMcpConnectorUrl(input.connectorId, address)
-  await validateServerUrl(url)
+  await validateServerUrl(url, 'url' in input)
   return { input, url }
 }
 
@@ -243,6 +269,65 @@ async function retireManagedMcpCredentials(
   return retired.map((row) => row.id)
 }
 
+const OWN_GLEAN_CLIENT_ADVICE =
+  'Ask your Glean admin to create an OAuth client for Sim, then add it under Use your own OAuth client.'
+
+const GLEAN_REGISTRATION_ERRORS = {
+  not_found: {
+    code: 'validation',
+    message: "Glean wasn't found at this address. Check the MCP URL.",
+  },
+  refused: {
+    code: 'validation',
+    message: `Glean didn't let Sim connect by itself. ${OWN_GLEAN_CLIENT_ADVICE}`,
+  },
+  missing_scopes: {
+    code: 'validation',
+    message: `Glean gave Sim less access than the import needs. ${OWN_GLEAN_CLIENT_ADVICE}`,
+  },
+  unavailable: {
+    code: 'unavailable',
+    message: "Glean didn't respond. Check the MCP URL and try again.",
+  },
+} as const
+
+async function registerWithGlean(url: string): Promise<GleanOauthClient> {
+  try {
+    return await registerGleanOauthClient(url)
+  } catch (error) {
+    if (!(error instanceof GleanClientRegistrationError)) throw error
+    const { code, message } = GLEAN_REGISTRATION_ERRORS[error.problem]
+    throw new ManagedMcpConnectorError(message, code)
+  }
+}
+
+/** Refuses a second live connector of one kind in a Credential Group. */
+async function requireConnectorNotConfigured(
+  scope: ResourceScope,
+  credentialGroupId: string,
+  connector: ManagedMcpConnector,
+  executor: DbOrTx
+): Promise<void> {
+  const [existing] = await executor
+    .select({ id: mcpServers.id })
+    .from(mcpServers)
+    .where(
+      and(
+        resourceScopeCondition(mcpServers, scope),
+        eq(mcpServers.credentialGroupId, credentialGroupId),
+        eq(mcpServers.managedConnectorId, connector.id),
+        isNull(mcpServers.deletedAt)
+      )
+    )
+    .limit(1)
+  if (existing) {
+    throw new ManagedMcpConnectorError(
+      `${connector.name} is already configured for this Credential Group`,
+      'conflict'
+    )
+  }
+}
+
 interface ManagedMcpConnectorTarget {
   workspaceId?: string
   organizationId?: string
@@ -270,6 +355,11 @@ export async function createManagedMcpConnector(
       'Zoom Search is not available for this organization',
       'forbidden'
     )
+  if (!isCatalogManagedMcpConnector(requested.connectorId) && scope.kind !== 'organization')
+    throw new ManagedMcpConnectorError(
+      `${getManagedMcpConnector(requested.connectorId).name} can only be registered for an organization`,
+      'validation'
+    )
   const { input, url } =
     'validated' in params ? params.validated : await validateManagedMcpConnectorInput(params.input)
   const connector = getManagedMcpConnector(input.connectorId)
@@ -277,17 +367,34 @@ export async function createManagedMcpConnector(
     scope.kind === 'workspace' ? scope.workspaceId : resourceScopeKey(scope),
     url
   )
-  const oauthClientId = input.connectorId === 'databricks' ? input.oauthClientId.trim() : null
-  const oauthClientSecret =
-    input.connectorId === 'databricks' && input.oauthClientSecret
-      ? (await encryptSecret(input.oauthClientSecret)).encrypted
-      : null
   const name = input.connectorId === 'databricks' ? input.name.trim() : connector.name
   if (!name)
     throw new ManagedMcpConnectorError('Managed MCP connector name is required', 'validation')
-  if (input.connectorId === 'databricks' && !oauthClientId) {
-    throw new ManagedMcpConnectorError('Databricks OAuth Client ID is required', 'validation')
+  let oauthClientId: string | null = null
+  let oauthClientSecret: string | undefined
+  if ('url' in input) {
+    oauthClientId = input.oauthClientId?.trim() || null
+    oauthClientSecret = input.oauthClientSecret
+    if (input.connectorId === 'glean' && !oauthClientId && !oauthClientSecret) {
+      /** Checked here too, so setting up twice does not leave a second client in Glean. */
+      await requireConnectorNotConfigured(scope, params.credentialGroupId, connector, db)
+      const registered = await registerWithGlean(url)
+      oauthClientId = registered.clientId
+      oauthClientSecret = registered.clientSecret
+    }
+    if (!oauthClientId) {
+      throw new ManagedMcpConnectorError(
+        `${connector.name} OAuth Client ID is required`,
+        'validation'
+      )
+    }
+    if (input.connectorId === 'glean' && !oauthClientSecret) {
+      throw new ManagedMcpConnectorError('Glean OAuth Client Secret is required', 'validation')
+    }
   }
+  const encryptedClientSecret = oauthClientSecret
+    ? (await encryptSecret(oauthClientSecret)).encrypted
+    : null
 
   try {
     const create = async (tx: DbOrTx) => {
@@ -304,24 +411,7 @@ export async function createManagedMcpConnector(
         .for('update')
       if (!group) throw new ManagedMcpConnectorError('Credential group not found', 'not_found')
 
-      const [existingProvider] = await tx
-        .select({ id: mcpServers.id })
-        .from(mcpServers)
-        .where(
-          and(
-            resourceScopeCondition(mcpServers, scope),
-            eq(mcpServers.credentialGroupId, params.credentialGroupId),
-            eq(mcpServers.managedConnectorId, connector.id),
-            isNull(mcpServers.deletedAt)
-          )
-        )
-        .limit(1)
-      if (existingProvider) {
-        throw new ManagedMcpConnectorError(
-          `${connector.name} is already configured for this Credential Group`,
-          'conflict'
-        )
-      }
+      await requireConnectorNotConfigured(scope, params.credentialGroupId, connector, tx)
 
       const [liveServerWithUrl] = await tx
         .select({ id: mcpServers.id })
@@ -362,7 +452,7 @@ export async function createManagedMcpConnector(
             url,
             authType: 'oauth',
             oauthClientId,
-            oauthClientSecret,
+            oauthClientSecret: encryptedClientSecret,
             oauthConfigVersion: existingUrl.oauthConfigVersion + 1,
             headers: {},
             enabled: true,
@@ -392,7 +482,7 @@ export async function createManagedMcpConnector(
           url,
           authType: 'oauth',
           oauthClientId,
-          oauthClientSecret,
+          oauthClientSecret: encryptedClientSecret,
           headers: {},
           enabled: true,
           connectionStatus: 'disconnected',

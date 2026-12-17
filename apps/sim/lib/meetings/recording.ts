@@ -14,6 +14,7 @@ import {
   transcriptUnavailable,
 } from '@/lib/meetings/access'
 import {
+  MEETING_BILLING_INTERVAL_MS,
   MEETING_HEARTBEAT_MAX_MS,
   MEETING_LINE_OVERHEAD_BYTES,
   MEETING_MAX_DURATION_MS,
@@ -24,6 +25,7 @@ import {
 } from '@/lib/meetings/constants'
 import { MeetingConflictError, MeetingGoneError, MeetingNotFoundError } from '@/lib/meetings/errors'
 import { requestSummary, summarizeLateLines } from '@/lib/meetings/summary/request'
+import { automaticTitle } from '@/lib/meetings/title'
 import { queueMeetingUsage } from '@/lib/meetings/usage'
 import { currentRealtimeSpeechModel } from '@/lib/speech/realtime'
 
@@ -105,8 +107,20 @@ export function isActive(row: Pick<Recording, 'status'>): boolean {
   return ACTIVE_STATUSES.some((status) => status === row.status)
 }
 
+/** When a recording's recorder was last heard from. */
+function lastHeartbeatMs(row: Recording): number {
+  if (row.lastHeartbeatAt === null) throw new Error('A recorded meeting always has a heartbeat')
+  return row.lastHeartbeatAt.getTime()
+}
+
+/** The model a recording is transcribed with. */
+function speechModel(row: Recording): string {
+  if (row.sttModel === null) throw new Error('A recorded meeting always has a speech model')
+  return row.sttModel
+}
+
 function isStale(row: Recording, now: Date): boolean {
-  return now.getTime() - row.lastHeartbeatAt.getTime() > MEETING_STALE_AFTER_MS
+  return now.getTime() - lastHeartbeatMs(row) > MEETING_STALE_AFTER_MS
 }
 
 /** When a meeting reaches the longest one may be. */
@@ -138,7 +152,8 @@ function recordingElsewhere(active?: MeetingConflictError['activeMeeting']): Mee
 
 /**
  * The owner's meeting, locked until commit: `share` for uploads, which may overlap each other,
- * and `update` for anything that changes whether the meeting is recording.
+ * and `update` for anything that changes whether the meeting is recording. An imported meeting was
+ * never a recording, so the recorder does not find it.
  */
 async function lockOwnMeeting(
   tx: DbTransaction,
@@ -149,7 +164,7 @@ async function lockOwnMeeting(
   const [row] = await tx
     .select(recordingColumns)
     .from(meeting)
-    .where(and(eq(meeting.id, meetingId), ownedMeetings(actor)))
+    .where(and(eq(meeting.id, meetingId), ownedMeetings(actor), isNull(meeting.importSource)))
     .for(strength)
   if (!row) throw new MeetingNotFoundError()
   if (row.deletedAt) throw new MeetingGoneError()
@@ -167,9 +182,8 @@ function requireCurrentCapture(row: Recording, capture: number): void {
 /**
  * Lets the owner's meeting be transcribed, and tells for how long it may be. Refused unless it is
  * recording now: a paused one hears nothing, and its time is not counted. One that a heartbeat can
- * still bring back is refused for now rather than for good. The time recorded so far is billed, so
- * that a long meeting counts towards the organization's usage as it goes, at the price of the model
- * that heard it.
+ * still bring back is refused for now rather than for good. The time recorded so far is billed at
+ * the price of the model that heard it, which the new session may not be.
  */
 export async function admitSpeech(
   reader: MeetingReader,
@@ -186,9 +200,8 @@ export async function admitSpeech(
         ? new MeetingConflictError('not_recording', 'This meeting is not recording right now')
         : ended(row)
     }
-    await billUpTo(tx, row, row.recordedMs)
-    await tx.update(meeting).set({ billedMs: row.recordedMs }).where(eq(meeting.id, row.id))
-    return { remainingMs, sttModel: row.sttModel }
+    await billSoFar(tx, row)
+    return { remainingMs, sttModel: speechModel(row) }
   })
 }
 
@@ -253,9 +266,7 @@ async function lastActivityAt(tx: DbTransaction, row: Recording): Promise<Date> 
     .select({ endMs: max(meetingSegment.endMs) })
     .from(meetingSegment)
     .where(eq(meetingSegment.meetingId, row.id))
-  return new Date(
-    Math.max(row.lastHeartbeatAt.getTime(), row.startedAt.getTime() + (last?.endMs ?? 0))
-  )
+  return new Date(Math.max(lastHeartbeatMs(row), row.startedAt.getTime() + (last?.endMs ?? 0)))
 }
 
 /**
@@ -265,7 +276,7 @@ async function lastActivityAt(tx: DbTransaction, row: Recording): Promise<Date> 
 function recordedMsBy(row: Recording, now: Date): number {
   if (row.status !== 'recording' || isStale(row, now)) return row.recordedMs
   const until = Math.min(now.getTime(), latestEnd(row))
-  const sinceHeartbeat = Math.max(until - row.lastHeartbeatAt.getTime(), 0)
+  const sinceHeartbeat = Math.max(until - lastHeartbeatMs(row), 0)
   return row.recordedMs + Math.min(sinceHeartbeat, MEETING_HEARTBEAT_MAX_MS)
 }
 
@@ -278,8 +289,13 @@ async function billUpTo(tx: DbTransaction, row: Recording, recordedMs: number): 
     organizationId: row.organizationId,
     fromMs: row.billedMs,
     toMs: recordedMs,
-    sttModel: row.sttModel,
+    sttModel: speechModel(row),
   })
+}
+
+async function billSoFar(tx: DbTransaction, row: Recording): Promise<void> {
+  await billUpTo(tx, row, row.recordedMs)
+  await tx.update(meeting).set({ billedMs: row.recordedMs }).where(eq(meeting.id, row.id))
 }
 
 /**
@@ -346,7 +362,7 @@ async function releaseActiveRecording(
 interface StartInput {
   /** Chosen by the recorder, so a start whose reply was lost can be sent again. */
   id: string
-  title: string
+  title?: string
   timeZone: string
   deviceId: string
   takeover: boolean
@@ -376,7 +392,7 @@ async function tryStart(actor: MeetingActor, input: StartInput): Promise<Recordi
         id: input.id,
         ownerUserId: actor.userId,
         organizationId: actor.organizationId,
-        title: input.title,
+        title: input.title ?? automaticTitle({ startedAt: now, timeZone: input.timeZone }),
         timeZone: input.timeZone,
         recorderDeviceId: input.deviceId,
         sttModel: currentRealtimeSpeechModel('meeting'),
@@ -686,6 +702,23 @@ export async function heartbeat(actor: MeetingActor, input: HeartbeatInput): Pro
     : first
   if (!alive) throw ended(row)
   return alive
+}
+
+/** Whether so much of a recording is unbilled that its organization's usage must be checked. */
+export function isBillingDue(row: Recording): boolean {
+  return row.recordedMs - row.billedMs >= MEETING_BILLING_INTERVAL_MS
+}
+
+/** Bills a recording still under way, so that a long one counts towards usage as it goes. */
+export async function billRecordedTime(meetingId: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    const [row] = await tx
+      .select(recordingColumns)
+      .from(meeting)
+      .where(eq(meeting.id, meetingId))
+      .for('update')
+    if (row) await billSoFar(tx, row)
+  })
 }
 
 /**

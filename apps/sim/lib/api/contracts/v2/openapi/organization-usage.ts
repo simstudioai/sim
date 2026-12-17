@@ -1,21 +1,27 @@
 import {
   documentedSchema,
   RATE_LIMIT_HEADERS,
+  RESOURCE_CONFLICT_ERRORS,
   RESOURCE_ERRORS,
   WORKSPACE_API_KEY_DENIED,
 } from '@/lib/api/contracts/v2/openapi/shared'
 import {
+  v2ClearOrganizationWorkspaceBudgetContract,
   v2GetOrganizationDefaultMemberUsageLimitContract,
   v2GetOrganizationMemberUsageLimitContract,
   v2GetOrganizationUsageBreakdownContract,
   v2GetOrganizationUsageSummaryContract,
+  v2GetOrganizationWorkspaceBudgetContract,
+  v2GetWorkspaceBudgetContract,
   v2ListOrganizationUsageEventsContract,
+  v2SetOrganizationWorkspaceBudgetContract,
   v2UpdateOrganizationDefaultMemberUsageLimitContract,
   v2UpdateOrganizationMemberUsageLimitContract,
 } from '@/lib/api/contracts/v2/organization-usage'
 import { defineOpenApiRoute } from '@/lib/api/openapi/types'
 import { memberUsageLimitOperations } from '@/lib/billing/application/member-usage-limits/operations'
 import { organizationUsageOperations } from '@/lib/billing/application/organization-usage/operations'
+import { workspaceBudgetOperations } from '@/lib/billing/application/workspace-budgets/operations'
 
 export const organizationUsageOpenApiRoutes = [
   defineOpenApiRoute(
@@ -24,7 +30,7 @@ export const organizationUsageOpenApiRoutes = [
       applicationOperation: memberUsageLimitOperations.read,
       operationId: 'getOrganizationMemberUsageLimit',
       summary: 'Get organization member credit limit',
-      description: `Read the credit cap that applies to a person, where it comes from, and credits consumed in the organization billing period. Hosted deployments only. The \`userId\` identifies an organization member or external collaborator with workspace access in this organization; it is not a membership record ID. The cap is the person’s own setting, else the organization’s default member credit limit; null means no per-person cap, while organization limits still apply. Requires organization Admin access, or an organization API key with \`usage:read\`. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Read the credit cap that applies to a person, where it comes from, and credits consumed in the organization billing period. Hosted deployments only. The \`userId\` identifies an organization member or external collaborator with workspace access in this organization; it is not a membership record ID. The cap is the person’s own setting, else the organization’s default member credit limit, which never applies to the organization owner; null means no per-person cap, while organization limits still apply. Requires organization Admin access, or an organization API key with \`usage:read\`. ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Organizations'],
       errors: RESOURCE_ERRORS,
       success: {
@@ -58,6 +64,7 @@ export const organizationUsageOpenApiRoutes = [
               limitSource: 'organization_default',
               memberCreditLimit: null,
               defaultCreditLimit: 10000,
+              isOrganizationOwner: false,
               billingInterval: 'month',
             },
           },
@@ -71,11 +78,12 @@ export const organizationUsageOpenApiRoutes = [
       applicationOperation: memberUsageLimitOperations.update,
       operationId: 'updateOrganizationMemberUsageLimit',
       summary: 'Update organization member credit limit',
-      description: `Set a person’s own credit cap, or clear it so the organization’s default member credit limit applies. Hosted deployments only. The \`userId\` must identify an organization member or external collaborator with workspace access in this organization. The cap is a nonnegative whole number of credits, not dollars: \`0\` prevents further credit-consuming usage; \`null\` clears the person’s own cap so the default applies, or no per-person cap when the organization has none. Organization limits continue to apply. Retrying the same value is safe. Requires organization Admin access, or an organization API key with \`usage-limits:write\`. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Set a person’s own credit cap, exempt them from the organization’s default member credit limit, or clear their setting so that default applies. Hosted deployments only. The \`userId\` must identify an organization member or external collaborator with workspace access in this organization. The cap is a nonnegative whole number of credits, not dollars: \`0\` prevents further credit-consuming usage. \`"unlimited"\` removes any per-person cap, whatever the default is or becomes. \`null\` clears the person’s own setting so the default applies, or no per-person cap for the organization owner, whom the default never covers, or when there is no default. A cap on the owner also limits scheduled and other automated runs. Organization limits continue to apply. Retrying the same value is safe. Requires organization Admin access, or an organization API key with \`usage-limits:write\`. ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Organizations'],
       errors: RESOURCE_ERRORS,
       success: {
-        description: 'The saved credit cap, or null when the default applies.',
+        description:
+          'The saved credit cap, unlimited, or null when the person has no setting of their own.',
         headers: RATE_LIMIT_HEADERS,
       },
     },
@@ -96,14 +104,14 @@ export const organizationUsageOpenApiRoutes = [
         v2UpdateOrganizationMemberUsageLimitContract.body,
         'UpdateOrganizationMemberUsageLimitBody',
         'Update organization member credit limit body',
-        'Credit cap in whole credits; null follows the default.',
-        [{ creditLimit: 10000 }, { creditLimit: null }]
+        'Credit cap in whole credits, unlimited for no per-person cap, or null to clear the person’s own setting.',
+        [{ creditLimit: 10000 }, { creditLimit: 'unlimited' }, { creditLimit: null }]
       ),
       response: documentedSchema(
         v2UpdateOrganizationMemberUsageLimitContract.response.schema,
         'UpdateOrganizationMemberUsageLimitResponse',
         'Update organization member credit limit response',
-        'The saved credit cap, or null when the default applies.',
+        'The saved credit cap, unlimited, or null when the person has no setting of their own.',
         [{ data: { creditLimit: 10000 } }]
       ),
     }
@@ -114,7 +122,7 @@ export const organizationUsageOpenApiRoutes = [
       applicationOperation: memberUsageLimitOperations.readDefault,
       operationId: 'getOrganizationDefaultMemberUsageLimit',
       summary: 'Get default member credit limit',
-      description: `Read the credit cap that applies to every person in the organization without their own credit limit, owners and admins included. Hosted deployments only. Null means no default. Requires organization Admin access, or an organization API key with \`usage:read\`. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Read the credit cap that applies to every person in the organization without their own credit limit, except the organization owner, whose account also runs schedules, webhooks and other automated work. Hosted deployments only. Null means no default. Requires organization Admin access, or an organization API key with \`usage:read\`. ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Organizations'],
       errors: RESOURCE_ERRORS,
       success: {
@@ -150,7 +158,7 @@ export const organizationUsageOpenApiRoutes = [
       applicationOperation: memberUsageLimitOperations.updateDefault,
       operationId: 'updateOrganizationDefaultMemberUsageLimit',
       summary: 'Set default member credit limit',
-      description: `Set or remove the credit cap for every person in the organization without their own credit limit, owners and admins included. Hosted deployments only. The cap is a nonnegative whole number of credits per billing period, not dollars: \`0\` prevents further credit-consuming usage; \`null\` removes the default. A person’s own credit limit takes precedence. Organization limits continue to apply. Retrying the same value is safe. Requires organization Admin access, or an organization API key with \`usage-limits:write\`. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Set or remove the credit cap for every person in the organization without their own credit limit, except the organization owner, whose account also runs schedules, webhooks and other automated work. Hosted deployments only. The cap is a nonnegative whole number of credits per billing period, not dollars: \`0\` prevents further credit-consuming usage; \`null\` removes the default. A person’s own credit limit takes precedence. Organization limits continue to apply. Retrying the same value is safe. Requires organization Admin access, or an organization API key with \`usage-limits:write\`. ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Organizations'],
       errors: RESOURCE_ERRORS,
       success: {
@@ -184,6 +192,198 @@ export const organizationUsageOpenApiRoutes = [
         'Set default member credit limit response',
         'The saved default member credit limit, or null when it was removed.',
         [{ data: { creditLimit: 10000 } }]
+      ),
+    }
+  ),
+  defineOpenApiRoute(
+    v2GetOrganizationWorkspaceBudgetContract,
+    {
+      applicationOperation: workspaceBudgetOperations.read,
+      operationId: 'getOrganizationWorkspaceBudget',
+      summary: 'Get workspace credit budget',
+      description: `Read a workspace's monthly credit budget and the credits counted against it this budget month. Hosted deployments only. Runs in a workspace with a budget answer to it instead of member credit limits; organization limits still apply. Usage is counted over the budget month: the organization's monthly billing period, a month-long slice of an annual one, or the calendar month (UTC) without one. Requires organization Admin access, or an organization API key with \`usage:read\`. A workspace outside the organization, or deleted, returns \`404\`. ${WORKSPACE_API_KEY_DENIED}`,
+      tags: ['Organizations'],
+      errors: RESOURCE_ERRORS,
+      success: {
+        description: 'The workspace budget, or a null creditLimit when it has none.',
+        headers: RATE_LIMIT_HEADERS,
+      },
+    },
+    {
+      params: documentedSchema(
+        v2GetOrganizationWorkspaceBudgetContract.params,
+        'GetOrganizationWorkspaceBudgetParams',
+        'Get workspace credit budget parameters',
+        'Organization and workspace identifiers.'
+      ),
+      query: documentedSchema(
+        v2GetOrganizationWorkspaceBudgetContract.query,
+        'GetOrganizationWorkspaceBudgetQuery',
+        'Get workspace credit budget query',
+        'No query parameters.'
+      ),
+      response: documentedSchema(
+        v2GetOrganizationWorkspaceBudgetContract.response.schema,
+        'GetOrganizationWorkspaceBudgetResponse',
+        'Get workspace credit budget response',
+        'The workspace budget and its usage this budget month.',
+        [
+          {
+            data: {
+              creditLimit: 50000,
+              creditsUsed: 12400,
+              exhausted: false,
+              period: { start: '2026-12-01T00:00:00.000Z', end: '2027-01-01T00:00:00.000Z' },
+              pendingRequestId: null,
+            },
+          },
+        ]
+      ),
+    }
+  ),
+  defineOpenApiRoute(
+    v2SetOrganizationWorkspaceBudgetContract,
+    {
+      applicationOperation: workspaceBudgetOperations.update,
+      operationId: 'setOrganizationWorkspaceBudget',
+      summary: 'Set workspace credit budget',
+      description: `Set a team workspace's monthly credit budget, replacing any it had. Hosted deployments only. The budget is a nonnegative whole number of credits, not dollars: \`0\` prevents further credit-consuming usage in the workspace. Runs in the workspace then answer to the budget instead of member credit limits; organization limits still apply. Usage already counted this budget month stays counted. Member workspaces cannot have a budget and return \`409\`. Retrying the same value is safe. Requires organization Admin access, or an organization API key with \`usage-limits:write\`. ${WORKSPACE_API_KEY_DENIED}`,
+      tags: ['Organizations'],
+      errors: RESOURCE_CONFLICT_ERRORS,
+      success: {
+        description: 'The saved workspace budget and its usage this budget month.',
+        headers: RATE_LIMIT_HEADERS,
+      },
+    },
+    {
+      params: documentedSchema(
+        v2SetOrganizationWorkspaceBudgetContract.params,
+        'SetOrganizationWorkspaceBudgetParams',
+        'Set workspace credit budget parameters',
+        'Organization and workspace identifiers.'
+      ),
+      query: documentedSchema(
+        v2SetOrganizationWorkspaceBudgetContract.query,
+        'SetOrganizationWorkspaceBudgetQuery',
+        'Set workspace credit budget query',
+        'No query parameters.'
+      ),
+      body: documentedSchema(
+        v2SetOrganizationWorkspaceBudgetContract.body,
+        'SetOrganizationWorkspaceBudgetBody',
+        'Set workspace credit budget body',
+        'Monthly credit budget in whole credits.',
+        [{ creditLimit: 50000 }]
+      ),
+      response: documentedSchema(
+        v2SetOrganizationWorkspaceBudgetContract.response.schema,
+        'SetOrganizationWorkspaceBudgetResponse',
+        'Set workspace credit budget response',
+        'The saved workspace budget and its usage this budget month.',
+        [
+          {
+            data: {
+              creditLimit: 50000,
+              creditsUsed: 12400,
+              exhausted: false,
+              period: { start: '2026-12-01T00:00:00.000Z', end: '2027-01-01T00:00:00.000Z' },
+              pendingRequestId: null,
+            },
+          },
+        ]
+      ),
+    }
+  ),
+  defineOpenApiRoute(
+    v2ClearOrganizationWorkspaceBudgetContract,
+    {
+      applicationOperation: workspaceBudgetOperations.update,
+      operationId: 'clearOrganizationWorkspaceBudget',
+      summary: 'Remove workspace credit budget',
+      description: `Remove a workspace's monthly credit budget, so runs there answer to member credit limits again. Hosted deployments only. Organization limits still apply. Retrying is safe: a workspace without a budget is returned unchanged. Requires organization Admin access, or an organization API key with \`usage-limits:write\`. ${WORKSPACE_API_KEY_DENIED}`,
+      tags: ['Organizations'],
+      errors: RESOURCE_ERRORS,
+      success: {
+        description:
+          'The workspace without a budget, and the credits already counted this budget month.',
+        headers: RATE_LIMIT_HEADERS,
+      },
+    },
+    {
+      params: documentedSchema(
+        v2ClearOrganizationWorkspaceBudgetContract.params,
+        'ClearOrganizationWorkspaceBudgetParams',
+        'Remove workspace credit budget parameters',
+        'Organization and workspace identifiers.'
+      ),
+      query: documentedSchema(
+        v2ClearOrganizationWorkspaceBudgetContract.query,
+        'ClearOrganizationWorkspaceBudgetQuery',
+        'Remove workspace credit budget query',
+        'No query parameters.'
+      ),
+      response: documentedSchema(
+        v2ClearOrganizationWorkspaceBudgetContract.response.schema,
+        'ClearOrganizationWorkspaceBudgetResponse',
+        'Remove workspace credit budget response',
+        'The workspace without a budget.',
+        [
+          {
+            data: {
+              creditLimit: null,
+              creditsUsed: 12400,
+              exhausted: false,
+              period: { start: '2026-12-01T00:00:00.000Z', end: '2027-01-01T00:00:00.000Z' },
+              pendingRequestId: null,
+            },
+          },
+        ]
+      ),
+    }
+  ),
+  defineOpenApiRoute(
+    v2GetWorkspaceBudgetContract,
+    {
+      applicationOperation: workspaceBudgetOperations.readForWorkspace,
+      operationId: 'getWorkspaceBudget',
+      summary: 'Get workspace credit budget for members',
+      description: `Read the monthly credit budget of a workspace you can access, and the credits counted against it this budget month. Hosted deployments only. A null \`creditLimit\` means the workspace has no budget, so member credit limits apply instead. Usage is counted over the budget month: the organization's monthly billing period, a month-long slice of an annual one, or the calendar month (UTC) without one. Requires workspace Read access, a workspace API key for this workspace, or an organization API key with \`usage:read\` from the organization that owns it.`,
+      tags: ['Workspaces'],
+      errors: RESOURCE_ERRORS,
+      success: {
+        description: 'The workspace budget, or a null creditLimit when it has none.',
+        headers: RATE_LIMIT_HEADERS,
+      },
+    },
+    {
+      params: documentedSchema(
+        v2GetWorkspaceBudgetContract.params,
+        'GetWorkspaceBudgetParams',
+        'Get workspace credit budget for members parameters',
+        'Workspace identifier.'
+      ),
+      query: documentedSchema(
+        v2GetWorkspaceBudgetContract.query,
+        'GetWorkspaceBudgetQuery',
+        'Get workspace credit budget for members query',
+        'No query parameters.'
+      ),
+      response: documentedSchema(
+        v2GetWorkspaceBudgetContract.response.schema,
+        'GetWorkspaceBudgetResponse',
+        'Get workspace credit budget for members response',
+        'The workspace budget and its usage this budget month.',
+        [
+          {
+            data: {
+              creditLimit: 50000,
+              creditsUsed: 12400,
+              exhausted: false,
+              period: { start: '2026-12-01T00:00:00.000Z', end: '2027-01-01T00:00:00.000Z' },
+              pendingRequestId: null,
+            },
+          },
+        ]
       ),
     }
   ),

@@ -85,6 +85,7 @@ export const updateOrganizationDataRetentionBodySchema = z.object({
   meetingTranscriptRetentionHours: organizationDataRetentionHoursSchema,
   deletedMeetingRetentionHours: organizationDataRetentionHoursSchema,
   unusedDocumentReviewHours: organizationDataRetentionHoursSchema,
+  detachedConnectorDocumentRetentionHours: organizationDataRetentionHoursSchema,
   piiRedaction: piiRedactionSettingsSchema.optional(),
   retentionOverrides: retentionOverridesSchema.optional(),
 })
@@ -104,6 +105,8 @@ const organizationRetentionValuesSchema = z.object({
   deletedMeetingRetentionHours: z.number().int().nullable().optional(),
   /** Null turns the unused document review off. */
   unusedDocumentReviewHours: z.number().int().nullable(),
+  /** Null keeps a disconnected source's documents as standalone entries. */
+  detachedConnectorDocumentRetentionHours: z.number().int().nullable(),
   piiRedaction: piiRedactionSettingsSchema.nullable(),
   retentionOverrides: retentionOverridesSchema.nullable(),
 })
@@ -410,15 +413,17 @@ export const removeOrganizationMemberContract = defineRouteContract({
 /** Per-member credit usage + cap for the Manage Credits modal (values in credits). */
 export const organizationMemberUsageLimitDataSchema = z.object({
   creditsUsed: z.number(),
-  /** The cap that applies: the member's own, else the organization default; null for none. */
+  /** The cap that applies: their own, else the organization default except for its owner; null for none. */
   creditLimit: z.number().nullable(),
   limitSource: z.enum(['member', 'organization_default', 'none']),
   /**
-   * The member's own cap in credits; null when they follow the default. With
+   * The member's own cap in credits; null when they have none. With
    * `limitSource: 'member'` a null here (and in `creditLimit`) means no cap applies to them.
    */
   memberCreditLimit: z.number().nullable(),
   defaultCreditLimit: z.number().nullable(),
+  /** Whether they own the organization: the default never covers the owner. */
+  isOrganizationOwner: z.boolean(),
   /** Billing cadence of the org's subscription, so the UI can label the usage window. */
   billingInterval: z.enum(['month', 'year']),
 })
@@ -446,11 +451,7 @@ export const updateOrganizationMemberUsageLimitContract = defineRouteContract({
   response: {
     mode: 'json',
     schema: successResponseSchema.extend({
-      data: z
-        .object({
-          creditLimit: z.number().nullable(),
-        })
-        .optional(),
+      data: updateOrganizationMemberUsageLimitBodySchema.optional(),
     }),
   },
 })

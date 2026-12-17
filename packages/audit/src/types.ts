@@ -159,6 +159,9 @@ export const AuditAction = {
   CONNECTOR_UPDATED: 'connector.updated',
   CONNECTOR_DELETED: 'connector.deleted',
   CONNECTOR_SYNCED: 'connector.synced',
+  CONNECTOR_RESTORED: 'connector.restored',
+
+  GLEAN_IMPORT_STARTED: 'glean_import.started',
 
   KNOWLEDGE_BASE_CREATED: 'knowledge_base.created',
   KNOWLEDGE_BASE_UPDATED: 'knowledge_base.updated',
@@ -304,6 +307,7 @@ export const AuditAction = {
   WORKSPACE_FORK_UNLINKED: 'workspace.fork_unlinked',
   WORKSPACE_FORK_SYNC_DEFAULT_CHANGED: 'workspace.fork_sync_default_changed',
   WORKSPACE_EXPORTED: 'workspace.exported',
+  WORKSPACE_USAGE_BUDGET_CHANGED: 'workspace.usage_budget_changed',
   SCIM_CONNECTION_ENABLED: 'scim_connection.enabled',
   SCIM_CONNECTION_DISABLED: 'scim_connection.disabled',
   SCIM_CONNECTION_SETTINGS_UPDATED: 'scim_connection.settings_updated',

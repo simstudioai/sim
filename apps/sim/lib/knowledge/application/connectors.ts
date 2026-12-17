@@ -46,6 +46,7 @@ import {
   type ActiveKnowledgeResourceBaseContext,
   resolveActiveKnowledgeConnectorContext,
   resolveActiveKnowledgeResourceContext,
+  resolveRestorableKnowledgeConnectorContext,
 } from '@/lib/knowledge/application/contexts'
 import { rethrowGitHubInstallationSourceError } from '@/lib/knowledge/application/github-installation-error'
 import { prepareGitHubInstallationSource } from '@/lib/knowledge/application/github-installation-source'
@@ -81,8 +82,12 @@ import {
   readConnectorPermissionSummaries,
   readConnectorPermissionSummary,
 } from '@/lib/knowledge/connectors/permission-config.server'
+import {
+  resolveDetachedDocumentRetentionHours,
+  restoreDetachedConnector,
+} from '@/lib/knowledge/connectors/restorable'
 import { MEMBER_OBSERVATION_STALE_AFTER_HOURS } from '@/lib/knowledge/connectors/sync-limits'
-import { connectorIsLive } from '@/lib/knowledge/connectors/sync-lock'
+import { connectorIsLive, connectorIsRestorable } from '@/lib/knowledge/connectors/sync-lock'
 import {
   DEFAULT_KNOWLEDGE_CONNECTOR_DOCUMENT_PAGE_SIZE,
   MAX_KNOWLEDGE_CONNECTOR_DOCUMENT_MUTATION_ITEMS,
@@ -144,6 +149,10 @@ export interface ListKnowledgeConnectorsInput extends KnowledgeConnectorApplicat
   sortOrder?: 'asc' | 'desc'
   limit?: number
   offset?: number
+  /** `restorable` lists disconnected connectors whose documents can still be restored. */
+  state?: 'live' | 'restorable'
+  /** Resolve `keptDocumentRetentionHours` for the removal dialog; other callers skip the lookup. */
+  withRemovalRetention?: boolean
 }
 
 export interface ReadKnowledgeConnectorInput extends KnowledgeConnectorApplicationInput {
@@ -184,6 +193,11 @@ export interface UpdateKnowledgeConnectorInput extends KnowledgeConnectorApplica
 export interface DeleteKnowledgeConnectorInput extends KnowledgeConnectorApplicationInput {
   connectorId: string
   deleteDocuments?: boolean
+}
+
+export interface RestoreKnowledgeConnectorInput extends KnowledgeConnectorApplicationInput {
+  connectorId: string
+  knowledgeBaseId?: string
 }
 
 export interface SyncKnowledgeConnectorInput extends KnowledgeConnectorApplicationInput {
@@ -541,7 +555,10 @@ export const listKnowledgeConnectors = defineAuthorizedKnowledgeUseCase({
       .select()
       .from(knowledgeConnector)
       .where(
-        and(eq(knowledgeConnector.knowledgeBaseId, context.knowledgeBaseId), connectorIsLive())
+        and(
+          eq(knowledgeConnector.knowledgeBaseId, context.knowledgeBaseId),
+          input.state === 'restorable' ? connectorIsRestorable() : connectorIsLive()
+        )
       )
       .orderBy(sortOrder(sortColumn), sortOrder(knowledgeConnector.id))
     const offset = input.offset ?? 0
@@ -562,6 +579,13 @@ export const listKnowledgeConnectors = defineAuthorizedKnowledgeUseCase({
             connectors: page,
           })
         : new Map<string, ViewerConnectorMembership>()
+    const keptDocumentRetentionHours =
+      !input.withRemovalRetention || input.state === 'restorable' || page.length === 0
+        ? null
+        : await resolveDetachedDocumentRetentionHours({
+            workspaceId: context.workspaceId ?? null,
+            organizationId: context.organizationId ?? null,
+          })
     return {
       connectors: page.map((row) => {
         const rest = withoutSecret(row)
@@ -569,6 +593,8 @@ export const listKnowledgeConnectors = defineAuthorizedKnowledgeUseCase({
           ...rest,
           permissionConfig: permissionSummaries.get(rest.id),
           viewerMembership: memberships.get(rest.id) ?? null,
+          keptDocumentRetentionHours:
+            rest.accessMode === 'workspace' ? keptDocumentRetentionHours : null,
         }
       }),
       hasMore,
@@ -1122,6 +1148,7 @@ export const deleteKnowledgeConnector = defineAuthorizedKnowledgeUseCase({
       connectorType: context.connector.connectorType,
       documentsDeleted: outcome.documentsDeleted,
       documentsKept: outcome.documentsKept,
+      restorableUntil: outcome.restorableUntil,
     }
   },
   projectAudit: ({ input, context, result }) => ({
@@ -1138,8 +1165,61 @@ export const deleteKnowledgeConnector = defineAuthorizedKnowledgeUseCase({
       deleteDocuments: input.deleteDocuments ?? false,
       documentsDeleted: result.documentsDeleted,
       documentsKept: result.documentsKept,
+      ...(result.restorableUntil ? { restorableUntil: result.restorableUntil.toISOString() } : {}),
     },
   }),
+})
+
+/**
+ * Re-attaches a connector disconnected under a restore window, making its documents readable
+ * again and syncing it on the scheduler's next pass. Gated by `knowledge.connectors` on the
+ * persisted type like a manual sync, since restoring resumes pulling the external corpus.
+ */
+export const restoreKnowledgeConnector = defineAuthorizedKnowledgeUseCase({
+  operation: knowledgeOperations.restoreConnector,
+  resolveContext: ({
+    principal,
+    input,
+  }: {
+    principal: Principal
+    input: RestoreKnowledgeConnectorInput
+  }) => resolveRestorableKnowledgeConnectorContext(input, principal),
+  async execute({ principal, context }) {
+    // permission-group-enforced: knowledge.connectors — needs the persisted connector type, which the funnel never sees
+    await assertConnectorTypeAllowed(
+      resolvePrincipalSubjectUserId(principal),
+      resourceScopeFromOwner(context),
+      context.connector.connectorType
+    )
+    const { restored, status } = await restoreDetachedConnector({
+      knowledgeBaseId: context.knowledgeBaseId,
+      connectorId: context.connectorId,
+    })
+    return {
+      knowledgeBaseId: context.knowledgeBaseId,
+      workspaceId: context.workspaceId,
+      connectorId: context.connectorId,
+      connectorType: context.connector.connectorType,
+      restored,
+      status,
+    }
+  },
+  projectAudit: ({ input, context, result }) =>
+    result.restored
+      ? {
+          action: AuditAction.CONNECTOR_RESTORED,
+          resourceType: AuditResourceType.CONNECTOR,
+          resourceId: result.connectorId,
+          resourceName: context.connector.connectorType,
+          description: `Restored connector on knowledge base "${context.knowledgeBase.name}"`,
+          metadata: {
+            source: input.source,
+            knowledgeBaseId: context.knowledgeBaseId,
+            knowledgeBaseName: context.knowledgeBase.name,
+            connectorType: context.connector.connectorType,
+          },
+        }
+      : [],
 })
 
 /**

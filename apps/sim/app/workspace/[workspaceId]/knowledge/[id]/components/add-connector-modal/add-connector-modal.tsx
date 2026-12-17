@@ -642,10 +642,14 @@ export function AddConnectorModal({
   const availableEntries = CONNECTOR_ENTRIES.filter(
     ([type, config]) => isListed(config) && connectorAccess.isAvailable(type)
   )
-  const requestableEntries = connectorAccess.requestable.flatMap(({ type, pendingRequestId }) => {
-    const config = CONNECTOR_META_REGISTRY[type]
-    return config && isListed(config) ? [{ type, config, pendingRequestId }] : []
-  })
+  const requestableEntries = connectorAccess.requestable.flatMap(
+    ({ type, pendingRequestId, pendingRequestByAnother }) => {
+      const config = CONNECTOR_META_REGISTRY[type]
+      return config && isListed(config)
+        ? [{ type, config, pendingRequestId, pendingRequestByAnother }]
+        : []
+    }
+  )
 
   return (
     <>
@@ -705,21 +709,24 @@ export function AddConnectorModal({
                       onClick={() => handleSelectType(type)}
                     />
                   ))}
-                  {requestableEntries.map(({ type, config, pendingRequestId }) => (
-                    <ConnectorTypeCard
-                      key={type}
-                      type={type}
-                      config={config}
-                      trailing={
-                        <RequestAccessAction
-                          scope={scope}
-                          target={{ kind: 'knowledge_connector', id: type }}
-                          label={config.name}
-                          pendingRequestId={pendingRequestId}
-                        />
-                      }
-                    />
-                  ))}
+                  {requestableEntries.map(
+                    ({ type, config, pendingRequestId, pendingRequestByAnother }) => (
+                      <ConnectorTypeCard
+                        key={type}
+                        type={type}
+                        config={config}
+                        trailing={
+                          <RequestAccessAction
+                            scope={scope}
+                            target={{ kind: 'knowledge_connector', id: type }}
+                            label={config.name}
+                            pendingRequestId={pendingRequestId}
+                            pendingRequestByAnother={pendingRequestByAnother}
+                          />
+                        }
+                      />
+                    )
+                  )}
                   {connectorAccess.hasFailed ? (
                     <SettingsQueryErrorState
                       variant='inline'

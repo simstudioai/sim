@@ -36,7 +36,12 @@ export async function authorizeOrganizationSettingsSection({
   if (section === 'connected-accounts') {
     return isScopedCredentialGroupsAvailable({ kind: 'organization', organizationId })
   }
-  if (section === 'search-mcp' || section === 'search-slack' || section === 'integrations')
+  if (
+    section === 'search-mcp' ||
+    section === 'search-slack' ||
+    section === 'integrations' ||
+    section === 'glean-import'
+  )
     return isKnowledgeMemberAccessAvailable({ organizationId })
 
   /** The same entitlement creating a key and every request with one check. */

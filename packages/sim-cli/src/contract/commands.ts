@@ -419,6 +419,12 @@ export const CLI_CONTRACT: CliContract = {
       documentIds: { name: 'document', list: true },
     },
   },
+  restoreKnowledgeConnector: {
+    command: 'knowledge connectors restore',
+    pathArgumentNames: KNOWLEDGE_BASE_PATH_ARGUMENT,
+    describe:
+      'Restore a disconnected knowledge connector before its document retention window expires',
+  },
   syncKnowledgeConnector: {
     command: 'knowledge connectors sync',
     pathArgumentNames: KNOWLEDGE_BASE_PATH_ARGUMENT,
@@ -1459,6 +1465,22 @@ blocks you add from it.`,
     command: 'organizations usage-limits default set',
     pathFlags: ORGANIZATION_FLAG,
   },
+  getOrganizationWorkspaceBudget: {
+    command: 'organizations workspaces usage-limit get',
+    pathFlags: ORGANIZATION_FLAG,
+  },
+  setOrganizationWorkspaceBudget: {
+    command: 'organizations workspaces usage-limit set',
+    pathFlags: ORGANIZATION_FLAG,
+  },
+  clearOrganizationWorkspaceBudget: {
+    command: 'organizations workspaces usage-limit clear',
+    pathFlags: ORGANIZATION_FLAG,
+  },
+  getWorkspaceBudget: {
+    command: 'workspaces usage-limit get',
+    profileWorkspacePath: true,
+  },
   getOrganizationUsageSummary: {
     command: 'organizations usage summary',
     pathFlags: ORGANIZATION_FLAG,
@@ -1470,6 +1492,28 @@ blocks you add from it.`,
   listOrganizationUsageEvents: {
     command: 'organizations usage events',
     pathFlags: ORGANIZATION_FLAG,
+  },
+  listMeetings: {
+    command: 'meetings list',
+    pathFlags: ORGANIZATION_FLAG,
+    columns: [
+      { header: 'id' },
+      { header: 'title' },
+      { header: 'owner', path: 'owner.name' },
+      { header: 'status' },
+      { header: 'started', path: 'startedAt', format: 'timestamp' },
+    ],
+  },
+  getMeeting: { command: 'meetings get', pathFlags: ORGANIZATION_FLAG },
+  readMeetingTranscript: {
+    command: 'meetings transcript',
+    pathFlags: ORGANIZATION_FLAG,
+    columns: [
+      { header: 'line', path: 'lineNumber' },
+      { header: 'source' },
+      { header: 'speaker', path: 'speakerLabel' },
+      { header: 'text' },
+    ],
   },
   listOrganizations: {
     command: 'organizations list',

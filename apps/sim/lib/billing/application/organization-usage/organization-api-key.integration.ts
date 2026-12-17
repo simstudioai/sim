@@ -218,16 +218,18 @@ describe('organization usage reads with an organization API key against PostgreS
       status: 200,
       body: { data: { creditLimit: 400 } },
     })
+    /** The person read is the organization's owner, whom the default never covers. */
     expect(
       await call(getMemberLimit as Handler, f.usageKey, memberPath, memberParams)
     ).toMatchObject({
       status: 200,
       body: {
         data: {
-          creditLimit: 400,
-          limitSource: 'organization_default',
+          creditLimit: null,
+          limitSource: 'none',
           memberCreditLimit: null,
           defaultCreditLimit: 400,
+          isOrganizationOwner: true,
         },
       },
     })
@@ -242,7 +244,7 @@ describe('organization usage reads with an organization API key against PostgreS
       (
         await call(setMemberLimit as Handler, f.limitsKey, memberPath, memberParams, {
           method: 'PATCH',
-          body: { creditLimit: 'unlimited' },
+          body: { creditLimit: 'none' },
         })
       ).status
     ).toBe(400)
@@ -258,6 +260,38 @@ describe('organization usage reads with an organization API key against PostgreS
           defaultCreditLimit: 400,
         },
       },
+    })
+
+    expect(
+      await call(setMemberLimit as Handler, f.limitsKey, memberPath, memberParams, {
+        method: 'PATCH',
+        body: { creditLimit: 'unlimited' },
+      })
+    ).toEqual({ status: 200, body: { data: { creditLimit: 'unlimited' } } })
+    expect(
+      await call(getMemberLimit as Handler, f.usageKey, memberPath, memberParams)
+    ).toMatchObject({
+      status: 200,
+      body: {
+        data: {
+          creditLimit: null,
+          limitSource: 'member',
+          memberCreditLimit: null,
+          defaultCreditLimit: 400,
+        },
+      },
+    })
+
+    expect(
+      await call(setMemberLimit as Handler, f.limitsKey, memberPath, memberParams, {
+        method: 'PATCH',
+        body: { creditLimit: null },
+      })
+    ).toEqual({ status: 200, body: { data: { creditLimit: null } } })
+    expect(
+      await call(getMemberLimit as Handler, f.usageKey, memberPath, memberParams)
+    ).toMatchObject({
+      body: { data: { creditLimit: null, limitSource: 'none', defaultCreditLimit: 400 } },
     })
   })
 })

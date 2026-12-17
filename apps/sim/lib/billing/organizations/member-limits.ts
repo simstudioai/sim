@@ -10,7 +10,19 @@ import {
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
-import { and, eq, gte, isNotNull, isNull, lt, or, sql } from 'drizzle-orm'
+import {
+  type AnyColumn,
+  and,
+  eq,
+  gte,
+  isNotNull,
+  isNull,
+  lt,
+  notExists,
+  or,
+  type SQLWrapper,
+  sql,
+} from 'drizzle-orm'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { defaultBillingPeriod } from '@/lib/billing/core/billing-period'
 import { budgetAppliesTo } from '@/lib/billing/core/budget-rule'
@@ -21,6 +33,20 @@ import { Decimal, toDecimal, toNumber } from '@/lib/billing/utils/decimal'
 import type { DbOrTx } from '@/lib/db/types'
 
 const logger = createLogger('OrgMemberLimits')
+
+/** A `member` row of `userId` (an ID, or a column of an outer query) in the organization. */
+function isMemberOf(organizationId: string, userId: string | SQLWrapper) {
+  return and(eq(member.organizationId, organizationId), eq(member.userId, userId))
+}
+
+/** A workspace grant of `userId` in the organization, with `workspace` joined; archived ones count. */
+function hasWorkspaceAccessIn(organizationId: string, userId: string | SQLWrapper) {
+  return and(
+    eq(permissions.userId, userId),
+    eq(permissions.entityType, 'workspace'),
+    eq(workspace.organizationId, organizationId)
+  )
+}
 
 /**
  * Includes external collaborators whose explicit workspace access belongs to the organization.
@@ -37,7 +63,7 @@ export async function isOrgMemberUsageLimitTarget(
   const memberQuery = executor
     .select({ id: member.id })
     .from(member)
-    .where(and(eq(member.organizationId, organizationId), eq(member.userId, userId)))
+    .where(isMemberOf(organizationId, userId))
     .limit(1)
   const [organizationMember] = options.forShare ? await memberQuery.for('share') : await memberQuery
   if (organizationMember) return true
@@ -46,13 +72,7 @@ export async function isOrgMemberUsageLimitTarget(
     .select({ id: permissions.id })
     .from(permissions)
     .innerJoin(workspace, eq(workspace.id, permissions.entityId))
-    .where(
-      and(
-        eq(permissions.userId, userId),
-        eq(permissions.entityType, 'workspace'),
-        eq(workspace.organizationId, organizationId)
-      )
-    )
+    .where(hasWorkspaceAccessIn(organizationId, userId))
     .limit(1)
   const [workspaceMember] = options.forShare
     ? await workspaceQuery.for('share', { of: permissions })
@@ -60,7 +80,7 @@ export async function isOrgMemberUsageLimitTarget(
   return Boolean(workspaceMember)
 }
 
-/** Where a member's effective cap comes from; `none` when neither sets one. */
+/** Where a member's effective cap comes from; `none` when neither applies to them. */
 type OrgMemberUsageLimitSource = 'member' | 'organization_default' | 'none'
 
 export interface OrgMemberUsageLimit {
@@ -69,25 +89,37 @@ export interface OrgMemberUsageLimit {
   source: OrgMemberUsageLimitSource
   /** The member's own cap in dollars; null without one, or for a no-cap override row. */
   memberLimit: number | null
-  /** The organization default in dollars, or null when it sets none. */
+  /** The organization default in dollars, or null when it sets none. Never applies to the owner. */
   defaultLimit: number | null
+  isOrganizationOwner: boolean
 }
 
-function readDollars(value: string | null): number | null {
+/** Whether the person owns the organization, as a column to select. */
+export function isOrganizationOwner(organizationId: string, userId: string | AnyColumn) {
+  return sql<boolean>`EXISTS (
+    SELECT 1 FROM ${member}
+    WHERE ${member.organizationId} = ${organizationId}
+      AND ${member.userId} = ${userId}
+      AND ${member.role} = 'owner'
+  )`
+}
+
+/** A dollar amount as a number, or null when unset. */
+export function readDollars(value: string | number | null): number | null {
   return value === null ? null : toNumber(toDecimal(value))
 }
 
 /**
  * Resolve a member's effective per-organization usage cap (dollars). The member's own row
  * wins, a row with a null limit being the explicit no-cap override; without a row the
- * organization default applies to everyone, owners and admins included. Independent of
+ * organization default applies ({@link resolveOrgMemberUsageLimit}). Independent of
  * `user_stats.current_usage_limit` (the user's personal subscription cap), so it covers
  * external members without clobbering their personal limit.
  *
  * With `forUpdate`, the read holds what it decided from until commit: the organization row
  * FOR SHARE (conflicting with a default change, which takes it FOR NO KEY UPDATE), then the
  * member's cap row FOR UPDATE. Postgres cannot lock the outer side of a join, so that read
- * takes two queries.
+ * takes two queries. Ownership changes take the organization mutation lock, which the caller holds.
  */
 export async function getOrgMemberUsageLimit(
   organizationId: string,
@@ -101,6 +133,7 @@ export async function getOrgMemberUsageLimit(
         defaultLimit: organization.defaultMemberUsageLimit,
         memberRowId: organizationMemberUsageLimit.id,
         memberLimit: organizationMemberUsageLimit.usageLimit,
+        isOwner: isOrganizationOwner(organizationId, userId),
       })
       .from(organization)
       .leftJoin(
@@ -112,13 +145,17 @@ export async function getOrgMemberUsageLimit(
       )
       .where(eq(organization.id, organizationId))
       .limit(1)
-    return resolveOrgMemberUsageLimit(
-      row?.defaultLimit ?? null,
-      row?.memberRowId ? { usageLimit: row.memberLimit } : undefined
-    )
+    return resolveOrgMemberUsageLimit({
+      defaultLimit: row?.defaultLimit ?? null,
+      memberRow: row?.memberRowId ? { usageLimit: row.memberLimit } : undefined,
+      isOwner: row?.isOwner ?? false,
+    })
   }
   const [org] = await executor
-    .select({ defaultLimit: organization.defaultMemberUsageLimit })
+    .select({
+      defaultLimit: organization.defaultMemberUsageLimit,
+      isOwner: isOrganizationOwner(organizationId, userId),
+    })
     .from(organization)
     .where(eq(organization.id, organizationId))
     .for('share')
@@ -134,27 +171,37 @@ export async function getOrgMemberUsageLimit(
     )
     .for('update')
     .limit(1)
-  return resolveOrgMemberUsageLimit(org?.defaultLimit ?? null, memberRow)
+  return resolveOrgMemberUsageLimit({
+    defaultLimit: org?.defaultLimit ?? null,
+    memberRow,
+    isOwner: org?.isOwner ?? false,
+  })
 }
 
 /**
  * The one place the member-cap rules live: the member's own row wins, a null limit on it being
- * the explicit no-cap override; without a row the organization default applies.
+ * the explicit no-cap override; without a row the organization default applies to everyone but the
+ * organization's owner. Runs nobody started (schedules, webhooks, workspace keys, indexing) are
+ * attributed to the workspace's billed account, the owner, so a default on them would stop the
+ * organization's automated work (SIM-1509). A cap set on the owner is deliberate, and applies.
  */
-function resolveOrgMemberUsageLimit(
-  defaultValue: string | null,
+export function resolveOrgMemberUsageLimit(params: {
+  defaultLimit: string | number | null
   memberRow: { usageLimit: string | null } | undefined
-): OrgMemberUsageLimit {
-  const defaultLimit = readDollars(defaultValue)
-  if (memberRow) {
-    const memberLimit = readDollars(memberRow.usageLimit)
-    return { limit: memberLimit, source: 'member', memberLimit, defaultLimit }
+  isOwner: boolean
+}): OrgMemberUsageLimit {
+  const defaultLimit = readDollars(params.defaultLimit)
+  const shared = { defaultLimit, isOrganizationOwner: params.isOwner }
+  if (params.memberRow) {
+    const memberLimit = readDollars(params.memberRow.usageLimit)
+    return { limit: memberLimit, source: 'member', memberLimit, ...shared }
   }
+  const limit = params.isOwner ? null : defaultLimit
   return {
-    limit: defaultLimit,
-    source: defaultLimit === null ? 'none' : 'organization_default',
+    limit,
+    source: limit === null ? 'none' : 'organization_default',
     memberLimit: null,
-    defaultLimit,
+    ...shared,
   }
 }
 
@@ -181,6 +228,7 @@ export async function loadActorUsageCaps(
       defaultLimit: organization.defaultMemberUsageLimit,
       memberRowId: organizationMemberUsageLimit.id,
       memberLimit: organizationMemberUsageLimit.usageLimit,
+      isOwner: isOrganizationOwner(organizationId, userId),
       budgetWorkspaceId: workspaceUsageBudget.workspaceId,
       budgetLimit: workspaceUsageBudget.usageLimit,
     })
@@ -205,10 +253,11 @@ export async function loadActorUsageCaps(
       row?.budgetWorkspaceId && budgetLimit !== null
         ? { workspaceId: row.budgetWorkspaceId, limit: budgetLimit }
         : null,
-    member: resolveOrgMemberUsageLimit(
-      row?.defaultLimit ?? null,
-      row?.memberRowId ? { usageLimit: row.memberLimit } : undefined
-    ),
+    member: resolveOrgMemberUsageLimit({
+      defaultLimit: row?.defaultLimit ?? null,
+      memberRow: row?.memberRowId ? { usageLimit: row.memberLimit } : undefined,
+      isOwner: row?.isOwner ?? false,
+    }),
   }
 }
 
@@ -239,14 +288,15 @@ export async function getWorkspaceBudgetUsage(
 }
 
 /**
- * Upsert or clear a member's own per-organization usage limit. A number sets a cap in
- * dollars; `null` deletes the row so the member follows the organization default again.
+ * Upsert or clear a member's own per-organization usage limit. A number sets a cap in dollars;
+ * `'unlimited'` stores a null limit, exempting the member from the organization default; `null`
+ * deletes the row so the member follows that default again.
  * The target need not be an organization `member` row, so external members are supported.
  */
 export async function setOrgMemberUsageLimit(
   organizationId: string,
   userId: string,
-  limitDollars: number | null,
+  limitDollars: number | 'unlimited' | null,
   setBy?: string,
   executor: DbOrTx = db
 ): Promise<void> {
@@ -263,26 +313,77 @@ export async function setOrgMemberUsageLimit(
     return
   }
 
+  const usageLimit = limitDollars === 'unlimited' ? null : limitDollars.toString()
   await executor
     .insert(organizationMemberUsageLimit)
     .values({
       id: generateId(),
       organizationId,
       userId,
-      usageLimit: limitDollars.toString(),
+      usageLimit,
       setBy: setBy ?? null,
       updatedAt: new Date(),
     })
     .onConflictDoUpdate({
       target: [organizationMemberUsageLimit.organizationId, organizationMemberUsageLimit.userId],
       set: {
-        usageLimit: limitDollars.toString(),
+        usageLimit,
         setBy: setBy ?? null,
         updatedAt: new Date(),
       },
     })
 
   logger.info('Set per-member usage limit', { organizationId, userId, limitDollars, setBy })
+}
+
+/** A no-cap override ends with the membership; a numeric cap stays, as dropping it could loosen a limit. */
+export async function clearOrgMemberUnlimitedOverrideTx(
+  tx: DbOrTx,
+  organizationId: string,
+  userId: string
+): Promise<void> {
+  await tx
+    .delete(organizationMemberUsageLimit)
+    .where(
+      and(
+        eq(organizationMemberUsageLimit.organizationId, organizationId),
+        eq(organizationMemberUsageLimit.userId, userId),
+        isNull(organizationMemberUsageLimit.usageLimit)
+      )
+    )
+}
+
+/**
+ * Ends the no-cap override of one person, or with no `userId` of everyone in the organization, who
+ * is no longer a member-cap target ({@link isOrgMemberUsageLimitTarget}). Call it after the access
+ * change. Two simultaneous removals of someone's last workspaces can leave the setting in place,
+ * which only matters if they are invited back.
+ */
+export async function clearDepartedUnlimitedOverridesTx(
+  tx: DbOrTx,
+  organizationId: string,
+  userId?: string
+): Promise<void> {
+  const person = organizationMemberUsageLimit.userId
+  await tx
+    .delete(organizationMemberUsageLimit)
+    .where(
+      and(
+        eq(organizationMemberUsageLimit.organizationId, organizationId),
+        isNull(organizationMemberUsageLimit.usageLimit),
+        userId === undefined ? undefined : eq(person, userId),
+        notExists(
+          tx.select({ id: member.id }).from(member).where(isMemberOf(organizationId, person))
+        ),
+        notExists(
+          tx
+            .select({ id: permissions.id })
+            .from(permissions)
+            .innerJoin(workspace, eq(workspace.id, permissions.entityId))
+            .where(hasWorkspaceAccessIn(organizationId, person))
+        )
+      )
+    )
 }
 
 /** The organization's default member cap in dollars, or null when it sets none. */

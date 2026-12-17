@@ -52,6 +52,8 @@ const PAGED_LISTS = [
 
   'GET /api/v2/organizations',
   'GET /api/v2/organizations/[organizationId]/members',
+  'GET /api/v2/organizations/[organizationId]/meetings',
+  'GET /api/v2/organizations/[organizationId]/meetings/[meetingId]/transcript',
   'GET /api/v2/organizations/[organizationId]/invitations',
   'GET /api/v2/organizations/[organizationId]/workspaces',
   'GET /api/v2/organizations/[organizationId]/permission-groups',
@@ -217,6 +219,8 @@ const CURSOR_BINDINGS: Record<string, readonly string[]> = {
 
   'GET /api/v2/organizations': ['search', 'sortBy', 'sortOrder'],
   'GET /api/v2/organizations/[organizationId]/members': ['search', 'sortBy', 'sortOrder'],
+  'GET /api/v2/organizations/[organizationId]/meetings': ['view', 'sortBy', 'sortOrder'],
+  'GET /api/v2/organizations/[organizationId]/meetings/[meetingId]/transcript': [],
   'GET /api/v2/organizations/[organizationId]/invitations': [
     'search',
     'status',
@@ -294,7 +298,12 @@ const CURSOR_BINDINGS: Record<string, readonly string[]> = {
   ],
   'GET /api/v2/knowledge': ['workspaceId', 'scope', 'folderPath', 'search', 'sortBy', 'sortOrder'],
   'GET /api/v2/organizations/[organizationId]/search/sources': ['sortBy', 'sortOrder'],
-  'GET /api/v2/knowledge/[knowledgeBaseId]/connectors': ['workspaceId', 'sortBy', 'sortOrder'],
+  'GET /api/v2/knowledge/[knowledgeBaseId]/connectors': [
+    'workspaceId',
+    'sortBy',
+    'sortOrder',
+    'state',
+  ],
   'GET /api/v2/knowledge/[knowledgeBaseId]/connectors/[connectorId]/documents': [
     'workspaceId',
     'includeExcluded',

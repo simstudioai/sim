@@ -5,6 +5,7 @@ import {
 } from '@sim/platform-authz/workspace'
 import { generateId } from '@sim/utils/id'
 import { and, eq, inArray } from 'drizzle-orm'
+import { clearDepartedUnlimitedOverridesTx } from '@/lib/billing/organizations/member-limits'
 import { revokeWorkspaceCredentialMembershipsTx } from '@/lib/credentials/access'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import {
@@ -205,6 +206,12 @@ export async function revokeWorkspaceAccessTx(
 
   await revokeWorkspaceCredentialMembershipsTx(tx, params.workspaceId, params.userId)
   await removeWorkspaceSkillMembershipsTx(tx, params.workspaceId, params.userId)
+  const [{ organizationId } = { organizationId: null }] = await tx
+    .select({ organizationId: workspace.organizationId })
+    .from(workspace)
+    .where(eq(workspace.id, params.workspaceId))
+    .limit(1)
+  if (organizationId) await clearDepartedUnlimitedOverridesTx(tx, organizationId, params.userId)
   const stoppedRuns = params.deferRunStops
     ? []
     : await stopRunsWithoutWorkspaceAccessTx(tx, params.userId, [params.workspaceId])

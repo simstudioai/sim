@@ -17,6 +17,7 @@ export const organizationMemberLimitsMockFns = {
   mockIsOrgMemberUsageLimitTarget: vi.fn(),
   mockGetOrgMemberUsageLimit: vi.fn(),
   mockSetOrgMemberUsageLimit: vi.fn(),
+  mockClearOrgMemberUnlimitedOverrideTx: vi.fn(),
   mockGetOrgDefaultMemberUsageLimit: vi.fn(),
   mockSetOrgDefaultMemberUsageLimit: vi.fn(),
   mockGetOrgMemberUsageForBillingPeriod: vi.fn(),
@@ -37,6 +38,8 @@ export const organizationMemberLimitsMock = {
   isOrgMemberUsageLimitTarget: organizationMemberLimitsMockFns.mockIsOrgMemberUsageLimitTarget,
   getOrgMemberUsageLimit: organizationMemberLimitsMockFns.mockGetOrgMemberUsageLimit,
   setOrgMemberUsageLimit: organizationMemberLimitsMockFns.mockSetOrgMemberUsageLimit,
+  clearOrgMemberUnlimitedOverrideTx:
+    organizationMemberLimitsMockFns.mockClearOrgMemberUnlimitedOverrideTx,
   getOrgDefaultMemberUsageLimit: organizationMemberLimitsMockFns.mockGetOrgDefaultMemberUsageLimit,
   setOrgDefaultMemberUsageLimit: organizationMemberLimitsMockFns.mockSetOrgDefaultMemberUsageLimit,
   getOrgMemberUsageForBillingPeriod:

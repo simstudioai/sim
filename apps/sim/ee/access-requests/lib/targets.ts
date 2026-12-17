@@ -26,6 +26,7 @@ export type AccessRequestTarget =
   | { kind: 'integration' | 'provider' | 'model' | 'tool' | 'knowledge_connector'; id: string }
   | { kind: 'file_share_auth' | 'chat_deploy_auth'; id: (typeof FILE_SHARE_AUTH_TYPES)[number] }
   | { kind: 'usage_limit'; id: 'member' }
+  | { kind: 'workspace_usage_limit'; id: 'workspace' }
 
 /**
  * Adding an organization member to one workspace at `permission`. Filed only by a workspace
@@ -48,6 +49,12 @@ export const WORKSPACE_MEMBERSHIP_TARGET_KEY = getAccessRequestTargetKey({
   permission: 'read',
 })
 
+/** The key of every workspace budget request. */
+export const WORKSPACE_BUDGET_TARGET_KEY = getAccessRequestTargetKey({
+  kind: 'workspace_usage_limit',
+  id: 'workspace',
+})
+
 export function isWorkspaceMembershipTarget(
   target: StoredAccessRequestTarget
 ): target is WorkspaceMembershipTarget {
@@ -65,6 +72,7 @@ export const ACCESS_REQUEST_TARGET_KINDS = [
   'file_share_auth',
   'chat_deploy_auth',
   'usage_limit',
+  'workspace_usage_limit',
 ] as const satisfies readonly AccessRequestTarget['kind'][]
 
 export interface AccessRequestCatalogItem {
@@ -103,7 +111,7 @@ export interface AccessRequestCatalog {
 export interface AccessRequestTargetDescription {
   label: string
   scope: PermissionGroupCapabilityScope
-  minimumRole: 'read' | 'write'
+  minimumRole: PermissionType
 }
 
 type AccessRequestPolicyValue = boolean | string[] | null
@@ -247,6 +255,8 @@ export function validateAccessRequestTarget(
       return FILE_SHARE_AUTH_TYPES.some((authType) => authType === target.id) ? { ...target } : null
     case 'usage_limit':
       return target.id === 'member' ? { ...target } : null
+    case 'workspace_usage_limit':
+      return target.id === 'workspace' ? { ...target } : null
   }
 }
 
@@ -272,6 +282,9 @@ export function describeAccessRequestTarget(
   }
   if (canonical.kind === 'usage_limit') {
     return { label: 'Member usage limit', scope: 'workspace-or-organization', minimumRole: 'read' }
+  }
+  if (canonical.kind === 'workspace_usage_limit') {
+    return { label: 'Workspace credit budget', scope: 'workspace', minimumRole: 'admin' }
   }
   if (canonical.kind === 'file_share_auth' || canonical.kind === 'chat_deploy_auth') {
     const subject = canonical.kind === 'file_share_auth' ? 'file sharing' : 'chat deployment'
@@ -403,6 +416,7 @@ function directlyDenied(target: AccessRequestTarget, config: PermissionGroupConf
         !config.allowedChatDeployAuthTypes.includes(target.id)
       )
     case 'usage_limit':
+    case 'workspace_usage_limit':
       throw new Error('Usage limit requests require a billing limit change')
   }
 }
@@ -445,7 +459,7 @@ export function buildAccessRequestPolicyDelta(
   const canonical = validateAccessRequestTarget(target, catalog)
   const description = canonical && describeAccessRequestTarget(canonical, catalog)
   if (!canonical || !description) throw new Error('Unknown access request target')
-  if (canonical.kind === 'usage_limit') {
+  if (canonical.kind === 'usage_limit' || canonical.kind === 'workspace_usage_limit') {
     throw new Error('Usage limit requests require a billing limit change')
   }
   const next = structuredClone(config)

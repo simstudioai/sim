@@ -132,6 +132,7 @@ beforeEach(() => {
     source: 'member',
     memberLimit: 2,
     defaultLimit: null,
+    isOrganizationOwner: false,
   })
   mockGetOrgMemberUsageForCurrentPeriod.mockResolvedValue(1)
   mockIsOrgMemberUsageLimitTarget.mockResolvedValue(true)
@@ -267,6 +268,7 @@ describe('organization credit-limit API', () => {
         limitSource: 'member',
         memberCreditLimit: 400,
         defaultCreditLimit: null,
+        isOrganizationOwner: false,
         billingInterval: 'month',
       },
     })

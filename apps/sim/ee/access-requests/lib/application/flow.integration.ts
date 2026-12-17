@@ -622,6 +622,61 @@ describe('access request member-to-admin flow on PostgreSQL', () => {
     })
   })
 
+  it('gives the organization owner nothing to raise under a default they are not covered by', async () => {
+    await connection`UPDATE organization SET default_member_usage_limit = 10 WHERE id = 'org'`
+    const organizationScope = { kind: 'organization', organizationId: 'org' } as const
+    const discover = async (principal: SessionPrincipal) => {
+      const { entries } = await discoverAccessRequests.execute({
+        principal,
+        input: { ...organizationScope, ...page, targetKind: 'usage_limit' },
+      })
+      return entries.map(({ state }) => state)
+    }
+
+    expect(await discover(admin)).toEqual(['allowed'])
+    expect(await discover(member)).toEqual(['requestable'])
+    await expect(
+      createAccessRequest.execute({
+        principal: admin,
+        input: { scope: organizationScope, target: { kind: 'usage_limit', id: 'member' } },
+      })
+    ).rejects.toMatchObject({ code: 'conflict' })
+  })
+
+  it('cannot raise a request under the default once its requester owns the organization', async () => {
+    await connection`UPDATE organization SET default_member_usage_limit = 10 WHERE id = 'org'`
+    const { request } = await createAccessRequest.execute({
+      principal: member,
+      input: {
+        scope: { kind: 'organization', organizationId: 'org' },
+        target: { kind: 'usage_limit', id: 'member' },
+      },
+    })
+    await connection`
+      UPDATE member SET role = CASE user_id WHEN 'member' THEN 'owner' ELSE 'admin' END
+      WHERE user_id IN ('member', 'admin')
+    `
+    const reason = 'The requester no longer has a member credit cap.'
+    const prepared = await preview(request.id)
+    expect(prepared).toMatchObject({ canApply: false, unavailableReason: reason })
+
+    await expect(
+      resolveAccessRequest.execute({
+        principal: admin,
+        input: {
+          organizationId: 'org',
+          requestId: request.id,
+          decision: {
+            action: 'apply',
+            expectedFingerprint: prepared.fingerprint,
+            newLimitCredits: 3001,
+          },
+        },
+      })
+    ).rejects.toMatchObject({ code: 'conflict', message: reason })
+    expect((await storedState()).memberLimits).toEqual([])
+  })
+
   it('raises a member on the organization default by giving them their own cap', async () => {
     await connection`UPDATE organization SET default_member_usage_limit = 10 WHERE id = 'org'`
     const organizationScope = { kind: 'organization', organizationId: 'org' } as const

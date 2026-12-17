@@ -156,10 +156,10 @@ class Listener {
   }
 }
 
-/** What of a segment lies past where its session hands over, by its words or else its bounds. */
 /** What of a segment a session set aside; `rest` when the segment was split at the boundary. */
 type SetAside = SpeechSegment & { rest?: boolean }
 
+/** What of a segment lies past where its session hands over, by its words or else its bounds. */
 function pastHandover(listener: Listener, segment: SpeechSegment): SetAside | null {
   if (segment.words?.some(({ spoken }) => spoken)) {
     const past = segment.words.filter(({ startMs, endMs }) => listener.hearsPast(startMs, endMs))

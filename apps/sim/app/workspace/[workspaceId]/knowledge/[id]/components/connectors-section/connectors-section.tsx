@@ -16,6 +16,7 @@ import { ConnectorMemberEnrollment } from '@/app/workspace/[workspaceId]/knowled
 import { ConnectorRecovery } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connectors-section/connector-recovery'
 import { ConnectorSyncHistory } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connectors-section/connector-sync-history'
 import { getConnectorSyncState } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connectors-section/connector-sync-state'
+import { RestorableConnectors } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connectors-section/restorable-connectors'
 import { useConnectorActions } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connectors-section/use-connector-actions'
 import { EditConnectorModal } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/edit-connector-modal/edit-connector-modal'
 import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
@@ -28,6 +29,8 @@ interface ConnectorsSectionProps {
   knowledgeBaseId: string
   isSearchIndex?: boolean
   connectors: ConnectorData[]
+  /** Disconnected connectors whose documents can still be restored. */
+  restorableConnectors: ConnectorData[]
   isLoading: boolean
   canEdit: boolean
   className?: string
@@ -48,6 +51,7 @@ export function ConnectorsSection({
   knowledgeBaseId,
   isSearchIndex = false,
   connectors,
+  restorableConnectors,
   isLoading,
   canEdit,
   className,
@@ -60,7 +64,9 @@ export function ConnectorsSection({
       {isLoading ? (
         <SettingsEmptyState variant='inline'>Loading connections...</SettingsEmptyState>
       ) : connectors.length === 0 ? (
-        <SettingsEmptyState variant='inline'>No connected sources yet</SettingsEmptyState>
+        restorableConnectors.length === 0 && (
+          <SettingsEmptyState variant='inline'>No connected sources yet</SettingsEmptyState>
+        )
       ) : (
         <div className='divide-y divide-[var(--border)] px-2'>
           {connectors.map((connector) => (
@@ -76,6 +82,11 @@ export function ConnectorsSection({
           ))}
         </div>
       )}
+      <RestorableConnectors
+        connectors={restorableConnectors}
+        knowledgeBaseId={knowledgeBaseId}
+        canEdit={canEdit}
+      />
       {editingConnector && (
         <EditConnectorModal
           scope={scope}

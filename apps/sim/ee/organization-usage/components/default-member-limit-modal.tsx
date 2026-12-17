@@ -24,28 +24,44 @@ interface DefaultMemberLimitModalProps {
 
 /**
  * Sets the organization's default member credit limit: the cap for everyone without their
- * own limit, owners and admins included. Blank removes the default.
+ * own limit but the organization's owner. Blank removes the default.
  */
 export function DefaultMemberLimitModal({
   open,
   onOpenChange,
   organizationId,
 }: DefaultMemberLimitModalProps) {
+  /** Owned here so an in-flight save locks every exit, not only Cancel. */
+  const updateLimit = useUpdateOrganizationDefaultMemberUsageLimit()
+  const close = () => {
+    onOpenChange(false)
+    updateLimit.reset()
+  }
+
   return (
-    <ChipModal open={open} onOpenChange={onOpenChange} srTitle='Default member limit'>
-      <ChipModalHeader onClose={() => onOpenChange(false)}>Default member limit</ChipModalHeader>
+    <ChipModal
+      open={open}
+      onOpenChange={(next) => (next ? onOpenChange(true) : close())}
+      dismissDisabled={updateLimit.isPending}
+      srTitle='Default member limit'
+    >
+      <ChipModalHeader onClose={close}>Default member limit</ChipModalHeader>
       {open && (
         <DefaultMemberLimitContent
           organizationId={organizationId}
-          onClose={() => onOpenChange(false)}
+          updateLimit={updateLimit}
+          onClose={close}
         />
       )}
     </ChipModal>
   )
 }
 
+type UpdateDefaultMemberLimit = ReturnType<typeof useUpdateOrganizationDefaultMemberUsageLimit>
+
 interface DefaultMemberLimitContentProps {
   organizationId: string
+  updateLimit: UpdateDefaultMemberLimit
   onClose: () => void
 }
 
@@ -55,7 +71,11 @@ interface DefaultMemberLimitContentProps {
  * Once seeded the form never remounts, so a later refetch (after a failed save, say) keeps the
  * draft; a failed fetch shows its error with Retry and keeps Save off until one succeeds.
  */
-function DefaultMemberLimitContent({ organizationId, onClose }: DefaultMemberLimitContentProps) {
+function DefaultMemberLimitContent({
+  organizationId,
+  updateLimit,
+  onClose,
+}: DefaultMemberLimitContentProps) {
   const [openedAt] = useState(Date.now)
   const { data, dataUpdatedAt, error, isError, isFetching, refetch } =
     useOrganizationDefaultMemberUsageLimit(organizationId)
@@ -66,6 +86,7 @@ function DefaultMemberLimitContent({ organizationId, onClose }: DefaultMemberLim
     <DefaultMemberLimitForm
       key={seeded ? 'ready' : 'loading'}
       organizationId={organizationId}
+      updateLimit={updateLimit}
       savedLimit={seeded ? data.creditLimit : undefined}
       loadError={
         isError && !isFetching ? getErrorMessage(error, 'Failed to load the default limit') : null
@@ -78,6 +99,7 @@ function DefaultMemberLimitContent({ organizationId, onClose }: DefaultMemberLim
 
 interface DefaultMemberLimitFormProps {
   organizationId: string
+  updateLimit: UpdateDefaultMemberLimit
   /** Undefined while loading; null when no default is set. */
   savedLimit: number | null | undefined
   loadError: string | null
@@ -87,15 +109,15 @@ interface DefaultMemberLimitFormProps {
 
 function DefaultMemberLimitForm({
   organizationId,
+  updateLimit,
   savedLimit,
   loadError,
   onRetry,
   onClose,
 }: DefaultMemberLimitFormProps) {
-  const updateLimit = useUpdateOrganizationDefaultMemberUsageLimit()
-  const [draft, setDraft] = useState(
-    savedLimit === null || savedLimit === undefined ? '' : String(savedLimit)
-  )
+  /** The default the draft was seeded from: a later refetch never makes an untouched draft dirty. */
+  const [seededLimit] = useState(savedLimit ?? null)
+  const [draft, setDraft] = useState(seededLimit === null ? '' : String(seededLimit))
   const [error, setError] = useState<string | null>(null)
 
   const isLoading = savedLimit === undefined
@@ -103,7 +125,7 @@ function DefaultMemberLimitForm({
   const parsedLimit = trimmed === '' ? null : Number(trimmed)
   const isValid =
     trimmed === '' || (parsedLimit !== null && Number.isInteger(parsedLimit) && parsedLimit >= 0)
-  const isDirty = parsedLimit !== (savedLimit ?? null)
+  const isDirty = parsedLimit !== seededLimit
   const isSaving = updateLimit.isPending
 
   const handleSave = () => {
@@ -133,7 +155,7 @@ function DefaultMemberLimitForm({
               Credit limit
               <Info side='top'>
                 {
-                  'Maximum credits per billing period for each member without their own limit. 1,000 credits = $5.'
+                  'Maximum credits per billing period for each member without their own limit, except the owner. 1,000 credits = $5.'
                 }
               </Info>
             </span>

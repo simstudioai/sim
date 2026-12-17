@@ -17,6 +17,8 @@
             "field": "model",
             "value": [
               "jev-latest",
+              "jev-1.16.0",
+              "jev-1.14.0",
               "jev-1.13.0",
               "jev-preview"
             ],
@@ -32,6 +34,14 @@
           "required": true,
           "defaultValue": "claude-sonnet-5-5",
           "options": [
+            {
+              "id": "jev-1.16.0",
+              "label": "jev-1.16.0"
+            },
+            {
+              "id": "jev-1.14.0",
+              "label": "jev-1.14.0"
+            },
             {
               "id": "jev-latest",
               "label": "jev-latest"
@@ -1076,6 +1086,8 @@
             "opaque": true
           },
           "visibleForModel": {
+            "jev-1.16.0": false,
+            "jev-1.14.0": false,
             "jev-latest": false,
             "jev-1.13.0": false,
             "jev-preview": false,
@@ -1354,6 +1366,8 @@
             "opaque": true
           },
           "visibleForModel": {
+            "jev-1.16.0": false,
+            "jev-1.14.0": false,
             "jev-latest": false,
             "jev-1.13.0": false,
             "jev-preview": false,
@@ -1625,6 +1639,8 @@
             "opaque": true
           },
           "visibleForModel": {
+            "jev-1.16.0": true,
+            "jev-1.14.0": true,
             "jev-latest": true,
             "jev-1.13.0": true,
             "jev-preview": true,
@@ -1901,6 +1917,8 @@
             "opaque": true
           },
           "visibleForModel": {
+            "jev-1.16.0": false,
+            "jev-1.14.0": false,
             "jev-latest": false,
             "jev-1.13.0": false,
             "jev-preview": false,
@@ -2172,6 +2190,8 @@
             "opaque": true
           },
           "visibleForModel": {
+            "jev-1.16.0": false,
+            "jev-1.14.0": false,
             "jev-latest": false,
             "jev-1.13.0": false,
             "jev-preview": false,
@@ -2442,6 +2462,8 @@
             "opaque": true
           },
           "visibleForModel": {
+            "jev-1.16.0": false,
+            "jev-1.14.0": false,
             "jev-latest": false,
             "jev-1.13.0": false,
             "jev-preview": false,
@@ -2714,6 +2736,8 @@
             "opaque": true
           },
           "visibleForModel": {
+            "jev-1.16.0": false,
+            "jev-1.14.0": false,
             "jev-latest": false,
             "jev-1.13.0": false,
             "jev-preview": false,
@@ -2984,6 +3008,8 @@
             "opaque": true
           },
           "visibleForModel": {
+            "jev-1.16.0": false,
+            "jev-1.14.0": false,
             "jev-latest": false,
             "jev-1.13.0": false,
             "jev-preview": false,
@@ -3269,6 +3295,8 @@
             "opaque": true
           },
           "visibleForModel": {
+            "jev-1.16.0": false,
+            "jev-1.14.0": false,
             "jev-latest": false,
             "jev-1.13.0": false,
             "jev-preview": false,
@@ -3503,6 +3531,8 @@
             "opaque": true
           },
           "visibleForModel": {
+            "jev-1.16.0": false,
+            "jev-1.14.0": false,
             "jev-latest": false,
             "jev-1.13.0": false,
             "jev-preview": false,
@@ -3730,6 +3760,8 @@
             "opaque": true
           },
           "visibleForModel": {
+            "jev-1.16.0": false,
+            "jev-1.14.0": false,
             "jev-latest": false,
             "jev-1.13.0": false,
             "jev-preview": false,
@@ -3958,6 +3990,8 @@
             "opaque": true
           },
           "visibleForModel": {
+            "jev-1.16.0": false,
+            "jev-1.14.0": false,
             "jev-latest": false,
             "jev-1.13.0": false,
             "jev-preview": false,
@@ -4186,6 +4220,8 @@
             "opaque": true
           },
           "visibleForModel": {
+            "jev-1.16.0": false,
+            "jev-1.14.0": false,
             "jev-latest": false,
             "jev-1.13.0": false,
             "jev-preview": false,
@@ -4457,6 +4493,8 @@
             "opaque": true
           },
           "visibleForModel": {
+            "jev-1.16.0": true,
+            "jev-1.14.0": true,
             "jev-latest": true,
             "jev-1.13.0": true,
             "jev-preview": true,
@@ -4728,6 +4766,8 @@
             "opaque": true
           },
           "visibleForModel": {
+            "jev-1.16.0": true,
+            "jev-1.14.0": true,
             "jev-latest": true,
             "jev-1.13.0": true,
             "jev-preview": true,
@@ -5001,6 +5041,8 @@
             "field": "model",
             "value": [
               "jev-latest",
+              "jev-1.16.0",
+              "jev-1.14.0",
               "jev-1.13.0",
               "jev-preview"
             ],
@@ -5023,6 +5065,8 @@
             "field": "model",
             "value": [
               "jev-latest",
+              "jev-1.16.0",
+              "jev-1.14.0",
               "jev-1.13.0",
               "jev-preview"
             ],
@@ -5041,6 +5085,8 @@
             "opaque": true
           },
           "visibleForModel": {
+            "jev-1.16.0": false,
+            "jev-1.14.0": false,
             "jev-latest": false,
             "jev-1.13.0": false,
             "jev-preview": false,
@@ -5320,6 +5366,8 @@
             "opaque": true
           },
           "visibleForModel": {
+            "jev-1.16.0": false,
+            "jev-1.14.0": false,
             "jev-latest": false,
             "jev-1.13.0": false,
             "jev-preview": false,
@@ -5599,6 +5647,8 @@
             "opaque": true
           },
           "visibleForModel": {
+            "jev-1.16.0": false,
+            "jev-1.14.0": false,
             "jev-latest": false,
             "jev-1.13.0": false,
             "jev-preview": false,
@@ -5942,6 +5992,8 @@
             "field": "model",
             "value": [
               "jev-latest",
+              "jev-1.16.0",
+              "jev-1.14.0",
               "jev-1.13.0",
               "jev-preview"
             ],
@@ -5960,6 +6012,8 @@
             "field": "model",
             "value": [
               "jev-latest",
+              "jev-1.16.0",
+              "jev-1.14.0",
               "jev-1.13.0",
               "jev-preview"
             ],
@@ -5977,6 +6031,8 @@
             "field": "model",
             "value": [
               "jev-latest",
+              "jev-1.16.0",
+              "jev-1.14.0",
               "jev-1.13.0",
               "jev-preview"
             ],
@@ -6020,6 +6076,8 @@
               "field": "model",
               "value": [
                 "jev-latest",
+                "jev-1.16.0",
+                "jev-1.14.0",
                 "jev-1.13.0",
                 "jev-preview"
               ],
@@ -6057,6 +6115,8 @@
               "field": "model",
               "value": [
                 "jev-latest",
+                "jev-1.16.0",
+                "jev-1.14.0",
                 "jev-1.13.0",
                 "jev-preview"
               ],
@@ -6086,6 +6146,8 @@
               "field": "model",
               "value": [
                 "jev-latest",
+                "jev-1.16.0",
+                "jev-1.14.0",
                 "jev-1.13.0",
                 "jev-preview"
               ],
@@ -6372,6 +6434,8 @@
             "field": "model",
             "value": [
               "jev-latest",
+              "jev-1.16.0",
+              "jev-1.14.0",
               "jev-1.13.0",
               "jev-preview"
             ],
@@ -6389,6 +6453,8 @@
             "field": "model",
             "value": [
               "jev-latest",
+              "jev-1.16.0",
+              "jev-1.14.0",
               "jev-1.13.0",
               "jev-preview"
             ],
@@ -6407,6 +6473,8 @@
             "field": "model",
             "value": [
               "jev-latest",
+              "jev-1.16.0",
+              "jev-1.14.0",
               "jev-1.13.0",
               "jev-preview"
             ],
@@ -6433,6 +6501,8 @@
             "field": "model",
             "value": [
               "jev-latest",
+              "jev-1.16.0",
+              "jev-1.14.0",
               "jev-1.13.0",
               "jev-preview"
             ],

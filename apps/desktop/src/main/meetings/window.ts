@@ -2,7 +2,7 @@ import { join } from 'node:path'
 import type { BrowserWindow, IpcMainEvent, IpcMainInvokeEvent, WebContents } from 'electron'
 import { screen } from 'electron'
 import { createHostedPanel, type HostedPanelHost } from '@/main/hosted-panel'
-import type { MeetingTarget } from '@/main/meetings/client'
+import { type MeetingTarget, meetingRoute } from '@/main/meetings/client'
 import { isAppOrigin } from '@/main/navigation'
 
 const WIDTH = 400
@@ -51,7 +51,7 @@ export class MeetingWindow {
     }
     this.meeting = meeting
     const target = win ?? this.create()
-    void target.loadURL(`${this.deps.origin()}${this.route(meeting)}/live`).catch(() => {})
+    void target.loadURL(`${this.deps.origin()}${meetingRoute(meeting)}/live`).catch(() => {})
     if (win) win.show()
   }
 
@@ -64,10 +64,6 @@ export class MeetingWindow {
     this.win = null
     this.meeting = null
     win?.destroy()
-  }
-
-  private route({ organizationId, id }: MeetingTarget): string {
-    return `/o/${encodeURIComponent(organizationId)}/meetings/${encodeURIComponent(id)}`
   }
 
   private create(): BrowserWindow {
@@ -148,6 +144,6 @@ export class MeetingWindow {
     const { meeting } = this
     if (this.win !== win || !meeting) return
     this.close()
-    this.deps.openPage(this.route(meeting))
+    this.deps.openPage(meetingRoute(meeting))
   }
 }

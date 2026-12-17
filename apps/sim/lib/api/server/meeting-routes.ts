@@ -5,9 +5,15 @@ import {
   internalRateLimits,
   internalSessionAuth,
 } from '@/lib/api/server/routes'
-import { MeetingConflictError, MeetingGoneError, MeetingsOffError } from '@/lib/meetings/errors'
+import {
+  MeetingConflictError,
+  MeetingGoneError,
+  MeetingsOffError,
+  MeetingUsageExceededError,
+} from '@/lib/meetings/errors'
 import type { Recording } from '@/lib/meetings/recording'
 import type { getMeeting } from '@/lib/meetings/repository'
+import type { SummaryFailure } from '@/lib/meetings/summary/store'
 
 /**
  * To the recorder, a 401, 403, 404, 409 or 410 is final: it stops, and may delete speech that is
@@ -74,11 +80,13 @@ export const meetingStartRoutePolicy = {
  */
 export const meetingRecorderRoutePolicy = {
   ...meetingStartRoutePolicy,
-  errorPolicy: extendInternalErrorPolicy(errorPolicy, (error) =>
-    error instanceof MeetingsOffError
-      ? internalErrorResponse(503, { error: 'Not available right now' })
-      : null
-  ),
+  errorPolicy: extendInternalErrorPolicy(errorPolicy, (error) => {
+    if (error instanceof MeetingsOffError)
+      return internalErrorResponse(503, { error: 'Not available right now' })
+    if (error instanceof MeetingUsageExceededError)
+      return internalErrorResponse(402, { error: error.message })
+    return null
+  }),
 }
 
 export function presentRecording(row: Recording) {
@@ -106,9 +114,18 @@ export function presentMeeting(row: Awaited<ReturnType<typeof getMeeting>>) {
       owner: { id: row.ownerUserId, name: row.ownerName },
       isOwner: row.isOwner,
       summary: row.gist !== null && row.body !== null ? { gist: row.gist, body: row.body } : null,
+      outOfUsage:
+        row.isOwner &&
+        row.status === 'failed' &&
+        row.statusReason === ('usage_limit' satisfies SummaryFailure),
+      importSource: row.importSource,
+      notes: row.notes,
       transcriptUnavailable: row.transcriptUnavailable,
       transcriptFullAtMs: row.transcriptFullAtMs,
-      recorder: row.isOwner ? { deviceId: row.recorderDeviceId, capture: row.capture } : null,
+      recorder:
+        row.isOwner && row.recorderDeviceId !== null
+          ? { deviceId: row.recorderDeviceId, capture: row.capture }
+          : null,
     },
   }
 }

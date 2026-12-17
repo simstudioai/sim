@@ -489,6 +489,22 @@ function peopleFieldFilter(description: string) {
   return z.string().trim().min(1).max(200).optional().describe(description)
 }
 
+/**
+ * A start date bound, inclusive, with surrounding spaces ignored. Postgres has no year 0000, so it
+ * is refused here rather than as a failed query.
+ */
+function startDateBound(side: 'after' | 'before') {
+  return z
+    .string()
+    .trim()
+    .pipe(z.iso.date().refine((date) => !date.startsWith('0000'), 'There is no year 0000.'))
+    .meta({ format: 'date' })
+    .optional()
+    .describe(
+      `Only people whose start date is on or ${side} this date (YYYY-MM-DD). People with no start date are left out; withoutStartDate says how many.`
+    )
+}
+
 export const searchPeopleInputSchema = z
   .object({
     query: z
@@ -538,6 +554,22 @@ export const searchPeopleInputSchema = z
       .describe(
         'Only the people under this personId at any depth: their direct reports, their reports’ reports, and so on.'
       ),
+    startedAfter: startDateBound('after'),
+    startedBefore: startDateBound('before'),
+    groupBy: z
+      .enum([
+        'department',
+        'division',
+        'costCenter',
+        'employeeType',
+        'location',
+        'timezone',
+        'manager',
+      ])
+      .optional()
+      .describe(
+        'Count the people the filters match instead of listing them, by department, division, costCenter, employeeType, location, timezone or manager: total, then each value with its count, largest first, with unset for people with no value and other for values past the first 50. Values that differ only in case or spacing count together. manager counts each manager’s direct reports and gives their personId. Field filters match text a value contains, so listing a group with its field filter can also return values that contain it (such as Platform Engineering for Engineering); list a manager’s group exactly with managerPersonId.'
+      ),
     cursor: z
       .string()
       .min(1)
@@ -553,6 +585,15 @@ export const searchPeopleInputSchema = z
       path: ['personId'],
       message: 'Pass either personId or a query with its filters and cursor, not both.',
     }
+  )
+  .refine(({ groupBy, cursor }) => !groupBy || !cursor, {
+    path: ['cursor'],
+    message: 'groupBy returns counts, not pages: leave out cursor.',
+  })
+  .refine(
+    ({ startedAfter, startedBefore }) =>
+      !startedAfter || !startedBefore || startedAfter <= startedBefore,
+    { path: ['startedBefore'], message: 'startedBefore must be on or after startedAfter.' }
   )
 
 /**
@@ -638,6 +679,10 @@ export const searchExpertsInputFieldsSchema = z
 export const searchExpertsInputSchema =
   searchExpertsInputFieldsSchema.superRefine(refineActivityWindow)
 
+/** What `search_people` does on every surface; each one adds where to look for anyone else. */
+export const SEARCH_PEOPLE_DESCRIPTION =
+  'Look up people in this organization’s directory by name, email, title, department, or location, with query across all of them or a filter per field, which also covers cost center, division, and employee type; managerPersonId lists someone’s direct reports, and underPersonId everyone under them at any depth (add name to check whether someone is in their org). Returns each person’s title, department, location, email, start date, time zone, cost center, division, employee type, Slack user ID, manager, and direct report count. When exactly one person matches, or with a personId, returns that person with managerChain (direct manager first), directReports, and totalOrgSize, the number of people under them at every level. To count the matching people, or break them down by a field or by manager (span of control), use groupBy instead of paging through them; startedAfter and startedBefore narrow to people who started between two dates, such as new hires.'
+
 export const SEARCH_EXPERTS_DESCRIPTION =
   'Find who in this organization knows a topic: people ranked by what they did on matching items you can read (Jira issues assigned or reported, Confluence pages written or edited, Google Docs, Sheets and Slides owned or edited, mail they sent, meetings they organized, Slack messages, GitLab and GitHub merge and pull requests, Linear issues); a file someone only posted or uploaded counts little. Each expert comes with a score, their directory profile (with their direct manager) when they are in it, what they did by source, and up to 5 evidence items, each with its documentId, title, citationUrl, source, role and date. Only items your own access returns count. To see what an expert did, read their evidence with read_document by documentId instead of searching again. Narrow with source, a date window, department or location.'
 
@@ -707,8 +752,7 @@ export const assistantToolContracts = [
   {
     id: 'search_people',
     route: 'sim',
-    description:
-      'Look up people in this organization’s directory by name, email, title, department, or location, with query across all of them or a filter per field, which also covers cost center, division, and employee type; managerPersonId lists someone’s direct reports, and underPersonId everyone under them at any depth (add name to check whether someone is in their org). Returns each person’s title, department, location, email, start date, time zone, cost center, division, employee type, Slack user ID, manager, and direct report count. When exactly one person matches, or with a personId, returns that person with managerChain (direct manager first), directReports, and totalOrgSize, the number of people under them at every level. Covers only this organization’s people; use search_workspace for customers, vendors, and other outside contacts. Who knows a topic: search_experts.',
+    description: `${SEARCH_PEOPLE_DESCRIPTION} Covers only this organization’s people; use search_workspace for customers, vendors, and other outside contacts. Who knows a topic: search_experts.`,
     inputSchema: searchPeopleInputSchema,
   },
   {

@@ -1,3 +1,5 @@
+import type { ImportSource } from '@sim/db/schema'
+
 const MINUTE_MS = 60_000
 
 /** A meeting spans at most this long from its first start, pauses and resumes included. */
@@ -13,10 +15,15 @@ export const MEETING_STALE_AFTER_MS = 10 * MINUTE_MS
 export const MEETING_HEARTBEAT_MAX_MS = MINUTE_MS
 
 /**
- * The longest one speech session lasts; the recorder then opens another. A token spends money from
- * the moment it is used, so this bounds what one can spend before usage is checked again.
+ * The longest one speech session lasts; the recorder opens another at three quarters of it. Each
+ * session numbers the voices it hears afresh, so a meeting that needs a second one shows the same
+ * people as new speakers: most meetings must fit in one. A token spends money from the moment it
+ * is used, so this also bounds what one can spend if its recorder is never heard from again.
  */
-export const MEETING_SPEECH_SESSION_MAX_MS = 15 * MINUTE_MS
+export const MEETING_SPEECH_SESSION_MAX_MS = 2 * 60 * MINUTE_MS
+
+/** How much recording time goes unbilled, and usage unchecked, while a recording goes on. */
+export const MEETING_BILLING_INTERVAL_MS = 15 * MINUTE_MS
 
 /** How long after it stops a meeting can be resumed. */
 export const MEETING_RESUME_WINDOW_MS = 30 * MINUTE_MS
@@ -42,6 +49,8 @@ export const MEETING_TRANSCRIPT_PAGE_SIZE = 500
 /** Transcript lines one search passage covers. Stored passages depend on it, so it is fixed. */
 export const MEETING_PASSAGE_LINES = 12
 export const MEETING_LIST_PAGE_SIZE = 50
+/** The most attendees one read of a meeting returns. */
+export const MEETING_ATTENDEES_MAX = 200
 
 /** How long a deleted meeting can be restored, unless the organization chooses. */
 export const DELETED_MEETING_RETENTION_HOURS = 30 * 24
@@ -50,3 +59,8 @@ export const DEPARTED_MEETING_RETENTION_HOURS = 30 * 24
 
 /** The most people one request can share a meeting with. */
 export const MEETING_SHARE_BATCH_MAX = 50
+
+/** What people call each product meetings are imported from. */
+export const MEETING_IMPORT_SOURCE_NAMES: Record<ImportSource, string> = {
+  glean: 'Glean',
+}

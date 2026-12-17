@@ -120,21 +120,14 @@ export async function loadSummaries(
   workspaceKeyDenialMarkers: readonly string[]
 ): Promise<Map<string, OperationDoc>> {
   const docs = new Map<string, OperationDoc>()
-  const [
-    { generateOpenApiDocument },
-    { filesAuditOpenApiDocument },
-    { unpublishedProjectFileDocumentation },
-  ] = await Promise.all([
+  const [{ generateOpenApiDocument }, { unpublishedDocumentation }] = await Promise.all([
     import(path.join(ROOT, 'scripts/openapi/generator.ts')),
-    import(path.join(ROOT, 'apps/sim/lib/api/contracts/v2/openapi/files-audit.ts')),
-    import(path.join(ROOT, 'apps/sim/lib/api/contracts/v2/openapi/unpublished-project-files.ts')),
+    import(path.join(ROOT, 'apps/sim/lib/api/contracts/v2/openapi/unpublished.ts')),
   ])
   /** Runtime help retains canonical metadata even when its public reference is unpublished. */
-  const unpublished = generateOpenApiDocument({
-    ...filesAuditOpenApiDocument,
-    routes: unpublishedProjectFileDocumentation.routes,
-  })
-  const specs = [unpublished]
+  const specs: { paths?: Record<string, unknown> }[] = unpublishedDocumentation.map(
+    ({ document }: { document: unknown }) => generateOpenApiDocument(document)
+  )
   for (const file of specFiles()) {
     let spec: Record<string, any>
     try {
@@ -297,16 +290,39 @@ type FieldKind =
   | 'object'
   | 'unknown'
 
+/** A string literal's values: `z.literal('a')` or `z.enum([...])`, else null. */
+function stringValues(schema: JsonSchema): string[] | null {
+  const values = schema.const !== undefined ? [schema.const] : schema.enum
+  return Array.isArray(values) && values.every((value) => typeof value === 'string') ? values : null
+}
+
+/**
+ * A number-or-keyword union, such as `z.union([z.number(), z.literal('unlimited')])`, split into
+ * its numeric branch and the words accepted in its place; null for any other schema.
+ */
+function numericKeywords(schema: JsonSchema): { numeric: JsonSchema; keywords: string[] } | null {
+  const variants = ((schema.anyOf ?? schema.oneOf ?? []) as JsonSchema[]).filter(
+    ({ type }) => type !== 'null'
+  )
+  const numeric = variants.filter(({ type }) => type === 'number' || type === 'integer')
+  const keywords = variants.filter((variant) => !numeric.includes(variant)).map(stringValues)
+  if (numeric.length !== 1 || keywords.length === 0 || keywords.includes(null)) return null
+  return { numeric: numeric[0], keywords: keywords.flatMap((values) => values ?? []) }
+}
+
 function fieldKind(schema: JsonSchema): FieldKind {
   if (schema.enum) return 'enum'
 
   const variants = schema.anyOf ?? schema.oneOf
   if (variants) {
     // Nullable is spelled as a union with `null`; a single non-null branch is
-    // the field's real kind. A genuine multi-branch union has no single flag
-    // shape, so it falls through to `unknown` and is taken as JSON.
+    // the field's real kind, as is the numeric branch of a number-or-keyword
+    // union. Any other multi-branch union has no single flag shape, so it falls
+    // through to `unknown` and is taken as JSON.
     const concrete = variants.filter((v: JsonSchema) => v.type !== 'null')
-    return concrete.length === 1 ? fieldKind(concrete[0]) : 'unknown'
+    if (concrete.length === 1) return fieldKind(concrete[0])
+    const numeric = numericKeywords(schema)?.numeric
+    return numeric ? fieldKind(numeric) : 'unknown'
   }
 
   const type = Array.isArray(schema.type)
@@ -500,6 +516,10 @@ export function renderSlotMap(
         ))
     )
       parts.push('nullable: true')
+    if (kind === 'number' || kind === 'integer') {
+      const keywords = numericKeywords(property)?.keywords
+      if (keywords) parts.push(`keywords: ${JSON.stringify(keywords)} as const`)
+    }
     if (required.has(key)) parts.push('required: true')
     if (property.enum) {
       parts.push(

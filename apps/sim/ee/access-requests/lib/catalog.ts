@@ -1,5 +1,6 @@
 import {
   isChatEnabled,
+  isHosted,
   isInboxEnabled,
   isInvitationsDisabled,
   isPublicApiDisabled,
@@ -23,7 +24,13 @@ export async function loadAccessRequestCatalog(
 ): Promise<AccessRequestCatalog> {
   if (
     targetKind &&
-    ['feature', 'usage_limit', 'file_share_auth', 'chat_deploy_auth'].includes(targetKind)
+    [
+      'feature',
+      'usage_limit',
+      'workspace_usage_limit',
+      'file_share_auth',
+      'chat_deploy_auth',
+    ].includes(targetKind)
   )
     return createAccessRequestCatalog({
       integrations: [],
@@ -57,6 +64,7 @@ export function listAccessRequestTargets(catalog: AccessRequestCatalog): AccessR
     ...FILE_SHARE_AUTH_TYPES.map((id): AccessRequestTarget => ({ kind: 'file_share_auth', id })),
     ...FILE_SHARE_AUTH_TYPES.map((id): AccessRequestTarget => ({ kind: 'chat_deploy_auth', id })),
     { kind: 'usage_limit', id: 'member' },
+    { kind: 'workspace_usage_limit', id: 'workspace' },
   ]
 }
 
@@ -71,6 +79,8 @@ export function getAccessRequestDeploymentUnavailableReason(
   ) {
     return 'SSO is not available on this deployment.'
   }
+  if (target.kind === 'workspace_usage_limit' && !isHosted)
+    return 'Workspace credit budgets are unavailable for this deployment.'
   if (target.kind !== 'feature') return null
   const disabled =
     (target.configKey === 'hideCopilot' && !isChatEnabled) ||

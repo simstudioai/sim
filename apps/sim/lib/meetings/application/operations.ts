@@ -2,6 +2,12 @@ import { defineOrganizationOperation } from '@/lib/core/application/organization
 
 const member = { minimumRole: 'member', principalKinds: ['session'] } as const
 const admin = { minimumRole: 'admin', principalKinds: ['session'] } as const
+/** What the public API also serves, to a personal API key or an OAuth app acting for a member. */
+const reader = {
+  minimumRole: 'member',
+  principalKinds: ['session', 'personal_api_key', 'oauth_access_token'],
+  oauthScope: 'api:read',
+} as const
 
 /**
  * A meeting belongs to the person who recorded it, so membership only admits the caller; each
@@ -43,19 +49,19 @@ export const meetingOperations = {
   list: defineOrganizationOperation({
     id: 'organization.meetings.list',
     capability: 'none',
-    ...member,
+    ...reader,
   }),
   // permission-group-exempt: people see only meetings they recorded or were given.
   get: defineOrganizationOperation({
     id: 'organization.meetings.get',
     capability: 'none',
-    ...member,
+    ...reader,
   }),
   // permission-group-exempt: people read only meetings they recorded or were given.
   readTranscript: defineOrganizationOperation({
     id: 'organization.meetings.transcript.read',
     capability: 'none',
-    ...member,
+    ...reader,
   }),
   // permission-group-exempt: people change only meetings they recorded.
   rename: defineOrganizationOperation({

@@ -9434,7 +9434,7 @@
       "post": {
         "operationId": "createOrganizationWorkspace",
         "summary": "Create organization workspace",
-        "description": "Create a team workspace for the organization, owned by one of its members, who gets admin access to it. Optionally name a permission group to govern it (Enterprise plan; the default group cannot be named). The workspace, its owner's access, its group and the audit record are created together. The organization's own workspace-creation restriction does not apply, and only organization owners and Admins can delete the workspace. Pass `context.externalRef` to make the call safe to repeat: the same reference with the same body returns the workspace already created, as it is now, with `200`; a different body, or a reference whose workspace was deleted, returns `409`. Requires organization Admin access, or an organization API key with `workspaces:create`, and a Team or Enterprise plan. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "description": "Create a team workspace for the organization, owned by one of its members, who gets admin access to it. Optionally name a permission group to govern it (Enterprise plan; the default group cannot be named). Optionally set its monthly credit budget with `creditLimit` (hosted deployments only); an organization API key also needs `usage-limits:write` to send it. The workspace, its owner's access, its group, its budget and the audit record are created together. The organization's own workspace-creation restriction does not apply, and only organization owners and Admins can delete the workspace. Pass `context.externalRef` to make the call safe to repeat: the same reference with the same body returns the workspace already created, as it is now, with `200`; a different body, or a reference whose workspace was deleted, returns `409`. Requires organization Admin access, or an organization API key with `workspaces:create`, and a Team or Enterprise plan. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
         "x-sim-operation": "organizations.workspaces.create",
         "x-oauth-scope": "api:write",
         "tags": ["Organizations"],
@@ -9461,7 +9461,7 @@
         ],
         "requestBody": {
           "required": true,
-          "description": "Workspace name, owner, optional permission group and the request it fulfils.",
+          "description": "Workspace name, owner, optional permission group and credit budget, and the request it fulfils.",
           "content": {
             "application/json": {
               "schema": {
@@ -9474,6 +9474,7 @@
                     "name": "Finance analytics",
                     "ownerUserId": "user-123",
                     "permissionGroupId": "group-123",
+                    "creditLimit": 50000,
                     "context": {
                       "externalRef": "REQ-4821",
                       "reason": "Quarter-end reporting workflows",
@@ -15227,7 +15228,7 @@
       "get": {
         "operationId": "getOrganizationMemberUsageLimit",
         "summary": "Get organization member credit limit",
-        "description": "Read the credit cap that applies to a person, where it comes from, and credits consumed in the organization billing period. Hosted deployments only. The `userId` identifies an organization member or external collaborator with workspace access in this organization; it is not a membership record ID. The cap is the person’s own setting, else the organization’s default member credit limit; null means no per-person cap, while organization limits still apply. Requires organization Admin access, or an organization API key with `usage:read`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+        "description": "Read the credit cap that applies to a person, where it comes from, and credits consumed in the organization billing period. Hosted deployments only. The `userId` identifies an organization member or external collaborator with workspace access in this organization; it is not a membership record ID. The cap is the person’s own setting, else the organization’s default member credit limit, which never applies to the organization owner; null means no per-person cap, while organization limits still apply. Requires organization Admin access, or an organization API key with `usage:read`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
         "x-sim-operation": "organization_member_usage_limits.read",
         "x-oauth-scope": "api:read",
         "tags": ["Organizations"],
@@ -15292,6 +15293,7 @@
                         "limitSource": "organization_default",
                         "memberCreditLimit": null,
                         "defaultCreditLimit": 10000,
+                        "isOrganizationOwner": false,
                         "billingInterval": "month"
                       }
                     }
@@ -15326,7 +15328,7 @@
       "patch": {
         "operationId": "updateOrganizationMemberUsageLimit",
         "summary": "Update organization member credit limit",
-        "description": "Set a person’s own credit cap, or clear it so the organization’s default member credit limit applies. Hosted deployments only. The `userId` must identify an organization member or external collaborator with workspace access in this organization. The cap is a nonnegative whole number of credits, not dollars: `0` prevents further credit-consuming usage; `null` clears the person’s own cap so the default applies, or no per-person cap when the organization has none. Organization limits continue to apply. Retrying the same value is safe. Requires organization Admin access, or an organization API key with `usage-limits:write`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "description": "Set a person’s own credit cap, exempt them from the organization’s default member credit limit, or clear their setting so that default applies. Hosted deployments only. The `userId` must identify an organization member or external collaborator with workspace access in this organization. The cap is a nonnegative whole number of credits, not dollars: `0` prevents further credit-consuming usage. `\"unlimited\"` removes any per-person cap, whatever the default is or becomes. `null` clears the person’s own setting so the default applies, or no per-person cap for the organization owner, whom the default never covers, or when there is no default. A cap on the owner also limits scheduled and other automated runs. Organization limits continue to apply. Retrying the same value is safe. Requires organization Admin access, or an organization API key with `usage-limits:write`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
         "x-sim-operation": "organization_member_usage_limits.update",
         "x-oauth-scope": "api:write",
         "tags": ["Organizations"],
@@ -15364,7 +15366,7 @@
         ],
         "requestBody": {
           "required": true,
-          "description": "Credit cap in whole credits; null follows the default.",
+          "description": "Credit cap in whole credits, unlimited for no per-person cap, or null to clear the person’s own setting.",
           "content": {
             "application/json": {
               "schema": {
@@ -15380,6 +15382,12 @@
                 "example2": {
                   "summary": "Request example 2",
                   "value": {
+                    "creditLimit": "unlimited"
+                  }
+                },
+                "example3": {
+                  "summary": "Request example 3",
+                  "value": {
                     "creditLimit": null
                   }
                 }
@@ -15389,7 +15397,7 @@
         },
         "responses": {
           "200": {
-            "description": "The saved credit cap, or null when the default applies.",
+            "description": "The saved credit cap, unlimited, or null when the person has no setting of their own.",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"
@@ -15453,7 +15461,7 @@
       "get": {
         "operationId": "getOrganizationDefaultMemberUsageLimit",
         "summary": "Get default member credit limit",
-        "description": "Read the credit cap that applies to every person in the organization without their own credit limit, owners and admins included. Hosted deployments only. Null means no default. Requires organization Admin access, or an organization API key with `usage:read`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+        "description": "Read the credit cap that applies to every person in the organization without their own credit limit, except the organization owner, whose account also runs schedules, webhooks and other automated work. Hosted deployments only. Null means no default. Requires organization Admin access, or an organization API key with `usage:read`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
         "x-sim-operation": "organization_default_member_usage_limit.read",
         "x-oauth-scope": "api:read",
         "tags": ["Organizations"],
@@ -15536,7 +15544,7 @@
       "put": {
         "operationId": "updateOrganizationDefaultMemberUsageLimit",
         "summary": "Set default member credit limit",
-        "description": "Set or remove the credit cap for every person in the organization without their own credit limit, owners and admins included. Hosted deployments only. The cap is a nonnegative whole number of credits per billing period, not dollars: `0` prevents further credit-consuming usage; `null` removes the default. A person’s own credit limit takes precedence. Organization limits continue to apply. Retrying the same value is safe. Requires organization Admin access, or an organization API key with `usage-limits:write`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "description": "Set or remove the credit cap for every person in the organization without their own credit limit, except the organization owner, whose account also runs schedules, webhooks and other automated work. Hosted deployments only. The cap is a nonnegative whole number of credits per billing period, not dollars: `0` prevents further credit-consuming usage; `null` removes the default. A person’s own credit limit takes precedence. Organization limits continue to apply. Retrying the same value is safe. Requires organization Admin access, or an organization API key with `usage-limits:write`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
         "x-sim-operation": "organization_default_member_usage_limit.update",
         "x-oauth-scope": "api:write",
         "tags": ["Organizations"],
@@ -15635,6 +15643,435 @@
           },
           "415": {
             "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v2/organizations/{organizationId}/workspaces/{workspaceId}/usage-limit": {
+      "get": {
+        "operationId": "getOrganizationWorkspaceBudget",
+        "summary": "Get workspace credit budget",
+        "description": "Read a workspace's monthly credit budget and the credits counted against it this budget month. Hosted deployments only. Runs in a workspace with a budget answer to it instead of member credit limits; organization limits still apply. Usage is counted over the budget month: the organization's monthly billing period, a month-long slice of an annual one, or the calendar month (UTC) without one. Requires organization Admin access, or an organization API key with `usage:read`. A workspace outside the organization, or deleted, returns `404`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+        "x-sim-operation": "organization_workspace_budgets.read",
+        "x-oauth-scope": "api:read",
+        "tags": ["Organizations"],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauthBearer": ["api:read"]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "description": "Organization identifier.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Organization identifier."
+            }
+          },
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "description": "Workspace of this organization. Use List Organization Workspaces to find it.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Workspace of this organization. Use List Organization Workspaces to find it."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The workspace budget, or a null creditLimit when it has none.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetOrganizationWorkspaceBudgetResponse"
+                },
+                "examples": {
+                  "example1": {
+                    "summary": "Response example 1",
+                    "value": {
+                      "data": {
+                        "creditLimit": 50000,
+                        "creditsUsed": 12400,
+                        "exhausted": false,
+                        "period": {
+                          "start": "2026-12-01T00:00:00.000Z",
+                          "end": "2027-01-01T00:00:00.000Z"
+                        },
+                        "pendingRequestId": null
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      },
+      "put": {
+        "operationId": "setOrganizationWorkspaceBudget",
+        "summary": "Set workspace credit budget",
+        "description": "Set a team workspace's monthly credit budget, replacing any it had. Hosted deployments only. The budget is a nonnegative whole number of credits, not dollars: `0` prevents further credit-consuming usage in the workspace. Runs in the workspace then answer to the budget instead of member credit limits; organization limits still apply. Usage already counted this budget month stays counted. Member workspaces cannot have a budget and return `409`. Retrying the same value is safe. Requires organization Admin access, or an organization API key with `usage-limits:write`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "x-sim-operation": "organization_workspace_budgets.update",
+        "x-oauth-scope": "api:write",
+        "tags": ["Organizations"],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauthBearer": ["api:write"]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "description": "Organization identifier.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Organization identifier."
+            }
+          },
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "description": "Workspace of this organization. Use List Organization Workspaces to find it.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Workspace of this organization. Use List Organization Workspaces to find it."
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Monthly credit budget in whole credits.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetOrganizationWorkspaceBudgetBody"
+              },
+              "examples": {
+                "example1": {
+                  "summary": "Request example 1",
+                  "value": {
+                    "creditLimit": 50000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The saved workspace budget and its usage this budget month.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetOrganizationWorkspaceBudgetResponse"
+                },
+                "examples": {
+                  "example1": {
+                    "summary": "Response example 1",
+                    "value": {
+                      "data": {
+                        "creditLimit": 50000,
+                        "creditsUsed": 12400,
+                        "exhausted": false,
+                        "period": {
+                          "start": "2026-12-01T00:00:00.000Z",
+                          "end": "2027-01-01T00:00:00.000Z"
+                        },
+                        "pendingRequestId": null
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "clearOrganizationWorkspaceBudget",
+        "summary": "Remove workspace credit budget",
+        "description": "Remove a workspace's monthly credit budget, so runs there answer to member credit limits again. Hosted deployments only. Organization limits still apply. Retrying is safe: a workspace without a budget is returned unchanged. Requires organization Admin access, or an organization API key with `usage-limits:write`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "x-sim-operation": "organization_workspace_budgets.update",
+        "x-oauth-scope": "api:write",
+        "tags": ["Organizations"],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauthBearer": ["api:write"]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "description": "Organization identifier.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Organization identifier."
+            }
+          },
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "description": "Workspace of this organization. Use List Organization Workspaces to find it.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Workspace of this organization. Use List Organization Workspaces to find it."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The workspace without a budget, and the credits already counted this budget month.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClearOrganizationWorkspaceBudgetResponse"
+                },
+                "examples": {
+                  "example1": {
+                    "summary": "Response example 1",
+                    "value": {
+                      "data": {
+                        "creditLimit": null,
+                        "creditsUsed": 12400,
+                        "exhausted": false,
+                        "period": {
+                          "start": "2026-12-01T00:00:00.000Z",
+                          "end": "2027-01-01T00:00:00.000Z"
+                        },
+                        "pendingRequestId": null
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/usage-limit": {
+      "get": {
+        "operationId": "getWorkspaceBudget",
+        "summary": "Get workspace credit budget for members",
+        "description": "Read the monthly credit budget of a workspace you can access, and the credits counted against it this budget month. Hosted deployments only. A null `creditLimit` means the workspace has no budget, so member credit limits apply instead. Usage is counted over the budget month: the organization's monthly billing period, a month-long slice of an annual one, or the calendar month (UTC) without one. Requires workspace Read access, a workspace API key for this workspace, or an organization API key with `usage:read` from the organization that owns it.\n\nOAuth scope: `api:read`.",
+        "x-sim-operation": "workspace_budgets.read",
+        "x-oauth-scope": "api:read",
+        "tags": ["Workspaces"],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauthBearer": ["api:read"]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "description": "Workspace whose credit budget to read.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Workspace whose credit budget to read."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The workspace budget, or a null creditLimit when it has none.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetWorkspaceBudgetResponse"
+                },
+                "examples": {
+                  "example1": {
+                    "summary": "Response example 1",
+                    "value": {
+                      "data": {
+                        "creditLimit": 50000,
+                        "creditsUsed": 12400,
+                        "exhausted": false,
+                        "period": {
+                          "start": "2026-12-01T00:00:00.000Z",
+                          "end": "2027-01-01T00:00:00.000Z"
+                        },
+                        "pendingRequestId": null
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
@@ -16213,7 +16650,7 @@
       "get": {
         "operationId": "discoverWorkspaceAccessRequests",
         "summary": "Discover workspace access requests",
-        "description": "Discover the access of the acting user, or with `forUserId` the named member, to features, integrations, models, tools, authentication methods, and member credit limits. Returns an empty list while requests are disabled. Requires access to the workspace; external collaborators use their workspace grant. Organization owners and Admins, and organization API keys with `access-requests:create`, can pass `forUserId` to see what one of the organization’s members can request. States and reasons are the member’s own, worded as the member sees them in Sim; a key must name a member. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+        "description": "Discover the access of the acting user, or with `forUserId` the named member, to features, integrations, models, tools, authentication methods, member credit limits, and the workspace's credit budget, which only its Admins can request while it has one. Returns an empty list while requests are disabled. Requires access to the workspace; external collaborators use their workspace grant. Organization owners and Admins, and organization API keys with `access-requests:create`, can pass `forUserId` to see what one of the organization’s members can request. States and reasons are the member’s own, worded as the member sees them in Sim; a key must name a member. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
         "x-sim-operation": "access_requests.discover",
         "x-oauth-scope": "api:read",
         "tags": ["Access Requests"],
@@ -16267,7 +16704,8 @@
                 "knowledge_connector",
                 "file_share_auth",
                 "chat_deploy_auth",
-                "usage_limit"
+                "usage_limit",
+                "workspace_usage_limit"
               ]
             }
           },
@@ -16374,7 +16812,8 @@
                           "label": "Tables",
                           "state": "requestable",
                           "reason": null,
-                          "pendingRequestId": null
+                          "pendingRequestId": null,
+                          "pendingRequestByAnother": false
                         }
                       ],
                       "nextCursor": null
@@ -16585,7 +17024,7 @@
       "post": {
         "operationId": "createWorkspaceAccessRequest",
         "summary": "Create workspace access request",
-        "description": "Request access using a target from Discover workspace access requests. Requires access to an organization-owned workspace with requests enabled; external collaborators use their workspace grant. Each requester can have 100 pending requests and submit 100 in 24 hours within the organization. Matching pending requests are reused; an existing request may be closed if access is already available. Permission approvals change the governing group for all affected members. Organization owners and Admins, and organization API keys with `access-requests:create`, can file for one of the organization’s members with `requesterUserId`, and record `context`: the request is the member’s, checked against what they can request and their request limits, and shows who filed it. A key must name a member. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "description": "Request access using a target from Discover workspace access requests. Requires access to an organization-owned workspace with requests enabled; external collaborators use their workspace grant. Each requester can have 100 pending requests and submit 100 in 24 hours within the organization. Matching pending requests are reused; an existing request may be closed if access is already available. Permission approvals change the governing group for all affected members. A workspace has one pending credit budget request at a time: filing another returns the one already pending, whichever Admin filed it, and the requester (including one named in `requesterUserId`) must be an Admin of the workspace. Organization owners and Admins, and organization API keys with `access-requests:create`, can file for one of the organization’s members with `requesterUserId`, and record `context`: the request is the member’s, checked against what they can request and their request limits, and shows who filed it. A key must name a member. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
         "x-sim-operation": "access_requests.create",
         "x-oauth-scope": "api:write",
         "tags": ["Access Requests"],
@@ -16971,7 +17410,8 @@
                 "knowledge_connector",
                 "file_share_auth",
                 "chat_deploy_auth",
-                "usage_limit"
+                "usage_limit",
+                "workspace_usage_limit"
               ]
             }
           },
@@ -17078,7 +17518,8 @@
                           "label": "Tables",
                           "state": "requestable",
                           "reason": null,
-                          "pendingRequestId": null
+                          "pendingRequestId": null,
+                          "pendingRequestByAnother": false
                         }
                       ],
                       "nextCursor": null
@@ -17802,7 +18243,7 @@
       "get": {
         "operationId": "previewOrganizationAccessRequest",
         "summary": "Preview organization access request",
-        "description": "Preview the current permission changes, affected group and audience, member credit cap, or workspace membership. Review `canApply`, `changes`, `impact`, and `fingerprint` before resolving. Permission changes affect the entire governing group, not only the requester. A workspace membership request, filed by a workspace Admin's invitation, adds only the requester to one workspace; it expires after 30 days, and neither its requester nor its filer can resolve it. Requires organization Admin access, or an organization API key with `access-requests:review`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+        "description": "Preview the current permission changes, affected group and audience, member credit cap, workspace membership, or workspace credit budget. Review `canApply`, `changes`, `impact`, and `fingerprint` before resolving. Permission changes affect the entire governing group, not only the requester. A workspace membership request, filed by a workspace Admin's invitation, adds only the requester to one workspace; it expires after 30 days, and neither its requester nor its filer can resolve it. A workspace credit budget request, filed by a workspace Admin, raises that workspace's monthly budget; `workspaceBudget` shows the current budget and this month's usage, and it can no longer be applied once the budget is removed, the workspace is archived or leaves the organization, or the requester is no longer its Admin. Requires organization Admin access, or an organization API key with `access-requests:review`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
         "x-sim-operation": "access_requests.preview",
         "x-oauth-scope": "api:read",
         "tags": ["Access Requests"],
@@ -17949,7 +18390,7 @@
       "post": {
         "operationId": "resolveOrganizationAccessRequest",
         "summary": "Resolve organization access request",
-        "description": "Apply a reviewed request or decline it with a reason. Applying requires the preview fingerprint; changed policy or membership returns a conflict. Credit requests also require a higher `newLimitCredits`. Membership requests take an optional `permission` no higher than the one requested. Already resolved requests are returned unchanged. Requires organization Admin access, or an organization API key with `access-requests:review`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "description": "Apply a reviewed request or decline it with a reason. Applying requires the preview fingerprint; changed policy or membership returns a conflict. Member credit-cap requests also require a higher `newLimitCredits`, and workspace credit budget requests a higher `newWorkspaceLimitCredits`; a field another kind of request takes is refused. Membership requests take an optional `permission` no higher than the one requested. Already resolved requests are returned unchanged. Requires organization Admin access, or an organization API key with `access-requests:review`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
         "x-sim-operation": "access_requests.resolve",
         "x-oauth-scope": "api:write",
         "tags": ["Access Requests"],
@@ -18820,7 +19261,8 @@
           "INSUFFICIENT_SCOPE",
           "READ_ONLY_API_KEY",
           "API_KEY_SCOPE_REQUIRED",
-          "SCIM_MANAGED_MEMBERSHIP"
+          "SCIM_MANAGED_MEMBERSHIP",
+          "TRANSCRIPT_UNAVAILABLE"
         ],
         "title": "Forbidden detail code",
         "description": "Stable cause code for an actionable `403` response."
@@ -28511,6 +28953,12 @@
             "type": "string",
             "minLength": 1
           },
+          "creditLimit": {
+            "description": "The workspace's monthly credit budget in whole credits, set with the workspace. Runs in the workspace then answer to it instead of member credit limits; organization limits still apply. An organization API key needs the usage-limits:write scope to send it. Omit for no budget.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
           "context": {
             "type": "object",
             "properties": {
@@ -28548,12 +28996,13 @@
         "required": ["name", "ownerUserId"],
         "additionalProperties": false,
         "title": "Create organization workspace body",
-        "description": "Workspace name, owner, optional permission group and the request it fulfils.",
+        "description": "Workspace name, owner, optional permission group and credit budget, and the request it fulfils.",
         "examples": [
           {
             "name": "Finance analytics",
             "ownerUserId": "user-123",
             "permissionGroupId": "group-123",
+            "creditLimit": 50000,
             "context": {
               "externalRef": "REQ-4821",
               "reason": "Quarter-end reporting workflows",
@@ -34725,12 +35174,12 @@
                 "type": "null"
               }
             ],
-            "description": "Credit cap that applies to this person: their own cap, else the organization default. Null means no per-person cap; organization limits still apply. Zero prevents further credit-consuming usage."
+            "description": "Credit cap that applies to this person: their own setting, else the organization default, which never applies to the organization owner. Null means no per-person cap; organization limits still apply. Zero prevents further credit-consuming usage."
           },
           "limitSource": {
             "type": "string",
             "enum": ["member", "organization_default", "none"],
-            "description": "Where creditLimit comes from: member for the person’s own credit limit, organization_default for the default member credit limit, or none when neither sets a cap."
+            "description": "Where creditLimit comes from: member for the person’s own setting (with a null creditLimit, they are set to unlimited), organization_default for the default member credit limit, or none when neither applies. The default never applies to the organization owner."
           },
           "memberCreditLimit": {
             "anyOf": [
@@ -34741,7 +35190,7 @@
                 "type": "null"
               }
             ],
-            "description": "The person’s own credit limit in whole credits, or null when they follow the default member credit limit."
+            "description": "The person’s own credit limit in whole credits, or null when they have none, including when they are set to unlimited (limitSource is member)."
           },
           "defaultCreditLimit": {
             "anyOf": [
@@ -34753,6 +35202,10 @@
               }
             ],
             "description": "The organization’s default member credit limit, or null when it sets none."
+          },
+          "isOrganizationOwner": {
+            "type": "boolean",
+            "description": "Whether this person owns the organization. The owner’s account also runs schedules, webhooks and other automated work, so the default never applies to it."
           },
           "billingInterval": {
             "type": "string",
@@ -34766,6 +35219,7 @@
           "limitSource",
           "memberCreditLimit",
           "defaultCreditLimit",
+          "isOrganizationOwner",
           "billingInterval"
         ],
         "additionalProperties": false
@@ -34790,6 +35244,7 @@
               "limitSource": "organization_default",
               "memberCreditLimit": null,
               "defaultCreditLimit": 10000,
+              "isOrganizationOwner": false,
               "billingInterval": "month"
             }
           }
@@ -34806,10 +35261,14 @@
                 "maximum": 9007199254740991
               },
               {
+                "type": "string",
+                "const": "unlimited"
+              },
+              {
                 "type": "null"
               }
             ],
-            "description": "Credit cap for this person in whole credits; 0 prevents further credit-consuming usage. Send null to clear their own cap so the default member credit limit applies. Organization limits still apply."
+            "description": "Credit cap for this person in whole credits; 0 prevents further credit-consuming usage. Send unlimited to exempt them from the default member credit limit, or null to clear their own setting, so that default applies unless they own the organization. A cap on the owner also limits scheduled and other automated runs. Organization limits still apply."
           }
         },
         "required": ["creditLimit"],
@@ -34826,7 +35285,7 @@
         "required": ["data"],
         "additionalProperties": false,
         "title": "Update organization member credit limit response",
-        "description": "The saved credit cap, or null when the default applies.",
+        "description": "The saved credit cap, unlimited, or null when the person has no setting of their own.",
         "examples": [
           {
             "data": {
@@ -34846,19 +35305,26 @@
                 "maximum": 9007199254740991
               },
               {
+                "type": "string",
+                "const": "unlimited"
+              },
+              {
                 "type": "null"
               }
             ],
-            "description": "Credit cap for this person in whole credits; 0 prevents further credit-consuming usage. Send null to clear their own cap so the default member credit limit applies. Organization limits still apply."
+            "description": "Credit cap for this person in whole credits; 0 prevents further credit-consuming usage. Send unlimited to exempt them from the default member credit limit, or null to clear their own setting, so that default applies unless they own the organization. A cap on the owner also limits scheduled and other automated runs. Organization limits still apply."
           }
         },
         "required": ["creditLimit"],
         "additionalProperties": false,
         "title": "Update organization member credit limit body",
-        "description": "Credit cap in whole credits; null follows the default.",
+        "description": "Credit cap in whole credits, unlimited for no per-person cap, or null to clear the person’s own setting.",
         "examples": [
           {
             "creditLimit": 10000
+          },
+          {
+            "creditLimit": "unlimited"
           },
           {
             "creditLimit": null
@@ -34877,7 +35343,7 @@
                 "type": "null"
               }
             ],
-            "description": "Credit cap per billing period for every person without their own credit limit, owners and admins included. Null sets no default."
+            "description": "Credit cap per billing period for every person without their own credit limit, except the organization owner. Null sets no default."
           }
         },
         "required": ["creditLimit"],
@@ -34937,7 +35403,7 @@
                 "type": "null"
               }
             ],
-            "description": "Default credit cap in whole credits for every person without their own credit limit; 0 prevents their further credit-consuming usage. Send null to remove the default."
+            "description": "Default credit cap in whole credits for every person without their own credit limit, except the organization owner; 0 prevents their further credit-consuming usage. Send null to remove the default."
           }
         },
         "required": ["creditLimit"],
@@ -34950,6 +35416,191 @@
           },
           {
             "creditLimit": null
+          }
+        ]
+      },
+      "V2WorkspaceBudget": {
+        "type": "object",
+        "properties": {
+          "creditLimit": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Monthly credit budget for the workspace, or null when it has none. Runs in a workspace with a budget answer to it instead of member credit limits; organization limits still apply."
+          },
+          "creditsUsed": {
+            "type": "number",
+            "description": "Credits counted against the workspace’s budget in the current budget month, rounded to whole credits. Usage while the workspace had no budget is not counted."
+          },
+          "exhausted": {
+            "type": "boolean",
+            "description": "Whether the budget is used up, so new runs in the workspace are refused. It compares unrounded usage, so it can differ from comparing the rounded creditsUsed with creditLimit. False without a budget."
+          },
+          "period": {
+            "type": "object",
+            "properties": {
+              "start": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+                "description": "Inclusive start of the current budget month."
+              },
+              "end": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+                "description": "Exclusive end of the current budget month."
+              }
+            },
+            "required": ["start", "end"],
+            "additionalProperties": false,
+            "description": "The budget month: the organization’s monthly billing period, a month-long slice of a longer billing period, or the calendar month (UTC) without one."
+          },
+          "pendingRequestId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The workspace's pending request for a higher budget, filed by one of its Admins; review it with the organization's access requests. Null when none is pending."
+          }
+        },
+        "required": ["creditLimit", "creditsUsed", "exhausted", "period", "pendingRequestId"],
+        "additionalProperties": false
+      },
+      "GetOrganizationWorkspaceBudgetResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Response data.",
+            "$ref": "#/components/schemas/V2WorkspaceBudget"
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false,
+        "title": "Get workspace credit budget response",
+        "description": "The workspace budget and its usage this budget month.",
+        "examples": [
+          {
+            "data": {
+              "creditLimit": 50000,
+              "creditsUsed": 12400,
+              "exhausted": false,
+              "period": {
+                "start": "2026-12-01T00:00:00.000Z",
+                "end": "2027-01-01T00:00:00.000Z"
+              },
+              "pendingRequestId": null
+            }
+          }
+        ]
+      },
+      "SetOrganizationWorkspaceBudgetResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Response data.",
+            "$ref": "#/components/schemas/V2WorkspaceBudget"
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false,
+        "title": "Set workspace credit budget response",
+        "description": "The saved workspace budget and its usage this budget month.",
+        "examples": [
+          {
+            "data": {
+              "creditLimit": 50000,
+              "creditsUsed": 12400,
+              "exhausted": false,
+              "period": {
+                "start": "2026-12-01T00:00:00.000Z",
+                "end": "2027-01-01T00:00:00.000Z"
+              },
+              "pendingRequestId": null
+            }
+          }
+        ]
+      },
+      "SetOrganizationWorkspaceBudgetBody": {
+        "type": "object",
+        "properties": {
+          "creditLimit": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Monthly credit budget in whole credits; 0 prevents further credit-consuming usage in the workspace."
+          }
+        },
+        "required": ["creditLimit"],
+        "additionalProperties": false,
+        "title": "Set workspace credit budget body",
+        "description": "Monthly credit budget in whole credits.",
+        "examples": [
+          {
+            "creditLimit": 50000
+          }
+        ]
+      },
+      "ClearOrganizationWorkspaceBudgetResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Response data.",
+            "$ref": "#/components/schemas/V2WorkspaceBudget"
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false,
+        "title": "Remove workspace credit budget response",
+        "description": "The workspace without a budget.",
+        "examples": [
+          {
+            "data": {
+              "creditLimit": null,
+              "creditsUsed": 12400,
+              "exhausted": false,
+              "period": {
+                "start": "2026-12-01T00:00:00.000Z",
+                "end": "2027-01-01T00:00:00.000Z"
+              },
+              "pendingRequestId": null
+            }
+          }
+        ]
+      },
+      "GetWorkspaceBudgetResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Response data.",
+            "$ref": "#/components/schemas/V2WorkspaceBudget"
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false,
+        "title": "Get workspace credit budget for members response",
+        "description": "The workspace budget and its usage this budget month.",
+        "examples": [
+          {
+            "data": {
+              "creditLimit": 50000,
+              "creditsUsed": 12400,
+              "exhausted": false,
+              "period": {
+                "start": "2026-12-01T00:00:00.000Z",
+                "end": "2027-01-01T00:00:00.000Z"
+              },
+              "pendingRequestId": null
+            }
           }
         ]
       },
@@ -35518,6 +36169,23 @@
                 },
                 "required": ["kind", "id"],
                 "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "workspace_usage_limit",
+                    "description": "Kind of access being requested."
+                  },
+                  "id": {
+                    "type": "string",
+                    "const": "workspace",
+                    "description": "Request a higher monthly credit budget for the workspace. Only its admins can request one, and only while it has a budget."
+                  }
+                },
+                "required": ["kind", "id"],
+                "additionalProperties": false
               }
             ],
             "description": "Pass this target unchanged to Create Access Request."
@@ -35558,9 +36226,20 @@
               }
             ],
             "description": "Existing pending request for this item; null when none exists."
+          },
+          "pendingRequestByAnother": {
+            "type": "boolean",
+            "description": "Whether the pending request is another member’s. A workspace has one credit budget request at a time, shared by its admins; only its requester sees it among their requests."
           }
         },
-        "required": ["target", "label", "state", "reason", "pendingRequestId"],
+        "required": [
+          "target",
+          "label",
+          "state",
+          "reason",
+          "pendingRequestId",
+          "pendingRequestByAnother"
+        ],
         "additionalProperties": false
       },
       "DiscoverWorkspaceAccessRequestsResponse": {
@@ -35600,7 +36279,8 @@
                 "label": "Tables",
                 "state": "requestable",
                 "reason": null,
-                "pendingRequestId": null
+                "pendingRequestId": null,
+                "pendingRequestByAnother": false
               }
             ],
             "nextCursor": null
@@ -35838,6 +36518,23 @@
                 "properties": {
                   "kind": {
                     "type": "string",
+                    "const": "workspace_usage_limit",
+                    "description": "Kind of access being requested."
+                  },
+                  "id": {
+                    "type": "string",
+                    "const": "workspace",
+                    "description": "Request a higher monthly credit budget for the workspace. Only its admins can request one, and only while it has a budget."
+                  }
+                },
+                "required": ["kind", "id"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
                     "const": "workspace_membership",
                     "description": "Kind of access being requested."
                   },
@@ -35856,7 +36553,7 @@
                 "additionalProperties": false
               }
             ],
-            "description": "The requested feature, integration, model, tool, authentication mode, member credit cap, or workspace membership."
+            "description": "The requested feature, integration, model, tool, authentication mode, member credit cap, workspace membership, or workspace credit budget."
           },
           "targetLabel": {
             "type": "string",
@@ -35914,7 +36611,7 @@
                 "type": "null"
               }
             ],
-            "description": "Name of the governing group when the request was submitted; null for credit-cap and workspace membership requests."
+            "description": "Name of the governing group when the request was submitted; null for credit-cap, workspace credit budget, and workspace membership requests."
           },
           "requester": {
             "type": "object",
@@ -36368,6 +37065,23 @@
                 },
                 "required": ["kind", "id"],
                 "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "workspace_usage_limit",
+                    "description": "Kind of access being requested."
+                  },
+                  "id": {
+                    "type": "string",
+                    "const": "workspace",
+                    "description": "Request a higher monthly credit budget for the workspace. Only its admins can request one, and only while it has a budget."
+                  }
+                },
+                "required": ["kind", "id"],
+                "additionalProperties": false
               }
             ],
             "description": "Target returned by Discover Workspace Access Requests or Discover Organization Access Requests. The target must currently be requestable."
@@ -36526,7 +37240,8 @@
                 "label": "Tables",
                 "state": "requestable",
                 "reason": null,
-                "pendingRequestId": null
+                "pendingRequestId": null,
+                "pendingRequestByAnother": false
               }
             ],
             "nextCursor": null
@@ -36832,6 +37547,23 @@
                 },
                 "required": ["kind", "id"],
                 "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "workspace_usage_limit",
+                    "description": "Kind of access being requested."
+                  },
+                  "id": {
+                    "type": "string",
+                    "const": "workspace",
+                    "description": "Request a higher monthly credit budget for the workspace. Only its admins can request one, and only while it has a budget."
+                  }
+                },
+                "required": ["kind", "id"],
+                "additionalProperties": false
               }
             ],
             "description": "Target returned by Discover Workspace Access Requests or Discover Organization Access Requests. The target must currently be requestable."
@@ -37024,7 +37756,7 @@
                 "type": "null"
               }
             ],
-            "description": "Applied credit cap for a fulfilled request; null before approval or for permission changes."
+            "description": "Applied member credit cap for a fulfilled request; null before approval and for other requests."
           },
           "request": {
             "type": "object",
@@ -37257,6 +37989,23 @@
                     "properties": {
                       "kind": {
                         "type": "string",
+                        "const": "workspace_usage_limit",
+                        "description": "Kind of access being requested."
+                      },
+                      "id": {
+                        "type": "string",
+                        "const": "workspace",
+                        "description": "Request a higher monthly credit budget for the workspace. Only its admins can request one, and only while it has a budget."
+                      }
+                    },
+                    "required": ["kind", "id"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
                         "const": "workspace_membership",
                         "description": "Kind of access being requested."
                       },
@@ -37275,7 +38024,7 @@
                     "additionalProperties": false
                   }
                 ],
-                "description": "The requested feature, integration, model, tool, authentication mode, member credit cap, or workspace membership."
+                "description": "The requested feature, integration, model, tool, authentication mode, member credit cap, workspace membership, or workspace credit budget."
               },
               "targetLabel": {
                 "type": "string",
@@ -37333,7 +38082,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "Name of the governing group when the request was submitted; null for credit-cap and workspace membership requests."
+                "description": "Name of the governing group when the request was submitted; null for credit-cap, workspace credit budget, and workspace membership requests."
               },
               "requester": {
                 "type": "object",
@@ -37720,7 +38469,7 @@
                 "type": "null"
               }
             ],
-            "description": "Applied credit cap for a fulfilled request; null before approval or for permission changes."
+            "description": "Applied member credit cap for a fulfilled request; null before approval and for other requests."
           },
           "request": {
             "type": "object",
@@ -37953,6 +38702,23 @@
                     "properties": {
                       "kind": {
                         "type": "string",
+                        "const": "workspace_usage_limit",
+                        "description": "Kind of access being requested."
+                      },
+                      "id": {
+                        "type": "string",
+                        "const": "workspace",
+                        "description": "Request a higher monthly credit budget for the workspace. Only its admins can request one, and only while it has a budget."
+                      }
+                    },
+                    "required": ["kind", "id"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
                         "const": "workspace_membership",
                         "description": "Kind of access being requested."
                       },
@@ -37971,7 +38737,7 @@
                     "additionalProperties": false
                   }
                 ],
-                "description": "The requested feature, integration, model, tool, authentication mode, member credit cap, or workspace membership."
+                "description": "The requested feature, integration, model, tool, authentication mode, member credit cap, workspace membership, or workspace credit budget."
               },
               "targetLabel": {
                 "type": "string",
@@ -38029,7 +38795,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "Name of the governing group when the request was submitted; null for credit-cap and workspace membership requests."
+                "description": "Name of the governing group when the request was submitted; null for credit-cap, workspace credit budget, and workspace membership requests."
               },
               "requester": {
                 "type": "object",
@@ -38404,7 +39170,7 @@
                 "type": "null"
               }
             ],
-            "description": "Applied credit cap for a fulfilled request; null before approval or for permission changes."
+            "description": "Applied member credit cap for a fulfilled request; null before approval and for other requests."
           },
           "request": {
             "type": "object",
@@ -38637,6 +39403,23 @@
                     "properties": {
                       "kind": {
                         "type": "string",
+                        "const": "workspace_usage_limit",
+                        "description": "Kind of access being requested."
+                      },
+                      "id": {
+                        "type": "string",
+                        "const": "workspace",
+                        "description": "Request a higher monthly credit budget for the workspace. Only its admins can request one, and only while it has a budget."
+                      }
+                    },
+                    "required": ["kind", "id"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
                         "const": "workspace_membership",
                         "description": "Kind of access being requested."
                       },
@@ -38655,7 +39438,7 @@
                     "additionalProperties": false
                   }
                 ],
-                "description": "The requested feature, integration, model, tool, authentication mode, member credit cap, or workspace membership."
+                "description": "The requested feature, integration, model, tool, authentication mode, member credit cap, workspace membership, or workspace credit budget."
               },
               "targetLabel": {
                 "type": "string",
@@ -38713,7 +39496,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "Name of the governing group when the request was submitted; null for credit-cap and workspace membership requests."
+                "description": "Name of the governing group when the request was submitted; null for credit-cap, workspace credit budget, and workspace membership requests."
               },
               "requester": {
                 "type": "object",
@@ -39127,6 +39910,757 @@
         ],
         "additionalProperties": false
       },
+      "V2WorkspaceBudgetAccessRequestPreview": {
+        "type": "object",
+        "properties": {
+          "newLimitCredits": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Applied member credit cap for a fulfilled request; null before approval and for other requests."
+          },
+          "request": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "description": "Access request identifier."
+              },
+              "organizationId": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Organization that owns the request."
+              },
+              "workspaceId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "description": "Unique workspace identifier."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Workspace where access was requested; null for an organization-level request."
+              },
+              "target": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "feature",
+                        "description": "Kind of access being requested."
+                      },
+                      "configKey": {
+                        "type": "string",
+                        "enum": [
+                          "hideTraceSpans",
+                          "hideKnowledgeBaseTab",
+                          "hideTablesTab",
+                          "hideCopilot",
+                          "hideIntegrationsTab",
+                          "hideSecretsTab",
+                          "hideApiKeysTab",
+                          "hideInboxTab",
+                          "hideFilesTab",
+                          "disableMcpTools",
+                          "disableCustomTools",
+                          "disableSkills",
+                          "disableInvitations",
+                          "disablePublicApi",
+                          "disablePublicFileSharing",
+                          "hideDeployApi",
+                          "hideDeployMcp",
+                          "hideDeployChatbot",
+                          "disablePersonalApiKeys",
+                          "disableLogExport",
+                          "hideCostInfo",
+                          "disableKnowledgeBaseCreation",
+                          "disableKnowledgeBaseFileUpload",
+                          "disableTableCreation",
+                          "disableTableExport",
+                          "disableBulkFileDownload",
+                          "disablePersonalCredentials",
+                          "disableWorkspaceCreation",
+                          "hideOrgMemberDirectory",
+                          "disableCliAccess",
+                          "disableWebhookTriggers",
+                          "disableToolAutoApproval",
+                          "hideSandboxesTab",
+                          "disableOAuthAppAccess",
+                          "disableKnowledgeBaseExport",
+                          "disableComputerUse",
+                          "disableBrowserTelemetry"
+                        ],
+                        "description": "Feature restriction key returned by access discovery."
+                      }
+                    },
+                    "required": ["kind", "configKey"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "integration",
+                        "description": "Kind of access being requested."
+                      },
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 512,
+                        "description": "Identifier returned by access discovery."
+                      }
+                    },
+                    "required": ["kind", "id"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "provider",
+                        "description": "Kind of access being requested."
+                      },
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 512,
+                        "description": "Identifier returned by access discovery."
+                      }
+                    },
+                    "required": ["kind", "id"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "model",
+                        "description": "Kind of access being requested."
+                      },
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 512,
+                        "description": "Identifier returned by access discovery."
+                      }
+                    },
+                    "required": ["kind", "id"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "tool",
+                        "description": "Kind of access being requested."
+                      },
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 512,
+                        "description": "Identifier returned by access discovery."
+                      }
+                    },
+                    "required": ["kind", "id"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "knowledge_connector",
+                        "description": "Kind of access being requested."
+                      },
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 512,
+                        "description": "Identifier returned by access discovery."
+                      }
+                    },
+                    "required": ["kind", "id"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "file_share_auth",
+                        "description": "Kind of access being requested."
+                      },
+                      "id": {
+                        "type": "string",
+                        "enum": ["public", "password", "email", "sso"],
+                        "description": "Authentication mode to request."
+                      }
+                    },
+                    "required": ["kind", "id"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "chat_deploy_auth",
+                        "description": "Kind of access being requested."
+                      },
+                      "id": {
+                        "type": "string",
+                        "enum": ["public", "password", "email", "sso"],
+                        "description": "Authentication mode to request."
+                      }
+                    },
+                    "required": ["kind", "id"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "usage_limit",
+                        "description": "Kind of access being requested."
+                      },
+                      "id": {
+                        "type": "string",
+                        "const": "member",
+                        "description": "Request an increase to the acting user’s member credit cap."
+                      }
+                    },
+                    "required": ["kind", "id"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "workspace_usage_limit",
+                        "description": "Kind of access being requested."
+                      },
+                      "id": {
+                        "type": "string",
+                        "const": "workspace",
+                        "description": "Request a higher monthly credit budget for the workspace. Only its admins can request one, and only while it has a budget."
+                      }
+                    },
+                    "required": ["kind", "id"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "workspace_membership",
+                        "description": "Kind of access being requested."
+                      },
+                      "id": {
+                        "type": "string",
+                        "const": "member",
+                        "description": "Add the requester to the request’s workspace."
+                      },
+                      "permission": {
+                        "type": "string",
+                        "enum": ["admin", "write", "read"],
+                        "description": "Workspace permission the inviter asked for."
+                      }
+                    },
+                    "required": ["kind", "id", "permission"],
+                    "additionalProperties": false
+                  }
+                ],
+                "description": "The requested feature, integration, model, tool, authentication mode, member credit cap, workspace membership, or workspace credit budget."
+              },
+              "targetLabel": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512,
+                "description": "Human-readable name of the requested access."
+              },
+              "reason": {
+                "type": "string",
+                "maxLength": 1000,
+                "description": "Reason supplied by the requester."
+              },
+              "status": {
+                "type": "string",
+                "enum": ["pending", "fulfilled", "declined", "cancelled", "closed"],
+                "description": "Current request status."
+              },
+              "decisionReason": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Explanation for a declined or closed request; null when none was recorded."
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+                "description": "When the request was submitted."
+              },
+              "decidedAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "When the request was resolved; null while pending."
+              },
+              "groupName": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Name of the governing group when the request was submitted; null for credit-cap, workspace credit budget, and workspace membership requests."
+              },
+              "requester": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "description": "Requester user identifier."
+                  },
+                  "name": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Requester display name."
+                  },
+                  "email": {
+                    "type": "string",
+                    "maxLength": 320,
+                    "description": "Requester email address."
+                  }
+                },
+                "required": ["id", "name", "email"],
+                "additionalProperties": false,
+                "description": "User the request is for."
+              },
+              "filedBy": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": ["user", "organization_api_key"],
+                        "description": "Whether an organization owner or admin, or an organization API key, filed it."
+                      },
+                      "id": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "User or organization API key identifier; null once it has been deleted."
+                      },
+                      "name": {
+                        "type": "string",
+                        "description": "Name of the user or key when the request was filed."
+                      }
+                    },
+                    "required": ["kind", "id", "name"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Who filed the request for the requester; null when the requester filed it."
+              },
+              "decidedBy": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": ["user", "organization_api_key"],
+                        "description": "Whether a person (an organization owner or admin, or the requester or filer cancelling it) or an organization API key decided it."
+                      },
+                      "id": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "User or organization API key identifier; null once it has been deleted."
+                      },
+                      "name": {
+                        "type": "string",
+                        "description": "Name of the user or key when the request was decided."
+                      }
+                    },
+                    "required": ["kind", "id", "name"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Who decided the request; null while pending, when it closed on its own (such as by expiry), and for requests decided before Sim recorded deciders."
+              },
+              "context": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "externalRef": {
+                        "description": "The filer’s reference for the request.",
+                        "type": "string"
+                      },
+                      "reason": {
+                        "description": "Why the filer filed the request.",
+                        "type": "string"
+                      },
+                      "approvedBy": {
+                        "description": "Who approved the request, as the filer names them.",
+                        "type": "string"
+                      },
+                      "evidence": {
+                        "description": "Links or notes supporting the request.",
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The request context the filer recorded; null when none was given."
+              }
+            },
+            "required": [
+              "id",
+              "organizationId",
+              "workspaceId",
+              "target",
+              "targetLabel",
+              "reason",
+              "status",
+              "decisionReason",
+              "createdAt",
+              "decidedAt",
+              "groupName",
+              "requester",
+              "filedBy",
+              "decidedBy",
+              "context"
+            ],
+            "additionalProperties": false,
+            "description": "Access request being reviewed."
+          },
+          "changes": {
+            "maxItems": 48,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "configKey": {
+                  "type": "string",
+                  "enum": [
+                    "allowedIntegrations",
+                    "allowedModelProviders",
+                    "deniedModels",
+                    "deniedTools",
+                    "hideTraceSpans",
+                    "hideKnowledgeBaseTab",
+                    "hideTablesTab",
+                    "hideCopilot",
+                    "hideIntegrationsTab",
+                    "hideSecretsTab",
+                    "hideApiKeysTab",
+                    "hideInboxTab",
+                    "hideFilesTab",
+                    "disableMcpTools",
+                    "disableCustomTools",
+                    "disableSkills",
+                    "disableInvitations",
+                    "disablePublicApi",
+                    "disablePublicFileSharing",
+                    "allowedFileShareAuthTypes",
+                    "hideDeployApi",
+                    "hideDeployMcp",
+                    "hideDeployChatbot",
+                    "allowedChatDeployAuthTypes",
+                    "disablePersonalApiKeys",
+                    "disableLogExport",
+                    "hideCostInfo",
+                    "disableKnowledgeBaseCreation",
+                    "disableKnowledgeBaseFileUpload",
+                    "allowedKnowledgeConnectors",
+                    "disableTableCreation",
+                    "disableTableExport",
+                    "disableBulkFileDownload",
+                    "disablePersonalCredentials",
+                    "disableWorkspaceCreation",
+                    "hideOrgMemberDirectory",
+                    "disableCliAccess",
+                    "disableWebhookTriggers",
+                    "disableToolAutoApproval",
+                    "hideSandboxesTab",
+                    "disableOAuthAppAccess",
+                    "disableKnowledgeBaseExport",
+                    "deniedPartialAccessProjectIssues",
+                    "disableComputerUse",
+                    "allowedOAuthApps",
+                    "deniedModelVendors",
+                    "disableBrowserTelemetry"
+                  ],
+                  "description": "Permission restriction changed by approval."
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512,
+                  "description": "Human-readable permission name."
+                },
+                "before": {
+                  "anyOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Integrations and blocks are limited to this list. Null permits every value; an empty list permits none."
+                    }
+                  ],
+                  "description": "Current value of the restriction."
+                },
+                "after": {
+                  "anyOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Integrations and blocks are limited to this list. Null permits every value; an empty list permits none."
+                    }
+                  ],
+                  "description": "Value after applying the request."
+                }
+              },
+              "required": ["configKey", "label", "before", "after"],
+              "additionalProperties": false
+            },
+            "description": "Permission changes proposed for the whole governing group."
+          },
+          "impact": {
+            "type": "object",
+            "properties": {
+              "memberCount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Number of affected members."
+              },
+              "workspaceCount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Number of affected workspaces."
+              },
+              "workspaceNames": {
+                "maxItems": 100,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Names of affected workspaces, capped at 100."
+              },
+              "truncated": {
+                "type": "boolean",
+                "description": "Whether the workspace-name list is truncated; counts include the full impact."
+              }
+            },
+            "required": ["memberCount", "workspaceCount", "workspaceNames", "truncated"],
+            "additionalProperties": false,
+            "description": "Members and workspaces affected by approval."
+          },
+          "fingerprint": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "Pass to Resolve Organization Access Request after reviewing the changes and impact."
+          },
+          "canApply": {
+            "type": "boolean",
+            "description": "Whether this request can currently be approved."
+          },
+          "unavailableReason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why approval is unavailable; null when canApply is true."
+          },
+          "resolutionKind": {
+            "type": "string",
+            "const": "workspace_usage_limit",
+            "description": "Approval raises the workspace’s monthly credit budget."
+          },
+          "group": {
+            "type": "null",
+            "description": "Workspace credit budget requests do not change a permission group."
+          },
+          "currentLimitCredits": {
+            "type": "null",
+            "description": "Not applicable to workspace credit budget requests; see workspaceBudget."
+          },
+          "workspaceBudget": {
+            "type": "object",
+            "properties": {
+              "workspace": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "description": "Workspace identifier."
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "Workspace name."
+                  }
+                },
+                "required": ["id", "name"],
+                "additionalProperties": false,
+                "description": "Workspace whose budget the request raises."
+              },
+              "currentLimitCredits": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The workspace’s monthly credit budget before approval; null once it has none. Approval requires a higher newWorkspaceLimitCredits."
+              },
+              "creditsUsed": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Credits counted against the budget this budget month, when the preview was read or the request applied."
+              },
+              "appliedLimitCredits": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The monthly credit budget approval set; null before approval."
+              }
+            },
+            "required": ["workspace", "currentLimitCredits", "creditsUsed", "appliedLimitCredits"],
+            "additionalProperties": false,
+            "description": "The workspace, its current monthly credit budget and the credits used against it this month, and the budget approval set."
+          }
+        },
+        "required": [
+          "newLimitCredits",
+          "request",
+          "changes",
+          "impact",
+          "fingerprint",
+          "canApply",
+          "unavailableReason",
+          "resolutionKind",
+          "group",
+          "currentLimitCredits",
+          "workspaceBudget"
+        ],
+        "additionalProperties": false
+      },
       "PreviewOrganizationAccessRequestResponse": {
         "type": "object",
         "properties": {
@@ -39140,6 +40674,9 @@
               },
               {
                 "$ref": "#/components/schemas/V2WorkspaceMembershipAccessRequestPreview"
+              },
+              {
+                "$ref": "#/components/schemas/V2WorkspaceBudgetAccessRequestPreview"
               }
             ],
             "description": "Response data."
@@ -39287,7 +40824,7 @@
               "action": {
                 "type": "string",
                 "const": "apply",
-                "description": "Apply the reviewed change to the governing group, member credit cap, or workspace membership."
+                "description": "Apply the reviewed change to the governing group, member credit cap, workspace membership, or workspace credit budget."
               },
               "expectedFingerprint": {
                 "type": "string",
@@ -39296,7 +40833,7 @@
                 "description": "Fingerprint from Preview Organization Access Request. Review its changes and impact before applying; a stale preview returns a conflict."
               },
               "newLimitCredits": {
-                "description": "Required only for a usage-limit request: a whole-number credit cap greater than the current cap. Omit for permission requests.",
+                "description": "Required only for a usage-limit request: a whole-number credit cap greater than the current cap. Omit for other requests.",
                 "type": "integer",
                 "exclusiveMinimum": 0,
                 "maximum": 9007199254740991
@@ -39305,6 +40842,12 @@
                 "description": "Only for a workspace membership request: the workspace permission to grant, at most the one requested and above any the requester holds. Omit to grant the requested permission.",
                 "type": "string",
                 "enum": ["admin", "write", "read"]
+              },
+              "newWorkspaceLimitCredits": {
+                "description": "Required only for a workspace credit budget request: the new monthly budget in whole credits, greater than the current budget. Omit for other requests.",
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
               }
             },
             "required": ["action", "expectedFingerprint"],
@@ -39316,7 +40859,7 @@
               "action": {
                 "type": "string",
                 "const": "decline",
-                "description": "Decline the request without changing permissions or credit limits."
+                "description": "Decline the request without changing permissions, credit limits, or budgets."
               },
               "reason": {
                 "type": "string",

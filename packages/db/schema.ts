@@ -27,7 +27,17 @@ import {
   uuid,
   vector,
 } from 'drizzle-orm/pg-core'
-import { DEFAULT_FREE_CREDITS, TAG_SLOTS } from './constants'
+import {
+  DEFAULT_FREE_CREDITS,
+  type IMPORT_SOURCES,
+  SOURCE_IMPORT_CHOICE_MODES,
+  SOURCE_IMPORT_ITEM_STATUSES,
+  type SOURCE_IMPORT_OBJECT_TYPES,
+  SOURCE_IMPORT_RUN_STATUSES,
+  SOURCE_IMPORT_SCOPES,
+  SOURCE_IMPORT_UNFINISHED_RUN_STATUSES,
+  TAG_SLOTS,
+} from './constants'
 import type { OrganizationApiKeyScope } from './organization-api-key-scopes'
 import { sealedJson } from './sealed-json'
 import { sealedText } from './sealed-text'
@@ -85,6 +95,14 @@ export function gmailMailbox(column: AnyPgColumn | SQL): SQL<string | null> {
   const isGmail = sql`split_part(${address}, '@', 2) IN ('gmail.com', 'googlemail.com')`
   const inbox = sql`replace(split_part(split_part(${address}, '@', 1), '+', 1), '.', '')`
   return sql<string | null>`(CASE WHEN ${isGmail} THEN ${inbox} || '@gmail.com' END)`
+}
+
+/**
+ * A list of text values as SQL literals, for a CHECK or an index predicate whose values are also a
+ * TypeScript list. Only for constants declared in code: nothing is escaped.
+ */
+function sqlTextList(values: readonly string[]): SQL {
+  return sql.raw(values.map((value) => `'${value}'`).join(', '))
 }
 
 /**
@@ -2536,6 +2554,8 @@ export interface RetentionOverride {
   fileVersionRetentionHours?: number | null
   /** `null` turns the unused document review off for this workspace, not "forever". */
   unusedDocumentReviewHours?: number | null
+  /** `null` keeps this workspace's disconnected documents as standalone entries, not "forever". */
+  detachedConnectorDocumentRetentionHours?: number | null
 }
 
 /**
@@ -2559,6 +2579,11 @@ export interface DataRetentionSettings {
    * or remove it. Absent or null turns the review off.
    */
   unusedDocumentReviewHours?: number | null
+  /**
+   * How long a disconnected connector's kept documents stay hidden and restorable before they are
+   * deleted. Absent or null keeps today's behavior: the documents become standalone entries.
+   */
+  detachedConnectorDocumentRetentionHours?: number | null
   /** Enterprise PII redaction rules applied to workflow logs on persist. */
   piiRedaction?: {
     rules?: PiiRedactionRule[]
@@ -2640,7 +2665,7 @@ export const organization = pgTable('organization', {
   selfServeUsageLimit: decimal('self_serve_usage_limit'),
   /**
    * Credit cap, in dollars per billing period, for every person without their own
-   * `organization_member_usage_limit` row, owners and admins included. Null sets no default cap.
+   * `organization_member_usage_limit` row, except the owner. Null sets no default cap.
    * Hosted-only, like the per-member caps it backs.
    */
   defaultMemberUsageLimit: decimal('default_member_usage_limit'),
@@ -3152,10 +3177,7 @@ export const organizationMemberUsageLimit = pgTable(
       .references(() => user.id, { onDelete: 'cascade' }),
     /**
      * Dollars per billing period; null is the explicit "no cap" override, which every reader
-     * already treats as no cap.
-     * contract-pending(SIM-1156 PR 1 fully deployed): enable writing the no-cap override (a null
-     * limit) — releases before PR 1 read a null limit as a $0 cap, so nothing may write one until
-     * they are gone.
+     * must treat as no cap, never as $0 or as a missing row.
      */
     usageLimit: decimal('usage_limit'),
     /** Admin who set the cap (audit only). Soft FK: nulled if that user is
@@ -10735,7 +10757,12 @@ export interface MeetingCalendarEvent {
   description?: string
 }
 
-/** A recorded meeting: personal to its owner, inside the organization they recorded it in. */
+export type ImportSource = (typeof IMPORT_SOURCES)[number]
+
+/**
+ * A meeting: personal to its owner, inside the organization they recorded or imported it in. An
+ * imported one has an `importSource`, no recorder, and is always `ready`.
+ */
 export const meeting = pgTable(
   'meeting',
   {
@@ -10758,6 +10785,10 @@ export const meeting = pgTable(
     ),
     status: meetingStatusEnum('status').notNull(),
     statusReason: text('status_reason'),
+    /** Set for a meeting brought in from another product; null for one recorded in Sim. */
+    importSource: text('import_source').$type<ImportSource>(),
+    /** The meeting's ID in that product, as first imported. It never changes afterwards. */
+    importExternalId: text('import_external_id'),
     /** The summary last asked for, which is also its event in the outbox. */
     summaryRequestId: text('summary_request_id'),
     /** The current capture; recorder messages for an earlier one are stale. Grows on each resume. */
@@ -10767,14 +10798,19 @@ export const meeting = pgTable(
     timeZone: text('time_zone').notNull(),
     endedAt: timestamp('ended_at'),
     endedBy: meetingEndedByEnum('ended_by'),
-    lastHeartbeatAt: timestamp('last_heartbeat_at').notNull(),
+    /** Null for an imported meeting, which no recorder ever kept alive. */
+    lastHeartbeatAt: timestamp('last_heartbeat_at'),
     /** Time spent recording, all captures together, as the server counted it from heartbeats. */
     recordedMs: integer('recorded_ms').notNull().default(0),
     /** How much of `recordedMs` has been handed to billing. */
     billedMs: integer('billed_ms').notNull().default(0),
-    /** The desktop install that recorded the meeting, the only one that may resume it. */
-    recorderDeviceId: text('recorder_device_id').notNull(),
-    sttModel: text('stt_model').notNull(),
+    /**
+     * The desktop install that recorded the meeting, the only one that may resume it. Null for an
+     * imported meeting.
+     */
+    recorderDeviceId: text('recorder_device_id'),
+    /** Null for an imported meeting, which has no transcript. */
+    sttModel: text('stt_model'),
     /** Set when transcript retention removed the lines. */
     transcriptDeletedAt: timestamp('transcript_deleted_at'),
     /** Its transcript is withdrawn, and some of the lines may still be waiting to be deleted. */
@@ -10793,6 +10829,25 @@ export const meeting = pgTable(
       'meeting_ended_after_start_check',
       sql`${table.endedAt} IS NULL OR ${table.endedAt} >= ${table.startedAt}`
     ),
+    check(
+      'meeting_import_identity_check',
+      sql`(${table.importSource} IS NULL) = (${table.importExternalId} IS NULL)`
+    ),
+    /**
+     * A recorded meeting always has its recorder's state. An imported one has none and is finished,
+     * so nothing that looks for a live recording or a summary to write can ever pick it up.
+     */
+    check(
+      'meeting_origin_check',
+      sql`(${table.importSource} IS NULL AND ${table.recorderDeviceId} IS NOT NULL AND ${table.sttModel} IS NOT NULL AND ${table.lastHeartbeatAt} IS NOT NULL) OR (${table.importSource} IS NOT NULL AND ${table.recorderDeviceId} IS NULL AND ${table.sttModel} IS NULL AND ${table.lastHeartbeatAt} IS NULL AND ${table.status} = 'ready' AND ${table.endedBy} IS NULL AND ${table.summaryRequestId} IS NULL AND ${table.recordedMs} = 0 AND ${table.billedMs} = 0)`
+    ),
+    /**
+     * One meeting per imported item. It counts deleted meetings too, so one waiting in Recently
+     * deleted is never imported a second time.
+     */
+    uniqueIndex('meeting_import_identity_unique')
+      .on(table.organizationId, table.ownerUserId, table.importSource, table.importExternalId)
+      .where(sql`${table.importSource} IS NOT NULL`),
     /** Also how the watchdog finds abandoned recordings; indexing the heartbeat would cost every one. */
     uniqueIndex('meeting_one_active_recording_idx')
       .on(table.ownerUserId)
@@ -10904,7 +10959,8 @@ export const meetingSummary = pgTable(
     version: integer('version').notNull().default(1),
     /** Set by the owner's first edit, after which no automatic rewrite touches the page. */
     editedByOwnerAt: timestamp('edited_by_owner_at'),
-    model: text('model').notNull(),
+    /** The model that wrote it. Null for a summary imported with its meeting. */
+    model: text('model'),
     generatedAt: timestamp('generated_at').notNull(),
     search: tsvector('search').generatedAlwaysAs(
       (): SQL => sql`to_tsvector('simple', ${meetingSummary.gist} || ' ' || ${meetingSummary.body})`
@@ -10950,6 +11006,332 @@ export const meetingChat = pgTable(
     primaryKey({ name: 'meeting_chat_pk', columns: [table.meetingId, table.userId] }),
     uniqueIndex('meeting_chat_chat_idx').on(table.chatId),
     index('meeting_chat_user_idx').on(table.userId),
+  ]
+)
+
+export type SourceImportScope = (typeof SOURCE_IMPORT_SCOPES)[number]
+export type SourceImportChoiceMode = (typeof SOURCE_IMPORT_CHOICE_MODES)[number]
+export type SourceImportRunStatus = (typeof SOURCE_IMPORT_RUN_STATUSES)[number]
+export type SourceImportItemStatus = (typeof SOURCE_IMPORT_ITEM_STATUSES)[number]
+export type SourceImportObjectType = (typeof SOURCE_IMPORT_OBJECT_TYPES)[number]
+
+/** A Sim object an import wrote, as its writer left it. */
+export interface SourceImportObjectRef {
+  type: SourceImportObjectType
+  id: string
+  /**
+   * What the import last wrote, as opaque text that only the kind's own writer can read. Never
+   * compare it outside that writer: a different value does not always mean the person edited it.
+   */
+  revision: string
+  /** sha256 of the source content written to it. */
+  contentHash?: string
+}
+
+/** One more Sim object an item became, such as the file beside a document with its comments. */
+export interface SourceImportExtraObject {
+  /** Stable within its item. */
+  key: string
+  /** Null once the person deleted it in Sim, after which it is not written again. */
+  object: SourceImportObjectRef | null
+  /** The copy written beside it after the person edited it. */
+  conflictCopy: SourceImportObjectRef | null
+}
+
+/**
+ * Whether an organization's members can import from one source, and how often their imports run. A
+ * source with no row is off. It says nothing about who is signed in to the source, or about searching
+ * it, which have their own records.
+ */
+export const sourceImportSettings = pgTable(
+  'source_import_settings',
+  {
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    source: text('source').$type<ImportSource>().notNull(),
+    /** Off stops every run where it stands. Nothing already imported changes. */
+    enabled: boolean('enabled').notNull().default(false),
+    /** The least a source allows is the application's to say. */
+    syncIntervalMinutes: integer('sync_interval_minutes').notNull().default(1440),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+    updatedBy: text('updated_by').references(() => user.id, { onDelete: 'set null' }),
+  },
+  (table) => [
+    primaryKey({
+      name: 'source_import_settings_pk',
+      columns: [table.organizationId, table.source],
+    }),
+    check('source_import_settings_interval_check', sql`${table.syncIntervalMinutes} > 0`),
+  ]
+)
+
+/**
+ * One import from one source into one organization: a person's own, or the organization's, which any
+ * of its admins may run and which outlives them all. The sign-in it reads with is not recorded here:
+ * it is a person's own grant on the organization's connection, looked up when it is needed. "They"
+ * below is that person, and what is said of them is never set on an organization's import.
+ */
+export const sourceImport = pgTable(
+  'source_import',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    scope: text('scope').$type<SourceImportScope>().notNull().default('person'),
+    /** Whose import it is; null for the organization's. */
+    userId: text('user_id').references(() => user.id, { onDelete: 'cascade' }),
+    source: text('source').$type<ImportSource>().notNull(),
+    /** When their account was first read. Null for someone who has only been reminded. */
+    connectedAt: timestamp('connected_at'),
+    /** Who they signed in to the source as. A later sign-in as someone else is refused. */
+    externalAccountId: text('external_account_id'),
+    /** The host the items were listed from. The import is never run against another. */
+    externalHost: text('external_host'),
+    /** What their sign-in could read when last checked. */
+    capabilities: jsonb('capabilities'),
+    /** Since when their sign-in has not worked; null once it does again. */
+    signInLostAt: timestamp('sign_in_lost_at'),
+    keepImporting: boolean('keep_importing').notNull().default(true),
+    /** When the next scheduled run is due. */
+    nextRunAt: timestamp('next_run_at'),
+    /** Per kind: when its items were last listed in full, and where the next listing starts. */
+    discoveryState: jsonb('discovery_state').notNull().default({}),
+    /** The folders the import made for them, by role, so a renamed folder is not made again. */
+    destinations: jsonb('destinations').$type<Record<string, string>>().notNull().default({}),
+    firstImportedAt: timestamp('first_imported_at'),
+    lastRunCompletedAt: timestamp('last_run_completed_at'),
+    /** Items that have a Sim object, counted from the items when a run ends. */
+    importedCount: integer('imported_count').notNull().default(0),
+    /** Items whose last attempt failed, counted from the items when a run ends. */
+    failedCount: integer('failed_count').notNull().default(0),
+    lastRemindedAt: timestamp('last_reminded_at'),
+    /**
+     * When they last left the organization, which is when its deletion falls due. Null again once a
+     * returning person opens it, so one still set can belong to a current member.
+     */
+    ownerLeftAt: timestamp('owner_left_at'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => [
+    /** The organization's import has no user, so this leaves it to the index after. */
+    uniqueIndex('source_import_person_unique').on(table.organizationId, table.userId, table.source),
+    uniqueIndex('source_import_organization_unique')
+      .on(table.organizationId, table.source)
+      .where(sql`${table.scope} = 'organization'`),
+    index('source_import_user_idx').on(table.userId),
+    index('source_import_due_idx')
+      .on(table.nextRunAt)
+      .where(sql`${table.keepImporting} AND ${table.nextRunAt} IS NOT NULL`),
+    index('source_import_owner_left_idx')
+      .on(table.ownerLeftAt)
+      .where(sql`${table.ownerLeftAt} IS NOT NULL`),
+    check(
+      'source_import_scope_check',
+      sql`${table.scope} IN (${sqlTextList(SOURCE_IMPORT_SCOPES)})`
+    ),
+    check(
+      'source_import_owner_check',
+      sql`(${table.scope} = 'person') = (${table.userId} IS NOT NULL)`
+    ),
+    /** Nothing that schedules people's imports, or clears up after them, can pick up this one. */
+    check(
+      'source_import_organization_check',
+      sql`${table.scope} <> 'organization' OR (NOT ${table.keepImporting} AND ${table.nextRunAt} IS NULL AND ${table.ownerLeftAt} IS NULL)`
+    ),
+  ]
+)
+
+/** A section whose new items start otherwise than its default. */
+export const sourceImportChoice = pgTable(
+  'source_import_choice',
+  {
+    importId: text('import_id')
+      .notNull()
+      .references(() => sourceImport.id, { onDelete: 'cascade' }),
+    /** A group of items the source's preview lists together. */
+    section: text('section').notNull(),
+    mode: text('mode').$type<SourceImportChoiceMode>().notNull(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ name: 'source_import_choice_pk', columns: [table.importId, table.section] }),
+    check(
+      'source_import_choice_mode_check',
+      sql`${table.mode} IN (${sqlTextList(SOURCE_IMPORT_CHOICE_MODES)})`
+    ),
+  ]
+)
+
+/** One preview, import, scheduled run or retry of an import. */
+export const sourceImportRun = pgTable(
+  'source_import_run',
+  {
+    id: text('id').primaryKey(),
+    importId: text('import_id')
+      .notNull()
+      .references(() => sourceImport.id, { onDelete: 'cascade' }),
+    trigger: text('trigger').notNull(),
+    /** Who started it. Null for one nobody did, and once their account is deleted. */
+    startedBy: text('started_by').references(() => user.id, { onDelete: 'set null' }),
+    status: text('status').$type<SourceImportRunStatus>().notNull().default('queued'),
+    /** Grows each time a worker takes the run over, so the one it replaced can no longer write. */
+    lease: integer('lease').notNull().default(0),
+    /** The step it has reached, saved before the next one starts. */
+    progress: jsonb('progress').notNull().default({}),
+    /**
+     * The items an admin confirmed as they started the organization's import; null for any other run.
+     * They never change, and can be thousands, so they are kept out of what is saved as it goes.
+     */
+    confirmedItemIds: jsonb('confirmed_item_ids').$type<string[]>(),
+    /** What it has done so far, for the progress screen. The items are the record. */
+    counts: jsonb('counts').notNull().default({}),
+    error: text('error'),
+    heartbeatAt: timestamp('heartbeat_at').notNull().defaultNow(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    startedAt: timestamp('started_at'),
+    completedAt: timestamp('completed_at'),
+  },
+  (table) => [
+    /** One run per import at a time. Also how a watchdog finds the runs that could have stalled. */
+    uniqueIndex('source_import_run_one_unfinished_idx')
+      .on(table.importId)
+      .where(sql`${table.status} IN (${sqlTextList(SOURCE_IMPORT_UNFINISHED_RUN_STATUSES)})`),
+    index('source_import_run_import_created_idx').on(table.importId, table.createdAt),
+    /** Deleting an account looks its runs up here. */
+    index('source_import_run_started_by_idx')
+      .on(table.startedBy)
+      .where(sql`${table.startedBy} IS NOT NULL`),
+    check(
+      'source_import_run_status_check',
+      sql`${table.status} IN (${sqlTextList(SOURCE_IMPORT_RUN_STATUSES)})`
+    ),
+  ]
+)
+
+/**
+ * One item of an import, from the first time its source lists it. It records what the item became
+ * in Sim and outlives that object, which is how an item deleted in Sim stays deleted.
+ */
+export const sourceImportItem = pgTable(
+  'source_import_item',
+  {
+    id: text('id').primaryKey(),
+    importId: text('import_id')
+      .notNull()
+      .references(() => sourceImport.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    /** Its ID in the source when first listed. It never changes afterwards. */
+    externalId: text('external_id').notNull(),
+    /**
+     * A source may keep a meeting's AI summary and typed notes as two items, either of which may be
+     * listed. An ID once known is never cleared or replaced, even after the source stops listing
+     * that part.
+     */
+    summaryExternalId: text('summary_external_id'),
+    notesExternalId: text('notes_external_id'),
+    /** The group its source's preview lists it in, such as documents other people own. */
+    section: text('section').notNull(),
+    ownedByCaller: boolean('owned_by_caller').notNull(),
+    /**
+     * The email of whoever owns it in the source, so an admin can see who each item will belong to.
+     * Only for the organization's import, which a check here cannot tell: a person's leaves it null
+     * and has `ownedByCaller`.
+     */
+    ownerEmail: text('owner_email'),
+    title: text('title').notNull(),
+    sourceUrl: text('source_url'),
+    /**
+     * The person's tick. Listing the item again never takes it away, and gives it only to one found
+     * to be the person's own that no import has got to.
+     */
+    selected: boolean('selected').notNull(),
+    status: text('status').$type<SourceImportItemStatus>().notNull().default('found'),
+    /** Set while the source no longer lists it. Its Sim object is kept. */
+    goneAt: timestamp('gone_at'),
+    /** Why the last attempt wrote nothing, as a code. */
+    reason: text('reason'),
+    /** The named field or short fact behind the reason. */
+    detail: text('detail'),
+    /** Short facts from the source's listing, shown beside it in the preview. Each listing replaces them. */
+    previewNotes: jsonb('preview_notes').$type<string[]>().notNull().default([]),
+    /** What the last write left out or changed, as codes the report shows. Each write replaces them. */
+    notes: jsonb('notes').$type<string[]>().notNull().default([]),
+    sourceCreatedAt: timestamp('source_created_at'),
+    sourceUpdatedAt: timestamp('source_updated_at'),
+    /** Its update time in the source, or when it was first listed if the source gives none. Lists page on it. */
+    sortAt: timestamp('sort_at').notNull(),
+    /** Its version as last listed. */
+    versionKey: text('version_key').notNull(),
+    /**
+     * The last version dealt with for good: written, left alone on purpose, or failed for good.
+     * Trying that version again starts by clearing it.
+     */
+    handledVersionKey: text('handled_version_key'),
+    /** A ticked item whose listed version has not been dealt with, and that may still be written. */
+    pending: boolean('pending').generatedAlwaysAs(
+      (): SQL =>
+        sql`${sourceImportItem.selected} AND ${sourceImportItem.status} <> 'deleted_in_sim' AND ${sourceImportItem.goneAt} IS NULL AND ${sourceImportItem.handledVersionKey} IS DISTINCT FROM ${sourceImportItem.versionKey}`
+    ),
+    simObjectType: text('sim_object_type').$type<SourceImportObjectType>(),
+    /** Not a foreign key: this row has to outlive the object. */
+    simObjectId: text('sim_object_id'),
+    /** The object's revision as the import left it. */
+    simRevision: text('sim_revision'),
+    /** sha256 of the source content last written to the object. */
+    contentHash: text('content_hash'),
+    /** The copy written beside a file the person edited, in place of overwriting it. */
+    conflictObjectId: text('conflict_object_id'),
+    conflictRevision: text('conflict_revision'),
+    conflictContentHash: text('conflict_content_hash'),
+    extraObjects: jsonb('extra_objects').$type<SourceImportExtraObject[]>().notNull().default([]),
+    attempts: integer('attempts').notNull().default(0),
+    /** The last run that listed it. */
+    lastSeenRunId: text('last_seen_run_id'),
+    /** The last run that dealt with it, saved with the item so a run's counts survive a crash. */
+    settledRunId: text('settled_run_id'),
+    importedAt: timestamp('imported_at'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('source_import_item_identity_unique').on(
+      table.importId,
+      table.kind,
+      table.externalId
+    ),
+    uniqueIndex('source_import_item_summary_unique')
+      .on(table.importId, table.summaryExternalId)
+      .where(sql`${table.summaryExternalId} IS NOT NULL`),
+    uniqueIndex('source_import_item_notes_unique')
+      .on(table.importId, table.notesExternalId)
+      .where(sql`${table.notesExternalId} IS NOT NULL`),
+    /** Read backward for newest first. */
+    index('source_import_item_list_idx').on(table.importId, table.section, table.sortAt, table.id),
+    /** The work a run has left. */
+    index('source_import_item_pending_idx')
+      .on(table.importId, table.kind, table.id)
+      .where(sql`${table.pending}`),
+    check(
+      'source_import_item_status_check',
+      sql`${table.status} IN (${sqlTextList(SOURCE_IMPORT_ITEM_STATUSES)})`
+    ),
+    /** A meeting is known by its parts, and its own ID is always one of them. */
+    check(
+      'source_import_item_parts_check',
+      sql`CASE WHEN ${table.kind} = 'meeting' THEN (${table.externalId} IS NOT DISTINCT FROM ${table.summaryExternalId} OR ${table.externalId} IS NOT DISTINCT FROM ${table.notesExternalId}) AND ${table.summaryExternalId} IS DISTINCT FROM ${table.notesExternalId} ELSE ${table.summaryExternalId} IS NULL AND ${table.notesExternalId} IS NULL END`
+    ),
+    check(
+      'source_import_item_object_check',
+      sql`(${table.simObjectId} IS NULL) = (${table.simObjectType} IS NULL) AND (${table.simObjectId} IS NULL) = (${table.simRevision} IS NULL) AND (${table.status} <> 'imported' OR ${table.simObjectId} IS NOT NULL) AND (${table.simObjectId} IS NOT NULL OR ${table.contentHash} IS NULL)`
+    ),
+    check(
+      'source_import_item_conflict_check',
+      sql`(${table.conflictObjectId} IS NULL) = (${table.conflictRevision} IS NULL) AND (${table.conflictObjectId} IS NOT NULL OR ${table.conflictContentHash} IS NULL)`
+    ),
   ]
 )
 

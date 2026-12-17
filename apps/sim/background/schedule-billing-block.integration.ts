@@ -8,7 +8,9 @@ import { db } from '@sim/db'
 import {
   member,
   organization,
+  organizationMemberUsageLimit,
   permissions,
+  subscription,
   user,
   userStats,
   workflow,
@@ -22,7 +24,11 @@ import { generateId } from '@sim/utils/id'
 import { Cron } from 'croner'
 import { eq, inArray } from 'drizzle-orm'
 import { afterAll, describe, expect, it, vi } from 'vitest'
-import { resolveBillingAttribution } from '@/lib/billing/core/attribution'
+import {
+  type BillingAttributionSnapshot,
+  resolveBillingAttribution,
+  resolveSystemBillingAttribution,
+} from '@/lib/billing/core/attribution'
 import { executeScheduleJob } from '@/background/schedule-execution'
 import { MAX_CONSECUTIVE_FAILURES } from '@/triggers/constants'
 
@@ -126,7 +132,11 @@ async function createWorkspace(actorId: string, organizationOwnerId?: string): P
  * Claims a deployed schedule sitting one refusal short of auto-disable and runs it, returning the
  * row the run left behind.
  */
-async function runClaimedSchedule(actorId: string, workspaceId: string) {
+async function runClaimedSchedule(
+  actorId: string,
+  workspaceId: string,
+  billingAttribution?: BillingAttributionSnapshot
+) {
   const workflowId = generateId()
   const versionId = generateId()
   const scheduleId = generateId()
@@ -167,7 +177,9 @@ async function runClaimedSchedule(actorId: string, workspaceId: string) {
     scheduleId,
     workflowId,
     workspaceId,
-    billingAttribution: await resolveBillingAttribution({ actorUserId: actorId, workspaceId }),
+    billingAttribution:
+      billingAttribution ??
+      (await resolveBillingAttribution({ actorUserId: actorId, workspaceId })),
     executionId: generateId(),
     blockId: 'trigger',
     deploymentVersionId: versionId,
@@ -195,6 +207,7 @@ afterAll(async () => {
   }
   if (workspaceIds.length > 0) await deleteWorkspaceFixture(db, inArray(workspace.id, workspaceIds))
   if (organizationIds.length > 0) {
+    await db.delete(subscription).where(inArray(subscription.referenceId, organizationIds))
     await db.delete(organization).where(inArray(organization.id, organizationIds))
   }
   if (userIds.length > 0) await db.delete(user).where(inArray(user.id, userIds))
@@ -234,6 +247,56 @@ describe('a scheduled run refused for billing', () => {
       expect(row.nextRunAt).toEqual(new Cron(CRON, { timezone: 'UTC' }).nextRun(claimedAt))
     }
   )
+
+  describe('under an organization default member limit the owner is over', () => {
+    /** A schedule as the dispatcher attributes it: to the workspace's billed account, the owner. */
+    async function runOwnerSchedule(ownLimit?: string) {
+      const [ownerId, actorId] = [await createUser(), await createUser()]
+      const workspaceId = await createWorkspace(actorId, ownerId)
+      const [{ organizationId }] = await db
+        .select({ organizationId: workspace.organizationId })
+        .from(workspace)
+        .where(eq(workspace.id, workspaceId))
+      if (!organizationId) throw new Error('Expected an organization workspace')
+      const now = Date.now()
+      await db.insert(subscription).values({
+        id: generateId(),
+        plan: 'enterprise',
+        referenceId: organizationId,
+        status: 'active',
+        metadata: { workspaces: 'unlimited' },
+        periodStart: new Date(now - 86_400_000),
+        periodEnd: new Date(now + 86_400_000),
+      })
+      await db
+        .update(organization)
+        .set({ orgUsageLimit: '1000', defaultMemberUsageLimit: '0' })
+        .where(eq(organization.id, organizationId))
+      if (ownLimit !== undefined)
+        await db
+          .insert(organizationMemberUsageLimit)
+          .values({ id: generateId(), organizationId, userId: ownerId, usageLimit: ownLimit })
+      const attribution = await resolveSystemBillingAttribution(workspaceId)
+      expect(attribution.actorUserId).toBe(ownerId)
+      return runClaimedSchedule(ownerId, workspaceId, attribution)
+    }
+
+    it('runs the schedule without counting a failure', async () => {
+      const { row } = await runOwnerSchedule()
+
+      expect(row).toMatchObject({ failedCount: 0, status: 'active', disabledReason: null })
+    })
+
+    it('still refuses and counts a run over a cap set on the owner', async () => {
+      const { row } = await runOwnerSchedule('0')
+
+      expect(row).toMatchObject({
+        failedCount: MAX_CONSECUTIVE_FAILURES,
+        status: 'disabled',
+        disabledReason: 'consecutive_failures',
+      })
+    })
+  })
 
   it('still counts a spent usage limit toward auto-disable', async () => {
     const actorId = await createUser({ usageLimit: '0' })

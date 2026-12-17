@@ -26,7 +26,11 @@ import { readFileWithinLimit, writeJsonFileAtomically } from '@/main/atomic-json
 import { createSleepBlocker } from '@/main/desktop-executor/sleep-blocker'
 import { AccessWatch, type MeetingAccess } from '@/main/meetings/access'
 import { createMeetingCapture } from '@/main/meetings/capture-window'
-import { createMeetingClient, MeetingRequestError } from '@/main/meetings/client'
+import {
+  createMeetingClient,
+  MeetingRequestError,
+  type MeetingTarget,
+} from '@/main/meetings/client'
 import type { Organization } from '@/main/meetings/organizations'
 import {
   createMeetingOutbox,
@@ -60,6 +64,8 @@ interface MeetingServiceDeps {
    */
   askConsent(signal: AbortSignal, organization: string | null): Promise<boolean>
   onRecording(recording: DesktopMeetingRecording | null): void
+  /** Sim has all of a meeting that is over, so its summary is on the way. */
+  onSettled(meeting: MeetingTarget): void
   /** This person can now record meetings there, or nowhere. */
   onAccess(access: MeetingAccess | null): void
   onTranscript(event: DesktopMeetingTranscriptEvent): void
@@ -213,6 +219,7 @@ export function createMeetingService(deps: MeetingServiceDeps) {
         sleepBlocker.setBusy(recording?.phase === 'recording')
         deps.onRecording(recording)
       },
+      onSettled: deps.onSettled,
       onTranscript: deps.onTranscript,
     })
     account = { userId, origin, recorder, outbox }
@@ -337,6 +344,7 @@ export function createMeetingService(deps: MeetingServiceDeps) {
     },
     pause: () => account?.recorder.pause(),
     stop: (notice: DesktopMeetingNotice | null = null) => account?.recorder.stop(notice),
+    readSummaryState: client.readSummaryState,
     flush: () => account?.recorder.flush(),
     keepRecording: () => account?.recorder.keepRecording(),
     askStillRecording: () => account?.recorder.askStillRecording(),

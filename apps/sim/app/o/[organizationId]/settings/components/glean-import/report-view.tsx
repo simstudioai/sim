@@ -1,0 +1,300 @@
+'use client'
+
+import type { ReactNode } from 'react'
+import { Badge, Chip, OverflowText } from '@sim/emcn'
+import { Loader } from '@sim/emcn/icons'
+import type { GleanImport, GleanImportReport } from '@/lib/api/contracts/glean-import'
+import { formatMoment } from '@/lib/core/utils/date-display'
+import { AgentSteps } from '@/app/o/[organizationId]/settings/components/glean-import/agent-steps'
+import {
+  ContentList,
+  KeepImporting,
+} from '@/app/o/[organizationId]/settings/components/glean-import/content-list'
+import {
+  describeOutcome,
+  describePrivacy,
+  END_UNSURE,
+  type ImportedSection,
+  ITEMS_MISSING,
+} from '@/app/o/[organizationId]/settings/components/glean-import/copy'
+import { GleanSourceLink } from '@/app/o/[organizationId]/settings/components/glean-import/glean-source-link'
+import { LoadFailed } from '@/app/o/[organizationId]/settings/components/glean-import/notice'
+import {
+  blockedReason,
+  sectionsOf,
+} from '@/app/o/[organizationId]/settings/components/glean-import/screen'
+import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
+import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
+import { isRunGoing, useGleanImportItems } from '@/hooks/queries/glean-import'
+
+const PROBLEMS = [
+  { filter: 'failed', label: 'Failed', variant: 'red' },
+  { filter: 'waiting', label: 'Waiting', variant: 'amber' },
+  { filter: 'skipped', label: 'Skipped', variant: 'gray' },
+] as const
+
+/** Glean has changed these since, and Sim left the person's own version alone. */
+const KEPT = {
+  filter: 'kept_sim_edit',
+  label: 'Kept',
+  variant: 'gray',
+  heading: 'Your version was kept',
+} as const
+
+/** It came over, and Glean shows a later change than what it gave. */
+const UNSURE = {
+  filter: 'end_unsure',
+  label: 'Check',
+  variant: 'amber',
+  heading: 'May be missing the end',
+  reason: END_UNSURE,
+} as const
+
+/** It came over, and Glean counts more in it than it gave. */
+const PARTIAL = {
+  filter: 'items_missing',
+  label: 'Check',
+  variant: 'amber',
+  heading: 'Missing some items',
+  reason: ITEMS_MISSING,
+} as const
+
+interface ProblemItemsProps {
+  organizationId: string
+  section: ImportedSection
+  problem: (typeof PROBLEMS)[number] | typeof KEPT | typeof UNSURE | typeof PARTIAL
+  asOf: string
+  /** Null where trying again makes no sense. */
+  onRetry: ((id: string) => void) | null
+  /** False for a moment, while a choice is saved or a run starts. */
+  canRetry?: boolean
+}
+
+/** The items of one type that share an outcome, each with its reason. */
+function ProblemItems({
+  organizationId,
+  section,
+  problem,
+  asOf,
+  onRetry,
+  canRetry = true,
+}: ProblemItemsProps) {
+  const { filter } = problem
+  const list = useGleanImportItems(organizationId, { section, filter, asOf })
+  const items = list.data?.pages.flatMap((page) => page.items)
+  if (!items) {
+    return (
+      <li>
+        {list.isError ? (
+          <LoadFailed
+            message="Couldn't load these items"
+            isRetrying={list.isFetching}
+            onRetry={() => void list.refetch()}
+          />
+        ) : (
+          <SettingsEmptyState variant='inline'>Loading</SettingsEmptyState>
+        )}
+      </li>
+    )
+  }
+  return (
+    <>
+      {items.map((item) => (
+        <li
+          key={item.id}
+          className='flex items-start gap-x-3 gap-y-1 py-1.5 text-sm max-sm:flex-wrap'
+        >
+          <Badge variant={problem.variant} size='sm' className='mt-0.5 w-[58px] justify-center'>
+            {problem.label}
+          </Badge>
+          <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
+            <OverflowText label={item.title || 'Untitled'} className='text-[var(--text-body)]' />
+            <span className='text-pretty text-[var(--text-muted)] text-caption'>
+              {'reason' in problem ? problem.reason : describeOutcome(item, filter === KEPT.filter)}
+            </span>
+          </div>
+          <div className='flex shrink-0 items-center gap-1 empty:hidden max-sm:w-full max-sm:pl-[62px]'>
+            <GleanSourceLink item={item} />
+            {/* A tick shows before the server has worked out what it changes. */}
+            {item.selected && item.retryable && onRetry && (
+              <Chip onClick={() => onRetry(item.id)} disabled={!canRetry}>
+                Retry
+              </Chip>
+            )}
+          </div>
+        </li>
+      ))}
+      {list.isError && !list.isFetchNextPageError && (
+        <li>
+          <LoadFailed
+            message="Couldn't refresh these items"
+            isRetrying={list.isFetching}
+            onRetry={() => void list.refetch()}
+          />
+        </li>
+      )}
+      {(list.hasNextPage || list.isFetchNextPageError) && (
+        <li>
+          <SettingsListPagination {...list} fallback="Couldn't load more items" />
+        </li>
+      )}
+    </>
+  )
+}
+
+interface ReportViewProps {
+  organizationId: string
+  state: GleanImport
+  report: GleanImportReport
+  asOf: string
+  account: ReactNode
+  /** Null while Glean cannot be read at all. */
+  onRetry: ((ids?: string[]) => void) | null
+  canRetry: boolean
+}
+
+/** What came over, what didn't and why, and what is left for the person to do. */
+export function ReportView({
+  organizationId,
+  state,
+  report,
+  asOf,
+  account,
+  onRetry,
+  canRetry,
+}: ReportViewProps) {
+  const { latestRun: run } = state
+  const shown = sectionsOf(state)
+  const sections = shown.flatMap((section) => {
+    const counts = report.sections.find((row) => row.section === section)
+    return counts && counts.selected + counts.imported > 0 ? [{ section, counts }] : []
+  })
+  const retryable = sections.reduce((total, { counts }) => total + counts.retryable, 0)
+  const problems = sections.flatMap(({ section, counts }) =>
+    // A type that is blocked whole says why on its own row, not again for every item.
+    PROBLEMS.filter(
+      ({ filter }) =>
+        counts[filter] > 0 && !(filter === 'waiting' && blockedReason(state, section) !== null)
+    ).map((problem) => ({ section, problem }))
+  )
+  /** Ticked since the last sync, so nothing has become of them yet. */
+  const notSynced = sections.reduce(
+    (total, { section, counts }) =>
+      blockedReason(state, section) === null ? total + counts.notSynced : total,
+    0
+  )
+  /** By its counts alone: a copy can outlive every file that puts its type among the contents. */
+  const rowsWith = (isCounted: (counts: GleanImportReport['sections'][number]) => boolean) =>
+    shown.filter((section) =>
+      report.sections.some((counts) => counts.section === section && isCounted(counts))
+    )
+  const toLookAt = [
+    { problem: KEPT, rows: rowsWith(({ keptSimEdit }) => keptSimEdit > 0) },
+    ...[UNSURE, PARTIAL].map((problem) => ({
+      problem,
+      rows: rowsWith(({ notes }) => notes.some(({ note }) => note === problem.filter)),
+    })),
+  ].filter(({ rows }) => rows.length > 0)
+  const activity =
+    run && isRunGoing(run) && run.status !== 'paused'
+      ? run.trigger === 'retry'
+        ? 'Trying again'
+        : 'Syncing with Glean'
+      : null
+
+  return (
+    <>
+      <SettingsSection
+        label='Contents'
+        action={
+          <span
+            className='flex items-center gap-2 text-[var(--text-muted)] text-small'
+            role='status'
+          >
+            {activity ? (
+              <>
+                <Loader animate className='size-[12px]' />
+                {activity}
+              </>
+            ) : (
+              report.lastRunCompletedAt && `Last synced ${formatMoment(report.lastRunCompletedAt)}`
+            )}
+          </span>
+        }
+      >
+        <div className='flex flex-col gap-2'>
+          <ContentList organizationId={organizationId} state={state} report={report} asOf={asOf} />
+          {notSynced > 0 && !activity && state.enabled && (
+            <p className='text-pretty text-[var(--text-body)] text-caption' role='status'>
+              {notSynced === 1
+                ? "1 selected item hasn't come over yet. Sync to bring it in."
+                : `${notSynced.toLocaleString()} selected items haven't come over yet. Sync to bring them in.`}
+            </p>
+          )}
+        </div>
+      </SettingsSection>
+
+      <AgentSteps
+        organizationId={organizationId}
+        workspaceId={state.personalWorkspaceId}
+        report={report}
+        asOf={asOf}
+      />
+
+      {toLookAt.map(({ problem, rows }) => (
+        <SettingsSection key={problem.filter} label={problem.heading}>
+          <ul className='flex flex-col'>
+            {rows.map((section) => (
+              <ProblemItems
+                key={section}
+                organizationId={organizationId}
+                section={section}
+                problem={problem}
+                asOf={asOf}
+                onRetry={null}
+              />
+            ))}
+          </ul>
+        </SettingsSection>
+      ))}
+
+      {problems.length > 0 && (
+        <SettingsSection
+          label="Didn't come over"
+          action={
+            onRetry &&
+            retryable > 1 && (
+              <Chip onClick={() => onRetry()} disabled={!canRetry}>
+                Retry all
+              </Chip>
+            )
+          }
+        >
+          <ul className='flex flex-col'>
+            {problems.map(({ section, problem }) => (
+              <ProblemItems
+                key={`${section}-${problem.filter}`}
+                organizationId={organizationId}
+                section={section}
+                problem={problem}
+                asOf={asOf}
+                onRetry={onRetry && ((id) => onRetry([id]))}
+                canRetry={canRetry}
+              />
+            ))}
+          </ul>
+        </SettingsSection>
+      )}
+
+      <KeepImporting organizationId={organizationId} state={state} />
+      <div className='flex flex-wrap items-start justify-between gap-x-4 gap-y-2'>
+        <p className='min-w-0 flex-1 basis-[220px] text-pretty text-[var(--text-muted)] text-caption'>
+          {report.whatsLeft.some(({ action }) => action === 'share_again') &&
+            `Share again anything others need. ${describePrivacy(shown)}`}
+        </p>
+        {account}
+      </div>
+    </>
+  )
+}

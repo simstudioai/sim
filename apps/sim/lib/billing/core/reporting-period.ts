@@ -117,7 +117,7 @@ export function resolveSubscriptionUsagePeriod(
 
 /** Resolves a paid subscription's canonical usage window, including the open fallback window. */
 export function resolveSubscriptionUsagePeriodOrDefault(
-  subscription: SubscriptionPeriodInput,
+  subscription: SubscriptionPeriodInput | null | undefined,
   now: Date = new Date()
 ): ResolvedUsagePeriod {
   return (

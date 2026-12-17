@@ -200,6 +200,7 @@ export function AccessRequestsSettings({
                         target={entry.target}
                         label={entry.label}
                         pendingRequestId={entry.pendingRequestId}
+                        pendingRequestByAnother={entry.pendingRequestByAnother}
                         onViewRequest={(requestId) =>
                           void setParams({ requestId }, { history: 'push' })
                         }

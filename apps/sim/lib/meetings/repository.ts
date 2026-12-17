@@ -1,16 +1,25 @@
 import { db } from '@sim/db'
-import { meeting, meetingSegment, meetingSummary, organization, user } from '@sim/db/schema'
+import {
+  meeting,
+  meetingNote,
+  meetingSegment,
+  meetingSummary,
+  organization,
+  user,
+} from '@sim/db/schema'
 import { and, asc, eq, gt, gte, isNotNull, isNull } from 'drizzle-orm'
 import {
   type CursorKey,
   type KeysetKey,
   keysetOrderBy,
   keysetPage,
+  type ListSortOrder,
   preciseTimestampKey,
   preciseTimestampText,
   resumeKeyset,
   textKey,
 } from '@/lib/api/list-query'
+import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbTransaction } from '@/lib/db/types'
 import {
@@ -29,7 +38,7 @@ import { isActive } from '@/lib/meetings/recording'
 import { purgeCutoff } from '@/lib/meetings/retention'
 import { requestSummary } from '@/lib/meetings/summary/request'
 
-export type MeetingView = 'mine' | 'shared' | 'deleted'
+export type MeetingView = 'all' | 'mine' | 'shared' | 'deleted'
 
 const listColumns = {
   id: meeting.id,
@@ -65,6 +74,8 @@ function restorable() {
 
 function viewCondition(actor: MeetingActor, view: MeetingView) {
   switch (view) {
+    case 'all':
+      return readableMeetings(actor)
     case 'mine':
       return and(ownedMeetings(actor), isNull(meeting.deletedAt))
     case 'shared':
@@ -74,20 +85,30 @@ function viewCondition(actor: MeetingActor, view: MeetingView) {
   }
 }
 
-/** One page of a person's meetings, newest first. */
+/** One page of a person's meetings, newest first unless asked otherwise. */
 export async function listMeetings(
   actor: MeetingActor,
-  { view, cursorKeys }: { view: MeetingView; cursorKeys?: CursorKey[] }
+  {
+    view,
+    sortOrder = 'desc',
+    limit = MEETING_LIST_PAGE_SIZE,
+    cursorKeys,
+  }: {
+    view: MeetingView
+    sortOrder?: ListSortOrder
+    limit?: number
+    cursorKeys?: CursorKey[]
+  }
 ) {
   const rows = await db
     .select(listColumns)
     .from(meeting)
     .innerJoin(user, eq(user.id, meeting.ownerUserId))
     .leftJoin(meetingSummary, eq(meetingSummary.meetingId, meeting.id))
-    .where(and(viewCondition(actor, view), resumeKeyset(listKeys, cursorKeys, 'desc')))
-    .orderBy(...keysetOrderBy(listKeys, 'desc'))
-    .limit(MEETING_LIST_PAGE_SIZE + 1)
-  return keysetPage(listKeys, rows, MEETING_LIST_PAGE_SIZE)
+    .where(and(viewCondition(actor, view), resumeKeyset(listKeys, cursorKeys, sortOrder)))
+    .orderBy(...keysetOrderBy(listKeys, sortOrder))
+    .limit(limit + 1)
+  return keysetPage(listKeys, rows, limit)
 }
 
 /** A meeting as this reader may see it, and why its transcript is out of reach if it is. */
@@ -97,6 +118,7 @@ export async function getMeeting(reader: MeetingReader, meetingId: string) {
       id: meeting.id,
       title: meeting.title,
       status: meeting.status,
+      statusReason: meeting.statusReason,
       capture: meeting.capture,
       startedAt: meeting.startedAt,
       endedAt: meeting.endedAt,
@@ -108,10 +130,20 @@ export async function getMeeting(reader: MeetingReader, meetingId: string) {
       transcriptFullAtMs: meeting.transcriptFullAtMs,
       gist: meetingSummary.gist,
       body: meetingSummary.body,
+      importSource: meeting.importSource,
+      notes: meetingNote.content,
     })
     .from(meeting)
     .innerJoin(user, eq(user.id, meeting.ownerUserId))
     .leftJoin(meetingSummary, eq(meetingSummary.meetingId, meeting.id))
+    .leftJoin(
+      meetingNote,
+      and(
+        eq(meetingNote.meetingId, meeting.id),
+        eq(meeting.ownerUserId, reader.userId),
+        isNotNull(meeting.importSource)
+      )
+    )
     .where(and(eq(meeting.id, meetingId), readableMeetings(reader)))
   if (!row) throw new MeetingNotFoundError()
   return { ...row, isOwner: row.ownerUserId === reader.userId }
@@ -120,7 +152,11 @@ export async function getMeeting(reader: MeetingReader, meetingId: string) {
 /** Transcript lines after `afterSeq`, in order. An unreadable transcript is refused. */
 export async function readTranscript(
   reader: MeetingReader,
-  { meetingId, afterSeq }: { meetingId: string; afterSeq?: number }
+  {
+    meetingId,
+    afterSeq,
+    limit = MEETING_TRANSCRIPT_PAGE_SIZE,
+  }: { meetingId: string; afterSeq?: number; limit?: number }
 ) {
   const rows = await db
     .select(lineColumns)
@@ -135,13 +171,16 @@ export async function readTranscript(
       )
     )
     .orderBy(asc(meetingSegment.seq))
-    .limit(MEETING_TRANSCRIPT_PAGE_SIZE + 1)
+    .limit(limit + 1)
   if (rows.length === 0 && (await getMeeting(reader, meetingId)).transcriptUnavailable)
-    throw new OrchestrationError('forbidden', 'The transcript of this meeting is not available')
-  const lines = rows.slice(0, MEETING_TRANSCRIPT_PAGE_SIZE)
+    throw new ForbiddenOperationError(
+      'TRANSCRIPT_UNAVAILABLE',
+      'The transcript of this meeting is not available'
+    )
+  const lines = rows.slice(0, limit)
   return {
     lines,
-    nextAfterSeq: rows.length > MEETING_TRANSCRIPT_PAGE_SIZE ? (lines.at(-1)?.seq ?? null) : null,
+    nextAfterSeq: rows.length > limit ? (lines.at(-1)?.seq ?? null) : null,
   }
 }
 

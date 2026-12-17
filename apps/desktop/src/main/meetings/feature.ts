@@ -15,11 +15,13 @@ import { GlobalShortcut } from '@/main/global-shortcut'
 import type { HostedPanelHost } from '@/main/hosted-panel'
 import { watchAudioUse } from '@/main/meetings/audio-use'
 import { CallWatcher } from '@/main/meetings/call-watcher'
+import { type MeetingTarget, meetingRoute } from '@/main/meetings/client'
 import { askConsent } from '@/main/meetings/consent'
 import { MeetingNotifier } from '@/main/meetings/notifier'
 import type { Organization } from '@/main/meetings/organizations'
 import { MeetingPill } from '@/main/meetings/pill'
 import { createMeetingService } from '@/main/meetings/service'
+import { SummaryWatch } from '@/main/meetings/summary-watch'
 import { MeetingWindow } from '@/main/meetings/window'
 import { pillView } from '@/main/meetings/wording'
 import { isAppOrigin } from '@/main/navigation'
@@ -73,6 +75,8 @@ export function createMeetings(deps: MeetingsDeps) {
   let stopWatchingCalls: (() => void) | null = null
 
   const notifier = new MeetingNotifier({ preferences: deps.preferences })
+  /** Apart from what is asked about a call or a recording, which comes and goes while one waits. */
+  const summaryNotifier = new MeetingNotifier({ preferences: deps.preferences })
 
   const service = createMeetingService({
     userDataPath: deps.userDataPath,
@@ -83,6 +87,7 @@ export function createMeetings(deps: MeetingsDeps) {
     readOrganizations: deps.readOrganizations,
     askConsent,
     onRecording: showRecording,
+    onSettled: (meeting) => summaries.start(meeting),
     onTranscript: (event: DesktopMeetingTranscriptEvent) => {
       for (const page of pages()) page.send('meetings:transcript', event)
     },
@@ -91,10 +96,21 @@ export function createMeetings(deps: MeetingsDeps) {
       calls.reset()
       stopWatchingCalls = access ? watchAudioUse((users) => calls.update(users)) : null
       calls.recordingChanged()
-      if (!access) notifier.close()
+      if (!access) {
+        notifier.close()
+        summaryNotifier.close()
+        summaries.clear()
+      }
       bindShortcuts()
       deps.onTrayChanged()
     },
+  })
+
+  const summaries = new SummaryWatch({
+    read: (meeting) => service.readSummaryState(meeting),
+    onWritten: (meeting, title) => notifySummary(meeting, 'Your meeting summary is ready', title),
+    onFailed: (meeting, title) =>
+      notifySummary(meeting, "The meeting summary couldn't be written", title),
   })
 
   const calls = new CallWatcher({
@@ -182,6 +198,15 @@ export function createMeetings(deps: MeetingsDeps) {
     if (!recording) meetingWindow.close()
     showPill()
     if (isNew || recording?.phase !== before?.phase) deps.onTrayChanged()
+    if (recording?.phase === 'recording') summaries.stop(recording.meetingId)
+  }
+
+  function notifySummary(meeting: MeetingTarget, title: string, meetingTitle: string): void {
+    summaryNotifier.show({
+      title,
+      body: meetingTitle,
+      action: { label: 'Open', run: () => deps.openMainWindow(meetingRoute(meeting)) },
+    })
   }
 
   function notifyPrompt(prompt: DesktopMeetingRecording['prompt']): void {
@@ -356,6 +381,7 @@ export function createMeetings(deps: MeetingsDeps) {
     /** Lets go of what belongs to the app rather than to a recording, as it quits. */
     quit(): void {
       stopWatchingCalls?.()
+      summaries.clear()
       for (const shortcut of Object.values(shortcuts)) shortcut.bind(null)
     },
   }

@@ -37,6 +37,7 @@ import {
   renderWelcomeEmail,
 } from '@/components/emails'
 import { readAttributionProperties } from '@/lib/analytics/attribution'
+import { resolveExternalSignUpMarker, SIGN_UP_MARKER_COOKIE } from '@/lib/analytics/sign-up-marker'
 import { getAccessControlConfig, isEmailAdmittedByAccessControl } from '@/lib/auth/access-control'
 import { enqueueAdminRemovedChatCleanup } from '@/lib/auth/admin-removal-chat-cleanup'
 import { holdAdminRemovalStops, stopAdminRemovedRuns } from '@/lib/auth/admin-removal-stops'
@@ -722,6 +723,22 @@ export const auth = betterAuth({
                 },
                 { setOnce: { signup_at: new Date().toISOString(), ...attribution } }
               )
+
+              const signUpMarker =
+                context &&
+                resolveExternalSignUpMarker({
+                  marker: context.getCookie(SIGN_UP_MARKER_COOKIE),
+                  providerId,
+                  isSso: isSsoCallbackPath(context.path),
+                })
+              if (signUpMarker) {
+                context.setCookie(SIGN_UP_MARKER_COOKIE, signUpMarker.method, {
+                  path: '/',
+                  maxAge: signUpMarker.maxAgeSeconds,
+                  sameSite: 'lax',
+                  secure: getBaseUrl().startsWith('https://'),
+                })
+              }
             }
           } catch (error) {
             logger.error(

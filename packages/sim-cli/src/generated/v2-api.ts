@@ -2228,6 +2228,10 @@ type CancelOrganizationAccessRequestResponseRef0 = {
         id: 'member'
       }
     | {
+        kind: 'workspace_usage_limit'
+        id: 'workspace'
+      }
+    | {
         kind: 'workspace_membership'
         id: 'member'
         permission: 'admin' | 'write' | 'read'
@@ -2624,6 +2628,10 @@ type CancelWorkspaceAccessRequestResponseRef0 = {
         id: 'member'
       }
     | {
+        kind: 'workspace_usage_limit'
+        id: 'workspace'
+      }
+    | {
         kind: 'workspace_membership'
         id: 'member'
         permission: 'admin' | 'write' | 'read'
@@ -2685,6 +2693,29 @@ export type ChatResponse = {
     cost?: unknown
     toolCalls?: Array<Record<string, unknown>>
   }
+}
+
+/** `DELETE /api/v2/organizations/[organizationId]/workspaces/[workspaceId]/usage-limit` */
+export type ClearOrganizationWorkspaceBudgetParams = {
+  organizationId: string
+  workspaceId: string
+}
+
+export type ClearOrganizationWorkspaceBudgetQuery = Record<string, never>
+
+type ClearOrganizationWorkspaceBudgetResponseRef0 = {
+  creditLimit: number | null
+  creditsUsed: number
+  exhausted: boolean
+  period: {
+    start: string
+    end: string
+  }
+  pendingRequestId: string | null
+}
+
+export type ClearOrganizationWorkspaceBudgetResponse = {
+  data: ClearOrganizationWorkspaceBudgetResponseRef0
 }
 
 /** `GET /api/v2/workflows/[workflowId]/versions/compare` */
@@ -3645,6 +3676,7 @@ type CreateKnowledgeConnectorResponseRef0 = {
   lastSyncDocCount: number | null
   nextSyncAt: string | null
   consecutiveFailures: number
+  restorableUntil: string | null
   createdAt: string
   updatedAt: string
 }
@@ -4056,6 +4088,10 @@ export type CreateOrganizationAccessRequestBody = {
         kind: 'usage_limit'
         id: 'member'
       }
+    | {
+        kind: 'workspace_usage_limit'
+        id: 'workspace'
+      }
   reason?: string
   requesterUserId?: string
   context?: {
@@ -4143,6 +4179,10 @@ type CreateOrganizationAccessRequestResponseRef0 = {
     | {
         kind: 'usage_limit'
         id: 'member'
+      }
+    | {
+        kind: 'workspace_usage_limit'
+        id: 'workspace'
       }
     | {
         kind: 'workspace_membership'
@@ -4270,6 +4310,7 @@ export type CreateOrganizationWorkspaceBody = {
   name: string
   ownerUserId: string
   permissionGroupId?: string
+  creditLimit?: number
   context?: {
     externalRef?: string
     reason?: string
@@ -5914,6 +5955,10 @@ export type CreateWorkspaceAccessRequestBody = {
         kind: 'usage_limit'
         id: 'member'
       }
+    | {
+        kind: 'workspace_usage_limit'
+        id: 'workspace'
+      }
   reason?: string
   requesterUserId?: string
   context?: {
@@ -6001,6 +6046,10 @@ type CreateWorkspaceAccessRequestResponseRef0 = {
     | {
         kind: 'usage_limit'
         id: 'member'
+      }
+    | {
+        kind: 'workspace_usage_limit'
+        id: 'workspace'
       }
     | {
         kind: 'workspace_membership'
@@ -6245,6 +6294,7 @@ type DeleteKnowledgeConnectorResponseRef0 = {
   deleted: true
   documentsDeleted: number
   documentsKept: number
+  restorableUntil: string | null
 }
 
 export type DeleteKnowledgeConnectorResponse = {
@@ -7042,6 +7092,7 @@ export type DiscoverOrganizationAccessRequestsQuery = {
     | 'file_share_auth'
     | 'chat_deploy_auth'
     | 'usage_limit'
+    | 'workspace_usage_limit'
   state?: 'allowed' | 'requestable' | 'unavailable'
   forUserId?: string
   sortBy?: 'label'
@@ -7125,10 +7176,15 @@ type DiscoverOrganizationAccessRequestsResponseRef0 = {
         kind: 'usage_limit'
         id: 'member'
       }
+    | {
+        kind: 'workspace_usage_limit'
+        id: 'workspace'
+      }
   label: string
   state: 'allowed' | 'requestable' | 'unavailable'
   reason: string | null
   pendingRequestId: string | null
+  pendingRequestByAnother: boolean
 }
 
 export type DiscoverOrganizationAccessRequestsResponse = {
@@ -7153,6 +7209,7 @@ export type DiscoverWorkspaceAccessRequestsQuery = {
     | 'file_share_auth'
     | 'chat_deploy_auth'
     | 'usage_limit'
+    | 'workspace_usage_limit'
   state?: 'allowed' | 'requestable' | 'unavailable'
   forUserId?: string
   sortBy?: 'label'
@@ -7236,10 +7293,15 @@ type DiscoverWorkspaceAccessRequestsResponseRef0 = {
         kind: 'usage_limit'
         id: 'member'
       }
+    | {
+        kind: 'workspace_usage_limit'
+        id: 'workspace'
+      }
   label: string
   state: 'allowed' | 'requestable' | 'unavailable'
   reason: string | null
   pendingRequestId: string | null
+  pendingRequestByAnother: boolean
 }
 
 export type DiscoverWorkspaceAccessRequestsResponse = {
@@ -8368,6 +8430,7 @@ type GetKnowledgeConnectorResponseRef1 = {
   lastSyncDocCount: number | null
   nextSyncAt: string | null
   consecutiveFailures: number
+  restorableUntil: string | null
   createdAt: string
   updatedAt: string
   syncLogs: Array<GetKnowledgeConnectorResponseRef0>
@@ -8662,6 +8725,41 @@ export type GetMcpServerResponse = {
   data: GetMcpServerResponseRef0
 }
 
+/** `GET /api/v2/organizations/[organizationId]/meetings/[meetingId]` */
+export type GetMeetingParams = {
+  organizationId: string
+  meetingId: string
+}
+
+export type GetMeetingQuery = Record<string, never>
+
+type GetMeetingResponseRef0 = {
+  id: string
+  title: string
+  status: 'recording' | 'paused' | 'processing' | 'ready' | 'failed'
+  startedAt: string
+  endedAt: string | null
+  owner: {
+    id: string
+    name: string
+  }
+  gist: string | null
+  timezone: string
+  attendees: Array<{
+    email: string
+    name: string | null
+  }>
+  summary: string | null
+  notes: string | null
+  transcriptAvailable: boolean
+  transcriptUnavailableReason: 'imported' | 'sharing_off' | 'retention' | null
+  transcriptEndsAtMs: number | null
+}
+
+export type GetMeetingResponse = {
+  data: GetMeetingResponseRef0
+}
+
 /** `GET /api/v2/meta` */
 export type GetMetaQuery = Record<string, never>
 
@@ -8794,6 +8892,7 @@ type GetOrganizationMemberUsageLimitResponseRef0 = {
   limitSource: 'member' | 'organization_default' | 'none'
   memberCreditLimit: number | null
   defaultCreditLimit: number | null
+  isOrganizationOwner: boolean
   billingInterval: 'month' | 'year'
 }
 
@@ -8910,6 +9009,29 @@ type GetOrganizationWebhookResponseRef0 = {
 
 export type GetOrganizationWebhookResponse = {
   data: GetOrganizationWebhookResponseRef0
+}
+
+/** `GET /api/v2/organizations/[organizationId]/workspaces/[workspaceId]/usage-limit` */
+export type GetOrganizationWorkspaceBudgetParams = {
+  organizationId: string
+  workspaceId: string
+}
+
+export type GetOrganizationWorkspaceBudgetQuery = Record<string, never>
+
+type GetOrganizationWorkspaceBudgetResponseRef0 = {
+  creditLimit: number | null
+  creditsUsed: number
+  exhausted: boolean
+  period: {
+    start: string
+    end: string
+  }
+  pendingRequestId: string | null
+}
+
+export type GetOrganizationWorkspaceBudgetResponse = {
+  data: GetOrganizationWorkspaceBudgetResponseRef0
 }
 
 /** `GET /api/v2/organizations/[organizationId]/permission-groups/[groupId]` */
@@ -11363,6 +11485,28 @@ export type GetWorkspaceResponse = {
   data: GetWorkspaceResponseRef0
 }
 
+/** `GET /api/v2/workspaces/[workspaceId]/usage-limit` */
+export type GetWorkspaceBudgetParams = {
+  workspaceId: string
+}
+
+export type GetWorkspaceBudgetQuery = Record<string, never>
+
+type GetWorkspaceBudgetResponseRef0 = {
+  creditLimit: number | null
+  creditsUsed: number
+  exhausted: boolean
+  period: {
+    start: string
+    end: string
+  }
+  pendingRequestId: string | null
+}
+
+export type GetWorkspaceBudgetResponse = {
+  data: GetWorkspaceBudgetResponseRef0
+}
+
 /** `GET /api/v2/workspaces/[workspaceId]/fork/availability` */
 export type GetWorkspaceForkAvailabilityParams = {
   workspaceId: string
@@ -12753,6 +12897,7 @@ export type ListKnowledgeConnectorsParams = {
 
 export type ListKnowledgeConnectorsQuery = {
   workspaceId: string
+  state?: 'live' | 'restorable'
   sortBy?: 'connectorType' | 'createdAt' | 'updatedAt'
   sortOrder?: 'asc' | 'desc'
   limit?: number
@@ -12773,6 +12918,7 @@ type ListKnowledgeConnectorsResponseRef0 = {
   lastSyncDocCount: number | null
   nextSyncAt: string | null
   consecutiveFailures: number
+  restorableUntil: string | null
   createdAt: string
   updatedAt: string
 }
@@ -13079,6 +13225,37 @@ export type ListMcpServerToolsResponse = {
   nextCursor: string | null
 }
 
+/** `GET /api/v2/organizations/[organizationId]/meetings` */
+export type ListMeetingsParams = {
+  organizationId: string
+}
+
+export type ListMeetingsQuery = {
+  view?: 'all' | 'mine' | 'shared'
+  sortBy?: 'startedAt'
+  sortOrder?: 'asc' | 'desc'
+  limit?: number
+  cursor?: string
+}
+
+type ListMeetingsResponseRef0 = {
+  id: string
+  title: string
+  status: 'recording' | 'paused' | 'processing' | 'ready' | 'failed'
+  startedAt: string
+  endedAt: string | null
+  owner: {
+    id: string
+    name: string
+  }
+  gist: string | null
+}
+
+export type ListMeetingsResponse = {
+  data: Array<ListMeetingsResponseRef0>
+  nextCursor: string | null
+}
+
 /** `GET /api/v2/organizations/[organizationId]/access-requests/mine` */
 export type ListMyOrganizationAccessRequestsParams = {
   organizationId: string
@@ -13169,6 +13346,10 @@ type ListMyOrganizationAccessRequestsResponseRef0 = {
     | {
         kind: 'usage_limit'
         id: 'member'
+      }
+    | {
+        kind: 'workspace_usage_limit'
+        id: 'workspace'
       }
     | {
         kind: 'workspace_membership'
@@ -13302,6 +13483,10 @@ type ListMyWorkspaceAccessRequestsResponseRef0 = {
         id: 'member'
       }
     | {
+        kind: 'workspace_usage_limit'
+        id: 'workspace'
+      }
+    | {
         kind: 'workspace_membership'
         id: 'member'
         permission: 'admin' | 'write' | 'read'
@@ -13432,6 +13617,10 @@ type ListOrganizationAccessRequestsResponseRef0 = {
     | {
         kind: 'usage_limit'
         id: 'member'
+      }
+    | {
+        kind: 'workspace_usage_limit'
+        id: 'workspace'
       }
     | {
         kind: 'workspace_membership'
@@ -16495,6 +16684,10 @@ type PreviewOrganizationAccessRequestResponseRef0 = {
           id: 'member'
         }
       | {
+          kind: 'workspace_usage_limit'
+          id: 'workspace'
+        }
+      | {
           kind: 'workspace_membership'
           id: 'member'
           permission: 'admin' | 'write' | 'read'
@@ -16679,6 +16872,10 @@ type PreviewOrganizationAccessRequestResponseRef1 = {
           id: 'member'
         }
       | {
+          kind: 'workspace_usage_limit'
+          id: 'workspace'
+        }
+      | {
           kind: 'workspace_membership'
           id: 'member'
           permission: 'admin' | 'write' | 'read'
@@ -16860,6 +17057,10 @@ type PreviewOrganizationAccessRequestResponseRef2 = {
           id: 'member'
         }
       | {
+          kind: 'workspace_usage_limit'
+          id: 'workspace'
+        }
+      | {
           kind: 'workspace_membership'
           id: 'member'
           permission: 'admin' | 'write' | 'read'
@@ -16969,11 +17170,206 @@ type PreviewOrganizationAccessRequestResponseRef2 = {
   }
 }
 
+type PreviewOrganizationAccessRequestResponseRef3 = {
+  newLimitCredits: number | null
+  request: {
+    id: string
+    organizationId: string
+    workspaceId: string | null
+    target:
+      | {
+          kind: 'feature'
+          configKey:
+            | 'hideTraceSpans'
+            | 'hideKnowledgeBaseTab'
+            | 'hideTablesTab'
+            | 'hideCopilot'
+            | 'hideIntegrationsTab'
+            | 'hideSecretsTab'
+            | 'hideApiKeysTab'
+            | 'hideInboxTab'
+            | 'hideFilesTab'
+            | 'disableMcpTools'
+            | 'disableCustomTools'
+            | 'disableSkills'
+            | 'disableInvitations'
+            | 'disablePublicApi'
+            | 'disablePublicFileSharing'
+            | 'hideDeployApi'
+            | 'hideDeployMcp'
+            | 'hideDeployChatbot'
+            | 'disablePersonalApiKeys'
+            | 'disableLogExport'
+            | 'hideCostInfo'
+            | 'disableKnowledgeBaseCreation'
+            | 'disableKnowledgeBaseFileUpload'
+            | 'disableTableCreation'
+            | 'disableTableExport'
+            | 'disableBulkFileDownload'
+            | 'disablePersonalCredentials'
+            | 'disableWorkspaceCreation'
+            | 'hideOrgMemberDirectory'
+            | 'disableCliAccess'
+            | 'disableWebhookTriggers'
+            | 'disableToolAutoApproval'
+            | 'hideSandboxesTab'
+            | 'disableOAuthAppAccess'
+            | 'disableKnowledgeBaseExport'
+            | 'disableComputerUse'
+            | 'disableBrowserTelemetry'
+        }
+      | {
+          kind: 'integration'
+          id: string
+        }
+      | {
+          kind: 'provider'
+          id: string
+        }
+      | {
+          kind: 'model'
+          id: string
+        }
+      | {
+          kind: 'tool'
+          id: string
+        }
+      | {
+          kind: 'knowledge_connector'
+          id: string
+        }
+      | {
+          kind: 'file_share_auth'
+          id: 'public' | 'password' | 'email' | 'sso'
+        }
+      | {
+          kind: 'chat_deploy_auth'
+          id: 'public' | 'password' | 'email' | 'sso'
+        }
+      | {
+          kind: 'usage_limit'
+          id: 'member'
+        }
+      | {
+          kind: 'workspace_usage_limit'
+          id: 'workspace'
+        }
+      | {
+          kind: 'workspace_membership'
+          id: 'member'
+          permission: 'admin' | 'write' | 'read'
+        }
+    targetLabel: string
+    reason: string
+    status: 'pending' | 'fulfilled' | 'declined' | 'cancelled' | 'closed'
+    decisionReason: string | null
+    createdAt: string
+    decidedAt: string | null
+    groupName: string | null
+    requester: {
+      id: string
+      name: string | null
+      email: string
+    }
+    filedBy: {
+      kind: 'user' | 'organization_api_key'
+      id: string | null
+      name: string
+    } | null
+    decidedBy: {
+      kind: 'user' | 'organization_api_key'
+      id: string | null
+      name: string
+    } | null
+    context: {
+      externalRef?: string
+      reason?: string
+      approvedBy?: string
+      evidence?: Array<string>
+    } | null
+  }
+  changes: Array<{
+    configKey:
+      | 'allowedIntegrations'
+      | 'allowedModelProviders'
+      | 'deniedModels'
+      | 'deniedTools'
+      | 'hideTraceSpans'
+      | 'hideKnowledgeBaseTab'
+      | 'hideTablesTab'
+      | 'hideCopilot'
+      | 'hideIntegrationsTab'
+      | 'hideSecretsTab'
+      | 'hideApiKeysTab'
+      | 'hideInboxTab'
+      | 'hideFilesTab'
+      | 'disableMcpTools'
+      | 'disableCustomTools'
+      | 'disableSkills'
+      | 'disableInvitations'
+      | 'disablePublicApi'
+      | 'disablePublicFileSharing'
+      | 'allowedFileShareAuthTypes'
+      | 'hideDeployApi'
+      | 'hideDeployMcp'
+      | 'hideDeployChatbot'
+      | 'allowedChatDeployAuthTypes'
+      | 'disablePersonalApiKeys'
+      | 'disableLogExport'
+      | 'hideCostInfo'
+      | 'disableKnowledgeBaseCreation'
+      | 'disableKnowledgeBaseFileUpload'
+      | 'allowedKnowledgeConnectors'
+      | 'disableTableCreation'
+      | 'disableTableExport'
+      | 'disableBulkFileDownload'
+      | 'disablePersonalCredentials'
+      | 'disableWorkspaceCreation'
+      | 'hideOrgMemberDirectory'
+      | 'disableCliAccess'
+      | 'disableWebhookTriggers'
+      | 'disableToolAutoApproval'
+      | 'hideSandboxesTab'
+      | 'disableOAuthAppAccess'
+      | 'disableKnowledgeBaseExport'
+      | 'deniedPartialAccessProjectIssues'
+      | 'disableComputerUse'
+      | 'allowedOAuthApps'
+      | 'deniedModelVendors'
+      | 'disableBrowserTelemetry'
+    label: string
+    before: boolean | Array<string> | null
+    after: boolean | Array<string> | null
+  }>
+  impact: {
+    memberCount: number
+    workspaceCount: number
+    workspaceNames: Array<string>
+    truncated: boolean
+  }
+  fingerprint: string
+  canApply: boolean
+  unavailableReason: string | null
+  resolutionKind: 'workspace_usage_limit'
+  group: null
+  currentLimitCredits: null
+  workspaceBudget: {
+    workspace: {
+      id: string
+      name: string
+    }
+    currentLimitCredits: number | null
+    creditsUsed: number
+    appliedLimitCredits: number | null
+  }
+}
+
 export type PreviewOrganizationAccessRequestResponse = {
   data:
     | PreviewOrganizationAccessRequestResponseRef0
     | PreviewOrganizationAccessRequestResponseRef1
     | PreviewOrganizationAccessRequestResponseRef2
+    | PreviewOrganizationAccessRequestResponseRef3
 }
 
 /** `POST /api/v2/workflows/import/preview` */
@@ -18012,6 +18408,32 @@ export type ReadFileVersionTextResponse = {
   data: ReadFileVersionTextResponseRef0
 }
 
+/** `GET /api/v2/organizations/[organizationId]/meetings/[meetingId]/transcript` */
+export type ReadMeetingTranscriptParams = {
+  organizationId: string
+  meetingId: string
+}
+
+export type ReadMeetingTranscriptQuery = {
+  limit?: number
+  cursor?: string
+}
+
+type ReadMeetingTranscriptResponseRef0 = {
+  lineNumber: number
+  kind: 'speech' | 'gap'
+  source: 'owner_microphone' | 'others'
+  speakerLabel: string | null
+  text: string
+  startMs: number
+  endMs: number
+}
+
+export type ReadMeetingTranscriptResponse = {
+  data: Array<ReadMeetingTranscriptResponseRef0>
+  nextCursor: string | null
+}
+
 /** `GET /api/v2/projects/[projectId]/files/[fileId]/content` */
 export type ReadProjectFileContentParams = {
   projectId: string
@@ -18671,6 +19093,7 @@ export type ResolveOrganizationAccessRequestBody =
       expectedFingerprint: string
       newLimitCredits?: number
       permission?: 'admin' | 'write' | 'read'
+      newWorkspaceLimitCredits?: number
     }
   | {
       action: 'decline'
@@ -18754,6 +19177,10 @@ type ResolveOrganizationAccessRequestResponseRef0 = {
     | {
         kind: 'usage_limit'
         id: 'member'
+      }
+    | {
+        kind: 'workspace_usage_limit'
+        id: 'workspace'
       }
     | {
         kind: 'workspace_membership'
@@ -18899,6 +19326,28 @@ type RestoreKnowledgeBaseResponseRef1 = {
 
 export type RestoreKnowledgeBaseResponse = {
   data: RestoreKnowledgeBaseResponseRef1
+}
+
+/** `POST /api/v2/knowledge/[knowledgeBaseId]/connectors/[connectorId]/restore` */
+export type RestoreKnowledgeConnectorParams = {
+  connectorId: string
+  knowledgeBaseId: string
+}
+
+export type RestoreKnowledgeConnectorQuery = Record<string, never>
+
+export type RestoreKnowledgeConnectorBody = {
+  workspaceId: string
+}
+
+type RestoreKnowledgeConnectorResponseRef0 = {
+  id: string
+  restored: true
+  status: string
+}
+
+export type RestoreKnowledgeConnectorResponse = {
+  data: RestoreKnowledgeConnectorResponseRef0
 }
 
 /** `POST /api/v2/projects/[projectId]/files/[fileId]/restore` */
@@ -19906,6 +20355,33 @@ export type SearchTableRowsResponse = {
   data: SearchTableRowsResponseRef1
 }
 
+/** `PUT /api/v2/organizations/[organizationId]/workspaces/[workspaceId]/usage-limit` */
+export type SetOrganizationWorkspaceBudgetParams = {
+  organizationId: string
+  workspaceId: string
+}
+
+export type SetOrganizationWorkspaceBudgetQuery = Record<string, never>
+
+export type SetOrganizationWorkspaceBudgetBody = {
+  creditLimit: number
+}
+
+type SetOrganizationWorkspaceBudgetResponseRef0 = {
+  creditLimit: number | null
+  creditsUsed: number
+  exhausted: boolean
+  period: {
+    start: string
+    end: string
+  }
+  pendingRequestId: string | null
+}
+
+export type SetOrganizationWorkspaceBudgetResponse = {
+  data: SetOrganizationWorkspaceBudgetResponseRef0
+}
+
 /** `POST /api/v2/organizations/[organizationId]/sso/providers/[providerId]/primary` */
 export type SetPrimarySsoProviderParams = {
   organizationId: string
@@ -20486,6 +20962,7 @@ type UpdateKnowledgeConnectorResponseRef0 = {
   lastSyncDocCount: number | null
   nextSyncAt: string | null
   consecutiveFailures: number
+  restorableUntil: string | null
   createdAt: string
   updatedAt: string
 }
@@ -20722,11 +21199,11 @@ export type UpdateOrganizationMemberUsageLimitParams = {
 export type UpdateOrganizationMemberUsageLimitQuery = Record<string, never>
 
 export type UpdateOrganizationMemberUsageLimitBody = {
-  creditLimit: number | null
+  creditLimit: number | 'unlimited' | null
 }
 
 type UpdateOrganizationMemberUsageLimitResponseRef0 = {
-  creditLimit: number | null
+  creditLimit: number | 'unlimited' | null
 }
 
 export type UpdateOrganizationMemberUsageLimitResponse = {
@@ -22916,6 +23393,18 @@ export const V2_OPERATIONS = {
       },
     },
   },
+  clearOrganizationWorkspaceBudget: {
+    method: 'DELETE',
+    path: '/api/v2/organizations/[organizationId]/workspaces/[workspaceId]/usage-limit',
+    pathParams: ['organizationId', 'workspaceId'] as const,
+    pathParamDocs: {
+      organizationId: 'Organization identifier.',
+      workspaceId: 'Workspace of this organization. Use List Organization Workspaces to find it.',
+    },
+    responseMode: 'json',
+    summary: 'Remove workspace credit budget',
+    workspaceKeyUnsupported: true,
+  },
   compareWorkflowVersions: {
     method: 'GET',
     path: '/api/v2/workflows/[workflowId]/versions/compare',
@@ -23697,6 +24186,12 @@ export const V2_OPERATIONS = {
         kind: 'string',
         describe:
           "Permission group of this organization that governs the workspace. The organization's default group already governs every workspace and cannot be named.",
+      },
+      creditLimit: {
+        kind: 'integer',
+        maximum: 9007199254740991,
+        describe:
+          "The workspace's monthly credit budget in whole credits, set with the workspace. Runs in the workspace then answer to it instead of member credit limits; organization limits still apply. An organization API key needs the usage-limits:write scope to send it. Omit for no budget.",
       },
       context: {
         kind: 'object',
@@ -24953,6 +25448,7 @@ export const V2_OPERATIONS = {
           'file_share_auth',
           'chat_deploy_auth',
           'usage_limit',
+          'workspace_usage_limit',
         ] as const,
         describe: 'Category of access to discover.',
       },
@@ -25018,6 +25514,7 @@ export const V2_OPERATIONS = {
           'file_share_auth',
           'chat_deploy_auth',
           'usage_limit',
+          'workspace_usage_limit',
         ] as const,
         describe: 'Category of access to discover.',
       },
@@ -25717,6 +26214,15 @@ export const V2_OPERATIONS = {
       },
     },
   },
+  getMeeting: {
+    method: 'GET',
+    path: '/api/v2/organizations/[organizationId]/meetings/[meetingId]',
+    pathParams: ['organizationId', 'meetingId'] as const,
+    pathParamDocs: { organizationId: 'Organization identifier.', meetingId: 'Meeting identifier.' },
+    responseMode: 'json',
+    summary: 'Get meeting',
+    workspaceKeyUnsupported: true,
+  },
   getMeta: {
     method: 'GET',
     path: '/api/v2/meta',
@@ -25892,6 +26398,18 @@ export const V2_OPERATIONS = {
     },
     responseMode: 'json',
     summary: 'Get organization webhook',
+    workspaceKeyUnsupported: true,
+  },
+  getOrganizationWorkspaceBudget: {
+    method: 'GET',
+    path: '/api/v2/organizations/[organizationId]/workspaces/[workspaceId]/usage-limit',
+    pathParams: ['organizationId', 'workspaceId'] as const,
+    pathParamDocs: {
+      organizationId: 'Organization identifier.',
+      workspaceId: 'Workspace of this organization. Use List Organization Workspaces to find it.',
+    },
+    responseMode: 'json',
+    summary: 'Get workspace credit budget',
     workspaceKeyUnsupported: true,
   },
   getPermissionGroup: {
@@ -26552,6 +27070,14 @@ export const V2_OPERATIONS = {
     pathParamDocs: { workspaceId: 'Workspace to retrieve.' },
     responseMode: 'json',
     summary: 'Get workspace',
+  },
+  getWorkspaceBudget: {
+    method: 'GET',
+    path: '/api/v2/workspaces/[workspaceId]/usage-limit',
+    pathParams: ['workspaceId'] as const,
+    pathParamDocs: { workspaceId: 'Workspace whose credit budget to read.' },
+    responseMode: 'json',
+    summary: 'Get workspace credit budget for members',
   },
   getWorkspaceForkAvailability: {
     method: 'GET',
@@ -27457,6 +27983,13 @@ export const V2_OPERATIONS = {
         required: true,
         describe: 'Workspace that owns the knowledge base.',
       },
+      state: {
+        kind: 'enum',
+        values: ['live', 'restorable'] as const,
+        default: 'live',
+        describe:
+          'Which connectors to list: connected ones (`live`), or deleted ones whose documents can still be restored (`restorable`).',
+      },
       sortBy: {
         kind: 'enum',
         values: ['connectorType', 'createdAt', 'updatedAt'] as const,
@@ -27805,6 +28338,48 @@ export const V2_OPERATIONS = {
         kind: 'boolean',
         describe:
           "Refresh tools using your credentials. Otherwise results may reuse another workspace member's recent discovery and omit newly added tools.",
+      },
+    },
+  },
+  listMeetings: {
+    method: 'GET',
+    path: '/api/v2/organizations/[organizationId]/meetings',
+    pathParams: ['organizationId'] as const,
+    pathParamDocs: { organizationId: 'Organization identifier.' },
+    responseMode: 'json',
+    summary: 'List meetings',
+    workspaceKeyUnsupported: true,
+    query: {
+      view: {
+        kind: 'enum',
+        values: ['all', 'mine', 'shared'] as const,
+        default: 'all',
+        describe:
+          '`mine` for meetings the caller owns, `shared` for those other people shared with them, or `all` for both.',
+      },
+      sortBy: {
+        kind: 'enum',
+        values: ['startedAt'] as const,
+        default: 'startedAt',
+        describe: 'Field used to sort the result.',
+      },
+      sortOrder: {
+        kind: 'enum',
+        values: ['asc', 'desc'] as const,
+        default: 'desc',
+        describe: 'Sort direction.',
+      },
+      limit: {
+        kind: 'integer',
+        default: 50,
+        maximum: 100,
+        describe:
+          'Maximum meetings to return per page. Must be a whole number from 1 to 100. Defaults to 50.',
+      },
+      cursor: {
+        kind: 'string',
+        describe:
+          'Opaque cursor from the previous page. Send it back with the same sort and filters; only `limit` may change. Change anything else and pagination must restart without a cursor.',
       },
     },
   },
@@ -30243,6 +30818,29 @@ export const V2_OPERATIONS = {
       },
     },
   },
+  readMeetingTranscript: {
+    method: 'GET',
+    path: '/api/v2/organizations/[organizationId]/meetings/[meetingId]/transcript',
+    pathParams: ['organizationId', 'meetingId'] as const,
+    pathParamDocs: { organizationId: 'Organization identifier.', meetingId: 'Meeting identifier.' },
+    responseMode: 'json',
+    summary: 'Read meeting transcript',
+    workspaceKeyUnsupported: true,
+    query: {
+      limit: {
+        kind: 'integer',
+        default: 100,
+        maximum: 500,
+        describe:
+          'Maximum transcript lines to return per page. Must be a whole number from 1 to 500. Defaults to 100.',
+      },
+      cursor: {
+        kind: 'string',
+        describe:
+          'Opaque cursor from the previous page. Send it back with the same sort and filters; only `limit` may change. Change anything else and pagination must restart without a cursor.',
+      },
+    },
+  },
   readProjectFileContent: {
     method: 'GET',
     path: '/api/v2/projects/[projectId]/files/[fileId]/content',
@@ -30602,7 +31200,7 @@ export const V2_OPERATIONS = {
         required: true,
         values: ['apply', 'decline'] as const,
         describe:
-          'apply: Apply the reviewed change to the governing group, member credit cap, or workspace membership. decline: Decline the request without changing permissions or credit limits.',
+          'apply: Apply the reviewed change to the governing group, member credit cap, workspace membership, or workspace credit budget. decline: Decline the request without changing permissions, credit limits, or budgets.',
       },
       expectedFingerprint: {
         kind: 'string',
@@ -30613,13 +31211,19 @@ export const V2_OPERATIONS = {
         kind: 'integer',
         maximum: 9007199254740991,
         describe:
-          'Required only for a usage-limit request: a whole-number credit cap greater than the current cap. Omit for permission requests. Available when action is apply.',
+          'Required only for a usage-limit request: a whole-number credit cap greater than the current cap. Omit for other requests. Available when action is apply.',
       },
       permission: {
         kind: 'enum',
         values: ['admin', 'write', 'read'] as const,
         describe:
           'Only for a workspace membership request: the workspace permission to grant, at most the one requested and above any the requester holds. Omit to grant the requested permission. Available when action is apply.',
+      },
+      newWorkspaceLimitCredits: {
+        kind: 'integer',
+        maximum: 9007199254740991,
+        describe:
+          'Required only for a workspace credit budget request: the new monthly budget in whole credits, greater than the current budget. Omit for other requests. Available when action is apply.',
       },
       reason: {
         kind: 'string',
@@ -30635,7 +31239,7 @@ export const V2_OPERATIONS = {
             kind: 'string',
             required: true,
             describe:
-              'Apply the reviewed change to the governing group, member credit cap, or workspace membership.',
+              'Apply the reviewed change to the governing group, member credit cap, workspace membership, or workspace credit budget.',
           },
           expectedFingerprint: {
             kind: 'string',
@@ -30647,7 +31251,7 @@ export const V2_OPERATIONS = {
             kind: 'integer',
             maximum: 9007199254740991,
             describe:
-              'Required only for a usage-limit request: a whole-number credit cap greater than the current cap. Omit for permission requests.',
+              'Required only for a usage-limit request: a whole-number credit cap greater than the current cap. Omit for other requests.',
           },
           permission: {
             kind: 'enum',
@@ -30655,12 +31259,19 @@ export const V2_OPERATIONS = {
             describe:
               'Only for a workspace membership request: the workspace permission to grant, at most the one requested and above any the requester holds. Omit to grant the requested permission.',
           },
+          newWorkspaceLimitCredits: {
+            kind: 'integer',
+            maximum: 9007199254740991,
+            describe:
+              'Required only for a workspace credit budget request: the new monthly budget in whole credits, greater than the current budget. Omit for other requests.',
+          },
         },
         decline: {
           action: {
             kind: 'string',
             required: true,
-            describe: 'Decline the request without changing permissions or credit limits.',
+            describe:
+              'Decline the request without changing permissions, credit limits, or budgets.',
           },
           reason: {
             kind: 'string',
@@ -30713,6 +31324,25 @@ export const V2_OPERATIONS = {
     pathParamDocs: { knowledgeBaseId: 'Unique knowledge base identifier.' },
     responseMode: 'json',
     summary: 'Restore knowledge base',
+    body: {
+      workspaceId: {
+        kind: 'string',
+        required: true,
+        describe: 'Workspace that owns the knowledge base.',
+      },
+    },
+  },
+  restoreKnowledgeConnector: {
+    method: 'POST',
+    path: '/api/v2/knowledge/[knowledgeBaseId]/connectors/[connectorId]/restore',
+    pathParams: ['knowledgeBaseId', 'connectorId'] as const,
+    pathParamDocs: {
+      knowledgeBaseId: 'Knowledge base that owns the connector.',
+      connectorId: 'Connector selected for the operation.',
+    },
+    responseMode: 'json',
+    summary: 'Restore knowledge connector',
+    workspaceKeyUnsupported: true,
     body: {
       workspaceId: {
         kind: 'string',
@@ -31494,6 +32124,27 @@ export const V2_OPERATIONS = {
       sort: { kind: 'array', describe: 'Ordered table-row sort specification.' },
     },
   },
+  setOrganizationWorkspaceBudget: {
+    method: 'PUT',
+    path: '/api/v2/organizations/[organizationId]/workspaces/[workspaceId]/usage-limit',
+    pathParams: ['organizationId', 'workspaceId'] as const,
+    pathParamDocs: {
+      organizationId: 'Organization identifier.',
+      workspaceId: 'Workspace of this organization. Use List Organization Workspaces to find it.',
+    },
+    responseMode: 'json',
+    summary: 'Set workspace credit budget',
+    workspaceKeyUnsupported: true,
+    body: {
+      creditLimit: {
+        kind: 'integer',
+        required: true,
+        maximum: 9007199254740991,
+        describe:
+          'Monthly credit budget in whole credits; 0 prevents further credit-consuming usage in the workspace.',
+      },
+    },
+  },
   setPrimarySsoProvider: {
     method: 'POST',
     path: '/api/v2/organizations/[organizationId]/sso/providers/[providerId]/primary',
@@ -32094,7 +32745,7 @@ export const V2_OPERATIONS = {
         nullable: true,
         required: true,
         describe:
-          'Default credit cap in whole credits for every person without their own credit limit; 0 prevents their further credit-consuming usage. Send null to remove the default.',
+          'Default credit cap in whole credits for every person without their own credit limit, except the organization owner; 0 prevents their further credit-consuming usage. Send null to remove the default.',
       },
     },
   },
@@ -32134,9 +32785,10 @@ export const V2_OPERATIONS = {
       creditLimit: {
         kind: 'integer',
         nullable: true,
+        keywords: ['unlimited'] as const,
         required: true,
         describe:
-          'Credit cap for this person in whole credits; 0 prevents further credit-consuming usage. Send null to clear their own cap so the default member credit limit applies. Organization limits still apply.',
+          'Credit cap for this person in whole credits; 0 prevents further credit-consuming usage. Send unlimited to exempt them from the default member credit limit, or null to clear their own setting, so that default applies unless they own the organization. A cap on the owner also limits scheduled and other automated runs. Organization limits still apply.',
       },
     },
   },

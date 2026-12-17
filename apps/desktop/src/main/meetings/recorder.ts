@@ -16,6 +16,7 @@ import {
   type MeetingClient,
   MeetingRequestError,
   type MeetingRequestFailure,
+  type MeetingTarget,
 } from '@/main/meetings/client'
 import type { MeetingOutbox, OutboxMeeting } from '@/main/meetings/outbox'
 import { MeetingUploader } from '@/main/meetings/uploader'
@@ -78,6 +79,8 @@ interface RecorderDeps {
   /** Whether the person really is signed out, when Sim says so. */
   isSignedOut(): Promise<boolean>
   onState(recording: DesktopMeetingRecording | null): void
+  /** Sim has all of a meeting that is over, which need not be the one last recorded. */
+  onSettled(meeting: MeetingTarget): void
   onTranscript(event: DesktopMeetingTranscriptEvent): void
 }
 
@@ -807,6 +810,7 @@ export class MeetingRecorder {
 
   /** Sim has everything there was to send for a meeting. */
   private settled(entry: OutboxMeeting, resumes: boolean): void {
+    this.deps.onSettled({ organizationId: entry.organizationId, id: entry.id })
     const { meeting } = this
     if (meeting?.id === entry.id) {
       meeting.phase = 'stopped'

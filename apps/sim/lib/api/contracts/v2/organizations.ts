@@ -17,6 +17,7 @@ import {
   v2TimestampSchema,
 } from '@/lib/api/contracts/v2/shared'
 import { workspacePermissionSchema } from '@/lib/api/contracts/workspaces'
+import { workspaceBudgetUpdateSchema } from '@/lib/billing/application/usage-limit-validation'
 
 export const v2OrganizationParamsSchema = z
   .object({
@@ -241,6 +242,11 @@ const v2CreateOrganizationWorkspaceBodySchema = z
       .optional()
       .describe(
         "Permission group of this organization that governs the workspace. The organization's default group already governs every workspace and cannot be named."
+      ),
+    creditLimit: workspaceBudgetUpdateSchema.shape.creditLimit
+      .optional()
+      .describe(
+        "The workspace's monthly credit budget in whole credits, set with the workspace. Runs in the workspace then answer to it instead of member credit limits; organization limits still apply. An organization API key needs the usage-limits:write scope to send it. Omit for no budget."
       ),
     context: v2OrganizationWorkspaceRequestContextSchema.optional(),
   })

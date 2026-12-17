@@ -56,6 +56,11 @@ export interface OrganizationWebhookEventData {
       resolvedBy: AccessRequestPartyData | null
       /** The workspace permission a fulfilled membership request granted; null otherwise. */
       appliedPermission: 'admin' | 'write' | 'read' | null
+      /**
+       * The credit limit a fulfilled credit request set, in credits: a member's credit cap or a
+       * workspace's monthly credit budget. Null otherwise.
+       */
+      appliedCreditLimit: number | null
       resolvedAt: string
     }
   }

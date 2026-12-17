@@ -200,6 +200,11 @@ export const V2_ROUTES: readonly V2RouteEntry[] = [
       import('@/app/api/v2/knowledge/[knowledgeBaseId]/connectors/[connectorId]/documents/route'),
   },
   {
+    pattern: '/api/v2/knowledge/{knowledgeBaseId}/connectors/{connectorId}/restore',
+    load: () =>
+      import('@/app/api/v2/knowledge/[knowledgeBaseId]/connectors/[connectorId]/restore/route'),
+  },
+  {
     pattern: '/api/v2/knowledge/{knowledgeBaseId}/connectors/{connectorId}/sync',
     load: () =>
       import('@/app/api/v2/knowledge/[knowledgeBaseId]/connectors/[connectorId]/sync/route'),
@@ -417,6 +422,19 @@ export const V2_ROUTES: readonly V2RouteEntry[] = [
       ),
   },
   {
+    pattern: '/api/v2/organizations/{organizationId}/meetings',
+    load: () => import('@/app/api/v2/organizations/[organizationId]/meetings/route'),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/meetings/{meetingId}',
+    load: () => import('@/app/api/v2/organizations/[organizationId]/meetings/[meetingId]/route'),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/meetings/{meetingId}/transcript',
+    load: () =>
+      import('@/app/api/v2/organizations/[organizationId]/meetings/[meetingId]/transcript/route'),
+  },
+  {
     pattern: '/api/v2/organizations/{organizationId}/members',
     load: () => import('@/app/api/v2/organizations/[organizationId]/members/route'),
   },
@@ -599,6 +617,13 @@ export const V2_ROUTES: readonly V2RouteEntry[] = [
   {
     pattern: '/api/v2/organizations/{organizationId}/workspaces',
     load: () => import('@/app/api/v2/organizations/[organizationId]/workspaces/route'),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/workspaces/{workspaceId}/usage-limit',
+    load: () =>
+      import(
+        '@/app/api/v2/organizations/[organizationId]/workspaces/[workspaceId]/usage-limit/route'
+      ),
   },
   {
     pattern: '/api/v2/projects/{projectId}/files',
@@ -1134,6 +1159,10 @@ export const V2_ROUTES: readonly V2RouteEntry[] = [
   {
     pattern: '/api/v2/workspaces/{workspaceId}/source/plan',
     load: () => import('@/app/api/v2/workspaces/[workspaceId]/source/plan/route'),
+  },
+  {
+    pattern: '/api/v2/workspaces/{workspaceId}/usage-limit',
+    load: () => import('@/app/api/v2/workspaces/[workspaceId]/usage-limit/route'),
   },
   {
     pattern: '/api/v2/workspaces/{workspaceId}/workflows/source',

@@ -17,7 +17,13 @@ import { createLogger } from '@sim/logger'
 import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { chunkArray } from '@sim/utils/helpers'
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { withLockTimeout } from '@/lib/db/advisory-locks'
 import type { DbTransaction } from '@/lib/db/types'
+import {
+  acquireInvitationMutationLocks,
+  INVITATION_MUTATION_LOCK_TIMEOUT_MS,
+} from '@/lib/invitations/locks'
 import { mcpPubSub } from '@/lib/mcp/pubsub'
 import { mcpService } from '@/lib/mcp/service'
 import { type StoppedRun, stopLiveRunsTx } from '@/lib/mothership/async-runs/repository'
@@ -77,6 +83,43 @@ interface ArchiveWorkspaceResult {
   archivedProject?: { id: string; name: string }
 }
 
+async function readPendingInvitationIds(tx: DbTransaction, workspaceId: string): Promise<string[]> {
+  const rows = await tx
+    .selectDistinct({ id: invitation.id })
+    .from(invitation)
+    .innerJoin(invitationWorkspaceGrant, eq(invitationWorkspaceGrant.invitationId, invitation.id))
+    .where(
+      and(eq(invitation.status, 'pending'), eq(invitationWorkspaceGrant.workspaceId, workspaceId))
+    )
+  return rows.map((row) => row.id)
+}
+
+/**
+ * Takes the invitation locks of the workspace and of every pending invitation to it, ahead of the
+ * project and workspace row: acceptance holds its invitation while it waits for the workspace, so
+ * cancelling that invitation with the row already held would deadlock. Sending an invitation takes
+ * the workspace's key, so the set cannot grow once it is held; if it grew before that, the deletion
+ * is refused, as the new invitation's own lock would now be taken out of order.
+ */
+async function lockPendingWorkspaceInvitations(
+  tx: DbTransaction,
+  workspaceId: string
+): Promise<void> {
+  const locked = new Set(await readPendingInvitationIds(tx, workspaceId))
+  await withLockTimeout(tx, INVITATION_MUTATION_LOCK_TIMEOUT_MS, () =>
+    acquireInvitationMutationLocks(tx, {
+      invitationIds: [...locked],
+      workspaceIds: [workspaceId],
+    })
+  )
+  const current = await readPendingInvitationIds(tx, workspaceId)
+  if (current.some((id) => !locked.has(id)))
+    throw new OrchestrationError(
+      'conflict',
+      'Someone was invited to this workspace while it was being deleted. Try again.'
+    )
+}
+
 export async function archiveWorkspace(
   workspaceId: string,
   options: ArchiveWorkspaceOptions
@@ -91,6 +134,7 @@ export async function archiveWorkspace(
   const now = workspaceRecord.archivedAt ?? new Date()
 
   const outcome = await db.transaction(async (tx) => {
+    await lockPendingWorkspaceInvitations(tx, workspaceId)
     const owningProject = await lockWorkspaceProjectExclusive(tx, workspaceId)
     /** Waits out in-flight workflow creation and restore, so their rows are archived too. */
     const [current] = await tx
