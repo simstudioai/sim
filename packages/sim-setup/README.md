@@ -97,8 +97,8 @@ npx sim-setup start
 ```
 
 Agent blocks also need access to a model provider. Save provider keys for a
-workspace under **Settings → BYOK** in Sim, or add deployment-wide model
-configuration, such as AWS Bedrock or a local model server:
+workspace under **Settings → BYOK** in Sim, or run them on AWS Bedrock with the
+deployment's own credentials:
 
 ```bash
 npx sim-setup add llm
