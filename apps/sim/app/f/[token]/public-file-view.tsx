@@ -111,6 +111,7 @@ export function PublicFileView({
           contentSource={source}
           canEdit={false}
           readOnly
+          autoFocus
           enableFind
         />
       </main>

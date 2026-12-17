@@ -84,6 +84,7 @@ export const updateOrganizationDataRetentionBodySchema = z.object({
   fileVersionRetentionHours: organizationDataRetentionHoursSchema,
   meetingTranscriptRetentionHours: organizationDataRetentionHoursSchema,
   deletedMeetingRetentionHours: organizationDataRetentionHoursSchema,
+  unusedDocumentReviewHours: organizationDataRetentionHoursSchema,
   piiRedaction: piiRedactionSettingsSchema.optional(),
   retentionOverrides: retentionOverridesSchema.optional(),
 })
@@ -101,6 +102,8 @@ const organizationRetentionValuesSchema = z.object({
   meetingTranscriptRetentionHours: z.number().int().nullable().optional(),
   /** Null keeps deleted meetings. Absent as above. */
   deletedMeetingRetentionHours: z.number().int().nullable().optional(),
+  /** Null turns the unused document review off. */
+  unusedDocumentReviewHours: z.number().int().nullable(),
   piiRedaction: piiRedactionSettingsSchema.nullable(),
   retentionOverrides: retentionOverridesSchema.nullable(),
 })

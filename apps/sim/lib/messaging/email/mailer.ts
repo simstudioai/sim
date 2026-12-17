@@ -3,29 +3,16 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { getAccessControlConfig, isEmailBlockedByAccessControl } from '@/lib/auth/access-control'
 import { processEmailData, shouldSkipForUnsubscribe } from '@/lib/messaging/email/prepare'
 import { activeProviders, emailFallback } from '@/lib/messaging/email/providers'
+import {
+  MOCK_EMAIL_RESULT,
+  SKIPPED_BANNED_RESULT,
+  SKIPPED_UNSUBSCRIBED_RESULT,
+} from '@/lib/messaging/email/results'
 import type { EmailOptions, ProcessedEmailData, SendEmailResult } from '@/lib/messaging/email/types'
 
 export type { EmailOptions, EmailType, SendEmailResult } from '@/lib/messaging/email/types'
 
 const logger = createLogger('Mailer')
-
-const SKIPPED_UNSUBSCRIBED_RESULT: SendEmailResult = {
-  success: true,
-  message: 'Email skipped (user unsubscribed)',
-  data: { id: 'skipped-unsubscribed' },
-}
-
-const MOCK_EMAIL_RESULT: SendEmailResult = {
-  success: true,
-  message: 'Email logging successful (no email service configured)',
-  data: { id: 'mock-email-id' },
-}
-
-const SKIPPED_BANNED_RESULT: SendEmailResult = {
-  success: true,
-  message: 'Email skipped (recipient on access-control ban list)',
-  data: { id: 'skipped-banned' },
-}
 
 export function hasEmailService(): boolean {
   return activeProviders.length > 0

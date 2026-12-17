@@ -87,7 +87,7 @@ CREATE TABLE IF NOT EXISTS "source_import_item" (
 	"updated_at" timestamp DEFAULT now() NOT NULL,
 	CONSTRAINT "source_import_item_status_check" CHECK ("source_import_item"."status" IN ('found', 'imported', 'skipped', 'waiting', 'failed', 'deleted_in_sim')),
 	CONSTRAINT "source_import_item_parts_check" CHECK (CASE WHEN "source_import_item"."kind" = 'meeting' THEN ("source_import_item"."external_id" IS NOT DISTINCT FROM "source_import_item"."summary_external_id" OR "source_import_item"."external_id" IS NOT DISTINCT FROM "source_import_item"."notes_external_id") AND "source_import_item"."summary_external_id" IS DISTINCT FROM "source_import_item"."notes_external_id" ELSE "source_import_item"."summary_external_id" IS NULL AND "source_import_item"."notes_external_id" IS NULL END),
-	CONSTRAINT "source_import_item_object_check" CHECK (("source_import_item"."sim_object_id" IS NULL) = ("source_import_item"."sim_object_type" IS NULL) AND ("source_import_item"."sim_object_id" IS NULL) = ("source_import_item"."sim_revision" IS NULL) AND ("source_import_item"."status" <> 'imported' OR "source_import_item"."sim_object_id" IS NOT NULL)),
+	CONSTRAINT "source_import_item_object_check" CHECK (("source_import_item"."sim_object_id" IS NULL) = ("source_import_item"."sim_object_type" IS NULL) AND ("source_import_item"."sim_object_id" IS NULL) = ("source_import_item"."sim_revision" IS NULL) AND ("source_import_item"."status" <> 'imported' OR "source_import_item"."sim_object_id" IS NOT NULL) AND ("source_import_item"."sim_object_id" IS NOT NULL OR "source_import_item"."content_hash" IS NULL)),
 	CONSTRAINT "source_import_item_conflict_check" CHECK (("source_import_item"."conflict_object_id" IS NULL) = ("source_import_item"."conflict_revision" IS NULL) AND ("source_import_item"."conflict_object_id" IS NOT NULL OR "source_import_item"."conflict_content_hash" IS NULL))
 );
 --> statement-breakpoint
@@ -224,22 +224,22 @@ ALTER TABLE "meeting" VALIDATE CONSTRAINT "meeting_origin_check";
 -- so the build below replaces it.
 DO $$ BEGIN
   IF EXISTS (
-    SELECT 1 FROM pg_index WHERE indexrelid = to_regclass('meeting_import_identity_unique_failed_0519')
+    SELECT 1 FROM pg_index WHERE indexrelid = to_regclass('meeting_import_identity_unique_failed_0522')
       AND (indisvalid OR indrelid <> 'meeting'::regclass)
   ) THEN
-    RAISE EXCEPTION 'Refusing to drop unexpected recovery index meeting_import_identity_unique_failed_0519';
+    RAISE EXCEPTION 'Refusing to drop unexpected recovery index meeting_import_identity_unique_failed_0522';
   END IF;
   IF EXISTS (
     SELECT 1 FROM pg_index WHERE indexrelid = to_regclass('meeting_import_identity_unique')
       AND indrelid = 'meeting'::regclass AND NOT indisvalid
   ) THEN
-    ALTER INDEX "meeting_import_identity_unique" RENAME TO "meeting_import_identity_unique_failed_0519";
+    ALTER INDEX "meeting_import_identity_unique" RENAME TO "meeting_import_identity_unique_failed_0522";
   END IF;
 END $$;
 --> statement-breakpoint
 SET lock_timeout = 0;
 --> statement-breakpoint
-DROP INDEX CONCURRENTLY IF EXISTS "meeting_import_identity_unique_failed_0519";
+DROP INDEX CONCURRENTLY IF EXISTS "meeting_import_identity_unique_failed_0522";
 --> statement-breakpoint
 CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS "meeting_import_identity_unique" ON "meeting" USING btree ("organization_id","owner_user_id","import_source","import_external_id") WHERE "meeting"."import_source" IS NOT NULL;
 --> statement-breakpoint

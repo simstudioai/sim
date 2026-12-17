@@ -237,9 +237,9 @@ const MAX_PROVIDER_REQUEST_DIAGNOSTICS = 128
 type SearchProviderSignal =
   /** Channels a Slack search with text listed alongside its messages. */
   | 'slack.channels_listed'
-  /** An empty search filtered with `in:#name` named a channel that exists. */
+  /** An empty search filtered to a channel the account can see. */
   | 'slack.channel_filter_exists'
-  /** An empty search filtered with `in:#name` named no searchable channel. */
+  /** An empty search filtered to a channel the lookup did not return or the account cannot see. */
   | 'slack.channel_filter_missing'
   /** The channel lookup had another page and no exact match, so it ruled nothing out. */
   | 'slack.channel_filter_unresolved'

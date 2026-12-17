@@ -5,14 +5,14 @@ description: Limit models, blocks, tools, and platform actions for people in you
 
 import { Callout } from '@/components/ui/callout'
 
-Permission groups restrict what people can use in an organization's workspaces. Set a provider or block allowlist, deny individual models or tool operations, or limit platform actions such as exports and deployments. Workspace membership and roles still determine which resources a person can access; a group does not grant access.
+Permission groups restrict what people can use in an organization's workspaces. Set a provider or block allowlist, deny individual models or tool operations, or limit platform actions such as exports and deployments. Workspace membership and roles still determine which resources a person can access; apart from [Search API](#search-api), a group does not grant access.
 
 Organization owners and **Admins** manage groups under **Settings → Organization → Permission groups**. Billing-enabled deployments require Enterprise. Billing-disabled deployments use the feature configuration described under [Self-hosted setup](#self-hosted-setup). Workspaces without an organization have no permission groups.
 
 ## Create and configure a group
 
 1. Open **Settings → Organization → Permission groups** and click **Create group**.
-2. Enter a name and optional description. Select at least one workspace, or make the group the **Default group** for the organization.
+2. Enter a name and optional description. Select its workspaces, or make the group the **Default group** for the organization. A group without workspaces restricts no one; use it to give people the [Search API](#search-api).
 3. Open the group's row. Configure its **General**, **Model Providers**, **Blocks**, and **Platform** tabs.
 4. Click **Save** to save its name, description, and permission configuration.
 
@@ -53,7 +53,7 @@ An ordinary workspace group starts by governing all members of its selected work
 
 Assignment checks allow at most one all-members group per workspace and at most one explicit group per person on a shared workspace. Conflicting individual assignments are rejected; conflicting people in bulk additions are skipped. Scope changes or removing the last inheritance-mode member can also be rejected if they would create a conflict. Sim does not silently move memberships between groups.
 
-A non-default group needs a workspace when created, but you can later remove all its workspaces. It then governs nobody until you add a workspace. External workspace members cannot be selected as named organization members; the workspace's all-members group or organization default can still govern them.
+A non-default group without workspaces governs nobody until you add one. External workspace members cannot be selected as named organization members; the workspace's all-members group or organization default can still govern them.
 
 ### Model Providers
 
@@ -106,8 +106,8 @@ Most platform restrictions refuse the protected operation at the server and leav
 | Collaboration | Member Directory | Withholds the organization roster's names and emails; organization owners and **Admins** retain access. |
 | Credentials & Access | Integrations | Prevents viewing, adding, or removing integration connections. |
 | Credentials & Access | Secrets | Prevents reading, adding, or changing workspace environment variables. |
-| Credentials & Access | API Keys | Prevents listing, creating, or revoking workspace API keys. |
-| Credentials & Access | Personal API Keys | Prevents using personal API keys against the workspace. OAuth apps follow **OAuth App Access** instead. |
+| Credentials & Access | API Keys | Prevents listing, creating, or revoking workspace API keys, and creating personal keys for the General API. People still see and delete their own. |
+| Credentials & Access | Personal API Keys | Prevents using personal API keys against the workspace. OAuth apps follow **OAuth App Access** instead, and organization Search follows [Search API](#search-api). |
 | Credentials & Access | Personal Credentials | Prevents connecting personal credentials, leaving workspace-shared credentials available. |
 | Credentials & Access | CLI Access | Prevents CLI sign-in approval and use of CLI OAuth tokens for the public API. API keys retain their separate policies. |
 | Credentials & Access | OAuth App Access | Prevents OAuth apps from accessing governed workspaces. |
@@ -141,6 +141,17 @@ Where the list applies:
 - A workspace group's list still refuses other apps in its workspaces.
 - The setup page shows only the apps that list allows.
 - The list doesn't cover API keys: a member can still connect any app with a personal API key unless you also restrict **Personal API Keys**. Use that restriction rather than a workspace's **Allow personal API keys** switch, which also blocks OAuth apps in that workspace.
+
+#### Search API
+
+**Search API** gives access instead of restricting it. It lets people use organization Search and the Assistant with their own API keys, through the [Search API](/search/api) and [Search MCP](/search/mcp). It is off until you turn it on, including for owners and **Admins**.
+
+A person has it when any one of these groups turns it on:
+
+- The organization's default group, which covers every member.
+- Any other group they are added to as a member, whichever workspaces that group has. A group without named members gives it to no one, even where it governs everyone in a workspace.
+
+It replaces the **API Keys** and **Personal API Keys** checks for these keys only, so you can withhold both from everyone and approve a few people here. The default group's other restrictions still apply: without **Knowledge Base** a person can't use Search, and without **Chat** they can't use the Assistant. Apps that sign in with OAuth follow **OAuth App Access** instead. Members can't request this permission in Sim.
 
 #### Organization-level permissions
 

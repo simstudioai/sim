@@ -79,6 +79,8 @@ export const FORBIDDEN_DETAIL_CODES = [
   'INSUFFICIENT_SCOPE',
   /** The API key is read-only and the operation changes state; use a full-access key. */
   'READ_ONLY_API_KEY',
+  /** The API key was created without the scope this operation needs; create one that has it. */
+  'API_KEY_SCOPE_REQUIRED',
   /** The organization's identity provider owns this membership, so Sim will not change it. */
   'SCIM_MANAGED_MEMBERSHIP',
 ] as const

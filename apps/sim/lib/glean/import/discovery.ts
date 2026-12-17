@@ -1,7 +1,20 @@
+import { db } from '@sim/db'
 import { sourceImport, sourceImportItem } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
 import { sanitizeForJsonb, truncateAtCodePoint } from '@sim/utils/string'
-import { and, asc, count, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm'
+import {
+  and,
+  asc,
+  count,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  notInArray,
+  or,
+  sql,
+} from 'drizzle-orm'
 import type { DbTransaction } from '@/lib/db/types'
 import { type GleanImportSection, gleanImportSectionOf } from '@/lib/glean/import/ledger'
 import { type MeetingIdentity, matchMeeting, refPartIds } from '@/lib/glean/import/meeting-parts'
@@ -252,7 +265,7 @@ function addCount(
 /**
  * Records one listed page and the place to go on from, together, so a worker that stops in between
  * lists that page again and changes nothing by it. After the last page of a listing that left
- * nothing out, what was not listed is marked as gone from Glean. Not so in a section Glean named
+ * nothing out, Glean is asked about each item it did not have. Not so in a section Glean named
  * nothing of where there were items before: an empty answer is more often Glean's trouble than
  * everything deleted, so it is not believed, and all of it is listed again next time.
  */
@@ -265,12 +278,7 @@ export async function recordPage(
   const { kind } = listing
   return withRun(held, 'update', async (tx) => {
     const now = new Date()
-    /** Also what keeps a person's change of mind from crossing with the items it is about. */
-    const [row] = await tx
-      .select({ discoveryState: sourceImport.discoveryState })
-      .from(sourceImport)
-      .where(eq(sourceImport.id, held.importId))
-      .for('update')
+    await holdImport(tx, held)
     const modeOf = await readModes(tx, held.importId)
     const refs = page.refs.filter((ref) => ref.kind === kind)
     const { fresh, leftOut } =
@@ -314,64 +322,177 @@ export async function recordPage(
       await saveProgressInTx(tx, held, next)
       return next
     }
-    /** Cut short: what the listing did not reach is neither gone nor found, and the run says so. */
-    const complete = !page.hasMore
-    if (complete) {
-      let doubted = false
-      const missing = and(
-        eq(sourceImportItem.importId, held.importId),
-        eq(sourceImportItem.kind, kind),
-        isNull(sourceImportItem.goneAt),
-        sql`${sourceImportItem.lastSeenRunId} IS DISTINCT FROM ${held.runId}`
+    if (!page.hasMore && held.person.scope === 'organization') {
+      await forgetUnlisted(tx, held, listed)
+    }
+    /** An item can move up past the page it was on, so one that is not listed may still be there. */
+    if (!page.hasMore && listed.full && (await hasUnlisted(tx, held, listed))) {
+      const next: GleanRunProgress = {
+        ...progress,
+        listing: { ...listed, cursor: undefined, check: { afterId: '', unproven: false } },
+        waits: 0,
+      }
+      await saveProgressInTx(tx, held, next)
+      return next
+    }
+    return endListing(tx, held, progress, listed, { complete: !page.hasMore })
+  })
+}
+
+/** What this run's listing of the kind did not have, and was not found to be gone or there since. */
+const unlisted = (held: GleanRunLease, { kind }: GleanListing) =>
+  and(
+    eq(sourceImportItem.importId, held.importId),
+    eq(sourceImportItem.kind, kind),
+    isNull(sourceImportItem.goneAt),
+    sql`${sourceImportItem.lastSeenRunId} IS DISTINCT FROM ${held.runId}`
+  )
+
+/**
+ * Forgets whose the links were that the organization's listing did not have, and where they led.
+ * They may be gone or not, but to be hidden is reason enough, so it does not wait for Glean's word.
+ */
+async function forgetUnlisted(
+  tx: DbTransaction,
+  held: GleanRunLease,
+  listing: GleanListing
+): Promise<void> {
+  const known = or(isNotNull(sourceImportItem.ownerEmail), isNotNull(sourceImportItem.sourceUrl))
+  await tx
+    .update(sourceImportItem)
+    .set(UNLISTED_VALUES)
+    .where(and(unlisted(held, listing), known))
+}
+
+async function hasUnlisted(
+  tx: DbTransaction,
+  held: GleanRunLease,
+  listing: GleanListing
+): Promise<boolean> {
+  const [item] = await tx
+    .select({ id: sourceImportItem.id })
+    .from(sourceImportItem)
+    .where(and(unlisted(held, listing), inArray(sourceImportItem.section, listing.sections)))
+    .limit(1)
+  return item !== undefined
+}
+
+/** The next items to ask Glean about, of those a listing that left nothing out did not have. */
+export async function readUnlisted(
+  held: GleanRunLease,
+  listing: GleanListing,
+  limit: number
+): Promise<(typeof sourceImportItem.$inferSelect)[]> {
+  return db
+    .select()
+    .from(sourceImportItem)
+    .where(
+      and(
+        unlisted(held, listing),
+        inArray(sourceImportItem.section, listing.sections),
+        gt(sourceImportItem.id, listing.check?.afterId ?? '')
       )
-      if (listed.full) {
-        await tx
-          .update(sourceImportItem)
-          .set(goneValues(held, now))
-          .where(and(missing, inArray(sourceImportItem.section, listed.sections)))
-        const [unexplained] = await tx
-          .select({ id: sourceImportItem.id })
-          .from(sourceImportItem)
-          .where(missing)
-          .limit(1)
-        doubted = unexplained !== undefined
-      }
-      if (held.person.scope === 'organization') {
-        /** What is left is not believed to be gone, but to be hidden is reason enough. */
-        const known = or(
-          isNotNull(sourceImportItem.ownerEmail),
-          isNotNull(sourceImportItem.sourceUrl)
-        )
-        await tx.update(sourceImportItem).set(UNLISTED_VALUES).where(and(missing, known))
-      }
-      const trusted = listed.full && !doubted
-      const state = readDiscoveryState(row.discoveryState)
-      const before = state[kind]
-      const after: GleanDiscoveryState = {
-        ...state,
-        [kind]: {
-          listedAt: listed.startedAt,
-          unopened: listed.unopened,
-          fullyListedAt: trusted ? listed.startedAt : doubted ? undefined : before?.fullyListedAt,
-          notImportable: trusted ? listed.notImportable : (before?.notImportable ?? {}),
-        },
-      }
-      await tx
-        .update(sourceImport)
-        .set({ discoveryState: after, updatedAt: now })
-        .where(eq(sourceImport.id, held.importId))
-    }
-    const next: GleanRunProgress = {
-      ...progress,
-      listing: null,
-      listed: kind,
-      unlisted: complete ? progress.unlisted : [...progress.unlisted, kind],
-      waits: 0,
-      notImportable: { ...progress.notImportable, ...listed.notImportable },
-    }
+    )
+    .orderBy(asc(sourceImportItem.id))
+    .limit(limit)
+}
+
+/** Saves what Glean said of items its listing did not have, and the place to go on from. */
+export async function recordChecked(
+  held: GleanRunLease,
+  progress: GleanRunProgress,
+  listing: GleanListing,
+  { goneIds, presentIds }: { goneIds: string[]; presentIds: string[] },
+  check: NonNullable<GleanListing['check']>
+): Promise<GleanRunProgress> {
+  return withRun(held, 'update', async (tx) => {
+    await holdImport(tx, held)
+    const now = new Date()
+    /** What it knew of them is forgotten, so an admin is shown one only once it is listed again. */
+    const seenIds = held.person.scope === 'organization' ? [] : presentIds
+    const ofThese = (ids: string[]) =>
+      and(unlisted(held, listing), inArray(sourceImportItem.id, ids))
+    await tx.update(sourceImportItem).set(goneValues(held, now)).where(ofThese(goneIds))
+    await tx
+      .update(sourceImportItem)
+      .set({ lastSeenRunId: held.runId, updatedAt: now })
+      .where(ofThese(seenIds))
+    const next = { ...progress, listing: { ...listing, check } }
     await saveProgressInTx(tx, held, next)
     return next
   })
+}
+
+/** Ends a listing once everything it did not have was asked about, or Glean would not say. */
+export async function endCheckedListing(
+  held: GleanRunLease,
+  progress: GleanRunProgress,
+  listing: GleanListing
+): Promise<GleanRunProgress> {
+  return withRun(held, 'update', (tx) =>
+    endListing(tx, held, progress, listing, { complete: true })
+  )
+}
+
+/** Also what keeps a person's change of mind from crossing with the items it is about. */
+async function holdImport(tx: DbTransaction, held: GleanRunLease) {
+  const [row] = await tx
+    .select({ discoveryState: sourceImport.discoveryState })
+    .from(sourceImport)
+    .where(eq(sourceImport.id, held.importId))
+    .for('update')
+  return row
+}
+
+/**
+ * Ends a listing. One cut short says nothing of what it did not reach, which is neither gone nor
+ * found, and the run says so.
+ */
+async function endListing(
+  tx: DbTransaction,
+  held: GleanRunLease,
+  progress: GleanRunProgress,
+  listed: GleanListing,
+  { complete }: { complete: boolean }
+): Promise<GleanRunProgress> {
+  const { kind } = listed
+  if (complete) {
+    const row = await holdImport(tx, held)
+    const [unexplained] = listed.full
+      ? await tx
+          .select({ id: sourceImportItem.id })
+          .from(sourceImportItem)
+          .where(and(unlisted(held, listed), notInArray(sourceImportItem.section, listed.sections)))
+          .limit(1)
+      : []
+    const doubted = unexplained !== undefined
+    const trusted = listed.full && !doubted && !listed.check?.unproven
+    const state = readDiscoveryState(row.discoveryState)
+    const before = state[kind]
+    const after: GleanDiscoveryState = {
+      ...state,
+      [kind]: {
+        listedAt: listed.startedAt,
+        unopened: listed.unopened,
+        fullyListedAt: trusted ? listed.startedAt : doubted ? undefined : before?.fullyListedAt,
+        notImportable: trusted ? listed.notImportable : (before?.notImportable ?? {}),
+      },
+    }
+    await tx
+      .update(sourceImport)
+      .set({ discoveryState: after, updatedAt: new Date() })
+      .where(eq(sourceImport.id, held.importId))
+  }
+  const next: GleanRunProgress = {
+    ...progress,
+    listing: null,
+    listed: kind,
+    unlisted: complete ? progress.unlisted : [...progress.unlisted, kind],
+    waits: 0,
+    notImportable: { ...progress.notImportable, ...listed.notImportable },
+  }
+  await saveProgressInTx(tx, held, next)
+  return next
 }
 
 /** Starts a kind's listing over, forgetting what this run had seen of it. */

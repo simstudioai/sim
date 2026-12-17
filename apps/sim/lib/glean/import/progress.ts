@@ -28,6 +28,15 @@ const listingSchema = z.object({
   unopened: count.default(0),
   /** Seen in Glean but never coming over, by section. */
   notImportable: z.partialRecord(section, count).default({}),
+  /** Set once the listing got to its end, while Glean is asked about each item it left out. */
+  check: z
+    .object({
+      /** The last item asked about, in the order of their IDs. */
+      afterId: z.string(),
+      /** Whether Glean did not answer for some, so that they may be gone or not. */
+      unproven: z.boolean(),
+    })
+    .optional(),
 })
 export type GleanListing = z.output<typeof listingSchema>
 

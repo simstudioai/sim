@@ -82,8 +82,8 @@ interface CsvGridPreviewProps {
  * A CSV drawn as a spreadsheet grid, the same way xlsx files are. Row 1 is
  * data rather than a header, so a file that opens with a title line keeps
  * every column. It shows up to {@link CSV_PREVIEW_MAX_ROWS} rows, like the
- * xlsx grid; when the file has more, a toast offers to import it as a table,
- * and more columns than the grid draws get a notice below it.
+ * xlsx grid. A notice below it says when the file has more rows or columns,
+ * and readers who can import it as a table also get a toast offering that.
  */
 export function CsvGridPreview({
   records,
@@ -102,7 +102,7 @@ export function CsvGridPreview({
 
   return (
     <div className='flex min-h-0 flex-1 flex-col overflow-hidden'>
-      <SheetGridPreview data={grid} notice={truncationNotice({ ...grid, rowTruncated: false })} />
+      <SheetGridPreview data={grid} notice={truncationNotice(grid)} />
     </div>
   )
 }

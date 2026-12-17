@@ -1,6 +1,11 @@
 import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import type { ApiKeyAccess } from '@sim/auth/principal'
 import { db } from '@sim/db'
+import {
+  generalApiAccess,
+  generalApiScope,
+  type PersonalApiKeyScope,
+} from '@sim/db/personal-api-key-scopes'
 import { apiKey } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
@@ -21,6 +26,8 @@ interface CreatedApiKey {
   name: string
   key: string
   access: ApiKeyAccess
+  /** Present on a personal key. */
+  scopes?: PersonalApiKeyScope[]
   createdAt: Date
   expiresAt: Date | null
 }
@@ -100,6 +107,8 @@ export interface PerformCreateWorkspaceApiKeyResult {
 }
 
 export interface PerformCreatePersonalApiKeyParams extends ApiKeyIssueSettings {
+  /** Already checked against what the owner may grant. Omitted, the General API at `access`. */
+  scopes?: PersonalApiKeyScope[]
   userId: string
   name: string
   source?: string
@@ -129,7 +138,10 @@ export async function performCreatePersonalApiKey(
 ): Promise<PerformCreatePersonalApiKeyResult> {
   const settings = resolveIssueSettings(params)
   if (!settings.ok) return { success: false, errorCode: 'validation', error: settings.error }
-  const { access, expiresAt } = settings
+  const { expiresAt } = settings
+  const scopes: PersonalApiKeyScope[] = params.scopes ?? [generalApiScope(settings.access)]
+  /** A server from before scopes reads only this, so a key without the General API is read-only to it. */
+  const access: ApiKeyAccess = generalApiAccess(scopes) ?? 'read'
   try {
     const existing = await db
       .select({ id: apiKey.id })
@@ -167,6 +179,7 @@ export async function performCreatePersonalApiKey(
         keyHash: hashApiKey(plainKey),
         type: 'personal',
         access,
+        scopes,
         expiresAt,
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -193,6 +206,7 @@ export async function performCreatePersonalApiKey(
         keyName: params.name,
         keyType: 'personal',
         access,
+        scopes,
         expiresAt: expiresAt?.toISOString() ?? null,
         source: params.source ?? 'settings',
       },
@@ -201,7 +215,7 @@ export async function performCreatePersonalApiKey(
 
     logger.info('Created personal API key', { userId: params.userId, keyId: created.id })
 
-    return { success: true, key: { ...created, key: plainKey } }
+    return { success: true, key: { ...created, scopes, key: plainKey } }
   } catch (error) {
     logger.error('Failed to create personal API key', { error })
     // The CLI poll route is unauthenticated, so an internal failure never echoes its cause.

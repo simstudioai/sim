@@ -25,6 +25,7 @@ const WORKFLOW_TYPE_ROLES = {
   credential: 'state',
   credential_group: 'identity',
   deployments: 'neutral',
+  embeddings: 'generative',
   enrichment: 'knowledge',
   evaluator: 'logic',
   file: 'knowledge',

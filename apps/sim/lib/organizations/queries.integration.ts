@@ -159,6 +159,7 @@ describe('organization workspace directory in PostgreSQL', () => {
         name: 'Member 1717',
         kind: 'member',
         retiredAt: null,
+        archivedAt: null,
         member: {
           userId: memberIds[1717],
           name: `Directory member ${memberIds[1717]}`,
@@ -185,6 +186,7 @@ describe('organization workspace directory in PostgreSQL', () => {
         name: 'Retired, member deleted',
         kind: 'member',
         retiredAt: new Date('2026-10-01T00:00:00.000Z'),
+        archivedAt: null,
         member: null,
       },
     ])

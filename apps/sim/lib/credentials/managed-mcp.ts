@@ -72,6 +72,8 @@ export interface ManagedMcpRuntimeCredential {
   workspaceId: string
   tokenVersion: string
   tokens: OAuthTokens
+  /** When the stored access token stops working; null when the server gave no lifetime. */
+  accessTokenExpiresAt: Date | null
   tools: ManagedMcpToolSnapshot[]
 }
 
@@ -230,6 +232,7 @@ export async function loadScopedManagedMcpRuntimeCredential(
       status: credential.managedOauthStatus,
       encryptedTokens: credential.encryptedOauthTokenSet,
       tools: credential.mcpTools,
+      accessTokenExpiresAt: credential.accessTokenExpiresAt,
       oauthConfigVersion: credential.mcpOauthConfigVersion,
       serverOauthConfigVersion: mcpServers.oauthConfigVersion,
       grantedAt: credential.grantedAt,
@@ -314,6 +317,7 @@ export async function loadScopedManagedMcpRuntimeCredential(
     tokenVersion: row.encryptedTokens,
     grantedAt: row.grantedAt,
     tokens: envelope.tokens,
+    accessTokenExpiresAt: row.accessTokenExpiresAt,
     tools: row.tools,
   }
 }

@@ -28,7 +28,7 @@ export interface GleanImportPerson {
   userId: string
 }
 
-export interface GleanStageInput<K extends GleanItemKind> {
+interface GleanStageInput<K extends GleanItemKind> {
   person: GleanImportPerson
   /**
    * Stable for the item, so staging it again reuses what an interrupted attempt left, and a store
@@ -69,8 +69,18 @@ export type GleanWriteResult =
       /** What the copy left out. It replaces what an earlier write said. */
       notes?: GleanImportNote[]
     }
-  /** The person edited the object, and it was left exactly as they made it. */
-  | { outcome: 'kept_sim_edit'; extraObjects?: SourceImportExtraObject[] }
+  /** The person edited the object, and nothing they or an earlier import put there was changed. */
+  | {
+      outcome: 'kept_sim_edit'
+      /**
+       * Given when something the object never had was added to it. Its revision covers what was
+       * added and still tells the person's edit from the import's own writes.
+       */
+      object?: SourceImportObjectRef
+      extraObjects?: SourceImportExtraObject[]
+      /** Given with `object`, for the whole object as it now is. It replaces what was said before. */
+      notes?: GleanImportNote[]
+    }
   /** The person deleted the object. It is never written again. */
   | { outcome: 'deleted_in_sim' }
   | { outcome: 'skipped'; reason: GleanSkipReason; detail?: string }
@@ -204,6 +214,12 @@ export function ledgerUpdateFor(
       return {
         ...settled,
         ...extras(result.extraObjects),
+        ...(result.object && {
+          simRevision: result.object.revision,
+          contentHash: result.object.contentHash ?? null,
+          importedAt: context.now,
+        }),
+        ...(result.notes && { notes: result.notes }),
         reason: GLEAN_EDITED_IN_SIM_REASON,
         detail: null,
       }

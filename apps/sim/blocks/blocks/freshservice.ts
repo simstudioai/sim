@@ -1,5 +1,5 @@
 import { FreshserviceIcon } from '@/components/icons'
-import type { BlockConfig, BlockToolParamsContext } from '@/blocks/types'
+import type { BlockConfig, BlockMeta, BlockToolParamsContext } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
 import {
   blockFieldOrToolArg,
@@ -135,7 +135,6 @@ export const FreshserviceBlock: BlockConfig = {
   integrationType: IntegrationType.Support,
   bgColor: '#FFFFFF',
   icon: FreshserviceIcon,
-  preview: true,
   authMode: AuthMode.OAuth,
   canvasPresentation: {
     defaultTitle: 'Freshservice',
@@ -3333,3 +3332,98 @@ Return ONLY the query.`,
   },
   triggers: { enabled: true, available: ['freshservice_webhook'] },
 }
+
+export const FreshserviceBlockMeta = {
+  tags: ['ticketing', 'customer-support', 'automation'],
+  url: 'https://www.freshworks.com/freshservice',
+  templates: [
+    {
+      icon: FreshserviceIcon,
+      title: 'Freshservice ticket triage agent',
+      prompt:
+        'Build a workflow triggered by a new Freshservice ticket that reads the description, searches knowledge base articles for a fix, sets the priority and group, and adds a private note with the suggested answer.',
+      modules: ['agent', 'workflows'],
+      category: 'support',
+      tags: ['support', 'automation'],
+    },
+    {
+      icon: FreshserviceIcon,
+      title: 'Freshservice approval reminders',
+      prompt:
+        'Create a scheduled daily workflow that lists pending Freshservice approvals older than two days and sends each approver a reminder, then posts a summary to the IT Slack channel.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'automation'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: FreshserviceIcon,
+      title: 'Freshservice asset inventory sync',
+      prompt:
+        'Build a scheduled workflow that lists Freshservice assets, compares them with managed devices in Jamf, and writes devices missing from either system to an inventory table.',
+      modules: ['scheduled', 'tables', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'sync'],
+      alsoIntegrations: ['jamf'],
+    },
+    {
+      icon: FreshserviceIcon,
+      title: 'Freshservice weekly ticket report',
+      prompt:
+        'Create a scheduled weekly workflow that lists Freshservice tickets created and resolved in the past week, groups them by category and agent group, and emails the report to IT leads.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['reporting', 'support'],
+      alsoIntegrations: ['gmail'],
+    },
+    {
+      icon: FreshserviceIcon,
+      title: 'Freshservice change risk summary',
+      prompt:
+        'Build a scheduled daily workflow that lists Freshservice changes planned for the next week, summarizes the risk and impact of each, and posts the summary to the IT Slack channel.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'monitoring'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: FreshserviceIcon,
+      title: 'Freshservice knowledge article drafter',
+      prompt:
+        'Create a workflow that takes a resolved Freshservice ticket, reads its conversations, and creates a draft solution article with the problem, cause, and fix.',
+      modules: ['agent', 'workflows'],
+      category: 'support',
+      tags: ['support', 'content'],
+    },
+    {
+      icon: FreshserviceIcon,
+      title: 'Freshservice new-hire requests',
+      prompt:
+        'Build a workflow triggered when an employee is created in BambooHR that adds them as a Freshservice requester and raises service requests for their laptop and standard software.',
+      modules: ['agent', 'workflows'],
+      category: 'operations',
+      tags: ['hr', 'automation'],
+      alsoIntegrations: ['bamboohr'],
+    },
+  ],
+  skills: [
+    {
+      name: 'triage-ticket',
+      description: 'Read a Freshservice ticket, suggest a fix, and route it to the right group.',
+      content:
+        '# Triage Ticket\n\nRoute a new Freshservice ticket and suggest a fix.\n\n## Steps\n1. Run Get Ticket to read the subject, description, and requester.\n2. Run Search Articles with the key terms to find a matching solution article.\n3. Run Update Ticket to set the priority and group, using List Agent Groups to resolve group IDs.\n4. Run Add Ticket Note with the suggested fix as a private note.\n\n## Output\nThe priority and group set, and the article suggested.',
+    },
+    {
+      name: 'request-service-item',
+      description: 'Raise a Freshservice service request for a catalog item on behalf of a user.',
+      content:
+        '# Request Service Item\n\nRaise a service request from the Freshservice catalog.\n\n## Steps\n1. Run List Service Items, or Get Service Item when the item is known, to find the item and its fields.\n2. Confirm the requester with List Requesters or Get Requester.\n3. Run Create Service Request with the item, quantity, and any required fields.\n\n## Output\nThe new service request ID and the item requested.',
+    },
+    {
+      name: 'chase-approvals',
+      description: 'Find stalled Freshservice approvals and remind the approvers.',
+      content:
+        '# Chase Approvals\n\nMove stalled approvals forward in Freshservice.\n\n## Steps\n1. Run List Approvals filtered to requested status.\n2. For each approval waiting too long, run Send Approval Reminder.\n3. Only run Cancel Approval when the request is no longer needed.\n\n## Output\nA list of approvals with how long each has waited and the action taken.',
+    },
+  ],
+} as const satisfies BlockMeta

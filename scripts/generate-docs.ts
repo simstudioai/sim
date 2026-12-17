@@ -167,15 +167,16 @@ const HANDWRITTEN_INTEGRATION_DOCS = new Set([
 ])
 
 /**
- * Native Sim resource blocks (category 'blocks') that still get a generated
- * integration page. The writer's filter, the stale-doc cleanup, and the icon
- * map must all honor this set: cleanup would otherwise delete what the writer
- * emits (losing manual content), and an icon map that omits these types leaves
- * their pages rendering the two-letter text fallback instead of the icon.
+ * Native Sim blocks (category 'blocks') that still get a generated integration
+ * page. The writer's filter, the stale-doc cleanup, and the icon map must all
+ * honor this set: cleanup would otherwise delete what the writer emits (losing
+ * manual content), and an icon map that omits these types leaves their pages
+ * rendering the two-letter text fallback instead of the icon.
  */
-const NATIVE_RESOURCE_BLOCK_TYPES = new Set([
+const DOCUMENTED_NATIVE_BLOCK_TYPES = new Set([
   'memory',
   'knowledge',
+  'embeddings',
   'table',
   'enrichment',
   'logs',
@@ -719,14 +720,14 @@ export async function generateIconMappings(): Promise<{
           }
 
           // Exclude first-party `blocks`-category primitives (except the native
-          // resource blocks that still get a generated docs page) and
+          // blocks that still get a generated docs page) and
           // core/plumbing types. Keying the exception off
-          // `NATIVE_RESOURCE_BLOCK_TYPES` — the same set the docs writer uses —
+          // `DOCUMENTED_NATIVE_BLOCK_TYPES` — the same set the docs writer uses —
           // keeps the icon map from drifting behind the pages that consume it.
           const baseType = stripVersionSuffix(blockType)
           if (
             (category === 'blocks' &&
-              !NATIVE_RESOURCE_BLOCK_TYPES.has(baseType) &&
+              !DOCUMENTED_NATIVE_BLOCK_TYPES.has(baseType) &&
               !HANDWRITTEN_INTEGRATION_DOCS.has(baseType)) ||
             ICON_MAP_EXCLUDED_TYPES.has(blockType)
           ) {
@@ -4549,6 +4550,9 @@ export async function getToolInfo(
         description: typeof param.description === 'string' ? param.description : '',
       }))
 
+    /** Source parsing drops outputs it cannot resolve, so it is used only when it found them all. */
+    const sourceOutputs = sourceInfo?.outputs
+
     return {
       description: metadata.description ?? sourceInfo?.description ?? 'No description available',
       params,
@@ -4563,7 +4567,10 @@ export async function getToolInfo(
         toolName === 'file_edit' ||
         hasWrappedToolBase(toolName, toolFileContent)
           ? (generatedOutputs ?? sourceInfo?.outputs ?? {})
-          : (sourceInfo?.outputs ?? generatedOutputs ?? {}),
+          : sourceOutputs &&
+              Object.keys(generatedOutputs ?? {}).every((key) => key in sourceOutputs)
+            ? sourceOutputs
+            : (generatedOutputs ?? {}),
     }
   } catch (error) {
     console.error(`Error getting info for tool ${toolName}:`, error)
@@ -4664,7 +4671,7 @@ async function generateBlockDoc(blockPath: string) {
 
       if (
         (blockConfig.category === 'blocks' &&
-          !NATIVE_RESOURCE_BLOCK_TYPES.has(stripVersionSuffix(blockConfig.type))) ||
+          !DOCUMENTED_NATIVE_BLOCK_TYPES.has(stripVersionSuffix(blockConfig.type))) ||
         blockConfig.type === 'sim_workspace_event' ||
         blockConfig.type === 'evaluator' ||
         blockConfig.type === 'number' ||
@@ -5094,15 +5101,15 @@ async function getCanonicalToolDocNames(): Promise<Set<string>> {
 
     for (const config of configs) {
       // Match the writer filter: integration blocks, the documented
-      // native-resource blocks (category 'blocks'), and trigger-only service
+      // native blocks (category 'blocks'), and trigger-only service
       // blocks (category 'triggers') whose pages the trigger pass writes.
       const stripped = config.type ? stripVersionSuffix(config.type) : ''
-      const isDocumentedResource = NATIVE_RESOURCE_BLOCK_TYPES.has(stripped)
+      const isDocumentedNativeBlock = DOCUMENTED_NATIVE_BLOCK_TYPES.has(stripped)
       const isTriggerService =
         config.category === 'triggers' &&
         !config.hideFromToolbar &&
         stripped !== 'sim_workspace_event'
-      if (!isIntegrationBlock(config) && !isDocumentedResource && !isTriggerService) continue
+      if (!isIntegrationBlock(config) && !isDocumentedNativeBlock && !isTriggerService) continue
       validToolDocs.add(stripped)
     }
   }
