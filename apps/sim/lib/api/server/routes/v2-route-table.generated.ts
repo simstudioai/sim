@@ -422,6 +422,19 @@ export const V2_ROUTES: readonly V2RouteEntry[] = [
       ),
   },
   {
+    pattern: '/api/v2/organizations/{organizationId}/meetings',
+    load: () => import('@/app/api/v2/organizations/[organizationId]/meetings/route'),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/meetings/{meetingId}',
+    load: () => import('@/app/api/v2/organizations/[organizationId]/meetings/[meetingId]/route'),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/meetings/{meetingId}/transcript',
+    load: () =>
+      import('@/app/api/v2/organizations/[organizationId]/meetings/[meetingId]/transcript/route'),
+  },
+  {
     pattern: '/api/v2/organizations/{organizationId}/members',
     load: () => import('@/app/api/v2/organizations/[organizationId]/members/route'),
   },

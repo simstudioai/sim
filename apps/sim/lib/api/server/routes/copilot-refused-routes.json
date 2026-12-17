@@ -116,6 +116,21 @@
   },
   {
     "method": "GET",
+    "path": "/api/v2/organizations/[organizationId]/meetings",
+    "operation": "organization.meetings.list"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/organizations/[organizationId]/meetings/[meetingId]",
+    "operation": "organization.meetings.get"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/organizations/[organizationId]/meetings/[meetingId]/transcript",
+    "operation": "organization.meetings.transcript.read"
+  },
+  {
+    "method": "GET",
     "path": "/api/v2/organizations/[organizationId]/members",
     "operation": "organizations.members.list"
   },

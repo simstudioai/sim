@@ -20,7 +20,7 @@ const params = z.object({ id: organizationIdSchema })
 export const meetingParams = params.extend({ meetingId: z.uuid() })
 
 export const capture = z.number().int().min(1).max(MAX_CAPTURE)
-const seq = z.number().int().min(0).max(MAX_SEQ)
+export const seq = z.number().int().min(0).max(MAX_SEQ)
 const offsetMs = z
   .number()
   .transform((ms) => Math.min(Math.max(Math.round(ms), 0), MEETING_MAX_DURATION_MS))

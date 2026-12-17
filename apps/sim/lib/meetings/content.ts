@@ -1,15 +1,9 @@
 import { db } from '@sim/db'
-import {
-  meeting,
-  meetingAttendee,
-  meetingNote,
-  meetingSegment,
-  meetingSummary,
-  user,
-} from '@sim/db/schema'
+import { meeting, meetingNote, meetingSegment, meetingSummary, user } from '@sim/db/schema'
 import { and, asc, desc, eq, gte, isNull, lte, type SQL, sql } from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import { type MeetingReader, readableMeetings, transcriptUnavailable } from '@/lib/meetings/access'
+import { listAttendees } from '@/lib/meetings/attendees'
 import {
   MEETING_IMPORT_SOURCE_NAMES,
   MEETING_LINE_OVERHEAD_BYTES,
@@ -24,7 +18,6 @@ const SUMMARY_CHARACTERS = 100_000
 const NOTES_CHARACTERS = 100_000
 const INVITE_CHARACTERS = 20_000
 const GIST_CHARACTERS = 2_000
-const ATTENDEES = 200
 const EARLIER_LEFT_OUT = '[Earlier lines are left out: the meeting is too long to show whole.]'
 const LATER_LEFT_OUT = '[Later lines are left out: the meeting is too long to show whole.]'
 const REST_LEFT_OUT = '[The rest is left out.]'
@@ -105,13 +98,7 @@ export async function readMeetingContent(
       .leftJoin(meetingSummary, eq(meetingSummary.meetingId, meeting.id))
       .leftJoin(meetingNote, and(eq(meetingNote.meetingId, meeting.id), isOwner))
       .where(readable),
-    db
-      .select({ name: meetingAttendee.name, email: meetingAttendee.email })
-      .from(meetingAttendee)
-      .innerJoin(meeting, eq(meeting.id, meetingAttendee.meetingId))
-      .where(readable)
-      .orderBy(asc(meetingAttendee.email))
-      .limit(ATTENDEES),
+    listAttendees(reader, meetingId),
     transcriptLines(and(readable, isNull(transcriptUnavailable(reader))), fromLine),
   ])
   if (!row) throw new MeetingNotFoundError()

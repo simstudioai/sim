@@ -170,13 +170,13 @@ function format(source: string): string {
 
 /** `METHOD path` keys of operations whose public reference is not yet published. */
 async function loadUnpublishedOperationKeys(): Promise<Set<string>> {
-  const { unpublishedProjectFileDocumentation } = await import(
-    path.join(APP_ROOT, 'lib/api/contracts/v2/openapi/unpublished-project-files.ts')
+  const { unpublishedDocumentation } = await import(
+    path.join(APP_ROOT, 'lib/api/contracts/v2/openapi/unpublished.ts')
   )
   return new Set(
-    unpublishedProjectFileDocumentation.routes.map(
-      ({ contract }: { contract: Operation['contract'] }) =>
-        docPathKey(contract.method, contract.path)
+    unpublishedDocumentation.flatMap(
+      ({ document }: { document: { routes: readonly Pick<Operation, 'contract'>[] } }) =>
+        document.routes.map(({ contract }) => docPathKey(contract.method, contract.path))
     )
   )
 }

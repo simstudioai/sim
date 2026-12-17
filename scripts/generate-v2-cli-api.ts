@@ -120,21 +120,14 @@ export async function loadSummaries(
   workspaceKeyDenialMarkers: readonly string[]
 ): Promise<Map<string, OperationDoc>> {
   const docs = new Map<string, OperationDoc>()
-  const [
-    { generateOpenApiDocument },
-    { filesAuditOpenApiDocument },
-    { unpublishedProjectFileDocumentation },
-  ] = await Promise.all([
+  const [{ generateOpenApiDocument }, { unpublishedDocumentation }] = await Promise.all([
     import(path.join(ROOT, 'scripts/openapi/generator.ts')),
-    import(path.join(ROOT, 'apps/sim/lib/api/contracts/v2/openapi/files-audit.ts')),
-    import(path.join(ROOT, 'apps/sim/lib/api/contracts/v2/openapi/unpublished-project-files.ts')),
+    import(path.join(ROOT, 'apps/sim/lib/api/contracts/v2/openapi/unpublished.ts')),
   ])
   /** Runtime help retains canonical metadata even when its public reference is unpublished. */
-  const unpublished = generateOpenApiDocument({
-    ...filesAuditOpenApiDocument,
-    routes: unpublishedProjectFileDocumentation.routes,
-  })
-  const specs = [unpublished]
+  const specs: Record<string, any>[] = unpublishedDocumentation.map(
+    ({ document }: { document: unknown }) => generateOpenApiDocument(document)
+  )
   for (const file of specFiles()) {
     let spec: Record<string, any>
     try {
