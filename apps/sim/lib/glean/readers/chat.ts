@@ -1,3 +1,4 @@
+import { createLogger } from '@sim/logger'
 import { sha256Hex } from '@sim/security/hash'
 import { truncateAtCodePoint } from '@sim/utils/string'
 import { z } from 'zod'
@@ -10,6 +11,8 @@ import type { GleanSearchResult } from '@/lib/glean/search-results'
 import { GLEAN_MAX_FILE_BYTES } from '@/lib/glean/transport'
 import type { GleanChatCitation, GleanChatMessage, GleanOtherRef } from '@/lib/glean/types'
 
+const logger = createLogger('GleanChatReader')
+
 const CHAT_PATH = /^\/chat\/([\w-]+)\/?$/
 /** A snippet starts with the first question, as `# User: ...`. */
 const FIRST_QUESTION = /^#? ?User: (.+)/
@@ -17,11 +20,14 @@ const QUESTION_TITLE_LENGTH = 80
 
 /** `2026-12-12 01:17:30.476137 +0000 UTC`, as Glean writes a message's time. */
 const MESSAGE_TIME = /^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d(?:\.\d{1,3})?)\d* ([+-]\d\d):?(\d\d)\b/
-/** Glean lists a chat as changed at its last message, rounded up to the second. */
-const ROUNDING_MS = 1000
+/**
+ * Glean lists a chat as changed some seconds after the time of its last message, likely since that
+ * is when an answer starts. A message missing from so short a time after it is not noticed.
+ */
+const END_LEEWAY_MS = 60_000
 
 /** The types Glean's API names that are not part of the conversation. */
-const OTHER_TYPES: ReadonlySet<string> = new Set([
+const STEP_TYPES: ReadonlySet<string> = new Set([
   'UPDATE',
   'CONTEXT',
   'CONTROL',
@@ -81,19 +87,27 @@ const chatSchema = z.object({
   session_id: z.string(),
   status: z.literal('SUCCESS').nullish(),
   created_at: timeSchema.nullish(),
+  /** Only what tells them apart: a type of message Glean adds may look like no other. */
   messages: z.array(
-    z.object({
-      role: z.string().toLowerCase(),
-      content: z.string().nullish(),
-      message_type: z.string().default('CONTENT'),
-      ts: timeSchema.nullish(),
-      citations: z.array(citationSchema).nullish(),
-      fragments: z
-        .array(z.object({ text: z.string().nullish(), citation: citationSchema.nullish() }))
-        .nullish(),
+    z.looseObject({
+      role: z.string().toLowerCase().catch(''),
+      message_type: z.string().default('CONTENT').catch('UNREADABLE'),
     })
   ),
 })
+
+/** A question or an answer. */
+const contentSchema = z.object({
+  content: z.string().nullish(),
+  ts: timeSchema.nullish(),
+  citations: z.array(citationSchema).nullish(),
+  fragments: z
+    .array(z.object({ text: z.string().nullish(), citation: citationSchema.nullish() }))
+    .nullish(),
+})
+
+/** The time of any message, where it has one that can be read. */
+const anyTimeSchema = timeSchema.optional().catch(undefined)
 
 type Chat = z.infer<typeof chatSchema>
 
@@ -141,13 +155,24 @@ function parseChat(json: string): Chat {
   return checkGleanAnswer('read_document', chatSchema, payload)
 }
 
-/** The questions and the answers, without the steps Glean took between them. */
+/**
+ * The questions and the answers, without the steps Glean took between them. What is of a type not
+ * known here, such as a visual, is marked as left out, so that it does not cost the whole chat.
+ */
 function conversationIn({ messages }: Chat): GleanChatMessage[] {
   return messages.flatMap((message): GleanChatMessage[] => {
-    const { role: author, message_type: type, content, ts, citations, fragments } = message
-    if (OTHER_TYPES.has(type)) return []
-    if (type !== 'CONTENT') refuse('message_type')
+    const { role: author, message_type: type } = message
+    if (STEP_TYPES.has(type)) return []
+    if (type !== 'CONTENT') {
+      logger.warn('Left out a message of an unknown type', { type })
+      return [{ role: ROLES[author] ?? 'assistant', text: '', leftOut: true }]
+    }
     const role = ROLES[author] ?? refuse('role')
+    const { content, ts, citations, fragments } = checkGleanAnswer(
+      'read_document',
+      contentSchema,
+      message
+    )
     const text = content || (fragments ?? []).map((fragment) => fragment.text ?? '').join('')
     const cited = [
       ...(fragments ?? []).flatMap(({ citation }) => citation ?? []),
@@ -160,8 +185,9 @@ function conversationIn({ messages }: Chat): GleanChatMessage[] {
 }
 
 /**
- * Reads the Assistant chats the person started. One that Glean does not give whole is refused, and
- * one that may go on after what Glean gave says so in `endUnsure`.
+ * Reads the Assistant chats the person started. One that Glean does not give whole is refused, one
+ * that may go on after what Glean gave says so in `endUnsure`, and a message of a type not known
+ * here is marked in its place.
  */
 export function createChatReader(mcp: GleanMcp): GleanReader<'chat'> {
   return {
@@ -194,11 +220,16 @@ export function createChatReader(mcp: GleanMcp): GleanReader<'chat'> {
       const chat = parseChat(snippets[0])
       if (chat.session_id !== ref.externalId) refuse('session_id')
       const messages = conversationIn(chat)
-      // Every chat starts with a question, so one that does not has lost its start.
-      if (messages[0]?.role !== 'user') refuse('messages')
+      // Every chat starts with a question, so one that does not has lost its start. What was left
+      // out before it does not count, since a type not known here may come before a question.
+      const first = messages.find(({ role, leftOut }) => role === 'user' || !leftOut)
+      if (first?.role !== 'user') refuse('messages')
 
       // Not spread into `Math.max`, which a chat of very many steps would be too much for.
-      const readTo = chat.messages.reduce((last, { ts }) => Math.max(last, Number(ts ?? 0)), 0)
+      const readTo = chat.messages.reduce(
+        (last, { ts }) => Math.max(last, Number(anyTimeSchema.parse(ts) ?? 0)),
+        0
+      )
       return {
         ...ref,
         kind: 'chat',
@@ -207,7 +238,7 @@ export function createChatReader(mcp: GleanMcp): GleanReader<'chat'> {
         endUnsure:
           readTo > 0 &&
           ref.updatedAt !== undefined &&
-          ref.updatedAt.getTime() - readTo > ROUNDING_MS,
+          ref.updatedAt.getTime() - readTo > END_LEEWAY_MS,
       }
     },
   }

@@ -14,6 +14,7 @@ import type { GleanChatCitation, GleanChatItem, GleanChatMessage } from '@/lib/g
 
 const END_UNSURE =
   "Glean shows a later change to this chat. If that was a new message, it isn't in this file."
+const LEFT_OUT = "Something here, such as a visual, didn't come over. It's in Glean."
 const NO_TEXT = "(No text. Files added to a chat don't come over.)"
 
 /** What an answer cites, each once, as a link where there is one. */
@@ -30,29 +31,36 @@ function sources(citations: readonly GleanChatCitation[]): string {
   return entries.size > 0 ? `Sources:\n\n${[...entries.values()].join('\n')}` : ''
 }
 
-/** What one side said before the other did, under one heading. */
-function turn(messages: readonly GleanChatMessage[]): string {
+/** Messages in a row that have the same value. */
+function runsOf(
+  messages: readonly GleanChatMessage[],
+  value: (message: GleanChatMessage) => unknown
+): GleanChatMessage[][] {
+  const runs: GleanChatMessage[][] = []
+  for (const message of messages) {
+    const current = runs.at(-1)
+    if (current && value(current[0]) === value(message)) current.push(message)
+    else runs.push([message])
+  }
+  return runs
+}
+
+/** Messages as one quote, or the line that stands for what was left out, which is not a quote. */
+function said(messages: readonly GleanChatMessage[]): string {
+  if (messages[0].leftOut) return `_${LEFT_OUT}_`
   const text = messages
     .filter((message) => message.text.trim())
     /** Without the empty lines around it. Spaces before the first word can make it code. */
     .map((message) => message.text.replace(/^\s*\n/, '').trimEnd())
     .join('\n\n')
-  if (messages[0].role === 'user') return blocks('## You', quoted(text || NO_TEXT))
-  return blocks(
-    '## Glean',
-    text && quoted(text),
-    sources(messages.flatMap(({ citations }) => citations ?? []))
-  )
+  return text && quoted(text)
 }
 
-function turnsOf(messages: readonly GleanChatMessage[]): GleanChatMessage[][] {
-  const turns: GleanChatMessage[][] = []
-  for (const message of messages) {
-    const current = turns.at(-1)
-    if (current?.[0].role === message.role) current.push(message)
-    else turns.push([message])
-  }
-  return turns
+/** What one side said before the other did, under one heading. */
+function turn(messages: readonly GleanChatMessage[]): string {
+  const text = blocks(...runsOf(messages, ({ leftOut }) => leftOut).map(said))
+  if (messages[0].role === 'user') return blocks('## You', text || quoted(NO_TEXT))
+  return blocks('## Glean', text, sources(messages.flatMap(({ citations }) => citations ?? [])))
 }
 
 function daysOf({ messages, createdAt }: GleanChatItem): string {
@@ -69,7 +77,7 @@ export function renderChat(item: GleanChatItem): { file: RenderedFile; notes: Gl
     `# ${plain(item.title)}`,
     daysOf(item),
     item.endUnsure && `_${END_UNSURE}_`,
-    turnsOf(item.messages).map(turn).join('\n\n')
+    ...runsOf(item.messages, ({ role }) => role).map(turn)
   )
   const notes: GleanImportNote[] = []
   if (item.endUnsure) notes.push('end_unsure')
