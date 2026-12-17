@@ -1,6 +1,6 @@
 import type { ApiKeyAccess } from '@sim/auth/principal'
 import { db } from '@sim/db'
-import { isGeneralApiScope } from '@sim/db/personal-api-key-scopes'
+import { generalApiAccess } from '@sim/db/personal-api-key-scopes'
 import { apiKey as apiKeyTable, organizationApiKey, user as userTable } from '@sim/db/schema'
 import { createLogger, setRequestAuth } from '@sim/logger'
 import { and, eq, isNull, lt, or } from 'drizzle-orm'
@@ -57,8 +57,7 @@ interface HashCandidate {
  *
  * Every surface that authenticates here is the General API, and some never reach
  * the operation funnel, so a personal key without a General API scope is refused
- * here with {@link GENERAL_API_SCOPE_REQUIRED}. Organization Search and the
- * Assistant authenticate through the v2 policies instead.
+ * here.
  */
 export async function authenticateApiKeyFromHeader(
   apiKeyHeader: string,
@@ -140,7 +139,7 @@ export async function authenticateApiKeyFromHeader(
       return { success: false, error: API_KEY_EXPIRED }
     }
 
-    if (keyType === 'personal' && !readPersonalKeyScopes(record).some(isGeneralApiScope)) {
+    if (keyType === 'personal' && !generalApiAccess(readPersonalKeyScopes(record))) {
       return { success: false, error: GENERAL_API_SCOPE_REQUIRED }
     }
 

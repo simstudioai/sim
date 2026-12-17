@@ -1,8 +1,8 @@
+import type { PersonalApiKeyScope } from '@sim/db/personal-api-key-scopes'
 import { queryOptions } from '@tanstack/react-query'
 import { requestJson } from '@/lib/api/client/request'
 import {
   type ApiKey,
-  type ApiKeyScopes,
   listPersonalApiKeysContract,
   listWorkspaceApiKeysContract,
 } from '@/lib/api/contracts/api-keys'
@@ -14,7 +14,7 @@ export interface CombinedApiKeysData {
   personalKeys: ApiKey[]
   conflicts: string[]
   /** The scopes the viewer may put on a new personal key; empty where personal keys are not shown. */
-  availableScopes: ApiKeyScopes
+  availableScopes: PersonalApiKeyScope[]
 }
 
 export const apiKeysKeys = {

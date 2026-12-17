@@ -2,7 +2,11 @@ import {
   ORGANIZATION_API_KEY_SCOPES,
   type OrganizationApiKeyScope,
 } from '@sim/db/organization-api-key-scopes'
-import { PERSONAL_API_KEY_SCOPES } from '@sim/db/personal-api-key-scopes'
+import {
+  GENERAL_API_SCOPES,
+  generalApiAccess,
+  PERSONAL_API_KEY_SCOPES,
+} from '@sim/db/personal-api-key-scopes'
 import { z } from 'zod'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
@@ -14,7 +18,13 @@ export type ApiKeyAccessLevel = z.output<typeof apiKeyAccessSchema>
 
 const personalApiKeyScopeSchema = z.enum(PERSONAL_API_KEY_SCOPES)
 
-export type ApiKeyScopes = z.output<typeof personalApiKeyScopeSchema>[]
+/** The scopes chosen for a new key of either kind. */
+function scopeListSchema<Scope extends z.ZodType<string>>(scope: Scope) {
+  return z
+    .array(scope)
+    .min(1, 'Choose at least one scope')
+    .refine((scopes) => new Set(scopes).size === scopes.length, 'Scopes must be distinct')
+}
 
 const apiKeyMetadataSchema = z.object({
   id: z.string(),
@@ -59,20 +69,25 @@ const createPersonalApiKeyBodySchema = createApiKeyBodySchema
   .pick({ name: true, access: true, expiresAt: true })
   .extend({
     /**
-     * The General API level, or `none` for a key without it. `none` also makes a server from before
-     * scopes reject the request, where it would otherwise ignore `scopes` and create a full key.
+     * The General API access, or `none`. Must agree with `scopes`: a server from before scopes ignores
+     * them, and rejects `none` rather than creating a full key.
      */
     access: z.enum([...apiKeyAccessSchema.options, 'none']).default('write'),
-    /** What the key may do. Omitted, it holds the General API at `access`, and nothing else. */
-    scopes: z
-      .array(personalApiKeyScopeSchema)
-      .min(1, 'Choose at least one scope')
-      .refine((scopes) => new Set(scopes).size === scopes.length, 'Scopes must be distinct')
+    /** Omitted, the key holds the General API at `access`, and nothing else. */
+    scopes: scopeListSchema(personalApiKeyScopeSchema)
+      .refine(
+        (scopes) => !GENERAL_API_SCOPES.every((scope) => scopes.includes(scope)),
+        'Choose api:read or api:write, not both'
+      )
       .optional(),
   })
   .refine(({ access, scopes }) => access !== 'none' || scopes !== undefined, {
     path: ['scopes'],
     message: 'Choose at least one scope',
+  })
+  .refine(({ access, scopes }) => !scopes || access === (generalApiAccess(scopes) ?? 'none'), {
+    path: ['access'],
+    message: 'access must match scopes: write with api:write, read with api:read, otherwise none',
   })
 
 const apiKeyIdParamsSchema = z.object({
@@ -104,7 +119,7 @@ export const listPersonalApiKeysContract = defineRouteContract({
     schema: z.object({
       keys: z.array(apiKeyListItemSchema),
       /** The scopes the caller may put on a new key. Defaulted for an old server during rollout. */
-      availableScopes: z.array(personalApiKeyScopeSchema).default(['api:read', 'api:write']),
+      availableScopes: z.array(personalApiKeyScopeSchema).default([...GENERAL_API_SCOPES]),
     }),
   },
 })
@@ -239,10 +254,7 @@ export const createOrganizationApiKeyContract = defineRouteContract({
   params: organizationApiKeyParamsSchema,
   body: z.object({
     name: z.string().trim().min(1, 'Name is required').max(100),
-    scopes: z
-      .array(organizationApiKeyScopeSchema)
-      .min(1, 'Choose at least one scope')
-      .refine((scopes) => new Set(scopes).size === scopes.length, 'Scopes must be distinct'),
+    scopes: scopeListSchema(organizationApiKeyScopeSchema),
     expiresAt: apiKeyExpiresAtInputSchema,
   }),
   response: {

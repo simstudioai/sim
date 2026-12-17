@@ -1,7 +1,11 @@
 import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import type { ApiKeyAccess } from '@sim/auth/principal'
 import { db } from '@sim/db'
-import { generalApiScope, type PersonalApiKeyScope } from '@sim/db/personal-api-key-scopes'
+import {
+  generalApiAccess,
+  generalApiScope,
+  type PersonalApiKeyScope,
+} from '@sim/db/personal-api-key-scopes'
 import { apiKey } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
@@ -103,10 +107,7 @@ export interface PerformCreateWorkspaceApiKeyResult {
 }
 
 export interface PerformCreatePersonalApiKeyParams extends ApiKeyIssueSettings {
-  /**
-   * What the key may do, which the caller has checked its owner may grant. Omitted, the key holds the
-   * General API at `access`.
-   */
+  /** Already checked against what the owner may grant. Omitted, the General API at `access`. */
   scopes?: PersonalApiKeyScope[]
   userId: string
   name: string
@@ -139,8 +140,8 @@ export async function performCreatePersonalApiKey(
   if (!settings.ok) return { success: false, errorCode: 'validation', error: settings.error }
   const { expiresAt } = settings
   const scopes: PersonalApiKeyScope[] = params.scopes ?? [generalApiScope(settings.access)]
-  /** Kept in step for a deployed version that reads only `access`: anything narrower is read-only to it. */
-  const access: ApiKeyAccess = scopes.includes('api:write') ? 'write' : 'read'
+  /** A server from before scopes reads only this, so a key without the General API is read-only to it. */
+  const access: ApiKeyAccess = generalApiAccess(scopes) ?? 'read'
   try {
     const existing = await db
       .select({ id: apiKey.id })

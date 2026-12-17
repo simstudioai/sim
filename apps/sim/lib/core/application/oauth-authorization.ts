@@ -4,8 +4,8 @@ import {
   type Principal,
 } from '@sim/auth/principal'
 import {
+  generalApiAccess,
   generalApiScope,
-  isGeneralApiScope,
   PERSONAL_API_KEY_SCOPES,
   type PersonalApiKeyScope,
 } from '@sim/db/personal-api-key-scopes'
@@ -41,12 +41,8 @@ export class ReadOnlyApiKeyError extends ForbiddenOperationError {
   }
 }
 
-/**
- * A personal API key reached an operation none of its scopes cover. Like
- * {@link ReadOnlyApiKeyError}, it carries no OAuth challenge: a key's scopes are
- * fixed when it is created.
- */
-export class ApiKeyScopeError extends ForbiddenOperationError {
+/** No scope of a personal key covers the operation. Carries no OAuth challenge: a key cannot step up. */
+class ApiKeyScopeError extends ForbiddenOperationError {
   constructor(required: readonly PersonalApiKeyScope[]) {
     super(
       'API_KEY_SCOPE_REQUIRED',
@@ -78,8 +74,15 @@ export function requireOAuthOperationScope(
   operation: ApplicationOperation
 ): void {
   if (principal.kind === 'personal_api_key') {
-    requirePersonalApiKeyScope(principal, operation)
-    return
+    if (admitsPersonalApiKey(principal, operation)) return
+    const accepted = acceptedPersonalApiKeyScopes(operation)
+    if (
+      accepted.includes(OAUTH_API_WRITE_SCOPE) &&
+      heldPersonalApiKeyScopes(principal).includes(OAUTH_API_READ_SCOPE)
+    ) {
+      throw new ReadOnlyApiKeyError()
+    }
+    throw new ApiKeyScopeError(accepted)
   }
   const granted = grantedApiScopes(principal)
   if (!granted) return
@@ -100,15 +103,19 @@ export function requireOAuthOperationScope(
   }
 }
 
-/** The scopes a personal key holds; see {@link PersonalApiKeyPrincipal.scopes} for an absent list. */
+/** What a personal key reaches. `api:write` includes `api:read`; nothing else implies anything. */
 function heldPersonalApiKeyScopes({
   access,
-  scopes,
+  scopes = [generalApiScope(access)],
 }: PersonalApiKeyPrincipal): readonly PersonalApiKeyScope[] {
-  return scopes ?? [generalApiScope(access)]
+  return PERSONAL_API_KEY_SCOPES.filter(
+    (scope) =>
+      scopes.includes(scope) ||
+      (scope === OAUTH_API_READ_SCOPE && scopes.includes(OAUTH_API_WRITE_SCOPE))
+  )
 }
 
-/** The scopes that admit a personal key to `operation`: its own list, or the General API scope it needs. */
+/** An operation that names no scopes of its own is part of the General API. */
 function acceptedPersonalApiKeyScopes(
   operation: ApplicationOperation
 ): readonly PersonalApiKeyScope[] {
@@ -119,46 +126,17 @@ function acceptedPersonalApiKeyScopes(
     : [OAUTH_API_WRITE_SCOPE]
 }
 
-/** Whether `held` satisfies `scope`. `api:write` includes `api:read`; nothing else implies anything. */
-function personalApiKeyScopeSatisfies(
-  held: readonly PersonalApiKeyScope[],
-  scope: PersonalApiKeyScope
-): boolean {
-  return (
-    held.includes(scope) || (scope === OAUTH_API_READ_SCOPE && held.includes(OAUTH_API_WRITE_SCOPE))
-  )
-}
-
-/** Whether any scope the key holds covers `operation`. */
 export function admitsPersonalApiKey(
   principal: PersonalApiKeyPrincipal,
   operation: ApplicationOperation
 ): boolean {
   const held = heldPersonalApiKeyScopes(principal)
-  return acceptedPersonalApiKeyScopes(operation).some((scope) =>
-    personalApiKeyScopeSatisfies(held, scope)
-  )
+  return acceptedPersonalApiKeyScopes(operation).some((scope) => held.includes(scope))
 }
 
-function requirePersonalApiKeyScope(
-  principal: PersonalApiKeyPrincipal,
-  operation: ApplicationOperation
-): void {
-  if (admitsPersonalApiKey(principal, operation)) return
-  const held = heldPersonalApiKeyScopes(principal)
-  const accepted = acceptedPersonalApiKeyScopes(operation)
-  if (held.includes(OAUTH_API_READ_SCOPE) && accepted.includes(OAUTH_API_WRITE_SCOPE)) {
-    throw new ReadOnlyApiKeyError()
-  }
-  throw new ApiKeyScopeError(accepted)
-}
-
-/**
- * Whether a personal key reaches `operation` only with a Search or Assistant scope, which an
- * organization grants to chosen people rather than through its rule for personal keys.
- */
+/** Whether `operation` takes a Search or Assistant scope, which needs the organization's grant. */
 export function usesSearchApi(operation: ApplicationOperation): boolean {
-  return !acceptedPersonalApiKeyScopes(operation).some(isGeneralApiScope)
+  return generalApiAccess(acceptedPersonalApiKeyScopes(operation)) === null
 }
 
 /**
@@ -185,8 +163,7 @@ const API_SCOPES: readonly OAuthApiScope[] = [
  */
 export function credentialApiScopes(principal: Principal): (OAuthApiScope | PersonalApiKeyScope)[] {
   if (principal.kind === 'personal_api_key') {
-    const held = heldPersonalApiKeyScopes(principal)
-    return PERSONAL_API_KEY_SCOPES.filter((scope) => personalApiKeyScopeSatisfies(held, scope))
+    return [...heldPersonalApiKeyScopes(principal)]
   }
   const granted = grantedApiScopes(principal)
   if (!granted) return [...API_SCOPES]

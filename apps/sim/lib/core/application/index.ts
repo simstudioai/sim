@@ -14,7 +14,6 @@ export {
   forbiddenErrorDetails,
 } from '@/lib/core/application/forbidden'
 export {
-  ApiKeyScopeError,
   admitsPersonalApiKey,
   credentialApiScopes,
   InsufficientScopeError,

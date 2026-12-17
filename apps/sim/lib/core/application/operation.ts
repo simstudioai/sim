@@ -50,10 +50,8 @@ export interface ApplicationOperation<Id extends string = string> {
   /** Required by definitions that admit OAuth; independent of the user's membership role. */
   readonly oauthScope?: OAuthApiScope
   /**
-   * The scopes a personal API key may reach this operation with, any one of which suffices. Absent,
-   * the operation is part of the General API: a key needs `api:read` where `oauthScope` only reads
-   * and `api:write` otherwise. Separate from `oauthScope` because an OAuth `api:read` grant implies
-   * `search:read` and a key's does not.
+   * The scopes that admit a personal API key, any one of which suffices. Absent, the operation is part
+   * of the General API. Separate from `oauthScope`, whose `api:read` implies `search:read`.
    */
   readonly personalApiKeyScopes?: readonly PersonalApiKeyScope[]
   /**

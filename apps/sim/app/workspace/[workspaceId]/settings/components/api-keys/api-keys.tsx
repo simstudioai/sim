@@ -1,14 +1,14 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { isGeneralApiScope } from '@sim/db/personal-api-key-scopes'
+import { isGeneralApiScope, type PersonalApiKeyScope } from '@sim/db/personal-api-key-scopes'
 import { Chip, ChipConfirmModal, ChipTag, Label, Switch, Tooltip, toast } from '@sim/emcn'
 import { CircleInfo, Plus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useParams } from 'next/navigation'
 import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
-import type { ApiKey, ApiKeyScopes } from '@/lib/api/contracts/api-keys'
+import type { ApiKey } from '@/lib/api/contracts/api-keys'
 import { useSession } from '@/lib/auth/client'
 import { capabilityDeniedBy } from '@/lib/permission-groups/capabilities'
 import { useOptionalWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
@@ -41,7 +41,7 @@ const logger = createLogger('ApiKeys')
 /** Stable empty references so memoized derivations don't re-run while data loads. */
 const EMPTY_KEYS: ApiKey[] = []
 const EMPTY_KEY_NAMES: string[] = []
-const EMPTY_SCOPES: ApiKeyScopes = []
+const EMPTY_SCOPES: PersonalApiKeyScope[] = []
 
 /** Copies an API key's name and confirms with a toast. */
 function copyKeyName(name: string) {
@@ -185,9 +185,8 @@ export function ApiKeys({ scope: requestedScope = 'workspace' }: ApiKeysProps) {
     !capabilityDeniedBy('personal_api_key.use', permissionConfigQuery.data?.config ?? null)
 
   /**
-   * What a new personal key may be for. The server decides what the viewer may grant; a workspace that
-   * refuses personal keys still refuses the General API here, while Search and the Assistant belong to
-   * the organization and stay.
+   * A workspace that refuses personal keys refuses only the General API: Search and the Assistant
+   * belong to the organization.
    */
   const offeredScopes = (apiKeysData?.availableScopes ?? EMPTY_SCOPES).filter(
     (keyScope) => allowPersonalApiKeys || !isGeneralApiScope(keyScope)

@@ -66,11 +66,7 @@ export interface PersonalApiKeyPrincipal {
   userId: string
   keyId: string
   access: ApiKeyAccess
-  /**
-   * Every scope the key holds. Absent on a principal restored from a workflow run, which only a key
-   * holding the General API can start: it has the General API at its `access`, and neither
-   * organization Search nor the Assistant.
-   */
+  /** Absent on a principal restored from a workflow run: the General API at `access`, nothing else. */
   scopes?: readonly PersonalApiKeyScope[]
   /** Admission-time display metadata for the audit trail; never grants authority. */
   keyName?: string

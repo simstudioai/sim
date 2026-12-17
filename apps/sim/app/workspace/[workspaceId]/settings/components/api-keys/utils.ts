@@ -1,6 +1,10 @@
-import { generalApiScope, isGeneralApiScope } from '@sim/db/personal-api-key-scopes'
+import {
+  GENERAL_API_SCOPES,
+  generalApiAccess,
+  type PersonalApiKeyScope,
+} from '@sim/db/personal-api-key-scopes'
 import { formatDate } from '@sim/utils/formatting'
-import { type ApiKeyAccessLevel, type ApiKeyScopes, DAY_MS } from '@/lib/api/contracts/api-keys'
+import { type ApiKeyAccessLevel, DAY_MS } from '@/lib/api/contracts/api-keys'
 
 /** The lifetimes a new Sim API key may be created with. */
 export const EXPIRY_OPTIONS = [
@@ -18,39 +22,18 @@ export function expiresAtFor(expiry: ExpiryOption): string | null {
   return expiry === 'never' ? null : new Date(Date.now() + Number(expiry) * DAY_MS).toISOString()
 }
 
-/**
- * What a personal key can be created for. The General API is one choice in the form, and its access
- * level a second, though a key stores the two as `api:read` or `api:write`.
- */
-const KEY_PURPOSES = [
-  { value: 'general', label: 'General API' },
-  { value: 'search', label: 'Search' },
-  { value: 'assistant', label: 'Assistant' },
-] as const
+/** The scopes a key can be created with. `api:write` stands for the General API at either access. */
+const KEY_SCOPE_OPTIONS: { value: PersonalApiKeyScope; label: string }[] = [
+  { value: 'api:write', label: 'General API' },
+  { value: 'search:read', label: 'Search' },
+  { value: 'assistant:use', label: 'Assistant' },
+]
 
-export type KeyPurpose = (typeof KEY_PURPOSES)[number]['value']
-
-function coversPurpose(scopes: ApiKeyScopes, purpose: KeyPurpose): boolean {
-  if (purpose === 'search') return scopes.includes('search:read')
-  if (purpose === 'assistant') return scopes.includes('assistant:use')
-  return scopes.some(isGeneralApiScope)
-}
-
-/** The purposes a set of scopes covers, in form order. */
-export function keyPurposes(scopes: ApiKeyScopes) {
-  return KEY_PURPOSES.filter(({ value }) => coversPurpose(scopes, value))
-}
-
-/** The scopes a key created for `purposes` holds. */
-export function scopesForPurposes(
-  purposes: readonly KeyPurpose[],
-  access: ApiKeyAccessLevel
-): ApiKeyScopes {
-  return purposes.map((purpose) => {
-    if (purpose === 'search') return 'search:read'
-    if (purpose === 'assistant') return 'assistant:use'
-    return generalApiScope(access)
-  })
+/** The options `scopes` cover, in form order. */
+export function keyScopeOptions(scopes: readonly PersonalApiKeyScope[]) {
+  return KEY_SCOPE_OPTIONS.filter(({ value }) =>
+    value === 'api:write' ? generalApiAccess(scopes) !== null : scopes.includes(value)
+  )
 }
 
 /**
@@ -59,12 +42,13 @@ export function scopesForPurposes(
  */
 export function apiKeyTags(apiKey: {
   access: ApiKeyAccessLevel
-  scopes?: ApiKeyScopes | null
+  scopes?: PersonalApiKeyScope[] | null
 }): string[] {
-  const purposes = keyPurposes(apiKey.scopes ?? ['api:read'])
-  const general = purposes.some(({ value }) => value === 'general')
+  const scopes = apiKey.scopes ?? GENERAL_API_SCOPES
+  const options = keyScopeOptions(scopes)
+  const general = generalApiAccess(scopes) !== null
   return [
-    ...(general && purposes.length === 1 ? [] : purposes.map(({ label }) => label)),
+    ...(general && options.length === 1 ? [] : options.map(({ label }) => label)),
     ...(general && apiKey.access === 'read' ? ['Read only'] : []),
   ]
 }

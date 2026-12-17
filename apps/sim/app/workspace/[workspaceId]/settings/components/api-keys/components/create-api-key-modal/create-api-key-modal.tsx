@@ -2,6 +2,13 @@
 
 import { useState } from 'react'
 import {
+  GENERAL_API_SCOPES,
+  generalApiAccess,
+  generalApiScope,
+  isGeneralApiScope,
+  type PersonalApiKeyScope,
+} from '@sim/db/personal-api-key-scopes'
+import {
   ChipButtonGroup,
   ChipButtonGroupItem,
   ChipCombobox,
@@ -15,16 +22,14 @@ import {
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { isApiClientError } from '@/lib/api/client/errors'
-import type { ApiKeyAccessLevel, ApiKeyScopes } from '@/lib/api/contracts/api-keys'
+import type { ApiKeyAccessLevel } from '@/lib/api/contracts/api-keys'
 import { ApiKeyCreatedModal } from '@/app/workspace/[workspaceId]/settings/components/api-keys/components/api-key-created-modal'
 import {
   DEFAULT_EXPIRY,
   EXPIRY_OPTIONS,
   type ExpiryOption,
   expiresAtFor,
-  type KeyPurpose,
-  keyPurposes,
-  scopesForPurposes,
+  keyScopeOptions,
 } from '@/app/workspace/[workspaceId]/settings/components/api-keys/utils'
 import { type CreatedApiKey, useCreateApiKey } from '@/hooks/queries/api-keys'
 
@@ -37,7 +42,7 @@ interface CreateApiKeyModalProps {
   existingKeyNames?: string[]
   allowPersonalApiKeys?: boolean
   /** The scopes a personal key may hold; the form offers no others. */
-  personalScopes?: ApiKeyScopes
+  personalScopes?: readonly PersonalApiKeyScope[]
   canManageWorkspaceKeys?: boolean
   defaultKeyType?: 'personal' | 'workspace'
   source?: 'settings' | 'deploy_modal'
@@ -47,7 +52,6 @@ interface CreateApiKeyModalProps {
 }
 
 const EMPTY_KEY_NAMES: string[] = []
-const GENERAL_SCOPES: ApiKeyScopes = ['api:read', 'api:write']
 
 /**
  * Reusable modal for creating API keys.
@@ -59,7 +63,7 @@ export function CreateApiKeyModal({
   workspaceId,
   existingKeyNames = EMPTY_KEY_NAMES,
   allowPersonalApiKeys = true,
-  personalScopes = GENERAL_SCOPES,
+  personalScopes = GENERAL_API_SCOPES,
   canManageWorkspaceKeys = false,
   defaultKeyType = 'personal',
   source = 'settings',
@@ -68,21 +72,19 @@ export function CreateApiKeyModal({
 }: CreateApiKeyModalProps) {
   const [keyName, setKeyName] = useState('')
   const [keyType, setKeyType] = useState<'personal' | 'workspace'>(defaultKeyType)
-  const offeredPurposes = keyPurposes(personalScopes)
-  const defaultPurposes: KeyPurpose[] = offeredPurposes.some(({ value }) => value === 'general')
-    ? ['general']
-    : []
-  const [purposes, setPurposes] = useState<KeyPurpose[]>(defaultPurposes)
+  const scopeOptions = keyScopeOptions(personalScopes)
+  const defaultScopes: PersonalApiKeyScope[] = generalApiAccess(personalScopes) ? ['api:write'] : []
+  const [scopes, setScopes] = useState(defaultScopes)
   const [access, setAccess] = useState<ApiKeyAccessLevel>('write')
   const [expiry, setExpiry] = useState<ExpiryOption>(DEFAULT_EXPIRY)
   const [createError, setCreateError] = useState<string | null>(null)
   const [newKeySecret, setNewKeySecret] = useState<string | null>(null)
   const createApiKeyMutation = useCreateApiKey()
   /** Only the General API has an access level, and most people have no other scope to choose. */
-  const canChoosePurposes =
-    keyType === 'personal' && offeredPurposes.some(({ value }) => value !== 'general')
+  const canChooseScopes =
+    keyType === 'personal' && scopeOptions.some(({ value }) => !isGeneralApiScope(value))
   const canChooseAccess =
-    !fullAccessOnly && (keyType === 'workspace' || purposes.includes('general'))
+    !fullAccessOnly && (keyType === 'workspace' || scopes.some(isGeneralApiScope))
 
   /**
    * The form is seeded when the modal OPENS, not when this component mounts.
@@ -103,7 +105,7 @@ export function CreateApiKeyModal({
     if (open) {
       setKeyName('')
       setKeyType(defaultKeyType)
-      setPurposes(defaultPurposes)
+      setScopes(defaultScopes)
       setAccess('write')
       setExpiry(DEFAULT_EXPIRY)
       setCreateError(null)
@@ -112,7 +114,7 @@ export function CreateApiKeyModal({
 
   const canCreateKeyType =
     keyType === 'personal'
-      ? allowPersonalApiKeys && purposes.length > 0
+      ? allowPersonalApiKeys && scopes.length > 0
       : canManageWorkspaceKeys && Boolean(workspaceId)
 
   const handleCreateKey = async () => {
@@ -142,8 +144,10 @@ export function CreateApiKeyModal({
           : {
               ...settings,
               keyType: 'personal',
-              access: purposes.includes('general') ? chosenAccess : 'none',
-              scopes: scopesForPurposes(purposes, chosenAccess),
+              access: scopes.some(isGeneralApiScope) ? chosenAccess : 'none',
+              scopes: scopes.map((scope) =>
+                isGeneralApiScope(scope) ? generalApiScope(chosenAccess) : scope
+              ),
             }
       )
 
@@ -205,26 +209,23 @@ export function CreateApiKeyModal({
             autoComplete='off'
             required
           />
-          {canChoosePurposes && (
+          {canChooseScopes && (
             <ChipModalField type='custom' title='Scopes' required submitOnEnter={false}>
               {(aria) => (
                 <ChipCombobox
                   {...aria}
                   aria-label='Scopes'
                   multiSelect
-                  options={offeredPurposes}
-                  multiSelectValues={purposes}
-                  onMultiSelectChange={(next) => setPurposes(next as KeyPurpose[])}
-                  placeholder='Choose what this key can do'
+                  options={scopeOptions}
+                  multiSelectValues={scopes}
+                  onMultiSelectChange={(next) => setScopes(next as PersonalApiKeyScope[])}
+                  placeholder='Select scopes'
                 />
               )}
             </ChipModalField>
           )}
           {canChooseAccess && (
-            <ChipModalField
-              type='custom'
-              title={canChoosePurposes ? 'General API access' : 'Access'}
-            >
+            <ChipModalField type='custom' title={canChooseScopes ? 'General API access' : 'Access'}>
               <ChipButtonGroup
                 value={access}
                 onValueChange={(value) => setAccess(value as ApiKeyAccessLevel)}

@@ -4,7 +4,11 @@ import {
   type PersonalApiKeyPrincipal,
   type WorkspaceApiKeyPrincipal,
 } from '@sim/auth/principal'
-import { PERSONAL_API_KEY_SCOPES, type PersonalApiKeyScope } from '@sim/db/personal-api-key-scopes'
+import {
+  generalApiAccess,
+  PERSONAL_API_KEY_SCOPES,
+  type PersonalApiKeyScope,
+} from '@sim/db/personal-api-key-scopes'
 import type { ApiKeyAuthResult } from '@/lib/api-key/service'
 
 interface PersonalApiKeyRecord {
@@ -17,9 +21,8 @@ interface PersonalApiKeyRecord {
 }
 
 /**
- * The scopes a personal key's row grants. A key from before scopes holds all of them, bounded by its
- * access. Any other list grants only the scopes it names that exist, and `api:write` only beside
- * write access, so a malformed or empty list grants nothing.
+ * The scopes a personal key's row grants. Null holds all of them, bounded by access. Anything else
+ * grants only the known scopes it names, so a malformed or empty list grants nothing.
  */
 export function readPersonalKeyScopes({
   access,
@@ -31,20 +34,19 @@ export function readPersonalKeyScopes({
   )
 }
 
-/** The principal a personal key's row stands for, for every authenticator. */
 export function personalApiKeyPrincipal(key: PersonalApiKeyRecord): PersonalApiKeyPrincipal {
   const scopes = readPersonalKeyScopes(key)
   return {
     kind: 'personal_api_key',
     userId: key.userId,
     keyId: key.id,
-    access: scopes.includes('api:write') ? 'write' : 'read',
+    access: generalApiAccess(scopes) ?? 'read',
     scopes,
     keyName: key.name,
   }
 }
 
-/** Who every API caller is when authentication is disabled: a key that may do anything. */
+/** Every API caller when authentication is disabled. */
 export const AUTH_DISABLED_PRINCIPAL = personalApiKeyPrincipal({
   id: 'auth-disabled',
   userId: ANONYMOUS_USER_ID,
