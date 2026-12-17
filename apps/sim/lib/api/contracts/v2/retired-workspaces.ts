@@ -26,6 +26,7 @@ export type RetiredWorkspaceReportKind = (typeof RETIRED_WORKSPACE_REPORT_KINDS)
 
 /** The kinds an administrator can move out of a retired workspace on their own. */
 export const MOVABLE_RETIRED_ITEM_KINDS = [
+  'workflow',
   'knowledge_base',
   'table',
   'file',
@@ -269,7 +270,13 @@ export const v2MoveRetiredWorkspaceItemsBodySchema = z
         'items cannot name the same item twice'
       )
       .describe(
-        'Items to move together. Either all of them move or none does. Include every file that a moved file displays; links in text, and files named only by a page’s own script, are not checked. A knowledge base whose connector uses an account connected in the retired workspace cannot move, nor can a table with a column that runs a workflow of that workspace.'
+        'Items to move together. Either all of them move or none does. Include everything a moved item uses that is still in the retired workspace: the files a file displays, the workflows a table’s columns run, and the workflows, tables, knowledge bases and files a workflow names. A workflow’s secrets must exist in the destination. Links in text, files named only by a page’s own script, and identifiers inside code, prompts or variables are not checked.'
+      ),
+    clearCredentials: z
+      .boolean()
+      .default(false)
+      .describe(
+        'Move items whose only missing dependencies are accounts connected in the retired workspace, with those references cleared so the destination can connect its own. The response lists what was cleared. Without it, such items are refused.'
       ),
   })
   .strict()
@@ -288,6 +295,16 @@ export const v2MovedRetiredWorkspaceItemsSchema = z
             .describe(
               'Name in the destination, which has a number added when the name was already taken there.'
             ),
+          clearedCredentials: z
+            .array(
+              z.object({
+                id: z.string().describe('Credential identifier.'),
+                name: z.string().describe('Credential name.'),
+              })
+            )
+            .describe(
+              'Accounts of the retired workspace the item no longer uses, cleared because `clearCredentials` was set. Empty otherwise.'
+            ),
         })
       )
       .describe('The moved items, in the order they were requested.'),
@@ -298,6 +315,26 @@ export const v2MovedRetiredWorkspaceItemsSchema = z
     description: 'Items moved out of a retired workspace and where they are now.',
   })
 export type MovedRetiredWorkspaceItems = z.output<typeof v2MovedRetiredWorkspaceItemsSchema>
+
+/**
+ * What a refused item still uses in the retired workspace. A secret is named by its key, and a
+ * folder by its path.
+ */
+const RETIRED_ITEM_DEPENDENCY_KINDS = [
+  'workflow',
+  'knowledge_base',
+  'table',
+  'file',
+  'credential',
+  'environment_variable',
+  'mcp_server',
+  'custom_tool',
+  'skill',
+  'sandbox',
+  'folder',
+  'custom_block',
+] as const
+export type RetiredItemDependencyKind = (typeof RETIRED_ITEM_DEPENDENCY_KINDS)[number]
 
 /** An item that cannot be moved. The `409` response in the OpenAPI document explains each `reason`. */
 const retiredItemBlockerSchema = z.object({
@@ -317,8 +354,10 @@ const retiredItemBlockerSchema = z.object({
     'unchecked_content',
   ]),
   missing: z.array(
-    z.object({ kind: z.enum(['file', 'credential', 'workflow']), id: z.string(), name: z.string() })
+    z.object({ kind: z.enum(RETIRED_ITEM_DEPENDENCY_KINDS), id: z.string(), name: z.string() })
   ),
+  /** Whether `clearCredentials` would move it: everything it misses is a clearable account. */
+  clearable: z.boolean(),
 })
 export type RetiredItemBlocker = z.output<typeof retiredItemBlockerSchema>
 

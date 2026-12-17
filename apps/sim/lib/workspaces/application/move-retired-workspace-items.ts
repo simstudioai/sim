@@ -5,6 +5,7 @@ import {
   knowledgeBase,
   retiredWorkspaceItemOutcome,
   userTableDefinitions,
+  workflow,
   workspace,
   workspaceFiles,
 } from '@sim/db/schema'
@@ -25,10 +26,17 @@ import { getAsyncExecutionTimeoutForBillingAttribution } from '@/lib/core/execut
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
+import { notifyMcpToolServers } from '@/lib/mcp/workflow-mcp-sync'
 import { lockWorkspaceProject } from '@/lib/projects/membership'
-import { notifyFileListChanged, notifyWorkspaceTablesChanged } from '@/lib/realtime/notify'
+import {
+  notifyFileListChanged,
+  notifyWorkflowDeleted,
+  notifyWorkspaceTablesChanged,
+  notifyWorkspaceWorkflowsChanged,
+} from '@/lib/realtime/notify'
 import { announceCancelledTableWork } from '@/lib/table/cancelled-work'
 import { signalTableSchemaChanged, signalTableViewsChanged } from '@/lib/table/events'
+import { PauseResumeManager } from '@/lib/workflows/executor/human-in-the-loop-manager'
 import { lockFileDirectories } from '@/lib/workspace-files/locks'
 import type { EditableFileOwner } from '@/lib/workspace-files/ownership'
 import { retiredWorkspaceOperations } from '@/lib/workspaces/member-workspaces/operations'
@@ -40,6 +48,7 @@ import {
   rehomeFiles,
 } from '@/lib/workspaces/retirement/move/files'
 import {
+  type ClearedCredential,
   findKnowledgeBaseBlockers,
   lockKnowledgeBases,
   rehomeKnowledgeBases,
@@ -51,6 +60,13 @@ import {
   lockTables,
   rehomeTables,
 } from '@/lib/workspaces/retirement/move/tables'
+import {
+  findWorkflowBlockers,
+  lockWorkflows,
+  prepareWorkflows,
+  rehomeWorkflows,
+  type StoppedWorkflowWork,
+} from '@/lib/workspaces/retirement/move/workflows'
 import { type RetiredItemActor, recordItemOutcomesTx } from '@/lib/workspaces/retirement/outcomes'
 
 /** Bounds a move that meets more work than expected, so it never holds its locks for long. */
@@ -61,11 +77,18 @@ interface RetiredItemRef {
   id: string
 }
 
+/** An item that moved without the accounts of the old workspace it used. */
+interface ClearedItem extends RetiredItemRef {
+  credentials: ClearedCredential[]
+}
+
 interface MoveRetiredItemsInput {
   organizationId: string
   workspaceId: string
   targetWorkspaceId: string
   items: RetiredItemRef[]
+  /** Move items whose only missing dependencies are accounts, with those references cleared. */
+  clearCredentials?: boolean
 }
 
 interface MoveResult extends MovedRetiredWorkspaceItems {
@@ -75,6 +98,8 @@ interface MoveResult extends MovedRetiredWorkspaceItems {
   target: MoveWorkspace | null
   /** Table runs the move stopped, announced once it commits. */
   cancelled: CancelledTableWork
+  /** Workflow runs and MCP tools the move stopped, reported once it commits. */
+  stopped: StoppedWorkflowWork
 }
 
 type MoveWorkspace = Pick<
@@ -113,6 +138,10 @@ export const moveRetiredWorkspaceItems = defineAuthorizedOrganizationUseCase({
       input.targetWorkspaceId,
       canGoAhead ? idsOf(input.items, 'file') : []
     )
+    const workflows = await prepareWorkflows(
+      input.workspaceId,
+      canGoAhead ? idsOf(input.items, 'workflow') : []
+    )
     const cellRunLimitMs =
       canGoAhead && idsOf(input.items, 'table').length > 0
         ? getAsyncExecutionTimeoutForBillingAttribution(
@@ -121,7 +150,7 @@ export const moveRetiredWorkspaceItems = defineAuthorizedOrganizationUseCase({
         : 0
     try {
       return await db.transaction((tx) =>
-        moveInTx(tx, input, actorOf(principal), prepared, cellRunLimitMs)
+        moveInTx(tx, input, actorOf(principal), { files: prepared, workflows }, cellRunLimitMs)
       )
     } catch (error) {
       if (getPostgresErrorCode(error) === '23505') {
@@ -140,6 +169,8 @@ export const moveRetiredWorkspaceItems = defineAuthorizedOrganizationUseCase({
       result.cancelled.cells,
       'retired workspace move'
     )
+    notifyMcpToolServers(result.stopped.mcpServers)
+    await PauseResumeManager.reportPausedCancellations(result.stopped.pausedRuns)
     const kinds = new Set(result.movedItems.map((item) => item.kind))
     /** An open table refetches its definition and views, which name the workspace it now sits in. */
     for (const item of result.movedItems) {
@@ -147,12 +178,15 @@ export const moveRetiredWorkspaceItems = defineAuthorizedOrganizationUseCase({
       signalTableSchemaChanged(item.id)
       signalTableViewsChanged(item.id)
     }
-    await Promise.all(
-      [input.workspaceId, input.targetWorkspaceId].flatMap((id) => [
+    await Promise.all([
+      ...[input.workspaceId, input.targetWorkspaceId].flatMap((id) => [
         ...(kinds.has('file') ? [notifyFileListChanged(fileOwner(id))] : []),
         ...(kinds.has('table') ? [notifyWorkspaceTablesChanged(id)] : []),
-      ])
-    )
+        ...(kinds.has('workflow') ? [notifyWorkspaceWorkflowsChanged(id)] : []),
+      ]),
+      /** An open editor was admitted against the old workspace; it reopens where the workflow is. */
+      ...idsOf(result.movedItems, 'workflow').map((id) => notifyWorkflowDeleted(id)),
+    ])
   },
 })
 
@@ -160,7 +194,10 @@ async function moveInTx(
   tx: DbTransaction,
   input: MoveRetiredItemsInput,
   actor: RetiredItemActor,
-  prepared: Awaited<ReturnType<typeof prepareFiles>>,
+  prepared: {
+    files: Awaited<ReturnType<typeof prepareFiles>>
+    workflows: Awaited<ReturnType<typeof prepareWorkflows>>
+  },
   /** How long a cell of the source workspace can run, which ends the wait for one that died. */
   cellRunLimitMs: number
 ): Promise<MoveResult> {
@@ -172,7 +209,7 @@ async function moveInTx(
   const blockers: RetiredItemBlocker[] = items.flatMap((item): RetiredItemBlocker[] => {
     const outcome = earlier.get(itemKey(item))
     return outcome && outcome.targetWorkspaceId !== targetWorkspaceId
-      ? [{ ...item, name: outcome.name, reason: 'already_moved', missing: [] }]
+      ? [{ ...item, name: outcome.name, reason: 'already_moved', missing: [], clearable: false }]
       : []
   })
   if (pending.length > 0) {
@@ -183,22 +220,64 @@ async function moveInTx(
   await lockFileDirectories(tx, [fileOwner(workspaceId), fileOwner(targetWorkspaceId)])
   const files = await lockFiles(tx, workspaceId, idsOf(pending, 'file'))
   const tables = await lockTables(tx, workspaceId, idsOf(pending, 'table'))
+  const workflows = await lockWorkflows(tx, workspaceId, idsOf(pending, 'workflow'))
   const held = new Set([
+    ...workflows.map((row) => itemKey({ kind: 'workflow', id: row.id })),
     ...files.map((file) => itemKey({ kind: 'file', id: file.id })),
     ...knowledgeBases.map((base) => itemKey({ kind: 'knowledge_base', id: base.id })),
     ...tables.map((table) => itemKey({ kind: 'table', id: table.id })),
   ])
+  const clearCredentials = input.clearCredentials === true
+  const bases = await findKnowledgeBaseBlockers(tx, knowledgeBases, clearCredentials)
+  const movingWorkflowIds = new Set(workflows.map((row) => row.id))
+  const workflowCheck = await findWorkflowBlockers(tx, {
+    scope: {
+      organizationId: input.organizationId,
+      sourceWorkspaceId: workspaceId,
+      targetWorkspaceId,
+    },
+    workflows,
+    prepared: prepared.workflows,
+    moving: {
+      workflow: movingWorkflowIds,
+      table: new Set(tables.map((table) => table.id)),
+      knowledge_base: new Set(knowledgeBases.map((base) => base.id)),
+      file: new Set(files.map((file) => file.id)),
+    },
+    clearCredentials,
+  })
   blockers.push(
     ...pending
       .filter((item) => !held.has(itemKey(item)))
-      .map((item) => ({ ...item, name: null, reason: 'not_found' as const, missing: [] })),
-    ...(await findKnowledgeBaseBlockers(tx, knowledgeBases)),
-    ...(await findTableBlockers(tx, workspaceId, tables, cellRunLimitMs)),
-    ...(await findFileBlockers(tx, workspaceId, files, prepared))
+      .map((item) => ({
+        ...item,
+        name: null,
+        reason: 'not_found' as const,
+        missing: [],
+        clearable: false,
+      })),
+    ...workflowCheck.blockers,
+    ...bases.blockers,
+    ...(await findTableBlockers(tx, workspaceId, tables, cellRunLimitMs, movingWorkflowIds)),
+    ...(await findFileBlockers(tx, workspaceId, files, prepared.files))
   )
   if (blockers.length > 0) throw new RetiredItemsNotMovableError(blockers)
+  const clearedItems: ClearedItem[] = [
+    ...[...bases.clearings].map(([id, credentials]) => ({
+      kind: 'knowledge_base' as const,
+      id,
+      credentials,
+    })),
+    ...[...workflowCheck.clearings].map(([id, clearing]) => ({
+      kind: 'workflow' as const,
+      id,
+      credentials: clearing.credentials,
+    })),
+  ]
+  const cleared = new Map(clearedItems.map((item) => [itemKey(item), item.credentials]))
 
   let cancelled: CancelledTableWork = { dispatches: [], cells: [] }
+  let stopped: StoppedWorkflowWork = { pausedRuns: [], mcpServers: [] }
   if (pending.length > 0 && target) {
     for (const kind of MOVABLE_RETIRED_ITEM_KINDS) {
       const itemIds = idsOf(pending, kind)
@@ -211,16 +290,31 @@ async function moveInTx(
         outcome: 'moved',
         targetWorkspaceId,
       })
+      /** Before the undeploy that ends them: their record reads them while they are live. */
+      if (kind === 'workflow') {
+        for (const part of ['schedule', 'deployment'] as const) {
+          await recordItemOutcomesTx(tx, {
+            workspaceId,
+            kind: part,
+            parentItemIds: itemIds,
+            actor,
+            outcome: 'moved',
+            targetWorkspaceId,
+          })
+        }
+      }
     }
+    await recordClearedCredentials(tx, workspaceId, clearedItems)
     const scope: MoveScope = {
       sourceWorkspaceId: workspaceId,
       targetWorkspaceId,
       ownerId: target.billedAccountUserId,
     }
     const storageBytes =
-      (await rehomeKnowledgeBases(tx, scope, knowledgeBases)) +
+      (await rehomeKnowledgeBases(tx, scope, knowledgeBases, bases.clearings)) +
       (await rehomeFiles(tx, scope, files))
     cancelled = await rehomeTables(tx, scope, tables)
+    stopped = await rehomeWorkflows(tx, scope, workflows, workflowCheck.clearings)
     await moveStorageUsage(tx, scope, storageBytes)
   }
 
@@ -228,6 +322,8 @@ async function moveInTx(
   const inTarget = (item: RetiredItemRef) => ({
     ...item,
     name: names.get(itemKey(item)) ?? earlier.get(itemKey(item))?.name ?? item.id,
+    clearedCredentials:
+      cleared.get(itemKey(item)) ?? earlier.get(itemKey(item))?.clearedCredentials ?? [],
   })
   return {
     workspaceId,
@@ -237,6 +333,36 @@ async function moveInTx(
     source,
     target,
     cancelled,
+    stopped,
+  }
+}
+
+/**
+ * Keeps, on each item's record, the accounts its move cleared, so a repeated request answers as the
+ * first did.
+ */
+async function recordClearedCredentials(
+  tx: DbTransaction,
+  workspaceId: string,
+  cleared: readonly ClearedItem[]
+) {
+  for (const { kind, id, credentials } of cleared) {
+    await tx
+      .update(retiredWorkspaceItemOutcome)
+      .set({
+        details: sql`${retiredWorkspaceItemOutcome.details} || ${JSON.stringify({
+          clearedCredentials: credentials,
+        })}::jsonb`,
+      })
+      .where(
+        and(
+          eq(retiredWorkspaceItemOutcome.sourceWorkspaceId, workspaceId),
+          eq(retiredWorkspaceItemOutcome.itemKind, kind),
+          eq(retiredWorkspaceItemOutcome.itemId, id),
+          sql`${retiredWorkspaceItemOutcome.retiredAt} = (SELECT ${workspace.retiredAt}
+            FROM ${workspace} WHERE ${workspace.id} = ${workspaceId})`
+        )
+      )
   }
 }
 
@@ -331,6 +457,8 @@ async function readOutcomes(tx: DbTransaction, { workspaceId, items }: MoveRetir
       id: retiredWorkspaceItemOutcome.itemId,
       name: retiredWorkspaceItemOutcome.itemName,
       targetWorkspaceId: retiredWorkspaceItemOutcome.targetWorkspaceId,
+      clearedCredentials: sql<ClearedCredential[]>`COALESCE(
+        ${retiredWorkspaceItemOutcome.details}->'clearedCredentials', '[]'::jsonb)`,
     })
     .from(retiredWorkspaceItemOutcome)
     .innerJoin(
@@ -404,7 +532,17 @@ async function readNames(
         inArray(userTableDefinitions.id, idsOf(items, 'table'))
       )
     )
+  const workflows = await tx
+    .select({ id: workflow.id, name: workflow.name })
+    .from(workflow)
+    .where(
+      and(
+        eq(workflow.workspaceId, targetWorkspaceId),
+        inArray(workflow.id, idsOf(items, 'workflow'))
+      )
+    )
   return new Map([
+    ...workflows.map(({ id, name }) => [itemKey({ kind: 'workflow', id }), name] as const),
     ...bases.map(({ id, name }) => [itemKey({ kind: 'knowledge_base', id }), name] as const),
     ...tables.map(({ id, name }) => [itemKey({ kind: 'table', id }), name] as const),
     ...files.map(({ id, name }) => [itemKey({ kind: 'file', id }), name] as const),
@@ -412,6 +550,11 @@ async function readNames(
 }
 
 const ITEM_AUDITS = {
+  workflow: {
+    action: AuditAction.WORKFLOW_UPDATED,
+    resourceType: AuditResourceType.WORKFLOW,
+    label: 'workflow',
+  },
   knowledge_base: {
     action: AuditAction.KNOWLEDGE_BASE_UPDATED,
     resourceType: AuditResourceType.KNOWLEDGE_BASE,
@@ -448,7 +591,10 @@ function auditEntries({ movedItems, source, target }: MoveResult): WorkspaceUseC
         resourceId: item.id,
         resourceName: item.name,
         description: `Moved ${label} "${item.name}" from retired workspace "${source.name}"`,
-        metadata,
+        metadata:
+          item.clearedCredentials.length > 0
+            ? { ...metadata, clearedCredentialIds: item.clearedCredentials.map(({ id }) => id) }
+            : metadata,
       }
     }),
     {

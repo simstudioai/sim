@@ -15478,18 +15478,23 @@ export type MoveRetiredWorkspaceItemsQuery = Record<string, never>
 export type MoveRetiredWorkspaceItemsBody = {
   targetWorkspaceId: string
   items: Array<{
-    kind: 'knowledge_base' | 'table' | 'file'
+    kind: 'workflow' | 'knowledge_base' | 'table' | 'file'
     id: string
   }>
+  clearCredentials?: boolean
 }
 
 type MoveRetiredWorkspaceItemsResponseRef0 = {
   workspaceId: string
   targetWorkspaceId: string
   items: Array<{
-    kind: 'knowledge_base' | 'table' | 'file'
+    kind: 'workflow' | 'knowledge_base' | 'table' | 'file'
     id: string
     name: string
+    clearedCredentials: Array<{
+      id: string
+      name: string
+    }>
   }>
 }
 
@@ -30334,7 +30339,13 @@ export const V2_OPERATIONS = {
         kind: 'array',
         required: true,
         describe:
-          'Items to move together. Either all of them move or none does. Include every file that a moved file displays; links in text, and files named only by a page’s own script, are not checked. A knowledge base whose connector uses an account connected in the retired workspace cannot move, nor can a table with a column that runs a workflow of that workspace.',
+          'Items to move together. Either all of them move or none does. Include everything a moved item uses that is still in the retired workspace: the files a file displays, the workflows a table’s columns run, and the workflows, tables, knowledge bases and files a workflow names. A workflow’s secrets must exist in the destination. Links in text, files named only by a page’s own script, and identifiers inside code, prompts or variables are not checked.',
+      },
+      clearCredentials: {
+        kind: 'boolean',
+        default: false,
+        describe:
+          'Move items whose only missing dependencies are accounts connected in the retired workspace, with those references cleared so the destination can connect its own. The response lists what was cleared. Without it, such items are refused.',
       },
     },
   },

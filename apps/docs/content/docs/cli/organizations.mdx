@@ -1814,7 +1814,9 @@ sim organizations retired-workspaces move <workspaceId> [options]
 | --- | --- | --- |
 | `--organization <value>` | Yes | Organization identifier. |
 | `--target-workspace-id <value>` | Yes | Workspace to move the items to: an active workspace of the same organization, shared or a member’s own. |
-| `--items <json\|@file>` | Yes | Items to move together. Either all of them move or none does. Include every file that a moved file displays; links in text, and files named only by a page’s own script, are not checked. A knowledge base whose connector uses an account connected in the retired workspace cannot move, nor can a table with a column that runs a workflow of that workspace. (JSON, or @path / @- to read a file or stdin). |
+| `--items <json\|@file>` | Yes | Items to move together. Either all of them move or none does. Include everything a moved item uses that is still in the retired workspace: the files a file displays, the workflows a table’s columns run, and the workflows, tables, knowledge bases and files a workflow names. A workflow’s secrets must exist in the destination. Links in text, files named only by a page’s own script, and identifiers inside code, prompts or variables are not checked. (JSON, or @path / @- to read a file or stdin). |
+| `--clear-credentials` | No | Move items whose only missing dependencies are accounts connected in the retired workspace, with those references cleared so the destination can connect its own. The response lists what was cleared. Without it, such items are refused. Defaults to false. |
+| `--no-clear-credentials` | No | Send --clear-credentials as false. |
 
 </CommandTable>
 
