@@ -209,6 +209,7 @@ export async function readAdoptionMembers(
       search_mcp: row.search_mcp,
       slack: row.slack,
       workflows: row.workflows,
+      api: row.api,
     },
     lastActiveAt: row.last_active_at ? new Date(row.last_active_at).toISOString() : null,
   }))

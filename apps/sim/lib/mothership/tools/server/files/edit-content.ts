@@ -21,6 +21,7 @@ import {
   HAND_WRITTEN_PAGE_MESSAGE,
   isHandWrittenCompiledPage,
   isSimPageSource,
+  simPageHeaderError,
 } from '@/lib/workspace-files/page-compile'
 import { SIM_PAGE_CONTENT_TYPE } from '@/lib/workspace-files/page-content-type'
 import { buildEmbeddedImageRefWarning } from './embedded-image-refs'
@@ -251,6 +252,11 @@ export const editContentServerTool: BaseServerTool<EditContentArgs, EditContentR
         const diagnostics = collectSimPageDiagnostics(finalContent)
         if (diagnostics.length > 0) {
           pageLint = ` WARNING — ${diagnostics.length} block(s) failed to compile and are OMITTED from the rendered page; fix them: ${diagnostics.join('; ')}`
+        }
+      } else if (isHtmlTarget) {
+        const headerError = simPageHeaderError(finalContent)
+        if (headerError) {
+          pageLint = ` WARNING — this file opens with --- but is not a valid Sim page: ${headerError}. Readers see its source instead of a page. Fix the header, unless the file is a template for another tool.`
         }
       }
 

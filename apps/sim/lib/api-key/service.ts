@@ -1,10 +1,12 @@
 import type { ApiKeyAccess } from '@sim/auth/principal'
 import { db } from '@sim/db'
+import { generalApiAccess } from '@sim/db/personal-api-key-scopes'
 import { apiKey as apiKeyTable, organizationApiKey, user as userTable } from '@sim/db/schema'
 import { createLogger, setRequestAuth } from '@sim/logger'
 import { and, eq, isNull, lt, or } from 'drizzle-orm'
 import { hashApiKey } from '@/lib/api-key/crypto'
-import { API_KEY_EXPIRED } from '@/lib/api-key/policy-messages'
+import { API_KEY_EXPIRED, GENERAL_API_SCOPE_REQUIRED } from '@/lib/api-key/policy-messages'
+import { readPersonalKeyScopes } from '@/lib/api-key/principal'
 import { getAuthPool } from '@/lib/auth/database-context'
 import { createDetachedTouch } from '@/lib/core/utils/background'
 import { getUserEntityPermissions } from '@/lib/workspaces/permissions/utils'
@@ -24,10 +26,11 @@ export interface ApiKeyAuthResult {
   keyId?: string
   keyType?: 'personal' | 'workspace'
   access?: ApiKeyAccess
+  keyName?: string
+  /** A personal key's stored scopes; null for a key from before scopes existed. */
+  scopes?: string[] | null
   workspaceId?: string
   error?: string
-  /** The key matched but is past its expiry, so callers can say so rather than "invalid". */
-  expired?: true
 }
 
 const INVALID = { success: false, error: 'Invalid API key' } as const
@@ -37,7 +40,9 @@ interface HashCandidate {
   userId: string
   workspaceId: string | null
   type: string
+  name: string
   access: ApiKeyAccess
+  scopes: string[] | null
   expiresAt: Date | null
   userBanned: boolean | null
   userSuspendedAt: Date | null
@@ -49,6 +54,10 @@ interface HashCandidate {
  * Looks up a single row by `sha256(apiKeyHeader)` and applies the scope /
  * expiry / permission gates. An expired key reports {@link API_KEY_EXPIRED};
  * any other miss — no matching hash or a failed gate — returns `INVALID`.
+ *
+ * Every surface that authenticates here is the General API, and some never reach
+ * the operation funnel, so a personal key without a General API scope is refused
+ * here.
  */
 export async function authenticateApiKeyFromHeader(
   apiKeyHeader: string,
@@ -75,7 +84,9 @@ export async function authenticateApiKeyFromHeader(
         userId: apiKeyTable.userId,
         workspaceId: apiKeyTable.workspaceId,
         type: apiKeyTable.type,
+        name: apiKeyTable.name,
         access: apiKeyTable.access,
+        scopes: apiKeyTable.scopes,
         expiresAt: apiKeyTable.expiresAt,
         userBanned: userTable.banned,
         userSuspendedAt: userTable.suspendedAt,
@@ -125,7 +136,11 @@ export async function authenticateApiKeyFromHeader(
 
     /** Last, so a key that fails any other gate reports invalid rather than expired. */
     if (record.expiresAt && record.expiresAt < new Date()) {
-      return { success: false, error: API_KEY_EXPIRED, expired: true }
+      return { success: false, error: API_KEY_EXPIRED }
+    }
+
+    if (keyType === 'personal' && !generalApiAccess(readPersonalKeyScopes(record))) {
+      return { success: false, error: GENERAL_API_SCOPE_REQUIRED }
     }
 
     logger.debug('API key matched via hash lookup', { keyId: record.id, keyType })
@@ -140,6 +155,8 @@ export async function authenticateApiKeyFromHeader(
       keyId: record.id,
       keyType,
       access: record.access,
+      keyName: record.name,
+      scopes: record.scopes,
       workspaceId: record.workspaceId || options.workspaceId || undefined,
     }
   } catch (error) {

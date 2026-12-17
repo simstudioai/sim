@@ -1,3 +1,4 @@
+import { isUtf8 } from 'node:buffer'
 import path from 'node:path'
 import { createLogger } from '@sim/logger'
 import { mapWithConcurrency } from '@sim/utils/concurrency'
@@ -233,7 +234,8 @@ export async function createMarkdownExport({
     includedAssetIds: [],
   }
   if (content.length > MAX_EXPORT_TOTAL_BYTES) throw new MarkdownExportSizeError(content.length)
-  if (content.length > MAX_EXPORT_MARKDOWN_PARSE_BYTES) return plainMarkdown
+  /** Rewriting image links re-encodes the document as UTF-8, which would corrupt any other encoding. */
+  if (content.length > MAX_EXPORT_MARKDOWN_PARSE_BYTES || !isUtf8(content)) return plainMarkdown
   const declaredBytes = content.length + assets.reduce((sum, asset) => sum + asset.size, 0)
   if (declaredBytes > MAX_EXPORT_TOTAL_BYTES) throw new MarkdownExportSizeError(declaredBytes)
 

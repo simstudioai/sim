@@ -25,6 +25,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({ index: vi.fn(), liveSearch: vi.fn() }))
 vi.mock('@/lib/api/server/routes/v2-api-key-auth', () => v2ApiKeyAuthModuleMock)
 vi.mock('@/lib/core/rate-limiter', () => rateLimiterMock)
+/** Who a key call is audited for is proved against PostgreSQL in `scoped-keys.integration.ts`. */
+vi.mock('@/lib/knowledge/application/api-key-audit', () => ({
+  withApiKeyCallAudit: (_call: unknown, run: () => Promise<unknown>) => run(),
+}))
 vi.mock('@/lib/core/utils/after-response', () => ({ afterResponse: vi.fn() }))
 vi.mock('@/lib/knowledge/mcp/activity', () => ({ recordOrganizationSearchMcpActivity: vi.fn() }))
 vi.mock('@/lib/knowledge/application/contexts', () => knowledgeContextsMock)
@@ -57,7 +61,10 @@ import { createKnowledgeMcpHandlers } from '@/lib/knowledge/mcp/route-handler'
 urlsMockFns.mockGetBaseUrl.mockReturnValue('http://localhost')
 
 const handlers = createKnowledgeMcpHandlers()
-const principal = createPersonalApiKeyPrincipal({ userId: 'person-1' })
+const principal = createPersonalApiKeyPrincipal({
+  userId: 'person-1',
+  scopes: ['search:read', 'assistant:use'],
+})
 
 /** Posts one message over the real route, SDK transport, and Search MCP server. */
 function post(body: unknown, headers: Record<string, string> = {}) {

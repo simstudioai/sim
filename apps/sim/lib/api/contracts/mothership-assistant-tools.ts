@@ -106,51 +106,57 @@ export const nativeSearchQuerySchema = z
   })
 export type NativeSearchQuery = z.output<typeof nativeSearchQuerySchema>
 
+/** Checks the queries of one call against each other: duplicates, and how many reach one account. */
+export function refineNativeSearchQueries(
+  queries: NativeSearchQuery[],
+  context: z.core.$RefinementCtx<NativeSearchQuery[]>
+): void {
+  /** A query without an account ID targets every account of its provider. */
+  const overlaps = (left: NativeSearchQuery, right: NativeSearchQuery) =>
+    left.provider === right.provider &&
+    (!left.accountId || !right.accountId || left.accountId === right.accountId)
+  /**
+   * Queries already bound for the busiest account a new query reaches: every account-wide
+   * query, plus the most queries any one targeted account has.
+   */
+  const busiestAccountLoad = (earlier: NativeSearchQuery[]) => {
+    const perAccount = new Map<string, number>()
+    for (const { accountId } of earlier)
+      if (accountId) perAccount.set(accountId, (perAccount.get(accountId) ?? 0) + 1)
+    return (
+      earlier.filter(({ accountId }) => !accountId).length + Math.max(0, ...perAccount.values())
+    )
+  }
+  /** The search a query runs, ignoring its account and any kind its provider does not use. */
+  const searchKey = ({ accountId: _, kind, ...query }: NativeSearchQuery) =>
+    JSON.stringify({ ...query, kind: hasSearchKinds(query.provider) ? kind : undefined })
+  for (const [index, query] of queries.entries()) {
+    const addIssue = (message: string) =>
+      context.addIssue({ code: 'custom', path: [index], message })
+    const earlier = queries.slice(0, index).filter((previous) => overlaps(previous, query))
+    if (earlier.some((previous) => searchKey(previous) === searchKey(query)))
+      addIssue('Duplicate native query.')
+    else if (
+      hasSearchKinds(query.provider) &&
+      earlier.some(
+        (previous) => !previous.browse && !query.browse && (!previous.kind || !query.kind)
+      )
+    )
+      addIssue(
+        'A GitHub, GitLab, HubSpot, Lucid, Google Meet, or Zoom query without a kind already searches its default kinds; give each query on this account a kind.'
+      )
+    else if (busiestAccountLoad(earlier) >= MAX_NATIVE_QUERIES_PER_ACCOUNT)
+      addIssue(
+        `Send at most ${MAX_NATIVE_QUERIES_PER_ACCOUNT} native queries per provider account in one call; queries without an accountId count toward every account of their provider.`
+      )
+  }
+}
+
 export const nativeSearchQueriesSchema = z
   .array(nativeSearchQuerySchema)
   .min(1)
   .max(9)
-  .superRefine((queries, context) => {
-    /** A query without an account ID targets every account of its provider. */
-    const overlaps = (left: NativeSearchQuery, right: NativeSearchQuery) =>
-      left.provider === right.provider &&
-      (!left.accountId || !right.accountId || left.accountId === right.accountId)
-    /**
-     * Queries already bound for the busiest account a new query reaches: every account-wide
-     * query, plus the most queries any one targeted account has.
-     */
-    const busiestAccountLoad = (earlier: NativeSearchQuery[]) => {
-      const perAccount = new Map<string, number>()
-      for (const { accountId } of earlier)
-        if (accountId) perAccount.set(accountId, (perAccount.get(accountId) ?? 0) + 1)
-      return (
-        earlier.filter(({ accountId }) => !accountId).length + Math.max(0, ...perAccount.values())
-      )
-    }
-    /** The search a query runs, ignoring its account and any kind its provider does not use. */
-    const searchKey = ({ accountId: _, kind, ...query }: NativeSearchQuery) =>
-      JSON.stringify({ ...query, kind: hasSearchKinds(query.provider) ? kind : undefined })
-    for (const [index, query] of queries.entries()) {
-      const addIssue = (message: string) =>
-        context.addIssue({ code: 'custom', path: [index], message })
-      const earlier = queries.slice(0, index).filter((previous) => overlaps(previous, query))
-      if (earlier.some((previous) => searchKey(previous) === searchKey(query)))
-        addIssue('Duplicate native query.')
-      else if (
-        hasSearchKinds(query.provider) &&
-        earlier.some(
-          (previous) => !previous.browse && !query.browse && (!previous.kind || !query.kind)
-        )
-      )
-        addIssue(
-          'A GitHub, GitLab, HubSpot, Lucid, Google Meet, or Zoom query without a kind already searches its default kinds; give each query on this account a kind.'
-        )
-      else if (busiestAccountLoad(earlier) >= MAX_NATIVE_QUERIES_PER_ACCOUNT)
-        addIssue(
-          `Send at most ${MAX_NATIVE_QUERIES_PER_ACCOUNT} native queries per provider account in one call; queries without an accountId count toward every account of their provider.`
-        )
-    }
-  })
+  .superRefine(refineNativeSearchQueries)
 
 const liveSearchAccountStatusSchema = z.object({
   accountId: z.string(),

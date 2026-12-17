@@ -7,14 +7,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const hoisted = vi.hoisted(() => ({
   authorize: vi.fn(),
-  withheld: vi.fn(),
+  availableScopes: vi.fn(),
   display: vi.fn(),
 }))
 vi.mock('@/lib/users/application/preferences-authorization', () => ({
   authorizeAccountPreferences: hoisted.authorize,
 }))
-vi.mock('@/lib/permission-groups/user-scope.server', () => ({
-  isCapabilityWithheldForUser: hoisted.withheld,
+vi.mock('@/lib/api-key/application/personal-key-scopes', () => ({
+  listAvailablePersonalKeyScopes: hoisted.availableScopes,
 }))
 vi.mock('@/lib/api-key/auth', () => ({ getApiKeyDisplayFormat: hoisted.display }))
 vi.mock('@/lib/api-key/orchestration', () => ({ performCreatePersonalApiKey: vi.fn() }))
@@ -36,7 +36,7 @@ const principal = createSessionPrincipal({ userId: 'actor', sessionId: 'session'
 beforeEach(() => {
   resetDbChainMock()
   mocks.authorize.mockResolvedValue('actor')
-  mocks.withheld.mockResolvedValue(false)
+  mocks.availableScopes.mockResolvedValue(['api:read', 'api:write'])
   mocks.display.mockResolvedValue('sim_••••abcd')
 })
 describe('personal API-key settings lifecycle', () => {
@@ -46,6 +46,8 @@ describe('personal API-key settings lifecycle', () => {
         id: 'key',
         name: 'Personal',
         key: 'private-key',
+        access: 'write',
+        scopes: null,
         createdAt: new Date(),
         lastUsed: null,
         expiresAt: null,
@@ -56,21 +58,12 @@ describe('personal API-key settings lifecycle', () => {
     expect(JSON.stringify(result)).not.toContain('private-key')
     expect(result.keys[0]).not.toHaveProperty('key')
   })
-  it('withholds metadata before loading keys when management is disabled', async () => {
-    mocks.withheld.mockResolvedValue(true)
-    await expect(listPersonalApiKeys.execute({ principal, input: {} })).rejects.toMatchObject({
-      code: 'forbidden',
-    })
-    expect(dbChainMockFns.select).not.toHaveBeenCalled()
-  })
-  it('preserves revocation when management is withheld and audits only the deleted key', async () => {
-    mocks.withheld.mockResolvedValue(true)
+  it('audits only the deleted key', async () => {
     queueTableRows(user, [{ name: 'Actor', email: 'actor@example.com' }])
     dbChainMockFns.returning.mockResolvedValueOnce([{ id: 'key', name: 'Personal' }])
     await expect(
       revokePersonalApiKey.execute({ principal, input: { keyId: 'key' } })
     ).resolves.toEqual({ success: true })
-    expect(mocks.withheld).not.toHaveBeenCalled()
     expect(mocks.audit).toHaveBeenCalledWith(
       expect.objectContaining({ actorId: 'actor', resourceId: 'key', resourceName: 'Personal' })
     )

@@ -14,10 +14,6 @@ import { useDocPreviewBinary } from '@/app/workspace/[workspaceId]/files/compone
 
 const logger = createLogger('PptxPreview')
 
-function pptxCacheKey(fileId: string, dataUpdatedAt: number, byteLength: number): string {
-  return `${fileId}:${dataUpdatedAt}:${byteLength}`
-}
-
 export const PptxPreview = memo(function PptxPreview({
   file,
   workspaceId,
@@ -27,7 +23,6 @@ export const PptxPreview = memo(function PptxPreview({
 }) {
   const preview = useDocPreviewBinary(workspaceId, file)
   const fileData = preview.data
-  const cacheKey = pptxCacheKey(file.id, preview.dataUpdatedAt, fileData?.byteLength ?? 0)
 
   const [hasRendered, setHasRendered] = useState(false)
   const [renderError, setRenderError] = useState<string | null>(null)
@@ -35,7 +30,7 @@ export const PptxPreview = memo(function PptxPreview({
   useEffect(() => {
     setRenderError(null)
     setHasRendered(false)
-  }, [cacheKey])
+  }, [fileData])
 
   function handleRenderStart() {
     setRenderError(null)
@@ -62,7 +57,6 @@ export const PptxPreview = memo(function PptxPreview({
     <div className='relative flex h-full min-h-0 flex-1 overflow-hidden bg-[var(--surface-1)]'>
       <PptxSandboxHost
         buffer={fileData}
-        requestId={cacheKey}
         onRenderStart={handleRenderStart}
         onRenderComplete={handleRenderComplete}
         onRenderError={handleRenderError}

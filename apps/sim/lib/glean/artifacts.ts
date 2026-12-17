@@ -143,6 +143,9 @@ async function readDocument(mcp: GleanMcp, { artifactId, sourceUrl }: GleanArtif
   }
   if (document.problemType) {
     if (isGoneProblem(document.problemType)) throw new GleanGoneError()
+    if (isLastingProblem(document.problemType)) {
+      throw new GleanUnreadableError('missing_scope', 'read_document: Glean refused this artifact')
+    }
     throw new GleanToolError('read_document', 'provider_unavailable')
   }
   if (document.artifactId && document.artifactId !== artifactId) {

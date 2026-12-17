@@ -45,7 +45,7 @@ import {
   mcpToolCallParamsSchema,
 } from '@/lib/api/contracts/mcp'
 import {
-  API_KEY_EXPIRED,
+  actionableApiKeyError,
   PERSONAL_KEY_DENIED,
   READ_ONLY_API_KEY_DENIED,
 } from '@/lib/api-key/policy-messages'
@@ -634,9 +634,8 @@ async function authorizeMcpServeRequest(
     }
   }
   if (!auth.success || !auth.userId) {
-    const expired = auth.error === API_KEY_EXPIRED
     return {
-      response: unauthorizedResponse(server.id, false, expired ? API_KEY_EXPIRED : undefined),
+      response: unauthorizedResponse(server.id, false, actionableApiKeyError(auth.error)),
     }
   }
   if (!auth.principal) {

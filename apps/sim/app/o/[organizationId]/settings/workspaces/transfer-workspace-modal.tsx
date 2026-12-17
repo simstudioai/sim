@@ -11,7 +11,6 @@ import {
   ChipModalHeader,
   type ComboboxOption,
 } from '@sim/emcn'
-import type { OrganizationWorkspaceDirectoryEntry } from '@/lib/api/contracts/organization-workspaces'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import {
   useOrganizationMemberSearch,
@@ -26,8 +25,9 @@ interface Recipient {
 
 interface TransferWorkspaceModalProps {
   organizationId: string
-  workspace: OrganizationWorkspaceDirectoryEntry
+  workspace: { id: string; name: string }
   onClose: () => void
+  onTransferred: () => void
 }
 
 /** Hands a retired workspace to a member of the organization, picked by a server-side search. */
@@ -35,6 +35,7 @@ export function TransferWorkspaceModal({
   organizationId,
   workspace,
   onClose,
+  onTransferred,
 }: TransferWorkspaceModalProps) {
   const [recipient, setRecipient] = useState<Recipient | null>(null)
   const [search, setSearch] = useState('')
@@ -119,7 +120,7 @@ export function TransferWorkspaceModal({
             if (!recipient) return
             transfer.mutate(
               { organizationId, workspaceId: workspace.id, userId: recipient.userId },
-              { onSuccess: onClose }
+              { onSuccess: onTransferred }
             )
           },
         }}

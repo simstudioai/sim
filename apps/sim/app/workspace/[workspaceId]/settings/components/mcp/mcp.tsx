@@ -487,6 +487,14 @@ export function MCP() {
               <SettingsField label='Managed by'>Connected accounts</SettingsField>
             )}
 
+            {server.authType === 'oauth' &&
+              server.connectionStatus === 'connected' &&
+              !server.managedConnectorId && (
+                <SettingsField label='Account'>
+                  Everyone who uses this server acts as the account that signed in to it.
+                </SettingsField>
+              )}
+
             {server.connectionStatus !== 'connected' && (
               <SettingsField label='Status'>
                 <p className='text-[var(--text-error)] text-sm'>

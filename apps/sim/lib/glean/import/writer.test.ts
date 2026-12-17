@@ -52,6 +52,26 @@ describe('ledgerUpdateFor', () => {
     }
   )
 
+  it('records what was added to an edited object, and still reports the change it held back', () => {
+    const result: GleanWriteResult = {
+      outcome: 'kept_sim_edit',
+      object: file,
+      notes: ['glean_links'],
+    }
+
+    expect(ledgerUpdateFor(result, imported)).toEqual({
+      reason: 'edited_in_sim',
+      detail: null,
+      simRevision: '3',
+      contentHash: 'a1',
+      notes: ['glean_links'],
+      importedAt: now,
+      handledVersionKey: 'v2',
+      settledRunId: 'run-1',
+      updatedAt: now,
+    })
+  })
+
   it('keeps the copy beside an edited file apart from the file', () => {
     expect(ledgerUpdateFor({ outcome: 'conflict_copy', copy }, imported)).toMatchObject({
       conflictObjectId: 'wf_2',

@@ -1,10 +1,10 @@
 /**
  * Content-use stamps against real PostgreSQL: each target is stamped in its side table by id or
  * storage key, at most once a day, routed by storage context, without waiting on an update to the
- * parent row, without failing the caller when the write fails, and with the tracking start written
- * once.
+ * parent row, without failing the caller or losing the stamp when the write fails, and with the
+ * tracking start written once.
  */
-import { db } from '@sim/db'
+import { db, runOutsideTransactionContext } from '@sim/db'
 import {
   contentUseTracking,
   document,
@@ -17,9 +17,10 @@ import {
   workspaceFiles,
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
+import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
-import { eq, inArray } from 'drizzle-orm'
-import { afterAll, describe, expect, it, vi } from 'vitest'
+import { eq, inArray, sql } from 'drizzle-orm'
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import { flushContentUse, recordContentUse, recordStorageKeyUse } from '@/lib/content-use/record'
 import {
   createKnowledgeAclFixtureIds,
@@ -31,10 +32,25 @@ const seeded = seedKnowledgeAclFixture(ids)
 const HOUR_MS = 60 * 60 * 1000
 const DAY_MS = 24 * HOUR_MS
 
-async function seedDocument(lastUsedAt?: Date) {
+/** Forgets the recorder's state, as a new process starts with none. */
+function startNewProcess() {
+  delete (globalThis as Record<symbol, unknown>)[Symbol.for('sim.content-use')]
+}
+
+/** Ids that name nothing: they fill a batch without needing rows. */
+const unknownIds = (count: number) => Array.from({ length: count }, () => generateId())
+
+/** Polls in real time, so a faked flush interval does not advance while waiting. */
+async function until(done: () => boolean | Promise<boolean>) {
+  for (let attempt = 0; attempt < 100 && !(await done()); attempt++) await sleep(50)
+  expect(await done()).toBe(true)
+}
+
+async function seedDocument(
+  lastUsedAt?: Date,
+  { id, storageKey }: { id: string; storageKey: string } = newDocument()
+) {
   await seeded
-  const id = generateId()
-  const storageKey = `kb/${id}.txt`
   await db.insert(document).values({
     id,
     knowledgeBaseId: ids.knowledgeBaseId,
@@ -46,6 +62,11 @@ async function seedDocument(lastUsedAt?: Date) {
   })
   if (lastUsedAt) await db.insert(documentLastUsed).values({ documentId: id, lastUsedAt })
   return { id, storageKey }
+}
+
+function newDocument() {
+  const id = generateId()
+  return { id, storageKey: `kb/${id}.txt` }
 }
 
 async function seedFile(context: 'workspace' | 'execution' = 'workspace') {
@@ -81,8 +102,12 @@ async function fileLastUsedAt(id: string) {
   return row?.lastUsedAt ?? null
 }
 
-afterAll(async () => {
+afterEach(() => {
+  vi.useRealTimers()
   vi.restoreAllMocks()
+})
+
+afterAll(async () => {
   await db.delete(knowledgeBase).where(eq(knowledgeBase.id, ids.knowledgeBaseId))
   await deleteWorkspaceFixture(db, eq(workspace.id, ids.workspaceId))
   await db.delete(organization).where(eq(organization.id, ids.organizationId))
@@ -220,17 +245,120 @@ describe('recordContentUse', () => {
     await holder
   })
 
-  it('never throws into the caller when the write fails, and retries on the next use', async () => {
+  it('writes the other batches of a flush when one fails, and keeps only the failed one', async () => {
+    const doc = await seedDocument()
     const file = await seedFile()
-    const failing = vi.spyOn(db, 'transaction').mockRejectedValueOnce(new Error('database down'))
-    expect(() => recordContentUse({ fileIds: [file.id] })).not.toThrow()
-    await expect(flushContentUse()).resolves.toBeUndefined()
-    failing.mockRestore()
+    const writes = vi.spyOn(db, 'transaction').mockRejectedValueOnce(new Error('database down'))
+    recordContentUse({ documentIds: [doc.id], fileIds: [file.id] })
+    await flushContentUse()
+    expect(await documentLastUsedAt(doc.id)).toBeNull()
+    expect(await fileLastUsedAt(file.id)).toBeInstanceOf(Date)
+
+    writes.mockClear()
+    await flushContentUse()
+    expect(await documentLastUsedAt(doc.id)).toBeInstanceOf(Date)
+    expect(writes).toHaveBeenCalledTimes(1)
+  })
+
+  it('drops a failed id rather than hold more than the buffer takes', async () => {
+    const file = await seedFile()
+    vi.spyOn(db, 'transaction').mockImplementationOnce(async () => {
+      recordContentUse({ documentIds: unknownIds(10_000) })
+      throw new Error('database down')
+    })
+    recordContentUse({ fileIds: [file.id] })
+    await flushContentUse()
+    await flushContentUse()
     expect(await fileLastUsedAt(file.id)).toBeNull()
 
     recordContentUse({ fileIds: [file.id] })
     await flushContentUse()
     expect(await fileLastUsedAt(file.id)).toBeInstanceOf(Date)
+  })
+
+  it('writes a good key recorded beside one Postgres cannot store', async () => {
+    const file = await seedFile()
+    recordContentUse({ fileKeys: ['workspace/nul\0byte.txt', file.key] })
+    await flushContentUse()
+    expect(await fileLastUsedAt(file.id)).toBeInstanceOf(Date)
+  })
+
+  it.each([
+    { failing: 'stamps', method: 'transaction' },
+    { failing: 'the tracking start', method: 'insert' },
+  ] as const)(
+    'leaves writing $failing to the timer while it fails, then flushes at the threshold again',
+    async ({ method }) => {
+      const file = await seedFile()
+      startNewProcess()
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+      const failing = vi.spyOn(db, method).mockImplementation(() => {
+        throw new Error('database down')
+      })
+      recordContentUse({ fileIds: [file.id] })
+      recordContentUse({ fileIds: unknownIds(499) })
+      await until(() => failing.mock.calls.length > 0)
+      await sleep(50)
+      const attempts = failing.mock.calls.length
+      for (const id of unknownIds(5)) {
+        recordContentUse({ fileIds: [id] })
+        await sleep(20)
+      }
+      expect(failing).toHaveBeenCalledTimes(attempts)
+
+      failing.mockRestore()
+      vi.advanceTimersByTime(30_000)
+      await until(async () => (await fileLastUsedAt(file.id)) !== null)
+      await sleep(50)
+
+      const later = await seedFile()
+      recordContentUse({ fileIds: [later.id, ...unknownIds(499)] })
+      await until(async () => (await fileLastUsedAt(later.id)) !== null)
+    }
+  )
+
+  it('writes a first burst past the threshold on the timer when its own flush fails', async () => {
+    const file = await seedFile()
+    startNewProcess()
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    const failing = vi.spyOn(db, 'transaction').mockRejectedValueOnce(new Error('database down'))
+    recordContentUse({ fileIds: [file.id, ...unknownIds(499)] })
+    await until(() => failing.mock.calls.length > 0)
+    await sleep(50)
+    expect(await fileLastUsedAt(file.id)).toBeNull()
+
+    vi.advanceTimersByTime(30_000)
+    await until(async () => (await fileLastUsedAt(file.id)) !== null)
+  })
+
+  it('locks rows in id order, whatever order their keys are found in', async () => {
+    const stale = new Date(Date.now() - 2 * DAY_MS)
+    const [low, high] = unknownIds(2).sort()
+    // Keys and insertion both run against the ids, so only an explicit order locks `low` first.
+    const first = await seedDocument(stale, { id: high, storageKey: `kb/0-${high}` })
+    const second = await seedDocument(stale, { id: low, storageKey: `kb/1-${low}` })
+    const lock = (id: string) =>
+      sql`UPDATE ${documentLastUsed} SET last_used_at = last_used_at WHERE document_id = ${id}`
+    let flushed: Promise<void> | undefined
+    const otherProcess = db.transaction(async (tx) => {
+      await tx.execute(lock(low))
+      await runOutsideTransactionContext(async () => {
+        recordContentUse({ documentKeys: [first.storageKey, second.storageKey] })
+        flushed = flushContentUse()
+        await until(async () => {
+          const [waiting] = await db.execute<{ count: number }>(sql`
+            SELECT count(*)::int AS count FROM pg_stat_activity
+            WHERE datname = current_database() AND wait_event_type = 'Lock'
+              AND query LIKE '%INSERT INTO "document_last_used"%'`)
+          return waiting.count > 0
+        })
+      })
+      await tx.execute(lock(high))
+    })
+    await expect(otherProcess).resolves.toBeUndefined()
+    await flushed
+    for (const id of [low, high])
+      expect((await documentLastUsedAt(id))?.getTime()).toBeGreaterThan(stale.getTime() + DAY_MS)
   })
 
   it('removes the stamp with the document or file it belongs to', async () => {
@@ -247,7 +375,7 @@ describe('recordContentUse', () => {
   it('keeps stamps pending until the tracking start is stored', async () => {
     const file = await seedFile()
     // A new process, whose tracking start is not stored yet.
-    delete (globalThis as Record<symbol, unknown>)[Symbol.for('sim.content-use')]
+    startNewProcess()
     const failing = vi.spyOn(db, 'insert').mockImplementationOnce(() => {
       throw new Error('database down')
     })
@@ -267,7 +395,7 @@ describe('recordContentUse', () => {
     expect(first?.trackingStartedAt).toBeInstanceOf(Date)
 
     // A new process starts with no recorder state of its own.
-    delete (globalThis as Record<symbol, unknown>)[Symbol.for('sim.content-use')]
+    startNewProcess()
     recordContentUse({ fileIds: [(await seedFile()).id] })
     await flushContentUse()
     const rows = await db.select().from(contentUseTracking)

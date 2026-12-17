@@ -36,6 +36,8 @@ const MEETING: Meeting = {
   owner: { id: 'user-1', name: 'Grace' },
   isOwner: true,
   summary: null,
+  importSource: null,
+  notes: null,
   transcriptUnavailable: null,
   transcriptFullAtMs: null,
   recorder: null,

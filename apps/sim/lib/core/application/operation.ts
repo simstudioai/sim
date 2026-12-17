@@ -1,5 +1,6 @@
 import type { Principal } from '@sim/auth/principal'
 import type { OrganizationApiKeyScope } from '@sim/db/organization-api-key-scopes'
+import type { PersonalApiKeyScope } from '@sim/db/personal-api-key-scopes'
 import type { OAuthApiScope } from '@/lib/auth/oauth-provider'
 import type { ContentDeliveryDeclaration } from '@/lib/core/application/content-delivery'
 import { requireOAuthOperationScope } from '@/lib/core/application/oauth-authorization'
@@ -48,6 +49,11 @@ export interface ApplicationOperation<Id extends string = string> {
   readonly id: Id
   /** Required by definitions that admit OAuth; independent of the user's membership role. */
   readonly oauthScope?: OAuthApiScope
+  /**
+   * The scopes that admit a personal API key, any one of which suffices. Absent, the operation is part
+   * of the General API. Separate from `oauthScope`, whose `api:read` implies `search:read`.
+   */
+  readonly personalApiKeyScopes?: readonly PersonalApiKeyScope[]
   /**
    * The scope an organization API key needs for this operation. Required exactly
    * when `principalKinds` admits `organization_api_key`, the way `oauthScope` is

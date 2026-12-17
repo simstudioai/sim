@@ -1,7 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { Chip, toast } from '@sim/emcn'
+import { Chip, cn, toast } from '@sim/emcn'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import type { Meeting } from '@/lib/api/contracts/meetings'
 import { organizationRoutes } from '@/lib/navigation/paths'
@@ -95,10 +95,13 @@ function SummaryNotice({ children, action }: SummaryNoticeProps) {
   )
 }
 
+/** A meeting's summary and its owner's notes, for whoever is given them. */
 export function MeetingSummary(props: MeetingSummaryProps) {
   const { organizationId, meeting } = props
-  if (!meeting.summary) return <MissingSummary {...props} />
-  const { gist, body } = meeting.summary
+  const { notes } = meeting
+  if (!meeting.summary && !notes) return <MissingSummary {...props} />
+  const { gist, body } = meeting.summary ?? { gist: '', body: '' }
+  const meetingPath = organizationRoutes(organizationId).meeting(meeting.id)
   return (
     <>
       {meeting.status === 'processing' && <SummaryNotice>Writing the summary…</SummaryNotice>}
@@ -107,10 +110,18 @@ export function MeetingSummary(props: MeetingSummaryProps) {
           The summary couldn't be updated
         </SummaryNotice>
       )}
-      <p className='break-words text-[var(--text-primary)] text-base leading-relaxed'>{gist}</p>
-      <SummaryMarkdown meetingPath={organizationRoutes(organizationId).meeting(meeting.id)}>
-        {body}
-      </SummaryMarkdown>
+      {gist && (
+        <p className='break-words text-[var(--text-primary)] text-base leading-relaxed'>{gist}</p>
+      )}
+      {body && <SummaryMarkdown meetingPath={meetingPath}>{body}</SummaryMarkdown>}
+      {notes && (
+        <section className={cn(meeting.summary && 'mt-8')} aria-labelledby='meeting-notes'>
+          <h2 id='meeting-notes' className='text-[var(--text-muted)] text-small'>
+            Your notes
+          </h2>
+          <SummaryMarkdown meetingPath={meetingPath}>{notes}</SummaryMarkdown>
+        </section>
+      )}
     </>
   )
 }

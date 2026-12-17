@@ -3,6 +3,8 @@ import type { ToolFileData, ToolResponse } from '@/tools/types'
 export interface BambooHRAuthParams {
   accessToken: string
   domain: string
+  /** Set only by credential resolution: `service_account` for an API key, else an OAuth token. */
+  credentialType?: string
 }
 
 export interface BambooHRPagination {

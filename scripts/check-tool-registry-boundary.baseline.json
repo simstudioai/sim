@@ -311,6 +311,16 @@
         "apps/sim/lib/oauth/credential-service.ts": 115
       }
     },
+    "app/workspace/[workspaceId]/knowledge/review/loading.tsx": {
+      "modules": 17,
+      "gateways": {}
+    },
+    "app/workspace/[workspaceId]/knowledge/review/page.tsx": {
+      "modules": 43,
+      "gateways": {
+        "apps/sim/app/workspace/[workspaceId]/knowledge/review/review.tsx": 42
+      }
+    },
     "app/workspace/[workspaceId]/layout.tsx": {
       "modules": 2960,
       "gateways": {

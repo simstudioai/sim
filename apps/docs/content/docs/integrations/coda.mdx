@@ -196,6 +196,7 @@ Create a page in a Coda doc, optionally as a subpage, with Markdown or HTML cont
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `requestId` | string | Coda request ID for the queued change; pass to Get Mutation Status to confirm it was applied |
 | `pageId` | string | ID of the created page |
 
 </ReferenceDetails>
@@ -279,6 +280,7 @@ Delete a page from a Coda doc. Applied asynchronously.
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `requestId` | string | Coda request ID for the queued change; pass to Get Mutation Status to confirm it was applied |
 | `pageId` | string | ID of the deleted page |
 
 </ReferenceDetails>
@@ -302,6 +304,7 @@ Delete specific content elements from a Coda page, or all of its content when no
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `requestId` | string | Coda request ID for the queued change; pass to Get Mutation Status to confirm it was applied |
 | `pageId` | string | ID of the page whose content was deleted |
 
 </ReferenceDetails>
@@ -346,6 +349,7 @@ Delete a row from a Coda table or view. Applied asynchronously.
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `requestId` | string | Coda request ID for the queued change; pass to Get Mutation Status to confirm it was applied |
 | `rowId` | string | ID of the deleted row |
 
 </ReferenceDetails>
@@ -368,6 +372,7 @@ Delete multiple rows from a Coda table or view by ID. Applied asynchronously.
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `requestId` | string | Coda request ID for the queued change; pass to Get Mutation Status to confirm it was applied |
 | `rowIds` | array | IDs of the rows queued for deletion |
 
 </ReferenceDetails>
@@ -412,75 +417,9 @@ Get the sharing settings of a Coda doc
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `docs` | json | Docs \(id, name, href, browserLink, icon, owner, ownerName, createdAt, updatedAt, workspace, folder, sourceDoc, docSize, published\) |
-| `doc` | json | Doc \(id, name, href, browserLink, icon, owner, ownerName, createdAt, updatedAt, workspace \{id, name, organizationId\}, folder \{id, name\}, sourceDoc, docSize \{totalRowCount, tableAndViewCount, baseTableCount, pageCount, overApiSizeLimit\}, published \{description, browserLink, discoverable, mode, categories\}\) |
-| `docId` | string | ID of the affected doc |
-| `categories` | json | Doc category names |
-| `requestId` | string | Request ID of a queued change, for Get Mutation Status |
-| `customDomains` | json | Custom domains \(customDocDomain, hasCertificate, hasDnsDocId, setupStatus, domainStatus, lastVerifiedTimestamp\) |
-| `customDocDomain` | string | Custom domain |
-| `provider` | string | DNS provider of a custom domain |
-| `permissions` | json | Permissions \(id, access, principal \{type, email, groupId, groupName, domain, workspaceId\}\) |
-| `access` | string | Access level granted |
-| `principalType` | string | Type of principal the doc was shared with |
-| `permissionId` | string | ID of the removed permission |
-| `users` | json | Matching users \(name, loginId, pictureLink\) |
-| `groups` | json | Matching groups \(groupId, groupName\) |
-| `canShare` | boolean | Whether the user can share the doc |
-| `canShareWithWorkspace` | boolean | Whether the user can share with the workspace |
-| `canShareWithOrg` | boolean | Whether the user can share with the org |
-| `canCopy` | boolean | Whether the user can copy the doc |
-| `allowEditorsToChangePermissions` | boolean | Whether editors can change permissions |
+| `allowEditorsToChangePermissions` | boolean | Whether editors can change doc permissions \(otherwise only the owner can\) |
 | `allowCopying` | boolean | Whether viewers can copy the doc |
-| `allowViewersToRequestEditing` | boolean | Whether viewers can request editing |
-| `pages` | json | Pages \(id, name, subtitle, browserLink, contentType, isHidden, icon, image, parent, children, authors, createdAt, updatedAt\) |
-| `page` | json | Page \(id, name, subtitle, href, browserLink, contentType, isHidden, isEffectivelyHidden, icon, image, parent, children, authors, createdAt, createdBy, updatedAt, updatedBy\) |
-| `pageId` | string | ID of the created, updated, or deleted page |
-| `items` | json | Page content lines \(id, type, style, format, content, lineLevel\), or analytics items \(doc or page plus daily metrics\) |
-| `exportId` | string | Page export ID |
-| `status` | string | Page export status \(inProgress, failed, complete\) |
-| `href` | string | API link reporting the page export status |
-| `downloadLink` | string | Download link of a completed page export |
-| `exportError` | string | Error message of a failed page export |
-| `tables` | json | Tables and views \(id, name, tableType, href, browserLink, parent\) |
-| `table` | json | Table \(id, name, tableType, browserLink, parent, parentTable, displayColumnId, rowCount, sorts, layout, filter, createdAt, updatedAt\) |
-| `columns` | json | Columns \(id, name, display, calculated, formula, defaultValue, format\) |
-| `column` | json | Column \(id, name, display, calculated, formula, defaultValue, format, parentTable\) |
-| `rows` | json | Rows \(id, name, index, browserLink, createdAt, updatedAt, values\) |
-| `row` | json | Row \(id, name, index, browserLink, createdAt, updatedAt, values, parentTable\) |
-| `nextSyncToken` | string | Token for reading only rows changed later |
-| `addedRowIds` | json | IDs of rows that will be added |
-| `rowId` | string | ID of the affected row |
-| `rowIds` | json | IDs of rows queued for deletion |
-| `columnId` | string | ID of the pushed button column |
-| `formulas` | json | Named formulas \(id, name, href, parent\) |
-| `formula` | json | Formula \(id, name, href, parent, value\) |
-| `controls` | json | Controls \(id, name, href, parent\) |
-| `control` | json | Control \(id, name, href, parent, controlType, value\) |
-| `folders` | json | Folders \(id, name, browserLink, description, icon, iconColor, createdAt, canEdit, workspace\) |
-| `folder` | json | Folder \(id, name, browserLink, description, icon, iconColor, createdAt, canEdit, workspace\) |
-| `folderId` | string | ID of the deleted folder |
-| `children` | json | Subfolders \(id, name, browserLink, visibility, workspace, ...\) |
-| `members` | json | Workspace members \(email, name, role, registeredAt, roleChangedAt, lastActiveAt, ownedDocs, totalDocs, ...\) |
-| `email` | string | Email of the member whose role changed |
-| `newRole` | string | Role assigned |
-| `roleChangedAt` | string | When the role change took effect |
-| `roleActivity` | json | Monthly role counts \(month, activeAdminCount, activeDocMakerCount, activeEditorCount, inactive counts\) |
-| `totalSessions` | number | Total sessions across matching docs |
-| `docAnalyticsLastUpdated` | string | Date doc analytics last updated |
-| `packAnalyticsLastUpdated` | string | Date Pack analytics last updated |
-| `packFormulaAnalyticsLastUpdated` | string | Date Pack formula analytics last updated |
-| `browserLink` | string | Canonical browser link of a resolved resource |
-| `resource` | json | Resolved resource \(type, id, name, href\) |
-| `completed` | boolean | Whether a queued change was applied |
-| `warning` | string | Warning for a change that completed with caveats |
-| `name` | string | Name of the token owner |
-| `loginId` | string | Email of the token owner |
-| `pictureLink` | string | Avatar link of the token owner |
-| `scoped` | boolean | Whether the token is restricted |
-| `tokenName` | string | Name of the API token |
-| `workspace` | json | Default workspace of the token owner \(id, name, organizationId, browserLink\) |
-| `nextPageToken` | string | Token for fetching the next page of results |
+| `allowViewersToRequestEditing` | boolean | Whether viewers can request edit access |
 
 </ReferenceDetails>
 
@@ -721,6 +660,7 @@ Read the content of a Coda canvas page as plain-text lines with their styles (he
 |   ↳ `format` | string | Content format \(plainText\) |
 |   ↳ `content` | string | Element text |
 |   ↳ `lineLevel` | number | Indentation level for paragraphs, quotes, and list items |
+| `nextPageToken` | string | Token to pass as pageToken to fetch the next page of results |
 
 </ReferenceDetails>
 
@@ -859,6 +799,21 @@ List the columns of a Coda table with their IDs, formats, and formulas. Use colu
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `columns` | array | Columns in the table |
+|   ↳ `id` | string | Column ID |
+|   ↳ `name` | string | Column name |
+|   ↳ `href` | string | API link to the column |
+|   ↳ `display` | boolean | Whether this is the display column |
+|   ↳ `calculated` | boolean | Whether the column has a formula |
+|   ↳ `formula` | string | Column formula |
+|   ↳ `defaultValue` | string | Default value formula |
+|   ↳ `format` | json | Column format: always type \(text, number, date, select, lookup, button, etc.\) and isArray, plus type-specific settings such as precision, currencyCode, dateFormat, options, or the referenced table |
+|   ↳ `parentTable` | object | Table containing the column \(returned by Get Column\) |
+|     ↳ `id` | string | Table ID |
+|     ↳ `name` | string | Table name |
+|     ↳ `tableType` | string | Table type \(table or view\) |
+|     ↳ `href` | string | API link to the table |
+|     ↳ `browserLink` | string | Browser link to the table |
+| `nextPageToken` | string | Token to pass as pageToken to fetch the next page of results |
 
 </ReferenceDetails>
 
@@ -882,6 +837,15 @@ List the controls (sliders, selects, checkboxes, date pickers, buttons, etc.) in
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `controls` | array | Controls in the doc |
+|   ↳ `id` | string | ID |
+|   ↳ `name` | string | Name |
+|   ↳ `href` | string | API link |
+|   ↳ `parent` | object | Page containing the item |
+|     ↳ `id` | string | Page ID |
+|     ↳ `name` | string | Page name |
+|     ↳ `href` | string | API link to the page |
+|     ↳ `browserLink` | string | Browser link to the page |
+| `nextPageToken` | string | Token to pass as pageToken to fetch the next page of results |
 
 </ReferenceDetails>
 
@@ -908,6 +872,7 @@ List the custom domains connected to a published Coda doc and their setup status
 |   ↳ `setupStatus` | string | Setup status \(pending, succeeded, failed\) |
 |   ↳ `domainStatus` | string | connected or notConnected |
 |   ↳ `lastVerifiedTimestamp` | string | When the DNS settings were last checked |
+| `nextPageToken` | string | Token to pass as pageToken to fetch the next page of results |
 
 </ReferenceDetails>
 
@@ -939,6 +904,16 @@ Get per-day or cumulative analytics (views, copies, likes, sessions by device, A
 | --------- | ---- | ----------- |
 | `items` | array | Analytics per doc |
 |   ↳ `doc` | object | Doc the metrics belong to |
+|     ↳ `id` | string | Doc ID |
+|     ↳ `title` | string | Doc title |
+|     ↳ `href` | string | API link to the doc |
+|     ↳ `browserLink` | string | Browser link to the doc |
+|     ↳ `icon` | object | Doc icon |
+|       ↳ `name` | string | Icon name |
+|       ↳ `type` | string | Icon MIME type |
+|       ↳ `browserLink` | string | Link to the icon image |
+|     ↳ `createdAt` | string | Doc creation time |
+|     ↳ `publishedAt` | string | Doc publish time |
 |   ↳ `metrics` | array | Metrics per date |
 |     ↳ `date` | string | Date of the data \(YYYY-MM-DD\) |
 |     ↳ `views` | number | Doc views |
@@ -954,6 +929,7 @@ Get per-day or cumulative analytics (views, copies, likes, sessions by device, A
 |     ↳ `aiCreditsAssistant` | number | AI credits used by the assistant |
 |     ↳ `aiCreditsReviewer` | number | AI credits used by the reviewer |
 |     ↳ `aiCredits` | number | Total AI credits used |
+| `nextPageToken` | string | Token to pass as pageToken to fetch the next page of results |
 
 </ReferenceDetails>
 
@@ -983,6 +959,46 @@ List Coda docs the user has opened, most recently used first, filtered by search
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `docs` | array | Docs matching the filters |
+|   ↳ `id` | string | Doc ID |
+|   ↳ `name` | string | Doc name |
+|   ↳ `href` | string | API link to the doc |
+|   ↳ `browserLink` | string | Browser link to the doc |
+|   ↳ `icon` | object | Doc icon |
+|     ↳ `name` | string | Icon name |
+|     ↳ `type` | string | Icon MIME type |
+|     ↳ `browserLink` | string | Link to the icon image |
+|   ↳ `owner` | string | Email address of the doc owner |
+|   ↳ `ownerName` | string | Name of the doc owner |
+|   ↳ `createdAt` | string | Creation timestamp |
+|   ↳ `updatedAt` | string | Last modified timestamp |
+|   ↳ `workspace` | object | Workspace containing the doc |
+|     ↳ `id` | string | Workspace ID |
+|     ↳ `name` | string | Workspace name |
+|     ↳ `organizationId` | string | Organization bound to the workspace |
+|     ↳ `browserLink` | string | Browser link to the workspace |
+|   ↳ `folder` | object | Folder containing the doc |
+|     ↳ `id` | string | Folder ID |
+|     ↳ `name` | string | Folder name |
+|     ↳ `browserLink` | string | Browser link to the folder |
+|   ↳ `sourceDoc` | object | Doc this doc was copied from |
+|     ↳ `id` | string | Source doc ID |
+|     ↳ `href` | string | API link to the source doc |
+|     ↳ `browserLink` | string | Browser link to the source doc |
+|   ↳ `docSize` | object | Size of the doc |
+|     ↳ `totalRowCount` | number | Rows across all tables |
+|     ↳ `tableAndViewCount` | number | Tables and views |
+|     ↳ `baseTableCount` | number | Base tables |
+|     ↳ `pageCount` | number | Pages |
+|     ↳ `overApiSizeLimit` | boolean | Whether the doc is over the API size limit |
+|   ↳ `published` | object | Publishing settings, when the doc is published |
+|     ↳ `description` | string | Published description |
+|     ↳ `browserLink` | string | Published doc link |
+|     ↳ `imageLink` | string | Cover image link |
+|     ↳ `discoverable` | boolean | Whether the doc is discoverable |
+|     ↳ `earnCredit` | boolean | Whether viewers must sign in so the owner earns credit |
+|     ↳ `mode` | string | Interaction mode \(view, play, edit\) |
+|     ↳ `categories` | array | Category names |
+| `nextPageToken` | string | Token to pass as pageToken to fetch the next page of results |
 
 </ReferenceDetails>
 
@@ -1005,7 +1021,20 @@ List the direct subfolders of a Coda folder. Subfolders you cannot access but ma
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `children` | array | Direct subfolders |
+|   ↳ `id` | string | Folder ID |
+|   ↳ `name` | string | Folder name |
+|   ↳ `browserLink` | string | Browser link to the folder |
+|   ↳ `description` | string | Folder description |
+|   ↳ `iconColor` | string | Folder icon color |
+|   ↳ `createdAt` | string | Creation timestamp |
+|   ↳ `canEdit` | boolean | Whether the folder settings can be edited |
+|   ↳ `workspace` | object | Workspace containing the folder |
+|     ↳ `id` | string | Workspace ID |
+|     ↳ `name` | string | Workspace name |
+|     ↳ `organizationId` | string | Organization bound to the workspace |
+|     ↳ `browserLink` | string | Browser link to the workspace |
 |   ↳ `visibility` | string | visible, or restricted when only the ID is returned because you cannot access the subfolder |
+| `nextPageToken` | string | Token to pass as pageToken to fetch the next page of results |
 
 </ReferenceDetails>
 
@@ -1029,6 +1058,23 @@ List the Coda folders the user can access, optionally within one workspace
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `folders` | array | Folders the user can access |
+|   ↳ `id` | string | Folder ID |
+|   ↳ `name` | string | Folder name |
+|   ↳ `browserLink` | string | Browser link to the folder |
+|   ↳ `description` | string | Folder description |
+|   ↳ `icon` | object | Folder icon |
+|     ↳ `name` | string | Icon name |
+|     ↳ `type` | string | Icon MIME type |
+|     ↳ `browserLink` | string | Link to the icon image |
+|   ↳ `iconColor` | string | Folder icon color |
+|   ↳ `createdAt` | string | Creation timestamp |
+|   ↳ `canEdit` | boolean | Whether the folder settings can be edited |
+|   ↳ `workspace` | object | Workspace containing the folder |
+|     ↳ `id` | string | Workspace ID |
+|     ↳ `name` | string | Workspace name |
+|     ↳ `organizationId` | string | Organization bound to the workspace |
+|     ↳ `browserLink` | string | Browser link to the workspace |
+| `nextPageToken` | string | Token to pass as pageToken to fetch the next page of results |
 
 </ReferenceDetails>
 
@@ -1052,6 +1098,15 @@ List the named formulas in a Coda doc
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `formulas` | array | Named formulas in the doc |
+|   ↳ `id` | string | ID |
+|   ↳ `name` | string | Name |
+|   ↳ `href` | string | API link |
+|   ↳ `parent` | object | Page containing the item |
+|     ↳ `id` | string | Page ID |
+|     ↳ `name` | string | Page name |
+|     ↳ `href` | string | API link to the page |
+|     ↳ `browserLink` | string | Browser link to the page |
+| `nextPageToken` | string | Token to pass as pageToken to fetch the next page of results |
 
 </ReferenceDetails>
 
@@ -1077,6 +1132,12 @@ Get daily analytics (views, sessions, users, time viewed) for each page of a Cod
 | --------- | ---- | ----------- |
 | `items` | array | Analytics per page |
 |   ↳ `page` | object | Page the metrics belong to |
+|     ↳ `id` | string | Page ID |
+|     ↳ `name` | string | Page name |
+|     ↳ `icon` | object | Page icon |
+|       ↳ `name` | string | Icon name |
+|       ↳ `type` | string | Icon MIME type |
+|       ↳ `browserLink` | string | Link to the icon image |
 |   ↳ `metrics` | array | Metrics per date |
 |     ↳ `date` | string | Date of the data \(YYYY-MM-DD\) |
 |     ↳ `views` | number | Page views that day |
@@ -1085,6 +1146,7 @@ Get daily analytics (views, sessions, users, time viewed) for each page of a Cod
 |     ↳ `averageSecondsViewed` | number | Average seconds the page was viewed |
 |     ↳ `medianSecondsViewed` | number | Median seconds the page was viewed |
 |     ↳ `tabs` | number | Unique tabs that opened the doc |
+| `nextPageToken` | string | Token to pass as pageToken to fetch the next page of results |
 
 </ReferenceDetails>
 
@@ -1107,6 +1169,45 @@ List the pages in a Coda doc, including their hierarchy
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `pages` | array | Pages in the doc |
+|   ↳ `id` | string | Page ID |
+|   ↳ `name` | string | Page name |
+|   ↳ `subtitle` | string | Page subtitle |
+|   ↳ `href` | string | API link to the page |
+|   ↳ `browserLink` | string | Browser link to the page |
+|   ↳ `contentType` | string | Page type \(canvas, embed, or syncPage\) |
+|   ↳ `isHidden` | boolean | Whether the page is hidden |
+|   ↳ `isEffectivelyHidden` | boolean | Whether the page or any parent is hidden |
+|   ↳ `icon` | object | Page icon |
+|     ↳ `name` | string | Icon name |
+|     ↳ `type` | string | Icon MIME type |
+|     ↳ `browserLink` | string | Link to the icon image |
+|   ↳ `image` | object | Cover image |
+|     ↳ `browserLink` | string | Image link |
+|     ↳ `type` | string | Image MIME type |
+|     ↳ `width` | number | Width in pixels |
+|     ↳ `height` | number | Height in pixels |
+|   ↳ `parent` | object | Parent page |
+|     ↳ `id` | string | Page ID |
+|     ↳ `name` | string | Page name |
+|     ↳ `href` | string | API link to the page |
+|     ↳ `browserLink` | string | Browser link to the page |
+|   ↳ `children` | array | Direct subpages |
+|     ↳ `id` | string | Page ID |
+|     ↳ `name` | string | Page name |
+|     ↳ `href` | string | API link to the page |
+|     ↳ `browserLink` | string | Browser link to the page |
+|   ↳ `authors` | array | Page authors |
+|     ↳ `name` | string | Full name |
+|     ↳ `email` | string | Email address |
+|   ↳ `createdAt` | string | Creation timestamp |
+|   ↳ `createdBy` | object | Page creator |
+|     ↳ `name` | string | Full name |
+|     ↳ `email` | string | Email address |
+|   ↳ `updatedAt` | string | Last content update timestamp |
+|   ↳ `updatedBy` | object | Last editor of the page |
+|     ↳ `name` | string | Full name |
+|     ↳ `email` | string | Email address |
+| `nextPageToken` | string | Token to pass as pageToken to fetch the next page of results |
 
 </ReferenceDetails>
 
@@ -1129,6 +1230,17 @@ List who a Coda doc is shared with and their access levels
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `permissions` | array | Permissions granted on the doc |
+|   ↳ `id` | string | Permission ID |
+|   ↳ `access` | string | Access level \(readonly, write, comment, none\) |
+|   ↳ `principal` | object | Who the permission is granted to |
+|     ↳ `type` | string | Principal type \(email, group, domain, workspace, anyone, internalAccess\) |
+|     ↳ `email` | string | Email of an email principal |
+|     ↳ `groupId` | string | Group ID of a group principal |
+|     ↳ `groupName` | string | Name of a group principal |
+|     ↳ `domain` | string | Domain of a domain principal |
+|     ↳ `workspaceId` | string | Workspace ID of a workspace principal |
+|     ↳ `internalAccessType` | string | Internal access type \(e.g., support\) |
+| `nextPageToken` | string | Token to pass as pageToken to fetch the next page of results |
 
 </ReferenceDetails>
 
@@ -1158,6 +1270,21 @@ List rows in a Coda table or view, optionally filtered by a column value, sorted
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `rows` | array | Rows in the table |
+|   ↳ `id` | string | Row ID |
+|   ↳ `name` | string | Row display name |
+|   ↳ `index` | number | Index of the row in the table |
+|   ↳ `href` | string | API link to the row |
+|   ↳ `browserLink` | string | Browser link to the row |
+|   ↳ `createdAt` | string | Creation timestamp |
+|   ↳ `updatedAt` | string | Last modified timestamp |
+|   ↳ `values` | json | Cell values keyed by column ID \(or column name when useColumnNames is set\) |
+|   ↳ `parentTable` | object | Table containing the row \(returned by Get Row\) |
+|     ↳ `id` | string | Table ID |
+|     ↳ `name` | string | Table name |
+|     ↳ `tableType` | string | Table type \(table or view\) |
+|     ↳ `href` | string | API link to the table |
+|     ↳ `browserLink` | string | Browser link to the table |
+| `nextPageToken` | string | Token to pass as pageToken to fetch the next page of results |
 | `nextSyncToken` | string | Token to pass as syncToken later to fetch only rows changed after this call |
 
 </ReferenceDetails>
@@ -1183,6 +1310,17 @@ List the tables and views in a Coda doc
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `tables` | array | Tables and views in the doc |
+|   ↳ `id` | string | Table ID |
+|   ↳ `name` | string | Table name |
+|   ↳ `tableType` | string | Table type \(table, view, or database\) |
+|   ↳ `href` | string | API link to the table |
+|   ↳ `browserLink` | string | Browser link to the table |
+|   ↳ `parent` | object | Page containing the table |
+|     ↳ `id` | string | Page ID |
+|     ↳ `name` | string | Page name |
+|     ↳ `href` | string | API link to the page |
+|     ↳ `browserLink` | string | Browser link to the page |
+| `nextPageToken` | string | Token to pass as pageToken to fetch the next page of results |
 
 </ReferenceDetails>
 
@@ -1218,6 +1356,7 @@ List the members of a Coda workspace with their roles and doc activity, requesti
 |   ↳ `totalDocs` | number | Docs the user owns, manages, or added pages to in the last 90 days |
 |   ↳ `totalDocsLastActiveAt` | string | Date anyone last accessed a doc the user owns or contributed to |
 |   ↳ `totalDocCollaboratorsLast90Days` | number | Unique viewers of docs the user owns, manages, or added pages to |
+| `nextPageToken` | string | Token to pass as pageToken to fetch the next page of results |
 
 </ReferenceDetails>
 
@@ -1268,75 +1407,7 @@ Publish a Coda doc or update its publishing settings: URL slug, discoverability,
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `docs` | json | Docs \(id, name, href, browserLink, icon, owner, ownerName, createdAt, updatedAt, workspace, folder, sourceDoc, docSize, published\) |
-| `doc` | json | Doc \(id, name, href, browserLink, icon, owner, ownerName, createdAt, updatedAt, workspace \{id, name, organizationId\}, folder \{id, name\}, sourceDoc, docSize \{totalRowCount, tableAndViewCount, baseTableCount, pageCount, overApiSizeLimit\}, published \{description, browserLink, discoverable, mode, categories\}\) |
-| `docId` | string | ID of the affected doc |
-| `categories` | json | Doc category names |
-| `requestId` | string | Request ID of a queued change, for Get Mutation Status |
-| `customDomains` | json | Custom domains \(customDocDomain, hasCertificate, hasDnsDocId, setupStatus, domainStatus, lastVerifiedTimestamp\) |
-| `customDocDomain` | string | Custom domain |
-| `provider` | string | DNS provider of a custom domain |
-| `permissions` | json | Permissions \(id, access, principal \{type, email, groupId, groupName, domain, workspaceId\}\) |
-| `access` | string | Access level granted |
-| `principalType` | string | Type of principal the doc was shared with |
-| `permissionId` | string | ID of the removed permission |
-| `users` | json | Matching users \(name, loginId, pictureLink\) |
-| `groups` | json | Matching groups \(groupId, groupName\) |
-| `canShare` | boolean | Whether the user can share the doc |
-| `canShareWithWorkspace` | boolean | Whether the user can share with the workspace |
-| `canShareWithOrg` | boolean | Whether the user can share with the org |
-| `canCopy` | boolean | Whether the user can copy the doc |
-| `allowEditorsToChangePermissions` | boolean | Whether editors can change permissions |
-| `allowCopying` | boolean | Whether viewers can copy the doc |
-| `allowViewersToRequestEditing` | boolean | Whether viewers can request editing |
-| `pages` | json | Pages \(id, name, subtitle, browserLink, contentType, isHidden, icon, image, parent, children, authors, createdAt, updatedAt\) |
-| `page` | json | Page \(id, name, subtitle, href, browserLink, contentType, isHidden, isEffectivelyHidden, icon, image, parent, children, authors, createdAt, createdBy, updatedAt, updatedBy\) |
-| `pageId` | string | ID of the created, updated, or deleted page |
-| `items` | json | Page content lines \(id, type, style, format, content, lineLevel\), or analytics items \(doc or page plus daily metrics\) |
-| `exportId` | string | Page export ID |
-| `status` | string | Page export status \(inProgress, failed, complete\) |
-| `href` | string | API link reporting the page export status |
-| `downloadLink` | string | Download link of a completed page export |
-| `exportError` | string | Error message of a failed page export |
-| `tables` | json | Tables and views \(id, name, tableType, href, browserLink, parent\) |
-| `table` | json | Table \(id, name, tableType, browserLink, parent, parentTable, displayColumnId, rowCount, sorts, layout, filter, createdAt, updatedAt\) |
-| `columns` | json | Columns \(id, name, display, calculated, formula, defaultValue, format\) |
-| `column` | json | Column \(id, name, display, calculated, formula, defaultValue, format, parentTable\) |
-| `rows` | json | Rows \(id, name, index, browserLink, createdAt, updatedAt, values\) |
-| `row` | json | Row \(id, name, index, browserLink, createdAt, updatedAt, values, parentTable\) |
-| `nextSyncToken` | string | Token for reading only rows changed later |
-| `addedRowIds` | json | IDs of rows that will be added |
-| `rowId` | string | ID of the affected row |
-| `rowIds` | json | IDs of rows queued for deletion |
-| `columnId` | string | ID of the pushed button column |
-| `formulas` | json | Named formulas \(id, name, href, parent\) |
-| `formula` | json | Formula \(id, name, href, parent, value\) |
-| `controls` | json | Controls \(id, name, href, parent\) |
-| `control` | json | Control \(id, name, href, parent, controlType, value\) |
-| `folders` | json | Folders \(id, name, browserLink, description, icon, iconColor, createdAt, canEdit, workspace\) |
-| `folder` | json | Folder \(id, name, browserLink, description, icon, iconColor, createdAt, canEdit, workspace\) |
-| `folderId` | string | ID of the deleted folder |
-| `children` | json | Subfolders \(id, name, browserLink, visibility, workspace, ...\) |
-| `members` | json | Workspace members \(email, name, role, registeredAt, roleChangedAt, lastActiveAt, ownedDocs, totalDocs, ...\) |
-| `email` | string | Email of the member whose role changed |
-| `newRole` | string | Role assigned |
-| `roleChangedAt` | string | When the role change took effect |
-| `roleActivity` | json | Monthly role counts \(month, activeAdminCount, activeDocMakerCount, activeEditorCount, inactive counts\) |
-| `totalSessions` | number | Total sessions across matching docs |
-| `docAnalyticsLastUpdated` | string | Date doc analytics last updated |
-| `packAnalyticsLastUpdated` | string | Date Pack analytics last updated |
-| `packFormulaAnalyticsLastUpdated` | string | Date Pack formula analytics last updated |
-| `browserLink` | string | Canonical browser link of a resolved resource |
-| `resource` | json | Resolved resource \(type, id, name, href\) |
-| `completed` | boolean | Whether a queued change was applied |
-| `warning` | string | Warning for a change that completed with caveats |
-| `name` | string | Name of the token owner |
-| `loginId` | string | Email of the token owner |
-| `pictureLink` | string | Avatar link of the token owner |
-| `scoped` | boolean | Whether the token is restricted |
-| `tokenName` | string | Name of the API token |
-| `workspace` | json | Default workspace of the token owner \(id, name, organizationId, browserLink\) |
-| `nextPageToken` | string | Token for fetching the next page of results |
+| `requestId` | string | Coda request ID for the queued change; pass to Get Mutation Status to confirm it was applied |
 
 </ReferenceDetails>
 
@@ -1359,6 +1430,7 @@ Push a button column on a row of a Coda table, running its action. The button ca
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `requestId` | string | Coda request ID for the queued change; pass to Get Mutation Status to confirm it was applied |
 | `rowId` | string | ID of the row containing the button |
 | `columnId` | string | ID of the button column |
 
@@ -1435,75 +1507,7 @@ Trigger a webhook-invoked automation in a Coda doc, optionally passing a JSON pa
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `docs` | json | Docs \(id, name, href, browserLink, icon, owner, ownerName, createdAt, updatedAt, workspace, folder, sourceDoc, docSize, published\) |
-| `doc` | json | Doc \(id, name, href, browserLink, icon, owner, ownerName, createdAt, updatedAt, workspace \{id, name, organizationId\}, folder \{id, name\}, sourceDoc, docSize \{totalRowCount, tableAndViewCount, baseTableCount, pageCount, overApiSizeLimit\}, published \{description, browserLink, discoverable, mode, categories\}\) |
-| `docId` | string | ID of the affected doc |
-| `categories` | json | Doc category names |
-| `requestId` | string | Request ID of a queued change, for Get Mutation Status |
-| `customDomains` | json | Custom domains \(customDocDomain, hasCertificate, hasDnsDocId, setupStatus, domainStatus, lastVerifiedTimestamp\) |
-| `customDocDomain` | string | Custom domain |
-| `provider` | string | DNS provider of a custom domain |
-| `permissions` | json | Permissions \(id, access, principal \{type, email, groupId, groupName, domain, workspaceId\}\) |
-| `access` | string | Access level granted |
-| `principalType` | string | Type of principal the doc was shared with |
-| `permissionId` | string | ID of the removed permission |
-| `users` | json | Matching users \(name, loginId, pictureLink\) |
-| `groups` | json | Matching groups \(groupId, groupName\) |
-| `canShare` | boolean | Whether the user can share the doc |
-| `canShareWithWorkspace` | boolean | Whether the user can share with the workspace |
-| `canShareWithOrg` | boolean | Whether the user can share with the org |
-| `canCopy` | boolean | Whether the user can copy the doc |
-| `allowEditorsToChangePermissions` | boolean | Whether editors can change permissions |
-| `allowCopying` | boolean | Whether viewers can copy the doc |
-| `allowViewersToRequestEditing` | boolean | Whether viewers can request editing |
-| `pages` | json | Pages \(id, name, subtitle, browserLink, contentType, isHidden, icon, image, parent, children, authors, createdAt, updatedAt\) |
-| `page` | json | Page \(id, name, subtitle, href, browserLink, contentType, isHidden, isEffectivelyHidden, icon, image, parent, children, authors, createdAt, createdBy, updatedAt, updatedBy\) |
-| `pageId` | string | ID of the created, updated, or deleted page |
-| `items` | json | Page content lines \(id, type, style, format, content, lineLevel\), or analytics items \(doc or page plus daily metrics\) |
-| `exportId` | string | Page export ID |
-| `status` | string | Page export status \(inProgress, failed, complete\) |
-| `href` | string | API link reporting the page export status |
-| `downloadLink` | string | Download link of a completed page export |
-| `exportError` | string | Error message of a failed page export |
-| `tables` | json | Tables and views \(id, name, tableType, href, browserLink, parent\) |
-| `table` | json | Table \(id, name, tableType, browserLink, parent, parentTable, displayColumnId, rowCount, sorts, layout, filter, createdAt, updatedAt\) |
-| `columns` | json | Columns \(id, name, display, calculated, formula, defaultValue, format\) |
-| `column` | json | Column \(id, name, display, calculated, formula, defaultValue, format, parentTable\) |
-| `rows` | json | Rows \(id, name, index, browserLink, createdAt, updatedAt, values\) |
-| `row` | json | Row \(id, name, index, browserLink, createdAt, updatedAt, values, parentTable\) |
-| `nextSyncToken` | string | Token for reading only rows changed later |
-| `addedRowIds` | json | IDs of rows that will be added |
-| `rowId` | string | ID of the affected row |
-| `rowIds` | json | IDs of rows queued for deletion |
-| `columnId` | string | ID of the pushed button column |
-| `formulas` | json | Named formulas \(id, name, href, parent\) |
-| `formula` | json | Formula \(id, name, href, parent, value\) |
-| `controls` | json | Controls \(id, name, href, parent\) |
-| `control` | json | Control \(id, name, href, parent, controlType, value\) |
-| `folders` | json | Folders \(id, name, browserLink, description, icon, iconColor, createdAt, canEdit, workspace\) |
-| `folder` | json | Folder \(id, name, browserLink, description, icon, iconColor, createdAt, canEdit, workspace\) |
-| `folderId` | string | ID of the deleted folder |
-| `children` | json | Subfolders \(id, name, browserLink, visibility, workspace, ...\) |
-| `members` | json | Workspace members \(email, name, role, registeredAt, roleChangedAt, lastActiveAt, ownedDocs, totalDocs, ...\) |
-| `email` | string | Email of the member whose role changed |
-| `newRole` | string | Role assigned |
-| `roleChangedAt` | string | When the role change took effect |
-| `roleActivity` | json | Monthly role counts \(month, activeAdminCount, activeDocMakerCount, activeEditorCount, inactive counts\) |
-| `totalSessions` | number | Total sessions across matching docs |
-| `docAnalyticsLastUpdated` | string | Date doc analytics last updated |
-| `packAnalyticsLastUpdated` | string | Date Pack analytics last updated |
-| `packFormulaAnalyticsLastUpdated` | string | Date Pack formula analytics last updated |
-| `browserLink` | string | Canonical browser link of a resolved resource |
-| `resource` | json | Resolved resource \(type, id, name, href\) |
-| `completed` | boolean | Whether a queued change was applied |
-| `warning` | string | Warning for a change that completed with caveats |
-| `name` | string | Name of the token owner |
-| `loginId` | string | Email of the token owner |
-| `pictureLink` | string | Avatar link of the token owner |
-| `scoped` | boolean | Whether the token is restricted |
-| `tokenName` | string | Name of the API token |
-| `workspace` | json | Default workspace of the token owner \(id, name, organizationId, browserLink\) |
-| `nextPageToken` | string | Token for fetching the next page of results |
+| `requestId` | string | Coda request ID for the queued change; pass to Get Mutation Status to confirm it was applied |
 
 </ReferenceDetails>
 
@@ -1546,75 +1550,9 @@ Update who can change permissions, copy, or request edit access on a Coda doc; u
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `docs` | json | Docs \(id, name, href, browserLink, icon, owner, ownerName, createdAt, updatedAt, workspace, folder, sourceDoc, docSize, published\) |
-| `doc` | json | Doc \(id, name, href, browserLink, icon, owner, ownerName, createdAt, updatedAt, workspace \{id, name, organizationId\}, folder \{id, name\}, sourceDoc, docSize \{totalRowCount, tableAndViewCount, baseTableCount, pageCount, overApiSizeLimit\}, published \{description, browserLink, discoverable, mode, categories\}\) |
-| `docId` | string | ID of the affected doc |
-| `categories` | json | Doc category names |
-| `requestId` | string | Request ID of a queued change, for Get Mutation Status |
-| `customDomains` | json | Custom domains \(customDocDomain, hasCertificate, hasDnsDocId, setupStatus, domainStatus, lastVerifiedTimestamp\) |
-| `customDocDomain` | string | Custom domain |
-| `provider` | string | DNS provider of a custom domain |
-| `permissions` | json | Permissions \(id, access, principal \{type, email, groupId, groupName, domain, workspaceId\}\) |
-| `access` | string | Access level granted |
-| `principalType` | string | Type of principal the doc was shared with |
-| `permissionId` | string | ID of the removed permission |
-| `users` | json | Matching users \(name, loginId, pictureLink\) |
-| `groups` | json | Matching groups \(groupId, groupName\) |
-| `canShare` | boolean | Whether the user can share the doc |
-| `canShareWithWorkspace` | boolean | Whether the user can share with the workspace |
-| `canShareWithOrg` | boolean | Whether the user can share with the org |
-| `canCopy` | boolean | Whether the user can copy the doc |
-| `allowEditorsToChangePermissions` | boolean | Whether editors can change permissions |
+| `allowEditorsToChangePermissions` | boolean | Whether editors can change doc permissions \(otherwise only the owner can\) |
 | `allowCopying` | boolean | Whether viewers can copy the doc |
-| `allowViewersToRequestEditing` | boolean | Whether viewers can request editing |
-| `pages` | json | Pages \(id, name, subtitle, browserLink, contentType, isHidden, icon, image, parent, children, authors, createdAt, updatedAt\) |
-| `page` | json | Page \(id, name, subtitle, href, browserLink, contentType, isHidden, isEffectivelyHidden, icon, image, parent, children, authors, createdAt, createdBy, updatedAt, updatedBy\) |
-| `pageId` | string | ID of the created, updated, or deleted page |
-| `items` | json | Page content lines \(id, type, style, format, content, lineLevel\), or analytics items \(doc or page plus daily metrics\) |
-| `exportId` | string | Page export ID |
-| `status` | string | Page export status \(inProgress, failed, complete\) |
-| `href` | string | API link reporting the page export status |
-| `downloadLink` | string | Download link of a completed page export |
-| `exportError` | string | Error message of a failed page export |
-| `tables` | json | Tables and views \(id, name, tableType, href, browserLink, parent\) |
-| `table` | json | Table \(id, name, tableType, browserLink, parent, parentTable, displayColumnId, rowCount, sorts, layout, filter, createdAt, updatedAt\) |
-| `columns` | json | Columns \(id, name, display, calculated, formula, defaultValue, format\) |
-| `column` | json | Column \(id, name, display, calculated, formula, defaultValue, format, parentTable\) |
-| `rows` | json | Rows \(id, name, index, browserLink, createdAt, updatedAt, values\) |
-| `row` | json | Row \(id, name, index, browserLink, createdAt, updatedAt, values, parentTable\) |
-| `nextSyncToken` | string | Token for reading only rows changed later |
-| `addedRowIds` | json | IDs of rows that will be added |
-| `rowId` | string | ID of the affected row |
-| `rowIds` | json | IDs of rows queued for deletion |
-| `columnId` | string | ID of the pushed button column |
-| `formulas` | json | Named formulas \(id, name, href, parent\) |
-| `formula` | json | Formula \(id, name, href, parent, value\) |
-| `controls` | json | Controls \(id, name, href, parent\) |
-| `control` | json | Control \(id, name, href, parent, controlType, value\) |
-| `folders` | json | Folders \(id, name, browserLink, description, icon, iconColor, createdAt, canEdit, workspace\) |
-| `folder` | json | Folder \(id, name, browserLink, description, icon, iconColor, createdAt, canEdit, workspace\) |
-| `folderId` | string | ID of the deleted folder |
-| `children` | json | Subfolders \(id, name, browserLink, visibility, workspace, ...\) |
-| `members` | json | Workspace members \(email, name, role, registeredAt, roleChangedAt, lastActiveAt, ownedDocs, totalDocs, ...\) |
-| `email` | string | Email of the member whose role changed |
-| `newRole` | string | Role assigned |
-| `roleChangedAt` | string | When the role change took effect |
-| `roleActivity` | json | Monthly role counts \(month, activeAdminCount, activeDocMakerCount, activeEditorCount, inactive counts\) |
-| `totalSessions` | number | Total sessions across matching docs |
-| `docAnalyticsLastUpdated` | string | Date doc analytics last updated |
-| `packAnalyticsLastUpdated` | string | Date Pack analytics last updated |
-| `packFormulaAnalyticsLastUpdated` | string | Date Pack formula analytics last updated |
-| `browserLink` | string | Canonical browser link of a resolved resource |
-| `resource` | json | Resolved resource \(type, id, name, href\) |
-| `completed` | boolean | Whether a queued change was applied |
-| `warning` | string | Warning for a change that completed with caveats |
-| `name` | string | Name of the token owner |
-| `loginId` | string | Email of the token owner |
-| `pictureLink` | string | Avatar link of the token owner |
-| `scoped` | boolean | Whether the token is restricted |
-| `tokenName` | string | Name of the API token |
-| `workspace` | json | Default workspace of the token owner \(id, name, organizationId, browserLink\) |
-| `nextPageToken` | string | Token for fetching the next page of results |
+| `allowViewersToRequestEditing` | boolean | Whether viewers can request edit access |
 
 </ReferenceDetails>
 
@@ -1688,6 +1626,7 @@ Update a Coda page: rename it, change its subtitle, icon, cover, or visibility, 
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `requestId` | string | Coda request ID for the queued change; pass to Get Mutation Status to confirm it was applied |
 | `pageId` | string | ID of the updated page |
 
 </ReferenceDetails>
@@ -1712,6 +1651,7 @@ Update cell values in a row of a Coda table. Applied asynchronously.
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `requestId` | string | Coda request ID for the queued change; pass to Get Mutation Status to confirm it was applied |
 | `rowId` | string | ID of the updated row |
 
 </ReferenceDetails>
@@ -1736,6 +1676,7 @@ Insert rows into a Coda base table, or update matching rows when key columns are
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `requestId` | string | Coda request ID for the queued change; pass to Get Mutation Status to confirm it was applied |
 | `addedRowIds` | array | IDs of rows that will be added \(only returned when no key columns are set\) |
 
 </ReferenceDetails>

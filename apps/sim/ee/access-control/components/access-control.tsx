@@ -42,12 +42,21 @@ import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/compon
 import { GroupDetail } from '@/ee/access-control/components/group-detail'
 import { WorkspaceSelect } from '@/ee/access-control/components/workspace-select'
 import {
+  type PermissionGroup,
   type PermissionGroupWorkspaceRef,
   useCreatePermissionGroup,
   usePermissionGroups,
 } from '@/ee/access-control/hooks/permission-groups'
 
 const logger = createLogger('AccessControl')
+
+function groupMembersLabel({
+  memberCount,
+  workspaces,
+}: Pick<PermissionGroup, 'memberCount' | 'workspaces'>): string {
+  if (memberCount > 0) return `${memberCount} member${memberCount === 1 ? '' : 's'}`
+  return workspaces.length === 0 ? 'No members' : 'All members'
+}
 
 interface AccessControlProps {
   isOrganizationAdmin: boolean
@@ -250,11 +259,7 @@ export function AccessControl({
                   description={
                     group.isDefault
                       ? 'Everyone in the organization'
-                      : `${
-                          group.memberCount === 0
-                            ? 'All members'
-                            : `${group.memberCount} member${group.memberCount === 1 ? '' : 's'}`
-                        } · ${group.workspaces.length} workspace${
+                      : `${groupMembersLabel(group)} · ${group.workspaces.length} workspace${
                           group.workspaces.length === 1 ? '' : 's'
                         }`
                   }
@@ -314,7 +319,11 @@ export function AccessControl({
             type='custom'
             title='Workspaces'
             hint={
-              newGroupIsDefault ? undefined : 'Applies to all members of the selected workspaces.'
+              newGroupIsDefault
+                ? undefined
+                : newGroupWorkspaces.length > 0
+                  ? 'Applies to all members of the selected workspaces.'
+                  : 'Without workspaces, the group restricts no one.'
             }
           >
             {(aria) => (
@@ -337,10 +346,7 @@ export function AccessControl({
           primaryAction={{
             label: createPermissionGroup.isPending ? 'Creating...' : 'Create',
             onClick: handleCreatePermissionGroup,
-            disabled:
-              !newGroupName.trim() ||
-              createPermissionGroup.isPending ||
-              (!newGroupIsDefault && newGroupWorkspaces.length === 0),
+            disabled: !newGroupName.trim() || createPermissionGroup.isPending,
           }}
         />
       </ChipModal>

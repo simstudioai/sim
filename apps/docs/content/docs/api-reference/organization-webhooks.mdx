@@ -1,6 +1,6 @@
 ---
 title: Organization webhooks
-description: Receive signed events when access requests and workspace memberships change.
+description: Receive signed events when access requests, workspace memberships and departed members' workspaces change.
 ---
 
 Register an endpoint and Sim sends it a signed `POST` whenever an access request is created or decided, or a workspace member is added or removed. Your approval or provisioning automation reacts to the event instead of polling.
@@ -56,6 +56,8 @@ Payloads carry ids and fixed values only. Look up names and details through the 
 | `access_request.resolved` | A request stops being pending: fulfilled, declined, cancelled, or closed because it no longer applies or expired | `accessRequest`: `id`, `requesterId`, `workspaceId`, `status`, `resolvedBy` (who decided it: `kind`, `user` or `organization_api_key`, and `id`; for a request closed because the requester was given the access another way, whoever gave it; null when Sim ended it, as on expiry or when the requester leaves), `appliedPermission` (the permission a fulfilled workspace membership request granted, `read`, `write` or `admin`; null otherwise), `resolvedAt` |
 | `workspace.member.added` | Someone gains access to a workspace of the organization, including each member of a workspace that moves into it | `workspaceId`, `userId`, `permission` (`read`, `write` or `admin`) |
 | `workspace.member.removed` | Someone loses access to a workspace of the organization, including when their account is deleted and each member of a workspace that moves out of it | `workspaceId`, `userId` |
+| `workspace.retired` | A member leaves and their member workspace is retired: it runs nothing and is deleted after 90 days, or sooner if an Admin deletes it, unless an Admin transfers it or the member rejoins first. See [Get retired workspace report](/api-reference/organizations/getRetiredWorkspaceReport) for what it holds | `workspaceId`, `memberUserId`, `deletesAt` |
+| `workspace.retired_items.deleted` | A retired workspace is deleted, by an Admin or after 90 days, with everything still in it. Its report remains available | `workspaceId`, `counts` (how many of each were deleted: `workflow`, `schedule`, `deployment`, `knowledge_base`, `table`, `file`) |
 
 Changing an existing member's permission sends no event. A change that is rolled back sends nothing.
 

@@ -1,5 +1,5 @@
 import { IruIcon } from '@/components/icons'
-import { AuthMode, type BlockConfig, IntegrationType } from '@/blocks/types'
+import { AuthMode, type BlockConfig, type BlockMeta, IntegrationType } from '@/blocks/types'
 import { blockFieldOrToolArg, mapperOperation, parseOptionalNumberInput } from '@/blocks/utils'
 
 const DEVICE_OPERATIONS = [
@@ -52,7 +52,6 @@ export const IruBlock: BlockConfig = {
   bgColor: '#FFFFFF',
   icon: IruIcon,
   authMode: AuthMode.OAuth,
-  preview: true,
   canvasPresentation: {
     defaultTitle: 'Iru',
     sentences: {
@@ -768,3 +767,97 @@ export const IruBlock: BlockConfig = {
     },
   },
 }
+
+export const IruBlockMeta = {
+  tags: ['identity', 'monitoring', 'automation'],
+  url: 'https://www.iru.com',
+  templates: [
+    {
+      icon: IruIcon,
+      title: 'Iru vulnerability digest',
+      prompt:
+        'Build a scheduled weekly workflow that lists Iru vulnerabilities, ranks them by severity and number of affected devices, and posts the top items with their devices to the IT Slack channel.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'monitoring'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: IruIcon,
+      title: 'Iru lost device responder',
+      prompt:
+        'Create a workflow that takes a reported lost device, finds it in Iru by its assigned user, enables lost mode with a contact message, and records the action in a Jira ticket.',
+      modules: ['agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'automation'],
+      alsoIntegrations: ['jira'],
+    },
+    {
+      icon: IruIcon,
+      title: 'Iru stale device report',
+      prompt:
+        'Build a scheduled workflow that lists Iru devices, finds those that have not checked in for 30 days, and writes them with their assigned user to a device review table.',
+      modules: ['scheduled', 'tables', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'reporting'],
+    },
+    {
+      icon: IruIcon,
+      title: 'Iru app inventory audit',
+      prompt:
+        'Create a scheduled monthly workflow that lists the apps installed on each Iru device, compares them with an approved software table, and writes unapproved apps to a review table.',
+      modules: ['scheduled', 'tables', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'monitoring'],
+    },
+    {
+      icon: IruIcon,
+      title: 'Iru admin activity digest',
+      prompt:
+        'Build a scheduled daily workflow that lists Iru audit events from the last day, summarizes who changed what, and posts anything unusual to the security Slack channel.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'monitoring'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: IruIcon,
+      title: 'Iru device help desk agent',
+      prompt:
+        'Create an agent that takes a device problem from an employee, finds their Iru device, checks its status and recent commands, and runs a daily check-in or blank push when the device looks stuck.',
+      modules: ['agent', 'workflows'],
+      category: 'support',
+      tags: ['support', 'automation'],
+    },
+    {
+      icon: IruIcon,
+      title: 'Iru offboarding device lock',
+      prompt:
+        'Build a workflow that takes a departing employee email, finds their Iru devices, locks each Mac, and opens a Jira ticket to collect the hardware.',
+      modules: ['agent', 'workflows'],
+      category: 'operations',
+      tags: ['hr', 'enterprise'],
+      alsoIntegrations: ['jira'],
+    },
+  ],
+  skills: [
+    {
+      name: 'device-health-check',
+      description: 'Check an Iru device status, apps, and recent commands to explain a problem.',
+      content:
+        '# Device Health Check\n\nExplain the state of one Iru device.\n\n## Steps\n1. Run List Devices filtered by user or serial number to find the device ID.\n2. Run Get Device Status and Get Device Details for its library items and settings.\n3. Run List Device Commands and List Device Activity to see what ran recently.\n4. If the device looks stuck, run Send Blank Push or Run Daily Check-in.\n\n## Output\nThe device, its last check-in, failing items, and any action taken.',
+    },
+    {
+      name: 'secure-lost-iru-device',
+      description: 'Lock or put a lost device into lost mode in Iru.',
+      content:
+        '# Secure Lost Device\n\nProtect a device that was lost or stolen.\n\n## Steps\n1. Run List Devices to find the device by user or serial number, and confirm it with Get Device.\n2. Run Enable Lost Mode for iPhone and iPad, or Lock Device for a Mac.\n3. Only run Erase Device when the owner confirms the device will not be recovered, since it cannot be undone.\n\n## Output\nConfirm the device and the action taken, and state clearly whether it was erased.',
+    },
+    {
+      name: 'vulnerability-exposure',
+      description: 'Find which Iru devices are affected by a vulnerability.',
+      content:
+        '# Vulnerability Exposure\n\nShow where a vulnerability is present across the fleet.\n\n## Steps\n1. Run List Vulnerabilities, or Get Vulnerability for a known CVE.\n2. Run List Vulnerability Devices to list the affected devices.\n3. Group the devices by assigned user or blueprint, using List Blueprints for names.\n\n## Output\nThe vulnerability, its severity, and the affected devices grouped for follow-up.',
+    },
+  ],
+} as const satisfies BlockMeta

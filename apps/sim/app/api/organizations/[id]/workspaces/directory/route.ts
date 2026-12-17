@@ -12,7 +12,7 @@ import { internalOrganizationErrorPolicy } from '@/lib/api/server/routes/organiz
 import { organizationOperations } from '@/lib/organizations/application/operations'
 import { listOrganizationWorkspaces } from '@/lib/organizations/application/reads'
 import type { OrganizationWorkspaceFilters } from '@/lib/organizations/queries'
-import { retiredWorkspaceDeletesAt } from '@/lib/workspaces/member-workspaces/retired'
+import { retiredWorkspaceDeletesAt } from '@/lib/workspaces/retirement/state'
 import { readSortedCursor, writeSortedCursor } from '@/app/api/v2/lib/response'
 
 export const dynamic = 'force-dynamic'
@@ -20,13 +20,18 @@ export const runtime = 'nodejs'
 
 /** Each group as filters on the organization's workspaces, and the order it is listed in. */
 const GROUP_QUERIES = {
-  team: { filters: { kind: ['team', 'managed'] }, sortBy: 'name' },
-  member: { filters: { kind: 'member', status: 'active' }, sortBy: 'name' },
-  retired: { filters: { status: 'retired' }, sortBy: 'retiredAt' },
-  inactive: { filters: { activity: 'inactive' }, sortBy: 'name' },
+  team: { filters: { kind: ['team', 'managed'] }, sortBy: 'name', sortOrder: 'asc' },
+  member: { filters: { kind: 'member', status: 'active' }, sortBy: 'name', sortOrder: 'asc' },
+  retired: { filters: { status: 'retired' }, sortBy: 'retiredAt', sortOrder: 'asc' },
+  deleted: { filters: { status: 'deleted' }, sortBy: 'archivedAt', sortOrder: 'desc' },
+  inactive: { filters: { activity: 'inactive' }, sortBy: 'name', sortOrder: 'asc' },
 } as const satisfies Record<
   OrganizationWorkspaceGroup,
-  { filters: OrganizationWorkspaceFilters; sortBy: 'name' | 'retiredAt' }
+  {
+    filters: OrganizationWorkspaceFilters
+    sortBy: 'name' | 'retiredAt' | 'archivedAt'
+    sortOrder: 'asc' | 'desc'
+  }
 >
 
 /**
@@ -56,7 +61,7 @@ export const GET = defineInternalJsonRoute({
   rateLimit: internalRateLimits.none({ reason: 'Session-only settings read for administrators.' }),
   errorPolicy: internalOrganizationErrorPolicy,
   mapInput: ({ params, query }) => {
-    const { filters, sortBy } = GROUP_QUERIES[query.group]
+    const { filters, sortBy, sortOrder } = GROUP_QUERIES[query.group]
     const scope = {
       ...filters,
       search: query.search || undefined,
@@ -66,19 +71,20 @@ export const GET = defineInternalJsonRoute({
       organizationId: params.id,
       ...scope,
       sortBy,
-      sortOrder: 'asc' as const,
+      sortOrder,
       limit: query.limit,
-      cursorKeys: readSortedCursor(query.cursor, sortBy, 'asc', cursorScope(params.id, scope)),
+      cursorKeys: readSortedCursor(query.cursor, sortBy, sortOrder, cursorScope(params.id, scope)),
     }
   },
   useCase: listOrganizationWorkspaces,
   present: ({ data, nextCursorKeys }, { input }) => ({
-    workspaces: data.map(({ activity, ...workspace }) => ({
+    workspaces: data.map(({ activity, archivedAt, ...workspace }) => ({
       ...workspace,
       retiredAt: workspace.retiredAt?.toISOString() ?? null,
       deletesAt: workspace.retiredAt
         ? retiredWorkspaceDeletesAt(workspace.retiredAt).toISOString()
         : null,
+      deletedAt: archivedAt?.toISOString() ?? null,
       activity: activity && {
         ...activity,
         lastVisitAt: activity.lastVisitAt?.toISOString() ?? null,
@@ -88,7 +94,7 @@ export const GET = defineInternalJsonRoute({
     nextCursor: writeSortedCursor(
       nextCursorKeys,
       input.sortBy,
-      'asc',
+      input.sortOrder,
       cursorScope(input.organizationId, input)
     ),
   }),

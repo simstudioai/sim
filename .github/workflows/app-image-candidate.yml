@@ -50,8 +50,10 @@ jobs:
       # Same Dockerfile, platform and layer cache as the push build. Sharing the deploy cache is
       # deliberate, unlike pull request builds (`cache-key-suffix`): once queue entries build the app
       # image, staging pushes rarely do, and a separate disk would leave the deploy cache cold for
-      # the main release build, which reuses staging's layers. A queue entry is an approved pull
-      # request enqueued by a maintainer, rebased on staging, and is what lands unless it is ejected.
+      # the main release build, which reuses staging's layers. Only someone who can merge to staging can
+      # enqueue an entry, and the entry is what lands unless it is ejected. The entry brings its own copy
+      # of this workflow, so splitting the build from the push would not protect the role; its trust and
+      # permissions, described above, are the boundary.
       - name: Build and push the candidate
         uses: ./.github/actions/image
         with:

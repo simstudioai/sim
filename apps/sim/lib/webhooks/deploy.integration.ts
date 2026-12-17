@@ -1,11 +1,13 @@
 /**
  * Trigger redeploys against real PostgreSQL: a redeploy that changes only a
  * trigger's signing secret or event filter must store the new value on the
- * live registration, while a secret a provider issued with its subscription
- * survives redeploys that do not mention it.
+ * live registration (including a subscription provider's manual mode), while a
+ * secret a provider issued with its subscription survives redeploys that do not
+ * mention it.
  */
 import { db } from '@sim/db'
 import {
+  permissions,
   user,
   webhook,
   workflow,
@@ -45,6 +47,14 @@ beforeAll(async () => {
     name: 'Trigger Redeploy',
     ownerId: owner,
     billedAccountUserId: owner,
+  })
+  // A subscription provider resolves the deployer's workspace variables before registering.
+  await db.insert(permissions).values({
+    id: generateId(),
+    entityType: 'workspace',
+    entityId: workspaceId,
+    userId: owner,
+    permissionType: 'admin',
   })
 })
 
@@ -91,37 +101,40 @@ async function insertOperation(input: {
   return id
 }
 
-/** A Stripe trigger block as the editor saves it; an event filter is stored as a string array. */
-function stripeTriggerBlock(
+/** A trigger block as the editor saves it, holding `values` as its subblock values. */
+function triggerBlock(
+  type: string,
+  triggerId: string,
   blockId: string,
-  fields: { webhookSecret?: string; eventTypes?: string[] }
+  values: Record<string, unknown>
 ) {
+  const subBlocks: Record<string, { id: string; type: string; value: unknown }> = {
+    selectedTriggerId: { id: 'selectedTriggerId', type: 'dropdown', value: triggerId },
+  }
+  for (const [id, value] of Object.entries(values)) {
+    subBlocks[id] = { id, type: 'short-input', value }
+  }
   return {
     id: blockId,
-    type: 'stripe',
-    name: 'Stripe',
+    type,
+    name: type,
     position: { x: 0, y: 0 },
     enabled: true,
     triggerMode: true,
     outputs: {},
-    subBlocks: {
-      selectedTriggerId: {
-        id: 'selectedTriggerId',
-        type: 'dropdown',
-        value: 'stripe_webhook',
-      },
-      webhookSecret: {
-        id: 'webhookSecret',
-        type: 'short-input',
-        value: fields.webhookSecret ?? null,
-      },
-      eventTypes: {
-        id: 'eventTypes',
-        type: 'dropdown',
-        value: fields.eventTypes ?? null,
-      },
-    },
+    subBlocks,
   }
+}
+
+/** A Stripe trigger block; an event filter is stored as a string array. */
+function stripeTriggerBlock(
+  blockId: string,
+  fields: { webhookSecret?: string; eventTypes?: string[] }
+) {
+  return triggerBlock('stripe', 'stripe_webhook', blockId, {
+    webhookSecret: fields.webhookSecret ?? null,
+    eventTypes: fields.eventTypes ?? null,
+  })
 }
 
 /**
@@ -131,7 +144,7 @@ function stripeTriggerBlock(
 async function deploy(input: {
   workflowId: string
   version: number
-  block: ReturnType<typeof stripeTriggerBlock>
+  block: ReturnType<typeof triggerBlock>
 }): Promise<void> {
   const versionId = generateId()
   const generation = input.version
@@ -253,64 +266,107 @@ describe('redeploying a Stripe trigger', () => {
   })
 })
 
-describe('redeploying a trigger whose provider issues the signing secret', () => {
-  it('keeps the issued secret on the live registration', async () => {
+describe('redeploying a manual-mode trigger on a provider that creates subscriptions', () => {
+  it.each([
+    { name: 'Linear v1', type: 'linear', triggerId: 'linear_issue_created', values: {} },
+    {
+      name: 'Plane manual',
+      type: 'plane',
+      triggerId: 'plane_webhook',
+      values: { autoRegister: false },
+    },
+  ])('stores a changed signing secret on $name', async ({ type, triggerId, values }) => {
     const workflowId = await insertWorkflow()
-    const activeVersionId = generateId()
-    const nextVersionId = generateId()
-    const path = `attio-${generateId()}`
-    const desiredConfig = { triggerId: 'attio_record_created' }
-    const issuedConfig = {
-      ...desiredConfig,
-      externalId: 'attio-hook-1',
-      webhookSecret: 'issued-by-attio',
-    }
-    const emptyState = { blocks: {}, edges: [], loops: {}, parallels: {} }
-    await db.insert(workflowDeploymentVersion).values([
-      { id: activeVersionId, workflowId, version: 1, isActive: true, state: emptyState },
-      { id: nextVersionId, workflowId, version: 2, state: emptyState },
-    ])
-    const webhookId = generateId()
-    await db.insert(webhook).values({
-      id: webhookId,
+    const blockId = generateId()
+    await deploy({
       workflowId,
-      deploymentVersionId: activeVersionId,
-      blockId: 'trigger',
-      path,
-      provider: 'attio',
-      providerConfig: issuedConfig,
-    })
-    const operationId = await insertOperation({
-      workflowId,
-      versionId: nextVersionId,
-      version: 2,
-      generation: 2,
+      version: 1,
+      block: triggerBlock(type, triggerId, blockId, { ...values, webhookSecret: 'typed-1' }),
     })
 
-    const work = await prepareWebhookRegistrationIntents({
-      fence: { workflowId, operationId, generation: 2, deploymentVersionId: nextVersionId },
-      desired: [
-        {
-          blockId: 'trigger',
-          provider: 'attio',
-          path,
-          routingKey: null,
-          providerConfig: desiredConfig,
-          configFingerprint: fingerprintDesiredWebhookRegistration({
-            provider: 'attio',
+    await deploy({
+      workflowId,
+      version: 2,
+      block: triggerBlock(type, triggerId, blockId, { ...values, webhookSecret: 'typed-2' }),
+    })
+
+    const live = await liveRegistration(workflowId)
+    expect(live.providerConfig).toMatchObject({ webhookSecret: 'typed-2' })
+  })
+})
+
+describe('redeploying a trigger whose provider issues the signing secret', () => {
+  it.each([
+    { name: 'Attio', provider: 'attio', desiredConfig: { triggerId: 'attio_record_created' } },
+    {
+      name: 'Plane automatic',
+      provider: 'plane',
+      desiredConfig: { triggerId: 'plane_webhook', autoRegister: true },
+    },
+    {
+      name: 'Linear v2',
+      provider: 'linear',
+      desiredConfig: { triggerId: 'linear_issue_created_v2' },
+    },
+  ])(
+    'keeps the issued secret on the live $name registration',
+    async ({ provider, desiredConfig }) => {
+      const workflowId = await insertWorkflow()
+      const activeVersionId = generateId()
+      const nextVersionId = generateId()
+      const path = `${provider}-${generateId()}`
+      const issuedConfig = {
+        ...desiredConfig,
+        externalId: `${provider}-hook-1`,
+        webhookSecret: `issued-by-${provider}`,
+      }
+      const emptyState = { blocks: {}, edges: [], loops: {}, parallels: {} }
+      await db.insert(workflowDeploymentVersion).values([
+        { id: activeVersionId, workflowId, version: 1, isActive: true, state: emptyState },
+        { id: nextVersionId, workflowId, version: 2, state: emptyState },
+      ])
+      const webhookId = generateId()
+      await db.insert(webhook).values({
+        id: webhookId,
+        workflowId,
+        deploymentVersionId: activeVersionId,
+        blockId: 'trigger',
+        path,
+        provider,
+        providerConfig: issuedConfig,
+      })
+      const operationId = await insertOperation({
+        workflowId,
+        versionId: nextVersionId,
+        version: 2,
+        generation: 2,
+      })
+
+      const work = await prepareWebhookRegistrationIntents({
+        fence: { workflowId, operationId, generation: 2, deploymentVersionId: nextVersionId },
+        desired: [
+          {
+            blockId: 'trigger',
+            provider,
             path,
             routingKey: null,
-            desiredConfig: projectDesiredWebhookProviderConfig('attio', desiredConfig),
-          }).value,
-        },
-      ],
-    })
+            providerConfig: desiredConfig,
+            configFingerprint: fingerprintDesiredWebhookRegistration({
+              provider,
+              path,
+              routingKey: null,
+              desiredConfig: projectDesiredWebhookProviderConfig(provider, desiredConfig),
+            }).value,
+          },
+        ],
+      })
 
-    expect(work.candidates).toHaveLength(0)
-    const [row] = await db
-      .select({ providerConfig: webhook.providerConfig })
-      .from(webhook)
-      .where(eq(webhook.id, webhookId))
-    expect(row.providerConfig).toEqual(issuedConfig)
-  })
+      expect(work.candidates).toHaveLength(0)
+      const [row] = await db
+        .select({ providerConfig: webhook.providerConfig })
+        .from(webhook)
+        .where(eq(webhook.id, webhookId))
+      expect(row.providerConfig).toEqual(issuedConfig)
+    }
+  )
 })

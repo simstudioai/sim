@@ -10,6 +10,7 @@ import type {
   ExecutionResumer,
   ExecutorDelegationOrigin,
   NormalizedBlockOutput,
+  SlackAsk,
   StartBlockRunMetadata,
   StreamingExecution,
   UnrecordedModelCost,
@@ -65,6 +66,8 @@ export interface ExecutionMetadata {
   resumeHasPendingPauses?: boolean
   /** Who resumed this attempt, for operations that act as the run's person. */
   resumedBy?: ExecutionResumer
+  /** The Slack message that started the run, for operations that act as its author. */
+  slackAsk?: SlackAsk
   /** Original workflow block ID, before loop/parallel sentinel resolution. */
   stopAfterBlockId?: string
   /** A resumed pause completed the stop target before the engine starts. */

@@ -27,6 +27,7 @@ import { useLoadMoreSentinel } from '@/hooks/use-load-more-sentinel'
 const logger = createLogger('MeetingTranscript')
 
 const UNAVAILABLE = {
+  imported: 'This meeting was imported without a transcript',
   sharing_off: "Your organization doesn't share transcripts",
   retention: 'This transcript has been deleted',
 } as const
