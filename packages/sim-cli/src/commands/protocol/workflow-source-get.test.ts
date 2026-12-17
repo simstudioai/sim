@@ -594,7 +594,9 @@ describe('sim workflows source get --dir', () => {
     vi.stubEnv('SIM_CLI_HOST', 'mothership')
     for (const chat of [mothership, render()]) {
       expect(chat).not.toMatch(/ --run(?![\w-])|workspaces source/)
-      expect(chat).toContain("workflows run <workflowId> --dry --trigger <name> --input '{…}' --dir ./wf")
+      expect(chat).toContain(
+        "workflows run <workflowId> --dry --trigger <name> --input '{…}' --dir ./wf"
+      )
     }
   })
 

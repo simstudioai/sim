@@ -12,10 +12,10 @@ commands take -w <id> or SIM_WORKSPACE (a variable holding "--workspace <id>" is
 only the ID in it).`
 
 /** Where an author reads a run's result after running the workflow the source defines. */
-const RUN_LOGS_LINE = `Rerun or debug: \`sim workflows run <workflowId> --dry --input '{…}'\` (writes stubbed, listed
-under sideEffects; --allow <block> sends one block's, --draft sends all); \`sim logs get <runId>
---trace --no-include-workflow-state\` shows each block's resolved inputs and errors (\`sim logs list
---workflow <workflowId>\` lists runs).`
+const RUN_LOGS_LINE = `Rerun or debug: \`sim workflows run <workflowId> --dry --trigger <name> --input '{…}'\`
+(writes stubbed, listed under sideEffects; --allow <block> sends one block's, --draft sends all);
+\`sim logs get <runId> --trace --no-include-workflow-state\` shows each block's resolved inputs and
+errors (\`sim logs list --workflow <workflowId>\` lists runs).`
 
 /** The status line both groups end with, for a directory at `dir`. */
 function statusLine(group: string, dir: string): string {
