@@ -19,6 +19,7 @@ import {
 import { readTestRedisUrl } from '@sim/db/testing/test-infrastructure'
 import { sha256Base64Url, sha256Hex } from '@sim/security/hash'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
+import { createDeferred } from '@sim/testing/helpers/deferred'
 import { jsonResponse } from '@sim/testing/helpers/http'
 import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
@@ -705,7 +706,8 @@ describe('signing in to Glean', () => {
         GET(
           new NextRequest(`${REDIRECT}?${new URLSearchParams({ state, code })}`, {
             headers: { 'x-forwarded-for': '127.0.0.1' },
-          })
+          }),
+          {}
         )
     }
     const destination = (response: Response) =>
@@ -715,8 +717,8 @@ describe('signing in to Glean', () => {
       signedInAs(admin)
       const completionId = generateId()
       const sendBack = await begin(completionId)
-      const asked = Promise.withResolvers<void>()
-      const answer = Promise.withResolvers<Response>()
+      const asked = createDeferred<void>()
+      const answer = createDeferred<Response>()
       answerToken = () => {
         asked.resolve()
         return answer.promise
