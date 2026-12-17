@@ -64,7 +64,6 @@ vi.mock('@/lib/api/server/routes/v2-body-lifecycle-route', () => ({
   defineV2BodyLifecycleRoute: builder,
 }))
 
-import { compareStrings } from '@sim/utils/string'
 import { NextRequest } from 'next/server'
 import {
   type CopilotRouteUseCase,
@@ -121,12 +120,7 @@ async function inventoryRawHandlers(pattern: string, module: object): Promise<vo
 }
 
 it('inventories private operation admission without executing use cases', async () => {
-  const modules = await Promise.all(
-    V2_ROUTES.map(async (route) => ({ pattern: route.pattern, module: await route.load() }))
-  )
-  for (const { pattern, module } of modules) await inventoryRawHandlers(pattern, module)
-  // Routes record themselves as their modules load, in whatever order that finishes.
-  inventory.sort((a, b) => compareStrings(`${a.path} ${a.method}`, `${b.path} ${b.method}`))
+  for (const route of V2_ROUTES) await inventoryRawHandlers(route.pattern, await route.load())
   expect(inventory.length).toBeGreaterThan(200)
   expect(inventory.find((route) => route.path === '/api/v2/chat')?.operation.id).toBe('chat.send')
   const audiences = inventory.map((route) => copilotRouteAudience(route.operation, route.useCase))
@@ -155,6 +149,7 @@ it('inventories private operation admission without executing use cases', async 
   const sourced = admitted
     .filter((route) => route.operation.contentDelivery === 'sourced')
     .map(({ method, path, operation }) => ({ method, path, operation: operation.id }))
+    .sort((a, b) => `${a.path} ${a.method}`.localeCompare(`${b.path} ${b.method}`))
   await expect(`${JSON.stringify(sourced, null, 2)}\n`).toMatchFileSnapshot(CONTENT_ROUTES_FILE)
 
   /** Every other route is the General API, which a Search or Assistant key must not reach. */
