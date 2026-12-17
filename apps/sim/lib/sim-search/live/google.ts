@@ -22,6 +22,7 @@ import {
 import { interleaveByRank } from '@/lib/sim-search/live/pages'
 import { permitsResources } from '@/lib/sim-search/live/policy'
 import { providerText } from '@/lib/sim-search/live/text'
+import { withoutStopwords } from '@/lib/sim-search/live/text-match'
 import {
   type LiveContributor,
   liveContributor,
@@ -912,6 +913,12 @@ function eventStartTime(document: NativeDocument): number {
   return Number.isFinite(time) ? time : Number.MAX_SAFE_INTEGER
 }
 
+/**
+ * Calendars an empty search looks through again, the member's own first. One search's request budget
+ * also pays for the list, up to 20 first searches, and a policy check of each calendar with a result.
+ */
+const CALENDAR_RETRY_LIMIT = 4
+
 export async function searchCalendar(
   client: NativeClient,
   input: NativeSearchInput
@@ -955,71 +962,91 @@ export async function searchCalendar(
   const person = primaryAddress ? await primaryAddress : input.involving
   if (input.involving && !person?.includes('@'))
     throw new NativeSearchError('unavailable', 'Calendar did not return your account address.')
-  /** Another person's email narrows the provider search to events they are invited to. */
-  const q = [nativeText(input), input.involving === 'me' ? '' : input.involving]
-    .filter(Boolean)
-    .join(' ')
+  const text = nativeText(input)
   /**
    * Every listed calendar (at most 20) is searched at once. Calendar rate-limits requests per user
    * and per calendar over time, not concurrent ones, and each request reads a different calendar,
    * so this sends the same requests sooner.
    */
-  const pages = await mapWithConcurrency(rows, 20, async (row) => {
-    const calendarId = string(row.id)
-    try {
-      const data = object(
-        await client.json(`/calendar/v3/calendars/${segment(calendarId)}/events`, {
-          query: {
-            ...(q ? { q } : {}),
-            ...(input.filters?.startDate
-              ? {
-                  timeMin: new Date(
-                    Math.floor(Date.parse(input.filters.startDate) / 1000) * 1000 - 1000
-                  ).toISOString(),
-                }
-              : {}),
-            ...(input.filters?.endDate
-              ? {
-                  timeMax: new Date(
-                    Math.ceil(Date.parse(input.filters.endDate) / 1000) * 1000
-                  ).toISOString(),
-                }
-              : {}),
-            ...(input.filters?.modifiedAfter ? { updatedMin: input.filters.modifiedAfter } : {}),
-            ...(chronological ? { singleEvents: 'true', orderBy: 'startTime' } : {}),
-            maxResults: String(input.limit),
-            showDeleted: 'false',
-            ...(input.native?.cursor && oneCalendar ? { pageToken: input.native.cursor } : {}),
-          },
-        })
-      )
-      return { data, calendarId, timeZone: string(data.timeZone) || string(row.timeZone) }
-    } catch (error) {
-      if (input.native?.project) throw error
-      return null
-    }
-  })
-  const searched = pages.filter((page) => page !== null)
+  const searchEach = async (listed: typeof rows, words: string) => {
+    /** Another person's email narrows the provider search to events they are invited to. */
+    const q = [words, input.involving === 'me' ? '' : input.involving].filter(Boolean).join(' ')
+    const pages = await mapWithConcurrency(listed, 20, async (row) => {
+      const calendarId = string(row.id)
+      try {
+        const data = object(
+          await client.json(`/calendar/v3/calendars/${segment(calendarId)}/events`, {
+            query: {
+              ...(q ? { q } : {}),
+              ...(input.filters?.startDate
+                ? {
+                    timeMin: new Date(
+                      Math.floor(Date.parse(input.filters.startDate) / 1000) * 1000 - 1000
+                    ).toISOString(),
+                  }
+                : {}),
+              ...(input.filters?.endDate
+                ? {
+                    timeMax: new Date(
+                      Math.ceil(Date.parse(input.filters.endDate) / 1000) * 1000
+                    ).toISOString(),
+                  }
+                : {}),
+              ...(input.filters?.modifiedAfter ? { updatedMin: input.filters.modifiedAfter } : {}),
+              ...(chronological ? { singleEvents: 'true', orderBy: 'startTime' } : {}),
+              maxResults: String(input.limit),
+              showDeleted: 'false',
+              ...(input.native?.cursor && oneCalendar ? { pageToken: input.native.cursor } : {}),
+            },
+          })
+        )
+        return { data, calendarId, timeZone: string(data.timeZone) || string(row.timeZone) }
+      } catch (error) {
+        if (input.native?.project) throw error
+        return null
+      }
+    })
+    return pages.filter((page) => page !== null)
+  }
+  let searched = await searchEach(rows, text)
+  const eventsOf = ({ data }: (typeof searched)[number]) =>
+    array(data.items).filter((event) => event.status !== 'cancelled' && attendedBy(event, person))
+  /**
+   * Calendar requires every word, `when` and `the` included, so a plain question that found nothing
+   * is searched once more without them. Never sooner: `on call` without `on` finds every call.
+   */
+  const keywords = input.native ? text : withoutStopwords(text)
+  const foundNothing = searched.every((page) => !eventsOf(page).length && !page.data.nextPageToken)
+  let reworded = false
+  let retryCutShort = false
+  if (keywords !== text && searched.length && foundNothing) {
+    const retried = rows.slice(0, CALENDAR_RETRY_LIMIT)
+    const again = await searchEach(retried, keywords)
+    reworded = again.some((page) => eventsOf(page).length > 0)
+    retryCutShort =
+      again.length < retried.length || again.some(({ data }) => Boolean(data.nextPageToken))
+    if (reworded) searched = again
+  }
   if (rows.length > 0 && searched.length === 0)
     throw new NativeSearchError(
       'unavailable',
       'None of the calendars could be searched. Check calendar permissions.'
     )
-  const perCalendar = searched.map(({ data, calendarId, timeZone }) =>
-    array(data.items)
-      .filter((event) => event.status !== 'cancelled' && attendedBy(event, person))
-      .map((event) => ({
-        ...eventDocument(event, calendarId, input.policy?.includeAttendees, timeZone),
-        dedupeKey: calendarOccurrenceKey(event),
-      }))
-  )
+  const perCalendar = searched.map((page) => {
+    const { calendarId, timeZone } = page
+    return eventsOf(page).map((event) => ({
+      ...eventDocument(event, calendarId, input.policy?.includeAttendees, timeZone),
+      dedupeKey: calendarOccurrenceKey(event),
+    }))
+  })
   const documents = chronological
     ? perCalendar.flat().sort((left, right) => eventStartTime(left) - eventStartTime(right))
     : interleaveByRank(perCalendar)
-  const single = oneCalendar ? searched[0] : undefined
+  /** A page token continues the words it was issued for, which a reworded search's caller lacks. */
+  const single = oneCalendar && !reworded ? searched[0] : undefined
   return {
     documents,
-    partial: Boolean(calendars.nextPageToken) || searched.length < rows.length,
+    partial: Boolean(calendars.nextPageToken) || searched.length < rows.length || retryCutShort,
     hasMore: searched.some(({ data }) => Boolean(data.nextPageToken)),
     nextCursor: single ? string(single.data.nextPageToken) || undefined : undefined,
     message:
