@@ -483,11 +483,23 @@ export const OrganizationBlock: BlockConfig = {
     groups: {
       type: 'array',
       description: 'Search People with Count By: each value and its count, largest first',
+      items: {
+        type: 'json',
+        properties: {
+          value: { type: 'string', description: 'The value, in its most common spelling' },
+          count: { type: 'number', description: 'People with this value' },
+          personId: { type: 'string', description: 'Count By Manager: the manager’s personId' },
+        },
+      },
     },
     unset: { type: 'number', description: 'Search People with Count By: people with no value' },
     other: {
       type: 'json',
       description: 'Search People with Count By: values past the first 50, and their people',
+      properties: {
+        values: { type: 'number', description: 'Values past the first 50' },
+        people: { type: 'number', description: 'People with those values' },
+      },
     },
     withoutStartDate: {
       type: 'number',

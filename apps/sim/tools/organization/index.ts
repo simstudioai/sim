@@ -69,6 +69,18 @@ const OUTPUTS: Record<OrganizationToolName, NonNullable<ToolDefinition['outputs'
       description:
         'With groupBy: value and count for each of the 50 largest values, largest first; with manager, also the manager’s personId',
       optional: true,
+      items: {
+        type: 'object',
+        properties: {
+          value: { type: 'string', description: 'The value, in its most common spelling' },
+          count: { type: 'number', description: 'People with this value' },
+          personId: {
+            type: 'string',
+            description: 'With groupBy manager: the manager’s personId',
+            optional: true,
+          },
+        },
+      },
     },
     unset: {
       type: 'number',
@@ -79,6 +91,10 @@ const OUTPUTS: Record<OrganizationToolName, NonNullable<ToolDefinition['outputs'
       type: 'json',
       description: 'With groupBy: values past the first 50 and the people they hold',
       optional: true,
+      properties: {
+        values: { type: 'number', description: 'Values past the first 50' },
+        people: { type: 'number', description: 'People with those values' },
+      },
     },
     withoutStartDate: {
       type: 'number',
