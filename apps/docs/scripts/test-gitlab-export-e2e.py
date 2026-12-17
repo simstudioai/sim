@@ -98,8 +98,8 @@ class InheritanceModel:
         return best
 
     def rows(self, members):
-        return [{"id": user, "state": "blocked" if user in self.blocked else "active",
-                 "access_level": role, "expires_at": expires} for user, (role, expires) in sorted(members.items())]
+        return [member(user, state="blocked" if user in self.blocked else "active",
+                       access_level=role, expires_at=expires) for user, (role, expires) in sorted(members.items())]
 
     def readers(self, path):
         return sorted(user for user, (role, _) in self.effective(path).items()
