@@ -1,6 +1,6 @@
-import type { SafeXmlNode } from '../parser/xml-parser'
-import type { PlaceholderEntry } from './layout'
-import type { PlaceholderInfo } from './nodes/base-node'
+import type { PlaceholderEntry } from '@/lib/pptx-renderer/model/layout'
+import type { PlaceholderInfo } from '@/lib/pptx-renderer/model/nodes/base-node'
+import type { SafeXmlNode } from '@/lib/pptx-renderer/parser/xml-parser'
 
 type PlaceholderCategory = 'title' | 'body' | 'other'
 
@@ -77,5 +77,8 @@ export function findMasterPlaceholder(
   placeholder: PlaceholderInfo
 ): SafeXmlNode | undefined {
   const masterType = getMasterType(placeholder)
-  return placeholders.find((node) => getPlaceholderInfo(node)?.type === masterType)
+  return placeholders.find((node) => {
+    const info = getPlaceholderInfo(node)
+    return info !== undefined && getMasterType(info) === masterType
+  })
 }

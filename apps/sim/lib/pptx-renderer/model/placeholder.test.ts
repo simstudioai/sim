@@ -24,6 +24,11 @@ describe('findMasterPlaceholder', () => {
   ])('finds what $name inherits from', ({ placeholder, expected }) => {
     expect(findMasterPlaceholder([title, body, date], placeholder)).toBe(expected)
   })
+
+  it('knows a master body that names no type', () => {
+    const untyped = shape('idx="1"')
+    expect(findMasterPlaceholder([title, untyped], { type: 'body', idx: 1 })).toBe(untyped)
+  })
 })
 
 describe('findLayoutPlaceholder', () => {

@@ -3,6 +3,7 @@
  * (themes, masters, layouts, slides) into a single PresentationData structure.
  */
 
+import { findLayoutPlaceholder, findMasterPlaceholder } from '@/lib/pptx-renderer/model/placeholder'
 import { parseRels, type RelEntry, resolveRelTarget } from '../parser/rel-parser'
 import { emuToPx } from '../parser/units'
 import { parseXml, type SafeXmlNode } from '../parser/xml-parser'
@@ -10,7 +11,6 @@ import type { PptxFiles } from '../parser/zip-parser'
 import { type LayoutData, parseLayout } from './layout'
 import { type MasterData, parseMaster } from './master'
 import type { Position, Size } from './nodes/base-node'
-import { findLayoutPlaceholder, findMasterPlaceholder } from './placeholder'
 import { parseSlide, type SlideData, type SlideNode } from './slide'
 import { parseTheme, type ThemeData } from './theme'
 

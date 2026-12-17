@@ -154,6 +154,21 @@ describe('a list of numbers', () => {
 
     expect(paragraphs.map(([marker]) => marker.text)).toEqual(['1. ', '2. ', '10. ', '11. ', 'a. '])
   })
+
+  it('goes on counting where later steps leave out the start', () => {
+    const paragraphs = renderText('<p:ph idx="1"/>', step(0, 'startAt="3"') + step(0) + step(0))
+
+    expect(paragraphs.map(([marker]) => marker.text)).toEqual(['3. ', '4. ', '5. '])
+  })
+
+  it.each(['Infinity', '1e15', '0', '-4', '2.5'])('ignores a start of %s', (startAt) => {
+    const [[marker]] = renderText(
+      '<p:ph idx="1"/>',
+      paragraph('Step', `<a:pPr><a:buAutoNum type="romanUcPeriod" startAt="${startAt}"/></a:pPr>`)
+    )
+
+    expect(marker.text).toBe('I. ')
+  })
 })
 
 describe('a paragraph that overrides its inherited style', () => {
@@ -213,5 +228,14 @@ describe('text', () => {
     const [[footer]] = renderText('<p:ph type="ftr" idx="11"/>', paragraph('Footer'))
 
     expect(footer).toMatchObject({ text: 'Footer', size: '12pt', color: 'rgb(0, 0, 0)' })
+  })
+
+  it('in a symbol font becomes Unicode, and ordinary text beside a symbol font stays', () => {
+    const texts = (text: string, run: string) =>
+      renderText('<p:ph idx="1"/>', paragraph(text, '', run))[0][1]
+
+    expect(texts('ü', '<a:latin typeface="Wingdings"/>').text).toBe('✓')
+    expect(texts('à', '<a:sym typeface="Wingdings"/>').text).toBe('→')
+    expect(texts('no', '<a:sym typeface="Wingdings"/>').text).toBe('no')
   })
 })

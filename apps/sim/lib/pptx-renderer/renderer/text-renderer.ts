@@ -5,17 +5,17 @@
 
 import { hexToRgb, toCssColor } from '@/lib/colors'
 import { isAllowedExternalUrl } from '@/lib/core/security/url-safety'
-import type { PlaceholderInfo } from '../model/nodes/base-node'
-import type { TextBody, TextRun } from '../model/nodes/shape-node'
 import {
   findLayoutPlaceholder,
   findMasterPlaceholder,
   getPlaceholderCategory,
-} from '../model/placeholder'
+} from '@/lib/pptx-renderer/model/placeholder'
+import { unicodeSymbolText } from '@/lib/pptx-renderer/utils/symbol-font'
+import type { PlaceholderInfo } from '../model/nodes/base-node'
+import type { TextBody, TextRun } from '../model/nodes/shape-node'
 import { angleToDeg, emuToPx, pctToDecimal } from '../parser/units'
 import { SafeXmlNode } from '../parser/xml-parser'
 import { cssFontStack } from '../utils/font-stack'
-import { unicodeSymbolText } from '../utils/symbol-font'
 import type { RenderContext } from './render-context'
 import { resolveColor, resolveColorToCss } from './style-resolver'
 
@@ -49,8 +49,11 @@ function getPlaceholderLstStyle(phNode: SafeXmlNode): SafeXmlNode | undefined {
  */
 interface ListNumbering {
   type: string
-  startAt: number
+  /** The first number, where the paragraph names one that PowerPoint allows. */
+  startAt?: number
 }
+
+const MAX_LIST_START = 32767
 
 interface MergedParagraphStyle {
   align?: string
@@ -166,9 +169,16 @@ function mergeParagraphProps(target: MergedParagraphStyle, pPr: SafeXmlNode): vo
   }
   const buAutoNum = pPr.child('buAutoNum')
   if (buAutoNum.exists()) {
+    const startAt = buAutoNum.numAttr('startAt')
     target.bulletAutoNum = {
       type: buAutoNum.attr('type') || 'arabicPeriod',
-      startAt: buAutoNum.numAttr('startAt') ?? 1,
+      startAt:
+        startAt !== undefined &&
+        Number.isInteger(startAt) &&
+        startAt >= 1 &&
+        startAt <= MAX_LIST_START
+          ? startAt
+          : undefined,
     }
     target.bulletChar = undefined
     target.bulletNone = false
@@ -367,6 +377,25 @@ function resolveTextColor(
 ): string | undefined {
   if (hasOwnColor(run)) return style.color
   return options?.fontRefColor ?? options?.cellTextColor ?? style.color
+}
+
+/** The first code above ASCII: PowerPoint's typed arrows and symbols are all above it. */
+const FIRST_NON_ASCII = 0x80
+
+/**
+ * The Unicode text of a run of symbols, or `null` for ordinary text. A run is one when its Latin
+ * font is a symbol font, or when it names a separate font for symbols (`a:sym`) and holds nothing a
+ * text font would draw as a plain letter: a typed arrow is `à` with Wingdings as its symbol font.
+ */
+function symbolRunText(run: TextRun, { latinFont }: MergedRunStyle): string | null {
+  const symbolFont = run.properties?.child('sym').attr('typeface')
+  const isSymbols = Array.from(run.text).every(
+    (character) => character.charCodeAt(0) >= FIRST_NON_ASCII
+  )
+  return (
+    (latinFont ? unicodeSymbolText(latinFont, run.text) : null) ??
+    (symbolFont && isSymbols ? unicodeSymbolText(symbolFont, run.text) : null)
+  )
 }
 
 /** Points used when no level sets a size. */
@@ -623,9 +652,9 @@ export function renderTextBody(
       } else if (merged.bulletAutoNum) {
         const { type, startAt } = merged.bulletAutoNum
         const list = lists[level]
-        const continues = list?.type === type && list.startAt === startAt
-        const number = continues ? list.number + 1 : startAt
-        lists[level] = { type, startAt, number }
+        const continues = list?.type === type && (startAt === undefined || list.startAt === startAt)
+        const number = continues ? list.number + 1 : (startAt ?? 1)
+        lists[level] = { type, startAt: continues ? list.startAt : startAt, number }
         bulletPrefix = generateAutoNumber(type, number - 1)
       }
     }
@@ -709,6 +738,8 @@ export function renderTextBody(
         element = document.createElement('span')
       }
 
+      const symbols = symbolRunText(run, runStyle)
+
       // Preserve consecutive spaces by alternating with &nbsp; so they survive
       // HTML whitespace collapse without being stretched by text-align:justify.
       // Tabs still need white-space:pre for tab-stop rendering.
@@ -725,7 +756,7 @@ export function renderTextBody(
           .replace(/ {2}/g, ' \u00a0')
         element.innerHTML = escaped
       } else {
-        element.textContent = run.text
+        element.textContent = symbols ?? run.text
       }
 
       // Apply run styles (with normAutofit fontScale)
@@ -817,7 +848,7 @@ export function renderTextBody(
         : options?.cellTextFontFamily
           ? cssFontStack(options.cellTextFontFamily)
           : fontFamilyOf(runStyle)
-      if (effectiveFont) {
+      if (effectiveFont && symbols === null) {
         element.style.fontFamily = effectiveFont
       } else {
         const fallback = ctx.theme.minorFont.latin || ctx.theme.minorFont.ea
