@@ -9,6 +9,8 @@ import {
 } from '@sim/testing'
 import { flushMicrotasks } from '@sim/testing/helpers/async'
 import { emcnMock } from '@sim/testing/mocks/emcn.mock'
+import { encryptionMock, encryptionMockFns } from '@sim/testing/mocks/encryption.mock'
+import { idempotencyServiceMock } from '@sim/testing/mocks/idempotency-service.mock'
 import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import { mcpServiceMock, mcpServiceMockFns } from '@sim/testing/mocks/mcp-service.mock'
 import { NextRequest } from 'next/server'
@@ -31,6 +33,8 @@ const {
 vi.mock('@/lib/mcp/oauth', () => mcpOauthMock)
 vi.mock('@/lib/mcp/service', () => mcpServiceMock)
 vi.mock('@sim/emcn', () => emcnMock)
+vi.mock('@/lib/core/idempotency/service', () => idempotencyServiceMock)
+vi.mock('@/lib/core/security/encryption', () => encryptionMock)
 vi.mock('@/lib/credential-groups/application/enrollment-auth', () => ({
   credentialGroupOAuthAttemptPrincipal: mockAuthenticateEnrollment,
 }))
@@ -52,6 +56,9 @@ const { mockDiscoverServerTools } = mcpServiceMockFns
 describe('MCP OAuth callback route', () => {
   beforeEach(() => {
     resetDbChainMock()
+    encryptionMockFns.mockEncryptSecret.mockImplementation(async (secret) => ({
+      encrypted: secret,
+    }))
     authMockFns.mockGetSession.mockResolvedValue({ user: { id: 'user-1' } })
     mcpOauthMockFns.mockLoadOauthRowByState.mockResolvedValue({
       id: 'oauth-row-1',

@@ -20,10 +20,15 @@ import { readTestRedisUrl } from '@sim/db/testing/test-infrastructure'
 import { sha256Base64Url, sha256Hex } from '@sim/security/hash'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { jsonResponse } from '@sim/testing/helpers/http'
+import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { and, eq, isNull } from 'drizzle-orm'
+import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as auth from '@/lib/auth'
 import { env } from '@/lib/core/config/env'
+import { getRedisClient } from '@/lib/core/config/redis'
+import { IdempotencyService } from '@/lib/core/idempotency/service'
 import { OutboundAdmissionError } from '@/lib/core/network/admission'
 import {
   addOrganizationAccountMcpProvider,
@@ -32,6 +37,7 @@ import {
 import {
   ensureOrganizationAccounts,
   getOrganizationAccountsSettings,
+  startOrganizationAccountConnection,
 } from '@/lib/credential-groups/application/organization-accounts'
 import {
   completePublicCredentialGroupMcpOAuth,
@@ -55,6 +61,7 @@ import { McpOauthTokenEndpointUnavailableError } from '@/lib/mcp/oauth/origin-pi
 import { loadPreregisteredClient } from '@/lib/mcp/oauth/provider'
 import * as pinnedFetch from '@/lib/mcp/pinned-fetch'
 import { mcpService } from '@/lib/mcp/service'
+import { GET } from '@/app/api/mcp/oauth/callback/route'
 
 const TENANT = 'https://fixture-be.glean.com'
 const MCP_URL = `${TENANT}/mcp/default`
@@ -665,6 +672,129 @@ describe('signing in to Glean', () => {
     }
     expect(await source.getToken()).toEqual(expected)
     expect(tokenPosts).toHaveLength(1)
+  })
+
+  describe('when Glean sends the person back twice', () => {
+    const exchanged = () =>
+      jsonResponse({
+        access_token: 'exchanged-access',
+        refresh_token: 'exchanged-refresh',
+        token_type: 'Bearer',
+        expires_in: 7 * 24 * 3600,
+        scope: SCOPE,
+      })
+    const signedInAs = (userId: string) =>
+      vi.spyOn(auth, 'getSession').mockImplementation(async () => {
+        const [row] = await db.select().from(user).where(eq(user.id, userId))
+        return { user: row, session: { id: generateId(), userId } } as never
+      })
+    /** Starts a sign-in and returns how the browser comes back from it. */
+    const begin = async (completionId: string) => {
+      const { mcpServer } = await register()
+      vi.spyOn(mcpService, 'discoverManagedMcpTools').mockResolvedValue([])
+      const { authorizationUrl } = await startOrganizationAccountConnection.execute({
+        principal: createSessionPrincipal({ userId: admin, sessionId: generateId() }),
+        input: {
+          organizationId: org,
+          mcpServerId: mcpServer.id,
+          oauthCompletionId: completionId,
+        },
+      })
+      const state = new URL(authorizationUrl).searchParams.get('state') ?? ''
+      return (code: string) =>
+        GET(
+          new NextRequest(`${REDIRECT}?${new URLSearchParams({ state, code })}`, {
+            headers: { 'x-forwarded-for': '127.0.0.1' },
+          })
+        )
+    }
+    const destination = (response: Response) =>
+      new URL(response.headers.get('location') ?? 'missing:', REDIRECT)
+
+    it('gives a click during the exchange the result of the redirect it canceled', async () => {
+      signedInAs(admin)
+      const completionId = generateId()
+      const sendBack = await begin(completionId)
+      const asked = Promise.withResolvers<void>()
+      const answer = Promise.withResolvers<Response>()
+      answerToken = () => {
+        asked.resolve()
+        return answer.promise
+      }
+
+      const redirect = sendBack('first-code')
+      await Promise.race([asked.promise, redirect])
+      const click = sendBack('second-code')
+      /** Long enough for the click to have been refused, were it not waiting. */
+      const early = await Promise.race([click, sleep(250)])
+      answer.resolve(exchanged())
+
+      expect(early).toBeUndefined()
+      for (const response of [await redirect, await click, await sendBack('first-code')]) {
+        const { pathname, searchParams } = destination(response)
+        expect(pathname).toBe('/credential-groups/complete')
+        expect(Object.fromEntries(searchParams)).toEqual({ completionId })
+      }
+      expect(tokenPosts.map(({ body }) => body.get('code'))).toEqual(['first-code'])
+      expect(
+        await db.select().from(credential).where(eq(credential.organizationId, org))
+      ).toHaveLength(1)
+    })
+
+    it('repeats why the first one failed', async () => {
+      signedInAs(admin)
+      const completionId = generateId()
+      const sendBack = await begin(completionId)
+      answerToken = () => Response.json({ error: 'invalid_grant' }, { status: 400 })
+
+      const first = await sendBack('code')
+      const posted = tokenPosts.length
+      for (const response of [first, await sendBack('code')])
+        expect(Object.fromEntries(destination(response).searchParams)).toEqual({
+          oauth: 'failed',
+          completionId,
+        })
+      expect(tokenPosts).toHaveLength(posted)
+    })
+
+    it('still answers a sign-in whose result could not be kept for a repeat', async () => {
+      signedInAs(admin)
+      const completionId = generateId()
+      const sendBack = await begin(completionId)
+      answerToken = exchanged
+      vi.spyOn(IdempotencyService.prototype, 'storeResult').mockRejectedValue(
+        new Error('Redis timed out')
+      )
+
+      expect(Object.fromEntries(destination(await sendBack('code')).searchParams)).toEqual({
+        completionId,
+      })
+    })
+
+    it('tells nobody else how it went, and stores the result encrypted', async () => {
+      signedInAs(admin)
+      const completionId = generateId()
+      const sendBack = await begin(completionId)
+      answerToken = exchanged
+      await sendBack('code')
+
+      const redis = getRedisClient()
+      const keys = await redis.keys(`idempotency:managed-mcp-oauth-callback:${admin}:*`)
+      expect(keys).toHaveLength(1)
+      expect(await redis.get(keys[0])).not.toContain(completionId)
+
+      const other = await person()
+      for (const arrive of [
+        () => signedInAs(other),
+        () => vi.spyOn(auth, 'getSession').mockResolvedValue(null),
+      ]) {
+        arrive()
+        const response = await sendBack('code')
+        expect(response.headers.get('location')).toBeNull()
+        expect(await response.text()).toContain('Invalid or expired authorization state.')
+      }
+      await db.delete(user).where(eq(user.id, other))
+    })
   })
 
   describe('token source', () => {
