@@ -32,6 +32,10 @@ import {
   WORKFLOW_ARCHIVE_BATCH_SIZE,
 } from '@/lib/workflows/lifecycle'
 import { getWorkspaceWithOwner } from '@/lib/workspaces/permissions/utils'
+import {
+  recordRetiredWorkspaceDeletionTx,
+  type WorkspaceArchiveActor,
+} from '@/lib/workspaces/retirement/outcomes'
 import { cancelPendingAccessRequestsTx } from '@/ee/access-requests/lib/filing'
 
 const logger = createLogger('WorkspaceLifecycle')
@@ -50,6 +54,8 @@ export interface EnvironmentArchiveEffects {
 
 interface ArchiveWorkspaceOptions {
   requestId: string
+  /** Who the record of a retired workspace's deleted items names. */
+  actor: WorkspaceArchiveActor
   expectedOwnerId?: string
   /**
    * Archives only a workspace retired before this time, so a concurrent restore wins and a
@@ -100,6 +106,7 @@ export async function archiveWorkspace(
     ) {
       return null
     }
+    await recordRetiredWorkspaceDeletionTx(tx, workspaceId, options.actor)
     const projectArchived =
       owningProject !== null &&
       (await archiveProjectWithLastEnvironment(tx, owningProject.id, workspaceId, now))
@@ -127,7 +134,9 @@ export async function archiveWorkspace(
 /**
  * Archives an environment, its active workflows and its live Chat runs in the caller's
  * transaction, batching the workflow statements; callers own the Project lifecycle. Announce
- * the returned effects with {@link finishEnvironmentArchive} after commit.
+ * the returned effects with {@link finishEnvironmentArchive} after commit. The Project backfill
+ * runs this before migrations, so it reads no column the oldest supported schema lacks; record a
+ * retired workspace's items with `recordRetiredWorkspaceDeletionTx` before calling it.
  */
 export async function archiveEnvironmentInTransaction(
   tx: DbTransaction,
@@ -272,7 +281,10 @@ async function archiveWorkspaceRecordsInTransaction(
       )
     )
 
-  await cancelPendingAccessRequestsTx(tx, { workspaceId, reason: 'The workspace was deleted.' })
+  await cancelPendingAccessRequestsTx(tx, {
+    workspaceIds: [workspaceId],
+    reason: 'The workspace was deleted.',
+  })
 
   await tx
     .delete(apiKey)

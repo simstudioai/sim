@@ -5,6 +5,7 @@ import {
   apiClientRequestMock,
   apiClientRequestMockFns,
 } from '@sim/testing/mocks/api-client-request.mock'
+import { emcnMock } from '@sim/testing/mocks/emcn.mock'
 import { nextNavigationMock } from '@sim/testing/mocks/next-navigation.mock'
 import { sleep } from '@sim/utils/helpers'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -13,10 +14,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/api/client/request', () => apiClientRequestMock)
 vi.mock('next/navigation', () => nextNavigationMock)
+vi.mock('@sim/emcn', () => emcnMock)
 
 import { ApiClientError } from '@/lib/api/client/errors'
 import { resourceScopeKey } from '@/lib/core/resource-scope'
-import { useOrganizationAccountPeople } from '@/hooks/queries/organization-accounts'
+import { credentialGroupOAuthCompletionChannel } from '@/lib/credential-groups/oauth-completion'
+import {
+  useConnectOrganizationAccount,
+  useOrganizationAccountPeople,
+} from '@/hooks/queries/organization-accounts'
 import {
   useRemovePersonalSearchCredential,
   useSavePersonalSearchCredential,
@@ -156,4 +162,65 @@ describe('organization accounts', () => {
       expect(mockRequestJson).toHaveBeenCalledOnce()
     }
   )
+
+  it('can connect again as soon as an attempt is canceled, though the account lists load slowly', async () => {
+    let connect!: ReturnType<typeof useConnectOrganizationAccount>
+    function ConnectProbe() {
+      connect = useConnectOrganizationAccount()
+      return null
+    }
+    const popups: { closed: boolean }[] = []
+    vi.stubGlobal('open', () => {
+      const popup = {
+        closed: false,
+        opener: null,
+        location: { replace: vi.fn() },
+        close: () => {
+          popup.closed = true
+        },
+      }
+      popups.push(popup)
+      return popup
+    })
+    mockRequestJson.mockReturnValue(new Promise(() => {}))
+    const reload = vi.spyOn(client, 'invalidateQueries').mockReturnValue(new Promise(() => {}))
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <ConnectProbe />
+        </QueryClientProvider>
+      )
+    )
+    const start = async () => {
+      act(() => {
+        connect
+          .mutateAsync({ organizationId: 'org-1', mcpServerId: 'glean' })
+          .catch(() => undefined)
+      })
+      await flushQueries()
+    }
+
+    await start()
+    act(() => connect.cancel())
+    await flushQueries()
+    expect(popups.map(({ closed }) => closed)).toEqual([true])
+    expect(connect.error).toBeNull()
+
+    await start()
+    expect(popups.map(({ closed }) => closed)).toEqual([true, false])
+    expect(connect.isPending).toBe(true)
+
+    /** This one connects, and is canceled while the lists that show it still load. */
+    const [, request] = mockRequestJson.mock.calls[1]
+    const completed = new BroadcastChannel(
+      credentialGroupOAuthCompletionChannel(request.body.oauthCompletionId)
+    )
+    reload.mockClear()
+    completed.postMessage('connected')
+    await act(() => vi.waitFor(() => expect(reload).toHaveBeenCalled()))
+    completed.close()
+    act(() => connect.cancel())
+    await start()
+    expect(popups).toHaveLength(3)
+  })
 })

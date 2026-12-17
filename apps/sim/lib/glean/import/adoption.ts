@@ -91,6 +91,15 @@ function inState(state: GleanAdoptionState): SQL | undefined {
   }
 }
 
+/** Yet to import, and not reminded since. */
+const isToRemind = (remindedBefore: Date) =>
+  and(
+    isNull(sourceImport.firstImportedAt),
+    or(isNull(sourceImport.lastRemindedAt), lte(sourceImport.lastRemindedAt, remindedBefore))
+  )
+
+const remindedBeforeAt = (now: Date) => new Date(now.getTime() - REMIND_EVERY_MS)
+
 export async function readAdoption(organizationId: string) {
   const [settings, [totals]] = await Promise.all([
     readSettings(organizationId),
@@ -99,6 +108,7 @@ export async function readAdoption(organizationId: string) {
         members: count(),
         connected: count(sourceImport.connectedAt),
         imported: count(sourceImport.firstImportedAt),
+        remindable: sql<number>`count(*) FILTER (WHERE ${isToRemind(remindedBeforeAt(new Date()))})::int`,
       })
       .from(member)
       .leftJoin(sourceImport, ofMember)
@@ -129,7 +139,7 @@ export async function listAdoptionMembers(
 
 const STATE_LABELS: Record<GleanAdoptionState, string> = {
   not_started: 'Not started',
-  connected: 'Connected',
+  connected: 'Started',
   imported: 'Imported',
 }
 
@@ -171,10 +181,6 @@ export async function readAdoptionColumns(
 
 /** The next members to remind, and how many of those yet to import were reminded too recently. */
 async function membersToRemind(organizationId: string, remindedBefore: Date) {
-  const yetToImport = and(
-    eq(member.organizationId, organizationId),
-    isNull(sourceImport.firstImportedAt)
-  )
   /** One snapshot, so someone another admin reminds in between is not counted on both sides. */
   const { due, recent } = await db.transaction(
     async (tx) => {
@@ -182,22 +188,20 @@ async function membersToRemind(organizationId: string, remindedBefore: Date) {
         .select({ userId: member.userId })
         .from(member)
         .leftJoin(sourceImport, ofMember)
-        .where(
-          and(
-            yetToImport,
-            or(
-              isNull(sourceImport.lastRemindedAt),
-              lte(sourceImport.lastRemindedAt, remindedBefore)
-            )
-          )
-        )
+        .where(and(eq(member.organizationId, organizationId), isToRemind(remindedBefore)))
         .orderBy(asc(member.userId))
         .limit(REMIND_BATCH_SIZE + 1)
       const [{ recent }] = await tx
         .select({ recent: count() })
         .from(member)
         .leftJoin(sourceImport, ofMember)
-        .where(and(yetToImport, gt(sourceImport.lastRemindedAt, remindedBefore)))
+        .where(
+          and(
+            eq(member.organizationId, organizationId),
+            isNull(sourceImport.firstImportedAt),
+            gt(sourceImport.lastRemindedAt, remindedBefore)
+          )
+        )
       return { due, recent }
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' }
@@ -222,7 +226,7 @@ export async function remindMembers(
 ): Promise<{ reminded: number; skipped: number; hasMore: boolean }> {
   const settings = await readSettings(organizationId)
   if (!settings?.enabled) throw turnedOff()
-  const remindedBefore = new Date(now.getTime() - REMIND_EVERY_MS)
+  const remindedBefore = remindedBeforeAt(now)
   const next = userIds ? null : await membersToRemind(organizationId, remindedBefore)
   const people = next?.userIds ?? [...new Set(userIds)]
   let reminded = 0

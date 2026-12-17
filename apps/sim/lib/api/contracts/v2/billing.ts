@@ -74,18 +74,18 @@ const v2BillingStatusDataSchema = z
         start: z
           .string()
           .describe(
-            'ISO 8601 start of the current billing period, or 1970-01-01T00:00:00.000Z when no Stripe subscription defines one.'
+            'ISO 8601 start of the current billing period, or 1970-01-01T00:00:00.000Z when no subscription defines one.'
           )
           .meta({ format: 'date-time' }),
         end: z
           .string()
           .describe(
-            'ISO 8601 end of the current billing period, or 9999-12-31T00:00:00.000Z when no Stripe subscription defines one.'
+            'ISO 8601 end of the current billing period, or 9999-12-31T00:00:00.000Z when no subscription defines one.'
           )
           .meta({ format: 'date-time' }),
       })
       .describe(
-        'Current subscription billing period. Without a Stripe subscription, including on Free, the bounds are 1970-01-01 to 9999-12-31; they do not represent a monthly window.'
+        'Current subscription billing period. When no subscription defines one, including on the Free plan, the bounds are 1970-01-01 to 9999-12-31; they do not represent a monthly window.'
       ),
     plan: z.string().describe('Current billing plan.'),
     status: z
@@ -284,7 +284,7 @@ const v2BillingLogEntrySchema = z
       .describe('ISO 8601 timestamp when the usage event was recorded.')
       .meta({ format: 'date-time' }),
     source: usageLogSourceSchema.describe(
-      'Product surface that consumed credits. The legacy `mothership_block` value identifies the Agent block; `sim-chat` identifies Sim Chat.'
+      'Product surface that consumed credits. The legacy `mothership_block` value identifies the Agent block; `sim-chat` identifies Sim Chat; `mcp_copilot` identifies Sim Chat used through MCP.'
     ),
     workspaceId: z
       .string()

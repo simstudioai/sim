@@ -73,12 +73,8 @@
         "lib/api/contracts/tools/databases/index.ts": ["files"],
         "lib/api/contracts/tools/media/index.ts": ["files"],
         "lib/api/contracts/v1/index.ts": ["files"],
-        // The shared foundation of the stacked Glean import (SIM-1336). Its consumers are the
-        // connector, meeting import and import job PRs stacked on it. Remove each entry once its
-        // consumer merges.
-        "lib/glean/types.ts": ["exports", "types"],
-        "lib/glean/import/ledger.ts": ["exports", "types"],
-        "lib/glean/import/writer.ts": ["exports", "types"]
+        // What each kind of Glean item is. Some kinds are described here before Sim imports them.
+        "lib/glean/types.ts": ["types"]
       },
       "ignoreDependencies": [
         // docker/app.Dockerfile invokes this binary to rebuild isolated-vm.

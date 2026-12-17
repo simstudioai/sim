@@ -1,6 +1,6 @@
 'use client'
 
-import { type ReactNode, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Chip, ChipModalTabs, toast } from '@sim/emcn'
 import { CircleAlert, CirclePause } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -27,6 +27,7 @@ import {
 import { ReportView } from '@/app/o/[organizationId]/settings/components/glean-import/report-view'
 import {
   gleanImportScreen,
+  isSignInRefused,
   sectionsOf,
 } from '@/app/o/[organizationId]/settings/components/glean-import/screen'
 import { gleanImportViewParam } from '@/app/o/[organizationId]/settings/components/glean-import/search-params'
@@ -127,6 +128,12 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
   const [isConnectOpen, setIsConnectOpen] = useState(false)
   /** Read when a sign-in ends, which can be minutes after the dialog was closed. */
   const isConnectOpenRef = useRef(false)
+  /** Which sign-in counts. One that was canceled can still end, and then changes nothing here. */
+  const attemptRef = useRef(0)
+  /** They just signed in to Glean, and what that was for has yet to start. */
+  const [isSignedInAnew, setIsSignedInAnew] = useState(false)
+  /** The run they last signed in after, whose refusal of the sign-in before says nothing now. */
+  const [signedInAfter, setSignedInAfter] = useState<string | null>(null)
   const changeConnectOpen = (open: boolean) => {
     isConnectOpenRef.current = open
     setIsConnectOpen(open)
@@ -176,20 +183,37 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
   const connectError = connectNew.error ?? reconnect.error
   const signIn = async () => {
     if (!server) return
+    attemptRef.current += 1
+    const attempt = attemptRef.current
+    const isCanceled = () => attemptRef.current !== attempt
+    setIsSignedInAnew(false)
     connectNew.reset()
     reconnect.reset()
     try {
       if (own) await reconnect.mutateAsync(own.credentialId)
       else await connectNew.mutateAsync({ organizationId, mcpServerId: server.id })
     } catch (error) {
-      if (!isConnectOpenRef.current) {
+      /** Glean may have let them in just before. */
+      if (isCanceled()) void refresh()
+      else if (!isConnectOpenRef.current) {
         toast.error(getErrorMessage(error, "Glean didn't connect"))
       }
       return
     }
-    changeConnectOpen(false)
+    if (!isCanceled()) {
+      changeConnectOpen(false)
+      setIsSignedInAnew(true)
+      setSignedInAfter(run?.id ?? null)
+    }
     await refresh()
-    if (state.firstImportedAt === null) lookThrough()
+  }
+
+  const cancelSignIn = () => {
+    attemptRef.current += 1
+    setIsSignedInAnew(false)
+    connectNew.cancel()
+    reconnect.cancel()
+    changeConnectOpen(false)
   }
 
   const openConnect = () => {
@@ -211,34 +235,53 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
       onError: (error) => toast.error(getErrorMessage(error, "Couldn't start the import")),
     })
 
+  /** Read since, and not only shown: a reading that failed leaves what was there before. */
+  const isFresh = !query.isError && query.fetchStatus === 'idle' && state.connection === 'connected'
+  const isSettling = isSaving || (showsReport && reportQuery.isPlaceholderData)
+  /**
+   * Carries on once the page has read that they are connected, and has saved what they chose while
+   * signing in. Someone who has imported gets what was held back, unless they only sync by hand.
+   */
+  useEffect(() => {
+    if (!isSignedInAnew || !isFresh || (canReadGlean && isSettling)) return
+    setIsSignedInAnew(false)
+    if (!canStart) return
+    if (state.firstImportedAt === null) lookThrough()
+    else if (state.keepImporting) startRun({ action: 'import' })
+  }, [isSignedInAnew, isFresh, canReadGlean, isSettling])
+
   const account = own && (
     <DisconnectGlean organizationId={organizationId} credentialId={own.credentialId} />
   )
 
   const runError = describeRunError(run)
+  const isRefused = isSignInRefused(state) && run?.id !== signedInAfter
+  const reconnects = isRefused || state.connection === 'needs_reauth'
   const notices = (
     <>
       {!isReportMissing && <RefreshFailed queries={loads} />}
       {!state.enabled && screen !== 'off' && (
         <Notice tone='neutral' icon={CirclePause}>
           {isGoing
-            ? 'An admin turned off importing from Glean. Yours carries on from here if they turn it back on.'
-            : 'An admin turned off importing from Glean, so nothing new comes over. What you imported stays in Sim.'}
+            ? 'Importing from Glean is turned off for your organization. Yours carries on from here if an admin turns it back on.'
+            : 'Importing from Glean is turned off for your organization, so nothing new comes over. What you imported stays in Sim.'}
         </Notice>
       )}
-      {canConnect && screen !== 'connect' && state.connection !== 'connected' && (
+      {canConnect && screen !== 'connect' && (isRefused || state.connection !== 'connected') && (
         <Notice
           tone='warning'
           icon={CircleAlert}
           action={
             <Chip variant='border' onClick={openConnect} disabled={!server}>
-              {state.connection === 'needs_reauth' ? 'Reconnect Glean' : 'Connect Glean'}
+              {reconnects ? 'Reconnect Glean' : 'Connect Glean'}
             </Chip>
           }
         >
-          {state.connection === 'needs_reauth'
-            ? 'Your Glean sign-in ended, so nothing new is coming over.'
-            : 'Glean is disconnected, so nothing new is coming over.'}
+          {isRefused
+            ? "Glean didn't accept your sign-in last time, so nothing new came over. Reconnect Glean if you haven't since."
+            : reconnects
+              ? 'Your Glean sign-in ended, so nothing new is coming over.'
+              : 'Glean is disconnected, so nothing new is coming over.'}
         </Notice>
       )}
       {runError && state.enabled && (
@@ -425,6 +468,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
         isConnecting={isConnecting}
         error={connectError?.message}
         onConnect={() => void signIn()}
+        onCancel={cancelSignIn}
       />
     </>
   )

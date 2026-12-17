@@ -58,7 +58,7 @@ export const managedAgentRunSessionTool: InternalToolConfig<
       required: false,
       visibility: 'user-only',
       description:
-        "Environment execution model hint ('cloud' | 'self_hosted'); the actual type is re-resolved server-side for routing.",
+        "Environment type hint ('cloud' | 'self_hosted'); Sim uses the selected environment's actual type.",
     },
     userMessage: {
       type: 'string',

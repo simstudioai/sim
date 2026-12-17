@@ -3,9 +3,9 @@ title: Audit logs
 description: Investigate configuration and security events across your organization
 ---
 
-Audit logs record the actor, time, and affected resource for configuration and security events. Organization owners and admins can investigate changes across the organization's workspaces, export CSV, or send events to a [data drain](/platform/enterprise/data-drains).
+Audit logs record the actor, time, and affected resource for configuration and security events. Organization owners and **Admins** can investigate changes across the organization's workspaces, export CSV, or send events to a [data drain](/platform/enterprise/data-drains).
 
-Billing-enabled deployments require Enterprise. Billing-disabled deployments use audit-log feature configuration and still need an organization for the organization viewer and API. Workspace admin access alone does not grant organization audit access.
+Billing-enabled deployments require Enterprise. Billing-disabled deployments use audit-log feature configuration and still need an organization for the organization viewer and API. Workspace **Admin** access alone does not grant organization audit access.
 
 ## Find events
 
@@ -37,7 +37,7 @@ GET /api/v1/audit-logs
 X-API-Key: <personal-api-key>
 ```
 
-The key's owner must be an organization owner or admin. Workspace API keys are refused. Rate limits apply, and `X-RateLimit-*` headers report the current quota.
+The key's owner must be an organization owner or **Admin**. Workspace API keys are refused. Rate limits apply, and `X-RateLimit-*` headers report the current quota.
 
 | v1 query parameter | Behavior |
 | --- | --- |
@@ -105,14 +105,17 @@ Events use identifiers such as `resource.action`. These categories are represent
 | Exports and drains | `audit_logs.exported`, `data_drain.created`, `data_drain.updated`, `data_drain.ran`, `data_drain.tested` |
 | Organization webhooks | `organization_webhook.created`, `organization_webhook.updated`, `organization_webhook.deleted`, `organization_webhook.secret_rotated`, `organization_webhook.redelivery_requested` |
 | Integration tools | `tool.executed` |
+| Search API | `search_api.called` |
 
 A built-in integration tool run directly through the v2 API or Sim's MCP server, for example from Claude Code or Cursor, records `tool.executed`, whether it reads something, such as searching a mailbox, or changes something, such as sending a message or creating an issue. A failed call is recorded too, whether the provider rejected it or Sim refused it, for example because an admin denied the tool. Error text is not stored, because it can repeat the tool's input. The entry names the person, the tool (`resourceId`, such as `slack_message`), whether it succeeded or failed (`metadata.status`), whether the tool reads or writes (`metadata.effect`), and the credential used (`metadata.credentialId`), and its surface is `mcp` for calls made through the MCP server. Tool inputs, outputs, and error messages are not copied into the entry.
+
+A search or Assistant call made with a personal API key, through the [Search API](/search/api) or Search MCP, records `search_api.called`, whether it succeeds or fails. The entry names the person, the key (`metadata.keyName`), the kind of call (`metadata.kind`, `search` or `assistant`), the tool (`metadata.tool`), and whether it succeeded (`metadata.status`). What was asked is not copied into the entry. A call refused for lack of access records nothing.
 
 Authentication failures and password-reset requests use an anonymous actor and record the target account separately. Impersonation and administrative session revocations identify the operator and target organization. Table-row mutations record summaries and counts without copying row contents. A workflow or workspace written from source by the CLI (`workflow.created`, `workflow.updated` or `workspace.updated`) records `metadata.client` as `cli` and, when the source directory is in a git repository and `git` can read them, `metadata.gitSha` (the commit checked out) and `metadata.repo` (the `origin` remote URL, with any credentials removed). Either may be absent, for example `repo` in a repository with no `origin`.
 
 When a workflow run makes the same kind of change to a table many times in quick succession, such as inserting rows in a loop, the repeats are merged into one `table.updated` entry. The merged entry keeps every row ID in `metadata.rowIds`, sums the counts, and records in `metadata.rollup` how many changes it covers and when the first and last happened. The actor of any workflow-made entry names the workflow (`metadata.actor.workflowId`) and the run (`metadata.actor.executionId`). Credential use by a workflow run is merged the same way: one `credential.accessed` entry per credential, counting the repeats, that names the workflow (`metadata.workflowId`) and the run (`metadata.executionId`).
 
-Most audit writes are best effort: an outage or process loss can prevent persistence after an action succeeds. Deployment activation uses an awaited, idempotent insert before its outbox checkpoint. The feed is not a complete tool-call stream or a guaranteed transactional ledger for every operation.
+Most audit writes are best effort: an outage can prevent an entry from being saved after the action succeeds. Some operations, such as deployment activation, always record exactly one entry before they finish. The feed is not a complete record of every tool call or operation.
 
 The interface and API provide no audit-entry editing or deletion. Database administrators can alter stored records, and entries are not cryptographically sealed. Use a drain to retain your own archive.
 

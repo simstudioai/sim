@@ -14,7 +14,7 @@ describe('resolveFileCategory — MIME priority', () => {
     expect(resolveFileCategory('text/plain', 'notes.pdf')).toBe('text-editable')
   })
 
-  it('application/pdf MIME + .txt extension → iframe-previewable (MIME wins)', () => {
-    expect(resolveFileCategory('application/pdf', 'disguised.txt')).toBe('iframe-previewable')
+  it('application/pdf MIME + .txt extension → pdf-previewable (MIME wins)', () => {
+    expect(resolveFileCategory('application/pdf', 'disguised.txt')).toBe('pdf-previewable')
   })
 })

@@ -253,6 +253,11 @@ const v2KnowledgeDocumentSummarySchema = v2KnowledgeDocumentCoreSchema
     createdAt: nullableWireDateSchema
       .describe('ISO 8601 timestamp when the document was uploaded, or null.')
       .meta({ format: 'date-time', examples: ['2025-06-18T16:45:00Z'] }),
+    lastUsedAt: nullableWireDateSchema
+      .describe(
+        'ISO 8601 timestamp when the document content was last returned to a person or an agent (a search hit, a chunk, or its original file), updated at most once a day; null if not since tracking began.'
+      )
+      .meta({ format: 'date-time', examples: ['2025-07-02T09:15:00Z'] }),
   })
   .meta({
     id: 'V2KnowledgeDocumentSummary',

@@ -11,23 +11,10 @@
  * Reference and `{{ENV}}` tokens never count: `Bearer {{TOKEN}}` and `<start.key>` are not secrets.
  */
 import { isRecordLike } from '@sim/utils/object'
-import { findWorkflowReferenceTokens } from '@sim/utils/workflow-references'
+import { withoutReferences } from '@sim/utils/workflow-references'
 import { isCredentialIdTwin } from './catalog/surface'
 import type { CatalogSubBlock, CatalogValueKind } from './catalog/types'
 import type { ResourceKind, Value } from './model'
-
-/** `text` with every reference and `{{ENV}}` token blanked to one space. */
-function withoutReferences(text: string): string {
-  const parts: string[] = []
-  let at = 0
-  for (const token of findWorkflowReferenceTokens(text)) {
-    if (token.start < at) continue
-    parts.push(text.slice(at, token.start), ' ')
-    at = token.end
-  }
-  parts.push(text.slice(at))
-  return parts.join('')
-}
 
 /**
  * A value in a password field that holds literal text: anything but `null`, `''` or text made

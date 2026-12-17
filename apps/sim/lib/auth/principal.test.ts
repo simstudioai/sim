@@ -11,6 +11,9 @@ import {
   toPrincipalActor,
 } from '@sim/auth/principal'
 import { describe, expect, it } from 'vitest'
+import { admitsPersonalApiKey } from '@/lib/core/application/oauth-authorization'
+import { peopleOperations } from '@/lib/people/application/operations'
+import { tableOperations } from '@/lib/table/application/operations'
 
 describe('principal subject users', () => {
   it('does not assign a human, billing owner, or workflow authority to a Slack installation', () => {
@@ -265,6 +268,27 @@ describe('principal persistence', () => {
         principal: { ...readKey, access: 'admin' },
       })
     ).toThrow('access must be read or write')
+  })
+
+  it('leaves a key’s scopes out of a run, so a deployed parser reads it and Search stays closed', () => {
+    const key = {
+      kind: 'personal_api_key' as const,
+      userId: 'user-1',
+      keyId: 'key-1',
+      access: 'write' as const,
+      scopes: ['api:write', 'search:read'] as const,
+      keyName: 'Deploy key',
+    }
+    const serialized = serializePrincipal(key)
+    expect(serialized.principal).toEqual({
+      kind: 'personal_api_key',
+      userId: 'user-1',
+      keyId: 'key-1',
+    })
+    const restored = parsePrincipal(serialized)
+    if (restored.kind !== 'personal_api_key') throw new Error('Expected a personal key')
+    expect(admitsPersonalApiKey(restored, peopleOperations.list)).toBe(false)
+    expect(admitsPersonalApiKey(restored, tableOperations.create)).toBe(true)
   })
 
   it('rejects unknown versions, fields, and invalid dates', () => {

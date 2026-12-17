@@ -229,6 +229,43 @@ async function makeDue(deliveryIds: string[]) {
     .where(inArray(organizationWebhookDelivery.id, deliveryIds))
 }
 
+/**
+ * Moves the endpoint and its deliveries `ms` into the past, as if that much time had gone by: every
+ * timestamp the drain compares with the clock shifts back.
+ */
+async function elapse(endpointId: string, ms: number) {
+  const by = sql`${ms} * interval '1 millisecond'`
+  await db
+    .update(organizationWebhookEndpoint)
+    .set({
+      failingSince: sql`${organizationWebhookEndpoint.failingSince} - ${by}`,
+      lastFailureAt: sql`${organizationWebhookEndpoint.lastFailureAt} - ${by}`,
+      lastSuccessAt: sql`${organizationWebhookEndpoint.lastSuccessAt} - ${by}`,
+    })
+    .where(eq(organizationWebhookEndpoint.id, endpointId))
+  await db
+    .update(organizationWebhookDelivery)
+    .set({
+      createdAt: sql`${organizationWebhookDelivery.createdAt} - ${by}`,
+      expiresAt: sql`${organizationWebhookDelivery.expiresAt} - ${by}`,
+      nextAttemptAt: sql`${organizationWebhookDelivery.nextAttemptAt} - ${by}`,
+      lastAttemptAt: sql`${organizationWebhookDelivery.lastAttemptAt} - ${by}`,
+      completedAt: sql`${organizationWebhookDelivery.completedAt} - ${by}`,
+    })
+    .where(eq(organizationWebhookDelivery.endpointId, endpointId))
+}
+
+/** Fails the delivery every 3 hours through its 24-hour window, then lets the expiry sweep end it. */
+async function failThroughWindow(deliveryId: string) {
+  const { endpointId } = await readDelivery(deliveryId)
+  for (let hour = 0; hour < 24; hour += 3) {
+    if (hour > 0) await elapse(endpointId, 3 * HOUR_MS)
+    expect(await attempt(deliveryId)).toBe('pending')
+  }
+  await elapse(endpointId, 3 * HOUR_MS)
+  expect(await drain(endpointId)).toBe('completed')
+}
+
 /** Makes the delivery due and drains its endpoint, as the next wake would. */
 async function attempt(deliveryId: string) {
   await makeDue([deliveryId])
@@ -1114,7 +1151,10 @@ describe('organization webhooks in PostgreSQL', () => {
       const third = await emitAndFanOut()
       await db
         .update(organizationWebhookEndpoint)
-        .set({ failingSince: new Date(Date.now() - 73 * HOUR_MS) })
+        .set({
+          failingSince: new Date(Date.now() - 73 * HOUR_MS),
+          lastFailureAt: new Date(Date.now() - 4 * HOUR_MS),
+        })
         .where(eq(organizationWebhookEndpoint.id, endpoint.id))
 
       expect(await drain(endpoint.id)).toBe('completed')
@@ -1138,6 +1178,82 @@ describe('organization webhooks in PostgreSQL', () => {
         })
       }
       expect(received).toHaveLength(1)
+    })
+
+    it('starts a new 72 hours for the first failure after days with nothing to deliver', async () => {
+      const endpoint = await createEndpoint()
+      respond = (response) => response.writeHead(503).end()
+      const [expiring] = (await emitAndFanOut()).deliveryIds
+      await failThroughWindow(expiring)
+      expect((await readDelivery(expiring)).status).toBe('failed')
+      await elapse(endpoint.id, 49 * HOUR_MS)
+
+      const [next] = (await emitAndFanOut()).deliveryIds
+      const attemptedFrom = Date.now()
+      expect(await attempt(next)).toBe('pending')
+
+      const after = await readEndpoint(endpoint.id)
+      expect(after).toMatchObject({ status: 'active', disabledReason: null })
+      expect(after.failingSince?.getTime()).toBeGreaterThanOrEqual(attemptedFrom - 1_000)
+    })
+
+    it('turns off a dead endpoint after 72 hours of failures spread over events a day apart', async () => {
+      const endpoint = await createEndpoint()
+      respond = (response) => response.writeHead(503).end()
+      // An event every 25 hours, each retried every 3 hours through its 24: the longest gap
+      // between failures is 4 hours, and the 72nd hour falls in the fourth event's first attempt.
+      for (let event = 0; event < 3; event++) {
+        await failThroughWindow((await emitAndFanOut()).deliveryIds[0])
+        await elapse(endpoint.id, HOUR_MS)
+      }
+      expect((await readEndpoint(endpoint.id)).status).toBe('active')
+
+      const [last] = (await emitAndFanOut()).deliveryIds
+      expect(await attempt(last)).toBe('completed')
+
+      expect(await readEndpoint(endpoint.id)).toMatchObject({
+        status: 'disabled',
+        disabledReason: 'failing',
+      })
+      expect(await readDelivery(last)).toMatchObject({ status: 'cancelled', attempts: 1 })
+    })
+
+    it('continues a failure streak across a 5-hour gap between failures, and restarts it after a 6-hour one', async () => {
+      const endpoint = await createEndpoint()
+      respond = (response) => response.writeHead(503).end()
+      const [deliveryId] = (await emitAndFanOut()).deliveryIds
+      expect(await attempt(deliveryId)).toBe('pending')
+      const started = (await readEndpoint(endpoint.id)).failingSince
+      if (!started) throw new Error('The failed attempt did not start a failure streak')
+
+      await elapse(endpoint.id, 5 * HOUR_MS)
+      expect(await attempt(deliveryId)).toBe('pending')
+      expect((await readEndpoint(endpoint.id)).failingSince).toEqual(
+        new Date(started.getTime() - 5 * HOUR_MS)
+      )
+
+      await elapse(endpoint.id, 6 * HOUR_MS)
+      const attemptedFrom = Date.now()
+      expect(await attempt(deliveryId)).toBe('pending')
+      const restarted = (await readEndpoint(endpoint.id)).failingSince
+      expect(restarted?.getTime()).toBeGreaterThanOrEqual(attemptedFrom - 1_000)
+    })
+
+    it('continues a streak recorded before the previous failure time was kept', async () => {
+      const endpoint = await createEndpoint()
+      respond = (response) => response.writeHead(503).end()
+      await emitAndFanOut()
+      await db
+        .update(organizationWebhookEndpoint)
+        .set({ failingSince: new Date(Date.now() - 73 * HOUR_MS), lastFailureAt: null })
+        .where(eq(organizationWebhookEndpoint.id, endpoint.id))
+
+      expect(await drain(endpoint.id)).toBe('completed')
+
+      expect(await readEndpoint(endpoint.id)).toMatchObject({
+        status: 'disabled',
+        disabledReason: 'failing',
+      })
     })
 
     it('prunes events past 30 days with their deliveries, keeping any still pending in its window', async () => {

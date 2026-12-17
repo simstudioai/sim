@@ -422,9 +422,11 @@ export const getGleanImportAdoptionContract = defineRouteContract({
     schema: z.object({
       adoption: z.object({
         members: count,
-        /** Members who have signed in to Glean, whether or not they have imported yet. */
+        /** Members who have ever signed in to Glean, whether or not they have imported yet. */
         connected: count,
         imported: count,
+        /** Members yet to import who were not reminded in the last few days. */
+        remindable: count,
         enabled: z.boolean(),
         /** Whether Glean is set up. Nobody can connect, or be reminded to, until it is. */
         registered: z.boolean(),

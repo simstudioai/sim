@@ -41,9 +41,12 @@ export const GET = defineV2JsonRoute({
   }),
   useCase: listOrganizationWorkspaces,
   present: ({ data, nextCursorKeys }, { params, query }) => ({
-    data: data.map((workspace) => ({
-      ...workspace,
-      retiredAt: workspace.retiredAt?.toISOString() ?? null,
+    data: data.map(({ id, name, kind, member, retiredAt }) => ({
+      id,
+      name,
+      kind,
+      member,
+      retiredAt: retiredAt?.toISOString() ?? null,
     })),
     nextCursor: writeSortedCursor(
       nextCursorKeys,

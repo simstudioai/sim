@@ -20,6 +20,8 @@ interface ConnectModalProps {
   isConnecting: boolean
   error: string | undefined
   onConnect: () => void
+  /** Ends a sign-in that is waiting. Closing the dialog any other way leaves it to finish. */
+  onCancel: () => void
 }
 
 /** What Sim will read, said before the person leaves for Glean's own page. */
@@ -30,6 +32,7 @@ export function ConnectModal({
   isConnecting,
   error,
   onConnect,
+  onCancel,
 }: ConnectModalProps) {
   return (
     <ChipModal open={open} onOpenChange={onOpenChange} srTitle='Connect Glean' size='sm'>
@@ -56,7 +59,7 @@ export function ConnectModal({
         <ChipModalError>{error && `Glean didn't connect. ${error}`}</ChipModalError>
       </ChipModalBody>
       <ChipModalFooter
-        onCancel={() => onOpenChange(false)}
+        onCancel={onCancel}
         primaryAction={{
           label: isConnecting ? 'Waiting for Glean...' : error ? 'Try again' : 'Continue to Glean',
           onClick: onConnect,

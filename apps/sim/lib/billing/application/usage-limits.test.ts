@@ -72,7 +72,12 @@ beforeEach(() => {
   mockUpdateOrganizationUsageLimit.mockResolvedValue({ success: true })
   mockGetOrganizationBillingData.mockResolvedValue(null)
   mocks.userRead.mockResolvedValue({ limit: 20 })
-  mocks.memberRead.mockResolvedValue(2)
+  mocks.memberRead.mockResolvedValue({
+    limit: 2,
+    source: 'member',
+    memberLimit: 2,
+    defaultLimit: null,
+  })
   mocks.usage.mockResolvedValue(1)
   mockGetOrganizationSubscription.mockResolvedValue(null)
 })

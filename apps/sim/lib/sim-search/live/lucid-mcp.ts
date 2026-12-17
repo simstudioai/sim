@@ -119,6 +119,9 @@ export async function searchLucidMcp(
       invalid(
         'Lucid document search requires a document UUID or Lucid URL and a literal text query.'
       )
+    // Searched alongside the metadata read, whose checks still decide first.
+    const searched = client.call('lucid_search_document', { id: scope.id, queries: [query] })
+    searched.catch(() => {})
     const document = await metadata(client, scope.id)
     if (!document) invalid('Lucid document metadata is incomplete or no longer readable.')
     if (
@@ -126,9 +129,7 @@ export async function searchLucidMcp(
       !products.some((product) => product === document.kind)
     )
       invalid('The Lucid document does not match the requested product.')
-    const result = object(
-      await client.call('lucid_search_document', { id: document.id, queries: [query] })
-    )
+    const result = object(await searched)
     const matchedResource = resource(string(result.edit_url))
     if (
       result.document_id !== document.id ||

@@ -63,6 +63,8 @@ export class FakeGlean implements GleanImportSource {
   beforeRead: (ref: GleanItemRef) => void | Promise<void> = () => {}
   changeDiscovery: (result: GleanDiscoverResult) => GleanDiscoverResult = (result) => result
   reads: string[] = []
+  /** Items that are there but that it will not open. */
+  unreadable = new Set<string>()
   discoveries: { kind: GleanItemKind; page: GleanDiscoverPage }[] = []
   opened = 0
   closed = 0
@@ -122,6 +124,9 @@ export class FakeGlean implements GleanImportSource {
   private async read(items: () => GleanItem[], ref: GleanItemRef): Promise<GleanReadResult> {
     this.reads.push(ref.externalId)
     await this.beforeRead(ref)
+    if (this.unreadable.has(ref.externalId)) {
+      return { status: 'unreadable', reason: 'toolset_disabled', detail: 'Not opened' }
+    }
     const item = items().find(
       (candidate) => candidate.kind === ref.kind && candidate.externalId === ref.externalId
     )

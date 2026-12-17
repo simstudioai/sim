@@ -21,7 +21,7 @@ A billable workflow run can include:
 | Hosted tools | Operation charges when using Sim-provided provider keys |
 | Sandbox runtime | Applicable runtime charges, such as a Pi sandbox |
 
-Sim-hosted models and tools, and Chat with Sim, are available on paid plans. On the Free plan, add your own provider keys under **Settings → BYOK**; a run that needs a Sim-hosted key fails with an upgrade message instead. Free credits cover run charges, code execution, knowledge base indexing, and AI-assisted editing in the workflow editor.
+Sim-hosted models and tools, and Chat with Sim, are available on paid plans. On the Free plan, add your own provider keys under **Settings → BYOK**; a run that needs a Sim-hosted key fails with an upgrade message instead. Free credits cover run charges, code execution, knowledge base indexing, and AI generation in editor fields (shown as **Wand** in usage reports).
 
 With your own provider keys, you pay the provider directly for those calls. The workflow base charge and unrelated hosted-tool or sandbox usage still apply. Local Ollama or vLLM inference avoids an external model API charge, but still needs infrastructure and any enabled Sim run charge.
 
@@ -36,9 +36,9 @@ Cached input, cache writes, model routing, and provider-specific usage can chang
 
 ### Inspect recorded usage
 
-Open a run in **Logs → Overview** to inspect its cost rows, **Total**, and available input/output token counts. Current runs list ledger items such as **Base Run** and model or tool charges. Older runs may contain only a total. Displayed credit rows are apportioned so they add up to the displayed total.
+Open a run in **Logs → Overview** to inspect its cost rows, **Total**, and available input/output token counts. Runs list cost items such as **Base Run** and model or tool charges. Older runs may contain only a total. Displayed credit rows are apportioned so they add up to the displayed total.
 
-Chat, Knowledge Base processing, and dictation also record usage outside ordinary workflow runs. The **Agent block** source label in organization Insights refers to the **Sim Chat** workflow block, whose usage is metered separately from its containing workflow. Ordinary Agent model calls are part of Workflow usage. See [Usage monitoring](/platform/enterprise/usage-tracking) for attribution.
+Chat, knowledge base processing, and dictation also record usage outside ordinary workflow runs. The **Agent block** source label in organization Insights refers to the **Sim Chat** workflow block, whose usage is metered separately from its containing workflow. Ordinary Agent model calls are part of Workflow usage. See [Insights](/platform/enterprise/usage-tracking) for attribution.
 
 ### Hosted tool rates
 
@@ -81,8 +81,8 @@ Store your provider keys under **Settings → BYOK** to use them instead of Sim-
 
 | Scope | Applies to | Who manages it | Cloud availability |
 | --- | --- | --- | --- |
-| **Workspace** | One workspace | Workspace Admin | Any plan |
-| **Organization** | Current and future workspaces in the organization | Organization Owner or Admin | Active Pro for Teams, Max for Teams, or Enterprise |
+| **Workspace** | One workspace | Workspace **Admin** | Any plan |
+| **Organization** | Current and future workspaces in the organization | Organization owner or **Admin** | Active Pro for Teams, Max for Teams, or Enterprise |
 
 Saved-key precedence is resolved separately for each provider:
 
@@ -92,19 +92,19 @@ Saved-key precedence is resolved separately for each provider:
 
 On Sim Cloud, for Vercel AI Gateway, Fireworks, Together AI, Baseten, Mistral, Nebius, MiniMax, Alibaba Cloud, Ollama Cloud, Thinking Machines, and Kie models, a saved key is enough: the Agent block's **API Key** field can stay empty, and a key entered there is used only when no saved key applies.
 
-A workspace OpenAI key does not override the organization's Anthropic key. The settings page marks inherited providers so you can inspect inheritance before adding an override. A nonempty workspace pool is exclusive; a corrupt workspace key is not a reason to borrow an organization key.
+A workspace OpenAI key does not override the organization's Anthropic key. The settings page marks inherited providers so you can inspect inheritance before adding an override. While a workspace has keys for a provider, Sim never falls back to the organization's key for that provider, even if a workspace key can't be used.
 
 ### Add or remove keys
 
 1. Open **Settings → BYOK**.
-2. Choose **Workspace**, or **Organization** if you are an organization administrator.
+2. Choose **Workspace**, or **Organization** if you are an organization **Admin**.
 3. Select **Add Key** for the provider, enter the key, and save.
 
 You can store several keys for a provider in each scope. Requests rotate across the keys in the selected pool. Keys are encrypted at rest; the browser receives a masked display value, not the full saved key.
 
-Deleting the last workspace key lets that provider inherit an eligible organization key or use its next available configured source. Deleting an organization key affects workspaces that inherited it. Key deletion takes effect on subsequent resolution.
+Deleting the last workspace key lets that provider inherit an eligible organization key or use its next available configured source. Deleting an organization key affects workspaces that inherited it. A deletion applies from the next call that needs a key for that provider.
 
-If the organization's plan lapses, its keys stop applying and workspaces use their next available source. Saved organization keys remain, and organization administrators can delete them; adding or updating them requires an active organization plan.
+If the organization's plan lapses, its keys stop applying and workspaces use their next available source. Saved organization keys remain, and organization **Admins** can delete them; adding or updating them requires an active organization plan.
 
 <Callout type="warn">
 The Pi block's **Create PR**, **Update PR**, and **Plan** modes run a model client inside a sandbox. The resolved key, including an inherited organization key, is exposed to that sandbox. To keep an organization key out, configure a workspace key for that provider. Pi web search requires an explicit block key and does not fall back to stored keys. See [Pi](/workflows/blocks/pi).
@@ -118,12 +118,12 @@ The settings page groups keys into **Models**, **Search & web**, and **Enrichmen
   <Tab>
     | Provider | Use |
     | --- | --- |
-    | OpenAI | Model calls and Knowledge Base embeddings |
+    | OpenAI | Model calls and knowledge base embeddings |
     | Anthropic | Model calls |
     | Google | Model calls |
-    | Mistral | Model calls and Knowledge Base OCR |
+    | Mistral | Model calls and knowledge base OCR |
     | Z.ai | Model calls |
-    | Cohere | Embeddings and Knowledge Base reranking |
+    | Cohere | Embeddings and knowledge base reranking |
     | xAI | Model calls |
     | Kimi | Model calls |
     | TypeSafe | Jev evaluation models |
@@ -219,7 +219,7 @@ By default, paid usage is capped at the included allowance and any applied credi
 
 Applied credit balance increases the covered allowance. A balance grant alone does not enable on-demand billing. Disabling on-demand returns the limit to the covered amount; the control is disabled while current usage is already above that amount, until usage falls back or the period resets.
 
-Organization owners and admins manage organization billing and spend limits. Workspace Admin access alone does not grant that authority. Organization **Manage credits** controls a member's usage cap; it is not a credit-purchase control.
+Organization owners and **Admins** manage organization billing and spend limits. Workspace Admin access alone does not grant that authority. Organization **Manage credits** controls a member's usage cap; it is not a credit-purchase control. **Default member limit**, under organization **Usage**, sets the cap for every member without their own, owners and **Admins** included. A member's own cap replaces the default.
 
 ### Subscription and overage example
 
@@ -245,7 +245,7 @@ These defaults follow the paid tier: Pro and Pro for Teams share Pro limits; Max
 
 ### Workspaces
 
-Free accounts have one personal workspace by default and Pro accounts up to three. Organization workspaces are uncapped for eligible organization owners and admins. For Max and other current account limits, check the workspace creation controls and [pricing](https://www.sim.ai/pricing), rather than assuming a personal-workspace cap from another deployment.
+Free accounts have one personal workspace by default and Pro accounts up to three. Organization workspaces are uncapped for eligible organization owners and **Admins**. For Max and other current account limits, check the workspace creation controls and [pricing](https://www.sim.ai/pricing), rather than assuming a personal-workspace cap from another deployment.
 
 Accepting internal membership moves owned personal workspaces into the organization. See [Joining an organization](/platform/permissions#joining-an-organization) for the ownership and seat consequences.
 
@@ -296,13 +296,13 @@ A direct async API request can shorten the account's timeout for that request; i
 
 ### Self-hosted limits
 
-Billing-disabled deployments have no default plan-based workspace cap, workflow timeout, or storage enforcement. Operators can opt into rate, storage, and workflow timeout enforcement with the corresponding free-tier environment settings. The hosted billing-account concurrency reservation applies only when hosting and billing are enabled.
+Billing-disabled deployments have no default plan-based workspace cap, workflow timeout, or storage enforcement. Operators can opt into rate, storage, and workflow timeout enforcement with the corresponding free-tier environment settings. The per-billing-account concurrency limit applies only on Sim Cloud.
 
 This does not remove protocol, provider, block, sandbox, or deployment resource limits. See [Self-hosting configuration](/platform/self-hosting/environment-variables) for exact settings.
 
 ## Monitor usage through the UI or API
 
-Use **Settings → Subscription** to inspect the current allowance, usage limit, billing period, on-demand setting, and plan. Organization administrators can inspect [Usage monitoring](/platform/enterprise/usage-tracking) for source, workspace, and member attribution.
+Use **Settings → Subscription** to inspect the current allowance, usage limit, billing period, on-demand setting, and plan. Organization owners and **Admins** can inspect [Insights](/platform/enterprise/usage-tracking) for source, workspace, and member attribution.
 
 For workspace billing information, use [Get billing status](/api-reference/billing/getBillingStatus). [List billing logs](/api-reference/billing/listBillingLogs) exposes billable events. Billing and run-resource responses use credits, while Logs endpoints explicitly report USD; use each endpoint's documented unit.
 
@@ -321,9 +321,9 @@ See [API authentication](/api-reference/authentication) before selecting a perso
 
 ## Voice dictation usage
 
-Chat dictation uses ElevenLabs Scribe v2 Realtime. A workspace or organization dictation session has a three-minute maximum and records its charge when the token is issued, even if you stop speaking earlier. Its configured base cost is $0.024 per session, before the deployment's applicable cost policy.
+A dictation session lasts up to three minutes and is charged when it starts, even if you stop speaking earlier. Its base cost is $0.024 per session, before the deployment's applicable cost policy.
 
-The deployment must configure `ELEVENLABS_API_KEY`; dictation controls are hidden when the service is unavailable. Deployed-chat voice mode is a separate surface; see [Chat deployments](/workflows/deployment/chat) for its setup rather than applying the dictation session limit to it.
+Self-hosted deployments enable dictation by setting `ELEVENLABS_API_KEY`; without it, dictation controls are hidden. Deployed-chat voice mode is a separate surface; see [Chat deployments](/workflows/deployment/chat) for its setup rather than applying the dictation session limit to it.
 
 ## Related docs
 

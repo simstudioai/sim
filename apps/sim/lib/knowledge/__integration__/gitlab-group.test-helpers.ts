@@ -10,10 +10,12 @@ import {
   member,
   organization,
   organizationSearchIntegration,
+  permissionGroup,
   user,
   workspace,
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
+import { createPersonalApiKeyPrincipal } from '@sim/testing/factories/principal.factory'
 import { generateId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll } from 'vitest'
@@ -63,12 +65,8 @@ export function createGitlabGroupFixture(
   const checks: string[] = []
   const token = 'disposable-group-test-token'
   const rotatedToken = 'disposable-rotated-group-test-token'
-  const principal = (userId: string): Principal => ({
-    kind: 'personal_api_key',
-    userId,
-    keyId: 'group-test',
-    access: 'write',
-  })
+  const principal = (userId: string): Principal =>
+    createPersonalApiKeyPrincipal({ userId, keyId: 'group-test' })
   const config = {
     host: 'gitlab.fixture.test',
     scope: 'group',
@@ -323,6 +321,14 @@ export function createGitlabGroupFixture(
         createdAt: new Date(),
       }))
     )
+    await db.insert(permissionGroup).values({
+      id: generateId(),
+      organizationId: state.ids.organizationId,
+      name: 'Search API',
+      createdBy: state.ids.aliceId,
+      isDefault: true,
+      config: { allowSearchApi: true },
+    })
     await db
       .insert(organizationSearchIntegration)
       .values({ organizationId: state.ids.organizationId, connectorType: 'gitlab', approved: true })

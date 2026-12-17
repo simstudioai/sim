@@ -1,3 +1,4 @@
+import { GleanUnreadableError } from '@/lib/glean/errors'
 import type { GleanImportActor } from '@/lib/glean/import/conditions'
 import type { GleanWaitReason } from '@/lib/glean/import/ledger'
 import type { GleanImportPerson } from '@/lib/glean/import/writer'
@@ -23,6 +24,7 @@ export interface GleanImportSource {
    * lists what everyone there can see, and otherwise the person's own. Whoever opens it closes it.
    *
    * @throws {GleanSignInError} When they have to sign in first.
+   * @throws {GleanSignInChangedError} When they sign in again while it is open.
    * @throws {GleanRegistrationError} When the organization's registration no longer works.
    */
   open(actor: GleanImportActor, signal: AbortSignal): Promise<OpenGlean>
@@ -39,7 +41,15 @@ export class GleanSignInError extends GleanRunStoppedError {
   }
 }
 
-/** The sign-in cannot read what the organization's import is for, so there is nothing to list. */
+/** They signed in again since Glean was opened, maybe as someone else. Opening it again tells. */
+export class GleanSignInChangedError extends GleanRunStoppedError {
+  constructor() {
+    super('The Glean sign-in changed while it was in use')
+    this.name = 'GleanSignInChangedError'
+  }
+}
+
+/** The sign-in cannot read what the import is for, or their Glean does not offer it to Sim. */
 export class GleanPermissionError extends GleanRunStoppedError {
   constructor() {
     super('The Glean sign-in cannot read what is to be imported')
@@ -60,6 +70,8 @@ export interface GleanTrouble {
   reason: GleanWaitReason
   /** Glean refused what it was asked, such as a cursor it no longer knows. */
   refused: boolean
+  /** Glean's answer is not one Sim can use, and asking again gives the same one. */
+  lasting: boolean
 }
 
 /** Glean's refusal of a sign-in it had taken until now. */
@@ -75,5 +87,6 @@ export function gleanTrouble(error: unknown): GleanTrouble {
   return {
     reason: category === 'rate_limit' ? 'rate_limited' : 'glean_unavailable',
     refused: category === 'request_rejected',
+    lasting: error instanceof GleanUnreadableError,
   }
 }

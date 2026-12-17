@@ -13,6 +13,7 @@ import {
   user,
   type WorkspaceFileRow,
   workspace,
+  workspaceFileLastUsed,
   workspaceFiles,
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
@@ -220,6 +221,8 @@ export interface WorkspaceFileRecord {
    * read) always populates it from the NOT NULL column.
    */
   contentUpdatedAt?: Date | null
+  /** When the content was last returned to a person or an agent, at most once a day (`lib/content-use`). */
+  lastUsedAt?: Date | null
   /** Pass-through to `downloadFile` when not default `workspace` (e.g. chat mothership uploads). */
   storageContext?: 'workspace' | 'mothership'
   /**
@@ -1595,6 +1598,7 @@ export function mapFileRecord<const O extends EditableFileOwner>(
     uploadedAt: file.uploadedAt,
     updatedAt: file.updatedAt,
     contentUpdatedAt: file.contentUpdatedAt,
+    lastUsedAt: file.lastUsedAt,
   }
 }
 
@@ -1636,7 +1640,7 @@ function mapChatUploadRecord(file: WorkspaceFileRow, workspaceId: string): Works
 }
 
 async function mapSingleWorkspaceFileRecord(
-  file: WorkspaceFileRow,
+  file: WorkspaceFileRow & WithLastUsed,
   workspaceId: string
 ): Promise<WorkspaceFileRecord> {
   if (file.context === 'mothership') {
@@ -1781,6 +1785,12 @@ function workspaceFileScopeCondition(
     : and(...base, isNull(workspaceFiles.deletedAt))
 }
 
+/** When the file's content was last used (`workspace_file_last_used`), read by primary key. */
+const fileLastUsedAt = sql<Date | null>`(SELECT ${workspaceFileLastUsed.lastUsedAt}
+  FROM ${workspaceFileLastUsed} WHERE ${workspaceFileLastUsed.fileId} = ${workspaceFiles.id})`.mapWith(
+  workspaceFileLastUsed.lastUsedAt
+)
+
 /**
  * The columns {@link mapWorkspaceFileRecord} reads. These list reads are workspace-wide,
  * so `select()` would ship five unprojected columns for every row of the scan.
@@ -1802,8 +1812,31 @@ const workspaceFileListColumns = {
   contentUpdatedAt: workspaceFiles.contentUpdatedAt,
 } as const
 
+/**
+ * When each of these files' content was last used, by primary key, for a page whose own query
+ * cannot carry the per-row read.
+ */
+export async function readFileLastUsedAt(
+  fileIds: readonly string[],
+  client: DbOrTx = db
+): Promise<Map<string, Date>> {
+  if (fileIds.length === 0) return new Map()
+  const rows = await client
+    .select({ fileId: workspaceFileLastUsed.fileId, lastUsedAt: workspaceFileLastUsed.lastUsedAt })
+    .from(workspaceFileLastUsed)
+    .where(inArray(workspaceFileLastUsed.fileId, [...fileIds]))
+  return new Map(rows.map((row) => [row.fileId, row.lastUsedAt]))
+}
+
+/** The listing columns plus `lastUsedAt`, for the listings that present it. */
+const presentedWorkspaceFileColumns = { ...workspaceFileListColumns, lastUsedAt: fileLastUsedAt }
+
+/** When the file's content was last used, read only by the queries that present it. */
+type WithLastUsed = { lastUsedAt?: Date | null }
+
 /** A row carrying exactly the columns {@link mapWorkspaceFileRecord} needs; a full row satisfies it. */
-type WorkspaceFileListRow = Pick<WorkspaceFileRow, keyof typeof workspaceFileListColumns>
+type WorkspaceFileListRow = Pick<WorkspaceFileRow, keyof typeof workspaceFileListColumns> &
+  WithLastUsed
 
 /** Resolves `folderPath` for a page of rows, reading the folder tree only if any row needs it. */
 async function hydrateWorkspaceFilePaths(
@@ -1833,7 +1866,7 @@ export async function listWorkspaceFiles(
 ): Promise<WorkspaceFileRecord[]> {
   try {
     const files = await db
-      .select(workspaceFileListColumns)
+      .select(presentedWorkspaceFileColumns)
       .from(workspaceFiles)
       .where(workspaceFileScopeCondition(workspaceId, options?.scope ?? 'active'))
       .orderBy(workspaceFiles.uploadedAt, workspaceFiles.id)
@@ -1860,7 +1893,7 @@ function workspaceFilePageColumns(sortBy: WorkspaceFileSortBy) {
   const column =
     sortBy === 'uploadedAt' || sortBy === 'updatedAt' ? TIMESTAMP_SORT_COLUMNS[sortBy] : null
   return {
-    ...workspaceFileListColumns,
+    ...presentedWorkspaceFileColumns,
     timestampCursor: column ? preciseTimestampText(column) : sql<string>`''`,
   }
 }
@@ -2140,7 +2173,15 @@ async function readComputedSortPage(
     .where(resumeCondition(keys, options.after, options.sortOrder))
     .orderBy(...keysetOrderBy(keys, options.sortOrder))
     .limit(options.limit + 1)
-  return cutPage(keys, rows, options.limit)
+  const cut = cutPage(keys, rows, options.limit)
+  const lastUsed = await readFileLastUsedAt(
+    cut.page.map((row) => row.id),
+    client
+  )
+  return {
+    ...cut,
+    page: cut.page.map((row) => ({ ...row, lastUsedAt: lastUsed.get(row.id) ?? null })),
+  }
 }
 
 function normalizeWorkspaceFileReferenceSegments(fileReference: string): string[] {
@@ -2821,7 +2862,12 @@ export async function loadActiveWorkspaceContext(
 export async function getWorkspaceFile(
   workspaceId: string,
   fileId: string,
-  options?: WorkspaceFileLookupOptions & { includeDeleted?: boolean; throwOnError?: boolean }
+  options?: WorkspaceFileLookupOptions & {
+    includeDeleted?: boolean
+    throwOnError?: boolean
+    /** Also read when the content was last used, for a read that presents it. */
+    includeLastUsed?: boolean
+  }
 ): Promise<WorkspaceFileRecord | null> {
   try {
     const { includeDeleted = false } = options ?? {}
@@ -2838,9 +2884,13 @@ export async function getWorkspaceFile(
       )
       .limit(1)
 
-    if (files.length === 0) return null
+    const [row] = files
+    if (!row) return null
+    const lastUsedAt = options?.includeLastUsed
+      ? ((await readFileLastUsedAt([row.id])).get(row.id) ?? null)
+      : undefined
 
-    return mapSingleWorkspaceFileRecord(files[0], workspaceId)
+    return mapSingleWorkspaceFileRecord({ ...row, lastUsedAt }, workspaceId)
   } catch (error) {
     logger.error(`Failed to get workspace file ${fileId}:`, error)
     if (options?.throwOnError) throw error
@@ -2861,6 +2911,7 @@ export async function getWorkspaceFileWithCurrentVersion(
     .select({
       file: workspaceFiles,
       currentVersion: currentWorkspaceFileVersionNumberSql(),
+      lastUsedAt: fileLastUsedAt,
     })
     .from(workspaceFiles)
     .where(
@@ -2876,7 +2927,10 @@ export async function getWorkspaceFileWithCurrentVersion(
     .limit(1)
   if (!row) return null
   return {
-    ...(await mapSingleWorkspaceFileRecord(row.file, workspaceId)),
+    ...(await mapSingleWorkspaceFileRecord(
+      { ...row.file, lastUsedAt: row.lastUsedAt },
+      workspaceId
+    )),
     currentVersion: row.currentVersion,
   }
 }
@@ -2924,6 +2978,7 @@ export async function fetchServableWorkspaceFileBuffer(
 ): Promise<ServableFile> {
   const { downloadServableFileFromStorage } = await import('@/lib/uploads/utils/file.server')
 
+  // Callers that return these bytes record the use by file id; ingestion and copies record none.
   return downloadServableFileFromStorage(
     {
       id: fileRecord.id,
@@ -2936,7 +2991,7 @@ export async function fetchServableWorkspaceFileBuffer(
     },
     options.requestId ?? generateRequestId(),
     logger,
-    options
+    { ...options, recordUse: false }
   )
 }
 

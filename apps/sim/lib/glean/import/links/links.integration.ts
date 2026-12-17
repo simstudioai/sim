@@ -553,7 +553,7 @@ describe('a later run', () => {
     server.shortcutsPage = (cursor) =>
       cursor ? { shortcuts: [], meta: { hasNextPage: true } } : undefined
     const run = await runFor(person)
-    expect(run.status).toBe('queued')
+    expect(run).toMatchObject({ status: 'failed', error: 'glean_unavailable' })
     const found = Object.values(await items())
     expect(found).toHaveLength(150)
     expect(found.every(({ goneAt, status }) => goneAt === null && status === 'imported')).toBe(true)

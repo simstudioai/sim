@@ -1,5 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
+import { recordContentUse } from '@/lib/content-use/record'
 import { observeContentOutsideModel } from '@/lib/core/application'
 import { executeCopilotFileUseCase } from '@/lib/mothership/application/execute-file-use-case'
 import type { ExecutionContext } from '@/lib/mothership/request/types'
@@ -100,6 +101,7 @@ export async function loadWorkspaceFileTextForPreview(
         { fileId }
       )
     )
+    recordContentUse({ fileIds: [fileId] })
     return {
       text: buffer.toString('utf-8'),
     }

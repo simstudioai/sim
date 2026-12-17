@@ -5,7 +5,7 @@ description: Export audit, workflow, job, and Chat logs to Microsoft Sentinel, D
 
 import { Callout } from '@/components/ui/callout'
 
-Sim sends logs to a SIEM through [data drains](/platform/enterprise/data-drains). A drain exports one source on a schedule to one destination. Organization owners and admins manage drains. Billing-enabled deployments require Enterprise.
+Sim sends logs to a SIEM through [data drains](/platform/enterprise/data-drains). A drain exports one source on a schedule to one destination. Organization owners and **Admins** manage drains. Billing-enabled deployments require Enterprise.
 
 ## Choose a path
 
@@ -112,7 +112,7 @@ Delivery is at least once. A retry, a partial acceptance, or a crash after deliv
 
 ## Retries and checkpoints
 
-A failed run resumes after the last accepted chunk and never skips a row; see [Checkpoints, bounds, and failures](/platform/enterprise/data-drains#checkpoints-bounds-and-failures) for retry rules and limits.
+A failed run resumes after the last accepted chunk and never skips a row; see [Progress, limits, and failures](/platform/enterprise/data-drains#checkpoints-bounds-and-failures) for retry rules and limits.
 
 ## Network requirements
 

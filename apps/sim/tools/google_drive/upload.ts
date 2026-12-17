@@ -55,7 +55,7 @@ export const uploadTool: InternalToolConfig<GoogleDriveToolParams, GoogleDriveUp
       type: 'string',
       required: false,
       visibility: 'hidden',
-      description: 'The ID of the folder to upload the file to (internal use)',
+      description: 'ID of the folder to upload the file to. Used when no folder is selected.',
     },
   },
 

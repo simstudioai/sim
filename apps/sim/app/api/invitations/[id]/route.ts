@@ -165,6 +165,10 @@ export const PATCH = withRouteHandler(
             'Workspace admin access required to change grant permissions',
             403,
           ],
+          'approval-required': [
+            'Your permission group needs an organization admin to approve raising this invitation’s permission.',
+            403,
+          ],
         } as const
         const [error, status] = errorByKind[result.kind]
         return NextResponse.json({ error }, { status })

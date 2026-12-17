@@ -6,6 +6,7 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage, toError } from '@sim/utils/errors'
 import { filterUndefined } from '@sim/utils/object'
 import { randomFloat } from '@sim/utils/random'
+import { backoffWithJitter } from '@sim/utils/retry'
 import { env, envNumber } from '@/lib/core/config/env'
 import { isFeatureEnabled } from '@/lib/core/config/feature-flags'
 import { getRedisClient } from '@/lib/core/config/redis'
@@ -20,11 +21,15 @@ import {
 import { normalizeFetchMethod } from '@/lib/core/utils/http-methods'
 import type { CodePlaceholderRuntimeBinding } from '@/lib/execution/code-placeholders'
 import { buildJavaScriptRuntimeBindingsSource } from '@/lib/execution/code-placeholders/javascript-runtime'
-import { MAX_ISOLATED_VM_BROKER_RESULT_JSON_CHARS } from '@/lib/execution/isolated-vm-limits'
+import {
+  MAX_ISOLATED_VM_BROKER_RESULT_JSON_CHARS,
+  REMOTE_WORKER_MAX_MESSAGE_BYTES,
+} from '@/lib/execution/isolated-vm-limits'
 import {
   connectRemoteWorker,
   type IsolatedVMWorkerProcess,
   WorkerConnectionClosedError,
+  WorkerMessageTooLargeError,
 } from '@/lib/execution/isolated-vm-remote'
 
 const logger = createLogger('IsolatedVMExecution')
@@ -184,6 +189,27 @@ const REMOTE_WORKER_MAX_AGE_MS = envNumber(env.IVM_REMOTE_WORKER_MAX_AGE_MS, 120
 })
 /** Spreads retirements so a pool's connections don't all reopen at once; only ever shortens the age. */
 const REMOTE_WORKER_MAX_AGE_JITTER = 0.2
+/** How long a new worker may take to report ready before its start counts as failed. */
+const WORKER_START_TIMEOUT_MS = 10_000
+/**
+ * How long a worker host that could not be reached (or refused the app's token) is left alone.
+ * Meanwhile executions with no live worker on it fail at once instead of queuing for
+ * {@link QUEUE_TIMEOUT_MS}, and no new connection is tried; the first execution after it probes again.
+ */
+const REMOTE_UNAVAILABLE_RETRY_MS = 5000
+/**
+ * Connection attempts in a row, none reaching ready, before a remote target counts as unavailable.
+ * Each retry is a fresh connection, so a load balancer can route it past a host that just died.
+ */
+const REMOTE_SPAWN_ATTEMPTS = 3
+/** Backoff before a retry (jittered, attempt 1 ≈ 150 ms, attempt 2 ≈ 300 ms). */
+const REMOTE_SPAWN_RETRY_BACKOFF = { baseMs: 150, maxMs: 300 }
+/**
+ * Longest a run of failed attempts may last before its second failure makes the target unavailable,
+ * so a black-holed host costs two start timeouts ({@link WORKER_START_TIMEOUT_MS}), not three. A
+ * failure more than this long after the previous one starts a new run.
+ */
+const REMOTE_SPAWN_FAILURE_BUDGET_MS = 5000
 /** Times one execution moves to another worker because its connection closed before it was sent. */
 const MAX_UNSENT_REDISPATCHES = 3
 const MAX_BROKER_ARGS_JSON_CHARS = Number.parseInt(env.IVM_MAX_BROKER_ARGS_JSON_CHARS) || 262_144
@@ -307,6 +333,26 @@ let queueIdCounter = 0
 let nextWorkerId = 0
 let spawnInProgress = 0
 let queueDrainRetryTimeout: ReturnType<typeof setTimeout> | null = null
+/** Until when (epoch ms) the remote target counts as unavailable ({@link REMOTE_UNAVAILABLE_RETRY_MS}). */
+let targetUnavailableUntil = 0
+/** Remote spawns that failed for a reason other than a busy host since a worker last became ready. */
+let consecutiveSpawnFailures = 0
+/** When the first spawn of the current failure run started (epoch ms). */
+let spawnFailureRunStartedAt = 0
+/** When the last spawn of the current failure run failed (epoch ms). */
+let lastSpawnFailureAt = 0
+/**
+ * The run has failed enough to make the target unavailable, but other spawns are still opening:
+ * nothing new is opened, and the last of them to fail makes the target unavailable.
+ */
+let awaitingOpeningSpawns = false
+/** Why the current failure run's last spawn failed, for the log when the run ends. */
+let lastSpawnFailureError: unknown
+/** Spawns still opening, by {@link workerTargetKey}: only the current target's decide its runs. */
+const spawnsOpeningByTarget = new Map<string, number>()
+/** No new remote connection before this (epoch ms): the backoff before a retry. */
+let nextSpawnAt = 0
+let spawnRetryTimeout: ReturnType<typeof setTimeout> | null = null
 
 /**
  * Where workers run: connections to the dedicated worker host
@@ -339,10 +385,138 @@ function activateWorkerTarget(target: WorkerTarget) {
   if (key === workerTargetKey(workerTarget)) return
   logger.info('Isolated-vm worker target changed', { from: workerTarget.kind, to: target.kind })
   workerTarget = target
+  resetSpawnFailures()
   for (const [workerId, workerInfo] of workers) {
     if (workerInfo.targetKey === key || workerInfo.retiring) continue
     workerInfo.retiring = true
     if (workerInfo.activeExecutions === 0) cleanupWorker(workerId)
+  }
+}
+
+function hasLiveWorker(): boolean {
+  for (const w of workers.values()) {
+    if (w.ready && !w.retiring) return true
+  }
+  return false
+}
+
+function inUnavailableWindow(): boolean {
+  return Date.now() < targetUnavailableUntil
+}
+
+function spawnsOpeningOnCurrentTarget(): number {
+  return spawnsOpeningByTarget.get(workerTargetKey(workerTarget)) ?? 0
+}
+
+/**
+ * Ends a wait on opening spawns once none is left on the current target, whatever settled last:
+ * the run failed, so the target is unavailable.
+ */
+function reconcileAwaitingSpawns() {
+  if (awaitingOpeningSpawns && spawnsOpeningOnCurrentTarget() === 0) {
+    markTargetUnavailable(lastSpawnFailureError)
+  }
+}
+
+/** True while no new worker may be opened: the target is unavailable or a retry is waiting. */
+function spawnBlocked(): boolean {
+  return inUnavailableWindow() || awaitingOpeningSpawns || Date.now() < nextSpawnAt
+}
+
+function resetSpawnFailures() {
+  targetUnavailableUntil = 0
+  consecutiveSpawnFailures = 0
+  nextSpawnAt = 0
+  awaitingOpeningSpawns = false
+  if (spawnRetryTimeout) {
+    clearTimeout(spawnRetryTimeout)
+    spawnRetryTimeout = null
+  }
+}
+
+/**
+ * Records a remote spawn, started at `startedAt`, that failed for a reason other than a busy host.
+ * The target counts as unavailable after {@link REMOTE_SPAWN_ATTEMPTS} failures in a row, or a
+ * second one once the run has lasted {@link REMOTE_SPAWN_FAILURE_BUDGET_MS}, provided no other
+ * spawn is still opening; until then queued work retries after a backoff.
+ */
+function recordSpawnFailure(targetKey: string, startedAt: number, error: unknown) {
+  if (targetKey !== workerTargetKey(workerTarget) || inUnavailableWindow()) return
+  // A run nobody retried (its executions ended) says nothing about this failure.
+  if (startedAt - lastSpawnFailureAt > REMOTE_SPAWN_FAILURE_BUDGET_MS) consecutiveSpawnFailures = 0
+  if (consecutiveSpawnFailures === 0) spawnFailureRunStartedAt = startedAt
+  consecutiveSpawnFailures++
+  lastSpawnFailureAt = Date.now()
+  lastSpawnFailureError = error
+  const exhausted =
+    consecutiveSpawnFailures >= REMOTE_SPAWN_ATTEMPTS ||
+    (consecutiveSpawnFailures >= 2 &&
+      lastSpawnFailureAt - spawnFailureRunStartedAt >= REMOTE_SPAWN_FAILURE_BUDGET_MS)
+  if (exhausted) {
+    // Spawns opened alongside this one may reach a healthy host behind the same address.
+    if (spawnsOpeningOnCurrentTarget() > 0) {
+      awaitingOpeningSpawns = true
+      return
+    }
+    markTargetUnavailable(error)
+    return
+  }
+  const retryInMs = Math.ceil(
+    backoffWithJitter(consecutiveSpawnFailures, null, REMOTE_SPAWN_RETRY_BACKOFF)
+  )
+  nextSpawnAt = Date.now() + retryInMs
+  logger.warn('Isolated-vm worker host connection failed; retrying', {
+    attempt: consecutiveSpawnFailures,
+    retryInMs,
+    error: getErrorMessage(error),
+  })
+  scheduleSpawnRetry()
+}
+
+/** Drains the queue once the retry backoff ends, so work queued behind it opens a worker. */
+function scheduleSpawnRetry() {
+  if (spawnRetryTimeout) return
+  spawnRetryTimeout = setTimeout(
+    () => {
+      spawnRetryTimeout = null
+      drainQueue()
+    },
+    Math.max(1, nextSpawnAt - Date.now())
+  )
+}
+
+function unavailableResult(): IsolatedVMExecutionResult {
+  return {
+    result: null,
+    stdout: '',
+    error: {
+      message:
+        'Code execution is unavailable because its sandbox host could not be reached. Please try again in a moment.',
+      name: 'Error',
+      isSystemError: true,
+    },
+  }
+}
+
+/** Opens the unavailable window and fails every queued execution when no live worker could run it. */
+function markTargetUnavailable(error: unknown) {
+  resetSpawnFailures()
+  targetUnavailableUntil = Date.now() + REMOTE_UNAVAILABLE_RETRY_MS
+  logger.warn('Isolated-vm worker host unavailable; failing executions until it is retried', {
+    retryInMs: REMOTE_UNAVAILABLE_RETRY_MS,
+    error: getErrorMessage(error),
+    queueLength: queueSize,
+  })
+  if (!hasLiveWorker()) failQueuedExecutions()
+}
+
+function failQueuedExecutions() {
+  for (const queueId of [...queueNodes.keys()]) {
+    const queued = removeQueuedExecutionById(queueId)
+    if (!queued) continue
+    clearTimeout(queued.queueTimeout)
+    queued.state.queueId = undefined
+    queued.resolve(unavailableResult())
   }
 }
 
@@ -814,6 +988,10 @@ function handleBrokerMessage(
     try {
       workerInfo.process.send({ type: 'brokerResponse', brokerId, ...payload })
     } catch (err) {
+      if (err instanceof WorkerMessageTooLargeError) {
+        sendResponse({ error: describeTooLargeMessage('Broker result', err) })
+        return
+      }
       logger.error('Failed to send broker response to worker', {
         err,
         brokerId,
@@ -911,6 +1089,12 @@ function handleBrokerMessage(
     })
 }
 
+/** Explains a message refused by {@link REMOTE_WORKER_MAX_MESSAGE_BYTES}, naming what was too large. */
+function describeTooLargeMessage(subject: string, error: WorkerMessageTooLargeError): string {
+  const toMiB = (bytes: number) => Math.ceil(bytes / (1024 * 1024))
+  return `${subject} is too large for the code sandbox (${toMiB(error.bytes)} MB; the limit is ${toMiB(REMOTE_WORKER_MAX_MESSAGE_BYTES)} MB).`
+}
+
 /** Settles once every promise in `pending` has, or at `deadline` (epoch ms), whichever is first. */
 function settleBefore(pending: Iterable<Promise<unknown>>, deadline: number): Promise<void> {
   return new Promise((resolve) => {
@@ -987,6 +1171,12 @@ function handleWorkerMessage(workerId: number, message: unknown) {
       try {
         workerInfo?.process.send({ type: 'fetchResponse', fetchId, response })
       } catch (err) {
+        if (err instanceof WorkerMessageTooLargeError) {
+          sendFetchResponse(
+            JSON.stringify({ error: describeTooLargeMessage('Fetch response', err) })
+          )
+          return
+        }
         logger.error('Failed to send fetch response to worker', { err, fetchId, workerId })
       }
     }
@@ -1217,10 +1407,13 @@ async function openWorkerProcess(target: WorkerTarget): Promise<IsolatedVMWorker
 
 function spawnWorker(): Promise<WorkerInfo> {
   const workerId = nextWorkerId++
+  const startedAt = Date.now()
   spawnInProgress++
   let spawnSettled = false
   let childProcess: IsolatedVMWorkerProcess | null = null
   const target = workerTarget
+  const targetKey = workerTargetKey(target)
+  spawnsOpeningByTarget.set(targetKey, (spawnsOpeningByTarget.get(targetKey) ?? 0) + 1)
 
   const settleSpawnInProgress = () => {
     if (spawnSettled) {
@@ -1228,6 +1421,9 @@ function spawnWorker(): Promise<WorkerInfo> {
     }
     spawnSettled = true
     spawnInProgress--
+    const opening = (spawnsOpeningByTarget.get(targetKey) ?? 1) - 1
+    if (opening > 0) spawnsOpeningByTarget.set(targetKey, opening)
+    else spawnsOpeningByTarget.delete(targetKey)
     return true
   }
 
@@ -1245,7 +1441,7 @@ function spawnWorker(): Promise<WorkerInfo> {
     idleTimeout: null,
     maxAgeTimeout: null,
     id: workerId,
-    targetKey: workerTargetKey(target),
+    targetKey,
     lifetimeExecutions: 0,
     retiring: false,
   }
@@ -1273,7 +1469,7 @@ function spawnWorker(): Promise<WorkerInfo> {
           workers.delete(workerId)
           if (!settleSpawnInProgress()) return
           reject(new Error('Worker failed to start within timeout'))
-        }, 10000)
+        }, WORKER_START_TIMEOUT_MS)
 
         const readyHandler = (message: unknown) => {
           if (
@@ -1342,7 +1538,22 @@ function spawnWorker(): Promise<WorkerInfo> {
       })
   })
 
-  return workerInfo.readyPromise.then(() => workerInfo)
+  return workerInfo.readyPromise.then(
+    () => {
+      if (targetKey === workerTargetKey(workerTarget)) resetSpawnFailures()
+      reconcileAwaitingSpawns()
+      return workerInfo
+    },
+    (error: unknown) => {
+      if (target.kind === 'remote') {
+        // A busy refusal comes after authentication: the host is reachable and takes the token.
+        if (!childProcess?.hostBusy) recordSpawnFailure(targetKey, startedAt, error)
+        else if (targetKey === workerTargetKey(workerTarget)) resetSpawnFailures()
+      }
+      reconcileAwaitingSpawns()
+      throw error
+    }
+  )
 }
 
 /**
@@ -1379,6 +1590,8 @@ function selectWorker(): WorkerInfo | null {
 async function acquireWorker(): Promise<WorkerInfo | null> {
   const existing = selectWorker()
   if (existing) return existing
+
+  if (spawnBlocked()) return null
 
   const activeWorkerCount = [...workers.values()].filter((w) => !w.retiring).length
   const currentPoolSize = activeWorkerCount + spawnInProgress
@@ -1529,14 +1742,25 @@ function dispatchToWorker(
       })
       return
     }
+    // The host would refuse the frame by closing the connection; refusing here fails only this one.
+    if (error instanceof WorkerMessageTooLargeError) {
+      logger.warn('Execution request exceeds the worker host message limit', {
+        workerId: workerInfo.id,
+        bytes: error.bytes,
+        maxBytes: REMOTE_WORKER_MAX_MESSAGE_BYTES,
+      })
+    }
     resolve({
       result: null,
       stdout: '',
-      error: {
-        message: 'Code execution failed to start. Please try again.',
-        name: 'Error',
-        isSystemError: true,
-      },
+      error:
+        error instanceof WorkerMessageTooLargeError
+          ? { message: describeTooLargeMessage('Code input', error), name: 'Error' }
+          : {
+              message: 'Code execution failed to start. Please try again.',
+              name: 'Error',
+              isSystemError: true,
+            },
     })
     if (workerInfo.retiring && workerInfo.activeExecutions === 0) {
       cleanupWorker(workerInfo.id)
@@ -1555,6 +1779,10 @@ function enqueueExecution(
   state: ExecutionState,
   brokers?: Record<string, IsolatedVMBrokerHandler>
 ) {
+  if (inUnavailableWindow() && !hasLiveWorker()) {
+    resolve(unavailableResult())
+    return
+  }
   if (queueLength() >= MAX_QUEUE_SIZE) {
     logger.warn('Isolated-vm saturation: global queue full', {
       reason: 'queue_full_global',
@@ -1643,6 +1871,15 @@ function drainQueue() {
   while (queueLength() > 0 && totalActiveExecutions < MAX_CONCURRENT) {
     const worker = selectWorker()
     if (!worker) {
+      if (inUnavailableWindow()) {
+        if (!hasLiveWorker()) failQueuedExecutions()
+        break
+      }
+      if (awaitingOpeningSpawns) break
+      if (Date.now() < nextSpawnAt) {
+        scheduleSpawnRetry()
+        break
+      }
       const activeWorkerCount = [...workers.values()].filter((w) => !w.retiring).length
       const currentPoolSize = activeWorkerCount + spawnInProgress
       if (currentPoolSize < POOL_SIZE) {

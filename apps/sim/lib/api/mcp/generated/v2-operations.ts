@@ -160,10 +160,12 @@ import {
 } from '@/lib/api/contracts/v2/mcp-servers'
 import { v2GetMetaContract } from '@/lib/api/contracts/v2/meta'
 import {
+  v2GetOrganizationDefaultMemberUsageLimitContract,
   v2GetOrganizationMemberUsageLimitContract,
   v2GetOrganizationUsageBreakdownContract,
   v2GetOrganizationUsageSummaryContract,
   v2ListOrganizationUsageEventsContract,
+  v2UpdateOrganizationDefaultMemberUsageLimitContract,
   v2UpdateOrganizationMemberUsageLimitContract,
 } from '@/lib/api/contracts/v2/organization-usage'
 import {
@@ -204,6 +206,10 @@ import {
   v2RemovePermissionGroupMemberContract,
   v2UpdatePermissionGroupContract,
 } from '@/lib/api/contracts/v2/permission-groups'
+import {
+  v2GetRetiredWorkspaceReportContract,
+  v2ListRetiredWorkspaceItemsContract,
+} from '@/lib/api/contracts/v2/retired-workspaces'
 import {
   v2CreateSandboxContract,
   v2DeleteSandboxContract,
@@ -1608,6 +1614,17 @@ export const V2_MCP_OPERATIONS = {
         (route) => route.GET
       ),
   },
+  getOrganizationDefaultMemberUsageLimit: {
+    contract: v2GetOrganizationDefaultMemberUsageLimitContract,
+    summary: 'Get default member credit limit',
+    description:
+      'Read the credit cap that applies to every person in the organization without their own credit limit, owners and admins included. Hosted deployments only. Null means no default. Requires organization Admin access, or an organization API key with `usage:read`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.',
+    workspaceKeyUnsupported: true,
+    handler: () =>
+      import('@/app/api/v2/organizations/[organizationId]/usage-limits/default/route').then(
+        (route) => route.GET
+      ),
+  },
   getOrganizationInvitation: {
     contract: v2GetOrganizationInvitationContract,
     summary: 'Get organization invitation',
@@ -1623,7 +1640,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2GetOrganizationMemberUsageLimitContract,
     summary: 'Get organization member credit limit',
     description:
-      'Read a person’s credit cap and credits consumed in the organization billing period. Hosted deployments only. The `userId` identifies an organization member or external collaborator with workspace access in this organization; it is not a membership record ID. Null means no per-person cap, while organization limits still apply. Requires organization Admin access, or an organization API key with `usage:read`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.',
+      'Read the credit cap that applies to a person, where it comes from, and credits consumed in the organization billing period. Hosted deployments only. The `userId` identifies an organization member or external collaborator with workspace access in this organization; it is not a membership record ID. The cap is the person’s own setting, else the organization’s default member credit limit; null means no per-person cap, while organization limits still apply. Requires organization Admin access, or an organization API key with `usage:read`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.',
     workspaceKeyUnsupported: true,
     handler: () =>
       import('@/app/api/v2/organizations/[organizationId]/members/[userId]/usage-limit/route').then(
@@ -1673,6 +1690,17 @@ export const V2_MCP_OPERATIONS = {
       import('@/app/api/v2/organizations/[organizationId]/permission-groups/[groupId]/route').then(
         (route) => route.GET
       ),
+  },
+  getRetiredWorkspaceReport: {
+    contract: v2GetRetiredWorkspaceReportContract,
+    summary: 'Get retired workspace report',
+    description:
+      'When a member leaves, their member workspace is retired: nothing in it runs, and it is deleted after 90 days, or sooner if an Admin deletes it, unless an Admin transfers it or the member rejoins first. Get what a retired workspace holds, counted by kind, and when it is deleted; list the items of one kind with List retired workspace items. If `deletedAt` is set and every count is zero, there is no record of what it held; that does not mean it was empty. Returns `404` unless the workspace is a retired member workspace of this organization; a deleted one still answers, from the record made when it was deleted, until the organization is deleted or its workspaces leave it, as when its subscription ends. Requires organization Admin access, or an organization API key with `retired-workspaces:read`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.',
+    workspaceKeyUnsupported: true,
+    handler: () =>
+      import(
+        '@/app/api/v2/organizations/[organizationId]/retired-workspaces/[workspaceId]/report/route'
+      ).then((route) => route.GET),
   },
   getRowEnrichment: {
     contract: v2GetRowEnrichmentContract,
@@ -1952,7 +1980,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2GetWorkspaceOperationContract,
     summary: 'Get workspace operation',
     description:
-      'Read a committed operation and refresh its copy progress, exact admitted deployment readiness, and structured issues with workspace read access. `applied: true` means the transaction committed even if follow-up work failed. This read does not require the fork-specific Admin role or feature gate.\n\nOAuth scope: `api:read`.',
+      'Read a committed operation and refresh its copy progress, the readiness of the deployments it started, and structured issues with workspace read access. `applied: true` means the changes were saved even if follow-up work failed. This read does not require the fork-specific Admin role or feature gate.\n\nOAuth scope: `api:read`.',
     handler: () =>
       import('@/app/api/v2/workspaces/[workspaceId]/operations/[operationId]/route').then(
         (route) => route.GET
@@ -2335,6 +2363,17 @@ export const V2_MCP_OPERATIONS = {
         (route) => route.GET
       ),
   },
+  listRetiredWorkspaceItems: {
+    contract: v2ListRetiredWorkspaceItemsContract,
+    summary: 'List retired workspace items',
+    description:
+      'List one kind of item a retired workspace holds, in name order, with when each was last used and whether it is still there, was moved, or was deleted. Returns `404` unless the workspace is a retired member workspace of this organization; a deleted one still answers, from the record made when it was deleted, until the organization is deleted or its workspaces leave it, as when its subscription ends. Requires organization Admin access, or an organization API key with `retired-workspaces:read`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.',
+    workspaceKeyUnsupported: true,
+    handler: () =>
+      import(
+        '@/app/api/v2/organizations/[organizationId]/retired-workspaces/[workspaceId]/report/items/route'
+      ).then((route) => route.GET),
+  },
   listSandboxes: {
     contract: v2ListSandboxesContract,
     summary: 'List sandboxes',
@@ -2575,7 +2614,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2PlanWorkflowSourceContract,
     summary: 'Plan workflow source',
     description:
-      'Report what Apply Workflow Source would do with this source, without writing: whether the draft changed since `base` (`E_APPLY_STALE`), the diff, and every finding, exactly as `dry=true` reports them, with `200`. A read: it needs only workspace read access, draws on the source-plan budget rather than the source-write budget (a server already running as many plans as it allows answers `429`), and records no audit or analytics event, so `sim workflows source status` never spends what an apply needs. `allowDelete=true` plans block and variable deletes instead of reporting `E_APPLY_BLOCK_DELETE` or `E_APPLY_VARIABLE_DELETE`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.',
+      "Report what Apply Workflow Source would do with this source, without writing: whether the draft changed since `base` (`E_APPLY_STALE`), the diff, and every finding, exactly as `dry=true` reports them, with `200`. A read: it needs only workspace read access, is rate limited separately from applies (a server already running as many plans as it allows answers `429`), and records no audit or analytics event, so `sim workflows source status` never uses up an apply's rate limit. `allowDelete=true` plans block and variable deletes instead of reporting `E_APPLY_BLOCK_DELETE` or `E_APPLY_VARIABLE_DELETE`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
     workspaceKeyUnsupported: true,
     handler: () =>
       import('@/app/api/v2/workflows/[workflowId]/source/plan/route').then((route) => route.POST),
@@ -2584,7 +2623,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2PlanWorkspaceSourceContract,
     summary: 'Plan workspace source',
     description:
-      'Report what Apply Workspace Source would do with this directory, without writing: every planned change and finding, exactly as `dry=true` reports them (a resource changed on the server since the directory was read included). A read: it needs only workspace read access, draws on the source-plan budget, one unit per workflow folder it evaluates as an apply does, takes no apply lease or apply slot and records no audit event, so `sim workspaces source status` never spends the source-write budget or holds up an apply. A server already running as many plans as it allows answers `429`, as does a caller already sending as many plan body bytes as one request may carry (both with `Retry-After`); a body not fully received by its read deadline gets `408` (`BAD_REQUEST`) and should be retried. Each change is still checked by the operation that owns it, so a change the caller may not write is reported as refused. The body is an apply body without `provenance`.\n\nOAuth scope: `api:read`.',
+      'Report what Apply Workspace Source would do with this directory, without writing: every planned change and finding, exactly as `dry=true` reports them (a resource changed on the server since the directory was read included). A read: it needs only workspace read access, is rate limited separately from applies, at a cost of one unit per workflow folder it evaluates plus units for large source text and file lists, never blocks an apply, and records no audit event, so `sim workspaces source status` never uses up the apply rate limit. A server already running as many plans as it allows answers `429`, as does a caller already sending as many plan body bytes as one request may carry (both with `Retry-After`); a body not fully received by its read deadline gets `408` (`BAD_REQUEST`) and should be retried. Each change is still checked by the operation that owns it, so a change the caller may not write is reported as refused. The body is an apply body without `provenance`.\n\nOAuth scope: `api:read`.',
     handler: () =>
       import('@/app/api/v2/workspaces/[workspaceId]/source/plan/route').then((route) => route.POST),
   },
@@ -3237,6 +3276,17 @@ export const V2_MCP_OPERATIONS = {
         (route) => route.PATCH
       ),
   },
+  updateOrganizationDefaultMemberUsageLimit: {
+    contract: v2UpdateOrganizationDefaultMemberUsageLimitContract,
+    summary: 'Set default member credit limit',
+    description:
+      'Set or remove the credit cap for every person in the organization without their own credit limit, owners and admins included. Hosted deployments only. The cap is a nonnegative whole number of credits per billing period, not dollars: `0` prevents further credit-consuming usage; `null` removes the default. A person’s own credit limit takes precedence. Organization limits continue to apply. Retrying the same value is safe. Requires organization Admin access, or an organization API key with `usage-limits:write`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
+    workspaceKeyUnsupported: true,
+    handler: () =>
+      import('@/app/api/v2/organizations/[organizationId]/usage-limits/default/route').then(
+        (route) => route.PUT
+      ),
+  },
   updateOrganizationMember: {
     contract: v2UpdateOrganizationMemberContract,
     summary: 'Update organization member',
@@ -3252,7 +3302,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2UpdateOrganizationMemberUsageLimitContract,
     summary: 'Update organization member credit limit',
     description:
-      'Set or clear a person’s credit cap. Hosted deployments only. The `userId` must identify an organization member or external collaborator with workspace access in this organization. The cap is a nonnegative whole number of credits, not dollars: `0` prevents further credit-consuming usage; `null` removes the per-person cap. Organization limits continue to apply. Retrying the same value is safe. Requires organization Admin access. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
+      'Set a person’s own credit cap, or clear it so the organization’s default member credit limit applies. Hosted deployments only. The `userId` must identify an organization member or external collaborator with workspace access in this organization. The cap is a nonnegative whole number of credits, not dollars: `0` prevents further credit-consuming usage; `null` clears the person’s own cap so the default applies, or no per-person cap when the organization has none. Organization limits continue to apply. Retrying the same value is safe. Requires organization Admin access, or an organization API key with `usage-limits:write`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
     workspaceKeyUnsupported: true,
     handler: () =>
       import('@/app/api/v2/organizations/[organizationId]/members/[userId]/usage-limit/route').then(

@@ -1102,7 +1102,6 @@
     "apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/list-collaboration.test.ts": 8,
     "apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/list-item.test.ts": 1,
     "apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/rich-markdown-field.test.tsx": 2,
-    "apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/xlsx-preview.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/home/components/knowledge-search-results/knowledge-search-results.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/home/components/knowledge-search-results/search-transitions.test.tsx": 13,
     "apps/sim/app/workspace/[workspaceId]/home/components/message-content/components/chat-content/external-link.test.tsx": 1,

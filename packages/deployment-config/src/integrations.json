@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-15",
+  "updatedAt": "2026-12-16",
   "integrations": [
     {
       "type": "onepassword",
@@ -1402,7 +1402,7 @@
         },
         {
           "name": "Run Actor (Async)",
-          "description": "Start an APIFY Actor run and poll it within the same workflow step until completion or the polling deadline"
+          "description": "Start an Apify Actor run and wait for it to finish within the same workflow step, for up to five minutes by default"
         },
         {
           "name": "Run Task",
@@ -1425,7 +1425,7 @@
       "category": "tools",
       "integrationType": "search",
       "tags": ["web-scraping", "automation", "data-analytics"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2026-12-16"
     },
     {
       "type": "apollo_v2",
@@ -1499,7 +1499,7 @@
         },
         {
           "name": "Bulk Update Accounts",
-          "description": "Update up to 1000 existing accounts at once in your Apollo database (higher limit than contacts!). Each account must include an id field. Master key required."
+          "description": "Update up to 1000 existing accounts at once in your Apollo database. Each account must include an id field. Master key required."
         },
         {
           "name": "Create Opportunity",
@@ -1546,7 +1546,7 @@
       "category": "tools",
       "integrationType": "sales",
       "tags": ["enrichment", "sales-engagement"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2026-12-16"
     },
     {
       "type": "arxiv",
@@ -3575,6 +3575,211 @@
       "updatedAt": "2026-11-12"
     },
     {
+      "type": "bamboohr",
+      "slug": "bamboohr",
+      "name": "BambooHR",
+      "description": "Read and update employees in BambooHR",
+      "longDescription": "Read, create, and update BambooHR employees and their job and status history, find recent changes, query reports and datasets, manage time off, employee files, and job applications. Start workflows when employees are created, updated, or deleted.",
+      "bgColor": "#73C41D",
+      "iconName": "BambooHRIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/bamboohr",
+      "operations": [
+        {
+          "name": "List Employees",
+          "description": "List BambooHR employees with filters and chosen fields. Text filters match substrings, so confirm the returned value before acting on a match. Values you may not see are null and named in restrictedFields, and filtering on a field you may not see drops employees, so a missing employee does not prove they left."
+        },
+        {
+          "name": "Get Employee",
+          "description": "Get chosen fields of one BambooHR employee. Fields that do not exist or that you may not see are listed in missingFields."
+        },
+        {
+          "name": "Create Employee",
+          "description": "Create an employee in BambooHR."
+        },
+        {
+          "name": "Update Employee",
+          "description": "Update fields of a BambooHR employee. To terminate someone or change their employment status, create a row in the employmentStatus table instead."
+        },
+        {
+          "name": "List Changed Employees",
+          "description": "List the IDs of BambooHR employees added, changed, or deleted since a time. Pass latest back as since on the next run."
+        },
+        {
+          "name": "Get Table Rows",
+          "description": "Get one employee's rows in a BambooHR table, such as job history, employment status, or assets. Rows may be dated in the future, and come in no set order."
+        },
+        {
+          "name": "Create Table Row",
+          "description": "Add a row to an employee's BambooHR table. Use jobInfo to change someone's role and employmentStatus to change their status or terminate them."
+        },
+        {
+          "name": "Update Table Row",
+          "description": "Update a row in an employee's BambooHR table. BambooHR reports success even if your access skipped some of the fields."
+        },
+        {
+          "name": "Delete Table Row",
+          "description": "Delete a row from an employee's BambooHR table, such as a job or status history entry. BambooHR refuses rows with pending approvals or tied to an active pay schedule."
+        },
+        {
+          "name": "List Changed Table Rows",
+          "description": "List BambooHR table rows of every employee changed since a time. A change to any field of an employee returns all their rows in the table."
+        },
+        {
+          "name": "Get Directory",
+          "description": "Get chosen fields of the published BambooHR company directory, such as names, job titles, departments, work contact details, and managers. It leaves out inactive and hidden employees, so use List Employees for a full roster."
+        },
+        {
+          "name": "Query Dataset",
+          "description": "Query a BambooHR reporting dataset for chosen fields across many employees, with filters such as upcoming hire dates."
+        },
+        {
+          "name": "List Datasets",
+          "description": "List the BambooHR reporting datasets you can query."
+        },
+        {
+          "name": "List Dataset Fields",
+          "description": "List the fields of a BambooHR dataset."
+        },
+        {
+          "name": "List Dataset Field Options",
+          "description": "List the values a BambooHR dataset field can take, to use as filter values in Query Dataset."
+        },
+        {
+          "name": "List Reports",
+          "description": "List the saved custom reports in BambooHR."
+        },
+        {
+          "name": "Get Report",
+          "description": "Run a saved BambooHR report and get its rows, with every field saved in the report or only those you name."
+        },
+        {
+          "name": "List Fields",
+          "description": "List every employee field in the BambooHR account, including custom fields."
+        },
+        {
+          "name": "List Tables",
+          "description": "List the employee tables in the BambooHR account and their columns, including custom tables."
+        },
+        {
+          "name": "List Field Options",
+          "description": "List the allowed values of every BambooHR list field, such as departments, job titles, and locations."
+        },
+        {
+          "name": "List Users",
+          "description": "List the people who can sign in to BambooHR. An email may be a home email when there is no work one."
+        },
+        {
+          "name": "List Time Off Requests",
+          "description": "List BambooHR time off requests you may see, filtered by employee, dates, or status. Notes are left out unless you include them."
+        },
+        {
+          "name": "Get Time Off Request",
+          "description": "Read one BambooHR time off request, including its current status."
+        },
+        {
+          "name": "Create Time Off Request",
+          "description": "Request time off for an employee in BambooHR. It starts as REQUESTED and goes through the company's approval steps."
+        },
+        {
+          "name": "Update Time Off Request",
+          "description": "Change a BambooHR time off request. Editing a REQUESTED request replaces it and restarts its approvals, so use the returned ID from then on."
+        },
+        {
+          "name": "Approve Time Off Request",
+          "description": "Approve a BambooHR time off request. It completes your approval step, and stays REQUESTED while other approvers remain unless you bypass them."
+        },
+        {
+          "name": "Deny Time Off Request",
+          "description": "Deny a BambooHR time off request. A denial is final."
+        },
+        {
+          "name": "Cancel Time Off Request",
+          "description": "Cancel a BambooHR time off request that is still requested, or approved but not yet started."
+        },
+        {
+          "name": "List Time Off Request Comments",
+          "description": "List the comments on a BambooHR time off request, oldest first. Comments can describe health or family matters."
+        },
+        {
+          "name": "Add Time Off Request Comment",
+          "description": "Add a comment to a BambooHR time off request."
+        },
+        {
+          "name": "List Who",
+          "description": "List approved time off overlapping a date range, for the employees you may see."
+        },
+        {
+          "name": "Get Time Off Balances",
+          "description": "Get an employee's time off balances as of a date. A zero balance on a discretionary policy does not mean the time cannot be requested."
+        },
+        {
+          "name": "List Time Off Types",
+          "description": "List the time off types you may see, such as vacation or sick leave."
+        },
+        {
+          "name": "List Employee Files",
+          "description": "List the file sections and files you may see for an employee."
+        },
+        {
+          "name": "Get Employee File",
+          "description": "Download an employee's file from BambooHR."
+        },
+        {
+          "name": "Upload Employee File",
+          "description": "Upload a file, under 20 MB, to a section of an employee's files in BambooHR."
+        },
+        {
+          "name": "List Jobs",
+          "description": "List BambooHR job openings and their applicant counts."
+        },
+        {
+          "name": "List Applications",
+          "description": "List BambooHR job applications, newest filters first."
+        },
+        {
+          "name": "Get Application",
+          "description": "Get a BambooHR job application. Phone, address, desired salary, references, and answers are left out unless you include details."
+        },
+        {
+          "name": "Update Application Status",
+          "description": "Move a BambooHR job application to another status."
+        },
+        {
+          "name": "Add Application Comment",
+          "description": "Add a comment to a BambooHR job application. You need access to the hiring settings."
+        },
+        {
+          "name": "List Applicant Statuses",
+          "description": "List the application statuses configured in BambooHR."
+        }
+      ],
+      "operationCount": 42,
+      "triggers": [
+        {
+          "id": "bamboohr_employee_created",
+          "name": "BambooHR Employee Created",
+          "description": "Trigger workflow when an employee record is created in BambooHR"
+        },
+        {
+          "id": "bamboohr_employee_updated",
+          "name": "BambooHR Employee Updated",
+          "description": "Trigger workflow when watched fields of an employee change in BambooHR"
+        },
+        {
+          "id": "bamboohr_employee_deleted",
+          "name": "BambooHR Employee Deleted",
+          "description": "Trigger workflow when an employee record is deleted in BambooHR"
+        }
+      ],
+      "triggerCount": 3,
+      "authType": "oauth",
+      "oauthServiceId": "bamboohr",
+      "category": "tools",
+      "integrationType": "hr",
+      "tags": ["hiring", "automation"],
+      "updatedAt": "2026-12-16"
+    },
+    {
       "type": "bitbucket",
       "slug": "bitbucket",
       "name": "Bitbucket",
@@ -4501,7 +4706,7 @@
       "operations": [
         {
           "name": "Look Up Organizations",
-          "description": "Resolve company names or websites to CB Insights organization IDs. The integration contract describes lookup as credit-free; confirm current credit terms with CB Insights before requesting paid datasets."
+          "description": "Resolve company names or websites to CB Insights organization IDs before requesting paid datasets. Lookups are expected not to consume credits; confirm your credit terms with CB Insights."
         },
         {
           "name": "Search Firmographics",
@@ -4608,7 +4813,7 @@
       "category": "tools",
       "integrationType": "sales",
       "tags": ["enrichment", "data-analytics"],
-      "updatedAt": "2026-11-12"
+      "updatedAt": "2026-12-16"
     },
     {
       "type": "checkr_v2",
@@ -8590,7 +8795,7 @@
       "operations": [
         {
           "name": "Enrich Contact",
-          "description": "Enrich a contact with verified B2B email, phone, company data, and LinkedIn info via Dropcontact. Submits an async enrichment request, then makes up to 24 polls, waiting five seconds before each attempt. Dropcontact charges 1 credit for successful email enrichment or for checking an email supplied for verification. Provide at least one of: email, first_name+last_name+company, full_name+company, or linkedin URL."
+          "description": "Enrich a contact with verified B2B email, phone, company data, and LinkedIn info via Dropcontact. Submits an enrichment request and waits up to about two minutes for the result, then fails if it is still pending. Dropcontact charges 1 credit for successful email enrichment or for checking an email supplied for verification. Provide at least one of: email, first_name+last_name+company, full_name+company, or linkedin URL."
         }
       ],
       "operationCount": 1,
@@ -8600,7 +8805,7 @@
       "category": "tools",
       "integrationType": "sales",
       "tags": ["enrichment", "sales-engagement"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2026-12-16"
     },
     {
       "type": "dspy",
@@ -8746,6 +8951,323 @@
       "integrationType": "search",
       "tags": ["web-scraping"],
       "updatedAt": "2026-10-02"
+    },
+    {
+      "type": "duo",
+      "slug": "duo",
+      "name": "Duo",
+      "description": "Confirm people with Duo, manage Duo users and devices, and read Duo logs",
+      "longDescription": "Ask a person to confirm on their phone with Duo before a workflow continues, check passcodes, verify identities, manage Duo users, bypass codes, groups, phones, hardware tokens, security keys, and devices, read applications, policies, and administrators, and read sign-in, activity, and telephony logs.",
+      "bgColor": "#FFFFFF",
+      "iconName": "DuoIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/duo",
+      "operations": [
+        {
+          "name": "Send Push",
+          "description": "Ask a person to confirm on their phone with Duo, and wait for the answer. Continue only when verified is true. Needs an Auth API credential."
+        },
+        {
+          "name": "Get Push Status",
+          "description": "Check how a Duo push sent without waiting ended. Waits for the next update, so call it again while the result is waiting. Duo also reports an invalid parameter when nothing changed for a while, so try again before giving up. Needs an Auth API credential."
+        },
+        {
+          "name": "Verify Passcode",
+          "description": "Check a passcode a person gives you, from Duo Mobile, a hardware token, or a text. Duo also accepts a bypass code here and does not say which it was, so this shows the person has a working code, not that they approved anything. Needs an Auth API credential."
+        },
+        {
+          "name": "Check Sign-In",
+          "description": "Check whether Duo would ask a person to confirm, let them straight in, refuse, or make them enroll, and list the devices they could use. Does not prompt them. Needs an Auth API credential."
+        },
+        {
+          "name": "Send Verification Push",
+          "description": "Send a help-desk verification push to one of a user's phones. The push shows the returned code so the person can match it. Needs an Admin API credential."
+        },
+        {
+          "name": "Get Verification Push",
+          "description": "Read the answer to a verification push. Duo keeps it for 120 seconds after sending, then reports it as not found."
+        },
+        {
+          "name": "List Users",
+          "description": "List every Duo user, a page at a time. To look one person up, use Find User."
+        },
+        {
+          "name": "Find User",
+          "description": "Find one Duo user by username, alias, or email."
+        },
+        {
+          "name": "Get User",
+          "description": "Get one Duo user with their groups, phones, and authenticators."
+        },
+        {
+          "name": "Create User",
+          "description": "Create a Duo user. This does not enroll a device."
+        },
+        {
+          "name": "Update User",
+          "description": "Change a Duo user. Fields left blank keep their value. Setting status to bypass turns MFA off for them."
+        },
+        {
+          "name": "Send Users to Trash",
+          "description": "Send up to 100 users to the trash. They can be restored for seven days, then are deleted."
+        },
+        {
+          "name": "Restore Users",
+          "description": "Restore up to 100 users from the trash. If one fails, none are restored. They stay disabled until Update User makes them active."
+        },
+        {
+          "name": "Delete User Permanently",
+          "description": "Permanently delete a Duo user at once, with no way back. Prefer Send Users to Trash, which can be undone for seven days."
+        },
+        {
+          "name": "Enroll User",
+          "description": "Create a user and email them a link to enroll their first device."
+        },
+        {
+          "name": "List Directory Syncs",
+          "description": "List the external directories that sync users into Duo."
+        },
+        {
+          "name": "Sync User",
+          "description": "Sync one user from an external directory now, which can create, update, or mark them for deletion."
+        },
+        {
+          "name": "Create Bypass Codes",
+          "description": "Create codes that let a user sign in without their phone. Each code is as good as their MFA, so send it straight to the person. By default makes one code that works once within an hour and keeps existing codes."
+        },
+        {
+          "name": "List Bypass Codes",
+          "description": "List when everyone's bypass codes were made and expire. Never returns the codes themselves."
+        },
+        {
+          "name": "List User Bypass Codes",
+          "description": "List when one user's bypass codes were made and expire. Never returns the codes themselves."
+        },
+        {
+          "name": "Delete Bypass Code",
+          "description": "Delete one bypass code so it stops working."
+        },
+        {
+          "name": "List Groups",
+          "description": "List Duo groups."
+        },
+        {
+          "name": "List User Groups",
+          "description": "List the groups a user belongs to."
+        },
+        {
+          "name": "List Group Members",
+          "description": "List the users in a group."
+        },
+        {
+          "name": "Create Group",
+          "description": "Create a Duo group."
+        },
+        {
+          "name": "Update Group",
+          "description": "Change a Duo group. Its status applies to every member: Bypass turns MFA off for all of them."
+        },
+        {
+          "name": "Delete Group",
+          "description": "Delete a Duo group. Its members stay in Duo."
+        },
+        {
+          "name": "Add User to Group",
+          "description": "Add a user to a group."
+        },
+        {
+          "name": "Remove User from Group",
+          "description": "Remove a user from a group."
+        },
+        {
+          "name": "List Phones",
+          "description": "List every phone in Duo, a page at a time."
+        },
+        {
+          "name": "List User Phones",
+          "description": "List one user's phones."
+        },
+        {
+          "name": "Get Phone",
+          "description": "Get one phone, with the users it belongs to."
+        },
+        {
+          "name": "Create Phone",
+          "description": "Create a phone. Add it to a user with Add Phone to User."
+        },
+        {
+          "name": "Update Phone",
+          "description": "Change a phone. Fields left blank keep their value."
+        },
+        {
+          "name": "Delete Phone",
+          "description": "Delete a phone from Duo for everyone who uses it."
+        },
+        {
+          "name": "Add Phone to User",
+          "description": "Let a user sign in with a phone."
+        },
+        {
+          "name": "Remove Phone from User",
+          "description": "Stop a user signing in with a phone. The phone itself stays in Duo."
+        },
+        {
+          "name": "Create Activation Link",
+          "description": "Create a link and QR code that activate Duo Mobile on a phone. Whoever opens it can approve sign-ins for that phone's user."
+        },
+        {
+          "name": "Text Activation Link",
+          "description": "Text a Duo Mobile activation link to a phone."
+        },
+        {
+          "name": "Text Passcodes",
+          "description": "Text a new batch of passcodes to a phone."
+        },
+        {
+          "name": "Quarantine Phone",
+          "description": "Block a phone from being used to sign in, or restore it. Needs Duo Advantage or Premier."
+        },
+        {
+          "name": "List Hardware Tokens",
+          "description": "List hardware tokens, or find one by type and serial number."
+        },
+        {
+          "name": "List User Hardware Tokens",
+          "description": "List one user's hardware tokens."
+        },
+        {
+          "name": "Get Hardware Token",
+          "description": "Get one hardware token with its users."
+        },
+        {
+          "name": "Create Hardware Token",
+          "description": "Import an OTP hardware token. HOTP tokens need their secret; YubiKeys need their private ID and AES key."
+        },
+        {
+          "name": "Delete Hardware Token",
+          "description": "Delete a hardware token for everyone who uses it. Duo-supplied D-100 tokens cannot be deleted."
+        },
+        {
+          "name": "Resync Hardware Token",
+          "description": "Resynchronize an HOTP or D-100 token from three codes it shows in a row."
+        },
+        {
+          "name": "Add Hardware Token to User",
+          "description": "Let a user sign in with a hardware token."
+        },
+        {
+          "name": "Remove Hardware Token from User",
+          "description": "Stop a user signing in with a hardware token. The token stays in Duo."
+        },
+        {
+          "name": "List Security Keys",
+          "description": "List every security key, passkey, and platform authenticator registered in Duo."
+        },
+        {
+          "name": "List User Security Keys",
+          "description": "List one user's security keys, passkeys, and platform authenticators."
+        },
+        {
+          "name": "Delete Security Key",
+          "description": "Remove a security key or passkey so it can no longer be used to sign in."
+        },
+        {
+          "name": "List User Desktop Authenticators",
+          "description": "List the computers where a user signs in with Duo Desktop."
+        },
+        {
+          "name": "Delete Desktop Authenticator",
+          "description": "Remove a Duo Desktop authenticator from a user."
+        },
+        {
+          "name": "List Endpoints",
+          "description": "List the computers and phones that have accessed Duo-protected applications, with their health. Needs Duo Advantage or Premier."
+        },
+        {
+          "name": "Get Endpoint",
+          "description": "Get one endpoint and its health. Needs Duo Advantage or Premier."
+        },
+        {
+          "name": "List Registered Devices",
+          "description": "List computers registered through Duo Desktop."
+        },
+        {
+          "name": "Block Devices",
+          "description": "Block registered devices from every application whose policy requires device registration."
+        },
+        {
+          "name": "Unblock Devices",
+          "description": "Unblock registered devices. They keep their registration."
+        },
+        {
+          "name": "List Applications",
+          "description": "List the applications protected by Duo and their settings. Secret keys are never returned."
+        },
+        {
+          "name": "Get Application",
+          "description": "Get one application's settings. Its secret key is never returned. Needs Grant applications."
+        },
+        {
+          "name": "List Policies",
+          "description": "List every policy with its settings."
+        },
+        {
+          "name": "Get Policy",
+          "description": "Get one policy with its settings. Use global for the global policy."
+        },
+        {
+          "name": "Get Effective Policy",
+          "description": "Work out the settings that apply when one user signs in to one application, and which policy each comes from."
+        },
+        {
+          "name": "List Administrators",
+          "description": "List Duo administrators. Activation links are never returned."
+        },
+        {
+          "name": "Get Administrator",
+          "description": "Get one Duo administrator. Activation links are never returned."
+        },
+        {
+          "name": "Get Account Summary",
+          "description": "Get counts of users, administrators, applications, and telephony credits, and the edition."
+        },
+        {
+          "name": "Get Authentication Logs",
+          "description": "Read sign-in and enrollment events, optionally for certain users or applications. Duo allows two requests a minute per account and holds back the last two minutes."
+        },
+        {
+          "name": "Get Activity Logs",
+          "description": "Read what administrators and users changed in Duo, such as bypass codes made or users deleted. Duo allows two requests a minute per account and holds back the last two minutes."
+        },
+        {
+          "name": "Get Telephony Logs",
+          "description": "Read the texts and phone calls Duo sent, and the credits they used. Duo allows two requests a minute per account and holds back the last two minutes."
+        },
+        {
+          "name": "Start Identity Verification",
+          "description": "Ask a user to prove their identity with a government ID through Persona, in Duo Mobile. Needs identity verification set up in Duo and Duo Mobile 4.123 or later. Check the result with Get Identity Verification. For a user without an eligible Duo Mobile device, use Start Identity Verification with Code."
+        },
+        {
+          "name": "Start Identity Verification with Code",
+          "description": "Create an access code a user enters at verify.duo.com to prove their identity with a government ID through Persona, in a browser. Works without Duo Mobile. Give the code only to that user; it expires after five minutes. Needs identity verification set up in Duo. Check the result with Get Identity Verification."
+        },
+        {
+          "name": "Get Identity Verification",
+          "description": "Check a user's latest identity verification. found is false when they have none, or when it is not the one named."
+        },
+        {
+          "name": "Cancel Identity Verification",
+          "description": "Cancel an identity verification in progress."
+        }
+      ],
+      "operationCount": 74,
+      "triggers": [],
+      "triggerCount": 0,
+      "authType": "oauth",
+      "oauthServiceId": "duo",
+      "category": "tools",
+      "integrationType": "security",
+      "tags": ["identity", "automation"],
+      "updatedAt": "2026-12-16"
     },
     {
       "type": "dynatrace_v2",
@@ -9247,54 +9769,6 @@
       "integrationType": "email",
       "tags": ["sales-engagement", "email-marketing", "automation"],
       "updatedAt": "2026-11-10"
-    },
-    {
-      "type": "embeddings",
-      "slug": "embeddings",
-      "name": "Embeddings",
-      "description": "Generate embeddings",
-      "longDescription": "Turn text into embedding vectors for semantic search, clustering, and similarity. Supports OpenAI, OpenRouter, Google Gemini, Cohere, Mistral, and AWS Bedrock embedding models, plus embedding models on a self-hosted Ollama.",
-      "bgColor": "#7B4DFF",
-      "iconName": "EmbeddingsIcon",
-      "docsUrl": "https://docs.sim.ai/integrations/embeddings",
-      "operations": [
-        {
-          "name": "OpenAI Embeddings",
-          "description": "Generate embeddings from text using OpenAI's embedding models"
-        },
-        {
-          "name": "OpenRouter Embeddings",
-          "description": "Generate embeddings through OpenRouter"
-        },
-        {
-          "name": "Gemini Embeddings",
-          "description": "Generate embeddings from text using Google's Gemini embedding models"
-        },
-        {
-          "name": "Cohere Embeddings",
-          "description": "Generate embeddings from text using Cohere's embedding models"
-        },
-        {
-          "name": "Mistral Embeddings",
-          "description": "Generate embeddings from text using Mistral's embedding models"
-        },
-        {
-          "name": "Ollama Embeddings",
-          "description": "Generate embeddings on a self-hosted Ollama server"
-        },
-        {
-          "name": "AWS Bedrock Embeddings",
-          "description": "Generate embeddings with Amazon Titan Text Embeddings V2 on AWS Bedrock"
-        }
-      ],
-      "operationCount": 7,
-      "triggers": [],
-      "triggerCount": 0,
-      "authType": "api-key",
-      "category": "tools",
-      "integrationType": "ai",
-      "tags": ["llm", "vector-search"],
-      "updatedAt": "2026-12-11"
     },
     {
       "type": "enrich_v2",
@@ -10184,6 +10658,437 @@
       "integrationType": "devops",
       "tags": ["project-management", "automation", "version-control"],
       "updatedAt": "2026-12-09"
+    },
+    {
+      "type": "freshservice",
+      "slug": "freshservice",
+      "name": "Freshservice",
+      "description": "Manage tickets, assets, changes and requests in Freshservice",
+      "longDescription": "Create, find and update Freshservice tickets, reply to requesters, add notes and tasks, attach and download files, order from the service catalog, ask for approval, manage problems, changes and releases, keep assets and their relationships current, look after requesters and agents, write knowledge articles, and raise onboarding and offboarding requests. Approvals are decided by the approvers in Freshservice. A Freshservice workflow can also start a Sim workflow. What you can reach depends on your Freshservice plan and the role of the agent whose API key you connect.",
+      "bgColor": "#FFFFFF",
+      "iconName": "FreshserviceIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/freshservice",
+      "operations": [
+        {
+          "name": "Create Ticket",
+          "description": "Create a ticket, optionally with files attached."
+        },
+        {
+          "name": "Get Ticket",
+          "description": "Read a ticket by ID."
+        },
+        {
+          "name": "List Tickets",
+          "description": "List tickets, newest first. Only tickets created in the past 30 days are returned unless updatedSince is set."
+        },
+        {
+          "name": "Search Tickets",
+          "description": "Find tickets with a filter query. Returns 30 per page."
+        },
+        {
+          "name": "Update Ticket",
+          "description": "Change the fields of a ticket. Fields left out stay as they are."
+        },
+        {
+          "name": "Move Ticket",
+          "description": "Move a ticket to another workspace."
+        },
+        {
+          "name": "Delete Ticket",
+          "description": "Move a ticket to the trash. Deleting a parent service request also deletes its child tickets."
+        },
+        {
+          "name": "Restore Ticket",
+          "description": "Restore a ticket from the trash."
+        },
+        {
+          "name": "Create Child Ticket",
+          "description": "Create a ticket under an existing ticket."
+        },
+        {
+          "name": "List Ticket Fields",
+          "description": "List ticket fields, with the names and allowed values of custom fields and statuses."
+        },
+        {
+          "name": "List Ticket Activities",
+          "description": "Read the history of a ticket, 20 entries at a time."
+        },
+        {
+          "name": "List Conversations",
+          "description": "List the replies and notes on a ticket."
+        },
+        {
+          "name": "Reply to Ticket",
+          "description": "Send a reply to the requester of a ticket by email."
+        },
+        {
+          "name": "Add Ticket Note",
+          "description": "Add a note to a ticket. Notes are private to agents unless made public."
+        },
+        {
+          "name": "Update Conversation",
+          "description": "Edit a note on a ticket. Replies cannot be edited."
+        },
+        {
+          "name": "Create Task",
+          "description": "Add a task to a ticket, problem, change or release."
+        },
+        {
+          "name": "List Tasks",
+          "description": "List the tasks on a ticket, problem, change or release."
+        },
+        {
+          "name": "Update Task",
+          "description": "Change a task on a ticket, problem, change or release."
+        },
+        {
+          "name": "List Time Entries",
+          "description": "List the time logged on a ticket."
+        },
+        {
+          "name": "Create Time Entry",
+          "description": "Log time an agent spent on a ticket."
+        },
+        {
+          "name": "Get Time Entry",
+          "description": "Read one time entry on a ticket."
+        },
+        {
+          "name": "Update Time Entry",
+          "description": "Change a time entry on a ticket. Freshservice needs the agent the time belongs to on every update; a running timer must be stopped before its time spent can change."
+        },
+        {
+          "name": "Delete Time Entry",
+          "description": "Permanently delete a time entry from a ticket. It cannot be restored."
+        },
+        {
+          "name": "Download Attachment",
+          "description": "Download a file attached to a ticket, problem, change, release, solution article or asset."
+        },
+        {
+          "name": "List Service Items",
+          "description": "List the items in the service catalog."
+        },
+        {
+          "name": "Get Service Item",
+          "description": "Read a service catalog item and the fields its request form asks for."
+        },
+        {
+          "name": "List Service Categories",
+          "description": "List the categories in the service catalog."
+        },
+        {
+          "name": "Create Service Request",
+          "description": "Request an item from the service catalog."
+        },
+        {
+          "name": "List Requested Items",
+          "description": "List the items in a service request."
+        },
+        {
+          "name": "Add Requested Item",
+          "description": "Add a catalog item to a service request."
+        },
+        {
+          "name": "Update Requested Item",
+          "description": "Change the quantity, stage or form values of an item in a service request."
+        },
+        {
+          "name": "List Approvals",
+          "description": "Find approval requests across tickets or changes. Returns up to 30 per page. Set at least one of status, approverId, parentId or delegateeId."
+        },
+        {
+          "name": "List Record Approvals",
+          "description": "List the approvals on a service request or change."
+        },
+        {
+          "name": "List Approval Groups",
+          "description": "List the approval groups on a service request or change."
+        },
+        {
+          "name": "Request Approval",
+          "description": "Ask a group of people to approve a service request or change. Only the approvers can approve or reject it, in Freshservice."
+        },
+        {
+          "name": "Send Approval Reminder",
+          "description": "Remind an approver about a pending approval."
+        },
+        {
+          "name": "Cancel Approval",
+          "description": "Cancel a pending approval. Approving and rejecting are only possible in Freshservice."
+        },
+        {
+          "name": "Create Problem",
+          "description": "Create a problem."
+        },
+        {
+          "name": "Get Problem",
+          "description": "Read a problem by ID."
+        },
+        {
+          "name": "List Problems",
+          "description": "List problems."
+        },
+        {
+          "name": "Update Problem",
+          "description": "Change the fields of a problem. Fields left out stay as they are."
+        },
+        {
+          "name": "Create Change",
+          "description": "Create a change."
+        },
+        {
+          "name": "Get Change",
+          "description": "Read a change by ID."
+        },
+        {
+          "name": "List Changes",
+          "description": "List changes. Use query or view, not both."
+        },
+        {
+          "name": "Update Change",
+          "description": "Change the fields of a change. Fields left out stay as they are."
+        },
+        {
+          "name": "Create Release",
+          "description": "Create a release."
+        },
+        {
+          "name": "Get Release",
+          "description": "Read a release by ID."
+        },
+        {
+          "name": "List Releases",
+          "description": "List releases."
+        },
+        {
+          "name": "Update Release",
+          "description": "Change the fields of a release. Fields left out stay as they are."
+        },
+        {
+          "name": "List Record Fields",
+          "description": "List the fields of problems, changes or releases, with the names and allowed values of custom fields."
+        },
+        {
+          "name": "Add Record Note",
+          "description": "Add a note to a problem, change or release."
+        },
+        {
+          "name": "List Record Notes",
+          "description": "List the notes on a problem, change or release."
+        },
+        {
+          "name": "List Assets",
+          "description": "List assets, newest first, optionally searched or filtered. Searches and filters return 30 per page; filters stop at page 40. For accounts created before 31 March 2026; newer accounts use the IT Asset Management API."
+        },
+        {
+          "name": "Get Asset",
+          "description": "Read an asset by its display ID. For accounts created before 31 March 2026; newer accounts use the IT Asset Management API."
+        },
+        {
+          "name": "Create Asset",
+          "description": "Create an asset. For accounts created before 31 March 2026; newer accounts use the IT Asset Management API."
+        },
+        {
+          "name": "Update Asset",
+          "description": "Change the fields of an asset. Fields left out stay as they are. For accounts created before 31 March 2026; newer accounts use the IT Asset Management API."
+        },
+        {
+          "name": "Delete Asset",
+          "description": "Move an asset to the trash. For accounts created before 31 March 2026; newer accounts use the IT Asset Management API."
+        },
+        {
+          "name": "List Asset Types",
+          "description": "List asset types."
+        },
+        {
+          "name": "List Asset Type Fields",
+          "description": "List the fields of an asset type, grouped by section."
+        },
+        {
+          "name": "List Asset Requests",
+          "description": "List the tickets, problems and changes linked to an asset."
+        },
+        {
+          "name": "List Asset Relationships",
+          "description": "List the relationships of an asset."
+        },
+        {
+          "name": "List Relationship Types",
+          "description": "List relationship types."
+        },
+        {
+          "name": "Create Relationships",
+          "description": "Create relationships in the background. Pass the returned jobId to Get Job to see the result within an hour."
+        },
+        {
+          "name": "Get Job",
+          "description": "Read the result of a background job, such as Create Relationships."
+        },
+        {
+          "name": "Delete Relationships",
+          "description": "Delete relationships by ID."
+        },
+        {
+          "name": "List IT Asset Management Records",
+          "description": "List assets or devices in the IT Asset Management API, for accounts created after 31 March 2026."
+        },
+        {
+          "name": "Get IT Asset Management Record",
+          "description": "Read an asset or device in the IT Asset Management API, for accounts created after 31 March 2026."
+        },
+        {
+          "name": "List Requesters",
+          "description": "List requesters, or find them with a query. Queries return 30 per page and stop at page 40; results can lag recent changes by a few minutes."
+        },
+        {
+          "name": "Create Requester",
+          "description": "Create a requester. Give an email or a phone number."
+        },
+        {
+          "name": "Get Requester",
+          "description": "Read a requester by user ID, including whether the account is active."
+        },
+        {
+          "name": "Update Requester",
+          "description": "Change the fields of a requester. Fields left out stay as they are."
+        },
+        {
+          "name": "Deactivate Requester",
+          "description": "Deactivate a requester. The requester stays on record with active set to false, and Reactivate Requester undoes it."
+        },
+        {
+          "name": "Reactivate Requester",
+          "description": "Reactivate a deactivated requester."
+        },
+        {
+          "name": "Convert Requester to Agent",
+          "description": "Turn a requester into an occasional agent with the SD Agent role and no group memberships, keeping the same user ID."
+        },
+        {
+          "name": "Forget Requester",
+          "description": "Permanently delete a requester and every ticket they requested, such as for a data erasure request. This cannot be undone; Deactivate Requester keeps the record instead."
+        },
+        {
+          "name": "List Agents",
+          "description": "List agents, or find them with a query. Queries return 30 per page and stop at page 40. Needs the Manage Agents permission."
+        },
+        {
+          "name": "Get Agent",
+          "description": "Read an agent by user ID, including whether the account is active. Needs the Manage Agents permission."
+        },
+        {
+          "name": "Deactivate Agent",
+          "description": "Deactivate an agent. The agent stays on record with active set to false, and Reactivate Agent undoes it. Needs the Manage Agents permission."
+        },
+        {
+          "name": "Reactivate Agent",
+          "description": "Reactivate a deactivated agent. Needs the Manage Agents permission."
+        },
+        {
+          "name": "Convert Agent to Requester",
+          "description": "Turn an agent into a requester, keeping the same user ID. Needs the Manage Agents permission."
+        },
+        {
+          "name": "Forget Agent",
+          "description": "Permanently delete an agent and every ticket they requested, such as for a data erasure request. This cannot be undone; Deactivate Agent keeps the record instead. Needs the Manage Agents permission."
+        },
+        {
+          "name": "List Agent Groups",
+          "description": "List agent groups in a workspace."
+        },
+        {
+          "name": "List Requester Groups",
+          "description": "List requester groups."
+        },
+        {
+          "name": "List Requester Group Members",
+          "description": "List the members of a requester group."
+        },
+        {
+          "name": "Add Requester to Group",
+          "description": "Add a requester to a manual requester group."
+        },
+        {
+          "name": "Remove Requester from Group",
+          "description": "Remove a requester from a requester group."
+        },
+        {
+          "name": "List Departments",
+          "description": "List departments."
+        },
+        {
+          "name": "List Locations",
+          "description": "List locations."
+        },
+        {
+          "name": "List Workspaces",
+          "description": "List workspaces, and find the primary one."
+        },
+        {
+          "name": "Search Articles",
+          "description": "Search published solution articles."
+        },
+        {
+          "name": "Get Article",
+          "description": "Read a solution article."
+        },
+        {
+          "name": "List Solution Categories",
+          "description": "List solution categories."
+        },
+        {
+          "name": "List Solution Folders",
+          "description": "List solution folders."
+        },
+        {
+          "name": "List Articles",
+          "description": "List the articles in a solution folder."
+        },
+        {
+          "name": "Create Article",
+          "description": "Write a solution article."
+        },
+        {
+          "name": "Update Article",
+          "description": "Change a solution article, or publish it by setting status to 2."
+        },
+        {
+          "name": "Get Lifecycle Form",
+          "description": "Read the fields an onboarding or offboarding request takes."
+        },
+        {
+          "name": "Create Lifecycle Request",
+          "description": "Raise an onboarding or offboarding request."
+        },
+        {
+          "name": "Get Lifecycle Request",
+          "description": "Read an onboarding or offboarding request."
+        },
+        {
+          "name": "List Lifecycle Requests",
+          "description": "List onboarding or offboarding requests."
+        },
+        {
+          "name": "List Lifecycle Tickets",
+          "description": "List the tickets of an onboarding or offboarding request."
+        }
+      ],
+      "operationCount": 101,
+      "triggers": [
+        {
+          "id": "freshservice_webhook",
+          "name": "Freshservice Webhook",
+          "description": "Start a workflow from a Freshservice Workflow Automator rule"
+        }
+      ],
+      "triggerCount": 1,
+      "authType": "oauth",
+      "oauthServiceId": "freshservice",
+      "category": "tools",
+      "integrationType": "support",
+      "tags": ["ticketing", "customer-support", "automation"],
+      "updatedAt": "2026-12-16"
     },
     {
       "type": "gamma_v2",
@@ -13658,7 +14563,7 @@
         },
         {
           "name": "Get Company Employees",
-          "description": "List person URNs for a company, filtered by role group and employment status. Pair with Batch Get People to hydrate contacts."
+          "description": "List person URNs for a company, filtered by role group and employment status. Pair with Batch Get People to fetch full contacts."
         },
         {
           "name": "List People Saved Searches",
@@ -13701,7 +14606,7 @@
       "category": "tools",
       "integrationType": "sales",
       "tags": ["enrichment", "automation", "agentic"],
-      "updatedAt": "2026-12-09"
+      "updatedAt": "2026-12-16"
     },
     {
       "type": "helpscout",
@@ -15130,6 +16035,151 @@
       "updatedAt": "2026-11-10"
     },
     {
+      "type": "iru",
+      "slug": "iru",
+      "name": "Iru",
+      "description": "Find and manage Apple, Windows, and Android devices in Iru (formerly Kandji)",
+      "longDescription": "Search device inventory in Iru (formerly Kandji), read device details, installed apps, library item status, activity, and MDM command history, and change or clear a device’s blueprint, user, asset tag, or tags. Send a blank push, run a daily check-in, renew the MDM profile, reinstall the agent on a Mac, rename an Apple device, or unlock a locked Mac account. Lock, restart, shut down, erase, or delete a device, clear its passcode, turn Lost Mode on or off, play the Lost Mode sound, or ask an iPhone or iPad in Lost Mode to report its location. Read directory users, blueprints, vulnerabilities and the devices they affect, and the audit log. Connects with an Iru API token and the tenant API URL; each operation needs its endpoint ticked on the token.",
+      "bgColor": "#FFFFFF",
+      "iconName": "IruIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/iru",
+      "operations": [
+        {
+          "name": "List Devices",
+          "description": "List devices in an Iru (formerly Kandji) tenant, optionally filtered by serial number, name, platform, blueprint, user, asset tag, tag, or FileVault state."
+        },
+        {
+          "name": "Get Device",
+          "description": "Read the summary record of one Iru device: model, OS, user, blueprint, and tags."
+        },
+        {
+          "name": "Get Device Details",
+          "description": "Read the full inventory of one Iru device: hardware, MDM, FileVault, security, network, users, and more. Sections differ by platform."
+        },
+        {
+          "name": "List Device Apps",
+          "description": "List the apps installed on one Iru device. iPhone and iPad devices do not report preinstalled Apple apps."
+        },
+        {
+          "name": "Get Device Status",
+          "description": "Read the pass or fail status of every library item and compliance parameter on one Iru device."
+        },
+        {
+          "name": "List Device Activity",
+          "description": "List the activity history of one Iru device, such as enrollment, blueprint changes, and policy updates. Fields named as a PIN, passcode, recovery key, or enrollment code are removed."
+        },
+        {
+          "name": "List Device Commands",
+          "description": "List the MDM commands sent to one Apple device in Iru and whether each is pending, running, done, or failed."
+        },
+        {
+          "name": "Update Device",
+          "description": "Change an Iru device's blueprint, assigned user, asset tag, or tags, or clear its assigned user, asset tag, or tags. Fields left blank are not changed; tags given replace the device's tags."
+        },
+        {
+          "name": "Send Blank Push",
+          "description": "Send a blank push to an Apple device in Iru, prompting it to check in with MDM and pick up pending commands."
+        },
+        {
+          "name": "Run Daily Check-in",
+          "description": "Run an Iru device's daily check-in now: the daily MDM commands for Apple devices, or a full settings sync for Windows devices."
+        },
+        {
+          "name": "Renew MDM Profile",
+          "description": "Reinstall the existing root MDM profile on one Apple device. Its configurations, apps, and other profiles are not affected."
+        },
+        {
+          "name": "Reinstall Agent",
+          "description": "Reinstall the Iru agent on one Mac."
+        },
+        {
+          "name": "Set Device Name",
+          "description": "Send an MDM command that renames an Apple device in Iru."
+        },
+        {
+          "name": "Unlock User Account",
+          "description": "Unlock a local user account that a Mac locked after too many failed password attempts."
+        },
+        {
+          "name": "Lock Device",
+          "description": "Lock one Apple or Android device. A Mac restarts and needs a PIN to unlock; Iru creates the PIN, and it is not returned here. Refuses a Mac on macOS 11.0 to 11.4, because locking an Apple silicon Mac before 11.5 deactivates it. The token also needs the Device ID permission."
+        },
+        {
+          "name": "Restart Device",
+          "description": "Restart one iPhone, iPad, Apple TV, or Mac, interrupting whoever is using it unless the person at a Mac is only asked to restart."
+        },
+        {
+          "name": "Shut Down Device",
+          "description": "Shut down one iPhone, iPad, or Mac, interrupting whoever is using it."
+        },
+        {
+          "name": "Clear Passcode",
+          "description": "Remove the passcode from one iPhone or iPad."
+        },
+        {
+          "name": "Enable Lost Mode",
+          "description": "Turn on Lost Mode for one supervised iPhone or iPad. Nobody can use the device, and Iru tracks its location, until Lost Mode is turned off."
+        },
+        {
+          "name": "Play Lost Mode Sound",
+          "description": "Play the Lost Mode sound on one iPhone or iPad that is in Lost Mode. It plays for 2 minutes, even in silent mode; pressing any side button stops it."
+        },
+        {
+          "name": "Update Location",
+          "description": "Ask one iPhone or iPad that is in Lost Mode to report its location to Iru. The Iru API does not return the location."
+        },
+        {
+          "name": "Disable Lost Mode",
+          "description": "Turn off Lost Mode on one iPhone or iPad, making the device usable again by whoever has it."
+        },
+        {
+          "name": "Erase Device",
+          "description": "Permanently erase all data and settings on one device. This cannot be undone. An eSIM cellular plan on an iPhone or iPad is kept only when Preserve Data Plan is on."
+        },
+        {
+          "name": "Delete Device",
+          "description": "Delete one device record from Iru and unenroll the device from MDM. On a Mac or Windows device, the Iru agent uninstalls itself at its next check-in. This does not erase the device."
+        },
+        {
+          "name": "List Users",
+          "description": "List the users Iru imported from its directory integrations, optionally filtered by email, integration, or archived state."
+        },
+        {
+          "name": "Get User",
+          "description": "Read one Iru directory user, including how many devices are assigned to them."
+        },
+        {
+          "name": "List Blueprints",
+          "description": "List the blueprints in an Iru tenant with their device counts, optionally filtered by name."
+        },
+        {
+          "name": "List Vulnerabilities",
+          "description": "List the vulnerabilities Iru found across the fleet, one per CVE. Needs Iru Vulnerability Management."
+        },
+        {
+          "name": "Get Vulnerability",
+          "description": "Read one vulnerability Iru found, with its description and scores. Needs Iru Vulnerability Management."
+        },
+        {
+          "name": "List Vulnerability Devices",
+          "description": "List the devices one vulnerability affects. Needs Iru Vulnerability Management."
+        },
+        {
+          "name": "List Audit Events",
+          "description": "List Iru audit log events: blueprint and library item changes, access to FileVault and recovery keys, device enrollment and removal, directory user changes, and vulnerability and EDR events. Fields named as a PIN, passcode, recovery key, or enrollment code are removed."
+        }
+      ],
+      "operationCount": 31,
+      "triggers": [],
+      "triggerCount": 0,
+      "authType": "oauth",
+      "oauthServiceId": "iru",
+      "category": "tools",
+      "integrationType": "security",
+      "tags": ["identity", "monitoring", "automation"],
+      "updatedAt": "2026-12-16"
+    },
+    {
       "type": "jama",
       "slug": "jama-connect",
       "name": "Jama Connect",
@@ -15309,6 +16359,271 @@
       "integrationType": "devops",
       "tags": ["project-management", "knowledge-base"],
       "updatedAt": "2026-11-06"
+    },
+    {
+      "type": "jamf",
+      "slug": "jamf-pro",
+      "name": "Jamf Pro",
+      "description": "Manage Apple devices with Jamf Pro",
+      "longDescription": "Search Mac, iPhone, iPad, and Apple TV inventory, find Macs by installed app version, track patch management and retry failed patches, read policies and scripts, update device details, manage static group members, plan OS updates, and send device commands such as restart, shut down, lock, Lost Mode with its sound and location, and erase. Delete computer records. Look up the department, building, site, and extension attribute details that device updates take. Start workflows from Jamf Pro webhooks. Connects with a Jamf Pro API client, and each operation needs the matching privilege on its API role. Computer inventory needs Jamf Pro 11.32 or later.",
+      "bgColor": "#FFFFFF",
+      "iconName": "JamfIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/jamf",
+      "operations": [
+        {
+          "name": "List Computers",
+          "description": "Search Mac inventory in Jamf Pro, one page at a time"
+        },
+        {
+          "name": "Get Computer",
+          "description": "Read the inventory record of one Mac: its details, hardware, operating system, and assigned person, or the sections asked for"
+        },
+        {
+          "name": "Update Computer",
+          "description": "Change inventory fields on one Mac, such as its name, asset tag, or assigned person. Blank fields are left unchanged"
+        },
+        {
+          "name": "List Mobile Devices",
+          "description": "Search iPhone, iPad, Apple TV, and Vision Pro inventory in Jamf Pro, one page at a time"
+        },
+        {
+          "name": "Get Mobile Device",
+          "description": "Read the inventory record of one iPhone, iPad, Apple TV, or Vision Pro: its details, hardware, and assigned person, or the sections asked for"
+        },
+        {
+          "name": "Update Mobile Device",
+          "description": "Change fields on one mobile device, such as its name, asset tag, or assigned person. Blank fields are left unchanged"
+        },
+        {
+          "name": "List Groups",
+          "description": "List the computer and mobile device groups in Jamf Pro, both smart and static"
+        },
+        {
+          "name": "List Computer Group Members",
+          "description": "List the Macs in a smart or static computer group"
+        },
+        {
+          "name": "List Mobile Device Group Members",
+          "description": "List the mobile devices in a smart or static group, one page at a time"
+        },
+        {
+          "name": "Update Computer Group Members",
+          "description": ""
+        },
+        {
+          "name": "Update Mobile Device Group Members",
+          "description": ""
+        },
+        {
+          "name": "List Policies",
+          "description": "List the policies in Jamf Pro"
+        },
+        {
+          "name": "Get Computer History",
+          "description": "Read one kind of history for a Mac, such as policy runs or MDM commands"
+        },
+        {
+          "name": "List Software Update Plans",
+          "description": "List OS update plans and how far each has got"
+        },
+        {
+          "name": "Create Software Update Plan",
+          "description": "Plan an OS update for one device"
+        },
+        {
+          "name": "List MDM Commands",
+          "description": "Check the status of MDM commands sent to devices"
+        },
+        {
+          "name": "Send Blank Push",
+          "description": "Prompt devices to check in with Jamf Pro for pending work"
+        },
+        {
+          "name": "Redeploy Management Framework",
+          "description": "Reinstall the Jamf management framework on a Mac that stopped checking in"
+        },
+        {
+          "name": "Restart Device",
+          "description": "Restart one device"
+        },
+        {
+          "name": "Shut Down Device",
+          "description": "Shut down one Mac, or one supervised iPhone or iPad, at once. Anyone using it loses unsaved work"
+        },
+        {
+          "name": "Lock Device",
+          "description": "Lock one device. A locked Mac restarts and needs the PIN to unlock"
+        },
+        {
+          "name": "Enable Lost Mode",
+          "description": "Put one supervised iPhone or iPad in Lost Mode"
+        },
+        {
+          "name": "Play Lost Mode Sound",
+          "description": "Play a sound on an iPhone or iPad in Lost Mode, to help find it nearby"
+        },
+        {
+          "name": "Request Device Location",
+          "description": "Ask an iPhone or iPad in Lost Mode for its location. Once it answers, the location is in the SECURITY section of the device record (lostModeLocation)"
+        },
+        {
+          "name": "Disable Lost Mode",
+          "description": "Take one device out of Lost Mode"
+        },
+        {
+          "name": "Unmanage Computer",
+          "description": "Remove the MDM profile from one Mac, so Jamf Pro can no longer send it commands"
+        },
+        {
+          "name": "Unmanage Mobile Device",
+          "description": "Stop managing one mobile device, removing its profiles and managed apps"
+        },
+        {
+          "name": "Erase Computer",
+          "description": "Permanently erase one Mac. This cannot be undone"
+        },
+        {
+          "name": "Erase Mobile Device",
+          "description": "Permanently erase one mobile device. This cannot be undone"
+        },
+        {
+          "name": "Delete Computer",
+          "description": "Delete one computer record from Jamf Pro inventory. This does not erase the Mac; needs the Delete Computers privilege."
+        },
+        {
+          "name": "List Departments",
+          "description": "List the departments in Jamf Pro, to find the department ID a device update takes"
+        },
+        {
+          "name": "List Buildings",
+          "description": "List the buildings in Jamf Pro, to find the building ID a device update takes"
+        },
+        {
+          "name": "List Sites",
+          "description": "List the sites in Jamf Pro, to find the site ID a device update takes"
+        },
+        {
+          "name": "List Computer Extension Attributes",
+          "description": "List the computer extension attributes in Jamf Pro, to find the definition ID Update Computer takes"
+        },
+        {
+          "name": "List Mobile Device Extension Attributes",
+          "description": "List the mobile device extension attributes in Jamf Pro, to find the name and type Update Mobile Device takes"
+        },
+        {
+          "name": "Find Computers by Application",
+          "description": "Find the Macs with an app installed, grouped by version. Enter a below version to list the Macs on an older version; versions it cannot compare are listed separately rather than guessed. Compare on the short version string, such as 12.4.1. For a widely installed app, enter a version or below version: each list stops at ${MAX_COMPUTERS} Macs. Needs the Classic privilege Read - Advanced Computer Searches"
+        },
+        {
+          "name": "List Patch Titles",
+          "description": "List every third-party software title Jamf Pro patches. Patch management cannot update macOS itself"
+        },
+        {
+          "name": "Get Patch Summary",
+          "description": "Get the latest version of a patch title and how many Macs are up to date or behind"
+        },
+        {
+          "name": "Get Patch Report",
+          "description": "List the installed version of a patch title on each Mac. To find the Macs behind, pass the latest version from Get Patch Summary as Not Version"
+        },
+        {
+          "name": "Get Patch Definitions",
+          "description": "List the versions of a patch title with the macOS each needs, whether it restarts the Mac, and the apps that must quit before it installs"
+        },
+        {
+          "name": "List Patch Policies",
+          "description": "List patch policies with their target version and how many Macs are pending, completed, deferred, or failed"
+        },
+        {
+          "name": "Get Patch Policy Logs",
+          "description": "List the status of one patch policy on each Mac, optionally for one Mac. Each entry carries statusEnum (PENDING, COMPLETED, FAILED, or UNKNOWN) to filter on"
+        },
+        {
+          "name": "Get Patch Policy Log Details",
+          "description": "List what happened in each attempt of a patch policy on one Mac"
+        },
+        {
+          "name": "Retry Patch Policy",
+          "description": "Queue another attempt of a patch policy on the listed Macs, usually the ones where it failed. Jamf does not say whether the retry runs at once or at the next check-in"
+        },
+        {
+          "name": "Get Policy",
+          "description": "Read what a policy does and which Macs it targets: triggers, scope, Self Service, scripts, packages, and user messages. No API runs a policy; a Mac runs it at check-in, on its custom event, or from Self Service"
+        },
+        {
+          "name": "List Scripts",
+          "description": "List the scripts in Jamf Pro with their parameter labels. Script contents are left out unless asked for. No API runs a script on a Mac; a policy runs it"
+        },
+        {
+          "name": "Get Available OS Updates",
+          "description": "List the macOS, iOS and iPadOS, tvOS, and visionOS versions Jamf Pro can offer now. This is fleet-wide: whether a given device can take a version depends on its model"
+        }
+      ],
+      "operationCount": 47,
+      "triggers": [
+        {
+          "id": "jamf_computer_added",
+          "name": "Jamf Pro Computer Added",
+          "description": "Trigger workflow when a computer enrolls for the first time"
+        },
+        {
+          "id": "jamf_computer_inventory_completed",
+          "name": "Jamf Pro Computer Inventory Completed",
+          "description": "Trigger workflow when a computer submits inventory"
+        },
+        {
+          "id": "jamf_computer_policy_finished",
+          "name": "Jamf Pro Computer Policy Finished",
+          "description": "Trigger workflow when a policy runs on a computer, whether it succeeds or fails"
+        },
+        {
+          "id": "jamf_computer_patch_policy_completed",
+          "name": "Jamf Pro Computer Patch Policy Completed",
+          "description": "Trigger workflow when a patch policy finishes on a computer, whether the patch installed or not"
+        },
+        {
+          "id": "jamf_mobile_device_enrolled",
+          "name": "Jamf Pro Mobile Device Enrolled",
+          "description": "Trigger workflow when a mobile device enrolls or re-enrolls"
+        },
+        {
+          "id": "jamf_mobile_device_unenrolled",
+          "name": "Jamf Pro Mobile Device Unenrolled",
+          "description": "Trigger workflow when a mobile device stops being managed"
+        },
+        {
+          "id": "jamf_mobile_device_command_completed",
+          "name": "Jamf Pro Mobile Device Command Completed",
+          "description": "Trigger workflow when a command finishes on a mobile device, whether it succeeds or fails"
+        },
+        {
+          "id": "jamf_smart_group_membership_changed",
+          "name": "Jamf Pro Smart Group Membership Changed",
+          "description": "Trigger workflow when devices join or leave a smart group"
+        },
+        {
+          "id": "jamf_patch_software_title_updated",
+          "name": "Jamf Pro Patch Software Title Updated",
+          "description": "Trigger workflow when a new version of a patch software title is available"
+        },
+        {
+          "id": "jamf_device_added_to_dep",
+          "name": "Jamf Pro Device Added to Automated Device Enrollment",
+          "description": "Trigger workflow when a device is assigned to your Automated Device Enrollment instance"
+        },
+        {
+          "id": "jamf_webhook",
+          "name": "Jamf Pro Webhook (All Events)",
+          "description": "Trigger workflow when any Jamf Pro webhook arrives"
+        }
+      ],
+      "triggerCount": 11,
+      "authType": "oauth",
+      "oauthServiceId": "jamf",
+      "category": "tools",
+      "integrationType": "security",
+      "tags": ["identity", "monitoring", "automation"],
+      "updatedAt": "2026-12-16"
     },
     {
       "type": "jina",
@@ -16064,6 +17379,175 @@
       "integrationType": "productivity",
       "tags": ["forms", "automation", "webhooks"],
       "updatedAt": "2026-11-10"
+    },
+    {
+      "type": "jumpcloud",
+      "slug": "jumpcloud",
+      "name": "JumpCloud",
+      "description": "Manage JumpCloud users, groups, app access, and devices",
+      "longDescription": "Onboard and offboard people in JumpCloud: find, create, update, activate, suspend, and delete users, unlock accounts, reset MFA, expire passwords, manage user group membership and application access, resend activation emails, look up devices and who can sign in to them, lock, restart, shut down, or erase Windows, Linux, and Mac devices, unbind users from devices, delete device records, find and run saved commands and read their results, and query Directory Insights events.",
+      "bgColor": "#FFFFFF",
+      "iconName": "JumpCloudIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/jumpcloud",
+      "operations": [
+        {
+          "name": "Search Users",
+          "description": "Find JumpCloud users by partial text (such as part of an email or username) and/or an exact-match filter. Returns one page; use skip to read the next."
+        },
+        {
+          "name": "Get User",
+          "description": "Read a JumpCloud user by ID, including state, lock, password and MFA status."
+        },
+        {
+          "name": "Create User",
+          "description": "Create a JumpCloud user. Without a state, JumpCloud applies the organization's default for new users. No password is set; run Activate User on a staged user to send the activation email."
+        },
+        {
+          "name": "Update User",
+          "description": "Update a JumpCloud user. Only the fields you set are sent; everything else is left as it is. Setting the state to ACTIVATED restores a suspended user."
+        },
+        {
+          "name": "Suspend User",
+          "description": "Set a JumpCloud user to SUSPENDED, the usual first offboarding step. Restore them with Update User and state ACTIVATED."
+        },
+        {
+          "name": "Activate User",
+          "description": "Activate a STAGED JumpCloud user and, by default, email them a welcome or activation link. To restore a suspended user, use Update User with state ACTIVATED instead."
+        },
+        {
+          "name": "Resend Activation Email",
+          "description": "Send a JumpCloud user's activation email again, to their own address or another one."
+        },
+        {
+          "name": "Unlock User",
+          "description": "Unlock a JumpCloud user whose account was locked after too many failed sign-in attempts."
+        },
+        {
+          "name": "Reset User MFA",
+          "description": "Reset a JumpCloud user's TOTP key and start a new MFA enrollment; they set MFA up again at their next sign-in. Give a grace period (days or an end date) or the user may be locked out of MFA-protected resources until they enroll."
+        },
+        {
+          "name": "Expire User Password",
+          "description": "Expire a JumpCloud user's password so they must set a new one at their next sign-in."
+        },
+        {
+          "name": "List User Groups",
+          "description": "List JumpCloud user groups, optionally filtered, to find the ID of a group by name."
+        },
+        {
+          "name": "List Group Members",
+          "description": "List the users who are members of a JumpCloud user group. Returns user IDs; read names with Get User."
+        },
+        {
+          "name": "List User Memberships",
+          "description": "List the user groups a JumpCloud user is a member of. Returns group IDs; find names with List User Groups."
+        },
+        {
+          "name": "Add User to Group",
+          "description": "Add a JumpCloud user to a user group, giving them the access bound to that group."
+        },
+        {
+          "name": "Remove User from Group",
+          "description": "Remove a JumpCloud user from a user group, taking away the access bound to that group. Access the user gets another way stays."
+        },
+        {
+          "name": "Search Devices",
+          "description": "Find JumpCloud devices (systems) by partial text, such as part of a hostname, and/or an exact-match filter. Returns one page; use skip to read the next."
+        },
+        {
+          "name": "Get Device",
+          "description": "Read a JumpCloud device (system) by ID: OS, serial number, agent check-in, primary user, and disk encryption status."
+        },
+        {
+          "name": "List User Devices",
+          "description": "List the devices a JumpCloud user can sign in to, directly or through groups. Returns device IDs; read details with Get Device."
+        },
+        {
+          "name": "List Device Users",
+          "description": "List the JumpCloud users who can sign in to a device, directly or through groups. Returns user IDs; read details with Get User."
+        },
+        {
+          "name": "Remove User from Device",
+          "description": "Unbind a user from a JumpCloud device. Only the direct binding is removed; a binding through a user group or device group stays."
+        },
+        {
+          "name": "List Applications",
+          "description": "List the SSO applications set up in JumpCloud, optionally filtered, to find an application ID."
+        },
+        {
+          "name": "List Application Groups",
+          "description": "List the user groups with access to a JumpCloud application, directly or through another association; a path with a single hop is direct. Returns group IDs; find names with List User Groups."
+        },
+        {
+          "name": "Add Group to Application",
+          "description": "Give a user group access to a JumpCloud application."
+        },
+        {
+          "name": "Remove Group from Application",
+          "description": "Remove a user group's direct access to a JumpCloud application. Access its members get another way stays."
+        },
+        {
+          "name": "Add User to Application",
+          "description": "Give a single user access to a JumpCloud application. To manage access for several people, use a user group."
+        },
+        {
+          "name": "Remove User from Application",
+          "description": "Remove a single user's direct access to a JumpCloud application. Access the user gets another way stays."
+        },
+        {
+          "name": "Query Events",
+          "description": "Query JumpCloud Directory Insights events (directory activity and sign-ins to the console, devices, LDAP, RADIUS, and SSO apps) in a time range. Needs a JumpCloud plan that includes Directory Insights. When hasMore is true, repeat the same query with searchAfter to read the next page."
+        },
+        {
+          "name": "Lock Device",
+          "description": "Lock a Windows, Linux, or Mac device. A Mac must be enrolled in JumpCloud MDM and needs a six-digit PIN, which unlocks it afterwards. An offline Windows or Linux device is locked when it comes back online."
+        },
+        {
+          "name": "Restart Device",
+          "description": "Restart a Windows, Linux, or Mac device; unsaved work on it may be lost. A Mac must be enrolled in JumpCloud MDM. An offline Windows or Linux device is restarted when it comes back online."
+        },
+        {
+          "name": "Shut Down Device",
+          "description": "Shut down a Windows, Linux, or Mac device; unsaved work on it may be lost. A Mac must be enrolled in JumpCloud MDM. An offline Windows or Linux device is shut down when it comes back online."
+        },
+        {
+          "name": "Search Commands",
+          "description": "Find saved JumpCloud commands by partial name and/or an exact-match filter, to get the command ID Run Command needs. The script text is not returned. Returns one page; use skip to read the next."
+        },
+        {
+          "name": "Run Command",
+          "description": "Run a command saved in JumpCloud on the listed devices only, with whatever access the command is set up to use."
+        },
+        {
+          "name": "Search Command Results",
+          "description": "Find the results of commands run on JumpCloud devices, such as every result of one Run Command call by its workflowInstanceId. Output and errors are cut to their first 40 characters; read one result with Get Command Result for the full output. Returns one page; use skip to read the next."
+        },
+        {
+          "name": "Get Command Result",
+          "description": "Read one result of a command run on a JumpCloud device, with its full output, error output, and exit code."
+        },
+        {
+          "name": "Erase Device",
+          "description": "Permanently erase a Windows, Linux, or Mac device. This cannot be undone. A Mac must be enrolled in JumpCloud MDM and needs a six-digit PIN. An offline Windows or Linux device is erased when it comes back online."
+        },
+        {
+          "name": "Delete Device",
+          "description": "Delete a JumpCloud device (system) record. A connected device uninstalls the JumpCloud agent, which takes about a minute; a device that is not connected is only removed from JumpCloud. This does not erase the device."
+        },
+        {
+          "name": "Delete User",
+          "description": "Permanently delete a JumpCloud user. To take access away and keep the account, use Suspend User instead. With Clear Manager on Reports on, the Manager field of every user who reports to this user is cleared first."
+        }
+      ],
+      "operationCount": 37,
+      "triggers": [],
+      "triggerCount": 0,
+      "authType": "oauth",
+      "oauthServiceId": "jumpcloud",
+      "category": "tools",
+      "integrationType": "security",
+      "tags": ["identity", "automation"],
+      "updatedAt": "2026-12-16"
     },
     {
       "type": "jupyter_v3",
@@ -23132,7 +24616,7 @@
         },
         {
           "name": "Delete Person",
-          "description": "Request deletion of one PostHog person. Associated event and recording deletion is not requested. Deletion can be queued asynchronously even when the current result reports no person deleted."
+          "description": "Request deletion of one PostHog person. Their events and recordings are not deleted. PostHog may queue the deletion, which is reported as success with the status \"Person deletion queued\"."
         },
         {
           "name": "Run Query (HogQL)",
@@ -23314,14 +24798,14 @@
       "category": "tools",
       "integrationType": "analytics",
       "tags": ["data-analytics", "monitoring", "feature-flags"],
-      "updatedAt": "2026-10-21"
+      "updatedAt": "2026-12-16"
     },
     {
       "type": "powerbi",
       "slug": "power-bi",
       "name": "Power BI",
       "description": "Query semantic models and manage reports and refreshes",
-      "longDescription": "Connect a home-tenant organizational account through the Power BI Microsoft connection, or run as an app registration with a Microsoft app credential in the global cloud, to list named workspaces, inspect reports and semantic models, execute DAX queries, request standard refreshes, read refresh history, and export reports to files. A Microsoft Graph connection cannot substitute for the Power BI connection or app credential. An app credential needs the Power BI tenant setting that allows service principals to use Power BI APIs and its service principal added to each workspace as a Member or Admin; DAX queries do not run as a service principal against semantic models with row-level security or SSO. Self-hosted installations use the shared Microsoft app registration and register /api/auth/oauth2/callback/microsoft-powerbi as a Web redirect URI. Workspace listing supports a result limit, offset, and OData filter; reports and semantic models return flat lists. Read-only models may contain only their ID and name, and paginated reports may omit their semantic-model ID. Missing optional fields are null and do not establish permission or feature availability. Keep results small with summaries or TOPN: provider JSON reads are limited to 20 MiB, and workflow tool responses have a stricter 10 MiB inline budget. My Workspace, cross-tenant guest configuration, Credential Groups, impersonation, enhanced refresh, dashboards, and triggers are outside this version. Export Report needs a workspace on Premium, Embedded, or Fabric capacity (not shared capacity; Premium Per User supports only paginated reports, once per five minutes), waits up to its timeout, and returns the file (up to 100 MB). Paginated report parameters and identities are not supported.",
+      "longDescription": "Connect a home-tenant organizational account through the Power BI Microsoft connection, or run as an app registration with a Microsoft app credential in the global cloud, to list named workspaces, inspect reports and semantic models, execute DAX queries, request standard refreshes, read refresh history, and export reports to files. A Microsoft Graph connection cannot substitute for the Power BI connection or app credential. An app credential needs the Power BI tenant setting that allows service principals to use Power BI APIs and its service principal added to each workspace as a Member or Admin; DAX queries do not run as a service principal against semantic models with row-level security or SSO. Workspace listing supports a result limit, offset, and OData filter; reports and semantic models return flat lists. Read-only models may contain only their ID and name, and paginated reports may omit their semantic-model ID. Missing optional fields are null and do not establish permission or feature availability. Keep results small with summaries or TOPN: action results are limited to 10 MiB. My Workspace, cross-tenant guest configuration, Credential Groups, impersonation, enhanced refresh, dashboards, and triggers are not supported. Export Report needs a workspace on Premium, Embedded, or Fabric capacity (not shared capacity; Premium Per User supports only paginated reports, once per five minutes), waits up to its timeout, and returns the file (up to 100 MB). Paginated report parameters and identities are not supported.",
       "bgColor": "#FFFFFF",
       "iconName": "PowerBIIcon",
       "docsUrl": "https://docs.sim.ai/integrations/powerbi",
@@ -23352,7 +24836,7 @@
         },
         {
           "name": "Execute DAX Query",
-          "description": "Execute one DAX query returning one table. Requires workspace access, Read/Build permissions, and the tenant Execute Queries setting. Reported errors fail the action even with HTTP 200. Direct tool responses retain partial rows and typed errors; failed workflows expose only the standard error output. Sim limits workflow tool responses to 10 MiB; use summaries or TOPN for larger results."
+          "description": "Execute one DAX query returning one table. Requires workspace access, Read/Build permissions, and the tenant Execute Queries setting. A query error reported by Power BI fails the action, even with HTTP 200, and the run then returns only the standard error output. Results returned to a workflow are limited to 10 MiB; use summaries or TOPN for larger results."
         },
         {
           "name": "Refresh Semantic Model",
@@ -23371,7 +24855,7 @@
       "category": "tools",
       "integrationType": "analytics",
       "tags": ["data-analytics", "microsoft-365", "automation"],
-      "updatedAt": "2026-12-11"
+      "updatedAt": "2026-12-16"
     },
     {
       "type": "profound_v2",
@@ -23599,6 +25083,107 @@
       "integrationType": "databases",
       "tags": ["vector-search", "knowledge-base"],
       "updatedAt": "2026-11-12"
+    },
+    {
+      "type": "qualys",
+      "slug": "qualys",
+      "name": "Qualys",
+      "description": "Read patch jobs, vulnerabilities and asset inventory from Qualys",
+      "longDescription": "Read Qualys Patch Management jobs, per-device results and job progress reports, mitigation jobs, VMDR host detections with Qualys Detection Scores and CISA Known Exploited Vulnerabilities flags, KnowledgeBase and CVE scores, and CyberSecurity Asset Management inventory. Select a saved Qualys credential created with a Qualys API client or an API user.",
+      "bgColor": "#FFFFFF",
+      "iconName": "QualysIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/qualys",
+      "operations": [
+        {
+          "name": "List Patch Jobs",
+          "description": "List Qualys Patch Management deployment jobs for one platform, one page at a time, with status, schedule and device and patch counts. Paging stops after 10,000 records in all; narrow the query to reach more."
+        },
+        {
+          "name": "Get Patch Job",
+          "description": "Get one Qualys Patch Management job: the devices and tags it targets, the patches it deploys and its schedule."
+        },
+        {
+          "name": "List Patch Job Runs",
+          "description": "List the runs of a Qualys Patch Management job. Pass a run's jobInstanceId to Get Patch Job Results to read that run."
+        },
+        {
+          "name": "Get Patch Job Results",
+          "description": "Get per-device results of a Qualys Patch Management job run, one page at a time: which patches installed, failed or were skipped on each device, with each status explained. Paging stops after 10,000 records in all; narrow the query to reach more."
+        },
+        {
+          "name": "Create Job Progress Report",
+          "description": "Ask Qualys to build a CSV job progress report for a Patch Management job; it is the only place per-patch failure reason codes appear. Qualys allows this call only 10 times an hour for the whole subscription. Call it once per job run, wait several minutes, then call Download Report once. Never poll or retry it in a loop."
+        },
+        {
+          "name": "List Reports",
+          "description": "List recent Qualys Patch Management reports with their status. Qualys allows this call only 10 times an hour for the whole subscription, so call it once after waiting several minutes for a report, never in a polling loop."
+        },
+        {
+          "name": "Download Report",
+          "description": "Download a ready Qualys Patch Management report as a CSV file, with the table of patch failure reason codes it can contain. Qualys allows this call only 10 times an hour for the whole subscription, so call it once, several minutes after creating the report, never in a retry loop."
+        },
+        {
+          "name": "Get Patch Details",
+          "description": "Get Qualys patch catalog details for patch IDs: title, vendor severity, KB, CVEs, QIDs, reboot need and supersedence."
+        },
+        {
+          "name": "List Patch Assets",
+          "description": "List devices in Qualys Patch Management, one page at a time, with missing and installed patch counts and last scan. Paging stops after 10,000 records in all; narrow the query to reach more."
+        },
+        {
+          "name": "List Patches",
+          "description": "List patches in Qualys Patch Management for your devices, one page at a time, with how many devices miss or have each. Paging stops after 10,000 records in all; narrow the query to reach more."
+        },
+        {
+          "name": "Get Remediation Insights",
+          "description": "Find which patches fix given vulnerabilities on given devices. Pair each host detection's assetId with its QID."
+        },
+        {
+          "name": "List Mitigation Jobs",
+          "description": "List Qualys mitigation jobs (configuration changes that reduce risk where no patch exists) for one platform, one page at a time. Paging stops after 10,000 records in all; narrow the query to reach more."
+        },
+        {
+          "name": "Get Mitigation Job Results",
+          "description": "Get per-device results of a Qualys mitigation job, one page at a time, with each status explained. Paging stops after 10,000 records in all; narrow the query to reach more."
+        },
+        {
+          "name": "List Host Detections",
+          "description": "List vulnerability detections per host from Qualys VMDR, with the Qualys Detection Score, the CISA Known Exploited Vulnerabilities flag and due date, and asset IDs. Covers Windows, Linux and Mac. Returns one page; pass nextIdMin back as idMin for the next."
+        },
+        {
+          "name": "Get Vulnerability Details",
+          "description": "Look up QIDs in the Qualys KnowledgeBase: title, severity, CVEs, CVSS, whether a patch exists, and whether the QID is in the CISA Known Exploited Vulnerabilities catalog."
+        },
+        {
+          "name": "Get CVE Scores",
+          "description": "Get the Qualys Vulnerability Score (QVS) for CVEs, with CVSS, EPSS, exploit maturity, threat actors and the CISA Known Exploited Vulnerabilities flag."
+        },
+        {
+          "name": "List Hosts",
+          "description": "List hosts from Qualys VMDR with TruRisk score, asset criticality, agent status and last scan and activity dates. Returns one page; pass nextIdMin back as idMin for the next."
+        },
+        {
+          "name": "Search Assets",
+          "description": "Search the Qualys CyberSecurity Asset Management inventory (Windows, Linux and Mac) by filter, with operating system and hardware lifecycle, agent check-in, tags and optionally installed software. Returns one page; pass lastSeenAssetId back for the next."
+        },
+        {
+          "name": "Count Assets",
+          "description": "Count assets in the Qualys CyberSecurity Asset Management inventory that match a filter."
+        },
+        {
+          "name": "Get Asset",
+          "description": "Get one asset from the Qualys CyberSecurity Asset Management inventory by its asset ID."
+        }
+      ],
+      "operationCount": 20,
+      "triggers": [],
+      "triggerCount": 0,
+      "authType": "oauth",
+      "oauthServiceId": "qualys",
+      "category": "tools",
+      "integrationType": "security",
+      "tags": ["monitoring", "automation"],
+      "updatedAt": "2026-12-16"
     },
     {
       "type": "quartr_v2",
@@ -25023,7 +26608,7 @@
         },
         {
           "name": "Get Worker Change",
-          "description": "Get one worker change event by its change event ID (not the worker ID). Beta: needs the Worker Changes API entitlement from Rippling and the worker-changes.read scope. Rippling documents expand (worker, changed_by) only for List Worker Changes, so it is unverified on this read."
+          "description": "Get one worker change event by its change event ID (not the worker ID). Beta: needs the Worker Changes API entitlement from Rippling and the worker-changes.read scope. Rippling documents expand (worker, changed_by) only for List Worker Changes and may ignore it here."
         },
         {
           "name": "List Worker Change Fields",
@@ -25398,7 +26983,7 @@
       "category": "tools",
       "integrationType": "hr",
       "tags": ["hiring"],
-      "updatedAt": "2026-12-15"
+      "updatedAt": "2026-12-16"
     },
     {
       "type": "rocketlane_v2",
@@ -28076,7 +29661,7 @@
       "slug": "slack",
       "name": "Slack",
       "description": "Manage Slack messages, channels, users, files, Lists, canvases, and Agent Sessions",
-      "longDescription": "Build Slack workflows with messages, conversations, files, reactions, pins, bookmarks, user groups, profiles, Lists, canvases, and Agent Sessions. Operations that need additional app scopes use custom Slack bots. Lists require lists:read/lists:write and a paid Slack plan. Native Sim connections retain their existing permissions. Page through list outputs explicitly.",
+      "longDescription": "Build Slack workflows with messages, conversations, files, reactions, pins, bookmarks, user groups, profiles, Lists, canvases, and Agent Sessions. Operations that need additional app scopes require a custom Slack bot; the Sim Bot does not have them. Lists require lists:read/lists:write and a paid Slack plan. Page through list outputs explicitly.",
       "bgColor": "#611f69",
       "iconName": "SlackIcon",
       "docsUrl": "https://docs.sim.ai/integrations/slack",
@@ -28331,7 +29916,7 @@
         },
         {
           "name": "Unarchive Conversation",
-          "description": "Restore an archived Slack channel. Slack does not currently let bot tokens unarchive conversations, so this fails with the Sim app or a custom bot until Slack lifts that limit."
+          "description": "Restore an archived Slack channel. Slack does not let bot tokens unarchive conversations, so this fails with the Sim Bot and Custom Bot authentication methods."
         },
         {
           "name": "Close Conversation",
@@ -28476,7 +30061,7 @@
       "category": "tools",
       "integrationType": "communication",
       "tags": ["messaging", "webhooks", "automation"],
-      "updatedAt": "2026-11-16"
+      "updatedAt": "2026-12-16"
     },
     {
       "type": "smartlead_v2",
@@ -32661,7 +34246,7 @@
         },
         {
           "name": "Individual Reveal",
-          "description": "Reveal a contact by LinkedIn URL, name plus company/domain, or email. Starts the reveal and polls at two-second intervals for up to 60 attempts, failing if it remains incomplete. Wiza charges 2 credits for a valid email, 5 for a phone, or 1 for a matched profile-only reveal."
+          "description": "Reveal a contact by LinkedIn URL, name plus company/domain, or email. Starts the reveal and waits about two minutes for the result, failing if it is still incomplete. Wiza charges 2 credits for a valid email, 5 for a phone, or 1 for a matched profile-only reveal."
         },
         {
           "name": "Get Credits",
@@ -32675,7 +34260,7 @@
       "category": "tools",
       "integrationType": "sales",
       "tags": ["enrichment", "sales-engagement"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2026-12-16"
     },
     {
       "type": "wordpress",

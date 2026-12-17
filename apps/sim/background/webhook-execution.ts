@@ -71,6 +71,7 @@ import {
   createWebhookExecutionPrincipal,
 } from '@/lib/webhooks/execution-principal'
 import { getProviderHandler } from '@/lib/webhooks/providers'
+import { readSlackAsk } from '@/lib/webhooks/slack-ask'
 import { SlackExecutionStreamController } from '@/lib/webhooks/slack-execution-stream'
 import { readSlackStreamResponseConfig } from '@/lib/webhooks/slack-stream-config'
 import {
@@ -1143,6 +1144,10 @@ async function executeWebhookJobInternal(
         isClientSession: false,
         credentialAccountUserId,
         correlation,
+        slackAsk:
+          payload.provider === 'slack'
+            ? readSlackAsk(payload.body, payload.credentialId, payload.webhookReceivedAt)
+            : undefined,
         workflowStateOverride: {
           blocks,
           edges,

@@ -1,5 +1,5 @@
+import { connectSpeech } from '@sim/speech-protocol'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { connectSpeech } from '@/renderer/recorder/speech-session'
 import { SpeechTrack } from '@/renderer/recorder/speech-track'
 import { type CaptureEvent, MEETING_SAMPLE_RATE } from '@/shared/meeting-capture'
 import { SpeechServer } from '@/test/speech-server'
@@ -59,7 +59,12 @@ beforeEach(async () => {
     openSession: async () => {
       if (!reachable) return { retryAfterMs: null }
       opened += 1
-      return { protocol: 'elevenlabs-realtime', url: server.url, maxDurationMs: 900_000 }
+      return {
+        protocol: 'elevenlabs-realtime',
+        url: server.url,
+        sampleRate: 16_000,
+        maxDurationMs: 900_000,
+      }
     },
     connect: connectSpeech,
     emit: (event) => events.push(event),
@@ -124,7 +129,13 @@ it('passes on that two speakers were one', async () => {
 it('settles a line still waiting for its times when its owner closes it', async () => {
   const segments: string[] = []
   const heard: string[] = []
-  const connection = connectSpeech(`${server.url}&include_timestamps=true`, {
+  const session = {
+    protocol: 'elevenlabs-realtime',
+    url: `${server.url}&include_timestamps=true`,
+    sampleRate: 16_000,
+    maxDurationMs: 900_000,
+  } as const
+  const connection = connectSpeech(session, {
     onReady: () => {},
     onPartial: (text) => void heard.push(text),
     onSegment: ({ text }) => void segments.push(text),

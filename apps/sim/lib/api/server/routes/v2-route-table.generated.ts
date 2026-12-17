@@ -456,6 +456,24 @@ export const V2_ROUTES: readonly V2RouteEntry[] = [
       ),
   },
   {
+    pattern: '/api/v2/organizations/{organizationId}/retired-workspaces/{workspaceId}/report',
+    load: () =>
+      import(
+        '@/app/api/v2/organizations/[organizationId]/retired-workspaces/[workspaceId]/report/route'
+      ),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/retired-workspaces/{workspaceId}/report/items',
+    load: () =>
+      import(
+        '@/app/api/v2/organizations/[organizationId]/retired-workspaces/[workspaceId]/report/items/route'
+      ),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/search',
+    load: () => import('@/app/api/v2/organizations/[organizationId]/search/route'),
+  },
+  {
     pattern: '/api/v2/organizations/{organizationId}/search/sources',
     load: () => import('@/app/api/v2/organizations/[organizationId]/search/sources/route'),
   },
@@ -529,6 +547,10 @@ export const V2_ROUTES: readonly V2RouteEntry[] = [
       import(
         '@/app/api/v2/organizations/[organizationId]/sso/providers/[providerId]/primary/route'
       ),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/usage-limits/default',
+    load: () => import('@/app/api/v2/organizations/[organizationId]/usage-limits/default/route'),
   },
   {
     pattern: '/api/v2/organizations/{organizationId}/usage/breakdown',

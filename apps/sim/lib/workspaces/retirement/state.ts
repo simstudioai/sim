@@ -13,6 +13,14 @@ import type { DbOrTx } from '@/lib/db/types'
  */
 export const RETIRED_WORKSPACE_RETENTION_DAYS = 90
 
+/** {@link RETIRED_WORKSPACE_RETENTION_DAYS} in milliseconds. */
+export const RETIRED_WORKSPACE_RETENTION_MS = RETIRED_WORKSPACE_RETENTION_DAYS * 24 * 60 * 60 * 1000
+
+/** When the daily sweep deletes a workspace retired at `retiredAt`. */
+export function retiredWorkspaceDeletesAt(retiredAt: Date): Date {
+  return new Date(retiredAt.getTime() + RETIRED_WORKSPACE_RETENTION_MS)
+}
+
 /** Refusal code for work in a retired workspace; never counts toward a trigger's auto-disable. */
 export const WORKSPACE_RETIRED_CODE = ADMISSION_REJECTION_CODE.WORKSPACE_RETIRED
 

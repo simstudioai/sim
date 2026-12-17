@@ -147,6 +147,9 @@ export async function readGleanPage(mcp: GleanMcp, url: string | undefined) {
   }
   if (document.problemType) {
     if (isGoneProblem(document.problemType)) throw new GleanGoneError()
+    if (isLastingProblem(document.problemType)) {
+      throw new GleanUnreadableError('missing_scope', 'read_document: Glean refused this page')
+    }
     throw new GleanToolError('read_document', 'provider_unavailable')
   }
   return document

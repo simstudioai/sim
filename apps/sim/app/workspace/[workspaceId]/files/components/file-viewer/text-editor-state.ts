@@ -1,3 +1,5 @@
+import type { FileTextEncoding } from '@/lib/uploads/client/text-content'
+
 type TextEditorContentPhase = 'uninitialized' | 'ready' | 'streaming' | 'reconciling'
 
 export interface TextEditorContentState {
@@ -15,6 +17,8 @@ export interface TextEditorContentState {
   /** Content-version token paired with the accepted immutable storage object. */
   savedVersion?: string
   acceptedBaselineContent?: string
+  /** How the file behind `savedContent` is stored; a save writes the draft back the same way. */
+  encoding?: FileTextEncoding
   /** Remote conflict metadata; the local draft remains in `content`. */
   conflict?: { version?: string; streamInterrupted?: true }
 }
@@ -22,6 +26,7 @@ export interface TextEditorContentState {
 export interface SyncTextEditorContentStateOptions {
   canReconcileToFetchedContent: boolean
   fetchedContent?: string
+  fetchedEncoding?: FileTextEncoding
   streamingContent?: string
   fetchedVersion?: string
 }
@@ -32,7 +37,7 @@ export type TextEditorContentAction =
   | { type: 'save-success'; content: string; version?: string }
   | { type: 'save-conflict' }
   | { type: 'restore-conflicting-draft'; content: string }
-  | { type: 'reload'; content: string; version: string }
+  | { type: 'reload'; content: string; version: string; encoding?: FileTextEncoding }
 
 export const INITIAL_TEXT_EDITOR_CONTENT_STATE: TextEditorContentState = {
   phase: 'uninitialized',
@@ -221,7 +226,9 @@ export function syncTextEditorContentState(
     state.phase === 'ready' &&
     state.content !== state.savedContent &&
     (streamingContent !== undefined ||
-      (fetchedContent !== undefined && fetchedContent !== state.savedContent))
+      (fetchedContent !== undefined &&
+        (fetchedContent !== state.savedContent ||
+          currentOptions.fetchedEncoding === 'unsupported')))
   )
     return {
       ...state,
@@ -232,17 +239,29 @@ export function syncTextEditorContentState(
     }
 
   const next = syncUnversionedTextEditorContentState(state, currentOptions)
-  if (fetchedContent !== undefined && fetchedVersion && next.savedContent === fetchedContent) {
-    if (next.savedVersion === fetchedVersion && next.acceptedBaselineContent === fetchedContent)
+  const isFetchedAccepted = fetchedContent !== undefined && next.savedContent === fetchedContent
+  const encoding = isFetchedAccepted ? currentOptions.fetchedEncoding : state.encoding
+  if (isFetchedAccepted && fetchedVersion) {
+    if (
+      next.savedVersion === fetchedVersion &&
+      next.acceptedBaselineContent === fetchedContent &&
+      next.encoding === encoding
+    )
       return next
-    return { ...next, savedVersion: fetchedVersion, acceptedBaselineContent: fetchedContent }
+    return {
+      ...next,
+      savedVersion: fetchedVersion,
+      acceptedBaselineContent: fetchedContent,
+      encoding,
+    }
   }
-  return next === state
+  return next === state && state.encoding === encoding
     ? state
     : {
         ...next,
         savedVersion: state.savedVersion,
         acceptedBaselineContent: state.acceptedBaselineContent,
+        encoding,
       }
 }
 
@@ -311,6 +330,7 @@ export function textEditorContentReducer(
         savedContent: action.content,
         savedVersion: action.version,
         acceptedBaselineContent: action.content,
+        encoding: action.encoding,
         hasBaseline: true,
         lastStreamedContent: null,
       }

@@ -57,6 +57,7 @@ const PAGED_LISTS = [
   'GET /api/v2/organizations/[organizationId]/permission-groups',
   'GET /api/v2/organizations/[organizationId]/permission-groups/[groupId]/members',
   'GET /api/v2/organizations/[organizationId]/webhooks/[webhookId]/deliveries',
+  'GET /api/v2/organizations/[organizationId]/retired-workspaces/[workspaceId]/report/items',
 
   'GET /api/v2/audit-logs',
   'GET /api/v2/billing/logs',
@@ -237,6 +238,11 @@ const CURSOR_BINDINGS: Record<string, readonly string[]> = {
   ],
   'GET /api/v2/organizations/[organizationId]/webhooks/[webhookId]/deliveries': [
     'status',
+    'sortBy',
+    'sortOrder',
+  ],
+  'GET /api/v2/organizations/[organizationId]/retired-workspaces/[workspaceId]/report/items': [
+    'kind',
     'sortBy',
     'sortOrder',
   ],

@@ -5,7 +5,10 @@ import { Chip } from '@sim/emcn'
 import { useParams, useRouter } from 'next/navigation'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import { isApiClientError } from '@/lib/api/client/errors'
-import type { BooleanPermissionGroupConfigKey } from '@/lib/permission-groups/features'
+import {
+  type BooleanPermissionGroupConfigKey,
+  pageAccessConfig,
+} from '@/lib/permission-groups/features'
 import { FilesEmptyState } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state/files-empty-state'
 import { KnowledgeEmptyState } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state/knowledge-empty-state'
 import { TablesEmptyState } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state/tables-empty-state'
@@ -58,7 +61,10 @@ export function PermissionAccessBoundary({
     refetchOnWindowFocus: true,
   })
   const discovery = useWorkspaceAccessRequestFeatures()
-  const blocked = policy.data?.config?.[configKey] === true
+  const blocked =
+    pageAccessConfig(policy.data?.config, policy.data?.managesPersonalApiKeys ?? false)?.[
+      configKey
+    ] === true
   const entry = discovery.data?.entries.find(
     (candidate) => candidate.target.kind === 'feature' && candidate.target.configKey === configKey
   )

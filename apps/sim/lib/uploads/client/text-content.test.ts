@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   MAX_TEXT_PREVIEW_BYTES,
   readFileText,
+  restoreByteOrderMark,
   TEXT_PREVIEW_SIZE_MESSAGE,
 } from '@/lib/uploads/client/text-content'
 
@@ -16,7 +17,44 @@ describe('bounded file text decoding', () => {
         },
       })
     )
-    await expect(readFileText(response)).resolves.toBe('Café 你好\r\nKEY=value\n')
+    await expect(readFileText(response)).resolves.toEqual({
+      text: 'Café 你好\r\nKEY=value\n',
+      encoding: 'utf-8',
+    })
+  })
+
+  it('reports a byte order mark apart from the text, so JSON still parses', async () => {
+    const file = await readFileText(new Response('\uFEFF{"a":1}'))
+    expect(file.encoding).toBe('utf-8-bom')
+    expect(JSON.parse(file.text)).toEqual({ a: 1 })
+    expect(restoreByteOrderMark(file.text, file.encoding)).toBe('\uFEFF{"a":1}')
+  })
+
+  it.each([
+    ['Windows-1252', [0x43, 0x61, 0x66, 0xe9]],
+    ['UTF-16 LE', [0xff, 0xfe, 0x43, 0, 0x61, 0, 0x66, 0, 0xe9, 0]],
+    ['UTF-16 BE', [0xfe, 0xff, 0, 0x43, 0, 0x61, 0, 0x66, 0, 0xe9]],
+  ])('reads %s legibly and marks it unsupported', async (_name, bytes) => {
+    await expect(readFileText(new Response(Uint8Array.from(bytes)))).resolves.toEqual({
+      text: 'Café',
+      encoding: 'unsupported',
+    })
+  })
+
+  it('does not show the byte order mark of a damaged UTF-8 file as text', async () => {
+    const bytes = Uint8Array.of(0xef, 0xbb, 0xbf, 0x61, 0xff)
+    await expect(readFileText(new Response(bytes))).resolves.toEqual({
+      text: 'a\uFFFD',
+      encoding: 'unsupported',
+    })
+  })
+
+  it('keeps the rest of a UTF-8 file legible when it was cut inside a character', async () => {
+    const bytes = new TextEncoder().encode('Café 你好').slice(0, -1)
+    await expect(readFileText(new Response(bytes))).resolves.toEqual({
+      text: 'Café 你\uFFFD',
+      encoding: 'unsupported',
+    })
   })
 
   it('cancels an oversized response before pulling any body bytes', async () => {
@@ -80,11 +118,11 @@ describe('bounded file text decoding', () => {
       if (encoding) headers.set('content-encoding', encoding)
       await expect(
         readFileText(new Response('a'.repeat(MAX_TEXT_PREVIEW_BYTES), { headers }))
-      ).resolves.toHaveLength(MAX_TEXT_PREVIEW_BYTES)
+      ).resolves.toHaveProperty('text.length', MAX_TEXT_PREVIEW_BYTES)
     }
   )
 
   it('accepts empty responses', async () => {
-    await expect(readFileText(new Response(null))).resolves.toBe('')
+    await expect(readFileText(new Response(null))).resolves.toEqual({ text: '', encoding: 'utf-8' })
   })
 })

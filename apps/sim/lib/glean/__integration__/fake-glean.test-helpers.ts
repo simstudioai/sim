@@ -58,6 +58,8 @@ export interface FakeChat {
   /** What its page holds. Without it, the page is not found. */
   page?: string
   snippet?: string
+  /** Set for one that opens but that no search finds. */
+  unlisted?: boolean
 }
 
 /** A chat's page, as Glean writes one: JSON, with every step of every answer. */
@@ -522,15 +524,17 @@ export class FakeGlean {
 
   private search(args: Record<string, unknown>): string {
     const filter = args.dynamic_search_result_filters
-    const chats = this.chats.map((chat) => ({
-      ...chat,
-      created: chat.updated,
-      title: chat.title ?? 'A chat',
-      owner: ME.name,
-      type: chat.type ?? 'chat',
-      text: chat.snippet,
-      link: `${this.origin}/${chat.type ?? 'chat'}/${chat.id}`,
-    }))
+    const chats = this.chats
+      .filter(({ unlisted }) => !unlisted)
+      .map((chat) => ({
+        ...chat,
+        created: chat.updated,
+        title: chat.title ?? 'A chat',
+        owner: ME.name,
+        type: chat.type ?? 'chat',
+        text: chat.snippet,
+        link: `${this.origin}/${chat.type ?? 'chat'}/${chat.id}`,
+      }))
     const listed =
       args.app === 'assistant'
         ? chats

@@ -77,7 +77,7 @@ export async function loadMeetingReader({
   return { userId, organizationId, policy: await loadMeetingPolicy(organizationId) }
 }
 
-/** Meetings this person recorded in this organization, deleted ones included. */
+/** Meetings this person recorded in this organization or imported into it, deleted ones included. */
 export function ownedMeetings({ userId, organizationId }: MeetingActor): SQL | undefined {
   return and(eq(meeting.ownerUserId, userId), eq(meeting.organizationId, organizationId))
 }
@@ -110,17 +110,18 @@ export function readableMeetings({ userId, organizationId }: MeetingActor): SQL 
 }
 
 /**
- * Why a person who may open a meeting may not read its transcript, or null when they may. This is
- * the only place that decides it, for single meetings and for queries across many.
+ * Why a person who may open a meeting may not read its transcript, or null when they may. An
+ * `imported` meeting never had one to withhold or delete. This is the only place that decides it,
+ * for single meetings and for queries across many.
  */
 export function transcriptUnavailable({
   userId,
   policy,
-}: MeetingReader): SQL<'retention' | 'sharing_off' | null> {
+}: MeetingReader): SQL<'imported' | 'retention' | 'sharing_off' | null> {
   const expired = or(
     isNotNull(meeting.transcriptDeletedAt),
     policy.transcriptCutoff ? lt(meeting.startedAt, policy.transcriptCutoff) : undefined
   )
   const unshared = policy.transcriptSharing ? sql`false` : ne(meeting.ownerUserId, userId)
-  return sql`CASE WHEN ${expired} THEN 'retention' WHEN ${unshared} THEN 'sharing_off' END`
+  return sql`CASE WHEN ${isNotNull(meeting.importSource)} THEN 'imported' WHEN ${expired} THEN 'retention' WHEN ${unshared} THEN 'sharing_off' END`
 }

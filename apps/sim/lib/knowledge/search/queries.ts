@@ -453,41 +453,48 @@ async function executeKeywordSearch(
 
   const rankExpr = sql<number>`ts_rank_cd(${embedding.contentTsv}, ${tsQuery})`
   const visibility = getVisibilityConditions(params.filters, read.rankCondition)
-  /** Ranking pass: ids and relevance only, so no vector is read. */
+  /**
+   * Ranking pass: ids and relevance only, so no vector is read. Unbudgeted, its `keyword.sql` time
+   * includes any wait for a pooled connection.
+   */
   const rankRows = (kbScope: SQL) =>
-    db
-      .select({ id: embedding.id, keywordRank: rankExpr.as('keyword_rank') })
-      .from(embedding)
-      .innerJoin(document, eq(embedding.documentId, document.id))
-      .where(
-        and(
-          kbScope,
-          ...visibility,
-          sql`${embedding.contentTsv} @@ ${tsQuery}`,
-          ...tagFilterConditions
+    runSearchQuery(undefined, 'keyword.sql', (executor) =>
+      executor
+        .select({ id: embedding.id, keywordRank: rankExpr.as('keyword_rank') })
+        .from(embedding)
+        .innerJoin(document, eq(embedding.documentId, document.id))
+        .where(
+          and(
+            kbScope,
+            ...visibility,
+            sql`${embedding.contentTsv} @@ ${tsQuery}`,
+            ...tagFilterConditions
+          )
         )
-      )
-      .orderBy(sql`${rankExpr} DESC`)
-      .limit(topK)
-
-  return shortOnDeadline(budget, async () => {
-    let topIds: string[]
+        .orderBy(sql`${rankExpr} DESC`)
+        .limit(topK)
+    )
+  const rankTopIds = async (): Promise<string[]> => {
     if (read.signedIn) {
       const ranked = await rankSignedInKeywordCandidates({ ...signedInRanking, limit: topK })
-      topIds = ranked.map((row) => row.id)
-    } else if (getQueryStrategy(knowledgeBaseIds.length, topK).useParallel) {
+      return ranked.map((row) => row.id)
+    }
+    if (getQueryStrategy(knowledgeBaseIds.length, topK).useParallel) {
       const perBase = await Promise.all(
         knowledgeBaseIds.map((kbId) => rankRows(eq(embedding.knowledgeBaseId, kbId)))
       )
-      topIds = perBase
+      return perBase
         .flat()
         .sort((a, b) => b.keywordRank - a.keywordRank)
         .slice(0, topK)
         .map((row) => row.id)
-    } else {
-      const ranked = await rankRows(inArray(embedding.knowledgeBaseId, knowledgeBaseIds))
-      topIds = ranked.map((row) => row.id)
     }
+    const ranked = await rankRows(inArray(embedding.knowledgeBaseId, knowledgeBaseIds))
+    return ranked.map((row) => row.id)
+  }
+
+  return shortOnDeadline(budget, async () => {
+    const topIds = await measureSearchStage('keyword.candidates', rankTopIds)
     if (topIds.length === 0) {
       return []
     }

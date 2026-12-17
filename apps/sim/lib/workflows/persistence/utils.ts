@@ -132,6 +132,7 @@ export async function blockExistsInDeployment(
   try {
     const [result] = await db
       .select({
+        // sealed-json-sql: a structural type check, never a value
         exists: sql<boolean>`json_typeof(${workflowDeploymentVersion.state} -> 'blocks' -> ${blockId}) = 'object'`,
       })
       .from(workflowDeploymentVersion)
