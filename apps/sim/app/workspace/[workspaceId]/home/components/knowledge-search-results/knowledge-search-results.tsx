@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { Chip, ChipLink } from '@sim/emcn'
+import { Chip, ChipLink, cn } from '@sim/emcn'
 import { useQueryStates } from 'nuqs'
 import { ActivityStatus } from '@/components/ui/activity-status'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
@@ -23,6 +23,14 @@ import {
   searchFiltersFromParams,
 } from '@/app/workspace/[workspaceId]/home/search-params'
 import { useWorkspaceKnowledgeSearch } from '@/hooks/queries/kb/knowledge'
+
+/** Statuses of an account the search could not read at all. */
+const UNSEARCHED_STATUSES: ReadonlySet<string> = new Set([
+  'unavailable',
+  'timeout',
+  'rate_limited',
+  'reconnect',
+])
 
 type KnowledgeSearchResultsProps = (
   | { workspaceId: string; scope?: never }
@@ -114,8 +122,8 @@ function LiveSearchResults({
   const showFilters = hasShownFilters || data !== undefined || awaitingRange || isError
   if (showFilters && !hasShownFilters) setHasShownFilters(true)
   const documents = groupResultsByDocument(data?.results ?? [])
-  const settled =
-    !awaitingRange && !isPending && !isFetching && !isError && data?.retrieval.status === 'complete'
+  const settled = !awaitingRange && !isPending && !isFetching && !isError
+  const complete = data?.retrieval.status === 'complete'
   const questionLike = isQuestionLikeQuery(query)
   const askAssistant = (label: string) =>
     onAskAssistant && (
@@ -128,6 +136,10 @@ function LiveSearchResults({
       </button>
     )
   const accounts = data?.live?.accounts ?? []
+  const someUnsearched = accounts.some(({ status }) => UNSEARCHED_STATUSES.has(status))
+  const noneSearched = accounts.every(({ status }) => UNSEARCHED_STATUSES.has(status))
+  /** When no app could be searched, the messages below say so instead. */
+  const foundNothing = settled && documents.length === 0 && (complete || !noneSearched)
   const sources = [
     ...new Set([
       ...accounts.map((account) => account.provider),
@@ -158,24 +170,25 @@ function LiveSearchResults({
         </div>
       )}
       {!suppliedFilters && showFilters && <SearchFilters sourceTypes={sources} />}
-      {settled &&
-        documents.length === 0 &&
-        (onAskAssistant ? (
-          <p role='status' className='px-2 py-2 text-center text-[var(--text-muted)] text-caption'>
-            {questionLike ? (
-              <>
-                Search found no results. It matches keywords, so try fewer words or{' '}
-                {askAssistant('ask Assistant')}.
-              </>
+      {foundNothing && (
+        <p
+          role='status'
+          className={cn(
+            'px-2 py-2 text-[var(--text-muted)] text-caption',
+            onAskAssistant && 'text-center'
+          )}
+        >
+          {complete
+            ? 'Search found no results.'
+            : 'Search found no results, but some apps weren’t fully searched.'}
+          {onAskAssistant &&
+            (questionLike ? (
+              <> Search matches keywords, so try fewer words or {askAssistant('ask Assistant')}.</>
             ) : (
-              <>Search found no results. You can {askAssistant('ask Assistant')} instead.</>
-            )}
-          </p>
-        ) : (
-          <p role='status' className='px-2 py-2 text-[var(--text-muted)] text-caption'>
-            Search found no results.
-          </p>
-        ))}
+              <> You can {askAssistant('ask Assistant')} instead.</>
+            ))}
+        </p>
+      )}
       {!isFetching && data?.live && accounts.length === 0 && (
         <div className='flex items-center gap-2 px-2 py-2'>
           <p role='status' className='text-[var(--text-muted)] text-caption'>
@@ -193,11 +206,11 @@ function LiveSearchResults({
           </ChipLink>
         </div>
       )}
-      {accounts.some((account) =>
-        ['unavailable', 'timeout', 'rate_limited', 'reconnect'].includes(account.status)
-      ) && (
+      {someUnsearched && (documents.length > 0 || noneSearched) && (
         <p role='status' className='px-2 py-1 text-[var(--text-muted)] text-caption'>
-          Some apps couldn’t be searched. Showing available results.
+          {noneSearched
+            ? 'Your apps couldn’t be searched.'
+            : 'Some apps couldn’t be searched. Showing available results.'}
         </p>
       )}
       {!data?.live && data?.retrieval.status === 'partial' && (
