@@ -1620,6 +1620,8 @@ describe('reminding people', () => {
     await remindMembers(organizationId, [recent])
     const others = await Promise.all(Array.from({ length: 200 }, () => addMember(organizationId)))
 
+    /** Neither who has imported nor who was just reminded. */
+    expect(await readAdoption(organizationId)).toMatchObject({ members: 203, remindable: 201 })
     expect(await remindMembers(organizationId)).toEqual({
       reminded: 200,
       skipped: 1,
@@ -1627,6 +1629,7 @@ describe('reminding people', () => {
     })
     expect(await remindMembers(organizationId)).toMatchObject({ reminded: 1, hasMore: false })
     expect(await remindMembers(organizationId)).toMatchObject({ reminded: 0, hasMore: false })
+    expect(await readAdoption(organizationId)).toMatchObject({ remindable: 0 })
 
     const reminded = await db
       .select({ userId: sourceImport.userId })
