@@ -1099,7 +1099,8 @@ jobs:
       # Vitest's transformed modules, a third of the suite's time. Their default home is inside
       # node_modules, a sticky disk every job shares with the last writer winning, and lint commits
       # after the tests do, so the cache never survived a run. Entries are keyed by file content and
-      # config, and a lockfile change clears them. Vitest clears by removing its cache folder, which
+      # config, and a lockfile change clears them, as does a change the fingerprint below covers. Vitest
+      # clears by removing its cache folder, which
       # fails on a mount point, so the run points it at a folder inside the mount.
       - name: Mount Vitest module cache
         if: matrix.shard != 0
@@ -1108,6 +1109,12 @@ jobs:
           provider: ${{ vars.CI_PROVIDER }}
           key: ${{ github.repository }}-vitest-cache-test-${{ matrix.shard }}-${{ github.event_name }}${{ github.event.pull_request.head.repo.fork && '-fork' || '' }}
           path: ./.vitest-cache
+
+      # Vitest also clears the cache when the patches folder's modification time changes, which every
+      # checkout does; the script ties that time to content instead.
+      - name: Keep the Vitest module cache until a cached module could be wrong
+        if: matrix.shard != 0
+        run: bun scripts/pin-vitest-cache.ts
 
       # cloud-review-tools.test.ts runs the real helper on the runner, which shells
       # out to rg. Blacksmith's image ships it, GitHub's doesn't.
