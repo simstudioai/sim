@@ -160,7 +160,7 @@ function ExtensionOrganizationConversation({
       ? routes.searchChat(selectedChatId)
       : routes.chat(selectedChatId)
     : requestMode === 'assistant'
-      ? routes.search
+      ? `${routes.search}?mode=assistant`
       : routes.home
   return (
     <VoiceInputPermissionContext value={composer.openMicrophoneSettings}>
