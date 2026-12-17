@@ -122,8 +122,9 @@ export function createAgentReader(
       let failures = 0
       /**
        * The version an agent would be read with, so that a change in anything of it is noticed. It
-       * takes requests of its own, so only the person's agents and those they ticked get it. One that fails is listed all the same, and waits by itself when it is
-       * read. With more than a few, it is Glean that fails.
+       * takes requests of its own, so only the person's agents and those they ticked get it. One
+       * that fails is listed all the same, and waits by itself when it is read. With more than a
+       * few, it is Glean that fails.
        */
       const fullVersionOf = async (listed: KnownAgent): Promise<string> => {
         try {
