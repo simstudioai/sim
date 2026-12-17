@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { Chip, ChipLink } from '@sim/emcn'
+import { Chip, ChipLink, cn } from '@sim/emcn'
 import { useQueryStates } from 'nuqs'
 import { ActivityStatus } from '@/components/ui/activity-status'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
@@ -12,6 +12,7 @@ import { SearchFilters } from '@/app/workspace/[workspaceId]/home/components/kno
 import {
   groupResultsByDocument,
   handleResultsKeyDown,
+  isQuestionLikeQuery,
   type SearchResultsProps,
   toSource,
 } from '@/app/workspace/[workspaceId]/home/components/knowledge-search-results/utils'
@@ -22,6 +23,14 @@ import {
   searchFiltersFromParams,
 } from '@/app/workspace/[workspaceId]/home/search-params'
 import { useWorkspaceKnowledgeSearch } from '@/hooks/queries/kb/knowledge'
+
+/** Statuses of an account the search could not read at all. */
+const UNSEARCHED_STATUSES: ReadonlySet<string> = new Set([
+  'unavailable',
+  'timeout',
+  'rate_limited',
+  'reconnect',
+])
 
 type KnowledgeSearchResultsProps = (
   | { workspaceId: string; scope?: never }
@@ -42,6 +51,7 @@ export function KnowledgeSearchResults({
   nativeQueries,
   reuseFreshResult,
   onSummarize,
+  onAskAssistant,
   onSearchChange,
 }: KnowledgeSearchResultsProps) {
   const scope: ResourceScope = suppliedScope ?? { kind: 'workspace', workspaceId: workspaceId! }
@@ -58,6 +68,7 @@ export function KnowledgeSearchResults({
       nativeQueries={nativeQueries}
       reuseFreshResult={reuseFreshResult}
       onSummarize={onSummarize}
+      onAskAssistant={onAskAssistant}
       onSearchChange={onSearchChange}
     />
   )
@@ -72,6 +83,7 @@ function LiveSearchResults({
   nativeQueries,
   reuseFreshResult,
   onSummarize,
+  onAskAssistant,
   onSearchChange,
 }: SearchResultsProps) {
   const [hasShownFilters, setHasShownFilters] = useState(false)
@@ -110,7 +122,24 @@ function LiveSearchResults({
   const showFilters = hasShownFilters || data !== undefined || awaitingRange || isError
   if (showFilters && !hasShownFilters) setHasShownFilters(true)
   const documents = groupResultsByDocument(data?.results ?? [])
+  const settled = !awaitingRange && !isPending && !isFetching && !isError
+  const complete = data?.retrieval.status === 'complete'
+  const questionLike = isQuestionLikeQuery(query)
+  const askAssistant = (label: string) =>
+    onAskAssistant && (
+      <button
+        type='button'
+        onClick={() => onAskAssistant(query, filters)}
+        className='text-[var(--text-body)] underline underline-offset-2 transition-colors hover-hover:text-[var(--text-primary)]'
+      >
+        {label}
+      </button>
+    )
   const accounts = data?.live?.accounts ?? []
+  const someUnsearched = accounts.some(({ status }) => UNSEARCHED_STATUSES.has(status))
+  const noneSearched = accounts.every(({ status }) => UNSEARCHED_STATUSES.has(status))
+  /** When no app could be searched, the messages below say so instead. */
+  const foundNothing = settled && documents.length === 0 && (complete || !noneSearched)
   const sources = [
     ...new Set([
       ...accounts.map((account) => account.provider),
@@ -141,16 +170,25 @@ function LiveSearchResults({
         </div>
       )}
       {!suppliedFilters && showFilters && <SearchFilters sourceTypes={sources} />}
-      {!awaitingRange &&
-        !isPending &&
-        !isFetching &&
-        !isError &&
-        data?.retrieval.status === 'complete' &&
-        documents.length === 0 && (
-          <p className='px-2 py-2 text-[var(--text-muted)] text-caption'>
-            Search found no results.
-          </p>
-        )}
+      {foundNothing && (
+        <p
+          role='status'
+          className={cn(
+            'px-2 py-2 text-[var(--text-muted)] text-caption',
+            onAskAssistant && 'text-center'
+          )}
+        >
+          {complete
+            ? 'Search found no results.'
+            : 'Search found no results, but some apps weren’t fully searched.'}
+          {onAskAssistant &&
+            (questionLike ? (
+              <> Search matches keywords, so try fewer words or {askAssistant('ask Assistant')}.</>
+            ) : (
+              <> You can {askAssistant('ask Assistant')} instead.</>
+            ))}
+        </p>
+      )}
       {!isFetching && data?.live && accounts.length === 0 && (
         <div className='flex items-center gap-2 px-2 py-2'>
           <p role='status' className='text-[var(--text-muted)] text-caption'>
@@ -168,11 +206,11 @@ function LiveSearchResults({
           </ChipLink>
         </div>
       )}
-      {accounts.some((account) =>
-        ['unavailable', 'timeout', 'rate_limited', 'reconnect'].includes(account.status)
-      ) && (
+      {someUnsearched && (documents.length > 0 || noneSearched) && (
         <p role='status' className='px-2 py-1 text-[var(--text-muted)] text-caption'>
-          Some apps couldn’t be searched. Showing available results.
+          {noneSearched
+            ? 'Your apps couldn’t be searched.'
+            : 'Some apps couldn’t be searched. Showing available results.'}
         </p>
       )}
       {!data?.live && data?.retrieval.status === 'partial' && (
@@ -204,6 +242,11 @@ function LiveSearchResults({
           />
         ))}
       </div>
+      {settled && documents.length > 0 && questionLike && onAskAssistant && (
+        <p className='px-2 pt-3 pb-2 text-center text-[var(--text-muted)] text-caption'>
+          Search matches keywords. For a direct answer, {askAssistant('ask Assistant')}.
+        </p>
+      )}
     </div>
   )
 }

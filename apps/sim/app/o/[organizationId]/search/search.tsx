@@ -310,6 +310,7 @@ function OrganizationSearchContent({ userId, chatId }: OrganizationSearchProps) 
                 }
                 query={q.trim()}
                 onSummarize={mothershipAvailable ? summarize : undefined}
+                onAskAssistant={mothershipAvailable ? summarize : undefined}
               />
             </div>
           </>

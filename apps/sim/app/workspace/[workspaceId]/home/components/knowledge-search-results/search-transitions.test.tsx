@@ -175,7 +175,19 @@ async function render({
 
 async function complete(
   index: number,
-  { title = 'Release plan', partial = false, empty = false, count = 1 } = {}
+  {
+    title = 'Release plan',
+    partial = false,
+    empty = false,
+    count = 1,
+    live,
+  }: {
+    title?: string
+    partial?: boolean
+    empty?: boolean
+    count?: number
+    live?: WorkspaceKnowledgeSearchData['live']
+  } = {}
 ) {
   await act(async () => {
     requests[index].resolve({
@@ -203,6 +215,7 @@ async function complete(
           status: partial ? 'partial' : 'complete',
           timedOutLegs: partial ? ['vector'] : [],
         },
+        ...(live ? { live } : {}),
       },
     })
     await vi.advanceTimersByTimeAsync(1)
@@ -264,6 +277,30 @@ describe('live search submission feedback', () => {
     }
   )
 
+  it.each([
+    ['one app was cut short', ['partial']],
+    ['one app was searched and another could not be', ['ok', 'reconnect']],
+    ['no app could be searched', ['timeout', 'unavailable']],
+    ['no app is connected', []],
+  ] as const)('never leaves an empty page when %s', async (_case, statuses) => {
+    await render()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1)
+    })
+    const accounts = statuses.map((status, index) => ({
+      accountId: `account-${index}`,
+      displayName: 'Reader',
+      provider: 'jira' as const,
+      status,
+    }))
+    await complete(0, {
+      empty: true,
+      partial: true,
+      live: { backend: 'live', accounts, guidance: '' },
+    })
+    const messages = [...container.querySelectorAll('[role="status"]')]
+    expect(messages.filter(({ textContent }) => textContent?.trim())).toHaveLength(1)
+  })
   it('acknowledges the submitted query before exposing refinement controls', async () => {
     const shape = resolveDeploymentShape()
     seedDeploymentShape({ ...shape, features: shape.features })

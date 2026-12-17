@@ -22,6 +22,7 @@ interface SearchResultsViewProps {
   composer: ReactNode
   query: string
   onSummarize?: (message: string, filters: WorkspaceSearchFilters) => void
+  onAskAssistant?: (query: string, filters: WorkspaceSearchFilters) => void
   onSearchChange?: (search: SearchResource) => void
 }
 
@@ -33,6 +34,7 @@ export function SearchResultsView({
   composer,
   query,
   onSummarize,
+  onAskAssistant,
   onSearchChange,
 }: SearchResultsViewProps) {
   const { organization } = useOrganizationContext()
@@ -72,6 +74,7 @@ export function SearchResultsView({
                   scope={scope}
                   query={query}
                   onSummarize={onSummarize}
+                  onAskAssistant={onAskAssistant}
                   onSearchChange={onSearchChange}
                 />
               </div>
