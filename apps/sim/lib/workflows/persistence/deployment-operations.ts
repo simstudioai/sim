@@ -50,11 +50,6 @@ interface PrepareOperationBase {
   actorId: string
   requestHash: string
   idempotencyKey?: string
-  /**
-   * The same request's hash and bound idempotency key in their other stored form (keyed or not),
-   * matched as the same request so a retry across a change of form reuses its operation.
-   */
-  alternateRequest?: { requestHash: string; idempotencyKey: string } | null
   readinessComponents?: readonly string[]
   tx?: DbOrTx
   onPrepareTransaction?: (tx: DbOrTx, operation: WorkflowDeploymentOperation) => Promise<void>
@@ -799,27 +794,18 @@ async function prepareOperation(
     }
 
     if (idempotencyKey) {
-      const alternate = params.alternateRequest
       const [existing] = await tx
         .select()
         .from(workflowDeploymentOperation)
         .where(
           and(
             eq(workflowDeploymentOperation.workflowId, params.workflowId),
-            alternate
-              ? inArray(workflowDeploymentOperation.idempotencyKey, [
-                  idempotencyKey,
-                  alternate.idempotencyKey,
-                ])
-              : eq(workflowDeploymentOperation.idempotencyKey, idempotencyKey)
+            eq(workflowDeploymentOperation.idempotencyKey, idempotencyKey)
           )
         )
         .limit(1)
       if (existing) {
-        if (
-          existing.requestHash !== requestHash &&
-          existing.requestHash !== alternate?.requestHash
-        ) {
+        if (existing.requestHash !== requestHash) {
           return {
             success: false,
             reason: 'idempotency_conflict',

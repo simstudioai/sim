@@ -1,5 +1,6 @@
 import { parseArgs } from 'node:util'
 import { sealAccountTokens } from '@sim/db/script-migrations/0037_seal_account_tokens'
+import { accountTokenSealingDisabledReason } from '@sim/db/sealed-text'
 import { createLogger } from '@sim/logger'
 import postgres from 'postgres'
 
@@ -24,6 +25,12 @@ if (
   throw new Error(
     `Set ACCOUNT_TOKEN_SEALING_ACK=${REQUIRED_ACK} only once every app, worker, and background ` +
       'task deployment runs a release that reads sealed account tokens'
+  )
+}
+
+if (values.unseal && !accountTokenSealingDisabledReason()) {
+  throw new Error(
+    'Refusing to unseal while account-token sealing is on: set ENCRYPT_ACCOUNT_TOKENS=false on every app, worker, and background task first'
   )
 }
 

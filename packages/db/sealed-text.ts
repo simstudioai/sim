@@ -8,12 +8,13 @@ import { type AnyPgColumn, customType } from 'drizzle-orm/pg-core'
 const reportLogger = createLogger('AccountTokenSealing', { enabled: true, logLevel: 'INFO' })
 
 const OPTED_OUT_REASON = 'ENCRYPT_ACCOUNT_TOKENS turns it off'
-const UNUSABLE_KEY_REASON = 'ENCRYPTION_KEY is not a 64-character hex key'
+export const UNUSABLE_KEY_REASON = 'ENCRYPTION_KEY is not a 64-character hex key'
 
 let reportedUnusableKey = false
 let reportedSealing = false
 
-function readEncryptionKeyOrNull(): Buffer | null {
+/** The deployment's `ENCRYPTION_KEY`, or null when it is not a 64-character hex string. */
+export function readEncryptionKeyOrNull(): Buffer | null {
   const hex = process.env.ENCRYPTION_KEY
   return isHexEncryptionKey(hex) ? Buffer.from(hex, 'hex') : null
 }
@@ -96,33 +97,20 @@ export function openText(stored: string, context: string): string {
   return isSealed(stored) ? unseal(stored, readEncryptionKey(), context) : stored
 }
 
-interface SealedTextOptions {
-  /**
-   * `false` stores writes as plaintext while reads still open sealed values. A column starts this
-   * way for one release, so every process that reads it (app, realtime, background workers) can
-   * open envelopes before any writer stores one.
-   */
-  sealWrites?: boolean
-}
-
 /**
  * A `text` column whose values are sealed at rest (see `seal` in `@sim/security/encryption`) and
  * bound to `<table>.<column>`, so a sealed value cannot be moved to another column. Drizzle reads
  * return plaintext. Never compare the column in SQL: the same token can be stored in several forms.
  * Select the row under a lock and compare the plaintext (`check:sealed-columns` enforces this).
  */
-export function sealedText(
-  table: string,
-  column: string,
-  { sealWrites = true }: SealedTextOptions = {}
-) {
+export function sealedText(table: string, column: string) {
   const context = `${table}.${column}`
   return customType<{ data: string; driverData: string; config: { context: string } }>({
     dataType() {
       return 'text'
     },
     toDriver(value) {
-      const key = !sealWrites || isSealed(value) ? null : writeSealingKey()
+      const key = isSealed(value) ? null : writeSealingKey()
       return key ? seal(value, key, context) : value
     },
     fromDriver(value) {

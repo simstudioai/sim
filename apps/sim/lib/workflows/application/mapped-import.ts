@@ -56,6 +56,7 @@ import {
   type WorkspaceOperationReport,
   withWorkspaceOperationReplay,
   workflowOperationFingerprint,
+  workspaceOperationRequestHash,
 } from '@/lib/workspaces/operations/receipts'
 import { regenerateWorkflowIds } from '@/stores/workflows/utils'
 
@@ -183,7 +184,7 @@ export async function applyMappedWorkflowImport(
       'Mapped imports require requestId and previewFingerprint'
     )
   const requestId = input.requestId
-  const requestHash = workflowOperationFingerprint({
+  const requestHash = workspaceOperationRequestHash({
     ...previewInput(input),
     previewFingerprint: input.previewFingerprint,
   })

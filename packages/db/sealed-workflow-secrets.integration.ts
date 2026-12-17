@@ -241,7 +241,7 @@ describe('sealing typed secrets in workflow columns', () => {
     })
 
     it('writes exactly what it is given while sealing is off, so merging changes no bytes', async () => {
-      vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', undefined)
+      vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', 'false')
       const id = await insertBlock(sealBlockSubBlocks('agent', agentSubBlocks()))
 
       const stored = await storedText('workflow_blocks', 'sub_blocks', id)
@@ -421,7 +421,7 @@ describe('sealing typed secrets in workflow columns', () => {
       triggerIds: [],
       snapshot: JSON.stringify({ state: { output: 'logs said "enc:v1:" here' } }),
     }
-    vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', undefined)
+    vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', 'false')
     await db.insert(pausedExecutions).values({
       id,
       workflowId: 'wf',

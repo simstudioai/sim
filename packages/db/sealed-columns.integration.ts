@@ -2,7 +2,7 @@ import * as schema from '@sim/db/schema'
 import { account, mothershipInboxWebhook, webhook } from '@sim/db/schema'
 import { SEALED_JSON_CONTEXT, sealedJson } from '@sim/db/sealed-json'
 import { readTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
-import { seal } from '@sim/security/encryption'
+import { seal, unseal } from '@sim/security/encryption'
 import { generateId } from '@sim/utils/id'
 import { sql as dsql, eq } from 'drizzle-orm'
 import { pgTable, text } from 'drizzle-orm/pg-core'
@@ -16,10 +16,10 @@ const KEY = Buffer.from(KEY_HEX, 'hex')
 const TABLES = ['account', 'webhook', 'mothership_inbox_webhook'] as const
 
 /**
- * The columns whose readers ship before their writers seal (SIM-1390), read and written through
- * Drizzle against copies of their real tables in an isolated schema.
+ * The sealed columns added after account tokens (SIM-1390), read and written through Drizzle against
+ * copies of their real tables in an isolated schema.
  */
-describe('reading sealed values from columns whose writes are not sealed yet', () => {
+describe('sealed id tokens, inbox secrets and JSON columns', () => {
   let sql: Sql
   let admin: Sql
   let db: PostgresJsDatabase<typeof schema>
@@ -28,6 +28,8 @@ describe('reading sealed values from columns whose writes are not sealed yet', (
   beforeAll(async () => {
     vi.stubEnv('ENCRYPTION_KEY', KEY_HEX)
     vi.stubEnv('ENCRYPT_ACCOUNT_TOKENS', undefined)
+    /** These cases read legacy and hand-sealed JSON; sealing JSON writes is covered elsewhere. */
+    vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', 'false')
     admin = postgres(databaseUrl, { max: 1, onnotice: () => undefined })
     await admin.unsafe(`CREATE SCHEMA "${schemaName}"`)
     for (const table of TABLES) {
@@ -66,7 +68,7 @@ describe('reading sealed values from columns whose writes are not sealed yet', (
   })
 
   describe('account.id_token', () => {
-    it('stores a written id token as plaintext while sealing stays off for it', async () => {
+    it('stores a written id token sealed for its column and reads it back', async () => {
       const id = generateId()
       await db.insert(account).values({
         id,
@@ -79,9 +81,14 @@ describe('reading sealed values from columns whose writes are not sealed yet', (
         updatedAt: new Date(),
       })
 
-      const [stored] = await sql`SELECT id_token, access_token FROM account WHERE id = ${id}`
-      expect(stored.id_token).toBe('header.claims.signature')
-      expect(stored.access_token).toMatch(/^enc:v1:/)
+      const [stored] = await sql`SELECT id_token FROM account WHERE id = ${id}`
+      const [read] = await db
+        .select({ idToken: account.idToken })
+        .from(account)
+        .where(eq(account.id, id))
+      expect(stored.id_token).toMatch(/^enc:v1:/)
+      expect(unseal(stored.id_token, KEY, 'account.id_token')).toBe('header.claims.signature')
+      expect(read.idToken).toBe('header.claims.signature')
     })
 
     it('opens an id token a later release sealed, through select and the query API', async () => {
@@ -111,24 +118,23 @@ describe('reading sealed values from columns whose writes are not sealed yet', (
   })
 
   describe('mothership_inbox_webhook.secret', () => {
-    it('stores a written secret as plaintext and opens a sealed one', async () => {
+    it('stores a written secret sealed and still opens one stored in plaintext', async () => {
       const plainId = generateId()
       const sealedId = generateId()
+      await sql`INSERT INTO mothership_inbox_webhook (id, secret) VALUES (${plainId}, 'whsec_plain')`
       await db.insert(mothershipInboxWebhook).values({
-        id: plainId,
+        id: sealedId,
         workspaceId: 'workspace',
         webhookId: 'hook',
-        secret: 'whsec_plain',
+        secret: 'whsec_sealed',
       })
-      await sql`INSERT INTO mothership_inbox_webhook (id, secret)
-        VALUES (${sealedId}, ${seal('whsec_sealed', KEY, 'mothership_inbox_webhook.secret')})`
 
-      const [stored] = await sql`SELECT secret FROM mothership_inbox_webhook WHERE id = ${plainId}`
+      const [stored] = await sql`SELECT secret FROM mothership_inbox_webhook WHERE id = ${sealedId}`
       const rows = await db
         .select({ id: mothershipInboxWebhook.id, secret: mothershipInboxWebhook.secret })
         .from(mothershipInboxWebhook)
 
-      expect(stored.secret).toBe('whsec_plain')
+      expect(stored.secret).toMatch(/^enc:v1:/)
       expect(Object.fromEntries(rows.map((row) => [row.id, row.secret]))).toEqual({
         [plainId]: 'whsec_plain',
         [sealedId]: 'whsec_sealed',

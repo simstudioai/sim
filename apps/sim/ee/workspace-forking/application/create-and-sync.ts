@@ -7,7 +7,7 @@ import { eq } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
   withWorkspaceOperationReplay,
-  workflowOperationFingerprint,
+  workspaceOperationRequestHash,
 } from '@/lib/workspaces/operations/receipts'
 import { getWorkspaceCreationPolicy } from '@/lib/workspaces/policy'
 import {
@@ -138,7 +138,7 @@ export const forkWorkspace = defineForkUseCase<
             requestId: input.requestId,
             previewFingerprint: input.previewFingerprint,
             choices,
-            requestHash: workflowOperationFingerprint({
+            requestHash: workspaceOperationRequestHash({
               operation: 'workspace_fork',
               workspaceId: context.workspaceId,
               choices,
@@ -231,7 +231,7 @@ export const syncWorkspace = defineForkUseCase<
             requestId: input.requestId,
             previewFingerprint: input.previewFingerprint,
             choices,
-            requestHash: workflowOperationFingerprint({
+            requestHash: workspaceOperationRequestHash({
               operation: 'workspace_sync',
               workspaceId: context.workspaceId,
               choices,

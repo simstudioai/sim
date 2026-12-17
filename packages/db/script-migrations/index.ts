@@ -18,6 +18,8 @@ import { archiveLegacyScheduledJobsMigration } from '@sim/db/script-migrations/0
 import { sealAccountTokensMigration } from '@sim/db/script-migrations/0037_seal_account_tokens'
 import { backfillIssuedSubscriptionOffersMigration } from '@sim/db/script-migrations/0038_backfill_issued_subscription_offers'
 import { encryptLegacyDeploymentPasswordsMigration } from '@sim/db/script-migrations/0039_encrypt_legacy_deployment_passwords'
+import { sealIdTokensAndInboxSecretsMigration } from '@sim/db/script-migrations/0040_seal_id_tokens_and_inbox_secrets'
+import { sealWebhookConfigsMigration } from '@sim/db/script-migrations/0041_seal_webhook_configs'
 import { createLogger } from '@sim/logger'
 import type { Sql } from 'postgres'
 import { backfillTableOrderKeys } from './0001_backfill_table_order_keys'
@@ -81,6 +83,10 @@ export const scriptMigrations: readonly ScriptMigration[] = [
   backfillIssuedSubscriptionOffersMigration,
   /** Defers until the migrations container has a usable `ENCRYPTION_KEY`; see its `up`. */
   encryptLegacyDeploymentPasswordsMigration,
+  /** Records Shopify tenant domains, then seals id tokens and inbox secrets; defers like 0037. */
+  sealIdTokensAndInboxSecretsMigration,
+  /** Seals webhook config secrets within a time budget; the workflow tables use a task instead. */
+  sealWebhookConfigsMigration,
 ]
 
 /**
