@@ -207,7 +207,10 @@ and — on activatable rows only — the hover band. Never hand-roll any of it, 
 **Three-dots vs. chevron** is not a taste call:
 
 - Opens a **detail page** → `navigable` + a whole-row click, and no `Delete` in
-  the row (it lives in the detail header).
+  the row (it lives in the detail header). The one exception is a connected
+  account in organization Integrations (`integration-detail.tsx`): its row
+  carries **Reconnect** and **Disconnect** chips, because members could not find
+  them behind the account page. Disconnect still confirms.
 - **No detail page** → a `RowActionsMenu` in `trailing`, and no `navigable`
   chevron. The row may still take an `onClick` for an in-place action — a folder
   mount reveals itself in Finder and also carries a `...` menu — but a row must

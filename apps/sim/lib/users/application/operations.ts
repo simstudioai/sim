@@ -35,7 +35,7 @@ export const userAccountOperations = {
     { id: 'users.account.profile.read', capability: 'none' },
     true
   ),
-  // permission-group-exempt: reading your own account settings is not a workspace act, so no group key names it
+  // permission-group-exempt: reading your own account settings is not a workspace act; the use case applies telemetry.browser from the organization's default group
   readSettings: defineUserAccountOperation(
     {
       id: 'users.account.settings.read',
@@ -48,7 +48,7 @@ export const userAccountOperations = {
     { id: 'users.account.profile.update', capability: 'none' },
     true
   ),
-  /** permission-group-exempt: durable account preferences belong to the acting person. */
+  /** permission-group-exempt: account preferences belong to the acting person; the use case refuses turning on telemetry.browser where the organization withholds it. */
   updateSettings: defineUserAccountOperation(
     { id: 'users.account.settings.update', capability: 'none' },
     true

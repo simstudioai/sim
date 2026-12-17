@@ -5,6 +5,8 @@ import {
   RESOURCE_ERRORS,
   WORKSPACE_API_KEY_DENIED,
 } from '@/lib/api/contracts/v2/openapi/shared'
+import { v2AskOrganizationAssistantContract } from '@/lib/api/contracts/v2/organization-assistant'
+import { v2SearchOrganizationContract } from '@/lib/api/contracts/v2/organization-search'
 import {
   v2CreateOrganizationInvitationContract,
   v2CreateOrganizationWorkspaceContract,
@@ -41,6 +43,7 @@ import { defineOpenApiRoute } from '@/lib/api/openapi/types'
 import { invitationOperations } from '@/lib/invitations/application/operations'
 import {
   knowledgeOperations,
+  organizationForms,
   searchSourceOperations,
   searchSourcePermissionOperations,
 } from '@/lib/knowledge/application/operations'
@@ -218,11 +221,11 @@ export const organizationOpenApiRoutes = [
       applicationOperation: organizationOperations.listWorkspaces,
       operationId: 'listOrganizationWorkspaces',
       summary: 'List organization workspaces',
-      description: `List active workspaces owned by the organization. Requires organization Admin access; does not require Access Control. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `List the organization's workspaces that are not deleted: team workspaces, workspaces it created, and each member's member workspace, including retired ones whose member left. Filter by \`kind\`, \`status\`, or \`memberUserId\`, or search by workspace name or member name or email to find a member's workspace. Requires organization Admin access; does not require Access Control. ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Organizations'],
       errors: RESOURCE_ERRORS,
       success: {
-        description: 'A page of active workspaces owned by the organization.',
+        description: 'A page of workspaces owned by the organization.',
         headers: RATE_LIMIT_HEADERS,
       },
     },
@@ -243,8 +246,28 @@ export const organizationOpenApiRoutes = [
         v2ListOrganizationWorkspacesContract.response.schema,
         'ListOrganizationWorkspacesResponse',
         'List organization workspaces response',
-        'A page of active workspaces owned by the organization.',
-        [{ data: [{ id: 'workspace-123', name: 'Engineering' }], nextCursor: null }]
+        'A page of workspaces owned by the organization.',
+        [
+          {
+            data: [
+              {
+                id: 'workspace-123',
+                name: 'Engineering',
+                kind: 'team',
+                retiredAt: null,
+                member: null,
+              },
+              {
+                id: 'workspace-456',
+                name: "Ada's Workspace",
+                kind: 'member',
+                retiredAt: null,
+                member: { userId: 'user-123', name: 'Ada Lovelace', email: 'ada@example.com' },
+              },
+            ],
+            nextCursor: null,
+          },
+        ]
       ),
     }
   ),
@@ -965,6 +988,123 @@ export const organizationOpenApiRoutes = [
         'GetSearchSourceResponse',
         'Get Search source response',
         'Source operation result.'
+      ),
+    }
+  ),
+  defineOpenApiRoute(
+    v2SearchOrganizationContract,
+    {
+      applicationOperation: organizationForms.search,
+      operationId: 'searchOrganization',
+      summary: 'Search organization',
+      description:
+        'Search the sources the caller connected, with their own access to each. A personal API key needs the Search scope, and its owner the Search API permission. Sources share one list of results, and each reports its own status and cursor in `live.accounts`; one failing does not fail the search.',
+      tags: ['Organizations'],
+      errors: RESOURCE_ERRORS,
+      success: { description: 'Matching documents.', headers: RATE_LIMIT_HEADERS },
+    },
+    {
+      params: documentedSchema(
+        v2SearchOrganizationContract.params,
+        'SearchOrganizationParams',
+        'Search organization parameters',
+        'Organization identifier.'
+      ),
+      query: v2SearchOrganizationContract.query,
+      body: documentedSchema(
+        v2SearchOrganizationContract.body,
+        'SearchOrganizationBody',
+        'Search organization input',
+        'What to search for, and the filters that narrow it.',
+        [{ query: 'launch checklist', source: 'slack', startDate: '2026-06-01T00:00:00Z' }]
+      ),
+      response: documentedSchema(
+        v2SearchOrganizationContract.response.schema,
+        'SearchOrganizationResponse',
+        'Search organization response',
+        'Matching documents and how each source answered.',
+        [
+          {
+            data: {
+              results: [
+                {
+                  documentId: 'live_8f2c',
+                  title: '#launch',
+                  citationUrl: 'https://example.slack.com/archives/C01/p1780300800000000',
+                  content: 'The launch checklist is ready for review.',
+                  connectorType: 'slack',
+                  sourceDate: TIMESTAMP,
+                },
+              ],
+              retrieval: { status: 'complete' },
+              live: {
+                accounts: [{ provider: 'slack', displayName: 'Example', status: 'ok' }],
+                guidance: 'Slack supports from:, in:, before:, and after:.',
+              },
+            },
+          },
+        ]
+      ),
+    }
+  ),
+  defineOpenApiRoute(
+    v2AskOrganizationAssistantContract,
+    {
+      applicationOperation: organizationForms.chat,
+      operationId: 'askOrganizationAssistant',
+      summary: 'Ask organization Assistant',
+      description:
+        'Ask the organization Assistant a question and get a cited answer, from the sources the caller connected. It searches several times, so an answer usually takes 30 to 60 seconds, and at most three minutes. A personal API key needs the Assistant scope, and its owner the Search API permission. With `stream`, the response is `application/x-ndjson`: `heartbeat`, `chunk`, and `reset` events, then one `final` event whose `data` is the object documented here, or one `error` event with a `code`. Answers use credits.',
+      tags: ['Organizations'],
+      errors: [...RESOURCE_CONFLICT_ERRORS, 'UsageLimitExceeded'],
+      success: {
+        byStatus: {
+          200: {
+            description:
+              'The answer and its sources, or with `stream` a newline-delimited JSON event stream.',
+            headers: RATE_LIMIT_HEADERS,
+            additionalContentTypes: ['application/x-ndjson'],
+          },
+        },
+      },
+    },
+    {
+      params: documentedSchema(
+        v2AskOrganizationAssistantContract.params,
+        'AskOrganizationAssistantParams',
+        'Ask organization Assistant parameters',
+        'Organization identifier.'
+      ),
+      query: v2AskOrganizationAssistantContract.query,
+      body: documentedSchema(
+        v2AskOrganizationAssistantContract.body,
+        'AskOrganizationAssistantBody',
+        'Ask organization Assistant input',
+        'The question, the filters that narrow its sources, and how to answer.',
+        [{ query: 'Who owns the launch checklist?', source: 'slack' }]
+      ),
+      response: documentedSchema(
+        v2AskOrganizationAssistantContract.response.schema,
+        'AskOrganizationAssistantResponse',
+        'Ask organization Assistant response',
+        'The answer and its sources.',
+        [
+          {
+            data: {
+              content:
+                'Dana owns the launch checklist [1](<https://example.slack.com/archives/C01/p1780300800000000>).',
+              citations: [
+                {
+                  id: 'document:live_8f2c',
+                  title: '#launch',
+                  url: 'https://example.slack.com/archives/C01/p1780300800000000',
+                  documentId: 'live_8f2c',
+                },
+              ],
+              chatId: '3f0d2c5e-8a41-4b7e-9c1d-6e2f7a90b134',
+            },
+          },
+        ]
       ),
     }
   ),

@@ -1142,6 +1142,33 @@ export async function executeScheduleJob(
             }
 
             case 402: {
+              const nextRunAt =
+                (await calculateNextRunFromDeployment(payload, requestId)) ??
+                new Date(now.getTime() + 60 * 60 * 1000)
+
+              /**
+               * A billing block (failed payment, dispute) lifts as soon as billing is settled,
+               * so it never counts toward auto-disable: the schedule keeps its cadence and
+               * runs again once the payer is unblocked.
+               */
+              if (preprocessingError.billingBlocked) {
+                logger.warn('Billing blocked, skipping run without counting a failure', {
+                  requestId,
+                  scheduleId: payload.scheduleId,
+                  nextRunAt: nextRunAt.toISOString(),
+                })
+                await updateClaimedSchedule(
+                  {
+                    updatedAt: now,
+                    nextRunAt,
+                    lastQueuedAt: null,
+                    ...resetScheduleInfraRetryCount(),
+                  },
+                  `Error updating schedule ${payload.scheduleId} after billing block`
+                )
+                return
+              }
+
               /**
                * Usage limits are a billing state, not a broken workflow, but they only
                * clear on billing-period rollover or upgrade. Keep retrying at the normal
@@ -1149,9 +1176,6 @@ export async function executeScheduleJob(
                * abandoned over-limit schedule eventually stops instead of running forever.
                * A successful run resets failedCount, so transient overages self-heal.
                */
-              const nextRunAt =
-                (await calculateNextRunFromDeployment(payload, requestId)) ??
-                new Date(now.getTime() + 60 * 60 * 1000)
               logger.warn('Usage limit exceeded, counting as failed run', {
                 requestId,
                 scheduleId: payload.scheduleId,

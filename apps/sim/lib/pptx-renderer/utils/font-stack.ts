@@ -1,10 +1,10 @@
 /**
- * Builds a CSS font-family stack for a typeface named inside a pptx. Deck
- * fonts frequently exist only on the machine that authored the file (Office's
+ * Builds a CSS font-family stack for a typeface named inside an Office file.
+ * Its fonts frequently exist only on the machine that authored it (Office's
  * Calibri/Cambria ship with Windows, brand fonts with a designer), and a bare
- * one-name font-family silently falls back to the page default — every deck
+ * one-name font-family silently falls back to the page default — every file
  * then previews in the same face. Appending metric-compatible substitutes and
- * a generic family keeps the preview faithful to the deck's intent on
+ * a generic family keeps the preview faithful to the file's intent on
  * machines without the exact font.
  */
 
@@ -14,6 +14,8 @@ const CSS_FONT_KEYWORDS = new Set(['system-ui', 'sans-serif', 'serif', 'monospac
 const FONT_SUBSTITUTES: Record<string, readonly string[]> = {
   calibri: ['Carlito', 'Helvetica Neue', 'Arial'],
   'calibri light': ['Carlito', 'Helvetica Neue', 'Arial'],
+  aptos: ['Helvetica Neue', 'Arial'],
+  'aptos display': ['Helvetica Neue', 'Arial'],
   cambria: ['Caladea', 'Georgia'],
   'segoe ui': ['system-ui', 'Helvetica Neue'],
   arial: ['Helvetica Neue', 'Liberation Sans'],

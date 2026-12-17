@@ -593,6 +593,23 @@ describe('file manage folder wiring', () => {
     )
   })
 
+  it('refuses to append to a file that is not UTF-8, leaving it unchanged', async () => {
+    mockResolveWorkspaceFileReference.mockResolvedValue(workspaceFile('file-1'))
+    mockFetchWorkspaceFileBuffer.mockResolvedValue(Buffer.from('caf\u00e9', 'latin1'))
+
+    const response = await POST(
+      createMockRequest('POST', {
+        operation: 'append',
+        workspaceId: 'workspace-1',
+        fileName: 'file-1.txt',
+        content: 'more',
+      })
+    )
+
+    expect(response.status).toBe(400)
+    expect(mockUpdateWorkspaceFileContent).not.toHaveBeenCalled()
+  })
+
   it('resolves a named file in a folder too large to list in one selection', async () => {
     mockListWorkspaceFilesInFolderScope.mockResolvedValue({ files: [], truncated: true })
     mockQueryWorkspaceFilePage.mockResolvedValue({

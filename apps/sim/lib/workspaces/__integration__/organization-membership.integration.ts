@@ -1,5 +1,5 @@
 import { db } from '@sim/db'
-import type { OrganizationApiKeyScope } from '@sim/db/schema'
+import type { OrganizationApiKeyScope } from '@sim/db/organization-api-key-scopes'
 import {
   apiKey,
   auditLog,
@@ -782,7 +782,13 @@ describe('organization workspace membership against PostgreSQL', () => {
           organizationId: f.orgId,
           userId: f.users.target,
           role: 'write',
-          actor: { kind: 'organization', organizationId: f.orgId },
+          mode: 'set',
+          actor: {
+            kind: 'organization_api_key',
+            organizationId: f.orgId,
+            keyId: generateId(),
+            keyName: 'Access automation',
+          },
           audit: {
             operation: workspaceMemberOperations.set,
             principal: {

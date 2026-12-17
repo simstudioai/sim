@@ -3,8 +3,16 @@ import { toError } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
 import { validateServiceNowInstanceUrl } from '@/lib/core/security/input-validation'
 import { readResponseJsonWithLimit } from '@/lib/core/utils/stream-limits'
+import { isImageExtractionEnabled } from '@/lib/knowledge/documents/image-extraction-policy'
 import { fetchWithRetry } from '@/lib/knowledge/documents/secure-fetch.server'
 import { VALIDATE_RETRY_OPTIONS } from '@/lib/knowledge/documents/utils'
+import {
+  getArticleImage,
+  type ListedRecord,
+  listArticleImages,
+  matchArticleImageHash,
+  parseArticleImageId,
+} from '@/connectors/servicenow/article-images'
 import { DEFAULT_MAX_ITEMS, servicenowConnectorMeta } from '@/connectors/servicenow/meta'
 import type { ConnectorConfig, ExternalDocument, ExternalDocumentList } from '@/connectors/types'
 import {
@@ -26,6 +34,13 @@ const END_PROBE_ROWS = 10_000
 
 /** Caps the probe's body: 10,000 `sys_id`s in the `display_value=all` shape are about 1 MB. */
 const END_PROBE_MAX_BYTES = 4 * 1024 * 1024
+
+/** What an article's own document and those of its images say about it, besides the body. */
+const KB_DETAIL_FIELDS =
+  'sys_id,short_description,workflow_state,kb_category,kb_knowledge_base,number,author,sys_created_by,sys_updated_by,sys_updated_on,sys_created_on'
+const KB_FIELDS = `${KB_DETAIL_FIELDS},text,wiki`
+const INCIDENT_FIELDS =
+  'sys_id,number,short_description,description,state,priority,category,assigned_to,opened_by,close_notes,resolution_notes,sys_created_by,sys_updated_by,sys_updated_on,sys_created_on'
 
 /** How many records to reread at most for ones saved during the listing. */
 const MAX_REREAD_RECORDS = 1_000
@@ -455,18 +470,21 @@ function priorityLabel(priority: string | undefined): string {
 }
 
 /**
+ * A KB article's body. Wiki-template KB articles populate `wiki` with the body and
+ * leave `text` empty; HTML-template articles do the opposite. Falling back to `wiki`
+ * keeps both layouts indexable.
+ */
+function articleBody(article: KBArticle): string {
+  return rawValue(article.text) || rawValue(article.wiki) || ''
+}
+
+/**
  * Converts a KB article record to an ExternalDocument.
  */
 function kbArticleToDocument(article: KBArticle, instanceUrl: string): ExternalDocument {
   const sysId = rawValue(article.sys_id) ?? ''
   const title = rawValue(article.short_description) || rawValue(article.number) || sysId
-  /**
-   * Wiki-template KB articles populate `wiki` with the body and leave
-   * `text` empty; HTML-template articles do the opposite. Falling back
-   * to `wiki` keeps both layouts indexable.
-   */
-  const articleText = rawValue(article.text) || rawValue(article.wiki) || ''
-  const content = htmlToPlainText(articleText)
+  const content = htmlToPlainText(articleBody(article))
   const updatedOn = rawValue(article.sys_updated_on) || ''
   const contentHash = `servicenow:${sysId}:${updatedOn}`
   const sourceUrl = `${instanceUrl}/kb_view.do?sys_kb_id=${sysId}`
@@ -662,10 +680,8 @@ export const servicenowConnector: ConnectorConfig = {
     const isKB = contentType === 'kb_knowledge'
     const tableName = isKB ? 'kb_knowledge' : 'incident'
     const query = isKB ? buildKBQuery(sourceConfig) : buildIncidentQuery(sourceConfig)
-
-    const fields = isKB
-      ? 'sys_id,short_description,text,wiki,workflow_state,kb_category,kb_knowledge_base,number,author,sys_created_by,sys_updated_by,sys_updated_on,sys_created_on'
-      : 'sys_id,number,short_description,description,state,priority,category,assigned_to,opened_by,close_notes,resolution_notes,sys_created_by,sys_updated_by,sys_updated_on,sys_created_on'
+    const includeImages =
+      isKB && isImageExtractionEnabled(servicenowConnectorMeta.imageExtraction, sourceConfig)
 
     /** Only the main page reads `X-Total-Count`; the probe and rereads skip the instance's COUNT. */
     const fetchWindow = (
@@ -681,7 +697,7 @@ export const servicenowConnector: ConnectorConfig = {
           sysparm_limit: String(windowLimit),
           sysparm_offset: String(windowOffset),
           sysparm_query: query,
-          sysparm_fields: probe ? 'sys_id' : fields,
+          sysparm_fields: probe ? 'sys_id' : isKB ? KB_FIELDS : INCIDENT_FIELDS,
           sysparm_display_value: 'all',
           sysparm_exclude_reference_link: 'true',
           ...(count ? {} : { sysparm_no_count: 'true' }),
@@ -689,8 +705,8 @@ export const servicenowConnector: ConnectorConfig = {
         { maxBytes: probe ? END_PROBE_MAX_BYTES : undefined }
       )
 
-    const toDocuments = (records: Record<string, unknown>[]): ExternalDocument[] => {
-      const documents: ExternalDocument[] = []
+    const toItems = (records: Record<string, unknown>[]): ListedRecord[] => {
+      const items: ListedRecord[] = []
       for (const record of records) {
         if (!isServiceNowRecord(record)) {
           logger.warn('Skipping ServiceNow record without sys_id', { table: tableName })
@@ -708,21 +724,29 @@ export const servicenowConnector: ConnectorConfig = {
           continue
         }
 
-        const doc = isKB
-          ? kbArticleToDocument(record, instanceUrl)
-          : incidentToDocument(record, instanceUrl)
-
-        if (doc.content.trim()) {
-          documents.push(doc)
-        }
+        items.push(
+          isKB
+            ? { document: kbArticleToDocument(record, instanceUrl), html: articleBody(record) }
+            : { document: incidentToDocument(record, instanceUrl), html: '' }
+        )
       }
-      return documents
+      return items
+    }
+
+    /** An item without text is no document of its own, but the images it shows still are. */
+    const toPage = async (
+      items: ListedRecord[]
+    ): Promise<Pick<ExternalDocumentList, 'documents' | 'listingFailures'>> => {
+      const documents = items.map((item) => item.document).filter((doc) => doc.content.trim())
+      if (!includeImages) return { documents }
+      const images = await listArticleImages({ instanceUrl, authHeader }, items, syncContext)
+      return { ...images, documents: [...documents, ...images.documents] }
     }
 
     logger.info('Fetching ServiceNow records', { table: tableName, offset, limit, query })
 
     const { result, totalCount } = await fetchWindow(offset, limit, { count: true })
-    const documents = toDocuments(result)
+    const items = toItems(result)
     const end = offset + limit
     const newestUpdate = evidence?.newestUpdate ?? (result[0] && rawUpdatedOn(result[0]))
 
@@ -754,21 +778,24 @@ export const servicenowConnector: ConnectorConfig = {
        * treat the untraversed tail as removed at the source.
        */
       if (syncContext) syncContext.listingCapped = true
-      return { documents, hasMore: false }
+      return { ...(await toPage(items)), hasMore: false }
     }
 
     if (hasMore) {
       const nextCursor = String(end)
-      logger.info('Fetched ServiceNow documents', { count: documents.length, nextCursor })
+      const page = await toPage(items)
+      logger.info('Fetched ServiceNow documents', { count: page.documents.length, nextCursor })
       return {
-        documents,
+        ...page,
         nextCursor,
         hasMore,
-        reconciliationSafe: !mayHaveMissed,
-        listingState:
-          mayHaveMissed || totalCount === undefined
-            ? undefined
-            : { total: totalCount, newestUpdate },
+        reconciliationSafe: !mayHaveMissed && !page.listingFailures,
+        listingState: {
+          /** Without a total, the next page has no evidence that nothing was missed. */
+          total: mayHaveMissed ? undefined : totalCount,
+          newestUpdate,
+          imageFailures: page.listingFailures,
+        },
       }
     }
 
@@ -780,7 +807,7 @@ export const servicenowConnector: ConnectorConfig = {
      * it, so the reread ends only on a strictly older row, or once it has reread
      * every row the listing covered and none was saved after that second.
      */
-    const byId = new Map(documents.map((doc) => [doc.externalId, doc]))
+    const byId = new Map(items.map((item) => [item.document.externalId, item]))
     const canReread = newestUpdate !== undefined && !mayHaveMissed
     let reachedStart = offset === 0
     let sawNewer = false
@@ -797,12 +824,12 @@ export const servicenowConnector: ConnectorConfig = {
         if (updatedOn !== undefined && updatedOn > newestUpdate) sawNewer = true
         if (updatedOn !== undefined && updatedOn < newestUpdate) reachedStart = true
       }
-      for (const doc of toDocuments(saved)) byId.set(doc.externalId, doc)
+      for (const item of toItems(saved)) byId.set(item.document.externalId, item)
     }
     if (canReread && !reachedStart && from >= end && !sawNewer) reachedStart = true
 
-    const reconciliationSafe = !mayHaveMissed && reachedStart
-    if (!reconciliationSafe) {
+    const listingConfirmed = !mayHaveMissed && reachedStart
+    if (!listingConfirmed) {
       logger.warn('ServiceNow listing could not be confirmed complete', {
         table: tableName,
         offset,
@@ -810,19 +837,23 @@ export const servicenowConnector: ConnectorConfig = {
         reachedStart,
       })
     }
-    logger.info('Fetched ServiceNow documents', { count: byId.size })
+    const page = await toPage([...byId.values()])
+    logger.info('Fetched ServiceNow documents', { count: page.documents.length })
 
-    return { documents: [...byId.values()], hasMore: false, reconciliationSafe }
+    return {
+      ...page,
+      hasMore: false,
+      reconciliationSafe: listingConfirmed && !page.listingFailures,
+    }
   },
 
   /**
-   * Fetches one record by sys_id.
+   * Fetches one record by sys_id, or one image with the details of its article.
    *
    * No `workflow_state` guard is applied here on purpose. The sync engine calls
    * this only to hydrate content for documents that `listDocuments` already
-   * admitted (and only for `contentDeferred` entries, which this connector never
-   * emits), so a second filter would be unreachable today and, if it ever became
-   * reachable, could only turn an already-selected document into a skip.
+   * admitted (and only for `contentDeferred` entries, which here are images),
+   * so a second filter could only turn an already-selected document into a skip.
    */
   getDocument: async (
     accessToken: string,
@@ -833,18 +864,16 @@ export const servicenowConnector: ConnectorConfig = {
     const authHeader = buildAuthHeader(accessToken, sourceConfig)
     const isKB = contentType === 'kb_knowledge'
     const tableName = isKB ? 'kb_knowledge' : 'incident'
+    const image = isKB ? parseArticleImageId(externalId) : null
+    const recordId = image?.articleId ?? externalId
 
-    if (!SYS_ID_PATTERN.test(externalId)) {
+    if (!SYS_ID_PATTERN.test(recordId)) {
       logger.warn('Rejecting ServiceNow getDocument with invalid sys_id', {
         externalId,
         table: tableName,
       })
       return null
     }
-
-    const fields = isKB
-      ? 'sys_id,short_description,text,wiki,workflow_state,kb_category,kb_knowledge_base,number,author,sys_created_by,sys_updated_by,sys_updated_on,sys_created_on'
-      : 'sys_id,number,short_description,description,state,priority,category,assigned_to,opened_by,close_notes,resolution_notes,sys_created_by,sys_updated_by,sys_updated_on,sys_created_on'
 
     const instanceUrl = resolveServiceNowInstanceUrl(sourceConfig.instanceUrl as string)
 
@@ -853,8 +882,8 @@ export const servicenowConnector: ConnectorConfig = {
      * every other failure throws, so the sync engine records a visible failed
      * document instead of dropping the record with no counter and no error log.
      */
-    const record = await serviceNowApiGetById(instanceUrl, tableName, externalId, authHeader, {
-      sysparm_fields: fields,
+    const record = await serviceNowApiGetById(instanceUrl, tableName, recordId, authHeader, {
+      sysparm_fields: image ? KB_DETAIL_FIELDS : isKB ? KB_FIELDS : INCIDENT_FIELDS,
       sysparm_display_value: 'all',
       sysparm_exclude_reference_link: 'true',
     })
@@ -867,8 +896,11 @@ export const servicenowConnector: ConnectorConfig = {
       ? kbArticleToDocument(record, instanceUrl)
       : incidentToDocument(record, instanceUrl)
 
+    if (image) return getArticleImage({ instanceUrl, authHeader }, doc, image.attachmentId)
     return doc.content.trim() ? doc : null
   },
+
+  matchContentHash: matchArticleImageHash,
 
   validateConfig: async (
     accessToken: string,

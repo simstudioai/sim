@@ -74,7 +74,7 @@ function jiraWebhookJqlField(triggerId: string): SubBlockConfig {
     type: 'long-input',
     placeholder: 'project = PROJ AND issuetype = Bug',
     description:
-      "Sim does not filter events with this. Enter the JQL in the Jira webhook's JQL field so Jira only sends matching events.",
+      "A record of the JQL on your Jira webhook. Jira does the filtering: enter the JQL in the webhook's JQL field so Jira sends only matching events.",
     required: false,
     mode: 'trigger',
     condition: { field: 'selectedTriggerId', value: triggerId },

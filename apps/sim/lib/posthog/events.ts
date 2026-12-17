@@ -304,6 +304,8 @@ export interface PostHogEventMap {
     scope?: 'workspace' | 'personal'
     source?: 'settings' | 'deploy_modal'
     access?: 'read' | 'write'
+    /** A personal key's scopes. */
+    scopes?: string[]
     expires?: boolean
   }
 

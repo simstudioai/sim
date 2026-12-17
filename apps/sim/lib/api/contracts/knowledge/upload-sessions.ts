@@ -74,7 +74,7 @@ const knowledgeDocumentSummarySchema = documentDataSchema
     characterCount: true,
     enabled: true,
   })
-  .extend({ createdAt: nullableWireDateSchema })
+  .extend({ createdAt: nullableWireDateSchema, lastUsedAt: nullableWireDateSchema })
 export type KnowledgeDocumentUploadSummary = z.output<typeof knowledgeDocumentSummarySchema>
 
 const knowledgeDocumentUploadParamsSchema = knowledgeBaseParamsSchema.extend({

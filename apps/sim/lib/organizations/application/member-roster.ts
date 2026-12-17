@@ -92,6 +92,11 @@ export const readOrganizationRoster: OperationUseCase<
 
     await expireStalePendingInvitationsForOrganization(organizationId)
 
+    /**
+     * Team workspaces: what an admin reaches through their role, and a section each. Member
+     * workspaces, retired ones included, get neither, so the roster does not grow an admin entry
+     * and a section per member; one gets a section only once it is shared (see `sharedWorkspaces`).
+     */
     const orgWorkspaces = await db
       .select({
         id: workspace.id,
@@ -100,40 +105,50 @@ export const readOrganizationRoster: OperationUseCase<
         billedAccountUserId: workspace.billedAccountUserId,
       })
       .from(workspace)
-      .where(and(eq(workspace.organizationId, organizationId), isNull(workspace.archivedAt)))
+      .where(
+        and(
+          eq(workspace.organizationId, organizationId),
+          isNull(workspace.archivedAt),
+          isNull(workspace.memberUserId),
+          isNull(workspace.retiredAt)
+        )
+      )
 
-    const orgWorkspaceIds = orgWorkspaces.map((ws) => ws.id)
-    const workspaceById = new Map(orgWorkspaces.map((ws) => [ws.id, ws]))
-    const memberUserIds = memberRows.map((row) => row.userId)
+    const teamWorkspaceIds = new Set(orgWorkspaces.map((ws) => ws.id))
+    const liveOrganizationWorkspace = and(
+      eq(workspace.id, permissions.entityId),
+      eq(workspace.organizationId, organizationId),
+      isNull(workspace.archivedAt)
+    )
 
-    const memberPermissions =
-      memberUserIds.length > 0 && orgWorkspaceIds.length > 0
-        ? await db
-            .select({
-              userId: permissions.userId,
-              workspaceId: permissions.entityId,
-              permission: permissions.permissionType,
-            })
-            .from(permissions)
-            .where(
-              and(
-                eq(permissions.entityType, 'workspace'),
-                inArray(permissions.userId, memberUserIds),
-                inArray(permissions.entityId, orgWorkspaceIds)
-              )
-            )
-        : []
+    /** Explicit grants on every live workspace of the organization, member workspaces included. */
+    const memberPermissions = await db
+      .select({
+        userId: permissions.userId,
+        workspaceId: permissions.entityId,
+        permission: permissions.permissionType,
+        workspaceName: workspace.name,
+        workspaceMemberUserId: workspace.memberUserId,
+        ownerId: workspace.ownerId,
+        billedAccountUserId: workspace.billedAccountUserId,
+      })
+      .from(permissions)
+      .innerJoin(workspace, liveOrganizationWorkspace)
+      .innerJoin(
+        member,
+        and(eq(member.userId, permissions.userId), eq(member.organizationId, organizationId))
+      )
+      .where(eq(permissions.entityType, 'workspace'))
 
     const permissionsByUser = new Map<string, RosterWorkspaceAccess[]>()
     for (const row of memberPermissions) {
-      const ws = workspaceById.get(row.workspaceId)
       const list = permissionsByUser.get(row.userId) ?? []
       list.push({
         workspaceId: row.workspaceId,
-        workspaceName: ws?.name ?? 'Workspace',
+        workspaceName: row.workspaceName,
         permission: row.permission,
-        roleSource: ws?.ownerId === row.userId ? 'owner' : 'explicit',
-        isBilledAccount: ws?.billedAccountUserId === row.userId,
+        roleSource: row.ownerId === row.userId ? 'owner' : 'explicit',
+        isBilledAccount: row.billedAccountUserId === row.userId,
       })
       permissionsByUser.set(row.userId, list)
     }
@@ -146,50 +161,49 @@ export const readOrganizationRoster: OperationUseCase<
         ...rosterMember,
         isRoleDirectoryManaged: directoryManagedIds.has(rosterMember.userId),
         workspaces: isOrgAdmin
-          ? orgWorkspaces.map((ws) => ({
-              workspaceId: ws.id,
-              workspaceName: ws.name,
-              permission: 'admin' as const,
-              /**
-               * Owner wins over the derived organization grant, matching
-               * `getUsersWithPermissions` — otherwise the same person reads as
-               * `owner` in the teammates list and `org-admin` here.
-               */
-              roleSource:
-                ws.ownerId === rosterMember.userId ? ('owner' as const) : ('org-admin' as const),
-              isBilledAccount: ws.billedAccountUserId === rosterMember.userId,
-            }))
+          ? [
+              ...orgWorkspaces.map((ws) => ({
+                workspaceId: ws.id,
+                workspaceName: ws.name,
+                permission: 'admin' as const,
+                /**
+                 * Owner wins over the derived organization grant, matching
+                 * `getUsersWithPermissions` — otherwise the same person reads as
+                 * `owner` in the teammates list and `org-admin` here.
+                 */
+                roleSource:
+                  ws.ownerId === rosterMember.userId ? ('owner' as const) : ('org-admin' as const),
+                isBilledAccount: ws.billedAccountUserId === rosterMember.userId,
+              })),
+              /** Their own member workspace, and any other they were granted outright. */
+              ...(permissionsByUser.get(rosterMember.userId) ?? []).filter(
+                (access) => !teamWorkspaceIds.has(access.workspaceId)
+              ),
+            ]
           : (permissionsByUser.get(rosterMember.userId) ?? []),
       }
     })
 
-    const externalPermissionRows =
-      orgWorkspaceIds.length > 0
-        ? await db
-            .select({
-              userId: user.id,
-              userName: user.name,
-              userEmail: user.email,
-              userImage: user.image,
-              userSuspendedAt: user.suspendedAt,
-              workspaceId: permissions.entityId,
-              permission: permissions.permissionType,
-              createdAt: permissions.createdAt,
-            })
-            .from(permissions)
-            .innerJoin(user, eq(permissions.userId, user.id))
-            .leftJoin(
-              member,
-              and(eq(member.userId, user.id), eq(member.organizationId, organizationId))
-            )
-            .where(
-              and(
-                eq(permissions.entityType, 'workspace'),
-                inArray(permissions.entityId, orgWorkspaceIds),
-                isNull(member.id)
-              )
-            )
-        : []
+    const externalPermissionRows = await db
+      .select({
+        userId: user.id,
+        userName: user.name,
+        userEmail: user.email,
+        userImage: user.image,
+        userSuspendedAt: user.suspendedAt,
+        workspaceId: permissions.entityId,
+        permission: permissions.permissionType,
+        createdAt: permissions.createdAt,
+        workspaceName: workspace.name,
+        workspaceMemberUserId: workspace.memberUserId,
+        ownerId: workspace.ownerId,
+        billedAccountUserId: workspace.billedAccountUserId,
+      })
+      .from(permissions)
+      .innerJoin(workspace, liveOrganizationWorkspace)
+      .innerJoin(user, eq(permissions.userId, user.id))
+      .leftJoin(member, and(eq(member.userId, user.id), eq(member.organizationId, organizationId)))
+      .where(and(eq(permissions.entityType, 'workspace'), isNull(member.id)))
 
     const externalMembersByUser = new Map<
       string,
@@ -208,13 +222,12 @@ export const readOrganizationRoster: OperationUseCase<
 
     for (const row of externalPermissionRows) {
       const existing = externalMembersByUser.get(row.userId)
-      const externalWorkspace = workspaceById.get(row.workspaceId)
       const workspaceAccess: RosterWorkspaceAccess = {
         workspaceId: row.workspaceId,
-        workspaceName: externalWorkspace?.name ?? 'Workspace',
+        workspaceName: row.workspaceName,
         permission: row.permission,
-        roleSource: externalWorkspace?.ownerId === row.userId ? 'owner' : 'explicit',
-        isBilledAccount: externalWorkspace?.billedAccountUserId === row.userId,
+        roleSource: row.ownerId === row.userId ? 'owner' : 'explicit',
+        isBilledAccount: row.billedAccountUserId === row.userId,
       }
 
       if (existing) {
@@ -266,8 +279,18 @@ export const readOrganizationRoster: OperationUseCase<
               invitationId: invitationWorkspaceGrant.invitationId,
               workspaceId: invitationWorkspaceGrant.workspaceId,
               permission: invitationWorkspaceGrant.permission,
+              workspaceName: workspace.name,
+              liveWorkspaceId: workspace.id,
             })
             .from(invitationWorkspaceGrant)
+            .leftJoin(
+              workspace,
+              and(
+                eq(workspace.id, invitationWorkspaceGrant.workspaceId),
+                eq(workspace.organizationId, organizationId),
+                isNull(workspace.archivedAt)
+              )
+            )
             .where(inArray(invitationWorkspaceGrant.invitationId, pendingInvitationIds))
         : []
 
@@ -276,13 +299,27 @@ export const readOrganizationRoster: OperationUseCase<
       const list = grantsByInvitation.get(row.invitationId) ?? []
       list.push({
         workspaceId: row.workspaceId,
-        workspaceName: workspaceById.get(row.workspaceId)?.name ?? 'Workspace',
+        workspaceName: row.workspaceName ?? 'Workspace',
         permission: row.permission,
         /** A pending invitee holds no row yet, so nothing is inherited. */
         roleSource: 'explicit',
         isBilledAccount: false,
       })
       grantsByInvitation.set(row.invitationId, list)
+    }
+
+    /**
+     * Member workspaces shared with someone other than their member, or offered by a pending
+     * invitation, get a section, so an admin can see and manage those grants.
+     */
+    const sharedWorkspaces = new Map<string, string>()
+    for (const row of [...memberPermissions, ...externalPermissionRows]) {
+      if (!teamWorkspaceIds.has(row.workspaceId) && row.userId !== row.workspaceMemberUserId)
+        sharedWorkspaces.set(row.workspaceId, row.workspaceName)
+    }
+    for (const row of pendingGrants) {
+      if (row.liveWorkspaceId && row.workspaceName && !teamWorkspaceIds.has(row.liveWorkspaceId))
+        sharedWorkspaces.set(row.liveWorkspaceId, row.workspaceName)
     }
 
     const pendingInvitations = pendingInvitationRows.map((row) => ({
@@ -301,7 +338,10 @@ export const readOrganizationRoster: OperationUseCase<
     const data = {
       members: rosterMembers,
       pendingInvitations,
-      workspaces: orgWorkspaces.map((ws) => ({ id: ws.id, name: ws.name })),
+      workspaces: [
+        ...orgWorkspaces.map((ws) => ({ id: ws.id, name: ws.name })),
+        ...[...sharedWorkspaces].map(([id, name]) => ({ id, name })),
+      ],
     } satisfies OrganizationRoster
     return data
   },

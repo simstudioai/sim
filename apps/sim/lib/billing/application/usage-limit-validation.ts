@@ -16,12 +16,18 @@ export const usageLimitUpdateSchema = z
   .refine((data) => data.context !== 'organization' || data.organizationId, {
     message: 'Organization ID is required when context is organization',
   })
+const creditLimitSchema = z
+  .number()
+  .int('Credit limit must be a whole number of credits')
+  .min(0, 'Credit limit cannot be negative')
+
+/** A member's own cap in whole credits, or null to follow the organization default. */
 export const memberCreditLimitUpdateSchema = z.object({
-  creditLimit: z
-    .number()
-    .int('Credit limit must be a whole number of credits')
-    .min(0, 'Credit limit cannot be negative')
-    .nullable(),
+  creditLimit: creditLimitSchema.nullable(),
+})
+
+export const defaultMemberCreditLimitUpdateSchema = z.object({
+  creditLimit: creditLimitSchema.nullable(),
 })
 export type UsageLimitReadInput = z.input<typeof usageLimitReadSchema>
 export type UsageLimitUpdateInput = z.input<typeof usageLimitUpdateSchema>

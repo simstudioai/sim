@@ -153,6 +153,7 @@ export const env = createEnv({
     ENCRYPTION_KEY:                        z.string().regex(/^[0-9a-f]{64}$/i),    // Key for encrypting sensitive data: 64 hex characters (openssl rand -hex 32)
     API_ENCRYPTION_KEY:                    z.string().regex(/^[0-9a-f]{64}$/i).optional(), // Dedicated key for encrypting API keys: 64 hex characters (optional for OSS)
     ENCRYPT_ACCOUNT_TOKENS:                z.boolean().optional(),                 // Opt-out: OAuth access/refresh tokens are sealed on write (read by @sim/db) and backfilled by migrate whenever ENCRYPTION_KEY is 64 hex characters; false or 0 writes plaintext. Sealed tokens need v0.9.33+ on every process that reads them
+    ENCRYPT_WORKFLOW_SECRETS:              z.boolean().optional(),                 // Opt-in for this release: true seals secrets typed into workflow fields and webhook configs on write (read by @sim/db). Reads open sealed values regardless; every app, realtime and background process must run a release that reads them first
     INTERNAL_API_SECRET:                   z.string().min(32),                     // Secret for internal API authentication
     INTERNAL_JWT_SECRET:                   z.string().min(32).optional(),          // Dedicated signing key for internal JWTs (falls back to INTERNAL_API_SECRET); separating limits blast radius if one leaks
     WORKLOAD_IDENTITY_SIGNING_KEY:         z.string().min(1).optional(),           // PKCS#8 PEM RSA private key that signs Sim workload-identity (OIDC) tokens for keyless AWS/cloud credentials; unset disables the OIDC credential mode
@@ -299,6 +300,10 @@ export const env = createEnv({
     COHERE_API_KEY_2:                      z.string().min(1).optional(),           // Additional Cohere API key for load balancing
     COHERE_API_KEY_3:                      z.string().min(1).optional(),           // Additional Cohere API key for load balancing
     ELEVENLABS_API_KEY:                    z.string().min(1).optional(),           // ElevenLabs API key for workspace speech-to-text
+    SPEECH_TO_TEXT_PROVIDER:               z.string().optional(),                  // Live speech-to-text (dictation, meeting notes): elevenlabs, openai, aws-transcribe; unset: ElevenLabs when its key is set. An unknown value turns it off with a warning
+    OPENAI_SPEECH_TO_TEXT_MODEL:           z.string().min(1).optional(),           // OpenAI realtime transcription model: gpt-4o-mini-transcribe (default), gpt-4o-mini-transcribe-2025-12-15, gpt-4o-transcribe
+    AWS_TRANSCRIBE_REGION:                 z.string().min(1).optional(),           // Amazon Transcribe streaming Region, GovCloud included (default: the Bedrock Region)
+    AWS_TRANSCRIBE_LANGUAGE_CODE:          z.string().min(1).optional(),           // Amazon Transcribe streaming language code (default en-US)
     SERPER_API_KEY:                        z.string().min(1).optional(),           // Serper API key for online search
     EXA_API_KEY:                           z.string().min(1).optional(),           // Exa AI API key for enhanced online search
     BLACKLISTED_PROVIDERS:                 z.string().optional(),                  // Comma-separated provider IDs to hide (e.g., "openai,anthropic")
@@ -319,7 +324,7 @@ export const env = createEnv({
     AZURE_ANTHROPIC_API_VERSION:           z.string().min(1).optional(),           // Azure Anthropic API version (e.g. 2023-06-01)
     KB_OPENAI_MODEL_NAME:                  z.string().optional(),                  // Azure deployment name serving the configured KB embedding model (used only when AZURE_OPENAI_* credentials are set).
     KB_EMBEDDING_MODEL:                    z.string().optional(),                  // Embedding model used for all new knowledge bases. Must be one of the supported model ids (amazon.titan-embed-text-v2:0 runs on Bedrock with the deployment's AWS credentials, which needs BEDROCK_USE_DEPLOYMENT_CREDENTIALS), or `ollama/<model>` for a model on OLLAMA_URL; defaults to text-embedding-3-small.
-    KB_IMAGE_EXTRACTION_MODEL:             z.string().optional(),                  // Vision model that extracts text from knowledge-base images on sources using semantic image extraction (Confluence). Must be a Gemini 3 model in the catalog; anything else falls back to gemini-3.8-flash.
+    KB_IMAGE_EXTRACTION_MODEL:             z.string().optional(),                  // Vision model that extracts text from knowledge-base images on sources using semantic image extraction (Confluence, ServiceNow). Must be a Gemini 3 model in the catalog; anything else falls back to gemini-3.8-flash.
     KB_IMAGE_EXTRACTIONS_PER_SYNC:         z.number().optional(),                  // New or changed images one connector sync run may send for vision extraction (each member-accounts continuation run can read up to this many); the rest wait for the next sync. Defaults to 500.
     EMBEDDING_OUTPUT_DIMS:                 z.coerce.number().int().positive().optional(), // Vector width new knowledge bases are stored at. One of 384, 768, 1024, 1536, 3072, and the configured KB_EMBEDDING_MODEL must emit it; anything else falls back to 1536.
     WAND_OPENAI_MODEL_NAME:                z.string().optional(),                  // Azure OpenAI deployment AI field generation (wand) runs on when AZURE_OPENAI_* is set; defaults to gpt-4o

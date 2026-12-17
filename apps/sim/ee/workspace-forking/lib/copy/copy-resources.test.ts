@@ -1146,8 +1146,8 @@ describe('planForkMappedKbDocumentCopies', () => {
     const tx = {
       select: () => {
         return {
-          from: (table: unknown) => ({
-            where: (condition: unknown) => {
+          from: (table: unknown) => {
+            const where = (condition: unknown) => {
               if (table === schemaMock.knowledgeBase) {
                 const rows = Promise.resolve([{ id: 'target-kb' }])
                 return Object.assign(rows, { for: () => rows })
@@ -1155,8 +1155,9 @@ describe('planForkMappedKbDocumentCopies', () => {
               wheres.push(condition)
               const rows = selectCalls++ === 0 ? docs : existingTargets
               return Promise.resolve(rows)
-            },
-          }),
+            }
+            return { where, leftJoin: () => ({ where }) }
+          },
         }
       },
       insert: () => ({

@@ -1,6 +1,12 @@
 import { db } from '@sim/db'
-import type { OrganizationApiKeyScope } from '@sim/db/schema'
-import { member, organization, organizationApiKey, user } from '@sim/db/schema'
+import type { OrganizationApiKeyScope } from '@sim/db/organization-api-key-scopes'
+import {
+  member,
+  organization,
+  organizationApiKey,
+  organizationMemberUsageLimit,
+  user,
+} from '@sim/db/schema'
 import { envFlagsMock } from '@sim/testing/mocks/env-flags.mock'
 import { generateId, generateShortId } from '@sim/utils/id'
 import { inArray } from 'drizzle-orm'
@@ -14,6 +20,10 @@ import {
 import { GET as getBreakdown } from '@/app/api/v2/organizations/[organizationId]/usage/breakdown/route'
 import { GET as listEvents } from '@/app/api/v2/organizations/[organizationId]/usage/events/route'
 import { GET as getSummary } from '@/app/api/v2/organizations/[organizationId]/usage/summary/route'
+import {
+  GET as getDefaultLimit,
+  PUT as setDefaultLimit,
+} from '@/app/api/v2/organizations/[organizationId]/usage-limits/default/route'
 
 /** A self-hosted deployment with usage monitoring on; member caps exist only on hosted ones. */
 vi.mock('@/lib/core/config/env-flags', () => ({
@@ -30,6 +40,7 @@ function newFixture() {
     otherOwnerId: generateId(),
     usageKey: `sk-sim-org-${generateShortId(24)}`,
     membersKey: `sk-sim-org-${generateShortId(24)}`,
+    limitsKey: `sk-sim-org-${generateShortId(24)}`,
     otherUsageKey: `sk-sim-org-${generateShortId(24)}`,
   }
 }
@@ -46,7 +57,7 @@ async function call(
   key: string,
   path: string,
   params: Record<string, string>,
-  init: { method?: 'GET' | 'PATCH'; body?: unknown } = {}
+  init: { method?: 'GET' | 'PATCH' | 'PUT'; body?: unknown } = {}
 ) {
   const headers = new Headers({ 'x-forwarded-for': '127.0.0.1', 'X-API-Key': key })
   if (init.body !== undefined) headers.set('Content-Type', 'application/json')
@@ -109,12 +120,16 @@ async function seed() {
     .values([
       key(f.orgId, 'Usage reporting', f.usageKey, ['usage:read']),
       key(f.orgId, 'Directory reader', f.membersKey, ['org-members:read']),
+      key(f.orgId, 'Limit setter', f.limitsKey, ['usage-limits:write']),
       key(f.otherOrgId, 'Other reporting', f.otherUsageKey, ['usage:read']),
     ])
 }
 
 async function cleanup() {
   const organizationIds = [f.orgId, f.otherOrgId]
+  await db
+    .delete(organizationMemberUsageLimit)
+    .where(inArray(organizationMemberUsageLimit.organizationId, organizationIds))
   await db
     .delete(organizationApiKey)
     .where(inArray(organizationApiKey.organizationId, organizationIds))
@@ -170,5 +185,79 @@ describe('organization usage reads with an organization API key against PostgreS
     expect(read).toMatchObject({ status: 200, body: { data: { creditLimit: null } } })
     expect(unscoped.status).toBe(404)
     expect(write.status).toBe(404)
+  })
+
+  it('sets the default and member caps only with usage-limits:write', async () => {
+    const orgParams = { organizationId: f.orgId }
+    const memberParams = { organizationId: f.orgId, userId: f.ownerId }
+    const defaultPath = `${f.orgId}/usage-limits/default`
+    const memberPath = `${f.orgId}/members/${f.ownerId}/usage-limit`
+    const setDefault = (key: string) =>
+      call(setDefaultLimit as Handler, key, defaultPath, orgParams, {
+        method: 'PUT',
+        body: { creditLimit: 400 },
+      })
+
+    for (const key of [f.usageKey, f.membersKey, f.otherUsageKey]) {
+      expect((await setDefault(key)).status).toBe(404)
+    }
+    expect(
+      (
+        await call(setMemberLimit as Handler, f.membersKey, memberPath, memberParams, {
+          method: 'PATCH',
+          body: { creditLimit: 100 },
+        })
+      ).status
+    ).toBe(404)
+    expect(await call(getDefaultLimit as Handler, f.usageKey, defaultPath, orgParams)).toEqual({
+      status: 200,
+      body: { data: { creditLimit: null } },
+    })
+
+    expect(await setDefault(f.limitsKey)).toEqual({
+      status: 200,
+      body: { data: { creditLimit: 400 } },
+    })
+    expect(
+      await call(getMemberLimit as Handler, f.usageKey, memberPath, memberParams)
+    ).toMatchObject({
+      status: 200,
+      body: {
+        data: {
+          creditLimit: 400,
+          limitSource: 'organization_default',
+          memberCreditLimit: null,
+          defaultCreditLimit: 400,
+        },
+      },
+    })
+
+    expect(
+      await call(setMemberLimit as Handler, f.limitsKey, memberPath, memberParams, {
+        method: 'PATCH',
+        body: { creditLimit: 1000 },
+      })
+    ).toEqual({ status: 200, body: { data: { creditLimit: 1000 } } })
+    expect(
+      (
+        await call(setMemberLimit as Handler, f.limitsKey, memberPath, memberParams, {
+          method: 'PATCH',
+          body: { creditLimit: 'unlimited' },
+        })
+      ).status
+    ).toBe(400)
+    expect(
+      await call(getMemberLimit as Handler, f.usageKey, memberPath, memberParams)
+    ).toMatchObject({
+      status: 200,
+      body: {
+        data: {
+          creditLimit: 1000,
+          limitSource: 'member',
+          memberCreditLimit: 1000,
+          defaultCreditLimit: 400,
+        },
+      },
+    })
   })
 })

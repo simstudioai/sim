@@ -50,6 +50,7 @@ const file = {
   uploadedByEmail: 'fixture@example.com',
   uploadedAt: '2026-09-16T00:00:00.000Z',
   updatedAt: '2026-09-16T00:00:00.000Z',
+  lastUsedAt: null,
   deletedAt: null,
 }
 const context = {

@@ -7,7 +7,10 @@ import {
 } from '@/lib/api/contracts/primitives'
 import { organizationBillingDataSchema } from '@/lib/api/contracts/subscription'
 import { defineRouteContract } from '@/lib/api/contracts/types'
-import { memberCreditLimitUpdateSchema } from '@/lib/billing/application/usage-limit-validation'
+import {
+  defaultMemberCreditLimitUpdateSchema,
+  memberCreditLimitUpdateSchema,
+} from '@/lib/billing/application/usage-limit-validation'
 import {
   organizationRosterSchema as domainOrganizationRosterSchema,
   rosterMemberSchema as domainRosterMemberSchema,
@@ -34,6 +37,8 @@ const organizationMemberParamsSchema = z.object({
 const organizationMemberQuerySchema = z
   .object({
     include: z.enum(['usage']).optional(),
+    /** Members whose name or email contains this. */
+    search: z.string().trim().max(200, 'search cannot exceed 200 characters').optional(),
     limit: z.coerce.number().int().min(1).max(100).default(50),
     offset: z.coerce.number().int().min(0).default(0),
   })
@@ -79,6 +84,7 @@ export const updateOrganizationDataRetentionBodySchema = z.object({
   fileVersionRetentionHours: organizationDataRetentionHoursSchema,
   meetingTranscriptRetentionHours: organizationDataRetentionHoursSchema,
   deletedMeetingRetentionHours: organizationDataRetentionHoursSchema,
+  unusedDocumentReviewHours: organizationDataRetentionHoursSchema,
   piiRedaction: piiRedactionSettingsSchema.optional(),
   retentionOverrides: retentionOverridesSchema.optional(),
 })
@@ -96,6 +102,8 @@ const organizationRetentionValuesSchema = z.object({
   meetingTranscriptRetentionHours: z.number().int().nullable().optional(),
   /** Null keeps deleted meetings. Absent as above. */
   deletedMeetingRetentionHours: z.number().int().nullable().optional(),
+  /** Null turns the unused document review off. */
+  unusedDocumentReviewHours: z.number().int().nullable(),
   piiRedaction: piiRedactionSettingsSchema.nullable(),
   retentionOverrides: retentionOverridesSchema.nullable(),
 })
@@ -402,7 +410,15 @@ export const removeOrganizationMemberContract = defineRouteContract({
 /** Per-member credit usage + cap for the Manage Credits modal (values in credits). */
 export const organizationMemberUsageLimitDataSchema = z.object({
   creditsUsed: z.number(),
+  /** The cap that applies: the member's own, else the organization default; null for none. */
   creditLimit: z.number().nullable(),
+  limitSource: z.enum(['member', 'organization_default', 'none']),
+  /**
+   * The member's own cap in credits; null when they follow the default. With
+   * `limitSource: 'member'` a null here (and in `creditLimit`) means no cap applies to them.
+   */
+  memberCreditLimit: z.number().nullable(),
+  defaultCreditLimit: z.number().nullable(),
   /** Billing cadence of the org's subscription, so the UI can label the usage window. */
   billingInterval: z.enum(['month', 'year']),
 })
@@ -436,6 +452,32 @@ export const updateOrganizationMemberUsageLimitContract = defineRouteContract({
         })
         .optional(),
     }),
+  },
+})
+
+/** The organization's default member credit cap, in credits; null when it sets none. */
+const organizationDefaultMemberUsageLimitSchema = z.object({
+  creditLimit: z.number().nullable(),
+})
+
+export const getOrganizationDefaultMemberUsageLimitContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/organizations/[id]/usage-limits/default',
+  params: organizationParamsSchema,
+  response: {
+    mode: 'json',
+    schema: z.object({ success: z.boolean(), data: organizationDefaultMemberUsageLimitSchema }),
+  },
+})
+
+export const updateOrganizationDefaultMemberUsageLimitContract = defineRouteContract({
+  method: 'PUT',
+  path: '/api/organizations/[id]/usage-limits/default',
+  params: organizationParamsSchema,
+  body: defaultMemberCreditLimitUpdateSchema,
+  response: {
+    mode: 'json',
+    schema: z.object({ success: z.boolean(), data: organizationDefaultMemberUsageLimitSchema }),
   },
 })
 
@@ -710,7 +752,8 @@ const organizationBillingSummarySchema = z.object({
   billingInterval: z.enum(['month', 'year']),
   cancelAtPeriodEnd: z.boolean(),
   totalSeats: z.number().int().min(0),
-  totalCurrentUsage: z.number().min(0),
+  /** Null when the period's usage could not be read in time; the rest of the summary still holds. */
+  totalCurrentUsage: z.number().min(0).nullable(),
   totalUsageLimit: z.number().min(0),
   minimumBillingAmount: z.number().min(0),
   billingPeriodEnd: z.string().nullable(),

@@ -1,11 +1,4 @@
-import { env } from '@/lib/core/config/env'
-
-export const ELEVENLABS_WS_URL = 'wss://api.elevenlabs.io/v1/speech-to-text/realtime'
-export const SAMPLE_RATE = 16000
+/** How often dictation sends what the microphone heard. */
 export const CHUNK_SEND_INTERVAL_MS = 250
-export const MAX_SESSION_MS = 3 * 60 * 1000
-
-/** Whether a speech-to-text provider is configured. Add new providers' env checks here. */
-export function hasSTTService(): boolean {
-  return !!env.ELEVENLABS_API_KEY?.trim()
-}
+/** The longest one dictation session runs; the server bills each session for all of it. */
+export const DICTATION_MAX_SESSION_MS = 3 * 60 * 1000

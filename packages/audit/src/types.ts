@@ -27,6 +27,11 @@ export const AuditAction = {
   PERSONAL_API_KEY_REVOKED: 'personal_api_key.revoked',
   ORGANIZATION_API_KEY_CREATED: 'organization_api_key.created',
   ORGANIZATION_API_KEY_REVOKED: 'organization_api_key.revoked',
+  ORGANIZATION_WEBHOOK_CREATED: 'organization_webhook.created',
+  ORGANIZATION_WEBHOOK_UPDATED: 'organization_webhook.updated',
+  ORGANIZATION_WEBHOOK_DELETED: 'organization_webhook.deleted',
+  ORGANIZATION_WEBHOOK_SECRET_ROTATED: 'organization_webhook.secret_rotated',
+  ORGANIZATION_WEBHOOK_REDELIVERY_REQUESTED: 'organization_webhook.redelivery_requested',
 
   // OAuth apps (Sim as the authorization server)
   OAUTH_APP_REVOKED: 'oauth_app.revoked',
@@ -96,10 +101,15 @@ export const AuditAction = {
    * server, outside any workflow or chat. Recorded for reads and writes alike.
    */
   TOOL_EXECUTED: 'tool.executed',
+  /** Organization Search or the Assistant called with a personal API key. */
+  SEARCH_API_CALLED: 'search_api.called',
 
   DOCUMENT_UPLOADED: 'document.uploaded',
   DOCUMENT_UPDATED: 'document.updated',
   DOCUMENT_DELETED: 'document.deleted',
+  DOCUMENT_KEPT: 'document.kept',
+  DOCUMENT_ARCHIVED: 'document.archived',
+  DOCUMENT_RESTORED: 'document.restored',
 
   ENVIRONMENT_UPDATED: 'environment.updated',
   ENVIRONMENT_DELETED: 'environment.deleted',
@@ -206,6 +216,7 @@ export const AuditAction = {
   ORG_MEMBER_REMOVED: 'org_member.removed',
   ORG_MEMBER_ROLE_CHANGED: 'org_member.role_changed',
   ORG_MEMBER_USAGE_LIMIT_CHANGED: 'org_member.usage_limit_changed',
+  ORG_DEFAULT_MEMBER_USAGE_LIMIT_CHANGED: 'organization.default_member_usage_limit_changed',
   ORG_MEMBER_PROFILE_UPDATED: 'org_member.profile_updated',
   ORG_PEOPLE_IMPORTED: 'org_people.imported',
   ORG_PEOPLE_SYNC_CONFIGURED: 'org_people.sync_configured',
@@ -342,6 +353,7 @@ export const AuditResourceType = {
   OAUTH: 'oauth',
   OAUTH_CLIENT: 'oauth_client',
   ORGANIZATION: 'organization',
+  ORGANIZATION_WEBHOOK: 'organization_webhook',
   PASSWORD: 'password',
   PERMISSION_GROUP: 'permission_group',
   PERMISSION_ACCESS_REQUEST: 'permission_access_request',

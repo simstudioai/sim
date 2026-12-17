@@ -1,9 +1,6 @@
 import type { OAuthAccessTokenPrincipal, Principal } from '@sim/auth/principal'
 import { dbChainMockFns, resetDbChainMock, schemaMock } from '@sim/testing'
-import {
-  createPersonalApiKeyPrincipal,
-  createWorkspaceApiKeyPrincipal,
-} from '@sim/testing/factories/principal.factory'
+import { createWorkspaceApiKeyPrincipal } from '@sim/testing/factories/principal.factory'
 import {
   billingAttributionMock,
   billingAttributionMockFns,
@@ -48,7 +45,10 @@ vi.mock('@/lib/mothership/request/session/explicit-abort', () => ({
 }))
 
 import { organizationSearchChat } from '@/lib/knowledge/application/chat'
-import { resolveSearchChatCitations } from '@/lib/knowledge/application/chat-citations'
+import {
+  resolveSearchChatCitations,
+  searchChatEvidence,
+} from '@/lib/knowledge/application/chat-citations'
 
 const persistTurn = mothershipChatMessagesMockFns.mockPersistCopilotChatTurn
 
@@ -140,19 +140,18 @@ describe('organization Search Assistant chat', () => {
     ).not.toHaveBeenCalled()
   })
 
-  it.each([
-    ['hideCopilot', principal],
-    ['disableOAuthAppAccess', principal],
-    ['disablePersonalApiKeys', createPersonalApiKeyPrincipal({ userId: principal.userId })],
-  ] as const)('enforces the organization %s policy', async (key, caller) => {
-    permissionGroupsResolveMockFns.mockGetUserPermissionConfigForOrganization.mockResolvedValue({
-      ...DEFAULT_PERMISSION_GROUP_CONFIG,
-      [key]: true,
-    })
-    await expect(execute({}, caller)).rejects.toThrow()
-    expect(mocks.lifecycle).not.toHaveBeenCalled()
-    expect(dbChainMockFns.insert).not.toHaveBeenCalled()
-  })
+  it.each(['hideCopilot', 'disableOAuthAppAccess'] as const)(
+    'enforces the organization %s policy',
+    async (key) => {
+      permissionGroupsResolveMockFns.mockGetUserPermissionConfigForOrganization.mockResolvedValue({
+        ...DEFAULT_PERMISSION_GROUP_CONFIG,
+        [key]: true,
+      })
+      await expect(execute()).rejects.toThrow()
+      expect(mocks.lifecycle).not.toHaveBeenCalled()
+      expect(dbChainMockFns.insert).not.toHaveBeenCalled()
+    }
+  )
 
   it('checks the organization Search flag before creating or billing a conversation', async () => {
     knowledgeAvailabilityMockFns.mockRequireOrganizationSearchAvailable.mockRejectedValue(
@@ -285,7 +284,10 @@ describe('Search Assistant citations', () => {
     tool({ data: { ...citation, citationUrl: 'https://user:password@docs.example' } }),
   ])('does not cite failed, unrelated, or unsafe evidence', (result) => {
     expect(
-      resolveSearchChatCitations('Violet <source>{"id":"document:one"}</source>', [result])
+      resolveSearchChatCitations(
+        'Violet <source>{"id":"document:one"}</source>',
+        searchChatEvidence([result])
+      )
     ).toEqual({ content: 'Violet ', citations: [] })
   })
 })

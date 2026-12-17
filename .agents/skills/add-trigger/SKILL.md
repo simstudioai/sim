@@ -297,6 +297,8 @@ If they differ: the tag dropdown shows fields that don't exist, or actual data h
 
 If the service API supports programmatic webhook creation, implement `createSubscription` and `deleteSubscription` on the handler. The orchestration layer calls these automatically — **no code touches `route.ts`, `provider-subscriptions.ts`, or `deploy.ts`**.
 
+If the provider also has a manual mode where the user types `webhookSecret`, `signingSecret`, `secretToken`, or `eventTypes`, declare `createsSubscription(config)` too, returning whether this config registers a subscription. Without it, a redeploy that changes only one of those fields keeps the old value.
+
 ```typescript
 import { readResponseJsonWithLimit } from '@/lib/core/utils/stream-limits'
 import { getNotificationUrl, getProviderConfig } from '@/lib/webhooks/provider-subscription-utils'

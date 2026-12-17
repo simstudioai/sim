@@ -242,6 +242,9 @@ export function InviteModal({
               `${result.successful.length} invite${result.successful.length === 1 ? '' : 's'} sent`
             )
           }
+          if (result.requested.length > 0) {
+            parts.push('Sent to your organization admins for approval')
+          }
           if (parts.length > 0) {
             toast.success(parts.join(' · '))
           }

@@ -81,13 +81,13 @@ Select the intended account for each action or workflow block. Available credent
 
 ## Manage secrets [#environment-variables]
 
-Save API keys, connection strings, and configuration under **Secrets**. Choose personal or workspace scope according to the intended execution and access:
+Save API keys, connection strings, and configuration under **Settings → Secrets**. Choose personal or workspace scope according to the intended execution and access:
 
 - "Add an OPENAI_API_KEY secret for this workspace."
 - "Set a personal DATABASE_URL connection string."
-- "List the configured environment variable names."
+- "List the configured secret names."
 
-Provide secret values through the secure input when requested. Workflows reference environment variables with `{{ENV_VAR}}`; resolution depends on scope, grants, and execution context. See [workflow variables and secrets](/workflows/variables#environment-variables) for those rules.
+Provide secret values through the secure input when requested. Workflows reference a secret with `{{KEY}}`; resolution depends on scope, grants, and execution context. See [workflow variables and secrets](/workflows/variables#environment-variables) for those rules.
 
 ## Add an MCP server [#mcp-servers]
 

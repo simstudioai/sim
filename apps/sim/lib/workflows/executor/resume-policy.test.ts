@@ -110,6 +110,51 @@ describe('who a resumed run acts as', () => {
     ).toEqual({ resumedBy: { subjectUserId: 'starter' } })
   })
 
+  it.each([
+    [
+      'another member resumes after the sender',
+      { subjectUserId: 'sender' },
+      { subjectUserId: 'member' },
+      [],
+    ],
+    [
+      'a timer resumes after a workspace key',
+      undefined,
+      undefined,
+      [{ resumedBy: { subjectUserId: null } }],
+    ],
+    [
+      'the sender resumes after a workspace key',
+      { subjectUserId: null },
+      { subjectUserId: 'sender' },
+      [],
+    ],
+  ])(
+    'never forgets a resume of a run a Slack sender started: %s',
+    (_case, resumedBy, current, points) => {
+      const slackRun = {
+        principal: {
+          kind: 'system' as const,
+          serviceId: 'webhook' as const,
+          workspaceId: 'workspace',
+          workflowId: 'workflow',
+          webhookId: 'webhook',
+          provider: 'slack',
+          subject: {
+            kind: 'external_user' as const,
+            provider: 'slack',
+            tenantId: 'T1',
+            subjectId: 'U1',
+          },
+        },
+      }
+      const earliest = resumedBy ?? points[0]?.resumedBy
+      expect(resumerOf({ ...slackRun, resumedBy }, current, points)).toEqual({
+        resumedBy: earliest,
+      })
+    }
+  )
+
   it('keeps the earlier resumer for a timer resume, which records none', () => {
     expect(
       resumerOf({ ...base, resumedBy: { subjectUserId: 'starter' } }, undefined, [{}])

@@ -3550,6 +3550,104 @@
       "when": 1797366542515,
       "tag": "0507_access_request_filed_by",
       "breakpoints": true
+    },
+    {
+      "idx": 508,
+      "version": "7",
+      "when": 1797370777553,
+      "tag": "0508_access_request_expiry",
+      "breakpoints": true
+    },
+    {
+      "idx": 509,
+      "version": "7",
+      "when": 1797379879443,
+      "tag": "0509_compact_permission_readers",
+      "breakpoints": true
+    },
+    {
+      "idx": 510,
+      "version": "7",
+      "when": 1797384281294,
+      "tag": "0510_organization_webhooks",
+      "breakpoints": true
+    },
+    {
+      "idx": 511,
+      "version": "7",
+      "when": 1797386072858,
+      "tag": "0511_account_tenant_domain",
+      "breakpoints": true
+    },
+    {
+      "idx": 512,
+      "version": "7",
+      "when": 1797392720164,
+      "tag": "0512_access_request_decided_by",
+      "breakpoints": true
+    },
+    {
+      "idx": 513,
+      "version": "7",
+      "when": 1797397217925,
+      "tag": "0513_default_member_cap_workspace_budgets",
+      "breakpoints": true
+    },
+    {
+      "idx": 514,
+      "version": "7",
+      "when": 1797407648416,
+      "tag": "0514_budget_member_created_at_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 515,
+      "version": "7",
+      "when": 1797412978721,
+      "tag": "0515_organization_webhook_last_failure",
+      "breakpoints": true
+    },
+    {
+      "idx": 516,
+      "version": "7",
+      "when": 1797420760219,
+      "tag": "0516_detached_connector_restorable_until",
+      "breakpoints": true
+    },
+    {
+      "idx": 517,
+      "version": "7",
+      "when": 1797430548410,
+      "tag": "0517_inactive_workspace_report",
+      "breakpoints": true
+    },
+    {
+      "idx": 518,
+      "version": "7",
+      "when": 1797435060622,
+      "tag": "0518_content_last_used",
+      "breakpoints": true
+    },
+    {
+      "idx": 519,
+      "version": "7",
+      "when": 1797441465439,
+      "tag": "0519_unused_document_review",
+      "breakpoints": true
+    },
+    {
+      "idx": 520,
+      "version": "7",
+      "when": 1797451131479,
+      "tag": "0520_retired_workspace_item_outcome",
+      "breakpoints": true
+    },
+    {
+      "idx": 521,
+      "version": "7",
+      "when": 1797467772986,
+      "tag": "0521_personal_api_key_scopes",
+      "breakpoints": true
     }
   ]
 }

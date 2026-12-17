@@ -2,15 +2,31 @@ import {
   PERMISSION_GROUP_FIELDS,
   type PermissionGroupConfig,
   type PermissionGroupConfigKey,
+  type PermissionGroupFields,
   type PlatformFeatureMeta,
 } from '@/lib/permission-groups/fields'
 
+/** The boolean keys that withhold access; a grant is boolean too, but means the opposite. */
 export type BooleanPermissionGroupConfigKey = {
-  [Key in keyof PermissionGroupConfig]: PermissionGroupConfig[Key] extends boolean ? Key : never
-}[keyof PermissionGroupConfig]
+  [Key in PermissionGroupConfigKey]: PermissionGroupFields[Key]['kind'] extends 'boolean-restriction'
+    ? Key
+    : never
+}[PermissionGroupConfigKey]
 
 export interface PermissionGroupPlatformFeature extends PlatformFeatureMeta {
   configKey: BooleanPermissionGroupConfigKey
+}
+
+/**
+ * The config that decides which pages open. A group that withholds API keys still leaves a person
+ * the page when they have keys of their own to manage.
+ */
+export function pageAccessConfig<
+  Config extends Partial<Pick<PermissionGroupConfig, 'hideApiKeysTab'>> | null | undefined,
+>(config: Config, managesPersonalApiKeys: boolean): Config {
+  return config?.hideApiKeysTab && managesPersonalApiKeys
+    ? { ...config, hideApiKeysTab: false }
+    : config
 }
 
 /**
@@ -53,6 +69,7 @@ export const PLATFORM_CATEGORY_ORDER: readonly string[] = [
   'Logs',
   'Collaboration',
   'Credentials & Access',
+  'Privacy',
 ] as const
 
 const FIELD_ENTRIES = Object.entries(PERMISSION_GROUP_FIELDS) as Array<

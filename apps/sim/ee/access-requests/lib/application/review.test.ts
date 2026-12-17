@@ -1,6 +1,6 @@
 import { AuditAction } from '@sim/audit'
 import { db } from '@sim/db'
-import { organizationMemberUsageLimit, permissionGroup, workspace } from '@sim/db/schema'
+import { permissionAccessRequest, permissionGroup, workspace } from '@sim/db/schema'
 import { dbChainMockFns, queueTableRows, resetDbChainMock } from '@sim/testing'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import {
@@ -31,6 +31,12 @@ import type { AccessRequestRecord, AccessRequestTarget } from '@/lib/api/contrac
 import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
 import type { StoredAccessRequest } from '@/ee/access-requests/lib/repository'
 import { createAccessRequestCatalog } from '@/ee/access-requests/lib/targets'
+
+/** A decision's update returns the request id, and the request is read back decided. */
+function queueDecided(rows: unknown[]) {
+  dbChainMockFns.returning.mockResolvedValueOnce(rows)
+  queueTableRows(permissionAccessRequest, rows)
+}
 
 const hoistedMocks = vi.hoisted(() => ({
   authorize: vi.fn(),
@@ -66,7 +72,8 @@ vi.mock('@/lib/permission-groups/resolve.server', () => permissionGroupsResolveM
 vi.mock('@/ee/access-requests/lib/impact', () => ({
   loadAccessRequestGroupImpact: hoistedMocks.impact,
 }))
-vi.mock('@/ee/access-requests/lib/repository', () => ({
+vi.mock('@/ee/access-requests/lib/repository', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/ee/access-requests/lib/repository')>()),
   presentAccessRequest: hoistedMocks.present,
   loadStoredAccessRequest: hoistedMocks.stored,
 }))
@@ -84,7 +91,7 @@ const mocks = {
   enterprise: billingSubscriptionMockFns.mockIsOrganizationOnEnterprisePlan,
   group: permissionGroupsResolveMockFns.mockResolveWorkspaceGroup,
   audit: authorizedWorkspaceUseCaseMockFns.mockRecordProjectedUseCaseAuditEntries,
-  outbox: outboxServiceMockFns.mockEnqueueOutboxEvent,
+  outbox: outboxServiceMockFns.mockEnqueueOutboxEvents,
   setLimit: organizationMemberLimitsMockFns.mockSetOrgMemberUsageLimit,
 }
 
@@ -140,10 +147,14 @@ function stored(overrides: Partial<StoredAccessRequest> = {}): StoredAccessReque
     createdAt: new Date('2026-09-01T00:00:00Z'),
     updatedAt: new Date('2026-09-01T00:00:00Z'),
     decidedAt: null,
+    expiresAt: null,
     filedByKind: null,
     filedByUserId: null,
     filedByApiKeyId: null,
     filedByName: null,
+    decidedByKind: null,
+    decidedByApiKeyId: null,
+    decidedByName: null,
     requestContext: null,
     ...overrides,
   }
@@ -164,6 +175,7 @@ function record(row: StoredAccessRequest): AccessRequestRecord {
     groupName: row.groupName,
     requester: { id: row.requesterId, name: 'Requester', email: 'requester@example.com' },
     filedBy: null,
+    decidedBy: null,
     context: null,
   }
 }
@@ -173,9 +185,15 @@ function queueWorkspace() {
 }
 
 function queueLimit(credits: number) {
-  const row = { usageLimit: String(credits / 200), updatedAt: new Date('2026-09-01T00:00:00Z') }
-  queueTableRows(organizationMemberUsageLimit, [row])
-  queueTableRows(organizationMemberUsageLimit, [row])
+  const cap = {
+    limit: credits / 200,
+    source: 'member',
+    memberLimit: credits / 200,
+    defaultLimit: null,
+  }
+  organizationMemberLimitsMockFns.mockGetOrgMemberUsageLimit
+    .mockResolvedValueOnce(cap)
+    .mockResolvedValueOnce(cap)
 }
 
 async function preview() {
@@ -196,6 +214,12 @@ beforeEach(() => {
   })
   mocks.membership.mockResolvedValue({ membershipId: 'membership', role: 'read' })
   mocks.enabled.mockResolvedValue(true)
+  organizationMemberLimitsMockFns.mockGetOrgMemberUsageLimit.mockResolvedValue({
+    limit: null,
+    source: 'none',
+    memberLimit: null,
+    defaultLimit: null,
+  })
   mocks.enterprise.mockResolvedValue(true)
   mocks.catalog.mockResolvedValue(catalog)
   mocks.deploymentReason.mockReturnValue(null)
@@ -310,9 +334,7 @@ describe('permission request review', () => {
         input: { ...input, decision: { action: 'apply', expectedFingerprint: before.fingerprint } },
       })
     ).rejects.toThrow('turned off')
-    dbChainMockFns.returning.mockResolvedValueOnce([
-      stored({ status: 'declined', decisionReason: 'Use the existing provider.' }),
-    ])
+    queueDecided([stored({ status: 'declined', decisionReason: 'Use the existing provider.' })])
     const result = await resolveAccessRequest.execute({
       principal,
       input: { ...input, decision: { action: 'decline', reason: 'Use the existing provider.' } },
@@ -326,7 +348,7 @@ describe('permission request review', () => {
     'attributes a declined request to its stored scope %s',
     async (workspaceId) => {
       mocks.stored.mockResolvedValue(stored({ workspaceId }))
-      dbChainMockFns.returning.mockResolvedValueOnce([stored({ workspaceId, status: 'declined' })])
+      queueDecided([stored({ workspaceId, status: 'declined' })])
       await resolveAccessRequest.execute({
         principal,
         input: { ...input, decision: { action: 'decline', reason: 'Use the existing provider.' } },
@@ -398,7 +420,7 @@ describe('member limit review', () => {
       canApply: true,
     })
     queueLimit(2000)
-    dbChainMockFns.returning.mockResolvedValueOnce([
+    queueDecided([
       stored({
         workspaceId: null,
         status: 'fulfilled',
@@ -428,9 +450,9 @@ describe('member limit review', () => {
       expect.objectContaining({ action: AuditAction.ORG_MEMBER_USAGE_LIMIT_CHANGED }),
     ])
     expect(entries[1]).not.toHaveProperty('workspaceId')
-    expect(mocks.outbox).toHaveBeenCalledWith(db, PERMISSION_ACCESS_REQUEST_DECIDED_EVENT, {
-      requestId: 'request',
-    })
+    expect(mocks.outbox).toHaveBeenCalledWith(db, PERMISSION_ACCESS_REQUEST_DECIDED_EVENT, [
+      { requestId: 'request' },
+    ])
   })
 
   it('requires another review if the current cap changes after preview', async () => {

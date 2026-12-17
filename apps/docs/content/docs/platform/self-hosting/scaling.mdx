@@ -68,7 +68,7 @@ autoscaling:
 
 ### Connections
 
-Each process can open more than one database pool. Budget the sum of active pools across replicas and workers against PostgreSQL's `max_connections`, with headroom for migrations and administration.
+Each process can open more than one database pool. Budget the sum of active pools across replicas against PostgreSQL's `max_connections`, with headroom for migrations and administration.
 
 | Pool | Primary ceiling | Replica ceiling | URL variable | Use |
 |---|---|---|---|---|
@@ -126,7 +126,7 @@ Billing-disabled deployments run **without plan limits by default**. To opt in t
 
 ## Reference topology
 
-Three minimum app replicas, two realtime replicas, and a database pooler. With the shared HPA enabled, realtime also uses `minReplicas: 3` unless you set `autoscaling.realtime.enabled: false`.
+At least three app replicas under the HPA, two realtime replicas, and a database pooler. The example sets `autoscaling.realtime.enabled: false` to keep realtime at its `replicaCount`; without it, realtime follows the shared HPA and runs at least `minReplicas: 3`.
 
 ```yaml
 app:
@@ -152,6 +152,8 @@ externalDatabase:
 
 autoscaling:
   enabled: true
+  realtime:
+    enabled: false
   minReplicas: 3
   maxReplicas: 10
 

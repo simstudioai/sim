@@ -1,3 +1,4 @@
+import { isUtf8 } from 'node:buffer'
 import { db } from '@sim/db'
 import { workspaceFiles } from '@sim/db/schema'
 import { parseFileDocTarget } from '@sim/realtime-protocol/file-doc-target'
@@ -102,6 +103,11 @@ const reconcileFileLiveDoc: OutboxHandler<unknown> = async (rawPayload, context)
     signal: context.signal,
   })
   context.signal.throwIfAborted()
+  if (!isUtf8(content)) {
+    /** The live document would save its lossy decode of these bytes over them. */
+    await invalidateLiveFileDoc(payload, currentVersion, context.signal)
+    return
+  }
   const result = await applyEditToLiveFileDoc(
     payload,
     content.toString('utf-8'),

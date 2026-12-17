@@ -16,7 +16,7 @@ import {
 import type { OwnedFileContext, OwnedFileNamespace } from '@/lib/workspace-files/owned-files'
 
 /** What a classification is bound to; a workspace file record satisfies it. */
-interface ClassifiableFile {
+export interface ClassifiableFile {
   id: string
   key: string
   storageContext?: WorkspaceFileSecretProvenanceIdentity['context']

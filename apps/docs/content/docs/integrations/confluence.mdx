@@ -1659,13 +1659,13 @@ Trigger workflow when an attachment is uploaded in Confluence
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `webhookSecret` | string | No | Optional secret to validate webhook deliveries from Confluence using HMAC signature |
-| `confluenceDomain` | string | No | Your Confluence Cloud domain |
-| `confluenceEmail` | string | No | Your Atlassian account email. Required together with API token to download attachment files. |
-| `confluenceApiToken` | string | No | API token from https://id.atlassian.com/manage-profile/security/api-tokens. Required to download attachment file content. |
-| `includeFileContent` | boolean | No | Download and include actual file content from attachments. Requires email, API token, and domain. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Webhook Secret | Text | No | Optional secret to validate webhook deliveries from Confluence using HMAC signature |
+| Confluence Domain | Text | No | Your Confluence Cloud domain |
+| Confluence Email | Text | No | Your Atlassian account email. Required together with API token to download attachment files. |
+| API Token | Text | No | API token from https://id.atlassian.com/manage-profile/security/api-tokens. Required to download attachment file content. |
+| Include File Content | Toggle | No | Download and include actual file content from attachments. Requires email, API token, and domain. |
 
 #### Output
 
@@ -1703,13 +1703,13 @@ Trigger workflow when an attachment is removed in Confluence
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `webhookSecret` | string | No | Optional secret to validate webhook deliveries from Confluence using HMAC signature |
-| `confluenceDomain` | string | No | Your Confluence Cloud domain |
-| `confluenceEmail` | string | No | Your Atlassian account email. Required together with API token to download attachment files. |
-| `confluenceApiToken` | string | No | API token from https://id.atlassian.com/manage-profile/security/api-tokens. Required to download attachment file content. |
-| `includeFileContent` | boolean | No | Download and include actual file content from attachments. Requires email, API token, and domain. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Webhook Secret | Text | No | Optional secret to validate webhook deliveries from Confluence using HMAC signature |
+| Confluence Domain | Text | No | Your Confluence Cloud domain |
+| Confluence Email | Text | No | Your Atlassian account email. Required together with API token to download attachment files. |
+| API Token | Text | No | API token from https://id.atlassian.com/manage-profile/security/api-tokens. Required to download attachment file content. |
+| Include File Content | Toggle | No | Download and include actual file content from attachments. Requires email, API token, and domain. |
 
 #### Output
 
@@ -1747,13 +1747,13 @@ Trigger workflow when an attachment is updated in Confluence
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `webhookSecret` | string | No | Optional secret to validate webhook deliveries from Confluence using HMAC signature |
-| `confluenceDomain` | string | No | Your Confluence Cloud domain |
-| `confluenceEmail` | string | No | Your Atlassian account email. Required together with API token to download attachment files. |
-| `confluenceApiToken` | string | No | API token from https://id.atlassian.com/manage-profile/security/api-tokens. Required to download attachment file content. |
-| `includeFileContent` | boolean | No | Download and include actual file content from attachments. Requires email, API token, and domain. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Webhook Secret | Text | No | Optional secret to validate webhook deliveries from Confluence using HMAC signature |
+| Confluence Domain | Text | No | Your Confluence Cloud domain |
+| Confluence Email | Text | No | Your Atlassian account email. Required together with API token to download attachment files. |
+| API Token | Text | No | API token from https://id.atlassian.com/manage-profile/security/api-tokens. Required to download attachment file content. |
+| Include File Content | Toggle | No | Download and include actual file content from attachments. Requires email, API token, and domain. |
 
 #### Output
 
@@ -1791,10 +1791,10 @@ Trigger workflow when a blog post is created in Confluence
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `webhookSecret` | string | No | Optional secret to validate webhook deliveries from Confluence using HMAC signature |
-| `confluenceDomain` | string | No | Your Confluence Cloud domain |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Webhook Secret | Text | No | Optional secret to validate webhook deliveries from Confluence using HMAC signature |
+| Confluence Domain | Text | No | Your Confluence Cloud domain |
 
 #### Output
 
@@ -1825,10 +1825,10 @@ Trigger workflow when a blog post is removed in Confluence
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `webhookSecret` | string | No | Optional secret to validate webhook deliveries from Confluence using HMAC signature |
-| `confluenceDomain` | string | No | Your Confluence Cloud domain |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Webhook Secret | Text | No | Optional secret to validate webhook deliveries from Confluence using HMAC signature |
+| Confluence Domain | Text | No | Your Confluence Cloud domain |
 
 #### Output
 
@@ -1859,10 +1859,10 @@ Trigger workflow when a blog post is restored from trash in Confluence
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `webhookSecret` | string | No | Optional secret to validate webhook deliveries from Confluence using HMAC signature |
-| `confluenceDomain` | string | No | Your Confluence Cloud domain |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Webhook Secret | Text | No | Optional secret to validate webhook deliveries from Confluence using HMAC signature |
+| Confluence Domain | Text | No | Your Confluence Cloud domain |
 
 #### Output
 
@@ -1893,10 +1893,10 @@ Trigger workflow when a blog post is updated in Confluence
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `webhookSecret` | string | No | Optional secret to validate webhook deliveries from Confluence using HMAC signature |
-| `confluenceDomain` | string | No | Your Confluence Cloud domain |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Webhook Secret | Text | No | Optional secret to validate webhook deliveries from Confluence using HMAC signature |
+| Confluence Domain | Text | No | Your Confluence Cloud domain |
 
 #### Output
 
@@ -1927,10 +1927,10 @@ Trigger workflow when a comment is created in Confluence
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `webhookSecret` | string | No | Optional secret to validate webhook deliveries from Confluence using HMAC signature |
-| `confluenceDomain` | string | No | Your Confluence Cloud domain |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Webhook Secret | Text | No | Optional secret to validate webhook deliveries from Confluence using HMAC signature |
+| Confluence Domain | Text | No | Your Confluence Cloud domain |
 
 #### Output
 
@@ -1967,10 +1967,10 @@ Trigger workflow when a comment is removed in Confluence
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `webhookSecret` | string | No | Optional secret to validate webhook deliveries from Confluence using HMAC signature |
-| `confluenceDomain` | string | No | Your Confluence Cloud domain |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Webhook Secret | Text | No | Optional secret to validate webhook deliveries from Confluence using HMAC signature |
+| Confluence Domain | Text | No | Your Confluence Cloud domain |
 
 #### Output
 
@@ -2007,10 +2007,10 @@ Trigger workflow when a comment is updated in Confluence
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `webhookSecret` | string | No | Optional secret to validate webhook deliveries from Confluence using HMAC signature |
-| `confluenceDomain` | string | No | Your Confluence Cloud domain |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Webhook Secret | Text | No | Optional secret to validate webhook deliveries from Confluence using HMAC signature |
+| Confluence Domain | Text | No | Your Confluence Cloud domain |
 
 #### Output
 
@@ -2047,10 +2047,10 @@ Trigger workflow when a label is added to content in Confluence
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `webhookSecret` | string | No | Optional secret to validate webhook deliveries from Confluence using HMAC signature |
-| `confluenceDomain` | string | No | Your Confluence Cloud domain |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Webhook Secret | Text | No | Optional secret to validate webhook deliveries from Confluence using HMAC signature |
+| Confluence Domain | Text | No | Your Confluence Cloud domain |
 
 #### Output
 
@@ -2078,10 +2078,10 @@ Trigger workflow when a label is removed from content in Confluence
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `webhookSecret` | string | No | Optional secret to validate webhook deliveries from Confluence using HMAC signature |
-| `confluenceDomain` | string | No | Your Confluence Cloud domain |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Webhook Secret | Text | No | Optional secret to validate webhook deliveries from Confluence using HMAC signature |
+| Confluence Domain | Text | No | Your Confluence Cloud domain |
 
 #### Output
 
@@ -2109,10 +2109,10 @@ Trigger workflow when a new page is created in Confluence
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `webhookSecret` | string | No | Optional secret to validate webhook deliveries from Confluence using HMAC signature |
-| `confluenceDomain` | string | No | Your Confluence Cloud domain |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Webhook Secret | Text | No | Optional secret to validate webhook deliveries from Confluence using HMAC signature |
+| Confluence Domain | Text | No | Your Confluence Cloud domain |
 
 #### Output
 
@@ -2143,10 +2143,10 @@ Trigger workflow when a page is moved in Confluence
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `webhookSecret` | string | No | Optional secret to validate webhook deliveries from Confluence using HMAC signature |
-| `confluenceDomain` | string | No | Your Confluence Cloud domain |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Webhook Secret | Text | No | Optional secret to validate webhook deliveries from Confluence using HMAC signature |
+| Confluence Domain | Text | No | Your Confluence Cloud domain |
 
 #### Output
 
@@ -2177,10 +2177,10 @@ Trigger workflow when page permissions are changed in Confluence
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `webhookSecret` | string | No | Optional secret to validate webhook deliveries from Confluence using HMAC signature |
-| `confluenceDomain` | string | No | Your Confluence Cloud domain |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Webhook Secret | Text | No | Optional secret to validate webhook deliveries from Confluence using HMAC signature |
+| Confluence Domain | Text | No | Your Confluence Cloud domain |
 
 #### Output
 
@@ -2212,10 +2212,10 @@ Trigger workflow when a page is removed or trashed in Confluence
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `webhookSecret` | string | No | Optional secret to validate webhook deliveries from Confluence using HMAC signature |
-| `confluenceDomain` | string | No | Your Confluence Cloud domain |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Webhook Secret | Text | No | Optional secret to validate webhook deliveries from Confluence using HMAC signature |
+| Confluence Domain | Text | No | Your Confluence Cloud domain |
 
 #### Output
 
@@ -2246,10 +2246,10 @@ Trigger workflow when a page is restored from trash in Confluence
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `webhookSecret` | string | No | Optional secret to validate webhook deliveries from Confluence using HMAC signature |
-| `confluenceDomain` | string | No | Your Confluence Cloud domain |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Webhook Secret | Text | No | Optional secret to validate webhook deliveries from Confluence using HMAC signature |
+| Confluence Domain | Text | No | Your Confluence Cloud domain |
 
 #### Output
 
@@ -2280,10 +2280,10 @@ Trigger workflow when a page is updated in Confluence
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `webhookSecret` | string | No | Optional secret to validate webhook deliveries from Confluence using HMAC signature |
-| `confluenceDomain` | string | No | Your Confluence Cloud domain |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Webhook Secret | Text | No | Optional secret to validate webhook deliveries from Confluence using HMAC signature |
+| Confluence Domain | Text | No | Your Confluence Cloud domain |
 
 #### Output
 
@@ -2314,10 +2314,10 @@ Trigger workflow when a new space is created in Confluence
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `webhookSecret` | string | No | Optional secret to validate webhook deliveries from Confluence using HMAC signature |
-| `confluenceDomain` | string | No | Your Confluence Cloud domain |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Webhook Secret | Text | No | Optional secret to validate webhook deliveries from Confluence using HMAC signature |
+| Confluence Domain | Text | No | Your Confluence Cloud domain |
 
 #### Output
 
@@ -2341,10 +2341,10 @@ Trigger workflow when a space is removed in Confluence
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `webhookSecret` | string | No | Optional secret to validate webhook deliveries from Confluence using HMAC signature |
-| `confluenceDomain` | string | No | Your Confluence Cloud domain |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Webhook Secret | Text | No | Optional secret to validate webhook deliveries from Confluence using HMAC signature |
+| Confluence Domain | Text | No | Your Confluence Cloud domain |
 
 #### Output
 
@@ -2368,10 +2368,10 @@ Trigger workflow when a space is updated in Confluence
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `webhookSecret` | string | No | Optional secret to validate webhook deliveries from Confluence using HMAC signature |
-| `confluenceDomain` | string | No | Your Confluence Cloud domain |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Webhook Secret | Text | No | Optional secret to validate webhook deliveries from Confluence using HMAC signature |
+| Confluence Domain | Text | No | Your Confluence Cloud domain |
 
 #### Output
 
@@ -2395,10 +2395,10 @@ Trigger workflow when a new user is added to Confluence
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `webhookSecret` | string | No | Optional secret to validate webhook deliveries from Confluence using HMAC signature |
-| `confluenceDomain` | string | No | Your Confluence Cloud domain |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Webhook Secret | Text | No | Optional secret to validate webhook deliveries from Confluence using HMAC signature |
+| Confluence Domain | Text | No | Your Confluence Cloud domain |
 
 #### Output
 
@@ -2425,13 +2425,13 @@ Trigger workflow on any Confluence webhook event
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `webhookSecret` | string | No | Optional secret to validate webhook deliveries from Confluence using HMAC signature |
-| `confluenceDomain` | string | No | Your Confluence Cloud domain |
-| `confluenceEmail` | string | No | Your Atlassian account email. Required together with API token to download attachment files. |
-| `confluenceApiToken` | string | No | API token from https://id.atlassian.com/manage-profile/security/api-tokens. Required to download attachment file content. |
-| `includeFileContent` | boolean | No | Download and include actual file content from attachments. Requires email, API token, and domain. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Webhook Secret | Text | No | Optional secret to validate webhook deliveries from Confluence using HMAC signature |
+| Confluence Domain | Text | No | Your Confluence Cloud domain |
+| Confluence Email | Text | No | Your Atlassian account email. Required together with API token to download attachment files. |
+| API Token | Text | No | API token from https://id.atlassian.com/manage-profile/security/api-tokens. Required to download attachment file content. |
+| Include File Content | Toggle | No | Download and include actual file content from attachments. Requires email, API token, and domain. |
 
 #### Output
 

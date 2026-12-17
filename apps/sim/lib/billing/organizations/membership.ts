@@ -83,8 +83,10 @@ import { removeWorkspaceSkillMembershipsTx } from '@/lib/skills/access'
 import { MEMBER_WORKSPACE_ENSURE_EVENT } from '@/lib/workspaces/member-workspaces/events'
 import { notAnotherMembersWorkspace } from '@/lib/workspaces/member-workspaces/scope'
 import { reassignSharedResourceOwnershipForWorkspaceMemberRemovalTx } from '@/lib/workspaces/resource-handoff'
+import { announceRetiredWorkspacesTx } from '@/lib/workspaces/retirement/notice'
 import { hasRetiredMemberWorkspace } from '@/lib/workspaces/retirement/state'
 import { WorkspaceBillingAccountRemovalError } from '@/lib/workspaces/utils'
+import { cancelPendingAccessRequestsTx } from '@/ee/access-requests/lib/filing'
 import { endDirectoryMembershipTx } from '@/ee/scim/lib/identity/end-directory-membership'
 import { assertSelfLeaveNotScimManaged } from '@/ee/scim/lib/managed-membership'
 
@@ -636,9 +638,10 @@ async function reassignOwnedOrganizationResourcesTx({
    * A departed member's member workspace is retired, not handed over: it runs nothing, stays
    * read-only, and is restored if they rejoin (see `workspace.retiredAt`). It keeps naming them.
    */
-  await tx
+  const retiredAt = new Date()
+  const newlyRetired = await tx
     .update(workspace)
-    .set({ retiredAt: new Date(), updatedAt: new Date() })
+    .set({ retiredAt, updatedAt: retiredAt })
     .where(
       and(
         eq(workspace.organizationId, organizationId),
@@ -647,6 +650,13 @@ async function reassignOwnedOrganizationResourcesTx({
         inArray(workspace.id, workspaceIds)
       )
     )
+    .returning({ id: workspace.id })
+  await announceRetiredWorkspacesTx(tx, {
+    organizationId,
+    memberUserId: userId,
+    retiredAt,
+    workspaceIds: newlyRetired.map((row) => row.id),
+  })
   /**
    * Every retired workspace of theirs, including one still retired from an earlier departure
    * whose restore had not run yet when they left again: none of them is handed over.
@@ -1287,6 +1297,11 @@ export async function transferUserBetweenOrganizations(
               .returning({ id: invitation.id })
           : []
 
+        await cancelPendingAccessRequestsTx(tx, {
+          organizationId: params.sourceOrganizationId,
+          requesterId: params.userId,
+          reason: 'They left the organization.',
+        })
         await tx
           .delete(permissionGroupMember)
           .where(
@@ -1521,6 +1536,12 @@ export async function removeUserFromOrganization(
               )
               .returning({ id: invitation.id })
           : []
+
+        await cancelPendingAccessRequestsTx(tx, {
+          organizationId,
+          requesterId: userId,
+          reason: 'They left the organization.',
+        })
 
         // Permission groups are organization-scoped, so a departing member's group
         // membership must be cleared whenever they leave the org — including the

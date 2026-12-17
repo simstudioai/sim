@@ -1,25 +1,33 @@
 import { createHash } from 'node:crypto'
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import { db } from '@sim/db'
-import { permissionAccessRequest, permissionGroup, workspace } from '@sim/db/schema'
+import { permissionGroup, workspace } from '@sim/db/schema'
+import { createLogger } from '@sim/logger'
 import { and, eq, isNull } from 'drizzle-orm'
 import { creditsToDollars } from '@/lib/billing/credits/conversion'
 import { setOrgMemberUsageLimit } from '@/lib/billing/organizations/member-limits'
 import type { WorkspaceUseCaseAuditEntry } from '@/lib/core/application/authorized-workspace-use-case'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
 import type { DbTransaction } from '@/lib/db/types'
 import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
+import { reconcileWorkspacePermissionCredentials } from '@/lib/workspaces/permissions/management-store'
 import { loadAccessRequestMembership } from '@/ee/access-requests/lib/application/authorization'
 import { defineAuthorizedAccessRequestAdministrationUseCase } from '@/ee/access-requests/lib/application/authorized-use-case'
+import {
+  applyMembershipRequest,
+  assertNotPartyToRequest,
+  loadMembershipPreview,
+  lockMembershipRequest,
+} from '@/ee/access-requests/lib/application/membership-review'
 import { accessRequestOperations } from '@/ee/access-requests/lib/application/operations'
 import {
   type PreparedAccessRequestPolicy,
   prepareAccessRequestPolicy,
 } from '@/ee/access-requests/lib/application/prepare'
 import { actingUserId } from '@/ee/access-requests/lib/application/principal'
+import { ACCESS_REQUEST_EXPIRED_REASON } from '@/ee/access-requests/lib/constants'
+import { decideAccessRequest, isAccessRequestExpired } from '@/ee/access-requests/lib/filing'
 import { loadAccessRequestGroupImpact } from '@/ee/access-requests/lib/impact'
-import { PERMISSION_ACCESS_REQUEST_DECIDED_EVENT } from '@/ee/access-requests/lib/notification-events'
 import {
   evaluateAccessRequestTarget,
   loadAccessRequestPolicy,
@@ -28,18 +36,27 @@ import {
 import {
   loadStoredAccessRequest,
   presentAccessRequest,
+  readAccessRequestTarget,
   type StoredAccessRequest,
 } from '@/ee/access-requests/lib/repository'
 import {
+  type AccessRequestDecision,
+  requestableAccessRequestTargetSchema,
   storedAccessRequestDecisionSchema,
   storedAccessRequestTargetSchema,
 } from '@/ee/access-requests/lib/schemas'
 import { isAccessRequestEnabled } from '@/ee/access-requests/lib/settings'
-import type { AccessRequestScope } from '@/ee/access-requests/lib/targets'
+import {
+  type AccessRequestScope,
+  isWorkspaceMembershipTarget,
+} from '@/ee/access-requests/lib/targets'
 import type {
   AccessRequestPreview,
+  AccessRequestRecord,
   ResolveAccessRequestDecision,
 } from '@/ee/access-requests/lib/types'
+
+const logger = createLogger('AccessRequestReview')
 
 interface ReviewInput {
   organizationId: string
@@ -66,7 +83,12 @@ async function loadReviewPreview(
   const forUpdate = Boolean(lockingTx)
   const request = await presentAccessRequest(executor, row)
   if (row.status === 'fulfilled' && row.decision) {
-    const snapshot = storedAccessRequestDecisionSchema.parse(row.decision)
+    const parsed = storedAccessRequestDecisionSchema.safeParse(row.decision)
+    if (!parsed.success) {
+      logger.warn('Refused an access request with an unreadable decision', { requestId: row.id })
+      throw new OrchestrationError('not_found', 'Access request not found')
+    }
+    const snapshot = parsed.data
     const common = {
       request,
       changes: snapshot.changes,
@@ -84,12 +106,20 @@ async function loadReviewPreview(
             group: null,
             currentLimitCredits: snapshot.currentLimitCredits,
           }
-        : {
-            ...common,
-            resolutionKind: 'permission',
-            group: snapshot.group,
-            currentLimitCredits: null,
-          }
+        : snapshot.resolutionKind === 'workspace_membership' && snapshot.membership
+          ? {
+              ...common,
+              resolutionKind: 'workspace_membership',
+              group: null,
+              currentLimitCredits: null,
+              membership: snapshot.membership,
+            }
+          : {
+              ...common,
+              resolutionKind: 'permission',
+              group: snapshot.group,
+              currentLimitCredits: null,
+            }
     return { preview, policy: null }
   }
   if (!prepared) throw new OrchestrationError('internal', 'Request preview preparation is missing')
@@ -134,7 +164,7 @@ async function loadReviewPreview(
     row.requesterId,
     prepared.entitled
   )
-  const target = storedAccessRequestTargetSchema.parse(row.target)
+  const target = requestableAccessRequestTargetSchema.parse(row.target)
   const policy = await evaluateAccessRequestTarget(
     executor,
     context,
@@ -224,23 +254,59 @@ async function loadReviewPreview(
   return { preview, policy }
 }
 
+function isFulfilledSnapshot(row: StoredAccessRequest): boolean {
+  return row.status === 'fulfilled' && Boolean(row.decision)
+}
+
+/**
+ * Loads the deployment catalog a group-policy or credit-cap review evaluates against. A fulfilled
+ * request reads its stored snapshot and a membership request reads no group policy, so neither
+ * needs one.
+ */
+function preparePolicyReview(row: StoredAccessRequest) {
+  if (isFulfilledSnapshot(row)) return null
+  const target = readAccessRequestTarget(row)
+  if (isWorkspaceMembershipTarget(target)) return null
+  return prepareAccessRequestPolicy(row, row.requesterId, target.kind)
+}
+
 export const previewAccessRequest = defineAuthorizedAccessRequestAdministrationUseCase({
   operation: accessRequestOperations.preview,
   scope: organizationScope,
   prepare: async ({ input }) => {
     const row = await loadStoredAccessRequest(db, input.organizationId, input.requestId)
-    if (row.status === 'fulfilled' && row.decision) return null
-    return prepareAccessRequestPolicy(
-      row,
-      row.requesterId,
-      storedAccessRequestTargetSchema.parse(row.target).kind
-    )
+    return preparePolicyReview(row)
   },
-  async execute({ input, executor, prepared }) {
+  async execute({ input, actor, executor, prepared }) {
     const row = await loadStoredAccessRequest(executor, input.organizationId, input.requestId)
+    const target = readAccessRequestTarget(row)
+    if (isWorkspaceMembershipTarget(target) && !isFulfilledSnapshot(row))
+      return loadMembershipPreview(executor, row, target, actor)
     return (await loadReviewPreview(row, prepared)).preview
   },
 })
+
+/** Refuses an apply against a preview the request has moved past. */
+function assertCurrentPreview(preview: AccessRequestPreview, expectedFingerprint: string) {
+  if (!preview.canApply)
+    throw new OrchestrationError(
+      'conflict',
+      preview.unavailableReason ?? 'This request can no longer be fulfilled'
+    )
+  if (preview.fingerprint !== expectedFingerprint)
+    throw new OrchestrationError(
+      'conflict',
+      'The policy or affected scope changed. Review the updated preview before applying.'
+    )
+}
+
+interface ResolveOutcome {
+  request: AccessRequestRecord
+  changed: boolean
+  decision?: AccessRequestDecision
+  /** Workspace access the commit changed, whose credential memberships follow it after commit. */
+  reconcile?: { workspaceId: string; actorUserId: string | null }
+}
 
 export const resolveAccessRequest = defineAuthorizedAccessRequestAdministrationUseCase({
   operation: accessRequestOperations.resolve,
@@ -250,48 +316,101 @@ export const resolveAccessRequest = defineAuthorizedAccessRequestAdministrationU
     if (input.decision.action === 'decline') return null
     const row = await loadStoredAccessRequest(db, input.organizationId, input.requestId)
     if (row.status !== 'pending') return null
-    return prepareAccessRequestPolicy(
-      row,
-      row.requesterId,
-      storedAccessRequestTargetSchema.parse(row.target).kind
-    )
+    return preparePolicyReview(row)
   },
-  async execute({ input, actor, executor, prepared }) {
+  /**
+   * Applying a membership request writes workspace access, whose locks rank ahead of the
+   * organization mutation lock. A request's target and workspace never change, so the row is
+   * read unlocked to choose them.
+   */
+  async lock({ input, executor }) {
+    if (input.decision.action !== 'apply') return undefined
+    const row = await loadStoredAccessRequest(executor, input.organizationId, input.requestId)
+    const target = storedAccessRequestTargetSchema.safeParse(row.target)
+    if (row.status !== 'pending' || !target.success || !isWorkspaceMembershipTarget(target.data))
+      return undefined
+    return lockMembershipRequest(executor, row, target.data)
+  },
+  async execute({
+    input,
+    actor,
+    principal,
+    request,
+    executor,
+    prepared,
+    locked,
+  }): Promise<ResolveOutcome> {
     const actorUserId = actingUserId(actor)
     const row = await loadStoredAccessRequest(executor, input.organizationId, input.requestId, true)
     if (row.status !== 'pending')
       return { request: await presentAccessRequest(executor, row), changed: false }
+    const target = readAccessRequestTarget(row)
+    if (isWorkspaceMembershipTarget(target)) assertNotPartyToRequest(row, actor)
     const now = new Date()
     if (input.decision.action === 'decline') {
-      const [updated] = await executor
-        .update(permissionAccessRequest)
-        .set({
-          status: 'declined',
-          decisionReason: input.decision.reason,
-          decidedBy: actorUserId,
-          decidedAt: now,
-          updatedAt: now,
-        })
-        .where(eq(permissionAccessRequest.id, row.id))
-        .returning()
-      await enqueueOutboxEvent(executor, PERMISSION_ACCESS_REQUEST_DECIDED_EVENT, {
-        requestId: row.id,
-      })
+      /** An expired request lapsed on its own: it closes as expired, and nobody declined it. */
+      const updated = await decideAccessRequest(
+        executor,
+        row.id,
+        isAccessRequestExpired(row, now)
+          ? { status: 'closed', decisionReason: ACCESS_REQUEST_EXPIRED_REASON }
+          : { status: 'declined', decisionReason: input.decision.reason, decider: actor },
+        now
+      )
       return { request: await presentAccessRequest(executor, updated), changed: true }
     }
+    if (isWorkspaceMembershipTarget(target)) {
+      if (!locked)
+        throw new OrchestrationError('conflict', 'This request changed. Review it again.')
+      if (input.decision.newLimitCredits !== undefined)
+        throw new OrchestrationError(
+          'validation',
+          'A credit limit cannot be applied to a workspace membership request'
+        )
+      const preview = await loadMembershipPreview(executor, row, target, actor)
+      assertCurrentPreview(preview, input.decision.expectedFingerprint)
+      const { appliedPermission, result } = await applyMembershipRequest(
+        executor,
+        row,
+        preview,
+        locked,
+        input.decision.permission,
+        { actor, principal, request }
+      )
+      const decision = storedAccessRequestDecisionSchema.parse({
+        resolutionKind: preview.resolutionKind,
+        changes: [],
+        impact: preview.impact,
+        group: null,
+        currentLimitCredits: null,
+        newLimitCredits: null,
+        fingerprint: preview.fingerprint,
+        membership: { ...preview.membership, appliedPermission },
+      })
+      const updated = await decideAccessRequest(
+        executor,
+        row.id,
+        { status: 'fulfilled', decider: actor, decision },
+        now
+      )
+      return {
+        request: await presentAccessRequest(executor, updated),
+        changed: true,
+        decision,
+        ...(result.outcome === 'unchanged'
+          ? {}
+          : { reconcile: { workspaceId: locked.locks.workspaceId, actorUserId } }),
+      }
+    }
+    if (input.decision.permission !== undefined)
+      throw new OrchestrationError(
+        'validation',
+        'A workspace permission applies only to a workspace membership request'
+      )
     if (!prepared)
       throw new OrchestrationError('internal', 'Request preview preparation is missing')
     const { preview, policy } = await loadReviewPreview(row, prepared, executor)
-    if (!preview.canApply)
-      throw new OrchestrationError(
-        'conflict',
-        preview.unavailableReason ?? 'This request can no longer be fulfilled'
-      )
-    if (preview.fingerprint !== input.decision.expectedFingerprint)
-      throw new OrchestrationError(
-        'conflict',
-        'The policy or affected scope changed. Review the updated preview before applying.'
-      )
+    assertCurrentPreview(preview, input.decision.expectedFingerprint)
     if (!policy) throw new OrchestrationError('conflict', 'This request has already been fulfilled')
     const newLimitCredits = input.decision.newLimitCredits
     if (preview.resolutionKind === 'usage_limit') {
@@ -342,31 +461,32 @@ export const resolveAccessRequest = defineAuthorizedAccessRequestAdministrationU
       newLimitCredits: newLimitCredits ?? null,
       fingerprint: preview.fingerprint,
     })
-    const [updated] = await executor
-      .update(permissionAccessRequest)
-      .set({
-        status: 'fulfilled',
-        decidedBy: actorUserId,
-        decidedAt: now,
-        updatedAt: now,
-        decision,
-      })
-      .where(eq(permissionAccessRequest.id, row.id))
-      .returning()
-    await enqueueOutboxEvent(executor, PERMISSION_ACCESS_REQUEST_DECIDED_EVENT, {
-      requestId: row.id,
-    })
+    const updated = await decideAccessRequest(
+      executor,
+      row.id,
+      { status: 'fulfilled', decider: actor, decision },
+      now
+    )
     return { request: await presentAccessRequest(executor, updated), changed: true, decision }
+  },
+  async afterCommit({ result }) {
+    if (result.reconcile)
+      await reconcileWorkspacePermissionCredentials(
+        result.reconcile.workspaceId,
+        result.reconcile.actorUserId
+      )
   },
   projectAudit: ({ result }) => {
     if (!result.changed) return []
-    const decision = 'decision' in result ? result.decision : undefined
+    const { decision } = result
     const entries: WorkspaceUseCaseAuditEntry[] = [
       {
         action:
           result.request.status === 'fulfilled'
             ? AuditAction.PERMISSION_ACCESS_REQUEST_FULFILLED
-            : AuditAction.PERMISSION_ACCESS_REQUEST_DECLINED,
+            : result.request.status === 'closed'
+              ? AuditAction.PERMISSION_ACCESS_REQUEST_CLOSED
+              : AuditAction.PERMISSION_ACCESS_REQUEST_DECLINED,
         resourceType: AuditResourceType.PERMISSION_ACCESS_REQUEST,
         resourceId: result.request.id,
         workspaceId: result.request.workspaceId,

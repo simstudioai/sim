@@ -33,6 +33,7 @@ export function buildBambooHRTriggerFields(triggerId: string): SubBlockConfig[] 
       description:
         'Sim creates the BambooHR webhook with this account and deletes it when the workflow is undeployed.',
       serviceId: 'bamboohr',
+      credentialKind: 'any',
       requiredScopes: getScopesForService('bamboohr'),
       canonicalParamId: 'oauthCredential',
       placeholder: 'Select BambooHR account',

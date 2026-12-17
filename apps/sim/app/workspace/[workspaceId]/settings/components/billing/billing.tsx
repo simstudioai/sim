@@ -20,7 +20,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { formatDate } from '@sim/utils/formatting'
 import { useRouter } from 'next/navigation'
 import { useSession, useSubscription } from '@/lib/auth/client'
-import { ON_DEMAND_UNLIMITED } from '@/lib/billing/constants'
+import { ON_DEMAND_UNLIMITED, USAGE_UNAVAILABLE_MESSAGE } from '@/lib/billing/constants'
 import { formatCreditCost } from '@/lib/billing/credits/conversion'
 import {
   getCoveredUsage,
@@ -237,20 +237,6 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
       : getEffectiveSeats(subscriptionData?.data),
   }
 
-  const usage = {
-    current: isOrganizationScope
-      ? (organizationBilling?.totalCurrentUsage ?? 0)
-      : (subscriptionData?.data?.usage?.current ?? 0),
-    limit: isOrganizationScope
-      ? (organizationBilling?.totalUsageLimit ?? 0)
-      : (subscriptionData?.data?.usage?.limit ?? 0),
-    percentUsed: isOrganizationScope
-      ? organizationBilling?.totalUsageLimit
-        ? (organizationBilling.totalCurrentUsage / organizationBilling.totalUsageLimit) * 100
-        : 0
-      : (subscriptionData?.data?.usage?.percentUsed ?? 0),
-  }
-
   const isBlocked = isOrganizationScope
     ? Boolean(organizationBilling?.billingBlocked)
     : Boolean(subscriptionData?.data?.billingBlocked)
@@ -281,15 +267,13 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
       ? organizationBilling.minimumBillingAmount
       : (subscriptionData?.data?.includedUsage ?? 0)
 
-  const effectiveUsageLimit =
-    subscription.isOrgScoped && organizationBilling
-      ? organizationBilling.totalUsageLimit
-      : usage.limit
+  const effectiveUsageLimit = isOrganizationScope
+    ? (organizationBilling?.totalUsageLimit ?? 0)
+    : (subscriptionData?.data?.usage?.limit ?? 0)
 
-  const effectiveCurrentUsage =
-    subscription.isOrgScoped && organizationBilling?.totalCurrentUsage != null
-      ? organizationBilling.totalCurrentUsage
-      : usage.current
+  const effectiveCurrentUsage = isOrganizationScope
+    ? (organizationBilling?.totalCurrentUsage ?? null)
+    : (subscriptionData?.data?.usage?.current ?? 0)
 
   /**
    * Goodwill credits are already baked into the usage limit by
@@ -310,13 +294,6 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
     covered,
   })
 
-  /**
-   * When usage already sits above `covered`, turning on-demand off would re-cap
-   * the limit at current usage and the switch would bounce straight back on
-   * (see `getOnDemandOffLimit`). Disable it and explain why via tooltip instead
-   * of accepting a no-op click; it re-enables once usage drops back to/below
-   * covered (e.g. the next billing reset).
-   */
   const onDemandLockedOn = isOnDemandOffDisabled({
     isOnDemandActive,
     effectiveCurrentUsage,
@@ -368,9 +345,11 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
         throw new Error('Billing is unavailable. Refresh and try again.')
       }
 
-      const nextLimit = isOnDemandActive
-        ? getOnDemandOffLimit(effectiveCurrentUsage, covered)
-        : ON_DEMAND_UNLIMITED
+      let nextLimit = ON_DEMAND_UNLIMITED
+      if (isOnDemandActive) {
+        if (effectiveCurrentUsage === null) throw new Error(USAGE_UNAVAILABLE_MESSAGE)
+        nextLimit = getOnDemandOffLimit(effectiveCurrentUsage, covered)
+      }
 
       if (shouldUseOrganizationBillingContext) {
         await updateOrgLimit.mutateAsync({
@@ -548,11 +527,6 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
   // A sponsorship bills nothing past its allowance: its limit is shown, not changed.
   const showOnDemand = hasUsablePaidAccess && hasEditableLimit && !isTrialing && !sponsored
 
-  const usageLimitCurrent =
-    subscription.isOrgScoped && organizationBilling
-      ? organizationBilling.totalUsageLimit
-      : usage.limit
-
   // A self-serve Enterprise limit cannot fall below what the contract already covers.
   const usageLimitMinimum = enterpriseSelfServe ? covered : planIncludedAmount
   const explorePlansLabel = isOrganizationScope
@@ -610,7 +584,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
 
       {showUsageLimit && (
         <UsageLimitField
-          currentLimit={usageLimitCurrent}
+          currentLimit={effectiveUsageLimit}
           minimumLimit={usageLimitMinimum}
           canEdit={permissions.canEditUsageLimit && !sponsored}
           context={shouldUseOrganizationBillingContext ? 'organization' : 'user'}
@@ -637,7 +611,11 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
                   </span>
                 </Tooltip.Trigger>
                 <Tooltip.Content className='max-w-[260px]'>
-                  <p>{"Can't be turned off until your usage is back within your plan."}</p>
+                  <p>
+                    {effectiveCurrentUsage === null
+                      ? USAGE_UNAVAILABLE_MESSAGE
+                      : "Can't be turned off until your usage is back within your plan."}
+                  </p>
                 </Tooltip.Content>
               </Tooltip.Root>
             ) : (

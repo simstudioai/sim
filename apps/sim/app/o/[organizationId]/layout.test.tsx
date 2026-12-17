@@ -77,7 +77,15 @@ const mockGetSession = authMockFns.mockGetSession
 const mockUseSession = authClientMockFns.mockUseSession
 
 const SURFACE_CONTEXT = {
-  organization: { id: 'org-1', name: 'Acme', slug: 'acme', logo: null, memberCount: 1 },
+  organization: {
+    id: 'org-1',
+    name: 'Acme',
+    slug: 'acme',
+    logo: null,
+    memberCount: 1,
+    hasMemberWorkspaces: false,
+    hasActiveMemberWorkspaces: false,
+  },
   viewer: { role: 'member', isAdmin: false },
   searchAccess: { memberScoped: true, sourceMirrored: true },
   deployment: resolveDeploymentShape(),

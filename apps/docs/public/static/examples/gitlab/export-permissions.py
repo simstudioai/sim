@@ -23,6 +23,8 @@ from urllib.request import HTTPRedirectHandler, HTTPSHandler, Request, build_ope
 MAX_BYTES = 1024 * 1024 * 1024
 MAX_USERS = 500_000
 MAX_GRANTS = 5_000_000
+MAX_MEMBERSHIPS = 50_000_000
+MAX_PROJECT_READERS = 50_000
 MAX_PROJECTS = 50_000
 EMAIL = re.compile(
     r"[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@"
@@ -52,6 +54,8 @@ class GitLab:
         self.token = token
         self.interval = 60 / requests_per_minute
         self.last_request = 0.0
+        self.requests = 0
+        self.last_progress = time.monotonic()
         self.opener = build_opener(NoRedirects(), HTTPSHandler(context=ssl.create_default_context()))
 
     def get(self, path, query=None):
@@ -62,6 +66,11 @@ class GitLab:
             if delay > 0:
                 time.sleep(delay)
             self.last_request = time.monotonic()
+            self.requests += 1
+            # GitLab CI can drop silent jobs even while a single project's readers are being fetched.
+            if self.last_request - self.last_progress >= 600 or self.requests % 10_000 == 0:
+                print(f"GitLab export — {self.requests:,} requests started", file=sys.stderr, flush=True)
+                self.last_progress = self.last_request
             retry_after = None
             try:
                 with self.opener.open(request, timeout=30) as response:
@@ -292,7 +301,7 @@ def group_projects(client, group, include_subgroups):
     return group_id, path, sorted(projects)
 
 
-def write_export(output, grants, users):
+def write_export(output, grants, users, *, compact=False):
     def user_rows():
         for user_id in sorted(users):
             yield user_id, users[user_id]
@@ -302,7 +311,8 @@ def write_export(output, grants, users):
     # Publish the pair together, so an interrupted export cannot mix new and old CSVs.
     with tempfile.TemporaryDirectory(dir=output.parent, prefix=".gitlab-export-") as temporary:
         for name, header, rows, max_rows in [
-            ("project-permissions.csv", ["project_path", "user_id"], grants, MAX_GRANTS),
+            ("project-permissions.csv", ["project_path", "user_ids" if compact else "user_id"],
+             grants, MAX_PROJECTS if compact else MAX_GRANTS),
             ("users.csv", ["user_id", "email"], user_rows(), MAX_USERS),
         ]:
             path = Path(temporary) / name
@@ -335,9 +345,12 @@ def main():
     scope.add_argument("--project", help="Project ID or full namespace/project path")
     scope.add_argument("--group", help="Group ID or full namespace/group path")
     parser.add_argument("--include-subgroups", action="store_true", help="Include descendant groups (requires --group)")
+    parser.add_argument("--compact", action="store_true", help="Write one reader list per project (requires --group)")
     parser.add_argument("--output-dir", default="gitlab-permissions", help="New directory for both CSVs")
     parser.add_argument("--requests-per-minute", type=int, default=60, help="Request-start ceiling (default: 60)")
     args = parser.parse_args()
+    if args.compact and not args.group:
+        parser.error("--compact requires --group.")
     if args.include_subgroups and not args.group:
         parser.error("--include-subgroups requires --group.")
     token = os.environ.get("GITLAB_EXPORT_TOKEN", "")
@@ -354,19 +367,27 @@ def main():
     profiles, users, emails = {}, {}, {}
 
     def grants():
+        memberships = 0
         for project_id, expected_path in projects:
             project_path, readers = export(client, project_id, profiles, expected_path)
-            for user_id in sorted(readers):
+            memberships += len(readers)
+            if args.compact and (len(readers) > MAX_PROJECT_READERS or memberships > MAX_MEMBERSHIPS):
+                raise ExportError("Compact exports allow 50,000 readers per project and 50 million memberships per group.")
+            ids = sorted(readers)
+            for user_id in ids:
                 email = readers[user_id]
                 if email in emails and emails[email] != user_id:
                     raise ExportError("Multiple GitLab users share an email. Resolve the identity conflict first.")
                 emails[email] = user_id
                 users[user_id] = email
-                yield project_path, user_id
+                if not args.compact:
+                    yield project_path, user_id
+            if args.compact and ids:
+                yield project_path, " ".join(map(str, ids))
         if group_snapshot and group_snapshot != group_projects(client, args.group, args.include_subgroups):
             raise ExportError("GitLab group projects changed during export. Rerun the export.")
 
-    write_export(output, grants(), users)
+    write_export(output, grants(), users, compact=args.compact)
     print(f"Exported {len(users)} readers to {output}/users.csv and {output}/project-permissions.csv")
 
 

@@ -69,6 +69,12 @@ const verifyLinearSignature = createHmacVerifier({
   providerLabel: 'Linear',
 })
 
+/** The trigger id when it registers its webhook through the Linear API (v2); v1 triggers are manual. */
+function subscriptionTriggerId(config: Readonly<Record<string, unknown>>): string | null {
+  const { triggerId } = config
+  return typeof triggerId === 'string' && triggerId.endsWith('_v2') ? triggerId : null
+}
+
 export const linearHandler: WebhookProviderHandler = {
   async verifyAuth(ctx: AuthContext): Promise<NextResponse | null> {
     const { rawBody, requestId, providerConfig } = ctx
@@ -175,13 +181,12 @@ export const linearHandler: WebhookProviderHandler = {
     return [`linear:${type}`, action, id, version].filter(Boolean).join(':')
   },
 
+  createsSubscription: (config) => subscriptionTriggerId(config) !== null,
+
   async createSubscription(ctx: SubscriptionContext): Promise<SubscriptionResult | undefined> {
     const config = getProviderConfig(ctx.webhook)
-    const triggerId = config.triggerId as string | undefined
-
-    if (!triggerId || !triggerId.endsWith('_v2')) {
-      return undefined
-    }
+    const triggerId = subscriptionTriggerId(config)
+    if (!triggerId) return undefined
 
     const apiKey = config.apiKey as string | undefined
     if (!apiKey) {
@@ -285,10 +290,7 @@ export const linearHandler: WebhookProviderHandler = {
 
   async deleteSubscription(ctx: DeleteSubscriptionContext): Promise<void> {
     const config = getProviderConfig(ctx.webhook)
-    const triggerId = config.triggerId as string | undefined
-    if (!triggerId || !triggerId.endsWith('_v2')) {
-      return
-    }
+    if (!subscriptionTriggerId(config)) return
 
     const externalId = config.externalId as string | undefined
     const apiKey = config.apiKey as string | undefined

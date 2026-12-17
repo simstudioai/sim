@@ -218,7 +218,7 @@ async function ensureExistingMemberOrganizationRole({
           email,
         })
       }
-      await validateLockedWorkspace?.(tx, workspaceDetails)
+      await validateLockedWorkspace?.(tx, workspaceDetails, 'add')
     }
     if (needsPromotion) {
       await tx.update(member).set({ role: 'admin' }).where(eq(member.id, memberId))
@@ -264,12 +264,19 @@ export async function prepareWorkspaceInvitationContext({
   inviterName,
   inviterEmail,
   auditActor,
+  sendCheckedOnWrite = [],
 }: {
   workspaceIds: string[]
   inviterId: string
   inviterName: string
   inviterEmail?: string | null
   auditActor?: WorkspaceInvitationContext['auditActor']
+  /**
+   * Workspaces whose `invitations.send` check waits for each write's `validateLockedWorkspace`,
+   * which knows whether that write adds a member or invites someone: an organization admin adds
+   * members to a workspace whose group requires invitation approval without it.
+   */
+  sendCheckedOnWrite?: readonly string[]
 }): Promise<WorkspaceInvitationContext> {
   const uniqueWorkspaceIds = [...new Set(workspaceIds)]
   if (uniqueWorkspaceIds.length === 0) {
@@ -294,7 +301,8 @@ export async function prepareWorkspaceInvitationContext({
      * role check is also the cheaper of the two and names the remedy the caller
      * can actually act on.
      */
-    await validateInvitationsAllowed(inviterId, workspaceId)
+    if (!sendCheckedOnWrite.includes(workspaceId))
+      await validateInvitationsAllowed(inviterId, workspaceId)
 
     const workspaceDetails = await getWorkspaceWithOwner(workspaceId)
     if (!workspaceDetails) {
@@ -441,7 +449,7 @@ async function validateLockedWorkspaceInvitationContext({
         status: 409,
       })
     }
-    const currentPolicy = await validateLockedWorkspace?.(tx, workspaceDetails)
+    const currentPolicy = await validateLockedWorkspace?.(tx, workspaceDetails, 'invite')
     if (currentPolicy?.requiresSeat) requiresSeat = true
   }
 
@@ -521,6 +529,7 @@ export async function createWorkspaceInvitation({
   auditOperationId,
   request,
   validateLockedWorkspace,
+  coveredIsUnchanged = false,
 }: {
   context: WorkspaceInvitationContext
   email: string
@@ -543,6 +552,12 @@ export async function createWorkspaceInvitation({
   request?: OrchestrationRequestContext
   /** Rechecks application admission and resolves live seat policy inside each write transaction. */
   validateLockedWorkspace?: GrantWorkspaceAccessDirectlyInput['validateLockedWorkspace']
+  /**
+   * Answers an organization member who already has access to every target as an unchanged
+   * instant add instead of refusing: an organization admin adding members where their group
+   * requires invitation approval.
+   */
+  coveredIsUnchanged?: boolean
 }): Promise<WorkspaceInvitationResult> {
   const validPermissions: PermissionType[] = ['admin', 'write', 'read']
   if (!validPermissions.includes(permission as PermissionType)) {
@@ -644,7 +659,7 @@ export async function createWorkspaceInvitation({
       (target) => !accessibleWorkspaceIds.has(target.workspaceId)
     )
     if (pendingTargets.length === 0) {
-      if (existingAccessPolicy === 'ensure-at-least' && isExistingMember) {
+      if (isExistingMember && (existingAccessPolicy === 'ensure-at-least' || coveredIsUnchanged)) {
         return {
           id: existingUser.id,
           email: normalizedEmail,
@@ -689,7 +704,6 @@ export async function createWorkspaceInvitation({
         try {
           directGrant = await grantWorkspaceAccessDirectly({
             userId: existingUser.id,
-            email: normalizedEmail,
             workspaceId: target.workspaceId,
             workspaceName: target.workspaceDetails.name,
             permission: invitationPermission,
@@ -699,7 +713,6 @@ export async function createWorkspaceInvitation({
             actorEmail: context.inviterEmail,
             auditActor: context.auditActor,
             request,
-            existingPermissionPolicy: existingAccessPolicy,
             sourceOperationId,
             auditOperationId,
             validateLockedWorkspace,

@@ -7,7 +7,11 @@ import {
   PERMISSION_GROUP_FIELDS,
   PERMISSION_GROUP_RESTRICTION_KEYS,
 } from '@/lib/permission-groups/fields'
-import type { AccessRequestTarget as DomainAccessRequestTarget } from '@/ee/access-requests/lib/targets'
+import type {
+  AccessRequestTarget as DomainAccessRequestTarget,
+  StoredAccessRequestTarget,
+  WorkspaceMembershipTarget,
+} from '@/ee/access-requests/lib/targets'
 
 const targetIdSchema = z
   .string()
@@ -16,8 +20,10 @@ const targetIdSchema = z
   .describe('Identifier returned by access discovery.')
 const fingerprintSchema = z.string().min(1, 'A current preview is required').max(128)
 
-/** Canonical validators for the target and decision JSON persisted with a request. */
-export const storedAccessRequestTargetSchema = z.discriminatedUnion('kind', [
+export const workspacePermissionSchema = z.enum(['admin', 'write', 'read'])
+
+/** The targets discovery lists and the request API accepts. */
+export const requestableAccessRequestTargetSchema = z.discriminatedUnion('kind', [
   z
     .object({
       kind: z.literal('feature').describe('Kind of access being requested.'),
@@ -81,6 +87,23 @@ export const storedAccessRequestTargetSchema = z.discriminatedUnion('kind', [
     })
     .strict(),
 ]) satisfies z.ZodType<DomainAccessRequestTarget>
+
+const workspaceMembershipTargetSchema = z
+  .object({
+    kind: z.literal('workspace_membership').describe('Kind of access being requested.'),
+    id: z.literal('member').describe('Add the requester to the request’s workspace.'),
+    permission: workspacePermissionSchema.describe('Workspace permission the inviter asked for.'),
+  })
+  .strict() satisfies z.ZodType<WorkspaceMembershipTarget>
+
+/**
+ * Canonical validators for the target and decision JSON persisted with a request. A stored
+ * target may also be one another flow files, such as a workspace invitation that needs approval.
+ */
+export const storedAccessRequestTargetSchema = z.discriminatedUnion('kind', [
+  ...requestableAccessRequestTargetSchema.options,
+  workspaceMembershipTargetSchema,
+]) satisfies z.ZodType<StoredAccessRequestTarget>
 const storedAccessRequestPolicyValueSchema = z.union([
   z.boolean(),
   PERMISSION_GROUP_FIELDS.allowedIntegrations.readSchema,
@@ -109,10 +132,30 @@ export const storedAccessRequestPolicyChangeSchema = z
     }
   })
 
+/** One person's access to one workspace, as a membership request asks for or approval set it. */
+export const workspaceMembershipChangeSchema = z.object({
+  workspace: z
+    .object({
+      id: z.string().min(1).max(128).describe('Workspace identifier.'),
+      name: z.string().describe('Workspace name.'),
+    })
+    .describe('Workspace the requester joins.'),
+  requestedPermission: workspacePermissionSchema.describe('Permission the inviter asked for.'),
+  currentPermission: workspacePermissionSchema
+    .nullable()
+    .describe('The requester’s permission in the workspace before approval; null for none.'),
+  appliedPermission: workspacePermissionSchema
+    .nullable()
+    .describe('Permission approval set, at most the requested one; null before approval.'),
+})
+export type WorkspaceMembershipChange = z.output<typeof workspaceMembershipChangeSchema>
+
 export const storedAccessRequestDecisionSchema = z.object({
   resolutionKind: z
-    .enum(['permission', 'usage_limit'])
-    .describe('Whether approval changes group permissions or a member credit cap.'),
+    .enum(['permission', 'usage_limit', 'workspace_membership'])
+    .describe(
+      'Whether approval changes group permissions, a member credit cap, or one person’s workspace access.'
+    ),
   changes: z
     .array(storedAccessRequestPolicyChangeSchema)
     .max(PERMISSION_GROUP_RESTRICTION_KEYS.length)
@@ -152,6 +195,10 @@ export const storedAccessRequestDecisionSchema = z.object({
   fingerprint: fingerprintSchema.describe(
     'Fingerprint binding approval to this policy and membership snapshot.'
   ),
+  membership: workspaceMembershipChangeSchema
+    .nullable()
+    .default(null)
+    .describe('The workspace access a membership approval set; null for other requests.'),
 })
 export type AccessRequestDecision = z.output<typeof storedAccessRequestDecisionSchema>
 

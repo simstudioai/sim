@@ -8,6 +8,7 @@ import {
 import { and, eq, isNull } from 'drizzle-orm'
 import { isAccountBlocked } from '@/lib/auth/ban'
 import { authorizeOrganizationAuthority } from '@/lib/core/application/organization-authorization'
+import { OrganizationAdminRequiredError } from '@/lib/core/application/organization-role'
 import {
   authorizeWorkspaceOperation,
   PrincipalKindAuthorizationError,
@@ -74,7 +75,7 @@ interface AccessRequestMembership {
 }
 
 /** Whether the person's account is usable, share-locked in a transaction so suspension waits. */
-async function hasActiveAccount(
+export async function hasActiveAccount(
   executor: DbOrTx,
   userId: string,
   forUpdate: boolean
@@ -314,9 +315,7 @@ export async function authorizeAccessRequestAdministration(
   expected?: AccessRequestAdministration
 ): Promise<AccessRequestAdministration> {
   requireAccessRequestPrincipal(principal, operation)
-  if (scope.kind !== 'organization') {
-    throw new OrchestrationError('forbidden', 'Organization administrator access is required')
-  }
+  if (scope.kind !== 'organization') throw new OrganizationAdminRequiredError()
   const actor = resolveActor(principal)
   const membership =
     actor.kind === 'user'

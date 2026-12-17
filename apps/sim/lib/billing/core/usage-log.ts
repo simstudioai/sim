@@ -1,6 +1,11 @@
 import { createHash } from 'node:crypto'
 import { db, dbFor, dbReplica } from '@sim/db'
-import { subscription as subscriptionTable, usageLog, workflow } from '@sim/db/schema'
+import {
+  subscription as subscriptionTable,
+  usageLog,
+  workflow,
+  workspaceUsageBudget,
+} from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { toNumberOrNull } from '@sim/utils/coerce'
 import { getPostgresErrorCode, toError } from '@sim/utils/errors'
@@ -18,6 +23,7 @@ import {
   timestampKey,
 } from '@/lib/api/list-query'
 import { defaultBillingPeriod } from '@/lib/billing/core/billing-period'
+import { budgetAppliesTo } from '@/lib/billing/core/budget-rule'
 import {
   isLedgerReadOverBudget,
   readLedgerBounded,
@@ -235,7 +241,8 @@ export async function getBillingPeriodUsageCost(
   billingEntity: BillingEntity,
   billingPeriod: UsageQueryPeriod,
   source?: UsageLogSource | UsageLogSource[],
-  executor: DbClient = db
+  executor: DbClient = db,
+  budgetMs?: number
 ): Promise<number> {
   const conditions = [
     eq(usageLog.billingEntityType, billingEntity.type),
@@ -253,13 +260,16 @@ export async function getBillingPeriodUsageCost(
     )
   }
 
-  const [row] = await readLedgerBounded(executor, (tx) =>
-    tx
-      .select({
-        cost: sql<string>`COALESCE(SUM(${usageLog.cost}), 0)`,
-      })
-      .from(usageLog)
-      .where(and(...conditions))
+  const [row] = await readLedgerBounded(
+    executor,
+    (tx) =>
+      tx
+        .select({
+          cost: sql<string>`COALESCE(SUM(${usageLog.cost}), 0)`,
+        })
+        .from(usageLog)
+        .where(and(...conditions)),
+    budgetMs
   )
 
   return Number.parseFloat(row?.cost ?? '0')
@@ -395,7 +405,8 @@ export async function getBillingPeriodUsageCostByUser(
   billingPeriod: UsageQueryPeriod,
   source?: UsageLogSource | UsageLogSource[],
   executor: DbClient = db,
-  userIds?: readonly string[]
+  userIds?: readonly string[],
+  budgetMs?: number
 ): Promise<Map<string, number>> {
   if (userIds?.length === 0) return new Map()
   if (userIds && userIds.length > 1_000) {
@@ -418,15 +429,18 @@ export async function getBillingPeriodUsageCostByUser(
   }
   if (userIds) conditions.push(inArray(usageLog.userId, [...userIds]))
 
-  const rows = await readLedgerBounded(executor, (tx) =>
-    tx
-      .select({
-        userId: usageLog.userId,
-        cost: sql<string>`COALESCE(SUM(${usageLog.cost}), 0)`,
-      })
-      .from(usageLog)
-      .where(and(...conditions))
-      .groupBy(usageLog.userId)
+  const rows = await readLedgerBounded(
+    executor,
+    (tx) =>
+      tx
+        .select({
+          userId: usageLog.userId,
+          cost: sql<string>`COALESCE(SUM(${usageLog.cost}), 0)`,
+        })
+        .from(usageLog)
+        .where(and(...conditions))
+        .groupBy(usageLog.userId),
+    budgetMs
   )
 
   return new Map(rows.map((row) => [row.userId, Number.parseFloat(row.cost ?? '0')]))
@@ -483,6 +497,19 @@ export async function getStampedPeriodRangeUsageCostByUser(
 }
 
 /**
+ * The `budget_workspace_id` stamp for a row of organization-billed usage in `workspaceId`,
+ * evaluated inside the INSERT (SIM-1156): the workspace's id when it has a credit budget and
+ * still belongs to the billed organization ({@link budgetAppliesTo}), else null. The stamp is written once:
+ * a cumulative top-up updates the row's cost in place and keeps it.
+ */
+function workspaceBudgetStamp(workspaceId: string, organizationId: string) {
+  return sql<string | null>`(
+    SELECT ${workspaceUsageBudget.workspaceId} FROM ${workspaceUsageBudget}
+    WHERE ${budgetAppliesTo(workspaceId, organizationId)}
+  )`
+}
+
+/**
  * Records usage as append-only billing events.
  *
  * This intentionally avoids per-event userStats updates: userStats is retained
@@ -521,6 +548,10 @@ export async function recordUsage(params: RecordUsageParams): Promise<void> {
   }
 
   const context = await resolveBillingContext(userId, billingEntity, billingPeriod)
+  const budgetWorkspaceId =
+    workspaceId && context.billingEntity.type === 'organization'
+      ? workspaceBudgetStamp(workspaceId, context.billingEntity.id)
+      : null
 
   const insertedRows = await (tx ?? dbFor('billing'))
     .insert(usageLog)
@@ -561,6 +592,7 @@ export async function recordUsage(params: RecordUsageParams): Promise<void> {
           workspaceId: workspaceId ?? null,
           workflowId: workflowId ?? null,
           executionId: executionId ?? null,
+          budgetWorkspaceId,
         }
       })
     )
@@ -1026,6 +1058,14 @@ export async function recordCumulativeUsage(
       }
 
       enterStage('write')
+      /**
+       * A top-up keeps the row's budget stamp and `created_at`: one in-flight request spanning a
+       * budget being set, cleared or moved counts where its first row landed. A request whose
+       * first row predates a budget stays on the member cap, one stamped before a clear or move
+       * stays on that budget, and a top-up counts in the budget month the row was created in.
+       * Restamping instead would move the row's earlier spend with it. Bounded by that one
+       * request; the payer pool always counts it (SIM-1156).
+       */
       if (latest && !rolledPeriod) {
         const otherRows = chain.slice(0, -1)
         const latestCost =

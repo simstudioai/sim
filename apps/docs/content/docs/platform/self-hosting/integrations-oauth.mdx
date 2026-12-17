@@ -20,7 +20,7 @@ Register a provider app for each OAuth integration your team uses. API-key integ
 3. Store the client ID and secret through your [secret strategy](/platform/self-hosting/kubernetes#secret-stores) or `.env`, and recreate the app.
 4. Connect an account from the integration, confirm it returns to Sim, and run an operation with it.
 
-Each integration page lists the scopes Sim requests under **OAuth scopes**. After you change a client or its scopes, an organization admin re-applies it under **Settings → Credential Groups → Integrations → Integration actions → Re-apply app configuration**, and affected members reconnect.
+Each integration page lists the scopes Sim requests under **OAuth scopes**. After you change a client or its scopes, an organization **Admin** re-applies it under **Settings → Credential Groups → Integrations → Integration actions → Re-apply app configuration**, and affected members reconnect.
 
 ## Provider reference
 
@@ -175,7 +175,7 @@ Expand **Organization permissions** and set **Members → Access: Read-only**. S
 | Repository | Metadata | Read-only |
 | Account | Email addresses | Read-only |
 
-Leave other permissions at **No access**. Search does not need administration or write permissions. Existing installations must approve the additional issue and pull-request read permissions; members may need to reconnect. The service-side installation token remains narrowed to repository contents/metadata to verify source coverage; content search uses the member’s App user token. GitHub's [registration guide](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/registering-a-github-app) explains these settings.
+Leave other permissions at **No access**. Search does not need administration or write permissions. An installation made before you added the issue and pull-request permissions must approve them, and members may need to reconnect. Sim uses the App's installation only to check which repositories a source covers; content search runs with each member's own App authorization. GitHub's [registration guide](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/registering-a-github-app) explains these settings.
 
 GitHub App user tokens use these permissions rather than OAuth scopes. An empty `scope` value in the token response is expected; see GitHub's [user token reference](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app).
 
@@ -202,9 +202,7 @@ GITHUB_APP_PRIVATE_KEY=<complete RSA PEM private key>
 
 The private key must include its PEM header, footer, and contents. Sim accepts actual newlines or escaped `\n` sequences. When storing it in a JSON secret, use the plaintext JSON editor and encode each line break as `\n` inside the string. Single-line key/value fields can remove line breaks; replacing them with spaces makes the PEM invalid. Recreate the app after saving configuration changes.
 
-Keep the private key and client secret in the deployment's server configuration; organization admins select installations in Sim without entering these secrets.
-
-Configure all five variables on the app. If a separate worker indexes GitHub knowledge bases, configure its matching environment too; app secret changes do not update a separate worker. Live Search does not use an indexing worker.
+Keep the private key and client secret in the deployment's server configuration; organization **Admins** select installations in Sim without entering these secrets.
 
 The **Client ID** is different from the numeric **App ID**. Use credentials from **Developer settings → GitHub Apps**. `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` belong to the separate GitHub sign-in integration and remain unchanged.
 
@@ -212,7 +210,7 @@ Keep **Expire user authorization tokens** enabled so Sim receives the refresh to
 
 Complete the installation through [the GitHub Search source setup](/search/github#add-a-repository).
 
-If you replace a deployment's GitHub App, an organization admin selects **Settings → Credential Groups → Integrations → Integration actions → Re-apply app configuration**. This applies the deployment's current App configuration to all existing providers while preserving their option IDs. Accounts whose App configuration changed must reconnect. Then reconnect personal GitHub accounts and connect an installation of the new App. Reconnecting alone cannot update the organization's saved App configuration.
+If you replace a deployment's GitHub App, an organization **Admin** selects **Settings → Credential Groups → Integrations → Integration actions → Re-apply app configuration**. This applies the deployment's current App configuration to the organization's existing GitHub providers. Accounts whose App configuration changed must reconnect. Then reconnect personal GitHub accounts and connect an installation of the new App. Reconnecting alone cannot update the organization's saved App configuration.
 
 </Step>
 </Steps>
@@ -241,7 +239,7 @@ Every OAuth client a deployment can configure that has no section above. Each se
 | [Asana](/integrations/asana#oauth-scopes) | `ASANA_CLIENT_ID`, `ASANA_CLIENT_SECRET` | `/api/auth/oauth2/callback/asana` |
 | [Attio](/integrations/attio#oauth-scopes) | `ATTIO_CLIENT_ID`, `ATTIO_CLIENT_SECRET` | `/api/auth/oauth2/callback/attio` |
 | Autodesk | `AUTODESK_CLIENT_ID`, `AUTODESK_CLIENT_SECRET` | `/api/auth/oauth2/callback/autodesk` |
-| BambooHR | `BAMBOOHR_CLIENT_ID`, `BAMBOOHR_CLIENT_SECRET` | `/api/auth/oauth2/callback/bamboohr` |
+| [BambooHR](/integrations/bamboohr#oauth-scopes) | `BAMBOOHR_CLIENT_ID`, `BAMBOOHR_CLIENT_SECRET` | `/api/auth/oauth2/callback/bamboohr` |
 | [Bitbucket](/integrations/bitbucket#oauth-scopes) | `BITBUCKET_CLIENT_ID`, `BITBUCKET_CLIENT_SECRET` | `/api/auth/oauth2/callback/bitbucket` |
 | [Box](/integrations/box#oauth-scopes) | `BOX_CLIENT_ID`, `BOX_CLIENT_SECRET` | `/api/auth/oauth2/callback/box` |
 | [Cal.com](/integrations/calcom#oauth-scopes) | `CALCOM_CLIENT_ID` | `/api/auth/oauth2/callback/calcom` |
@@ -283,6 +281,7 @@ Some providers need more setup than a client ID, secret, and redirect URI:
 | Service | Extra setup |
 |---|---|
 | Airtable | Enable every scope on the [Airtable page](/integrations/airtable#oauth-scopes) in the OAuth integration's settings. An existing app must also enable `data.recordComments:read`, `data.recordComments:write`, and `schema.bases:write`, or connecting Airtable fails with `invalid_scope`. |
+| BambooHR | Optional. Without an app, workspaces connect with a [BambooHR API key and company domain](/integrations/bamboohr-service-account). |
 | Bitbucket | Permissions are fixed on the OAuth consumer. Enable Account read, Repositories, Pull requests, Pipelines, and Webhooks read/write; webhooks let triggers manage their subscriptions. |
 | Help Scout | Create the app under **Your Profile → My Apps**; its App ID and App Secret are the client ID and secret. Help Scout has no scopes. |
 | Instagram | Use the Instagram App ID and secret from the Meta App Dashboard (Instagram API setup with Instagram login). Publishing needs [object storage](/platform/self-hosting/object-storage): Meta fetches media from a public HTTPS URL. |

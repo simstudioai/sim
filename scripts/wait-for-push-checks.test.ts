@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 const script = fileURLToPath(new URL('../.github/scripts/wait-for-push-checks.sh', import.meta.url))
 const repository = 'example/project'
 const sha = 'a'.repeat(40)
+const before = 'c'.repeat(40)
 
 function validation(overrides: Record<string, unknown> = {}) {
   return {
@@ -22,7 +23,22 @@ function validation(overrides: Record<string, unknown> = {}) {
   }
 }
 
+function queueRun(overrides: Record<string, unknown> = {}) {
+  return validation({
+    id: 201,
+    workflow_id: 12,
+    path: '.github/workflows/ci.yml',
+    event: 'merge_group',
+    head_branch: `gh-readonly-queue/staging/pr-7-${before}`,
+    ...overrides,
+  })
+}
+
 interface GateOptions {
+  ref?: string
+  pushBefore?: string
+  queue?: unknown
+  queueStatus?: number
   listings?: unknown[]
   terminal?: unknown
   listStatus?: number
@@ -44,6 +60,11 @@ function runGate(options: GateOptions = {}) {
          if [ "$1" = run ] && [ "$2" = watch ]; then
            printf 'WATCH %s\\n' "$3"
            return "$WATCH_STATUS"
+         fi
+         if [ "$1" = api ] && printf '%s\\n' "$@" | grep -qx 'event=merge_group'; then
+           if [ "$QUEUE_STATUS" -ne 0 ]; then return "$QUEUE_STATUS"; fi
+           printf '%s\\n' "$QUEUE_LIST"
+           return 0
          fi
          case "$2" in
            repos/example/project/actions/runs)
@@ -73,8 +94,14 @@ function runGate(options: GateOptions = {}) {
         PATH: process.env.PATH,
         GITHUB_REPOSITORY: repository,
         GITHUB_REPOSITORY_ID: '23',
-        GITHUB_REF_NAME: 'staging',
+        GITHUB_REF_NAME: options.ref ?? 'staging',
         GITHUB_SHA: sha,
+        PUSH_BEFORE: options.pushBefore ?? before,
+        QUEUE_LIST:
+          typeof options.queue === 'string'
+            ? options.queue
+            : JSON.stringify(options.queue ?? { total_count: 0, workflow_runs: [] }),
+        QUEUE_STATUS: String(options.queueStatus ?? 0),
         FIRST_LIST: fixtures[0],
         NEXT_LIST: fixtures[1] ?? fixtures[0],
         LATER_LIST: fixtures[2] ?? fixtures[1] ?? fixtures[0],
@@ -221,5 +248,119 @@ describe('independent push-validation admission', () => {
     const result = runGate({ terminal: validation(overrides) })
     expect(result.status).not.toBe(0)
     expect(result.stdout).not.toContain('passed for')
+  })
+  it("admits the exact commit's passed staging merge-queue run without waiting for validation", () => {
+    const none = { total_count: 0, workflow_runs: [] }
+    const result = runGate({
+      queue: { total_count: 1, workflow_runs: [queueRun()] },
+      listings: [none],
+    })
+    expect(result.status, result.stderr).toBe(0)
+    expect(result.stdout).toContain(`Merge queue run 201 passed for ${sha}.`)
+    expect(result.stdout).not.toContain('WATCH')
+  })
+
+  it.each([
+    ['a failed run', { conclusion: 'failure' }],
+    ['a cancelled run', { conclusion: 'cancelled' }],
+    ['a run still in progress', { status: 'in_progress', conclusion: null }],
+    ['another commit', { head_sha: 'b'.repeat(40) }],
+    ['the main queue', { head_branch: `gh-readonly-queue/main/pr-7-${before}` }],
+    [
+      'a group entry queued behind another pull request',
+      { head_branch: `gh-readonly-queue/staging/pr-7-${'d'.repeat(40)}` },
+    ],
+    ['a suffixed branch', { head_branch: `gh-readonly-queue/staging/pr-7-${before}-x` }],
+    ['a branch push', { head_branch: 'staging' }],
+    ['a missing branch', { head_branch: null }],
+    ['another workflow', { path: '.github/workflows/validation.yml' }],
+    ['another event', { event: 'push' }],
+    ['another repository name', { repository: { id: 23, full_name: 'other/project' } }],
+    ['another repository ID', { repository: { id: 24, full_name: repository } }],
+    ['another source repository name', { head_repository: { id: 23, full_name: 'other/project' } }],
+    ['another source repository ID', { head_repository: { id: 24, full_name: repository } }],
+    ['missing source repository', { head_repository: null }],
+    ['a string run ID', { id: '201' }],
+    ['a fractional run ID', { id: 201.5 }],
+  ])('falls back to validation for a merge-queue run with %s', (_name, overrides) => {
+    const result = runGate({ queue: { total_count: 1, workflow_runs: [queueRun(overrides)] } })
+    expect(result.status, result.stderr).toBe(0)
+    expect(result.stdout).toContain('WATCH 101')
+    expect(result.stdout).not.toContain('Merge queue run')
+  })
+
+  it('falls back to validation when the merge-queue listing is truncated', () => {
+    const result = runGate({ queue: { total_count: 2, workflow_runs: [queueRun()] } })
+    expect(result.status, result.stderr).toBe(0)
+    expect(result.stdout).toContain('WATCH 101')
+  })
+
+  it("admits a main release's passed single-entry merge-queue run without waiting for validation", () => {
+    const result = runGate({
+      ref: 'main',
+      queue: {
+        total_count: 1,
+        workflow_runs: [queueRun({ head_branch: `gh-readonly-queue/main/pr-7-${before}` })],
+      },
+      listings: [{ total_count: 0, workflow_runs: [] }],
+    })
+    expect(result.status, result.stderr).toBe(0)
+    expect(result.stdout).toContain(`Merge queue run 201 passed for ${sha}.`)
+    expect(result.stdout).not.toContain('WATCH')
+  })
+
+  it.each([
+    ['the staging queue', `gh-readonly-queue/staging/pr-7-${before}`],
+    [
+      'a group entry queued behind another pull request',
+      `gh-readonly-queue/main/pr-7-${'d'.repeat(40)}`,
+    ],
+    ['a branch push', 'main'],
+  ])(
+    'makes a main release wait for validation when its merge-queue run is from %s',
+    (_name, branch) => {
+      const run = validation({ head_branch: 'main' })
+      const result = runGate({
+        ref: 'main',
+        queue: { total_count: 1, workflow_runs: [queueRun({ head_branch: branch })] },
+        listings: [{ total_count: 1, workflow_runs: [run] }],
+        terminal: run,
+      })
+      expect(result.status, result.stderr).toBe(0)
+      expect(result.stdout).toContain('WATCH 101')
+      expect(result.stdout).not.toContain('Merge queue run')
+    }
+  )
+
+  it('makes a push to another branch wait for validation even with a passed merge-queue run', () => {
+    const run = validation({ head_branch: 'dev' })
+    const result = runGate({
+      ref: 'dev',
+      queue: {
+        total_count: 1,
+        workflow_runs: [queueRun({ head_branch: `gh-readonly-queue/dev/pr-7-${before}` })],
+      },
+      listings: [{ total_count: 1, workflow_runs: [run] }],
+      terminal: run,
+    })
+    expect(result.status, result.stderr).toBe(0)
+    expect(result.stdout).toContain('WATCH 101')
+    expect(result.stdout).not.toContain('Merge queue run')
+  })
+
+  it.each([
+    ['a failed merge-queue listing', { queueStatus: 45 }],
+    ['an unparseable merge-queue listing', { queue: '{not json' }],
+    ['no pre-push commit', { pushBefore: '' }],
+    ['a malformed pre-push commit', { pushBefore: 'c'.repeat(39) }],
+    ['a pattern instead of a pre-push commit', { pushBefore: '.*' }],
+  ])('falls back to validation with %s', (_name, options) => {
+    const result = runGate({
+      ...options,
+      queue: options.queue ?? { total_count: 1, workflow_runs: [queueRun()] },
+    })
+    expect(result.status, result.stderr).toBe(0)
+    expect(result.stdout).toContain('WATCH 101')
+    expect(result.stdout).not.toContain('Merge queue run')
   })
 })

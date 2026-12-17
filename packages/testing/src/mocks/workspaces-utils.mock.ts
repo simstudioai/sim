@@ -34,6 +34,7 @@ export const workspacesUtilsMockFns = {
   mockGetWorkspaceBillingSettings: vi.fn(),
   mockGetWorkspaceBilledAccountUserId: vi.fn(),
   mockListAccessibleWorkspaceRowsForUser: vi.fn(),
+  mockListOrganizationWorkspacePageForUser: vi.fn(),
   mockTransferWorkspaceOwnershipToBilledAccountForMemberRemovalTx: vi.fn(),
   mockReassignWorkflowOwnershipForWorkspaceMemberRemovalTx: vi.fn(),
   mockPlanBilledAccountReassignmentsForUser: vi.fn<
@@ -79,6 +80,8 @@ export const workspacesUtilsMock = {
   getWorkspaceBillingSettings: workspacesUtilsMockFns.mockGetWorkspaceBillingSettings,
   getWorkspaceBilledAccountUserId: workspacesUtilsMockFns.mockGetWorkspaceBilledAccountUserId,
   listAccessibleWorkspaceRowsForUser: workspacesUtilsMockFns.mockListAccessibleWorkspaceRowsForUser,
+  listOrganizationWorkspacePageForUser:
+    workspacesUtilsMockFns.mockListOrganizationWorkspacePageForUser,
   transferWorkspaceOwnershipToBilledAccountForMemberRemovalTx:
     workspacesUtilsMockFns.mockTransferWorkspaceOwnershipToBilledAccountForMemberRemovalTx,
   reassignWorkflowOwnershipForWorkspaceMemberRemovalTx:

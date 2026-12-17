@@ -166,6 +166,10 @@ export async function publishStagedSnapshot(
   // login in any case, tried in that order. Every source stages references trimmed. A reference
   // several accounts share at the first step that matches is left unlinked with a warning; one that
   // names nobody, such as a departed manager, is left unlinked and counted.
+  //
+  // Table statistics describe an earlier run, so the planner expects about one row here and would
+  // compare every reference with every account in nested loops.
+  await tx.execute(sql`SET LOCAL enable_nestloop = off`)
   const [managers] = await tx.execute<{
     ambiguous: IssueDetails[]
     references: number
@@ -219,6 +223,7 @@ export async function publishStagedSnapshot(
       count(DISTINCT reference) FILTER (WHERE NOT direct AND matches = 0)::int AS unmatched
     FROM resolved
   `)
+  await tx.execute(sql`SET LOCAL enable_nestloop TO DEFAULT`)
   const { ambiguous, ...managerCounts } = managers
   record(ambiguous)
   await tx

@@ -16,7 +16,7 @@ import type { LiveSearchProviderId } from '@/lib/sim-search/live/provider-catalo
 
 const logger = createLogger('OrganizationMemberActivity')
 
-/** Where a member used Sim: the organization Assistant, an agent chat, the Search page, the Search MCP server, the Slack app, or a workflow they ran themselves. */
+/** Where a member used Sim: the organization Assistant, an agent chat, the Search page, the Search MCP server, the Slack app, the Search API, or a workflow they ran themselves. */
 export type MemberActivitySurface = (typeof organizationMemberActivityDaily.$inferSelect)['surface']
 
 /** An organization chat in Assistant mode is Assistant use; every other chat turn is agent use. */

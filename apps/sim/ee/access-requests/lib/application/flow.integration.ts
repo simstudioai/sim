@@ -1,9 +1,6 @@
 import { AuditAction, recordAudit } from '@sim/audit'
-import type {
-  OrganizationApiKeyPrincipal,
-  OrganizationApiKeyScope,
-  SessionPrincipal,
-} from '@sim/auth/principal'
+import type { OrganizationApiKeyPrincipal, SessionPrincipal } from '@sim/auth/principal'
+import type { OrganizationApiKeyScope } from '@sim/db/organization-api-key-scopes'
 import * as schema from '@sim/db/schema'
 import { readTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
 import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
@@ -103,7 +100,7 @@ beforeAll(async () => {
       id text PRIMARY KEY, name text NOT NULL, email text NOT NULL,
       banned boolean DEFAULT false, ban_expires timestamp, suspended_at timestamp
     );
-    CREATE TABLE organization (id text PRIMARY KEY);
+    CREATE TABLE organization (id text PRIMARY KEY, default_member_usage_limit numeric);
     CREATE TABLE member (
       id text PRIMARY KEY, organization_id text REFERENCES organization(id),
       user_id text REFERENCES "user"(id), role text NOT NULL
@@ -169,9 +166,11 @@ beforeAll(async () => {
       decision_reason text, decided_by text REFERENCES "user"(id), decision jsonb,
       filed_by_kind text, filed_by_user_id text REFERENCES "user"(id) ON DELETE SET NULL,
       filed_by_api_key_id text REFERENCES organization_api_key(id) ON DELETE SET NULL,
-      filed_by_name text, request_context jsonb,
+      filed_by_name text, decided_by_kind text,
+      decided_by_api_key_id text REFERENCES organization_api_key(id) ON DELETE SET NULL,
+      decided_by_name text, request_context jsonb,
       created_at timestamp NOT NULL DEFAULT now(), updated_at timestamp NOT NULL DEFAULT now(),
-      decided_at timestamp,
+      decided_at timestamp, expires_at timestamp,
       CHECK (status IN ('pending', 'fulfilled', 'declined', 'cancelled', 'closed'))
     );
     CREATE UNIQUE INDEX pending_request_unique ON permission_access_request
@@ -187,6 +186,25 @@ beforeAll(async () => {
   transaction.mockImplementation((callback) => database.transaction(callback))
 })
 
+/**
+ * Every transition records its organization webhook event through the provisioned
+ * `enqueue_organization_webhook_event`, copied into this schema so it writes to the tables here.
+ */
+beforeAll(async () => {
+  await connection.unsafe(`
+    CREATE TABLE organization_webhook_endpoint
+      (LIKE public.organization_webhook_endpoint INCLUDING DEFAULTS INCLUDING CONSTRAINTS);
+    CREATE TABLE organization_webhook_event
+      (LIKE public.organization_webhook_event INCLUDING DEFAULTS INCLUDING CONSTRAINTS);
+  `)
+  const [{ definition }] = await connection<{ definition: string }[]>`
+    SELECT pg_get_functiondef(
+      'public.enqueue_organization_webhook_event(text, text, jsonb)'::regprocedure
+    ) AS definition
+  `
+  await connection.unsafe(definition.replace('FUNCTION public.', `FUNCTION "${schemaName}".`))
+})
+
 beforeEach(async () => {
   vi.mocked(recordAudit).mockClear()
   setEnvFlags({ isHosted: true, isBillingEnabled: true, isAccessControlEnabled: true })
@@ -199,7 +217,7 @@ beforeEach(async () => {
       ('admin', 'Admin', 'admin@example.test'), ('member', 'Member', 'member@example.test'),
       ('peer', 'Peer', 'peer@example.test'), ('external', 'External', 'external@example.test'),
       ('outsider', 'Outsider', 'outsider@example.test');
-    INSERT INTO organization VALUES ('org'), ('other');
+    INSERT INTO organization (id) VALUES ('org'), ('other');
     INSERT INTO organization_api_key VALUES
       ('org-key', 'org', 'Provisioning bot'), ('other-key', 'other', 'Other bot');
     INSERT INTO member VALUES
@@ -604,6 +622,47 @@ describe('access request member-to-admin flow on PostgreSQL', () => {
     })
   })
 
+  it('raises a member on the organization default by giving them their own cap', async () => {
+    await connection`UPDATE organization SET default_member_usage_limit = 10 WHERE id = 'org'`
+    const organizationScope = { kind: 'organization', organizationId: 'org' } as const
+    const { request } = await createAccessRequest.execute({
+      principal: member,
+      input: {
+        scope: organizationScope,
+        target: { kind: 'usage_limit', id: 'member' },
+        reason: 'Need more credits than the default',
+      },
+    })
+    const prepared = await preview(request.id)
+    expect(prepared).toMatchObject({
+      canApply: true,
+      resolutionKind: 'usage_limit',
+      currentLimitCredits: 2000,
+    })
+
+    await connection`UPDATE organization SET default_member_usage_limit = 12 WHERE id = 'org'`
+    const resolve = (expectedFingerprint: string, newLimitCredits: number) =>
+      resolveAccessRequest.execute({
+        principal: admin,
+        input: {
+          organizationId: 'org',
+          requestId: request.id,
+          decision: { action: 'apply', expectedFingerprint, newLimitCredits },
+        },
+      })
+    await expect(resolve(prepared.fingerprint, 3001)).rejects.toMatchObject({ code: 'conflict' })
+    const refreshed = await preview(request.id)
+    expect(refreshed).toMatchObject({ canApply: true, currentLimitCredits: 2400 })
+
+    expect(await resolve(refreshed.fingerprint, 3001)).toMatchObject({
+      changed: true,
+      request: { status: 'fulfilled' },
+    })
+    expect((await storedState()).memberLimits).toMatchObject([
+      { organization_id: 'org', user_id: 'member', usage_limit: '15.005', set_by: 'admin' },
+    ])
+  })
+
   it.each(['decline', 'cancel'] as const)(
     'keeps the policy denied after %s and makes the decision idempotent',
     async (action) => {
@@ -752,6 +811,93 @@ describe('access request member-to-admin flow on PostgreSQL', () => {
       })
     ).toMatchObject({ changed: true, request: { status: 'cancelled' } })
   })
+
+  it('sends one organization webhook event per transition, with the request status', async () => {
+    await connection`
+      INSERT INTO organization_webhook_endpoint (id, organization_id, url, event_types, encrypted_secret)
+      VALUES ('hook', 'org', 'https://hooks.example.test/sim',
+        ARRAY['access_request.created', 'access_request.resolved'], 'unused')
+    `
+    try {
+      const cancelled = await create()
+      await cancelAccessRequest.execute({
+        principal: member,
+        input: { scope, requestId: cancelled.request.id },
+      })
+      const declined = await create()
+      await resolveAccessRequest.execute({
+        principal: admin,
+        input: {
+          organizationId: 'org',
+          requestId: declined.request.id,
+          decision: { action: 'decline', reason: 'Not needed for this role' },
+        },
+      })
+      const closed = await create()
+      await connection`DELETE FROM permission_group_workspace WHERE id = 'group-primary'`
+      const fulfilled = await create()
+      await apply(fulfilled.request.id, (await preview(fulfilled.request.id)).fingerprint)
+
+      const events = await connection<{ type: string; payload: Record<string, unknown> }[]>`
+        SELECT type, payload FROM organization_webhook_event
+      `
+      const summary = events.map(({ type, payload }) => {
+        const { accessRequest } = (payload as { data: { accessRequest: Record<string, unknown> } })
+          .data
+        return {
+          type,
+          id: accessRequest.id,
+          status: accessRequest.status,
+          resolvedBy: accessRequest.resolvedBy,
+        }
+      })
+      const created = (id: string) => ({
+        type: 'access_request.created',
+        id,
+        status: 'pending',
+        resolvedBy: undefined,
+      })
+      const decided = (id: string, status: string, resolvedBy: string | null) => ({
+        type: 'access_request.resolved',
+        id,
+        status,
+        resolvedBy: resolvedBy && { kind: 'user', id: resolvedBy },
+      })
+      expect(summary).toHaveLength(8)
+      expect(summary).toEqual(
+        expect.arrayContaining([
+          created(cancelled.request.id),
+          decided(cancelled.request.id, 'cancelled', 'member'),
+          created(declined.request.id),
+          decided(declined.request.id, 'declined', 'admin'),
+          created(closed.request.id),
+          decided(closed.request.id, 'closed', null),
+          created(fulfilled.request.id),
+          decided(fulfilled.request.id, 'fulfilled', 'admin'),
+        ])
+      )
+      const deciders = await connection`
+        SELECT id, decided_by_kind, decided_by_name FROM permission_access_request
+      `
+      expect(deciders).toHaveLength(4)
+      expect(deciders).toEqual(
+        expect.arrayContaining([
+          { id: cancelled.request.id, decided_by_kind: 'user', decided_by_name: 'Member' },
+          { id: declined.request.id, decided_by_kind: 'user', decided_by_name: 'Admin' },
+          { id: closed.request.id, decided_by_kind: null, decided_by_name: null },
+        ])
+      )
+      expect(
+        await connection`
+          SELECT id FROM outbox_event WHERE event_type = 'organization-webhook.fanout'
+        `
+      ).toHaveLength(8)
+    } finally {
+      await connection`
+        TRUNCATE organization_webhook_endpoint, organization_webhook_event, outbox_event
+      `
+    }
+  })
 })
 
 describe('access requests filed for a member on PostgreSQL', () => {
@@ -774,8 +920,9 @@ describe('access requests filed for a member on PostgreSQL', () => {
 
   async function filedRows() {
     return connection`
-      SELECT requester_id, status, decided_by, filed_by_kind, filed_by_user_id,
-        filed_by_api_key_id, filed_by_name, request_context
+      SELECT requester_id, status, decided_by, decided_by_kind, decided_by_api_key_id,
+        decided_by_name, filed_by_kind, filed_by_user_id, filed_by_api_key_id, filed_by_name,
+        request_context
       FROM permission_access_request ORDER BY created_at, id
     `
   }
@@ -1046,7 +1193,7 @@ describe('access requests filed for a member on PostgreSQL', () => {
     ])
   })
 
-  it('lets the same key file and resolve a request, naming the key in both audit records', async () => {
+  it('lets the same key file and resolve a request, recording the key as its decider and in both audit records', async () => {
     const key = organizationKey()
     const { request } = await fileFor(key)
     const prepared = await previewAccessRequest.execute({
@@ -1062,8 +1209,22 @@ describe('access requests filed for a member on PostgreSQL', () => {
           decision: { action: 'apply', expectedFingerprint: prepared.fingerprint },
         },
       })
-    ).toMatchObject({ changed: true, request: { status: 'fulfilled' } })
-    expect(await filedRows()).toMatchObject([{ status: 'fulfilled', decided_by: null }])
+    ).toMatchObject({
+      changed: true,
+      request: {
+        status: 'fulfilled',
+        decidedBy: { kind: 'organization_api_key', id: 'org-key', name: 'Provisioning bot' },
+      },
+    })
+    expect(await filedRows()).toMatchObject([
+      {
+        status: 'fulfilled',
+        decided_by: null,
+        decided_by_kind: 'organization_api_key',
+        decided_by_api_key_id: 'org-key',
+        decided_by_name: 'Provisioning bot',
+      },
+    ])
     expect(
       vi.mocked(recordAudit).mock.calls.map(([entry]) => ({
         action: entry.action,

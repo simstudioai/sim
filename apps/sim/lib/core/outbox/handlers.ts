@@ -49,10 +49,17 @@ import {
 } from '@/lib/knowledge/documents/processing-events'
 import { KNOWLEDGE_DOCUMENT_RECOVERY_OUTBOX_EVENT } from '@/lib/knowledge/documents/processing-recovery-event'
 import { KNOWLEDGE_STORAGE_CLEANUP_EVENT } from '@/lib/knowledge/documents/storage-cleanup-event'
+import { UNUSED_DOCUMENT_DIGEST_EVENT } from '@/lib/knowledge/documents/unused-review-event'
 import { MEETING_SUMMARY_EVENT } from '@/lib/meetings/summary/event'
 import { MEETING_USAGE_EVENT } from '@/lib/meetings/usage-event'
 import { INBOX_CLEANUP_EVENT } from '@/lib/mothership/inbox/cleanup-event'
 import { MEMORY_CLEANUP_EVENT } from '@/lib/mothership/memories/cleanup-event'
+import {
+  ORGANIZATION_WEBHOOK_DISABLED_NOTICE_EVENT,
+  ORGANIZATION_WEBHOOK_DRAIN_EVENT,
+  ORGANIZATION_WEBHOOK_FANOUT_EVENT,
+} from '@/lib/organization-webhooks/events'
+import { INACTIVE_WORKSPACE_REPORT_EVENT } from '@/lib/organizations/inactive-workspace-report-event'
 import { ORGANIZATION_RESOURCE_CLEANUP_EVENT } from '@/lib/organizations/resource-cleanup-event'
 import {
   PROJECT_FILE_DOCUMENT_RETIRE_EVENT,
@@ -78,6 +85,7 @@ import {
   WORKSPACE_OPERATION_OBSERVE_EVENT,
   WORKSPACE_WORKFLOWS_CHANGED_EVENT,
 } from '@/lib/workspaces/operations/outbox-events'
+import { RETIRED_WORKSPACE_NOTICE_EVENT } from '@/lib/workspaces/retirement/notice-event'
 import {
   PERMISSION_ACCESS_REQUEST_CREATED_EVENT,
   PERMISSION_ACCESS_REQUEST_DECIDED_EVENT,
@@ -275,6 +283,46 @@ export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
         '@/lib/knowledge/documents/processing-outbox-handler'
       )
       return knowledgeDocumentProcessingOutboxHandlers
+    },
+  },
+  {
+    events: [
+      ORGANIZATION_WEBHOOK_FANOUT_EVENT,
+      ORGANIZATION_WEBHOOK_DRAIN_EVENT,
+      ORGANIZATION_WEBHOOK_DISABLED_NOTICE_EVENT,
+    ],
+    load: async () => {
+      const { organizationWebhookOutboxHandlers } = await import(
+        '@/lib/organization-webhooks/outbox'
+      )
+      return organizationWebhookOutboxHandlers
+    },
+  },
+  {
+    events: [INACTIVE_WORKSPACE_REPORT_EVENT],
+    load: async () => {
+      const { inactiveWorkspaceReportOutboxHandlers } = await import(
+        '@/lib/organizations/inactive-workspace-report'
+      )
+      return inactiveWorkspaceReportOutboxHandlers
+    },
+  },
+  {
+    events: [UNUSED_DOCUMENT_DIGEST_EVENT],
+    load: async () => {
+      const { unusedDocumentReviewOutboxHandlers } = await import(
+        '@/lib/knowledge/documents/unused-review'
+      )
+      return unusedDocumentReviewOutboxHandlers
+    },
+  },
+  {
+    events: [RETIRED_WORKSPACE_NOTICE_EVENT],
+    load: async () => {
+      const { retiredWorkspaceNoticeOutboxHandlers } = await import(
+        '@/lib/workspaces/retirement/notice-handler'
+      )
+      return retiredWorkspaceNoticeOutboxHandlers
     },
   },
   {

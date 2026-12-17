@@ -63,6 +63,7 @@ import {
 import {
   downloadFileFromStorage,
   downloadServableFileFromStorage,
+  recordServableFileUse,
 } from '@/lib/uploads/utils/file.server'
 import { docNotReadyResponse } from '@/lib/uploads/utils/servable-file-response'
 import { buildZipEntryPaths } from '@/lib/uploads/zip-entry-path'
@@ -103,6 +104,7 @@ import {
   updateWorkspaceFileShare,
 } from '@/lib/workspace-files/application/share-workspace-file'
 import { updateWorkspaceFileContent } from '@/lib/workspace-files/application/update-workspace-file-content'
+import { decodeEditableText } from '@/lib/workspace-files/decode-editable-text'
 import { selectDirectoryEntries } from '@/lib/workspace-files/directory-listing'
 import type { WorkspaceFileContentEdit } from '@/lib/workspace-files/edit-content'
 import { toWorkspaceFileFolderPathView } from '@/lib/workspace-files/folder-display-path'
@@ -426,6 +428,8 @@ const extractUserFileTextContent = async (
       maxBytes: MAX_GET_CONTENT_FILE_BYTES,
       filePrincipal: context.principal,
       signal: context.signal,
+      // Recorded by the content operation once it returns the text.
+      recordUse: false,
     }
   )
 
@@ -1223,6 +1227,10 @@ export async function executeFileManageOperation(
         const contents: string[] = []
         const lineRanges: FileTextLineRange[] = []
         let totalBytes = 0
+        const delivered: {
+          file: UserFile
+          contributingFiles?: ExtractedFileText['contributingFiles']
+        }[] = []
         for (const source of sources) {
           signal?.throwIfAborted()
           const denied = source.identity
@@ -1252,6 +1260,7 @@ export async function executeFileManageOperation(
             extracted.truncated
           )
           if (range) lineRanges.push(range)
+          delivered.push({ file: source.file, contributingFiles: extracted.contributingFiles })
           totalBytes += Buffer.byteLength(content, 'utf8')
           if (totalBytes > MAX_GET_CONTENT_TOTAL_BYTES) {
             return contentResponse(
@@ -1272,7 +1281,7 @@ export async function executeFileManageOperation(
           ? await getFileContentProvenance(principal, workspaceId, provenanceSources, signal)
           : undefined
 
-        return contentResponse(
+        const response = await contentResponse(
           {
             success: true,
             data: { contents, ...(lineRanges.length > 0 ? { lineRanges } : {}) },
@@ -1280,6 +1289,11 @@ export async function executeFileManageOperation(
           undefined,
           provenance
         )
+        // Each returned file and every file its text was compiled from.
+        if (response.ok)
+          for (const { file, contributingFiles } of delivered)
+            recordServableFileUse(file, contributingFiles)
+        return response
       }
 
       case 'write': {
@@ -1362,6 +1376,8 @@ export async function executeFileManageOperation(
             // to resolve them; without one the resolver can only serve an
             // already-published artifact and throws when there is none.
             filePrincipal: principal,
+            // Writing a file from another copies it; the copy is not a use of the source.
+            recordUse: false,
           })
           inputProvenance = await deriveWorkspaceFileSecretProvenance({
             principal,
@@ -1662,7 +1678,7 @@ export async function executeFileManageOperation(
               maxBytes: MAX_WORKSPACE_FILE_CONTENT_BYTES,
             },
           })
-          const finalContent = existingBuffer.toString('utf-8') + content
+          const finalContent = decodeEditableText(existingBuffer) + content
           const fileBuffer = Buffer.from(finalContent, 'utf-8')
           const { file: appended } = await updateWorkspaceFileContent.execute({
             principal,
@@ -1939,6 +1955,8 @@ export async function executeFileManageOperation(
               maxBytes: MAX_COMPRESS_FILE_BYTES,
               filePrincipal: principal,
               signal,
+              // Zipping copies the files; the archive is not a use of them.
+              recordUse: false,
             }
           )
           const renderedSources = await bindRenderedContentSources(context, contributingFiles)
@@ -2103,6 +2121,8 @@ export async function executeFileManageOperation(
 
         const archiveBuffer = await downloadFileFromStorage(archive, requestId, logger, {
           maxBytes: MAX_ARCHIVE_BYTES,
+          // Extracting an archive copies its entries out; it is not a use of the archive.
+          recordUse: false,
         })
         signal?.throwIfAborted()
 

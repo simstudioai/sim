@@ -29,7 +29,10 @@ export function createSessionPrincipal(
   return { kind: 'session', userId: 'user-1', sessionId: 'session-1', ...overrides }
 }
 
-/** A personal-API-key principal. Defaults: `user-1` / `key-1`, write access. */
+/**
+ * A personal-API-key principal. Defaults: `user-1` / `key-1`, write access, and every scope its access
+ * allows, as a key from before scopes holds.
+ */
 export function createPersonalApiKeyPrincipal(
   overrides: Partial<PersonalApiKeyPrincipal> = {}
 ): PersonalApiKeyPrincipal {
@@ -38,6 +41,10 @@ export function createPersonalApiKeyPrincipal(
     userId: 'user-1',
     keyId: 'key-1',
     access: 'write',
+    scopes:
+      overrides.access === 'read'
+        ? ['api:read', 'search:read', 'assistant:use']
+        : ['api:read', 'api:write', 'search:read', 'assistant:use'],
     ...overrides,
   }
 }
