@@ -479,6 +479,9 @@ export function useTransferOwnership() {
       queryClient.invalidateQueries({
         queryKey: organizationKeys.memberUsageLimits(variables.orgId),
       })
+      queryClient.invalidateQueries({
+        queryKey: accessRequestKeys.organizationDetails(variables.orgId),
+      })
       queryClient.invalidateQueries({ queryKey: organizationKeys.lists() })
       queryClient.invalidateQueries({ queryKey: subscriptionKeys.all })
       queryClient.invalidateQueries({ queryKey: workspaceKeys.lists() })

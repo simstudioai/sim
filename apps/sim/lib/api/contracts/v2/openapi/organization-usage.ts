@@ -82,7 +82,8 @@ export const organizationUsageOpenApiRoutes = [
       tags: ['Organizations'],
       errors: RESOURCE_ERRORS,
       success: {
-        description: 'The saved credit cap, unlimited, or null when the person has no setting of their own.',
+        description:
+          'The saved credit cap, unlimited, or null when the person has no setting of their own.',
         headers: RATE_LIMIT_HEADERS,
       },
     },
