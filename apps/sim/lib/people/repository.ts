@@ -243,12 +243,15 @@ export interface PeopleScope {
   startedBefore?: string
 }
 
-/** `under_links`: the person `underId` names and everyone under them, followed by a comma. */
+/**
+ * `under_links`: the person `underId` names and everyone under them, followed by a comma. One `IN`
+ * lets Postgres hash the ids; two joined by `OR` would rescan the whole org for every person.
+ */
 function underRelations(underId: string) {
   return sql`${descendantRelations(sql`SELECT l.id FROM links l WHERE ${isPerson(underId)} LIMIT 1`)},
     under_links AS (
       SELECT l.* FROM links l
-      WHERE l.id IN (SELECT id FROM descendants) OR l.id IN (SELECT id FROM under_root)
+      WHERE l.id IN (SELECT id FROM descendants UNION ALL SELECT id FROM under_root)
     ),`
 }
 
