@@ -9,8 +9,8 @@ import type { EvaluationContent, EvaluationQuestion } from '@/providers/evaluati
 
 const MAX_QUESTIONS = 1000
 const QUESTION_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/
-/** Up to 128 characters, with no control characters and no space at either end. */
-const OPTION_PATTERN = /^(?! )[^\p{Cc}]{1,128}(?<! )$/u
+/** 1 to 128 characters: ordinary spaces inside only, and no control, format, or separator characters. */
+const OPTION_PATTERN = /^(?! )(?:[^\p{Cc}\p{Cf}\p{Z}]| ){1,128}(?<! )$/u
 
 const responseSchema = z.object({
   answers: answersSchema,
@@ -81,7 +81,7 @@ export const geminiDecisionsAdapter: EvaluationAdapter = {
         Object.keys(question.criteria).some((option) => !OPTION_PATTERN.test(option))
       ) {
         throw new Error(
-          `${model} Choice options must be 1–128 characters with no leading or trailing spaces`
+          `${model} Choice options must be 1–128 visible characters with no leading or trailing spaces`
         )
       }
       if (question.type === 'score' && question.criteria.some(isBlank)) {

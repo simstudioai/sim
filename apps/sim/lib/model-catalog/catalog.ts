@@ -762,8 +762,9 @@ export function buildProviderFaqs(provider: CatalogProvider): CatalogFaq[] {
 
   const toolUseModels = provider.currentModels.filter(
     (m) =>
-      m.capabilities.toolUsageControl !== undefined ||
-      provider.providerCapabilityTags.includes('Tool Use')
+      !m.capabilities.evaluation &&
+      (m.capabilities.toolUsageControl !== undefined ||
+        provider.providerCapabilityTags.includes('Tool Use'))
   )
   const namedModels = provider.currentModels.slice(0, 6)
 

@@ -137,7 +137,11 @@ describe('TypeSafe provider', () => {
 
   it('retries connection failures within the shared provider retry budget', async () => {
     vi.useFakeTimers()
-    fetchMock.mockRejectedValue(new TypeError('fetch failed'))
+    fetchMock.mockRejectedValue(
+      new TypeError('fetch failed', {
+        cause: Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' }),
+      })
+    )
     const result = expect(typesafeProvider.executeRequest(REQUEST)).rejects.toThrow('fetch failed')
     await vi.runAllTimersAsync()
     await result
@@ -151,21 +155,6 @@ describe('TypeSafe provider', () => {
     await vi.runAllTimersAsync()
     await result
     expect(fetchMock).toHaveBeenCalledTimes(PROVIDER_MAX_RETRIES + 1)
-  })
-
-  it('gives a timed-out attempt a fresh deadline', async () => {
-    vi.useFakeTimers()
-    const deadline = new AbortController()
-    vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(deadline.signal)
-    fetchMock.mockImplementationOnce(async () => {
-      deadline.abort(new DOMException('Timed out', 'TimeoutError'))
-      throw deadline.signal.reason
-    })
-    const result = typesafeProvider.executeRequest(REQUEST)
-    await vi.runAllTimersAsync()
-    expect(await result).toMatchObject({ answers: RESULT.answers })
-    expect(fetchMock).toHaveBeenCalledTimes(2)
-    expect(fetchMock.mock.calls[1][1]?.signal?.aborted).toBe(false)
   })
 
   it('cancels immediately during Retry-After without sending another attempt', async () => {

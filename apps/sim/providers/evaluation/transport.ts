@@ -1,48 +1,35 @@
-import { interruptibleSleep } from '@sim/utils/helpers'
+import { createLogger } from '@sim/logger'
 import { isRecordLike } from '@sim/utils/object'
-import { backoffWithJitter } from '@sim/utils/retry'
-import { isQuotaExhaustionBody } from '@/lib/core/errors/provider-quota'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { stringifyBoundedJson } from '@/lib/core/utils/bounded-json'
 import {
   readResponseJsonWithLimit,
   readResponseTextWithLimit,
 } from '@/lib/core/utils/stream-limits'
-import {
-  isRetryableProviderStatus,
-  isWithinRetryWindow,
-  providerRetryAfterMs,
-} from '@/providers/retry'
-import { PROVIDER_HEADERS_TIMEOUT_MS, PROVIDER_MAX_RETRIES } from '@/providers/transport'
+import { fetchWithProviderRetry } from '@/providers/retry'
+import { PROVIDER_HEADERS_TIMEOUT_MS } from '@/providers/transport'
+
+const logger = createLogger('EvaluationTransport')
 
 const MAX_EVALUATION_RESPONSE_BYTES = 10 * 1024 * 1024
 export const MAX_EVALUATION_REQUEST_BYTES = 10 * 1024 * 1024
 
 const MAX_ERROR_RESPONSE_BYTES = 64 * 1024
 
-class EvaluationHttpError extends Error {
-  constructor(
-    vendor: string,
-    status: number,
-    readonly retryAfterMs: number | null,
-    readonly retryable: boolean,
-    code: string | undefined
-  ) {
-    super(`${vendor} evaluation failed (HTTP ${status}${code ? `, ${code}` : ''})`)
-    this.name = 'EvaluationHttpError'
-  }
-}
-
 /**
- * The vendor's machine-readable error code, such as `safety`, or the reason Google gives in the
- * details when its code is only the HTTP status. The message is never surfaced: vendors quote the
- * request in it.
+ * What a failed response says in machine-readable form: the vendor's error code, such as `safety`,
+ * or the reason Google gives in the details when its code is only the HTTP status. The message is
+ * read for one case no vendor gives a code, too much input, and is never surfaced: vendors quote
+ * the request in it.
  */
-function parseErrorCode(text: string): string | undefined {
+function describeFailure(text: string): string | undefined {
   try {
     const body: unknown = JSON.parse(text)
     const error = isRecordLike(body) ? body.error : undefined
     if (!isRecordLike(error)) return undefined
+    if (typeof error.message === 'string' && /\bexceeds\b.*\btokens?\b/i.test(error.message)) {
+      return 'the state and questions exceed the model token limit'
+    }
     const details = Array.isArray(error.details) ? error.details.filter(isRecordLike) : []
     return [error.code, ...details.map(({ reason }) => reason)].find(
       (code): code is string => typeof code === 'string' && /^[a-z][a-z_]{0,63}$/i.test(code)
@@ -50,25 +37,6 @@ function parseErrorCode(text: string): string | undefined {
   } catch {
     return undefined
   }
-}
-
-async function toHttpError(
-  vendor: string,
-  response: Response,
-  signal: AbortSignal
-): Promise<EvaluationHttpError> {
-  const text = await readResponseTextWithLimit(response, {
-    maxBytes: MAX_ERROR_RESPONSE_BYTES,
-    label: `${vendor} evaluation error response`,
-    signal,
-  }).catch(() => '')
-  return new EvaluationHttpError(
-    vendor,
-    response.status,
-    providerRetryAfterMs(response.headers),
-    isRetryableProviderStatus(response.status) && !isQuotaExhaustionBody(text),
-    parseErrorCode(text)
-  )
 }
 
 interface EvaluationHttpRequest {
@@ -80,7 +48,7 @@ interface EvaluationHttpRequest {
   abortSignal?: AbortSignal
 }
 
-/** Posts one evaluation, retrying transient failures within the shared provider budget. */
+/** Posts one evaluation, retrying transient failures under the shared provider policy. */
 export async function postEvaluation({
   vendor,
   url,
@@ -92,39 +60,35 @@ export async function postEvaluation({
   if (payload === undefined) {
     throw new Error(`${vendor} evaluation request exceeds the size or JSON complexity limit`)
   }
-  for (let attempt = 0; ; attempt++) {
-    abortSignal?.throwIfAborted()
-    const timeout = AbortSignal.timeout(PROVIDER_HEADERS_TIMEOUT_MS)
-    const signal = abortSignal ? AbortSignal.any([abortSignal, timeout]) : timeout
-    let response: Response | undefined
-    try {
-      signal.throwIfAborted()
-      response = await outboundFetch(url, {
+  abortSignal?.throwIfAborted()
+  const response = await fetchWithProviderRetry(
+    () => {
+      const timeout = AbortSignal.timeout(PROVIDER_HEADERS_TIMEOUT_MS)
+      return outboundFetch(url, {
         method: 'POST',
         headers: { ...headers, 'Content-Type': 'application/json' },
         body: payload,
-        signal,
+        signal: abortSignal ? AbortSignal.any([abortSignal, timeout]) : timeout,
         redirect: 'error',
       })
-      if (!response.ok) {
-        throw await toHttpError(vendor, response, signal)
-      }
-      return await readResponseJsonWithLimit(response, {
-        maxBytes: MAX_EVALUATION_RESPONSE_BYTES,
-        label: `${vendor} evaluation response`,
-        signal,
-      })
-    } catch (error) {
-      abortSignal?.throwIfAborted()
-      const retryable =
-        error instanceof EvaluationHttpError
-          ? error.retryable
-          : !response || timeout.aborted || error instanceof TypeError
-      const retryAfterMs = error instanceof EvaluationHttpError ? error.retryAfterMs : null
-      if (!retryable || attempt >= PROVIDER_MAX_RETRIES || !isWithinRetryWindow(retryAfterMs)) {
-        throw error
-      }
-      await interruptibleSleep(backoffWithJitter(attempt + 1, retryAfterMs), abortSignal)
-    }
+    },
+    { logger, label: vendor, abortSignal }
+  )
+  if (!response.ok) {
+    const text = await readResponseTextWithLimit(response, {
+      maxBytes: MAX_ERROR_RESPONSE_BYTES,
+      label: `${vendor} evaluation error response`,
+      signal: abortSignal,
+    }).catch(() => '')
+    abortSignal?.throwIfAborted()
+    const reason = describeFailure(text)
+    throw new Error(
+      `${vendor} evaluation failed (HTTP ${response.status}${reason ? `, ${reason}` : ''})`
+    )
   }
+  return readResponseJsonWithLimit(response, {
+    maxBytes: MAX_EVALUATION_RESPONSE_BYTES,
+    label: `${vendor} evaluation response`,
+    signal: abortSignal,
+  })
 }

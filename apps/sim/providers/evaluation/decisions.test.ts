@@ -209,6 +209,16 @@ describe('Gemini and OpenAI decisions', () => {
       'Choice options',
       { a: { type: 'choice', instructions: 'Which?', criteria: { ok: null, ' padded': null } } },
     ],
+    [
+      'Choice options',
+      {
+        a: {
+          type: 'choice',
+          instructions: 'Which?',
+          criteria: { ok: null, 'non\u00a0break': null },
+        },
+      },
+    ],
     ['Score levels', { a: { type: 'score', instructions: 'How?', criteria: ['Low', ' '] } }],
     ['need instructions', { a: { type: 'noul', instructions: '' } }],
   ])('refuses %s Gemini would reject', async (message, questions) => {
@@ -234,5 +244,15 @@ describe('Gemini and OpenAI decisions', () => {
     await expect(evaluate(VENDORS[0])).rejects.toMatchObject({
       message: `Google evaluation failed (HTTP 400, ${code})`,
     })
+  })
+
+  it.each([
+    'The input token count exceeds the maximum number of tokens allowed (262144).',
+    'Decision input exceeds the token limit.',
+  ])('explains an input over the token limit: %s', async (message) => {
+    fetchMock.mockResolvedValue(
+      Response.json({ error: { code: 'invalid_request', message } }, { status: 400 })
+    )
+    await expect(evaluate(VENDORS[0])).rejects.toThrow('exceed the model token limit')
   })
 })
