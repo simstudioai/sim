@@ -449,11 +449,7 @@ export const updateOrganizationMemberUsageLimitContract = defineRouteContract({
   response: {
     mode: 'json',
     schema: successResponseSchema.extend({
-      data: z
-        .object({
-          creditLimit: z.number().nullable(),
-        })
-        .optional(),
+      data: updateOrganizationMemberUsageLimitBodySchema.optional(),
     }),
   },
 })

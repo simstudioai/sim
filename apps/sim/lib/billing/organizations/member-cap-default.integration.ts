@@ -2,6 +2,7 @@
  * The organization's default member credit cap against real PostgreSQL and Redis: who it applies
  * to, what outranks it, and that admission headroom follows it.
  */
+import { recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
 import {
   member,
@@ -29,6 +30,7 @@ import {
 import { checkActorUsageCaps } from '@/lib/billing/calculations/usage-monitor'
 import { releaseExecutionSlot } from '@/lib/billing/calculations/usage-reservation'
 import { resolveBillingAttribution } from '@/lib/billing/core/attribution'
+import { resetUsageGateCache } from '@/lib/billing/core/usage-gate-cache'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { OrganizationAdminRequiredError } from '@/lib/core/application/organization-role'
 import {
@@ -104,11 +106,71 @@ async function spend(userId: string, dollars: string) {
   })
 }
 
+/** An enterprise organization where the member has spent `spentDollars`, and the runs it admits. */
+async function seedAdmission(spentDollars: string) {
+  const now = new Date()
+  await db.insert(subscription).values({
+    id: generateId(),
+    plan: 'enterprise',
+    referenceId: f.orgId,
+    status: 'active',
+    metadata: { workspaces: 'unlimited' },
+    periodStart: new Date(now.getTime() - DAY_MS),
+    periodEnd: new Date(now.getTime() + 29 * DAY_MS),
+  })
+  await db.update(organization).set({ orgUsageLimit: '1000' }).where(eq(organization.id, f.orgId))
+  const [root, target] = [generateId(), generateId()]
+  for (const id of [root, target]) {
+    await insertWorkspaceFixture(db, {
+      id,
+      name: `Default cap ${id}`,
+      ownerId: f.ownerId,
+      organizationId: f.orgId,
+      workspaceMode: WORKSPACE_MODE.ORGANIZATION,
+      billedAccountUserId: f.ownerId,
+    })
+    workspaceIds.push(id)
+  }
+  const rootAttribution = await resolveBillingAttribution({
+    actorUserId: f.memberId,
+    workspaceId: root,
+  })
+  await db.insert(usageLog).values({
+    id: generateId(),
+    userId: f.memberId,
+    category: 'model',
+    source: 'workflow',
+    description: 'default cap test',
+    cost: spentDollars,
+    billingEntityType: 'organization',
+    billingEntityId: f.orgId,
+    billingPeriodStart: new Date(rootAttribution.billingPeriod.start),
+    billingPeriodEnd: new Date(rootAttribution.billingPeriod.end),
+    workspaceId: root,
+  })
+
+  return { rootAttribution, target }
+}
+
+/** Admits a run of the member's into `target`, started from another workspace as a child call is. */
+function admitRun({ rootAttribution, target }: Awaited<ReturnType<typeof seedAdmission>>) {
+  const executionId = generateId()
+  reservations.push(executionId)
+  return prepareWorkflowExecutionAdmission(
+    { userId: f.memberId, billingAttribution: rootAttribution },
+    target,
+    executionId
+  )
+}
+
 function check(userId: string) {
   return checkActorUsageCaps(userId, f.orgId, null, period)
 }
 
-function setOwnLimit(userId: string, creditLimit: number | null) {
+function setOwnLimit(
+  userId: string,
+  creditLimit: UpdateOrganizationMemberUsageLimitInput['creditLimit']
+) {
   /** The use case's `execute` is typed by its operation's input, which omits the cap itself. */
   const input: UpdateOrganizationMemberUsageLimitInput = {
     organizationId: f.orgId,
@@ -129,6 +191,8 @@ beforeAll(async () => {
 beforeEach(() => {
   setEnvFlags({ isHosted: true, isBillingEnabled: true })
   redisConfigMockFns.mockGetRedisClient.mockReturnValue(redis)
+  vi.mocked(recordAudit).mockClear()
+  resetUsageGateCache()
   f = newFixture()
 })
 
@@ -180,23 +244,40 @@ describe('default member credit cap on PostgreSQL', () => {
     expect(await check(f.memberId)).toMatchObject({ isExceeded: true, limit: 1 })
   })
 
-  it('reads a member row with no limit as uncapped despite the default', async () => {
-    await seed('1')
-    await spend(f.memberId, '1')
-    /** Nothing writes this override yet; a later release will, once every reader tolerates it. */
-    await db.insert(organizationMemberUsageLimit).values({
-      id: generateId(),
-      organizationId: f.orgId,
-      userId: f.memberId,
-      usageLimit: null,
-    })
+  it('admits an unlimited member past the default until their setting is cleared', async () => {
+    await seed('0.02')
+    const admission = await seedAdmission('1')
+    const refusal = { statusCode: 402, message: expect.stringContaining('Member credit limit') }
+    await expect(admitRun(admission)).rejects.toMatchObject(refusal)
 
-    expect(await check(f.memberId)).toEqual({
-      kind: 'member',
-      isExceeded: false,
-      currentUsage: 0,
-      limit: null,
-    })
+    await setOwnLimit(f.memberId, 'unlimited')
+    expect(
+      await db
+        .select({ usageLimit: organizationMemberUsageLimit.usageLimit })
+        .from(organizationMemberUsageLimit)
+        .where(eq(organizationMemberUsageLimit.organizationId, f.orgId))
+    ).toEqual([{ usageLimit: null }])
+    await admitRun(admission)
+
+    /**
+     * A cap replaces the exemption and the exemption replaces a cap, on the same row. The gate
+     * serves an admission from cache for minutes, so a tightened setting needs it dropped.
+     */
+    await setOwnLimit(f.memberId, 0)
+    resetUsageGateCache()
+    await expect(admitRun(admission)).rejects.toMatchObject(refusal)
+    await setOwnLimit(f.memberId, 'unlimited')
+    await admitRun(admission)
+
+    await setOwnLimit(f.memberId, null)
+    resetUsageGateCache()
+    await expect(admitRun(admission)).rejects.toMatchObject(refusal)
+    expect(vi.mocked(recordAudit).mock.calls.map(([entry]) => entry.metadata)).toMatchObject(
+      ['unlimited', 0, 'unlimited', null].map((creditLimit) => ({
+        targetUserId: f.memberId,
+        creditLimit,
+      }))
+    )
   })
 
   it('refuses a default change by an admin demoted while the change waited', async () => {
@@ -248,59 +329,10 @@ describe('default member credit cap on PostgreSQL', () => {
 
   it('admits only as many parallel runs as the default leaves headroom for', async () => {
     await seed('0.02')
-    const now = new Date()
-    await db.insert(subscription).values({
-      id: generateId(),
-      plan: 'enterprise',
-      referenceId: f.orgId,
-      status: 'active',
-      metadata: { workspaces: 'unlimited' },
-      periodStart: new Date(now.getTime() - DAY_MS),
-      periodEnd: new Date(now.getTime() + 29 * DAY_MS),
-    })
-    await db.update(organization).set({ orgUsageLimit: '1000' }).where(eq(organization.id, f.orgId))
-    const [root, target] = [generateId(), generateId()]
-    for (const id of [root, target]) {
-      await insertWorkspaceFixture(db, {
-        id,
-        name: `Default cap ${id}`,
-        ownerId: f.ownerId,
-        organizationId: f.orgId,
-        workspaceMode: WORKSPACE_MODE.ORGANIZATION,
-        billedAccountUserId: f.ownerId,
-      })
-      workspaceIds.push(id)
-    }
-    const rootAttribution = await resolveBillingAttribution({
-      actorUserId: f.memberId,
-      workspaceId: root,
-    })
-    await db.insert(usageLog).values({
-      id: generateId(),
-      userId: f.memberId,
-      category: 'model',
-      source: 'workflow',
-      description: 'default cap test',
-      cost: '0.01',
-      billingEntityType: 'organization',
-      billingEntityId: f.orgId,
-      billingPeriodStart: new Date(rootAttribution.billingPeriod.start),
-      billingPeriodEnd: new Date(rootAttribution.billingPeriod.end),
-      workspaceId: root,
-    })
+    const admission = await seedAdmission('0.01')
 
     /** Cross-workspace child runs: the admission path that checks limits, then reserves. */
-    const results = await Promise.allSettled(
-      Array.from({ length: 10 }, () => {
-        const executionId = generateId()
-        reservations.push(executionId)
-        return prepareWorkflowExecutionAdmission(
-          { userId: f.memberId, billingAttribution: rootAttribution },
-          target,
-          executionId
-        )
-      })
-    )
+    const results = await Promise.allSettled(Array.from({ length: 10 }, () => admitRun(admission)))
 
     expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(2)
     const refused = results.flatMap((result) =>

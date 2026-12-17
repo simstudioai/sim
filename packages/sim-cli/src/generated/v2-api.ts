@@ -21106,11 +21106,11 @@ export type UpdateOrganizationMemberUsageLimitParams = {
 export type UpdateOrganizationMemberUsageLimitQuery = Record<string, never>
 
 export type UpdateOrganizationMemberUsageLimitBody = {
-  creditLimit: number | null
+  creditLimit: number | 'unlimited' | null
 }
 
 type UpdateOrganizationMemberUsageLimitResponseRef0 = {
-  creditLimit: number | null
+  creditLimit: number | 'unlimited' | null
 }
 
 export type UpdateOrganizationMemberUsageLimitResponse = {
@@ -32618,9 +32618,10 @@ export const V2_OPERATIONS = {
       creditLimit: {
         kind: 'integer',
         nullable: true,
+        keywords: ['unlimited'] as const,
         required: true,
         describe:
-          'Credit cap for this person in whole credits; 0 prevents further credit-consuming usage. Send null to clear their own cap so the default member credit limit applies. Organization limits still apply.',
+          'Credit cap for this person in whole credits; 0 prevents further credit-consuming usage. Send unlimited to exempt them from the default member credit limit, or null to clear their own setting so that default applies. Organization limits still apply.',
       },
     },
   },

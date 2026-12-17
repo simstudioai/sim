@@ -11,6 +11,7 @@ import {
   Info,
 } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
+import type { MemberCreditLimit } from '@/lib/billing/application/usage-limit-validation'
 import {
   useOrganizationMemberUsageLimit,
   useUpdateOrganizationMemberUsageLimit,
@@ -38,9 +39,9 @@ interface ManageCreditsModalProps {
  * Modal for viewing a member's credits used in the organization's workspaces and
  * setting their per-member credit limit. "Credits used" is a read-only chip;
  * "Credit limit" is editable, and blank follows the organization's default member
- * limit (no limit when it sets none). With a default, the footer can return a
- * member who has their own limit to it. Hosted-only feature — surfaced only from
- * the Organization tab, which already requires hosted + Team plan.
+ * limit (no limit when it sets none). With a default, the footer can exempt a
+ * member from it, or return one with their own setting to it. Hosted-only feature —
+ * surfaced only from the Organization tab, which already requires hosted + Team plan.
  */
 export function ManageCreditsModal({
   open,
@@ -78,7 +79,7 @@ export function ManageCreditsModal({
   const defaultLimit = data?.defaultCreditLimit ?? null
   /** A member row with no limit: no cap applies to them, even with a default. */
   const hasNoCapOverride = data?.limitSource === 'member' && currentSetting === null
-  /** A blank field shows the no-cap override too; only Reset to default clears it. */
+  /** A blank field shows the no-cap override too; only the footer actions set or clear it. */
   const isDirty = parsedLimit === null ? currentSetting !== null : parsedLimit !== currentSetting
   const isSaving = updateLimit.isPending
   const defaultLabel =
@@ -91,7 +92,7 @@ export function ManageCreditsModal({
     ? `Credits used this ${data.billingInterval === 'year' ? 'year' : 'month'}`
     : 'Credits used'
 
-  const saveSetting = (creditLimit: number | null) => {
+  const saveSetting = (creditLimit: MemberCreditLimit) => {
     if (!userId) return
     setError(null)
     updateLimit.mutate(
@@ -171,15 +172,28 @@ export function ManageCreditsModal({
         onCancel={() => onOpenChange(false)}
         cancelDisabled={isSaving}
         secondaryActions={
-          defaultLimit !== null && data?.limitSource === 'member'
-            ? [
-                {
-                  label: 'Reset to default',
-                  onClick: () => saveSetting(null),
-                  disabled: isLoading || isSaving,
-                },
+          defaultLimit === null
+            ? undefined
+            : [
+                ...(data?.limitSource === 'member'
+                  ? [
+                      {
+                        label: 'Reset to default',
+                        onClick: () => saveSetting(null),
+                        disabled: isLoading || isSaving,
+                      },
+                    ]
+                  : []),
+                ...(hasNoCapOverride
+                  ? []
+                  : [
+                      {
+                        label: 'No limit',
+                        onClick: () => saveSetting('unlimited'),
+                        disabled: isLoading || isSaving,
+                      },
+                    ]),
               ]
-            : undefined
         }
         primaryAction={{
           label: isSaving ? 'Saving…' : 'Save',

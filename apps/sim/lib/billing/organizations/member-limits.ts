@@ -240,14 +240,15 @@ export async function getWorkspaceBudgetUsage(
 }
 
 /**
- * Upsert or clear a member's own per-organization usage limit. A number sets a cap in
- * dollars; `null` deletes the row so the member follows the organization default again.
+ * Upsert or clear a member's own per-organization usage limit. A number sets a cap in dollars;
+ * `'unlimited'` stores a null limit, exempting the member from the organization default; `null`
+ * deletes the row so the member follows that default again.
  * The target need not be an organization `member` row, so external members are supported.
  */
 export async function setOrgMemberUsageLimit(
   organizationId: string,
   userId: string,
-  limitDollars: number | null,
+  limitDollars: number | 'unlimited' | null,
   setBy?: string,
   executor: DbOrTx = db
 ): Promise<void> {
@@ -264,20 +265,21 @@ export async function setOrgMemberUsageLimit(
     return
   }
 
+  const usageLimit = limitDollars === 'unlimited' ? null : limitDollars.toString()
   await executor
     .insert(organizationMemberUsageLimit)
     .values({
       id: generateId(),
       organizationId,
       userId,
-      usageLimit: limitDollars.toString(),
+      usageLimit,
       setBy: setBy ?? null,
       updatedAt: new Date(),
     })
     .onConflictDoUpdate({
       target: [organizationMemberUsageLimit.organizationId, organizationMemberUsageLimit.userId],
       set: {
-        usageLimit: limitDollars.toString(),
+        usageLimit,
         setBy: setBy ?? null,
         updatedAt: new Date(),
       },
