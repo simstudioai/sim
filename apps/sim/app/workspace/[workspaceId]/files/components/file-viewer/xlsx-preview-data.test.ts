@@ -174,23 +174,16 @@ describe('readXlsxPreviewData', () => {
     expect(row.cells.map((cell) => cell.numeric)).toEqual([false, true, true])
   })
 
-  it('starts at the first value, past empty cells that only have a format', async () => {
-    const sheet = await readRow('<c r="A1" s="0"/><c r="B1" s="0"/><c r="C1"><v>7</v></c>')
+  it('starts at the first value and holds no cell for a blank that only has a format', async () => {
+    const sheet = await readRow(
+      '<c r="A1" s="0"/><c r="B1" s="0"/><c r="C1"><v>7</v></c><c r="D1" s="0"/>'
+    )
 
     const { columns, rows } = readXlsxPreviewData(XLSX, sheet)
 
+    expect(Object.keys(sheet).filter((key) => !key.startsWith('!'))).toEqual(['C1'])
     expect(columns).toEqual(['C'])
     expect(texts(rows)).toEqual([['7']])
-  })
-
-  it('shows the formula of a cell saved without a result, but not of one that gave no text', async () => {
-    const sheet = await readRow(
-      '<c r="A1"><v>1</v></c><c r="B1" t="str"><f>IF(A1,"")</f><v></v></c><c r="C1"><f>A1+2</f></c>'
-    )
-
-    const [row] = readXlsxPreviewData(XLSX, sheet).rows
-
-    expect(row.cells.map((cell) => cell.text)).toEqual(['1', '', '=A1+2'])
   })
 })
 

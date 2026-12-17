@@ -22,15 +22,10 @@ interface XlsxModule {
  * Reads a workbook for preview with the options that make its cells carry
  * display text: without `cellDates` a date arrives as a bare serial and
  * without `cellNF` no cell has a format, so every rendered `w` would be
- * overwritten as a General number. `sheetStubs` keeps a formula saved without
- * a result.
+ * overwritten as a General number.
  */
 export function readXlsxWorkbook(XLSX: XlsxModule, data: ArrayBuffer): WorkBook {
-  return XLSX.read(new Uint8Array(data), {
-    type: 'array',
-    sheetStubs: true,
-    ...SHEET_DISPLAY_READ_OPTIONS,
-  })
+  return XLSX.read(new Uint8Array(data), { type: 'array', ...SHEET_DISPLAY_READ_OPTIONS })
 }
 
 /** The sheets a spreadsheet app shows tabs for. Excel refuses to hide every sheet of a workbook. */
@@ -45,15 +40,7 @@ export interface XlsxPreviewData extends SheetGridData {
 }
 
 function hasValue(cell: CellObject | undefined): cell is CellObject {
-  return cell !== undefined && cell.t !== 'z' && cell.v !== undefined && cell.v !== ''
-}
-
-/**
- * The formula of a cell saved without a result, as tools that write workbooks but do not calculate
- * them leave it. A formula whose saved result is empty text is not one.
- */
-function uncalculatedFormula(cell: CellObject | undefined): string | undefined {
-  return cell?.t === 'z' ? cell.f : undefined
+  return cell !== undefined && cell.v !== undefined && cell.v !== ''
 }
 
 /**
@@ -66,7 +53,7 @@ function findUsedRange(XLSX: XlsxModule, sheet: WorkSheet): Range | null {
   for (const address of Object.keys(sheet)) {
     if (address.startsWith('!')) continue
     const cell: CellObject | undefined = sheet[address]
-    if (!hasValue(cell) && !uncalculatedFormula(cell)) continue
+    if (!hasValue(cell)) continue
     const { r, c } = XLSX.utils.decode_cell(address)
     range ??= { s: { r, c }, e: { r, c } }
     range.s.r = Math.min(range.s.r, r)
@@ -138,10 +125,9 @@ export function readXlsxPreviewData(XLSX: XlsxModule, sheet: WorkSheet): XlsxPre
       if (covered[index]) continue
       const cell: CellObject | undefined = sheet[XLSX.utils.encode_cell({ r, c })]
       const span = spans.get(index)
-      const formula = uncalculatedFormula(cell)
       cells.push({
         column: c - start.c,
-        text: hasValue(cell) ? XLSX.utils.format_cell(cell) : formula ? `=${formula}` : '',
+        text: hasValue(cell) ? XLSX.utils.format_cell(cell) : '',
         colSpan: span?.colSpan ?? 1,
         rowSpan: span?.rowSpan ?? 1,
         numeric: cell?.t === 'n' || cell?.t === 'd',
