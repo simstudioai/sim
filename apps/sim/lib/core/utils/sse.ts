@@ -64,6 +64,8 @@ type SSEStopSignal = unknown
 export interface ReadSSELinesOptions {
   /** Invoked once per SSE `data:` line with the raw (un-parsed) payload string. */
   onData: (rawData: string) => SSEStopSignal
+  /** Invoked at each blank line, which ends an event, for events of several `data:` lines. */
+  onEventEnd?: () => SSEStopSignal
   /** Aborts the read; checked before each chunk and between events. */
   signal?: AbortSignal
   /** Reconnect-capable consumers can bound a silent read; comments also keep it alive. */
@@ -123,7 +125,7 @@ function stripCarriageReturn(line: string): string {
  *
  * It splits on `\n` and processes each `data:` line individually, which makes it
  * tolerant of BOTH `\n`- and `\n\n`-separated framings (the blank separator
- * lines between events are simply ignored). Trailing `\r` is stripped, a single
+ * lines between events only reach `onEventEnd`). Trailing `\r` is stripped, a single
  * optional space after `data:` is consumed, and the `[DONE]` sentinel is
  * skipped. The reader's lock is always released on completion, abort, or error
  * (only when this function acquired it).
@@ -136,7 +138,7 @@ function stripCarriageReturn(line: string): string {
  * @param options - The `onData` callback plus an optional `signal`.
  */
 export async function readSSELines(source: SSESource, options: ReadSSELinesOptions): Promise<void> {
-  const { onData, signal, idleTimeoutMs } = options
+  const { onData, onEventEnd, signal, idleTimeoutMs } = options
   const { reader, ownsLock } = toReader(source)
   const decoder = new TextDecoder()
   let buffer = ''
@@ -176,6 +178,7 @@ export async function readSSELines(source: SSESource, options: ReadSSELinesOptio
         if (signal?.aborted) return
 
         const line = stripCarriageReturn(rawLine)
+        if (!done && line === '' && (await onEventEnd?.()) === true) return
         if (!line.startsWith('data:')) continue
 
         let data = line.slice(5)

@@ -11,10 +11,11 @@ import {
   type OrganizationWorkspaceDirectoryEntry,
   type OrganizationWorkspaceGroup,
 } from '@/lib/api/contracts/organization-workspaces'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { formatFileSize } from '@/lib/uploads/utils/file'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
-import { deletionText, plural } from '@/app/o/[organizationId]/settings/workspaces/format'
+import { deletionText } from '@/app/o/[organizationId]/settings/workspaces/format'
 import { InactiveReportToggle } from '@/app/o/[organizationId]/settings/workspaces/inactive-report-toggle'
 import { RetiredWorkspaceReport } from '@/app/o/[organizationId]/settings/workspaces/retired-workspace-report'
 import {
@@ -65,9 +66,9 @@ function activityDescription(
     activity.owner?.name,
     activity.lastVisitAt ? `Last visit ${formatDate(new Date(activity.lastVisitAt))}` : 'No visits',
     activity.lastRunAt ? `Last run ${formatDate(new Date(activity.lastRunAt))}` : 'Never run',
-    plural(activity.memberCount, 'member'),
+    countLabel(activity.memberCount, 'member'),
     formatFileSize(activity.storageBytes),
-    plural(activity.deployedWorkflowCount, 'deployed workflow'),
+    countLabel(activity.deployedWorkflowCount, 'deployed workflow'),
   ]
     .filter(Boolean)
     .join(' · ')

@@ -2,6 +2,8 @@ import { cache } from 'react'
 import type { SessionPrincipal } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { member, organization, session } from '@sim/db/schema'
+import { createLogger } from '@sim/logger'
+import { getErrorMessage } from '@sim/utils/errors'
 import { and, asc, count, eq } from 'drizzle-orm'
 import {
   getOrganizationSettingsFeatures,
@@ -13,6 +15,7 @@ import { isOrganizationOnEnterprisePlan } from '@/lib/billing/core/subscription'
 import { resolveServerDeploymentShape } from '@/lib/core/config/deployment-shape.server'
 import { isInvitationsDisabled } from '@/lib/core/config/env-flags'
 import { isScopedCredentialGroupsAvailable } from '@/lib/credential-groups/scoped-availability'
+import { readSettings as readGleanImportSettings } from '@/lib/glean/import/settings'
 import { resolveKnowledgeAccessAvailability } from '@/lib/knowledge/access/availability'
 import { isMeetingsEnabled } from '@/lib/meetings/feature-flag'
 import {
@@ -27,6 +30,25 @@ import {
   getUserPermissionConfigForOrganization,
   isOrganizationPermissionRegimeActive,
 } from '@/lib/permission-groups/resolve.server'
+
+const logger = createLogger('OrganizationSurface')
+
+/**
+ * Whether an admin has ever set importing from Glean up. Turning it off does not undo that: every
+ * member still finds the page, which says that it is off or holds their report. It only decides what
+ * is shown, so a failed read must not take every organization page down.
+ */
+async function isGleanImportSetUp(organizationId: string): Promise<boolean> {
+  try {
+    return (await readGleanImportSettings(organizationId)) !== null
+  } catch (error) {
+    logger.warn('Failed to read the Glean import settings', {
+      organizationId,
+      error: getErrorMessage(error),
+    })
+    return false
+  }
+}
 
 interface OrganizationSurfaceOrganization {
   id: string
@@ -72,6 +94,11 @@ export interface OrganizationSurfaceContext extends OrganizationChatAccess {
   viewer: OrganizationSurfaceViewer
   connectedAccountsAvailable: boolean
   meetingsAvailable: boolean
+  /**
+   * Whether importing from Glean has anything to show: an admin has ever set it up, also once it is
+   * turned off, and Sim Search is still on, without which every request of it is refused.
+   */
+  gleanImportAvailable: boolean
   settingsFeatures: OrganizationSettingsFeatures
   deployment: DeploymentShape
 }
@@ -114,6 +141,7 @@ async function resolveOrganizationSurfaceContext(
     [{ memberCount }],
     connectedAccountsAvailable,
     meetingsAvailable,
+    gleanImportSetUp,
     searchAccess,
     hasEnterprisePlan,
     governanceActive,
@@ -126,6 +154,7 @@ async function resolveOrganizationSurfaceContext(
       .where(eq(member.organizationId, organizationId)),
     isScopedCredentialGroupsAvailable({ kind: 'organization', organizationId }),
     isMeetingsEnabled(organizationId),
+    isGleanImportSetUp(organizationId),
     resolveKnowledgeAccessAvailability({ organizationId }),
     (deployment.hosted || deployment.billingEnabled) && access.isAdmin
       ? isOrganizationOnEnterprisePlan(organizationId)
@@ -174,6 +203,7 @@ async function resolveOrganizationSurfaceContext(
     },
     connectedAccountsAvailable,
     meetingsAvailable,
+    gleanImportAvailable: gleanImportSetUp && searchAccess.memberScoped,
     ...projectOrganizationChatAccess({ role: access.role, config, searchAccess }),
     settingsFeatures: getOrganizationSettingsFeatures(
       hasEnterprisePlan,

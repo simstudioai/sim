@@ -29,6 +29,7 @@ import { ActivityPanel } from '@/ee/organization-usage/components/activity-panel
 import { OrganizationActivityOverview } from '@/ee/organization-usage/components/activity-summary'
 import { AdoptionPanel } from '@/ee/organization-usage/components/adoption-panel'
 import { DefaultMemberLimitModal } from '@/ee/organization-usage/components/default-member-limit-modal'
+import { GleanImportAdoption } from '@/ee/organization-usage/components/glean-import-adoption'
 import { UsageCalendar } from '@/ee/organization-usage/components/usage-calendar'
 import { UsageConsumers } from '@/ee/organization-usage/components/usage-consumers'
 import { UsageCredits } from '@/ee/organization-usage/components/usage-credits'
@@ -399,7 +400,10 @@ export function UsageMonitoring({
         ) : tab === 'activity' ? (
           <ActivityPanel organizationId={organizationId} />
         ) : tab === 'adoption' ? (
-          <AdoptionPanel organizationId={organizationId} />
+          <>
+            <GleanImportAdoption organizationId={organizationId} />
+            <AdoptionPanel organizationId={organizationId} />
+          </>
         ) : (
           <UsageSection dimension={dimension} unit={dimension === 'byok' ? 'tokens' : 'credits'}>
             <UsageConsumers

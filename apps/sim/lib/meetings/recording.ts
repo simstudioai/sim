@@ -105,8 +105,20 @@ export function isActive(row: Pick<Recording, 'status'>): boolean {
   return ACTIVE_STATUSES.some((status) => status === row.status)
 }
 
+/** When a recording's recorder was last heard from. */
+function lastHeartbeatMs(row: Recording): number {
+  if (row.lastHeartbeatAt === null) throw new Error('A recorded meeting always has a heartbeat')
+  return row.lastHeartbeatAt.getTime()
+}
+
+/** The model a recording is transcribed with. */
+function speechModel(row: Recording): string {
+  if (row.sttModel === null) throw new Error('A recorded meeting always has a speech model')
+  return row.sttModel
+}
+
 function isStale(row: Recording, now: Date): boolean {
-  return now.getTime() - row.lastHeartbeatAt.getTime() > MEETING_STALE_AFTER_MS
+  return now.getTime() - lastHeartbeatMs(row) > MEETING_STALE_AFTER_MS
 }
 
 /** When a meeting reaches the longest one may be. */
@@ -138,7 +150,8 @@ function recordingElsewhere(active?: MeetingConflictError['activeMeeting']): Mee
 
 /**
  * The owner's meeting, locked until commit: `share` for uploads, which may overlap each other,
- * and `update` for anything that changes whether the meeting is recording.
+ * and `update` for anything that changes whether the meeting is recording. An imported meeting was
+ * never a recording, so the recorder does not find it.
  */
 async function lockOwnMeeting(
   tx: DbTransaction,
@@ -149,7 +162,7 @@ async function lockOwnMeeting(
   const [row] = await tx
     .select(recordingColumns)
     .from(meeting)
-    .where(and(eq(meeting.id, meetingId), ownedMeetings(actor)))
+    .where(and(eq(meeting.id, meetingId), ownedMeetings(actor), isNull(meeting.importSource)))
     .for(strength)
   if (!row) throw new MeetingNotFoundError()
   if (row.deletedAt) throw new MeetingGoneError()
@@ -188,7 +201,7 @@ export async function admitSpeech(
     }
     await billUpTo(tx, row, row.recordedMs)
     await tx.update(meeting).set({ billedMs: row.recordedMs }).where(eq(meeting.id, row.id))
-    return { remainingMs, sttModel: row.sttModel }
+    return { remainingMs, sttModel: speechModel(row) }
   })
 }
 
@@ -253,9 +266,7 @@ async function lastActivityAt(tx: DbTransaction, row: Recording): Promise<Date> 
     .select({ endMs: max(meetingSegment.endMs) })
     .from(meetingSegment)
     .where(eq(meetingSegment.meetingId, row.id))
-  return new Date(
-    Math.max(row.lastHeartbeatAt.getTime(), row.startedAt.getTime() + (last?.endMs ?? 0))
-  )
+  return new Date(Math.max(lastHeartbeatMs(row), row.startedAt.getTime() + (last?.endMs ?? 0)))
 }
 
 /**
@@ -265,7 +276,7 @@ async function lastActivityAt(tx: DbTransaction, row: Recording): Promise<Date> 
 function recordedMsBy(row: Recording, now: Date): number {
   if (row.status !== 'recording' || isStale(row, now)) return row.recordedMs
   const until = Math.min(now.getTime(), latestEnd(row))
-  const sinceHeartbeat = Math.max(until - row.lastHeartbeatAt.getTime(), 0)
+  const sinceHeartbeat = Math.max(until - lastHeartbeatMs(row), 0)
   return row.recordedMs + Math.min(sinceHeartbeat, MEETING_HEARTBEAT_MAX_MS)
 }
 
@@ -278,7 +289,7 @@ async function billUpTo(tx: DbTransaction, row: Recording, recordedMs: number): 
     organizationId: row.organizationId,
     fromMs: row.billedMs,
     toMs: recordedMs,
-    sttModel: row.sttModel,
+    sttModel: speechModel(row),
   })
 }
 

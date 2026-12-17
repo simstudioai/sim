@@ -14,6 +14,8 @@ import { Search } from '@sim/emcn/icons'
 import type { OrganizationAccountsSettings } from '@/lib/api/contracts/organization-accounts'
 import { getManagedMcpConnectorIcon } from '@/lib/credential-groups/managed-mcp-connector-icons'
 import {
+  type CatalogManagedMcpConnectorId,
+  isCatalogManagedMcpConnector,
   MANAGED_MCP_CONNECTOR_IDS,
   MANAGED_MCP_CONNECTORS,
   type ManagedMcpConnectorId,
@@ -33,6 +35,11 @@ export type OrganizationAccountProviderChoice =
   | { kind: 'oauth'; provider: CredentialGroupProvider }
   | { kind: 'mcp'; connectorId: ManagedMcpConnectorId }
 
+/** A choice the catalog offers; an import-only connector can be removed here but never added. */
+export type OrganizationAccountProviderAddChoice =
+  | Exclude<OrganizationAccountProviderChoice, { kind: 'mcp' }>
+  | { kind: 'mcp'; connectorId: CatalogManagedMcpConnectorId }
+
 interface OrganizationAccountProviderCatalogProps {
   group: NonNullable<OrganizationAccountsSettings['credentialGroup']>
   availableProviders: CredentialGroupProvider[]
@@ -40,7 +47,7 @@ interface OrganizationAccountProviderCatalogProps {
   pending: boolean
   error: string | undefined
   onClose: () => void
-  onAdd: (choice: OrganizationAccountProviderChoice) => void
+  onAdd: (choice: OrganizationAccountProviderAddChoice) => void
 }
 
 export function OrganizationAccountProviderCatalog({
@@ -62,6 +69,7 @@ export function OrganizationAccountProviderCatalog({
         choice: { kind: 'oauth', provider } as const,
       })),
     ...availableMcpConnectors
+      .filter(isCatalogManagedMcpConnector)
       .filter(
         (id) =>
           !group.mcpServers.some(

@@ -1,5 +1,6 @@
 import { auth, type OAuthClientProvider } from '@modelcontextprotocol/sdk/client/auth.js'
 import { ManagedMcpOauthProvider } from '@/lib/mcp/oauth/managed-provider'
+import { guardPinnedTokenResponses } from '@/lib/mcp/oauth/origin-pin'
 import { SimMcpOauthProvider } from '@/lib/mcp/oauth/provider'
 import { createSsrfGuardedMcpFetch } from '@/lib/mcp/pinned-fetch'
 
@@ -17,12 +18,14 @@ export function mcpAuthGuarded(
   provider: OAuthClientProvider,
   options: McpAuthOptions
 ): ReturnType<typeof auth> {
+  const fetchFn =
+    options.fetchFn ?? createSsrfGuardedMcpFetch({ serverUrl: String(options.serverUrl) })
   return auth(provider, {
     ...options,
     ...((provider instanceof ManagedMcpOauthProvider || provider instanceof SimMcpOauthProvider) &&
     provider.authorizationScope
       ? { scope: provider.authorizationScope }
       : {}),
-    fetchFn: options.fetchFn ?? createSsrfGuardedMcpFetch({ serverUrl: String(options.serverUrl) }),
+    fetchFn: guardPinnedTokenResponses(provider, fetchFn),
   })
 }

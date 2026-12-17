@@ -4,6 +4,7 @@ export {
 } from '@/components/emails/notifications/permission-access-request-email'
 export { ConnectionNeedsReconnectEmail } from './connection-needs-reconnect-email'
 export { DeprecatedModelEmail } from './deprecated-model-email'
+export { GleanImportNoticeEmail } from './glean-import-notice-email'
 export {
   type InactiveWorkspaceEmailRow,
   InactiveWorkspacesEmail,

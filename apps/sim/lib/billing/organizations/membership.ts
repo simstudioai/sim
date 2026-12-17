@@ -83,6 +83,7 @@ import {
   lockProjectsForResourceDepartureTx,
 } from '@/lib/projects/resource-handoff'
 import { removeWorkspaceSkillMembershipsTx } from '@/lib/skills/access'
+import { stopMemberImports } from '@/lib/source-import/membership'
 import { MEMBER_WORKSPACE_ENSURE_EVENT } from '@/lib/workspaces/member-workspaces/events'
 import { notAnotherMembersWorkspace } from '@/lib/workspaces/member-workspaces/scope'
 import { reassignSharedResourceOwnershipForWorkspaceMemberRemovalTx } from '@/lib/workspaces/resource-handoff'
@@ -1285,6 +1286,10 @@ export async function transferUserBetweenOrganizations(
           organizationId: params.sourceOrganizationId,
           userId: params.userId,
         })
+        await stopMemberImports(tx, {
+          organizationId: params.sourceOrganizationId,
+          userId: params.userId,
+        })
 
         await tx
           .delete(permissionGroupMember)
@@ -1523,6 +1528,7 @@ export async function removeUserFromOrganization(
         }
         await enqueueMemoryCleanup(tx, [{ kind: 'organization_member', organizationId, userId }])
         await removeMemberMeetings(tx, { organizationId, userId })
+        await stopMemberImports(tx, { organizationId, userId })
 
         if (!skipBillingLogic) {
           await enqueueOutboxEvent(tx, MEMBER_BILLING_RECONCILIATION_EVENT_TYPE, {
