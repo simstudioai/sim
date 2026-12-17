@@ -80,10 +80,11 @@ function sharedReportingUsageKey(key: string): string {
  * top-up to a row old enough to sit in a prefix — a long-running cumulative charge — discards
  * the payer's prefixes once it commits (`invalidatePayerPrefixesForTopUp`), so the next read
  * sums the window again and sees it as soon as it would have without the prefix. What a prefix
- * still omits until it is read again is a row whose transaction outlived
- * {@link PREFIX_CUTOFF_LAG_MS}, so this interval is the extra lag that rare write sees. Deleting
- * a user is the one write that lowers the ledger; it discards every prefix through
- * `invalidateReportingUsagePrefixes`.
+ * still omits until it is summed again is a row whose transaction outlived
+ * {@link PREFIX_CUTOFF_LAG_MS}. While a payer is being read that takes about this interval; after
+ * an idle gap, or while refreshes fail, the stored prefix is older, up to its shape's `retainMs`.
+ * Deleting a user is the one write that lowers the ledger; it discards every prefix through
+ * `invalidateReportingUsagePrefixes`, and if that fails the deleted usage stays counted just as long.
  */
 const PREFIX_REFRESH_AFTER_MS = 3 * 60_000
 
@@ -96,13 +97,6 @@ const PREFIX_REFRESH_AFTER_MS = 3 * 60_000
  * is refreshed by the next read rather than leaving every reader summing the whole window.
  */
 const PREFIX_LEASE_MS = USAGE_LEDGER_STATEMENT_TIMEOUT_MS
-
-/**
- * How long after it was read a prefix stays in Redis, served while another process holds the
- * refresh lease: the refresh interval plus one full lease. This is the most a prefix can lag
- * when a refresh fails; past it a reader sums the window exactly.
- */
-const PREFIX_RETAIN_MS = PREFIX_REFRESH_AFTER_MS + PREFIX_LEASE_MS
 
 /** The global and payer prefix epochs current when a prefix was summed; `''` while unset. */
 interface PrefixEpochs {
@@ -137,7 +131,8 @@ interface PrefixShape<V> {
   /**
    * Whether the reader that takes the lease serves the stale stored prefix while the new one is
    * summed in the background, rather than waiting for it. Set for a display, which cannot wait a
-   * whole window's scan; left off for the gate, whose stored prefix is minutes old at most.
+   * whole window's scan; left off for the gate, whose reader may be a short-lived process that
+   * would exit while the sum is still running.
    */
   refreshInBackground: boolean
   encode(value: V): string
@@ -440,11 +435,16 @@ function trackPendingPrefix<V>(shape: PrefixShape<V>, key: string, pending: Pend
     .catch(() => undefined)
 }
 
-/** The payer's whole-window usage: one cost, for the gate and every reader of the total. */
+/**
+ * The payer's whole-window usage: one cost, for the gate and every reader of the total. It is kept
+ * as long as a prefix may be, so processes reading together after an idle gap share one refresh
+ * while the rest add a longer tail, rather than each summing the window. The process that takes
+ * the lease waits for its sum, so a short-lived one does not exit while it is still running.
+ */
 const TOTAL_USAGE_PREFIX: PrefixShape<number> = {
   keyPrefix: '',
   refreshAfterMs: PREFIX_REFRESH_AFTER_MS,
-  retainMs: PREFIX_RETAIN_MS,
+  retainMs: LONGEST_PREFIX_RETAIN_MS,
   refreshInBackground: false,
   encode: String,
   decode: parseStoredCost,
