@@ -67,6 +67,14 @@ let permission: Mock<typeof workspaceAuthz.resolveEffectiveWorkspacePermission>
 const principal = createSessionPrincipal({ userId: 'member-1' })
 const billingEntity = { type: 'organization', id: 'org-1' } as const
 const billingPeriod = { start: new Date('2026-07-01'), end: new Date('2026-08-01') }
+/** The dictation session an ElevenLabs deployment hands out */
+const ELEVENLABS_SESSION = {
+  protocol: 'elevenlabs-realtime',
+  url: 'wss://api.elevenlabs.io/v1/speech-to-text/realtime?token=tok-123&model_id=scribe_v2_realtime&audio_format=pcm_16000&commit_strategy=vad&vad_silence_threshold_secs=1.0',
+  sampleRate: 16_000,
+  maxDurationMs: 180_000,
+  token: 'tok-123',
+}
 
 beforeEach(() => {
   permission = vi.fn<typeof workspaceAuthz.resolveEffectiveWorkspacePermission>()
@@ -119,7 +127,7 @@ describe('POST /api/speech/token', () => {
       const response = await POST(createMockRequest('POST', { workspaceId: 'ws-1' }))
 
       expect(response.status).toBe(200)
-      expect(await response.json()).toEqual({ token: 'tok-123' })
+      expect(await response.json()).toEqual(ELEVENLABS_SESSION)
       expect(permission).toHaveBeenCalledWith('member-1', 'ws-1', null, undefined, {
         forUpdate: undefined,
       })
@@ -250,13 +258,31 @@ describe('POST /api/speech/token', () => {
     expect(fetch).not.toHaveBeenCalled()
   })
 
+  it('refuses a client that cannot speak the chosen provider before minting or billing', async () => {
+    permission.mockResolvedValue('read')
+    setEnv({ SPEECH_TO_TEXT_PROVIDER: 'openai', OPENAI_API_KEY: 'sk-fixture' })
+    const refused = await POST(createMockRequest('POST', { workspaceId: 'ws-1' }))
+    expect(refused.status).toBe(503)
+    expect(fetch).not.toHaveBeenCalled()
+    expect(mocks.recordUsage).not.toHaveBeenCalled()
+
+    vi.mocked(fetch).mockResolvedValue(Response.json({ value: 'ek_fixture' }))
+    const protocols = ['elevenlabs-realtime', 'openai-realtime', 'future-protocol']
+    const response = await POST(createMockRequest('POST', { workspaceId: 'ws-1', protocols }))
+    expect(await response.json()).toMatchObject({
+      protocol: 'openai-realtime',
+      subprotocols: ['realtime', 'openai-insecure-api-key.ek_fixture'],
+    })
+    expect(mocks.recordUsage).toHaveBeenCalledTimes(1)
+  })
+
   it.each(['recordUsage', 'billOverage'] as const)(
     'keeps an issued token available when %s fails',
     async (failure) => {
       mocks[failure].mockRejectedValue(new Error('billing write failed'))
       const response = await POST(createMockRequest('POST', { organizationId: 'org-1' }))
       expect(response.status).toBe(200)
-      expect(await response.json()).toEqual({ token: 'tok-123' })
+      expect(await response.json()).toEqual(ELEVENLABS_SESSION)
       if (failure === 'recordUsage') expect(mocks.billOverage).not.toHaveBeenCalled()
     }
   )

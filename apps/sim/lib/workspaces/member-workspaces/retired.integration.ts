@@ -21,6 +21,13 @@ vi.mock('@/lib/posthog/server', () => ({ captureServerEvent: vi.fn() }))
 /** Far in the past, so no other suite's schedule is due at this instant. */
 const OCCURRENCE = new Date('1999-01-01T00:00:00.000Z')
 const DAY_MS = 24 * 60 * 60 * 1000
+/** The organization's retired workspaces, as the Workspaces page's Retired group lists them. */
+const RETIRED_LIST = {
+  status: 'retired',
+  sortBy: 'retiredAt',
+  sortOrder: 'asc',
+  limit: 50,
+} as const
 
 async function loadRuntime() {
   const [
@@ -39,6 +46,7 @@ async function loadRuntime() {
     { archiveWorkspace },
     { removeWorkspaceMember },
     { detachOrganizationWorkspaces },
+    { listOrganizationWorkspaces },
   ] = await Promise.all([
     import('@sim/db'),
     import('@sim/db/schema'),
@@ -55,6 +63,7 @@ async function loadRuntime() {
     import('@/lib/workspaces/lifecycle'),
     import('@/lib/workspaces/application/remove-member'),
     import('@/lib/workspaces/organization-workspaces'),
+    import('@/lib/organizations/application/reads'),
   ])
   // permission-group-exempt: a test-only operation that exercises the retired-workspace gate
   const writeOperation = defineWorkspaceOperation({
@@ -87,6 +96,7 @@ async function loadRuntime() {
     readOperation,
     removeWorkspaceMember,
     detachOrganizationWorkspaces,
+    listOrganizationWorkspaces,
     preprocessExecution,
     archiveWorkspace,
   }
@@ -448,9 +458,9 @@ describe('retired member workspaces in PostgreSQL', () => {
     }
     try {
       expect(
-        await rt.listRetiredWorkspaces.execute({
+        await rt.listOrganizationWorkspaces.execute({
           principal: otherAdmin,
-          input: { organizationId: otherOrganizationId, limit: 50 },
+          input: { organizationId: otherOrganizationId, ...RETIRED_LIST },
         })
       ).toEqual({ data: [], nextCursorKeys: null })
       await expect(
@@ -461,9 +471,9 @@ describe('retired member workspaces in PostgreSQL', () => {
       ).rejects.toMatchObject({ code: 'not_found' })
       /** A non-member is told the organization does not exist. */
       await expect(
-        rt.listRetiredWorkspaces.execute({
+        rt.listOrganizationWorkspaces.execute({
           principal: otherAdmin,
-          input: { organizationId, limit: 50 },
+          input: { organizationId, ...RETIRED_LIST },
         })
       ).rejects.toMatchObject({ code: 'not_found' })
     } finally {
@@ -476,9 +486,9 @@ describe('retired member workspaces in PostgreSQL', () => {
   it('lets an organization admin list, transfer and delete retired workspaces', async () => {
     await removeLeaver()
 
-    const listed = await rt.listRetiredWorkspaces.execute({
+    const listed = await rt.listOrganizationWorkspaces.execute({
       principal: ownerSession(),
-      input: { organizationId, limit: 50 },
+      input: { organizationId, ...RETIRED_LIST },
     })
     expect(listed.data).toEqual([
       expect.objectContaining({

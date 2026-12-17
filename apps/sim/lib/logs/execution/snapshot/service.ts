@@ -1,11 +1,11 @@
 import { dbFor } from '@sim/db'
 import { workflowExecutionLogs, workflowExecutionSnapshots } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { sha256Hex } from '@sim/security/hash'
 import { generateId } from '@sim/utils/id'
 import { and, eq, inArray, lt, notExists, sql } from 'drizzle-orm'
 import { LRUCache } from 'lru-cache'
 import { consumeRowBudget, type RowBudget } from '@/lib/cleanup/batch-delete'
+import { type StoredDigest, storedDigest } from '@/lib/core/security/keyed-digest'
 import type { WorkflowState } from '@/lib/logs/types'
 import { normalizedStringify, normalizeWorkflowState } from '@/lib/workflows/comparison'
 
@@ -47,23 +47,33 @@ export class SnapshotService {
     state: WorkflowState,
     options: { fresh?: boolean } = {}
   ): Promise<ResolvedSnapshot> {
-    const stateHash = this.computeStateHash(state)
+    const digest = this.computeStateDigest(state)
+    const stateHash = digest.value
     if (!options.fresh) {
       const cachedId = snapshotIdCache.get(snapshotCacheKey({ workflowId, stateHash }))
       if (cachedId) return { id: cachedId, workflowId, stateHash }
     }
 
+    /** A row stored under the hash's other form (`storedDigest`) holds the same state. */
     const [existing] = await dbFor('exec')
       .select({ id: workflowExecutionSnapshots.id })
       .from(workflowExecutionSnapshots)
       .where(
         and(
           eq(workflowExecutionSnapshots.workflowId, workflowId),
-          eq(workflowExecutionSnapshots.stateHash, stateHash)
+          inArray(
+            workflowExecutionSnapshots.stateHash,
+            digest.alternate ? [stateHash, digest.alternate] : [stateHash]
+          )
         )
       )
       .limit(1)
 
+    /**
+     * Keyed by the current form, so a row found under the other form is cached where the next
+     * run looks. Two processes on opposite sides of a sealing switch can each miss the other's
+     * row and store the state twice; the rows are equivalent, and dedupe is only an economy.
+     */
     const id = existing?.id ?? (await this.insertSnapshot(workflowId, stateHash, state))
     return { id, workflowId, stateHash }
   }
@@ -77,8 +87,8 @@ export class SnapshotService {
    * Inserts the snapshot, or — when a concurrent run stored the identical
    * (workflowId, stateHash) row first — returns that row's id without rewriting it.
    *
-   * The hash is a sha256 of the normalized state, so an existing row's stateData is
-   * byte-identical; there is nothing to update. SET touches only the small
+   * The hash is a digest of the normalized state, so an existing row's stateData holds the same
+   * state (its sealed secrets may carry other nonces); there is nothing to update. SET touches only the small
    * state_hash column so the upsert still RETURNs the row's id, while the unchanged,
    * TOASTed stateData keeps its existing out-of-line storage.
    */
@@ -103,9 +113,12 @@ export class SnapshotService {
   }
 
   computeStateHash(state: WorkflowState): string {
-    const normalizedState = normalizeWorkflowState(state)
-    const stateString = normalizedStringify(normalizedState)
-    return sha256Hex(stateString)
+    return this.computeStateDigest(state).value
+  }
+
+  /** The state's hash in the form to store, and its other form (`storedDigest`). */
+  private computeStateDigest(state: WorkflowState): StoredDigest {
+    return storedDigest(normalizedStringify(normalizeWorkflowState(state)), 'execution-snapshot')
   }
 
   /** Only invoked from the cleanup-logs background job, so it runs on the cleanup pool. */

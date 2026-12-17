@@ -892,7 +892,10 @@ export async function prepareStableTriggerWebhooksForDeploy({
       path: resolved.config.triggerPath,
       routingKey: resolved.config.routingKey,
       providerConfig: resolved.config.providerConfig,
-      desiredConfig: projectDesiredWebhookProviderConfig(resolved.config.providerConfig),
+      desiredConfig: projectDesiredWebhookProviderConfig(
+        resolved.config.provider,
+        resolved.config.providerConfig
+      ),
     })
   }
 

@@ -1440,9 +1440,6 @@
     "TS2352": 1,
     "TS2493": 1
   },
-  "apps/sim/lib/invitations/direct-grant.test.ts": {
-    "TS2345": 1
-  },
   "apps/sim/lib/invitations/organization-invitations.test.ts": {
     "TS2322": 1
   },

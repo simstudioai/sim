@@ -1,0 +1,51 @@
+import { z } from 'zod'
+import { defineRouteContract } from '@/lib/api/contracts/types'
+
+/**
+ * The groups an administrator browses the organization's workspaces by: `team` is every workspace
+ * that is not a member's own (managed ones included), `member` the active member workspaces, and
+ * `retired` the member workspaces of members who left, which are deleted after a retention window.
+ */
+export const ORGANIZATION_WORKSPACE_GROUPS = ['team', 'member', 'retired'] as const
+export type OrganizationWorkspaceGroup = (typeof ORGANIZATION_WORKSPACE_GROUPS)[number]
+
+const organizationWorkspaceDirectoryEntrySchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  kind: z.enum(['team', 'member', 'managed']),
+  /** The member a member workspace belongs to; null for other workspaces and once their account is deleted. */
+  member: z.object({ userId: z.string(), name: z.string(), email: z.string() }).nullable(),
+  retiredAt: z.string().nullable(),
+  /** When the daily sweep deletes a retired workspace, unless it is transferred first. */
+  deletesAt: z.string().nullable(),
+})
+export type OrganizationWorkspaceDirectoryEntry = z.output<
+  typeof organizationWorkspaceDirectoryEntrySchema
+>
+
+/**
+ * The organization's workspaces in one group, a page at a time. Team and member workspaces are in
+ * name order, retired ones oldest first, the order they are deleted in. A search matches the
+ * workspace name or the name or email of the member it belongs to. Organization admins only.
+ */
+export const listOrganizationWorkspaceDirectoryContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/organizations/[id]/workspaces/directory',
+  params: z.object({ id: z.string().min(1) }),
+  query: z.object({
+    group: z.enum(ORGANIZATION_WORKSPACE_GROUPS).default('team'),
+    search: z.string().trim().max(200, 'search cannot exceed 200 characters').optional(),
+    /** Only the member workspace of this member. */
+    memberUserId: z.string().min(1).max(128).optional(),
+    limit: z.coerce.number().int().min(1).max(100).default(50),
+    /** Unbounded like other keyset cursors: it carries the last workspace name, which has no cap. */
+    cursor: z.string().min(1).optional(),
+  }),
+  response: {
+    mode: 'json',
+    schema: z.object({
+      workspaces: z.array(organizationWorkspaceDirectoryEntrySchema),
+      nextCursor: z.string().nullable(),
+    }),
+  },
+})

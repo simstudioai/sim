@@ -1449,6 +1449,14 @@ blocks you add from it.`,
     command: 'organizations members usage-limit update',
     pathFlags: ORGANIZATION_FLAG,
   },
+  getOrganizationDefaultMemberUsageLimit: {
+    command: 'organizations usage-limits default get',
+    pathFlags: ORGANIZATION_FLAG,
+  },
+  updateOrganizationDefaultMemberUsageLimit: {
+    command: 'organizations usage-limits default set',
+    pathFlags: ORGANIZATION_FLAG,
+  },
   getOrganizationUsageSummary: {
     command: 'organizations usage summary',
     pathFlags: ORGANIZATION_FLAG,

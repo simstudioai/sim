@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import type { DesktopMeetingTrack } from '@sim/desktop-bridge'
 import { createLogger } from '@sim/logger'
+import { isSpeechProviderUrl, type SpeechSession } from '@sim/speech-protocol'
 import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
 import type { Session, WebFrameMain } from 'electron'
@@ -16,14 +17,19 @@ import {
   MEETING_TRACKS,
   type NoSpeechSession,
   PAUSE_LINGER_MS,
-  type SpeechSession,
 } from '@/shared/meeting-capture'
 
 const logger = createLogger('MeetingCapture')
 
 /** Never saved to disk, and shared with no other window. */
 const PARTITION = 'meeting-recorder'
-const SPEECH_HOSTS = { urls: ['wss://*.elevenlabs.io/*'] }
+/**
+ * Every speech-to-text provider's hosts, coarser than the allowlist that cancels anything else:
+ * a filter pattern cannot name Transcribe's Regions one by one.
+ */
+const SPEECH_HOSTS = {
+  urls: ['wss://*.elevenlabs.io/*', 'wss://api.openai.com/*', 'wss://*.amazonaws.com/*'],
+}
 const PAGE_URL = localPageUrl('recorder.html')
 /** Longer than the page itself waits for the last words. */
 const HALT_TIMEOUT_MS = 4_000
@@ -37,8 +43,9 @@ interface CaptureWindowDeps {
 }
 
 /**
- * Connects to speech-to-text as the app it is. Chromium would name the bundled page as the web
- * origin, which is no web site and which a provider may refuse.
+ * Connects to speech-to-text as the app it is, with no Origin, as native clients do. Chromium
+ * would name the bundled page as the web origin, which is no web site and which a provider may
+ * refuse. No provider needs one: each takes its credential in the URL or the handshake.
  */
 function asNativeClient(headers: Record<string, string>): Record<string, string> {
   return Object.fromEntries(
@@ -63,10 +70,8 @@ function isRecorderFrame(frame: WebFrameMain | null | undefined): boolean {
 function configureSession(ses: Session): void {
   attachLocalPageProtocol(ses)
   ses.webRequest.onBeforeRequest(({ url }, callback) => {
-    const { protocol, hostname } = new URL(url)
     const isPage = url.startsWith(`${LOCAL_PAGE_ORIGIN}/`)
-    const isSpeech = protocol === 'wss:' && hostname.endsWith('.elevenlabs.io')
-    callback({ cancel: !isPage && !isSpeech })
+    callback({ cancel: !isPage && !isSpeechProviderUrl(url) })
   })
   ses.webRequest.onBeforeSendHeaders(SPEECH_HOSTS, ({ requestHeaders }, callback) => {
     callback({ requestHeaders: asNativeClient(requestHeaders) })

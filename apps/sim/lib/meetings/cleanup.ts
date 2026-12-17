@@ -77,7 +77,11 @@ async function markDue(
 const transcriptDue: DueBy = (settings) => {
   const cutoff = transcriptCutoff(settings)
   return cutoff
-    ? and(isNull(meeting.transcriptDeletedAt), lt(meeting.startedAt, cutoff))
+    ? and(
+        isNull(meeting.importSource),
+        isNull(meeting.transcriptDeletedAt),
+        lt(meeting.startedAt, cutoff)
+      )
     : undefined
 }
 

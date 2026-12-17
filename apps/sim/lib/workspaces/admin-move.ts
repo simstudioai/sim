@@ -68,6 +68,8 @@ import {
 } from '@/lib/workspaces/invitation-migration-plan'
 import { handOverRetiredWorkspacesTx } from '@/lib/workspaces/member-workspaces/handover'
 import { WORKSPACE_MODE } from '@/lib/workspaces/policy'
+import { WORKSPACE_LEFT_ORGANIZATION_REASON } from '@/ee/access-requests/lib/constants'
+import { cancelPendingAccessRequestsTx } from '@/ee/access-requests/lib/filing'
 
 const logger = createLogger('AdminWorkspaceMove')
 
@@ -1400,6 +1402,12 @@ export async function moveWorkspaceToOrganization(params: {
               sourceOrganizationId,
             })
           : { detachedPermissionGroupIds: [] }
+        if (sourceOrganizationId)
+          await cancelPendingAccessRequestsTx(tx, {
+            organizationId: sourceOrganizationId,
+            workspaceIds: [params.workspaceId],
+            reason: WORKSPACE_LEFT_ORGANIZATION_REASON,
+          })
 
         await transferWorkspaceProjects(
           tx,

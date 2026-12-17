@@ -1124,6 +1124,7 @@ jobs:
           TEST_PACKAGES: ${{ needs.changes.outputs.test_packages }}
           SHARD: ${{ matrix.shard }}
           SHARDS: ${{ needs.changes.outputs.test_shards }}
+          UNIT_DURATIONS_REPORT_PATH: ${{ runner.temp }}/unit-durations/unit-durations.json
         run: |
           if [ "$SHARD" = 0 ]; then
             bun run test:scripts
@@ -1136,6 +1137,18 @@ jobs:
           else
             bunx turbo run test --filter=@sim/app -- --shard="$SHARD/$SHARDS" --fsModuleCachePath="$GITHUB_WORKSPACE/.vitest-cache/modules"
           fi
+
+      # Per-file seconds for `scripts/update-unit-durations.ts`, which refreshes the weights the app
+      # shards are balanced by. A Turbo cache hit replays the run without writing one.
+      - name: Upload unit test durations
+        if: matrix.shard != 0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unit-durations-${{ matrix.shard }}
+          path: ${{ runner.temp }}/unit-durations/unit-durations.json
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 14
 
   # Next.js production build, in parallel with lint + tests. Sticky disks are
   # cloned from the last committed snapshot per job and committed last-writer-

@@ -199,6 +199,10 @@ app:
     LITELLM_API_KEY: ""                                   # Optional bearer token for the LiteLLM proxy
     PII_URL: ""                                           # Presidio PII service URL; auto-computed when pii.enabled, override here otherwise
     ELEVENLABS_API_KEY: ""                                # ElevenLabs API key for text-to-speech in deployed chat
+    SPEECH_TO_TEXT_PROVIDER: ""                           # Live speech-to-text: elevenlabs | openai | aws-transcribe; empty = ElevenLabs when its key is set. Update every desktop app before naming openai or aws-transcribe: older ones are refused
+    OPENAI_SPEECH_TO_TEXT_MODEL: ""                       # OpenAI transcription model (default gpt-4o-mini-transcribe)
+    AWS_TRANSCRIBE_REGION: ""                             # Amazon Transcribe streaming Region, GovCloud included (default: the Bedrock Region)
+    AWS_TRANSCRIBE_LANGUAGE_CODE: ""                      # Amazon Transcribe language code (default en-US)
 
     # Registration Control
     REGISTRATION_MODE: ""                                 # open (default) | no-email-signup | closed | no-email | closed-no-email; no-email* also disables email/password login. Replaces DISABLE_REGISTRATION, DISABLE_EMAIL_SIGNUP, EMAIL_PASSWORD_SIGNUP_ENABLED

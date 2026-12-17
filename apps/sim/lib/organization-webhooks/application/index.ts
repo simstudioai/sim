@@ -5,6 +5,7 @@ export {
 export {
   createOrganizationWebhook,
   deleteOrganizationWebhook,
+  deleteOrganizationWebhookEndpointsTx,
   getOrganizationWebhook,
   listOrganizationWebhooks,
   rotateOrganizationWebhookSecret,

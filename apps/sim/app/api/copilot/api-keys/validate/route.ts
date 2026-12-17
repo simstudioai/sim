@@ -266,7 +266,11 @@ async function checkAdmissionUsage(admission: AdmissionBillingDecision): Promise
   if (admission.kind === 'attributed' || admission.kind === 'legacy-scoped') {
     const usage = await checkAttributedUsageLimits(admission.attribution)
     const enforcedUsage =
-      usage.scope === 'member' && usage.memberUsage ? usage.memberUsage : usage.payerUsage
+      usage.scope === 'member' && usage.memberUsage
+        ? usage.memberUsage
+        : usage.scope === 'workspace' && usage.workspaceUsage
+          ? usage.workspaceUsage
+          : usage.payerUsage
     return {
       isExceeded: usage.isExceeded,
       currentUsage: enforcedUsage?.currentUsage ?? 0,

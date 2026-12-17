@@ -1,6 +1,6 @@
+import type { SpeechSessionEvents, SpokenWord } from '@sim/speech-protocol'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ChunkPlacer } from '@/renderer/recorder/audio-timeline'
-import type { SpeechSessionEvents, SpokenWord } from '@/renderer/recorder/speech-session'
 import { SpeechTrack } from '@/renderer/recorder/speech-track'
 import { type CaptureEvent, type HeardLine, MEETING_SAMPLE_RATE } from '@/shared/meeting-capture'
 
@@ -15,15 +15,19 @@ class FakeSession {
   backlog = 0
   unansweredMs = 0
   closed = false
-  commits = 0
+  flushes = 0
+  ends = 0
 
   constructor(readonly events: SpeechSessionEvents) {}
 
   sendAudio(samples: Int16Array) {
     this.sentMs += (samples.length / MEETING_SAMPLE_RATE) * 1_000
   }
-  commit() {
-    this.commits += 1
+  flush() {
+    this.flushes += 1
+  }
+  end() {
+    this.ends += 1
   }
   close() {
     this.closed = true
@@ -92,6 +96,7 @@ beforeEach(async () => {
         ? {
             protocol: 'elevenlabs-realtime',
             url: 'wss://x.elevenlabs.io',
+            sampleRate: 16_000,
             maxDurationMs: MAX_SESSION_MS,
           }
         : { retryAfterMs }
@@ -126,6 +131,23 @@ describe('reconnecting', () => {
       ['settled', 1_000, 4_000],
       ['unsettled', 6_000, 6_500],
     ])
+  })
+
+  it('repeats to the next session the sound after a turn given only by its bounds', async () => {
+    await listen(10 * SECOND)
+    sessions[0].events.onSegment({
+      text: 'first turn',
+      words: null,
+      index: null,
+      startMs: 1_000,
+      endMs: 3_000,
+    })
+    sessions[0].die()
+    await listen(6 * SECOND)
+
+    // As much as when the session gives the turn's words: all that came after it, and 6s more.
+    expect(sessions[1].sentMs).toBe(12_750)
+    expect(summary()).toEqual([['first turn', 1_000, 3_000]])
   })
 
   it('keeps the last 30 seconds of a longer outage, and says that the rest is missing', async () => {
@@ -343,7 +365,7 @@ describe('rotating', () => {
     await overlap()
     const startMs = sessions[0].sentMs
     await listen(1_500)
-    expect(sessions[0].commits).toBe(1)
+    expect(sessions[0].ends).toBe(1)
     const heardTwice: [string, number, number][] = [
       ['one', 0, 200],
       ['two', 250, 450],
@@ -371,7 +393,7 @@ describe('rotating', () => {
     // From here on neither is sent anything, until the new one takes over.
     sessions[0].backlog = 1_000_000
     await listen(3 * SECOND)
-    expect(sessions[0].commits).toBe(1)
+    expect(sessions[0].ends).toBe(1)
     sessions[1].hear(['next', 0, 100])
     expect(lines().at(-1)?.text).toBe('next')
   })
@@ -430,10 +452,10 @@ it('settles what is being said when asked, but not over and over', async () => {
   }
   await ask()
   await ask()
-  expect(sessions[0].commits).toBe(1)
+  expect(sessions[0].flushes).toBe(1)
   await listen(2 * SECOND)
   await ask()
-  expect(sessions[0].commits).toBe(2)
+  expect(sessions[0].flushes).toBe(2)
 })
 
 describe('finishing', () => {
@@ -442,7 +464,7 @@ describe('finishing', () => {
     const finished = vi.fn()
     void track.finish().then(finished)
     await vi.advanceTimersByTimeAsync(200)
-    expect(sessions[0].commits).toBe(1)
+    expect(sessions[0].ends).toBe(1)
     sessions[0].hear(['earlier', 0, 1_000])
     await vi.advanceTimersByTimeAsync(200)
     sessions[0].hear(['goodbye', 2_000, 3_000])

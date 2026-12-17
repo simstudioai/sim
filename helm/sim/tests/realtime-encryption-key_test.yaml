@@ -1,0 +1,40 @@
+suite: realtime receives the app's ENCRYPTION_KEY (it opens workflow secrets sealed at rest)
+release:
+  name: t
+  namespace: sim
+
+set:
+  app.env.BETTER_AUTH_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  app.env.ENCRYPTION_KEY: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  app.env.INTERNAL_API_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  app.env.CRON_SECRET: x
+  postgresql.auth.password: xxxxxxxx
+
+tests:
+  - it: writes ENCRYPTION_KEY into the Secret realtime mounts
+    template: secrets-app.yaml
+    asserts:
+      - equal:
+          path: stringData.ENCRYPTION_KEY
+          value: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+  - it: mounts the app Secret on realtime
+    template: deployment-realtime.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].envFrom
+          content:
+            secretRef:
+              name: t-sim-app-secrets
+
+  - it: mounts an existingSecret on realtime as the app does
+    template: deployment-realtime.yaml
+    set:
+      app.secrets.existingSecret.enabled: true
+      app.secrets.existingSecret.name: my-app-secrets
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].envFrom
+          content:
+            secretRef:
+              name: my-app-secrets
