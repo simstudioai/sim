@@ -180,8 +180,9 @@ describe('createTableCodec', () => {
   })
 
   it('refuses a select over the option cap by the cap alone, in linear time', () => {
+    // One option per line, so locating each by walking the lines before it would be quadratic too.
     const parse = (count: number) => {
-      const options = Array.from({ length: count }, (_, index) => `'o${index}'`).join(',')
+      const options = Array.from({ length: count }, (_, index) => `'o${index}'`).join(',\n')
       const file = `// @sim-sdk 1\nimport { column, defineTable } from '@sim/workflow-sdk/workspace'\n\nexport default defineTable({ name: 'leads', columns: { tier: column.select({ options: [${options}] }) } })\n`
       return () => testTableCodec.parse('leads', { 'tables/leads.ts': file }, [])
     }
