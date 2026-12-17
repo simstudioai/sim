@@ -211,8 +211,13 @@ function holdsSealedValue(column: unknown) {
   return sql`${column} ~ ${SEALED_VALUE_PATTERN}`
 }
 
-/** A whole envelope as a JSON string, the only form the codec opens (`isSealed`). */
-const SEALED_VALUE_PATTERN = '"enc:v1:[0-9a-f]{8}:[0-9a-f]{24}:([0-9a-f]{2})*:[0-9a-f]{32}"'
+/**
+ * A whole envelope as a JSON string, the only form the codec opens (`isSealed`). The string must
+ * start where a JSON value can (after `:`, `,` or `[`), so an envelope quoted inside another value
+ * (`"\"enc:v1:…"`) does not count.
+ */
+const SEALED_VALUE_PATTERN =
+  '[:,[]\\s*"enc:v1:[0-9a-f]{8}:[0-9a-f]{24}:([0-9a-f]{2})*:[0-9a-f]{32}"'
 
 /**
  * Every place in a workspace that names one secret: the blocks that reference it as

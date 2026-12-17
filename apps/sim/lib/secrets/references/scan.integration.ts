@@ -152,14 +152,19 @@ describe('scanning for a secret referenced inside a sealed field', () => {
     expect(scan.resources.map((resource) => resource.id)).toEqual([naming])
   })
 
-  it('reads a sealed server behind a full cap of headers that only start like an envelope', async () => {
+  const envelopeShaped = `enc:v1:${'0'.repeat(8)}:${'0'.repeat(24)}::${'0'.repeat(32)}`
+
+  it.each([
+    ['only start like an envelope', 'enc:v1:not-an-envelope'],
+    ['quote an envelope-shaped value', `"${envelopeShaped}`],
+  ])('reads a sealed server behind a full cap of headers that %s', async (_, header) => {
     const naming = generateId()
     const lookalikes = Array.from({ length: 201 }, (_, index) => ({
       id: generateId(),
       workspaceId,
       name: `a-${index}`,
       transport: 'http',
-      headers: { Authorization: 'enc:v1:not-an-envelope' },
+      headers: { Authorization: header },
     }))
     await db.insert(mcpServers).values([
       ...lookalikes,
