@@ -13515,7 +13515,7 @@
       "post": {
         "operationId": "moveRetiredWorkspaceItems",
         "summary": "Move retired workspace items",
-        "description": "Move files and knowledge bases out of a retired workspace into another workspace of the organization. Items keep their identifiers and history, land outside any folder, and belong to the destination's billing owner; public links to moved files stop working. Moving an item again to the same workspace changes nothing. Requires organization Admin access, or an organization API key with `retired-workspaces:write`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "description": "Move files, knowledge bases and tables out of a retired workspace into another workspace of the organization. Items keep their identifiers and history, land outside any folder, and belong to the destination's billing owner. Public links to moved files stop working, and workflows left in the retired workspace no longer start when a moved table changes. Moving an item again to the same workspace changes nothing. Requires organization Admin access, or an organization API key with `retired-workspaces:write`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
         "x-sim-operation": "organization.retired_workspaces.items.move",
         "x-oauth-scope": "api:write",
         "tags": ["Organizations"],
@@ -13571,6 +13571,10 @@
                         "id": "kb-123"
                       },
                       {
+                        "kind": "table",
+                        "id": "tbl_123"
+                      },
+                      {
                         "kind": "file",
                         "id": "file-123"
                       }
@@ -13612,6 +13616,11 @@
                             "kind": "knowledge_base",
                             "id": "kb-123",
                             "name": "Playbooks"
+                          },
+                          {
+                            "kind": "table",
+                            "id": "tbl_123",
+                            "name": "leads"
                           },
                           {
                             "kind": "file",
@@ -19269,7 +19278,7 @@
         }
       },
       "RetiredItemsNotMovable": {
-        "description": "Nothing moved. `error.details.items` names each item that cannot move and its `reason`: `missing_dependency` (listed in `missing`), `not_found`, `already_moved`, `busy` (retry once its sync, import or indexing ends), `too_many_documents` (move fewer knowledge bases at once), or one that needs the whole workspace transferred: `search_index`, `source_permissions` (access follows a connected source), `too_large`, `unchecked_content` (too much markup to find the files it displays). Without `items`, something else changed in the workspace during the move, such as a name being taken; retry the request.",
+        "description": "Nothing moved. `error.details.items` names each item that cannot move and its `reason`: `missing_dependency` (listed in `missing`), `not_found`, `already_moved`, `busy` (retry once its sync, import, indexing, table job or column run ends), `too_many_documents` (move fewer knowledge bases at once), or one that needs the whole workspace transferred: `search_index`, `source_permissions` (access follows a connected source), `too_large`, `unchecked_content` (too much markup to find the files it displays). Without `items`, something else changed in the workspace during the move, such as a name being taken; retry the request.",
         "content": {
           "application/json": {
             "schema": {
@@ -33419,6 +33428,10 @@
                 "minimum": 0,
                 "maximum": 9007199254740991,
                 "description": "Rows in it."
+              },
+              "startsWorkflows": {
+                "type": "boolean",
+                "description": "Whether changes to its rows start a deployed workflow of the retired workspace once it is active again. Moving the table ends that: the workflow stays behind."
               }
             },
             "required": [
@@ -33431,7 +33444,8 @@
               "lastUsedAt",
               "usage",
               "deletesAt",
-              "rowCount"
+              "rowCount",
+              "startsWorkflows"
             ],
             "additionalProperties": false
           },
@@ -33617,7 +33631,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["knowledge_base", "file"],
+                  "enum": ["knowledge_base", "table", "file"],
                   "description": "Kind of item."
                 },
                 "id": {
@@ -33664,6 +33678,11 @@
                   "name": "Playbooks"
                 },
                 {
+                  "kind": "table",
+                  "id": "tbl_123",
+                  "name": "leads"
+                },
+                {
                   "kind": "file",
                   "id": "file-123",
                   "name": "Q3 pipeline (2).csv"
@@ -33691,7 +33710,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["knowledge_base", "file"],
+                  "enum": ["knowledge_base", "table", "file"],
                   "description": "Kind of item."
                 },
                 "id": {
@@ -33704,7 +33723,7 @@
               "required": ["kind", "id"],
               "additionalProperties": false
             },
-            "description": "Items to move together. Either all of them move or none does. Include every file that a moved file displays; links in text, and files named only by a page’s own script, are not checked. A knowledge base whose connector uses an account connected in the retired workspace cannot move."
+            "description": "Items to move together. Either all of them move or none does. Include every file that a moved file displays; links in text, and files named only by a page’s own script, are not checked. A knowledge base whose connector uses an account connected in the retired workspace cannot move, nor can a table with a column that runs a workflow of that workspace."
           }
         },
         "required": ["targetWorkspaceId", "items"],
@@ -33718,6 +33737,10 @@
               {
                 "kind": "knowledge_base",
                 "id": "kb-123"
+              },
+              {
+                "kind": "table",
+                "id": "tbl_123"
               },
               {
                 "kind": "file",

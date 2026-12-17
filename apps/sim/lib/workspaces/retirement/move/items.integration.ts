@@ -1,5 +1,5 @@
 /**
- * Moving files and knowledge bases out of a retired workspace, against real PostgreSQL and local
+ * Moving files, knowledge bases and tables out of a retired workspace, against real PostgreSQL and local
  * object storage.
  */
 import { mkdtempSync } from 'node:fs'
@@ -17,13 +17,23 @@ import {
   member,
   organization,
   organizationApiKey,
+  outboxEvent,
   permissions,
   pinnedItem,
   publicShare,
   retiredWorkspaceItemOutcome,
   subscription,
+  tableJobs,
+  tableRowExecutions,
+  tableRunDispatches,
+  tableViews,
   user,
   userStats,
+  userTableDefinitions,
+  userTableRows,
+  webhook,
+  workflow,
+  workflowDeploymentVersion,
   workspace,
   workspaceFileSearchRevision,
   workspaceFiles,
@@ -55,8 +65,18 @@ vi.mock('@/lib/auth', async (importOriginal) => ({
 
 import type { RetiredItemBlocker } from '@/lib/api/contracts/v2/retired-workspaces'
 import { generateOrganizationApiKey, hashApiKey } from '@/lib/api-key/crypto'
+import { resolveBillingAttribution } from '@/lib/billing/core/attribution'
+import { processOutboxEventById } from '@/lib/core/outbox/service'
 import { processInputFileFields } from '@/lib/execution/files'
 import { restoreDetachedConnector } from '@/lib/knowledge/connectors/restorable'
+import {
+  createTableExportUseCase,
+  downloadTableExportUseCase,
+} from '@/lib/table/application/exports'
+import { queryTableRows } from '@/lib/table/application/rows'
+import { markTableJobRunningInWorkspace, updateJobProgress } from '@/lib/table/jobs/service'
+import { readCurrentRowsVersion } from '@/lib/table/row-changes'
+import type { WorkflowGroup } from '@/lib/table/types'
 import {
   updateWorkspaceFileContent,
   uploadWorkspaceFile,
@@ -72,11 +92,13 @@ import { archiveWorkspace } from '@/lib/workspaces/lifecycle'
 import { listRetiredWorkspaceReportItems } from '@/lib/workspaces/member-workspaces/report'
 import { restoreMemberWorkspace } from '@/lib/workspaces/member-workspaces/retired'
 import { RetiredItemsNotMovableError } from '@/lib/workspaces/retirement/move/errors'
+import { itemMoveOutboxHandlers, restampTableRows } from '@/lib/workspaces/retirement/move/restamp'
 import { verifyFileAccess } from '@/app/api/files/authorization'
 import { GET as openPublicImage } from '@/app/api/files/public/[token]/inline/route'
 import { GET as serveFile } from '@/app/api/files/serve/[...path]/route'
 import { POST as moveRoute } from '@/app/api/v2/organizations/[organizationId]/retired-workspaces/[workspaceId]/move/route'
 import { GET as openImage } from '@/app/api/workspaces/[id]/files/inline/route'
+import { runRowCascadeLoop } from '@/background/workflow-column-execution'
 import { buildStartBlockOutput } from '@/executor/utils/start-block'
 import {
   createPublicFileContentSource,
@@ -88,7 +110,19 @@ import type { SerializedBlock } from '@/serializer/types'
 /** The smallest bytes a share recognizes as a raster image. */
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0])
 
-type Item = { kind: 'file' | 'knowledge_base'; id: string }
+/** A column that calls a data provider, which every workspace can. */
+const ENRICHMENT: WorkflowGroup = {
+  id: 'group-enrichment',
+  workflowId: '',
+  type: 'enrichment',
+  enrichmentId: 'work-email',
+  outputs: [],
+}
+
+/** Longer than any live worker stays silent. */
+const LONG_AGO = new Date('2026-01-01T00:00:00.000Z')
+
+type Item = { kind: 'file' | 'knowledge_base' | 'table'; id: string }
 
 describe('moving items out of a retired workspace', () => {
   let organizationId: string
@@ -274,8 +308,91 @@ describe('moving items out of a retired workspace', () => {
     return id
   }
 
+  /** A table of five rows, with `groups` as its workflow and enrichment columns. */
+  async function insertTable(groups: WorkflowGroup[] = [], name = 'leads'): Promise<Item> {
+    const id = generateId()
+    await db.insert(userTableDefinitions).values({
+      id,
+      workspaceId: sourceId,
+      name,
+      createdBy: leaverId,
+      schema: { columns: [{ id: 'note', name: 'note', type: 'string' }], workflowGroups: groups },
+    })
+    await db.insert(userTableRows).values(
+      Array.from({ length: 5 }, (_, position) => ({
+        id: `${id}-${position}`,
+        tableId: id,
+        workspaceId: sourceId,
+        position,
+        orderKey: `a${position}`,
+        data: { note: `row ${position}` },
+      }))
+    )
+    return { kind: 'table', id }
+  }
+
+  async function insertWorkflow(values: Partial<typeof workflow.$inferInsert> = {}) {
+    const id = generateId()
+    const now = new Date()
+    await db.insert(workflow).values({
+      id,
+      userId: leaverId,
+      workspaceId: sourceId,
+      name: 'Lead router',
+      lastSynced: now,
+      createdAt: now,
+      updatedAt: now,
+      ...values,
+    })
+    return id
+  }
+
+  async function insertCell(
+    table: Item,
+    values: Partial<typeof tableRowExecutions.$inferInsert> = {}
+  ) {
+    await db.insert(tableRowExecutions).values({
+      tableId: table.id,
+      rowId: `${table.id}-0`,
+      groupId: ENRICHMENT.id,
+      status: 'pending',
+      workflowId: '',
+      ...values,
+    })
+  }
+
+  /** The workspace each row still names, by position. */
+  async function stampsOf(table: Item) {
+    const rows = await db
+      .select({ workspaceId: userTableRows.workspaceId })
+      .from(userTableRows)
+      .where(eq(userTableRows.tableId, table.id))
+      .orderBy(asc(userTableRows.position))
+    return rows.map((row) => row.workspaceId)
+  }
+
+  /** The table's rows as `userId` reads them in a workspace. */
+  function readRows(table: Item, userId: string, workspaceId: string) {
+    return queryTableRows.execute({
+      principal: asUser(userId),
+      input: { tableId: table.id, assertedWorkspaceId: workspaceId, limit: 10, includeTotal: true },
+    })
+  }
+
+  async function restamps(table: Item) {
+    return db
+      .select({ id: outboxEvent.id })
+      .from(outboxEvent)
+      .where(sql`${outboxEvent.payload}->>'itemId' = ${table.id}`)
+      .orderBy(asc(outboxEvent.createdAt))
+  }
+
+  function asUser(userId: string): SessionPrincipal {
+    return { kind: 'session', userId, sessionId: generateId() }
+  }
+
   function asOwner(): SessionPrincipal {
-    return { kind: 'session', userId: ownerId, sessionId: generateId() }
+    return asUser(ownerId)
   }
 
   function move(items: Item[], targetWorkspaceId = targetId) {
@@ -309,7 +426,11 @@ describe('moving items out of a retired workspace', () => {
   }
 
   async function workspaceOf(item: Item) {
-    const table = item.kind === 'file' ? workspaceFiles : knowledgeBase
+    const table = {
+      file: workspaceFiles,
+      knowledge_base: knowledgeBase,
+      table: userTableDefinitions,
+    }[item.kind]
     const [row] = await db
       .select({ workspaceId: table.workspaceId })
       .from(table)
@@ -978,6 +1099,294 @@ describe('moving items out of a retired workspace', () => {
     await move([otherHalf])
   })
 
+  describe('a table', () => {
+    it('is in the destination with every row at once, and in the old workspace no more', async () => {
+      const table = await insertTable()
+      await db.insert(tableViews).values({
+        id: generateId(),
+        tableId: table.id,
+        workspaceId: sourceId,
+        name: 'Open',
+        createdBy: leaverId,
+      })
+      await db.insert(pinnedItem).values({
+        id: generateId(),
+        userId: leaverId,
+        workspaceId: sourceId,
+        resourceType: 'table',
+        resourceId: table.id,
+      })
+      await retire()
+      expect((await readRows(table, readerId, sourceId)).totalCount).toBe(5)
+
+      const result = await move([table])
+
+      expect(result.items).toEqual([{ kind: 'table', id: table.id, name: 'leads' }])
+      expect(new Set(await stampsOf(table))).toEqual(new Set([sourceId]))
+      const read = await readRows(table, recipientId, targetId)
+      expect(read.totalCount).toBe(5)
+      expect(read.rows.map((row) => row.data)).toEqual(
+        [0, 1, 2, 3, 4].map((position) => ({ note: `row ${position}` }))
+      )
+      for (const workspaceId of [sourceId, targetId])
+        await expect(readRows(table, readerId, workspaceId)).rejects.toMatchObject({
+          code: expect.stringMatching(/not_found|forbidden/),
+        })
+      const [definition] = await db
+        .select()
+        .from(userTableDefinitions)
+        .where(eq(userTableDefinitions.id, table.id))
+      expect(definition).toMatchObject({
+        workspaceId: targetId,
+        createdBy: ownerId,
+        folderId: null,
+      })
+      const views = await db.select().from(tableViews).where(eq(tableViews.tableId, table.id))
+      expect(views).toMatchObject([{ name: 'Open', workspaceId: targetId, createdBy: leaverId }])
+      expect(await db.$count(pinnedItem, eq(pinnedItem.resourceId, table.id))).toBe(0)
+      expect(await outcomes()).toMatchObject([
+        { kind: 'table', id: table.id, outcome: 'moved', targetWorkspaceId: targetId },
+      ])
+    })
+
+    it('has its rows re-stamped from where that stopped, for wherever it has moved since', async () => {
+      const table = await insertTable()
+      const elsewhere = await insertWorkspace()
+      await db
+        .insert(member)
+        .values({ id: generateId(), userId: leaverId, organizationId, role: 'member' })
+      await retire()
+      const version = await readCurrentRowsVersion(table.id)
+      const changes = () =>
+        db
+          .select({ updatedAt: userTableRows.updatedAt })
+          .from(userTableRows)
+          .where(eq(userTableRows.tableId, table.id))
+          .orderBy(asc(userTableRows.id))
+      const before = await changes()
+      await move([table])
+      const half = await restampTableRows(table.id, '', 2)
+      expect(await stampsOf(table)).toEqual([targetId, targetId, sourceId, sourceId, sourceId])
+
+      /** The member returns, which takes nothing back, and the destination is retired in turn. */
+      await restoreMemberWorkspace({ organizationId, userId: leaverId })
+      expect(await workspaceOf(table)).toBe(targetId)
+      await retire(targetId)
+      await moveRetiredWorkspaceItems.execute({
+        principal: asOwner(),
+        input: {
+          organizationId,
+          workspaceId: targetId,
+          targetWorkspaceId: elsewhere,
+          items: [{ kind: 'table', id: table.id }],
+        },
+      })
+      await restampTableRows(table.id, half ?? '', 2)
+      expect(await stampsOf(table)).toEqual([targetId, targetId, elsewhere, elsewhere, sourceId])
+
+      const events = await restamps(table)
+      expect(events).toHaveLength(2)
+      for (const { id } of events)
+        expect(await processOutboxEventById(id, itemMoveOutboxHandlers)).toBe('completed')
+      expect(new Set(await stampsOf(table))).toEqual(new Set([elsewhere]))
+      expect(await readCurrentRowsVersion(table.id)).toBe(version)
+      expect(await changes()).toEqual(before)
+    })
+
+    it('is refused with a column that runs a workflow of the old workspace, naming it', async () => {
+      const workflowId = await insertWorkflow()
+      const deleted = await insertWorkflow({ archivedAt: new Date() })
+      const column = (id: string): WorkflowGroup => ({
+        id: `group-${id}`,
+        workflowId: id,
+        outputs: [],
+      })
+      const bound = await insertTable([column(workflowId), ENRICHMENT])
+      const unbound = await insertTable([column(deleted), ENRICHMENT], 'others')
+      await retire()
+
+      expect(await refusal([bound, unbound])).toEqual([
+        blocked(bound, 'missing_dependency', [
+          { kind: 'workflow', id: workflowId, name: 'Lead router' },
+        ]),
+      ])
+      expect((await move([unbound])).items).toHaveLength(1)
+    })
+
+    it.each(['import', 'export', 'delete'] as const)(
+      'is refused while its %s runs, and ends one that died',
+      async (type) => {
+        const table = await insertTable()
+        const jobId = generateId()
+        await markTableJobRunningInWorkspace(table.id, sourceId, jobId, type)
+        await retire()
+        expect(await refusal([table])).toEqual([blocked(table, 'busy')])
+
+        await db.update(tableJobs).set({ updatedAt: LONG_AGO }).where(eq(tableJobs.id, jobId))
+        await move([table])
+
+        /** A worker that was only silent asks this before it touches another row. */
+        expect(await updateJobProgress(table.id, 1, jobId)).toBe(false)
+        const [job] = await db.select().from(tableJobs).where(eq(tableJobs.id, jobId))
+        expect(job).toMatchObject({ status: 'failed', workspaceId: targetId })
+      }
+    )
+
+    it('is refused while a cell is running, and ends runs that wait or died', async () => {
+      const table = await insertTable([ENRICHMENT])
+      await insertCell(table, { status: 'running', executionId: 'run-1' })
+      await insertCell(table, { rowId: `${table.id}-1` })
+      await insertCell(table, { rowId: `${table.id}-2`, status: 'completed' })
+      const dispatch = {
+        id: generateId(),
+        tableId: table.id,
+        workspaceId: sourceId,
+        requestId: 'test',
+        mode: 'all',
+        scope: { groupIds: [ENRICHMENT.id] },
+      }
+      await db.insert(tableRunDispatches).values(dispatch)
+      await retire()
+      expect(await refusal([table])).toEqual([blocked(table, 'busy')])
+
+      await db
+        .update(tableRowExecutions)
+        .set({ updatedAt: LONG_AGO })
+        .where(eq(tableRowExecutions.tableId, table.id))
+      await move([table])
+
+      const cells = await db
+        .select({ status: tableRowExecutions.status })
+        .from(tableRowExecutions)
+        .where(eq(tableRowExecutions.tableId, table.id))
+        .orderBy(asc(tableRowExecutions.rowId))
+      expect(cells.map((cell) => cell.status)).toEqual(['cancelled', 'cancelled', 'completed'])
+      const [run] = await db
+        .select()
+        .from(tableRunDispatches)
+        .where(eq(tableRunDispatches.id, dispatch.id))
+      expect(run).toMatchObject({ status: 'cancelled', workspaceId: targetId })
+    })
+
+    it('drops a cell queued before it moved, leaving nothing running or charged', async () => {
+      const table = await insertTable([ENRICHMENT])
+      const billingAttribution = await resolveBillingAttribution({
+        actorUserId: ownerId,
+        workspaceId: sourceId,
+      })
+      await insertCell(table)
+      await retire()
+      await move([table])
+
+      await expect(
+        runRowCascadeLoop({
+          tableId: table.id,
+          tableName: 'leads',
+          rowId: `${table.id}-0`,
+          groupId: ENRICHMENT.id,
+          workflowId: '',
+          enrichmentId: ENRICHMENT.enrichmentId,
+          workspaceId: sourceId,
+          executionId: generateId(),
+          capabilityGovernedUserId: null,
+          billingAttribution,
+        })
+      ).resolves.toBeUndefined()
+      const [cell] = await db
+        .select({ status: tableRowExecutions.status })
+        .from(tableRowExecutions)
+        .where(eq(tableRowExecutions.tableId, table.id))
+      expect(cell.status).toBe('cancelled')
+    })
+
+    it('keeps a finished export for the destination, out of reach of the old workspace', async () => {
+      const table = await insertTable()
+      const made = await createTableExportUseCase.execute({
+        principal: asUser(readerId),
+        input: { tableId: table.id, workspaceId: sourceId, format: 'csv' },
+      })
+      expect(made.export.status).toBe('ready')
+      await retire()
+      const download = (userId: string, workspaceId: string) =>
+        downloadTableExportUseCase.execute({
+          principal: asUser(userId),
+          input: { exportId: made.export.id, workspaceId },
+        })
+      expect((await download(readerId, sourceId)).fileName).toBe('leads.csv')
+
+      await move([table])
+
+      expect((await download(recipientId, targetId)).fileName).toBe('leads.csv')
+      for (const workspaceId of [sourceId, targetId])
+        await expect(download(readerId, workspaceId)).rejects.toMatchObject({
+          code: expect.stringMatching(/not_found|forbidden/),
+        })
+      const { resultKey } = made.export.payload as { resultKey: string }
+      expect(await verifyFileAccess(resultKey, readerId)).toBe(false)
+    })
+
+    it('takes a numbered name that a table may have', async () => {
+      const first = await insertTable()
+      await retire()
+      await move([first])
+      sourceId = await insertWorkspace({ ownerId: leaverId })
+      const long = 'l'.repeat(128)
+      const tables = [await insertTable(), await insertTable([], long)]
+      await db.insert(userTableDefinitions).values({
+        id: generateId(),
+        workspaceId: targetId,
+        name: long,
+        schema: { columns: [] },
+        createdBy: ownerId,
+      })
+      await retire()
+      expect((await move(tables)).items.map((item) => item.name)).toEqual([
+        'leads_2',
+        `${'l'.repeat(126)}_2`,
+      ])
+    })
+
+    it('says in the report whether its changes start a workflow that would stay behind', async () => {
+      const watched = await insertTable()
+      const other = await insertTable([], 'others')
+      const workflowId = await insertWorkflow({ isDeployed: true })
+      const deploymentVersionId = generateId()
+      await db.insert(workflowDeploymentVersion).values({
+        id: deploymentVersionId,
+        workflowId,
+        version: 1,
+        state: {},
+        isActive: true,
+      })
+      const trigger = (tableId: string, isActive: boolean) => ({
+        id: generateId(),
+        workflowId,
+        deploymentVersionId,
+        blockId: null,
+        path: generateId(),
+        provider: 'table',
+        providerConfig: { tableId: '', tableSelector: tableId },
+        isActive,
+      })
+      await db.insert(webhook).values([trigger(watched.id, true), trigger(other.id, false)])
+      await retire()
+      const report = await listRetiredWorkspaceReportItems.execute({
+        principal: asOwner(),
+        input: {
+          organizationId,
+          workspaceId: sourceId,
+          kind: 'table',
+          sortOrder: 'asc',
+          limit: 50,
+        },
+      })
+      expect(report.data).toMatchObject([
+        { id: watched.id, startsWorkflows: true },
+        { id: other.id, startsWorkflows: false },
+      ])
+    })
+  })
+
   describe('a request', () => {
     it('moves nothing when one of its items cannot move', async () => {
       const file = await upload('text', 'notes.txt')
@@ -1138,23 +1547,38 @@ describe('moving items out of a retired workspace', () => {
       expect((await move([base])).items[0].name).toBe('Playbooks (2)')
     })
 
+    it('re-stamps rows for the workspace a move in flight gives their table', async () => {
+      const table = await insertTable()
+      const result = await inOrder(
+        (tx) =>
+          tx
+            .update(userTableDefinitions)
+            .set({ workspaceId: targetId })
+            .where(eq(userTableDefinitions.id, table.id)),
+        () => restampTableRows(table.id, '')
+      )
+      expect(result.status).toBe('fulfilled')
+      expect(new Set(await stampsOf(table))).toEqual(new Set([targetId]))
+    })
+
     it('settles against a deletion, a return and a second move without a deadlock', async () => {
       const elsewhere = await insertWorkspace()
       const base = await insertKnowledgeBase()
       const file = await upload('text', 'notes.txt')
+      const table = await insertTable()
       await db
         .insert(member)
         .values({ id: generateId(), userId: leaverId, organizationId, role: 'member' })
       await retire()
 
       const settled = await Promise.allSettled([
-        move([base, file]),
+        move([base, file, table]),
         archiveWorkspace(sourceId, {
           requestId: 'test',
           actor: { kind: 'system' },
           retiredBefore: new Date(Date.now() + 60_000),
         }),
-        move([file, base], elsewhere),
+        move([table, file, base], elsewhere),
         restoreMemberWorkspace({ organizationId, userId: leaverId }),
       ])
 
@@ -1162,12 +1586,12 @@ describe('moving items out of a retired workspace', () => {
         if (result.status === 'rejected')
           expect(result.reason).toMatchObject({ code: expect.stringMatching(/conflict|not_found/) })
       }
-      const places = [await workspaceOf(base), await workspaceOf(file)]
+      const places = [await workspaceOf(base), await workspaceOf(file), await workspaceOf(table)]
       expect(new Set(places).size).toBe(1)
       const recorded = await outcomes()
       const moved = recorded.filter((row) => row.outcome === 'moved')
       expect(moved.every((row) => row.targetWorkspaceId === places[0])).toBe(true)
-      expect(moved.length).toBe(places[0] === sourceId ? 0 : 2)
+      expect(moved.length).toBe(places[0] === sourceId ? 0 : 3)
     })
   })
 

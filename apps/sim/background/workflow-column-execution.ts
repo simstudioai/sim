@@ -413,6 +413,11 @@ export async function runRowCascadeLoop(
       logger.warn(`Table ${tableId} vanished mid-cascade`)
       break
     }
+    /** Queued before the table was moved: it would be billed to, and look for its row in, the old workspace. */
+    if (freshTable.workspaceId !== workspaceId) {
+      logger.info('Table is in another workspace; dropping the cell', { tableId, rowId })
+      break
+    }
     const currentGroup = freshTable.schema.workflowGroups?.find((g) => g.id === currentGroupId)
     if (!currentGroup) {
       logger.warn(`Group ${currentGroupId} no longer exists on table ${tableId}`)

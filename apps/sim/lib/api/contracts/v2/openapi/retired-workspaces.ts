@@ -125,7 +125,7 @@ export const retiredWorkspaceOpenApiRoutes = [
       applicationOperation: retiredWorkspaceOperations.moveItems,
       operationId: 'moveRetiredWorkspaceItems',
       summary: 'Move retired workspace items',
-      description: `Move files and knowledge bases out of a retired workspace into another workspace of the organization. Items keep their identifiers and history, land outside any folder, and belong to the destination's billing owner; public links to moved files stop working. Moving an item again to the same workspace changes nothing. Requires organization Admin access, or an organization API key with \`retired-workspaces:write\`. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Move files, knowledge bases and tables out of a retired workspace into another workspace of the organization. Items keep their identifiers and history, land outside any folder, and belong to the destination's billing owner. Public links to moved files stop working, and workflows left in the retired workspace no longer start when a moved table changes. Moving an item again to the same workspace changes nothing. Requires organization Admin access, or an organization API key with \`retired-workspaces:write\`. ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Organizations'],
       errors: [...RESOURCE_ERRORS, 'RetiredItemsNotMovable'],
       success: { description: 'The moved items.', headers: RATE_LIMIT_HEADERS },
@@ -148,6 +148,7 @@ export const retiredWorkspaceOpenApiRoutes = [
             targetWorkspaceId: 'workspace-456',
             items: [
               { kind: 'knowledge_base', id: 'kb-123' },
+              { kind: 'table', id: 'tbl_123' },
               { kind: 'file', id: 'file-123' },
             ],
           },
@@ -165,6 +166,7 @@ export const retiredWorkspaceOpenApiRoutes = [
               targetWorkspaceId: 'workspace-456',
               items: [
                 { kind: 'knowledge_base', id: 'kb-123', name: 'Playbooks' },
+                { kind: 'table', id: 'tbl_123', name: 'leads' },
                 { kind: 'file', id: 'file-123', name: 'Q3 pipeline (2).csv' },
               ],
             },

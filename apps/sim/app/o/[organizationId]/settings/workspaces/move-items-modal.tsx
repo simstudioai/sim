@@ -30,13 +30,16 @@ export interface SelectedItem {
   kind: MovableRetiredItemKind
   id: string
   name: string
+  /** A table that starts workflows, which stay behind. */
+  startsWorkflows: boolean
 }
 
 /** Why one item stays, and what to do about it where something can be done. */
-function blockerText({ reason, missing }: RetiredItemBlocker): string {
+function blockerText({ kind, reason, missing }: RetiredItemBlocker): string {
   switch (reason) {
     case 'missing_dependency': {
       const names = missing.map(({ name }) => name).join(', ')
+      if (kind === 'table') return `A column runs ${names}, which can’t be moved`
       return missing.some(({ kind }) => kind === 'credential')
         ? `Its connector uses ${names}, an account that can’t be moved`
         : `Shows ${names}. Move ${missing.length === 1 ? 'that' : 'those'} too`
@@ -46,7 +49,9 @@ function blockerText({ reason, missing }: RetiredItemBlocker): string {
     case 'already_moved':
       return 'Already moved to another workspace'
     case 'busy':
-      return 'Its documents are still being synced, imported or indexed. Try again later'
+      return kind === 'table'
+        ? 'It’s still importing, exporting or running. Try again later'
+        : 'Its documents are still being synced, imported or indexed. Try again later'
     case 'search_index':
       return 'The workspace’s search index can’t be moved'
     case 'source_permissions':
@@ -126,9 +131,16 @@ export function MoveItemsModal({
           type='custom'
           title='Destination'
           hint={
-            items.some((item) => item.kind === 'file')
-              ? 'Public links to the files stop working.'
-              : undefined
+            [
+              items.some((item) => item.kind === 'file')
+                ? 'Public links to the files stop working.'
+                : null,
+              items.some((item) => item.startsWorkflows)
+                ? 'Workflows left behind no longer start when the tables change.'
+                : null,
+            ]
+              .filter(Boolean)
+              .join(' ') || undefined
           }
           required
           submitOnEnter={false}

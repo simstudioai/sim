@@ -30,6 +30,7 @@ import { deleteWorkspaceContract } from '@/lib/api/contracts/workspaces'
 import { knowledgeKeys } from '@/hooks/queries/utils/knowledge-keys'
 import { organizationKeys } from '@/hooks/queries/utils/organization-keys'
 import { organizationWorkspaceKeys } from '@/hooks/queries/utils/organization-workspace-keys'
+import { tableKeys } from '@/hooks/queries/utils/table-keys'
 import { invalidateWorkspaceFileReads } from '@/hooks/queries/utils/workspace-file-cache'
 import { workspaceFilesKeys } from '@/hooks/queries/utils/workspace-file-keys'
 import { workspaceKeys } from '@/hooks/queries/workspace'
@@ -198,13 +199,16 @@ export function useMoveRetiredWorkspaceItems() {
           queryClient.invalidateQueries({
             queryKey: workspaceFilesKeys.contentFile(workspaceId, id),
           })
-        } else {
+        } else if (kind === 'knowledge_base') {
           queryClient.invalidateQueries({ queryKey: knowledgeKeys.detail(id) })
         }
       }
       queryClient.invalidateQueries({ queryKey: workspaceFilesKeys.storageInfo() })
       queryClient.invalidateQueries({ queryKey: knowledgeKeys.lists() })
       queryClient.invalidateQueries({ queryKey: knowledgeKeys.searches() })
+      if (items.some(({ kind }) => kind === 'table')) {
+        queryClient.invalidateQueries({ queryKey: tableKeys.all })
+      }
     },
     /** A refusal can mean the report is out of date too. */
     onSettled: (_data, _error, { organizationId, workspaceId }) => {

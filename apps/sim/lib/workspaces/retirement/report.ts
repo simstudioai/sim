@@ -194,6 +194,8 @@ export async function listRetiredWorkspaceItems({
     nextCursorKeys: page.nextCursorKeys,
     data: page.data.map((row) =>
       v2RetiredWorkspaceItemSchema.parse({
+        /** Missing from a record made before it was kept. */
+        startsWorkflows: false,
         ...row.details,
         kind,
         id: row.id,
