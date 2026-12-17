@@ -13,11 +13,13 @@ import {
   Skeleton,
 } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
-import type { RosterMember } from '@/hooks/queries/organization'
+import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
+import { type RosterMember, useOrganizationMemberUsageLimit } from '@/hooks/queries/organization'
 
 interface TransferOwnershipDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
+  organizationId: string
   members: RosterMember[]
   isLoadingMembers: boolean
   currentUserId: string
@@ -33,6 +35,7 @@ interface TransferOwnershipDialogProps {
 export function TransferOwnershipDialog({
   open,
   onOpenChange,
+  organizationId,
   members,
   isLoadingMembers,
   currentUserId,
@@ -46,6 +49,27 @@ export function TransferOwnershipDialog({
 }: TransferOwnershipDialogProps) {
   const [search, setSearch] = useState('')
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null)
+  const { hosted } = useDeploymentShape()
+
+  /** The directory refuses a managed owner's leave, so they stay on as an admin. */
+  const staysAsAdmin = members.some((m) => m.userId === currentUserId && m.isRoleDirectoryManaged)
+  const ownLimit = useOrganizationMemberUsageLimit(
+    organizationId,
+    currentUserId,
+    open && hosted && staysAsAdmin
+  )
+  const isExemptFromDefault =
+    staysAsAdmin &&
+    ownLimit.data?.limitSource === 'none' &&
+    ownLimit.data.defaultCreditLimit !== null
+
+  const selectedMember = members.find((m) => m.userId === selectedUserId)
+  const selectedLimit = useOrganizationMemberUsageLimit(
+    organizationId,
+    selectedMember?.userId,
+    open && hosted
+  )
+  const removedCreditLimit = selectedLimit.data?.memberCreditLimit ?? null
 
   const candidates = useMemo(() => {
     const others = members.filter(
@@ -92,7 +116,12 @@ export function TransferOwnershipDialog({
         onClick: handleConfirm,
         pending: isSubmitting,
         pendingLabel: 'Transferring...',
-        disabled: !selectedUserId || !hasCandidates || isLoadingMembers,
+        disabled:
+          !selectedUserId ||
+          !hasCandidates ||
+          isLoadingMembers ||
+          ownLimit.isLoading ||
+          selectedLimit.isLoading,
       }}
     >
       <div className='flex flex-col gap-4'>
@@ -115,8 +144,12 @@ export function TransferOwnershipDialog({
             <p className='px-2 text-[var(--text-secondary)] text-sm'>
               As the owner, you need to hand off the organization before you can leave. Pick a
               member to become the new owner. They'll inherit billing access, seat management, and
-              all owner-only permissions. You'll lose access to every shared workspace in this
-              organization.
+              all owner-only permissions.{' '}
+              {staysAsAdmin
+                ? "Your identity provider manages your membership, so you'll stay on as an admin."
+                : "You'll lose access to every shared workspace in this organization."}
+              {isExemptFromDefault &&
+                " The organization's default credit limit won't apply to you."}
             </p>
 
             {hasPaidSubscription && (
@@ -195,6 +228,15 @@ export function TransferOwnershipDialog({
                 </ul>
               )}
             </div>
+
+            {selectedMember && (removedCreditLimit !== null || selectedLimit.isError) && (
+              <p className='px-2 text-[var(--text-secondary)] text-sm'>
+                {removedCreditLimit !== null
+                  ? `${selectedMember.name}'s limit of ${removedCreditLimit.toLocaleString()} credits`
+                  : `Any credit limit set for ${selectedMember.name}`}{' '}
+                will be removed, because scheduled and automated runs count toward the owner.
+              </p>
+            )}
           </div>
         )}
 
