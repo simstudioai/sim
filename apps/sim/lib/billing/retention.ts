@@ -126,6 +126,7 @@ export type RetentionHoursKey =
   | 'taskCleanupHours'
   | 'fileVersionRetentionHours'
   | 'unusedDocumentReviewHours'
+  | 'detachedConnectorDocumentRetentionHours'
 
 interface PiiRedactionRulesLike {
   rules?: Array<{ workspaceId?: string | null }> | null

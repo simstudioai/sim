@@ -1,6 +1,6 @@
 import { db } from '@sim/db'
 import { knowledgeConnector } from '@sim/db/schema'
-import { and, eq, isNull, sql } from 'drizzle-orm'
+import { and, eq, gt, isNotNull, isNull, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/lib/db/types'
 import {
   LEASE_PAGE_LOCK_TIMEOUT_MS,
@@ -58,6 +58,23 @@ export function connectorIsLive() {
     isNull(knowledgeConnector.deletedAt),
     isNull(knowledgeConnector.detachedAt)
   )
+}
+
+/**
+ * A connector disconnected under a restore window, whether or not the window has passed: its
+ * documents are hidden, and only a restore or the expiry may change it.
+ */
+export function connectorIsHeld() {
+  return and(
+    isNotNull(knowledgeConnector.restorableUntil),
+    isNull(knowledgeConnector.archivedAt),
+    isNull(knowledgeConnector.deletedAt)
+  )
+}
+
+/** A held connector whose window is still open, so a restore can bring its documents back. */
+export function connectorIsRestorable() {
+  return and(connectorIsHeld(), gt(knowledgeConnector.restorableUntil, sql`now()`))
 }
 
 /**

@@ -3676,6 +3676,7 @@ type CreateKnowledgeConnectorResponseRef0 = {
   lastSyncDocCount: number | null
   nextSyncAt: string | null
   consecutiveFailures: number
+  restorableUntil: string | null
   createdAt: string
   updatedAt: string
 }
@@ -6293,6 +6294,7 @@ type DeleteKnowledgeConnectorResponseRef0 = {
   deleted: true
   documentsDeleted: number
   documentsKept: number
+  restorableUntil: string | null
 }
 
 export type DeleteKnowledgeConnectorResponse = {
@@ -8428,6 +8430,7 @@ type GetKnowledgeConnectorResponseRef1 = {
   lastSyncDocCount: number | null
   nextSyncAt: string | null
   consecutiveFailures: number
+  restorableUntil: string | null
   createdAt: string
   updatedAt: string
   syncLogs: Array<GetKnowledgeConnectorResponseRef0>
@@ -12858,6 +12861,7 @@ export type ListKnowledgeConnectorsParams = {
 
 export type ListKnowledgeConnectorsQuery = {
   workspaceId: string
+  state?: 'live' | 'restorable'
   sortBy?: 'connectorType' | 'createdAt' | 'updatedAt'
   sortOrder?: 'asc' | 'desc'
   limit?: number
@@ -12878,6 +12882,7 @@ type ListKnowledgeConnectorsResponseRef0 = {
   lastSyncDocCount: number | null
   nextSyncAt: string | null
   consecutiveFailures: number
+  restorableUntil: string | null
   createdAt: string
   updatedAt: string
 }
@@ -19230,6 +19235,28 @@ export type RestoreKnowledgeBaseResponse = {
   data: RestoreKnowledgeBaseResponseRef1
 }
 
+/** `POST /api/v2/knowledge/[knowledgeBaseId]/connectors/[connectorId]/restore` */
+export type RestoreKnowledgeConnectorParams = {
+  connectorId: string
+  knowledgeBaseId: string
+}
+
+export type RestoreKnowledgeConnectorQuery = Record<string, never>
+
+export type RestoreKnowledgeConnectorBody = {
+  workspaceId: string
+}
+
+type RestoreKnowledgeConnectorResponseRef0 = {
+  id: string
+  restored: true
+  status: string
+}
+
+export type RestoreKnowledgeConnectorResponse = {
+  data: RestoreKnowledgeConnectorResponseRef0
+}
+
 /** `POST /api/v2/projects/[projectId]/files/[fileId]/restore` */
 export type RestoreProjectFileParams = {
   projectId: string
@@ -20842,6 +20869,7 @@ type UpdateKnowledgeConnectorResponseRef0 = {
   lastSyncDocCount: number | null
   nextSyncAt: string | null
   consecutiveFailures: number
+  restorableUntil: string | null
   createdAt: string
   updatedAt: string
 }
@@ -27853,6 +27881,13 @@ export const V2_OPERATIONS = {
         required: true,
         describe: 'Workspace that owns the knowledge base.',
       },
+      state: {
+        kind: 'enum',
+        values: ['live', 'restorable'] as const,
+        default: 'live',
+        describe:
+          'Which connectors to list: connected ones (`live`), or deleted ones whose documents can still be restored (`restorable`).',
+      },
       sortBy: {
         kind: 'enum',
         values: ['connectorType', 'createdAt', 'updatedAt'] as const,
@@ -31122,6 +31157,25 @@ export const V2_OPERATIONS = {
     pathParamDocs: { knowledgeBaseId: 'Unique knowledge base identifier.' },
     responseMode: 'json',
     summary: 'Restore knowledge base',
+    body: {
+      workspaceId: {
+        kind: 'string',
+        required: true,
+        describe: 'Workspace that owns the knowledge base.',
+      },
+    },
+  },
+  restoreKnowledgeConnector: {
+    method: 'POST',
+    path: '/api/v2/knowledge/[knowledgeBaseId]/connectors/[connectorId]/restore',
+    pathParams: ['knowledgeBaseId', 'connectorId'] as const,
+    pathParamDocs: {
+      knowledgeBaseId: 'Knowledge base that owns the connector.',
+      connectorId: 'Connector selected for the operation.',
+    },
+    responseMode: 'json',
+    summary: 'Restore knowledge connector',
+    workspaceKeyUnsupported: true,
     body: {
       workspaceId: {
         kind: 'string',

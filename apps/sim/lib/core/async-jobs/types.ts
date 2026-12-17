@@ -45,6 +45,7 @@ export type JobType =
   | 'cleanup-tasks'
   | 'cleanup-file-versions'
   | 'unused-document-review'
+  | 'cleanup-detached-connectors'
   | 'cleanup-dispatch'
   | 'run-data-drain'
   | 'knowledge-connector-directory-sync'

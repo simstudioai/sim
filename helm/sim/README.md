@@ -332,7 +332,7 @@ When `autoscaling.enabled=true`, the chart omits `spec.replicas` from the Deploy
 
 ## Upgrading to 1.25.x
 
-Covers 1.25.0–1.25.25; 1.24.2 is the previous published chart. Notes for older charts are in [CHANGELOG.md](CHANGELOG.md). Check the first three items; every other value from 1.24.2 keeps working, and you can delete the ones this release made redundant.
+Covers 1.25.0–1.25.26; 1.24.2 is the previous published chart. Notes for older charts are in [CHANGELOG.md](CHANGELOG.md). Check the first three items; every other value from 1.24.2 keeps working, and you can delete the ones this release made redundant.
 
 * **`app.env.ENCRYPTION_KEY` and `API_ENCRYPTION_KEY` must be exactly 64 hex characters**, or the render fails. A key in any other format never encrypted anything, because every encryption with it failed, so replace it with the output of `openssl rand -hex 32`.
 * **`app.env.INTERNAL_API_SECRET` must be at least 32 characters when realtime is enabled**, or the render fails. Realtime already refused to start with a shorter one.
@@ -350,6 +350,7 @@ Covers 1.25.0–1.25.25; 1.24.2 is the previous published chart. Notes for older
 * **Ollama no longer runs with `OLLAMA_DEBUG=1`.** Set `ollama.env.OLLAMA_DEBUG: "1"` for debug logs.
 * **`OTEL_EXPORTER_OTLP_ENDPOINT` moved from `copilot.server.env` to `copilot.server.envDefaults`**, so External Secrets installs set it without a `remoteRefs.copilot` mapping. A value in `copilot.server.env` still works, and under External Secrets still needs that mapping.
 * **Two scheduled jobs are new: `meetingsWatchdog` (every minute) and `cleanupMeetings` (daily).** If you pin an app image older than this chart's appVersion, set `cronjobs.jobs.<name>.enabled: false` until you upgrade it.
+* **`cleanupDetachedConnectors` is new (hourly)** (1.25.26). It deletes the documents of knowledge base sources disconnected under a restore window once the window passes. If you pin an app image older than this chart's appVersion, set `cronjobs.jobs.cleanupDetachedConnectors.enabled: false` until you upgrade it.
 * **`ollama.gpu.count` was removed**; it was never read. A leftover value is ignored.
 * **App probes call `/api/health` instead of `/`** (1.25.14). It answers without rendering a page; the Compose health checks already use it. A probe `path` you set yourself is unchanged.
 * **`copilot.server.podDisruptionBudget` defaults to `maxUnavailable: 1`** (1.25.14). The old `minAvailable: 1` blocked every node drain at one replica, and also overrode a `maxUnavailable` you set. Set `minAvailable` yourself to keep the old budget.

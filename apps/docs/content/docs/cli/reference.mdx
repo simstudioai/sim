@@ -2836,6 +2836,7 @@ sim knowledge connectors list <knowledgeBaseId> [options]
 
 | Option | Required | Description |
 | --- | --- | --- |
+| `--state <value>` | No | Which connectors to list: connected ones (`live`), or deleted ones whose documents can still be restored (`restorable`). Defaults to "live". Accepted values: `live`, `restorable`. |
 | `--sort-by <value>` | No | Field used to sort the result. Defaults to "createdAt". Accepted values: `connectorType`, `createdAt`, `updatedAt`. |
 | `--sort-order <value>` | No | Sort direction. Defaults to "desc". Accepted values: `asc`, `desc`. |
 | `--limit <n>` | No | Maximum items to return (0 for everything). Defaults to `0`. |
@@ -2843,6 +2844,27 @@ sim knowledge connectors list <knowledgeBaseId> [options]
 </CommandTable>
 
 API request and response schemas: [listKnowledgeConnectors](/api-reference/knowledge-bases/listKnowledgeConnectors).
+
+### sim knowledge connectors restore
+
+Restore a disconnected knowledge connector before its document retention window expires (OAuth login or personal API key required)
+
+```bash
+sim knowledge connectors restore <knowledgeBaseId> <connectorId>
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `knowledgeBaseId` | Yes | Knowledge base that owns the connector. |
+| `connectorId` | Yes | Connector selected for the operation. |
+
+</CommandTable>
+
+API request and response schemas: [restoreKnowledgeConnector](/api-reference/knowledge-bases/restoreKnowledgeConnector).
 
 ### sim knowledge connectors sync
 

@@ -920,6 +920,17 @@ export const knowledgeOperations = {
       ...HUMAN_AND_COPILOT_PRINCIPAL_POLICY,
     })
   ),
+  restoreConnector: defineKnowledgeOperation(
+    defineWorkspaceOperation({
+      id: 'knowledge.connectors.restore',
+      oauthScope: 'api:write',
+      minimumRole: 'write',
+      workspaceApiKey: 'deny',
+      capability: 'knowledge.use',
+      contentDelivery: 'none',
+      ...HUMAN_AND_COPILOT_PRINCIPAL_POLICY,
+    })
+  ),
   syncConnector: defineKnowledgeOperation(
     defineWorkspaceOperation({
       id: 'knowledge.connectors.sync',
