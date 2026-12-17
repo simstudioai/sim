@@ -49,6 +49,7 @@ import { wasEmailDelivered } from '@/lib/messaging/email/results'
 import { type EmailPreferences, isUnsubscribedFrom } from '@/lib/messaging/email/unsubscribe'
 import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
 import { getUsersWithPermissions } from '@/lib/workspaces/permissions/utils'
+import { workspaceNotRetired } from '@/lib/workspaces/retirement/state'
 
 const logger = createLogger('UnusedDocumentReview')
 
@@ -114,6 +115,8 @@ async function listUnusedDocumentReviewPolicies(
       and(
         inArray(workspace.organizationId, [...settingsByOrganization.keys()]),
         isNull(workspace.archivedAt),
+        // A retired workspace is read-only, so nobody could answer.
+        isNull(workspace.retiredAt),
         workspaceId ? eq(workspace.id, workspaceId) : undefined
       )
     )
@@ -131,6 +134,13 @@ async function listUnusedDocumentReviewPolicies(
 /** The document's knowledge base is not deleted, for statements that do not join it. */
 export function knowledgeBaseIsLive() {
   return sql`EXISTS (SELECT 1 FROM ${knowledgeBase} WHERE ${knowledgeBase.id} = ${document.knowledgeBaseId} AND ${knowledgeBase.deletedAt} IS NULL)`
+}
+
+/** The document's workspace is not retired, read now rather than from the run's policies. */
+function documentWorkspaceNotRetired() {
+  return workspaceNotRetired(
+    sql`(SELECT ${knowledgeBase.workspaceId} FROM ${knowledgeBase} WHERE ${knowledgeBase.id} = ${document.knowledgeBaseId})`
+  )
 }
 
 /** A live, uploaded document of a live base: what the review may ask about. */
@@ -447,7 +457,8 @@ async function dropRequestsOutside(enabledWorkspaceIds: string[]): Promise<numbe
  * {@link UNUSED_DOCUMENT_ANSWER_DAYS} days ago and not used since; `removed` archives any awaiting
  * document. Locks the review rows before the documents, the order every review write takes, so a
  * concurrent Keep either lands first and wins or waits and finds nothing awaiting. A locked
- * document that is not archived (used since, gone, or in a deleted base) stops awaiting an answer.
+ * document that is not archived (used since, gone, in a deleted base, or expired in a workspace
+ * retired meanwhile) stops awaiting an answer.
  * Returns the ids archived.
  */
 export async function archiveAwaitingDocumentsTx(
@@ -482,6 +493,7 @@ export async function archiveAwaitingDocumentsTx(
         isNull(document.archivedAt),
         isNull(document.deletedAt),
         knowledgeBaseIsLive(),
+        mode === 'expired' ? documentWorkspaceNotRetired() : undefined,
         mode === 'expired'
           ? sql`NOT EXISTS (
               SELECT 1 FROM ${documentLastUsed}
