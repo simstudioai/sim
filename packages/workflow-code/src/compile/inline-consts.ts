@@ -21,9 +21,9 @@ import type {
   Statement,
   StringLiteral,
 } from '@babel/types'
-import { utf8ByteLengthRange } from '@sim/utils/paste'
 import {
   boundNames,
+  COMMENT_KEYS,
   childNodes,
   childSlots,
   literalText,
@@ -57,7 +57,7 @@ interface Allowed {
    */
   bound?: ReadonlyMap<string, readonly number[]>
   /** The literal consts in scope: a template's `${}` may read one, or a field of one. */
-  consts?: ReadonlySet<string>
+  consts?: ReadonlyMap<string, Expression>
 }
 
 /** Whether `name` resolves to the same binding wherever it is read. */
@@ -131,10 +131,11 @@ function templateNames(node: Node): string[] {
   }
 }
 
-/** How often and where a name is bound: `2 times (lines 3, 8)`. */
+/** How often and where a name is bound, its first few lines: `2 times (lines 3, 8)`. */
 function boundAt(lines: readonly number[]): string {
-  const unique = [...new Set(lines)].sort((a, b) => a - b)
-  return `${lines.length} times (line${unique.length === 1 ? '' : 's'} ${unique.join(', ')})`
+  const shown = [...new Set(lines.slice(0, 10))].sort((a, b) => a - b)
+  const more = (lines.at(-1) ?? 0) > (shown.at(-1) ?? 0)
+  return `${lines.length} times (line${shown.length === 1 && !more ? '' : 's'} ${shown.join(', ')}${more ? ', …' : ''})`
 }
 
 /** A declarator's value without `as const` or `satisfies T`, which change only its type, as a `: T` annotation does. */
@@ -214,6 +215,36 @@ function keyText(property: ObjectExpression['properties'][number]): string | nul
   return key.type === 'NumericLiteral' ? String(key.value) : null
 }
 
+/** An object literal's fields by key (like JS, the last one written), and the hint for a key it lacks. */
+interface Fields {
+  byKey: ReadonlyMap<string, Node>
+  hint: string
+}
+
+/** Each object's {@link Fields}, built at its first read, so many reads of a large one stay linear. */
+const fieldsCache = new WeakMap<ObjectExpression, Fields>()
+
+function fieldsOf(object: ObjectExpression): Fields {
+  const cached = fieldsCache.get(object)
+  if (cached) return cached
+  const byKey = new Map<string, Node>()
+  const keys: string[] = []
+  for (const entry of object.properties) {
+    const key = keyText(entry)
+    if (entry.type !== 'ObjectProperty' || key === null) continue
+    keys.push(key)
+    // An object literal's `__proto__` sets its prototype (or nothing); it is never a field.
+    if (key !== '__proto__') byKey.set(key, entry.value)
+  }
+  const hint =
+    keys.length === 0
+      ? 'Write the value here.'
+      : `Read one of its fields (${keys.slice(0, 5).join(', ')}${keys.length > 5 ? ', …' : ''}), or write the value here.`
+  const fields = { byKey, hint }
+  fieldsCache.set(object, fields)
+  return fields
+}
+
 /**
  * What a read of a const holding `value` reads: the value itself for its name, the field written
  * there for a member chain with literal keys (`H.url`, `H['a'].b`, `L[0]`), or why the read is
@@ -287,21 +318,11 @@ function fieldOf(
     }
   }
   if (holder.type === 'ObjectExpression') {
-    // Like JS, the last property written with the key is the one read.
-    // An object literal's `__proto__` sets its prototype (or nothing); it is never a field.
-    const found =
-      String(key) === '__proto__'
-        ? undefined
-        : holder.properties.filter((entry) => keyText(entry) === String(key)).at(-1)
-    if (found?.type === 'ObjectProperty') return { node: found.value }
-    const keys = holder.properties.flatMap((entry) => keyText(entry) ?? [])
-    return {
-      message: `${name} has no field ${written}.`,
-      hint:
-        keys.length === 0
-          ? 'Write the value here.'
-          : `Read one of its fields (${keys.slice(0, 5).join(', ')}${keys.length > 5 ? ', …' : ''}), or write the value here.`,
-    }
+    const fields = fieldsOf(holder)
+    const found = fields.byKey.get(String(key))
+    return found
+      ? { node: found }
+      : { message: `${name} has no field ${written}.`, hint: fields.hint }
   }
   return {
     message: `${name} holds a single value, which has no fields.`,
@@ -309,11 +330,39 @@ function fieldOf(
   }
 }
 
-/** A deep copy of a parsed node: plain objects, arrays and primitives only. */
+/**
+ * A deep copy of a parsed node: plain objects, arrays and primitives only. Comments stay behind:
+ * the size limit counts a value without those around it, so copies of them would be unbounded.
+ */
 function copyOf<T>(value: T): T {
   if (Array.isArray(value)) return value.map(copyOf) as T
   if (value === null || typeof value !== 'object') return value
-  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, copyOf(item)])) as T
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([key]) => !COMMENT_KEYS.has(key))
+      .map(([key, item]) => [key, copyOf(item)])
+  ) as T
+}
+
+/**
+ * The UTF-8 bytes of `text` before each index, so measuring a range costs the same at any length.
+ * A surrogate pair's four bytes count at its first half; a lone half takes three, as encoded.
+ */
+function utf8Offsets(text: string): Uint32Array {
+  const offsets = new Uint32Array(text.length + 1)
+  for (let i = 0; i < text.length; i++) {
+    const unit = text.charCodeAt(i)
+    const pairStart = isPair(unit, text.charCodeAt(i + 1))
+    const pairEnd = i > 0 && isPair(text.charCodeAt(i - 1), unit)
+    const bytes = unit < 0x80 ? 1 : unit < 0x800 ? 2 : pairStart ? 4 : pairEnd ? 0 : 3
+    offsets[i + 1] = offsets[i] + bytes
+  }
+  return offsets
+}
+
+/** Whether two code units are the halves of one surrogate pair. */
+function isPair(high: number, low: number): boolean {
+  return high >= 0xd800 && high <= 0xdbff && low >= 0xdc00 && low <= 0xdfff
 }
 
 /** A string literal holding `value`, spanning `at`. */
@@ -426,18 +475,18 @@ export function inlineLiteralConsts(
   const declined = new Map<Statement, string>()
   const { bound, tags, candidates } = scan(ast)
   if (!candidates) return { over: null, removed, refused, declined }
-  const bytesOf = (node: Node) => utf8ByteLengthRange(text, node.start ?? 0, node.end ?? 0)
+  const offsets = utf8Offsets(text)
+  const bytesOf = (node: Node) => offsets[node.end ?? 0] - offsets[node.start ?? 0]
   const textOf = (node: Node) => text.slice(node.start ?? 0, node.end ?? 0)
-  let room = maxBytes - utf8ByteLengthRange(text)
+  let room = maxBytes - offsets[text.length]
   // The consts read at least once: the first read of each takes its declaration's place in the size.
   const placed = new Set<Expression>()
   let over: Node | null = null
   const expanding = new Set<string>()
-  const whyDeclined = (
-    values: ReadonlyMap<string, Expression>,
-    inBody: boolean,
-    consts: ReadonlySet<string>
-  ) => {
+  // The consts in scope at the walk's position. One map serves every block: an inlinable name is
+  // bound once in the file, so no block's const shadows another's.
+  const scope = new Map<string, Expression>()
+  const whyDeclined = (values: ReadonlyMap<string, Expression>, inBody: boolean) => {
     for (const [name, value] of values) {
       const lines = bound.get(name) ?? []
       if (lines.length !== 1) {
@@ -452,20 +501,20 @@ export function inlineLiteralConsts(
           return `${read}, which ${name}'s template reads, is bound ${boundAt(readLines)}; rename one so ${name} is written at each read.`
         }
       }
-      if (!inBody && !isInlinable(value, { tags, references: false, consts })) {
+      if (!inBody && !isInlinable(value, { tags, references: false, consts: scope })) {
         return `${name}'s template reads names in its \${}, which only a const in the workflow body may; declare ${name} inside the body.`
       }
     }
     return null
   }
-  const inlinable = (statement: Statement, inBody: boolean, consts: ReadonlySet<string>) => {
+  const inlinable = (statement: Statement, inBody: boolean) => {
     if (statement.type !== 'VariableDeclaration' || statement.kind !== 'const') return null
     const values = new Map<string, Expression>()
     for (const declarator of statement.declarations) {
       const init = unwrapType(declarator.init)
       if (
         declarator.id.type !== 'Identifier' ||
-        !isInlinable(init, { tags, references: true, consts })
+        !isInlinable(init, { tags, references: true, consts: scope })
       )
         return null
       values.set(declarator.id.name, init)
@@ -473,9 +522,9 @@ export function inlineLiteralConsts(
     for (const [name, value] of values) {
       if (
         bound.get(name)?.length !== 1 ||
-        !isInlinable(value, { tags, references: inBody, bound, consts })
+        !isInlinable(value, { tags, references: inBody, bound, consts: scope })
       ) {
-        const why = whyDeclined(values, inBody, consts)
+        const why = whyDeclined(values, inBody)
         if (why) declined.set(statement, why)
         return null
       }
@@ -484,37 +533,31 @@ export function inlineLiteralConsts(
   }
 
   // `quasi`: whether `node` is a tagged template's text, whose `${}` the template compile reads.
-  const visit = (node: Node, scope: ReadonlyMap<string, Expression>, quasi = false) => {
+  const visit = (node: Node, quasi = false) => {
     if (over) return
-    let inner = scope
+    const own: string[] = []
     if (node.type === 'Program' || node.type === 'BlockStatement') {
-      const own = new Map<string, Expression>()
-      // The consts a statement's templates may read: those of enclosing scopes and those above it.
-      const known = new Set(scope.keys())
       const kept = node.body.filter((statement, index, body) => {
-        const values = inlinable(statement, node.type === 'BlockStatement', known)
+        const values = inlinable(statement, node.type === 'BlockStatement')
         if (values === null) return true
         for (const [name, value] of values) {
-          own.set(name, value)
-          known.add(name)
+          own.push(name)
+          scope.set(name, value)
         }
         removed.push({ statement, previous: body[index - 1] ?? null })
         return false
       })
-      if (own.size > 0) {
-        node.body = kept
-        inner = new Map([...scope, ...own])
-      }
+      if (own.length > 0) node.body = kept
     }
-    if (inner.size === 0) {
-      for (const child of childNodes(node)) visit(child, inner)
+    if (scope.size === 0) {
+      for (const child of childNodes(node)) visit(child)
       return
     }
     for (const { child, key, replace } of childSlots(node)) {
       const root = readRoot(node, key, child)
-      const value = root && !expanding.has(root.name) ? inner.get(root.name) : undefined
+      const value = root && !expanding.has(root.name) ? scope.get(root.name) : undefined
       if (!root || !value) {
-        visit(child, inner, node.type === 'TaggedTemplateExpression' && key === 'quasi')
+        visit(child, node.type === 'TaggedTemplateExpression' && key === 'quasi')
         continue
       }
       const read = textOf(child)
@@ -547,11 +590,12 @@ export function inlineLiteralConsts(
       replace(use)
       // A value may read another inlined const; never its own name, which would not end.
       expanding.add(root.name)
-      visit(use, inner)
+      visit(use)
       expanding.delete(root.name)
     }
+    for (const name of own) scope.delete(name)
   }
-  visit(ast.program, new Map())
+  visit(ast.program)
   return { over, removed, refused, declined }
 }
 
