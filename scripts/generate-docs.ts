@@ -149,6 +149,7 @@ const integrationNavigation = JSON.parse(
 const HANDWRITTEN_INTEGRATION_DOCS = new Set([
   'index',
   'a2a',
+  'translate',
   ...Object.keys(integrationNavigation.guides),
 ])
 
@@ -168,6 +169,11 @@ const DOCUMENTED_NATIVE_BLOCK_TYPES = new Set([
   'logs',
   'deployments',
   'organization',
+  'search',
+  'tts',
+  'stt',
+  'image_generator',
+  'video_generator',
 ])
 
 /** Trigger doc pages that are hand-written and must never be overwritten. */
