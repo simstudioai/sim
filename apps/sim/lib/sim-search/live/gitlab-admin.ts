@@ -39,7 +39,7 @@ import {
   segment,
   string,
 } from '@/lib/sim-search/live/http'
-import { collectNativePages, joinMessages } from '@/lib/sim-search/live/pages'
+import { collectNativePages, interleaveByRank, joinMessages } from '@/lib/sim-search/live/pages'
 import type {
   LiveAccount,
   NativeActivityInput,
@@ -284,6 +284,9 @@ async function createProjectSession(
   const tokens = new Set([own])
   let project: string
   let projectPath: string
+  /** Starts the project read early; a malformed reference rejects it instead of throwing first. */
+  const readProject = async (options?: { memo: true }) =>
+    client.json(gitLabProjectPath(string(config.project)), options)
   if (csv) {
     /** Indexed ACL rewrites do not govern current CSV grants for provider-backed reads. */
     if (
@@ -297,15 +300,17 @@ async function createProjectSession(
         'unavailable',
         'This GitLab source is not available to your account.'
       )
-    const viewer = object(await client.json('/api/v4/user', { memo: true }))
+    const viewerRead = client.json('/api/v4/user', { memo: true })
+    const recordRead = readProject({ memo: true })
+    // Read together; the token's identity is still checked first.
+    recordRead.catch(() => {})
+    const viewer = object(await viewerRead)
     if (viewer.state !== 'active' || viewer.locked === true || !Number.isSafeInteger(viewer.id))
       throw new NativeSearchError(
         'reconnect',
         'An active GitLab identity with read_api access is required'
       )
-    const record = object(
-      await client.json(gitLabProjectPath(string(config.project)), { memo: true })
-    )
+    const record = object(await recordRead)
     if (
       normalizeGitLabHost(config.host) !== csv.host ||
       record.id !== csv.projectId ||
@@ -319,6 +324,9 @@ async function createProjectSession(
     projectPath = csv.projectPath
     tokens.add(gitLabCsvGroupToken(source.id))
   } else {
+    // Read alongside the membership checks, which still fail first.
+    const currentRead = readProject()
+    currentRead.catch(() => {})
     const directory = await openGitLabDirectory(token, config, context, signal)
     for (const group of await directory.listGroups()) {
       signal.throwIfAborted()
@@ -334,7 +342,7 @@ async function createProjectSession(
         if (grant) tokens.add(grant)
       }
     }
-    const current = object(await client.json(gitLabProjectPath(string(config.project))))
+    const current = object(await currentRead)
     project = string(current.id)
     projectPath = string(current.path_with_namespace)
   }
@@ -515,6 +523,19 @@ async function createProjectSession(
   }
 }
 
+/** A refused token fails the whole group search. */
+const isReconnect = (error: unknown) =>
+  error instanceof NativeSearchError && error.status === 'reconnect'
+
+/** A rate limit or deadline stops the page's searches; the collection is retried on the next page. */
+const isTransientGroupError = (error: unknown) =>
+  error instanceof NativeSearchError && ['rate_limited', 'timeout'].includes(error.status)
+
+const failureMessage = (error: unknown) =>
+  error instanceof NativeSearchError
+    ? error.message
+    : 'One GitLab collection could not be searched.'
+
 const groupCursorSchema = z
   .object({
     revision: z.number().int().nonnegative(),
@@ -522,6 +543,13 @@ const groupCursorSchema = z
     kinds: z.array(z.string().max(20)).min(1).max(4),
     nextKind: z.number().int().min(0).max(3),
     capped: z.boolean(),
+    /** A collection failed and was left out, so every later page is partial too. */
+    skipped: z.boolean().optional(),
+    /**
+     * Each collection's share of the page, fixed for the search so its page numbers stay aligned;
+     * absent on cursors issued when every collection read a full page.
+     */
+    collectionPageSize: z.number().int().min(1).max(100).optional(),
     positions: z
       .array(
         z
@@ -653,6 +681,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
       if (
         cursor.revision !== stored.revision ||
         cursor.pageSize !== search.limit ||
+        (cursor.collectionPageSize ?? cursor.pageSize) > cursor.pageSize ||
         cursor.kinds.join(',') !== kinds.join(',') ||
         cursor.positions.length !== kinds.length ||
         cursor.nextKind >= kinds.length ||
@@ -668,6 +697,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
       cursor = {
         revision: stored.revision,
         pageSize: search.limit,
+        collectionPageSize: Math.max(1, Math.floor(search.limit / kinds.length)),
         kinds,
         nextKind: 0,
         capped: false,
@@ -681,16 +711,20 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     const failures: string[] = []
     let partial = false
     let attempts = 0
+    let searched = false
+    let firstError: unknown
+    let stopped: unknown
     const documents: NativeDocument[] = []
-    while (attempts < 4 && cursor.positions.some(Boolean) && documents.length === 0) {
-      input.signal.throwIfAborted()
-      const index = cursor.nextKind
-      cursor.nextKind = (index + 1) % kinds.length
+    /** Each collection's page size; cursors issued before shares existed read a full page each. */
+    const share = cursor.collectionPageSize ?? search.limit
+    /** Searches one collection's next page and advances its position past what it read. */
+    const step = async (index: number): Promise<NativeDocument[]> => {
       const position = cursor.positions[index]
       const kind = kinds[index]
-      if (!position || !kind) continue
+      if (!position || !kind) return []
       const query: NativeSearchInput = {
         ...search,
+        limit: share,
         native: {
           provider: 'gitlab',
           query: search.query,
@@ -699,7 +733,6 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
           cursor: position.cursor,
         },
       }
-      attempts += 1
       try {
         let result: NativePage
         if (position.mode === 'group') {
@@ -734,7 +767,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
           const project = permitted[position.projectIndex]
           if (!project) {
             cursor.positions[index] = null
-            continue
+            return []
           }
           result = await (await session(project)).search({
             ...query,
@@ -746,7 +779,6 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
             },
           })
         }
-        documents.push(...result.documents)
         partial ||= Boolean(result.partial)
         cursor.capped ||= Boolean(result.hasMore && !result.nextCursor)
         if (result.nextCursor) position.cursor = result.nextCursor
@@ -754,6 +786,8 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
           position.projectIndex += 1
           position.cursor = undefined
         } else cursor.positions[index] = null
+        searched = true
+        return result.documents
       } catch (error) {
         input.signal.throwIfAborted()
         if (
@@ -765,27 +799,58 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
           position.cursor = undefined
           // A refused group search searched nothing, so it leaves its attempt to a project.
           attempts -= 1
-          continue
+          return []
         }
-        if (
-          error instanceof NativeSearchError &&
-          ['reconnect', 'rate_limited', 'timeout'].includes(error.status)
-        )
+        if (isTransientGroupError(error)) throw error
+        if (position.mode === 'group' || isReconnect(error)) {
+          // A collection whose group search failed is left out of the rest of the search.
+          cursor.positions[index] = null
           throw error
-        if (position.mode === 'group') throw error
+        }
         partial = true
-        failures.push(
-          error instanceof NativeSearchError
-            ? error.message
-            : 'One GitLab collection could not be searched.'
-        )
+        failures.push(failureMessage(error))
         position.projectIndex += 1
         position.cursor = undefined
+        return []
       }
     }
+    // Each round searches the remaining collections at once, starting after the last one searched,
+    // within a page's budget of four searches and as many collections as the page has shares for.
+    while (attempts < 4 && documents.length === 0 && stopped === undefined) {
+      input.signal.throwIfAborted()
+      const batch = kinds
+        .map((_, offset) => (cursor.nextKind + offset) % kinds.length)
+        .filter((index) => cursor.positions[index])
+        .slice(0, Math.min(4 - attempts, Math.max(1, Math.floor(search.limit / share))))
+      const last = batch.at(-1)
+      if (last === undefined) break
+      attempts += batch.length
+      cursor.nextKind = (last + 1) % kinds.length
+      const settled = await Promise.allSettled(batch.map(step))
+      input.signal.throwIfAborted()
+      const pages = settled.flatMap((result) =>
+        result.status === 'fulfilled' ? [result.value] : []
+      )
+      const errors = settled.flatMap((result) =>
+        result.status === 'rejected' ? [result.reason] : []
+      )
+      const reconnect = errors.find(isReconnect)
+      if (reconnect) throw reconnect
+      const failed = errors.filter((error) => !isTransientGroupError(error))
+      stopped ??= errors.find(isTransientGroupError)
+      firstError ??= failed[0]
+      if (failed.length) cursor.skipped = true
+      partial ||= errors.length > failed.length
+      failures.push(...errors.map(failureMessage))
+      documents.push(...interleaveByRank(pages))
+    }
+    // A rate limit or deadline with nothing found is the page's answer; otherwise it is partial.
+    if (stopped !== undefined && !documents.length) throw stopped
+    // Refused collections had their project searches first; only then is a failure the page's answer.
+    if (firstError !== undefined && !searched) throw firstError
     return {
       documents,
-      partial: partial || cursor.capped,
+      partial: partial || cursor.capped || Boolean(cursor.skipped),
       ...(cursor.capped ? { hasMore: true } : {}),
       ...(cursor.positions.some(Boolean)
         ? { nextCursor: `g1.${Buffer.from(JSON.stringify(cursor)).toString('base64url')}` }
@@ -797,6 +862,9 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
           : undefined,
         cursor.capped
           ? 'GitLab group search reached its 10,000-result window. Narrow the query or target a project.'
+          : undefined,
+        cursor.skipped && !failures.length
+          ? 'A GitLab collection failed earlier in this search and is left out of these results.'
           : undefined,
         ...failures,
       ]),
@@ -915,11 +983,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
           )
             throw error
           partial = true
-          failures.push(
-            error instanceof NativeSearchError
-              ? error.message
-              : 'One GitLab collection could not be searched.'
-          )
+          failures.push(failureMessage(error))
           page = '1'
           kindIndex += 1
           if (kindIndex >= kinds.length) {

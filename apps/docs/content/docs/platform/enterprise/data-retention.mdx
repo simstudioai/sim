@@ -8,7 +8,7 @@ import { Image } from '@/components/ui/image'
 
 Data retention controls age-based cleanup of logs, deleted resources, Chat data, and previous file versions. The same policy can redact PII in workflow inputs, block outputs, or persisted logs.
 
-Organization owners and admins set the organization policy and workspace overrides. Billing-enabled deployments require Enterprise to configure these policies. Billing-disabled deployments can configure them; applying cleanup also requires the feature and a scheduler. See [self-hosted setup](#self-hosted-setup).
+Organization owners and **Admins** set the organization policy and workspace overrides. Billing-enabled deployments require Enterprise to configure these policies. Billing-disabled deployments can configure them; applying cleanup also requires the feature and a scheduler. See [self-hosted setup](#self-hosted-setup).
 
 ## Defaults
 
@@ -30,7 +30,7 @@ Enterprise and billing-disabled deployments retain data without an age-based exp
 3. Choose retention periods and any PII stages, entities, languages, and custom patterns.
 4. Save the policy and verify its summary in the policy list.
 
-The three UI retention fields offer **1 day**, **3 days**, **7 days**, **14 days**, **30 days**, **60 days**, **90 days**, **180 days**, **1 year**, **5 years**, or **Forever**. One year is 365 days and five years is 1,825 days. The API accepts integer hours from 24 to 43,800, or `null` for Forever.
+The UI retention fields offer **1 day**, **3 days**, **7 days**, **14 days**, **30 days**, **60 days**, **90 days**, **180 days**, **1 year**, **5 years**, or **Forever** (**Off** for disconnected documents). One year is 365 days and five years is 1,825 days. The API accepts integer hours from 24 to 43,800, or `null` for Forever.
 
 <Callout type="warn">
 Shortening a retention period makes older data eligible for permanent deletion on the next successful cleanup passes. Once removed, that data cannot be recovered by restoring the old policy.
@@ -50,7 +50,7 @@ PII settings use **Inherit** or **Override** for the whole policy. Override repl
 
 ### Log retention
 
-Cleans workflow execution logs and background job logs for deployed APIs, schedules, and webhooks, based on `startedAt`. Related execution files are also scheduled for storage cleanup; logical record deletion does not guarantee immediate physical removal of every object.
+Cleans workflow execution logs and background job logs for deployed APIs, schedules, and webhooks, based on `startedAt`. Related execution files are also removed from storage, which can happen later than the log records.
 
 Logs and referenced files for an active paused execution are protected while that execution still has live paused state. They become eligible after that protection ends and the retention window applies.
 
@@ -67,19 +67,39 @@ Permanently removes resources that have remained soft-deleted beyond the window:
 
 Recover supported resources through Recently Deleted before cleanup removes them. Not every stored resource in this list has a corresponding recovery action in that interface. Permanent cleanup cannot be undone.
 
+### Records of deleted member workspaces
+
+When a departed member's workspace is deleted, Sim keeps a record of the items it held: each item's name, kind, dates, basic details such as size or row count, and whether it was moved or deleted. Organization Admins see it under **Deleted** on the organization's **Workspaces** settings page, or through [Get retired workspace report](/api-reference/organizations/getRetiredWorkspaceReport).
+
+No retention setting removes these records. They last until the organization is deleted, so an item's name can outlive the item itself. If the organization's subscription ends, its workspaces leave the organization and the report of a deleted workspace can no longer be opened.
+
 ### Task cleanup
 
-Removes old Chat conversations, run history, checkpoints, async tool calls, and inbox tasks. Chat conversations and runs use their last update time; inbox tasks use creation time. This is separate from execution-log retention and soft-deletion cleanup.
+Removes old Chat conversations with their run history, and inbox tasks. Chat conversations and runs use their last update time; inbox tasks use creation time. This is separate from execution-log retention and soft-deletion cleanup.
 
 ### Previous file versions
 
-`fileVersionRetentionHours` is available through the data-retention API, including workspace overrides; it is not yet a settings-page field. Read or revert versions through the [Files API](/api-reference/files/listFileVersions), [CLI](/cli/files), or MCP.
+`fileVersionRetentionHours` is available through the data-retention API, including workspace overrides; it isn't a field on the settings page. Read or revert versions through the [Files API](/api-reference/files/listFileVersions), [CLI](/cli/files), or MCP.
 
 File edits can coalesce into an editing session rather than create a version for every keystroke. Sessions have a ten-minute window and five-minute idle threshold. Age cleanup protects the current version and nine newest previous versions, regardless of age. Superseded versions also have a 500-version ceiling; Free cleanup keeps at most 99 previous versions. Forever prevents age expiry but does not remove that ceiling.
 
+### Unused document review
+
+Off by default. When set, documents uploaded to a knowledge base that nobody has used for that period appear in a weekly email to the person who uploaded them, with a link to the workspace's review page. Documents synced from a connector are never included. Use counts search results, chunk reads, and opening the original; documents uploaded before use tracking began count from when it began.
+
+On the review page, **Keep** restarts the period and **Remove** archives the document. A document without an answer 30 days after its first email is archived. An archived document is hidden from search, agents, and lists, still counts toward storage, and can be restored from the review page by its uploader or a workspace admin.
+
+A document added with a workspace API key or by a workflow run is attributed to the workspace's billing account, so that account receives it. When the uploader has left the workspace, has read-only access, or cannot be emailed (no address, suspended, or unsubscribed from notifications), workspace admins receive the document instead. A document nobody can be emailed about is never asked about, so it is never archived. With no email service configured, nothing is asked about or archived.
+
+### Disconnected documents
+
+Decides what happens to a knowledge base source's documents when someone removes the source and keeps them. It is **Off** by default: the documents stay as ordinary knowledge base documents. With a period set, the documents are hidden from search, agents, document lists, and exports as soon as the source is removed. The knowledge base lists the source under **Disconnected** with the date its documents will be deleted, and **Restore** reconnects the source, shows the documents again, and resumes syncing it on its usual schedule. The knowledge base shows a **Disconnected** chip while any source is restorable, even when it has no connected sources left. When the period ends, the documents are permanently deleted.
+
+The period is fixed when the source is removed: changing or turning off the setting later does not move or cancel an existing deadline. The deadline also keeps running while a departed member's workspace is retired, and the source cannot be restored until the workspace is active again. Restoring requires the same knowledge base access as removing a source. Through the API, `detachedConnectorDocumentRetentionHours` sets the period, and `null` turns it off, also in a workspace override. Removing a source and deleting its documents is unaffected.
+
 ## PII redaction
 
-A stored policy must enable a redaction stage and select entity types or custom patterns. A reachable `PII_URL` alone does not enable redaction. Matches are replaced with tokens such as `<EMAIL_ADDRESS>` using the Presidio service.
+A stored policy must enable a redaction stage and select entity types or custom patterns. Matches are replaced with tokens such as `<EMAIL_ADDRESS>`.
 
 | Stage | Effect |
 | --- | --- |
@@ -130,7 +150,7 @@ On billing-disabled deployments, enable retention through enterprise configurati
 DATA_RETENTION_ENABLED=true
 ```
 
-An explicit feature value takes precedence over the enterprise master configuration. No plan-based default window is introduced: configure the windows you intend to apply.
+An explicit feature value takes precedence over the enterprise master configuration. There is no plan-based default window: configure the windows you intend to apply.
 
 Deletion requires all three: an enabled feature, an effective retention period, and a scheduled authenticated request. Set `CRON_SECRET` on the app and use the same secret on the scheduler.
 
@@ -151,7 +171,7 @@ curl --fail-with-body \
   https://sim.example.com/api/logs/cleanup
 ```
 
-Use the secret already configured on the app. A newly generated token that was not installed there returns `401`. Schedule each category you use, then check cleanup results. Trigger.dev is optional: without it, the dispatcher runs bounded cleanup chunks inline. A successful request is not a guarantee that all eligible stored bytes disappeared in one pass.
+Use the secret already configured on the app. A newly generated token that was not installed there returns `401`. Schedule each category you use, then check cleanup results. Cleanup runs whether or not Trigger.dev is configured. A successful request is not a guarantee that all eligible stored bytes disappeared in one pass.
 
 ### Deploy the PII service
 
@@ -163,7 +183,7 @@ PII_URL=http://pii:5001
 
 On Helm, `pii.enabled` deploys and wires the bundled service automatically; a manual `PII_URL` is ignored while it is enabled. For an external service, set `pii.enabled: false` and supply `PII_URL`. The bundled service is `<release>-sim-pii`, or `<release>-pii` when the release name already contains `sim`.
 
-Docker Compose does not ship a PII service. Add one to the project or point to a reachable external service. After verifying service access, save a policy with enabled stages and selected entities or patterns under **Data retention**.
+Docker Compose does not ship a PII service. Add one to the project or point to a reachable external service. Setting `PII_URL` alone does not enable redaction: after verifying service access, save a policy with enabled stages and selected entities or patterns under **Data retention**.
 
 ## Related docs
 

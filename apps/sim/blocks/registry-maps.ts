@@ -31,7 +31,7 @@ import {
   AzureDevOpsBlockMeta,
   AzureDevOpsV2Block,
 } from '@/blocks/blocks/azure_devops'
-import { BambooHRBlock } from '@/blocks/blocks/bamboohr'
+import { BambooHRBlock, BambooHRBlockMeta } from '@/blocks/blocks/bamboohr'
 import { BitbucketBlock, BitbucketBlockMeta } from '@/blocks/blocks/bitbucket'
 import { BoxBlock, BoxBlockMeta, BoxV2Block } from '@/blocks/blocks/box'
 import { BrandfetchBlock, BrandfetchBlockMeta } from '@/blocks/blocks/brandfetch'
@@ -95,14 +95,14 @@ import { DropcontactBlock, DropcontactBlockMeta } from '@/blocks/blocks/dropcont
 import { DSPyBlock, DSPyBlockMeta } from '@/blocks/blocks/dspy'
 import { DubBlock, DubBlockMeta, DubV2Block, DubV3Block } from '@/blocks/blocks/dub'
 import { DuckDuckGoBlock, DuckDuckGoBlockMeta } from '@/blocks/blocks/duckduckgo'
-import { DuoBlock } from '@/blocks/blocks/duo'
+import { DuoBlock, DuoBlockMeta } from '@/blocks/blocks/duo'
 import { DynamoDBBlock, DynamoDBBlockMeta, DynamoDBV2Block } from '@/blocks/blocks/dynamodb'
 import { DynatraceBlock, DynatraceBlockMeta, DynatraceV2Block } from '@/blocks/blocks/dynatrace'
 import { EC2Block, EC2BlockMeta, EC2V2Block } from '@/blocks/blocks/ec2'
 import { ElasticsearchBlock, ElasticsearchBlockMeta } from '@/blocks/blocks/elasticsearch'
 import { ElevenLabsBlock, ElevenLabsBlockMeta, ElevenLabsV2Block } from '@/blocks/blocks/elevenlabs'
 import { EmailBisonBlock, EmailBisonBlockMeta, EmailBisonV2Block } from '@/blocks/blocks/emailbison'
-import { EmbeddingsBlock, EmbeddingsBlockMeta } from '@/blocks/blocks/embeddings'
+import { EmbeddingsBlock } from '@/blocks/blocks/embeddings'
 import { EnrichBlock, EnrichBlockMeta, EnrichV2Block } from '@/blocks/blocks/enrich'
 import { EnrichmentBlock, EnrichmentBlockMeta } from '@/blocks/blocks/enrichment'
 import { EnrowBlock, EnrowBlockMeta } from '@/blocks/blocks/enrow'
@@ -123,7 +123,7 @@ import {
 import { FivetranBlock, FivetranBlockMeta } from '@/blocks/blocks/fivetran'
 import { FlintBlock, FlintBlockMeta, FlintV2Block } from '@/blocks/blocks/flint'
 import { FlowBlock, FlowBlockMeta } from '@/blocks/blocks/flow'
-import { FreshserviceBlock } from '@/blocks/blocks/freshservice'
+import { FreshserviceBlock, FreshserviceBlockMeta } from '@/blocks/blocks/freshservice'
 import { FunctionBlock } from '@/blocks/blocks/function'
 import { GammaBlock, GammaBlockMeta, GammaV2Block } from '@/blocks/blocks/gamma'
 import { GaugeBlock, GaugeBlockMeta } from '@/blocks/blocks/gauge'
@@ -218,9 +218,9 @@ import {
   IntercomV3Block,
 } from '@/blocks/blocks/intercom'
 import { IntuneBlock, IntuneBlockMeta } from '@/blocks/blocks/intune'
-import { IruBlock } from '@/blocks/blocks/iru'
+import { IruBlock, IruBlockMeta } from '@/blocks/blocks/iru'
 import { JamaBlock, JamaBlockMeta } from '@/blocks/blocks/jama'
-import { JamfBlock } from '@/blocks/blocks/jamf'
+import { JamfBlock, JamfBlockMeta } from '@/blocks/blocks/jamf'
 import { JinaBlock, JinaBlockMeta } from '@/blocks/blocks/jina'
 import { JiraBlock, JiraBlockMeta } from '@/blocks/blocks/jira'
 import {
@@ -228,7 +228,7 @@ import {
   JiraServiceManagementBlockMeta,
 } from '@/blocks/blocks/jira_service_management'
 import { JotformBlock, JotformBlockMeta, JotformV2Block } from '@/blocks/blocks/jotform'
-import { JumpCloudBlock } from '@/blocks/blocks/jumpcloud'
+import { JumpCloudBlock, JumpCloudBlockMeta } from '@/blocks/blocks/jumpcloud'
 import {
   JupyterBlock,
   JupyterBlockMeta,
@@ -355,7 +355,7 @@ import { ProfoundBlock, ProfoundBlockMeta, ProfoundV2Block } from '@/blocks/bloc
 import { ProspeoBlock, ProspeoBlockMeta } from '@/blocks/blocks/prospeo'
 import { PulseBlock, PulseBlockMeta, PulseV2Block, PulseV3Block } from '@/blocks/blocks/pulse'
 import { QdrantBlock, QdrantBlockMeta, QdrantV2Block } from '@/blocks/blocks/qdrant'
-import { QualysBlock } from '@/blocks/blocks/qualys'
+import { QualysBlock, QualysBlockMeta } from '@/blocks/blocks/qualys'
 import { QuartrBlock, QuartrBlockMeta, QuartrV2Block } from '@/blocks/blocks/quartr'
 import { QuickBooksBlock, QuickBooksBlockMeta } from '@/blocks/blocks/quickbooks'
 import { QuiverBlock, QuiverBlockMeta, QuiverV2Block, QuiverV3Block } from '@/blocks/blocks/quiver'
@@ -1062,6 +1062,7 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   attio: AttioBlockMeta,
   azure_data_explorer: AzureDataExplorerBlockMeta,
   azure_devops: AzureDevOpsBlockMeta,
+  bamboohr: BambooHRBlockMeta,
   bitbucket: BitbucketBlockMeta,
   box: BoxBlockMeta,
   brandfetch: BrandfetchBlockMeta,
@@ -1104,13 +1105,13 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   dspy: DSPyBlockMeta,
   dub: DubBlockMeta,
   duckduckgo: DuckDuckGoBlockMeta,
+  duo: DuoBlockMeta,
   dynamodb: DynamoDBBlockMeta,
   dynatrace: DynatraceBlockMeta,
   ec2: EC2BlockMeta,
   elasticsearch: ElasticsearchBlockMeta,
   elevenlabs: ElevenLabsBlockMeta,
   emailbison: EmailBisonBlockMeta,
-  embeddings: EmbeddingsBlockMeta,
   enrich: EnrichBlockMeta,
   enrichment: EnrichmentBlockMeta,
   enrow: EnrowBlockMeta,
@@ -1124,6 +1125,7 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   fivetran: FivetranBlockMeta,
   flint: FlintBlockMeta,
   flow: FlowBlockMeta,
+  freshservice: FreshserviceBlockMeta,
   gamma: GammaBlockMeta,
   gauge: GaugeBlockMeta,
   github: GitHubBlockMeta,
@@ -1180,11 +1182,14 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   intercom: IntercomBlockMeta,
   intercom_v2: IntercomV2BlockMeta,
   intune: IntuneBlockMeta,
+  iru: IruBlockMeta,
   jama: JamaBlockMeta,
+  jamf: JamfBlockMeta,
   jina: JinaBlockMeta,
   jira: JiraBlockMeta,
   jira_service_management: JiraServiceManagementBlockMeta,
   jotform: JotformBlockMeta,
+  jumpcloud: JumpCloudBlockMeta,
   jupyter: JupyterBlockMeta,
   jupyter_v2: JupyterBlockMeta,
   kalshi: KalshiBlockMeta,
@@ -1262,6 +1267,7 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   prospeo: ProspeoBlockMeta,
   pulse: PulseBlockMeta,
   qdrant: QdrantBlockMeta,
+  qualys: QualysBlockMeta,
   quartr: QuartrBlockMeta,
   quickbooks: QuickBooksBlockMeta,
   quiver: QuiverBlockMeta,

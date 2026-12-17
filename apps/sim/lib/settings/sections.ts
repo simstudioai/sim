@@ -37,6 +37,11 @@ export const settingsSections: Record<MothershipSettingsScope, readonly Settings
   organization: [
     { id: 'general', label: 'Organization identity', uiSection: 'members' },
     { id: 'members', label: 'Members and invitations', uiSection: 'members' },
+    {
+      id: 'workspaces',
+      label: 'Organization workspaces and what departed members left',
+      uiSection: 'workspaces',
+    },
     { id: 'billing', label: 'Organization billing', uiSection: 'billing' },
     { id: 'usage', label: 'Usage tracking', uiSection: 'usage' },
     {
@@ -104,6 +109,12 @@ export const settingsSections: Record<MothershipSettingsScope, readonly Settings
       label: 'Search in Slack',
       uiSection: 'search-slack',
       userSetup: 'Slack installation requires its OAuth setup UI.',
+    },
+    {
+      id: 'glean-import',
+      label: 'Import',
+      uiSection: 'glean-import',
+      userSetup: 'Each person signs in to their own Glean and chooses what comes over.',
     },
     {
       id: 'recently-deleted',

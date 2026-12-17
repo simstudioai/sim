@@ -6,28 +6,34 @@ import {
   type PersonalApiKeyPrincipal,
   type Principal,
 } from '@sim/auth/principal'
-import { db } from '@sim/db'
-import { member } from '@sim/db/schema'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
-import { and, eq } from 'drizzle-orm'
 import type { OrganizationRole } from '@/lib/api/contracts/primitives'
-import { organizationRoleSchema } from '@/lib/api/contracts/primitives'
 import { SIM_CLI_CLIENT_ID } from '@/lib/auth/oauth-provider'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
-import { requireOAuthOperationScope } from '@/lib/core/application/oauth-authorization'
+import {
+  requireOAuthOperationScope,
+  usesSearchApi,
+} from '@/lib/core/application/oauth-authorization'
 import type { OperationDeclarableCapability } from '@/lib/core/application/operation'
 import {
   OrganizationApiKeyNotPermittedError,
   requireOrganizationApiKeyScope,
 } from '@/lib/core/application/organization-api-key-authorization'
 import type { OrganizationOperation } from '@/lib/core/application/organization-operation'
+import {
+  OrganizationAdminRequiredError,
+  readOrganizationRole,
+} from '@/lib/core/application/organization-role'
 import { PrincipalKindAuthorizationError } from '@/lib/core/application/workspace-authorization'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
 import { refuseCapability } from '@/lib/permission-groups/capabilities'
 import { capabilityDeniedBy } from '@/lib/permission-groups/capability-assertions'
 import { assertOAuthClientAllowed } from '@/lib/permission-groups/oauth-client-access'
-import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/resolve.server'
+import {
+  getUserPermissionConfigForOrganization,
+  resolveSearchApiAccess,
+} from '@/lib/permission-groups/resolve.server'
 
 export class OrganizationMembershipNotFoundError extends OrchestrationError {
   constructor() {
@@ -39,6 +45,17 @@ export class OrganizationMembershipNotFoundError extends OrchestrationError {
 export class OrganizationDelegationAuthorizationError extends OrchestrationError {
   constructor() {
     super('forbidden', 'Organization delegation is no longer valid')
+  }
+}
+
+/** The member may not use Search or the Assistant with an API key; an organization admin can grant it. */
+class SearchApiNotGrantedError extends ForbiddenOperationError {
+  constructor() {
+    super(
+      'PERMISSION_GROUP_CAPABILITY_BLOCKED',
+      'Your organization has not given you access to Search and the Assistant through API keys. Ask an organization admin.'
+    )
+    this.name = 'SearchApiNotGrantedError'
   }
 }
 
@@ -66,6 +83,12 @@ export interface OrganizationAuthorizationOptions {
   forUpdate?: boolean
   /** Holds the membership row until commit, so a concurrent removal waits for this write. */
   forShare?: boolean
+  /**
+   * The operation is one a personal key reaches only with a Search or Assistant scope. Its holder
+   * needs the organization's Search API grant, which stands in for the rule on personal keys: an
+   * organization can turn those off for everyone and still approve a few people.
+   */
+  searchApi?: boolean
 }
 
 /** Rechecks routed organization membership; owning a workspace is irrelevant to this grant. */
@@ -98,34 +121,30 @@ export async function requireOrganizationSubjectMembership(
   userCredential?: PersonalApiKeyPrincipal | OAuthAccessTokenPrincipal,
   options: OrganizationAuthorizationOptions = {}
 ): Promise<OrganizationMembershipContext> {
-  const query = (options.executor ?? db)
-    .select({ role: member.role })
-    .from(member)
-    .where(and(eq(member.organizationId, organizationId), eq(member.userId, userId)))
-  const [membership] = options.forUpdate
-    ? await query.for('update').limit(1)
-    : options.forShare
-      ? await query.for('share').limit(1)
-      : await query.limit(1)
-  const parsedRole = organizationRoleSchema.safeParse(membership?.role)
-  if (!parsedRole.success) throw new OrganizationMembershipNotFoundError()
-  if (minimumRole === 'admin' && !isOrgAdminRole(parsedRole.data)) {
-    throw new ForbiddenOperationError(
-      'ORGANIZATION_ADMIN_REQUIRED',
-      'Organization administrator access is required'
-    )
-  }
-  const config =
-    capability === 'none' && !userCredential
+  const role = await readOrganizationRole(userId, organizationId, {
+    executor: options.executor,
+    lock: options.forUpdate ? 'update' : options.forShare ? 'share' : undefined,
+  })
+  if (!role) throw new OrganizationMembershipNotFoundError()
+  if (minimumRole === 'admin' && !isOrgAdminRole(role)) throw new OrganizationAdminRequiredError()
+  const searchApi =
+    options.searchApi && userCredential?.kind === 'personal_api_key'
+      ? await resolveSearchApiAccess(userId, organizationId, options.executor)
+      : null
+  const config = searchApi
+    ? searchApi.config
+    : capability === 'none' && !userCredential
       ? null
       : options.executor
         ? await getUserPermissionConfigForOrganization(organizationId, options.executor)
         : await getUserPermissionConfigForOrganization(organizationId)
-  if (
-    userCredential?.kind === 'personal_api_key' &&
-    capabilityDeniedBy('personal_api_key.use', config)
-  )
-    refuseCapability('personal_api_key.use')
+  if (userCredential?.kind === 'personal_api_key') {
+    if (searchApi) {
+      if (!searchApi.granted) throw new SearchApiNotGrantedError()
+    } else if (capabilityDeniedBy('personal_api_key.use', config)) {
+      refuseCapability('personal_api_key.use')
+    }
+  }
   if (userCredential?.kind === 'oauth_access_token') {
     /** permission-group-enforced: oauth_apps.use — organization reads recheck existing grants after membership. */
     if (capabilityDeniedBy('oauth_apps.use', config)) refuseCapability('oauth_apps.use')
@@ -135,7 +154,7 @@ export async function requireOrganizationSubjectMembership(
     await assertOAuthClientAllowed(config, userCredential.clientId, options.executor)
   }
   if (capability !== 'none' && capabilityDeniedBy(capability, config)) refuseCapability(capability)
-  return { organizationId, userId, role: parsedRole.data }
+  return { organizationId, userId, role }
 }
 
 /** Refuses a principal kind or OAuth grant the operation does not admit, before any lookup. */
@@ -243,6 +262,6 @@ async function authorizeOrganizationMember(
     context.organizationId,
     operation.minimumRole,
     operation.capability,
-    options
+    { ...options, searchApi: usesSearchApi(operation) }
   )
 }

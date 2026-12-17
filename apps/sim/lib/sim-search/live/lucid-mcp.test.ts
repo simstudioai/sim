@@ -1,3 +1,4 @@
+import { createDeferred, flushMacrotask } from '@sim/testing'
 import { describe, expect, it } from 'vitest'
 import { NativeSearchError } from '@/lib/sim-search/live/http'
 import { readLucidMcp, searchLucidMcp } from '@/lib/sim-search/live/lucid-mcp'
@@ -160,6 +161,52 @@ describe('searchLucidMcp', () => {
         { query: 'roadmap', limit: 10, scopes: [] }
       )
     ).rejects.toBe(limited)
+  })
+
+  it('searches within a document while its metadata is still being read', async () => {
+    const answers = createDeferred<void>()
+    const started: string[] = []
+    const client: ManagedSearchMcpClient = {
+      async call(name) {
+        started.push(name)
+        await answers.promise
+        if (name === 'lucid_get_document_metadata') return metadataRow
+        return {
+          document_id: ID,
+          edit_url: `https://lucid.app/lucidchart/${ID}/edit`,
+          matches: { roadmap: [{ pageIndex: 1, regionIndex: 1, context: ['Roadmap'] }] },
+        }
+      },
+    }
+    const searching = searchLucidMcp(client, {
+      query: 'roadmap',
+      limit: 10,
+      scopes: [],
+      native: { provider: 'lucid', query: 'roadmap', project: ID },
+    })
+    await flushMacrotask()
+    expect(started).toEqual(['lucid_search_document', 'lucid_get_document_metadata'])
+    answers.resolve()
+    expect((await searching).documents.map((document) => document.content)).toEqual([
+      'Page 1, region 1: Roadmap',
+    ])
+  })
+
+  it('reports unreadable document metadata even when the document search also fails', async () => {
+    const client: ManagedSearchMcpClient = {
+      async call(name) {
+        if (name === 'lucid_get_document_metadata') return { ...metadataRow, trashed: true }
+        throw new NativeSearchError('rate_limited', 'Provider rate limit reached.', 30)
+      },
+    }
+    await expect(
+      searchLucidMcp(client, {
+        query: 'roadmap',
+        limit: 10,
+        scopes: [],
+        native: { provider: 'lucid', query: 'roadmap', project: ID },
+      })
+    ).rejects.toThrow('no longer readable')
   })
 
   it('fails the search when no metadata read finished', async () => {

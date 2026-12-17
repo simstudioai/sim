@@ -20,12 +20,12 @@ import {
   MEETING_PASSAGE_LINES,
   MEETING_RESUME_WINDOW_MS,
   MEETING_STALE_AFTER_MS,
-  MEETING_STT_MODEL,
   MEETING_TRANSCRIPT_MAX_BYTES,
 } from '@/lib/meetings/constants'
 import { MeetingConflictError, MeetingGoneError, MeetingNotFoundError } from '@/lib/meetings/errors'
 import { requestSummary, summarizeLateLines } from '@/lib/meetings/summary/request'
 import { queueMeetingUsage } from '@/lib/meetings/usage'
+import { currentRealtimeSpeechModel } from '@/lib/speech/realtime'
 
 const logger = createLogger('MeetingRecording')
 
@@ -49,6 +49,7 @@ const recordingColumns = {
   billedMs: meeting.billedMs,
   transcriptFullAtMs: meeting.transcriptFullAtMs,
   recorderDeviceId: meeting.recorderDeviceId,
+  sttModel: meeting.sttModel,
   deletedAt: meeting.deletedAt,
 } as const
 
@@ -104,8 +105,20 @@ export function isActive(row: Pick<Recording, 'status'>): boolean {
   return ACTIVE_STATUSES.some((status) => status === row.status)
 }
 
+/** When a recording's recorder was last heard from. */
+function lastHeartbeatMs(row: Recording): number {
+  if (row.lastHeartbeatAt === null) throw new Error('A recorded meeting always has a heartbeat')
+  return row.lastHeartbeatAt.getTime()
+}
+
+/** The model a recording is transcribed with. */
+function speechModel(row: Recording): string {
+  if (row.sttModel === null) throw new Error('A recorded meeting always has a speech model')
+  return row.sttModel
+}
+
 function isStale(row: Recording, now: Date): boolean {
-  return now.getTime() - row.lastHeartbeatAt.getTime() > MEETING_STALE_AFTER_MS
+  return now.getTime() - lastHeartbeatMs(row) > MEETING_STALE_AFTER_MS
 }
 
 /** When a meeting reaches the longest one may be. */
@@ -137,7 +150,8 @@ function recordingElsewhere(active?: MeetingConflictError['activeMeeting']): Mee
 
 /**
  * The owner's meeting, locked until commit: `share` for uploads, which may overlap each other,
- * and `update` for anything that changes whether the meeting is recording.
+ * and `update` for anything that changes whether the meeting is recording. An imported meeting was
+ * never a recording, so the recorder does not find it.
  */
 async function lockOwnMeeting(
   tx: DbTransaction,
@@ -148,7 +162,7 @@ async function lockOwnMeeting(
   const [row] = await tx
     .select(recordingColumns)
     .from(meeting)
-    .where(and(eq(meeting.id, meetingId), ownedMeetings(actor)))
+    .where(and(eq(meeting.id, meetingId), ownedMeetings(actor), isNull(meeting.importSource)))
     .for(strength)
   if (!row) throw new MeetingNotFoundError()
   if (row.deletedAt) throw new MeetingGoneError()
@@ -167,12 +181,13 @@ function requireCurrentCapture(row: Recording, capture: number): void {
  * Lets the owner's meeting be transcribed, and tells for how long it may be. Refused unless it is
  * recording now: a paused one hears nothing, and its time is not counted. One that a heartbeat can
  * still bring back is refused for now rather than for good. The time recorded so far is billed, so
- * that a long meeting counts towards the organization's usage as it goes.
+ * that a long meeting counts towards the organization's usage as it goes, at the price of the model
+ * that heard it.
  */
 export async function admitSpeech(
   reader: MeetingReader,
   input: { meetingId: string; capture: number }
-): Promise<number> {
+): Promise<{ remainingMs: number; sttModel: string }> {
   return db.transaction(async (tx) => {
     const row = await lockOwnMeeting(tx, reader, input.meetingId, 'update')
     if (await isTranscriptExpired(tx, reader, row.id)) throw new MeetingGoneError()
@@ -186,8 +201,25 @@ export async function admitSpeech(
     }
     await billUpTo(tx, row, row.recordedMs)
     await tx.update(meeting).set({ billedMs: row.recordedMs }).where(eq(meeting.id, row.id))
-    return remainingMs
+    return { remainingMs, sttModel: speechModel(row) }
   })
+}
+
+/**
+ * Names the model a meeting's session runs on, once that session opened: time from here on is
+ * billed at that model's price, and time before it was billed when speech was admitted. Only
+ * from the model that admission read, so a session that opened late never overwrites the choice
+ * of one admitted after it.
+ */
+export async function recordSpeechModel(
+  meetingId: string,
+  change: { from: string; to: string }
+): Promise<void> {
+  if (change.from === change.to) return
+  await db
+    .update(meeting)
+    .set({ sttModel: change.to })
+    .where(and(eq(meeting.id, meetingId), eq(meeting.sttModel, change.from)))
 }
 
 async function isTranscriptExpired(
@@ -234,9 +266,7 @@ async function lastActivityAt(tx: DbTransaction, row: Recording): Promise<Date> 
     .select({ endMs: max(meetingSegment.endMs) })
     .from(meetingSegment)
     .where(eq(meetingSegment.meetingId, row.id))
-  return new Date(
-    Math.max(row.lastHeartbeatAt.getTime(), row.startedAt.getTime() + (last?.endMs ?? 0))
-  )
+  return new Date(Math.max(lastHeartbeatMs(row), row.startedAt.getTime() + (last?.endMs ?? 0)))
 }
 
 /**
@@ -246,7 +276,7 @@ async function lastActivityAt(tx: DbTransaction, row: Recording): Promise<Date> 
 function recordedMsBy(row: Recording, now: Date): number {
   if (row.status !== 'recording' || isStale(row, now)) return row.recordedMs
   const until = Math.min(now.getTime(), latestEnd(row))
-  const sinceHeartbeat = Math.max(until - row.lastHeartbeatAt.getTime(), 0)
+  const sinceHeartbeat = Math.max(until - lastHeartbeatMs(row), 0)
   return row.recordedMs + Math.min(sinceHeartbeat, MEETING_HEARTBEAT_MAX_MS)
 }
 
@@ -259,6 +289,7 @@ async function billUpTo(tx: DbTransaction, row: Recording, recordedMs: number): 
     organizationId: row.organizationId,
     fromMs: row.billedMs,
     toMs: recordedMs,
+    sttModel: speechModel(row),
   })
 }
 
@@ -359,7 +390,7 @@ async function tryStart(actor: MeetingActor, input: StartInput): Promise<Recordi
         title: input.title,
         timeZone: input.timeZone,
         recorderDeviceId: input.deviceId,
-        sttModel: MEETING_STT_MODEL,
+        sttModel: currentRealtimeSpeechModel('meeting'),
         status: 'recording',
         startedAt: now,
         lastHeartbeatAt: now,

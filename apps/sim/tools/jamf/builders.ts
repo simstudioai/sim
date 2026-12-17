@@ -13,8 +13,10 @@ import {
   jamfAuthParams,
   jamfGroupMembersXml,
   jamfId,
+  jamfList,
   jamfMdmCommand,
   jamfOAuth,
+  jamfText,
   jamfUrl,
   jamfWriteRequest,
   jamfXmlWriteRequest,
@@ -99,6 +101,28 @@ const GROUP_MEMBERS: Record<
   },
 }
 
+/**
+ * The group to change, refused when a person listed allowed groups and this is not one of them.
+ * Adding a device to a static group hands it whatever is scoped to the group, so the list bounds
+ * which static group this operation may change. A blank list leaves every group open, as before
+ * the list existed.
+ */
+function jamfAllowedGroupId(groupId: unknown, allowedGroupIds: unknown): string {
+  const id = jamfId(groupId, 'Group ID')
+  if (!jamfText(allowedGroupIds)) return id
+  const allowed = jamfList(
+    allowedGroupIds,
+    'Allowed group IDs',
+    'Allowed Group IDs contains no group IDs, so no group can be changed'
+  ).map((entry) => jamfId(entry, 'Each allowed group ID'))
+  if (!allowed.includes(id)) {
+    throw new Error(
+      `Group ${id} is not in Allowed Group IDs, so its members cannot be changed here`
+    )
+  }
+  return id
+}
+
 /** Builds the tool that adds devices to, or removes them from, a static group of one device type. */
 export function createJamfUpdateGroupMembersTool(
   device: JamfDeviceType
@@ -132,6 +156,13 @@ export function createJamfUpdateGroupMembersTool(
         visibility: 'user-or-llm',
         description: `Comma-separated Jamf Pro ${group.noun} IDs`,
       },
+      allowedGroupIds: {
+        type: 'string',
+        required: false,
+        visibility: 'user-only',
+        description:
+          'Comma-separated static group IDs this operation may change; any other group is refused. Blank allows any group',
+      },
     },
     request: {
       ...jamfXmlWriteRequest,
@@ -140,7 +171,7 @@ export function createJamfUpdateGroupMembersTool(
         jamfUrl(
           params.instanceUrl,
           'JSSResource',
-          `/${group.groupPath}/id/${jamfId(params.groupId, 'Group ID')}`
+          `/${group.groupPath}/id/${jamfAllowedGroupId(params.groupId, params.allowedGroupIds)}`
         ),
       body: (params) => jamfGroupMembersXml(device, params.membershipAction, params.deviceIds),
     },

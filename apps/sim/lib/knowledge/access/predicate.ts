@@ -16,7 +16,10 @@ import { EXTERNAL_GROUP_STALE_AFTER_MS } from '@/lib/knowledge/access/external-g
 import { SOURCE_ACL_MAX_AGE_MS } from '@/lib/knowledge/access/freshness'
 import { confluenceReaderGroupCondition } from '@/lib/knowledge/access/group-membership'
 import type { KnowledgeAccessScope, SystemAccessScope } from '@/lib/knowledge/access/types'
-import { documentConnectorIsActive } from '@/lib/knowledge/documents/connector-lifecycle'
+import {
+  connectorShowsDocuments,
+  documentConnectorIsActive,
+} from '@/lib/knowledge/documents/connector-lifecycle'
 import { searchIntegrationAccessCondition } from '@/lib/knowledge/search/integration-policy'
 import { GITHUB_INSTALLATION_PROVIDER_ID } from '@/lib/oauth/github-installation-types'
 import { ATLASSIAN_SERVICE_ACCOUNT_PROVIDER_ID } from '@/lib/oauth/types'
@@ -256,8 +259,7 @@ function storedKnowledgeAccessCondition(
       OR EXISTS (
         SELECT 1 FROM ${knowledgeConnector}
         WHERE ${knowledgeConnector.id} = ${document.connectorId}
-          AND ${knowledgeConnector.deletedAt} IS NULL
-          AND ${knowledgeConnector.archivedAt} IS NULL
+          AND ${connectorShowsDocuments()}
           AND ${knowledgeConnector.accessRewritePending} = false
           AND ${searchIntegrationAccessCondition()}
           AND ${liveSourceAccess}

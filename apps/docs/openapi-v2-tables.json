@@ -5979,6 +5979,7 @@
           "INTEGRATION_NOT_ALLOWED",
           "INSUFFICIENT_SCOPE",
           "READ_ONLY_API_KEY",
+          "API_KEY_SCOPE_REQUIRED",
           "SCIM_MANAGED_MEMBERSHIP"
         ],
         "title": "Forbidden detail code",
@@ -7075,7 +7076,7 @@
                 "type": "null"
               }
             ],
-            "description": "Workflow execution identifier, or null before a worker claimed the cell."
+            "description": "Workflow execution identifier of the cell's latest run, or null when it has not run."
           },
           "workflowId": {
             "type": "string",

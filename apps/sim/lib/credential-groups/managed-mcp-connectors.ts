@@ -1,10 +1,12 @@
 import { CREDENTIAL_GROUP_ACCOUNTS_PER_PROVIDER_LIMIT } from '@/lib/credential-groups/limits'
+import { DEFAULT_HEX_HOST, normalizeHexHost } from '@/tools/hex/utils'
 
 export const MANAGED_MCP_CONNECTOR_IDS = [
   'fireflies',
   'granola',
   'hex',
   'databricks',
+  'glean',
   'coda',
   'notion',
   'hubspot',
@@ -18,16 +20,24 @@ interface ManagedMcpConnectorMetadata {
   name: string
   description: string
   bgColor?: string
+  /**
+   * Sign-ins serve the organization's import alone: registered for an organization from the
+   * import's settings, never offered in the catalog, and never grantable to a workspace.
+   */
+  importOnly?: true
 }
 
 interface FixedManagedMcpConnector extends ManagedMcpConnectorMetadata {
-  id: Exclude<ManagedMcpConnectorId, 'databricks' | 'hubspot' | 'zoom'>
+  id: Exclude<ManagedMcpConnectorId, 'databricks' | 'glean' | 'hubspot' | 'zoom'>
   url: string
   oauthClientRegistration: 'dynamic'
 }
 
-interface DatabricksManagedMcpConnector extends ManagedMcpConnectorMetadata {
-  id: 'databricks'
+/** The organization supplies its own tenant URL and OAuth client when it registers the connector. */
+export type TenantRegisteredManagedMcpConnectorId = 'databricks' | 'glean'
+
+interface TenantRegisteredManagedMcpConnector extends ManagedMcpConnectorMetadata {
+  id: TenantRegisteredManagedMcpConnectorId
   oauthClientRegistration: 'preregistered'
 }
 
@@ -41,7 +51,7 @@ interface FixedPreregisteredManagedMcpConnector extends ManagedMcpConnectorMetad
 
 export type ManagedMcpConnector =
   | FixedManagedMcpConnector
-  | DatabricksManagedMcpConnector
+  | TenantRegisteredManagedMcpConnector
   | FixedPreregisteredManagedMcpConnector
 
 export const MANAGED_MCP_CONNECTORS = {
@@ -49,7 +59,8 @@ export const MANAGED_MCP_CONNECTORS = {
     id: 'hex',
     name: 'Hex',
     description: 'Search projects using your Hex account',
-    url: 'https://app.hex.tech/mcp',
+    /** The default; an admin can move Hex to another workspace host, which serves its own MCP. */
+    url: hexMcpUrl(DEFAULT_HEX_HOST),
     oauthClientRegistration: 'dynamic',
   },
   zoom: {
@@ -110,6 +121,13 @@ export const MANAGED_MCP_CONNECTORS = {
     description: 'Let each person connect their own Databricks account',
     oauthClientRegistration: 'preregistered',
   },
+  glean: {
+    id: 'glean',
+    name: 'Glean',
+    description: 'Let each person connect their own Glean account',
+    importOnly: true,
+    oauthClientRegistration: 'preregistered',
+  },
 } as const satisfies Record<ManagedMcpConnectorId, ManagedMcpConnector>
 
 /**
@@ -138,6 +156,29 @@ export function managedMcpAccountLimit(connectorId: string | null | undefined): 
     : 1
 }
 
+/**
+ * Every scope a Glean sign-in requests: the MCP server, the REST and Platform reads, and the
+ * refresh token. A registration cannot widen or narrow it. Spelled as Glean's authorization server
+ * advertises them, since scopes are case-sensitive; its API docs write the same names in capitals.
+ * This is the set a live tenant was tested with. Nothing is read under `skills`, `triggers` or
+ * `tools` by name, but whether Glean's answers about agents depend on them is not known.
+ */
+export const GLEAN_SIGN_IN_SCOPES = [
+  'mcp',
+  'search',
+  'documents',
+  'shortcuts',
+  'collections',
+  'agents',
+  'skills',
+  'triggers',
+  'tools',
+  'offline_access',
+] as const
+
+const GLEAN_HOST_SUFFIX = '.glean.com'
+const GLEAN_MCP_PATH = /^\/mcp(?:\/[A-Za-z0-9_-]+){1,3}$/
+
 const DATABRICKS_WORKSPACE_HOST_SUFFIXES = [
   '.cloud.databricks.com',
   '.cloud.databricks.us',
@@ -164,6 +205,24 @@ export function getManagedMcpConnector(connectorId: string): ManagedMcpConnector
   return MANAGED_MCP_CONNECTORS[connectorId]
 }
 
+type ImportOnlyManagedMcpConnectorId = {
+  [Id in ManagedMcpConnectorId]: (typeof MANAGED_MCP_CONNECTORS)[Id] extends { importOnly: true }
+    ? Id
+    : never
+}[ManagedMcpConnectorId]
+
+/** A connector the general catalog can add. */
+export type CatalogManagedMcpConnectorId = Exclude<
+  ManagedMcpConnectorId,
+  ImportOnlyManagedMcpConnectorId
+>
+
+export function isCatalogManagedMcpConnector(
+  connectorId: ManagedMcpConnectorId
+): connectorId is CatalogManagedMcpConnectorId {
+  return !getManagedMcpConnector(connectorId).importOnly
+}
+
 export function getManagedMcpConnectorBgColor(
   connectorId: string | null | undefined
 ): string | undefined {
@@ -176,11 +235,50 @@ function hostnameHasSuffix(hostname: string, suffixes: readonly string[]): boole
   return suffixes.some((suffix) => hostname.endsWith(suffix))
 }
 
+function hexMcpUrl(host: string): string {
+  return `https://${host}/mcp`
+}
+
+/**
+ * The Hex MCP URL for a typed workspace address. Accepts a bare host (`eu.hex.tech`) or the address
+ * copied from the browser (`https://acme.hex.tech/workspace/`); the path is dropped because Hex
+ * serves MCP at the host root. Refuses anything but a single label under hex.tech.
+ */
+export function hexMcpUrlFromAddress(address: string): string {
+  try {
+    return hexMcpUrl(normalizeHexHost(address))
+  } catch {
+    throw new Error('Enter a hex.tech workspace address, such as eu.hex.tech')
+  }
+}
+
+/**
+ * Whether a stored server URL is a canonical endpoint for the connector: its fixed URL, a Databricks
+ * tenant URL, or `https://<workspace>.hex.tech/mcp`.
+ */
+export function isManagedMcpConnectorUrl(
+  connectorId: ManagedMcpConnectorId,
+  url: string | null
+): boolean {
+  if (!url) return false
+  try {
+    return requireManagedMcpConnectorUrl(connectorId, url) === url
+  } catch {
+    return false
+  }
+}
+
 export function requireManagedMcpConnectorUrl(
   connectorId: ManagedMcpConnectorId,
   rawUrl?: string
 ): string {
   const connector = getManagedMcpConnector(connectorId)
+  if (connector.id === 'hex') {
+    if (rawUrl === undefined) return connector.url
+    const url = hexMcpUrlFromAddress(rawUrl)
+    if (url !== rawUrl) throw new Error('Hex MCP URL must be https://<workspace>.hex.tech/mcp')
+    return url
+  }
   if ('url' in connector) {
     if (rawUrl !== undefined && rawUrl !== connector.url) {
       throw new Error(`${connector.name} uses the fixed MCP URL ${connector.url}`)
@@ -188,18 +286,30 @@ export function requireManagedMcpConnectorUrl(
     return connector.url
   }
 
-  if (!rawUrl?.trim()) throw new Error('Databricks MCP URL is required')
+  if (!rawUrl?.trim()) throw new Error(`${connector.name} MCP URL is required`)
   let url: URL
   try {
     url = new URL(rawUrl.trim())
   } catch {
-    throw new Error('Databricks MCP URL is invalid')
+    throw new Error(`${connector.name} MCP URL is invalid`)
   }
   if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) {
-    throw new Error('Databricks MCP URL must be a credential-free HTTPS URL')
+    throw new Error(`${connector.name} MCP URL must be a credential-free HTTPS URL`)
   }
 
   const hostname = url.hostname.toLowerCase()
+  if (connector.id === 'glean') {
+    const pathname = url.pathname.replace(/\/$/, '')
+    if (
+      url.port ||
+      !hostname.endsWith(GLEAN_HOST_SUFFIX) ||
+      hostname.length === GLEAN_HOST_SUFFIX.length ||
+      !GLEAN_MCP_PATH.test(pathname)
+    ) {
+      throw new Error('Glean MCP URL must be https://<your-backend>.glean.com/mcp/<server-name>')
+    }
+    return `${url.origin}${pathname}`
+  }
   const isWorkspaceHost = hostnameHasSuffix(hostname, DATABRICKS_WORKSPACE_HOST_SUFFIXES)
   const isAppHost = hostnameHasSuffix(hostname, DATABRICKS_APP_HOST_SUFFIXES)
   const isManagedServicePath =

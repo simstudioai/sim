@@ -153,6 +153,7 @@ export const env = createEnv({
     ENCRYPTION_KEY:                        z.string().regex(/^[0-9a-f]{64}$/i),    // Key for encrypting sensitive data: 64 hex characters (openssl rand -hex 32)
     API_ENCRYPTION_KEY:                    z.string().regex(/^[0-9a-f]{64}$/i).optional(), // Dedicated key for encrypting API keys: 64 hex characters (optional for OSS)
     ENCRYPT_ACCOUNT_TOKENS:                z.boolean().optional(),                 // Opt-out: OAuth access/refresh tokens are sealed on write (read by @sim/db) and backfilled by migrate whenever ENCRYPTION_KEY is 64 hex characters; false or 0 writes plaintext. Sealed tokens need v0.9.33+ on every process that reads them
+    ENCRYPT_WORKFLOW_SECRETS:              z.boolean().optional(),                 // Opt-in for this release: true seals secrets typed into workflow fields and webhook configs on write (read by @sim/db). Reads open sealed values regardless; every app, realtime and background process must run a release that reads them first
     INTERNAL_API_SECRET:                   z.string().min(32),                     // Secret for internal API authentication
     INTERNAL_JWT_SECRET:                   z.string().min(32).optional(),          // Dedicated signing key for internal JWTs (falls back to INTERNAL_API_SECRET); separating limits blast radius if one leaks
     WORKLOAD_IDENTITY_SIGNING_KEY:         z.string().min(1).optional(),           // PKCS#8 PEM RSA private key that signs Sim workload-identity (OIDC) tokens for keyless AWS/cloud credentials; unset disables the OIDC credential mode
@@ -299,6 +300,10 @@ export const env = createEnv({
     COHERE_API_KEY_2:                      z.string().min(1).optional(),           // Additional Cohere API key for load balancing
     COHERE_API_KEY_3:                      z.string().min(1).optional(),           // Additional Cohere API key for load balancing
     ELEVENLABS_API_KEY:                    z.string().min(1).optional(),           // ElevenLabs API key for workspace speech-to-text
+    SPEECH_TO_TEXT_PROVIDER:               z.string().optional(),                  // Live speech-to-text (dictation, meeting notes): elevenlabs, openai, aws-transcribe; unset: ElevenLabs when its key is set. An unknown value turns it off with a warning
+    OPENAI_SPEECH_TO_TEXT_MODEL:           z.string().min(1).optional(),           // OpenAI realtime transcription model: gpt-4o-mini-transcribe (default), gpt-4o-mini-transcribe-2025-12-15, gpt-4o-transcribe
+    AWS_TRANSCRIBE_REGION:                 z.string().min(1).optional(),           // Amazon Transcribe streaming Region, GovCloud included (default: the Bedrock Region)
+    AWS_TRANSCRIBE_LANGUAGE_CODE:          z.string().min(1).optional(),           // Amazon Transcribe streaming language code (default en-US)
     SERPER_API_KEY:                        z.string().min(1).optional(),           // Serper API key for online search
     EXA_API_KEY:                           z.string().min(1).optional(),           // Exa AI API key for enhanced online search
     BLACKLISTED_PROVIDERS:                 z.string().optional(),                  // Comma-separated provider IDs to hide (e.g., "openai,anthropic")
@@ -319,7 +324,7 @@ export const env = createEnv({
     AZURE_ANTHROPIC_API_VERSION:           z.string().min(1).optional(),           // Azure Anthropic API version (e.g. 2023-06-01)
     KB_OPENAI_MODEL_NAME:                  z.string().optional(),                  // Azure deployment name serving the configured KB embedding model (used only when AZURE_OPENAI_* credentials are set).
     KB_EMBEDDING_MODEL:                    z.string().optional(),                  // Embedding model used for all new knowledge bases. Must be one of the supported model ids (amazon.titan-embed-text-v2:0 runs on Bedrock with the deployment's AWS credentials, which needs BEDROCK_USE_DEPLOYMENT_CREDENTIALS), or `ollama/<model>` for a model on OLLAMA_URL; defaults to text-embedding-3-small.
-    KB_IMAGE_EXTRACTION_MODEL:             z.string().optional(),                  // Vision model that extracts text from knowledge-base images on sources using semantic image extraction (Confluence). Must be a Gemini 3 model in the catalog; anything else falls back to gemini-3.8-flash.
+    KB_IMAGE_EXTRACTION_MODEL:             z.string().optional(),                  // Vision model that extracts text from knowledge-base images on sources using semantic image extraction (Confluence, ServiceNow). Must be a Gemini 3 model in the catalog; anything else falls back to gemini-3.8-flash.
     KB_IMAGE_EXTRACTIONS_PER_SYNC:         z.number().optional(),                  // New or changed images one connector sync run may send for vision extraction (each member-accounts continuation run can read up to this many); the rest wait for the next sync. Defaults to 500.
     EMBEDDING_OUTPUT_DIMS:                 z.coerce.number().int().positive().optional(), // Vector width new knowledge bases are stored at. One of 384, 768, 1024, 1536, 3072, and the configured KB_EMBEDDING_MODEL must emit it; anything else falls back to 1536.
     WAND_OPENAI_MODEL_NAME:                z.string().optional(),                  // Azure OpenAI deployment AI field generation (wand) runs on when AZURE_OPENAI_* is set; defaults to gpt-4o
@@ -329,7 +334,7 @@ export const env = createEnv({
 
     // Vertex AI Configuration
     VERTEX_PROJECT:                        z.string().optional(),                  // Google Cloud project ID for Vertex AI
-    VERTEX_LOCATION:                       z.string().optional(),                  // Google Cloud location/region for Vertex AI (defaults to us-central1)
+    VERTEX_LOCATION:                       z.string().optional(),                  // Google Cloud location/region for Vertex AI (unset: global for Gemini 3+, us-central1 otherwise)
 
     // Monitoring & Analytics
     TELEMETRY_ENDPOINT:                    z.string().url().optional(),            // Custom telemetry/analytics endpoint
@@ -567,7 +572,7 @@ export const env = createEnv({
     DOCUSIGN_AUTH_HOST:                    z.string().optional(),                  // DocuSign auth host: account-d.docusign.com (demo, default) or account.docusign.com (production)
     MICROSOFT_CLIENT_ID:                   z.string().optional(),                  // Microsoft OAuth client ID for Office 365/Teams
     MICROSOFT_CLIENT_SECRET:               z.string().optional(),                  // Microsoft OAuth client secret
-    MICROSOFT_CLOUD:                       z.string().optional(),                  // Microsoft cloud the deployment's tenant lives in: global (default), usgov (GCC High), usgov_dod (DoD) or china. Validated in lib/credentials/microsoft-endpoints.ts
+    MICROSOFT_CLOUD:                       z.string().optional(),                  // Microsoft cloud the deployment's tenant lives in: global (default), usgov (GCC High), usgov_dod (DoD) or china. Validated in @sim/deployment-config/env-capabilities
     MICROSOFT_TENANT_ID:                   z.string().optional(),                  // Tenant ID or verified domain of a single-tenant Entra app; unset signs in at /common (or /organizations)
     HUBSPOT_MCP_CLIENT_ID:                 z.string().optional(),                  // HubSpot member MCP OAuth client ID
     HUBSPOT_MCP_CLIENT_SECRET:             z.string().optional(),                  // HubSpot member MCP OAuth client secret
@@ -598,7 +603,7 @@ export const env = createEnv({
     SLACK_SEARCH_SIGNING_SECRET:           z.string().optional(),
     SLACK_SEARCH_SHARED_APP:               z.boolean().optional(),
     SLACK_CLIENT_SECRET:                   z.string().optional(),                  // Slack OAuth client secret
-    SLACK_SIGNING_SECRET:                  z.string().optional(),                  // Official Sim Slack app signing secret (verifies inbound events for the native OAuth trigger)
+    SLACK_SIGNING_SECRET:                  z.string().optional(),                  // Sim Cloud's own Slack app signing secret, required to deploy its native trigger
     SLACK_EXTENDED_SCOPES:                 z.boolean().optional(),                 // Request app_mentions:read, assistant:write, im:history — only where the Slack app is approved for them
     REDDIT_CLIENT_ID:                      z.string().optional(),                  // Reddit OAuth client ID
     REDDIT_CLIENT_SECRET:                  z.string().optional(),                  // Reddit OAuth client secret

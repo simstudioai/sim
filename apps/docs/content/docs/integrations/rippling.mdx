@@ -10,7 +10,7 @@ import { ReferenceDetails } from "@/components/ui/reference-details"
 
 
 {/* MANUAL-CONTENT-START:intro */}
-Use [Rippling](https://www.rippling.com/) to read workforce data, manage organizational resources and custom objects, and configure custom apps and pages. Connect with a saved Rippling API token. Reporting actions start a report run and retrieve its result; Create Draft Hires submits employees to the onboarding flow. List Worker Changes polls hires, field changes, and offboardings saved since a time; it is in beta and needs Rippling's Worker Changes API entitlement and the `worker-changes.read` scope. The leave actions read leave requests, balances, and types with the matching `leave-*.read` scopes.
+Use [Rippling](https://www.rippling.com/) to read workforce data, manage organizational resources and custom objects, and configure custom apps and pages. Connect with a saved Rippling API token. Reporting actions start a report run and retrieve its result; Create Draft Hires submits employees to the onboarding flow. List Worker Changes returns hires, field changes, and offboardings recorded since a given time; it is in beta and needs Rippling's Worker Changes API entitlement and the `worker-changes.read` scope. The leave actions read leave requests, balances, and types with the matching `leave-*.read` scopes.
 {/* MANUAL-CONTENT-END */}
 
 ## Use the block [#usage-instructions]
@@ -211,7 +211,7 @@ List worker change events (hires, field changes, scheduled changes, offboardings
 
 ### Rippling Get Worker Change
 
-Get one worker change event by its change event ID (not the worker ID). Beta: needs the Worker Changes API entitlement from Rippling and the worker-changes.read scope. Rippling documents expand (worker, changed_by) only for List Worker Changes, so it is unverified on this read.
+Get one worker change event by its change event ID (not the worker ID). Beta: needs the Worker Changes API entitlement from Rippling and the worker-changes.read scope. Rippling documents expand (worker, changed_by) only for List Worker Changes and may ignore it here.
 
 <ReferenceDetails>
 

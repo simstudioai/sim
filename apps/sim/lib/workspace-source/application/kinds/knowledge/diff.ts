@@ -155,6 +155,8 @@ export async function hashDocs(
           documentId: doc.id,
           assertedWorkspaceId: ctx.workspace.workspaceId,
           maxBytes: WORKSPACE_SOURCE_LIMITS.maxBlobBytes,
+          // Hashing an original to diff it is not a use of the document.
+          recordUse: false,
         },
       })
       return original.sourceAvailable ? original.sha256 : null

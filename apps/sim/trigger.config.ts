@@ -229,11 +229,21 @@ export default defineConfig({
     markInsideTriggerRun()
     const { reportAccountTokenSealing } = await import('@sim/db/sealed-text')
     reportAccountTokenSealing()
+    const { reportWorkflowSecretSealing } = await import('@sim/db/sealed-json')
+    reportWorkflowSecretSealing()
     const { prepareTriggerAttempt } = await import('./lib/core/config/trigger-attempt')
     await prepareTriggerAttempt()
   },
   ...(grafanaTelemetry ? { telemetry: grafanaTelemetry } : {}),
   build: {
+    /**
+     * Every native or WebAssembly package the bundle reaches is listed in `external` instead.
+     * Auto-detection runs a JavaScript module resolution for every bare import on esbuild's
+     * single plugin thread, which took about five of the deploy's seven minutes; with it off and
+     * the two packages it found added below, the bundle is byte-identical. A new native or
+     * WebAssembly dependency of a task must be added here: bundled, it can fail at run time.
+     */
+    autoDetectExternal: false,
     external: [
       'isolated-vm',
       '@earendil-works/pi-ai',
@@ -254,6 +264,10 @@ export default defineConfig({
       '@napi-rs/canvas',
       // Native libvips binding; knowledge processing reads and downscales images with it.
       'sharp',
+      // WebAssembly core of the 1Password SDK.
+      '@1password/sdk-core',
+      // Optional native addon `ws` loads when it is installed.
+      'bufferutil',
     ],
     extensions: [
       nodeBinary(),

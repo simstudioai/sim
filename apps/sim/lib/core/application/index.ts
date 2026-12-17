@@ -14,10 +14,10 @@ export {
   forbiddenErrorDetails,
 } from '@/lib/core/application/forbidden'
 export {
+  admitsPersonalApiKey,
   credentialApiScopes,
   InsufficientScopeError,
   OAuthAccessTokenExpiredError,
-  ReadOnlyApiKeyError,
   requireOAuthOperationScope,
 } from '@/lib/core/application/oauth-authorization'
 export {

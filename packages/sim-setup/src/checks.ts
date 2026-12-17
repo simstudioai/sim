@@ -43,6 +43,7 @@ import {
   isUsableSecret,
   ROOT,
   readEnvFile,
+  reconcileEnvValues,
   SHARED_KEYS,
   secretRequirement,
   settingValueProblem,
@@ -600,6 +601,20 @@ function checkCoherence(ctx: CheckContext): Finding[] {
       autofix: () => writeEnvValues('realtime', { DISABLE_AUTH: disableAuth as string }),
     })
   }
+  if (
+    !isTruthyEnv(disableAuth) &&
+    ctx.env.realtime.exists &&
+    isTruthyEnv(ctx.env.realtime.vars.get('DISABLE_AUTH'))
+  ) {
+    findings.push({
+      group: 'coherence',
+      status: 'fail',
+      message:
+        'DISABLE_AUTH is on in apps/realtime/.env but not apps/sim/.env — realtime admits anonymous sockets to an app that requires sign-in',
+      fix: 'doctor --fix removes it from apps/realtime/.env',
+      autofix: () => reconcileEnvValues('realtime', ['DISABLE_AUTH'], {}),
+    })
+  }
 
   const email = inspectCapability(EMAIL_CAPABILITY, sim.vars)
   const emailConfigured = email.configured
@@ -643,11 +658,6 @@ function checkCoherence(ctx: CheckContext): Finding[] {
       flag: 'BILLING_ENABLED',
       needs: ['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET'],
       label: 'billing',
-    },
-    {
-      flag: 'SLACK_EXTENDED_SCOPES',
-      needs: ['SLACK_SIGNING_SECRET'],
-      label: 'native Slack triggers',
     },
   ]
   for (const rule of featureRules) {

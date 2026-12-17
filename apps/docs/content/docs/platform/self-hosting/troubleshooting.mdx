@@ -15,7 +15,7 @@ On Compose, start with [`npx sim-setup doctor`](/platform/self-hosting/verify#si
 | File upload fails | See [File uploads fail](#file-uploads-fail). |
 | Knowledge upload fails | Embedding credentials, model and width, and `vector`; see [Models and knowledge bases](#models-and-knowledge-bases). |
 | Email never arrives | Provider configuration; see [Email](/platform/self-hosting/email#verifying). |
-| OAuth connection fails | Exact callback URI, client credentials, scopes, and provider approval. |
+| OAuth connection fails | Exact callback URI, client credentials, scopes, and provider approval; see [Integrations and OAuth](/platform/self-hosting/integrations-oauth#troubleshooting), and for Microsoft `AADSTS` codes, [Check the setup](/platform/self-hosting/integrations-oauth#microsoft-verify). |
 | Schedule does not run | See [Scheduled workflows and polling triggers never run](#scheduled-workflows-and-polling-triggers-never-run). |
 
 ## The app does not start
@@ -52,7 +52,7 @@ The browser's origin must equal `NEXT_PUBLIC_APP_URL`, including scheme and port
 
 ## Chat is unavailable
 
-Requests fail with `401`, or Chat reports it is not configured: `COPILOT_API_KEY` is missing, or is not a key `SIM_AGENT_API_URL` accepts. For the Sim-hosted service, create a key at [sim.ai/selfhost/settings/chat-keys](https://www.sim.ai/selfhost/settings/chat-keys); a Mothership you run expects its `COPILOT_INBOUND_API_KEY`. Recreate the app after setting it, or hide Chat with `NEXT_PUBLIC_CHAT_DISABLED=true`. See [Chat service](/platform/self-hosting/chat).
+Requests fail with `401`, or Chat reports it is not configured: `COPILOT_API_KEY` is missing, or is not a key `SIM_AGENT_API_URL` accepts. For the Mothership on Sim Cloud, create a key at [sim.ai/selfhost/settings/chat-keys](https://www.sim.ai/selfhost/settings/chat-keys); a Mothership you run expects its `COPILOT_INBOUND_API_KEY`. Recreate the app after setting it, or hide Chat with `NEXT_PUBLIC_CHAT_DISABLED=true`. See [Chat service](/platform/self-hosting/chat).
 
 ## Certificate errors
 

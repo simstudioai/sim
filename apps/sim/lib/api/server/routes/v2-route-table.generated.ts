@@ -200,6 +200,11 @@ export const V2_ROUTES: readonly V2RouteEntry[] = [
       import('@/app/api/v2/knowledge/[knowledgeBaseId]/connectors/[connectorId]/documents/route'),
   },
   {
+    pattern: '/api/v2/knowledge/{knowledgeBaseId}/connectors/{connectorId}/restore',
+    load: () =>
+      import('@/app/api/v2/knowledge/[knowledgeBaseId]/connectors/[connectorId]/restore/route'),
+  },
+  {
     pattern: '/api/v2/knowledge/{knowledgeBaseId}/connectors/{connectorId}/sync',
     load: () =>
       import('@/app/api/v2/knowledge/[knowledgeBaseId]/connectors/[connectorId]/sync/route'),
@@ -379,6 +384,10 @@ export const V2_ROUTES: readonly V2RouteEntry[] = [
       import('@/app/api/v2/organizations/[organizationId]/access-requests/settings/route'),
   },
   {
+    pattern: '/api/v2/organizations/{organizationId}/assistant',
+    load: () => import('@/app/api/v2/organizations/[organizationId]/assistant/route'),
+  },
+  {
     pattern: '/api/v2/organizations/{organizationId}/domains',
     load: () => import('@/app/api/v2/organizations/[organizationId]/domains/route'),
   },
@@ -456,6 +465,24 @@ export const V2_ROUTES: readonly V2RouteEntry[] = [
       ),
   },
   {
+    pattern: '/api/v2/organizations/{organizationId}/retired-workspaces/{workspaceId}/report',
+    load: () =>
+      import(
+        '@/app/api/v2/organizations/[organizationId]/retired-workspaces/[workspaceId]/report/route'
+      ),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/retired-workspaces/{workspaceId}/report/items',
+    load: () =>
+      import(
+        '@/app/api/v2/organizations/[organizationId]/retired-workspaces/[workspaceId]/report/items/route'
+      ),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/search',
+    load: () => import('@/app/api/v2/organizations/[organizationId]/search/route'),
+  },
+  {
     pattern: '/api/v2/organizations/{organizationId}/search/sources',
     load: () => import('@/app/api/v2/organizations/[organizationId]/search/sources/route'),
   },
@@ -531,6 +558,10 @@ export const V2_ROUTES: readonly V2RouteEntry[] = [
       ),
   },
   {
+    pattern: '/api/v2/organizations/{organizationId}/usage-limits/default',
+    load: () => import('@/app/api/v2/organizations/[organizationId]/usage-limits/default/route'),
+  },
+  {
     pattern: '/api/v2/organizations/{organizationId}/usage/breakdown',
     load: () => import('@/app/api/v2/organizations/[organizationId]/usage/breakdown/route'),
   },
@@ -543,8 +574,43 @@ export const V2_ROUTES: readonly V2RouteEntry[] = [
     load: () => import('@/app/api/v2/organizations/[organizationId]/usage/summary/route'),
   },
   {
+    pattern: '/api/v2/organizations/{organizationId}/webhooks',
+    load: () => import('@/app/api/v2/organizations/[organizationId]/webhooks/route'),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/webhooks/{webhookId}',
+    load: () => import('@/app/api/v2/organizations/[organizationId]/webhooks/[webhookId]/route'),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/webhooks/{webhookId}/deliveries',
+    load: () =>
+      import('@/app/api/v2/organizations/[organizationId]/webhooks/[webhookId]/deliveries/route'),
+  },
+  {
+    pattern:
+      '/api/v2/organizations/{organizationId}/webhooks/{webhookId}/deliveries/{deliveryId}/redeliver',
+    load: () =>
+      import(
+        '@/app/api/v2/organizations/[organizationId]/webhooks/[webhookId]/deliveries/[deliveryId]/redeliver/route'
+      ),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/webhooks/{webhookId}/rotate-secret',
+    load: () =>
+      import(
+        '@/app/api/v2/organizations/[organizationId]/webhooks/[webhookId]/rotate-secret/route'
+      ),
+  },
+  {
     pattern: '/api/v2/organizations/{organizationId}/workspaces',
     load: () => import('@/app/api/v2/organizations/[organizationId]/workspaces/route'),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/workspaces/{workspaceId}/usage-limit',
+    load: () =>
+      import(
+        '@/app/api/v2/organizations/[organizationId]/workspaces/[workspaceId]/usage-limit/route'
+      ),
   },
   {
     pattern: '/api/v2/projects/{projectId}/files',
@@ -1080,6 +1146,10 @@ export const V2_ROUTES: readonly V2RouteEntry[] = [
   {
     pattern: '/api/v2/workspaces/{workspaceId}/source/plan',
     load: () => import('@/app/api/v2/workspaces/[workspaceId]/source/plan/route'),
+  },
+  {
+    pattern: '/api/v2/workspaces/{workspaceId}/usage-limit',
+    load: () => import('@/app/api/v2/workspaces/[workspaceId]/usage-limit/route'),
   },
   {
     pattern: '/api/v2/workspaces/{workspaceId}/workflows/source',

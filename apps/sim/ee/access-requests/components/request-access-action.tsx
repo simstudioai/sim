@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import {
+  Badge,
   Chip,
   ChipLink,
   ChipModal,
@@ -16,15 +17,42 @@ import {
 } from '@sim/emcn'
 import { useRouter } from 'next/navigation'
 import type { AccessRequestScope, AccessRequestTarget } from '@/lib/api/contracts/access-requests'
+import { useSession } from '@/lib/auth/client'
 import { getMyAccessRequestHref } from '@/ee/access-requests/lib/navigation'
 import { getAccessRequestTargetKey } from '@/ee/access-requests/lib/targets'
 import { useCreateAccessRequest, useDiscoverAccessRequests } from '@/hooks/queries/access-requests'
 
-interface RequestAccessActionProps {
+/** Another admin's budget request is open; the viewer can neither file another nor open it. */
+export const REQUESTED_BY_ANOTHER_ADMIN = 'Another admin already requested an increase.'
+
+/** How a request for a higher credit limit is worded; null for an access request. */
+function creditRequestCopy(target: AccessRequestTarget) {
+  if (target.kind === 'usage_limit')
+    return { title: 'Request a higher credit limit', requested: 'Credit limit increase requested.' }
+  if (target.kind === 'workspace_usage_limit')
+    return {
+      title: 'Request a higher workspace budget',
+      requested: 'Workspace budget increase requested.',
+    }
+  return null
+}
+
+/**
+ * A caller that knows of a pending request passes both fields from the discovery entry, so a
+ * request that is another member's is never offered as a link they cannot open.
+ */
+type PendingRequestProps =
+  | { pendingRequestId?: undefined; pendingRequestByAnother?: undefined }
+  | {
+      pendingRequestId: string | null
+      /** The pending request is another member's, so it is shown as pending without a link. */
+      pendingRequestByAnother: boolean
+    }
+
+type RequestAccessActionProps = PendingRequestProps & {
   scope: AccessRequestScope
   target: AccessRequestTarget
   label: string
-  pendingRequestId?: string | null
   onViewRequest?: (requestId: string) => void
   variant?: ChipProps['variant']
 }
@@ -34,9 +62,16 @@ export function RequestAccessAction({
   target,
   label,
   pendingRequestId,
+  pendingRequestByAnother,
   onViewRequest,
   variant,
 }: RequestAccessActionProps) {
+  if (pendingRequestId && pendingRequestByAnother)
+    return (
+      <Badge variant='gray' size='sm' title={REQUESTED_BY_ANOTHER_ADMIN}>
+        Request pending
+      </Badge>
+    )
   if (pendingRequestId) {
     if (onViewRequest) {
       return (
@@ -80,19 +115,16 @@ function RequestableAccessAction({
   onViewRequest,
 }: RequestAccessActionProps) {
   const [open, setOpen] = useState(false)
+  const creditRequest = creditRequestCopy(target)
 
   return (
     <>
       <Chip
         variant={variant}
         onClick={() => setOpen(true)}
-        aria-label={
-          target.kind === 'usage_limit'
-            ? 'Request a higher credit limit'
-            : `Request access to ${label}`
-        }
+        aria-label={creditRequest?.title ?? `Request access to ${label}`}
       >
-        {target.kind === 'usage_limit' ? 'Request increase' : 'Request access'}
+        {creditRequest ? 'Request increase' : 'Request access'}
       </Chip>
       {open && (
         <RequestAccessModal
@@ -129,14 +161,21 @@ export function RequestAccessModal({
   })
   const [reason, setReason] = useState('')
   const createRequest = useCreateAccessRequest()
-  const usageLimitRequest = target.kind === 'usage_limit'
-  const title = usageLimitRequest ? 'Request a higher credit limit' : 'Request access'
+  const creditRequest = creditRequestCopy(target)
+  const title = creditRequest?.title ?? 'Request access'
+  const { data: session } = useSession()
   const entry = discovery.isSuccess ? discovery.data.entries[0] : undefined
-  const pendingRequestId = entry?.pendingRequestId
-  const canRequest = discovery.data?.enabled && entry?.state === 'requestable' && !pendingRequestId
+  const requestedByAnother = Boolean(entry?.pendingRequestId && entry.pendingRequestByAnother)
+  const pendingRequestId = requestedByAnother ? null : entry?.pendingRequestId
+  const canRequest =
+    discovery.data?.enabled &&
+    entry?.state === 'requestable' &&
+    !pendingRequestId &&
+    !requestedByAnother
   const alreadyAllowed = entry?.state === 'allowed'
-  const unavailableReason =
-    discovery.isSuccess && !pendingRequestId && !canRequest && !alreadyAllowed
+  const unavailableReason = requestedByAnother
+    ? REQUESTED_BY_ANOTHER_ADMIN
+    : discovery.isSuccess && !pendingRequestId && !canRequest && !alreadyAllowed
       ? !discovery.data.enabled && discovery.data.organizationId && entry?.state === 'requestable'
         ? 'Access requests are paused for your organization.'
         : (entry?.reason ?? 'Access requests are unavailable.')
@@ -148,13 +187,15 @@ export function RequestAccessModal({
       { scope, target, reason: reason.trim() },
       {
         onSuccess: ({ request }) => {
-          toast.success(
-            request.status === 'closed'
-              ? (request.decisionReason ?? 'Access is already available.')
-              : usageLimitRequest
-                ? 'Credit limit increase requested.'
-                : 'Access requested.'
-          )
+          /** A workspace's budget request is shared: filing may return another admin's. */
+          if (request.status === 'pending' && request.requester.id !== session?.user?.id)
+            toast.success(REQUESTED_BY_ANOTHER_ADMIN)
+          else
+            toast.success(
+              request.status === 'closed'
+                ? (request.decisionReason ?? 'Access is already available.')
+                : (creditRequest?.requested ?? 'Access requested.')
+            )
           onClose()
         },
       }

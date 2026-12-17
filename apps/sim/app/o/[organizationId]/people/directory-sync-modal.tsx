@@ -13,7 +13,7 @@ import {
 } from '@sim/emcn'
 import type { PeopleSyncConfig, PeopleSyncStatus } from '@/lib/api/contracts/people-sync'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
-import { countLabel } from '@/app/o/[organizationId]/people/count-label'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { DirectorySyncForm } from '@/app/o/[organizationId]/people/directory-sync-form'
 import { DirectorySyncWarnings } from '@/app/o/[organizationId]/people/directory-sync-warnings'
 import { IMPORT_SOURCES } from '@/app/o/[organizationId]/people/import-source'

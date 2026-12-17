@@ -15,6 +15,7 @@ import {
   permissions,
   user,
   workspace,
+  workspaceFileLastUsed,
   workspaceFiles,
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
@@ -42,6 +43,7 @@ vi.mock('@/lib/embeddings', async () => ({
   }),
 }))
 
+import { flushContentUse } from '@/lib/content-use/record'
 import { processOutboxEventById } from '@/lib/core/outbox/service'
 import {
   createKnowledgeAclFixtureIds,
@@ -314,6 +316,14 @@ describe('durable workspace file import', () => {
     })
     expect(result.failed).toEqual([])
     expect(result.added).toHaveLength(1)
+    // Copying a workspace file into a knowledge base is not a use of the file.
+    await flushContentUse()
+    expect(
+      await db
+        .select()
+        .from(workspaceFileLastUsed)
+        .where(eq(workspaceFileLastUsed.fileId, source.id))
+    ).toEqual([])
     const documentId = result.added[0].documentId
     const [admitted] = await db.select().from(document).where(eq(document.id, documentId))
     expect(admitted.processingStatus).toBe('pending')

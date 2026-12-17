@@ -21,6 +21,7 @@ import { generateId } from '@sim/utils/id'
 import { normalizeEmail } from '@sim/utils/string'
 import { and, asc, count, eq, gt, ilike, inArray, isNotNull, lte, ne, or, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
+import { clearDepartedUnlimitedOverridesTx } from '@/lib/billing/organizations/member-limits'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import {
   ENTITLED_SUBSCRIPTION_STATUSES,
@@ -68,6 +69,8 @@ import {
 } from '@/lib/workspaces/invitation-migration-plan'
 import { handOverRetiredWorkspacesTx } from '@/lib/workspaces/member-workspaces/handover'
 import { WORKSPACE_MODE } from '@/lib/workspaces/policy'
+import { WORKSPACE_LEFT_ORGANIZATION_REASON } from '@/ee/access-requests/lib/constants'
+import { cancelPendingAccessRequestsTx } from '@/ee/access-requests/lib/filing'
 
 const logger = createLogger('AdminWorkspaceMove')
 
@@ -1400,6 +1403,12 @@ export async function moveWorkspaceToOrganization(params: {
               sourceOrganizationId,
             })
           : { detachedPermissionGroupIds: [] }
+        if (sourceOrganizationId)
+          await cancelPendingAccessRequestsTx(tx, {
+            organizationId: sourceOrganizationId,
+            workspaceIds: [params.workspaceId],
+            reason: WORKSPACE_LEFT_ORGANIZATION_REASON,
+          })
 
         await transferWorkspaceProjects(
           tx,
@@ -1418,6 +1427,8 @@ export async function moveWorkspaceToOrganization(params: {
             },
           ]
         )
+
+        if (sourceOrganizationId) await clearDepartedUnlimitedOverridesTx(tx, sourceOrganizationId)
 
         // Private graph contents stay with their original organization when a workspace moves.
         await tx

@@ -319,7 +319,7 @@ export async function ensureWorkspaceAccountsGroup(
           throw new OrchestrationError(
             'validation',
             scope.kind === 'organization'
-              ? `Refresh ${preparedOption.label} in Sources > More > Update sign-in settings, or Connected accounts > Providers > Update configurations when Search is disabled`
+              ? `Refresh ${preparedOption.label} in Sources > More > Update sign-in settings, or Connected accounts > Integration actions > Re-apply app configuration when Search is disabled`
               : `Update ${preparedOption.label} in Connected accounts before connecting this source`
           )
         }

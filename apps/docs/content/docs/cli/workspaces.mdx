@@ -80,6 +80,37 @@ sim workspaces members list [options]
 
 API request and response schemas: [listWorkspaceMembers](/api-reference/workspaces/listWorkspaceMembers).
 
+### Set workspace member
+
+OAuth login or personal API key required.
+
+```bash
+sim workspaces members set <userId> [options]
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `userId` | Yes | User identifier of a member of the workspace's organization, as returned by List organization members. |
+
+</CommandTable>
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--role <value>` | Yes | Workspace role to grant. The workspace owner and the workspace billing account keep Admin. Accepted values: `admin`, `write`, `read`. |
+| `--context <json\|@file>` | No | The request this change fulfils, stored with the audit record. Every field is optional. (JSON, or @path / @- to read a file or stdin). |
+
+</CommandTable>
+
+API request and response schemas: [setWorkspaceMember](/api-reference/workspaces/setWorkspaceMember).
+
 ### Update workspace member
 
 OAuth login or personal API key required.
@@ -136,6 +167,7 @@ sim workspaces members remove <userId> [options]
 
 | Option | Required | Description |
 | --- | --- | --- |
+| `--context <json\|@file>` | No | The request this change fulfils, stored with the audit record. Every field is optional. (JSON, or @path / @- to read a file or stdin). |
 | `-y, --yes` | Yes | Confirm this operation. |
 
 </CommandTable>
@@ -191,8 +223,9 @@ sim workspaces access-requests discover [options]
 | Option | Required | Description |
 | --- | --- | --- |
 | `--search <value>` | No | Case-insensitive substring match against the access item label. |
-| `--target-kind <value>` | No | Category of access to discover. Accepted values: `feature`, `integration`, `provider`, `model`, `tool`, `knowledge_connector`, `file_share_auth`, `chat_deploy_auth`, `usage_limit`. |
-| `--state <value>` | No | Filter by the acting user’s current access. Requestable items can be submitted for review. Accepted values: `allowed`, `requestable`, `unavailable`. |
+| `--target-kind <value>` | No | Category of access to discover. Accepted values: `feature`, `integration`, `provider`, `model`, `tool`, `knowledge_connector`, `file_share_auth`, `chat_deploy_auth`, `usage_limit`, `workspace_usage_limit`. |
+| `--state <value>` | No | Filter by the current access of the acting user, or with `forUserId` the named member. Requestable items can be submitted for review. Accepted values: `allowed`, `requestable`, `unavailable`. |
+| `--for-user-id <value>` | No | User identifier of the organization member to discover for, as they see it in Sim. For organization owners and Admins, and organization API keys with `access-requests:create`, which must name a member. |
 | `--sort-by <value>` | No | Field used to sort the result. Defaults to "label". Accepted values: `label`. |
 | `--sort-order <value>` | No | Sort direction. Defaults to "asc". Accepted values: `asc`, `desc`. |
 | `--limit <n>` | No | Maximum items to return (0 for everything). Defaults to `100`. |
@@ -217,7 +250,9 @@ sim workspaces access-requests create [options]
 | Option | Required | Description |
 | --- | --- | --- |
 | `--target <json\|@file>` | Yes | Target returned by Discover Workspace Access Requests or Discover Organization Access Requests. The target must currently be requestable. (JSON, or @path / @- to read a file or stdin). |
-| `--reason <value>` | No | Why the acting user needs this access. Defaults to "". |
+| `--reason <value>` | No | Why the requester needs this access. Shown to reviewers. Defaults to "". |
+| `--requester-user-id <value>` | No | User identifier of the organization member to file the request for; the request is theirs. For organization owners and Admins, and organization API keys with `access-requests:create`, which must name a member. |
+| `--context <json\|@file>` | No | Your record of the request, stored with it and its audit record. Every field is optional. For organization owners and Admins, and organization API keys with `access-requests:create`. (JSON, or @path / @- to read a file or stdin). |
 
 </CommandTable>
 
@@ -833,6 +868,16 @@ Without --server, each file created, edited or deleted since the directory was r
 Exit 10 (busy, retry): another sim workspaces source or workflows source command is using this directory or a workflow folder in it (SOURCE_DIR_BUSY); nothing was read or written. Run this one again once it finished.
 
 API request and response schemas: [getWorkspaceSource](/api-reference/workflows/getWorkspaceSource).
+
+## Other commands
+
+### Get workspace credit budget for members
+
+```bash
+sim workspaces usage-limit get
+```
+
+API request and response schemas: [getWorkspaceBudget](/api-reference/workspaces/getWorkspaceBudget).
 
 ## Related docs
 

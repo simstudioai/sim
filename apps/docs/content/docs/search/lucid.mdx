@@ -3,7 +3,7 @@ title: Lucid
 description: Find Lucidchart diagrams and Lucidspark boards with your account
 ---
 
-Lucid Search finds Lucidchart diagrams and Lucidspark boards through the official read-only MCP server. It uses **Member accounts**, with no developer app, API key, or additional Sim environment variables required.
+Lucid Search finds Lucidchart diagrams and Lucidspark boards through Lucid's read-only MCP server. It uses **Member accounts**; no developer app, API key, or self-hosted environment variable is required.
 
 ## Connect
 
@@ -17,7 +17,7 @@ Start with a short title query such as `deployment architecture`. Title search r
 
 For text inside a known document, set native `project` to its UUID or Lucid URL and search a literal phrase such as `API Gateway`. Matching is case-insensitive across shape labels and sticky notes, excluding notes, tags, links, and comments.
 
-Title queries allow 400 characters; document-text queries allow 200. Boolean and field operators are unsupported. Document search has no continuation and verifies at most ten candidates. Dates use modification time; sorting those candidates does not establish the globally newest or oldest document.
+Title queries allow 400 characters; document-text queries allow 200. Boolean and field operators are unsupported. Document search returns at most ten documents and has no continuation, so use distinctive title words. Dates use modification time, and date sorting orders only those ten results, not every document in your account.
 
 ## Browse folders
 
@@ -29,7 +29,7 @@ Browsing uses the same connection. It does not recursively scan the account or f
 
 Reads preserve structured pages, nodes, connections, and properties, with source links. Large content can be read through successive windows of the same version. Incomplete, changed, or oversized reads are rejected rather than presented as complete graphs.
 
-A complete read is limited to eight page regions and 512 KiB. Images and external links remain references. This Sim adapter does not include rendered diagrams, OCR, comments, or Lucidscale, even when the provider offers additional read-only tools.
+A complete read is limited to eight page regions and 512 KiB. Images and external links remain references. Search does not include rendered diagrams, OCR, comments, or Lucidscale, even when the provider offers additional read-only tools.
 
 ## Related docs
 

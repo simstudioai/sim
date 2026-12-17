@@ -14,6 +14,7 @@ import {
   createOrganizationContract,
   getMemberRemovalImpactContract,
   getOrganizationContract,
+  getOrganizationDefaultMemberUsageLimitContract,
   getOrganizationMemberUsageLimitContract,
   getOrganizationRosterContract,
   type OrganizationBillingSummary,
@@ -24,11 +25,13 @@ import {
   removeOrganizationMemberContract,
   transferOwnershipContract,
   updateOrganizationContract,
+  updateOrganizationDefaultMemberUsageLimitContract,
   updateOrganizationMemberRoleContract,
   updateOrganizationMemberUsageLimitContract,
   updateOrganizationUsageLimitContract,
 } from '@/lib/api/contracts/organization'
 import { client } from '@/lib/auth/client'
+import { accessRequestKeys } from '@/hooks/queries/utils/access-request-keys'
 import { workspaceCredentialKeys } from '@/hooks/queries/utils/credential-keys'
 import { organizationKeys } from '@/hooks/queries/utils/organization-keys'
 import { organizationUsageKeys } from '@/hooks/queries/utils/organization-usage-keys'
@@ -366,6 +369,7 @@ interface UpdateMemberUsageLimitParams {
   creditLimit: ContractBodyInput<typeof updateOrganizationMemberUsageLimitContract>['creditLimit']
 }
 
+/** Open access-request previews refetch too: their fingerprint includes the member's cap. */
 export function useUpdateOrganizationMemberUsageLimit() {
   const queryClient = useQueryClient()
 
@@ -379,6 +383,66 @@ export function useUpdateOrganizationMemberUsageLimit() {
     onSettled: (_data, _error, variables) => {
       queryClient.invalidateQueries({
         queryKey: organizationKeys.memberUsageLimit(variables.orgId, variables.userId),
+      })
+      queryClient.invalidateQueries({
+        queryKey: accessRequestKeys.organizationDetails(variables.orgId),
+      })
+    },
+  })
+}
+
+/**
+ * The organization's default member credit cap (credits), read while its modal is open.
+ * Refetched on every open, since the modal seeds an editable draft from it.
+ */
+export function useOrganizationDefaultMemberUsageLimit(orgId: string) {
+  return useQuery({
+    queryKey: organizationKeys.defaultMemberUsageLimit(orgId),
+    queryFn: async ({ signal }) => {
+      const response = await requestJson(getOrganizationDefaultMemberUsageLimitContract, {
+        params: { id: orgId },
+        signal,
+      })
+      return response.data
+    },
+    enabled: Boolean(orgId),
+    staleTime: ORGANIZATION_MEMBER_USAGE_LIMIT_STALE_TIME,
+    refetchOnMount: 'always',
+    /** A background refetch would remount the modal's form and drop an edit in progress. */
+    refetchOnWindowFocus: false,
+  })
+}
+
+interface UpdateDefaultMemberUsageLimitParams {
+  orgId: string
+  creditLimit: ContractBodyInput<
+    typeof updateOrganizationDefaultMemberUsageLimitContract
+  >['creditLimit']
+}
+
+/**
+ * Every member on the default changes with it, so member caps refetch too, and so do open
+ * access-request previews, whose fingerprint includes the default.
+ */
+export function useUpdateOrganizationDefaultMemberUsageLimit() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async ({ orgId, creditLimit }: UpdateDefaultMemberUsageLimitParams) => {
+      return requestJson(updateOrganizationDefaultMemberUsageLimitContract, {
+        params: { id: orgId },
+        body: { creditLimit },
+      })
+    },
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({
+        queryKey: organizationKeys.defaultMemberUsageLimit(variables.orgId),
+      })
+      queryClient.invalidateQueries({
+        queryKey: organizationKeys.memberUsageLimits(variables.orgId),
+      })
+      queryClient.invalidateQueries({
+        queryKey: accessRequestKeys.organizationDetails(variables.orgId),
       })
     },
   })

@@ -100,6 +100,8 @@ const connector: ConnectorData = {
   lastMemberSyncError: null,
   memberSyncConsecutiveFailures: 0,
   accessRewritePending: false,
+  restorableUntil: null,
+  keptDocumentRetentionHours: null,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
 }

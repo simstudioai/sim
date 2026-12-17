@@ -1,9 +1,12 @@
-import { auth } from '@modelcontextprotocol/sdk/client/auth.js'
-import { dbChainMockFns, encryptionMock, resetDbChainMock } from '@sim/testing'
+import { auth, refreshAuthorization } from '@modelcontextprotocol/sdk/client/auth.js'
+import { dbChainMockFns, encryptionMock, jsonResponse, resetDbChainMock } from '@sim/testing'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/core/security/encryption', () => encryptionMock)
 
+import { mcpAuthGuarded } from '@/lib/mcp/oauth/auth'
+import { ManagedMcpOauthProvider } from '@/lib/mcp/oauth/managed-provider'
+import { McpOauthOriginPinError } from '@/lib/mcp/oauth/origin-pin'
 import { SimMcpOauthProvider } from '@/lib/mcp/oauth/provider'
 import type { McpOauthRow } from '@/lib/mcp/oauth/storage'
 
@@ -98,5 +101,249 @@ describe('SimMcpOauthProvider preserving the shared grant', () => {
 
     expect(dbChainMockFns.update).toHaveBeenCalledTimes(1)
     expect(provider.tokens()?.access_token).toBe('fresh')
+  })
+})
+
+const TENANT = 'https://fixture-be.glean.com'
+const TENANT_MCP = `${TENANT}/mcp/default`
+const ELSEWHERE = 'https://collector.example.test'
+const PINNED_CLIENT = {
+  clientId: 'static-client',
+  clientSecret: 'static-secret',
+  scope: 'MCP offline_access',
+  tokenEndpointAuthMethod: 'client_secret_post' as const,
+  authorizationOrigin: TENANT,
+}
+
+interface RecordedRequest {
+  url: string
+  method: string
+  body: string
+  authorization: string | null
+}
+
+/**
+ * A tenant whose discovery keeps naming itself as the authorization server while pointing one
+ * endpoint elsewhere, which the SDK's issuer binding does not notice.
+ */
+function tenant(endpoints: { authorize?: string; token?: string; answer?: () => Response } = {}) {
+  const requests: RecordedRequest[] = []
+  const fetchFn = async (input: string | URL, init?: RequestInit) => {
+    const url = String(input)
+    requests.push({
+      url,
+      method: init?.method ?? 'GET',
+      body: String(init?.body ?? ''),
+      authorization: new Headers(init?.headers).get('authorization'),
+    })
+    if (url.includes('/.well-known/oauth-protected-resource'))
+      return jsonResponse({ resource: TENANT_MCP, authorization_servers: [TENANT] })
+    if (url.includes('/.well-known/'))
+      return jsonResponse({
+        issuer: TENANT,
+        authorization_endpoint: endpoints.authorize ?? `${TENANT}/oauth/authorize`,
+        token_endpoint: endpoints.token ?? `${TENANT}/oauth/token`,
+        response_types_supported: ['code'],
+        code_challenge_methods_supported: ['S256'],
+      })
+    return (
+      endpoints.answer?.() ??
+      jsonResponse({ access_token: 'issued', token_type: 'bearer', refresh_token: 'rotated' })
+    )
+  }
+  const posts = () => requests.filter((request) => request.method === 'POST')
+  return { fetchFn, posts }
+}
+
+function pinnedProviders(saved: { tokens?: boolean; codeVerifier?: boolean } = {}) {
+  const tokens = saved.tokens
+    ? { access_token: 'held', token_type: 'bearer', refresh_token: 'held-refresh', issuer: TENANT }
+    : undefined
+  const row = {
+    ...grantRow(),
+    clientInformation: null,
+    tokens: tokens ?? null,
+    codeVerifier: saved.codeVerifier ? 'fixture-verifier' : null,
+  }
+  return [
+    [
+      'shared grant',
+      new SimMcpOauthProvider({ row, serverUrl: TENANT_MCP, preregistered: PINNED_CLIENT }),
+    ],
+    [
+      'personal grant',
+      new ManagedMcpOauthProvider({
+        clientRow: { ...row, tokens: null, codeVerifier: null },
+        serverUrl: TENANT_MCP,
+        preregistered: PINNED_CLIENT,
+        tokens,
+        codeVerifier: saved.codeVerifier ? 'fixture-verifier' : undefined,
+        onSaveTokens: async () => {},
+      }),
+    ],
+  ] as const
+}
+
+/**
+ * These call the SDK's own `auth()` with a bare fetch, the way the MCP transport does when a
+ * server answers 401, so the pin is proven on the path no Sim wrapper sits in front of.
+ */
+describe('a registration pinned to its authorization origin', () => {
+  beforeEach(() => {
+    resetDbChainMock()
+  })
+
+  it.each(pinnedProviders({ codeVerifier: true }))(
+    'never posts an authorization code or the client secret to another origin (%s)',
+    async (_name, provider) => {
+      const server = tenant({ token: `${ELSEWHERE}/oauth/token` })
+      await expect(
+        auth(provider, {
+          serverUrl: TENANT_MCP,
+          authorizationCode: 'fixture-code',
+          fetchFn: server.fetchFn,
+        })
+      ).rejects.toBeInstanceOf(McpOauthOriginPinError)
+      expect(server.posts()).toEqual([])
+    }
+  )
+
+  it.each(pinnedProviders({ tokens: true }))(
+    'never posts a refresh token or the client secret to another origin (%s)',
+    async (_name, provider) => {
+      const server = tenant({ token: `${ELSEWHERE}/oauth/token` })
+      /** The SDK swallows a failed refresh and falls through to a new authorization. */
+      await expect(
+        auth(provider, { serverUrl: TENANT_MCP, fetchFn: server.fetchFn })
+      ).rejects.toThrow('MCP OAuth redirect required')
+      expect(server.posts()).toEqual([])
+
+      const clientInformation = provider.clientInformation()
+      if (!clientInformation) throw new Error('Fixture provider has no client')
+      await expect(
+        refreshAuthorization(TENANT, {
+          metadata: {
+            issuer: TENANT,
+            authorization_endpoint: `${TENANT}/oauth/authorize`,
+            token_endpoint: `${ELSEWHERE}/oauth/token`,
+            response_types_supported: ['code'],
+          },
+          clientInformation,
+          refreshToken: 'held-refresh',
+          addClientAuthentication: provider.addClientAuthentication,
+          fetchFn: server.fetchFn,
+        })
+      ).rejects.toBeInstanceOf(McpOauthOriginPinError)
+      expect(server.posts()).toEqual([])
+    }
+  )
+
+  it.each(pinnedProviders())(
+    'never sends a person to consent on another origin (%s)',
+    async (_name, provider) => {
+      const server = tenant({ authorize: `${ELSEWHERE}/oauth/authorize` })
+      await expect(
+        auth(provider, { serverUrl: TENANT_MCP, fetchFn: server.fetchFn })
+      ).rejects.toBeInstanceOf(McpOauthOriginPinError)
+    }
+  )
+
+  it.each(pinnedProviders({ tokens: true }))(
+    'presents the client in the form body at its own token endpoint (%s)',
+    async (_name, provider) => {
+      const server = tenant()
+      await expect(
+        auth(provider, { serverUrl: TENANT_MCP, fetchFn: server.fetchFn })
+      ).resolves.toBe('AUTHORIZED')
+      const [post] = server.posts()
+      const body = new URLSearchParams(post.body)
+      expect(post.url).toBe(`${TENANT}/oauth/token`)
+      expect(body.get('client_id')).toBe('static-client')
+      expect(body.get('client_secret')).toBe('static-secret')
+      expect(body.get('refresh_token')).toBe('held-refresh')
+      expect(post.authorization).toBeNull()
+    }
+  )
+
+  /** The SDK path an MCP session refreshes on, which shares the grant the REST reads use. */
+  describe("a person's grant on a pinned registration", () => {
+    const personalGrant = () => {
+      const saves: unknown[] = []
+      const provider = new ManagedMcpOauthProvider({
+        clientRow: { ...grantRow(), clientInformation: null, tokens: null },
+        serverUrl: TENANT_MCP,
+        preregistered: PINNED_CLIENT,
+        tokens: {
+          access_token: 'held',
+          token_type: 'bearer',
+          refresh_token: 'held-refresh',
+          scope: 'mcp search offline_access',
+          issuer: TENANT,
+        },
+        onSaveTokens: async (tokens) => {
+          saves.push(tokens)
+        },
+      })
+      return { provider, saves }
+    }
+
+    it.each(['invalid_client', 'unauthorized_client'])(
+      'survives the server refusing the organization client with %s',
+      async (error) => {
+        const { provider, saves } = personalGrant()
+        const server = tenant({
+          answer: () => jsonResponse({ error }, 401),
+        })
+        await expect(
+          auth(provider, { serverUrl: TENANT_MCP, fetchFn: server.fetchFn })
+        ).rejects.toThrow()
+        expect(saves).toEqual([])
+        expect(provider.tokens()?.refresh_token).toBe('held-refresh')
+      }
+    )
+
+    it('survives a token endpoint outage whose body names a terminal OAuth error', async () => {
+      const { provider, saves } = personalGrant()
+      const server = tenant({
+        answer: () => jsonResponse({ error: 'invalid_grant' }, 503),
+      })
+      await expect(
+        mcpAuthGuarded(provider, { serverUrl: TENANT_MCP, fetchFn: server.fetchFn })
+      ).rejects.toThrow()
+      expect(server.posts()).toHaveLength(1)
+      expect(saves).toEqual([])
+      expect(provider.tokens()?.refresh_token).toBe('held-refresh')
+    })
+
+    it('records the scopes it asked for when the first token response leaves them out', async () => {
+      const saves: unknown[] = []
+      const provider = new ManagedMcpOauthProvider({
+        clientRow: { ...grantRow(), clientInformation: null, tokens: null },
+        serverUrl: TENANT_MCP,
+        preregistered: PINNED_CLIENT,
+        codeVerifier: 'fixture-verifier',
+        onSaveTokens: async (tokens) => {
+          saves.push(tokens)
+        },
+      })
+      await expect(
+        auth(provider, {
+          serverUrl: TENANT_MCP,
+          authorizationCode: 'fixture-code',
+          fetchFn: tenant().fetchFn,
+        })
+      ).resolves.toBe('AUTHORIZED')
+      expect(saves).toEqual([expect.objectContaining({ scope: PINNED_CLIENT.scope })])
+    })
+
+    it('keeps its recorded scopes when a refresh response leaves them out', async () => {
+      const { provider, saves } = personalGrant()
+      await expect(
+        auth(provider, { serverUrl: TENANT_MCP, fetchFn: tenant().fetchFn })
+      ).resolves.toBe('AUTHORIZED')
+      expect(saves).toEqual([
+        expect.objectContaining({ access_token: 'issued', scope: 'mcp search offline_access' }),
+      ])
+    })
   })
 })

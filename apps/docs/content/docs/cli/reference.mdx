@@ -390,7 +390,7 @@ sim billing logs [options]
 
 | Option | Required | Description |
 | --- | --- | --- |
-| `--source <value>` | No | Filter by usage source; sim-chat combines Sim agent and workspace Chat usage. Accepted values: `workflow`, `wand`, `sim-chat`, `mcp_copilot`, `mothership_block`, `knowledge-base`, `voice-input`, `enrichment`, `voice-output`, `api-tool`. |
+| `--source <value>` | No | Filter by usage source; sim-chat combines Sim agent and workspace Chat usage, and mcp_copilot is Sim Chat used through MCP. Accepted values: `workflow`, `wand`, `sim-chat`, `mcp_copilot`, `mothership_block`, `knowledge-base`, `voice-input`, `enrichment`, `voice-output`, `api-tool`. |
 | `--period <value>` | No | Billing period. Defaults to "30d". Accepted values: `1d`, `7d`, `30d`, `all`, `custom`. |
 | `--start-date <value>` | No | Custom period start (ISO 8601). |
 | `--end-date <value>` | No | Custom period end (ISO 8601). |
@@ -1832,7 +1832,7 @@ sim files upload <path> [options]
 
 | Option | Required | Description |
 | --- | --- | --- |
-| `--folder <path>` | No | Folder path as shown in the app; defaults to the root folder. |
+| `--folder <path>` | No | Existing folder path as shown in the app (create it first with sim files mkdir &lt;path&gt;); defaults to the root folder. |
 | `--name <name>` | No | Store it under a different name. |
 
 </CommandTable>
@@ -2836,6 +2836,7 @@ sim knowledge connectors list <knowledgeBaseId> [options]
 
 | Option | Required | Description |
 | --- | --- | --- |
+| `--state <value>` | No | Which connectors to list: connected ones (`live`), or deleted ones whose documents can still be restored (`restorable`). Defaults to "live". Accepted values: `live`, `restorable`. |
 | `--sort-by <value>` | No | Field used to sort the result. Defaults to "createdAt". Accepted values: `connectorType`, `createdAt`, `updatedAt`. |
 | `--sort-order <value>` | No | Sort direction. Defaults to "desc". Accepted values: `asc`, `desc`. |
 | `--limit <n>` | No | Maximum items to return (0 for everything). Defaults to `0`. |
@@ -2843,6 +2844,27 @@ sim knowledge connectors list <knowledgeBaseId> [options]
 </CommandTable>
 
 API request and response schemas: [listKnowledgeConnectors](/api-reference/knowledge-bases/listKnowledgeConnectors).
+
+### sim knowledge connectors restore
+
+Restore a disconnected knowledge connector before its document retention window expires (OAuth login or personal API key required)
+
+```bash
+sim knowledge connectors restore <knowledgeBaseId> <connectorId>
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `knowledgeBaseId` | Yes | Knowledge base that owns the connector. |
+| `connectorId` | Yes | Connector selected for the operation. |
+
+</CommandTable>
+
+API request and response schemas: [restoreKnowledgeConnector](/api-reference/knowledge-bases/restoreKnowledgeConnector).
 
 ### sim knowledge connectors sync
 
@@ -3333,7 +3355,7 @@ sim logs get <runId> [options]
 
 | Option | Required | Description |
 | --- | --- | --- |
-| `--include-workflow-state` | No | Include the saved workflow snapshot (default: true; Sim’s in-app agent leaves it out unless this flag is passed). Set false to omit block configuration from a log read. Other run fields are unchanged. |
+| `--include-workflow-state` | No | Include the saved workflow snapshot (default: true, or false when the Sim agent runs the command). Set false to omit block configuration from a log read. Other run fields are unchanged. |
 | `--no-include-workflow-state` | No | Send --include-workflow-state as false. |
 | `--trace` | No | Show expanded trace spans with inputs, outputs, errors, timing, and cost. |
 
@@ -3807,7 +3829,9 @@ sim organizations access-requests create [options]
 | --- | --- | --- |
 | `--organization <value>` | Yes | Organization identifier. |
 | `--target <json\|@file>` | Yes | Target returned by Discover Workspace Access Requests or Discover Organization Access Requests. The target must currently be requestable. (JSON, or @path / @- to read a file or stdin). |
-| `--reason <value>` | No | Why the acting user needs this access. Defaults to "". |
+| `--reason <value>` | No | Why the requester needs this access. Shown to reviewers. Defaults to "". |
+| `--requester-user-id <value>` | No | User identifier of the organization member to file the request for; the request is theirs. For organization owners and Admins, and organization API keys with `access-requests:create`, which must name a member. |
+| `--context <json\|@file>` | No | Your record of the request, stored with it and its audit record. Every field is optional. For organization owners and Admins, and organization API keys with `access-requests:create`. (JSON, or @path / @- to read a file or stdin). |
 
 </CommandTable>
 
@@ -3829,8 +3853,9 @@ sim organizations access-requests discover [options]
 | --- | --- | --- |
 | `--organization <value>` | Yes | Organization identifier. |
 | `--search <value>` | No | Case-insensitive substring match against the access item label. |
-| `--target-kind <value>` | No | Category of access to discover. Accepted values: `feature`, `integration`, `provider`, `model`, `tool`, `knowledge_connector`, `file_share_auth`, `chat_deploy_auth`, `usage_limit`. |
-| `--state <value>` | No | Filter by the acting user’s current access. Requestable items can be submitted for review. Accepted values: `allowed`, `requestable`, `unavailable`. |
+| `--target-kind <value>` | No | Category of access to discover. Accepted values: `feature`, `integration`, `provider`, `model`, `tool`, `knowledge_connector`, `file_share_auth`, `chat_deploy_auth`, `usage_limit`, `workspace_usage_limit`. |
+| `--state <value>` | No | Filter by the current access of the acting user, or with `forUserId` the named member. Requestable items can be submitted for review. Accepted values: `allowed`, `requestable`, `unavailable`. |
+| `--for-user-id <value>` | No | User identifier of the organization member to discover for, as they see it in Sim. For organization owners and Admins, and organization API keys with `access-requests:create`, which must name a member. |
 | `--sort-by <value>` | No | Field used to sort the result. Defaults to "label". Accepted values: `label`. |
 | `--sort-order <value>` | No | Sort direction. Defaults to "asc". Accepted values: `asc`, `desc`. |
 | `--limit <n>` | No | Maximum items to return (0 for everything). Defaults to `100`. |
@@ -3987,14 +4012,159 @@ sim organizations access-requests resolve <requestId> [options]
 | Option | Required | Description |
 | --- | --- | --- |
 | `--organization <value>` | Yes | Organization identifier. |
-| `--action <value>` | Yes | apply: Apply the reviewed change to the governing group or member credit cap. decline: Decline the request without changing permissions or credit limits. Accepted values: `apply`, `decline`. |
+| `--action <value>` | Yes | apply: Apply the reviewed change to the governing group, member credit cap, workspace membership, or workspace credit budget. decline: Decline the request without changing permissions, credit limits, or budgets. Accepted values: `apply`, `decline`. |
 | `--expected-fingerprint <value>` | Conditional | Fingerprint from Preview Organization Access Request. Review its changes and impact before applying; a stale preview returns a conflict. Available when action is apply. Required when action is apply. |
-| `--new-limit-credits <value>` | Conditional | Required only for a usage-limit request: a whole-number credit cap greater than the current cap. Omit for permission requests. Available when action is apply. |
+| `--new-limit-credits <value>` | Conditional | Required only for a usage-limit request: a whole-number credit cap greater than the current cap. Omit for other requests. Available when action is apply. |
+| `--permission <value>` | No | Only for a workspace membership request: the workspace permission to grant, at most the one requested and above any the requester holds. Omit to grant the requested permission. Available when action is apply. Accepted values: `admin`, `write`, `read`. |
+| `--new-workspace-limit-credits <value>` | Conditional | Required only for a workspace credit budget request: the new monthly budget in whole credits, greater than the current budget. Omit for other requests. Available when action is apply. |
 | `--reason <value>` | Conditional | Required explanation for declining this request. Available when action is decline. Required when action is decline. |
 
 </CommandTable>
 
 API request and response schemas: [resolveOrganizationAccessRequest](/api-reference/access-requests/resolveOrganizationAccessRequest).
+
+### sim organizations workspaces usage-limit clear
+
+Remove workspace credit budget (OAuth login or personal API key required)
+
+```bash
+sim organizations workspaces usage-limit clear <workspaceId> [options]
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `workspaceId` | Yes | Workspace of this organization. Use List Organization Workspaces to find it. |
+
+</CommandTable>
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+
+</CommandTable>
+
+API request and response schemas: [clearOrganizationWorkspaceBudget](/api-reference/organizations/clearOrganizationWorkspaceBudget).
+
+### sim organizations workspaces usage-limit get
+
+Get workspace credit budget (OAuth login or personal API key required)
+
+```bash
+sim organizations workspaces usage-limit get <workspaceId> [options]
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `workspaceId` | Yes | Workspace of this organization. Use List Organization Workspaces to find it. |
+
+</CommandTable>
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+
+</CommandTable>
+
+API request and response schemas: [getOrganizationWorkspaceBudget](/api-reference/organizations/getOrganizationWorkspaceBudget).
+
+### sim organizations workspaces usage-limit set
+
+Set workspace credit budget (OAuth login or personal API key required)
+
+```bash
+sim organizations workspaces usage-limit set <workspaceId> [options]
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `workspaceId` | Yes | Workspace of this organization. Use List Organization Workspaces to find it. |
+
+</CommandTable>
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--credit-limit <value>` | Yes | Monthly credit budget in whole credits; 0 prevents further credit-consuming usage in the workspace. |
+
+</CommandTable>
+
+API request and response schemas: [setOrganizationWorkspaceBudget](/api-reference/organizations/setOrganizationWorkspaceBudget).
+
+### sim organizations workspaces create
+
+Create organization workspace (OAuth login or personal API key required)
+
+```bash
+sim organizations workspaces create [options]
+```
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--name <value>` | Yes | Workspace display name. |
+| `--owner-user-id <value>` | Yes | User identifier of the organization member who owns the workspace and gets admin access to it. |
+| `--permission-group-id <value>` | No | Permission group of this organization that governs the workspace. The organization's default group already governs every workspace and cannot be named. |
+| `--credit-limit <value>` | No | The workspace's monthly credit budget in whole credits, set with the workspace. Runs in the workspace then answer to it instead of member credit limits; organization limits still apply. An organization API key needs the usage-limits:write scope to send it. Omit for no budget. |
+| `--context <json\|@file>` | No | The request this workspace fulfils. Every field is optional. (JSON, or @path / @- to read a file or stdin). |
+
+</CommandTable>
+
+API request and response schemas: [createOrganizationWorkspace](/api-reference/organizations/createOrganizationWorkspace).
+
+### sim organizations workspaces list [#sim-organizations-workspaces]
+
+List organization workspaces (OAuth login or personal API key required)
+
+```bash
+sim organizations workspaces list [options]
+```
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--search <value>` | No | Case-insensitive substring match against the workspace name, or the name or email of the member a member workspace belongs to. |
+| `--sort-by <value>` | No | Field used to sort the result. Do not rely on case-insensitive ordering when sorting by `name`. Defaults to "name". Accepted values: `name`, `id`. |
+| `--sort-order <value>` | No | Sort direction. Defaults to "asc". Accepted values: `asc`, `desc`. |
+| `--limit <n>` | No | Maximum items to return (0 for everything). Defaults to `0`. |
+| `--kind <value>` | No | Return only workspaces of this kind. Omit to include every kind. Accepted values: `team`, `member`, `managed`. |
+| `--status <value>` | No | Return only active workspaces, or only retired member workspaces. Omit to include both. Accepted values: `active`, `retired`. |
+| `--member-user-id <value>` | No | Return only the member workspace of this member. |
+
+</CommandTable>
+
+API request and response schemas: [listOrganizationWorkspaces](/api-reference/organizations/listOrganizationWorkspaces).
 
 ### sim organizations search sources permissions imports complete
 
@@ -4094,7 +4264,7 @@ sim organizations search sources permissions imports put-part <sourceId> <import
 | --- | --- | --- |
 | `--organization <value>` | Yes | Organization identifier. |
 | `--field <value>` | Yes | CSV file this part belongs to. Accepted values: `userMapping`, `projectPermissions`. |
-| `--content <value\|@file>` | Yes | Complete CSV records, at most 5,000 rows and 1 MiB of UTF-8; an optional header may appear in each part. (@path / @- reads a file or stdin verbatim, including trailing newlines; @@value for a literal leading @). |
+| `--content <value\|@file>` | Yes | Complete UTF-8 CSV records, up to 5,000 rows and 1 MiB. Each compact project part requires a project_path,user_ids header. Other headers are optional. (@path / @- reads a file or stdin verbatim, including trailing newlines; @@value for a literal leading @). |
 
 </CommandTable>
 
@@ -4427,6 +4597,37 @@ sim organizations search sources update <sourceId> [options]
 
 API request and response schemas: [updateSearchSource](/api-reference/organizations/updateSearchSource).
 
+### sim organizations search run
+
+Search organization
+
+```bash
+sim organizations search run [options]
+```
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--start-date <value>` | No | Live search: inclusive lower date bound. For a specific day or bounded date range, always supply endDate too, including exact-title lookups; startDate alone means an open-ended "since" search. Calendar, Google Meet, Zoom, Fireflies and Granola use event or meeting start; Gmail/Slack use message time; other sources use modification time. Include the user’s timezone offset. |
+| `--end-date <value>` | No | Live search: exclusive upper date bound. Include this with startDate whenever the request names a specific day or bounded range, even if the title uniquely identifies a result. For whole days, startDate is local midnight on the first included day and endDate is local midnight after the final included day. Preserve the timezone offset at each boundary. |
+| `--sort-by <value>` | No | Live search ordering by relevance or the provider date used by startDate/endDate. Date sorting covers retrieved results; inspect partial coverage before claiming latest or earliest overall. Without search terms or dates, newest or oldest lists items up to now. Accepted values: `relevance`, `newest`, `oldest`. |
+| `--source <value>` | No | Connector type or upload source; narrows the selected search scope. |
+| `--modified-after <value>` | No | ISO datetime; restricts results to documents modified after this time. |
+| `--modified-before <value>` | No | ISO datetime; restricts results to documents modified before this time. |
+| `--document <value...>` | No | Document ID to search in (repeatable) (space- or comma-separated, a JSON array, or @path / @- with one value per line; @@value for a literal leading @). |
+| `--native-queries <json\|@file>` | No | Queries in a source’s own language, as [&#123;"provider":"...","query":"..."&#125;] (JSON, or @path / @- to read a file or stdin). |
+| `--query <value>` | No | Text to search for. Defaults to "". |
+| `--involving <value>` | No | Only items this person acted on: "me" (you) or a colleague's email address, never a name. Each source applies its own meaning (sent, authored, owns, assigned, attended; your own mail means mail you sent) and skips sources that cannot filter by person. Use it for what someone did or is assigned, not for your exchanges with others, which it would cut to one side; with an empty query and a date range it lists that person's activity. |
+| `--top-k <value>` | No | Maximum matching passage previews: 30 by default for a query across every source, otherwise 20. Retrieval ranking is independent of preview length. |
+
+</CommandTable>
+
+API request and response schemas: [searchOrganization](/api-reference/organizations/searchOrganization).
+
 ### sim organizations invitations create
 
 Create organization invitation (OAuth login or personal API key required)
@@ -4603,12 +4804,12 @@ sim organizations invitations revoke <invitationId> [options]
 
 API request and response schemas: [revokeOrganizationInvitation](/api-reference/organizations/revokeOrganizationInvitation).
 
-### sim organizations workspaces create
+### sim organizations webhooks create
 
-Create organization workspace (OAuth login or personal API key required)
+Create organization webhook (OAuth login or personal API key required)
 
 ```bash
-sim organizations workspaces create [options]
+sim organizations webhooks create [options]
 ```
 
 **Options**
@@ -4618,21 +4819,149 @@ sim organizations workspaces create [options]
 | Option | Required | Description |
 | --- | --- | --- |
 | `--organization <value>` | Yes | Organization identifier. |
-| `--name <value>` | Yes | Workspace display name. |
-| `--owner-user-id <value>` | Yes | User identifier of the organization member who owns the workspace and gets admin access to it. |
-| `--permission-group-id <value>` | No | Permission group of this organization that governs the workspace. The organization's default group already governs every workspace and cannot be named. |
-| `--context <json\|@file>` | No | The request this workspace fulfils. Every field is optional. (JSON, or @path / @- to read a file or stdin). |
+| `--url <value>` | Yes | URL that receives the events. On the hosted service it must use HTTPS and resolve to a public address; a self-hosted deployment also allows plain HTTP and private addresses for hosts its operator allowlists. It is checked again before every delivery, and redirects are not followed. |
+| `--event-types <json\|@file>` | Yes | Event types the endpoint receives. (JSON, or @path / @- to read a file or stdin). |
+| `--description <value>` | No | Your description of the endpoint. |
 
 </CommandTable>
 
-API request and response schemas: [createOrganizationWorkspace](/api-reference/organizations/createOrganizationWorkspace).
+API request and response schemas: [createOrganizationWebhook](/api-reference/organizations/createOrganizationWebhook).
 
-### sim organizations workspaces list [#sim-organizations-workspaces]
+### sim organizations webhooks delete
 
-List organization workspaces (OAuth login or personal API key required)
+Delete organization webhook (OAuth login or personal API key required)
+
+This deletes the endpoint and its delivery history. Pending deliveries are not sent.
 
 ```bash
-sim organizations workspaces list [options]
+sim organizations webhooks delete <webhookId> [options]
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `webhookId` | Yes | Webhook endpoint identifier. |
+
+</CommandTable>
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `-y, --yes` | Yes | Confirm this operation. |
+
+</CommandTable>
+
+API request and response schemas: [deleteOrganizationWebhook](/api-reference/organizations/deleteOrganizationWebhook).
+
+### sim organizations webhooks get
+
+Get organization webhook (OAuth login or personal API key required)
+
+```bash
+sim organizations webhooks get <webhookId> [options]
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `webhookId` | Yes | Webhook endpoint identifier. |
+
+</CommandTable>
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+
+</CommandTable>
+
+API request and response schemas: [getOrganizationWebhook](/api-reference/organizations/getOrganizationWebhook).
+
+### sim organizations webhooks deliveries list
+
+List organization webhook deliveries (OAuth login or personal API key required)
+
+```bash
+sim organizations webhooks deliveries list <webhookId> [options]
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `webhookId` | Yes | Webhook endpoint identifier. |
+
+</CommandTable>
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--status <value>` | No | Only deliveries with this status. Accepted values: `pending`, `succeeded`, `failed`, `cancelled`. |
+| `--sort-by <value>` | No | Field used to sort the result. Defaults to "createdAt". Accepted values: `createdAt`. |
+| `--sort-order <value>` | No | Sort direction. Defaults to "desc". Accepted values: `asc`, `desc`. |
+| `--limit <n>` | No | Maximum items to return (0 for everything). Defaults to `100`. |
+| `--cursor <value>` | No | Continue from nextCursor returned by a previous result. |
+
+</CommandTable>
+
+API request and response schemas: [listOrganizationWebhookDeliveries](/api-reference/organizations/listOrganizationWebhookDeliveries).
+
+### sim organizations webhooks deliveries redeliver
+
+Redeliver organization webhook (OAuth login or personal API key required)
+
+```bash
+sim organizations webhooks deliveries redeliver <webhookId> <deliveryId> [options]
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `webhookId` | Yes | Webhook endpoint identifier. |
+| `deliveryId` | Yes | Delivery identifier. |
+
+</CommandTable>
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+
+</CommandTable>
+
+API request and response schemas: [redeliverOrganizationWebhook](/api-reference/organizations/redeliverOrganizationWebhook).
+
+### sim organizations webhooks list
+
+List organization webhooks (OAuth login or personal API key required)
+
+```bash
+sim organizations webhooks list [options]
 ```
 
 **Options**
@@ -4642,14 +4971,77 @@ sim organizations workspaces list [options]
 | Option | Required | Description |
 | --- | --- | --- |
 | `--organization <value>` | Yes | Organization identifier. |
-| `--search <value>` | No | Case-insensitive substring match against the workspace name. |
-| `--sort-by <value>` | No | Field used to sort the result. Do not rely on case-insensitive ordering when sorting by `name`. Defaults to "name". Accepted values: `name`, `id`. |
-| `--sort-order <value>` | No | Sort direction. Defaults to "asc". Accepted values: `asc`, `desc`. |
-| `--limit <n>` | No | Maximum items to return (0 for everything). Defaults to `0`. |
 
 </CommandTable>
 
-API request and response schemas: [listOrganizationWorkspaces](/api-reference/organizations/listOrganizationWorkspaces).
+API request and response schemas: [listOrganizationWebhooks](/api-reference/organizations/listOrganizationWebhooks).
+
+### sim organizations webhooks rotate-secret
+
+Rotate organization webhook secret (OAuth login or personal API key required)
+
+```bash
+sim organizations webhooks rotate-secret <webhookId> [options]
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `webhookId` | Yes | Webhook endpoint identifier. |
+
+</CommandTable>
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--expire-previous-now` | No | Stop signing with the current secret immediately. By default it keeps signing alongside the new one for 24 hours. |
+| `--no-expire-previous-now` | No | Send --expire-previous-now as false. |
+
+</CommandTable>
+
+API request and response schemas: [rotateOrganizationWebhookSecret](/api-reference/organizations/rotateOrganizationWebhookSecret).
+
+### sim organizations webhooks update
+
+Update organization webhook (OAuth login or personal API key required)
+
+```bash
+sim organizations webhooks update <webhookId> [options]
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `webhookId` | Yes | Webhook endpoint identifier. |
+
+</CommandTable>
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--url <value>` | No | URL that receives the events. On the hosted service it must use HTTPS and resolve to a public address; a self-hosted deployment also allows plain HTTP and private addresses for hosts its operator allowlists. It is checked again before every delivery, and redirects are not followed. |
+| `--event-types <json\|@file>` | No | Event types the endpoint receives. (JSON, or @path / @- to read a file or stdin). |
+| `--description <value>` | No | Your description of the endpoint; null clears it. (--description null sends the word, not JSON null). |
+| `--enabled` | No | False turns the endpoint off and cancels its pending deliveries. True turns it back on and clears its failure state. |
+| `--no-enabled` | No | Send --enabled as false. |
+
+</CommandTable>
+
+API request and response schemas: [updateOrganizationWebhook](/api-reference/organizations/updateOrganizationWebhook).
 
 ### sim organizations sso providers delete
 
@@ -4878,6 +5270,47 @@ sim organizations get <organizationId>
 
 API request and response schemas: [getOrganization](/api-reference/organizations/getOrganization).
 
+### sim organizations usage-limits default get
+
+Get default member credit limit (OAuth login or personal API key required)
+
+```bash
+sim organizations usage-limits default get [options]
+```
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+
+</CommandTable>
+
+API request and response schemas: [getOrganizationDefaultMemberUsageLimit](/api-reference/organizations/getOrganizationDefaultMemberUsageLimit).
+
+### sim organizations usage-limits default set
+
+Set default member credit limit (OAuth login or personal API key required)
+
+```bash
+sim organizations usage-limits default set [options]
+```
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--credit-limit <number\|null>` | Yes | Default credit cap in whole credits for every person without their own credit limit; 0 prevents their further credit-consuming usage. Send null to remove the default. |
+
+</CommandTable>
+
+API request and response schemas: [updateOrganizationDefaultMemberUsageLimit](/api-reference/organizations/updateOrganizationDefaultMemberUsageLimit).
+
 ### sim organizations members usage-limit get
 
 Get organization member credit limit (OAuth login or personal API key required)
@@ -4933,7 +5366,7 @@ sim organizations members usage-limit update <userId> [options]
 | Option | Required | Description |
 | --- | --- | --- |
 | `--organization <value>` | Yes | Organization identifier. |
-| `--credit-limit <number\|null>` | Yes | Credit cap for this person. Send null to clear the cap or 0 to prevent further credit-consuming usage. Organization limits still apply. |
+| `--credit-limit <number\|unlimited\|null>` | Yes | Credit cap for this person in whole credits; 0 prevents further credit-consuming usage. Send unlimited to exempt them from the default member credit limit, or null to clear their own setting so that default applies. Organization limits still apply. |
 
 </CommandTable>
 
@@ -5106,6 +5539,71 @@ sim organizations usage events [options]
 
 API request and response schemas: [listOrganizationUsageEvents](/api-reference/organizations/listOrganizationUsageEvents).
 
+### sim organizations retired-workspaces report
+
+Get retired workspace report (OAuth login or personal API key required)
+
+```bash
+sim organizations retired-workspaces report <workspaceId> [options]
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `workspaceId` | Yes | Identifier of the retired workspace. |
+
+</CommandTable>
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+
+</CommandTable>
+
+API request and response schemas: [getRetiredWorkspaceReport](/api-reference/organizations/getRetiredWorkspaceReport).
+
+### sim organizations retired-workspaces items
+
+List retired workspace items (OAuth login or personal API key required)
+
+```bash
+sim organizations retired-workspaces items <workspaceId> [options]
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `workspaceId` | Yes | Identifier of the retired workspace. |
+
+</CommandTable>
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--kind <value>` | Yes | Kind of item to list: `workflow`, `schedule`, `deployment`, `knowledge_base`, `table`, `file`. Accepted values: `workflow`, `schedule`, `deployment`, `knowledge_base`, `table`, `file`. |
+| `--sort-by <value>` | No | Field used to sort the result. Do not rely on case-insensitive ordering when sorting by `name`. Defaults to "name". Accepted values: `name`. |
+| `--sort-order <value>` | No | Sort direction. Defaults to "asc". Accepted values: `asc`, `desc`. |
+| `--limit <n>` | No | Maximum items to return (0 for everything). Defaults to `100`. |
+| `--cursor <value>` | No | Continue from nextCursor returned by a previous result. |
+
+</CommandTable>
+
+API request and response schemas: [listRetiredWorkspaceItems](/api-reference/organizations/listRetiredWorkspaceItems).
+
 ### sim organizations list
 
 List organizations (OAuth login or personal API key required)
@@ -5260,7 +5758,7 @@ sim permission-groups create [options]
 | `--config <json\|@file>` | No | Group settings to set. Omitted keys use the default permission configuration. (JSON, or @path / @- to read a file or stdin). |
 | `--default` | No | Whether the group is the organization default. Only one group can be the default. |
 | `--no-default` | No | Send --default as false. |
-| `--workspace-ids <json\|@file>` | Conditional | Workspace IDs targeted by a non-default group. Required when creating a non-default group; omit for a default group. (JSON, or @path / @- to read a file or stdin). |
+| `--workspace-ids <json\|@file>` | Conditional | Workspace IDs targeted by a non-default group. Required when creating a non-default group; omit for a default group. With an empty list the group restricts no one and only gives its members `allowSearchApi`. (JSON, or @path / @- to read a file or stdin). |
 
 </CommandTable>
 
@@ -5383,7 +5881,7 @@ sim permission-groups update <groupId> [options]
 | `--config <json\|@file>` | No | Patch of group settings. Omitted keys remain unchanged; each supplied array replaces that entire list. (JSON, or @path / @- to read a file or stdin). |
 | `--default` | No | Whether the group is the organization default. Only one group can be the default. |
 | `--no-default` | No | Send --default as false. |
-| `--workspace-ids <json\|@file>` | No | Workspace identifiers for a non-default group. Required on creation; an empty update makes the group inactive. (JSON, or @path / @- to read a file or stdin). |
+| `--workspace-ids <json\|@file>` | No | Workspace identifiers for a non-default group. Required on creation. With an empty list the group restricts no one. (JSON, or @path / @- to read a file or stdin). |
 
 </CommandTable>
 
@@ -6576,7 +7074,7 @@ API request and response schemas: [updateTableRow](/api-reference/tables/updateT
 
 Cancel a running dispatch
 
-This stops the dispatch. Cells already handed to the queue keep running — use `tables cancel-runs` to stop those.
+This stops the dispatch. Cells already scheduled to run still run — use `tables cancel-runs` to stop those.
 
 ```bash
 sim tables dispatches cancel <tableId> <dispatchId> [options]
@@ -8488,7 +8986,7 @@ sim workflows chat publish <workflowId> [options]
 | `--customizations <json\|@file>` | No | Presentation overrides. Omitted `primaryColor` and `welcomeMessage` use platform defaults; an omitted or empty `imageUrl` keeps the existing avatar. An empty `welcomeMessage` keeps the existing message. (JSON, or @path / @- to read a file or stdin). |
 | `--auth-type <value>` | No | How visitors are gated. `public` leaves the chat open to anyone holding the URL. Defaults to "public". Accepted values: `public`, `password`, `email`, `sso`. |
 | `--password <value>` | Conditional | Write-only password of 15 to 1024 characters, not only whitespace. Required whenever `authType` is `password`, and rejected otherwise. Never readable back. Taken literally, except that a request from the Sim agent resolves a whole-value `{{ENV_VAR}}` reference to that variable before the rules apply. |
-| `--allowed-emails <json\|@file>` | No | Email addresses or domains admitted under `email` and `sso` gating. At least one is required for those modes. (JSON, or @path / @- to read a file or stdin). |
+| `--allowed-emails <json\|@file>` | No | Email addresses or domains allowed under `email` and `sso` gating. At least one is required for those modes. (JSON, or @path / @- to read a file or stdin). |
 | `--output-configs <json\|@file>` | No | Block outputs to surface to visitors. Omitted surfaces none. (JSON, or @path / @- to read a file or stdin). |
 | `--include-thinking` | No | Allow visitors to receive provider thinking events. Defaults to false. |
 | `--no-include-thinking` | No | Send --include-thinking as false. |
@@ -8617,7 +9115,7 @@ sim workflows run <workflowId> [options]
 
 Without --draft (or a flag that implies it) this runs the active deployment; a workflow never deployed has none. --deployment-version &lt;n&gt; runs that deployed version instead (it needs workspace write access, through a full-access API key or an OAuth token with api:write); the child workflows it calls still run their own active deployment. --draft runs the saved draft, as the source loop leaves it, sending its writes.
 
---dry runs the saved draft without its writes: each call that could change something (a write tool, any MCP call, an HTTP request other than GET/HEAD/OPTIONS, code's other fetches) gets a placeholder (ids like dry_run_row_1, numbers above 900000000) and is listed in sideEffects.stubbed with the request it would have sent; check those payloads. A read that would send a placeholder is held back too (reason placeholder), and an MCP call its server calls read-only says so (reason mcp-read-only). Reads, model calls and code run for real; code in a remote sandbox (shell, Python, imports) runs for real too, its network requests included, and is listed in sideEffects.unchecked. Child workflows run dry too; custom, Human in the loop and Wait blocks are answered whole, so the run never pauses. --allow &lt;block&gt; sends that block's writes for real (use a test resource). --mock &lt;block&gt;=&lt;json&gt; answers a block with fixed output, to steer a branch; --mock-from &lt;runId&gt; with a bare --mock &lt;block&gt; answers it with the output that run recorded. --allow and --mock also name a block of a workflow this one calls as &lt;workflow&gt;.&lt;block&gt;. --allow, --mock and --mock-from imply --dry; --draft sends every write, so it refuses them. Overrides the run never reached are listed in sideEffects.unreached, and mock fields a block never gets in sideEffects.mockFields. The API reference describes each list and refusal.
+--dry runs the saved draft without its writes: each call that could change something (a write tool, any MCP call, an HTTP request other than GET/HEAD/OPTIONS, code's other fetches) gets a placeholder (ids like dry_run_row_1, numbers above 900000000) and is listed in sideEffects.stubbed with the request it would have sent; check those payloads. A read that would send a placeholder is held back too (reason placeholder), and an MCP call its server calls read-only says so (reason mcp-read-only). Reads, model calls and code run for real; code in a remote sandbox (shell, Python, imports) runs for real too, its network requests included, and is listed in sideEffects.unchecked. Child workflows run dry too; custom, Human and Wait blocks are answered whole, so the run never pauses. --allow &lt;block&gt; sends that block's writes for real (use a test resource). --mock &lt;block&gt;=&lt;json&gt; answers a block with fixed output, to steer a branch; --mock-from &lt;runId&gt; with a bare --mock &lt;block&gt; answers it with the output that run recorded. --allow and --mock also name a block of a workflow this one calls as &lt;workflow&gt;.&lt;block&gt;. --allow, --mock and --mock-from imply --dry; --draft sends every write, so it refuses them. Overrides the run never reached are listed in sideEffects.unreached, and mock fields a block never gets in sideEffects.mockFields. The API reference describes each list and refusal.
 
 The result is the run: runId, status (completed, failed, paused or cancelled), error, output (the workflow's final output) and blockOutputs (what --select-output named). It has no success field: branch on status, or on the exit code. With --follow it is the stream's final frame instead: success and output.
 
@@ -9538,7 +10036,9 @@ sim workspaces access-requests create [options]
 | Option | Required | Description |
 | --- | --- | --- |
 | `--target <json\|@file>` | Yes | Target returned by Discover Workspace Access Requests or Discover Organization Access Requests. The target must currently be requestable. (JSON, or @path / @- to read a file or stdin). |
-| `--reason <value>` | No | Why the acting user needs this access. Defaults to "". |
+| `--reason <value>` | No | Why the requester needs this access. Shown to reviewers. Defaults to "". |
+| `--requester-user-id <value>` | No | User identifier of the organization member to file the request for; the request is theirs. For organization owners and Admins, and organization API keys with `access-requests:create`, which must name a member. |
+| `--context <json\|@file>` | No | Your record of the request, stored with it and its audit record. Every field is optional. For organization owners and Admins, and organization API keys with `access-requests:create`. (JSON, or @path / @- to read a file or stdin). |
 
 </CommandTable>
 
@@ -9559,8 +10059,9 @@ sim workspaces access-requests discover [options]
 | Option | Required | Description |
 | --- | --- | --- |
 | `--search <value>` | No | Case-insensitive substring match against the access item label. |
-| `--target-kind <value>` | No | Category of access to discover. Accepted values: `feature`, `integration`, `provider`, `model`, `tool`, `knowledge_connector`, `file_share_auth`, `chat_deploy_auth`, `usage_limit`. |
-| `--state <value>` | No | Filter by the acting user’s current access. Requestable items can be submitted for review. Accepted values: `allowed`, `requestable`, `unavailable`. |
+| `--target-kind <value>` | No | Category of access to discover. Accepted values: `feature`, `integration`, `provider`, `model`, `tool`, `knowledge_connector`, `file_share_auth`, `chat_deploy_auth`, `usage_limit`, `workspace_usage_limit`. |
+| `--state <value>` | No | Filter by the current access of the acting user, or with `forUserId` the named member. Requestable items can be submitted for review. Accepted values: `allowed`, `requestable`, `unavailable`. |
+| `--for-user-id <value>` | No | User identifier of the organization member to discover for, as they see it in Sim. For organization owners and Admins, and organization API keys with `access-requests:create`, which must name a member. |
 | `--sort-by <value>` | No | Field used to sort the result. Defaults to "label". Accepted values: `label`. |
 | `--sort-order <value>` | No | Sort direction. Defaults to "asc". Accepted values: `asc`, `desc`. |
 | `--limit <n>` | No | Maximum items to return (0 for everything). Defaults to `100`. |
@@ -9650,6 +10151,16 @@ sim workspaces get
 ```
 
 API request and response schemas: [getWorkspace](/api-reference/workspaces/getWorkspace).
+
+### sim workspaces usage-limit get
+
+Get workspace credit budget for members
+
+```bash
+sim workspaces usage-limit get
+```
+
+API request and response schemas: [getWorkspaceBudget](/api-reference/workspaces/getWorkspaceBudget).
 
 ### sim workspaces fork-availability
 
@@ -9895,11 +10406,43 @@ sim workspaces members remove <userId> [options]
 
 | Option | Required | Description |
 | --- | --- | --- |
+| `--context <json\|@file>` | No | The request this change fulfils, stored with the audit record. Every field is optional. (JSON, or @path / @- to read a file or stdin). |
 | `-y, --yes` | Yes | Confirm this operation. |
 
 </CommandTable>
 
 API request and response schemas: [removeWorkspaceMember](/api-reference/workspaces/removeWorkspaceMember).
+
+### sim workspaces members set
+
+Set workspace member (OAuth login or personal API key required)
+
+```bash
+sim workspaces members set <userId> [options]
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `userId` | Yes | User identifier of a member of the workspace's organization, as returned by List organization members. |
+
+</CommandTable>
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--role <value>` | Yes | Workspace role to grant. The workspace owner and the workspace billing account keep Admin. Accepted values: `admin`, `write`, `read`. |
+| `--context <json\|@file>` | No | The request this change fulfils, stored with the audit record. Every field is optional. (JSON, or @path / @- to read a file or stdin). |
+
+</CommandTable>
+
+API request and response schemas: [setWorkspaceMember](/api-reference/workspaces/setWorkspaceMember).
 
 ### sim workspaces members update
 

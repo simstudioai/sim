@@ -42,7 +42,7 @@ const v2PermissionGroupSchema = z
     name: z.string().describe('Group name, unique within the organization.'),
     description: z.string().nullable().describe('Optional description of the group.'),
     config: v2PermissionGroupConfigSchema.describe(
-      'Resolved group settings. True disables a boolean capability; null allowlists permit every value and empty allowlists permit none. defaultAgentModel selects the default for new Agent blocks without restricting model selection.'
+      'Resolved group settings. True disables a boolean capability, except `allowSearchApi`, which it grants; null allowlists permit every value and empty allowlists permit none. defaultAgentModel selects the default for new Agent blocks without restricting model selection.'
     ),
     isDefault: z
       .boolean()
@@ -56,7 +56,9 @@ const v2PermissionGroupSchema = z
       ),
     workspaceIds: z
       .array(z.string())
-      .describe('Workspaces governed by a non-default group. Empty for the default group.'),
+      .describe(
+        'Workspaces governed by a non-default group. Empty for the default group and for a group that targets none.'
+      ),
     createdBy: z.string().describe('User who created the group.'),
     createdAt: v2TimestampSchema.describe('When the group was created.'),
     updatedAt: v2TimestampSchema.describe('When the group was last updated.'),
@@ -105,16 +107,17 @@ const configPatchSchema = z.object(releasedPermissionGroupWriteShape).strict()
 export const v2CreatePermissionGroupBodySchema = createPermissionGroupBodySchema
   .safeExtend({
     workspaceIds: createPermissionGroupBodySchema.shape.workspaceIds.describe(
-      'Workspace IDs targeted by a non-default group. Required when creating a non-default group; omit for a default group.'
+      'Workspace IDs targeted by a non-default group. Required when creating a non-default group; omit for a default group. With an empty list the group restricts no one and only gives its members `allowSearchApi`.'
     ),
     config: configPatchSchema
       .describe('Group settings to set. Omitted keys use the default permission configuration.')
       .optional(),
   })
   .strict()
-  .refine((body) => body.isDefault === true || Boolean(body.workspaceIds?.length), {
+  .refine((body) => body.isDefault === true || body.workspaceIds !== undefined, {
     path: ['workspaceIds'],
-    message: 'Select at least one workspace when the group targets specific workspaces',
+    message:
+      'Select the workspaces the group targets, or an empty list for a group that targets none',
   })
 export const v2UpdatePermissionGroupBodySchema = updatePermissionGroupBodySchema
   .safeExtend({
@@ -150,7 +153,7 @@ export const v2BulkAddPermissionGroupMembersBodySchema = z
       .boolean()
       .optional()
       .describe(
-        'Add every current organization member in bounded batches within one transaction. Cannot be combined with userIds.'
+        'Add every current organization member; either all are added or none are. Cannot be combined with userIds.'
       ),
   })
   .strict()

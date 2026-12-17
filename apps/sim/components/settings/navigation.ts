@@ -4,6 +4,7 @@ import {
   ClipboardList,
   Credit,
   Database,
+  Download,
   Globe,
   GridOffset,
   HexSimple,
@@ -25,6 +26,7 @@ import {
   Trash,
   Upload,
   Users,
+  Workspaces,
   Wrench,
 } from '@sim/emcn/icons'
 import { type PermissionType, permissionSatisfies } from '@sim/platform-authz/predicates'
@@ -57,6 +59,7 @@ export type OrganizationSettingsSection =
   | 'search-mcp'
   | 'search-slack'
   | 'members'
+  | 'workspaces'
   | 'billing'
   | 'usage'
   | 'access-control'
@@ -68,6 +71,7 @@ export type OrganizationSettingsSection =
   | 'data-drains'
   | 'meetings'
   | 'api-keys'
+  | 'glean-import'
 
 export type WorkspaceSettingsSection =
   | 'requests'
@@ -896,6 +900,7 @@ const ORGANIZATION_SECTION_GROUPS: Record<OrganizationSettingsSection, Organizat
     billing: 'account',
     'knowledge-graphs': 'account',
     members: 'organization',
+    workspaces: 'organization',
     'connected-accounts': 'organization',
     usage: 'organization',
     'recently-deleted': 'organization',
@@ -911,6 +916,7 @@ const ORGANIZATION_SECTION_GROUPS: Record<OrganizationSettingsSection, Organizat
     integrations: 'sim-search',
     'search-mcp': 'sim-search',
     'search-slack': 'sim-search',
+    'glean-import': 'sim-search',
   }
 
 export const ORGANIZATION_SETTINGS_ITEMS: SettingsNavigationItem<OrganizationSettingsSection>[] = (
@@ -962,6 +968,15 @@ export const ORGANIZATION_SETTINGS_ITEMS: SettingsNavigationItem<OrganizationSet
       group,
     }
   }
+  if (id === 'workspaces') {
+    return {
+      id,
+      label: 'Workspaces',
+      description: "Find and open your organization's workspaces.",
+      icon: Workspaces,
+      group,
+    }
+  }
   if (id === 'api-keys') {
     return {
       id,
@@ -978,6 +993,15 @@ export const ORGANIZATION_SETTINGS_ITEMS: SettingsNavigationItem<OrganizationSet
       description: 'Search your sources from other apps.',
       docsLink: 'https://docs.sim.ai/search/mcp',
       icon: Server,
+      group,
+    }
+  }
+  if (id === 'glean-import') {
+    return {
+      id,
+      label: 'Import',
+      description: 'Bring what you have in Glean into Sim.',
+      icon: Download,
       group,
     }
   }
@@ -1049,7 +1073,12 @@ export function resolveOrganizationSectionAccess({
   isTargetOrganizationAdmin,
 }: ResolveOrganizationSectionAccessOptions): OrganizationSectionAccess {
   if (!isTargetOrganizationMember) return 'unavailable'
-  if (section === 'search-mcp' || section === 'recently-deleted' || section === 'knowledge-graphs')
+  if (
+    section === 'search-mcp' ||
+    section === 'recently-deleted' ||
+    section === 'knowledge-graphs' ||
+    section === 'glean-import'
+  )
     return 'view'
   if (section === 'members' || section === 'requests')
     return isTargetOrganizationAdmin ? 'manage' : 'view'
@@ -1105,11 +1134,13 @@ export function isOrganizationSettingsSectionAvailable(
 ): boolean {
   if (
     section === 'members' ||
+    section === 'workspaces' ||
     section === 'search-mcp' ||
     section === 'knowledge-graphs' ||
     section === 'recently-deleted' ||
     section === 'requests' ||
-    section === 'meetings'
+    section === 'meetings' ||
+    section === 'glean-import'
   )
     return true
   if (section === 'billing') return features.billingEnabled

@@ -38,8 +38,6 @@ If a block already returns a file object, pass it to Write's **File** input and 
 
 For example, ElevenLabs text-to-speech returns `<elevenlabs.audioFile>`. An image generator returns an image file, and a remote Function can return `<function.files[0]>`. These objects can go directly to compatible attachment or upload inputs. Write's **File** input copies their bytes into workspace Files so later runs can reuse them.
 
-At the tool level, `file_write` accepts `fileInput` and can inherit the source name when `fileName` is omitted. The current block editor still requires **File Name**.
-
 ## Create, overwrite, or append
 
 By default, Write keeps an existing file with the same name in the destination folder and adds a numeric suffix to the new file: `data.csv`, `data (1).csv`, then `data (2).csv`.
@@ -59,7 +57,7 @@ with open('/tmp/sim/outputs/summary.csv', 'w') as handle:
 
 Pass `<function.files[0]>` to File **Write** to keep this execution artifact in workspace Files. Automatic exports allow up to 20 files and 50 MiB total; exceeding a cap fails the export rather than returning a partial set.
 
-The Chat workbench uses a per-call `SIM_OUTPUT_DIR`; outputs written there are exported to workspace Files. Use the environment-provided directory in that context. The separate Function tool also supports explicit `outputPath` and `outputSandboxPath` persistence. These are tool capabilities, not fields in the current Function block editor.
+When Sim runs code in Chat, files it writes to its output directory are saved to workspace Files.
 
 ## Reuse and return a file [#where-the-file-goes]
 

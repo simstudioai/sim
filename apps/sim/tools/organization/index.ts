@@ -59,6 +59,49 @@ const OUTPUTS: Record<OrganizationToolName, NonNullable<ToolDefinition['outputs'
         'The one matching person with managerChain, directReports, totalDirectReports and totalOrgSize',
     },
     nextCursor: { type: 'string', description: 'Cursor for the next page of the same query' },
+    total: {
+      type: 'number',
+      description: 'With groupBy: the number of people the filters match',
+      optional: true,
+    },
+    groups: {
+      type: 'array',
+      description:
+        'With groupBy: value and count for each of the 50 largest values, largest first; with manager, also the manager’s personId',
+      optional: true,
+      items: {
+        type: 'object',
+        properties: {
+          value: { type: 'string', description: 'The value, in its most common spelling' },
+          count: { type: 'number', description: 'People with this value' },
+          personId: {
+            type: 'string',
+            description: 'With groupBy manager: the manager’s personId',
+            optional: true,
+          },
+        },
+      },
+    },
+    unset: {
+      type: 'number',
+      description: 'With groupBy: people with no value, or with no manager',
+      optional: true,
+    },
+    other: {
+      type: 'json',
+      description: 'With groupBy: values past the first 50 and the people they hold',
+      optional: true,
+      properties: {
+        values: { type: 'number', description: 'Values past the first 50' },
+        people: { type: 'number', description: 'People with those values' },
+      },
+    },
+    withoutStartDate: {
+      type: 'number',
+      description:
+        'With startedAfter or startedBefore: people left out for having no start date, on a count or a listing’s first page',
+      optional: true,
+    },
     note: { type: 'string', description: 'Guidance when no one matches' },
   },
   search_experts: {

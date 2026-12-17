@@ -72,10 +72,24 @@ jobs:
       - name: Install only the pinned task planner
         continue-on-error: true
         run: bun install --global "turbo@$(jq -r .devDependencies.turbo package.json)"
+      # A merge group compares with the target branch tip, not its `base_sha`: that is the previous
+      # queue entry's commit, and with HEADGREEN grouping only the group head's run must pass, so it
+      # has to cover every queued pull request not yet merged. The tip is always an ancestor of the
+      # queued commit; queue entries ahead of this one are the history fetched to reach it. If it
+      # cannot be resolved, no base is passed and the planner runs the full suite.
+      - name: Resolve the merge group's target branch tip
+        id: queue_base
+        if: github.event_name == 'merge_group'
+        continue-on-error: true
+        env:
+          BASE_REF: ${{ github.event.merge_group.base_ref }}
+        run: |
+          git fetch --quiet --depth=64 origin "+$BASE_REF:refs/remotes/origin/queue-base" "$GITHUB_SHA"
+          echo "sha=$(git rev-parse refs/remotes/origin/queue-base)" >> "$GITHUB_OUTPUT"
       - name: Attribute changes to CI tasks
         id: classify
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || inputs.base }}
+          BASE: ${{ github.event.pull_request.base.sha || steps.queue_base.outputs.sha || inputs.base }}
           CI_PLAN_PATH: ${{ runner.temp }}/ci-plan.json
         run: bash .github/scripts/ci-changes.sh "$BASE" >> "$GITHUB_OUTPUT"
       - name: Defer slow suites to the merge queue
@@ -106,23 +120,26 @@ jobs:
     # vitest.shared.ts). Database-package checks run alongside them, so their longest files do
     # not delay application tests. Each job has its own database, and within a job files run in
     # parallel, one worker per core, each against its own clone of that database
-    # (packages/db/testing/worker-databases.ts) and its own Redis database. Every shard runs on
-    # 4 vCPU: the suite waits mostly on Postgres, so 8 vCPU finished the slowest shard ~1 min sooner
-    # (2.5 vs 3.4 min) for ~60% more runner cost, and integration ends minutes before the e2e
-    # path the queue waits on either way.
+    # (packages/db/testing/worker-databases.ts) and its own Redis database. Application shards run
+    # on 8 vCPU so each gets eight workers; the database shard's files are few and short. 4 vCPU
+    # looked ~1 min slower overnight, but under daytime load its slowest shard took 4-10 min against
+    # 3.4-4.6 on 8 vCPU, and CPU-heavy tests near their limit started failing.
     name: integration (${{ matrix.provision }}, ${{ matrix.shard == 'db' && 'db' || format('{0}/6', matrix.shard) }})
     needs: changes
     if: needs.changes.outputs.integration == 'true'
-    runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
+    runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && (matrix.shard == 'db' && 'blacksmith-4vcpu-ubuntu-2404' || 'blacksmith-8vcpu-ubuntu-2404') || 'ubuntu-24.04' }}
     timeout-minutes: 17 # serial-era p95 7.8 min, p99 9.6, slowest 14.3; parallel workers (#10884) run 2-3 min
     strategy:
       fail-fast: false
       matrix:
         provision: [push, migrate]
         shard: [db, 1, 2, 3, 4, 5, 6]
+    # Service images come from Google's public Docker Hub mirror (same tags and digests), never from
+    # Docker Hub itself: GitHub-hosted runners pull with a login built into the runner image, and
+    # when Docker Hub rejects it every job with a service fails before its first step.
     services:
       redis:
-        image: redis:8.2-alpine
+        image: mirror.gcr.io/library/redis:8.2-alpine
         ports:
           - 6379:6379
         options: >-
@@ -131,7 +148,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
       postgres:
-        image: pgvector/pgvector:pg17
+        image: mirror.gcr.io/pgvector/pgvector:pg17
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -145,7 +162,7 @@ jobs:
           --health-retries 10
       # Only push/db runs the PostgreSQL 16 step below; an empty image skips the service elsewhere.
       postgres-legacy:
-        image: ${{ matrix.provision == 'push' && matrix.shard == 'db' && 'postgres:16-alpine' || '' }}
+        image: ${{ matrix.provision == 'push' && matrix.shard == 'db' && 'mirror.gcr.io/library/postgres:16-alpine' || '' }}
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -278,7 +295,7 @@ jobs:
       matrix: ${{ fromJSON(needs.changes.outputs.http_matrix) }}
     services:
       postgres:
-        image: pgvector/pgvector:pg17
+        image: mirror.gcr.io/pgvector/pgvector:pg17
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -292,7 +309,7 @@ jobs:
           --health-retries 10
       # Redis is required: every app server the suites start connects to it.
       redis:
-        image: redis:8.2-alpine
+        image: mirror.gcr.io/library/redis:8.2-alpine
         ports:
           - 6379:6379
         options: >-
@@ -452,7 +469,7 @@ jobs:
       matrix: ${{ fromJSON(needs.changes.outputs.production_matrix) }}
     services:
       postgres:
-        image: pgvector/pgvector:pg17
+        image: mirror.gcr.io/pgvector/pgvector:pg17
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -466,7 +483,7 @@ jobs:
           --health-retries 10
       # Redis is required: the app server refuses to start without it.
       redis:
-        image: redis:8.2-alpine
+        image: mirror.gcr.io/library/redis:8.2-alpine
         ports:
           - 6379:6379
         options: >-
@@ -588,7 +605,7 @@ jobs:
             filter: --grep-invert "@lease-lapse|@long-import"
     services:
       postgres:
-        image: pgvector/pgvector:pg17
+        image: mirror.gcr.io/pgvector/pgvector:pg17
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -601,7 +618,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
       redis:
-        image: redis:8.2-alpine
+        image: mirror.gcr.io/library/redis:8.2-alpine
         ports:
           - 6379:6379
         options: >-
@@ -632,14 +649,27 @@ jobs:
         working-directory: packages/db
         run: bun run db:migrate
 
+      # Electron comes from GitHub releases, and left alone the first test to launch it downloads it.
+      # Electron's installer checks a cached archive against the checksums in the installed package,
+      # so a stale or damaged entry only costs a download.
+      - name: Restore the Electron download
+        continue-on-error: true
+        uses: ./.github/actions/cache
+        with:
+          provider: ${{ vars.CI_PROVIDER }}
+          key: ${{ github.repository }}-electron-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.event_name }}${{ github.event.pull_request.head.repo.fork && format('-fork-{0}', github.event.pull_request.number) || '' }}
+          path: ~/.cache/electron
+
       # Bundle only: `bun run build` also fetches the macOS node-pty prebuilds for packaging, which a
       # Linux run does not use.
-      - name: Install Electron's libraries and bundle the shell while the build runs
+      - name: Install Electron with its libraries and bundle the shell while the build runs
         run: |
           sudo apt-get update -q
           sudo apt-get install -yq xvfb libgtk-3-0t64 libnss3 libasound2t64 libgbm1 libxss1 \
             libxtst6 libatk-bridge2.0-0t64 libxkbcommon0 > /dev/null
-          cd apps/desktop && bun run scripts/build.ts
+          cd apps/desktop
+          bunx --no-install install-electron
+          bun run scripts/build.ts
 
       - *wait-for-e2e-build
 
@@ -832,8 +862,9 @@ jobs:
       # common ancestry. An all-zero `before` means the branch is new and has no
       # predecessor to diff, so `HEAD~1` remains the fallback there.
       #
-      # In the merge queue the base is the merge group's `base_sha`, the target branch tip the
-      # queued commit was built on, so the audits see every pull request in the group.
+      # In the merge queue the base is the target branch tip, so the audits see every queued pull
+      # request not yet merged. The group's `base_sha` is only the previous queue entry's commit,
+      # and with HEADGREEN grouping that entry's own run need not have passed.
       - &resolve-audit-base
         name: Resolve base ref for diff-based audits
         id: audit_base
@@ -842,8 +873,8 @@ jobs:
             git fetch --depth=1 origin "${{ github.base_ref }}"
             echo "ref=origin/${{ github.base_ref }}" >> "$GITHUB_OUTPUT"
           elif [ "${{ github.event_name }}" = "merge_group" ]; then
-            git fetch --depth=1 origin "${{ github.event.merge_group.base_sha }}"
-            echo "ref=${{ github.event.merge_group.base_sha }}" >> "$GITHUB_OUTPUT"
+            git fetch --depth=1 origin "+${{ github.event.merge_group.base_ref }}:refs/remotes/origin/queue-base"
+            echo "ref=$(git rev-parse refs/remotes/origin/queue-base)" >> "$GITHUB_OUTPUT"
           elif [ -n "${{ github.event.before }}" ] &&
                [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]; then
             git fetch --depth=1 origin "${{ github.event.before }}"
@@ -879,17 +910,12 @@ jobs:
           tar -xzf "$archive" -C "$RUNNER_TEMP" actionlint
           "$RUNNER_TEMP/actionlint" -color -shellcheck= -pyflakes=
 
-      - name: Generate documentation modules for import audits
-        uses: ./.github/actions/docs-content-cache
-        with:
-          provider: ${{ vars.CI_PROVIDER }}
-          namespace: lint
-
       # Every zero-argument `check:*` script, run concurrently. The list is derived in
       # scripts/run-audits.ts, which also writes the per-audit timing table to the job
       # summary and annotates failures. Audits needing a base ref stay separate below.
+      # check:unused-exports runs in docs-content: knip resolves imports of the generated docs modules.
       - name: Repo audits
-        run: bun run check:audits
+        run: bun run check:audits --skip check:unused-exports
 
       - name: Migration safety (zero-downtime) audit
         run: bun run check:migrations "${{ steps.audit_base.outputs.ref }}"
@@ -913,6 +939,32 @@ jobs:
             exit 1
           fi
           echo "✅ Schema and migrations are in sync"
+
+  # Compiles and validates every docs page (frontmatter, links, media), then runs the one audit that
+  # reads the compiled modules, so lint's other audits need not wait for the compile.
+  docs-content:
+    name: docs-content
+    needs: changes
+    runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-latest' }}
+    timeout-minutes: 8
+
+    steps:
+      - *checkout-mirror-depth-2
+      - *checkout-plain-depth-2
+
+      - name: Setup workspace
+        uses: ./.github/actions/setup
+        with:
+          provider: ${{ vars.CI_PROVIDER }}
+
+      - name: Generate and validate documentation modules
+        uses: ./.github/actions/docs-content-cache
+        with:
+          provider: ${{ vars.CI_PROVIDER }}
+          namespace: docs-content
+
+      - name: Unused exports audit
+        run: bun run check:unused-exports
 
       - name: Bound documentation content cache
         if: always()
@@ -1088,6 +1140,7 @@ jobs:
           TEST_PACKAGES: ${{ needs.changes.outputs.test_packages }}
           SHARD: ${{ matrix.shard }}
           SHARDS: ${{ needs.changes.outputs.test_shards }}
+          UNIT_DURATIONS_REPORT_PATH: ${{ runner.temp }}/unit-durations/unit-durations.json
         run: |
           if [ "$SHARD" = 0 ]; then
             bun run test:scripts
@@ -1100,6 +1153,18 @@ jobs:
           else
             bunx turbo run test --filter=@sim/app -- --shard="$SHARD/$SHARDS" --fsModuleCachePath="$GITHUB_WORKSPACE/.vitest-cache/modules"
           fi
+
+      # Per-file seconds for `scripts/update-unit-durations.ts`, which refreshes the weights the app
+      # shards are balanced by. A Turbo cache hit replays the run without writing one.
+      - name: Upload unit test durations
+        if: matrix.shard != 0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unit-durations-${{ matrix.shard }}
+          path: ${{ runner.temp }}/unit-durations/unit-durations.json
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 14
 
   # Next.js production build, in parallel with lint + tests. Sticky disks are
   # cloned from the last committed snapshot per job and committed last-writer-
@@ -1249,7 +1314,7 @@ jobs:
   ci:
     name: ci
     needs:
-      [changes, integration, e2e, e2e-production, desktop-live, lint, type-check, test-types, test, build, e2e-build]
+      [changes, integration, e2e, e2e-production, desktop-live, lint, docs-content, type-check, test-types, test, build, e2e-build]
     if: ${{ always() }}
     runs-on: *runner-2vcpu
     timeout-minutes: 3 # p95 0.1 min, slowest 0.4

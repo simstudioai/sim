@@ -357,7 +357,7 @@ export const getWorkspaceHostContextContract = defineRouteContract({
 
 const workspaceCreditAvailabilitySchema = z.object({
   remainingDollars: z.number().nonnegative().nullable(),
-  scope: z.enum(['payer', 'member', 'effective']),
+  scope: z.enum(['payer', 'member', 'workspace', 'effective']),
 })
 
 export type WorkspaceCreditAvailability = z.output<typeof workspaceCreditAvailabilitySchema>
@@ -375,7 +375,7 @@ export const getWorkspaceCreditAvailabilityContract = defineRouteContract({
 const workspaceUsageGateSchema = z.object({
   isExceeded: z.boolean(),
   message: z.string().min(1).nullable(),
-  scope: z.enum(['actor', 'payer', 'member']).nullable(),
+  scope: z.enum(['actor', 'payer', 'member', 'workspace']).nullable(),
 })
 
 export type WorkspaceUsageGate = z.output<typeof workspaceUsageGateSchema>

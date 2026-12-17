@@ -11,10 +11,11 @@
  * path, so something has to name each module statically for the bundler.
  *
  * Operations come from {@link collectOperations} — the same contract discovery
- * the CLI generator uses — so the terminal and MCP expose one operation set
- * under one set of names. An operation is left out only while its reference is
- * unpublished, or when its transport cannot be expressed as a JSON tool call: a
- * binary response, or a body that must be streamed as multipart. A route built by
+ * the CLI generator uses — so the terminal and MCP name an operation the same
+ * way. An operation is left out only while its reference is unpublished, when it
+ * is listed in {@link NOT_OFFERED_OPERATIONS}, or when its transport cannot be
+ * expressed as a JSON tool call: a binary response, or a body that must be
+ * streamed as multipart. A route built by
  * anything this script does not recognize fails generation rather than being
  * guessed at.
  *
@@ -55,6 +56,12 @@ const REVIEWED_RAW_JSON_ROUTES = new Set(['chat', 'executeWorkflow', 'resumeWork
 /** Route builders whose transport a JSON tool call cannot carry. */
 const NON_JSON_BUILDERS = new Set(['defineV2BinaryRoute', 'defineV2BodyLifecycleRoute'])
 
+/**
+ * Operations left out of the Sim MCP server on purpose. Organization Search has its own server, Search
+ * MCP, with its own consent, so an app already connected to Sim MCP never gains it.
+ */
+const NOT_OFFERED_OPERATIONS = new Set(['searchOrganization', 'askOrganizationAssistant'])
+
 /** `/api/v2/tables/[tableId]/rows` → `app/api/v2/tables/[tableId]/rows/route.ts`. */
 export function routeModulePath(contractPath: string): string {
   return `app${contractPath}/route.ts`
@@ -83,6 +90,7 @@ export function classifyOperation(
   operation: Operation,
   readRoute: (relativePath: string) => string | null
 ): 'json' | 'excluded' {
+  if (NOT_OFFERED_OPERATIONS.has(operation.name)) return 'excluded'
   if (operation.contract.response.mode !== 'json') return 'excluded'
   const modulePath = routeModulePath(operation.contract.path)
   const source = readRoute(modulePath)
@@ -219,7 +227,7 @@ async function main() {
 
   writeFileSync(OUTPUT, generated)
   console.log(
-    `Wrote ${relative} — ${operations.length} operations (${excluded} excluded: unpublished, or binary or multipart transport).`
+    `Wrote ${relative} — ${operations.length} operations (${excluded} excluded: unpublished, not offered, or binary or multipart transport).`
   )
 }
 

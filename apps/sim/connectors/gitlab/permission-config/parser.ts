@@ -8,7 +8,12 @@ import {
 } from '@/connectors/gitlab/permission-config/types'
 
 const USER_ID = /^[1-9]\d{0,15}$/
+const MAX_PROJECT_READERS = 50_000
 const PROJECT_PATH = /^[\p{L}\p{N}_.-]+(?:\/[\p{L}\p{N}_.-]+)+$/u
+function validUserId(id: string): boolean {
+  return USER_ID.test(id) && Number.isSafeInteger(Number(id))
+}
+
 const HEADERS = {
   userMapping: ['user_id', 'email'],
   projectPermissions: ['project_path', 'user_id'],
@@ -33,8 +38,11 @@ export function parseGitLabCsv(upload: GitLabCsvUpload, kind: GitLabCsvKind): [s
 export function parseGitLabCsvPart(
   upload: GitLabCsvUpload,
   kind: GitLabCsvKind,
-  limits = { bytes: GITLAB_CSV_MAX_BYTES, rows: GITLAB_CSV_MAX_ROWS }
-): { rows: [string, string][]; recordCount: number } {
+  limits: { bytes: number; rows: number; format?: 'project-readers' } = {
+    bytes: GITLAB_CSV_MAX_BYTES,
+    rows: GITLAB_CSV_MAX_ROWS,
+  }
+): { rows: [string, string][]; recordCount: number; readerCount: number } {
   const reject = (message: string): never => {
     throw new GitLabCsvValidationError(kind, message)
   }
@@ -52,6 +60,8 @@ export function parseGitLabCsvPart(
   const seen = new Set<string>()
   const identities = new Map<string, string>()
   const emails = new Map<string, string>()
+  const compact = kind === 'projectPermissions' && limits.format === 'project-readers'
+  let readerCount = 0
   let recordCount = 0
   let firstRecord = true
   try {
@@ -59,20 +69,36 @@ export function parseGitLabCsvPart(
       bom: true,
       trim: true,
       skip_empty_lines: true,
-      max_record_size: 4096,
+      max_record_size: compact ? limits.bytes : 4096,
       on_record(record: string[], context: { lines: number }) {
         const line = context.lines
         if (record.length !== 2)
           reject(`Row ending at line ${line} must contain exactly two columns.`)
         if (firstRecord) {
           firstRecord = false
+          if (compact) {
+            if (record[0] !== 'project_path' || record[1] !== 'user_ids')
+              reject('Compact parts must start with project_path,user_ids.')
+            return null
+          }
           if (record[0] === HEADERS[kind][0] && record[1] === HEADERS[kind][1]) return null
         }
         recordCount++
         if (recordCount > limits.rows)
           reject(`The file must contain at most ${limits.rows.toLocaleString('en-US')} rows.`)
         const id = kind === 'userMapping' ? record[0] : record[1]
-        if (!USER_ID.test(id) || !Number.isSafeInteger(Number(id))) {
+        if (compact) {
+          const ids = id.split(' ', MAX_PROJECT_READERS + 1)
+          if (
+            ids.length > MAX_PROJECT_READERS ||
+            !ids.every(validUserId) ||
+            new Set(ids).size !== ids.length
+          )
+            reject(
+              `Row ending at line ${line} must list 1–50,000 distinct positive user IDs separated by spaces.`
+            )
+          readerCount += ids.length
+        } else if (!validUserId(id)) {
           reject(`Row ending at line ${line} has an invalid user_id; use a positive integer.`)
         }
         let row: [string, string]
@@ -100,6 +126,10 @@ export function parseGitLabCsvPart(
           }
           row = [path, id]
         }
+        if (compact) {
+          rows.push(row)
+          return null
+        }
         const key = JSON.stringify(row)
         if (!seen.has(key)) {
           seen.add(key)
@@ -113,5 +143,5 @@ export function parseGitLabCsvPart(
     reject('Malformed CSV. Check quoting, column counts, and field lengths.')
   }
   if (rows.length === 0) reject('The file must contain at least one data row.')
-  return { rows, recordCount }
+  return { rows, recordCount, readerCount }
 }

@@ -15,6 +15,7 @@ interface UseKnowledgeConnectorAccessProps {
 interface RequestableConnector {
   type: string
   pendingRequestId: string | null
+  pendingRequestByAnother: boolean
 }
 
 /**
@@ -45,7 +46,12 @@ export function useKnowledgeConnectorAccess({
   const { approved, requestable } = useMemo(() => {
     const approved = new Set<string>()
     const requestable: RequestableConnector[] = []
-    for (const { target, state, pendingRequestId } of discovered?.entries ?? []) {
+    for (const {
+      target,
+      state,
+      pendingRequestId,
+      pendingRequestByAnother,
+    } of discovered?.entries ?? []) {
       if (target.kind !== 'knowledge_connector') continue
       if (state === 'allowed') approved.add(target.id)
       else if (
@@ -54,7 +60,7 @@ export function useKnowledgeConnectorAccess({
         /** A paused organization takes no new request, but an earlier one can still be followed. */
         (discovered?.enabled || pendingRequestId)
       ) {
-        requestable.push({ type: target.id, pendingRequestId })
+        requestable.push({ type: target.id, pendingRequestId, pendingRequestByAnother })
       }
     }
     return { approved, requestable }

@@ -27,7 +27,19 @@ import {
   uuid,
   vector,
 } from 'drizzle-orm/pg-core'
-import { DEFAULT_FREE_CREDITS, TAG_SLOTS } from './constants'
+import {
+  DEFAULT_FREE_CREDITS,
+  type IMPORT_SOURCES,
+  SOURCE_IMPORT_CHOICE_MODES,
+  SOURCE_IMPORT_ITEM_STATUSES,
+  type SOURCE_IMPORT_OBJECT_TYPES,
+  SOURCE_IMPORT_RUN_STATUSES,
+  SOURCE_IMPORT_SCOPES,
+  SOURCE_IMPORT_UNFINISHED_RUN_STATUSES,
+  TAG_SLOTS,
+} from './constants'
+import type { OrganizationApiKeyScope } from './organization-api-key-scopes'
+import { sealedJson } from './sealed-json'
 import { sealedText } from './sealed-text'
 
 /**
@@ -83,6 +95,14 @@ export function gmailMailbox(column: AnyPgColumn | SQL): SQL<string | null> {
   const isGmail = sql`split_part(${address}, '@', 2) IN ('gmail.com', 'googlemail.com')`
   const inbox = sql`replace(split_part(split_part(${address}, '@', 1), '+', 1), '.', '')`
   return sql<string | null>`(CASE WHEN ${isGmail} THEN ${inbox} || '@gmail.com' END)`
+}
+
+/**
+ * A list of text values as SQL literals, for a CHECK or an index predicate whose values are also a
+ * TypeScript list. Only for constants declared in code: nothing is escaped.
+ */
+function sqlTextList(values: readonly string[]): SQL {
+  return sql.raw(values.map((value) => `'${value}'`).join(', '))
 }
 
 /**
@@ -209,7 +229,17 @@ export const account = pgTable(
       .references(() => user.id, { onDelete: 'cascade' }),
     accessToken: sealedText('account', 'access_token'),
     refreshToken: sealedText('account', 'refresh_token'),
-    idToken: text('id_token'),
+    /**
+     * The provider's OIDC id token. Reads open sealed values; writes stay plaintext until every
+     * reader can open them (SIM-1390). Shopify kept its shop domain here before `tenant_domain`.
+     */
+    idToken: sealedText('account', 'id_token', { sealWrites: false }),
+    /**
+     * The provider tenant's host the account is bound to, for a provider that addresses each
+     * install by host (Shopify's `<shop>.myshopify.com`), stored lowercase. Not a secret, so
+     * lookups may compare it in SQL.
+     */
+    tenantDomain: text('tenant_domain'),
     accessTokenExpiresAt: timestamp('access_token_expires_at'),
     refreshTokenExpiresAt: timestamp('refresh_token_expires_at'),
     scope: text('scope'),
@@ -572,7 +602,10 @@ export const workflowBlocks = pgTable(
     locked: boolean('locked').notNull().default(false),
     height: decimal('height').notNull().default('0'),
 
-    subBlocks: jsonb('sub_blocks').notNull().default('{}'),
+    /** Typed secrets sealed at rest (`sealedJson`); reads open them. */
+    subBlocks: sealedJson('sub_blocks', { dataType: 'jsonb', shape: 'subBlocks' })
+      .notNull()
+      .default('{}'),
     outputs: jsonb('outputs').notNull().default('{}'),
     data: jsonb('data').default('{}'),
 
@@ -649,7 +682,8 @@ export const workflowExecutionSnapshots = pgTable(
     id: text('id').primaryKey(),
     workflowId: text('workflow_id').references(() => workflow.id, { onDelete: 'set null' }),
     stateHash: text('state_hash').notNull(),
-    stateData: jsonb('state_data').notNull(),
+    /** Typed secrets sealed at rest (`sealedJson`); reads open them. */
+    stateData: sealedJson('state_data', { dataType: 'jsonb', shape: 'workflowState' }).notNull(),
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
   (table) => ({
@@ -894,6 +928,16 @@ export const activityRollupState = pgTable('activity_rollup_state', {
 })
 
 /**
+ * When content-use recording (`document_last_used`, `workspace_file_last_used`) began, one row per
+ * tracker (`'content-use'`), written once by the first recorded use. An item with no use row is
+ * unused only if it existed before this time; no tracker row means recording has not started.
+ */
+export const contentUseTracking = pgTable('content_use_tracking', {
+  id: text('id').primaryKey(),
+  trackingStartedAt: timestamp('tracking_started_at', { withTimezone: true }).notNull(),
+})
+
+/**
  * Hours no read could aggregate within its statement bounds, retried with backoff. Finalize and
  * backfill wait at a blocked hour until a retry reads it; the pass's other steps keep running.
  */
@@ -1032,7 +1076,11 @@ export const pausedExecutions = pgTable(
       .notNull()
       .references(() => workflow.id, { onDelete: 'cascade' }),
     executionId: text('execution_id').notNull(),
-    executionSnapshot: jsonb('execution_snapshot').notNull(),
+    /** Typed secrets sealed at rest inside the snapshot (`sealedJson`); reads open them. */
+    executionSnapshot: sealedJson('execution_snapshot', {
+      dataType: 'jsonb',
+      shape: 'pausedSnapshot',
+    }).notNull(),
     pausePoints: jsonb('pause_points').notNull(),
     totalPauseCount: integer('total_pause_count').notNull(),
     resumedCount: integer('resumed_count').notNull().default(0),
@@ -1584,7 +1632,8 @@ export const webhook = pgTable(
     routingKey: text('routing_key'),
     /** e.g., "whatsapp", "github", etc. */
     provider: text('provider'),
-    providerConfig: json('provider_config'),
+    /** Secret leaves may be sealed at rest; reads open them (`sealedJson`). */
+    providerConfig: sealedJson('provider_config', { dataType: 'json', shape: 'webhookConfig' }),
     isActive: boolean('is_active').notNull().default(true),
     /** Track consecutive failures */
     failedCount: integer('failed_count').default(0),
@@ -1704,6 +1753,12 @@ export const apiKey = pgTable(
     keyHash: text('key_hash'),
     type: text('type').notNull().default('personal'),
     access: apiKeyAccessEnum('access').notNull().default('write'),
+    /**
+     * What a personal key may do. Null is a key from before scopes existed, or a workspace key; a
+     * list grants only the scopes it names, so an empty or unknown one grants nothing. `access` is
+     * still written beside it: `write` only with `api:write`.
+     */
+    scopes: text('scopes').array(),
     lastUsed: timestamp('last_used'),
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
@@ -1719,9 +1774,6 @@ export const apiKey = pgTable(
     keyHashIdx: uniqueIndex('api_key_key_hash_idx').on(table.keyHash),
   })
 )
-
-/** Scopes an organization API key may be granted; each operation that admits keys adds its own. */
-export type OrganizationApiKeyScope = 'org-members:read' | 'workspaces:create'
 
 /**
  * An API key the organization owns, for its own automation.
@@ -1756,6 +1808,227 @@ export const organizationApiKey = pgTable(
     organizationNameUnique: uniqueIndex('organization_api_key_organization_name_unique').on(
       table.organizationId,
       table.name
+    ),
+  })
+)
+
+/**
+ * An HTTPS endpoint an organization registered to receive signed events. The signing secret is
+ * stored encrypted and shown only when created or rotated; a rotated-out secret keeps signing
+ * alongside the new one until `previous_secret_expires_at`.
+ *
+ * Events are written by the SQL function `enqueue_organization_webhook_event`, which the
+ * `permissions` statement triggers and the application both call. Migration
+ * `0510_organization_webhooks.sql` installs the function and triggers, and
+ * `scripts/apply-organization-webhook-triggers.ts` installs them on push-managed databases;
+ * Drizzle models neither.
+ */
+export const organizationWebhookEndpoint = pgTable(
+  'organization_webhook_endpoint',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    url: text('url').notNull(),
+    description: text('description'),
+    eventTypes: text('event_types').array().notNull(),
+    encryptedSecret: text('encrypted_secret').notNull(),
+    previousEncryptedSecret: text('previous_encrypted_secret'),
+    previousSecretExpiresAt: timestamp('previous_secret_expires_at'),
+    secretRotatedAt: timestamp('secret_rotated_at'),
+    status: text('status', { enum: ['active', 'disabled'] })
+      .notNull()
+      .default('active'),
+    disabledReason: text('disabled_reason', { enum: ['manual', 'failing'] }),
+    disabledAt: timestamp('disabled_at'),
+    /**
+     * The first failed attempt of the current failure streak. A success clears it, and a failure
+     * long enough after the previous one (`last_failure_at`) starts a new streak.
+     */
+    failingSince: timestamp('failing_since'),
+    /** The latest failed attempt; cleared with `failing_since`. */
+    lastFailureAt: timestamp('last_failure_at'),
+    /** Until when one drain owns the endpoint's queue; it lapses on its own if that drain dies. */
+    drainLockedUntil: timestamp('drain_locked_until'),
+    lastSuccessAt: timestamp('last_success_at'),
+    createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    organizationCreatedIdx: index('organization_webhook_endpoint_org_created_idx').on(
+      table.organizationId,
+      table.createdAt,
+      table.id
+    ),
+    /** Serves the subscription check `enqueue_organization_webhook_event` runs on every change. */
+    activeOrganizationIdx: index('organization_webhook_endpoint_active_org_idx')
+      .on(table.organizationId)
+      .where(sql`${table.status} = 'active'`),
+    statusCheck: check(
+      'organization_webhook_endpoint_status_check',
+      sql`${table.status} in ('active', 'disabled')`
+    ),
+    disabledStateCheck: check(
+      'organization_webhook_endpoint_disabled_state_check',
+      sql`(${table.status} = 'active' and ${table.disabledReason} is null and ${table.disabledAt} is null) or (${table.status} = 'disabled' and ${table.disabledReason} is not null and ${table.disabledReason} in ('manual', 'failing') and ${table.disabledAt} is not null)`
+    ),
+  })
+)
+
+/**
+ * One organization event, stored as the exact envelope every endpoint receives (`payload`), so
+ * its id stays the same across retries and redeliveries. Pruned after 30 days, which is also what
+ * removes a deleted organization's events: `organization_id` has no foreign key, so recording an
+ * event from a membership change never locks the organization row.
+ */
+export const organizationWebhookEvent = pgTable(
+  'organization_webhook_event',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id').notNull(),
+    type: text('type').notNull(),
+    payload: jsonb('payload').notNull(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    organizationCreatedIdx: index('organization_webhook_event_org_created_idx').on(
+      table.organizationId,
+      table.createdAt,
+      table.id
+    ),
+    createdIdx: index('organization_webhook_event_created_idx').on(table.createdAt),
+  })
+)
+
+/**
+ * What became of each item a departed member's retired workspace held: moved to another workspace,
+ * or deleted with the workspace. One row per item and retirement (`retired_at` is the workspace's),
+ * so the first outcome stands, and a member who returns and leaves again starts a new record.
+ *
+ * The row is a snapshot of all the report shows, and the workspace and item ids carry no foreign
+ * key, because it outlives both. `details` holds the kind's own fields and never a credential,
+ * token, webhook path or configuration.
+ *
+ * Rows last until the organization is deleted, so item names here outlive its data retention
+ * windows. A workspace deleted before this table was written to has none.
+ */
+export const retiredWorkspaceItemOutcome = pgTable(
+  'retired_workspace_item_outcome',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    sourceWorkspaceId: text('source_workspace_id').notNull(),
+    retiredAt: timestamp('retired_at').notNull(),
+    itemKind: text('item_kind')
+      .$type<'workflow' | 'schedule' | 'deployment' | 'knowledge_base' | 'table' | 'file'>()
+      .notNull(),
+    itemId: text('item_id').notNull(),
+    /** The workflow a schedule or deployment belongs to. */
+    parentItemId: text('parent_item_id'),
+    itemName: text('item_name').notNull(),
+    itemCreatedAt: timestamp('item_created_at').notNull(),
+    itemLastUsedAt: timestamp('item_last_used_at'),
+    itemUsage: text('item_usage').$type<'used' | 'never_used' | 'not_tracked'>().notNull(),
+    details: jsonb('details').$type<Record<string, unknown>>().notNull(),
+    outcome: text('outcome').$type<'moved' | 'deleted'>().notNull(),
+    targetWorkspaceId: text('target_workspace_id').references(() => workspace.id, {
+      onDelete: 'set null',
+    }),
+    actorKind: text('actor_kind').$type<'user' | 'organization_api_key' | 'system'>().notNull(),
+    actorId: text('actor_id'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    /** Also finds a retirement's rows of one kind, which the report then orders by name. */
+    itemUnique: uniqueIndex('retired_workspace_item_outcome_item_unique').on(
+      table.sourceWorkspaceId,
+      table.retiredAt,
+      table.itemKind,
+      table.itemId
+    ),
+    organizationIdx: index('retired_workspace_item_outcome_organization_idx').on(
+      table.organizationId
+    ),
+    targetWorkspaceIdx: index('retired_workspace_item_outcome_target_idx')
+      .on(table.targetWorkspaceId)
+      .where(sql`${table.targetWorkspaceId} IS NOT NULL`),
+    itemKindCheck: check(
+      'retired_workspace_item_outcome_item_kind_check',
+      sql`${table.itemKind} in ('workflow', 'schedule', 'deployment', 'knowledge_base', 'table', 'file')`
+    ),
+    outcomeCheck: check(
+      'retired_workspace_item_outcome_outcome_check',
+      sql`${table.outcome} in ('moved', 'deleted')`
+    ),
+    actorCheck: check(
+      'retired_workspace_item_outcome_actor_check',
+      sql`(${table.actorKind} = 'system' and ${table.actorId} is null) or (${table.actorKind} in ('user', 'organization_api_key') and ${table.actorId} is not null)`
+    ),
+  })
+)
+
+/**
+ * One event's delivery to one endpoint. Fan-out creates the first; a manual redelivery adds
+ * another for the same pair (`redelivery_of_id`), and at most one per pair is pending at a time.
+ * Response bodies are never stored.
+ */
+export const organizationWebhookDelivery = pgTable(
+  'organization_webhook_delivery',
+  {
+    id: text('id').primaryKey(),
+    eventId: text('event_id')
+      .notNull()
+      .references(() => organizationWebhookEvent.id, { onDelete: 'cascade' }),
+    endpointId: text('endpoint_id')
+      .notNull()
+      .references(() => organizationWebhookEndpoint.id, { onDelete: 'cascade' }),
+    organizationId: text('organization_id').notNull(),
+    /** The event's `created_at`, copied so the endpoint's queue is read in event order by index. */
+    eventCreatedAt: timestamp('event_created_at').notNull(),
+    status: text('status', { enum: ['pending', 'succeeded', 'failed', 'cancelled'] })
+      .notNull()
+      .default('pending'),
+    attempts: integer('attempts').notNull().default(0),
+    nextAttemptAt: timestamp('next_attempt_at'),
+    /** Retries stop here, 24 hours after the delivery was created. */
+    expiresAt: timestamp('expires_at').notNull(),
+    lastAttemptAt: timestamp('last_attempt_at'),
+    lastResponseStatus: integer('last_response_status'),
+    lastError: text('last_error'),
+    completedAt: timestamp('completed_at'),
+    redeliveryOfId: text('redelivery_of_id').references(
+      (): AnyPgColumn => organizationWebhookDelivery.id,
+      { onDelete: 'set null' }
+    ),
+    requestedBy: text('requested_by').references(() => user.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    /** Makes a replayed fan-out insert nothing. */
+    fanOutUnique: uniqueIndex('organization_webhook_delivery_fan_out_unique')
+      .on(table.eventId, table.endpointId)
+      .where(sql`${table.redeliveryOfId} is null`),
+    pendingUnique: uniqueIndex('organization_webhook_delivery_pending_unique')
+      .on(table.eventId, table.endpointId)
+      .where(sql`${table.status} = 'pending'`),
+    /** Backs the event delete cascade, which the partial indexes cannot serve. */
+    eventIdx: index('organization_webhook_delivery_event_idx').on(table.eventId),
+    /** The endpoint's queue, in the order its drain sends it. */
+    pendingQueueIdx: index('organization_webhook_delivery_pending_queue_idx')
+      .on(table.endpointId, table.eventCreatedAt, table.eventId, table.createdAt, table.id)
+      .where(sql`${table.status} = 'pending'`),
+    endpointCreatedIdx: index('organization_webhook_delivery_endpoint_created_idx').on(
+      table.endpointId,
+      table.createdAt.desc(),
+      table.id
+    ),
+    statusCheck: check(
+      'organization_webhook_delivery_status_check',
+      sql`${table.status} in ('pending', 'succeeded', 'failed', 'cancelled')`
     ),
   })
 )
@@ -2179,7 +2452,7 @@ export const chat = pgTable(
 
     /** 'public', 'password', 'email', 'sso' */
     authType: text('auth_type').notNull().default('public'),
-    /** Stored hashed, populated when authType is 'password' */
+    /** AES-256-GCM encrypted (`encryptSecret`), populated when authType is 'password'. */
     password: text('password'),
     /** Array of allowed emails or domains when authType is 'email' or 'sso' */
     allowedEmails: json('allowed_emails').default('[]'),
@@ -2279,6 +2552,10 @@ export interface RetentionOverride {
   softDeleteRetentionHours?: number | null
   taskCleanupHours?: number | null
   fileVersionRetentionHours?: number | null
+  /** `null` turns the unused document review off for this workspace, not "forever". */
+  unusedDocumentReviewHours?: number | null
+  /** `null` keeps this workspace's disconnected documents as standalone entries, not "forever". */
+  detachedConnectorDocumentRetentionHours?: number | null
 }
 
 /**
@@ -2297,6 +2574,16 @@ export interface DataRetentionSettings {
   meetingTranscriptRetentionHours?: number | null
   /** How long a deleted meeting can be restored; null is forever, absent the default. */
   deletedMeetingRetentionHours?: number | null
+  /**
+   * How long an uploaded knowledge base document goes unused before its uploader is asked to keep
+   * or remove it. Absent or null turns the review off.
+   */
+  unusedDocumentReviewHours?: number | null
+  /**
+   * How long a disconnected connector's kept documents stay hidden and restorable before they are
+   * deleted. Absent or null keeps today's behavior: the documents become standalone entries.
+   */
+  detachedConnectorDocumentRetentionHours?: number | null
   /** Enterprise PII redaction rules applied to workflow logs on persist. */
   piiRedaction?: {
     rules?: PiiRedactionRule[]
@@ -2358,6 +2645,15 @@ export const organization = pgTable('organization', {
    * more and leaves existing member workspaces in place.
    */
   memberWorkspacesEnabled: boolean('member_workspaces_enabled').notNull().default(false),
+  /**
+   * Whether owners and admins get a monthly email listing the workspaces nobody has visited or
+   * run anything in for 90 days. Nothing is changed automatically.
+   */
+  inactiveWorkspaceReportEnabled: boolean('inactive_workspace_report_enabled')
+    .notNull()
+    .default(false),
+  /** When the monthly report was last claimed for sending, so each month sends it once. */
+  inactiveWorkspaceReportSentAt: timestamp('inactive_workspace_report_sent_at'),
   dataRetentionSettings: json('data_retention_settings').$type<DataRetentionSettings>(),
   meetingSettings: jsonb('meeting_settings').$type<MeetingSettings>(),
   orgUsageLimit: decimal('org_usage_limit'),
@@ -2367,6 +2663,12 @@ export const organization = pgTable('organization', {
    * customer's choice survives allowance changes; null when the contract is not self-serve.
    */
   selfServeUsageLimit: decimal('self_serve_usage_limit'),
+  /**
+   * Credit cap, in dollars per billing period, for every person without their own
+   * `organization_member_usage_limit` row, owners and admins included. Null sets no default cap.
+   * Hosted-only, like the per-member caps it backs.
+   */
+  defaultMemberUsageLimit: decimal('default_member_usage_limit'),
   /**
    * Storage upload/delete hot-path tracker for org-scoped plans.
    *
@@ -2857,8 +3159,10 @@ export const peopleDirectoryPage = pgTable(
  * (rows in `member`) and external members (users with workspace permissions in
  * org-owned workspaces but no `member` row). Independent of
  * `user_stats.current_usage_limit`, which is the user's personal subscription
- * cap and is nulled for org-scoped members. An absent row means "no per-member
- * cap" (only the pooled org limit applies). Enforced for usage in org-owned
+ * cap and is nulled for org-scoped members. An absent row means the person
+ * follows `organization.default_member_usage_limit`; a row whose `usage_limit`
+ * is null is an explicit "no cap" override that ignores that default. Either way
+ * the pooled org limit still applies. Enforced for usage in org-owned
  * workspaces; hosted-only.
  */
 export const organizationMemberUsageLimit = pgTable(
@@ -2871,7 +3175,11 @@ export const organizationMemberUsageLimit = pgTable(
     userId: text('user_id')
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
-    usageLimit: decimal('usage_limit').notNull(),
+    /**
+     * Dollars per billing period; null is the explicit "no cap" override, which every reader
+     * must treat as no cap, never as $0 or as a missing row.
+     */
+    usageLimit: decimal('usage_limit'),
     /** Admin who set the cap (audit only). Soft FK: nulled if that user is
      *  deleted so the member's limit row survives — never cascade-deleted. */
     setBy: text('set_by').references(() => user.id, { onDelete: 'set null' }),
@@ -2884,6 +3192,34 @@ export const organizationMemberUsageLimit = pgTable(
       table.userId
     ),
     organizationIdIdx: index('org_member_usage_limit_organization_id_idx').on(table.organizationId),
+  })
+)
+
+/**
+ * Monthly credit budget (in dollars) for one organization-owned workspace. While a workspace has
+ * a budget, usage in it counts against the budget instead of each person's member cap; the pooled
+ * organization limit still applies. One row per workspace, removed when the workspace leaves the
+ * organization. Hosted-only.
+ */
+export const workspaceUsageBudget = pgTable(
+  'workspace_usage_budget',
+  {
+    workspaceId: text('workspace_id')
+      .primaryKey()
+      .references(() => workspace.id, { onDelete: 'cascade' }),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    usageLimit: decimal('usage_limit').notNull(),
+    period: text('period').notNull().default('month'),
+    /** Admin who set the budget (audit only); nulled if that user is deleted. */
+    setBy: text('set_by').references(() => user.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    organizationIdIdx: index('workspace_usage_budget_organization_id_idx').on(table.organizationId),
+    periodCheck: check('workspace_usage_budget_period_check', sql`${table.period} = 'month'`),
   })
 )
 
@@ -2922,10 +3258,36 @@ export const permissionAccessRequest = pgTable(
       .notNull(),
     decisionReason: text('decision_reason'),
     decidedBy: text('decided_by').references(() => user.id, { onDelete: 'set null' }),
+    /**
+     * Who decided the request: an organization owner or admin (`decided_by`), the requester or
+     * their filer cancelling it, or an organization API key. All null when it ended on its own,
+     * such as by expiry or a removal, and on requests decided before these columns existed.
+     * `decided_by_name` is snapshotted at the decision, like `filed_by_name`.
+     */
+    decidedByKind: text('decided_by_kind', { enum: ['user', 'organization_api_key'] }),
+    decidedByApiKeyId: text('decided_by_api_key_id').references(() => organizationApiKey.id, {
+      onDelete: 'set null',
+    }),
+    decidedByName: text('decided_by_name'),
     decision: jsonb('decision'),
+    /**
+     * Who filed the request for the requester: an organization owner or admin, or an organization
+     * API key. All null when the requester filed it. `filed_by_name` is snapshotted at filing, so
+     * the request still names its filer once the user or key is deleted.
+     */
+    filedByKind: text('filed_by_kind', { enum: ['user', 'organization_api_key'] }),
+    filedByUserId: text('filed_by_user_id').references(() => user.id, { onDelete: 'set null' }),
+    filedByApiKeyId: text('filed_by_api_key_id').references(() => organizationApiKey.id, {
+      onDelete: 'set null',
+    }),
+    filedByName: text('filed_by_name'),
+    /** The filer's own record of the request (external reference, approver, evidence), as given. */
+    requestContext: jsonb('request_context'),
     createdAt: timestamp('created_at').defaultNow().notNull(),
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
     decidedAt: timestamp('decided_at'),
+    /** When a pending request lapses unresolved; null for kinds that never expire. */
+    expiresAt: timestamp('expires_at'),
   },
   (table) => ({
     pendingUnique: uniqueIndex('permission_access_request_pending_unique')
@@ -2944,9 +3306,20 @@ export const permissionAccessRequest = pgTable(
       table.createdAt,
       table.id
     ),
+    pendingExpiry: index('permission_access_request_pending_expiry_idx')
+      .on(table.expiresAt)
+      .where(sql`${table.status} = 'pending' AND ${table.expiresAt} IS NOT NULL`),
     statusCheck: check(
       'permission_access_request_status_check',
       sql`${table.status} in ('pending', 'fulfilled', 'declined', 'cancelled', 'closed')`
+    ),
+    filedByKindCheck: check(
+      'permission_access_request_filed_by_kind_check',
+      sql`${table.filedByKind} IS NULL OR ${table.filedByKind} IN ('user', 'organization_api_key')`
+    ),
+    decidedByKindCheck: check(
+      'permission_access_request_decided_by_kind_check',
+      sql`${table.decidedByKind} IS NULL OR ${table.decidedByKind} IN ('user', 'organization_api_key')`
     ),
   })
 )
@@ -3067,6 +3440,13 @@ export const workspace = pgTable(
      * moves this entire total old payer -> new payer in the same transaction.
      */
     storageUsedBytes: bigint('storage_used_bytes', { mode: 'number' }).notNull().default(0),
+    /**
+     * When a run in this workspace last settled, to within an hour: stamped at most once an hour,
+     * so it costs a run nothing most of the time. Unlike `workflow.last_run_at` and the activity
+     * rollup it survives deleted workflows and log retention. Null until a run after it was added;
+     * the inactive workspace report reads it alongside those older signals, so no backfill.
+     */
+    lastRunAt: timestamp('last_run_at'),
     allowPersonalApiKeys: boolean('allow_personal_api_keys').notNull().default(true),
     inboxEnabled: boolean('inbox_enabled').notNull().default(false),
     inboxAddress: text('inbox_address'),
@@ -4297,8 +4677,8 @@ export const workspaceFileSearchChunk = pgTable(
     /**
      * Bounded chunk writes must not inherit accumulated pending-list cleanup from other files.
      * The build key lets a per-file lookup intersect that file's chunks instead of the owner's,
-     * and the fragment key keeps the three-character long-line prefilter to fragment rows, so
-     * regular chunks are found by the full pattern.
+     * and the fragment key keeps the long-line literal lookups to fragment rows, so regular
+     * chunks are found by the full pattern.
      */
     contentIdx: index('workspace_file_search_chunk_build_content_idx')
       .using(
@@ -5175,6 +5555,16 @@ export const document = pgTable(
     archivedAtPartialIdx: index('doc_archived_at_partial_idx')
       .on(table.archivedAt)
       .where(sql`${table.archivedAt} IS NOT NULL`),
+    /**
+     * The live uploaded documents of a base, oldest first, for the unused document review. Keeps
+     * the weekly candidate scan off a base's connector documents, which can number millions.
+     */
+    uploadReviewIdx: index('doc_upload_review_idx')
+      .on(table.knowledgeBaseId, table.uploadedAt)
+      .where(
+        sql`${table.connectorId} IS NULL AND ${table.archivedAt} IS NULL AND ${table.deletedAt} IS NULL`
+      )
+      .concurrently(),
     deletedAtPartialIdx: index('doc_deleted_at_partial_idx')
       .on(table.deletedAt)
       .where(sql`${table.deletedAt} IS NOT NULL`),
@@ -5855,7 +6245,11 @@ export const workflowCheckpoints = pgTable(
       .references(() => copilotChats.id, { onDelete: 'cascade' }),
     /** ID of the user message that triggered this checkpoint */
     messageId: text('message_id'),
-    workflowState: json('workflow_state').notNull(),
+    /** Typed secrets sealed at rest (`sealedJson`); reads open them. */
+    workflowState: sealedJson('workflow_state', {
+      dataType: 'json',
+      shape: 'workflowState',
+    }).notNull(),
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
   },
@@ -6206,7 +6600,8 @@ export const workflowDeploymentVersion = pgTable(
     version: integer('version').notNull(),
     name: text('name'),
     description: text('description'),
-    state: json('state').notNull(),
+    /** Typed secrets sealed at rest (`sealedJson`); reads open them. */
+    state: sealedJson('state', { dataType: 'json', shape: 'workflowState' }).notNull(),
     isActive: boolean('is_active').notNull().default(false),
     createdAt: timestamp('created_at').notNull().defaultNow(),
     createdBy: text('created_by'),
@@ -7246,7 +7641,7 @@ export const organizationMemberActivityDaily = pgTable(
       .references(() => user.id, { onDelete: 'cascade' }),
     day: date('day', { mode: 'string' }).notNull(),
     surface: text('surface')
-      .$type<'assistant' | 'agent' | 'search' | 'search_mcp' | 'slack' | 'workflows'>()
+      .$type<'assistant' | 'agent' | 'search' | 'search_mcp' | 'slack' | 'workflows' | 'api'>()
       .notNull(),
     eventCount: integer('event_count').notNull(),
     firstAt: timestamp('first_at', { withTimezone: true }).notNull(),
@@ -7261,7 +7656,7 @@ export const organizationMemberActivityDaily = pgTable(
     index('organization_member_activity_daily_user_idx').on(table.userId),
     check(
       'organization_member_activity_daily_surface_check',
-      sql`${table.surface} IN ('assistant', 'agent', 'search', 'search_mcp', 'slack', 'workflows')`
+      sql`${table.surface} IN ('assistant', 'agent', 'search', 'search_mcp', 'slack', 'workflows', 'api')`
     ),
     check('organization_member_activity_daily_count_check', sql`${table.eventCount} > 0`),
   ]
@@ -7284,7 +7679,7 @@ export const organizationSearchIntegrationDaily = pgTable(
       .references(() => organization.id, { onDelete: 'cascade' }),
     day: date('day', { mode: 'string' }).notNull(),
     surface: text('surface')
-      .$type<'assistant' | 'agent' | 'search' | 'search_mcp' | 'slack' | 'workflows'>()
+      .$type<'assistant' | 'agent' | 'search' | 'search_mcp' | 'slack' | 'workflows' | 'api'>()
       .notNull(),
     connectorType: text('connector_type').notNull(),
     userId: text('user_id')
@@ -7311,7 +7706,7 @@ export const organizationSearchIntegrationDaily = pgTable(
     index('organization_search_integration_daily_user_idx').on(table.userId),
     check(
       'organization_search_integration_daily_surface_check',
-      sql`${table.surface} IN ('assistant', 'agent', 'search', 'search_mcp', 'slack', 'workflows')`
+      sql`${table.surface} IN ('assistant', 'agent', 'search', 'search_mcp', 'slack', 'workflows', 'api')`
     ),
     check(
       'organization_search_integration_daily_connector_type_check',
@@ -7354,6 +7749,12 @@ export const usageLog = pgTable(
     workspaceId: text('workspace_id').references(() => workspace.id, { onDelete: 'set null' }),
     workflowId: text('workflow_id').references(() => workflow.id, { onDelete: 'set null' }),
     executionId: text('execution_id'),
+    /**
+     * Workspace whose credit budget this usage counted against, stamped once at insert. Null
+     * means the usage counts against the actor's member cap. Deliberately no foreign key: the
+     * stamp is history and survives budget changes and workspace deletion.
+     */
+    budgetWorkspaceId: text('budget_workspace_id'),
 
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
@@ -7434,6 +7835,28 @@ export const usageLog = pgTable(
       table.workflowId
     ),
     executionIdIdx: index('usage_log_execution_id_idx').on(table.executionId),
+    /** A workspace budget's usage in its window, index-only. */
+    budgetWorkspaceCreatedAtIdx: index('usage_log_budget_workspace_created_at_idx')
+      .on(table.budgetWorkspaceId, table.billingEntityId, table.createdAt, table.cost)
+      .where(sql`${table.budgetWorkspaceId} IS NOT NULL`),
+    /** The budgeted share of a member's period usage, subtracted from their member-cap sum. */
+    budgetMemberPeriodIdx: index('usage_log_budget_member_period_idx')
+      .on(
+        table.billingEntityId,
+        table.userId,
+        table.billingPeriodStart,
+        table.billingPeriodEnd,
+        table.createdAt,
+        table.cost
+      )
+      .where(sql`${table.budgetWorkspaceId} IS NOT NULL`),
+    /**
+     * The budgeted share of a member's usage over a reporting window, which matches rows by
+     * `created_at` rather than by period stamps.
+     */
+    budgetMemberCreatedAtIdx: index('usage_log_budget_member_created_at_idx')
+      .on(table.billingEntityId, table.userId, table.createdAt, table.cost)
+      .where(sql`${table.budgetWorkspaceId} IS NOT NULL`),
   })
 )
 
@@ -8499,9 +8922,20 @@ export const knowledgeConnector = pgTable(
      * alongside standalone documents, since the workspace ledger already includes it.
      */
     detachReservedBytes: bigint('detach_reserved_bytes', { mode: 'number' }).notNull().default(0),
+    /**
+     * Set with `detached_at` when the organization's retention policy keeps a disconnected
+     * connector restorable. Until then its documents stay attached but hidden from every read;
+     * a restore clears both, and once it passes the documents are deleted with the connector.
+     */
+    restorableUntil: timestamp('restorable_until', { precision: 3 }),
   },
   (table) => ({
     knowledgeBaseIdIdx: index('kc_knowledge_base_id_idx').on(table.knowledgeBaseId),
+    /** The expiry sweep's due scan; partial so connectors that are not restorable cost nothing. */
+    restorableUntilPartialIdx: index('kc_restorable_until_partial_idx')
+      .on(table.restorableUntil)
+      .where(sql`${table.restorableUntil} IS NOT NULL`)
+      .concurrently(),
     statusNextSyncIdx: index('kc_status_next_sync_idx').on(table.status, table.nextSyncAt),
     archivedAtPartialIdx: index('kc_archived_at_partial_idx')
       .on(table.archivedAt)
@@ -8654,6 +9088,7 @@ export const knowledgeConnectorPermissionImport = pgTable(
     partDigests: jsonb('part_digests').$type<string[]>().notNull().default([]),
     userRows: integer('user_rows').notNull().default(0),
     projectRows: integer('project_rows').notNull().default(0),
+    readerCount: integer('reader_count').notNull().default(0),
     bytes: integer('bytes').notNull().default(0),
     completedRevision: integer('completed_revision'),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
@@ -8678,6 +9113,24 @@ export const knowledgeConnectorPermissionImportIdentity = pgTable(
   (table) => ({
     pk: primaryKey({ name: 'kcpii_pk', columns: [table.importId, table.userId] }),
     subjectIdx: uniqueIndex('kcpii_subject_import_idx').on(table.subjectToken, table.importId),
+  })
+)
+
+/** A compact group import stores one exact set of reader IDs per canonical project. */
+export const knowledgeConnectorPermissionImportReaders = pgTable(
+  'knowledge_connector_permission_import_readers',
+  {
+    importId: text('import_id')
+      .notNull()
+      .references(() => knowledgeConnectorPermissionImport.id, { onDelete: 'cascade' }),
+    projectPath: text('project_path').notNull(),
+    groupKey: text('group_key').notNull(),
+    userIds: text('user_ids').array().notNull(),
+  },
+  (table) => ({
+    pk: primaryKey({ name: 'kcpir_pk', columns: [table.importId, table.projectPath] }),
+    groupIdx: uniqueIndex('kcpir_group_idx').on(table.importId, table.groupKey),
+    readerIdx: index('kcpir_reader_idx').using('gin', table.userIds),
   })
 )
 
@@ -9622,7 +10075,8 @@ export const mothershipInboxWebhook = pgTable('mothership_inbox_webhook', {
     .unique()
     .references(() => workspace.id, { onDelete: 'cascade' }),
   webhookId: text('webhook_id').notNull(),
-  secret: text('secret').notNull(),
+  /** The AgentMail signing secret. Reads open sealed values; writes stay plaintext (SIM-1390). */
+  secret: sealedText('mothership_inbox_webhook', 'secret', { sealWrites: false }).notNull(),
   createdAt: timestamp('created_at').notNull().defaultNow(),
 })
 
@@ -10303,7 +10757,12 @@ export interface MeetingCalendarEvent {
   description?: string
 }
 
-/** A recorded meeting: personal to its owner, inside the organization they recorded it in. */
+export type ImportSource = (typeof IMPORT_SOURCES)[number]
+
+/**
+ * A meeting: personal to its owner, inside the organization they recorded or imported it in. An
+ * imported one has an `importSource`, no recorder, and is always `ready`.
+ */
 export const meeting = pgTable(
   'meeting',
   {
@@ -10326,6 +10785,10 @@ export const meeting = pgTable(
     ),
     status: meetingStatusEnum('status').notNull(),
     statusReason: text('status_reason'),
+    /** Set for a meeting brought in from another product; null for one recorded in Sim. */
+    importSource: text('import_source').$type<ImportSource>(),
+    /** The meeting's ID in that product, as first imported. It never changes afterwards. */
+    importExternalId: text('import_external_id'),
     /** The summary last asked for, which is also its event in the outbox. */
     summaryRequestId: text('summary_request_id'),
     /** The current capture; recorder messages for an earlier one are stale. Grows on each resume. */
@@ -10335,14 +10798,19 @@ export const meeting = pgTable(
     timeZone: text('time_zone').notNull(),
     endedAt: timestamp('ended_at'),
     endedBy: meetingEndedByEnum('ended_by'),
-    lastHeartbeatAt: timestamp('last_heartbeat_at').notNull(),
+    /** Null for an imported meeting, which no recorder ever kept alive. */
+    lastHeartbeatAt: timestamp('last_heartbeat_at'),
     /** Time spent recording, all captures together, as the server counted it from heartbeats. */
     recordedMs: integer('recorded_ms').notNull().default(0),
     /** How much of `recordedMs` has been handed to billing. */
     billedMs: integer('billed_ms').notNull().default(0),
-    /** The desktop install that recorded the meeting, the only one that may resume it. */
-    recorderDeviceId: text('recorder_device_id').notNull(),
-    sttModel: text('stt_model').notNull(),
+    /**
+     * The desktop install that recorded the meeting, the only one that may resume it. Null for an
+     * imported meeting.
+     */
+    recorderDeviceId: text('recorder_device_id'),
+    /** Null for an imported meeting, which has no transcript. */
+    sttModel: text('stt_model'),
     /** Set when transcript retention removed the lines. */
     transcriptDeletedAt: timestamp('transcript_deleted_at'),
     /** Its transcript is withdrawn, and some of the lines may still be waiting to be deleted. */
@@ -10361,6 +10829,25 @@ export const meeting = pgTable(
       'meeting_ended_after_start_check',
       sql`${table.endedAt} IS NULL OR ${table.endedAt} >= ${table.startedAt}`
     ),
+    check(
+      'meeting_import_identity_check',
+      sql`(${table.importSource} IS NULL) = (${table.importExternalId} IS NULL)`
+    ),
+    /**
+     * A recorded meeting always has its recorder's state. An imported one has none and is finished,
+     * so nothing that looks for a live recording or a summary to write can ever pick it up.
+     */
+    check(
+      'meeting_origin_check',
+      sql`(${table.importSource} IS NULL AND ${table.recorderDeviceId} IS NOT NULL AND ${table.sttModel} IS NOT NULL AND ${table.lastHeartbeatAt} IS NOT NULL) OR (${table.importSource} IS NOT NULL AND ${table.recorderDeviceId} IS NULL AND ${table.sttModel} IS NULL AND ${table.lastHeartbeatAt} IS NULL AND ${table.status} = 'ready' AND ${table.endedBy} IS NULL AND ${table.summaryRequestId} IS NULL AND ${table.recordedMs} = 0 AND ${table.billedMs} = 0)`
+    ),
+    /**
+     * One meeting per imported item. It counts deleted meetings too, so one waiting in Recently
+     * deleted is never imported a second time.
+     */
+    uniqueIndex('meeting_import_identity_unique')
+      .on(table.organizationId, table.ownerUserId, table.importSource, table.importExternalId)
+      .where(sql`${table.importSource} IS NOT NULL`),
     /** Also how the watchdog finds abandoned recordings; indexing the heartbeat would cost every one. */
     uniqueIndex('meeting_one_active_recording_idx')
       .on(table.ownerUserId)
@@ -10472,7 +10959,8 @@ export const meetingSummary = pgTable(
     version: integer('version').notNull().default(1),
     /** Set by the owner's first edit, after which no automatic rewrite touches the page. */
     editedByOwnerAt: timestamp('edited_by_owner_at'),
-    model: text('model').notNull(),
+    /** The model that wrote it. Null for a summary imported with its meeting. */
+    model: text('model'),
     generatedAt: timestamp('generated_at').notNull(),
     search: tsvector('search').generatedAlwaysAs(
       (): SQL => sql`to_tsvector('simple', ${meetingSummary.gist} || ' ' || ${meetingSummary.body})`
@@ -10520,3 +11008,414 @@ export const meetingChat = pgTable(
     index('meeting_chat_user_idx').on(table.userId),
   ]
 )
+
+export type SourceImportScope = (typeof SOURCE_IMPORT_SCOPES)[number]
+export type SourceImportChoiceMode = (typeof SOURCE_IMPORT_CHOICE_MODES)[number]
+export type SourceImportRunStatus = (typeof SOURCE_IMPORT_RUN_STATUSES)[number]
+export type SourceImportItemStatus = (typeof SOURCE_IMPORT_ITEM_STATUSES)[number]
+export type SourceImportObjectType = (typeof SOURCE_IMPORT_OBJECT_TYPES)[number]
+
+/** A Sim object an import wrote, as its writer left it. */
+export interface SourceImportObjectRef {
+  type: SourceImportObjectType
+  id: string
+  /**
+   * What the import last wrote, as opaque text that only the kind's own writer can read. Never
+   * compare it outside that writer: a different value does not always mean the person edited it.
+   */
+  revision: string
+  /** sha256 of the source content written to it. */
+  contentHash?: string
+}
+
+/** One more Sim object an item became, such as the file beside a document with its comments. */
+export interface SourceImportExtraObject {
+  /** Stable within its item. */
+  key: string
+  /** Null once the person deleted it in Sim, after which it is not written again. */
+  object: SourceImportObjectRef | null
+  /** The copy written beside it after the person edited it. */
+  conflictCopy: SourceImportObjectRef | null
+}
+
+/**
+ * Whether an organization's members can import from one source, and how often their imports run. A
+ * source with no row is off. It says nothing about who is signed in to the source, or about searching
+ * it, which have their own records.
+ */
+export const sourceImportSettings = pgTable(
+  'source_import_settings',
+  {
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    source: text('source').$type<ImportSource>().notNull(),
+    /** Off stops every run where it stands. Nothing already imported changes. */
+    enabled: boolean('enabled').notNull().default(false),
+    /** The least a source allows is the application's to say. */
+    syncIntervalMinutes: integer('sync_interval_minutes').notNull().default(1440),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+    updatedBy: text('updated_by').references(() => user.id, { onDelete: 'set null' }),
+  },
+  (table) => [
+    primaryKey({
+      name: 'source_import_settings_pk',
+      columns: [table.organizationId, table.source],
+    }),
+    check('source_import_settings_interval_check', sql`${table.syncIntervalMinutes} > 0`),
+  ]
+)
+
+/**
+ * One import from one source into one organization: a person's own, or the organization's, which any
+ * of its admins may run and which outlives them all. The sign-in it reads with is not recorded here:
+ * it is a person's own grant on the organization's connection, looked up when it is needed. "They"
+ * below is that person, and what is said of them is never set on an organization's import.
+ */
+export const sourceImport = pgTable(
+  'source_import',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    scope: text('scope').$type<SourceImportScope>().notNull().default('person'),
+    /** Whose import it is; null for the organization's. */
+    userId: text('user_id').references(() => user.id, { onDelete: 'cascade' }),
+    source: text('source').$type<ImportSource>().notNull(),
+    /** When their account was first read. Null for someone who has only been reminded. */
+    connectedAt: timestamp('connected_at'),
+    /** Who they signed in to the source as. A later sign-in as someone else is refused. */
+    externalAccountId: text('external_account_id'),
+    /** The host the items were listed from. The import is never run against another. */
+    externalHost: text('external_host'),
+    /** What their sign-in could read when last checked. */
+    capabilities: jsonb('capabilities'),
+    /** Since when their sign-in has not worked; null once it does again. */
+    signInLostAt: timestamp('sign_in_lost_at'),
+    keepImporting: boolean('keep_importing').notNull().default(true),
+    /** When the next scheduled run is due. */
+    nextRunAt: timestamp('next_run_at'),
+    /** Per kind: when its items were last listed in full, and where the next listing starts. */
+    discoveryState: jsonb('discovery_state').notNull().default({}),
+    /** The folders the import made for them, by role, so a renamed folder is not made again. */
+    destinations: jsonb('destinations').$type<Record<string, string>>().notNull().default({}),
+    firstImportedAt: timestamp('first_imported_at'),
+    lastRunCompletedAt: timestamp('last_run_completed_at'),
+    /** Items that have a Sim object, counted from the items when a run ends. */
+    importedCount: integer('imported_count').notNull().default(0),
+    /** Items whose last attempt failed, counted from the items when a run ends. */
+    failedCount: integer('failed_count').notNull().default(0),
+    lastRemindedAt: timestamp('last_reminded_at'),
+    /**
+     * When they last left the organization, which is when its deletion falls due. Null again once a
+     * returning person opens it, so one still set can belong to a current member.
+     */
+    ownerLeftAt: timestamp('owner_left_at'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => [
+    /** The organization's import has no user, so this leaves it to the index after. */
+    uniqueIndex('source_import_person_unique').on(table.organizationId, table.userId, table.source),
+    uniqueIndex('source_import_organization_unique')
+      .on(table.organizationId, table.source)
+      .where(sql`${table.scope} = 'organization'`),
+    index('source_import_user_idx').on(table.userId),
+    index('source_import_due_idx')
+      .on(table.nextRunAt)
+      .where(sql`${table.keepImporting} AND ${table.nextRunAt} IS NOT NULL`),
+    index('source_import_owner_left_idx')
+      .on(table.ownerLeftAt)
+      .where(sql`${table.ownerLeftAt} IS NOT NULL`),
+    check(
+      'source_import_scope_check',
+      sql`${table.scope} IN (${sqlTextList(SOURCE_IMPORT_SCOPES)})`
+    ),
+    check(
+      'source_import_owner_check',
+      sql`(${table.scope} = 'person') = (${table.userId} IS NOT NULL)`
+    ),
+    /** Nothing that schedules people's imports, or clears up after them, can pick up this one. */
+    check(
+      'source_import_organization_check',
+      sql`${table.scope} <> 'organization' OR (NOT ${table.keepImporting} AND ${table.nextRunAt} IS NULL AND ${table.ownerLeftAt} IS NULL)`
+    ),
+  ]
+)
+
+/** A section whose new items start otherwise than its default. */
+export const sourceImportChoice = pgTable(
+  'source_import_choice',
+  {
+    importId: text('import_id')
+      .notNull()
+      .references(() => sourceImport.id, { onDelete: 'cascade' }),
+    /** A group of items the source's preview lists together. */
+    section: text('section').notNull(),
+    mode: text('mode').$type<SourceImportChoiceMode>().notNull(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ name: 'source_import_choice_pk', columns: [table.importId, table.section] }),
+    check(
+      'source_import_choice_mode_check',
+      sql`${table.mode} IN (${sqlTextList(SOURCE_IMPORT_CHOICE_MODES)})`
+    ),
+  ]
+)
+
+/** One preview, import, scheduled run or retry of an import. */
+export const sourceImportRun = pgTable(
+  'source_import_run',
+  {
+    id: text('id').primaryKey(),
+    importId: text('import_id')
+      .notNull()
+      .references(() => sourceImport.id, { onDelete: 'cascade' }),
+    trigger: text('trigger').notNull(),
+    /** Who started it. Null for one nobody did, and once their account is deleted. */
+    startedBy: text('started_by').references(() => user.id, { onDelete: 'set null' }),
+    status: text('status').$type<SourceImportRunStatus>().notNull().default('queued'),
+    /** Grows each time a worker takes the run over, so the one it replaced can no longer write. */
+    lease: integer('lease').notNull().default(0),
+    /** The step it has reached, saved before the next one starts. */
+    progress: jsonb('progress').notNull().default({}),
+    /**
+     * The items an admin confirmed as they started the organization's import; null for any other run.
+     * They never change, and can be thousands, so they are kept out of what is saved as it goes.
+     */
+    confirmedItemIds: jsonb('confirmed_item_ids').$type<string[]>(),
+    /** What it has done so far, for the progress screen. The items are the record. */
+    counts: jsonb('counts').notNull().default({}),
+    error: text('error'),
+    heartbeatAt: timestamp('heartbeat_at').notNull().defaultNow(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    startedAt: timestamp('started_at'),
+    completedAt: timestamp('completed_at'),
+  },
+  (table) => [
+    /** One run per import at a time. Also how a watchdog finds the runs that could have stalled. */
+    uniqueIndex('source_import_run_one_unfinished_idx')
+      .on(table.importId)
+      .where(sql`${table.status} IN (${sqlTextList(SOURCE_IMPORT_UNFINISHED_RUN_STATUSES)})`),
+    index('source_import_run_import_created_idx').on(table.importId, table.createdAt),
+    /** Deleting an account looks its runs up here. */
+    index('source_import_run_started_by_idx')
+      .on(table.startedBy)
+      .where(sql`${table.startedBy} IS NOT NULL`),
+    check(
+      'source_import_run_status_check',
+      sql`${table.status} IN (${sqlTextList(SOURCE_IMPORT_RUN_STATUSES)})`
+    ),
+  ]
+)
+
+/**
+ * One item of an import, from the first time its source lists it. It records what the item became
+ * in Sim and outlives that object, which is how an item deleted in Sim stays deleted.
+ */
+export const sourceImportItem = pgTable(
+  'source_import_item',
+  {
+    id: text('id').primaryKey(),
+    importId: text('import_id')
+      .notNull()
+      .references(() => sourceImport.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    /** Its ID in the source when first listed. It never changes afterwards. */
+    externalId: text('external_id').notNull(),
+    /**
+     * A source may keep a meeting's AI summary and typed notes as two items, either of which may be
+     * listed. An ID once known is never cleared or replaced, even after the source stops listing
+     * that part.
+     */
+    summaryExternalId: text('summary_external_id'),
+    notesExternalId: text('notes_external_id'),
+    /** The group its source's preview lists it in, such as documents other people own. */
+    section: text('section').notNull(),
+    ownedByCaller: boolean('owned_by_caller').notNull(),
+    /**
+     * The email of whoever owns it in the source, so an admin can see who each item will belong to.
+     * Only for the organization's import, which a check here cannot tell: a person's leaves it null
+     * and has `ownedByCaller`.
+     */
+    ownerEmail: text('owner_email'),
+    title: text('title').notNull(),
+    sourceUrl: text('source_url'),
+    /**
+     * The person's tick. Listing the item again never takes it away, and gives it only to one found
+     * to be the person's own that no import has got to.
+     */
+    selected: boolean('selected').notNull(),
+    status: text('status').$type<SourceImportItemStatus>().notNull().default('found'),
+    /** Set while the source no longer lists it. Its Sim object is kept. */
+    goneAt: timestamp('gone_at'),
+    /** Why the last attempt wrote nothing, as a code. */
+    reason: text('reason'),
+    /** The named field or short fact behind the reason. */
+    detail: text('detail'),
+    /** Short facts from the source's listing, shown beside it in the preview. Each listing replaces them. */
+    previewNotes: jsonb('preview_notes').$type<string[]>().notNull().default([]),
+    /** What the last write left out or changed, as codes the report shows. Each write replaces them. */
+    notes: jsonb('notes').$type<string[]>().notNull().default([]),
+    sourceCreatedAt: timestamp('source_created_at'),
+    sourceUpdatedAt: timestamp('source_updated_at'),
+    /** Its update time in the source, or when it was first listed if the source gives none. Lists page on it. */
+    sortAt: timestamp('sort_at').notNull(),
+    /** Its version as last listed. */
+    versionKey: text('version_key').notNull(),
+    /**
+     * The last version dealt with for good: written, left alone on purpose, or failed for good.
+     * Trying that version again starts by clearing it.
+     */
+    handledVersionKey: text('handled_version_key'),
+    /** A ticked item whose listed version has not been dealt with, and that may still be written. */
+    pending: boolean('pending').generatedAlwaysAs(
+      (): SQL =>
+        sql`${sourceImportItem.selected} AND ${sourceImportItem.status} <> 'deleted_in_sim' AND ${sourceImportItem.goneAt} IS NULL AND ${sourceImportItem.handledVersionKey} IS DISTINCT FROM ${sourceImportItem.versionKey}`
+    ),
+    simObjectType: text('sim_object_type').$type<SourceImportObjectType>(),
+    /** Not a foreign key: this row has to outlive the object. */
+    simObjectId: text('sim_object_id'),
+    /** The object's revision as the import left it. */
+    simRevision: text('sim_revision'),
+    /** sha256 of the source content last written to the object. */
+    contentHash: text('content_hash'),
+    /** The copy written beside a file the person edited, in place of overwriting it. */
+    conflictObjectId: text('conflict_object_id'),
+    conflictRevision: text('conflict_revision'),
+    conflictContentHash: text('conflict_content_hash'),
+    extraObjects: jsonb('extra_objects').$type<SourceImportExtraObject[]>().notNull().default([]),
+    attempts: integer('attempts').notNull().default(0),
+    /** The last run that listed it. */
+    lastSeenRunId: text('last_seen_run_id'),
+    /** The last run that dealt with it, saved with the item so a run's counts survive a crash. */
+    settledRunId: text('settled_run_id'),
+    importedAt: timestamp('imported_at'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('source_import_item_identity_unique').on(
+      table.importId,
+      table.kind,
+      table.externalId
+    ),
+    uniqueIndex('source_import_item_summary_unique')
+      .on(table.importId, table.summaryExternalId)
+      .where(sql`${table.summaryExternalId} IS NOT NULL`),
+    uniqueIndex('source_import_item_notes_unique')
+      .on(table.importId, table.notesExternalId)
+      .where(sql`${table.notesExternalId} IS NOT NULL`),
+    /** Read backward for newest first. */
+    index('source_import_item_list_idx').on(table.importId, table.section, table.sortAt, table.id),
+    /** The work a run has left. */
+    index('source_import_item_pending_idx')
+      .on(table.importId, table.kind, table.id)
+      .where(sql`${table.pending}`),
+    check(
+      'source_import_item_status_check',
+      sql`${table.status} IN (${sqlTextList(SOURCE_IMPORT_ITEM_STATUSES)})`
+    ),
+    /** A meeting is known by its parts, and its own ID is always one of them. */
+    check(
+      'source_import_item_parts_check',
+      sql`CASE WHEN ${table.kind} = 'meeting' THEN (${table.externalId} IS NOT DISTINCT FROM ${table.summaryExternalId} OR ${table.externalId} IS NOT DISTINCT FROM ${table.notesExternalId}) AND ${table.summaryExternalId} IS DISTINCT FROM ${table.notesExternalId} ELSE ${table.summaryExternalId} IS NULL AND ${table.notesExternalId} IS NULL END`
+    ),
+    check(
+      'source_import_item_object_check',
+      sql`(${table.simObjectId} IS NULL) = (${table.simObjectType} IS NULL) AND (${table.simObjectId} IS NULL) = (${table.simRevision} IS NULL) AND (${table.status} <> 'imported' OR ${table.simObjectId} IS NOT NULL) AND (${table.simObjectId} IS NOT NULL OR ${table.contentHash} IS NULL)`
+    ),
+    check(
+      'source_import_item_conflict_check',
+      sql`(${table.conflictObjectId} IS NULL) = (${table.conflictRevision} IS NULL) AND (${table.conflictObjectId} IS NOT NULL OR ${table.conflictContentHash} IS NULL)`
+    ),
+  ]
+)
+
+/**
+ * When a knowledge base document's content (a search hit, a chunk, its original) was last returned
+ * to a person or an agent, at most once a day (`lib/content-use`). A narrow side table, so a stamp
+ * never rewrites or locks the wide, heavily indexed `document` row; `fillfactor = 70` (set in the
+ * migration) keeps the daily update HOT. No row means no use since `content_use_tracking` began.
+ */
+export const documentLastUsed = pgTable('document_last_used', {
+  documentId: text('document_id')
+    .primaryKey()
+    .references(() => document.id, { onDelete: 'cascade' }),
+  lastUsedAt: timestamp('last_used_at', { withTimezone: true }).notNull(),
+})
+
+/**
+ * The unused document review of an uploaded knowledge base document (`lib/knowledge/documents/
+ * unused-review`). A side table, so asking, keeping and answering never rewrite the wide `document`
+ * row; only an archive does. Keyed to the document's base, never its workspace: a base moved to
+ * another workspace takes its reviews with it, and that workspace's policy then applies.
+ */
+export const documentReview = pgTable(
+  'document_review',
+  {
+    documentId: text('document_id')
+      .primaryKey()
+      .references(() => document.id, { onDelete: 'cascade' }),
+    knowledgeBaseId: text('knowledge_base_id')
+      .notNull()
+      .references(() => knowledgeBase.id, { onDelete: 'cascade' }),
+    /** When a digest first asked about the document; null when no answer is awaited. */
+    requestedAt: timestamp('requested_at', { withTimezone: true }),
+    /** When someone last chose Keep or restored it; the unused period counts from here. */
+    keptAt: timestamp('kept_at', { withTimezone: true }),
+    /**
+     * Set while the review keeps the document archived. Restoring the document's knowledge base
+     * leaves such a document archived.
+     */
+    archivedAt: timestamp('archived_at', { withTimezone: true }),
+  },
+  (table) => ({
+    /** The 30-day sweep's queue: only documents awaiting an answer. */
+    requestedAtIdx: index('document_review_requested_at_idx')
+      .on(table.requestedAt)
+      .where(sql`${table.requestedAt} IS NOT NULL`),
+    /** The review page: a base's archived documents, newest first. */
+    knowledgeBaseArchivedIdx: index('document_review_kb_archived_idx').on(
+      table.knowledgeBaseId,
+      table.archivedAt,
+      table.documentId
+    ),
+  })
+)
+
+/**
+ * One unused document digest claimed for a recipient in a workspace for a UTC week starting
+ * Monday. The claim is what keeps the daily cron to one email a week.
+ */
+export const documentReviewDigest = pgTable(
+  'document_review_digest',
+  {
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspace.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    weekStart: timestamp('week_start', { withTimezone: true }).notNull(),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.workspaceId, table.userId, table.weekStart] }),
+    userIdx: index('document_review_digest_user_idx').on(table.userId),
+  })
+)
+
+/**
+ * When a workspace file's content (an open, a download, a read, a search or grep match) was last
+ * returned to a person or an agent, at most once a day (`lib/content-use`). A side table for the
+ * same reason as {@link documentLastUsed}.
+ */
+export const workspaceFileLastUsed = pgTable('workspace_file_last_used', {
+  fileId: text('file_id')
+    .primaryKey()
+    .references(() => workspaceFiles.id, { onDelete: 'cascade' }),
+  lastUsedAt: timestamp('last_used_at', { withTimezone: true }).notNull(),
+})

@@ -111,6 +111,7 @@ describe('commands parsed through commander', () => {
       ['100', 100],
       ['0', 0],
       ['null', null],
+      ['unlimited', 'unlimited'],
     ] as const)('sends --credit-limit %s without changing its meaning', async (value, expected) => {
       profileState.workspaceId = null
       const [path, options] = await run(

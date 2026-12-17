@@ -44,7 +44,7 @@ function signalCodeNote(exitCode: number): string | undefined {
  * Converts a failed code command into a code result, naming the error from the
  * last error headline of the traceback (stderr, else stdout). A signal's exit code
  * is appended to the value, since a killed process's last printed line (often a
- * warning) is not necessarily why it stopped.
+ * warning) is not necessarily why it stopped. With no headline, the value is the exit code.
  */
 export function processCodeFailure(result: SandboxCommandResult): SandboxCodeResult {
   const traceback = result.stderr || result.stdout
@@ -60,12 +60,10 @@ export function processCodeFailure(result: SandboxCommandResult): SandboxCodeRes
   const parsedErrorLine = errorLine ?? ''
   const name = separator > 0 ? parsedErrorLine.slice(0, separator) : 'Error'
   const headlineValue =
-    separator > 0
-      ? parsedErrorLine.slice(separator + 1).trim()
-      : parsedErrorLine || 'Execution failed'
-  const value = signalCodeNote(result.exitCode)
-    ? `${headlineValue} [${describeProcessExit(result.exitCode)}]`
-    : headlineValue
+    separator > 0 ? parsedErrorLine.slice(separator + 1).trim() : parsedErrorLine
+  const exit = describeProcessExit(result.exitCode)
+  let value = headlineValue || exit
+  if (headlineValue && signalCodeNote(result.exitCode)) value = `${headlineValue} [${exit}]`
   return {
     text: '',
     stdout: result.stdout,

@@ -65,6 +65,8 @@ function retentionDefaults(meetingsEnabled: boolean): OrganizationRetentionValue
     softDeleteRetentionHours: CLEANUP_CONFIG['cleanup-soft-deletes'].defaults.enterprise,
     taskCleanupHours: CLEANUP_CONFIG['cleanup-tasks'].defaults.enterprise,
     fileVersionRetentionHours: CLEANUP_CONFIG['cleanup-file-versions'].defaults.enterprise,
+    unusedDocumentReviewHours: null,
+    detachedConnectorDocumentRetentionHours: null,
     ...(meetingsEnabled ? meetingRetention(null) : {}),
     piiRedaction: null,
     retentionOverrides: null,
@@ -80,6 +82,9 @@ function configuredRetention(
     softDeleteRetentionHours: settings?.softDeleteRetentionHours ?? null,
     taskCleanupHours: settings?.taskCleanupHours ?? null,
     fileVersionRetentionHours: settings?.fileVersionRetentionHours ?? null,
+    unusedDocumentReviewHours: settings?.unusedDocumentReviewHours ?? null,
+    detachedConnectorDocumentRetentionHours:
+      settings?.detachedConnectorDocumentRetentionHours ?? null,
     ...(meetingsEnabled ? meetingRetention(settings) : {}),
     piiRedaction: settings?.piiRedaction?.rules
       ? {

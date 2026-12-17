@@ -42,6 +42,7 @@ on:
       - 'packages/desktop-bridge/**'
       - 'packages/browser-protocol/**'
       - 'packages/terminal-protocol/**'
+      - 'packages/speech-protocol/**'
       - 'packages/logger/**'
       - 'packages/security/**'
       - 'packages/tsconfig/**'

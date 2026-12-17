@@ -17,8 +17,11 @@ import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
 import { encryptSecret } from '@/lib/core/security/encryption'
 import {
   getManagedMcpConnector,
+  hexMcpUrlFromAddress,
+  isCatalogManagedMcpConnector,
   type ManagedMcpConnectorId,
   requireManagedMcpConnectorUrl,
+  type TenantRegisteredManagedMcpConnectorId,
 } from '@/lib/credential-groups/managed-mcp-connectors'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import {
@@ -31,6 +34,7 @@ import {
 import { getSharedHubSpotMcpClient, getSharedZoomMcpClient } from '@/lib/mcp/oauth/shared-clients'
 import { generateMcpServerId } from '@/lib/mcp/utils'
 import { isSearchProviderEnabled } from '@/lib/sim-search/live/provider-rollout'
+import { DEFAULT_HEX_HOST } from '@/tools/hex/utils'
 
 export class ManagedMcpConnectorError extends Error {
   constructor(
@@ -52,7 +56,12 @@ export interface ManagedMcpConnectorSummary {
 }
 
 export type CreateManagedMcpConnectorInput =
-  | { connectorId: Exclude<ManagedMcpConnectorId, 'databricks'> }
+  | { connectorId: Exclude<ManagedMcpConnectorId, TenantRegisteredManagedMcpConnectorId | 'hex'> }
+  | {
+      connectorId: 'hex'
+      /** The Hex workspace address; absent means app.hex.tech. */
+      host?: string
+    }
   | {
       connectorId: 'databricks'
       name: string
@@ -60,9 +69,16 @@ export type CreateManagedMcpConnectorInput =
       oauthClientId: string
       oauthClientSecret?: string
     }
+  | {
+      connectorId: 'glean'
+      url: string
+      oauthClientId: string
+      oauthClientSecret: string
+    }
 
 export interface UpdateManagedMcpConnectorInput {
   name?: string
+  /** Databricks: the MCP URL. Hex: the workspace address or its MCP URL. */
   url?: string
   oauthClientId?: string
   oauthClientSecret?: string | null
@@ -117,6 +133,32 @@ export async function loadOrganizationDatabricksSetup(
   return server
 }
 
+/** The organization's Hex workspace host; app.hex.tech when the stored URL is unreadable. */
+export async function loadOrganizationHexHost(
+  organizationId: string,
+  credentialGroupId: string
+): Promise<string> {
+  const [server] = await db
+    .select({ url: mcpServers.url })
+    .from(mcpServers)
+    .where(
+      and(
+        eq(mcpServers.organizationId, organizationId),
+        eq(mcpServers.credentialGroupId, credentialGroupId),
+        eq(mcpServers.managedConnectorId, 'hex'),
+        isNull(mcpServers.deletedAt)
+      )
+    )
+    .limit(1)
+  if (!server) throw new ManagedMcpConnectorError('Hex has not been added', 'not_found')
+  try {
+    return new URL(hexMcpUrlFromAddress(server.url ?? '')).hostname
+  } catch {
+    // An unreadable stored endpoint shows the default, so Configure can still repair it.
+    return DEFAULT_HEX_HOST
+  }
+}
+
 async function validateServerUrl(url: string): Promise<void> {
   try {
     validateMcpDomain(url)
@@ -155,19 +197,19 @@ export async function validateManagedMcpConnectorInput(
       'Zoom sign-in is not configured. Ask your Sim administrator to configure the Zoom MCP OAuth client.',
       'validation'
     )
-  const url = resolveManagedMcpConnectorUrl(
-    input.connectorId,
-    input.connectorId === 'databricks' ? input.url : undefined
-  )
+  const address = 'url' in input ? input.url : 'host' in input ? input.host : undefined
+  const url = resolveManagedMcpConnectorUrl(input.connectorId, address)
   await validateServerUrl(url)
   return { input, url }
 }
 
+/** `rawUrl` is the Databricks MCP URL or the typed Hex workspace address. */
 function resolveManagedMcpConnectorUrl(
   connectorId: ManagedMcpConnectorId,
   rawUrl?: string
 ): string {
   try {
+    if (connectorId === 'hex' && rawUrl !== undefined) return hexMcpUrlFromAddress(rawUrl)
     return requireManagedMcpConnectorUrl(connectorId, rawUrl)
   } catch (error) {
     if (error instanceof Error) {
@@ -236,6 +278,11 @@ export async function createManagedMcpConnector(
       'Zoom Search is not available for this organization',
       'forbidden'
     )
+  if (!isCatalogManagedMcpConnector(requested.connectorId) && scope.kind !== 'organization')
+    throw new ManagedMcpConnectorError(
+      `${getManagedMcpConnector(requested.connectorId).name} can only be registered for an organization`,
+      'validation'
+    )
   const { input, url } =
     'validated' in params ? params.validated : await validateManagedMcpConnectorInput(params.input)
   const connector = getManagedMcpConnector(input.connectorId)
@@ -243,16 +290,23 @@ export async function createManagedMcpConnector(
     scope.kind === 'workspace' ? scope.workspaceId : resourceScopeKey(scope),
     url
   )
-  const oauthClientId = input.connectorId === 'databricks' ? input.oauthClientId.trim() : null
+  const tenantRegistered = 'oauthClientId' in input
+  const oauthClientId = tenantRegistered ? input.oauthClientId.trim() : null
   const oauthClientSecret =
-    input.connectorId === 'databricks' && input.oauthClientSecret
+    tenantRegistered && input.oauthClientSecret
       ? (await encryptSecret(input.oauthClientSecret)).encrypted
       : null
   const name = input.connectorId === 'databricks' ? input.name.trim() : connector.name
   if (!name)
     throw new ManagedMcpConnectorError('Managed MCP connector name is required', 'validation')
-  if (input.connectorId === 'databricks' && !oauthClientId) {
-    throw new ManagedMcpConnectorError('Databricks OAuth Client ID is required', 'validation')
+  if (tenantRegistered && !oauthClientId) {
+    throw new ManagedMcpConnectorError(
+      `${connector.name} OAuth Client ID is required`,
+      'validation'
+    )
+  }
+  if (input.connectorId === 'glean' && !oauthClientSecret) {
+    throw new ManagedMcpConnectorError('Glean OAuth Client Secret is required', 'validation')
   }
 
   try {
@@ -395,9 +449,10 @@ export async function updateManagedMcpConnector(params: {
   input: UpdateManagedMcpConnectorInput
 }): Promise<ManagedMcpConnectorMutationResult> {
   const scope = resourceScopeFromOwner(params)
-  if (params.connectorId !== 'databricks') {
+  const connectorId = params.connectorId
+  if (connectorId !== 'databricks' && connectorId !== 'hex') {
     throw new ManagedMcpConnectorError(
-      'Only Databricks connector settings can be changed',
+      'Only Databricks and Hex connector settings can be changed',
       'validation'
     )
   }
@@ -416,7 +471,7 @@ export async function updateManagedMcpConnector(params: {
     .then((rows) => rows[0])
   if (!current) throw new ManagedMcpConnectorError('Managed MCP connector not found', 'not_found')
   const url = resolveManagedMcpConnectorUrl(
-    'databricks',
+    connectorId,
     params.input.url ?? current.url ?? undefined
   )
   if (url !== current.url) await validateServerUrl(url)
@@ -449,7 +504,7 @@ export async function updateManagedMcpConnector(params: {
           eq(mcpServers.id, current.id),
           resourceScopeCondition(mcpServers, scope),
           eq(mcpServers.credentialGroupId, params.credentialGroupId),
-          eq(mcpServers.managedConnectorId, 'databricks'),
+          eq(mcpServers.managedConnectorId, connectorId),
           isNull(mcpServers.deletedAt)
         )
       )
@@ -488,9 +543,9 @@ export async function updateManagedMcpConnector(params: {
     const nextName = params.input.name?.trim() ?? locked.name
     const nextOauthClientId = params.input.oauthClientId?.trim() ?? locked.oauthClientId
     if (!nextName) {
-      throw new ManagedMcpConnectorError('Databricks name is required', 'validation')
+      throw new ManagedMcpConnectorError('Name is required', 'validation')
     }
-    if (!nextOauthClientId) {
+    if (connectorId === 'databricks' && !nextOauthClientId) {
       throw new ManagedMcpConnectorError('Databricks OAuth Client ID is required', 'validation')
     }
     const nextOauthClientSecret =
@@ -551,10 +606,10 @@ export async function updateManagedMcpConnector(params: {
     }
     const rowValues = {
       credentialGroupId: params.credentialGroupId,
-      managedConnectorId: 'databricks' as const,
+      managedConnectorId: connectorId,
       createdBy: locked.createdBy,
       name: nextName,
-      description: getManagedMcpConnector('databricks').description,
+      description: getManagedMcpConnector(connectorId).description,
       transport: 'streamable-http',
       url,
       authType: 'oauth',

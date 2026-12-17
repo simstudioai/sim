@@ -221,8 +221,8 @@ Skip validation when using existing secrets or External Secrets Operator
 {{- fail "app.env.INTERNAL_API_SECRET must be at least 32 characters: the realtime server refuses to start with a shorter one. Generate one with: openssl rand -hex 32" }}
 {{- end }}
 {{- end }}
-{{- /* CRON_SECRET is required when cronjobs are enabled — pods reference it via secretKeyRef and would fail to start if the key is missing from the Secret. */ -}}
-{{- if and .Values.cronjobs.enabled (not .Values.app.env.CRON_SECRET) }}
+{{- /* CRON_SECRET is required when cronjobs render (app.enabled and cronjobs.enabled) — pods reference it via secretKeyRef and would fail to start if the key is missing from the Secret. */ -}}
+{{- if and .Values.app.enabled .Values.cronjobs.enabled (not .Values.app.env.CRON_SECRET) }}
 {{- fail "app.env.CRON_SECRET is required when cronjobs.enabled=true (every cron pod authenticates with this token). Generate one with: openssl rand -hex 32, or set cronjobs.enabled=false." }}
 {{- end }}
 {{- end }}
@@ -753,10 +753,6 @@ Validate Copilot configuration
       {{- fail "copilot.postgresql.auth.password is required when copilot.postgresql.enabled=true" -}}
     {{- end -}}
     {{- include "sim.rejectPlaceholderSecret" (list "copilot.postgresql.auth.password" .Values.copilot.postgresql.auth.password) -}}
-    {{- /* The password is written unescaped into DATABASE_URL, a double-quoted YAML string: these characters end or corrupt its userinfo part or the string. */ -}}
-    {{- if regexMatch "[@/:?#%\\[\\]\\s\"\\\\]" (toString .Values.copilot.postgresql.auth.password) -}}
-      {{- fail "copilot.postgresql.auth.password must not contain @ / : ? # % [ ] \" \\ or whitespace: it is written into the Mothership's DATABASE_URL unescaped. Generate one with: openssl rand -hex 24" -}}
-    {{- end -}}
   {{- else -}}
     {{- if and (or (not .Values.copilot.database.existingSecretName) (eq .Values.copilot.database.existingSecretName "")) (or (not .Values.copilot.database.url) (eq .Values.copilot.database.url "")) -}}
       {{- fail "Provide copilot.database.existingSecretName or copilot.database.url when copilot.postgresql.enabled=false" -}}
@@ -1465,6 +1461,17 @@ peer (`- {}`), the documented any-source value, so one in the list drops `from` 
 from:
   {{- toYaml $peers | nindent 2 }}
 {{- end -}}
+{{- end }}
+
+{{/*
+The `except` list of a NetworkPolicy's 0.0.0.0/0 egress block: networkPolicy.egressExceptCidrs, or
+the cloud metadata endpoints when it is empty.
+Usage, under `except:`: {{- include "sim.networkPolicy.egressExcept" . | nindent 10 }}
+*/}}
+{{- define "sim.networkPolicy.egressExcept" -}}
+{{- range $i, $cidr := default (list "169.254.169.254/32" "169.254.170.2/32") .Values.networkPolicy.egressExceptCidrs }}
+{{- if $i }}{{ "\n" }}{{ end }}- {{ $cidr | quote }}
+{{- end }}
 {{- end }}
 
 {{/*

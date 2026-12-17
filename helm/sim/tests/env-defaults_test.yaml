@@ -22,23 +22,36 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].env
           content:
+            name: IVM_POOL_SIZE
+            value: "4"
+
+  # The app picks the Vertex region per model, and a self-host never reads the Sim Cloud
+  # plan limits, so neither is preset.
+  - it: presets no Vertex region or Sim Cloud plan limits
+    template: deployment-app.yaml
+    set:
+      <<: *defaults
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: VERTEX_LOCATION
+          any: true
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
             name: BILLING_CONCURRENCY_LIMIT_FREE
-            value: "10"
-      - contains:
+          any: true
+      - notContains:
           path: spec.template.spec.containers[0].env
           content:
-            name: BILLING_CONCURRENCY_LIMIT_PRO
-            value: "50"
-      - contains:
+            name: EXECUTION_TIMEOUT_PRO
+          any: true
+      - notContains:
           path: spec.template.spec.containers[0].env
           content:
-            name: BILLING_CONCURRENCY_LIMIT_TEAM
-            value: "200"
-      - contains:
-          path: spec.template.spec.containers[0].env
-          content:
-            name: BILLING_CONCURRENCY_LIMIT_ENTERPRISE
-            value: "1000"
+            name: PRO_TABLES_LIMIT
+          any: true
 
   - it: inline mode renders localhost envDefaults on the realtime pod
     template: deployment-realtime.yaml

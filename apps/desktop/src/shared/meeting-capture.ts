@@ -1,7 +1,9 @@
 /** What the main process and the hidden recorder page say to each other. */
 import type { DesktopMeetingTrack, DesktopMeetingTrackStatus } from '@sim/desktop-bridge'
+import { SPEECH_INPUT_SAMPLE_RATE, type SpeechSession } from '@sim/speech-protocol'
 
-export const MEETING_SAMPLE_RATE = 16_000
+/** What the recorder hears at, which is what every speech-to-text connection is handed. */
+export const MEETING_SAMPLE_RATE = SPEECH_INPUT_SAMPLE_RATE
 export const MEETING_TRACKS = ['me', 'others'] as const satisfies readonly DesktopMeetingTrack[]
 
 /** How long a paused meeting keeps its speech-to-text sessions, which close after 15 s without sound. */
@@ -43,14 +45,6 @@ export type CaptureEvent =
 /** Why there is no speech-to-text session to be had now, and how long Sim asked to be left alone. */
 export interface NoSpeechSession {
   retryAfterMs: number | null
-}
-
-/** A speech-to-text session to connect to. */
-export interface SpeechSession {
-  protocol: 'elevenlabs-realtime'
-  url: string
-  /** Sim ends the session itself after this long. */
-  maxDurationMs: number
 }
 
 /** The recorder page's only way out, injected by its preload. */

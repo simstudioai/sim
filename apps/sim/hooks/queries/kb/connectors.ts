@@ -23,6 +23,7 @@ import {
   listKnowledgeConnectorsContract,
   listSearchSourcesContract,
   patchKnowledgeConnectorDocumentsContract,
+  restoreKnowledgeConnectorContract,
   type StartKnowledgeConnectorMemberEnrollmentData,
   startKnowledgeConnectorMemberEnrollmentContract,
   triggerKnowledgeConnectorSyncContract,
@@ -73,13 +74,16 @@ const CONNECTOR_DETAIL_STALE_TIME = 30 * 1000
 const CONNECTOR_DOCUMENT_LIST_STALE_TIME = 30 * 1000
 
 /**
- * A knowledge base has exactly one connector list, so `lists` is both the
- * prefix and the query's own key — there is no per-parameter leaf below it.
+ * A knowledge base has exactly one list of live connectors, so `lists` is both the
+ * prefix and the query's own key — there is no per-parameter leaf below it. Its
+ * disconnected, still-restorable connectors are a separate list.
  */
 export const connectorKeys = {
   all: (knowledgeBaseId?: string) =>
     [...knowledgeKeys.detail(knowledgeBaseId), 'connectors'] as const,
   lists: (knowledgeBaseId?: string) => [...connectorKeys.all(knowledgeBaseId), 'list'] as const,
+  restorable: (knowledgeBaseId?: string) =>
+    [...connectorKeys.all(knowledgeBaseId), 'restorable'] as const,
   details: (knowledgeBaseId?: string) => [...connectorKeys.all(knowledgeBaseId), 'detail'] as const,
   detail: (knowledgeBaseId?: string, connectorId?: string) =>
     [...connectorKeys.details(knowledgeBaseId), connectorId ?? ''] as const,
@@ -87,10 +91,12 @@ export const connectorKeys = {
 
 async function fetchConnectors(
   knowledgeBaseId: string,
+  state: 'live' | 'restorable',
   signal?: AbortSignal
 ): Promise<ConnectorData[]> {
   const result = await requestJson(listKnowledgeConnectorsContract, {
     params: { id: knowledgeBaseId },
+    query: { state },
     signal,
   })
 
@@ -135,7 +141,7 @@ export function isConnectorSyncingOrPending(connector: {
 export function useConnectorList(knowledgeBaseId?: string) {
   return useQuery({
     queryKey: connectorKeys.lists(knowledgeBaseId),
-    queryFn: ({ signal }) => fetchConnectors(knowledgeBaseId as string, signal),
+    queryFn: ({ signal }) => fetchConnectors(knowledgeBaseId as string, 'live', signal),
     enabled: Boolean(knowledgeBaseId),
     staleTime: CONNECTOR_LIST_STALE_TIME,
     refetchInterval: (query) => {
@@ -143,6 +149,16 @@ export function useConnectorList(knowledgeBaseId?: string) {
       if (!connectors?.length) return false
       return connectors.some(isConnectorSyncingOrPending) ? CONNECTOR_SYNC_POLL_INTERVAL_MS : false
     },
+  })
+}
+
+/** Disconnected connectors whose hidden documents can still be restored. */
+export function useRestorableConnectorList(knowledgeBaseId?: string) {
+  return useQuery({
+    queryKey: connectorKeys.restorable(knowledgeBaseId),
+    queryFn: ({ signal }) => fetchConnectors(knowledgeBaseId as string, 'restorable', signal),
+    enabled: Boolean(knowledgeBaseId),
+    staleTime: CONNECTOR_LIST_STALE_TIME,
   })
 }
 
@@ -739,16 +755,17 @@ export function useDeleteConnector(options?: UseDeleteConnectorOptions) {
     /** Run before invalidation can unmount the source page on a 404 response. */
     onSuccess: () => options?.onSuccess?.(),
     /**
-     * Removing a connector can take its documents with it, so the document
-     * lists and the base's own totals move — but nothing below them does.
+     * Removing a connector deletes or hides its documents, so the document
+     * lists, the base's own totals, and the per-document caches move.
      * Invalidating `knowledgeKeys.detail` as a prefix would also refetch every
-     * cached document detail, chunk page, and chunk search in the base.
+     * other query under the base.
      */
-    onSettled: (_data, error, { knowledgeBaseId, connectorId, deleteDocuments }) => {
+    onSettled: (_data, error, { knowledgeBaseId, connectorId }) => {
       if (error) {
         queryClient.invalidateQueries({ queryKey: connectorKeys.all(knowledgeBaseId) })
       } else {
         queryClient.invalidateQueries({ queryKey: connectorKeys.lists(knowledgeBaseId) })
+        queryClient.invalidateQueries({ queryKey: connectorKeys.restorable(knowledgeBaseId) })
         /** Retire stale detail pages without fetching the just-deleted resource during navigation. */
         void queryClient.cancelQueries({
           queryKey: connectorKeys.detail(knowledgeBaseId, connectorId),
@@ -766,14 +783,52 @@ export function useDeleteConnector(options?: UseDeleteConnectorOptions) {
         exact: true,
       })
       /**
-       * Only this branch takes documents with it, and any per-document detail,
-       * chunk page, or chunk search cached for one of them now points at a row
-       * that no longer exists. The ids are not in the response, so this is the
+       * Deleted documents, and kept ones a retention policy now hides, leave any
+       * per-document detail, chunk page, or chunk search cached for them pointing
+       * at a row nobody can read. The ids are not in the response, so this is the
        * narrowest prefix that reaches all of them.
        */
-      if (deleteDocuments) {
-        queryClient.invalidateQueries({ queryKey: knowledgeKeys.documentDetails(knowledgeBaseId) })
-      }
+      queryClient.invalidateQueries({ queryKey: knowledgeKeys.documentDetails(knowledgeBaseId) })
+      queryClient.invalidateQueries({ queryKey: knowledgeKeys.lists() })
+      queryClient.invalidateQueries({ queryKey: knowledgeKeys.searches() })
+    },
+  })
+}
+
+interface RestoreConnectorParams {
+  knowledgeBaseId: string
+  connectorId: string
+}
+
+async function restoreConnector({
+  knowledgeBaseId,
+  connectorId,
+}: RestoreConnectorParams): Promise<void> {
+  await requestJson(restoreKnowledgeConnectorContract, {
+    params: { id: knowledgeBaseId, connectorId },
+  })
+}
+
+/** Brings a disconnected connector and its hidden documents back. */
+export function useRestoreConnector() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: restoreConnector,
+    onError: (_error, { knowledgeBaseId }) => {
+      queryClient.invalidateQueries({ queryKey: connectorKeys.restorable(knowledgeBaseId) })
+    },
+    onSuccess: (_data, { knowledgeBaseId }) => {
+      queryClient.invalidateQueries({ queryKey: connectorKeys.lists(knowledgeBaseId) })
+      queryClient.invalidateQueries({ queryKey: connectorKeys.restorable(knowledgeBaseId) })
+      queryClient.invalidateQueries({ queryKey: knowledgeKeys.documentLists(knowledgeBaseId) })
+      queryClient.invalidateQueries({
+        queryKey: knowledgeKeys.detail(knowledgeBaseId),
+        exact: true,
+      })
+      queryClient.invalidateQueries({ queryKey: knowledgeKeys.documentDetails(knowledgeBaseId) })
+      queryClient.invalidateQueries({ queryKey: searchSourceKeys.lists() })
+      queryClient.invalidateQueries({ queryKey: searchIntegrationKeys.lists() })
       queryClient.invalidateQueries({ queryKey: knowledgeKeys.lists() })
       queryClient.invalidateQueries({ queryKey: knowledgeKeys.searches() })
     },

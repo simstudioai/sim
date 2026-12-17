@@ -13,7 +13,6 @@ import {
   user,
   workflowExecutionLogs,
 } from '@sim/db/schema'
-import { createLogger } from '@sim/logger'
 import { filterUndefined, toRecordOrNull } from '@sim/utils/object'
 import { sanitizeValueForJsonb } from '@sim/utils/string'
 import {
@@ -92,7 +91,6 @@ import {
 } from '@/lib/mothership/tools/desktop-tools'
 import { chatSandboxSessionKey } from '@/lib/mothership/tools/sandbox-session-key'
 
-const logger = createLogger('CopilotAsyncRunsRepo')
 const WORKFLOW_EXECUTION_CLAIM_PREFIX = 'workflow:'
 export const TERMINAL_RUN_STATUSES: CopilotRunStatus[] = ['complete', 'error', 'cancelled']
 // Resolve the tracer lazily per-call to avoid capturing the NoOp tracer
@@ -684,6 +682,10 @@ export async function getRunSegment(runId: string) {
   )
 }
 
+/**
+ * Returns the call's row, creating it for `runId` when none exists. A call with no run (the
+ * run-less execute route) gets its existing row or `null`: nothing is created.
+ */
 export async function upsertAsyncToolCall(input: {
   runId?: string | null
   checkpointId?: string | null
@@ -740,14 +742,7 @@ export async function upsertAsyncToolCall(input: {
 
       const incomingStatus = input.status ?? 'pending'
       const effectiveRunId = input.runId ?? null
-      if (!effectiveRunId) {
-        logger.warn('upsertAsyncToolCall missing runId and no existing row', {
-          toolCallId: input.toolCallId,
-          toolName: input.toolName,
-          status: input.status ?? 'pending',
-        })
-        return null
-      }
+      if (!effectiveRunId) return null
 
       const now = new Date()
       const sealedContext = sanitizeValueForJsonb(input.sealedContext)

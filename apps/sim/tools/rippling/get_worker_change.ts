@@ -9,7 +9,7 @@ export const ripplingGetWorkerChangeTool: ToolConfig<RipplingGetWorkerChangePara
   id: 'rippling_get_worker_change',
   name: 'Rippling Get Worker Change',
   description:
-    'Get one worker change event by its change event ID (not the worker ID). Beta: needs the Worker Changes API entitlement from Rippling and the worker-changes.read scope. Rippling documents expand (worker, changed_by) only for List Worker Changes, so it is unverified on this read.',
+    'Get one worker change event by its change event ID (not the worker ID). Beta: needs the Worker Changes API entitlement from Rippling and the worker-changes.read scope. Rippling documents expand (worker, changed_by) only for List Worker Changes and may ignore it here.',
   version: '1.0.0',
   effect: 'read',
   oauth: RIPPLING_CREDENTIAL_OAUTH,

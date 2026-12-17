@@ -26,6 +26,38 @@ query() {
     --arg sha "$GITHUB_SHA" --argjson repo_id "$GITHUB_REPOSITORY_ID" "$@"
 }
 
+# A staging or main push that lands one pull request (on main, the release) is the commit its
+# merge-queue `ci` run checked, and that run chose its suites from the diff against the commit the
+# push replaced, so it already covers everything this deployment adds. Admit it without waiting for validation to repeat it.
+# Anything else waits for validation below, which still runs on every push: a push landing a
+# group (the head's run chose suites from the previous entry only), a direct push, a listing
+# that failed or did not parse.
+if [ "$GITHUB_REF_NAME" = staging ] || [ "$GITHUB_REF_NAME" = main ]; then
+  queue_run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs" --method GET \
+    -f event=merge_group -f head_sha="$GITHUB_SHA" -F per_page=100 |
+    query -r --arg before "${PUSH_BEFORE:-}" '
+    if (.workflow_runs | type) != "array" or .total_count != (.workflow_runs | length)
+    then empty else .workflow_runs end
+    | map(select(
+        .path == ".github/workflows/ci.yml"
+        and .event == "merge_group"
+        and .head_sha == $sha
+        and ($before | test("^[0-9a-f]{40}$"))
+        and (.head_branch | type == "string"
+          and test("^gh-readonly-queue/" + $branch + "/pr-[0-9]+-" + $before + "$"))
+        and .repository.full_name == $repo
+        and .repository.id == $repo_id
+        and .head_repository.full_name == $repo
+        and .head_repository.id == $repo_id
+        and .conclusion == "success"
+        and (.id | type == "number" and . > 0 and floor == .)))
+    | first | .id // empty') || queue_run=''
+  if [ -n "$queue_run" ]; then
+    echo "Merge queue run $queue_run passed for $GITHUB_SHA."
+    exit 0
+  fi
+fi
+
 # GitHub's filtered run listing can lag a push by minutes, and can briefly return a page that
 # disagrees with its own count: both mean "not listed yet", so poll again rather than fail.
 run_id=''

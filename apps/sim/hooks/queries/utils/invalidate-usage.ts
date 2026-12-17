@@ -1,5 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { subscriptionKeys } from '@/hooks/queries/utils/subscription-keys'
+import { workspaceBudgetKeys } from '@/hooks/queries/utils/workspace-budget-keys'
 import { workspaceUsageKeys } from '@/hooks/queries/utils/workspace-usage-keys'
 
 /**
@@ -10,13 +11,14 @@ const USAGE_SETTLE_DELAY_MS = 1000
 
 /**
  * Invalidates the workspace credit/usage reads after anything that moves the balance.
- * Both families are keyed per workspace but derive from one billing account, so the
- * family prefixes are what must refetch.
+ * The families are keyed per workspace but derive from one billing account, so the
+ * family prefixes are what must refetch. Workspace credit budgets count the same usage.
  */
 export function invalidateWorkspaceUsage(queryClient: QueryClient) {
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: workspaceUsageKeys.creditAvailabilities() }),
     queryClient.invalidateQueries({ queryKey: workspaceUsageKeys.gates() }),
+    queryClient.invalidateQueries({ queryKey: workspaceBudgetKeys.details() }),
   ])
 }
 

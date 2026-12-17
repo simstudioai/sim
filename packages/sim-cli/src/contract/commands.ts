@@ -271,6 +271,7 @@ export const CLI_CONTRACT: CliContract = {
   // Hidden in favour of the protocol `sim chat` command, which consumes the
   // endpoint as an NDJSON stream so the reply prints as it generates.
   chat: { hidden: true },
+  askOrganizationAssistant: { hidden: true },
   createCredentialConnection: { hidden: true },
   createCredentialWorkloadIdentitySubject: { hidden: true },
   createServiceAccountCredential: { hidden: true },
@@ -310,7 +311,8 @@ export const CLI_CONTRACT: CliContract = {
       "List credit usage events (an OAuth login or personal API key reports only your events; a workspace API key reports every member's in aggregate, unattributed)",
     flags: {
       source: {
-        describe: 'Filter by usage source; sim-chat combines Sim agent and workspace Chat usage',
+        describe:
+          'Filter by usage source; sim-chat combines Sim agent and workspace Chat usage, and mcp_copilot is Sim Chat used through MCP',
       },
       period: { describe: 'Billing period' },
       startDate: { describe: 'Custom period start (ISO 8601)' },
@@ -416,6 +418,12 @@ export const CLI_CONTRACT: CliContract = {
     flags: {
       documentIds: { name: 'document', list: true },
     },
+  },
+  restoreKnowledgeConnector: {
+    command: 'knowledge connectors restore',
+    pathArgumentNames: KNOWLEDGE_BASE_PATH_ARGUMENT,
+    describe:
+      'Restore a disconnected knowledge connector before its document retention window expires',
   },
   syncKnowledgeConnector: {
     command: 'knowledge connectors sync',
@@ -610,7 +618,7 @@ export const CLI_CONTRACT: CliContract = {
       includeWorkflowState: {
         embeddedRequestDefault: 'false',
         describe:
-          'Include the saved workflow snapshot (default: true; Sim’s in-app agent leaves it out unless this flag is passed). Set false to omit block configuration from a log read. Other run fields are unchanged.',
+          'Include the saved workflow snapshot (default: true, or false when the Sim agent runs the command). Set false to omit block configuration from a log read. Other run fields are unchanged.',
       },
     },
     fields: [
@@ -1334,6 +1342,50 @@ blocks you add from it.`,
     command: 'workspaces access-requests cancel',
     profileWorkspacePath: true,
   },
+  listOrganizationWebhooks: {
+    command: 'organizations webhooks list',
+    pathFlags: ORGANIZATION_FLAG,
+    columns: [
+      { header: 'id' },
+      { header: 'url' },
+      { header: 'enabled', format: 'bool' },
+      { header: 'failing', path: 'failingSince', format: 'timestamp' },
+      { header: 'created', path: 'createdAt', format: 'timestamp' },
+    ],
+  },
+  createOrganizationWebhook: {
+    command: 'organizations webhooks create',
+    pathFlags: ORGANIZATION_FLAG,
+  },
+  getOrganizationWebhook: { command: 'organizations webhooks get', pathFlags: ORGANIZATION_FLAG },
+  updateOrganizationWebhook: {
+    command: 'organizations webhooks update',
+    pathFlags: ORGANIZATION_FLAG,
+  },
+  deleteOrganizationWebhook: {
+    command: 'organizations webhooks delete',
+    pathFlags: ORGANIZATION_FLAG,
+    confirm: 'This deletes the endpoint and its delivery history. Pending deliveries are not sent.',
+  },
+  rotateOrganizationWebhookSecret: {
+    command: 'organizations webhooks rotate-secret',
+    pathFlags: ORGANIZATION_FLAG,
+  },
+  listOrganizationWebhookDeliveries: {
+    command: 'organizations webhooks deliveries list',
+    pathFlags: ORGANIZATION_FLAG,
+    columns: [
+      { header: 'id' },
+      { header: 'event', path: 'eventType' },
+      { header: 'status' },
+      { header: 'attempts' },
+      { header: 'created', path: 'createdAt', format: 'timestamp' },
+    ],
+  },
+  redeliverOrganizationWebhook: {
+    command: 'organizations webhooks deliveries redeliver',
+    pathFlags: ORGANIZATION_FLAG,
+  },
   discoverOrganizationAccessRequests: {
     command: 'organizations access-requests discover',
     pathFlags: ORGANIZATION_FLAG,
@@ -1405,6 +1457,30 @@ blocks you add from it.`,
     command: 'organizations members usage-limit update',
     pathFlags: ORGANIZATION_FLAG,
   },
+  getOrganizationDefaultMemberUsageLimit: {
+    command: 'organizations usage-limits default get',
+    pathFlags: ORGANIZATION_FLAG,
+  },
+  updateOrganizationDefaultMemberUsageLimit: {
+    command: 'organizations usage-limits default set',
+    pathFlags: ORGANIZATION_FLAG,
+  },
+  getOrganizationWorkspaceBudget: {
+    command: 'organizations workspaces usage-limit get',
+    pathFlags: ORGANIZATION_FLAG,
+  },
+  setOrganizationWorkspaceBudget: {
+    command: 'organizations workspaces usage-limit set',
+    pathFlags: ORGANIZATION_FLAG,
+  },
+  clearOrganizationWorkspaceBudget: {
+    command: 'organizations workspaces usage-limit clear',
+    pathFlags: ORGANIZATION_FLAG,
+  },
+  getWorkspaceBudget: {
+    command: 'workspaces usage-limit get',
+    profileWorkspacePath: true,
+  },
   getOrganizationUsageSummary: {
     command: 'organizations usage summary',
     pathFlags: ORGANIZATION_FLAG,
@@ -1422,6 +1498,29 @@ blocks you add from it.`,
     columns: [{ header: 'id' }, { header: 'name' }, { header: 'role' }],
   },
   getOrganization: { command: 'organizations get' },
+  searchOrganization: {
+    command: 'organizations search run',
+    pathFlags: ORGANIZATION_FLAG,
+    flags: {
+      query: { describe: 'Text to search for' },
+      documentIds: {
+        name: 'document',
+        list: true,
+        describe: 'Document ID to search in (repeatable)',
+      },
+      nativeQueries: {
+        json: true,
+        describe: 'Queries in a source’s own language, as [{"provider":"...","query":"..."}]',
+      },
+    },
+    itemsPath: 'results',
+    columns: [
+      { header: 'source', path: 'connectorType' },
+      { header: 'title' },
+      { header: 'date', path: 'sourceDate' },
+      { header: 'link', path: 'citationUrl' },
+    ],
+  },
   prepareSearchSources: {
     command: 'organizations search sources prepare',
     pathFlags: ORGANIZATION_FLAG,
@@ -1552,11 +1651,31 @@ blocks you add from it.`,
     // create, so naming the group still lists.
     defaultSubcommand: true,
     pathFlags: ORGANIZATION_FLAG,
-    columns: [{ header: 'id' }, { header: 'name' }],
+    columns: [
+      { header: 'id' },
+      { header: 'name' },
+      { header: 'kind' },
+      { header: 'member', path: 'member.email' },
+    ],
   },
   createOrganizationWorkspace: {
     command: 'organizations workspaces create',
     pathFlags: ORGANIZATION_FLAG,
+  },
+  getRetiredWorkspaceReport: {
+    command: 'organizations retired-workspaces report',
+    pathFlags: ORGANIZATION_FLAG,
+  },
+  listRetiredWorkspaceItems: {
+    command: 'organizations retired-workspaces items',
+    pathFlags: ORGANIZATION_FLAG,
+    columns: [
+      { header: 'id' },
+      { header: 'name' },
+      { header: 'status' },
+      { header: 'usage' },
+      { header: 'last used', path: 'lastUsedAt', format: 'timestamp' },
+    ],
   },
   listOrganizationMembers: {
     command: 'organizations members list',
@@ -1786,6 +1905,10 @@ blocks you add from it.`,
       { header: 'user', path: 'userId' },
     ],
   },
+  setWorkspaceMember: {
+    command: 'workspaces members set',
+    profileWorkspacePath: true,
+  },
   updateWorkspaceMember: {
     command: 'workspaces members update',
     profileWorkspacePath: true,
@@ -1982,7 +2105,7 @@ blocks you add from it.`,
     command: 'tables dispatches cancel',
     describe: 'Cancel a running dispatch',
     confirm:
-      'This stops the dispatch. Cells already handed to the queue keep running — use `tables cancel-runs` to stop those.',
+      'This stops the dispatch. Cells already scheduled to run still run — use `tables cancel-runs` to stop those.',
   },
   replaceWorkflowChatDeployment: {
     command: 'workflows chat publish',

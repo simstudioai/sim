@@ -38,6 +38,7 @@
     "@sim/desktop-bridge": "workspace:*",
     "@sim/logger": "workspace:*",
     "@sim/security": "workspace:*",
+    "@sim/speech-protocol": "workspace:*",
     "@sim/terminal-protocol": "workspace:*",
     "@sim/utils": "workspace:*",
     "@xterm/headless": "6.0.0",

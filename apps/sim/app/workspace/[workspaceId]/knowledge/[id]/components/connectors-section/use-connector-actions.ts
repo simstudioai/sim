@@ -123,6 +123,7 @@ export function useConnectorActions({
       open: confirmRemove,
       onOpenChange: setRemoveOpen,
       requiresDocumentDeletion,
+      keptDocumentRetentionHours: connector.keptDocumentRetentionHours,
       deleteDocuments,
       setDeleteDocuments,
       pending: remove.isPending,

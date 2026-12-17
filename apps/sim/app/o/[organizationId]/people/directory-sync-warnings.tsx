@@ -13,13 +13,13 @@ import {
 import { SquareArrowUpRight } from '@sim/emcn/icons'
 import { SIM_DOCS_URL } from '@sim/utils/site'
 import type { PeopleSyncIssuePreview, PeopleSyncStatus } from '@/lib/api/contracts/people-sync'
+import { countLabel } from '@/lib/core/utils/count-label'
 import {
   adminConsoleUrl,
   DIRECTORY_SOURCE_TEXT,
   emailProblem,
   ISSUE_CATEGORY_LABELS,
 } from '@/lib/people/sync/issue-text'
-import { countLabel } from '@/app/o/[organizationId]/people/count-label'
 import { useExportPeopleSyncIssues, usePeopleSyncIssues } from '@/hooks/queries/people-sync'
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })

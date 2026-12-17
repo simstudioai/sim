@@ -180,4 +180,24 @@ describe('integration-specific organization grants', () => {
       ).toThrow()
     }
   })
+
+  it('never lets a workspace use Glean sign-ins, which exist for the import alone', () => {
+    const everyType = buildOrganizationAccountAccessPolicy('group-1', [
+      { workspaceId: 'workspace-1', access: { mode: 'all' } },
+    ])
+    expect(organizationAccountPolicyAllowsWorkspace(everyType, 'workspace-1', 'mcp:notion')).toBe(
+      true
+    )
+    expect(organizationAccountPolicyAllowsWorkspace(everyType, 'workspace-1', 'mcp:glean')).toBe(
+      false
+    )
+    expect(() =>
+      organizationAccountWorkspaceGrantsSchema.parse([
+        {
+          workspaceId: 'workspace-1',
+          access: { mode: 'selected', credentialTypes: ['mcp:glean'] },
+        },
+      ])
+    ).toThrow('Unknown credential type')
+  })
 })

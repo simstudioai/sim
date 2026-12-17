@@ -123,6 +123,16 @@ describe('xAIProvider.executeRequest', () => {
     })
   })
 
+  it('keeps the provider error as the cause of the ProviderError', async () => {
+    const rateLimited = Object.assign(new Error('Rate limit reached'), { status: 429 })
+    mockCreate.mockRejectedValue(rateLimited)
+
+    const failure = await run({}).catch((error: unknown) => error)
+
+    expect(failure).toMatchObject({ name: 'ProviderError', message: 'Rate limit reached' })
+    expect((failure as Error).cause).toBe(rateLimited)
+  })
+
   it.each([false, true])(
     'keeps capped decisions unexecuted and accounts usage when synthesis failure is %s',
     async (failsSynthesis) => {

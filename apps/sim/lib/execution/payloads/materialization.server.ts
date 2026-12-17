@@ -29,7 +29,10 @@ import {
   isGeneratedDocumentSourceType,
   isPublicStorageContext,
 } from '@/lib/uploads/utils/file'
-import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
+import {
+  downloadServableFileFromStorage,
+  recordServableFileUse,
+} from '@/lib/uploads/utils/file.server'
 import { rebindWorkspaceFileDelegatedPrincipal } from '@/lib/workspace-files/application/delegated-principal'
 import {
   readStoredWorkspaceFileRecordByKey,
@@ -408,6 +411,8 @@ export async function readUserFileContentWithContributors(
   try {
     const servable = await downloadServableFileFromStorage(file, requestId, log, {
       maxBytes: maxSourceBytes,
+      // Recorded once the bytes pass every check below and are returned.
+      recordUse: false,
     })
     buffer = servable.buffer
     renderedContributingFiles = servable.contributingFiles
@@ -446,6 +451,7 @@ export async function readUserFileContentWithContributors(
     options.chunked || options.offset !== undefined || options.length !== undefined
   const selected = shouldSlice ? normalizeRange(buffer, options) : buffer
   assertInlineMaterializationSize(selected.length, options.maxBytes ?? MAX_FUNCTION_INLINE_BYTES)
+  recordServableFileUse(file, renderedContributingFiles)
 
   return {
     content: options.encoding === 'base64' ? bufferToBase64(selected) : selected.toString('utf8'),

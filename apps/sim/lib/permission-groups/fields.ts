@@ -32,6 +32,9 @@ const oauthApp = z.union([
  *   skips the UI still reaches the API.
  * - `request`: controls access-request admission and approval, without granting use.
  * - `default`: a preference used when initializing a resource, without restricting access.
+ * - `grant`: gives access that is withheld until a group gives it, where every other key withholds
+ *   access that is given until then. A person holds it when any one group gives it to them, so no
+ *   capability rule, which decides from one group's config, can read it.
  *
  * Declared rather than inferred, because `ui-only` is the value an admin is
  * most likely to mistake for a control — twelve keys shipped that way.
@@ -45,7 +48,13 @@ const oauthApp = z.union([
  * they share, and `check:permission-group-enforcement` is what keeps it honest
  * in both directions.
  */
-type PermissionGroupEnforcement = 'capability' | 'executor' | 'ui-only' | 'default' | 'request'
+type PermissionGroupEnforcement =
+  | 'capability'
+  | 'executor'
+  | 'ui-only'
+  | 'default'
+  | 'request'
+  | 'grant'
 
 /**
  * Which group a key's capability is actually read from when it is enforced.
@@ -160,7 +169,7 @@ interface DenylistField<TItem extends z.ZodType = z.ZodType> {
  * exists for `satisfies`, never as an annotation.
  */
 type PermissionGroupField = {
-  readonly kind: 'boolean-restriction' | 'allowlist' | 'denylist' | 'preference'
+  readonly kind: 'boolean-restriction' | 'allowlist' | 'denylist' | 'preference' | 'grant'
   readonly writeSchema: z.ZodType
   readonly readSchema: z.ZodType
   readonly tolerantSchema: z.ZodType
@@ -222,6 +231,18 @@ function denylist<TItem extends z.ZodType, TEnforcement extends PermissionGroupE
     phrasing,
   }
 }
+
+const invitationApprovalSchema = z
+  .enum(['none', 'required'])
+  .describe(
+    'Whether a workspace admin who is not an organization owner or admin needs an organization admin to approve each person they add to a workspace. `required` turns each invitation of an organization member into a request in the organization queue.'
+  )
+
+const searchApiGrantSchema = z
+  .boolean()
+  .describe(
+    'Whether the group lets people use organization Search and the Assistant with their own API keys. On the default group it covers every organization member; on any other group, the members assigned to it, whichever workspaces the group targets. Off in every group, no one can.'
+  )
 
 const agentDefaultModelSchema = z
   .string()
@@ -574,6 +595,38 @@ export const PERMISSION_GROUP_FIELDS = {
     'executor',
     'Model vendors listed in effectiveConfig.deniedModelVendors are blocked.'
   ),
+  /**
+   * Turns a workspace admin's invitation into a request an organization admin approves per
+   * person. The `invitations.workspace` capability reads it: a group that withholds invitations
+   * still lets its workspace admins invite when each invitation becomes a request.
+   */
+  invitationApproval: {
+    kind: 'preference',
+    writeSchema: invitationApprovalSchema.optional(),
+    readSchema: invitationApprovalSchema.default('none'),
+    tolerantSchema: invitationApprovalSchema.catch('none'),
+    default: 'none' as const,
+    enforcement: 'request',
+  },
+  disableBrowserTelemetry: booleanRestriction('capability', {
+    scope: 'organization',
+    id: 'disable-browser-telemetry',
+    label: 'Browser Telemetry',
+    category: 'Privacy',
+    hint: "Revoke browser telemetry. Members' browsers stop sending performance and error diagnostics to Sim.",
+  }),
+  /**
+   * The one key that gives access rather than withholding it. Read by `resolveSearchApiAccess`, across
+   * every group that names the person.
+   */
+  allowSearchApi: {
+    kind: 'grant',
+    writeSchema: searchApiGrantSchema.optional(),
+    readSchema: searchApiGrantSchema.default(false),
+    tolerantSchema: searchApiGrantSchema.catch(false),
+    default: false as boolean,
+    enforcement: 'grant',
+  },
 } satisfies Record<string, PermissionGroupField>
 
 export type PermissionGroupFields = typeof PERMISSION_GROUP_FIELDS
@@ -583,6 +636,7 @@ export type PermissionGroupRestrictionKey = {
   [K in PermissionGroupConfigKey]: PermissionGroupFields[K]['enforcement'] extends
     | 'default'
     | 'request'
+    | 'grant'
     ? never
     : K
 }[PermissionGroupConfigKey]
@@ -593,7 +647,8 @@ export const PERMISSION_GROUP_RESTRICTION_KEYS = (
 ).filter(
   (key): key is PermissionGroupRestrictionKey =>
     PERMISSION_GROUP_FIELDS[key].enforcement !== 'default' &&
-    PERMISSION_GROUP_FIELDS[key].enforcement !== 'request'
+    PERMISSION_GROUP_FIELDS[key].enforcement !== 'request' &&
+    PERMISSION_GROUP_FIELDS[key].enforcement !== 'grant'
 )
 
 type DerivedPermissionGroupConfig = {

@@ -24,7 +24,16 @@ import {
   toast,
   useScrollEdges,
 } from '@sim/emcn'
-import { ArrowLeft, MoreHorizontal, PanelLeft, Pin, Plus, Search, Send } from '@sim/emcn/icons'
+import {
+  ArrowLeft,
+  MoreHorizontal,
+  PanelLeft,
+  Pin,
+  Plus,
+  Search,
+  Send,
+  Workspaces,
+} from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryClient } from '@tanstack/react-query'
@@ -78,6 +87,8 @@ function DisabledReasonTooltip({ reason, children }: DisabledReasonTooltipProps)
 
 interface WorkspaceHeaderProps {
   organizationHref: string | null
+  /** The organization's Workspaces settings page, for its administrators; null for others. */
+  organizationWorkspacesHref: string | null
   /** The active workspace object */
   activeWorkspace?: { name: string } | null
   /** Current workspace ID */
@@ -125,6 +136,7 @@ interface WorkspaceHeaderProps {
  */
 function WorkspaceHeaderImpl({
   organizationHref,
+  organizationWorkspacesHref,
   activeWorkspace,
   workspaceId,
   workspaces,
@@ -276,7 +288,7 @@ function WorkspaceHeaderImpl({
   const canCreateWorkspace = workspaceCreationPolicy?.canCreate ?? true
   const createWorkspaceDisabledReason =
     workspaceCreationPolicy?.canCreate === false ? workspaceCreationPolicy.reason : null
-  const { isInvitationsDisabled: isInvitationsDisabledByConfig } = usePermissionConfig()
+  const { isWorkspaceInvitationsDisabled: isInvitationsDisabledByConfig } = usePermissionConfig()
   /**
    * Only workspace admins can invite. The modal takes this as a prop, so each
    * entry point supplies it — the pre-consolidation modal derived it internally,
@@ -772,6 +784,14 @@ function WorkspaceHeaderImpl({
                         Invite teammates
                       </DropdownMenuItem>
                     </DisabledReasonTooltip>
+                  )}
+                  {organizationWorkspacesHref && (
+                    <DropdownMenuItem size='lg' asChild>
+                      <SettingsGuardedLink href={organizationWorkspacesHref}>
+                        <Workspaces className='size-[14px]' />
+                        Browse all workspaces
+                      </SettingsGuardedLink>
+                    </DropdownMenuItem>
                   )}
                   <ViewInvitationsMenuItem
                     onOpen={() => {

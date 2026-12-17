@@ -7,9 +7,14 @@ import {
   OrchestrationError,
   type OrchestrationRequestContext,
 } from '@/lib/core/orchestration/types'
-import { getPerson, listPeople } from '@/lib/people/application/use-cases'
+import { countPeople, getPerson, listPeople } from '@/lib/people/application/use-cases'
 import { isPeopleEnabled } from '@/lib/people/feature-flag'
-import type { DirectoryIdentity, PeopleFieldFilters, PersonRecord } from '@/lib/people/repository'
+import type {
+  DirectoryIdentity,
+  PeopleFieldFilters,
+  PeopleGroupField,
+  PersonRecord,
+} from '@/lib/people/repository'
 import { readSortedCursor, writeSortedCursor } from '@/app/api/v2/lib/response'
 
 /** Said when a query matches no one, so a caller looks for people outside the organization in search. */
@@ -124,61 +129,140 @@ export async function readDirectoryPerson({
   }
 }
 
-/**
- * Finds people in the organization's directory through the People page's use cases. A first page
- * holding exactly one person answers with that person's reporting line, so "who is X's manager" or
- * "who reports to X" takes one call. The cursor resumes only the organization and query it was
- * minted for.
- */
-export async function findDirectoryPeople({
-  principal,
-  organizationId,
-  request,
-  query,
-  managerPersonId,
-  underPersonId,
-  cursor,
-  ...fields
-}: DirectoryLookupInput &
+/** A directory listing or count: who asks, where, and the filters, as `search_people` names them. */
+type DirectoryQuery = DirectoryLookupInput &
   PeopleFieldFilters & {
     query?: string
     managerPersonId?: string
     underPersonId?: string
-    cursor?: string
-  }) {
-  const scope = cursorScopeKey(cursorRoute(listPeopleContract, { id: organizationId }), {
-    search: query,
-    managerPersonId,
-    underPersonId,
-    ...fields,
-  })
-  const page = await listPeople.execute({
-    principal,
-    input: {
+    startedAfter?: string
+    startedBefore?: string
+  }
+
+/**
+ * The People use cases' scope for a query. Under a person, finding no one may mean the wrong
+ * person, so an empty answer says so.
+ */
+function directoryScope({
+  organizationId,
+  query,
+  managerPersonId,
+  underPersonId,
+  startedAfter,
+  startedBefore,
+  ...fields
+}: Omit<DirectoryQuery, 'principal' | 'request'>) {
+  return {
+    scope: {
       organizationId,
       search: query,
       fields,
       managerId: managerPersonId,
       underId: underPersonId,
-      cursorKeys: readSortedCursor(cursor, 'name', 'asc', scope),
+      startedAfter,
+      startedBefore,
     },
-    request,
+    datesSet: Boolean(startedAfter || startedBefore),
+    reportNote: managerPersonId || underPersonId ? NO_REPORT_MATCH_NOTE : undefined,
+  }
+}
+
+/**
+ * Finds people in the organization's directory through the People page's use cases. A first page
+ * holding exactly one person answers with that person's reporting line, so "who is X's manager" or
+ * "who reports to X" takes one call. The cursor resumes only the organization and query it was
+ * minted for. With start dates, the first page also says how many people they leave out for
+ * having no start date.
+ */
+export async function findDirectoryPeople({
+  principal,
+  request,
+  cursor,
+  ...filters
+}: DirectoryQuery & { cursor?: string }) {
+  const { scope, datesSet, reportNote } = directoryScope(filters)
+  const { organizationId, query, ...cursorFilters } = filters
+  const cursorScope = cursorScopeKey(cursorRoute(listPeopleContract, { id: organizationId }), {
+    search: query,
+    ...cursorFilters,
   })
+  const [page, dated] = await Promise.all([
+    listPeople.execute({
+      principal,
+      input: { ...scope, cursorKeys: readSortedCursor(cursor, 'name', 'asc', cursorScope) },
+      request,
+    }),
+    datesSet && !cursor ? countPeople.execute({ principal, input: scope, request }) : undefined,
+  ])
+  const undated = dated ? { withoutStartDate: dated.withoutStartDate } : {}
   const [only] = page.data
   if (only && page.data.length === 1 && !cursor)
-    return readDirectoryPerson({ principal, organizationId, request, personId: only.memberId })
-  const nextCursor = writeSortedCursor(page.nextCursorKeys, 'name', 'asc', scope)
+    return {
+      ...(await readDirectoryPerson({
+        principal,
+        organizationId,
+        request,
+        personId: only.memberId,
+      })),
+      ...undated,
+    }
+  const nextCursor = writeSortedCursor(page.nextCursorKeys, 'name', 'asc', cursorScope)
+  // No one starting in a date range is an answer, not a sign the person is outside the organization.
   const note = page.data.length
     ? undefined
-    : managerPersonId || underPersonId
-      ? NO_REPORT_MATCH_NOTE
-      : NO_PEOPLE_MATCH_NOTE
+    : (reportNote ?? (datesSet ? undefined : NO_PEOPLE_MATCH_NOTE))
   return {
     people: page.data.map((person) => ({
       ...personFacts(person),
       totalDirectReports: person.reportCount ?? 0,
     })),
     ...(nextCursor ? { nextCursor } : {}),
+    ...undated,
     ...(note ? { note } : {}),
   }
+}
+
+/**
+ * Counts the people {@link findDirectoryPeople} would list for the same filters, broken down by a
+ * field's values or by manager. A count of zero is itself the answer, so only one under a person
+ * carries a note.
+ */
+async function countDirectoryPeople({
+  principal,
+  request,
+  groupBy,
+  ...filters
+}: DirectoryQuery & { groupBy: PeopleGroupField }) {
+  const { scope, datesSet, reportNote } = directoryScope(filters)
+  const { total, groups, unset, other, withoutStartDate } = await countPeople.execute({
+    principal,
+    input: { ...scope, groupBy },
+    request,
+  })
+  return {
+    total,
+    groups: groups.map(({ key, value, count }) =>
+      groupBy === 'manager' ? { value, personId: key, count } : { value, count }
+    ),
+    unset,
+    ...(other ? { other } : {}),
+    ...(datesSet ? { withoutStartDate } : {}),
+    ...(!total && reportNote ? { note: reportNote } : {}),
+  }
+}
+
+/**
+ * `search_people` on every surface: one person's reporting line with `personId`, counts with
+ * `groupBy`, or else the people the filters match.
+ */
+export async function searchDirectoryPeople({
+  personId,
+  groupBy,
+  cursor,
+  ...filters
+}: DirectoryQuery & { personId?: string; groupBy?: PeopleGroupField; cursor?: string }) {
+  const { principal, organizationId, request } = filters
+  if (personId) return readDirectoryPerson({ principal, organizationId, request, personId })
+  if (groupBy) return countDirectoryPeople({ ...filters, groupBy })
+  return findDirectoryPeople({ ...filters, cursor })
 }

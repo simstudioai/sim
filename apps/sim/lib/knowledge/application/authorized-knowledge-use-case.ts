@@ -1,6 +1,7 @@
 import type { OrganizationDelegatedPrincipal, Principal } from '@sim/auth/principal'
 import {
   type AuthorizingUseCase,
+  admitsPersonalApiKey,
   defineAuthorizedWorkspaceUseCase,
   type PrincipalForOperation,
   recordProjectedUseCaseAuditEntries,
@@ -35,8 +36,19 @@ function requireKnowledgePrincipal<O extends ScopedKnowledgeOperation>(
   principal: Principal,
   operation: O
 ): asserts principal is KnowledgePrincipalForOperation<O> {
-  if (principal.kind !== 'organization_delegated')
+  if (principal.kind !== 'organization_delegated') {
+    /**
+     * Which form applies is known only once the context is. A personal key that covers just the
+     * organization form passes here; the funnel of the resolved form checks its scope again.
+     */
+    if (
+      principal.kind === 'personal_api_key' &&
+      operation.principalKinds.includes(principal.kind) &&
+      admitsPersonalApiKey(principal, operation.organizationOperation)
+    )
+      return
     return requireAllowedWorkspacePrincipal(principal, operation)
+  }
   if (
     !operation.organizationOperation.principalKinds.includes('organization_delegated') ||
     !operation.organizationOperation.delegatedServices?.includes(principal.serviceId)

@@ -9,7 +9,7 @@ Use a File block to read `report.pdf`, an Agent to summarize it, and another Fil
 
 <WorkflowPreview workflow={FILE_SUMMARY_WORKFLOW} height={200} />
 
-Before running the example, upload `report.pdf` to workspace **Files** and choose an Agent model and provider that support PDF attachments. The execution identity must have access to the file and permission to create the summary.
+Before running the example, upload `report.pdf` to workspace **Files** and choose an Agent model and provider that support PDF attachments. The person or key running the workflow must have access to the file and permission to create the summary.
 
 ## Read the file [#reading-a-file-in]
 
@@ -55,7 +55,7 @@ These operations cover common file-processing paths:
 | **Write** | Save text or an existing file object to workspace Files | `id`, `name`, `size`, `url`, `version`, `revision` |
 | **Append** | Add text to an existing file | `id`, `name`, `size`, `url`, `version`, `revision` |
 
-The current File block also supports listing, searching, applying edits, archives, sharing, and folder operations. See the [File block reference](/integrations/file) for their inputs and limits.
+The File block also supports listing, searching, applying edits, archives, sharing, and folder operations. See the [File block reference](/integrations/file) for their inputs and limits.
 
 ### Extract text
 

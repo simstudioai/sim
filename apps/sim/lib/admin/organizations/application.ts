@@ -35,6 +35,7 @@ import {
 } from '@/lib/billing/subscriptions/utils'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
+import { deleteOrganizationWebhookEndpointsTx } from '@/lib/organization-webhooks/application'
 import { enqueueOrganizationResourceCleanup } from '@/lib/organizations/resource-cleanup'
 import { detachOrganizationWorkspacesTx } from '@/lib/workspaces/organization-workspaces'
 import { getOrganizationOwnerId } from '@/lib/workspaces/policy'
@@ -291,6 +292,7 @@ export const deleteAdminOrganization = defineAdminUseCase(
      * the organization survives.
      */
     const { detachedWorkspaceIds, auditEntries } = await db.transaction(async (tx) => {
+      await deleteOrganizationWebhookEndpointsTx(tx, organizationId)
       const detached = await detachOrganizationWorkspacesTx(tx, organizationId)
       /**
        * Checked again now that the detach holds the organization lock, which subscription

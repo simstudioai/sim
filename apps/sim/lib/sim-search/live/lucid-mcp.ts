@@ -1,6 +1,6 @@
-import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { isRecordLike } from '@sim/utils/object'
 import { truncate } from '@sim/utils/string'
+import { readSearchCandidates } from '@/lib/sim-search/live/candidates'
 import {
   dateSortDirection,
   hasDateBounds,
@@ -80,35 +80,16 @@ async function metadata(
   }
 }
 
-/**
- * Reads each candidate's current metadata, keeping the documents already read when the search
- * deadline or a transport failure cuts the rest short. No new read starts after a failure. A
- * provider answer ({@link NativeSearchError}: rate limit, read budget, reconnect) is rethrown, as
- * is any failure when nothing was read.
- */
+/** Reads each candidate's current metadata, excluding documents whose product no longer matches. */
 async function candidateMetadata(
   client: ManagedSearchMcpClient,
   candidates: { id: string; kind: string }[]
-): Promise<{ documents: NativeDocument[]; dropped: boolean; interrupted: boolean }> {
-  let failure: { error: unknown } | undefined
-  let providerError: NativeSearchError | undefined
-  let dropped = false
-  const read = await mapWithConcurrency(candidates, METADATA_CONCURRENCY, async (candidate) => {
-    if (failure) return undefined
-    try {
-      const document = await metadata(client, candidate.id)
-      if (document?.kind === candidate.kind) return document
-      dropped = true
-    } catch (error) {
-      failure ??= { error }
-      if (error instanceof NativeSearchError) providerError ??= error
-    }
-    return undefined
+) {
+  const read = await readSearchCandidates(candidates, METADATA_CONCURRENCY, async (candidate) => {
+    const document = await metadata(client, candidate.id)
+    return document?.kind === candidate.kind ? document : undefined
   })
-  if (providerError) throw providerError
-  const documents = read.filter((document) => document !== undefined)
-  if (failure && !documents.length) throw failure.error
-  return { documents, dropped, interrupted: Boolean(failure) }
+  return { documents: read.results, dropped: read.dropped, interrupted: read.interrupted }
 }
 
 export async function searchLucidMcp(
@@ -138,6 +119,9 @@ export async function searchLucidMcp(
       invalid(
         'Lucid document search requires a document UUID or Lucid URL and a literal text query.'
       )
+    // Searched alongside the metadata read, whose checks still decide first.
+    const searched = client.call('lucid_search_document', { id: scope.id, queries: [query] })
+    searched.catch(() => {})
     const document = await metadata(client, scope.id)
     if (!document) invalid('Lucid document metadata is incomplete or no longer readable.')
     if (
@@ -145,9 +129,7 @@ export async function searchLucidMcp(
       !products.some((product) => product === document.kind)
     )
       invalid('The Lucid document does not match the requested product.')
-    const result = object(
-      await client.call('lucid_search_document', { id: document.id, queries: [query] })
-    )
+    const result = object(await searched)
     const matchedResource = resource(string(result.edit_url))
     if (
       result.document_id !== document.id ||

@@ -127,7 +127,12 @@ beforeEach(() => {
     periodStart: new Date('2026-08-01'),
     periodEnd: new Date('2026-09-01'),
   })
-  mockGetOrgMemberUsageLimit.mockResolvedValue(2)
+  mockGetOrgMemberUsageLimit.mockResolvedValue({
+    limit: 2,
+    source: 'member',
+    memberLimit: 2,
+    defaultLimit: null,
+  })
   mockGetOrgMemberUsageForCurrentPeriod.mockResolvedValue(1)
   mockIsOrgMemberUsageLimitTarget.mockResolvedValue(true)
   mockSetOrgMemberUsageLimit.mockResolvedValue(undefined)
@@ -256,7 +261,14 @@ describe('organization credit-limit API', () => {
     admin()
     const response = await getLimit(request('members/external-user/usage-limit'), context)
     expect(await response.json()).toEqual({
-      data: { creditsUsed: 200, creditLimit: 400, billingInterval: 'month' },
+      data: {
+        creditsUsed: 200,
+        creditLimit: 400,
+        limitSource: 'member',
+        memberCreditLimit: 400,
+        defaultCreditLimit: null,
+        billingInterval: 'month',
+      },
     })
     expect(mockGetOrgMemberUsageForCurrentPeriod).toHaveBeenCalledWith(
       'org',

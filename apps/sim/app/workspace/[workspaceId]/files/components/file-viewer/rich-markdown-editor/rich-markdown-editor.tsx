@@ -24,9 +24,11 @@ import {
   truncateSelectionText,
 } from '@/lib/mothership/chat/selection-context'
 import type { FileDownloadSource } from '@/lib/uploads/client/download'
+import { type FileTextEncoding, restoreByteOrderMark } from '@/lib/uploads/client/text-content'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
 import { inter } from '@/app/_styles/fonts/inter/inter'
 import { FindBar } from '@/app/workspace/[workspaceId]/components/find-bar/find-bar'
+import { FileEncodingNotice } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-encoding-notice'
 import { FileSaveConflict } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-save-conflict'
 import { PreviewLoadingFrame } from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-shared'
 import {
@@ -363,6 +365,7 @@ function RichMarkdownSurface({
     reloadLatestContent,
     downloadDraft,
     acceptedBaselineContent,
+    encoding,
   } = useEditableFileContent({
     file,
     workspaceId,
@@ -393,8 +396,17 @@ function RichMarkdownSurface({
     )
   }
 
+  /** The shared document is saved as UTF-8 by the relay, so an unsupported file must not join one. */
+  const isUnsupportedEncoding = encoding === 'unsupported'
+  const collaborationMode = isUnsupportedEncoding
+    ? 'unsupported'
+    : collaborationDeclined
+      ? 'local'
+      : collaborationGeneration
+
   return (
     <>
+      {canEdit && isUnsupportedEncoding && <FileEncodingNotice />}
       {hasConflict && (
         <FileSaveConflict
           isReloading={isReloading}
@@ -403,7 +415,7 @@ function RichMarkdownSurface({
         />
       )}
       <LoadedRichMarkdownEditor
-        key={`${file.id}:${previewContextKey ?? ''}:${collaborationDeclined ? 'local' : collaborationGeneration}`}
+        key={`${file.id}:${previewContextKey ?? ''}:${collaborationMode}`}
         recoveringCollaboration={collaborationGeneration > 0}
         onWriteAccessLost={resetCollaboration}
         onReadOnlyJoinRejected={declineCollaboration}
@@ -411,8 +423,9 @@ function RichMarkdownSurface({
         workspaceId={workspaceId}
         content={content}
         acceptedBaselineContent={acceptedBaselineContent}
+        encoding={encoding}
         isStreaming={isStreamInteractionLocked}
-        canEdit={canEdit}
+        canEdit={canEdit && !isUnsupportedEncoding}
         userId={userId}
         userName={userName}
         autoFocus={autoFocus}
@@ -420,7 +433,7 @@ function RichMarkdownSurface({
         streamOperation={streamOperation}
         disableStreamingAutoScroll={disableStreamingAutoScroll}
         disableTagging={disableTagging}
-        collaborative={collaborative && !collaborationDeclined}
+        collaborative={collaborative && !collaborationDeclined && !isUnsupportedEncoding}
         onChange={setDraftContent}
         onSaveShortcut={saveImmediately}
         downloadSourceRef={downloadSourceRef}
@@ -443,6 +456,8 @@ interface LoadedRichMarkdownEditorProps {
   content: string
   /** Accepted external baseline, excluding local serialization echoes and own save acknowledgements. */
   acceptedBaselineContent?: string
+  /** How the stored file is encoded; `content` never carries its byte order mark. */
+  encoding?: FileTextEncoding
   /** True while agent output is streaming in: the editor renders it read-only and syncs each chunk. */
   isStreaming: boolean
   canEdit: boolean
@@ -499,6 +514,7 @@ export function LoadedRichMarkdownEditor({
   workspaceId,
   content,
   acceptedBaselineContent,
+  encoding,
   isStreaming,
   canEdit,
   userId,
@@ -1422,14 +1438,17 @@ export function LoadedRichMarkdownEditor({
   useImperativeHandle<FileDownloadSource | null, FileDownloadSource | null>(
     downloadSourceRef,
     () =>
-      editor && canExportSnapshot
+      editor && canExportSnapshot && encoding !== 'unsupported'
         ? {
             fileId: file.id,
             workspaceId,
             getContent: () => {
               if (editor.isDestroyed) return null
-              if (showPlaceholder) return placeholder?.markdown ?? null
+              if (showPlaceholder) {
+                return placeholder ? restoreByteOrderMark(placeholder.markdown, encoding) : null
+              }
               if (collaborationEnabled) {
+                /** The shared frontmatter already carries the byte order mark. */
                 return applyFrontmatter(
                   saveFrontmatterResolverRef.current(),
                   postProcessSerializedMarkdown(editor.getMarkdown())
@@ -1437,7 +1456,10 @@ export function LoadedRichMarkdownEditor({
               }
               /** Preserve unsupported source syntax and the displayed frame of a held rewrite. */
               if (lastSyncedBodyRef.current === null) return null
-              return applyFrontmatter(lastSyncedFrontmatterRef.current, lastSyncedBodyRef.current)
+              return restoreByteOrderMark(
+                applyFrontmatter(lastSyncedFrontmatterRef.current, lastSyncedBodyRef.current),
+                encoding
+              )
             },
           }
         : null,
@@ -1449,6 +1471,7 @@ export function LoadedRichMarkdownEditor({
       placeholder,
       collaborationEnabled,
       canExportSnapshot,
+      encoding,
     ]
   )
 

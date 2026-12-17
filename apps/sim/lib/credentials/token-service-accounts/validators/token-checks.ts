@@ -22,8 +22,10 @@ import {
 } from '@/lib/credentials/token-service-accounts/validators/http'
 import { githubTokenExpiration, gitlabTokenExpiration } from '@/lib/credentials/vendor-token-expiry'
 import { buildJupyterAuthHeaders, normalizeJupyterServerUrl } from '@/lib/internal/jupyter/protocol'
+import { normalizeBambooHRCompanyDomain } from '@/lib/oauth/bamboohr'
 import { getDashboardHost } from '@/tools/amplitude/utils'
 import { ashbyAuthHeaders } from '@/tools/ashby/utils'
+import { bambooHRHeaders, bambooHRUrl } from '@/tools/bamboohr/utils'
 import { BITBUCKET_API_BASE, bitbucketHeaders } from '@/tools/bitbucket/utils'
 import { CBINSIGHTS_API_BASE } from '@/tools/cbinsights/utils'
 import { checkrHeaders } from '@/tools/checkr/utils'
@@ -719,6 +721,25 @@ export const validateGammaServiceAccount = tokenCheckValidator({
 })
 
 /**
+ * Reads the caller's own record (`/employees/0`), which also answers when the key's user has no
+ * employee record. BambooHR answers 401 to an unknown key and 403 once repeated
+ * unknown keys have paused API access, so both reject it.
+ * https://documentation.bamboohr.com/docs/getting-started
+ */
+export const validateBambooHRServiceAccount = tokenCheckValidator({
+  serviceLabel: 'BambooHR',
+  domain: ({ domain }) => {
+    const companyDomain = normalizeBambooHRCompanyDomain(domain ?? '')
+    if (!companyDomain) throw new Error('invalid company domain')
+    return companyDomain
+  },
+  request: ({ apiToken, domain = '' }) => ({
+    url: bambooHRUrl({ domain }, '/api/v1/employees/0'),
+    headers: bambooHRHeaders({ accessToken: apiToken, credentialType: 'service_account' }),
+  }),
+})
+
+/**
  * Listing one ticket answers 200 for a valid key and 401 otherwise. An agent whose role or plan
  * does not reach tickets gets a 403 that says so, which still proves the key; every other 403 (a
  * locked or suspended account) rejects it. https://api.freshservice.com/#error
@@ -928,15 +949,16 @@ export const validateGranolaServiceAccount = tokenCheckValidator({
 })
 
 /**
- * Hex's list-projects endpoint (the one the Hex tools call) answers 200 for a valid token and 401
- * otherwise, on the hex.tech host of the token's workspace.
+ * Hex's Me endpoint needs no scope, so it answers 200 for any valid personal or workspace token
+ * (including one scoped only to users, groups, or data connections) and 401 otherwise, on the
+ * hex.tech host of the token's workspace.
  */
 export const validateHexServiceAccount = tokenCheckValidator({
   serviceLabel: 'Hex',
   domain: ({ domain }) => normalizeHexHost(domain),
   defaultDomain: DEFAULT_HEX_HOST,
   request: ({ apiToken, domain }) => ({
-    url: `${hexApiBase(domain)}/projects?limit=1`,
+    url: `${hexApiBase(domain)}/users/me`,
     headers: { Authorization: `Bearer ${apiToken}`, Accept: 'application/json' },
   }),
 })

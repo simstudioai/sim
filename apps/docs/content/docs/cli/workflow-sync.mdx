@@ -1,6 +1,6 @@
 ---
 title: Workflow imports and workspace sync
-description: Preview destination choices, apply reviewed changes, and reconcile operation completion.
+description: Preview destination choices, apply reviewed changes, and confirm the operation completed.
 ---
 
 Import an exported workflow as a draft, or fork and sync related workspaces. Preview the destination bindings, apply the same choices, and inspect the operation receipt before using the destination.
@@ -28,7 +28,7 @@ Forking and sync require Enterprise on billing-enabled deployments. Billing-disa
 
 ### 1. Export and inspect the workflow
 
-`--include-references` adds a versioned manifest of resource identities and their occurrences. `sim workflows export` clears registered credential fields and keeps non-secret workspace bindings, such as table and knowledge base IDs; `--no-include-workspace-bindings` clears those too. It does not remove every ordinary variable value or literal configuration; inspect the payload before sharing it. Credentials and secret values are not transferred as destination resources.
+`--include-references` adds a versioned manifest of resource identities and their occurrences. `sim workflows export` clears registered credential fields and keeps non-secret workspace bindings, such as table and knowledge base IDs; `--no-include-workspace-bindings` clears those too. The API export does the opposite: it clears these bindings unless the request sets `includeWorkspaceBindings=true`. It does not remove every ordinary variable value or literal configuration; inspect the payload before sharing it. Credentials and secret values are not transferred as destination resources.
 
 Pin JSON because import does not accept YAML:
 
@@ -108,9 +108,9 @@ sim --profile destination --workspace "$DESTINATION_WORKSPACE" --output json \
   --request-id "$IMPORT_REQUEST_ID" --wait
 ```
 
-Mapped import creates the draft atomically after required bindings/configuration resolve. The receipt includes imported IDs and `idMap`; remapping occurs before graph ID regeneration. The workflow remains a draft and must be deployed for ordinary execution.
+Once required bindings and configuration resolve, a mapped import creates the draft in one step. Mappings and bindings use source IDs; imported blocks get new IDs, and the receipt includes the imported IDs and `idMap`, which maps each source ID to its new one. The workflow remains a draft and must be deployed for ordinary execution.
 
-Plain imports without mapping options retain their earlier behavior and return no durable operation receipt. Supplying mapping options, including `--mappings '[]'`, requires both `--request-id` and `--preview-fingerprint`. JSON flags accept `@file` or `@-` for local stdin.
+An import without mapping options returns no operation receipt. Supplying mapping options, including `--mappings '[]'`, requires both `--request-id` and `--preview-fingerprint`. JSON flags accept `@file` or `@-` for local stdin.
 
 ## Fork, push, and pull
 
@@ -151,7 +151,7 @@ sim --profile destination --workspace "$DESTINATION_WORKSPACE" --output json \
   --request-id "$SYNC_REQUEST_ID" --yes --wait
 ```
 
-Include identical inline mappings, dependent values, and trigger choices on preview/apply when using them. Sync mapping entries use `resourceType`, `sourceId`, and `targetId`; import entries use `kind`. Inline sync mappings persist in the same transaction as the sync.
+Include identical inline mappings, dependent values, and trigger choices on preview/apply when using them. Sync mapping entries use `resourceType`, `sourceId`, and `targetId`; import entries use `kind`. Apply saves inline sync mappings together with the sync.
 
 For example, `--mappings` takes:
 
@@ -183,7 +183,7 @@ Omitting `--dependent-values` reuses saved choices. Supplying the flag replaces 
 
 ### Review trigger URLs and target changes
 
-Preview's `ready` means the change can commit; it is not deployment readiness. Sync replaces eligible targets and deploys admitted snapshots while preserving exclusions. Merely undeploying a source does not archive its mapped target.
+Preview's `ready` means the change can commit; it is not deployment readiness. Sync replaces eligible targets and deploys the synced versions; excluded workflows stay excluded. Merely undeploying a source does not archive its mapped target.
 
 Inspect `triggerSlots` before replacing webhook triggers:
 
@@ -195,9 +195,9 @@ Pass identical trigger choices to preview and apply. Candidates belong to the sa
 
 Rollback restores the latest inbound sync using prior deployed versions. It can archive sync-created workflows and restore archived targets, but does not restore arbitrary drafts or undo every resource copy. Inspect pending activation work. Unlink removes the relationship/mappings while retaining content; exclusions keep selected workflows out of later syncs. See [Workspace commands](/cli/workspaces).
 
-## Reconcile completion and retries
+## Check completion and retry [#reconcile-completion-and-retries]
 
-An apply receipt includes `operationId`, `requestId`, `workspaceId`, `applied`, `status`, resource IDs, and issues. `applied:true` means the transaction committed, even if later copying or deployment fails.
+An apply receipt includes `operationId`, `requestId`, `workspaceId`, `applied`, `status`, resource IDs, and issues. `applied:true` means the changes were saved, even if later copying or deployment fails.
 
 Poll in the receipt's workspace, which can differ from the workspace receiving workflows:
 
@@ -221,17 +221,13 @@ The default wait is 3600 seconds; zero waits indefinitely. The request timeout i
 | `3` | Operation committed but requires configuration |
 | `4` | Wait timed out; the operation can still continue |
 
-Inspect `issues`, copied-resource progress, the exact admitted deployments' readiness, and trigger URL changes. Completed imports and forks remain drafts. For sync, verify deployment readiness before using the environment.
+Inspect `issues`, copied-resource progress, each deployment's `ready` status, and trigger URL changes. Completed imports and forks remain drafts. For sync, verify deployment readiness before using the environment. A completed operation does not prove the destination's provider connections work; test them in the destination.
 
 ### Recover a lost response
 
-Use `workspaces operations list --request-id "$REQUEST_ID"` in the same receipt workspace, or retry the identical mutation with its original ID. Lists retain `{data, nextCursor}` and contain stored snapshots; `operations get` or `operations wait` refreshes completion status. Timeout and uncertain-mutation diagnostics retain reconciliation IDs.
+Use `workspaces operations list --request-id "$REQUEST_ID"` in the same receipt workspace, or retry the identical mutation with its original ID. Lists retain `{data, nextCursor}` and contain stored snapshots; `operations get` or `operations wait` refreshes completion status. When the outcome of a mutation is unknown, the error has code `MUTATION_OUTCOME_UNKNOWN` and its details carry the `requestId` and `workspaceId` to look up.
 
 Identical authorized retries return the original operation. Changed inputs under that request ID return 409. If a preview is stale and nothing committed, obtain a new preview and use a new ID for the revised request. The CLI does not invent a new ID to retry an uncertain mutation.
-
-## Validation boundary
-
-Validate provider connections in the destination environment as well as the platform operation report. Repository integration fixtures do not establish a live provider connection.
 
 ## Related docs
 
@@ -242,4 +238,3 @@ Validate provider connections in the destination environment as well as the plat
 - [Promote to another workspace](/workflows/code/promote): copy a workspace directory kept in git to another workspace, without linking the two
 - [Selectors](/cli/selectors)
 - [Exit codes](/cli/scripting#exit-codes)
-- [Workflow-sync contributor harness](/api-reference/workflow-sync#related-docs)

@@ -308,7 +308,7 @@ export const listMyActivity = defineAuthorizedKnowledgeUseCase({
             signal: settled.signal,
           })
           const resolved = await waitWithAbort(
-            resolveListedLiveAccount(owner, userId, account, signal),
+            resolveListedLiveAccount(owner, userId, account, signal, pool),
             signal
           )
           return waitWithAbort(

@@ -1,8 +1,9 @@
 'use client'
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { requestJson } from '@/lib/api/client/request'
 import {
+  type AccessRequestRecord,
   type AccessRequestScope,
   type AccessRequestStatus,
   type CreateAccessRequestBody,
@@ -22,6 +23,7 @@ import type {
   WorkspaceCreditAvailability,
   WorkspaceUsageGate,
 } from '@/lib/api/contracts/workspaces'
+import { isAdminRaisedScope } from '@/lib/billing/limit-scope'
 import { ACCESS_REQUEST_LIST_PAGE_SIZE } from '@/ee/access-requests/lib/constants'
 import {
   ACCESS_REQUESTS_STALE_TIME,
@@ -30,9 +32,16 @@ import {
 import { invalidateWorkspaceUsage } from '@/hooks/queries/utils/invalidate-usage'
 import { organizationKeys } from '@/hooks/queries/utils/organization-keys'
 import { permissionGroupKeys } from '@/hooks/queries/utils/permission-group-keys'
+import { workspaceBudgetKeys } from '@/hooks/queries/utils/workspace-budget-keys'
 import { workspaceUsageKeys } from '@/hooks/queries/utils/workspace-usage-keys'
 
 const ACCESS_REQUESTS_POLL_INTERVAL = 30_000
+
+/** A workspace's budget reports its pending budget request, so every change to one refreshes it. */
+function invalidateBudgetOfRequest(queryClient: QueryClient, request: AccessRequestRecord) {
+  if (request.target.kind === 'workspace_usage_limit')
+    void queryClient.invalidateQueries({ queryKey: workspaceBudgetKeys.details() })
+}
 export const ACCESS_REQUEST_PAGE_SIZE = ACCESS_REQUEST_LIST_PAGE_SIZE
 
 export function useDiscoverAccessRequests(query: DiscoverAccessRequestsQuery, enabled = true) {
@@ -53,7 +62,7 @@ export function useDiscoverAccessRequests(query: DiscoverAccessRequestsQuery, en
         )
         const usageKey = workspaceUsageKeys.gate(query.workspaceId)
         const usage = queryClient.getQueryData<WorkspaceUsageGate>(usageKey)
-        if (usage?.scope === 'member' && usage.isExceeded) {
+        if (usage?.isExceeded && isAdminRaisedScope(usage.scope)) {
           void queryClient.refetchQueries(
             { queryKey: usageKey, exact: true, type: 'active', stale: true },
             { cancelRefetch: false }
@@ -61,7 +70,7 @@ export function useDiscoverAccessRequests(query: DiscoverAccessRequestsQuery, en
         }
         const creditKey = workspaceUsageKeys.creditAvailability(query.workspaceId)
         const credit = queryClient.getQueryData<WorkspaceCreditAvailability>(creditKey)
-        if (credit?.scope === 'member') {
+        if (isAdminRaisedScope(credit?.scope)) {
           void queryClient.refetchQueries(
             { queryKey: creditKey, exact: true, type: 'active', stale: true },
             { cancelRefetch: false }
@@ -146,9 +155,10 @@ export function useCreateAccessRequest() {
   return useMutation({
     mutationFn: (body: CreateAccessRequestBody) =>
       requestJson(createAccessRequestContract, { body }),
-    onSuccess: () => {
+    onSuccess: ({ request }) => {
       void queryClient.invalidateQueries({ queryKey: accessRequestKeys.lists() })
       void queryClient.invalidateQueries({ queryKey: accessRequestKeys.discoveries() })
+      invalidateBudgetOfRequest(queryClient, request)
     },
   })
 }
@@ -163,10 +173,11 @@ export function useCancelAccessRequest() {
   return useMutation({
     mutationFn: ({ scope, requestId }: CancelAccessRequestVariables) =>
       requestJson(cancelAccessRequestContract, { params: { requestId }, body: { scope } }),
-    onSuccess: () => {
+    onSuccess: ({ request }) => {
       void queryClient.invalidateQueries({ queryKey: accessRequestKeys.lists() })
       void queryClient.invalidateQueries({ queryKey: accessRequestKeys.discoveries() })
       void queryClient.invalidateQueries({ queryKey: accessRequestKeys.details() })
+      invalidateBudgetOfRequest(queryClient, request)
     },
   })
 }
@@ -194,12 +205,18 @@ export function useResolveAccessRequest() {
       void queryClient.invalidateQueries({ queryKey: accessRequestKeys.lists() })
       void queryClient.invalidateQueries({ queryKey: accessRequestKeys.details() })
       void queryClient.invalidateQueries({ queryKey: accessRequestKeys.discoveries() })
+      invalidateBudgetOfRequest(queryClient, request)
       if (request.status !== 'fulfilled') return
-      if (request.target.kind === 'usage_limit') {
+      const { kind } = request.target
+      if (kind === 'usage_limit' || kind === 'workspace_usage_limit') {
         void invalidateWorkspaceUsage(queryClient)
-        void queryClient.invalidateQueries({
-          queryKey: organizationKeys.memberUsageLimit(request.organizationId, request.requester.id),
-        })
+        if (kind === 'usage_limit')
+          void queryClient.invalidateQueries({
+            queryKey: organizationKeys.memberUsageLimit(
+              request.organizationId,
+              request.requester.id
+            ),
+          })
       } else {
         void queryClient.invalidateQueries({ queryKey: permissionGroupKeys.all })
       }

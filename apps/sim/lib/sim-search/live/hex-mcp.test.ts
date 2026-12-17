@@ -41,11 +41,13 @@ function client(
     metadata?: unknown[]
     pages?: unknown[]
     projectFailure?: Error
+    serverUrl?: string
   } = {}
 ) {
   let page = 0
   let metadataRead = 0
   const api: ManagedSearchMcpClient = {
+    serverUrl: options.serverUrl ?? 'https://app.hex.tech/mcp',
     async call(name, args) {
       if (name === 'get_me') return { org: { id: options.workspace ?? WORKSPACE } }
       if (name === 'search_projects')
@@ -105,6 +107,35 @@ describe('Hex source retrieval', () => {
     ).rejects.toThrow()
   })
 
+  it('searches and links a workspace on its own hex.tech host', async () => {
+    const dedicated = client({
+      serverUrl: 'https://acme.hex.tech/mcp',
+      search: {
+        orgId: WORKSPACE,
+        baseUrl: 'https://acme.hex.tech',
+        projects: [{ projectId: PROJECT, type: 'project' }],
+      },
+    })
+    const page = await searchHexMcp(dedicated, { query: 'deployment', limit: 10, scopes: [] })
+    expect(page.documents.map((document) => document.url)).toEqual([
+      `https://acme.hex.tech/${WORKSPACE}/hex/${PROJECT}/draft/logic`,
+    ])
+    expect((await readHexMcp(dedicated, reference)).url).toBe(
+      `https://acme.hex.tech/${WORKSPACE}/hex/${PROJECT}/draft/logic`
+    )
+  })
+
+  it('refuses search results that name a host other than the connected one', async () => {
+    const search = { orgId: WORKSPACE, baseUrl: 'https://app.hex.tech', projects: [] }
+    await expect(
+      searchHexMcp(client({ serverUrl: 'https://acme.hex.tech/mcp', search }), {
+        query: 'deployment',
+        limit: 10,
+        scopes: [],
+      })
+    ).rejects.toThrow(/unsupported search response or a different workspace/)
+  })
+
   it('excludes mismatched project metadata instead of returning stale search titles', async () => {
     const page = await searchHexMcp(client({ metadata: [{ ...metadata, id: OTHER }] }), {
       query: 'deployment',
@@ -134,7 +165,7 @@ describe('Hex source retrieval', () => {
       'request_budget_exceeded'
     ),
   ])(
-    'isolates project read errors while preserving connection and request failures: %s',
+    'keeps the other projects when one read fails or is cut short, but reports connection and request failures: %s',
     async (error) => {
       const result = searchHexMcp(
         client({
@@ -150,7 +181,7 @@ describe('Hex source retrieval', () => {
         }),
         { query: 'deployment', limit: 10, scopes: [] }
       )
-      if (error instanceof NativeSearchError && error.diagnosticCode === 'mcp_tool_error') {
+      if (!(error instanceof NativeSearchError) || error.diagnosticCode === 'mcp_tool_error') {
         const page = await result
         expect(page.documents.map((document) => document.id)).toEqual([PROJECT])
         expect(page.partial).toBe(true)
@@ -196,6 +227,7 @@ describe('Hex source retrieval', () => {
     const api = client()
     let connectedWorkspace = WORKSPACE
     const changingWorkspace: ManagedSearchMcpClient = {
+      serverUrl: api.serverUrl,
       async call(name, args) {
         if (name === 'get_me') return { org: { id: connectedWorkspace } }
         const result = await api.call(name, args)
@@ -278,6 +310,7 @@ describe('Hex source retrieval', () => {
     })
     let requests = 0
     const budgetedClient: ManagedSearchMcpClient = {
+      serverUrl: 'https://app.hex.tech/mcp',
       call(name, args) {
         if (++requests > 12) throw new Error('Managed request budget exceeded')
         return api.call(name, args)

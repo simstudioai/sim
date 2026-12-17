@@ -30,6 +30,7 @@ import type { LazyOutboxHandlerGroup } from '@/lib/core/outbox/service'
 import { CONNECTION_REQUEST_EMAIL_EVENT } from '@/lib/credential-groups/connection-request-event'
 import { CONNECTION_RECONNECT_NOTICE_EVENT } from '@/lib/credentials/reconnect-notice-event'
 import { EXECUTION_REMOVAL_STOP_EVENT } from '@/lib/execution/removal-stop-event'
+import { GLEAN_IMPORT_NOTICE_EVENT } from '@/lib/glean/import/events'
 import { DIRECT_GRANT_EMAIL_EVENT_TYPE } from '@/lib/invitations/direct-grant-event'
 import { SLACK_SEARCH_TURN_EVENT } from '@/lib/knowledge/application/slack-search/turn-event'
 import {
@@ -49,10 +50,17 @@ import {
 } from '@/lib/knowledge/documents/processing-events'
 import { KNOWLEDGE_DOCUMENT_RECOVERY_OUTBOX_EVENT } from '@/lib/knowledge/documents/processing-recovery-event'
 import { KNOWLEDGE_STORAGE_CLEANUP_EVENT } from '@/lib/knowledge/documents/storage-cleanup-event'
+import { UNUSED_DOCUMENT_DIGEST_EVENT } from '@/lib/knowledge/documents/unused-review-event'
 import { MEETING_SUMMARY_EVENT } from '@/lib/meetings/summary/event'
 import { MEETING_USAGE_EVENT } from '@/lib/meetings/usage-event'
 import { INBOX_CLEANUP_EVENT } from '@/lib/mothership/inbox/cleanup-event'
 import { MEMORY_CLEANUP_EVENT } from '@/lib/mothership/memories/cleanup-event'
+import {
+  ORGANIZATION_WEBHOOK_DISABLED_NOTICE_EVENT,
+  ORGANIZATION_WEBHOOK_DRAIN_EVENT,
+  ORGANIZATION_WEBHOOK_FANOUT_EVENT,
+} from '@/lib/organization-webhooks/events'
+import { INACTIVE_WORKSPACE_REPORT_EVENT } from '@/lib/organizations/inactive-workspace-report-event'
 import { ORGANIZATION_RESOURCE_CLEANUP_EVENT } from '@/lib/organizations/resource-cleanup-event'
 import {
   PROJECT_FILE_DOCUMENT_RETIRE_EVENT,
@@ -78,10 +86,12 @@ import {
   WORKSPACE_OPERATION_OBSERVE_EVENT,
   WORKSPACE_WORKFLOWS_CHANGED_EVENT,
 } from '@/lib/workspaces/operations/outbox-events'
+import { RETIRED_WORKSPACE_NOTICE_EVENT } from '@/lib/workspaces/retirement/notice-event'
 import {
   PERMISSION_ACCESS_REQUEST_CREATED_EVENT,
   PERMISSION_ACCESS_REQUEST_DECIDED_EVENT,
   PERMISSION_ACCESS_REQUEST_NOTIFY_ADMIN_EVENT,
+  PERMISSION_ACCESS_REQUEST_NOTIFY_FILER_EVENT,
 } from '@/ee/access-requests/lib/notification-events'
 import { FORK_CONTENT_COPY_EVENT } from '@/ee/workspace-forking/application/content-outbox-event'
 
@@ -277,6 +287,46 @@ export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
     },
   },
   {
+    events: [
+      ORGANIZATION_WEBHOOK_FANOUT_EVENT,
+      ORGANIZATION_WEBHOOK_DRAIN_EVENT,
+      ORGANIZATION_WEBHOOK_DISABLED_NOTICE_EVENT,
+    ],
+    load: async () => {
+      const { organizationWebhookOutboxHandlers } = await import(
+        '@/lib/organization-webhooks/outbox'
+      )
+      return organizationWebhookOutboxHandlers
+    },
+  },
+  {
+    events: [INACTIVE_WORKSPACE_REPORT_EVENT],
+    load: async () => {
+      const { inactiveWorkspaceReportOutboxHandlers } = await import(
+        '@/lib/organizations/inactive-workspace-report'
+      )
+      return inactiveWorkspaceReportOutboxHandlers
+    },
+  },
+  {
+    events: [UNUSED_DOCUMENT_DIGEST_EVENT],
+    load: async () => {
+      const { unusedDocumentReviewOutboxHandlers } = await import(
+        '@/lib/knowledge/documents/unused-review'
+      )
+      return unusedDocumentReviewOutboxHandlers
+    },
+  },
+  {
+    events: [RETIRED_WORKSPACE_NOTICE_EVENT],
+    load: async () => {
+      const { retiredWorkspaceNoticeOutboxHandlers } = await import(
+        '@/lib/workspaces/retirement/notice-handler'
+      )
+      return retiredWorkspaceNoticeOutboxHandlers
+    },
+  },
+  {
     events: [ORGANIZATION_RESOURCE_CLEANUP_EVENT],
     load: async () => {
       const { organizationResourceCleanupOutboxHandlers } = await import(
@@ -320,6 +370,7 @@ export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
       PERMISSION_ACCESS_REQUEST_CREATED_EVENT,
       PERMISSION_ACCESS_REQUEST_NOTIFY_ADMIN_EVENT,
       PERMISSION_ACCESS_REQUEST_DECIDED_EVENT,
+      PERMISSION_ACCESS_REQUEST_NOTIFY_FILER_EVENT,
     ],
     load: async () => {
       const { permissionAccessRequestOutboxHandlers } = await import(
@@ -394,6 +445,13 @@ export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
     load: async () => {
       const { meetingSummaryOutboxHandlers } = await import('@/lib/meetings/summary/outbox')
       return meetingSummaryOutboxHandlers
+    },
+  },
+  {
+    events: [GLEAN_IMPORT_NOTICE_EVENT],
+    load: async () => {
+      const { gleanImportOutboxHandlers } = await import('@/lib/glean/import/outbox')
+      return gleanImportOutboxHandlers
     },
   },
   {

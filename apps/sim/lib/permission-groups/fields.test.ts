@@ -3,6 +3,7 @@ import { permissionGroupFullConfigSchema } from '@/lib/api/contracts/permission-
 import { PLATFORM_FEATURES } from '@/lib/permission-groups/features'
 import {
   DEFAULT_PERMISSION_GROUP_CONFIG,
+  PERMISSION_GROUP_FIELDS,
   type PermissionGroupConfig,
   parsePermissionGroupConfig,
   permissionGroupConfigSchema,
@@ -178,6 +179,9 @@ const fixtures: readonly CoercionFixture[] = [
       ],
       disableMeetingRecording: true,
       deniedModelVendors: ['falai', 'unknown-vendor'],
+      invitationApproval: 'required',
+      disableBrowserTelemetry: true,
+      allowSearchApi: true,
     },
     expected: {
       allowedIntegrations: ['slack_v2'],
@@ -229,6 +233,9 @@ const fixtures: readonly CoercionFixture[] = [
       allowedOAuthApps: ['claude', 'command-line', 'https://partner.example'],
       disableMeetingRecording: true,
       deniedModelVendors: ['falai'],
+      invitationApproval: 'required',
+      disableBrowserTelemetry: true,
+      allowSearchApi: true,
     },
   },
 ]
@@ -323,9 +330,10 @@ describe('permission group config key coverage', () => {
     )
   })
 
-  it('registers every boolean config key as a platform feature', () => {
-    const booleanKeys = Object.entries(DEFAULT_PERMISSION_GROUP_CONFIG)
-      .filter(([, value]) => typeof value === 'boolean')
+  it('registers every boolean restriction as a platform feature', () => {
+    /** A grant is boolean too, but `true` gives access, so the restriction editor must not show it. */
+    const booleanKeys = Object.entries(PERMISSION_GROUP_FIELDS)
+      .filter(([, field]) => typeof field.default === 'boolean' && field.kind !== 'grant')
       .map(([key]) => key)
 
     expect([...PLATFORM_FEATURES.map((feature) => feature.configKey)].sort()).toEqual(

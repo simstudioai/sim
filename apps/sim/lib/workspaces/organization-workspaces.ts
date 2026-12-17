@@ -6,6 +6,7 @@ import { generateId } from '@sim/utils/id'
 import { and, asc, eq, inArray, isNull, ne } from 'drizzle-orm'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { syncUsageLimitsFromSubscription } from '@/lib/billing/core/usage'
+import { clearDepartedUnlimitedOverridesTx } from '@/lib/billing/organizations/member-limits'
 import {
   acquireOrganizationMutationLock,
   ensureUserInOrganizationTx,
@@ -19,6 +20,8 @@ import { transferWorkspaceProjects } from '@/lib/projects/membership'
 import { invalidateWorkspaceTableLimitsCache } from '@/lib/table/billing'
 import { handOverRetiredWorkspacesTx } from '@/lib/workspaces/member-workspaces/handover'
 import { getOrganizationOwnerId, WORKSPACE_MODE } from '@/lib/workspaces/policy'
+import { WORKSPACE_LEFT_ORGANIZATION_REASON } from '@/ee/access-requests/lib/constants'
+import { cancelPendingAccessRequestsTx } from '@/ee/access-requests/lib/filing'
 
 const logger = createLogger('OrganizationWorkspaces')
 
@@ -582,6 +585,12 @@ export async function detachOrganizationWorkspacesTx(
         updatedAt: now,
       })
       .where(inArray(workspace.id, workspaceIds))
+    await cancelPendingAccessRequestsTx(tx, {
+      organizationId,
+      workspaceIds,
+      reason: WORKSPACE_LEFT_ORGANIZATION_REASON,
+    })
+    await clearDepartedUnlimitedOverridesTx(tx, organizationId)
 
     await tx
       .insert(permissions)

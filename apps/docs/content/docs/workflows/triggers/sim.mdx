@@ -38,7 +38,7 @@ Run-backed alert conditions are evaluated when runs complete. Failure-based cond
 | **Cost Threshold** | A run exceeds a credit amount | 200 credits |
 | **Error Count** | At least N errors occur in the window | 10 errors over 24 hours |
 
-**No Activity** is checked by a separate poller, not by completed runs. It watches deployed workflows for an absence of recorded non-Sim-trigger runs in the configured **Inactivity Window (hours)**, default 24 hours. A watched workflow with no runs can fire on the first eligible poll.
+**No Activity** is checked on a schedule, not when runs complete. It fires when a watched deployed workflow has no runs, other than test runs and runs started by Sim Workspace Events triggers, in the **Inactivity Window (hours)**, default 24 hours. A watched workflow that has never run can fire on the first check.
 
 For self-hosted deployments, configure the workspace-events polling job; see [background jobs](/platform/self-hosting/background-jobs).
 
@@ -91,7 +91,7 @@ For plain run events, those summary values are top-level and `triggeringRun` is 
 
 - Trigger configuration is captured at deployment. Deploy an update after changing the event, watched workflows, or thresholds.
 - Run-backed alerts fire at most once per hour for a trigger subscription. No Activity has a per-watched-workflow cooldown of at least one hour or the inactivity window, whichever is longer.
-- Delivery is fire-and-forget. Follow-up runs are billed like other runs and remain subject to workspace rate limits; a dispatch failure does not fail the source run.
+- The source run doesn't wait for follow-up runs, and a follow-up that fails to start doesn't fail it. Follow-up runs are billed like other runs and remain subject to workspace rate limits.
 
 <Callout type="info">
 Runs started by Sim Workspace Events do not emit workspace events and are excluded from alert statistics. Follow-up workflows cannot chain workspace-event triggers into a recursive loop.

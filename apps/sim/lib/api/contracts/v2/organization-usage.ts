@@ -10,7 +10,7 @@ import {
   organizationUsageSummaryQuerySchema,
   organizationUsageSummaryResponseSchema,
 } from '@/lib/api/contracts/organization-usage'
-import { noInputSchema } from '@/lib/api/contracts/primitives'
+import { noInputSchema, workspaceIdSchema } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import { usageLogSourceSchema } from '@/lib/api/contracts/user'
 import {
@@ -24,6 +24,10 @@ import {
   v2SortFields,
   v2TimestampSchema,
 } from '@/lib/api/contracts/v2/shared'
+import {
+  defaultMemberCreditLimitUpdateSchema,
+  workspaceBudgetUpdateSchema,
+} from '@/lib/billing/application/usage-limit-validation'
 
 const v2OrganizationMemberUsageLimitSchema = organizationMemberUsageLimitDataSchema
   .extend({
@@ -37,18 +41,63 @@ const v2OrganizationMemberUsageLimitSchema = organizationMemberUsageLimitDataSch
       .number()
       .nullable()
       .describe(
-        'Per-person credit cap. Null means no per-person cap; organization limits still apply. Zero prevents further credit-consuming usage.'
+        'Credit cap that applies to this person: their own setting, else the organization default. Null means no per-person cap; organization limits still apply. Zero prevents further credit-consuming usage.'
       ),
+    limitSource: organizationMemberUsageLimitDataSchema.shape.limitSource.describe(
+      'Where creditLimit comes from: member for the person’s own setting (with a null creditLimit, they are set to unlimited), organization_default for the default member credit limit, or none when neither sets a cap.'
+    ),
+    memberCreditLimit: organizationMemberUsageLimitDataSchema.shape.memberCreditLimit.describe(
+      'The person’s own credit limit in whole credits, or null when they have none: they follow the default member credit limit, or are set to unlimited when limitSource is member.'
+    ),
+    defaultCreditLimit: organizationMemberUsageLimitDataSchema.shape.defaultCreditLimit.describe(
+      'The organization’s default member credit limit, or null when it sets none.'
+    ),
   })
   .meta({ id: 'V2OrganizationMemberUsageLimit' })
 
 const v2UpdateOrganizationMemberUsageLimitBodySchema = updateOrganizationMemberUsageLimitBodySchema
   .extend({
     creditLimit: updateOrganizationMemberUsageLimitBodySchema.shape.creditLimit.describe(
-      'Credit cap for this person. Send null to clear the cap or 0 to prevent further credit-consuming usage. Organization limits still apply.'
+      'Credit cap for this person in whole credits; 0 prevents further credit-consuming usage. Send unlimited to exempt them from the default member credit limit, or null to clear their own setting so that default applies. Organization limits still apply.'
     ),
   })
   .strict()
+
+const v2OrganizationDefaultMemberUsageLimitSchema = z
+  .object({
+    creditLimit: z
+      .number()
+      .nullable()
+      .describe(
+        'Credit cap per billing period for every person without their own credit limit, owners and admins included. Null sets no default.'
+      ),
+  })
+  .meta({ id: 'V2OrganizationDefaultMemberUsageLimit' })
+
+const v2UpdateOrganizationDefaultMemberUsageLimitBodySchema = defaultMemberCreditLimitUpdateSchema
+  .extend({
+    creditLimit: defaultMemberCreditLimitUpdateSchema.shape.creditLimit.describe(
+      'Default credit cap in whole credits for every person without their own credit limit; 0 prevents their further credit-consuming usage. Send null to remove the default.'
+    ),
+  })
+  .strict()
+
+export const v2GetOrganizationDefaultMemberUsageLimitContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/v2/organizations/[organizationId]/usage-limits/default',
+  params: v2OrganizationParamsSchema,
+  query: noInputSchema,
+  response: { mode: 'json', schema: v2DataResponse(v2OrganizationDefaultMemberUsageLimitSchema) },
+})
+
+export const v2UpdateOrganizationDefaultMemberUsageLimitContract = defineRouteContract({
+  method: 'PUT',
+  path: '/api/v2/organizations/[organizationId]/usage-limits/default',
+  params: v2OrganizationParamsSchema,
+  query: noInputSchema,
+  body: v2UpdateOrganizationDefaultMemberUsageLimitBodySchema,
+  response: { mode: 'json', schema: v2DataResponse(v2OrganizationDefaultMemberUsageLimitSchema) },
+})
 
 const v2OrganizationMemberUsageLimitParamsSchema = v2OrganizationMemberParamsSchema.extend({
   userId: v2OrganizationMemberParamsSchema.shape.userId.describe(
@@ -78,6 +127,95 @@ export const v2UpdateOrganizationMemberUsageLimitContract = defineRouteContract(
       })
     ),
   },
+})
+
+const v2WorkspaceBudgetSchema = z
+  .object({
+    creditLimit: z
+      .number()
+      .nullable()
+      .describe(
+        'Monthly credit budget for the workspace, or null when it has none. Runs in a workspace with a budget answer to it instead of member credit limits; organization limits still apply.'
+      ),
+    creditsUsed: z
+      .number()
+      .describe(
+        'Credits counted against the workspace’s budget in the current budget month, rounded to whole credits. Usage while the workspace had no budget is not counted.'
+      ),
+    exhausted: z
+      .boolean()
+      .describe(
+        'Whether the budget is used up, so new runs in the workspace are refused. It compares unrounded usage, so it can differ from comparing the rounded creditsUsed with creditLimit. False without a budget.'
+      ),
+    period: z
+      .object({
+        start: v2TimestampSchema.describe('Inclusive start of the current budget month.'),
+        end: v2TimestampSchema.describe('Exclusive end of the current budget month.'),
+      })
+      .describe(
+        'The budget month: the organization’s monthly billing period, a month-long slice of a longer billing period, or the calendar month (UTC) without one.'
+      ),
+    pendingRequestId: z
+      .string()
+      .nullable()
+      .describe(
+        "The workspace's pending request for a higher budget, filed by one of its Admins; review it with the organization's access requests. Null when none is pending."
+      ),
+  })
+  .meta({ id: 'V2WorkspaceBudget' })
+
+const v2OrganizationWorkspaceBudgetParamsSchema = v2OrganizationParamsSchema
+  .extend({
+    workspaceId: workspaceIdSchema.describe(
+      'Workspace of this organization. Use List Organization Workspaces to find it.'
+    ),
+  })
+  .strict()
+
+const v2SetOrganizationWorkspaceBudgetBodySchema = workspaceBudgetUpdateSchema
+  .extend({
+    creditLimit: workspaceBudgetUpdateSchema.shape.creditLimit.describe(
+      'Monthly credit budget in whole credits; 0 prevents further credit-consuming usage in the workspace.'
+    ),
+  })
+  .strict()
+
+const organizationWorkspaceBudgetPath =
+  '/api/v2/organizations/[organizationId]/workspaces/[workspaceId]/usage-limit'
+
+export const v2GetOrganizationWorkspaceBudgetContract = defineRouteContract({
+  method: 'GET',
+  path: organizationWorkspaceBudgetPath,
+  params: v2OrganizationWorkspaceBudgetParamsSchema,
+  query: noInputSchema,
+  response: { mode: 'json', schema: v2DataResponse(v2WorkspaceBudgetSchema) },
+})
+
+export const v2SetOrganizationWorkspaceBudgetContract = defineRouteContract({
+  method: 'PUT',
+  path: organizationWorkspaceBudgetPath,
+  params: v2OrganizationWorkspaceBudgetParamsSchema,
+  query: noInputSchema,
+  body: v2SetOrganizationWorkspaceBudgetBodySchema,
+  response: { mode: 'json', schema: v2DataResponse(v2WorkspaceBudgetSchema) },
+})
+
+export const v2ClearOrganizationWorkspaceBudgetContract = defineRouteContract({
+  method: 'DELETE',
+  path: organizationWorkspaceBudgetPath,
+  params: v2OrganizationWorkspaceBudgetParamsSchema,
+  query: noInputSchema,
+  response: { mode: 'json', schema: v2DataResponse(v2WorkspaceBudgetSchema) },
+})
+
+export const v2GetWorkspaceBudgetContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/v2/workspaces/[workspaceId]/usage-limit',
+  params: z
+    .object({ workspaceId: workspaceIdSchema.describe('Workspace whose credit budget to read.') })
+    .strict(),
+  query: noInputSchema,
+  response: { mode: 'json', schema: v2DataResponse(v2WorkspaceBudgetSchema) },
 })
 
 const windowFields = {

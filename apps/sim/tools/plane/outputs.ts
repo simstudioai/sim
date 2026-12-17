@@ -1611,7 +1611,7 @@ export const PLANEV2V2LISTLABELSRESULT_OUTPUT: OutputProperty = {
 const MEMBERIDS6B1A28_OUTPUT: OutputProperty = {
   type: 'array',
   description:
-    'Project members assigned to the module. Read-only in v2 — module membership is not yet writable through the v2 API.',
+    'Project members assigned to the module. Read-only — module membership cannot be changed through API v2.',
   optional: true,
   items: { type: 'string', description: 'Asset Id' },
   nullable: true,
@@ -1786,7 +1786,7 @@ const DATA160787_OUTPUT: OutputProperty = {
       member_ids: {
         type: 'array',
         description:
-          'Project members assigned to the module. Read-only in v2 — module membership is not yet writable through the v2 API.',
+          'Project members assigned to the module. Read-only — module membership cannot be changed through API v2.',
         optional: true,
         items: { type: 'string', description: 'Asset Id' },
         nullable: true,

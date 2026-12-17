@@ -97,6 +97,11 @@ function generationFailedResponse(error: unknown): NextResponse {
     clientErrorMessage =
       'Azure OpenAI deployment not found. Please check your model deployment configuration.'
     status = 404
+  } else if (status === 402) {
+    // 402 from this route means Sim's own billing refusal, which the client answers with an
+    // upgrade prompt; a model provider's account running out of credit is a provider failure.
+    clientErrorMessage = 'The model provider declined the request for billing reasons.'
+    status = 502
   } else if (status === 401) {
     clientErrorMessage = 'Authentication failed. Please check your API key configuration.'
   } else if (status === 429) {

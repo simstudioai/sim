@@ -47,6 +47,11 @@ const TeamManagement = dynamic(() =>
     (m) => m.TeamManagement
   )
 )
+const OrganizationWorkspaces = dynamic(() =>
+  import('@/app/o/[organizationId]/settings/workspaces/organization-workspaces').then(
+    (m) => m.OrganizationWorkspaces
+  )
+)
 const Billing = dynamic(() =>
   import('@/app/workspace/[workspaceId]/settings/components/billing/billing').then((m) => m.Billing)
 )
@@ -74,6 +79,11 @@ const OrganizationMeetings = dynamic(() =>
 )
 const DataDrainsSettings = dynamic(() =>
   import('@/ee/data-drains/components/data-drains-settings').then((m) => m.DataDrainsSettings)
+)
+const GleanImport = dynamic(() =>
+  import('@/app/o/[organizationId]/settings/components/glean-import/glean-import').then(
+    (m) => m.GleanImport
+  )
 )
 const OrganizationApiKeys = dynamic(() =>
   import(
@@ -113,8 +123,10 @@ export function OrganizationSettings({ section }: OrganizationSettingsProps) {
           organizationId={organizationId}
           canInviteMembers={viewer.canInviteMembers}
           billingHref={getOrganizationSettingsHref(organizationId, 'billing')}
+          canOpenMemberWorkspaces={organization.hasActiveMemberWorkspaces}
         />
       )}
+      {section === 'workspaces' && <OrganizationWorkspaces organizationId={organizationId} />}
       {section === 'billing' && <Billing scope='organization' organizationId={organizationId} />}
       {section === 'access-control' && (
         <AccessControl
@@ -141,6 +153,7 @@ export function OrganizationSettings({ section }: OrganizationSettingsProps) {
       {section === 'security' && <OrganizationSecuritySettings organizationId={organizationId} />}
       {section === 'data-retention' && <DataRetentionSettings organizationId={organizationId} />}
       {section === 'meetings' && <OrganizationMeetings organizationId={organizationId} />}
+      {section === 'glean-import' && <GleanImport organizationId={organizationId} />}
       {section === 'data-drains' && <DataDrainsSettings organizationId={organizationId} />}
       {section === 'api-keys' && <OrganizationApiKeys organizationId={organizationId} />}
     </SettingsSectionProvider>

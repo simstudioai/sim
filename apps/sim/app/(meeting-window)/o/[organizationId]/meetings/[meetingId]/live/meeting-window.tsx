@@ -47,7 +47,7 @@ interface RecordingControlsProps {
 /** How the recording is going, and what can be done about it. */
 function RecordingControls({ recording, bridge, pageHref }: RecordingControlsProps) {
   const elapsed = useElapsed(recording)
-  const { meetings } = bridge
+  const { meetings, openMeeting } = bridge
   const { phase } = recording
 
   const resume = async () => {
@@ -78,9 +78,15 @@ function RecordingControls({ recording, bridge, pageHref }: RecordingControlsPro
         {phase === 'saving' ? 'Saving transcript' : `Stopped ${formatOffset(elapsed)}`}
       </Badge>
       {recording.resumableUntil && <Chip onClick={() => void resume()}>Resume</Chip>}
-      <ChipLink variant='primary' href={pageHref} target='_blank'>
-        Open meeting
-      </ChipLink>
+      {openMeeting ? (
+        <Chip variant='primary' onClick={() => openMeeting()}>
+          Open meeting
+        </Chip>
+      ) : (
+        <ChipLink variant='primary' href={pageHref} target='_blank'>
+          Open meeting
+        </ChipLink>
+      )}
     </div>
   )
 }

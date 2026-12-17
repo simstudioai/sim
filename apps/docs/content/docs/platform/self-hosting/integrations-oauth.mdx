@@ -20,7 +20,7 @@ Register a provider app for each OAuth integration your team uses. API-key integ
 3. Store the client ID and secret through your [secret strategy](/platform/self-hosting/kubernetes#secret-stores) or `.env`, and recreate the app.
 4. Connect an account from the integration, confirm it returns to Sim, and run an operation with it.
 
-Each integration page lists the scopes Sim requests under **OAuth scopes**. After you change a client or its scopes, an organization admin updates the saved provider configuration under **Settings → Credential Groups → Integrations**, and affected members reconnect.
+Each integration page lists the scopes Sim requests under **OAuth scopes**. After you change a client or its scopes, an organization **Admin** re-applies it under **Settings → Credential Groups → Integrations → Integration actions → Re-apply app configuration**, and affected members reconnect.
 
 ## Provider reference
 
@@ -36,7 +36,7 @@ Use one web OAuth client for the enabled Google services. The same client variab
 2. Open **Google Auth platform → Branding** and enter the app name and contact details. Under **Audience**, choose **Internal** only for your Workspace organization; otherwise choose **External** and add test users while testing.
 3. Configure **Data Access → Add or remove scopes** for external use. Sensitive/restricted scopes can require provider verification. Follow [Google's consent guidance](https://developers.google.com/workspace/guides/configure-oauth-consent).
 4. Open **Google Auth platform → Clients → Create client**, select **Web application**, and add each enabled connector's callback under **Authorized redirect URIs**. Add callbacks to an existing client if the deployment already uses one. See [Google web credentials](https://developers.google.com/workspace/guides/create-credentials#web-application).
-5. Store `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, restart Sim, and connect each service separately. Workspace administrators may need to approve the app.
+5. Store `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, recreate the app, and connect each service separately. Workspace administrators may need to approve the app.
 
 Google Search's service-account sources use separate domain-wide delegation; see the [Gmail](/search/gmail), [Drive](/search/google-drive), and [Calendar](/search/google-calendar) source guides. Scopes per service: [Gmail](/integrations/gmail#oauth-scopes), [Drive](/integrations/google_drive#oauth-scopes), [Calendar](/integrations/google_calendar#oauth-scopes), [Meet](/integrations/google_meet#oauth-scopes).
 
@@ -51,7 +51,7 @@ Use one [Entra app registration](https://learn.microsoft.com/en-us/entra/identit
 1. Create or select the app under **Entra ID → App registrations**. Choose the account types appropriate for the connectors you will use.
 2. Under **Authentication**, register each connector callback as a **Web** redirect URI. If using Sim login, also register `/api/auth/callback/microsoft`.
 3. Under **API permissions → Add a permission**, select the resource API and its **Delegated permissions**. Configure the scopes below; grant tenant admin consent when the permission requires it. These are member connections, not application/service-principal permissions. See [Microsoft API permissions](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-configure-app-access-web-apis).
-4. Create a client secret, store its value as `MICROSOFT_CLIENT_SECRET`, and store the application client ID as `MICROSOFT_CLIENT_ID`. Restart Sim and connect each service.
+4. Create a client secret, store its value as `MICROSOFT_CLIENT_SECRET`, and store the application client ID as `MICROSOFT_CLIENT_ID`. Recreate the app and connect each service. On Compose, `npx sim-setup add integration microsoft` asks for these and the settings below and writes them to `.env`.
 
 Each integration page lists its delegated permissions, for example [Outlook](/integrations/outlook#oauth-scopes), [Teams](/integrations/microsoft_teams#oauth-scopes), and [SharePoint](/integrations/sharepoint#oauth-scopes). Azure AD, Intune, Teams, and Planner permissions need tenant admin consent. Power BI uses its own connection, with the `https://analysis.windows.net/powerbi/api/` resource prefix. For Dataverse and Dynamics 365, add **Dynamics CRM → Delegated permissions → user_impersonation**.
 
@@ -71,7 +71,7 @@ A tenant in a Microsoft national cloud needs an app registered in that cloud and
 | `china` (21Vianet) | `portal.azure.cn` | `login.partner.microsoftonline.cn` | `microsoftgraph.chinacloudapi.cn` |
 
 1. Register the app in the cloud's portal with the same callbacks and delegated Microsoft Graph permissions as above. Tokens from one cloud are not accepted by another, so a global app cannot serve a national-cloud tenant.
-2. Set `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET`, `MICROSOFT_CLOUD`, and usually `MICROSOFT_TENANT_ID`, then restart Sim.
+2. Set `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET`, `MICROSOFT_CLOUD`, and usually `MICROSOFT_TENANT_ID`, then recreate the app.
 3. Allow outbound HTTPS from Sim to the cloud's sign-in and Graph hosts.
 
 Connections and token refresh use the cloud's hosts. **Sign in with Microsoft** is not available in a national cloud, so Sim turns it off; members sign in with [SSO](/platform/enterprise/sso) or another method. Power BI, Dataverse, and Dynamics 365 call APIs outside Microsoft Graph that Sim reaches only in the global cloud, so a national-cloud deployment does not offer them for member connections, and a connect attempt is refused with a message saying so. [Microsoft app credentials](/integrations/microsoft-app-credentials#national-clouds) for Azure AD, SharePoint, and Intune must be registered in the same cloud. Switching `MICROSOFT_CLOUD` on a deployment that already has Microsoft connections requires members to reconnect them.
@@ -110,7 +110,7 @@ Configure Confluence and Jira with their respective OAuth credentials and callba
 2. Under **Authorization → OAuth 2.0 (3LO)**, register the callback for the service using the exact Sim origin.
 3. Under **Permissions**, add the corresponding Confluence/Jira API scopes below, including **User Identity API → read:me**. Sim requests `offline_access` for refresh tokens.
 4. Enable sharing under **Distribution** so members other than the app owner can connect.
-5. Store the service's client ID/secret from **Settings**, restart Sim, and connect from **Integrations**, selecting the intended site. After changing client/scopes, update the organization's provider configuration and reconnect affected accounts.
+5. Store the service's client ID/secret from **Settings**, recreate the app, and connect from **Integrations**, selecting the intended site. After changing client/scopes, update the organization's provider configuration and reconnect affected accounts.
 
 Add the scopes listed for [Confluence](/integrations/confluence#oauth-scopes) and [Jira](/integrations/jira#oauth-scopes). A service-account credential for Search is configured separately.
 
@@ -175,7 +175,7 @@ Expand **Organization permissions** and set **Members → Access: Read-only**. S
 | Repository | Metadata | Read-only |
 | Account | Email addresses | Read-only |
 
-Leave other permissions at **No access**. Search does not need administration or write permissions. Existing installations must approve the additional issue and pull-request read permissions; members may need to reconnect. The service-side installation token remains narrowed to repository contents/metadata to verify source coverage; content search uses the member’s App user token. GitHub's [registration guide](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/registering-a-github-app) explains these settings.
+Leave other permissions at **No access**. Search does not need administration or write permissions. An installation made before you added the issue and pull-request permissions must approve them, and members may need to reconnect. Sim uses the App's installation only to check which repositories a source covers; content search runs with each member's own App authorization. GitHub's [registration guide](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/registering-a-github-app) explains these settings.
 
 GitHub App user tokens use these permissions rather than OAuth scopes. An empty `scope` value in the token response is expected; see GitHub's [user token reference](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app).
 
@@ -190,7 +190,7 @@ Select **Create GitHub App**.
 
 On the App's **General** settings page, copy its numeric **App ID** and **Client ID**, select **Generate a new client secret**, and generate a **Private key**. The App slug is the final part of its public URL: `https://github.com/apps/<app-slug>`.
 
-Set all five variables using values from your GitHub App, then restart Sim:
+Set all five variables using values from your GitHub App, then recreate the app:
 
 ```text
 GITHUB_APP_ID=<numeric App ID>
@@ -200,11 +200,9 @@ GITHUB_APP_CLIENT_SECRET=<Client secret>
 GITHUB_APP_PRIVATE_KEY=<complete RSA PEM private key>
 ```
 
-The private key must include its PEM header, footer, and contents. Sim accepts actual newlines or escaped `\n` sequences. When storing it in a JSON secret, use the plaintext JSON editor and encode each line break as `\n` inside the string. Single-line key/value fields can remove line breaks; replacing them with spaces makes the PEM invalid. Restart Sim after saving configuration changes.
+The private key must include its PEM header, footer, and contents. Sim accepts actual newlines or escaped `\n` sequences. When storing it in a JSON secret, use the plaintext JSON editor and encode each line break as `\n` inside the string. Single-line key/value fields can remove line breaks; replacing them with spaces makes the PEM invalid. Recreate the app after saving configuration changes.
 
-Keep the private key and client secret in the deployment's server configuration; organization admins select installations in Sim without entering these secrets.
-
-Configure all five variables on the app. If a separate worker indexes GitHub knowledge bases, configure its matching environment too; app secret changes do not update a separate worker. Live Search does not use an indexing worker.
+Keep the private key and client secret in the deployment's server configuration; organization **Admins** select installations in Sim without entering these secrets.
 
 The **Client ID** is different from the numeric **App ID**. Use credentials from **Developer settings → GitHub Apps**. `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` belong to the separate GitHub sign-in integration and remain unchanged.
 
@@ -212,7 +210,7 @@ Keep **Expire user authorization tokens** enabled so Sim receives the refresh to
 
 Complete the installation through [the GitHub Search source setup](/search/github#add-a-repository).
 
-If you replace a deployment's GitHub App, an organization admin selects **Settings → Credential Groups → Integrations → Update configurations**. This applies the deployment's current App configuration to all existing providers while preserving their option IDs. Accounts whose App configuration changed must reconnect. Then reconnect personal GitHub accounts and connect an installation of the new App. Reconnecting alone cannot update the organization's saved App configuration.
+If you replace a deployment's GitHub App, an organization **Admin** selects **Settings → Credential Groups → Integrations → Integration actions → Re-apply app configuration**. This applies the deployment's current App configuration to the organization's existing GitHub providers. Accounts whose App configuration changed must reconnect. Then reconnect personal GitHub accounts and connect an installation of the new App. Reconnecting alone cannot update the organization's saved App configuration.
 
 </Step>
 </Steps>
@@ -220,6 +218,13 @@ If you replace a deployment's GitHub App, an organization admin selects **Settin
 If GitHub rejects `redirect_uri`, compare the App's registered callback with `NEXT_PUBLIC_APP_URL` followed by `/api/auth/oauth2/callback/github-repositories`. Keep wildcard matching disabled. If App installation setup is unavailable, confirm all five `GITHUB_APP_*` variables belong to the same App and include a complete RSA private key.
 
 GitHub workflow blocks and knowledge-base token connections continue to use personal access tokens.
+
+### Slack [#slack]
+
+A self-hosted deployment connects Slack in one of two ways, and can use both:
+
+- **A custom bot**, for Slack triggers, Agent Sessions, streamed replies, and the expanded actions. Choose **Set up a custom bot** in a Slack block's credential picker: the wizard gives you a manifest, you create and install the app in your Slack workspace, and paste its signing secret and bot token (`xoxb-…`) back into Sim. It needs no deployment variables. Slack sends its events to your Sim URL, so Sim must be reachable from Slack over public HTTPS.
+- **An OAuth app** (`SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`, in the table below), so members connect their own Slack accounts for actions.
 
 ### Other providers [#everything-else]
 
@@ -234,7 +239,7 @@ Every OAuth client a deployment can configure that has no section above. Each se
 | [Asana](/integrations/asana#oauth-scopes) | `ASANA_CLIENT_ID`, `ASANA_CLIENT_SECRET` | `/api/auth/oauth2/callback/asana` |
 | [Attio](/integrations/attio#oauth-scopes) | `ATTIO_CLIENT_ID`, `ATTIO_CLIENT_SECRET` | `/api/auth/oauth2/callback/attio` |
 | Autodesk | `AUTODESK_CLIENT_ID`, `AUTODESK_CLIENT_SECRET` | `/api/auth/oauth2/callback/autodesk` |
-| BambooHR | `BAMBOOHR_CLIENT_ID`, `BAMBOOHR_CLIENT_SECRET` | `/api/auth/oauth2/callback/bamboohr` |
+| [BambooHR](/integrations/bamboohr#oauth-scopes) | `BAMBOOHR_CLIENT_ID`, `BAMBOOHR_CLIENT_SECRET` | `/api/auth/oauth2/callback/bamboohr` |
 | [Bitbucket](/integrations/bitbucket#oauth-scopes) | `BITBUCKET_CLIENT_ID`, `BITBUCKET_CLIENT_SECRET` | `/api/auth/oauth2/callback/bitbucket` |
 | [Box](/integrations/box#oauth-scopes) | `BOX_CLIENT_ID`, `BOX_CLIENT_SECRET` | `/api/auth/oauth2/callback/box` |
 | [Cal.com](/integrations/calcom#oauth-scopes) | `CALCOM_CLIENT_ID` | `/api/auth/oauth2/callback/calcom` |
@@ -276,6 +281,7 @@ Some providers need more setup than a client ID, secret, and redirect URI:
 | Service | Extra setup |
 |---|---|
 | Airtable | Enable every scope on the [Airtable page](/integrations/airtable#oauth-scopes) in the OAuth integration's settings. An existing app must also enable `data.recordComments:read`, `data.recordComments:write`, and `schema.bases:write`, or connecting Airtable fails with `invalid_scope`. |
+| BambooHR | Optional. Without an app, workspaces connect with a [BambooHR API key and company domain](/integrations/bamboohr-service-account). |
 | Bitbucket | Permissions are fixed on the OAuth consumer. Enable Account read, Repositories, Pull requests, Pipelines, and Webhooks read/write; webhooks let triggers manage their subscriptions. |
 | Help Scout | Create the app under **Your Profile → My Apps**; its App ID and App Secret are the client ID and secret. Help Scout has no scopes. |
 | Instagram | Use the Instagram App ID and secret from the Meta App Dashboard (Instagram API setup with Instagram login). Publishing needs [object storage](/platform/self-hosting/object-storage): Meta fetches media from a public HTTPS URL. |
@@ -295,14 +301,7 @@ Integrations that authenticate with an API key take the key a member enters in S
 
 ## Triggers that need extra configuration
 
-Webhook triggers receive callbacks from the provider and must be able to verify them:
-
-| Variable | Needed for |
-|---|---|
-| `SLACK_SIGNING_SECRET` | Verifying Slack event and slash-command signatures |
-| `SLACK_EXTENDED_SCOPES` | Enabling the native Sim-app trigger and its broader Slack scope set |
-
-When enabling the native Sim Slack trigger, configure both variables together. Enable `SLACK_EXTENDED_SCOPES` only after Slack approves the app for `assistant:write`, `app_mentions:read`, and `im:history`; otherwise Slack rejects OAuth authorization. Slack OAuth actions can use `SLACK_CLIENT_ID` and `SLACK_CLIENT_SECRET` without enabling the native trigger or supplying a signing secret.
+Slack triggers on a self-hosted deployment use a [custom bot](#slack), which stores its own signing secret. `SLACK_SIGNING_SECRET` configures Sim Cloud's own Slack app; leave it unset. `SLACK_EXTENDED_SCOPES` adds `assistant:write`, `app_mentions:read`, and `im:history` to the Slack OAuth app's connect request; turn it on only after adding those bot scopes to your Slack app, or Slack rejects every connect.
 
 Your deployment must also be reachable from the provider's servers for webhook triggers to fire — a Sim instance on a private network can use polling triggers but not webhook triggers. Polling triggers need the [scheduler](/platform/self-hosting/background-jobs).
 

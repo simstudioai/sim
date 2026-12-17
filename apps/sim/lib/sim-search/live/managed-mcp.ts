@@ -15,6 +15,8 @@ import { loadOwnManagedMcpRuntime } from '@/lib/sim-search/live/mcp-accounts'
 
 export interface ManagedSearchMcpClient {
   call(name: string, args: Record<string, unknown>): Promise<unknown>
+  /** The connected MCP server, for providers whose links follow the configured host. */
+  serverUrl?: string
   /** Optional provider features are used only when the current server advertises them. */
   hasTool?(name: string): boolean
   hasArgument?(name: string, path: string): boolean
@@ -63,6 +65,7 @@ export async function createManagedSearchMcpClient(
   const budget = 12 * Math.min(4, Math.max(1, searches))
   let requests = 0
   return {
+    serverUrl: initial.mcpServerUrl,
     close: () => session.disconnect(),
     hasTool: (name) => byName.has(name),
     hasArgument(name, path) {

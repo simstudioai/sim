@@ -3,7 +3,7 @@ import { db } from '@sim/db'
 import { credential } from '@sim/db/schema'
 import {
   MICROSOFT_CLOUD_IDS,
-  MICROSOFT_CLOUD_LABELS,
+  MICROSOFT_CLOUDS,
   type MicrosoftCloudId,
 } from '@sim/deployment-config/microsoft-clouds'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -19,7 +19,6 @@ import { coalesceLocally } from '@/lib/concurrency/singleflight'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { isUnavailableFailure } from '@/lib/core/orchestration/types'
 import { decryptSecret, encryptSecret } from '@/lib/core/security/encryption'
-import { MICROSOFT_CLOUDS } from '@/lib/credentials/microsoft-clouds'
 import { getDeploymentMicrosoftCloud, readAadstsCode } from '@/lib/credentials/microsoft-endpoints'
 import { parseServiceAccountConfig } from '@/lib/credentials/service-account-config'
 import {
@@ -741,7 +740,7 @@ function requireCloud(
   if (clouds.includes(cloud)) return
   throw new TokenServiceAccountValidationError('cloud_mismatch', 400, {
     step: 'microsoft_app_cloud',
-    reason: `${serviceLabel} does not run in the ${MICROSOFT_CLOUD_LABELS[cloud]} cloud this credential signs in to`,
+    reason: `${serviceLabel} does not run in the ${MICROSOFT_CLOUDS[cloud].label} cloud this credential signs in to`,
   })
 }
 
@@ -769,7 +768,7 @@ function deploymentGraphAudience(): MicrosoftAppAudience {
     select: (config) => {
       const cloud = config.cloud ?? 'global'
       if (cloud !== deploymentCloud) {
-        const reason = `This deployment calls Microsoft Graph in the ${MICROSOFT_CLOUD_LABELS[deploymentCloud]} cloud, but this credential signs in to the ${MICROSOFT_CLOUD_LABELS[cloud]} cloud. Use a credential registered in the deployment's cloud.`
+        const reason = `This deployment calls Microsoft Graph in the ${MICROSOFT_CLOUDS[deploymentCloud].label} cloud, but this credential signs in to the ${MICROSOFT_CLOUDS[cloud].label} cloud. Use a credential registered in the deployment's cloud.`
         throw new TokenServiceAccountValidationError(
           'cloud_mismatch',
           400,

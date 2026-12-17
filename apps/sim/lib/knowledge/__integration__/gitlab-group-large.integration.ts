@@ -1,4 +1,5 @@
 /** GitLab group Search: a complete 50,000-project group and its over-bound rediscovery. */
+import { createPersonalApiKeyPrincipal } from '@sim/testing/factories/principal.factory'
 import { describe, expect, it, vi } from 'vitest'
 import {
   createGitlabGroupFixture,
@@ -47,6 +48,7 @@ vi.mock('@/lib/core/security/input-validation.server', async (original) => {
   }
 })
 
+import { loadConnectorPermissionGroupTokens } from '@/lib/knowledge/access/connector-permissions'
 import { createKnowledgeConnector } from '@/lib/knowledge/application/connectors'
 import {
   readSourceDiscovery,
@@ -159,12 +161,7 @@ describe('GitLab group Search permission boundary', () => {
     if (!setup.discoveryId) throw new Error('Missing discovery ID')
     await expect(
       readSourceDiscovery.execute({
-        principal: {
-          kind: 'personal_api_key',
-          userId: ids.aliceId,
-          keyId: 'different',
-          access: 'write',
-        },
+        principal: createPersonalApiKeyPrincipal({ userId: ids.aliceId, keyId: 'different' }),
         input: { organizationId, discoveryId: setup.discoveryId },
       })
     ).rejects.toMatchObject({ code: 'not_found' })
@@ -272,7 +269,12 @@ describe('GitLab group Search permission boundary', () => {
           provider: 'gitlab',
           expectedRevision: 1,
           userMapping: { filename: 'users.csv', rowCount: 1, parts: 1 },
-          projectPermissions: { filename: 'projects.csv', rowCount: 1, parts: 1 },
+          projectPermissions: {
+            filename: 'projects.csv',
+            format: 'project-readers',
+            rowCount: 1,
+            parts: 1,
+          },
         },
       },
     })
@@ -287,7 +289,11 @@ describe('GitLab group Search permission boundary', () => {
       })
     await part(0, 'userMapping', `2,${ids.bobId}@fixture.test`)
     await expect(discover(importId)).rejects.toMatchObject({ code: 'validation' })
-    await part(1, 'projectPermissions', 'large/project-49999-permission-fixture,2')
+    await part(
+      1,
+      'projectPermissions',
+      'project_path,user_ids\nlarge/project-49999-permission-fixture,2 3'
+    )
     const complete = (discoveryId?: string) =>
       completeSearchSourcePermissionImport.execute({
         principal: actor,
@@ -308,6 +314,12 @@ describe('GitLab group Search permission boundary', () => {
     await expect(read(ids.aliceId, first.documentId)).rejects.toThrow(
       'This GitLab source is not available to your account.'
     )
+    expect(
+      await loadConnectorPermissionGroupTokens(`u:${ids.bobId}@fixture.test`, {
+        kind: 'organization',
+        organizationId,
+      })
+    ).toEqual([])
     const after = await search(ids.bobId, '149999', undefined, 20, connector.id)
     const granted = after.results[0]
     if (!granted) throw new Error('Missing grant for the new reader')

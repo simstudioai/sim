@@ -1,4 +1,4 @@
-{{- if .Values.tests.enabled }}
+{{- if and .Values.tests.enabled (or .Values.app.enabled .Values.realtime.enabled) }}
 apiVersion: v1
 kind: Pod
 metadata:
@@ -36,7 +36,9 @@ spec:
             done
             echo "OK: $1"
           }
+          {{- if .Values.app.enabled }}
           probe "http://{{ include "sim.fullname" . }}-app:{{ .Values.app.service.port }}/"
+          {{- end }}
           {{- if .Values.realtime.enabled }}
           probe "http://{{ include "sim.fullname" . }}-realtime:{{ .Values.realtime.service.port }}/health"
           {{- end }}
