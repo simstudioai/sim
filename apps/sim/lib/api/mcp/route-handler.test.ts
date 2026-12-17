@@ -102,7 +102,7 @@ describe('Sim MCP tools', () => {
         v2Enabled: true,
         keyType: 'personal',
         expiresAt: null,
-        scopes: ['api:read', 'api:write', 'search:read'],
+        scopes: ['api:read', 'api:write'],
         keyId: 'key-1',
         userId: 'user-1',
         workspaceId: null,

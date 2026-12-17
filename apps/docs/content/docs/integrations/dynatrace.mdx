@@ -107,6 +107,80 @@ List Davis-detected problems in a Dynatrace environment, filtered by timeframe, 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `problems` | array | Matching problems |
+|   ↳ `problemId` | string | Problem ID |
+|   ↳ `displayId` | string | Human-readable problem ID \(e.g., P-2401234\) |
+|   ↳ `title` | string | Problem title |
+|   ↳ `status` | string | Problem status: OPEN or CLOSED |
+|   ↳ `severityLevel` | string | AVAILABILITY, CUSTOM_ALERT, ERROR, INFO, MONITORING_UNAVAILABLE, PERFORMANCE, or RESOURCE_CONTENTION |
+|   ↳ `impactLevel` | string | APPLICATION, ENVIRONMENT, INFRASTRUCTURE, or SERVICES |
+|   ↳ `startTime` | number | Problem start in UTC milliseconds |
+|   ↳ `endTime` | number | Problem end in UTC milliseconds, or -1 while the problem is open |
+|   ↳ `rootCauseEntity` | object | Entity Dynatrace determined to be the root cause |
+|     ↳ `id` | string | Entity ID |
+|     ↳ `type` | string | Entity type |
+|     ↳ `name` | string | Entity display name |
+|   ↳ `affectedEntities` | array | Entities affected by the problem |
+|     ↳ `id` | string | Entity ID |
+|     ↳ `type` | string | Entity type |
+|     ↳ `name` | string | Entity display name |
+|   ↳ `impactedEntities` | array | Entities impacted by the problem |
+|     ↳ `id` | string | Entity ID |
+|     ↳ `type` | string | Entity type |
+|     ↳ `name` | string | Entity display name |
+|   ↳ `managementZones` | array | Management zones the problem belongs to |
+|     ↳ `id` | string | Management zone ID |
+|     ↳ `name` | string | Management zone name |
+|   ↳ `entityTags` | array | Tags of the affected entities |
+|     ↳ `context` | string | Tag origin \(e.g., AWS, KUBERNETES, CONTEXTLESS\) |
+|     ↳ `key` | string | Tag key |
+|     ↳ `value` | string | Tag value |
+|     ↳ `stringRepresentation` | string | Tag rendered as a string |
+|   ↳ `problemFilters` | array | Alerting profiles that matched the problem |
+|     ↳ `id` | string | Alerting profile ID |
+|     ↳ `name` | string | Alerting profile name |
+|   ↳ `linkedProblemInfo` | object | The problem this one is linked to |
+|     ↳ `problemId` | string | Linked problem ID |
+|     ↳ `displayId` | string | Linked problem display ID |
+|   ↳ `evidenceDetails` | json | Evidence behind the problem. Only present when requested via Fields |
+|     ↳ `totalCount` | number | Number of evidence entries |
+|     ↳ `details` | array | The evidence entries themselves |
+|       ↳ `displayName` | string | Name of the evidence |
+|       ↳ `evidenceType` | string | AVAILABILITY_EVIDENCE, EVENT, MAINTENANCE_WINDOW, METRIC, or TRANSACTIONAL |
+|       ↳ `startTime` | number | Evidence start in UTC milliseconds |
+|       ↳ `rootCauseRelevant` | boolean | Whether Davis considered this evidence root-cause relevant |
+|       ↳ `entity` | json | Entity the evidence belongs to |
+|         ↳ `entityId` | json | Identifier of the entity |
+|           ↳ `id` | string | Entity ID |
+|           ↳ `type` | string | Entity type |
+|         ↳ `name` | string | Entity display name |
+|       ↳ `groupingEntity` | json | Entity the evidence is grouped under |
+|         ↳ `entityId` | json | Identifier of the entity |
+|           ↳ `id` | string | Entity ID |
+|           ↳ `type` | string | Entity type |
+|         ↳ `name` | string | Entity display name |
+|   ↳ `impactAnalysis` | json | Estimated user impact. Only present when requested via Fields |
+|     ↳ `impacts` | array | One entry per impacted application, service, or mobile app |
+|       ↳ `impactType` | string | APPLICATION, CUSTOM_APPLICATION, MOBILE, or SERVICE |
+|       ↳ `impactedEntity` | json | The impacted entity |
+|         ↳ `entityId` | json | Identifier of the entity |
+|           ↳ `id` | string | Entity ID |
+|           ↳ `type` | string | Entity type |
+|         ↳ `name` | string | Entity display name |
+|       ↳ `estimatedAffectedUsers` | number | Users Davis estimates were affected |
+|   ↳ `recentComments` | json | Most recent comments. Only present when requested via Fields |
+|     ↳ `totalCount` | number | Total comments on the problem |
+|     ↳ `pageSize` | number | Comments in this page |
+|     ↳ `nextPageKey` | string | Cursor for the next page |
+|     ↳ `comments` | array | The comments themselves |
+|       ↳ `id` | string | Comment ID |
+|       ↳ `authorName` | string | Author of the comment |
+|       ↳ `content` | string | Comment text |
+|       ↳ `context` | string | Context of the comment |
+|       ↳ `createdAtTimestamp` | number | Created in UTC milliseconds |
+| `totalCount` | number | Total number of matching entries |
+| `pageSize` | number | Number of entries in this page |
+| `nextPageKey` | string | Cursor for the next page. Null on the last page |
+| `warnings` | array | Warnings returned alongside the result |
 
 </ReferenceDetails>
 
@@ -174,6 +248,14 @@ List the comments recorded on a Dynatrace problem.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `comments` | array | Comments on the problem |
+|   ↳ `id` | string | Comment ID |
+|   ↳ `authorName` | string | Name of the comment author |
+|   ↳ `content` | string | Comment text |
+|   ↳ `context` | string | Context of the comment |
+|   ↳ `createdAtTimestamp` | number | Creation timestamp in UTC milliseconds |
+| `totalCount` | number | Total number of matching entries |
+| `pageSize` | number | Number of entries in this page |
+| `nextPageKey` | string | Cursor for the next page. Null on the last page |
 
 </ReferenceDetails>
 
@@ -237,6 +319,8 @@ Read metric data points from Dynatrace using a metric selector, with optional en
 |     ↳ `timestamps` | array | Timestamps in UTC milliseconds, one per value |
 |     ↳ `values` | array | Metric values. Null where no data exists |
 | `resolution` | string | Resolution Dynatrace actually used |
+| `totalCount` | number | Total number of matching entries |
+| `warnings` | array | Warnings returned alongside the result |
 
 </ReferenceDetails>
 
@@ -264,6 +348,46 @@ Discover the metrics available in a Dynatrace environment, filtered by metric se
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `metrics` | array | Matching metric descriptors |
+|   ↳ `metricId` | string | Metric key, including any transformations |
+|   ↳ `displayName` | string | Metric display name |
+|   ↳ `description` | string | Metric description |
+|   ↳ `unit` | string | Metric unit |
+|   ↳ `unitDisplayFormat` | string | Preferred unit format |
+|   ↳ `tags` | array | Metric tags |
+|   ↳ `billable` | boolean | Whether the metric is billable |
+|   ↳ `dduBillable` | boolean | Whether the metric consumes DDUs |
+|   ↳ `created` | number | Creation timestamp in UTC ms |
+|   ↳ `lastWritten` | number | Last write timestamp in UTC ms |
+|   ↳ `aggregationTypes` | array | Supported aggregations |
+|   ↳ `defaultAggregation` | json | Default aggregation |
+|     ↳ `type` | string | Aggregation type, e.g. avg or percentile |
+|     ↳ `parameter` | number | Aggregation parameter |
+|   ↳ `dimensionDefinitions` | array | Dimension definitions of the metric |
+|     ↳ `key` | string | Dimension key |
+|     ↳ `name` | string | Dimension name |
+|     ↳ `displayName` | string | Human-readable dimension name |
+|     ↳ `index` | number | Dimension index |
+|     ↳ `type` | string | Dimension value type |
+|   ↳ `dimensionCardinalities` | array | Estimated dimension cardinalities |
+|     ↳ `key` | string | Dimension key |
+|     ↳ `estimate` | number | Estimated distinct values |
+|     ↳ `relative` | number | Cardinality relative to the metric |
+|   ↳ `transformations` | array | Supported transformations |
+|   ↳ `entityType` | array | Entity types the metric can be split by |
+|   ↳ `minimumValue` | number | Smallest allowed value |
+|   ↳ `maximumValue` | number | Largest allowed value |
+|   ↳ `rootCauseRelevant` | boolean | Root-cause relevant |
+|   ↳ `impactRelevant` | boolean | Impact relevant |
+|   ↳ `metricValueType` | json | Value type of the metric |
+|     ↳ `type` | string | Value type, e.g. score or unknown |
+|   ↳ `latency` | number | Expected write latency in minutes |
+|   ↳ `metricSelector` | string | Selector the descriptor was resolved from |
+|   ↳ `scalar` | boolean | Whether the result is a single value |
+|   ↳ `resolutionInfSupported` | boolean | Whether resolution=Inf is supported |
+|   ↳ `warnings` | array | Warnings for this metric |
+| `totalCount` | number | Total number of matching entries |
+| `nextPageKey` | string | Cursor for the next page. Null on the last page |
+| `warnings` | array | Warnings returned alongside the result |
 
 </ReferenceDetails>
 
@@ -342,6 +466,29 @@ List monitored entities — hosts, services, applications, Kubernetes workloads 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `entities` | array | Matching monitored entities |
+|   ↳ `entityId` | string | Entity ID \(e.g., HOST-06F288EE2A930951\) |
+|   ↳ `type` | string | Entity type \(e.g., HOST, SERVICE\) |
+|   ↳ `displayName` | string | Entity display name |
+|   ↳ `firstSeenTms` | number | First seen timestamp in UTC milliseconds |
+|   ↳ `lastSeenTms` | number | Last seen timestamp in UTC milliseconds |
+|   ↳ `properties` | json | Entity properties. Keys depend on the entity type \(a HOST and a SERVICE carry different ones\), so the shape is dynamic |
+|   ↳ `tags` | array | Tags of the entity |
+|     ↳ `context` | string | Tag origin \(e.g., AWS, KUBERNETES, CONTEXTLESS\) |
+|     ↳ `key` | string | Tag key |
+|     ↳ `value` | string | Tag value |
+|     ↳ `stringRepresentation` | string | Tag rendered as a string |
+|   ↳ `managementZones` | array | Management zones of the entity |
+|     ↳ `id` | string | Management zone ID |
+|     ↳ `name` | string | Management zone name |
+|   ↳ `icon` | json | Icon of the entity |
+|     ↳ `customIconPath` | string | Path to a custom icon |
+|     ↳ `primaryIconType` | string | Primary icon type |
+|     ↳ `secondaryIconType` | string | Secondary icon type |
+|   ↳ `fromRelationships` | json | Relationships originating at this entity, keyed by relationship name. Keys depend on the entity type |
+|   ↳ `toRelationships` | json | Relationships pointing at this entity, keyed by relationship name. Keys depend on the entity type |
+| `totalCount` | number | Total number of matching entries |
+| `pageSize` | number | Number of entries in this page |
+| `nextPageKey` | string | Cursor for the next page. Null on the last page |
 
 </ReferenceDetails>
 
@@ -390,12 +537,19 @@ List the monitored entity types available in the environment, with the propertie
 |   ↳ `displayName` | string | Display name of the type |
 |   ↳ `dimensionKey` | string | Metric dimension key of the type |
 |   ↳ `entityLimitExceeded` | boolean | Whether the environment exceeded the entity limit for this type |
+|   ↳ `properties` | array | Properties available on the type |
+|     ↳ `id` | string | Property ID |
+|     ↳ `displayName` | string | Property display name |
+|     ↳ `type` | string | Property value type |
 |   ↳ `fromRelationships` | array | Relationships originating at this type |
 |     ↳ `id` | string | Relationship ID |
 |     ↳ `toTypes` | array | Entity types the relationship points to |
 |   ↳ `toRelationships` | array | Relationships pointing at this type |
 |     ↳ `id` | string | Relationship ID |
 |     ↳ `fromTypes` | array | Entity types the relationship originates from |
+| `totalCount` | number | Total number of matching entries |
+| `pageSize` | number | Number of entries in this page |
+| `nextPageKey` | string | Cursor for the next page. Null on the last page |
 
 </ReferenceDetails>
 
@@ -421,6 +575,36 @@ List events — deployments, availability changes, alerts, custom annotations �
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `events` | array | Matching events |
+|   ↳ `eventId` | string | Event ID |
+|   ↳ `eventType` | string | Event type |
+|   ↳ `title` | string | Event title |
+|   ↳ `startTime` | number | Event start in UTC milliseconds |
+|   ↳ `endTime` | number | Event end in UTC milliseconds |
+|   ↳ `status` | string | Event status: OPEN or CLOSED |
+|   ↳ `correlationId` | string | Correlation ID of the event |
+|   ↳ `frequentEvent` | boolean | Whether the event is a frequent event |
+|   ↳ `underMaintenance` | boolean | Whether the event occurred during a maintenance window |
+|   ↳ `suppressAlert` | boolean | Whether alerting is suppressed |
+|   ↳ `suppressProblem` | boolean | Whether problem creation is suppressed |
+|   ↳ `entityId` | object | Entity the event belongs to |
+|     ↳ `id` | string | Entity ID |
+|     ↳ `type` | string | Entity type |
+|     ↳ `name` | string | Entity display name |
+|   ↳ `properties` | array | Event properties |
+|     ↳ `key` | string | Property key |
+|     ↳ `value` | string | Property value |
+|   ↳ `managementZones` | array | Management zones of the event |
+|     ↳ `id` | string | Management zone ID |
+|     ↳ `name` | string | Management zone name |
+|   ↳ `entityTags` | array | Tags of the related entity |
+|     ↳ `context` | string | Tag origin \(e.g., AWS, KUBERNETES, CONTEXTLESS\) |
+|     ↳ `key` | string | Tag key |
+|     ↳ `value` | string | Tag value |
+|     ↳ `stringRepresentation` | string | Tag rendered as a string |
+| `totalCount` | number | Total number of matching entries |
+| `pageSize` | number | Number of entries in this page |
+| `nextPageKey` | string | Cursor for the next page. Null on the last page |
+| `warnings` | array | Warnings returned alongside the result |
 
 </ReferenceDetails>
 
@@ -554,6 +738,34 @@ List service-level objectives with their current attainment, error budget, and b
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `slos` | array | Matching service-level objectives |
+|   ↳ `id` | string | SLO ID |
+|   ↳ `name` | string | SLO name |
+|   ↳ `description` | string | SLO description |
+|   ↳ `enabled` | boolean | Whether the SLO is enabled |
+|   ↳ `target` | number | Target success rate |
+|   ↳ `warning` | number | Warning threshold |
+|   ↳ `timeframe` | string | Evaluation timeframe of the SLO |
+|   ↳ `filter` | string | Entity filter of the SLO |
+|   ↳ `evaluationType` | string | Evaluation type of the SLO |
+|   ↳ `evaluatedPercentage` | number | Calculated SLO value |
+|   ↳ `status` | string | SLO status: SUCCESS, WARNING, or FAILURE |
+|   ↳ `error` | string | Error that prevented evaluation |
+|   ↳ `errorBudget` | number | Remaining error budget |
+|   ↳ `errorBudgetBurnRate` | json | Error budget burn rate |
+|     ↳ `burnRateType` | string | FAST, SLOW, or NONE |
+|     ↳ `burnRateValue` | number | Current burn rate |
+|     ↳ `burnRateVisualizationEnabled` | boolean | Whether the burn rate is shown on the SLO |
+|     ↳ `estimatedTimeToConsumeErrorBudget` | number | Hours until the error budget is exhausted at this rate |
+|     ↳ `fastBurnThreshold` | number | Threshold considered a fast burn |
+|     ↳ `sloValue` | number | SLO value the burn rate was computed from |
+|   ↳ `metricKey` | string | Metric key of the SLO |
+|   ↳ `metricName` | string | Metric name of the SLO |
+|   ↳ `metricExpression` | string | Metric expression |
+|   ↳ `relatedOpenProblems` | number | Open related problems |
+|   ↳ `relatedTotalProblems` | number | Total related problems |
+| `totalCount` | number | Total number of matching entries |
+| `pageSize` | number | Number of entries in this page |
+| `nextPageKey` | string | Cursor for the next page. Null on the last page |
 
 </ReferenceDetails>
 
@@ -603,6 +815,61 @@ List vulnerabilities detected by Dynatrace Application Security, filtered by ris
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `securityProblems` | array | Matching security problems |
+|   ↳ `securityProblemId` | string | Security problem ID |
+|   ↳ `displayId` | string | Human-readable security problem ID |
+|   ↳ `status` | string | Status: OPEN or RESOLVED |
+|   ↳ `muted` | boolean | Whether the security problem is muted |
+|   ↳ `title` | string | Security problem title |
+|   ↳ `technology` | string | DOTNET, GO, JAVA, KUBERNETES, NODE_JS, PHP, or PYTHON |
+|   ↳ `vulnerabilityType` | string | CODE_LEVEL, RUNTIME, or THIRD_PARTY |
+|   ↳ `packageName` | string | Affected package name |
+|   ↳ `externalVulnerabilityId` | string | External vulnerability ID |
+|   ↳ `cveIds` | array | Related CVE IDs |
+|   ↳ `url` | string | Link to the security problem in Dynatrace |
+|   ↳ `firstSeenTimestamp` | number | First seen in UTC milliseconds |
+|   ↳ `lastUpdatedTimestamp` | number | Last update in UTC milliseconds |
+|   ↳ `lastOpenedTimestamp` | number | Last opened in UTC milliseconds |
+|   ↳ `lastResolvedTimestamp` | number | Last resolved in UTC milliseconds |
+|   ↳ `riskAssessment` | json | Davis risk assessment. Only present when requested via Fields |
+|     ↳ `riskLevel` | string | CRITICAL, HIGH, MEDIUM, LOW, or NONE |
+|     ↳ `riskScore` | number | Davis risk score |
+|     ↳ `riskVector` | string | Risk vector string |
+|     ↳ `baseRiskLevel` | string | CVSS base risk level |
+|     ↳ `baseRiskScore` | number | CVSS base score |
+|     ↳ `baseRiskVector` | string | CVSS base vector |
+|     ↳ `exposure` | string | PUBLIC_NETWORK, NOT_DETECTED, or NOT_AVAILABLE |
+|     ↳ `dataAssets` | string | REACHABLE, NOT_DETECTED, or NOT_AVAILABLE |
+|     ↳ `publicExploit` | string | AVAILABLE or NOT_AVAILABLE |
+|     ↳ `vulnerableFunctionUsage` | string | IN_USE, NOT_IN_USE, or NOT_AVAILABLE |
+|     ↳ `assessmentAccuracy` | string | FULL, REDUCED, or NOT_AVAILABLE |
+|     ↳ `assessmentAccuracyDetails` | json | Why the assessment accuracy is reduced, as a reducedReasons array |
+|   ↳ `managementZones` | array | Management zones. Only present when requested via Fields |
+|     ↳ `id` | string | Management zone ID |
+|     ↳ `name` | string | Management zone name |
+|   ↳ `globalCounts` | json | Global affected-entity counts. Only present when requested via Fields |
+|     ↳ `affectedNodes` | number | Affected nodes |
+|     ↳ `affectedProcessGroups` | number | Affected process groups |
+|     ↳ `affectedProcessGroupInstances` | number | Affected process group instances |
+|     ↳ `exposedProcessGroups` | number | Publicly exposed process groups |
+|     ↳ `reachableDataAssets` | number | Reachable data assets |
+|     ↳ `relatedApplications` | number | Related applications |
+|     ↳ `relatedAttacks` | number | Related attacks |
+|     ↳ `relatedHosts` | number | Related hosts |
+|     ↳ `relatedKubernetesClusters` | number | Related Kubernetes clusters |
+|     ↳ `relatedKubernetesWorkloads` | number | Related Kubernetes workloads |
+|     ↳ `relatedServices` | number | Related services |
+|     ↳ `vulnerableComponents` | number | Vulnerable components |
+|   ↳ `codeLevelVulnerabilityDetails` | json | Code-level vulnerability details. Only present when requested via Fields |
+|     ↳ `type` | string | CMD_INJECTION, IMPROPER_INPUT_VALIDATION, SQL_INJECTION, or SSRF |
+|     ↳ `vulnerabilityLocation` | string | Where the vulnerability sits |
+|     ↳ `shortVulnerabilityLocation` | string | Shortened location |
+|     ↳ `vulnerableFunction` | string | The vulnerable function |
+|     ↳ `processGroupIds` | array | Process groups carrying the vulnerability |
+|     ↳ `processGroups` | array | Process group names |
+|     ↳ `vulnerableFunctionInput` | json | What reached the vulnerable function, as a type plus tainted input segments |
+| `totalCount` | number | Total number of matching entries |
+| `pageSize` | number | Number of entries in this page |
+| `nextPageKey` | string | Cursor for the next page. Null on the last page |
 
 </ReferenceDetails>
 
@@ -669,6 +936,9 @@ Read the Dynatrace audit log — who changed which configuration, when, and whet
 |   ↳ `settingsObjectId` | string | Settings object ID \(dt.settings.object_id\) |
 |   ↳ `settingsObjectSummary` | string | Settings object summary \(dt.settings.object_summary\) |
 |   ↳ `settingsScopeName` | string | Settings scope name \(dt.settings.scope_name\) |
+| `totalCount` | number | Total number of matching entries |
+| `pageSize` | number | Number of entries in this page |
+| `nextPageKey` | string | Cursor for the next page. Null on the last page |
 
 </ReferenceDetails>
 
@@ -740,6 +1010,10 @@ Mute several Dynatrace vulnerabilities at once with a shared reason, for bulk tr
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `summary` | array | One entry per requested security problem |
+|   ↳ `securityProblemId` | string | Security problem ID |
+|   ↳ `muteStateChangeTriggered` | boolean | False when the problem was already in the requested state |
+|   ↳ `reason` | string | ALREADY_MUTED or ALREADY_UNMUTED when no change was triggered |
 | `changedCount` | number | How many problems actually changed state, excluding those already muted |
 
 </ReferenceDetails>
@@ -762,6 +1036,10 @@ Unmute several Dynatrace vulnerabilities at once, returning them to active triag
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `summary` | array | One entry per requested security problem |
+|   ↳ `securityProblemId` | string | Security problem ID |
+|   ↳ `muteStateChangeTriggered` | boolean | False when the problem was already in the requested state |
+|   ↳ `reason` | string | ALREADY_MUTED or ALREADY_UNMUTED when no change was triggered |
 | `changedCount` | number | How many problems actually changed state, excluding those already unmuted |
 
 </ReferenceDetails>
@@ -810,6 +1088,91 @@ List runtime attacks Dynatrace Application Protection detected — injection att
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `attacks` | array | Matching attacks |
+|   ↳ `attackId` | string | Attack ID |
+|   ↳ `displayId` | string | Human-readable attack ID |
+|   ↳ `displayName` | string | Attack display name |
+|   ↳ `attackType` | string | COMMAND_INJECTION, JNDI_INJECTION, SQL_INJECTION, or SSRF |
+|   ↳ `state` | string | ALLOWLISTED, BLOCKED, or EXPLOITED |
+|   ↳ `technology` | string | DOTNET, GO, JAVA, or NODE_JS |
+|   ↳ `timestamp` | number | Occurrence time in UTC milliseconds |
+|   ↳ `attackTarget` | json | Targeted host or database |
+|     ↳ `entityId` | string | ID of the targeted entity |
+|     ↳ `name` | string | Name of the targeted entity |
+|   ↳ `attacker` | json | Source IP and geo location |
+|     ↳ `sourceIp` | string | Source IP of the attack |
+|     ↳ `location` | json | Geo location of the source IP |
+|       ↳ `city` | string | City |
+|       ↳ `country` | string | Country |
+|       ↳ `countryCode` | string | ISO country code |
+|   ↳ `affectedEntities` | json | Affected process groups |
+|     ↳ `processGroup` | json | Affected process group |
+|       ↳ `id` | string | Process group ID |
+|       ↳ `name` | string | Process group name |
+|     ↳ `processGroupInstance` | json | Affected process group instance |
+|       ↳ `id` | string | Process group instance ID |
+|       ↳ `name` | string | Process group instance name |
+|   ↳ `entrypoint` | json | Entry point and payload |
+|     ↳ `codeLocation` | json | Where in the code the attack entered |
+|       ↳ `className` | string | Class the code sits in |
+|       ↳ `fileName` | string | Source file |
+|       ↳ `functionName` | string | Function name |
+|       ↳ `displayName` | string | Human-readable location |
+|       ↳ `lineNumber` | number | Line number |
+|       ↳ `columnNumber` | number | Column number |
+|       ↳ `returnType` | string | Return type |
+|       ↳ `parameterTypes` | json | Parameter types, with a truncation marker when the list was cut short |
+|     ↳ `entrypointFunction` | json | The entry-point function |
+|       ↳ `className` | string | Class the code sits in |
+|       ↳ `fileName` | string | Source file |
+|       ↳ `functionName` | string | Function name |
+|       ↳ `displayName` | string | Human-readable location |
+|       ↳ `lineNumber` | number | Line number |
+|       ↳ `columnNumber` | number | Column number |
+|       ↳ `returnType` | string | Return type |
+|       ↳ `parameterTypes` | json | Parameter types, with a truncation marker when the list was cut short |
+|     ↳ `payload` | array | Payload values passed in |
+|       ↳ `name` | string | Payload parameter name |
+|       ↳ `type` | string | Payload parameter type |
+|       ↳ `value` | string | Payload parameter value |
+|   ↳ `request` | json | The offending request |
+|     ↳ `host` | string | Host the request hit |
+|     ↳ `path` | string | Request path |
+|     ↳ `url` | string | Full request URL |
+|     ↳ `protocolDetails` | json | Protocol-specific detail, including HTTP method, headers, and parameters |
+|   ↳ `securityProblem` | json | Related security problem |
+|     ↳ `securityProblemId` | string | ID of the exploited security problem |
+|     ↳ `assessment` | json | Exposure assessment at the time of the attack |
+|       ↳ `dataAssets` | string | Data asset reachability |
+|       ↳ `exposure` | string | Network exposure |
+|       ↳ `numberOfReachableDataAssets` | number | Reachable data assets |
+|   ↳ `vulnerability` | json | Exploited vulnerability |
+|     ↳ `vulnerabilityId` | string | ID of the vulnerability |
+|     ↳ `displayName` | string | Vulnerability display name |
+|     ↳ `codeLocation` | json | Where the vulnerability sits in the code |
+|       ↳ `className` | string | Class the code sits in |
+|       ↳ `fileName` | string | Source file |
+|       ↳ `functionName` | string | Function name |
+|       ↳ `displayName` | string | Human-readable location |
+|       ↳ `lineNumber` | number | Line number |
+|       ↳ `columnNumber` | number | Column number |
+|       ↳ `returnType` | string | Return type |
+|       ↳ `parameterTypes` | json | Parameter types, with a truncation marker when the list was cut short |
+|     ↳ `vulnerableFunction` | json | The vulnerable function |
+|       ↳ `className` | string | Class the code sits in |
+|       ↳ `fileName` | string | Source file |
+|       ↳ `functionName` | string | Function name |
+|       ↳ `displayName` | string | Human-readable location |
+|       ↳ `lineNumber` | number | Line number |
+|       ↳ `columnNumber` | number | Column number |
+|       ↳ `returnType` | string | Return type |
+|       ↳ `parameterTypes` | json | Parameter types, with a truncation marker when the list was cut short |
+|     ↳ `vulnerableFunctionInput` | json | The tainted input that reached the vulnerable function |
+|   ↳ `managementZones` | array | Management zones of the attack |
+|     ↳ `id` | string | Management zone ID |
+|     ↳ `name` | string | Management zone name |
+| `totalCount` | number | Total number of matching entries |
+| `pageSize` | number | Number of entries in this page |
+| `nextPageKey` | string | Cursor for the next page. Null on the last page |
 
 </ReferenceDetails>
 
@@ -853,6 +1216,11 @@ List the custom tags applied to the monitored entities an entity selector matche
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `tags` | array | Custom tags on the matched entities |
+|   ↳ `context` | string | Tag origin \(e.g., AWS, KUBERNETES, CONTEXTLESS\) |
+|   ↳ `key` | string | Tag key |
+|   ↳ `value` | string | Tag value |
+|   ↳ `stringRepresentation` | string | Tag rendered as a string |
+| `totalCount` | number | Total number of matching entries |
 
 </ReferenceDetails>
 
@@ -922,6 +1290,14 @@ List the settings schemas available in the environment. Use it to find the schem
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `schemas` | array | Available settings schemas |
+|   ↳ `schemaId` | string | Schema ID \(e.g., builtin:alerting.profile\) |
+|   ↳ `displayName` | string | Human-readable schema name |
+|   ↳ `latestSchemaVersion` | string | Latest schema version |
+|   ↳ `maturity` | string | GENERAL_AVAILABILITY, EARLY_ADOPTER, or PREVIEW |
+|   ↳ `multiObject` | boolean | Whether a scope may hold several objects of this schema |
+|   ↳ `ordered` | boolean | Whether objects are ordered |
+|   ↳ `ownerBasedAccessControl` | boolean | Whether owner-based access control applies |
+| `totalCount` | number | Total number of matching entries |
 
 </ReferenceDetails>
 
@@ -949,6 +1325,21 @@ List settings objects — the configuration behind maintenance windows, alerting
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `items` | array | Matching settings objects |
+|   ↳ `objectId` | string | Settings object ID |
+|   ↳ `schemaId` | string | Schema the object belongs to |
+|   ↳ `schemaVersion` | string | Schema version |
+|   ↳ `scope` | string | Scope the object applies to |
+|   ↳ `value` | json | The configuration itself. Its shape is defined by the object schema, so it is genuinely dynamic — read an existing object of the same schema to learn the fields |
+|   ↳ `author` | string | Who created the object |
+|   ↳ `created` | number | Creation time in UTC milliseconds |
+|   ↳ `modified` | number | Last change in UTC milliseconds |
+|   ↳ `updateToken` | string | Optimistic-concurrency token to pass back on update or delete |
+|   ↳ `externalId` | string | External ID, if set |
+|   ↳ `summary` | string | Short summary of the object |
+|   ↳ `searchSummary` | string | Searchable summary |
+| `totalCount` | number | Total number of matching entries |
+| `pageSize` | number | Number of entries in this page |
+| `nextPageKey` | string | Cursor for the next page. Null on the last page |
 
 </ReferenceDetails>
 

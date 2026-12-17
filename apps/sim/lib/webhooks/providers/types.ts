@@ -224,6 +224,13 @@ export interface WebhookProviderHandler {
   createSubscription?(ctx: SubscriptionContext): Promise<SubscriptionResult | undefined>
 
   /**
+   * Whether `createSubscription` registers a subscription for this config. Declare it when the
+   * provider also has a manual mode where the user types a field its subscription would issue
+   * (`webhookSecret`, `signingSecret`, `secretToken` or `eventTypes`); defaults to true.
+   */
+  createsSubscription?(providerConfig: Readonly<Record<string, unknown>>): boolean
+
+  /**
    * Keep a subscription the provider expires alive. The renew-subscriptions cron calls `isDue`
    * with the stored config, then `renew` for each due webhook; `renew` resolves true when the
    * subscription is live again and persists only provider-managed fields.

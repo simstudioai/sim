@@ -238,6 +238,31 @@ describe('organization workspace directory route in PostgreSQL', () => {
     expect(second.body.nextCursor).toBeNull()
   })
 
+  it('pages deleted workspaces by when they were deleted, newest first', async () => {
+    /** Deleted in the opposite order to a retirement-ordered list, so the two cannot agree. */
+    const deletions = [
+      { id: earlierRetiredWorkspaceId, archivedAt: new Date('2026-12-01T00:00:00.000Z') },
+      { id: retiredWorkspaceId, archivedAt: new Date('2026-12-02T00:00:00.000Z') },
+    ]
+    for (const { id, archivedAt } of deletions)
+      await db.update(workspace).set({ archivedAt }).where(eq(workspace.id, id))
+    try {
+      const first = await directory({ group: 'deleted', limit: '1' })
+      expect(first.body.workspaces).toMatchObject([
+        { id: retiredWorkspaceId, deletedAt: '2026-12-02T00:00:00.000Z' },
+      ])
+      const cursor = first.body.nextCursor
+      const second = await directory({ group: 'deleted', limit: '1', cursor })
+      expect(second.body.workspaces).toMatchObject([{ id: earlierRetiredWorkspaceId }])
+      expect(second.body.nextCursor).toBeNull()
+    } finally {
+      await db
+        .update(workspace)
+        .set({ archivedAt: null })
+        .where(inArray(workspace.id, [retiredWorkspaceId, earlierRetiredWorkspaceId]))
+    }
+  })
+
   it('resumes after a workspace whose name makes a long cursor', async () => {
     const first = await directory({ group: 'team', limit: '1' })
     expect(first.body.nextCursor.length).toBeGreaterThan(512)
@@ -266,6 +291,19 @@ describe('organization member search route in PostgreSQL', () => {
 })
 
 describe('member workspace presence in PostgreSQL', () => {
+  it('counts a deleted retired workspace as present, and one archived unretired as neither', async () => {
+    const only = eq(workspace.id, retiredOnlyWorkspaceId)
+    const presence = () => readOrganizationMemberWorkspacePresence(retiredOnlyOrganizationId)
+    await db.update(workspace).set({ archivedAt: new Date() }).where(only)
+    try {
+      expect(await presence()).toEqual({ any: true, active: false })
+      await db.update(workspace).set({ retiredAt: null }).where(only)
+      expect(await presence()).toEqual({ any: false, active: false })
+    } finally {
+      await db.update(workspace).set({ archivedAt: null, retiredAt }).where(only)
+    }
+  })
+
   it('tells an organization with only retired member workspaces from one with active ones', async () => {
     expect(await readOrganizationMemberWorkspacePresence(organizationId)).toEqual({
       any: true,

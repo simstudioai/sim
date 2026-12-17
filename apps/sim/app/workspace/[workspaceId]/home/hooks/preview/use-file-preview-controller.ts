@@ -11,6 +11,7 @@ import { isRecordLike } from '@sim/utils/object'
 import { useQueryClient } from '@tanstack/react-query'
 import type { SyntheticFilePreviewPayload } from '@/lib/mothership/request/session'
 import type { FilePreviewSession } from '@/lib/mothership/request/session/file-preview-session-contract'
+import { type FileText, splitByteOrderMark } from '@/lib/uploads/client/text-content'
 import { invalidateResourceQueries } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-registry'
 import {
   deriveFilePreviewSession,
@@ -115,9 +116,10 @@ export function useFilePreviewController({
   const seedCompletedPreviewContentCache = useCallback(
     (fileId: string, previewText: string) => {
       if (!workspaceId) return
-      queryClient.setQueriesData<string>(
+      const content = splitByteOrderMark(previewText)
+      queryClient.setQueriesData<FileText>(
         { queryKey: workspaceFilesKeys.content(workspaceId, fileId, 'text') },
-        previewText
+        content
       )
 
       const fileKey = findCachedWorkspaceFile(
@@ -126,9 +128,9 @@ export function useFilePreviewController({
         (file) => file.id === fileId
       )?.file.key
       if (fileKey) {
-        queryClient.setQueryData(
+        queryClient.setQueryData<FileText>(
           [...workspaceFilesKeys.content(workspaceId, fileId, 'text'), fileKey],
-          previewText
+          content
         )
       }
     },

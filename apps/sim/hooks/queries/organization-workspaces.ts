@@ -1,6 +1,12 @@
 'use client'
 
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  type QueryClient,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { requestJson } from '@/lib/api/client/request'
 import { listOrganizationMembersContract } from '@/lib/api/contracts/organization'
 import {
@@ -11,8 +17,11 @@ import {
 } from '@/lib/api/contracts/organization-workspaces'
 import {
   deleteRetiredWorkspaceContract,
+  getRetiredWorkspaceReportContract,
+  listRetiredWorkspaceItemsContract,
   transferRetiredWorkspaceContract,
 } from '@/lib/api/contracts/retired-workspaces'
+import type { RetiredWorkspaceReportKind } from '@/lib/api/contracts/v2/retired-workspaces'
 import { deleteWorkspaceContract } from '@/lib/api/contracts/workspaces'
 import { organizationKeys } from '@/hooks/queries/utils/organization-keys'
 import { organizationWorkspaceKeys } from '@/hooks/queries/utils/organization-workspace-keys'
@@ -21,6 +30,8 @@ import { workspaceKeys } from '@/hooks/queries/workspace'
 const ORGANIZATION_WORKSPACE_DIRECTORY_STALE_TIME = 30 * 1000
 const ORGANIZATION_MEMBER_SEARCH_STALE_TIME = 30 * 1000
 const INACTIVE_WORKSPACE_REPORT_STALE_TIME = 60 * 1000
+const RETIRED_WORKSPACE_REPORT_STALE_TIME = 30 * 1000
+const RETIRED_ITEMS_PAGE_SIZE = 50
 const DIRECTORY_PAGE_SIZE = 50
 const MEMBER_SEARCH_PAGE_SIZE = 50
 
@@ -111,6 +122,22 @@ interface OrganizationWorkspaceVariables {
   workspaceId: string
 }
 
+/**
+ * Refreshes the lists after a retired workspace was transferred or deleted. Its open report is
+ * dropped first, rather than refetched while the page closes it.
+ */
+function refreshAfterRetiredWorkspace(
+  queryClient: QueryClient,
+  { organizationId, workspaceId }: OrganizationWorkspaceVariables
+) {
+  queryClient.removeQueries({
+    queryKey: organizationWorkspaceKeys.retiredReport(organizationId, workspaceId),
+  })
+  queryClient.invalidateQueries({ queryKey: organizationWorkspaceKeys.all(organizationId) })
+  queryClient.invalidateQueries({ queryKey: organizationKeys.roster(organizationId) })
+  queryClient.invalidateQueries({ queryKey: workspaceKeys.all })
+}
+
 /** Hands a retired workspace to a member of the organization; it is active again. */
 export function useTransferRetiredWorkspace() {
   const queryClient = useQueryClient()
@@ -124,11 +151,7 @@ export function useTransferRetiredWorkspace() {
         params: { id: organizationId, workspaceId },
         body: { userId },
       }),
-    onSuccess: (_data, { organizationId }) => {
-      queryClient.invalidateQueries({ queryKey: organizationWorkspaceKeys.all(organizationId) })
-      queryClient.invalidateQueries({ queryKey: organizationKeys.roster(organizationId) })
-      queryClient.invalidateQueries({ queryKey: workspaceKeys.all })
-    },
+    onSuccess: (_data, variables) => refreshAfterRetiredWorkspace(queryClient, variables),
   })
 }
 
@@ -138,11 +161,42 @@ export function useDeleteRetiredWorkspace() {
   return useMutation({
     mutationFn: ({ organizationId, workspaceId }: OrganizationWorkspaceVariables) =>
       requestJson(deleteRetiredWorkspaceContract, { params: { id: organizationId, workspaceId } }),
-    onSuccess: (_data, { organizationId }) => {
-      queryClient.invalidateQueries({ queryKey: organizationWorkspaceKeys.all(organizationId) })
-      queryClient.invalidateQueries({ queryKey: organizationKeys.roster(organizationId) })
-      queryClient.invalidateQueries({ queryKey: workspaceKeys.all })
-    },
+    onSuccess: (_data, variables) => refreshAfterRetiredWorkspace(queryClient, variables),
+  })
+}
+
+/** What a retired workspace holds, counted by kind, and when it is deleted. */
+export function useRetiredWorkspaceReport(organizationId: string, workspaceId: string) {
+  return useQuery({
+    queryKey: organizationWorkspaceKeys.retiredReport(organizationId, workspaceId),
+    queryFn: ({ signal }) =>
+      requestJson(getRetiredWorkspaceReportContract, {
+        params: { id: organizationId, workspaceId },
+        signal,
+      }),
+    enabled: Boolean(organizationId && workspaceId),
+    staleTime: RETIRED_WORKSPACE_REPORT_STALE_TIME,
+  })
+}
+
+/** One kind of item a retired workspace holds, a page at a time in name order. */
+export function useRetiredWorkspaceItems(
+  organizationId: string,
+  workspaceId: string,
+  kind: RetiredWorkspaceReportKind
+) {
+  return useInfiniteQuery({
+    queryKey: organizationWorkspaceKeys.retiredItems(organizationId, workspaceId, kind),
+    queryFn: ({ pageParam, signal }) =>
+      requestJson(listRetiredWorkspaceItemsContract, {
+        params: { id: organizationId, workspaceId },
+        query: { kind, limit: RETIRED_ITEMS_PAGE_SIZE, cursor: pageParam },
+        signal,
+      }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+    enabled: Boolean(organizationId && workspaceId),
+    staleTime: RETIRED_WORKSPACE_REPORT_STALE_TIME,
   })
 }
 

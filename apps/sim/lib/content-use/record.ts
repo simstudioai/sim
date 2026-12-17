@@ -9,7 +9,7 @@ import {
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { chunkArray } from '@sim/utils/helpers'
-import { inArray, sql } from 'drizzle-orm'
+import { eq, inArray, sql } from 'drizzle-orm'
 import { LRUCache } from 'lru-cache'
 
 const logger = createLogger('ContentUse')
@@ -32,7 +32,7 @@ const TARGET_NAMES: readonly Target[] = ['documentIds', 'documentKeys', 'fileIds
 const FLUSH_INTERVAL_MS = 30_000
 /** Ids held before a flush is forced, and ids per statement. */
 const FLUSH_THRESHOLD = 500
-/** Ids held while writes are failing or slow; a new id past this is dropped. */
+/** Ids held while writes are failing or slow; one past this is dropped. */
 const MAX_PENDING = 10_000
 const DAY_MS = 24 * 60 * 60 * 1000
 /** How long an id or key that names no live document or workspace file is not looked up again. */
@@ -52,6 +52,8 @@ interface ContentUseState {
   flushQueued?: Promise<void>
   droppedIds: number
   draining: boolean
+  /** The last flush could not write everything, so {@link FLUSH_THRESHOLD} forces no flush until one does. */
+  failing: boolean
   trackingStarted: boolean
 }
 
@@ -74,6 +76,7 @@ function state(): ContentUseState {
     inFlight: Promise.resolve(),
     droppedIds: 0,
     draining: false,
+    failing: false,
     trackingStarted: false,
   }
   return carrier[STATE_KEY]
@@ -88,13 +91,25 @@ function emptyPending(): Record<Target, Set<string>> {
   }
 }
 
+/** Adds one value to the buffer, once, or counts it as dropped when the buffer is full. */
+function hold(current: ContentUseState, target: Target, value: string): void {
+  if (current.pending[target].has(value)) return
+  if (current.pendingCount >= MAX_PENDING) {
+    current.droppedIds += 1
+    return
+  }
+  current.pending[target].add(value)
+  current.pendingCount += 1
+}
+
 function scheduleFlush(current: ContentUseState): void {
   startContentUseRecorder()
-  if (current.draining || current.pendingCount >= FLUSH_THRESHOLD) void flushContentUse()
-  else if (!current.timer) {
+  if (!current.timer) {
     current.timer = setInterval(() => void flushContentUse(), FLUSH_INTERVAL_MS)
     current.timer.unref?.()
   }
+  if (current.draining || (!current.failing && current.pendingCount >= FLUSH_THRESHOLD))
+    void flushContentUse()
 }
 
 /**
@@ -109,6 +124,8 @@ export function startContentUseRecorder(): void {
   const onExit = async () => {
     current.draining = true
     await flushContentUse()
+    // The timer may not fire again, so what a failed flush kept gets one more try here.
+    if (current.pendingCount) await flushContentUse()
   }
   process.once('SIGTERM', onExit)
   process.once('SIGINT', onExit)
@@ -118,27 +135,19 @@ export function startContentUseRecorder(): void {
 /**
  * Records that content of these documents or files was returned to a person or an agent. Each
  * item is stamped at most once a day; stamps are buffered and written together every 30 seconds,
- * at 500 ids, and on shutdown, so the caller never waits on the database. Never throws.
+ * at 500 ids while writes succeed, and on shutdown, so the caller never waits on the database.
+ * Never throws.
  */
 export function recordContentUse(use: ContentUse): void {
   try {
     const current = state()
     for (const target of TARGET_NAMES) {
       for (const value of use[target] ?? []) {
+        // Postgres cannot store a NUL, so one would fail its whole batch on every retry.
+        if (!value || value.includes('\0')) continue
         const key = `${target}:${value}`
-        if (
-          !value ||
-          current.pending[target].has(value) ||
-          current.stamped.has(key) ||
-          current.misses.has(key)
-        )
-          continue
-        if (current.pendingCount >= MAX_PENDING) {
-          current.droppedIds += 1
-          continue
-        }
-        current.pending[target].add(value)
-        current.pendingCount += 1
+        if (current.stamped.has(key) || current.misses.has(key)) continue
+        hold(current, target, value)
       }
     }
     if (current.pendingCount) scheduleFlush(current)
@@ -158,7 +167,7 @@ export function recordStorageKeyUse(context: string | null | undefined, key: str
 
 /**
  * Writes every pending stamp, after any flush already writing; while one waits to run, later
- * calls share it. A failed write is logged and its ids dropped, to be stamped on their next use.
+ * calls share it. A failed write is logged and its ids held for the next flush.
  */
 export function flushContentUse(): Promise<void> {
   const current = state()
@@ -186,14 +195,32 @@ async function writePending(current: ContentUseState): Promise<void> {
   }
   if (!current.pendingCount) return
   // No stamp is written before the tracking start is: a stamp without it has no boundary.
-  if (!(await startTracking(current))) return
+  if (!(await startTracking(current))) {
+    current.failing = true
+    return
+  }
   const batch = current.pending
   current.pending = emptyPending()
   current.pendingCount = 0
+  let failed = false
   for (const target of TARGET_NAMES) {
-    for (const values of chunkArray([...batch[target]], FLUSH_THRESHOLD))
-      await writeBatch(current, target, values)
+    for (const values of chunkArray([...batch[target]], FLUSH_THRESHOLD)) {
+      if (await writeBatch(current, target, values)) continue
+      failed = true
+      for (const value of values) hold(current, target, value)
+    }
   }
+  current.failing = failed
+}
+
+/** When content-use recording began, or null when nothing has been recorded yet. */
+export async function readContentUseTrackingStart(): Promise<Date | null> {
+  const [row] = await db
+    .select({ trackingStartedAt: contentUseTracking.trackingStartedAt })
+    .from(contentUseTracking)
+    .where(eq(contentUseTracking.id, TRACKER_ID))
+    .limit(1)
+  return row?.trackingStartedAt ?? null
 }
 
 /**
@@ -235,16 +262,18 @@ const TARGETS = {
   fileKeys: { ...FILE_STAMP, match: workspaceFiles.key },
 } satisfies Record<Target, unknown>
 
+/** Stamps one batch and remembers each answer. False when the write failed. */
 async function writeBatch(
   current: ContentUseState,
   target: Target,
   values: string[]
-): Promise<void> {
+): Promise<boolean> {
   const { side, sideId, parent, live, match } = TARGETS[target]
   const id = sql.identifier(sideId.name)
   try {
     const rows = await db.transaction(async (tx) => {
       await tx.execute(sql`SET LOCAL statement_timeout = '5s'`)
+      // Rows are locked in id order, so overlapping batches from two processes cannot deadlock.
       return tx.execute<{ value: string; last_used_at: Date | string }>(sql`
         WITH resolved AS (
           SELECT ${parent.id} AS id, ${match} AS value FROM ${parent}
@@ -252,7 +281,7 @@ async function writeBatch(
         ),
         upserted AS (
           INSERT INTO ${side} (${id}, last_used_at)
-          SELECT id, now() FROM resolved
+          SELECT id, now() FROM resolved ORDER BY id
           ON CONFLICT (${id}) DO UPDATE SET last_used_at = excluded.last_used_at
           WHERE ${side}.last_used_at < now() - interval '1 day'
           RETURNING ${id} AS id, last_used_at
@@ -272,11 +301,13 @@ async function writeBatch(
     }
     for (const value of values)
       if (!resolved.has(value)) current.misses.set(`${target}:${value}`, true)
+    return true
   } catch (error) {
     logger.warn('Failed to record content use', {
       target,
       ids: values.length,
       error: getErrorMessage(error),
     })
+    return false
   }
 }

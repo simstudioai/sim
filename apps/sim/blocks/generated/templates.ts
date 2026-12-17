@@ -47,6 +47,7 @@ import {
   AttioIcon,
   AzureDataExplorerIcon,
   AzureIcon,
+  BambooHRIcon,
   BitbucketIcon,
   BoxCompanyIcon,
   BrandfetchIcon,
@@ -88,13 +89,13 @@ import {
   DsPyIcon,
   DubIcon,
   DuckDuckGoIcon,
+  DuoIcon,
   DynamoDBIcon,
   DynatraceIcon,
   EC2Icon,
   ElasticsearchIcon,
   ElevenLabsIcon,
   EmailBisonIcon,
-  EmbeddingsIcon,
   EnrichmentIcon,
   EnrichSoIcon,
   ExaAIIcon,
@@ -106,6 +107,7 @@ import {
   FivetranIcon,
   FlintIcon,
   FlowIcon,
+  FreshserviceIcon,
   GammaIcon,
   GaugeIcon,
   GithubIcon,
@@ -150,11 +152,14 @@ import {
   InstantlyIcon,
   IntercomIcon,
   IntuneIcon,
+  IruIcon,
   JamaIcon,
+  JamfIcon,
   JinaAIIcon,
   JiraIcon,
   JiraServiceManagementIcon,
   JotformIcon,
+  JumpCloudIcon,
   JupyterIcon,
   KalshiIcon,
   KetchIcon,
@@ -221,6 +226,7 @@ import {
   ProspeoIcon,
   PulseIcon,
   QdrantIcon,
+  QualysIcon,
   QuartrIcon,
   QuickBooksIcon,
   QuiverIcon,
@@ -1631,6 +1637,75 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       category: 'engineering',
       tags: ['devops', 'project-management', 'reporting'],
       alsoIntegrations: ['slack'],
+    },
+  ],
+  bamboohr: [
+    {
+      icon: BambooHRIcon,
+      title: 'BambooHR new-hire onboarding',
+      prompt:
+        'Build a workflow triggered when an employee is created in BambooHR that creates their Okta account, adds them to the groups for their department, and posts a welcome message with their start date in Slack.',
+      modules: ['agent', 'workflows'],
+      category: 'operations',
+      tags: ['hr', 'automation'],
+      alsoIntegrations: ['okta', 'slack'],
+    },
+    {
+      icon: BambooHRIcon,
+      title: 'BambooHR offboarding handoff',
+      prompt:
+        'Create a workflow triggered when a BambooHR employee record changes to terminated that opens an IT offboarding ticket in Jira with the employee, manager, and last day, and notifies the manager in Slack.',
+      modules: ['agent', 'workflows'],
+      category: 'operations',
+      tags: ['hr', 'enterprise'],
+      alsoIntegrations: ['jira', 'slack'],
+    },
+    {
+      icon: BambooHRIcon,
+      title: 'BambooHR weekly who-is-out digest',
+      prompt:
+        'Build a scheduled Monday workflow that lists who is out in BambooHR this week, groups the list by department, and posts the digest to a team Slack channel.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'productivity',
+      tags: ['hr', 'team'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: BambooHRIcon,
+      title: 'BambooHR headcount table sync',
+      prompt:
+        'Create a scheduled workflow that lists employees changed in BambooHR since the last run, reads their department, job title, and manager, and keeps a headcount table up to date.',
+      modules: ['scheduled', 'tables', 'workflows'],
+      category: 'operations',
+      tags: ['hr', 'sync'],
+    },
+    {
+      icon: BambooHRIcon,
+      title: 'BambooHR time off approval helper',
+      prompt:
+        'Build a scheduled daily workflow that lists pending BambooHR time off requests, checks each employee balance and who else is out on those dates, and sends the manager a summary with a recommendation by email.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'productivity',
+      tags: ['hr', 'automation'],
+      alsoIntegrations: ['gmail'],
+    },
+    {
+      icon: BambooHRIcon,
+      title: 'BambooHR applicant screening',
+      prompt:
+        'Create a scheduled workflow that lists new BambooHR job applications, compares each one with the job opening, and adds a comment to the application with a short fit summary for the recruiter.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['hr', 'automation'],
+    },
+    {
+      icon: BambooHRIcon,
+      title: 'BambooHR employee document filing',
+      prompt:
+        'Build a workflow that takes a signed document and an employee name, finds the employee in BambooHR, uploads the document to the right section of their employee files, and confirms where it was saved.',
+      modules: ['files', 'agent', 'workflows'],
+      category: 'productivity',
+      tags: ['hr', 'automation'],
     },
   ],
   bitbucket: [
@@ -4702,6 +4777,75 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       alsoIntegrations: ['hubspot'],
     },
   ],
+  duo: [
+    {
+      icon: DuoIcon,
+      title: 'Duo approval before sensitive actions',
+      prompt:
+        'Build a workflow that sends a Duo Push to the requesting user before running a sensitive action, waits for the push status, and only continues when the user approves it.',
+      modules: ['agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'automation'],
+    },
+    {
+      icon: DuoIcon,
+      title: 'Duo bypass user audit',
+      prompt:
+        'Create a scheduled weekly workflow that lists Duo users, flags anyone in bypass status or with no enrolled phone, and posts the list to the security Slack channel.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'monitoring'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: DuoIcon,
+      title: 'Duo sign-in log review',
+      prompt:
+        'Build a scheduled daily workflow that reads Duo authentication logs, summarizes denied and fraud-reported sign-ins by user and application, and writes the summary to a security table.',
+      modules: ['scheduled', 'tables', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'monitoring'],
+    },
+    {
+      icon: DuoIcon,
+      title: 'Duo offboarding cleanup',
+      prompt:
+        'Create a workflow that takes a departing employee email, finds the matching Duo user, removes them from their groups, and sends the user to trash, then records the action in a Jira ticket.',
+      modules: ['agent', 'workflows'],
+      category: 'operations',
+      tags: ['hr', 'enterprise'],
+      alsoIntegrations: ['jira'],
+    },
+    {
+      icon: DuoIcon,
+      title: 'Duo help desk caller check',
+      prompt:
+        'Create a workflow that takes a caller username, sends them a Duo verification push, checks the result, and records whether the caller was verified in a Jira ticket before the help desk continues.',
+      modules: ['agent', 'workflows'],
+      category: 'support',
+      tags: ['support', 'enterprise'],
+      alsoIntegrations: ['jira'],
+    },
+    {
+      icon: DuoIcon,
+      title: 'Duo administrator access review',
+      prompt:
+        'Build a scheduled monthly workflow that lists Duo administrators with their roles and last sign-in, flags accounts that look unused, and writes the review to a compliance table.',
+      modules: ['scheduled', 'tables', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'reporting'],
+    },
+    {
+      icon: DuoIcon,
+      title: 'Duo stale bypass code cleanup',
+      prompt:
+        'Create a scheduled weekly workflow that lists Duo bypass codes, finds the ones that never expire, and posts them with their users to the security Slack channel for review.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'monitoring'],
+      alsoIntegrations: ['slack'],
+    },
+  ],
   dynamodb: [
     {
       icon: DynamoDBIcon,
@@ -5137,75 +5281,6 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       modules: ['scheduled', 'tables', 'agent', 'workflows'],
       category: 'sales',
       tags: ['sales', 'automation', 'analysis'],
-    },
-  ],
-  embeddings: [
-    {
-      icon: EmbeddingsIcon,
-      title: 'Document embedding pipeline',
-      prompt:
-        'Build a workflow that watches a files folder, chunks each new document, generates embeddings, and upserts vectors into Pinecone with rich metadata for retrieval.',
-      modules: ['files', 'knowledge-base', 'agent', 'workflows'],
-      category: 'engineering',
-      tags: ['automation', 'sync'],
-      alsoIntegrations: ['pinecone'],
-    },
-    {
-      icon: EmbeddingsIcon,
-      title: 'Knowledge base re-embedder',
-      prompt:
-        'Create a scheduled workflow that finds documents whose embeddings are stale, regenerates them, and re-upserts the vectors into Pinecone so retrieval stays current.',
-      modules: ['scheduled', 'knowledge-base', 'agent', 'workflows'],
-      category: 'engineering',
-      tags: ['automation', 'sync', 'vector-search'],
-      alsoIntegrations: ['pinecone'],
-    },
-    {
-      icon: EmbeddingsIcon,
-      title: 'Semantic duplicate detector',
-      prompt:
-        'Build a workflow that reads new rows from a table, generates an embedding for each, compares them against existing rows by cosine similarity, and flags near-duplicates in an evaluation table.',
-      modules: ['tables', 'agent', 'workflows'],
-      category: 'engineering',
-      tags: ['engineering', 'analysis', 'vector-search'],
-    },
-    {
-      icon: EmbeddingsIcon,
-      title: 'Product catalog semantic search',
-      prompt:
-        'Create a workflow that embeds each product description from a table, upserts the vectors into Pinecone, and lets an incoming query return the closest matching products by similarity.',
-      modules: ['tables', 'agent', 'workflows'],
-      category: 'marketing',
-      tags: ['marketing', 'vector-search'],
-      alsoIntegrations: ['pinecone'],
-    },
-    {
-      icon: EmbeddingsIcon,
-      title: 'Semantic ticket deduplication',
-      prompt:
-        'Build a workflow that embeds each new support ticket, searches a Pinecone index of past tickets for near-duplicates, and links the new ticket to the matching thread instead of opening a fresh one.',
-      modules: ['agent', 'workflows'],
-      category: 'support',
-      tags: ['support', 'automation', 'vector-search'],
-      alsoIntegrations: ['pinecone'],
-    },
-    {
-      icon: EmbeddingsIcon,
-      title: 'FAQ semantic router',
-      prompt:
-        'Create a workflow that embeds an incoming question, compares it against embedded FAQ entries to find the closest match, and returns the canned answer when similarity is high or escalates to an agent when it is not.',
-      modules: ['agent', 'workflows'],
-      category: 'support',
-      tags: ['support', 'automation', 'vector-search'],
-    },
-    {
-      icon: EmbeddingsIcon,
-      title: 'Embedding-based content clustering',
-      prompt:
-        'Build a scheduled workflow that pulls recent feedback from a table, generates embeddings for each entry, clusters them by semantic similarity, and writes the themed groups with representative quotes back to a summary table.',
-      modules: ['scheduled', 'tables', 'agent', 'workflows'],
-      category: 'operations',
-      tags: ['analysis', 'automation', 'vector-search'],
     },
   ],
   enrich: [
@@ -5978,6 +6053,76 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       modules: ['agent', 'workflows'],
       category: 'engineering',
       tags: ['project-management'],
+    },
+  ],
+  freshservice: [
+    {
+      icon: FreshserviceIcon,
+      title: 'Freshservice ticket triage agent',
+      prompt:
+        'Build a workflow triggered by a new Freshservice ticket that reads the description, searches knowledge base articles for a fix, sets the priority and group, and adds a private note with the suggested answer.',
+      modules: ['agent', 'workflows'],
+      category: 'support',
+      tags: ['support', 'automation'],
+    },
+    {
+      icon: FreshserviceIcon,
+      title: 'Freshservice approval reminders',
+      prompt:
+        'Create a scheduled daily workflow that lists pending Freshservice approvals older than two days and sends each approver a reminder, then posts a summary to the IT Slack channel.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'automation'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: FreshserviceIcon,
+      title: 'Freshservice asset inventory sync',
+      prompt:
+        'Build a scheduled workflow that lists Freshservice assets, compares them with managed devices in Jamf, and writes devices missing from either system to an inventory table.',
+      modules: ['scheduled', 'tables', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'sync'],
+      alsoIntegrations: ['jamf'],
+    },
+    {
+      icon: FreshserviceIcon,
+      title: 'Freshservice weekly ticket report',
+      prompt:
+        'Create a scheduled weekly workflow that lists Freshservice tickets created and resolved in the past week, groups them by category and agent group, and emails the report to IT leads.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['reporting', 'support'],
+      alsoIntegrations: ['gmail'],
+    },
+    {
+      icon: FreshserviceIcon,
+      title: 'Freshservice change risk summary',
+      prompt:
+        'Build a scheduled daily workflow that lists Freshservice changes planned for the next week, summarizes the risk and impact of each, and posts the summary to the IT Slack channel.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'monitoring'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: FreshserviceIcon,
+      title: 'Freshservice knowledge article drafter',
+      prompt:
+        'Create a workflow that takes a resolved Freshservice ticket, reads its conversations, and creates a draft solution article with the problem, cause, and fix.',
+      modules: ['agent', 'workflows'],
+      category: 'support',
+      tags: ['support', 'content'],
+    },
+    {
+      icon: FreshserviceIcon,
+      title: 'Freshservice new-hire requests',
+      prompt:
+        'Build a workflow triggered when an employee is created in BambooHR that adds them as a Freshservice requester and raises service requests for their laptop and standard software.',
+      modules: ['agent', 'workflows'],
+      category: 'operations',
+      tags: ['hr', 'automation'],
+      alsoIntegrations: ['bamboohr'],
     },
   ],
   gamma: [
@@ -9229,6 +9374,75 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       tags: ['automation', 'microsoft-365'],
     },
   ],
+  iru: [
+    {
+      icon: IruIcon,
+      title: 'Iru vulnerability digest',
+      prompt:
+        'Build a scheduled weekly workflow that lists Iru vulnerabilities, ranks them by severity and number of affected devices, and posts the top items with their devices to the IT Slack channel.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'monitoring'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: IruIcon,
+      title: 'Iru lost device responder',
+      prompt:
+        'Create a workflow that takes a reported lost device, finds it in Iru by its assigned user, enables lost mode with a contact message, and records the action in a Jira ticket.',
+      modules: ['agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'automation'],
+      alsoIntegrations: ['jira'],
+    },
+    {
+      icon: IruIcon,
+      title: 'Iru stale device report',
+      prompt:
+        'Build a scheduled workflow that lists Iru devices, finds those that have not checked in for 30 days, and writes them with their assigned user to a device review table.',
+      modules: ['scheduled', 'tables', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'reporting'],
+    },
+    {
+      icon: IruIcon,
+      title: 'Iru app inventory audit',
+      prompt:
+        'Create a scheduled monthly workflow that lists the apps installed on each Iru device, compares them with an approved software table, and writes unapproved apps to a review table.',
+      modules: ['scheduled', 'tables', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'monitoring'],
+    },
+    {
+      icon: IruIcon,
+      title: 'Iru admin activity digest',
+      prompt:
+        'Build a scheduled daily workflow that lists Iru audit events from the last day, summarizes who changed what, and posts anything unusual to the security Slack channel.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'monitoring'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: IruIcon,
+      title: 'Iru device help desk agent',
+      prompt:
+        'Create an agent that takes a device problem from an employee, finds their Iru device, checks its status and recent commands, and runs a daily check-in or blank push when the device looks stuck.',
+      modules: ['agent', 'workflows'],
+      category: 'support',
+      tags: ['support', 'automation'],
+    },
+    {
+      icon: IruIcon,
+      title: 'Iru offboarding device lock',
+      prompt:
+        'Build a workflow that takes a departing employee email, finds their Iru devices, locks each Mac, and opens a Jira ticket to collect the hardware.',
+      modules: ['agent', 'workflows'],
+      category: 'operations',
+      tags: ['hr', 'enterprise'],
+      alsoIntegrations: ['jira'],
+    },
+  ],
   jama: [
     {
       icon: JamaIcon,
@@ -9292,6 +9506,75 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       modules: ['agent'],
       category: 'engineering',
       tags: ['audit', 'version-history'],
+    },
+  ],
+  jamf: [
+    {
+      icon: JamfIcon,
+      title: 'Jamf patch compliance report',
+      prompt:
+        'Build a scheduled weekly workflow that reads Jamf patch summaries for each patch title, finds computers behind the latest version, and posts a compliance report to the IT Slack channel.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'monitoring'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: JamfIcon,
+      title: 'Jamf lost device responder',
+      prompt:
+        'Create a workflow that takes a reported lost iPhone or iPad, finds it in Jamf, enables lost mode with a contact message, requests its location, and records the action in a Jira ticket.',
+      modules: ['agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'automation'],
+      alsoIntegrations: ['jira'],
+    },
+    {
+      icon: JamfIcon,
+      title: 'Jamf inventory table sync',
+      prompt:
+        'Build a scheduled workflow that lists Jamf computers and mobile devices with their user, department, and OS version, and keeps a device inventory table up to date.',
+      modules: ['scheduled', 'tables', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'sync'],
+    },
+    {
+      icon: JamfIcon,
+      title: 'Jamf vulnerable app finder',
+      prompt:
+        'Create a workflow that takes an application name and version, finds the Jamf computers that have it installed, and writes the affected computers and users to a remediation table.',
+      modules: ['tables', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'monitoring'],
+    },
+    {
+      icon: JamfIcon,
+      title: 'Jamf failed patch follow-up',
+      prompt:
+        'Build a scheduled daily workflow that reads Jamf patch policy logs, finds computers where a patch failed, retries the policy for them, and opens a Jira ticket for computers that keep failing.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'automation'],
+      alsoIntegrations: ['jira'],
+    },
+    {
+      icon: JamfIcon,
+      title: 'Jamf stale computer review',
+      prompt:
+        'Create a scheduled monthly workflow that lists Jamf computers that have not checked in for 30 days and emails IT the list with each computer, its user, and its last check-in.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'reporting'],
+      alsoIntegrations: ['gmail'],
+    },
+    {
+      icon: JamfIcon,
+      title: 'Jamf macOS update planner',
+      prompt:
+        'Build a workflow that takes a macOS version, finds the Jamf computers below it, and creates software update plans for them after IT approves the list.',
+      modules: ['agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'automation'],
     },
   ],
   jina: [
@@ -9580,6 +9863,75 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       category: 'operations',
       tags: ['reporting', 'automation'],
       alsoIntegrations: ['slack'],
+    },
+  ],
+  jumpcloud: [
+    {
+      icon: JumpCloudIcon,
+      title: 'JumpCloud new-hire provisioning',
+      prompt:
+        'Build a workflow triggered when an employee is created in BambooHR that creates the matching JumpCloud user, adds them to the user groups for their department, and emails IT a summary.',
+      modules: ['agent', 'workflows'],
+      category: 'operations',
+      tags: ['hr', 'enterprise'],
+      alsoIntegrations: ['bamboohr', 'gmail'],
+    },
+    {
+      icon: JumpCloudIcon,
+      title: 'JumpCloud offboarding',
+      prompt:
+        'Create a workflow that takes a departing employee email, suspends their JumpCloud user, removes them from their groups and devices, and posts the actions taken to the IT Slack channel.',
+      modules: ['agent', 'workflows'],
+      category: 'operations',
+      tags: ['hr', 'enterprise'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: JumpCloudIcon,
+      title: 'JumpCloud group access review',
+      prompt:
+        'Build a scheduled quarterly workflow that lists JumpCloud user groups and their members, flags groups bound to sensitive applications, and writes the review to a compliance table.',
+      modules: ['scheduled', 'tables', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['legal', 'enterprise'],
+    },
+    {
+      icon: JumpCloudIcon,
+      title: 'JumpCloud locked account helper',
+      prompt:
+        'Create an agent that takes a locked-out employee from a Slack request, finds their JumpCloud user, unlocks the account, and replies with the next steps.',
+      modules: ['agent', 'workflows'],
+      category: 'support',
+      tags: ['support', 'automation'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: JumpCloudIcon,
+      title: 'JumpCloud failed sign-in digest',
+      prompt:
+        'Build a scheduled daily workflow that queries JumpCloud events for failed sign-ins, groups them by user and source address, and posts the suspicious ones to the security Slack channel.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'monitoring'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: JumpCloudIcon,
+      title: 'JumpCloud application access request',
+      prompt:
+        'Create a workflow that takes an access request for an application, waits for a manager to approve it, adds the user to the application in JumpCloud, and records the grant in an access table.',
+      modules: ['tables', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'automation'],
+    },
+    {
+      icon: JumpCloudIcon,
+      title: 'JumpCloud device inventory sync',
+      prompt:
+        'Build a scheduled workflow that searches JumpCloud devices, reads the users of each device, and keeps a device inventory table up to date.',
+      modules: ['scheduled', 'tables', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'sync'],
     },
   ],
   jupyter: [
@@ -14616,6 +14968,75 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       category: 'support',
       tags: ['support', 'vector-search', 'automation'],
       alsoIntegrations: ['embeddings', 'zendesk'],
+    },
+  ],
+  qualys: [
+    {
+      icon: QualysIcon,
+      title: 'Qualys critical vulnerability digest',
+      prompt:
+        'Build a scheduled daily workflow that lists Qualys host detections of severity 4 and 5 found since the last run, looks up each vulnerability title and solution, and posts the digest to the security Slack channel.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'monitoring'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: QualysIcon,
+      title: 'Qualys vulnerability ticketing',
+      prompt:
+        'Create a scheduled workflow that lists new Qualys host detections, groups them by asset tag, and opens one Jira ticket per tag with the hosts, vulnerabilities, and fixes.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'engineering',
+      tags: ['enterprise', 'automation'],
+      alsoIntegrations: ['jira'],
+    },
+    {
+      icon: QualysIcon,
+      title: 'Qualys patch job report',
+      prompt:
+        'Build a scheduled weekly workflow that lists Qualys patch jobs, reads the results of each recent run, and writes failed patches by asset to a remediation table.',
+      modules: ['scheduled', 'tables', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'reporting'],
+    },
+    {
+      icon: QualysIcon,
+      title: 'Qualys remediation planner',
+      prompt:
+        'Create a workflow that lists severe Qualys host detections, uses remediation insights to find the patches that fix them on each device, and writes a prioritized patch plan to a table.',
+      modules: ['tables', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'reporting'],
+    },
+    {
+      icon: QualysIcon,
+      title: 'Qualys new CVE briefing',
+      prompt:
+        'Build a workflow that takes a list of CVE IDs, reads their Qualys scores and contributing factors, and emails the security team a short briefing on which ones to handle first.',
+      modules: ['agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'research'],
+      alsoIntegrations: ['gmail'],
+    },
+    {
+      icon: QualysIcon,
+      title: 'Qualys asset inventory sync',
+      prompt:
+        'Create a scheduled weekly workflow that searches Qualys assets and keeps a table of each asset and its operating system up to date.',
+      modules: ['scheduled', 'tables', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'sync'],
+    },
+    {
+      icon: QualysIcon,
+      title: 'Qualys scan coverage check',
+      prompt:
+        'Build a scheduled workflow that compares Qualys assets with the computers in Jamf, finds computers Qualys has never seen, and posts them to the security Slack channel.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'monitoring'],
+      alsoIntegrations: ['jamf', 'slack'],
     },
   ],
   quartr: [

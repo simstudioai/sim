@@ -80,7 +80,10 @@ knowledgeContextsMockFns.mockResolveKnowledgeOwnerContext.mockImplementation(
 
 const resource = 'http://localhost/api/mcp/search/organizations/org-1'
 const handlers = createKnowledgeMcpHandlers()
-const principal = createPersonalApiKeyPrincipal({ userId: 'person-1' })
+const principal = createPersonalApiKeyPrincipal({
+  userId: 'person-1',
+  scopes: ['search:read', 'assistant:use'],
+})
 const auth = {
   principal,
   keyType: 'personal' as const,
@@ -109,6 +112,10 @@ beforeEach(() => {
   resetDbChainMock()
   v2RouteMocks.authenticate.mockResolvedValue(auth)
   permissionGroupsResolveMockFns.mockGetUserPermissionConfigForOrganization.mockResolvedValue(null)
+  permissionGroupsResolveMockFns.mockResolveSearchApiAccess.mockResolvedValue({
+    config: null,
+    granted: true,
+  })
   knowledgeAvailabilityMockFns.mockRequireOrganizationSearchAvailable.mockResolvedValue(undefined)
   mocks.index.mockResolvedValue({ id: 'index-1' })
   mocks.createServer.mockReturnValue({ connect: mocks.connect, close: mocks.close })
@@ -236,18 +243,15 @@ describe('organization MCP request admission', () => {
     expect(mocks.index).not.toHaveBeenCalled()
     expect(mocks.createServer).not.toHaveBeenCalled()
   })
-  it.each(['disablePersonalApiKeys', 'hideKnowledgeBaseTab'])(
-    'enforces current organization policy: %s',
-    async (field) => {
-      permissionGroupsResolveMockFns.mockGetUserPermissionConfigForOrganization.mockResolvedValue({
-        ...DEFAULT_PERMISSION_GROUP_CONFIG,
-        [field]: true,
-      })
-      expect((await post()).status).toBe(403)
-      expect(mocks.index).not.toHaveBeenCalled()
-      expect(mocks.createServer).not.toHaveBeenCalled()
-    }
-  )
+  it('enforces current organization policy', async () => {
+    permissionGroupsResolveMockFns.mockResolveSearchApiAccess.mockResolvedValue({
+      config: { ...DEFAULT_PERMISSION_GROUP_CONFIG, hideKnowledgeBaseTab: true },
+      granted: true,
+    })
+    expect((await post()).status).toBe(403)
+    expect(mocks.index).not.toHaveBeenCalled()
+    expect(mocks.createServer).not.toHaveBeenCalled()
+  })
   it('rejects conflicting bearer and header keys before organization lookup', async () => {
     expect((await post(request({ authorization: 'Bearer another-key' }))).status).toBe(401)
     expect(v2RouteMocks.authenticate).not.toHaveBeenCalled()

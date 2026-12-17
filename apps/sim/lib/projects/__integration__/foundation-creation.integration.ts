@@ -257,7 +257,10 @@ describe('Project foundation at the database and application boundary', () => {
       .where(eq(workspace.id, fork.workspace.id))
     expect(detached.projectId).not.toBe(f.projectId)
     await expect(
-      archiveWorkspace(fork.workspace.id, { requestId: 'detached-fork-archive' })
+      archiveWorkspace(fork.workspace.id, {
+        requestId: 'detached-fork-archive',
+        actor: { kind: 'system' },
+      })
     ).resolves.toMatchObject({ archived: true })
     const [detachedProject] = await db
       .select()

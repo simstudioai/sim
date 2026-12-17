@@ -67,6 +67,12 @@ Permanently removes resources that have remained soft-deleted beyond the window:
 
 Recover supported resources through Recently Deleted before cleanup removes them. Not every stored resource in this list has a corresponding recovery action in that interface. Permanent cleanup cannot be undone.
 
+### Records of deleted member workspaces
+
+When a departed member's workspace is deleted, Sim keeps a record of the items it held: each item's name, kind, dates, basic details such as size or row count, and whether it was moved or deleted. Organization Admins see it under **Deleted** on the organization's **Workspaces** settings page, or through [Get retired workspace report](/api-reference/organizations/getRetiredWorkspaceReport).
+
+No retention setting removes these records. They last until the organization is deleted, so an item's name can outlive the item itself. If the organization's subscription ends, its workspaces leave the organization and the report of a deleted workspace can no longer be opened.
+
 ### Task cleanup
 
 Removes old Chat conversations with their run history, and inbox tasks. Chat conversations and runs use their last update time; inbox tasks use creation time. This is separate from execution-log retention and soft-deletion cleanup.
@@ -76,6 +82,14 @@ Removes old Chat conversations with their run history, and inbox tasks. Chat con
 `fileVersionRetentionHours` is available through the data-retention API, including workspace overrides; it isn't a field on the settings page. Read or revert versions through the [Files API](/api-reference/files/listFileVersions), [CLI](/cli/files), or MCP.
 
 File edits can coalesce into an editing session rather than create a version for every keystroke. Sessions have a ten-minute window and five-minute idle threshold. Age cleanup protects the current version and nine newest previous versions, regardless of age. Superseded versions also have a 500-version ceiling; Free cleanup keeps at most 99 previous versions. Forever prevents age expiry but does not remove that ceiling.
+
+### Unused document review
+
+Off by default. When set, documents uploaded to a knowledge base that nobody has used for that period appear in a weekly email to the person who uploaded them, with a link to the workspace's review page. Documents synced from a connector are never included. Use counts search results, chunk reads, and opening the original; documents uploaded before use tracking began count from when it began.
+
+On the review page, **Keep** restarts the period and **Remove** archives the document. A document without an answer 30 days after its first email is archived. An archived document is hidden from search, agents, and lists, still counts toward storage, and can be restored from the review page by its uploader or a workspace admin.
+
+A document added with a workspace API key or by a workflow run is attributed to the workspace's billing account, so that account receives it. When the uploader has left the workspace, has read-only access, or cannot be emailed (no address, suspended, or unsubscribed from notifications), workspace admins receive the document instead. A document nobody can be emailed about is never asked about, so it is never archived. With no email service configured, nothing is asked about or archived.
 
 ## PII redaction
 

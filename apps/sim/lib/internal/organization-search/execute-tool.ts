@@ -76,14 +76,17 @@ export const executeOrganizationSearchTool: InternalToolOperationHandler = async
       { principal, operation: request },
       modelInput.length ? modelInput : undefined,
       (registry) =>
-        call.run({
-          principal,
-          organizationId: principal.organizationId,
-          registry,
-          signal: signal ?? new AbortController().signal,
-          request: { headers: request.headers },
-          surface: 'workflow',
-        })
+        call.run(
+          {
+            principal,
+            organizationId: principal.organizationId,
+            registry,
+            signal: signal ?? new AbortController().signal,
+            request: { headers: request.headers },
+            surface: 'workflow',
+          },
+          (result) => result
+        )
     )
   } catch (error) {
     signal?.throwIfAborted()

@@ -32,8 +32,15 @@ vi.mock('@/lib/knowledge/application/experts', () => ({
   searchExperts: { execute: hoisted.searchExperts },
 }))
 vi.mock('@/lib/people/application/use-cases', () => ({
-  listPeople: { operation: { id: 'organization.people.list' }, execute: hoisted.listPeople },
+  listPeople: {
+    operation: { id: 'organization.people.list', personalApiKeyScopes: ['search:read'] },
+    execute: hoisted.listPeople,
+  },
   getPerson: { execute: hoisted.getPerson },
+}))
+/** Who a key call is audited for is proved against PostgreSQL in `scoped-keys.integration.ts`. */
+vi.mock('@/lib/knowledge/application/api-key-audit', () => ({
+  withApiKeyCallAudit: (_call: unknown, run: () => Promise<unknown>) => run(),
 }))
 vi.mock('@/lib/core/utils/after-response', () => ({ afterResponse: hoisted.afterResponse }))
 vi.mock('@/lib/knowledge/mcp/activity', () => ({
@@ -83,7 +90,10 @@ const retrieval = { status: 'complete', timedOutLegs: [] }
 
 urlsMockFns.mockGetBaseUrl.mockReturnValue('https://sim.example')
 
-const principal = createPersonalApiKeyPrincipal({ userId: 'person-1' })
+const principal = createPersonalApiKeyPrincipal({
+  userId: 'person-1',
+  scopes: ['search:read', 'assistant:use'],
+})
 const auth = {
   principal,
   keyType: 'personal' as const,

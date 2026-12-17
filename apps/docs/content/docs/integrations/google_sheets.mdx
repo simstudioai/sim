@@ -62,6 +62,7 @@ Read data from a specific sheet in a Google Sheets spreadsheet
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `sheetName` | string | Name of the sheet that was read |
+| `mayBeTruncated` | boolean | Present only when no range was given: true when the data reaches row 1000 or column Z of the default A1:Z1000 range, so the sheet may hold more. Pass a cell range to read past it. |
 | `range` | string | The range of cells that was read |
 | `values` | array | The cell values as a 2D array |
 | `majorDimension` | string | Major dimension of the returned values \(ROWS or COLUMNS\) |
@@ -98,6 +99,10 @@ Write data to a specific sheet in a Google Sheets spreadsheet
 | `updatedRows` | number | Number of rows updated |
 | `updatedColumns` | number | Number of columns updated |
 | `updatedCells` | number | Number of cells updated |
+| `updatedData` | json | Values of the updated cells after the write, present only when includeValuesInResponse is true |
+|   ↳ `range` | string | The A1 range of the returned values |
+|   ↳ `majorDimension` | string | Major dimension \(ROWS or COLUMNS\) |
+|   ↳ `values` | array | The cell values as a 2D array |
 | `metadata` | json | Spreadsheet metadata including ID and URL |
 |   ↳ `spreadsheetId` | string | Google Sheets spreadsheet ID |
 |   ↳ `spreadsheetUrl` | string | Spreadsheet URL |
@@ -131,6 +136,10 @@ Update data in a specific sheet in a Google Sheets spreadsheet
 | `updatedRows` | number | Number of rows updated |
 | `updatedColumns` | number | Number of columns updated |
 | `updatedCells` | number | Number of cells updated |
+| `updatedData` | json | Values of the updated cells after the write, present only when includeValuesInResponse is true |
+|   ↳ `range` | string | The A1 range of the returned values |
+|   ↳ `majorDimension` | string | Major dimension \(ROWS or COLUMNS\) |
+|   ↳ `values` | array | The cell values as a 2D array |
 | `metadata` | json | Spreadsheet metadata including ID and URL |
 |   ↳ `spreadsheetId` | string | Google Sheets spreadsheet ID |
 |   ↳ `spreadsheetUrl` | string | Spreadsheet URL |
@@ -165,6 +174,10 @@ Append data to the end of a specific sheet in a Google Sheets spreadsheet
 | `updatedRows` | number | Number of rows updated |
 | `updatedColumns` | number | Number of columns updated |
 | `updatedCells` | number | Number of cells updated |
+| `updatedData` | json | Values of the updated cells after the write, present only when includeValuesInResponse is true |
+|   ↳ `range` | string | The A1 range of the returned values |
+|   ↳ `majorDimension` | string | Major dimension \(ROWS or COLUMNS\) |
+|   ↳ `values` | array | The cell values as a 2D array |
 | `metadata` | json | Spreadsheet metadata including ID and URL |
 |   ↳ `spreadsheetId` | string | Google Sheets spreadsheet ID |
 |   ↳ `spreadsheetUrl` | string | Spreadsheet URL |

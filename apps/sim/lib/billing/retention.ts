@@ -125,6 +125,7 @@ export type RetentionHoursKey =
   | 'softDeleteRetentionHours'
   | 'taskCleanupHours'
   | 'fileVersionRetentionHours'
+  | 'unusedDocumentReviewHours'
 
 interface PiiRedactionRulesLike {
   rules?: Array<{ workspaceId?: string | null }> | null

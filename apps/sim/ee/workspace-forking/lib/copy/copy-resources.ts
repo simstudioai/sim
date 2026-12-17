@@ -2,6 +2,7 @@ import { db } from '@sim/db'
 import {
   customTools,
   document,
+  documentReview,
   embedding,
   embeddingSecretProvenance,
   knowledgeBase,
@@ -1009,8 +1010,10 @@ export async function planForkMappedKbDocumentCopies(params: {
             storageKey: document.storageKey,
             archivedAt: document.archivedAt,
             deletedAt: document.deletedAt,
+            reviewArchivedAt: documentReview.archivedAt,
           })
           .from(document)
+          .leftJoin(documentReview, eq(documentReview.documentId, document.id))
           .where(
             inArray(
               document.id,
@@ -1051,7 +1054,11 @@ export async function planForkMappedKbDocumentCopies(params: {
       parentResourceId: doc.id,
       childResourceId: childDocId,
     })
-    if (!existingTarget || existingTargetState === 'archived') {
+    // An unused document review archives a finished copy, which is not an unfilled placeholder.
+    if (
+      !existingTarget ||
+      (existingTargetState === 'archived' && !existingTarget.reviewArchivedAt)
+    ) {
       documents.push({
         sourceDocId: doc.id,
         childDocId,

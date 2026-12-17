@@ -1642,6 +1642,15 @@ cronjobs:
       path: "/api/cron/inactive-workspace-report"
       requestTimeoutSeconds: 120
 
+    # Runs on its own, not through the cleanup dispatcher: the archive date was promised in the digest.
+    unusedDocumentReview:
+      enabled: true
+      name: unused-document-review
+      description: "Archives unused uploaded documents left unanswered for 30 days and emails each uploader a weekly digest"
+      schedule: "25 15 * * *"
+      path: "/api/cron/unused-document-review"
+      requestTimeoutSeconds: 120
+
     expireAccessRequests:
       enabled: true
       name: expire-access-requests
