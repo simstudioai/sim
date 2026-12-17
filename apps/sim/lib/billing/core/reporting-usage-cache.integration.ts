@@ -321,16 +321,20 @@ describe('shared reporting usage read', () => {
     expect(await redis.get(sharedKey(payer))).toBe('9.99')
   })
 
-  it('leases a due refresh to one of the processes missing together', async () => {
+  it('leases one refresh to the processes missing together after an idle gap', async () => {
     const period = openReportingWindow()
     await insertUsage(payer, 2, new Date(period.start.getTime() + DAY_MS))
     await insertUsage(payer, 3, new Date(Date.now() - MINUTE_MS))
     await expect(readInNewProcess(payer, period)).resolves.toBe(5)
+    await prefixStored(payer, period)
     await insertUsage(payer, 4, new Date(period.start.getTime() + 2 * DAY_MS))
 
+    const idleMs = 60 * MINUTE_MS
     const now = Date.now()
+    const key = prefixKey(payer, period)
+    await redis.pexpire(key, (await redis.pttl(key)) - idleMs)
     vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(now + 4 * MINUTE_MS)
+    vi.setSystemTime(now + idleMs)
     await redis.del(sharedKey(payer, period), prefixLeaseKey(payer, period))
     const processes = await newProcesses(5)
     const costs = await Promise.all(
