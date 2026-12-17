@@ -544,7 +544,12 @@ export async function executeProviderRequest(
     return response
   }
 
-  const costPolicy = resolveModelCostPolicy(response.model, isBYOK)
+  /**
+   * Billed by the model the run asked for, as streamed runs are. The returned name can differ: a
+   * vendor answers an alias with a version the catalog may not list yet, and Vertex answers with
+   * the bare Gemini id, which Sim hosts.
+   */
+  const costPolicy = resolveModelCostPolicy(sanitizedRequest.model, isBYOK)
   projectProviderResponseToolIdentities(response, toolIdentities)
 
   if (response.tokens) {
@@ -562,7 +567,9 @@ export async function executeProviderRequest(
      */
     response.cost = response.cost
       ? (applyModelCostPolicy(withoutToolCost(response.cost), costPolicy) as typeof response.cost)
-      : calculateBillableModelCost(response.model, promptTokens, completionTokens, { isBYOK })
+      : calculateBillableModelCost(sanitizedRequest.model, promptTokens, completionTokens, {
+          isBYOK,
+        })
 
     if (!costPolicy.billable) {
       logger.info(
