@@ -135,7 +135,7 @@ function LoadedSetup({
     update.mutate(body, {
       onSuccess: () => {
         setDialog(null)
-        /** The server decides who sees this page in their settings by whether it is on. */
+        /** The server decides who sees this page in their settings by whether it was set up. */
         if (body.enabled !== undefined) router.refresh()
       },
       onError: (error) => {

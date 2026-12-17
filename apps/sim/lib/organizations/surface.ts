@@ -13,7 +13,7 @@ import { isOrganizationOnEnterprisePlan } from '@/lib/billing/core/subscription'
 import { resolveServerDeploymentShape } from '@/lib/core/config/deployment-shape.server'
 import { isInvitationsDisabled } from '@/lib/core/config/env-flags'
 import { isScopedCredentialGroupsAvailable } from '@/lib/credential-groups/scoped-availability'
-import { hasGleanImport } from '@/lib/glean/import/availability'
+import { isGleanImportSetUp } from '@/lib/glean/import/availability'
 import { resolveKnowledgeAccessAvailability } from '@/lib/knowledge/access/availability'
 import { isMeetingsEnabled } from '@/lib/meetings/feature-flag'
 import {
@@ -73,7 +73,7 @@ export interface OrganizationSurfaceContext extends OrganizationChatAccess {
   viewer: OrganizationSurfaceViewer
   connectedAccountsAvailable: boolean
   meetingsAvailable: boolean
-  /** Whether importing from Glean is on, or left this viewer something to read. */
+  /** Whether an admin has ever set importing from Glean up, also once it is turned off. */
   gleanImportAvailable: boolean
   settingsFeatures: OrganizationSettingsFeatures
   deployment: DeploymentShape
@@ -131,7 +131,7 @@ async function resolveOrganizationSurfaceContext(
     isScopedCredentialGroupsAvailable({ kind: 'organization', organizationId }),
     isMeetingsEnabled(organizationId),
     /** Only decides a nav item, so a failed read must not take every organization page down. */
-    hasGleanImport({ organizationId, userId, isAdmin: access.isAdmin }).catch(() => false),
+    isGleanImportSetUp(organizationId).catch(() => false),
     resolveKnowledgeAccessAvailability({ organizationId }),
     (deployment.hosted || deployment.billingEnabled) && access.isAdmin
       ? isOrganizationOnEnterprisePlan(organizationId)
