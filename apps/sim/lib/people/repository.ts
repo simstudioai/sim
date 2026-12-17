@@ -472,6 +472,12 @@ export async function countPeople(
   return row
 }
 
+/**
+ * Whose departures a caller may see: everyone's, those of the people who reported to them at any
+ * level, or no one's.
+ */
+export type DepartureAccess = 'all' | 'reported' | 'none'
+
 /** A directory change as a caller may see it. */
 export type PeopleChangeRecord = {
   id: string
@@ -504,13 +510,14 @@ function snapshotField(side: 'before' | 'after', field: string): SQL {
 
 /**
  * Changes since `since`, newest first, as `viewer` may see them. Joins and changes are anyone's
- * with directory access. A departure is seen only by an organization admin and by the people the
- * departed person reported to at any level, through the caller's own directory entry; for anyone
- * else, a person who left never appears, and someone who left and came back reads as the fields
- * that differ, or not at all. The rule is applied before filtering, counting and paging. Scoped by
- * `underId`, a change counts when that person is above the changed person now, or was before or
- * after a departure, join or manager change; by `managerId`, when they were the direct manager
- * before or after it. Filters match the details before or after.
+ * with directory access. A departure is seen as `viewer.departures` allows, a caller's reports
+ * found through their own directory entry; for a caller who can't see it, a person who left never
+ * appears, nor does anyone the chart no longer shows, and someone who left and came back reads as
+ * the fields that differ, or not at all. The rule is applied before filtering, counting and
+ * paging. Scoped by `underId`, a change counts when that person is above the changed person now,
+ * was before or after a departure, join or manager change, or was when the person left; by
+ * `managerId`, when they were the direct manager before or after it. Filters match the details
+ * before or after.
  */
 export async function listPeopleChanges(
   organizationId: string,
@@ -524,7 +531,7 @@ export async function listPeopleChanges(
     underId,
     cursorKeys,
   }: {
-    viewer: { userId: string; seesAllDepartures: boolean }
+    viewer: { userId: string; departures: DepartureAccess }
     since: Date
     kinds?: readonly PeopleChangeRecord['kind'][]
     search?: string
@@ -581,7 +588,11 @@ export async function listPeopleChanges(
   const retainedTime = sql`${retained.toISOString()}::timestamp`
   const sinceTime = sql`${(since > retained ? since : retained).toISOString()}::timestamp`
   const sees = (managers: string) =>
-    sql`(${viewer.seesAllDepartures}::boolean OR EXISTS (SELECT 1 FROM caller WHERE caller.key = ANY(${sql.raw(managers)})))`
+    viewer.departures === 'all'
+      ? sql`true`
+      : viewer.departures === 'none'
+        ? sql`false`
+        : sql`EXISTS (SELECT 1 FROM caller WHERE caller.key = ANY(${sql.raw(managers)}))`
   const rows = await db.execute<PeopleChangeRow>(sql`
     WITH RECURSIVE ${identityRelations(organizationId)},
     ${underId ? sql`${descendantRelations(sql`SELECT l.id FROM links l WHERE ${isPerson(underId)} LIMIT 1`)},` : sql``}
@@ -610,9 +621,11 @@ export async function listPeopleChanges(
     seen AS (
       SELECT h.id, h.person_key, h.published_at, h.kind, h.after, h.returns,
         CASE WHEN h.returns THEN h.prior_before ELSE h.before END AS before,
-        CASE WHEN h.returns THEN h.managers || h.prior_managers ELSE h.managers END AS managers,
+        CASE WHEN h.returns THEN h.managers || h.prior_managers ELSE h.managers END
+          || CASE WHEN h.latest_kind = 'left' THEN h.latest_managers ELSE '{}' END AS managers,
         ${sees('h.managers')} AS sees_own, ${sees('h.prior_managers')} AS sees_prior,
-        h.latest_kind <> 'left' OR ${sees('h.latest_managers')} AS sees_latest
+        h.latest_kind <> 'left' OR ${sees('h.latest_managers')} AS sees_latest,
+        EXISTS (SELECT 1 FROM link_keys k WHERE k.key = h.person_key) AS listed
       FROM history h WHERE h.published_at >= ${sinceTime}
     ),
     shown AS (
@@ -620,6 +633,7 @@ export async function listPeopleChanges(
         s.returns AND s.sees_prior AS returned,
         CASE
           WHEN NOT s.sees_latest THEN NULL
+          WHEN NOT s.listed AND NOT ${sees('s.managers')} THEN NULL
           WHEN s.kind = 'left' THEN CASE WHEN s.sees_own THEN 'left' END
           WHEN s.returns AND NOT s.sees_prior THEN
             CASE WHEN cardinality(f.fields) > 0 THEN 'changed' END

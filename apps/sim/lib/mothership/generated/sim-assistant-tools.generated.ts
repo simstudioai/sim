@@ -599,7 +599,7 @@ export const searchPeopleInputSchema = z
       .datetime({ offset: true })
       .optional()
       .describe(
-        'Lists directory changes since this time, an ISO datetime with your timezone offset, instead of people, newest first: who joined, who is no longer in the directory, and whose title, department, manager or other details changed, with before and after values. underPersonId and managerPersonId keep the people under that person, or reporting directly to them, before or after the change; the other filters match their details before or after it. Changes are kept 90 days.'
+        'Lists directory changes since this time, an ISO datetime with your timezone offset, instead of people, newest first: who joined, who is no longer in the directory, and whose title, department, manager or other details changed, with before and after values. underPersonId keeps changes of people under that person now, or under them when they joined, changed manager or left; managerPersonId keeps changes of people who reported directly to them before or after the change. The other filters match the details before or after it. Changes are kept 90 days.'
       ),
     changeKinds: z
       .array(z.enum(['joined', 'changed', 'no_longer_in_directory']))

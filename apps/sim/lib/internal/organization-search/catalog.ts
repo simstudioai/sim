@@ -123,6 +123,7 @@ export const ORGANIZATION_TOOL_CATALOG = {
       'underPersonId',
       'startedAfter',
       'startedBefore',
+      'changedSince',
       'groupBy',
       'personId',
     ],

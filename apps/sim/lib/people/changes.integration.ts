@@ -219,16 +219,42 @@ describe('recording', () => {
     })
   })
 
-  it('records nothing when the source clears a field publication keeps, or nothing changed', async () => {
+  it('records nothing when the source clears a field publication keeps, nothing changed, or a manager reference names no one', async () => {
     const org = await connectedOrganization()
-    const people = [person(org, 'lead'), person(org, 'report', 'lead', { title: 'Analyst' })]
+    const people = [
+      person(org, 'lead'),
+      person(org, 'report', 'lead', { title: 'Analyst' }),
+      person(org, 'orphan', 'departed-manager'),
+    ]
     await publish(org, people)
     await publish(org, people)
     await publish(org, [
       people[0],
       person(org, 'report', null, { title: null, clearedFields: ['title', 'manager'] }),
+      people[2],
     ])
     expect(await recorded(org)).toEqual([])
+  })
+
+  it('puts the session’s planner settings back as they were', async () => {
+    const org = await connectedOrganization()
+    await publish(org, [person(org, 'lead'), person(org, 'report', 'lead')])
+    const settings = (tx: DbTransaction) =>
+      tx.execute<{ nestloop: string; jit: string }>(
+        sql`SELECT current_setting('enable_nestloop') AS nestloop, current_setting('jit') AS jit`
+      )
+    const run = await startRun(org)
+    const [before, after] = await db.transaction(async (tx) => {
+      await tx.execute(sql`SET LOCAL jit = off`)
+      const [prior] = await settings(tx)
+      await stageUsers(tx, run, null, [person(org, 'lead'), person(org, 'hire', 'lead')])
+      await finishRun(tx, run, 'okta')
+      const [later] = await settings(tx)
+      return [prior, later]
+    })
+    expect(before).toEqual({ nestloop: 'on', jit: 'off' })
+    expect(after).toEqual(before)
+    expect((await recorded(org)).map((event) => event.kind).sort()).toEqual(['joined', 'left'])
   })
 
   it('records nothing for the first publish after the source is disconnected and replaced, and forgets the old source’s changes', async () => {
@@ -534,6 +560,16 @@ describe('listing changes', () => {
     expect(
       (await seen(ids.admin, { underPersonId: vp.id, changeKinds: ['changed'] })).changes
     ).toEqual(['changed other manager:ceo>vp', 'changed peer title:Engineer>Senior Engineer'])
+    // A caller who can't see departures gets the same scopes without them.
+    expect((await seen(ids.peer, { underPersonId: vp.id })).changes).toEqual([
+      'changed other manager:ceo>vp',
+      'changed peer title:Engineer>Senior Engineer',
+      'changed returner title:Engineer>Staff Engineer',
+      'joined hire',
+    ])
+    expect((await seen(ids.peer, { managerPersonId: ceo.id })).changes).toEqual([
+      'changed other manager:ceo>vp',
+    ])
   })
 
   it('refuses a caller from another organization', async () => {
@@ -558,6 +594,73 @@ describe('listing changes', () => {
     expect((await changesSeen(earlier, peer, window)).changes).toEqual([
       'changed returner title:Engineer>Manager',
     ])
+  })
+})
+
+describe('who sees what', () => {
+  it('keeps a departed person’s earlier changes in the org they left', async () => {
+    const org = await connectedOrganization()
+    const manager = await addMember(org, `boss@${org}.test`)
+    const stays = [person(org, 'boss')]
+    await publish(org, [...stays, person(org, 'leaver', 'boss')])
+    await publish(org, [...stays, person(org, 'leaver', 'boss', { title: 'Principal' })])
+    await publish(org, stays)
+    const [boss] = await db
+      .select({ id: peopleDirectoryEntry.id })
+      .from(peopleDirectoryEntry)
+      .where(eq(peopleDirectoryEntry.email, `boss@${org}.test`))
+    const window = new Date(Date.now() - 60_000).toISOString()
+    expect((await changesSeen(org, manager, window, { underPersonId: boss.id })).changes).toEqual([
+      'changed leaver title:Engineer>Principal',
+      'no_longer_in_directory leaver',
+    ])
+  })
+
+  it('hides someone the chart no longer shows from a caller who can’t see departures', async () => {
+    const org = await connectedOrganization()
+    const admin = await addMember(org, `admin@${org}.test`, 'admin')
+    const peer = await addMember(org, `peer@${org}.test`)
+    const people = [person(org, 'peer'), person(org, 'suspended')]
+    await publish(org, people)
+    await publish(org, [people[0], person(org, 'suspended', null, { title: 'Director' })])
+    // A suspended Sim account with the person's email hides them from the chart.
+    const hidden = await addMember(org, `suspended@${org}.test`)
+    await db.update(user).set({ suspendedAt: new Date() }).where(eq(user.id, hidden))
+    const window = new Date(Date.now() - 60_000).toISOString()
+    expect((await changesSeen(org, admin, window)).changes).toEqual([
+      'changed suspended title:Engineer>Director',
+    ])
+    expect(await changesSeen(org, peer, window)).toEqual({
+      changes: [],
+      counts: { joined: 0, changed: 0, no_longer_in_directory: 0 },
+    })
+  })
+
+  it('shows a workflow run no departures, even when an admin runs it', async () => {
+    const org = await connectedOrganization()
+    const admin = await addMember(org, `admin@${org}.test`, 'admin')
+    await publish(org, [person(org, 'stay'), person(org, 'leaver')])
+    await publish(org, [person(org, 'stay'), person(org, 'hire')])
+    const issuedAt = new Date(Date.now() - 1000)
+    const run = await findDirectoryChanges({
+      principal: {
+        kind: 'organization_delegated',
+        serviceId: 'executor',
+        organizationId: org,
+        subjectUserId: admin,
+        delegationId: generateId(),
+        audience: 'sim:knowledge',
+        issuedAt,
+        expiresAt: new Date(issuedAt.getTime() + 60_000),
+        resourceScope: { workflowId: generateId(), workspaceId: generateId() },
+      },
+      organizationId: org,
+      changedSince: new Date(Date.now() - 60_000).toISOString(),
+    })
+    expect(run.changes.map((change) => `${change.change} ${change.name}`)).toEqual(['joined hire'])
+    expect(
+      (await changesSeen(org, admin, new Date(Date.now() - 60_000).toISOString())).changes
+    ).toEqual(['joined hire', 'no_longer_in_directory leaver'])
   })
 })
 

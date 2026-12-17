@@ -25,7 +25,11 @@ const DELETE_BATCH = 5_000
  * the others. A batch cannot outlast its table's remaining share.
  */
 const TABLE_BUDGET_MS = 15_000
-/** Directory changes are a few rows a day per organization, so their share is smaller. */
+/**
+ * Directory changes are usually a few rows a day per organization. A directory emptied and
+ * restored, or reorganized, writes about twice its size in a day, which this share drains over a
+ * few runs.
+ */
 const DIRECTORY_CHANGE_BUDGET_MS = 5_000
 
 /** Runs a `LIMIT DELETE_BATCH` delete until it comes up short or the table's budget is spent. */

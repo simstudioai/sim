@@ -194,15 +194,18 @@ async function recordManagerChains(
   // A published manager is named by the key they have after this publish.
   const liveKey = (id: string) => staged.get(id)?.key ?? live.get(id)?.key ?? id
   const stagedKey = (id: string) => staged.get(id)?.key ?? id
-  const managers = chained.map(({ id, live: liveId, staged: stagedId }) => ({
-    id,
-    managers: [
-      ...new Set([
-        ...(liveId ? managerChain(live, liveId, liveKey) : []),
-        ...(stagedId ? managerChain(staged, stagedId, stagedKey) : []),
-      ]),
-    ],
-  }))
+  const managers = chained
+    .map(({ id, live: liveId, staged: stagedId }) => ({
+      id,
+      managers: [
+        ...new Set([
+          ...(liveId ? managerChain(live, liveId, liveKey) : []),
+          ...(stagedId ? managerChain(staged, stagedId, stagedKey) : []),
+        ]),
+      ],
+    }))
+    .filter((chain) => chain.managers.length)
+  if (!managers.length) return
   await tx.execute(sql`
     UPDATE ${change} c SET managers = ARRAY(SELECT jsonb_array_elements_text(m.managers))
     FROM jsonb_to_recordset(${JSON.stringify(managers)}::text::jsonb) AS m(id text, managers jsonb)
