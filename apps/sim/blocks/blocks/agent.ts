@@ -150,7 +150,7 @@ Return ONLY the JSON array.`,
       language: 'json',
       placeholder: '{"passed":{"type":"noul","instructions":"Did the task succeed?"}}',
       description:
-        'Questions keyed by ID: choice (2–255 named options), score (2–10 ordered levels), or noul (a yes/no probability). Answers use the same IDs.',
+        'Questions keyed by ID: choice (1–255 named options; Gemini and OpenAI need at least 2), score (2–10 ordered levels), or noul (a yes/no probability). Answers use the same IDs.',
       required: true,
       condition: getModelCapabilityCondition(EVALUATION_MODELS),
       wandConfig: {

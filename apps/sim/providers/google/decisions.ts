@@ -89,7 +89,7 @@ export const geminiDecisionsFormat: Pick<EvaluationAdapter, 'buildBody' | 'parse
       }
     }
     return {
-      model: model.replace(/^vertex\//i, ''),
+      model,
       input: toEvaluationText(state),
       questions: Object.fromEntries(
         Object.entries(questions).map(([id, question]) => [id, toGeminiQuestion(question)])
