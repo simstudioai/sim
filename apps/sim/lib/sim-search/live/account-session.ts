@@ -123,6 +123,8 @@ interface OpenLiveAccountSessionInput {
   policies: Record<string, unknown>
   signal: AbortSignal
   pool?: PinnedConnectionPool
+  /** When the caller stops waiting for this session, in epoch milliseconds. */
+  deadline?: number
   /** Native searches this session serves; each gets the budget a separate call would have. */
   searches?: number
 }
@@ -171,6 +173,7 @@ export async function openLiveAccountSession(
           token: resolved.accessToken,
           client,
           signal,
+          deadline: input.deadline,
         })
       : undefined
   const openMcp = async () => {

@@ -946,6 +946,7 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
             policies,
             signal,
             pool,
+            deadline: now + remaining,
             searches: natives.length,
           })
           /** Opening reads the database, which takes no signal; a session that opens late is closed. */
@@ -1448,7 +1449,7 @@ async function readLinkedDocument(
       matching.length > candidates.length
         ? `None of the first ${MAX_LINK_ACCOUNTS} of your ${matching.length} connected ${sourceNames} accounts reaches this link. Search for the document instead.`
         : hostReached
-          ? `Your connected ${sourceNames} account cannot open this link: it may not exist, or its project or branch may be outside what you can search. Search for the document instead.`
+          ? `Search cannot open this link with your connected ${sourceNames} account. Search for the document instead.`
           : `This link is not on a site, workspace or host your connected ${sourceNames} account reaches. Search for the document instead.`
     )
   )

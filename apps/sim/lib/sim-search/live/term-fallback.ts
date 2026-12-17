@@ -21,7 +21,7 @@ const ANY_TERM_RESULTS = 5
  * any-term query within about 1.5 s, but Jira sometimes stalls until cancelled, and the whole
  * search waits on this budget.
  */
-const ANY_TERM_BUDGET_MS = 2000
+export const ANY_TERM_BUDGET_MS = 2000
 
 const logger = createLogger('SimSearchTermFallback')
 
@@ -44,11 +44,16 @@ const documentKey = ({ container, kind, id }: NativeDocument) =>
  * slow OR query is cancelled rather than awaited. Whenever it fails short of the caller's own
  * cancellation (a provider refusal, the budget running out, a transport error), the all-terms page
  * is kept, reported as partial. Cancellation through `signal` propagates like the first search.
+ *
+ * `readable` narrows the ranked partial matches to those the reader may open before any is chosen,
+ * for a provider whose matches are only candidates: otherwise one dropped later would still have
+ * changed the page's message.
  */
 export async function searchWithAnyTermFallback(
   search: (input: NativeSearchInput) => Promise<NativePage>,
   input: NativeSearchInput,
-  signal: AbortSignal
+  signal: AbortSignal,
+  readable?: (ranked: NativeDocument[], signal: AbortSignal) => Promise<NativeDocument[]>
 ): Promise<NativePage> {
   const strict = await search(input)
   const terms = significantTerms(input.query)
@@ -66,14 +71,19 @@ export async function searchWithAnyTermFallback(
     () => budget.abort(new DOMException('Any-term search budget exhausted', 'TimeoutError')),
     ANY_TERM_BUDGET_MS
   )
+  const bounded = AbortSignal.any([signal, budget.signal])
   let relaxed: NativePage
+  let matches: NativeDocument[]
   try {
     relaxed = await search({
       ...input,
       limit: Math.max(input.limit, ANY_TERM_CANDIDATES),
       textMatch: 'any',
-      signal: AbortSignal.any([signal, budget.signal]),
+      signal: bounded,
     })
+    const ranked = rankPartialMatches(relaxed.documents, strict.documents, terms)
+    matches = readable ? await readable(ranked, bounded) : ranked
+    signal.throwIfAborted()
   } catch (error) {
     signal.throwIfAborted()
     if (error instanceof NativeSearchError)
@@ -93,8 +103,30 @@ export async function searchWithAnyTermFallback(
   } finally {
     clearTimeout(timer)
   }
-  const seen = new Set(strict.documents.map(documentKey))
-  const additions = relaxed.documents
+  const additions = matches.slice(
+    0,
+    Math.min(ANY_TERM_RESULTS, input.limit - strict.documents.length)
+  )
+  if (!additions.length) return strict
+  return {
+    ...strict,
+    documents: [...strict.documents, ...additions],
+    partial: strict.partial || relaxed.partial,
+    message: joinMessages([
+      strict.message,
+      'Few results contained every search term, so results containing some of the terms follow, ordered by how many they contain.',
+    ]),
+  }
+}
+
+/** Documents the all-terms page lacks: most terms first, then most in the title, then provider order. */
+function rankPartialMatches(
+  documents: NativeDocument[],
+  strict: NativeDocument[],
+  terms: string[]
+): NativeDocument[] {
+  const seen = new Set(strict.map(documentKey))
+  return documents
     .filter((document) => !seen.has(documentKey(document)))
     .map((document, rank) => ({
       document,
@@ -108,16 +140,5 @@ export async function searchWithAnyTermFallback(
         right.titleCoverage - left.titleCoverage ||
         left.rank - right.rank
     )
-    .slice(0, Math.min(ANY_TERM_RESULTS, input.limit - strict.documents.length))
     .map(({ document }) => document)
-  if (!additions.length) return strict
-  return {
-    ...strict,
-    documents: [...strict.documents, ...additions],
-    partial: strict.partial || relaxed.partial,
-    message: joinMessages([
-      strict.message,
-      'Few results contained every search term, so results containing some of the terms follow, ordered by how many they contain.',
-    ]),
-  }
 }

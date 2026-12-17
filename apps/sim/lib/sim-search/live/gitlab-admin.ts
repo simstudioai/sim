@@ -8,6 +8,7 @@ import type { GitLabSearchKind } from '@/lib/api/contracts/mothership-assistant-
 import { decryptApiKey } from '@/lib/api-key/crypto'
 import { type ResourceOwner, resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
+import { waitWithAbort } from '@/lib/core/utils/concurrency'
 import { createUserKnowledgeAccessProvider } from '@/lib/knowledge/access/scope'
 import { groupToken, userTokenEmail } from '@/lib/knowledge/access/tokens'
 import {
@@ -41,7 +42,7 @@ import {
   withRequestSignal,
 } from '@/lib/sim-search/live/http'
 import { collectNativePages, interleaveByRank, joinMessages } from '@/lib/sim-search/live/pages'
-import { searchWithAnyTermFallback } from '@/lib/sim-search/live/term-fallback'
+import { ANY_TERM_BUDGET_MS, searchWithAnyTermFallback } from '@/lib/sim-search/live/term-fallback'
 import { gitLabAnyTermQuery, holdsHalfTheTerms } from '@/lib/sim-search/live/text-match'
 import type {
   LiveAccount,
@@ -252,6 +253,19 @@ function gitLabSourceKinds(config: Record<string, unknown>): GitLabSearchKind[] 
   }
 }
 
+/** Whether an issue passes the source's state, label and milestone filters. */
+function servesIssue(config: Record<string, unknown>, row: Record<string, unknown>): boolean {
+  const state = string(config.issueState)
+  if (state && state !== 'all' && row.state !== state) return false
+  const labels = string(config.issueLabels)
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean)
+  if (labels.some((label) => !Array.isArray(row.labels) || !row.labels.includes(label)))
+    return false
+  return !config.issueMilestone || object(row.milestone).title === config.issueMilestone
+}
+
 /** Fresh source ACL evidence is request-local. CSV grants remain connector-local and administrator maintained. */
 interface GitLabSessionInput {
   owner: ResourceOwner
@@ -260,6 +274,8 @@ interface GitLabSessionInput {
   token: string
   client: NativeClient
   signal: AbortSignal
+  /** When the caller gives up on this session, in epoch milliseconds. */
+  deadline?: number
 }
 
 export async function createAdminGitLabSession(input: GitLabSessionInput) {
@@ -418,16 +434,7 @@ async function createProjectSession(
         assigneeIds: array(row.assignees).map((person) => person.id),
       }
       if (reference.kind === 'issues') {
-        const state = string(config.issueState)
-        if (state && state !== 'all' && row.state !== state) return false
-        const labels = string(config.issueLabels)
-          .split(',')
-          .map((value) => value.trim())
-          .filter(Boolean)
-        if (labels.some((label) => !Array.isArray(row.labels) || !row.labels.includes(label)))
-          return false
-        if (config.issueMilestone && object(row.milestone).title !== config.issueMilestone)
-          return false
+        if (!servesIssue(config, row)) return false
       }
     }
     const sha = reference.id.toLowerCase()
@@ -545,11 +552,17 @@ const failureMessage = (error: unknown) =>
  */
 const ANY_TERM_KINDS: readonly GitLabSearchKind[] = ['issues', 'merge_requests', 'wiki']
 
+/** Projects one search opens to check its any-word matches, each a request to GitLab. */
+const ANY_TERM_MAX_PROJECTS = 5
+
+/** Part of the any-word budget its searches may use, leaving the rest to check what they found. */
+const ANY_TERM_SEARCH_MS = 1500
+
 /**
- * How long an all-words search may take and still be followed by an any-word one, so a slow
- * instance is not asked twice and the second search cannot run into the account's deadline.
+ * Time an any-word search needs before the caller's deadline: its own budget, then a margin to
+ * return the page, so it never costs the account the answer it already has.
  */
-const ANY_TERM_LATEST_START_MS = 5000
+const ANY_TERM_RESERVE_MS = ANY_TERM_BUDGET_MS + 1000
 
 const groupCursorSchema = z
   .object({
@@ -670,6 +683,15 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     }
     return result
   }
+  /**
+   * False for an issue the reader can never see here, known from the result alone: CSV grants
+   * exclude every issue not marked public, and the source's own filters exclude others. These are
+   * dropped before they can shape a page, whose paging and messages would reveal that one matched.
+   */
+  const maySee = ({ kind, accessMetadata }: NativeDocument) =>
+    kind !== 'issues' ||
+    !accessMetadata ||
+    (accessMetadata.confidential === false && servesIssue(source.config, accessMetadata))
   /** One group search of one collection, keeping only projects the viewer is granted. */
   const searchCollection = async (
     client: NativeClient,
@@ -701,10 +723,38 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     return result
   }
   /**
-   * An empty first page, followed by documents holding some of the query's words. Only advanced
-   * search reads `|` as OR, and only it answers a group wiki search (others refuse it with a 400),
-   * so `answered` holding the wiki is the proof it runs here. The page keeps its own cursor, which
-   * continues the all-words search.
+   * The documents the reader may open, checked as results are. One that cannot be checked is left
+   * out without a word, since saying so would reveal that it matched.
+   */
+  const readableDocuments = async (documents: NativeDocument[], signal: AbortSignal) => {
+    const visible = documents.filter(maySee)
+    const opened = new Set(
+      [...new Set(visible.map(({ container }) => container))].slice(0, ANY_TERM_MAX_PROJECTS)
+    )
+    const checked = await Promise.all(
+      visible
+        .filter(({ container }) => opened.has(container))
+        .map(async (document) => {
+          const project = projectsById.get(document.container ?? '')
+          if (!project) return []
+          const verified = session(project).then((current) =>
+            current.verify(document, document.accessMetadata)
+          )
+          const allowed = await waitWithAbort(verified, signal).catch((error: unknown) => {
+            logger.warn('GitLab partial match could not be checked; leaving it out', {
+              error: describeError(error),
+            })
+            return false
+          })
+          return allowed ? [document] : []
+        })
+    )
+    return checked.flat()
+  }
+  /**
+   * A search that found nothing the reader can see, followed by documents holding some of the
+   * query's words. Only advanced search reads `|` as OR, and only it answers a group wiki search
+   * (others refuse it with a 400), so `answered` holding the wiki is the proof it runs here.
    */
   const withAnyTermMatches = async (
     page: NativePage,
@@ -712,41 +762,63 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     answered: ReadonlySet<GitLabSearchKind>
   ): Promise<NativePage> => {
     const query = gitLabAnyTermQuery(search.query)
-    if (!query || !answered.has('wiki')) return page
-    const { nextCursor, ...strict } = page
+    if (
+      !query ||
+      !answered.has('wiki') ||
+      page.documents.length ||
+      (input.deadline !== undefined && input.deadline - Date.now() < ANY_TERM_RESERVE_MS)
+    )
+      return page
     const relevant = holdsHalfTheTerms(search.query)
+    let incomplete = false
     const found = await searchWithAnyTermFallback(
       async (request) => {
-        if (request.textMatch !== 'any') return strict
-        const scoped = withRequestSignal(client, request.signal ?? input.signal)
-        const relaxed = await collectNativePages(
+        if (request.textMatch !== 'any') return page
+        const signal = AbortSignal.any([
+          request.signal ?? input.signal,
+          AbortSignal.timeout(ANY_TERM_SEARCH_MS),
+        ])
+        const scoped = withRequestSignal(client, signal)
+        const { documents, partial } = await collectNativePages(
           ANY_TERM_KINDS.filter((kind) => answered.has(kind)).map((kind) =>
-            searchCollection(
-              scoped,
-              { ...request, native: { provider: 'gitlab', query, kind } },
-              kind
+            waitWithAbort(
+              searchCollection(
+                scoped,
+                { ...request, native: { provider: 'gitlab', query, kind } },
+                kind
+              ),
+              signal
             )
           ),
           ''
         )
+        incomplete = Boolean(partial)
         return {
-          ...relaxed,
-          documents: relaxed.documents.filter((document) =>
+          documents: documents.filter((document) =>
             relevant(`${document.title}\n${document.content}`)
           ),
         }
       },
       search,
-      input.signal
+      input.signal,
+      readableDocuments
     )
-    return { ...page, ...found }
+    return incomplete
+      ? {
+          ...found,
+          partial: true,
+          message: joinMessages([
+            found.message,
+            'Some GitLab collections could not be searched for results containing only some of the search terms.',
+          ]),
+        }
+      : found
   }
   const searchGroup = async (
     search: NativeSearchInput,
     kinds: GitLabSearchKind[],
     raw?: string
   ): Promise<NativePage> => {
-    const startedAt = Date.now()
     const person = await gitLabPerson(client, own, search.involving)
     /** Group search takes no branch, so a source limited to one searches its projects instead. */
     const fallback = (kind: string) =>
@@ -852,7 +924,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
           position.cursor = undefined
         } else cursor.positions[index] = null
         searched = true
-        return result.documents
+        return result.documents.filter(maySee)
       } catch (error) {
         input.signal.throwIfAborted()
         if (
@@ -934,9 +1006,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
         ...failures,
       ]),
     }
-    return documents.length || Date.now() - startedAt > ANY_TERM_LATEST_START_MS
-      ? page
-      : withAnyTermMatches(page, search, answered)
+    return withAnyTermMatches(page, search, answered)
   }
   const referencedProject = async (container?: string) => {
     const project = container

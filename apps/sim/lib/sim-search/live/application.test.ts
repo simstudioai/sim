@@ -1565,7 +1565,7 @@ describe('authorized live retrieval', () => {
       )
       expect(await failure(file)).toBe(forbidden)
       expect(await failure('https://gitlab.example.com/team/repo/-/issues/7')).toBe(forbidden)
-      expect(forbidden).toContain('may not exist, or its project or branch may be outside')
+      expect(forbidden).toContain('cannot open this link')
       expect(await failure('https://other.example.com/team/repo/-/issues/7')).toContain(
         'not on a site, workspace or host'
       )

@@ -692,7 +692,9 @@ function slackFileHitContent(file: Record<string, unknown>, users: Map<string, s
           ? 'Too large to read in full here; open the source.'
           : format
             ? 'Reading it can return its full text.'
-            : 'Reading it may return its text.'
+            : withinDownloadLimit('plain', file.size)
+              ? 'Reading it may return its text.'
+              : 'Reading it may return its text if it is a PDF or Word document.'
   const text = slackPlainText(string(file.content), users)
   return [`${summary}. ${reading}`, text === string(file.title) ? '' : text]
     .filter(Boolean)
