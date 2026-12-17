@@ -9,6 +9,10 @@ import {
   organization,
   organizationMemberUsageLimit,
   outboxEvent,
+  permissions,
+  scimConnection,
+  scimProjectionGrant,
+  scimUser,
   subscription,
   usageLog,
   user,
@@ -23,6 +27,7 @@ import { generateId } from '@sim/utils/id'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import Redis from 'ioredis'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { removeAdminWorkspaceMemberByUser } from '@/lib/admin/workspaces/members'
 import {
   type UpdateOrganizationMemberUsageLimitInput,
   updateOrganizationDefaultMemberUsageLimit,
@@ -43,7 +48,10 @@ import {
   prepareWorkflowExecutionAdmission,
   WorkflowExecutionAdmissionError,
 } from '@/lib/workflows/execution-admission'
+import { removeWorkspaceMember } from '@/lib/workspaces/application/remove-member'
+import { detachOrganizationWorkspacesTx } from '@/lib/workspaces/organization-workspaces'
 import { WORKSPACE_MODE } from '@/lib/workspaces/policy'
+import { reconcileUserProjection } from '@/ee/scim/lib/projection/reconcile-user'
 
 vi.mock('@/lib/core/config/env-flags', () => envFlagsMock)
 vi.mock('@/lib/core/config/redis', () => redisConfigMock)
@@ -62,6 +70,7 @@ function newFixture() {
     orgId: generateId(),
     ownerId: generateId(),
     memberId: generateId(),
+    externalId: generateId(),
   }
 }
 
@@ -74,7 +83,7 @@ const DAY_MS = 86_400_000
 async function seed(defaultLimitDollars: string | null) {
   const now = new Date()
   await db.insert(user).values(
-    [f.ownerId, f.memberId].map((id) => ({
+    [f.ownerId, f.memberId, f.externalId].map((id) => ({
       id,
       name: `Fixture ${id}`,
       email: `${id}@default-cap.test`,
@@ -112,6 +121,96 @@ async function spend(userId: string, dollars: string) {
   })
 }
 
+/** Two of the organization's workspaces. */
+async function seedWorkspaces(): Promise<[string, string]> {
+  const ids: [string, string] = [generateId(), generateId()]
+  for (const id of ids) {
+    await insertWorkspaceFixture(db, {
+      id,
+      name: `Default cap ${id}`,
+      ownerId: f.ownerId,
+      organizationId: f.orgId,
+      workspaceMode: WORKSPACE_MODE.ORGANIZATION,
+      billedAccountUserId: f.ownerId,
+    })
+    workspaceIds.push(id)
+    await grantAccess(id, f.ownerId, 'admin')
+  }
+  return ids
+}
+
+async function grantAccess(
+  workspaceId: string,
+  userId: string,
+  permissionType: 'admin' | 'write' = 'write'
+) {
+  await db.insert(permissions).values({
+    id: generateId(),
+    userId,
+    entityType: 'workspace',
+    entityId: workspaceId,
+    permissionType,
+  })
+}
+
+const removeAsWorkspaceAdmin = (workspaceId: string) =>
+  removeWorkspaceMember.execute({
+    principal: { kind: 'session', userId: f.ownerId, sessionId: `session-${f.ownerId}` },
+    input: { workspaceId, userId: f.externalId },
+  })
+
+const removeWithAdminApi = (workspaceId: string) =>
+  removeAdminWorkspaceMemberByUser.execute({
+    principal: { kind: 'admin', credential: { kind: 'environment' }, access: 'write' },
+    input: { workspaceId, userId: f.externalId },
+  })
+
+const leaveWorkspace = (workspaceId: string) =>
+  removeWorkspaceMember.execute({
+    principal: { kind: 'session', userId: f.externalId, sessionId: `session-${f.externalId}` },
+    input: { workspaceId, userId: f.externalId },
+  })
+
+/** Reconciles a directory that granted the workspace and no longer maps it. */
+async function withdrawByDirectory(workspaceId: string) {
+  const [connectionId, scimUserId] = [`connection-${f.orgId}`, `scim-${f.externalId}`]
+  const email = `${f.externalId}@default-cap.test`
+  await db
+    .insert(scimConnection)
+    .values({ id: connectionId, organizationId: f.orgId, status: 'active', settings: {} })
+    .onConflictDoNothing()
+  await db
+    .insert(scimUser)
+    .values({
+      id: scimUserId,
+      connectionId,
+      userId: f.externalId,
+      userName: email,
+      orderKey: f.externalId,
+      attributes: {
+        userName: email,
+        active: true,
+        displayName: 'External',
+        name: { formatted: 'External' },
+        emails: [{ value: email, primary: true, type: 'work' }],
+      },
+    })
+    .onConflictDoNothing()
+  await db.insert(scimProjectionGrant).values({
+    id: generateId(),
+    connectionId,
+    scimUserId,
+    targetKind: 'workspace',
+    targetId: workspaceId,
+    permissionType: 'write',
+  })
+  await db.transaction((tx) =>
+    reconcileUserProjection(tx, { connectionId, organizationId: f.orgId, scimUserId })
+  )
+}
+
+const externalLimit = () => getOrgMemberUsageLimit(f.orgId, f.externalId)
+
 /** An enterprise organization where the member has spent `spentDollars`, and the runs it admits. */
 async function seedAdmission(spentDollars: string) {
   const now = new Date()
@@ -125,18 +224,7 @@ async function seedAdmission(spentDollars: string) {
     periodEnd: new Date(now.getTime() + 29 * DAY_MS),
   })
   await db.update(organization).set({ orgUsageLimit: '1000' }).where(eq(organization.id, f.orgId))
-  const [root, target] = [generateId(), generateId()]
-  for (const id of [root, target]) {
-    await insertWorkspaceFixture(db, {
-      id,
-      name: `Default cap ${id}`,
-      ownerId: f.ownerId,
-      organizationId: f.orgId,
-      workspaceMode: WORKSPACE_MODE.ORGANIZATION,
-      billedAccountUserId: f.ownerId,
-    })
-    workspaceIds.push(id)
-  }
+  const [root, target] = await seedWorkspaces()
   const rootAttribution = await resolveBillingAttribution({
     actorUserId: f.memberId,
     workspaceId: root,
@@ -237,7 +325,7 @@ afterEach(async () => {
     .where(eq(organizationMemberUsageLimit.organizationId, f.orgId))
   await db.delete(member).where(eq(member.organizationId, f.orgId))
   await db.delete(organization).where(eq(organization.id, f.orgId))
-  await db.delete(user).where(inArray(user.id, [f.ownerId, f.memberId]))
+  await db.delete(user).where(inArray(user.id, [f.ownerId, f.memberId, f.externalId]))
 })
 
 afterAll(async () => {
@@ -338,6 +426,53 @@ describe('default member credit cap on PostgreSQL', () => {
       source: 'member',
       limit: 2,
     })
+  })
+
+  it.each([
+    ['a workspace admin', removeAsWorkspaceAdmin],
+    ['the Admin API', removeWithAdminApi],
+    ['the person leaving', leaveWorkspace],
+    ['the directory', withdrawByDirectory],
+  ])(
+    'ends an external collaborator’s unlimited setting with their last workspace, removed by %s',
+    async (_by, remove) => {
+      await seed('1')
+      const [first, last] = await seedWorkspaces()
+      await grantAccess(first, f.externalId)
+      await grantAccess(last, f.externalId)
+      await setOwnLimit(f.externalId, 'unlimited')
+
+      await remove(first)
+      expect(await externalLimit()).toMatchObject({ source: 'member', limit: null })
+
+      await remove(last)
+      await grantAccess(last, f.externalId)
+      expect(await externalLimit()).toMatchObject({ source: 'organization_default', limit: 1 })
+    }
+  )
+
+  it('keeps an external collaborator’s numeric cap when they lose their last workspace', async () => {
+    await seed('10')
+    const [only] = await seedWorkspaces()
+    await grantAccess(only, f.externalId)
+    await setOwnLimit(f.externalId, 400)
+
+    await removeAsWorkspaceAdmin(only)
+
+    expect(await externalLimit()).toMatchObject({ source: 'member', limit: 2 })
+  })
+
+  it('ends only external collaborators’ unlimited settings when the workspaces are detached', async () => {
+    await seed('1')
+    const [only] = await seedWorkspaces()
+    await grantAccess(only, f.externalId)
+    await setOwnLimit(f.externalId, 'unlimited')
+    await setOwnLimit(f.memberId, 'unlimited')
+
+    await db.transaction((tx) => detachOrganizationWorkspacesTx(tx, f.orgId))
+
+    expect(await externalLimit()).toMatchObject({ source: 'organization_default' })
+    expect(await getOrgMemberUsageLimit(f.orgId, f.memberId)).toMatchObject({ source: 'member' })
   })
 
   it('refuses a default change by an admin demoted while the change waited', async () => {
