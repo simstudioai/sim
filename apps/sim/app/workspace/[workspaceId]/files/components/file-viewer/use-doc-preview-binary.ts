@@ -10,7 +10,6 @@ export interface DocPreviewBinary {
   data: ArrayBuffer | null
   state: DocPreviewState
   error: Error | null
-  dataUpdatedAt: number
 }
 
 type DocPreviewFile = Pick<WorkspaceFileRecord, 'id' | 'key' | 'size' | 'updatedAt'>
@@ -156,6 +155,5 @@ export function useDocPreviewBinary(workspaceId: string, file: DocPreviewFile): 
     data: step.resolved.data,
     state: step.resolved.state,
     error: step.resolved.error,
-    dataUpdatedAt: query.dataUpdatedAt,
   }
 }

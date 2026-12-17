@@ -8,6 +8,7 @@ import { NextResponse } from 'next/server'
 import { getSession } from '@/lib/auth'
 import { materializeInlineExecutionValue } from '@/lib/execution/payloads/inline-materialization.server'
 import type { ExecutionMaterializationContext } from '@/lib/execution/payloads/materialization.server'
+import { stampWorkspaceLastRun } from '@/lib/workspaces/inactivity'
 import { listAccessibleWorkspaceRowsForUser } from '@/lib/workspaces/utils'
 import type { ExecutionResult } from '@/executor/types'
 
@@ -230,7 +231,8 @@ export async function resolveWorkflowIdForUser(
  * increment happens in SQL: concurrent runs of one workflow settle at the same
  * time, and a read-then-write would let one overwrite the other's count.
  * Resolves `null` when the workflow was deleted while its run settled, which
- * leaves nothing to count.
+ * leaves nothing to count. Also stamps the workspace's last run, at most once an
+ * hour ({@link stampWorkspaceLastRun}).
  */
 export async function updateWorkflowRunCounts(workflowId: string, runs = 1) {
   try {
@@ -241,11 +243,12 @@ export async function updateWorkflowRunCounts(workflowId: string, runs = 1) {
         lastRunAt: new Date(),
       })
       .where(eq(workflowTable.id, workflowId))
-      .returning({ runCount: workflowTable.runCount })
+      .returning({ runCount: workflowTable.runCount, workspaceId: workflowTable.workspaceId })
     if (!updated) {
       logger.info(`Skipped run count for deleted workflow ${workflowId}`)
       return null
     }
+    if (updated.workspaceId) await stampWorkspaceLastRun(updated.workspaceId)
 
     return {
       success: true,

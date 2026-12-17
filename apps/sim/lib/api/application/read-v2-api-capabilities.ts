@@ -1,3 +1,4 @@
+import type { PersonalApiKeyScope } from '@sim/db/personal-api-key-scopes'
 import { v2MetaOperations } from '@/lib/api/application/operations'
 import type { V2ApiKeyType } from '@/lib/api/contracts/v2/meta'
 import { getV2ApiLinks, type V2ApiLinks } from '@/lib/api/links'
@@ -24,7 +25,7 @@ export interface ReadV2ApiCapabilitiesResult {
   v2Enabled: boolean
   keyType: V2ApiKeyType
   expiresAt: Date | null
-  scopes: OAuthApiScope[]
+  scopes: (OAuthApiScope | PersonalApiKeyScope)[]
   /** The API key's id; null for an OAuth access token. */
   keyId: string | null
   /** The user the credential acts for; null for a workspace key, which acts as its workspace. */

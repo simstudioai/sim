@@ -1388,11 +1388,6 @@
           "depth": 2
         },
         {
-          "title": "Private knowledge graphs",
-          "url": "#private-knowledge-graphs",
-          "depth": 2
-        },
-        {
           "title": "Related docs",
           "url": "#related-docs",
           "depth": 2
@@ -2075,7 +2070,7 @@
         {
           "lang": "yaml",
           "meta": "title=\".github/workflows/nightly.yml\"",
-          "sha256": "1c2d19196f8f3dfd09170fd080de00c6ad81de2c7038aeb76d0373c78535a3d8",
+          "sha256": "7aa19114662a0e6896e21b7e32d4d8725c9da31f4d5786fce64534254ae5ec7d",
           "bytes": 391,
           "line": 159
         },
@@ -6541,6 +6536,27 @@
           "sha256": "dba26a52fc010f0d686e7ee947a3fcf75eee0f9fd194a9eb8e1255a9d8d163ad",
           "bytes": 55,
           "line": 1592
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "e656af1ebc4a5dc662c48ed6e7bed99f1b81941616ea141b0021ffa51ad2a4e3",
+          "bytes": 66,
+          "line": 1667
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "185d96994211a46ecf7d4c725990e879dde7868a49112212853536f172534eb7",
+          "bytes": 67,
+          "line": 1702
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "310700e4de1542c50b2e8df174482375ee7aa7267f59ced6ac7293cfb70f148f",
+          "bytes": 38,
+          "line": 1730
         },
         {
           "lang": "bash",
@@ -12254,6 +12270,13 @@
         {
           "lang": "bash",
           "meta": null,
+          "sha256": "310700e4de1542c50b2e8df174482375ee7aa7267f59ced6ac7293cfb70f148f",
+          "bytes": 38,
+          "line": 4438
+        },
+        {
+          "lang": "bash",
+          "meta": null,
           "sha256": "6231d67b8fca5d05ef85468209b86d04c0c016014f46f2f444da5321bd655941",
           "bytes": 46,
           "line": 4430
@@ -12488,6 +12511,20 @@
           "sha256": "e26b81a721ffd90b20b61be8168187fc20333274f6c3e537eb6cc44f87397f8b",
           "bytes": 40,
           "line": 5080
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "185d96994211a46ecf7d4c725990e879dde7868a49112212853536f172534eb7",
+          "bytes": 67,
+          "line": 5400
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "e656af1ebc4a5dc662c48ed6e7bed99f1b81941616ea141b0021ffa51ad2a4e3",
+          "bytes": 66,
+          "line": 5430
         },
         {
           "lang": "bash",
@@ -16880,11 +16917,6 @@
           "title": "Recover a lost response",
           "url": "#recover-a-lost-response",
           "depth": 3
-        },
-        {
-          "title": "Validation boundary",
-          "url": "#validation-boundary",
-          "depth": 2
         },
         {
           "title": "Related docs",
@@ -174481,11 +174513,6 @@
           "depth": 2
         },
         {
-          "title": "CloudWatch metrics",
-          "url": "#cloudwatch-metrics",
-          "depth": 3
-        },
-        {
           "title": "What to alert on",
           "url": "#what-to-alert-on",
           "depth": 2
@@ -175245,8 +175272,8 @@
         {
           "lang": "yaml",
           "meta": null,
-          "sha256": "c9c13d672d61503cefa87f564b69639b616f8d40025c1fe4bee7d7419cee09ac",
-          "bytes": 477,
+          "sha256": "e32a50eca5c27cbebb92cc41d4e34ece13b97bc6206502c06ac9d504fb281241",
+          "bytes": 508,
           "line": 131
         }
       ],
@@ -181169,11 +181196,6 @@
         {
           "title": "Abort",
           "url": "#abort",
-          "depth": 3
-        },
-        {
-          "title": "Reconnect",
-          "url": "#reconnect",
           "depth": 3
         },
         {
@@ -232445,8 +232467,8 @@
     },
     {
       "path": "static/search/connect-account-details.png",
-      "bytes": 39639,
-      "sha256": "37a97cb1ecbbe493bcc87f791d9ea1be067311bfca126d74a87e087fe9f28c57"
+      "bytes": 35262,
+      "sha256": "504e093f76d257ed992cc9f50fe0a49d400aaa4fbba8f36095b155d77cdedb24"
     },
     {
       "path": "static/search/connect-account.png",

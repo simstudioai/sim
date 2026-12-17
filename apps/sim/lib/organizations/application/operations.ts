@@ -32,6 +32,24 @@ export const organizationOperations = {
     oauthScope: 'api:read',
   }),
   /**
+   * permission-group-exempt: the inactive workspace report is an administrator's organization setting, governed by role.
+   */
+  readInactiveWorkspaceReport: defineOrganizationOperation({
+    id: 'organizations.inactive_workspace_report.read',
+    minimumRole: 'admin',
+    capability: 'none',
+    principalKinds: ['session'],
+  }),
+  /**
+   * permission-group-exempt: the inactive workspace report is an administrator's organization setting, governed by role.
+   */
+  setInactiveWorkspaceReport: defineOrganizationOperation({
+    id: 'organizations.inactive_workspace_report.set',
+    minimumRole: 'admin',
+    capability: 'none',
+    principalKinds: ['session'],
+  }),
+  /**
    * permission-group-exempt: administrators create workspaces on the organization's behalf; `workspace.create` governs members creating their own.
    */
   createWorkspace: defineOrganizationOperation({

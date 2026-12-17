@@ -91,14 +91,14 @@ The model chooses whether to call it based on its schema and the task, subject t
 
 ## JavaScript runtime
 
-Custom tools run in an isolated JavaScript VM, including when a workflow has a remote sandbox configured.
+Custom tools always run in Sim's isolated JavaScript runtime, never in a [remote sandbox](/workflows/blocks/function), even when the workflow uses one.
 
 | Capability | Behavior |
 | --- | --- |
 | Async code | Use `await` directly and `return` the result. |
 | Inputs | Read supplied inputs by valid JavaScript name or through `params`; use `params` for optional or non-identifier keys. |
 | HTTP requests | `fetch()` returns status, headers, and `.json()` or `.text()`. Requests must satisfy the deployment's network policy. |
-| Secrets | Use `{{KEY}}` placeholders to bind saved secrets at execution time. |
+| Secrets | Use `{{KEY}}` placeholders to read saved secrets when the tool runs. |
 | File content | Pass content as an input or use supported scoped `sim.files` helpers to read an authorized file. See the [Function file reference](/workflows/blocks/function#files). |
 
 Node module loading, external packages, and a sandbox filesystem are unavailable. Do not use `require`, `process`, `Buffer`, Node crypto, or package imports such as axios or lodash. The custom-tool fetch response does not support `.blob()` or `.arrayBuffer()`.
@@ -113,7 +113,7 @@ For a secret used as a complete JavaScript expression, use an unquoted placehold
 const apiKey = {{MY_API_KEY}};
 ```
 
-Quoted and embedded forms are also supported, including `"Bearer {{KEY}}"`, template literals, and JavaScript regex literals. Sim binds the value separately from the source, preserving its string contents.
+Quoted and embedded forms are also supported, including `"Bearer {{KEY}}"`, template literals, and JavaScript regex literals. Sim inserts the exact string value when the tool runs; the saved code keeps only the placeholder.
 
 <Callout type="warn">
 Exact recognized secret values are masked in the trace copy and replaced before a tool result reaches the Agent model, unless the secret's visibility setting exempts it. Encoded or transformed values can escape that protection. Runtime operations still receive the real secret. Do not return or print secrets; see [Execution log protection](/platform/credentials#execution-log-protection) for the full scope and limits.

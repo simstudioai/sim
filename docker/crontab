@@ -79,6 +79,12 @@ SHELL=/bin/sh
 # Archives member workspaces retired more than 90 days ago
 50 4 * * * curl -fsS -m 120 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/archive-retired-workspaces"
 
+# Emails organization owners and admins the workspaces nobody has used in 90 days, once a month per organization (runs daily, so a missed day or a mid-month opt-in still sends that month)
+0 15 * * * curl -fsS -m 120 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/inactive-workspace-report"
+
+# Archives unused uploaded documents left unanswered for 30 days and emails each uploader a weekly digest (runs daily, one digest a week per recipient)
+25 15 * * * curl -fsS -m 120 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/unused-document-review"
+
 # Closes workspace membership requests left pending for 30 days
 55 * * * * curl -fsS -m 120 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/expire-access-requests"
 

@@ -6,17 +6,21 @@ import { Search } from '@sim/emcn/icons'
 import { formatDate } from '@sim/utils/formatting'
 import { useQueryStates } from 'nuqs'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import type {
-  OrganizationWorkspaceDirectoryEntry,
-  OrganizationWorkspaceGroup,
+import {
+  ORGANIZATION_WORKSPACE_KIND_LABELS,
+  type OrganizationWorkspaceDirectoryEntry,
+  type OrganizationWorkspaceGroup,
 } from '@/lib/api/contracts/organization-workspaces'
+import { formatFileSize } from '@/lib/uploads/utils/file'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
+import { deletionText, plural } from '@/app/o/[organizationId]/settings/workspaces/format'
+import { InactiveReportToggle } from '@/app/o/[organizationId]/settings/workspaces/inactive-report-toggle'
+import { RetiredWorkspaceReport } from '@/app/o/[organizationId]/settings/workspaces/retired-workspace-report'
 import {
   organizationWorkspacesParsers,
   organizationWorkspacesUrlKeys,
 } from '@/app/o/[organizationId]/settings/workspaces/search-params'
-import { TransferWorkspaceModal } from '@/app/o/[organizationId]/settings/workspaces/transfer-workspace-modal'
 import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import {
   SettingsEmptyState,
@@ -27,7 +31,7 @@ import {
   SettingsResourceRow,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import {
-  useDeleteRetiredWorkspace,
+  useArchiveOrganizationWorkspace,
   useOrganizationWorkspaceDirectory,
 } from '@/hooks/queries/organization-workspaces'
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
@@ -38,23 +42,45 @@ const GROUP_OPTIONS = [
   { value: 'team', label: 'Team' },
   { value: 'member', label: 'Member' },
   { value: 'retired', label: 'Retired' },
+  { value: 'deleted', label: 'Deleted' },
+  { value: 'inactive', label: 'Inactive' },
 ] as const
+
+/** Groups that list member workspaces, offered only to an organization that has them. */
+const MEMBER_GROUPS: readonly OrganizationWorkspaceGroup[] = ['member', 'retired', 'deleted']
 
 const EMPTY_GROUP_TEXT: Record<OrganizationWorkspaceGroup, string> = {
   team: 'No team workspaces',
   member: 'No member workspaces',
   retired: 'No retired workspaces',
+  deleted: 'No deleted member workspaces',
+  inactive: 'No inactive workspaces',
 }
 
-type RetiredWorkspaceAction = {
-  kind: 'transfer' | 'delete'
-  workspace: OrganizationWorkspaceDirectoryEntry
+/** Who owns an inactive workspace, when it was last used, and what it still holds. */
+function activityDescription(
+  activity: NonNullable<OrganizationWorkspaceDirectoryEntry['activity']>
+): string {
+  return [
+    activity.owner?.name,
+    activity.lastVisitAt ? `Last visit ${formatDate(new Date(activity.lastVisitAt))}` : 'No visits',
+    activity.lastRunAt ? `Last run ${formatDate(new Date(activity.lastRunAt))}` : 'Never run',
+    plural(activity.memberCount, 'member'),
+    formatFileSize(activity.storageBytes),
+    plural(activity.deployedWorkflowCount, 'deployed workflow'),
+  ]
+    .filter(Boolean)
+    .join(' · ')
 }
 
 function workspaceDescription(workspace: OrganizationWorkspaceDirectoryEntry): string | undefined {
+  if (workspace.activity) return activityDescription(workspace.activity)
   const member = workspace.member ? `${workspace.member.name} · ${workspace.member.email}` : null
   if (workspace.deletesAt) {
-    const deletes = `Deletes ${formatDate(new Date(workspace.deletesAt))}`
+    const deletes = deletionText({
+      deletesAt: workspace.deletesAt,
+      deletedAt: workspace.deletedAt,
+    })
     return member ? `${member} · ${deletes}` : deletes
   }
   return member ?? undefined
@@ -66,10 +92,30 @@ interface OrganizationWorkspacesProps {
 
 /**
  * The organization's workspaces for its administrators, one group at a time and searched on the
- * server, so it stays usable when every member has a member workspace. Retired member workspaces
- * can be handed to another member or deleted before their retention window ends.
+ * server, so it stays usable when every member has a member workspace. A retired member workspace
+ * opens its report, where it can be handed to another member or deleted before its retention
+ * window ends; inactive ones can be archived from the list.
  */
 export function OrganizationWorkspaces({ organizationId }: OrganizationWorkspacesProps) {
+  const [params, setParams] = useQueryStates(
+    organizationWorkspacesParsers,
+    organizationWorkspacesUrlKeys
+  )
+  if (params.report) {
+    return (
+      <RetiredWorkspaceReport
+        organizationId={organizationId}
+        workspaceId={params.report}
+        kind={params.kind}
+        onKindChange={(kind) => void setParams({ kind })}
+        onClose={() => void setParams({ report: null, kind: null })}
+      />
+    )
+  }
+  return <WorkspaceDirectory organizationId={organizationId} />
+}
+
+function WorkspaceDirectory({ organizationId }: OrganizationWorkspacesProps) {
   const { organization } = useOrganizationContext()
   const [params, setParams] = useQueryStates(
     organizationWorkspacesParsers,
@@ -79,8 +125,14 @@ export function OrganizationWorkspaces({ organizationId }: OrganizationWorkspace
     setParams({ search: value }, options)
   )
   const search = useSearchFilterValue(params.search, SEARCH_DEBOUNCE_MS).trim()
-  /** Member and Retired list nothing for an organization that never had member workspaces. */
-  const group = organization.hasMemberWorkspaces ? params.group : 'team'
+  /** Member, Retired and Deleted list nothing for an organization that never had member workspaces. */
+  const group =
+    organization.hasMemberWorkspaces || !MEMBER_GROUPS.includes(params.group)
+      ? params.group
+      : 'team'
+  const groupOptions = organization.hasMemberWorkspaces
+    ? GROUP_OPTIONS
+    : GROUP_OPTIONS.filter((option) => !MEMBER_GROUPS.includes(option.value))
 
   const directory = useOrganizationWorkspaceDirectory(organizationId, group, search)
   const {
@@ -99,8 +151,8 @@ export function OrganizationWorkspaces({ organizationId }: OrganizationWorkspace
     enabled: hasNextPage && !isFetchingNextPage && !isFetchNextPageError && !isPlaceholderData,
   })
 
-  const [action, setAction] = useState<RetiredWorkspaceAction | null>(null)
-  const deleteWorkspace = useDeleteRetiredWorkspace()
+  const [archiving, setArchiving] = useState<OrganizationWorkspaceDirectoryEntry | null>(null)
+  const archiveWorkspace = useArchiveOrganizationWorkspace()
 
   return (
     <>
@@ -115,19 +167,19 @@ export function OrganizationWorkspaces({ organizationId }: OrganizationWorkspace
             maxLength={200}
             autoComplete='off'
           />
-          {organization.hasMemberWorkspaces && (
-            <ChipDropdown
-              value={group}
-              onChange={(value) => {
-                const next = GROUP_OPTIONS.find((option) => option.value === value)
-                if (next) void setParams({ group: next.value })
-              }}
-              options={GROUP_OPTIONS}
-              matchTriggerWidth={false}
-              aria-label='Workspace group'
-            />
-          )}
+          <ChipDropdown
+            value={group}
+            onChange={(value) => {
+              const next = groupOptions.find((option) => option.value === value)
+              if (next) void setParams({ group: next.value })
+            }}
+            options={groupOptions}
+            matchTriggerWidth={false}
+            aria-label='Workspace group'
+          />
         </div>
+
+        {group === 'inactive' && <InactiveReportToggle organizationId={organizationId} />}
 
         {error && !data ? (
           <SettingsQueryErrorState
@@ -165,27 +217,29 @@ export function OrganizationWorkspaces({ organizationId }: OrganizationWorkspace
                 key={workspace.id}
                 title={workspace.name}
                 description={workspaceDescription(workspace)}
-                href={`/workspace/${workspace.id}`}
-                clickLabel={`Open ${workspace.name}`}
+                {...(workspace.retiredAt
+                  ? {
+                      onClick: () => void setParams({ report: workspace.id }, { history: 'push' }),
+                      clickLabel: `Open the report for ${workspace.name}`,
+                    }
+                  : { href: `/workspace/${workspace.id}`, clickLabel: `Open ${workspace.name}` })}
                 badge={
-                  workspace.kind === 'managed' ? (
-                    <ChipTag variant='gray'>Managed</ChipTag>
+                  group === 'inactive' || workspace.kind === 'managed' ? (
+                    <ChipTag variant='gray'>
+                      {ORGANIZATION_WORKSPACE_KIND_LABELS[workspace.kind]}
+                    </ChipTag>
                   ) : undefined
                 }
-                navigable={!workspace.retiredAt}
+                navigable={group !== 'inactive'}
                 trailing={
-                  workspace.retiredAt ? (
+                  group === 'inactive' ? (
                     <RowActionsMenu
                       label={`${workspace.name} actions`}
                       actions={[
                         {
-                          label: 'Transfer',
-                          onSelect: () => setAction({ kind: 'transfer', workspace }),
-                        },
-                        {
                           label: 'Delete',
                           destructive: true,
-                          onSelect: () => setAction({ kind: 'delete', workspace }),
+                          onSelect: () => setArchiving(workspace),
                         },
                       ]}
                     />
@@ -208,47 +262,38 @@ export function OrganizationWorkspaces({ organizationId }: OrganizationWorkspace
         )}
       </SettingsPanel>
 
-      {action?.kind === 'transfer' && (
-        <TransferWorkspaceModal
-          organizationId={organizationId}
-          workspace={action.workspace}
-          onClose={() => setAction(null)}
-        />
-      )}
       <ChipConfirmModal
-        open={action?.kind === 'delete'}
+        open={archiving !== null}
         onOpenChange={(open) => {
-          if (open || deleteWorkspace.isPending) return
-          setAction(null)
-          deleteWorkspace.reset()
+          if (open || archiveWorkspace.isPending) return
+          setArchiving(null)
+          archiveWorkspace.reset()
         }}
         title='Delete workspace'
         text={
-          action?.kind === 'delete'
+          archiving
             ? [
                 'Delete ',
-                { text: action.workspace.name, bold: true },
-                action.workspace.deletesAt
-                  ? ` now instead of on ${formatDate(new Date(action.workspace.deletesAt))}? Its workflows, files and history are deleted with it.`
-                  : '? Its workflows, files and history are deleted with it.',
+                { text: archiving.name, bold: true },
+                '? Its workflows, files and history are deleted with it.',
               ]
             : undefined
         }
         confirm={{
           label: 'Delete',
           pendingLabel: 'Deleting...',
-          pending: deleteWorkspace.isPending,
-          disabled: deleteWorkspace.isPending,
+          pending: archiveWorkspace.isPending,
+          disabled: archiveWorkspace.isPending,
           onClick: () => {
-            if (action?.kind !== 'delete') return
-            deleteWorkspace.mutate(
-              { organizationId, workspaceId: action.workspace.id },
-              { onSuccess: () => setAction(null) }
+            if (!archiving) return
+            archiveWorkspace.mutate(
+              { organizationId, workspaceId: archiving.id },
+              { onSuccess: () => setArchiving(null) }
             )
           },
         }}
       >
-        <ChipModalError>{deleteWorkspace.error?.message}</ChipModalError>
+        <ChipModalError>{archiveWorkspace.error?.message}</ChipModalError>
       </ChipConfirmModal>
     </>
   )

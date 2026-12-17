@@ -33,6 +33,7 @@ export const ORGANIZATION_API_KEY_SCOPE_LABELS: Record<OrganizationApiKeyScope, 
   'access-requests:create': 'File access requests for members',
   'access-requests:review': 'Review access requests',
   'webhooks:manage': 'Manage webhooks',
+  'retired-workspaces:read': 'Read retired workspace reports',
 }
 
 const SCOPE_OPTIONS = ORGANIZATION_API_KEY_SCOPES.map((scope) => ({

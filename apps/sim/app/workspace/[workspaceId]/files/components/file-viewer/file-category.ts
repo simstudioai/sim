@@ -41,12 +41,12 @@ const TEXT_EDITABLE_EXTENSIONS = new Set([
   ...SUPPORTED_CODE_EXTENSIONS,
 ])
 
-const IFRAME_PREVIEWABLE_MIME_TYPES = new Set([
+const PDF_PREVIEWABLE_MIME_TYPES = new Set([
   'application/pdf',
   'text/x-pdflibjs',
   'text/x-python-pdf',
 ])
-const IFRAME_PREVIEWABLE_EXTENSIONS = new Set(['pdf'])
+const PDF_PREVIEWABLE_EXTENSIONS = new Set(['pdf'])
 
 /**
  * Formats the image viewer can show. Most are decoded by the browser directly;
@@ -123,7 +123,7 @@ const XLSX_PREVIEWABLE_EXTENSIONS = new Set(['xlsx'])
 
 export type FileCategory =
   | 'text-editable'
-  | 'iframe-previewable'
+  | 'pdf-previewable'
   | 'image-previewable'
   | 'audio-previewable'
   | 'video-previewable'
@@ -135,7 +135,7 @@ export type FileCategory =
 export function resolveFileCategory(mimeType: string | null, filename: string): FileCategory {
   mimeType = normalizeMimeType(mimeType)
   if (mimeType && TEXT_EDITABLE_MIME_TYPES.has(mimeType)) return 'text-editable'
-  if (mimeType && IFRAME_PREVIEWABLE_MIME_TYPES.has(mimeType)) return 'iframe-previewable'
+  if (mimeType && PDF_PREVIEWABLE_MIME_TYPES.has(mimeType)) return 'pdf-previewable'
   if (mimeType && IMAGE_PREVIEWABLE_MIME_TYPES.has(mimeType)) return 'image-previewable'
   if (mimeType && AUDIO_PREVIEWABLE_MIME_TYPES.has(mimeType)) return 'audio-previewable'
   if (mimeType && VIDEO_PREVIEWABLE_MIME_TYPES.has(mimeType)) return 'video-previewable'
@@ -148,7 +148,7 @@ export function resolveFileCategory(mimeType: string | null, filename: string): 
   const sourceName = filename.replace(/\.(example|template|sample|dist|default)$/i, '')
   const nameKey = getFileExtension(sourceName) || sourceName.toLowerCase()
   if (TEXT_EDITABLE_EXTENSIONS.has(nameKey)) return 'text-editable'
-  if (IFRAME_PREVIEWABLE_EXTENSIONS.has(ext)) return 'iframe-previewable'
+  if (PDF_PREVIEWABLE_EXTENSIONS.has(ext)) return 'pdf-previewable'
   if (IMAGE_PREVIEWABLE_EXTENSIONS.has(ext)) return 'image-previewable'
   if (AUDIO_PREVIEWABLE_EXTENSIONS.has(ext)) return 'audio-previewable'
   if (VIDEO_PREVIEWABLE_EXTENSIONS.has(ext)) return 'video-previewable'

@@ -33,6 +33,9 @@ function personalKeyRecord(overrides: Partial<Record<string, unknown>> = {}) {
     userId: 'user-1',
     workspaceId: null as string | null,
     type: 'personal',
+    name: 'Key',
+    access: 'write',
+    scopes: null as string[] | null,
     expiresAt: null as Date | null,
     ...overrides,
   }
@@ -57,6 +60,9 @@ describe('authenticateApiKeyFromHeader', () => {
       userId: 'user-1',
       keyId: 'key-1',
       keyType: 'personal',
+      access: 'write',
+      keyName: 'Key',
+      scopes: null,
       workspaceId: undefined,
     })
     expect(dbChainMockFns.where).toHaveBeenCalledTimes(1)

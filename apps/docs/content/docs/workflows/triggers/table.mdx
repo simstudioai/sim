@@ -39,7 +39,7 @@ Watch Columns applies only to updates. If none of the watched columns changed, t
 
 ## Delivery behavior
 
-Table events fire directly after the row mutation rather than waiting for a poll. Workflow dispatch is fire-and-forget: a workflow failure does not undo the committed table change. Runs use the deployed trigger configuration, so deploy an update after changing its event or watched columns.
+Table events start runs right after the row changes. The change is already saved, so a failed run does not undo it. Runs use the deployed trigger configuration, so deploy an update after changing its event or watched columns.
 
 ## Related docs
 

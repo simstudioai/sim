@@ -16,6 +16,7 @@ import { authorizeOrganizationOperation } from '@/lib/core/application/organizat
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { requireOrganizationSearchAvailable } from '@/lib/knowledge/access/availability'
+import { withApiKeyCallAudit } from '@/lib/knowledge/application/api-key-audit'
 import {
   resolveSearchChatCitations,
   type SearchChatCitation,
@@ -23,6 +24,7 @@ import {
 } from '@/lib/knowledge/application/chat-citations'
 import { SEARCH_MCP_CHAT_SURFACE } from '@/lib/knowledge/application/chat-history'
 import { organizationSearchChatOperation } from '@/lib/knowledge/application/chat-operations'
+import { projectOrganizationToolResult } from '@/lib/knowledge/application/organization-tool-result'
 import { loadCopilotSearchIntegrations } from '@/lib/mothership/application/load-search-integrations'
 import { conversationModeSelection } from '@/lib/mothership/chat/intent'
 import { persistCopilotChatTurn } from '@/lib/mothership/chat/messages-store'
@@ -148,199 +150,214 @@ export const organizationSearchChat: OperationUseCase<
   OrganizationSearchChatResult
 > = {
   operation: organizationSearchChatOperation,
-  async execute({ principal, input }) {
-    const { userId, organizationId } = await authorize(principal, input.organizationId)
-    input.signal?.throwIfAborted()
-    const query = input.query.trim()
-    if (!query || query.length > 8192) {
-      throw new OrchestrationError(
-        'validation',
-        'A question between 1 and 8192 characters is required'
-      )
+  execute: ({ principal, input, request }) =>
+    withApiKeyCallAudit(
+      {
+        principal,
+        organizationId: input.organizationId,
+        operation: organizationSearchChatOperation,
+        tool: 'chat',
+        request,
+      },
+      () => answerSearchChat(principal, input)
+    ),
+}
+
+async function answerSearchChat(
+  principal: Principal,
+  input: OrganizationSearchChatInput
+): Promise<OrganizationSearchChatResult> {
+  const { userId, organizationId } = await authorize(principal, input.organizationId)
+  input.signal?.throwIfAborted()
+  const query = input.query.trim()
+  if (!query || query.length > 8192) {
+    throw new OrchestrationError(
+      'validation',
+      'A question between 1 and 8192 characters is required'
+    )
+  }
+  const filters = workspaceSearchFiltersSchema.strict().parse(input.filters ?? {})
+  const registry = input.resultSecretRegistry
+  if (!isResolvedSecretModelContentUnchanged({ query, filters }, registry)) {
+    throw new OrchestrationError(
+      'validation',
+      'The question contains protected content. Rephrase it.'
+    )
+  }
+  const resumed = input.chatId !== undefined
+  const existing =
+    input.chatId === undefined
+      ? undefined
+      : await findConversation(input.chatId, userId, organizationId)
+  if (resumed && !existing) throw new OrchestrationError('not_found', CONVERSATION_NOT_FOUND)
+  const billingAttribution = await resolveOrganizationBillingAttribution({
+    actorUserId: userId,
+    organizationId,
+  })
+  input.signal?.throwIfAborted()
+  const chat = existing ?? (await createConversation(userId, organizationId, query))
+
+  const chatId = chat.id
+  const messageId = generateId()
+  const controller = new AbortController()
+  let running = false
+  let persisted = false
+  let explicitAbort: Promise<void> | undefined
+  let lockPoller: ReturnType<typeof setInterval> | undefined
+  const abort = () => {
+    controller.abort(new DOMException('Search chat cancelled', 'AbortError'))
+    if (running && !explicitAbort) {
+      explicitAbort = requestExplicitStreamAbort({
+        streamId: messageId,
+        userId,
+        chatId,
+      })
+        .then(() => undefined)
+        .catch(() => logger.warn('Unable to stop Search chat remotely', { chatId }))
     }
-    const filters = workspaceSearchFiltersSchema.strict().parse(input.filters ?? {})
-    const registry = input.resultSecretRegistry
-    if (!isResolvedSecretModelContentUnchanged({ query, filters }, registry)) {
+  }
+  const timeout = setTimeout(abort, SEARCH_CHAT_TIMEOUT_MS)
+  input.signal?.addEventListener('abort', abort, { once: true })
+  if (input.signal?.aborted) abort()
+
+  try {
+    if (!(await acquirePendingChatStream(chatId, messageId, 0)))
       throw new OrchestrationError(
-        'validation',
-        'The question contains protected content. Rephrase it.'
+        'conflict',
+        'This conversation is still answering an earlier question. Wait for that answer, then ask again.'
       )
-    }
-    const resumed = input.chatId !== undefined
-    const existing =
-      input.chatId === undefined
-        ? undefined
-        : await findConversation(input.chatId, userId, organizationId)
-    if (resumed && !existing) throw new OrchestrationError('not_found', CONVERSATION_NOT_FOUND)
-    const billingAttribution = await resolveOrganizationBillingAttribution({
-      actorUserId: userId,
+    /** Renews the chat lock for the whole turn and lets Stop in the app cancel it. */
+    registerActiveStream(messageId, controller)
+    lockPoller = startAbortPoller(messageId, controller, { chatId })
+    controller.signal.throwIfAborted()
+    running = true
+    const payload = await buildCopilotRequestPayload({
+      message: query,
+      userMessageId: messageId,
+      userId,
       organizationId,
+      chatId,
+      mode: 'assistant',
+      model: '',
+      assistantSearch: filters,
+      workspaceContext: await loadCopilotSearchIntegrations({
+        userId,
+        organizationId,
+        chatId,
+        messageId,
+        signal: controller.signal,
+      }),
     })
-    input.signal?.throwIfAborted()
-    const chat = existing ?? (await createConversation(userId, organizationId, query))
-
-    const chatId = chat.id
-    const messageId = generateId()
-    const controller = new AbortController()
-    let running = false
-    let persisted = false
-    let explicitAbort: Promise<void> | undefined
-    let lockPoller: ReturnType<typeof setInterval> | undefined
-    const abort = () => {
-      controller.abort(new DOMException('Search chat cancelled', 'AbortError'))
-      if (running && !explicitAbort) {
-        explicitAbort = requestExplicitStreamAbort({
-          streamId: messageId,
-          userId,
-          chatId,
-        })
-          .then(() => undefined)
-          .catch(() => logger.warn('Unable to stop Search chat remotely', { chatId }))
-      }
+    const result = await runHeadlessCopilotLifecycle(payload, {
+      userId,
+      organizationId,
+      chatId,
+      simRequestId: messageId,
+      workerRoute: '/api/mothership',
+      interactive: false,
+      autoExecuteTools: true,
+      secretActorUserId: null,
+      billingAttribution,
+      resolvedSecretTraceRegistry: registry,
+      abortSignal: controller.signal,
+    })
+    running = false
+    controller.signal.throwIfAborted()
+    if (!result.success || result.cancelled) {
+      throw new OrchestrationError(
+        'internal',
+        'The assistant could not finish this answer. Try again.'
+      )
     }
-    const timeout = setTimeout(abort, SEARCH_CHAT_TIMEOUT_MS)
-    input.signal?.addEventListener('abort', abort, { once: true })
-    if (input.signal?.aborted) abort()
-
+    if (!result.content.trim()) {
+      throw new OrchestrationError('internal', 'The assistant returned no answer. Try again.')
+    }
+    await authorize(principal, organizationId)
+    controller.signal.throwIfAborted()
+    const userMessage = projectMessage(
+      buildPersistedUserMessage({ id: messageId, content: query, requestMode: 'assistant' }),
+      registry
+    )
+    const assistantMessage = projectMessage(
+      buildPersistedAssistantMessage(result, messageId, 'assistant'),
+      registry
+    )
+    /** MCP clients receive text; interactive Chat cards stay only in the saved transcript. */
+    const answer = resolveSearchChatCitations(
+      stripInteractiveCards(assistantMessage.content),
+      result.toolCalls
+    )
+    if (!answer.content.trim())
+      throw new OrchestrationError('internal', 'The assistant returned no answer. Try again.')
+    if (!isResolvedSecretModelContentUnchanged(answer, registry)) {
+      throw new OrchestrationError('internal', 'Search answer could not be returned safely')
+    }
     try {
-      if (!(await acquirePendingChatStream(chatId, messageId, 0)))
-        throw new OrchestrationError(
-          'conflict',
-          'This conversation is still answering an earlier question. Wait for that answer, then ask again.'
-        )
-      /** Renews the chat lock for the whole turn and lets Stop in the app cancel it. */
-      registerActiveStream(messageId, controller)
-      lockPoller = startAbortPoller(messageId, controller, { chatId })
-      controller.signal.throwIfAborted()
-      running = true
-      const payload = await buildCopilotRequestPayload({
-        message: query,
-        userMessageId: messageId,
-        userId,
-        organizationId,
-        chatId,
-        mode: 'assistant',
-        model: '',
-        assistantSearch: filters,
-        workspaceContext: await loadCopilotSearchIntegrations({
-          userId,
-          organizationId,
-          chatId,
-          messageId,
-          signal: controller.signal,
-        }),
-      })
-      const result = await runHeadlessCopilotLifecycle(payload, {
-        userId,
-        organizationId,
-        chatId,
-        simRequestId: messageId,
-        workerRoute: '/api/mothership',
-        interactive: false,
-        autoExecuteTools: true,
-        secretActorUserId: null,
-        billingAttribution,
-        resolvedSecretTraceRegistry: registry,
-        abortSignal: controller.signal,
-      })
-      running = false
-      controller.signal.throwIfAborted()
-      if (!result.success || result.cancelled) {
-        throw new OrchestrationError(
-          'internal',
-          'The assistant could not finish this answer. Try again.'
-        )
-      }
-      if (!result.content.trim()) {
-        throw new OrchestrationError('internal', 'The assistant returned no answer. Try again.')
-      }
-      await authorize(principal, organizationId)
-      controller.signal.throwIfAborted()
-      const userMessage = projectMessage(
-        buildPersistedUserMessage({ id: messageId, content: query, requestMode: 'assistant' }),
-        registry
-      )
-      const assistantMessage = projectMessage(
-        buildPersistedAssistantMessage(result, messageId, 'assistant'),
-        registry
-      )
-      /** MCP clients receive text; interactive Chat cards stay only in the saved transcript. */
-      const answer = resolveSearchChatCitations(
-        stripInteractiveCards(assistantMessage.content),
-        result.toolCalls
-      )
-      if (!answer.content.trim())
-        throw new OrchestrationError('internal', 'The assistant returned no answer. Try again.')
-      if (!isResolvedSecretModelContentUnchanged(answer, registry)) {
-        throw new OrchestrationError('internal', 'Search answer could not be returned safely')
-      }
+      await persistCopilotChatTurn(chatId, [userMessage, assistantMessage])
+      persisted = true
+    } catch {
+      logger.warn('Unable to save Search chat transcript', { chatId })
+    }
+    /** A conversation that already existed stays resumable even when this turn was not saved. */
+    const conversation: Pick<OrganizationSearchChatResult, 'chatId' | 'conversationUrl'> =
+      persisted || resumed
+        ? {
+            chatId,
+            conversationUrl: `${getBaseUrl()}/o/${encodeURIComponent(organizationId)}/chat/${encodeURIComponent(chatId)}`,
+          }
+        : {}
+    controller.signal.throwIfAborted()
+    return projectOrganizationToolResult({ ...answer, ...conversation }, registry).value
+  } finally {
+    if (running) abort()
+    running = false
+    clearTimeout(timeout)
+    input.signal?.removeEventListener('abort', abort)
+    await explicitAbort
+    if (lockPoller) {
+      clearInterval(lockPoller)
+      unregisterActiveStream(messageId)
+      await cleanupAbortMarker(messageId)
+    }
+    await releasePendingChatStream(chatId, messageId)
+    /**
+     * Retain run diagnostics, but keep an unsuccessful empty conversation this turn created out
+     * of history. A resumed one stays even when empty, as a conversation started in the app can be.
+     */
+    if (!persisted && !resumed) {
       try {
-        await persistCopilotChatTurn(chatId, [userMessage, assistantMessage])
-        persisted = true
-      } catch {
-        logger.warn('Unable to save Search chat transcript', { chatId })
-      }
-      /** A conversation that already existed stays resumable even when this turn was not saved. */
-      const conversation: Pick<OrganizationSearchChatResult, 'chatId' | 'conversationUrl'> =
-        persisted || resumed
-          ? {
-              chatId,
-              conversationUrl: `${getBaseUrl()}/o/${encodeURIComponent(organizationId)}/chat/${encodeURIComponent(chatId)}`,
-            }
-          : {}
-      controller.signal.throwIfAborted()
-      return { ...answer, ...conversation }
-    } finally {
-      if (running) abort()
-      running = false
-      clearTimeout(timeout)
-      input.signal?.removeEventListener('abort', abort)
-      await explicitAbort
-      if (lockPoller) {
-        clearInterval(lockPoller)
-        unregisterActiveStream(messageId)
-        await cleanupAbortMarker(messageId)
-      }
-      await releasePendingChatStream(chatId, messageId)
-      /**
-       * Retain run diagnostics, but keep an unsuccessful empty conversation this turn created out
-       * of history. A resumed one stays even when empty, as a conversation started in the app can be.
-       */
-      if (!persisted && !resumed) {
-        try {
-          await db.transaction(async (tx) => {
-            const ownedChat = and(
-              eq(copilotChats.id, chatId),
-              eq(copilotChats.userId, userId),
-              eq(copilotChats.organizationId, organizationId),
-              isNull(copilotChats.deletedAt)
-            )
-            /** Serialize with transcript persistence before taking the no-messages snapshot. */
-            const [locked] = await tx
-              .select({ id: copilotChats.id })
-              .from(copilotChats)
-              .where(ownedChat)
-              .for('update')
-            if (!locked) return
-            await tx
-              .update(copilotChats)
-              .set({ deletedAt: new Date() })
-              .where(
-                and(
-                  ownedChat,
-                  notExists(
-                    tx
-                      .select({ id: copilotMessages.id })
-                      .from(copilotMessages)
-                      .where(eq(copilotMessages.chatId, chatId))
-                  )
+        await db.transaction(async (tx) => {
+          const ownedChat = and(
+            eq(copilotChats.id, chatId),
+            eq(copilotChats.userId, userId),
+            eq(copilotChats.organizationId, organizationId),
+            isNull(copilotChats.deletedAt)
+          )
+          /** Serialize with transcript persistence before taking the no-messages snapshot. */
+          const [locked] = await tx
+            .select({ id: copilotChats.id })
+            .from(copilotChats)
+            .where(ownedChat)
+            .for('update')
+          if (!locked) return
+          await tx
+            .update(copilotChats)
+            .set({ deletedAt: new Date() })
+            .where(
+              and(
+                ownedChat,
+                notExists(
+                  tx
+                    .select({ id: copilotMessages.id })
+                    .from(copilotMessages)
+                    .where(eq(copilotMessages.chatId, chatId))
                 )
               )
-          })
-        } catch (error) {
-          logger.warn('Unable to remove empty Search conversation from history', { chatId, error })
-        }
+            )
+        })
+      } catch (error) {
+        logger.warn('Unable to remove empty Search conversation from history', { chatId, error })
       }
     }
-  },
+  }
 }

@@ -572,6 +572,7 @@ const retentionOverrideSchema = z.object({
   softDeleteRetentionHours: retentionOverrideHoursSchema,
   taskCleanupHours: retentionOverrideHoursSchema,
   fileVersionRetentionHours: retentionOverrideHoursSchema,
+  unusedDocumentReviewHours: retentionOverrideHoursSchema,
 })
 
 export type RetentionOverride = z.output<typeof retentionOverrideSchema>

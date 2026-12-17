@@ -4,6 +4,7 @@
  * GitLab instance; NODE_EXTRA_CA_CERTS trusts its certificate. Uses the isolated
  * database from `bun run test:integration` and deletes only resources it creates.
  */
+
 import { readFile } from 'node:fs/promises'
 import type { Principal } from '@sim/auth/principal'
 import { db } from '@sim/db'
@@ -16,10 +17,12 @@ import {
   member,
   organization,
   organizationSearchIntegration,
+  permissionGroup,
   user,
   workspace,
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
+import { createPersonalApiKeyPrincipal } from '@sim/testing/factories/principal.factory'
 import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { isPlainRecord } from '@sim/utils/object'
@@ -65,12 +68,8 @@ describe.skipIf(!fixtureFile)('federated self-hosted GitLab Search', () => {
   const people: Record<string, FixturePerson> = {}
   const providerUserIds: number[] = []
   const simUserIds: string[] = []
-  const principal = (person: FixturePerson): Principal => ({
-    kind: 'personal_api_key',
-    userId: person.simId,
-    keyId: 'gitlab-federated-fixture',
-    access: 'write',
-  })
+  const principal = (person: FixturePerson): Principal =>
+    createPersonalApiKeyPrincipal({ userId: person.simId, keyId: 'gitlab-federated-fixture' })
 
   async function response(
     path: string,
@@ -278,6 +277,14 @@ describe.skipIf(!fixtureFile)('federated self-hosted GitLab Search', () => {
     await api(`/projects/${projectId}/merge_requests/${mergeRequestIid}/notes`, 'POST', {
       body: 'Internal: hold for the security review',
       internal: true,
+    })
+    await db.insert(permissionGroup).values({
+      id: generateId(),
+      organizationId: ids.organizationId,
+      name: 'Search API',
+      createdBy: ids.aliceId,
+      isDefault: true,
+      config: { allowSearchApi: true },
     })
     await db.insert(organizationSearchIntegration).values({
       organizationId: ids.organizationId,

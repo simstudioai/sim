@@ -9,11 +9,11 @@ Airtable Search finds records using your own Airtable account. It uses **Member 
 
 An admin adds **Airtable** in **Settings → Sources**, then each member connects Airtable in **Integrations** and picks the bases to share. Search a name, an email address, or a few distinctive words from a record. Read the result for all of its fields and follow its Airtable link.
 
-Airtable has no search API across bases. For each table, Sim asks Airtable for the records whose text fields contain every query word, ignoring case. Text fields are single line text, long text, rich text, email, URL, phone number, and single select; Sim checks up to 20 of them per table and up to six query words. Quotes, parentheses, `|`, AND and OR are ignored, and words after `-` or NOT are left out. Search returns only records containing every word, so use fewer, distinctive words. Numbers, dates, linked records, and other field types are not matched, though reads include them.
+Search finds records whose text fields contain every query word, ignoring case. Text fields are single line text, long text, rich text, email, URL, phone number, and single select; Sim checks up to 20 of them per table and up to six query words. Quotes, parentheses, `|`, AND and OR are ignored, and words after `-` or NOT are left out. Search returns only records containing every word, so use fewer, distinctive words. Numbers, dates, linked records, and other field types are not matched, though reads include them.
 
 ## Coverage and scope
 
-Without a scope, Sim searches the first 7 bases Airtable lists for your account that you can read records in. Each base gets at least 3 tables searched, and up to 10 when you've granted fewer bases, since one search has a fixed number of Airtable requests to share. Sim returns up to 20 records per table. When one search runs several queries against the same base, they share 24 table searches in it, so later queries can search fewer tables. Tables without text fields are skipped and don't count toward these limits. Search results show the searched fields and the primary field; reads show every field. These searches have no continuation; Sim reports which bases, tables, and records it left out.
+Without a scope, Sim searches the first 7 bases Airtable lists for your account that you can read records in. Each query searches 3 to 10 tables per base, fewer when you've granted more bases. All queries in one search share 24 table searches per base, so later queries can search fewer tables, or none. Sim returns up to 20 records per table. Tables without text fields are skipped and don't count toward these limits. Search results show the searched fields and the primary field; reads show every field. These searches have no continuation; Sim reports which bases, tables, and records it left out.
 
 Ask Sim to narrow a native query to a base ID such as `appXXXXXXXXXXXXXX` to search up to 10 of its tables, or to one table written `appXXXXXXXXXXXXXX/tblXXXXXXXXXXXXXX`. Only a single-table search returns a cursor for more records. Base and table names are not accepted as scope.
 
@@ -23,7 +23,7 @@ Airtable records report when they were created, not when they last changed, so d
 
 A read fetches the record again with your account and returns each field as text, titled by the table's primary field. Attachments appear by file name; Airtable's download links expire, so Sim leaves them out. Record text is capped at 120,000 characters.
 
-Airtable allows 5 requests per second per base and asks callers to wait 30 seconds after a rate-limit response. Within one search, Sim starts at most 4 requests per second on each base, and stops sending to a base once Airtable rate-limits it. Sim reports rate limits, revoked access, and missing records instead of returning empty results.
+If Airtable rate-limits a base, Sim stops searching that base for the rest of the search and reports it; Airtable asks callers to wait 30 seconds before trying again. Sim also reports revoked access and missing records instead of returning empty results.
 
 You can also paste an Airtable record link, such as `https://airtable.com/appXXX/tblXXX/recXXX`, and Sim reads that record.
 

@@ -4,6 +4,7 @@ import {
   HostedKeyRequiresPaidPlanError,
   mayUseHostedKey,
 } from '@/lib/billing/core/hosted-key-access'
+import { recordContentUse } from '@/lib/content-use/record'
 import { isModelProviderAllowlisted } from '@/lib/core/config/model-providers'
 import { FalAccountRefusedError, MAX_MEDIA_BYTES } from '@/lib/media/falai'
 import { type AudioType, generateFalAudio } from '@/lib/media/falai-audio'
@@ -154,6 +155,7 @@ export const generateAudioServerTool: BaseServerTool<GenerateAudioArgs, Generate
           },
           { fileId: sample.id }
         )
+        recordContentUse({ fileIds: [sample.id] })
         const sampleMime = sample.type || 'audio/mpeg'
         voiceSampleDataUri = `data:${sampleMime};base64,${sampleBuffer.toString('base64')}`
       }
