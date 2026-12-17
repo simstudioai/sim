@@ -73,7 +73,10 @@ export interface OrganizationSurfaceContext extends OrganizationChatAccess {
   viewer: OrganizationSurfaceViewer
   connectedAccountsAvailable: boolean
   meetingsAvailable: boolean
-  /** Whether an admin has ever set importing from Glean up, also once it is turned off. */
+  /**
+   * Whether importing from Glean has anything to show: an admin has ever set it up, also once it is
+   * turned off, and Sim Search is still on, without which every request of it is refused.
+   */
   gleanImportAvailable: boolean
   settingsFeatures: OrganizationSettingsFeatures
   deployment: DeploymentShape
@@ -117,7 +120,7 @@ async function resolveOrganizationSurfaceContext(
     [{ memberCount }],
     connectedAccountsAvailable,
     meetingsAvailable,
-    gleanImportAvailable,
+    gleanImportSetUp,
     searchAccess,
     hasEnterprisePlan,
     governanceActive,
@@ -180,7 +183,7 @@ async function resolveOrganizationSurfaceContext(
     },
     connectedAccountsAvailable,
     meetingsAvailable,
-    gleanImportAvailable,
+    gleanImportAvailable: gleanImportSetUp && searchAccess.memberScoped,
     ...projectOrganizationChatAccess({ role: access.role, config, searchAccess }),
     settingsFeatures: getOrganizationSettingsFeatures(
       hasEnterprisePlan,
