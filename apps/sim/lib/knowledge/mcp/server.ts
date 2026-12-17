@@ -186,9 +186,9 @@ export function createKnowledgeMcpServer(context: KnowledgeMcpContext): McpServe
           name,
           call.operation,
           extra.signal,
-          async (registry, signal, charge) =>
-            projectResult(
-              await call.run({
+          (registry, signal, charge) =>
+            call.run(
+              {
                 principal,
                 organizationId,
                 registry,
@@ -200,8 +200,8 @@ export function createKnowledgeMcpServer(context: KnowledgeMcpContext): McpServe
                   const rejected = await charge(reads - 1)
                   if (rejected) throw new OrchestrationError('unavailable', rejected)
                 },
-              }),
-              registry
+              },
+              (result) => projectResult(result, registry)
             ),
           call.cost
         )

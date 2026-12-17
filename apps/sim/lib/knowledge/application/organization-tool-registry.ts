@@ -59,7 +59,8 @@ interface PreparedOrganizationToolCall {
   operation: ApplicationOperation
   /** The operations the call counts as, or undefined for one. */
   cost?: number
-  run: (context: OrganizationToolContext) => Promise<unknown>
+  /** Runs the call and presents its result, which fails the call if the surface cannot return it. */
+  run: <T>(context: OrganizationToolContext, present: (result: unknown) => T) => Promise<T>
 }
 
 /** A tool's execution: it prepares each call from any input. */
@@ -94,9 +95,9 @@ function bind<Schema extends z.ZodType>(
         input,
         operation,
         cost: run.cost?.(input),
-        run: (context) =>
-          withApiKeyCallAudit({ ...context, operation, tool: name }, () =>
-            run.execute(input, context)
+        run: (context, present) =>
+          withApiKeyCallAudit({ ...context, operation, tool: name }, async () =>
+            present(await run.execute(input, context))
           ),
       }
     },

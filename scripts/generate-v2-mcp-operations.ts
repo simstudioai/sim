@@ -11,10 +11,11 @@
  * path, so something has to name each module statically for the bundler.
  *
  * Operations come from {@link collectOperations} — the same contract discovery
- * the CLI generator uses — so the terminal and MCP expose one operation set
- * under one set of names. An operation is left out only while its reference is
- * unpublished, or when its transport cannot be expressed as a JSON tool call: a
- * binary response, or a body that must be streamed as multipart. A route built by
+ * the CLI generator uses — so the terminal and MCP name an operation the same
+ * way. An operation is left out only while its reference is unpublished, when it
+ * is listed in {@link NOT_OFFERED_OPERATIONS}, or when its transport cannot be
+ * expressed as a JSON tool call: a binary response, or a body that must be
+ * streamed as multipart. A route built by
  * anything this script does not recognize fails generation rather than being
  * guessed at.
  *

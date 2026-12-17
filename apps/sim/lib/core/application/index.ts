@@ -18,7 +18,6 @@ export {
   credentialApiScopes,
   InsufficientScopeError,
   OAuthAccessTokenExpiredError,
-  ReadOnlyApiKeyError,
   requireOAuthOperationScope,
 } from '@/lib/core/application/oauth-authorization'
 export {

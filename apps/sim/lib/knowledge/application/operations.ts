@@ -1165,7 +1165,8 @@ export const knowledgeSessionOperations = {
 export type KnowledgeOperation = (typeof knowledgeOperations)[keyof typeof knowledgeOperations]
 
 /**
- * The organization form of an operation above, for a route that serves only organizations. Its
+ * The organization form of an operation above, for a route that serves only organizations. A registry
+ * because `openapi/documents.test.ts` resolves a route's operation as `registry.member`. Its
  * capability is the one that operation declares.
  */
 export const organizationForms = {

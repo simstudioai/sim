@@ -1,8 +1,8 @@
 import { z } from 'zod'
 import { liveSearchMcpSchema } from '@/lib/api/contracts/knowledge/mcp'
 import {
-  nativeSearchQueriesSchema,
   nativeSearchQuerySchema,
+  refineNativeSearchQueries,
 } from '@/lib/api/contracts/mothership-assistant-tools'
 import { noInputSchema, organizationIdSchema } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
@@ -39,11 +39,7 @@ const nativeQueriesSchema = z
   .array(nativeQuerySchema)
   .min(1)
   .max(9)
-  .superRefine((queries, context) => {
-    const { error } = nativeSearchQueriesSchema.safeParse(queries)
-    for (const { path, message } of error?.issues ?? [])
-      context.addIssue({ code: 'custom', path, message })
-  })
+  .superRefine(refineNativeSearchQueries)
 
 const searchResultSchema = z.object({
   documentId: z.string().describe('Identifies the document in later searches, as `documentIds`.'),

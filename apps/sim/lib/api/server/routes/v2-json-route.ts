@@ -44,12 +44,8 @@ import {
 } from '@/lib/api/server/validation'
 import { getOAuthAccessTokenAudience } from '@/lib/auth/oauth-access-token'
 import {
-  ApiKeyScopeError,
   type ApplicationOperation,
-  InsufficientScopeError,
-  OAuthAccessTokenExpiredError,
   type OperationUseCase,
-  ReadOnlyApiKeyError,
   requireOAuthOperationScope,
 } from '@/lib/core/application'
 import { admitsOrganizationApiKey } from '@/lib/core/application/organization-api-key-authorization'
@@ -96,6 +92,13 @@ export const v2ApiKeyAuth = {
     )
   },
 } as const
+
+type RouteParams = Record<string, string | string[] | undefined>
+
+/** How a v2 JSON route authenticates; {@link v2ApiKeyAuth} unless the credential depends on the path. */
+interface V2AuthPolicy {
+  authenticate(request: NextRequest, params: RouteParams): Promise<V2ApiKeyAuthContext>
+}
 
 export interface V2RateLimitPolicy {
   /**
@@ -461,14 +464,15 @@ async function enforceV2PreAuthIpLimit(request: NextRequest): Promise<NextRespon
 async function admitAuthenticatedV2Request(
   request: NextRequest,
   operation: ApplicationOperation,
-  authPolicy: typeof v2ApiKeyAuth,
-  rateLimitPolicy: V2RateLimitPolicy
+  authPolicy: V2AuthPolicy,
+  rateLimitPolicy: V2RateLimitPolicy,
+  params: RouteParams = {}
 ): Promise<
   { success: true; auth: V2ApiKeyAuthContext } | { success: false; response: NextResponse }
 > {
   let auth: V2ApiKeyAuthContext
   try {
-    auth = await authPolicy.authenticate(request)
+    auth = await authPolicy.authenticate(request, params)
   } catch (error) {
     if (error instanceof V2ApiKeyUnauthenticatedError) {
       return {
@@ -485,16 +489,9 @@ async function admitAuthenticatedV2Request(
   try {
     requireOAuthOperationScope(auth.principal, operation)
   } catch (error) {
-    if (
-      error instanceof InsufficientScopeError ||
-      error instanceof ReadOnlyApiKeyError ||
-      error instanceof ApiKeyScopeError ||
-      error instanceof OAuthAccessTokenExpiredError
-    ) {
-      const response = v2CaughtOrchestrationError(error)
-      if (response) return { success: false, response }
-    }
-    throw error
+    const response = v2CaughtOrchestrationError(error)
+    if (!response) throw error
+    return { success: false, response }
   }
 
   const limited = await rateLimitPolicy.enforce(request, auth, operation)
@@ -521,9 +518,10 @@ type V2AdmissionAuth =
 async function admitRateLimitedV2Request(
   request: NextRequest,
   operation: ApplicationOperation,
-  authPolicy: typeof v2ApiKeyAuth,
+  authPolicy: V2AuthPolicy,
   rateLimitPolicy: V2RateLimitPolicy,
-  useCase?: CopilotRouteUseCase
+  useCase?: CopilotRouteUseCase,
+  params?: RouteParams
 ): Promise<{ success: true; auth: V2AdmissionAuth } | { success: false; response: NextResponse }> {
   if (isCopilotRequest(request)) {
     const principal = copilotRequestPrincipal(request, operation, useCase)
@@ -537,7 +535,7 @@ async function admitRateLimitedV2Request(
   }
   const preAuthResponse = await enforceV2PreAuthIpLimit(request)
   if (preAuthResponse) return { success: false, response: preAuthResponse }
-  return admitAuthenticatedV2Request(request, operation, authPolicy, rateLimitPolicy)
+  return admitAuthenticatedV2Request(request, operation, authPolicy, rateLimitPolicy, params)
 }
 
 /** Admission for a v2 route the builders do not cover, such as the resume leg. */
@@ -599,7 +597,7 @@ interface V2CredentialFacts {
 interface V2JsonRouteOptions<C extends JsonApiRouteContract, O extends ApplicationOperation, I, R>
   extends Omit<JsonRouteDefinition<C, O, I, R>, 'mapInput'> {
   mapInput(input: ParsedRequest<C>, credential: V2CredentialFacts): I
-  auth: typeof v2ApiKeyAuth
+  auth: V2AuthPolicy
   rateLimit: V2RateLimitPolicy
   errorPolicy: V2ErrorPolicy
   /**
@@ -709,18 +707,19 @@ export function defineV2JsonRoute<
       // it here, before admitting the caller or reserving room for a body.
       if (isOffAppHost(request)) return v2Error('NOT_FOUND', 'Not found')
 
+      const rawParams = context?.params ? await context.params : {}
       const admission = await admitRateLimitedV2Request(
         request,
         options.operation,
         options.auth,
         options.rateLimit,
-        options.useCase
+        options.useCase,
+        rawParams
       )
       if (!admission.success) return admission.response
       const { auth } = admission
 
       if (options.beforeParse) {
-        const rawParams = context?.params ? await context.params : {}
         try {
           await options.beforeParse({
             request,

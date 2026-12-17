@@ -16,10 +16,8 @@ interface ApiKeyCall {
 
 /**
  * Runs one Search or Assistant call, recording it in the audit log when a personal API key made it.
- * The key is authorized first, so a refused call leaves no entry, and an admitted one leaves exactly
- * one however it ends and however many searches it runs. The entry names the person, the key and the
- * kind of call, never what was asked. It is written without being awaited, as every use case's entry
- * is: a write that fails is logged and the caller still gets the answer.
+ * The key is authorized first, so a refused call leaves no entry and an admitted one leaves exactly
+ * one, however it ends. The entry never holds what was asked.
  */
 export async function withApiKeyCallAudit<R>(call: ApiKeyCall, run: () => Promise<R>): Promise<R> {
   const { principal, organizationId, operation, tool, request } = call
