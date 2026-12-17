@@ -830,6 +830,11 @@ describe('meetings', () => {
         return undefined
       })
       await expect(session.read(ref)).rejects.toThrow('Glean is not answering')
+      glean.overrides.clear()
+      expect(await session.read(ref)).toMatchObject({
+        status: 'ok',
+        item: { parts: { notes: { markdown: expect.stringContaining('Call Lee') } } },
+      })
     })
 
     it('reads again when the notes are deleted while they are being read', async () => {
