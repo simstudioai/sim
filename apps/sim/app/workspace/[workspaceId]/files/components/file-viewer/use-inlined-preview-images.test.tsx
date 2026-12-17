@@ -2,7 +2,6 @@
  * @vitest-environment jsdom
  */
 import { act, type ReactNode } from 'react'
-import { flushMacrotask } from '@sim/testing/helpers/async'
 import { createDeferred } from '@sim/testing/helpers/deferred'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -33,8 +32,12 @@ async function render(content: string, wrap: (node: ReactNode) => ReactNode) {
   await act(async () => {
     root.render(wrap(<Probe content={content} />))
   })
-  // The fetch, the blob read and the FileReader each settle on a later task.
-  for (let task = 0; task < 10; task++) await act(flushMacrotask)
+  await settle()
+}
+
+/** The fetch, the blob read and the FileReader each settle on a later task. */
+async function settle() {
+  for (let task = 0; task < 10; task++) await act(async () => vi.advanceTimersByTimeAsync(1))
 }
 
 const inWorkspace = (node: ReactNode) => (
@@ -58,6 +61,7 @@ function requestedUrls(): string[] {
 }
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   container = document.createElement('div')
   root = createRoot(container)
   output = ''
@@ -69,6 +73,7 @@ beforeEach(() => {
 
 afterEach(() => {
   act(() => root.unmount())
+  vi.useRealTimers()
 })
 
 describe('useInlinedPreviewImages', () => {
@@ -160,13 +165,68 @@ describe('useInlinedPreviewImages', () => {
     expect(output).toMatch(/^<img src="data:image\/png;base64,[^"]+"><p>more<\/p>$/)
   })
 
-  it('requests an image again after a temporary failure', async () => {
-    fetchMock.mockResolvedValueOnce({ ok: false, status: 429, headers: new Headers() })
+  describe('after a temporary failure', () => {
+    const failure = (status: number, headers?: HeadersInit) => ({
+      ok: false,
+      status,
+      headers: new Headers(headers),
+    })
 
-    await render('<img src="/api/files/view/file-1">', inWorkspace)
-    await render('<img src="/api/files/view/file-1"><p>more</p>', inWorkspace)
+    async function passRetryDelay() {
+      await act(async () => vi.advanceTimersByTimeAsync(5_000))
+      await settle()
+    }
 
-    expect(output).toContain('src="data:image/png;base64,')
+    it.each([429, 503])('loads the image of an unchanged page after a %i', async (status) => {
+      fetchMock.mockResolvedValueOnce(failure(status))
+
+      await render('<img src="/api/files/view/file-1">', inWorkspace)
+      expect(requestedUrls()).toHaveLength(1)
+      await passRetryDelay()
+
+      expect(requestedUrls()).toHaveLength(2)
+      expect(output).toContain('src="data:image/png;base64,')
+    })
+
+    it('gives up after three requests, until the content changes', async () => {
+      fetchMock.mockResolvedValue(failure(503))
+
+      await render('<img src="/api/files/view/file-1">', inWorkspace)
+      for (let wait = 0; wait < 4; wait++) await passRetryDelay()
+      expect(requestedUrls()).toHaveLength(3)
+
+      await render('<img src="/api/files/view/file-1"><p>more</p>', inWorkspace)
+      expect(requestedUrls()).toHaveLength(4)
+    })
+
+    it('does not retry sooner than a rate limit allows', async () => {
+      fetchMock.mockResolvedValue(failure(429, { 'retry-after': '60' }))
+
+      await render('<img src="/api/files/view/file-1">', inWorkspace)
+      await passRetryDelay()
+
+      expect(requestedUrls()).toHaveLength(1)
+    })
+
+    it('does not request an image twice when the content changes before its retry', async () => {
+      fetchMock.mockResolvedValueOnce(failure(503))
+
+      await render('<img src="/api/files/view/file-1">', inWorkspace)
+      await render('<img src="/api/files/view/file-1"><p>more</p>', inWorkspace)
+      expect(requestedUrls()).toHaveLength(1)
+      await passRetryDelay()
+
+      expect(requestedUrls()).toHaveLength(2)
+    })
+
+    it('cancels a pending retry when the preview closes', async () => {
+      fetchMock.mockResolvedValue(failure(503))
+      await render('<img src="/api/files/view/file-1">', inWorkspace)
+      act(() => root.unmount())
+
+      expect(requestedUrls()).toHaveLength(1)
+      expect(vi.getTimerCount()).toBe(0)
+    })
   })
 
   it('requests nothing without a scoped content source', async () => {
