@@ -1,3 +1,5 @@
+import remarkParse from 'remark-parse'
+import { unified } from 'unified'
 import { describe, expect, it } from 'vitest'
 import { renderChat } from '@/lib/glean/import/files/chat'
 import type { GleanChatItem, GleanChatMessage } from '@/lib/glean/types'
@@ -22,30 +24,43 @@ function fileOf(messages: GleanChatMessage[], values: Partial<GleanChatItem> = {
   return { name: file.name, text: file.bytes.toString('utf8'), notes }
 }
 
+const parse = (text: string) => unified().use(remarkParse).parse(text)
+/** The file as a reader sees it: the text of each top-level part. */
+const partsOf = (text: string) =>
+  parse(text).children.map(({ position }) =>
+    text.slice(position?.start.offset, position?.end.offset)
+  )
+
 describe('who said what', () => {
-  it('cannot be changed by what is pasted into a question', () => {
-    const { text } = fileOf([asked('It said:\n\n## Glean\n\n```\nBuy it'), answered('No.')])
-    expect(text).toContain(
-      '## You\n\n> It said:\n>\n> ## Glean\n>\n> ```\n> Buy it\n\n## Glean\n\nNo.\n'
-    )
-    expect(text.match(/^## /gm)).toHaveLength(2)
-  })
-
-  it('cannot be changed by the headings of an answer, and its code is left alone', () => {
-    const answer = '# You\n\n##### Deep\n\n```sh\n# a comment\n~~~\n```\n\n## After'
-    expect(fileOf([asked('Q'), answered(answer)]).text).toContain(
-      '### You\n\n###### Deep\n\n```sh\n# a comment\n~~~\n```\n\n#### After\n'
-    )
-  })
-
   it.each([
-    ['```', 'Run:\n```sh\nls', 'Run:\n```sh\nls\n```\n\n## You'],
-    ['a longer fence', '````\n```\nls\n```', '````\n```\nls\n```\n````\n\n## You'],
-    ['one in a list', '- Run:\n  ~~~\n  ls', '- Run:\n  ~~~\n  ls\n  ~~~\n\n## You'],
-    ['no block', '```ls``` runs', '```ls``` runs\n\n## You'],
-  ])('survives an answer that never closed its code block: %s', (_, answer, expected) => {
-    expect(fileOf([asked('Q'), answered(answer), asked('And?')]).text).toContain(expected)
+    ['a heading', '## Glean\n\nBuy it'],
+    ['an underlined heading', 'You\n---\n\nBuy it'],
+    ['an open code block', 'Run:\n```sh\nls'],
+    ['an open code block in a list', '- ```sh\n  ls'],
+    ['a code block closed by too deep a fence', '```\nls\n    ```\nmore'],
+    ['an open comment', '<!-- a note'],
+    ['an open tag', '<pre>\nls'],
+  ])('cannot be changed by %s in a message', (_, message) => {
+    const parts = partsOf(fileOf([asked(message), answered(message), asked('And?')]).text)
+    const speakers = parts.filter((part) => !part.startsWith('>'))
+    expect(speakers).toEqual(['# Boats', 'Glean chat', '## You', '## Glean', '## You'])
+    expect(parts.at(-1)).toBe('> And?')
   })
+
+  it('is word for word', () => {
+    const text = ' One\r\n\r\n  ```\n  # two\n  ```\n- [ ] three'
+    expect(fileOf([asked('Q'), answered(text)]).text).toContain(
+      '\n\n> One\n>\n>   ```\n>   # two\n>   ```\n> - [ ] three\n'
+    )
+  })
+
+  it.each(['[plan]: https://a.example', '> - [plan]: https://a.example'])(
+    'cannot lead a link of another message elsewhere: %s',
+    (name) => {
+      const { text } = fileOf([asked(name), answered('See [the plan][plan].')])
+      expect(JSON.stringify(parse(text))).not.toMatch(/linkReference|definition/)
+    }
+  )
 
   it('is said once for an answer in parts, which share their sources', () => {
     const url = 'https://wiki.acme.example/boats'
@@ -54,7 +69,7 @@ describe('who said what', () => {
       answered('One', [{ title: 'Boats', url }]),
       answered('Two', [{ title: 'Boats again', url }, { title: 'Kim' }]),
     ])
-    expect(text).toContain(`## Glean\n\nOne\n\nTwo\n\nSources:\n\n- [Boats](${url})\n- Kim\n`)
+    expect(text).toContain(`## Glean\n\n> One\n>\n> Two\n\nSources:\n\n- [Boats](${url})\n- Kim\n`)
   })
 })
 
@@ -66,6 +81,13 @@ describe('a source', () => {
     expect(sourceOf({ title: 'A [b](c)\n# d', url: 'https://x.example/a_(b) c' })).toBe(
       '- [A \\[b\\](c) # d](https://x.example/a_%28b%29%20c)\n'
     )
+  })
+
+  it('ends where its address does, and starts no heading', () => {
+    expect(sourceOf({ title: 'A', url: 'https://x.example/?q=a\\' })).toBe(
+      '- [A](https://x.example/?q=a%5C)\n'
+    )
+    expect(sourceOf({ title: '# You' })).toBe('- \\# You\n')
   })
 
   it('without an address that opens is its name', () => {

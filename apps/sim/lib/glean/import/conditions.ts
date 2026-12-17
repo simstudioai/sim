@@ -107,8 +107,11 @@ export const itemWaiting = sql<boolean>`(${or(
 const NEEDS_INSTRUCTIONS: GleanImportNote = 'instructions_missing'
 
 /** Whether its row in a table is there and not in the trash. */
-const stillIn = (table: AnyPgTable, live = sql`true`) =>
-  sql`EXISTS (SELECT 1 FROM ${table} AS object WHERE object.id = ${sourceImportItem.simObjectId} AND ${live})`
+const stillIn = (
+  table: AnyPgTable,
+  live = sql`true`,
+  id: SQLWrapper = sourceImportItem.simObjectId
+) => sql`EXISTS (SELECT 1 FROM ${table} AS object WHERE object.id = ${id} AND ${live})`
 const notTrashed = sql`object.deleted_at IS NULL`
 
 /**
@@ -120,6 +123,13 @@ export const itemInSim = sql<boolean>`(CASE ${sourceImportItem.simObjectType}
   WHEN 'meeting' THEN ${stillIn(meeting, notTrashed)}
   WHEN 'sim_link' THEN ${stillIn(simLink)}
   ELSE ${sourceImportItem.simObjectId} IS NOT NULL AND ${sourceImportItem.status} <> 'deleted_in_sim'
+END)`
+
+/** What its notes tell of is in Sim now: the copy beside an edited file, once there is one. */
+export const itemNotedInSim = sql<boolean>`(CASE
+  WHEN ${sourceImportItem.simObjectType} = 'workspace_file' AND ${sourceImportItem.conflictObjectId} IS NOT NULL
+    THEN ${stillIn(workspaceFiles, notTrashed, sourceImportItem.conflictObjectId)}
+  ELSE ${itemInSim}
 END)`
 
 /** It came over and was deleted in Sim since. */
@@ -228,7 +238,7 @@ export function itemMatches(filter: GleanImportItemView): SQL | undefined {
     case 'kept_sim_edit':
       return itemKeptSimEdit
     case 'end_unsure':
-      return and(hasNote(filter), itemInSim)
+      return and(hasNote(filter), itemNotedInSim)
     case 'export_agent':
       return itemToExport
     case 'rebuild_agent':

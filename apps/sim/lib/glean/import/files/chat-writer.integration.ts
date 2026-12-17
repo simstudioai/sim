@@ -107,7 +107,7 @@ it('brings a chat as one file to read, in a folder of its own', async () => {
         '## You',
         '> Question 1',
         '## Glean',
-        'Answer 1',
+        '> Answer 1',
         'Sources:',
         '- [Plan](https://wiki.acme.example/plan)\n',
       ].join('\n\n'),
@@ -168,4 +168,15 @@ it('still tells of it when a copy the person changed keeps a whole one from bein
   expect(await unsure()).toEqual({ notes: [{ note: 'end_unsure', count: 1 }], listed: ['Boats'] })
   await importNow(chat('c1', 3))
   expect(await unsure()).toEqual({ notes: [{ note: 'end_unsure', count: 1 }], listed: ['Boats'] })
+})
+
+it('tells of the copy it is about, whatever became of the person’s own file', async () => {
+  const late = { updated: '2026-03-04T09:30:00Z' }
+  const [{ id }] = await importNow(chat('c1', 1))
+  await edit(id, 'Mine')
+  const [copy] = await importNow(chat('c1', 1, late))
+  await deleteWorkspaceFile(workspaceId, id)
+  expect((await unsure()).listed).toEqual(['Boats'])
+  await deleteWorkspaceFile(workspaceId, copy.id)
+  expect(await unsure()).toEqual({ notes: [], listed: [] })
 })

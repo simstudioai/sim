@@ -60,7 +60,7 @@ const namedSchema = z.object({
   url: z.string().nullish(),
 })
 
-/** No citation has been seen yet, so these are the fields Glean's API documents. */
+/** The fields Glean's API documents. */
 const citationSchema = z
   .object({
     sourceDocument: namedSchema.nullish(),

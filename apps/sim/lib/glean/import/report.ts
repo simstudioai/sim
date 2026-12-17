@@ -12,6 +12,7 @@ import {
   itemFailed,
   itemInSim,
   itemKeptSimEdit,
+  itemNotedInSim,
   itemRelevant,
   itemRetryable,
   itemToExport,
@@ -134,7 +135,7 @@ export async function readReport(actor: GleanImportActor): Promise<GleanReport> 
         sql`jsonb_array_elements_text(${sourceImportItem.notes}) AS note(value)`,
         sql`true`
       )
-      .where(and(inImport, itemInSim))
+      .where(and(inImport, itemNotedInSim))
       .groupBy(sourceImportItem.section, sql`note.value`),
     readModes(db, row.id),
     openableFolders(actor, Object.values(row.destinations)),

@@ -14,48 +14,30 @@ const END_UNSURE =
   "Glean shows a later change to this chat. If that was a new message, it isn't in this file."
 const NO_TEXT = "(No text. Files added to a chat don't come over.)"
 
-const FENCE = /^([ \t]*)(`{3,}|~{3,})(.*)$/s
-const HEADING = /^( {0,3})(#{1,6})(?=[ \t]|$)/
+/** Where a line gives a link a name, also in a quote or a list. */
+const LINK_NAME = /^((?:[ \t>]|[-*+][ \t]|\d+[.)][ \t])*)\[(?=[^\]]+\]:)/
 
-const linesOf = (text: string) => text.replace(/\r\n?/g, '\n').split('\n')
-
-/** Words in a Markdown line as they are, whatever Markdown is in them. */
-const plain = (value: string) => line(value).replace(/[\\`*_[\]<>]/g, '\\$&')
-
-/** Word for word, in a quote that nothing in it can end. */
-const quoted = (text: string) =>
-  linesOf(text)
-    .map((each) => (each ? `> ${each}` : '>'))
-    .join('\n')
+/** Words as they are in a line of Markdown, whatever Markdown is in them. */
+const plain = (value: string) =>
+  line(value)
+    .replace(/[\\`*_[\]<>]/g, '\\$&')
+    .replace(/^[#+~-]/, '\\$&')
 
 /**
- * An answer as a part of the file: its headings go below the file's own, and a code block it left
- * open is closed, which would otherwise take in the rest of the chat.
+ * A message in a quote, which ends whatever the message leaves open, such as a code block, and
+ * keeps its headings apart from the file's own. Names of links hold for a whole file, so one that a
+ * message gives is left as text, or it would lead another message's links elsewhere.
  */
-function nested(text: string): string {
-  let open: { indent: string; fence: string } | undefined
-  const lines = linesOf(text).map((each) => {
-    const [, indent = '', fence, rest = ''] = FENCE.exec(each) ?? []
-    if (open) {
-      const closes = fence?.startsWith(open.fence) && rest.trim() === ''
-      if (closes) open = undefined
-      return each
-    }
-    if (fence && !(fence.startsWith('`') && rest.includes('`'))) {
-      open = { indent, fence }
-      return each
-    }
-    return each.replace(
-      HEADING,
-      (_, space, marks) => `${space}${'#'.repeat(Math.min(marks.length + 2, 6))}`
-    )
-  })
-  return [...lines, ...(open ? [open.indent + open.fence] : [])].join('\n')
-}
+const quoted = (text: string) =>
+  text
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map((each) => `> ${each.replace(LINK_NAME, '$1\\[')}`.trimEnd())
+    .join('\n')
 
 function linkTo(url: string | undefined): string | undefined {
   const { href } = (url && parseHttpUrl(url)) || {}
-  return href?.replaceAll('(', '%28').replaceAll(')', '%29')
+  return href?.replaceAll('(', '%28').replaceAll(')', '%29').replaceAll('\\', '%5C')
 }
 
 /** What an answer cites, each once, as a link where there is one. */
@@ -81,7 +63,7 @@ function turn(messages: readonly GleanChatMessage[]): string {
   if (messages[0].role === 'user') return blocks('## You', quoted(text || NO_TEXT))
   return blocks(
     '## Glean',
-    nested(text),
+    text && quoted(text),
     sources(messages.flatMap(({ citations }) => citations ?? []))
   )
 }
