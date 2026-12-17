@@ -261,6 +261,40 @@ describe('the joined import', () => {
     expect(await meetings()).toEqual(brought)
   })
 
+  it("brings the person's own agents as files, and only with a sign-in that may read them", async () => {
+    const agent = (agent_id: string, created_by: { id: string; name: string }) => ({
+      agent_id,
+      name: `Agent ${agent_id}`,
+      created_by,
+      created_at: START,
+      updated_at: START,
+      instructions: `Instructions of ${agent_id}.`,
+    })
+    glean.artifacts = [PLAN]
+    glean.people.set(PLAN.id, { author: 'person-me', owner: 'person-me' })
+    glean.agents = [
+      agent('mine', { id: 'person-me', name: NAME }),
+      agent('theirs', { id: 'person-kim', name: 'Kim Sato' }),
+    ]
+    await register()
+    await signIn(person.userId)
+    expect(await runFor(person)).toMatchObject({ status: 'completed', error: null })
+    expect((await files()).map(({ name }) => name)).toEqual(['Boat plan.md'])
+
+    await db
+      .delete(credentialGroupEnrollment)
+      .where(eq(credentialGroupEnrollment.userId, person.userId))
+    await signIn(person.userId, { scope: 'mcp documents agents' })
+    expect(await runFor(person)).toMatchObject({ status: 'completed', error: null })
+    expect(await files()).toEqual(
+      expect.arrayContaining([
+        { name: 'Boat plan.md', text: expect.any(String) },
+        { name: 'Agent mine.md', text: expect.stringContaining('Instructions of mine.') },
+      ])
+    )
+    expect(await files()).toHaveLength(2)
+  })
+
   it('asks for no meetings where they are turned off for the organization', async () => {
     switches.meetings = false
     glean.artifacts = [
