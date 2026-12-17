@@ -40,17 +40,24 @@ afterEach(async () => {
   await act(async () => root.unmount())
 })
 
-const button = (name: string) =>
-  [...document.querySelectorAll('button')].find((each) => each.textContent?.trim() === name)!
+function button(name: string): HTMLButtonElement {
+  const found = [...document.querySelectorAll('button')].find(
+    (each) => each.textContent?.trim() === name
+  )
+  if (!found) throw new Error(`No button "${name}"`)
+  return found
+}
+
 const click = (name: string) => act(async () => button(name).click())
 
 async function type(label: string, value: string) {
   const title = [...document.querySelectorAll('label')].find((each) =>
     each.textContent?.startsWith(label)
-  )!
-  const input = document.getElementById(title.htmlFor) as HTMLInputElement
+  )
+  const input = title && document.getElementById(title.htmlFor)
+  if (!(input instanceof HTMLInputElement)) throw new Error(`No field "${label}"`)
   await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value)
+    Reflect.set(HTMLInputElement.prototype, 'value', value, input)
     input.dispatchEvent(new Event('input', { bubbles: true }))
   })
 }

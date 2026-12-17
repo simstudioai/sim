@@ -57,13 +57,13 @@ export async function registerGleanOauthClient(serverUrl: string): Promise<Glean
     const { authorizationServerUrl, authorizationServerMetadata: metadata } =
       await discoverOAuthServerInfo(serverUrl, { fetchFn })
     if (!metadata) throw new GleanClientRegistrationError(isAnswering ? 'not_found' : 'unavailable')
+    isAnswering = true
     if (!metadata.registration_endpoint) throw new Error('No registration endpoint')
     /** Sign-ins refuse to leave the tenant too, so a client for one that does is of no use. */
     const { origin } = new URL(serverUrl)
     assertPinnedOauthOrigin(metadata.registration_endpoint, origin, 'registration endpoint')
     assertPinnedOauthOrigin(metadata.authorization_endpoint, origin, 'authorization endpoint')
     assertPinnedOauthOrigin(metadata.token_endpoint, origin, 'token endpoint')
-    isAnswering = true
     client = await registerClient(authorizationServerUrl, {
       metadata,
       clientMetadata: {

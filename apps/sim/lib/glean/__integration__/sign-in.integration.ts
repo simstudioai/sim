@@ -64,7 +64,7 @@ const SECRET = 'fixture-static-client-secret'
 /** Written out, so dropping a scope from the product's list fails the sign-in assertions. */
 const SCOPE =
   'mcp search documents shortcuts collections agents skills triggers tools offline_access'
-const REDIRECT = `${env.NEXT_PUBLIC_APP_URL}/api/mcp/oauth/callback`
+const REDIRECT = new URL('/api/mcp/oauth/callback', env.NEXT_PUBLIC_APP_URL).href
 const MINUTE = 60_000
 
 type TokenAnswer = (body: URLSearchParams) => Response | Promise<Response>
