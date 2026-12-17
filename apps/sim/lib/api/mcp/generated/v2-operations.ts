@@ -160,11 +160,15 @@ import {
 } from '@/lib/api/contracts/v2/mcp-servers'
 import { v2GetMetaContract } from '@/lib/api/contracts/v2/meta'
 import {
+  v2ClearOrganizationWorkspaceBudgetContract,
   v2GetOrganizationDefaultMemberUsageLimitContract,
   v2GetOrganizationMemberUsageLimitContract,
   v2GetOrganizationUsageBreakdownContract,
   v2GetOrganizationUsageSummaryContract,
+  v2GetOrganizationWorkspaceBudgetContract,
+  v2GetWorkspaceBudgetContract,
   v2ListOrganizationUsageEventsContract,
+  v2SetOrganizationWorkspaceBudgetContract,
   v2UpdateOrganizationDefaultMemberUsageLimitContract,
   v2UpdateOrganizationMemberUsageLimitContract,
 } from '@/lib/api/contracts/v2/organization-usage'
@@ -671,6 +675,17 @@ export const V2_MCP_OPERATIONS = {
     contract: v2ChatContract,
     handler: () => import('@/app/api/v2/chat/route').then((route) => route.POST),
   },
+  clearOrganizationWorkspaceBudget: {
+    contract: v2ClearOrganizationWorkspaceBudgetContract,
+    summary: 'Remove workspace credit budget',
+    description:
+      "Remove a workspace's monthly credit budget, so runs there answer to member credit limits again. Hosted deployments only. Organization limits still apply. Retrying is safe: a workspace without a budget is returned unchanged. Requires organization Admin access, or an organization API key with `usage-limits:write`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+    workspaceKeyUnsupported: true,
+    handler: () =>
+      import(
+        '@/app/api/v2/organizations/[organizationId]/workspaces/[workspaceId]/usage-limit/route'
+      ).then((route) => route.DELETE),
+  },
   compareWorkflowVersions: {
     contract: v2CompareWorkflowVersionsContract,
     summary: 'Compare workflow versions',
@@ -905,7 +920,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2CreateOrganizationWorkspaceContract,
     summary: 'Create organization workspace',
     description:
-      "Create a team workspace for the organization, owned by one of its members, who gets admin access to it. Optionally name a permission group to govern it (Enterprise plan; the default group cannot be named). The workspace, its owner's access, its group and the audit record are created together. The organization's own workspace-creation restriction does not apply, and only organization owners and Admins can delete the workspace. Pass `context.externalRef` to make the call safe to repeat: the same reference with the same body returns the workspace already created, as it is now, with `200`; a different body, or a reference whose workspace was deleted, returns `409`. Requires organization Admin access, or an organization API key with `workspaces:create`, and a Team or Enterprise plan. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+      "Create a team workspace for the organization, owned by one of its members, who gets admin access to it. Optionally name a permission group to govern it (Enterprise plan; the default group cannot be named). Optionally set its monthly credit budget with `creditLimit` (hosted deployments only); an organization API key also needs `usage-limits:write` to send it. The workspace, its owner's access, its group, its budget and the audit record are created together. The organization's own workspace-creation restriction does not apply, and only organization owners and Admins can delete the workspace. Pass `context.externalRef` to make the call safe to repeat: the same reference with the same body returns the workspace already created, as it is now, with `200`; a different body, or a reference whose workspace was deleted, returns `409`. Requires organization Admin access, or an organization API key with `workspaces:create`, and a Team or Enterprise plan. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
     workspaceKeyUnsupported: true,
     handler: () =>
       import('@/app/api/v2/organizations/[organizationId]/workspaces/route').then(
@@ -1680,6 +1695,17 @@ export const V2_MCP_OPERATIONS = {
         (route) => route.GET
       ),
   },
+  getOrganizationWorkspaceBudget: {
+    contract: v2GetOrganizationWorkspaceBudgetContract,
+    summary: 'Get workspace credit budget',
+    description:
+      "Read a workspace's monthly credit budget and the credits counted against it this budget month. Hosted deployments only. Runs in a workspace with a budget answer to it instead of member credit limits; organization limits still apply. Usage is counted over the budget month: the organization's monthly billing period, a month-long slice of an annual one, or the calendar month (UTC) without one. Requires organization Admin access, or an organization API key with `usage:read`. A workspace outside the organization, or deleted, returns `404`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+    workspaceKeyUnsupported: true,
+    handler: () =>
+      import(
+        '@/app/api/v2/organizations/[organizationId]/workspaces/[workspaceId]/usage-limit/route'
+      ).then((route) => route.GET),
+  },
   getPermissionGroup: {
     contract: v2GetPermissionGroupContract,
     summary: 'Get permission group',
@@ -1944,6 +1970,14 @@ export const V2_MCP_OPERATIONS = {
     description:
       'Get metadata for a workspace the calling credential can access. Requires workspace read access.\n\nOAuth scope: `api:read`.',
     handler: () => import('@/app/api/v2/workspaces/[workspaceId]/route').then((route) => route.GET),
+  },
+  getWorkspaceBudget: {
+    contract: v2GetWorkspaceBudgetContract,
+    summary: 'Get workspace credit budget for members',
+    description:
+      "Read the monthly credit budget of a workspace you can access, and the credits counted against it this budget month. Hosted deployments only. A null `creditLimit` means the workspace has no budget, so member credit limits apply instead. Usage is counted over the budget month: the organization's monthly billing period, a month-long slice of an annual one, or the calendar month (UTC) without one. Requires workspace Read access, a workspace API key for this workspace, or an organization API key with `usage:read` from the organization that owns it.\n\nOAuth scope: `api:read`.",
+    handler: () =>
+      import('@/app/api/v2/workspaces/[workspaceId]/usage-limit/route').then((route) => route.GET),
   },
   getWorkspaceForkAvailability: {
     contract: v2GetWorkspaceForkAvailabilityContract,
@@ -3072,6 +3106,17 @@ export const V2_MCP_OPERATIONS = {
       'Search cell text for a case-insensitive substring within an optional filtered and sorted view. Returns cell coordinates, not row data; `ordinal` matches the view used by Query rows. Results are unpaginated and capped at 1000. If `truncated` is true, narrow the search or predicate.\n\nOAuth scope: `api:read`.',
     handler: () =>
       import('@/app/api/v2/tables/[tableId]/rows/search/route').then((route) => route.POST),
+  },
+  setOrganizationWorkspaceBudget: {
+    contract: v2SetOrganizationWorkspaceBudgetContract,
+    summary: 'Set workspace credit budget',
+    description:
+      "Set a team workspace's monthly credit budget, replacing any it had. Hosted deployments only. The budget is a nonnegative whole number of credits, not dollars: `0` prevents further credit-consuming usage in the workspace. Runs in the workspace then answer to the budget instead of member credit limits; organization limits still apply. Usage already counted this budget month stays counted. Member workspaces cannot have a budget and return `409`. Retrying the same value is safe. Requires organization Admin access, or an organization API key with `usage-limits:write`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+    workspaceKeyUnsupported: true,
+    handler: () =>
+      import(
+        '@/app/api/v2/organizations/[organizationId]/workspaces/[workspaceId]/usage-limit/route'
+      ).then((route) => route.PUT),
   },
   setPrimarySsoProvider: {
     contract: v2SetPrimarySsoProviderContract,

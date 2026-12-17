@@ -376,6 +376,21 @@
   },
   {
     "method": "GET",
+    "path": "/api/v2/organizations/[organizationId]/workspaces/[workspaceId]/usage-limit",
+    "operation": "organization_workspace_budgets.read"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v2/organizations/[organizationId]/workspaces/[workspaceId]/usage-limit",
+    "operation": "organization_workspace_budgets.update"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v2/organizations/[organizationId]/workspaces/[workspaceId]/usage-limit",
+    "operation": "organization_workspace_budgets.update"
+  },
+  {
+    "method": "GET",
     "path": "/api/v2/projects/[projectId]/files/[fileId]/versions",
     "operation": "project_files.versions.list"
   },
@@ -438,5 +453,10 @@
     "method": "POST",
     "path": "/api/v2/workspaces/[workspaceId]/source/plan",
     "operation": "workspaces.source.plan"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/workspaces/[workspaceId]/usage-limit",
+    "operation": "workspace_budgets.read"
   }
 ]
