@@ -18,7 +18,10 @@ import {
   useCollaborativeEditable,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/collaboration/use-collaboration-lifecycle'
 import { useFileDocCollaboration } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/collaboration/use-file-doc-collaboration'
-import { createDocumentSizeLimit } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/document-size-limit'
+import {
+  createDocumentSizeLimit,
+  type DocumentSizeProblem,
+} from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/document-size-limit'
 import { createMarkdownEditorExtensions } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/editor-extensions'
 import { scrollToHeading } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/heading-anchors'
 import {
@@ -44,6 +47,11 @@ const BODY_PORTAL: React.RefObject<HTMLDivElement | null> = { current: null }
 
 /** There are no files here to show, and fetching from wherever the text says would tell them so. */
 const NO_IMAGES: FileContentSource = { buildUrl: () => '', resolveImageSrc: () => undefined }
+
+const SIZE_PROBLEMS: Record<NonNullable<DocumentSizeProblem>, string> = {
+  full: 'This has reached its length limit. Delete some text to add more.',
+  unsavable: 'This is too long to save. Delete some text to save your changes.',
+}
 
 const PROSE_CLASS = 'rich-markdown-nodes rich-markdown-prose rich-markdown-page-prose'
 const SURFACE_CLASS =
@@ -151,7 +159,7 @@ function LiveSurface({
   onLeave,
 }: LiveMarkdownDocumentProps) {
   const [status, setStatus] = useState<CollaborationStatus>('connecting')
-  const [isFull, setIsFull] = useState(false)
+  const [sizeProblem, setSizeProblem] = useState<DocumentSizeProblem>(null)
   const collaboration = useFileDocCollaboration({
     owner,
     fileId: documentId,
@@ -197,7 +205,7 @@ function LiveSurface({
           ),
       },
     }),
-    createDocumentSizeLimit({ maxSize, onFullChange: setIsFull }),
+    createDocumentSizeLimit({ maxSize, maxBytes, onProblemChange: setSizeProblem }),
   ])
 
   const editor = useEditor({
@@ -257,12 +265,12 @@ function LiveSurface({
           failure={collaboration?.provider?.joinError ?? null}
           keepsChanges={keepsChanges && isEditable}
         />
-        {isFull && (
+        {sizeProblem && (
           <p
             role='status'
             className='border-[var(--border)] border-b px-4 py-2 text-[var(--text-muted)] text-small'
           >
-            This has reached its length limit. Delete some text to add more.
+            {SIZE_PROBLEMS[sizeProblem]}
           </p>
         )}
       </div>

@@ -111,7 +111,7 @@ export function MeetingSummary({ isBeingRecorded, onLineSelect, ...props }: Meet
   if (meeting.isOwner && meeting.status === 'ready' && !isBeingRecorded)
     return <MeetingDocument {...props} part='summary' onLineSelect={onLineSelect} />
   const { gist, body } = meeting.summary
-  if (!gist && !body) return <EmptyState title='No summary' />
+  if (meeting.status === 'ready' && !gist && !body) return <EmptyState title='No summary' />
   return (
     <>
       {meeting.status === 'processing' && <SummaryNotice>Writing the summary…</SummaryNotice>}

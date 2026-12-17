@@ -2,31 +2,43 @@
 
 import { Editor } from '@tiptap/core'
 import Collaboration from '@tiptap/extension-collaboration'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as Y from 'yjs'
-import { createDocumentSizeLimit } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/document-size-limit'
+import {
+  createDocumentSizeLimit,
+  type DocumentSizeProblem,
+} from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/document-size-limit'
 import { createMarkdownContentExtensions } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/extensions'
 
 /** One paragraph takes two positions besides its text. */
 const MAX_SIZE = 12
+const MAX_BYTES = 20
 const opened: Editor[] = []
 
 function open(doc: Y.Doc) {
-  const reports: boolean[] = []
+  const reports: DocumentSizeProblem[] = []
   const editor = new Editor({
     element: document.createElement('div'),
     extensions: [
       ...createMarkdownContentExtensions({}, { disableHistory: true }),
       Collaboration.configure({ document: doc }),
-      createDocumentSizeLimit({ maxSize: MAX_SIZE, onFullChange: (full) => reports.push(full) }),
+      createDocumentSizeLimit({
+        maxSize: MAX_SIZE,
+        maxBytes: MAX_BYTES,
+        onProblemChange: (problem) => reports.push(problem),
+      }),
     ],
   })
   opened.push(editor)
   return { editor, reports, type: (text: string) => editor.commands.insertContentAt(1, text) }
 }
 
+beforeEach(() => {
+  vi.useFakeTimers()
+})
 afterEach(() => {
   for (const editor of opened.splice(0)) editor.destroy()
+  vi.useRealTimers()
 })
 
 describe('a document at its length limit', () => {
@@ -39,7 +51,33 @@ describe('a document at its length limit', () => {
     type('now ')
     expect(editor.getText()).toBe('now chars!')
     await Promise.resolve()
-    expect(reports).toEqual([true, false])
+    expect(reports).toEqual(['full', null])
+  })
+
+  it('says when it cannot be saved, though short enough to write, until it is cut', async () => {
+    const { editor, reports, type } = open(new Y.Doc())
+    type('\u4f1a\u8b70\u4f1a\u8b70\u4f1a\u8b70\u4f1a\u8b70')
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(editor.getText()).toHaveLength(8)
+    expect(reports).toEqual(['unsavable'])
+    editor.commands.deleteRange({ from: 1, to: 4 })
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(reports).toEqual(['unsavable', null])
+  })
+
+  it('has room again once someone else shortens it', async () => {
+    const doc = new Y.Doc()
+    const { reports, type } = open(doc)
+    type('ten chars!')
+    type('x')
+    const other = new Y.Doc()
+    Y.applyUpdate(other, Y.encodeStateAsUpdate(doc))
+    const paragraph = other.getXmlFragment('default').get(0) as Y.XmlElement
+    const text = paragraph.get(0) as Y.XmlText
+    text.delete(0, 4)
+    Y.applyUpdate(doc, Y.encodeStateAsUpdate(other))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(reports).toEqual(['full', null])
   })
 
   it('still shows what someone else wrote past it, and can be shortened a little at a time', () => {

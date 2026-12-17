@@ -179,7 +179,7 @@ await check('an edit of the summary is saved, with its links, and counts as one'
   const after = await summary()
   expect(after.gist).toBe('The team agreed on R&D’s launch date.')
   expect(after.body).toContain(`[0:15](${baseUrl.origin}${path}?line=3)`)
-  expect(after.version).toBeGreaterThan(1)
+  expect(after.version).toBe(2)
   expect(after.edited_by_owner_at).not.toBeNull()
 })
 
@@ -225,9 +225,9 @@ await check(
   'someone it is shared with reads the summary and sees nothing of the notes',
   async () => {
     const reader = await signIn(colleague)
-    const shared = await open(reader, `${path}?tab=notes`)
     const scripts: string[] = []
-    shared.on('request', (request) => scripts.push(request.url()))
+    reader.on('request', (request) => scripts.push(request.url()))
+    const shared = await open(reader, `${path}?tab=notes`)
     await expect(shared.getByText('Invite legal')).toBeVisible({ timeout: COMPILE_TIMEOUT_MS })
     await expect(shared.getByText('My notes')).toHaveCount(0)
     await expect(shared.locator('[contenteditable="true"]')).toHaveCount(0)

@@ -380,11 +380,19 @@ describe('what the owner writes while the summary is being written', () => {
     await append(id, [line(20, { capture: 2 }), line(21, { capture: 2 })])
     await stop(id, 2)
     await startsFinished()
-    vi.stubGlobal('fetch', async () => Response.json({ applied: true, status: 'applied' }))
-    answers(draft({ gist: 'Rewritten.' }))
-    await run(id)
-    await startsFinished()
-    vi.unstubAllGlobals()
+    const sent: string[] = []
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+      sent.push(String(init.body))
+      return Response.json({ applied: true, status: 'applied' })
+    })
+    try {
+      answers(draft({ gist: 'Rewritten.' }))
+      await run(id)
+      await startsFinished()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+    expect(sent).toEqual([expect.stringContaining('Rewritten.')])
     expect(await outboxEvents(MEETING_DOC_RECONCILE_EVENT, 'meetingId', id)).toEqual([
       expect.objectContaining({
         status: 'completed',
