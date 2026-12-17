@@ -1,5 +1,5 @@
 import * as schema from '@sim/db/schema'
-import { account, mothershipInboxWebhook, webhook } from '@sim/db/schema'
+import { account, mcpServers, mothershipInboxWebhook, ssoProvider, webhook } from '@sim/db/schema'
 import { SEALED_JSON_CONTEXT, sealedJson } from '@sim/db/sealed-json'
 import { readTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
 import { seal, unseal } from '@sim/security/encryption'
@@ -13,7 +13,13 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 const databaseUrl = readTestDatabaseUrl()
 const KEY_HEX = 'd'.repeat(64)
 const KEY = Buffer.from(KEY_HEX, 'hex')
-const TABLES = ['account', 'webhook', 'mothership_inbox_webhook'] as const
+const TABLES = [
+  'account',
+  'webhook',
+  'mothership_inbox_webhook',
+  'mcp_servers',
+  'sso_provider',
+] as const
 
 /**
  * The sealed columns added after account tokens (SIM-1390), read and written through Drizzle against
@@ -64,7 +70,7 @@ describe('sealed id tokens, inbox secrets and JSON columns', () => {
   })
 
   beforeEach(async () => {
-    await sql`TRUNCATE account, webhook, mothership_inbox_webhook`
+    await sql`TRUNCATE account, webhook, mothership_inbox_webhook, mcp_servers, sso_provider`
   })
 
   describe('account.id_token', () => {
@@ -114,6 +120,61 @@ describe('sealed id tokens, inbox secrets and JSON columns', () => {
       await expect(
         db.select({ idToken: account.idToken }).from(account).where(eq(account.id, id))
       ).rejects.toThrow()
+    })
+  })
+
+  /** Read support ships one release before writes seal (SIM-1562). */
+  describe('columns that open sealed values but do not seal yet', () => {
+    const headers = { Authorization: 'Bearer header-secret', 'X-Env': '{{KEY}}' }
+    const oidcConfig = JSON.stringify({ clientId: 'client', clientSecret: 'oidc-secret' })
+
+    beforeEach(() => {
+      vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', 'true')
+      return () => vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', 'false')
+    })
+
+    it('stores MCP headers as given, so an older process can still send them', async () => {
+      const id = generateId()
+      await db
+        .insert(mcpServers)
+        .values({ id, workspaceId: 'workspace', name: 'server', transport: 'http', headers })
+
+      const [stored] = await sql`SELECT headers FROM mcp_servers WHERE id = ${id}`
+      expect(stored.headers).toEqual(headers)
+    })
+
+    it('opens the sealed values of MCP headers', async () => {
+      const id = generateId()
+      const sealed = {
+        ...headers,
+        Authorization: seal(JSON.stringify(headers.Authorization), KEY, SEALED_JSON_CONTEXT),
+      }
+      await sql`INSERT INTO mcp_servers (id, headers) VALUES (${id}, ${JSON.stringify(sealed)}::json)`
+
+      const [read] = await db
+        .select({ headers: mcpServers.headers })
+        .from(mcpServers)
+        .where(eq(mcpServers.id, id))
+      expect(read.headers).toEqual(headers)
+    })
+
+    it('stores an OIDC config as given and opens a sealed one', async () => {
+      const id = generateId()
+      await db.insert(ssoProvider).values({
+        id,
+        issuer: 'https://idp.test',
+        domain: 'idp.test',
+        providerId: 'idp',
+        userId: 'user',
+        oidcConfig,
+      })
+      const [stored] = await sql`SELECT oidc_config FROM sso_provider WHERE id = ${id}`
+      expect(stored.oidc_config).toBe(oidcConfig)
+
+      await sql`UPDATE sso_provider
+        SET oidc_config = ${seal(oidcConfig, KEY, 'sso_provider.oidc_config')} WHERE id = ${id}`
+      const read = await db.query.ssoProvider.findFirst({ where: eq(ssoProvider.id, id) })
+      expect(read?.oidcConfig).toBe(oidcConfig)
     })
   })
 
