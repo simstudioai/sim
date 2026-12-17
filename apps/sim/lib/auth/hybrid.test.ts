@@ -47,6 +47,8 @@ describe('checkHybridAuth credential precedence', () => {
       keyId: 'key-1',
       keyType: 'personal',
       access: 'write',
+      keyName: 'Key',
+      scopes: ['api:write'],
     })
 
     const result = await checkHybridAuth(
@@ -59,7 +61,14 @@ describe('checkHybridAuth credential precedence', () => {
       workspaceId: undefined,
       authType: AuthType.API_KEY,
       apiKeyType: 'personal',
-      principal: { kind: 'personal_api_key', userId: 'api-user', keyId: 'key-1', access: 'write' },
+      principal: {
+        kind: 'personal_api_key',
+        userId: 'api-user',
+        keyId: 'key-1',
+        access: 'write',
+        scopes: ['api:write'],
+        keyName: 'Key',
+      },
     })
     expect(mockUpdateApiKeyLastUsed).toHaveBeenCalledWith('key-1')
     expect(mockGetSession).not.toHaveBeenCalled()

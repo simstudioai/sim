@@ -9,10 +9,14 @@ import {
   type WorkspaceSettingsSection,
   workspaceSectionUsesPermissionConfig,
 } from '@/components/settings/navigation'
+import { managesOwnPersonalKeys } from '@/lib/api-key/application/own-keys'
 import { isOrganizationOnEnterprisePlan } from '@/lib/billing/core/subscription'
 import { getDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { canOpenOrganizationSettingsSection } from '@/lib/organizations/settings-access'
-import type { BooleanPermissionGroupConfigKey } from '@/lib/permission-groups/features'
+import {
+  type BooleanPermissionGroupConfigKey,
+  pageAccessConfig,
+} from '@/lib/permission-groups/features'
 import { isOrganizationPermissionRegimeActive } from '@/lib/permission-groups/resolve.server'
 import { isPlatformAdmin } from '@/lib/permissions/super-user'
 import { authorizeOrganizationSettingsSection } from '@/lib/settings/application/organization-section-access'
@@ -59,9 +63,14 @@ async function authorizeWorkspaceSection(
   ])
 
   const deployment = getDeploymentShape()
+  const managesPersonalApiKeys =
+    section === 'api-keys' &&
+    accessControl?.config?.hideApiKeysTab === true &&
+    workspace.organizationId !== null &&
+    (await managesOwnPersonalKeys(input.userId, workspace.organizationId))
   const navigationOptions = {
     permission,
-    permissionConfig: accessControl?.config ?? {},
+    permissionConfig: pageAccessConfig(accessControl?.config, managesPersonalApiKeys) ?? {},
     deployment,
     entitlements: {
       inbox: true,

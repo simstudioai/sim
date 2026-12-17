@@ -190,6 +190,11 @@
     "operation": "organization.retired_workspaces.report.read"
   },
   {
+    "method": "POST",
+    "path": "/api/v2/organizations/[organizationId]/search",
+    "operation": "knowledge.search"
+  },
+  {
     "method": "GET",
     "path": "/api/v2/organizations/[organizationId]/search/sources",
     "operation": "knowledge.search.sources.manage.list"

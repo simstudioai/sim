@@ -2,8 +2,16 @@
 
 import { useState } from 'react'
 import {
+  GENERAL_API_SCOPES,
+  generalApiAccess,
+  generalApiScope,
+  isGeneralApiScope,
+  type PersonalApiKeyScope,
+} from '@sim/db/personal-api-key-scopes'
+import {
   ChipButtonGroup,
   ChipButtonGroupItem,
+  ChipCombobox,
   ChipModal,
   ChipModalBody,
   ChipModalError,
@@ -13,6 +21,7 @@ import {
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import { isApiClientError } from '@/lib/api/client/errors'
 import type { ApiKeyAccessLevel } from '@/lib/api/contracts/api-keys'
 import { ApiKeyCreatedModal } from '@/app/workspace/[workspaceId]/settings/components/api-keys/components/api-key-created-modal'
 import {
@@ -20,6 +29,7 @@ import {
   EXPIRY_OPTIONS,
   type ExpiryOption,
   expiresAtFor,
+  keyScopeOptions,
 } from '@/app/workspace/[workspaceId]/settings/components/api-keys/utils'
 import { type CreatedApiKey, useCreateApiKey } from '@/hooks/queries/api-keys'
 
@@ -31,6 +41,8 @@ interface CreateApiKeyModalProps {
   workspaceId?: string
   existingKeyNames?: string[]
   allowPersonalApiKeys?: boolean
+  /** The scopes a personal key may hold; the form offers no others. */
+  personalScopes?: readonly PersonalApiKeyScope[]
   canManageWorkspaceKeys?: boolean
   defaultKeyType?: 'personal' | 'workspace'
   source?: 'settings' | 'deploy_modal'
@@ -51,6 +63,7 @@ export function CreateApiKeyModal({
   workspaceId,
   existingKeyNames = EMPTY_KEY_NAMES,
   allowPersonalApiKeys = true,
+  personalScopes = GENERAL_API_SCOPES,
   canManageWorkspaceKeys = false,
   defaultKeyType = 'personal',
   source = 'settings',
@@ -59,12 +72,19 @@ export function CreateApiKeyModal({
 }: CreateApiKeyModalProps) {
   const [keyName, setKeyName] = useState('')
   const [keyType, setKeyType] = useState<'personal' | 'workspace'>(defaultKeyType)
+  const scopeOptions = keyScopeOptions(personalScopes)
+  const defaultScopes: PersonalApiKeyScope[] = generalApiAccess(personalScopes) ? ['api:write'] : []
+  const [scopes, setScopes] = useState(defaultScopes)
   const [access, setAccess] = useState<ApiKeyAccessLevel>('write')
   const [expiry, setExpiry] = useState<ExpiryOption>(DEFAULT_EXPIRY)
   const [createError, setCreateError] = useState<string | null>(null)
   const [newKeySecret, setNewKeySecret] = useState<string | null>(null)
   const createApiKeyMutation = useCreateApiKey()
-  const canChooseAccess = !fullAccessOnly
+  /** Only the General API has an access level, and most people have no other scope to choose. */
+  const canChooseScopes =
+    keyType === 'personal' && scopeOptions.some(({ value }) => !isGeneralApiScope(value))
+  const canChooseAccess =
+    !fullAccessOnly && (keyType === 'workspace' || scopes.some(isGeneralApiScope))
 
   /**
    * The form is seeded when the modal OPENS, not when this component mounts.
@@ -85,6 +105,7 @@ export function CreateApiKeyModal({
     if (open) {
       setKeyName('')
       setKeyType(defaultKeyType)
+      setScopes(defaultScopes)
       setAccess('write')
       setExpiry(DEFAULT_EXPIRY)
       setCreateError(null)
@@ -92,7 +113,9 @@ export function CreateApiKeyModal({
   }
 
   const canCreateKeyType =
-    keyType === 'personal' ? allowPersonalApiKeys : canManageWorkspaceKeys && Boolean(workspaceId)
+    keyType === 'personal'
+      ? allowPersonalApiKeys && scopes.length > 0
+      : canManageWorkspaceKeys && Boolean(workspaceId)
 
   const handleCreateKey = async () => {
     const trimmedName = keyName.trim()
@@ -113,16 +136,19 @@ export function CreateApiKeyModal({
     setCreateError(null)
     try {
       if (keyType === 'workspace' && !workspaceId) return
-      const settings = {
-        name: trimmedName,
-        source,
-        access: canChooseAccess ? access : 'write',
-        expiresAt: expiresAtFor(expiry),
-      } as const
+      const settings = { name: trimmedName, expiresAt: expiresAtFor(expiry) }
+      const chosenAccess = canChooseAccess ? access : 'write'
       const data = await createApiKeyMutation.mutateAsync(
         keyType === 'workspace' && workspaceId
-          ? { ...settings, workspaceId, keyType }
-          : { ...settings, keyType: 'personal' }
+          ? { ...settings, source, access: chosenAccess, workspaceId, keyType }
+          : {
+              ...settings,
+              keyType: 'personal',
+              access: scopes.some(isGeneralApiScope) ? chosenAccess : 'none',
+              scopes: scopes.map((scope) =>
+                isGeneralApiScope(scope) ? generalApiScope(chosenAccess) : scope
+              ),
+            }
       )
 
       setNewKeySecret(data.key.key)
@@ -131,7 +157,7 @@ export function CreateApiKeyModal({
     } catch (error: unknown) {
       logger.error('API key creation failed:', { error })
       const errorMessage = getErrorMessage(error, 'Failed to create API key. Please try again.')
-      if (errorMessage.toLowerCase().includes('already exists')) {
+      if (isApiClientError(error) && (error.status === 403 || error.status === 409)) {
         setCreateError(errorMessage)
       } else {
         setCreateError('Failed to create API key. Please check your connection and try again.')
@@ -183,8 +209,23 @@ export function CreateApiKeyModal({
             autoComplete='off'
             required
           />
+          {canChooseScopes && (
+            <ChipModalField type='custom' title='Scopes' required submitOnEnter={false}>
+              {(aria) => (
+                <ChipCombobox
+                  {...aria}
+                  aria-label='Scopes'
+                  multiSelect
+                  options={scopeOptions}
+                  multiSelectValues={scopes}
+                  onMultiSelectChange={(next) => setScopes(next as PersonalApiKeyScope[])}
+                  placeholder='Select scopes'
+                />
+              )}
+            </ChipModalField>
+          )}
           {canChooseAccess && (
-            <ChipModalField type='custom' title='Access'>
+            <ChipModalField type='custom' title={canChooseScopes ? 'General API access' : 'Access'}>
               <ChipButtonGroup
                 value={access}
                 onValueChange={(value) => setAccess(value as ApiKeyAccessLevel)}

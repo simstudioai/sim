@@ -76,6 +76,7 @@ const AuditAction = {
   CONNECTOR_DOCUMENT_RESTORED: 'connector_document.restored',
   CONNECTOR_DOCUMENT_EXCLUDED: 'connector_document.excluded',
   TOOL_EXECUTED: 'tool.executed',
+  SEARCH_API_CALLED: 'search_api.called',
   DOCUMENT_UPLOADED: 'document.uploaded',
   DOCUMENT_UPDATED: 'document.updated',
   DOCUMENT_DELETED: 'document.deleted',

@@ -470,6 +470,10 @@ export const V2_ROUTES: readonly V2RouteEntry[] = [
       ),
   },
   {
+    pattern: '/api/v2/organizations/{organizationId}/search',
+    load: () => import('@/app/api/v2/organizations/[organizationId]/search/route'),
+  },
+  {
     pattern: '/api/v2/organizations/{organizationId}/search/sources',
     load: () => import('@/app/api/v2/organizations/[organizationId]/search/sources/route'),
   },

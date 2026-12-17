@@ -252,6 +252,8 @@ describe('POST /api/resume/[workflowId]/[executionId]/[contextId]', () => {
           keyId: 'personal-key',
           keyType: 'personal',
           access: 'write',
+          keyName: 'Key',
+          scopes: null,
           userId: 'read-only-member',
         }),
     },
