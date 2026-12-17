@@ -11,14 +11,14 @@ import { isRoundTripSafe } from '@/app/workspace/[workspaceId]/files/components/
 
 const item = { externalId: '1', versionKey: '1', ownedByCaller: true }
 
-function pageOf(items: GleanProjectEntry[], description?: string) {
+function pageOf(entries: Partial<GleanProjectEntry>[], description?: string) {
   const { file } = renderProject({
     ...item,
     kind: 'project',
     title: 'Boats',
     name: 'Boats',
     description,
-    items,
+    items: entries.map((entry) => ({ isNote: false, ...entry })),
     missing: 0,
   })
   return file.bytes.toString('utf8')
@@ -59,10 +59,10 @@ describe('a link in an imported file, opened in Sim', () => {
     ['See [the plan](https://a.example/my_plan).', 'https://a.example/my_plan'],
     ['https://a.example/my_page', 'https://a.example/my_page'],
   ])('leads where one in a note or a description does: %s', (words, address) => {
-    const text = pageOf([{ description: words }, { title: 'Note', description: words }])
+    const text = pageOf([{ description: words }, { title: 'Page', description: words }])
     expect(linksIn(text).map(([, href]) => decodeURI(href))).toEqual([address, address])
     const shown = words.replace(/\[(.*)\]\(.*\)/, '$1')
-    expect(textOf(parseMarkdownToDoc(text))).toBe(`Boats${shown}Note: ${shown}`)
+    expect(textOf(parseMarkdownToDoc(text))).toBe(`Boats${shown}Page: ${shown}`)
     expect(isRoundTripSafe(text)).toBe(true)
   })
 
@@ -84,13 +84,34 @@ describe('a link in an imported file, opened in Sim', () => {
 })
 
 describe('what is in a project', () => {
-  it('keeps a note, and a thing whose address opens nothing, as text', () => {
+  it('is in Glean’s order, with where each thing lives, and notes written out', () => {
     const text = pageOf([
-      { title: 'Remember', description: 'Paint it\nblue' },
-      { description: '# Loud' },
+      { title: 'Plan', url: 'https://wiki.example/1', source: 'CONFLUENCE', description: 'First' },
+      { title: 'Costs', url: 'https://drive.example/2', source: 'GDRIVE' },
+      { isNote: true, title: 'Remember', description: 'Paint it\nblue\n\n# Loud' },
+      { isNote: true, description: 'And sail' },
       { title: 'Odd', url: 'javascript:alert(1)' },
     ])
-    expect(text).toBe('# Boats\n\n- Remember: Paint it blue\n- \\# Loud\n- Odd\n')
+    expect(text).toBe(
+      [
+        '# Boats',
+        '- [Plan](https://wiki.example/1) (Confluence): First\n- [Costs](https://drive.example/2) (Google Drive)',
+        'Remember',
+        '> Paint it\n> blue\n>\n> # Loud',
+        '> And sail',
+        '- Odd\n',
+      ].join('\n\n')
+    )
+    expect(isRoundTripSafe(text)).toBe(true)
+  })
+
+  it('says once that links to Glean need Glean, and only if it has any', () => {
+    const said = (...urls: string[]) =>
+      pageOf(urls.map((url) => ({ title: 'A', url }))).split('only open while you have Glean')
+        .length - 1
+    const inGlean = 'https://acme.glean.com/chat/agents/1'
+    expect(said(inGlean, inGlean, 'https://a.example')).toBe(1)
+    expect(said('https://a.example')).toBe(0)
   })
 
   it('says so when there is nothing, and cannot be taken over by its description', () => {

@@ -64,17 +64,20 @@ const itemSchema = z
     name: text,
     description: text,
     url: text,
-    document: z.object({ title: text, url: text }).nullish(),
+    document: z.object({ title: text, url: text, datasource: text }).nullish(),
     collection: z.object({ name: text }).nullish(),
   })
-  .transform(({ itemType, name, description, document, collection, ...item }) => ({
-    isNote: itemType === 'TEXT',
-    entry: {
+  .transform(
+    ({ itemType, name, description, document, collection, ...item }): GleanProjectEntry => ({
+      isNote: itemType === 'TEXT',
       title: name ?? document?.title ?? collection?.name,
       url: item.url ?? document?.url,
+      source: document?.datasource ?? (itemType === 'COLLECTION' ? 'COLLECTIONS' : undefined),
       description,
-    } satisfies GleanProjectEntry,
-  }))
+    })
+  )
+const saysNothing = ({ title, url, description }: GleanProjectEntry) =>
+  !title && !url && !description
 
 const readSchema = z.object({
   collection: projectSchema.extend({ items: z.array(z.unknown()).nullish() }).nullish(),
@@ -88,12 +91,10 @@ function contentsOf({ items, itemCount }: ProjectAnswer) {
   const given = items ?? []
   const known = given
     .flatMap((item) => itemSchema.safeParse(item).data ?? [])
-    .filter(({ isNote, entry }) => isNote || entry.title || entry.url || entry.description)
+    .filter((entry) => entry.isNote || !saysNothing(entry))
   const pages = known.filter(({ isNote }) => !isNote).length
   return {
-    items: known
-      .map(({ entry }) => entry)
-      .filter(({ title, url, description }) => title || url || description),
+    items: known.filter((entry) => !saysNothing(entry)),
     missing: Math.max(0, (itemCount ?? 0) - pages, given.length - known.length),
   }
 }

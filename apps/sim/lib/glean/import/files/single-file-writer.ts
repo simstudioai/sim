@@ -1,4 +1,4 @@
-import { fileStem, type RenderedFile } from '@/lib/glean/import/files/render'
+import type { RenderedFile } from '@/lib/glean/import/files/render'
 import {
   contentsToCommit,
   discardFiles,
@@ -20,8 +20,6 @@ interface SingleFile {
 interface SingleFileOptions<K extends GleanItemKind> {
   kind: K
   render(item: GleanItemOf<K>): SingleFile
-  /** Whether each item gets a folder of its own, under its file's name. */
-  hasOwnFolder?: boolean
   /** Whether what Sim has says more than Glean's newer version, so that it stays as it is. */
   keeps?(prior: GleanPriorWrite, notes: readonly GleanImportNote[]): boolean
 }
@@ -35,7 +33,6 @@ type StagedSingleFile = StagedFiles<'file'> & Pick<SingleFile, 'notes'>
 export function singleFileWriter<K extends GleanItemKind>({
   kind,
   render,
-  hasOwnFolder = false,
   keeps,
 }: SingleFileOptions<K>): GleanItemWriter<K, StagedSingleFile | null> {
   return {
@@ -48,14 +45,10 @@ export function singleFileWriter<K extends GleanItemKind>({
     async write(tx, { person, item, prior, destinations, staged }) {
       if (!staged?.files.file) return { outcome: 'waiting', reason: 'no_personal_workspace' }
       const files = await FileTransaction.open(tx, staged.workspaceId, person.userId)
-      const landing = folderFor(item, destinations)
-      /** Only a first write makes a file where it is told to, so only then is there one to make. */
-      const folderId =
-        hasOwnFolder && !prior ? await files.makeFolder(fileStem(item.title), landing) : landing
       const result: FileOutcome =
         prior && keeps?.(prior, staged.notes)
           ? { outcome: 'unchanged' }
-          : await files.write(staged.files.file, prior, folderId)
+          : await files.write(staged.files.file, prior, folderFor(item, destinations))
       await files.finish(contentsToCommit(staged))
       switch (result.outcome) {
         case 'created':

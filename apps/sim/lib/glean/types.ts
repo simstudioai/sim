@@ -250,10 +250,13 @@ export interface GleanGoLinkItem extends GleanItemFields {
   editableByEveryone: boolean
 }
 
-/** Something in a project: a page, another project or a note of text. It has at least one of these. */
+/** Something in a project: a page, another project or a note of text. It says at least one thing. */
 export interface GleanProjectEntry {
+  isNote: boolean
   title?: string
   url?: string
+  /** The kind of place it lives in, as Glean writes it: `CONFLUENCE`. */
+  source?: string
   /** Why it is there or, for a note, what it says. */
   description?: string
 }

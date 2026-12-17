@@ -59,7 +59,8 @@ export const SECTION_COPY: Record<ImportedSection, SectionCopy> = {
   project: {
     label: 'Projects',
     reads: 'Projects you own',
-    detail: 'A folder for each, with a page of links to what was in it.',
+    detail:
+      'A file for each, with links to what was in it. The documents themselves stay where they are.',
     landsIn: '“From Glean” folder',
   },
   go_link: {

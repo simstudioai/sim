@@ -11,12 +11,44 @@ import {
 import type { GleanImportNote } from '@/lib/glean/import/ledger'
 import type { GleanProjectEntry, GleanProjectItem } from '@/lib/glean/types'
 
-/** One thing in the project, under its name or else its address. A note of text can have neither. */
-function entryLine({ title, url, description }: GleanProjectEntry): string {
-  const link = linkTo(url)
+const GLEAN_LINKS = 'The links to Glean itself only open while you have Glean.'
+
+/** How a place is called where Glean's own word for it with a capital would not do. */
+const SOURCES: Record<string, string> = {
+  ANSWERS: 'Glean answer',
+  COLLECTIONS: 'Glean project',
+  GDRIVE: 'Google Drive',
+  GITHUB: 'GitHub',
+  SERVICENOW: 'ServiceNow',
+  SHAREPOINT: 'SharePoint',
+  WORKFLOWS: 'Glean agent',
+}
+
+const sourceName = (source: string) =>
+  SOURCES[source.toUpperCase()] ?? source.charAt(0).toUpperCase() + source.slice(1).toLowerCase()
+
+/** What a person wrote in the project itself, line by line. */
+const note = ({ title, description }: GleanProjectEntry) =>
+  blocks(title && prose(title), description && quoted(description))
+
+/** A link under the item's name, or else its address. */
+function link({ title, url, source, description }: GleanProjectEntry): string {
+  const address = linkTo(url)
   const name = title ?? url ?? ''
-  const named = link ? `[${plain(name)}](${link})` : prose(name)
-  return `- ${[named, description && prose(description)].filter(Boolean).join(': ')}`
+  const named = address ? `[${plain(name)}](${address})` : prose(name)
+  const where = source && `(${plain(sourceName(source))})`
+  const what = [named, where].filter(Boolean).join(' ')
+  return `- ${[what, description && prose(description)].filter(Boolean).join(': ')}`
+}
+
+/** In Glean's order: links in a row make one list, and each note stands by itself. */
+function contents(items: readonly GleanProjectEntry[]): string {
+  const parts = items.map((item) => (item.isNote ? note(item) : link(item)))
+  return parts.reduce((text, part, index) => {
+    if (index === 0) return part
+    const isSameList = !items[index].isNote && !items[index - 1].isNote
+    return `${text}${isSameList ? '\n' : '\n\n'}${part}`
+  }, '')
 }
 
 function describeMissing(count: number): string | false {
@@ -35,8 +67,9 @@ export function renderProject(item: GleanProjectItem): {
   const text = blocks(
     `# ${plain(name)}`,
     describeMissing(missing),
+    items.some(({ url }) => url && GLEAN_LINK.test(url)) && `_${GLEAN_LINKS}_`,
     description && quoted(description),
-    items.length > 0 ? items.map(entryLine).join('\n') : missing === 0 && 'Nothing was in it.'
+    items.length > 0 ? contents(items) : missing === 0 && 'Nothing was in it.'
   )
   const notes: GleanImportNote[] = []
   if (missing > 0) notes.push('items_missing')

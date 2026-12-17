@@ -1,10 +1,7 @@
 /**
- * Projects as folders in the person's workspace, each with a page of links: read over HTTP from a
+ * Projects as files in the person's workspace, each a page of links: read over HTTP from a
  * local server that answers as Glean does, and written to real PostgreSQL and storage.
  */
-import { db } from '@sim/db'
-import { folder } from '@sim/db/schema'
-import { and, eq, isNull } from 'drizzle-orm'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 const storage = vi.hoisted(() => ({ root: '' }))
@@ -77,35 +74,25 @@ const edit = (fileId: string, text: string) =>
     version: { source: 'user', authorUserId: person.userId },
     syncLiveDoc: false,
   })
-const foldersIn = async () => {
-  const rows = await db
-    .select({ name: folder.name, parentId: folder.parentId, id: folder.id })
-    .from(folder)
-    .where(and(eq(folder.workspaceId, workspaceId), isNull(folder.deletedAt)))
-  const nameOf = new Map(rows.map(({ id, name }) => [id, name]))
-  return rows.map(({ name, parentId }) => `${nameOf.get(parentId ?? '') ?? ''}/${name}`).sort()
-}
 
-it('brings a project as a folder of its own with a page of links', async () => {
+it('brings a project as one file of links', async () => {
   expect(await importNow(project(1, 'Boats', { description: 'All of them' }))).toMatchObject([
     {
-      folder: 'Boats',
+      folder: 'Projects',
       name: 'Boats.md',
       text: '# Boats\n\n> All of them\n\n- [plan](https://wiki.acme.example/plan)\n',
     },
   ])
-  expect(await foldersIn()).toEqual(['/From Glean', 'From Glean/Projects', 'Projects/Boats'])
 })
 
-it('follows a project into the same folder, though Glean’s date stays', async () => {
+it('follows a project though Glean’s date stays, and gives one of the same name its own file', async () => {
   await importNow(project(1, 'Boats'), project(2, 'Boats'))
   const files = await importNow(
     project(1, 'Boats', { items: [page('plan'), page('sails')], itemCount: 2 }),
     project(2, 'Boats')
   )
   expect(files.filter(({ text }) => text.includes('[sails]'))).toHaveLength(1)
-  expect(files.map(({ name }) => name)).toEqual(['Boats.md', 'Boats.md'])
-  expect((await foldersIn()).filter((path) => path.startsWith('Projects/'))).toHaveLength(2)
+  expect(files.map(({ name }) => name)).toEqual(['Boats (1).md', 'Boats.md'])
 })
 
 it('keeps what the person changed with a copy beside it, and what they deleted away', async () => {
@@ -113,13 +100,11 @@ it('keeps what the person changed with a copy beside it, and what they deleted a
   await edit(id, 'Mine')
   const files = await importNow(project(1, 'Boats', { items: [page('sails')] }))
   expect(files).toMatchObject([
-    { folder: 'Boats', name: 'Boats (from Glean).md' },
-    { folder: 'Boats', name: 'Boats.md', text: 'Mine' },
+    { folder: 'Projects', name: 'Boats (from Glean).md' },
+    { folder: 'Projects', name: 'Boats.md', text: 'Mine' },
   ])
   for (const file of files) await deleteWorkspaceFile(workspaceId, file.id)
-  const folders = await foldersIn()
   expect(await importNow(project(1, 'Boats', { items: [page('hulls')] }))).toEqual([])
-  expect(await foldersIn(), 'no folder is made for nothing').toEqual(folders)
 })
 
 it('keeps a project when Glean lists none', async () => {

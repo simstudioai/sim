@@ -213,7 +213,11 @@ describe('reading', () => {
       items: [
         page('Plan', { description: 'Start here' }),
         { itemType: 'TEXT', name: 'Remember', description: 'Paint it blue' },
-        { itemType: 'DOCUMENT', url: 'https://drive.example/1', document: { title: 'Costs' } },
+        {
+          itemType: 'DOCUMENT',
+          url: 'https://drive.example/1',
+          document: { title: 'Costs', datasource: 'GDRIVE' },
+        },
         {
           itemType: 'COLLECTION',
           url: 'https://g.example/2',
@@ -227,12 +231,13 @@ describe('reading', () => {
       description: 'All of them',
       missing: 0,
     })
+    const link = { isNote: false, description: undefined, source: undefined }
     expect(items).toEqual([
-      { title: 'Plan', url: 'https://wiki.acme.example/Plan', description: 'Start here' },
-      { title: 'Remember', url: undefined, description: 'Paint it blue' },
-      { title: 'Costs', url: 'https://drive.example/1', description: undefined },
-      { title: 'Sails', url: 'https://g.example/2', description: undefined },
-      { title: undefined, url: 'https://wiki.acme.example/nameless', description: undefined },
+      { ...link, title: 'Plan', url: 'https://wiki.acme.example/Plan', description: 'Start here' },
+      { ...link, isNote: true, title: 'Remember', url: undefined, description: 'Paint it blue' },
+      { ...link, title: 'Costs', url: 'https://drive.example/1', source: 'GDRIVE' },
+      { ...link, title: 'Sails', url: 'https://g.example/2', source: 'COLLECTIONS' },
+      { ...link, title: undefined, url: 'https://wiki.acme.example/nameless' },
     ])
   })
 
