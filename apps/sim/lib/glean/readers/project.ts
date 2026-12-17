@@ -208,6 +208,8 @@ export function createProjectReader(
       const left = cursor === undefined ? theirs : theirs.filter(({ id }) => id > Number(cursor))
       const page = left.slice(0, PAGE_SIZE)
       const hasMore = left.length > page.length
+      /** There was more when the cursor was given, so an answer without any is not believed. */
+      const isCutShort = cursor !== undefined && page.length === 0
       const readDetail = createDetailReads()
       const refs = await mapWithConcurrency(
         page,
@@ -227,7 +229,7 @@ export function createProjectReader(
         hasMore,
         nextCursor: hasMore ? String(page[page.length - 1].id) : undefined,
         /** One that may be theirs may have come over before, and is not gone. */
-        coverage: unopened > 0 ? 'since' : 'full',
+        coverage: unopened > 0 || isCutShort ? 'since' : 'full',
         /** Counted over all pages, so it is said once. */
         unopened: hasMore ? 0 : unopened,
       }

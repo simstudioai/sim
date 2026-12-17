@@ -197,6 +197,10 @@ describe('a long listing', () => {
     ])
     const lists = glean.restCalls.filter((call) => call.endsWith('listcollections'))
     expect(lists, 'once for each worker').toHaveLength(2)
+
+    glean.collections = []
+    const emptied = await openSession().discover('project', { cursor: first.nextCursor })
+    expect(emptied, 'nothing is gone by an empty answer').toMatchObject({ coverage: 'since' })
   }, 60_000)
 })
 
