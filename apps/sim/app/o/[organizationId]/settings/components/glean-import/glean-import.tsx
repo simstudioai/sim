@@ -132,6 +132,8 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
   const attemptRef = useRef(0)
   /** They just signed in to Glean, and what that was for has yet to start. */
   const [isSignedInAnew, setIsSignedInAnew] = useState(false)
+  /** The run they last signed in after, whose refusal of the sign-in before says nothing now. */
+  const [signedInAfter, setSignedInAfter] = useState<string | null>(null)
   const changeConnectOpen = (open: boolean) => {
     isConnectOpenRef.current = open
     setIsConnectOpen(open)
@@ -201,6 +203,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
     if (!isCanceled()) {
       changeConnectOpen(false)
       setIsSignedInAnew(true)
+      setSignedInAfter(run?.id ?? null)
     }
     await refresh()
   }
@@ -252,7 +255,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
   )
 
   const runError = describeRunError(run)
-  const isRefused = isSignInRefused(state)
+  const isRefused = isSignInRefused(state) && run?.id !== signedInAfter
   const reconnects = isRefused || state.connection === 'needs_reauth'
   const notices = (
     <>

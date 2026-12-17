@@ -42,11 +42,7 @@ export function gleanImportScreen(state: GleanImport): GleanImportScreen {
  * every import needs does. Only the last run tells, so it can have been made again since.
  */
 export function isSignInRefused({ connection, latestRun: run }: GleanImport): boolean {
-  return (
-    connection === 'connected' &&
-    run?.status === 'failed' &&
-    (run.error === 'needs_reauth' || run.error === 'not_signed_in')
-  )
+  return connection === 'connected' && run?.status === 'failed' && run.error === 'needs_reauth'
 }
 
 const kindOf = (section: ImportedSection) => (section === 'shared_artifact' ? 'artifact' : section)

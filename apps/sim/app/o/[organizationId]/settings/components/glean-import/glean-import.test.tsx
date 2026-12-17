@@ -205,6 +205,17 @@ describe('signing in to Glean again', () => {
     expect(container.textContent).not.toContain('Reconnect Glean')
   })
 
+  it('does not ask for it again of someone who syncs by hand', async () => {
+    server.connection = 'connected'
+    server.keepImporting = false
+    server.latestRun = { ...RUN, status: 'failed', error: 'needs_reauth' }
+    await startSigningIn()
+    expect(container.textContent).toContain('Reconnect Glean')
+    await readAgain(finishSigningIn)
+    expect(started).toEqual([])
+    expect(container.textContent).not.toContain('Reconnect Glean')
+  })
+
   it('looks through the Glean of someone who has not imported yet, once', async () => {
     server.firstImportedAt = null
     await startSigningIn()
