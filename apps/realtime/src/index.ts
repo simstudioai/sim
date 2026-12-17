@@ -1,4 +1,5 @@
 import { createServer } from 'http'
+import { reportWorkflowSecretSealing } from '@sim/db/sealed-json'
 import { createLogger } from '@sim/logger'
 import type { Server as SocketIOServer } from 'socket.io'
 import { startAccessRevalidationSweep } from '@/access-revalidation'
@@ -35,6 +36,7 @@ async function main() {
     hasDatabase: !!env.DATABASE_URL,
     hasAuth: !!env.BETTER_AUTH_SECRET,
   })
+  reportWorkflowSecretSealing()
 
   // Register the HTTP handler before Socket.IO attaches: engine.io captures
   // pre-existing `request` listeners and forwards only non-`/socket.io/`
