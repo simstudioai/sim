@@ -317,6 +317,15 @@ describe('a step the person is done with', () => {
     expect(await leftToDo()).toEqual({ export_agent: 1 })
   })
 
+  it('stays rebuilt when Glean has the agent again', async () => {
+    await importNow(agent('a'), own('b'))
+    await importNow(own('b'))
+    await finish('a', 'rebuild_agent')
+    await importNow(agent('a'), own('b'))
+    expect((await itemsOf(person)).a.goneAt).toBeNull()
+    expect(await leftToDo()).toEqual({ rebuild_agent: 1 })
+  })
+
   it('comes back with a newer version beside an edited file', async () => {
     const [file] = await importNow(own('a'))
     await edit(file.id, 'My notes')

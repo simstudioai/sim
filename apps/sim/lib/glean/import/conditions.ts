@@ -203,13 +203,15 @@ export function notesWith(mark: string): SQL {
 
 /**
  * An agent in Sim that came without its instructions, so that the person has to export it from
- * Glean. Not once Glean no longer has it, or they have worked on its file or said that they are done.
+ * Glean. Not once Glean no longer has it, or they have worked on its file or said that they are done,
+ * with this or with rebuilding it, which may come first while Glean does not have it.
  */
 export const itemToExport = sql<boolean>`(${and(
   hasNote(NEEDS_INSTRUCTIONS),
   isNull(sourceImportItem.goneAt),
   itemFileUntouched,
-  not(hasNote(GLEAN_STEP_DONE.export_agent))
+  not(hasNote(GLEAN_STEP_DONE.export_agent)),
+  not(hasNote(GLEAN_STEP_DONE.rebuild_agent))
 )})`
 
 /** An agent in Sim with what there is to rebuild it from, until the person says they are done. */
