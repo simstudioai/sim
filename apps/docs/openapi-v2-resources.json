@@ -13511,6 +13511,154 @@
         }
       }
     },
+    "/api/v2/organizations/{organizationId}/retired-workspaces/{workspaceId}/move": {
+      "post": {
+        "operationId": "moveRetiredWorkspaceItems",
+        "summary": "Move retired workspace items",
+        "description": "Move files and knowledge bases out of a retired workspace into another workspace of the organization. Each item keeps its identifier and history, lands outside any folder, and belongs to the destination's billing owner; public links to a moved file stop working. Either every item moves or none does, and moving an item again to the same workspace succeeds without changing anything. Returns `409` when an item cannot move, with every such item in `error.details.items`. Its `reason` is `missing_dependency` when the item needs something that would stay behind, listed in `missing`: a file it displays, which you can add to the same request, or the connected account of a knowledge base connector, which cannot be moved; otherwise `not_found`, `already_moved`, `busy` while a sync or import runs, `search_index`, `source_permissions` when access follows a connected source, `too_large` when the item is too large to move by itself, or `too_many_documents` when the knowledge bases in the request hold too many documents together, in which case move them in smaller groups. Links in text, and files named only by a page's own script, are not checked. To keep everything, transfer the whole workspace instead. Returns `404` unless the workspace is a retired member workspace of this organization. Requires organization Admin access, or an organization API key with `retired-workspaces:write`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "x-sim-operation": "organization.retired_workspaces.items.move",
+        "x-oauth-scope": "api:write",
+        "tags": ["Organizations"],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauthBearer": ["api:write"]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "description": "Organization identifier.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Organization identifier."
+            }
+          },
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "description": "Identifier of the retired workspace.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "description": "Identifier of the retired workspace."
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "The destination and the items to move.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveRetiredWorkspaceItemsRequest"
+              },
+              "examples": {
+                "example1": {
+                  "summary": "Request example 1",
+                  "value": {
+                    "targetWorkspaceId": "workspace-456",
+                    "items": [
+                      {
+                        "kind": "knowledge_base",
+                        "id": "kb-123"
+                      },
+                      {
+                        "kind": "file",
+                        "id": "file-123"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The moved items.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoveRetiredWorkspaceItemsResponse"
+                },
+                "examples": {
+                  "example1": {
+                    "summary": "Response example 1",
+                    "value": {
+                      "data": {
+                        "workspaceId": "workspace-123",
+                        "targetWorkspaceId": "workspace-456",
+                        "items": [
+                          {
+                            "kind": "knowledge_base",
+                            "id": "kb-123",
+                            "name": "Playbooks"
+                          },
+                          {
+                            "kind": "file",
+                            "id": "file-123",
+                            "name": "Q3 pipeline (2).csv"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
     "/api/v2/organizations/{organizationId}/sso/providers": {
       "get": {
         "operationId": "listSsoProviders",
@@ -33414,6 +33562,134 @@
               }
             ],
             "nextCursor": null
+          }
+        ]
+      },
+      "V2MovedRetiredWorkspaceItems": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Identifier of the retired workspace."
+          },
+          "targetWorkspaceId": {
+            "type": "string",
+            "description": "Workspace the items are in now."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": ["knowledge_base", "file"],
+                  "description": "Kind of item."
+                },
+                "id": {
+                  "type": "string",
+                  "description": "Item identifier, unchanged by the move."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Name in the destination, which has a number added when the name was already taken there."
+                }
+              },
+              "required": ["kind", "id", "name"],
+              "additionalProperties": false
+            },
+            "description": "The moved items, in the order they were requested."
+          }
+        },
+        "required": ["workspaceId", "targetWorkspaceId", "items"],
+        "additionalProperties": false,
+        "title": "Moved retired workspace items",
+        "description": "Items moved out of a retired workspace and where they are now."
+      },
+      "MoveRetiredWorkspaceItemsResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Response data.",
+            "$ref": "#/components/schemas/V2MovedRetiredWorkspaceItems"
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false,
+        "title": "Move retired workspace items response",
+        "description": "The moved items, named as they are in the destination.",
+        "examples": [
+          {
+            "data": {
+              "workspaceId": "workspace-123",
+              "targetWorkspaceId": "workspace-456",
+              "items": [
+                {
+                  "kind": "knowledge_base",
+                  "id": "kb-123",
+                  "name": "Playbooks"
+                },
+                {
+                  "kind": "file",
+                  "id": "file-123",
+                  "name": "Q3 pipeline (2).csv"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "MoveRetiredWorkspaceItemsRequest": {
+        "type": "object",
+        "properties": {
+          "targetWorkspaceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "Workspace to move the items to: an active workspace of the same organization, shared or a member’s own."
+          },
+          "items": {
+            "minItems": 1,
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": ["knowledge_base", "file"],
+                  "description": "Kind of item."
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 255,
+                  "description": "Item identifier."
+                }
+              },
+              "required": ["kind", "id"],
+              "additionalProperties": false
+            },
+            "description": "Items to move together. Either all of them move or none does."
+          }
+        },
+        "required": ["targetWorkspaceId", "items"],
+        "additionalProperties": false,
+        "title": "Move retired workspace items request",
+        "description": "The destination and the items to move.",
+        "examples": [
+          {
+            "targetWorkspaceId": "workspace-456",
+            "items": [
+              {
+                "kind": "knowledge_base",
+                "id": "kb-123"
+              },
+              {
+                "kind": "file",
+                "id": "file-123"
+              }
+            ]
           }
         ]
       },

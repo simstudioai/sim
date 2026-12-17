@@ -2,6 +2,10 @@ import { z } from 'zod'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import {
   RETIRED_WORKSPACE_REPORT_KINDS,
+  type RetiredItemBlocker,
+  retiredItemsNotMovableDetailsSchema,
+  v2MovedRetiredWorkspaceItemsSchema,
+  v2MoveRetiredWorkspaceItemsBodySchema,
   v2RetiredWorkspaceCountsSchema,
   v2RetiredWorkspaceItemSchema,
 } from '@/lib/api/contracts/v2/retired-workspaces'
@@ -72,3 +76,20 @@ export const listRetiredWorkspaceItemsContract = defineRouteContract({
     }),
   },
 })
+
+/** Moves items out of a retired workspace into another workspace of the organization. */
+export const moveRetiredWorkspaceItemsContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/organizations/[id]/retired-workspaces/[workspaceId]/move',
+  params: retiredWorkspaceParamsSchema,
+  body: v2MoveRetiredWorkspaceItemsBodySchema,
+  response: { mode: 'json', schema: v2MovedRetiredWorkspaceItemsSchema },
+})
+
+const moveRefusalSchema = z.object({ details: retiredItemsNotMovableDetailsSchema })
+
+/** The items a refused move names, from the response body of its error; null for any other error. */
+export function readRetiredItemBlockers(body: unknown): RetiredItemBlocker[] | null {
+  const refusal = moveRefusalSchema.safeParse(body)
+  return refusal.success ? refusal.data.details.items : null
+}

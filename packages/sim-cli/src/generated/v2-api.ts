@@ -15466,6 +15466,36 @@ export type MoveProjectFileItemsResponse = {
   }
 }
 
+/** `POST /api/v2/organizations/[organizationId]/retired-workspaces/[workspaceId]/move` */
+export type MoveRetiredWorkspaceItemsParams = {
+  organizationId: string
+  workspaceId: string
+}
+
+export type MoveRetiredWorkspaceItemsQuery = Record<string, never>
+
+export type MoveRetiredWorkspaceItemsBody = {
+  targetWorkspaceId: string
+  items: Array<{
+    kind: 'knowledge_base' | 'file'
+    id: string
+  }>
+}
+
+type MoveRetiredWorkspaceItemsResponseRef0 = {
+  workspaceId: string
+  targetWorkspaceId: string
+  items: Array<{
+    kind: 'knowledge_base' | 'file'
+    id: string
+    name: string
+  }>
+}
+
+export type MoveRetiredWorkspaceItemsResponse = {
+  data: MoveRetiredWorkspaceItemsResponseRef0
+}
+
 /** `POST /api/v2/tables/move` */
 export type MoveTablesQuery = Record<string, never>
 
@@ -30278,6 +30308,31 @@ export const V2_OPERATIONS = {
         kind: 'string',
         describe:
           'Existing destination folder path within the Project. Omit to move items to the Project root.',
+      },
+    },
+  },
+  moveRetiredWorkspaceItems: {
+    method: 'POST',
+    path: '/api/v2/organizations/[organizationId]/retired-workspaces/[workspaceId]/move',
+    pathParams: ['organizationId', 'workspaceId'] as const,
+    pathParamDocs: {
+      organizationId: 'Organization identifier.',
+      workspaceId: 'Identifier of the retired workspace.',
+    },
+    responseMode: 'json',
+    summary: 'Move retired workspace items',
+    workspaceKeyUnsupported: true,
+    body: {
+      targetWorkspaceId: {
+        kind: 'string',
+        required: true,
+        describe:
+          'Workspace to move the items to: an active workspace of the same organization, shared or a member’s own.',
+      },
+      items: {
+        kind: 'array',
+        required: true,
+        describe: 'Items to move together. Either all of them move or none does.',
       },
     },
   },

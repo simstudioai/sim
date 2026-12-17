@@ -214,6 +214,7 @@ import {
 import {
   v2GetRetiredWorkspaceReportContract,
   v2ListRetiredWorkspaceItemsContract,
+  v2MoveRetiredWorkspaceItemsContract,
 } from '@/lib/api/contracts/v2/retired-workspaces'
 import {
   v2CreateSandboxContract,
@@ -2630,6 +2631,17 @@ export const V2_MCP_OPERATIONS = {
     description:
       'Move up to 1,000 files to a folder path or the workspace root.\n\nOAuth scope: `api:write`.',
     handler: () => import('@/app/api/v2/files/move/route').then((route) => route.POST),
+  },
+  moveRetiredWorkspaceItems: {
+    contract: v2MoveRetiredWorkspaceItemsContract,
+    summary: 'Move retired workspace items',
+    description:
+      "Move files and knowledge bases out of a retired workspace into another workspace of the organization. Each item keeps its identifier and history, lands outside any folder, and belongs to the destination's billing owner; public links to a moved file stop working. Either every item moves or none does, and moving an item again to the same workspace succeeds without changing anything. Returns `409` when an item cannot move, with every such item in `error.details.items`. Its `reason` is `missing_dependency` when the item needs something that would stay behind, listed in `missing`: a file it displays, which you can add to the same request, or the connected account of a knowledge base connector, which cannot be moved; otherwise `not_found`, `already_moved`, `busy` while a sync or import runs, `search_index`, `source_permissions` when access follows a connected source, `too_large` when the item is too large to move by itself, or `too_many_documents` when the knowledge bases in the request hold too many documents together, in which case move them in smaller groups. Links in text, and files named only by a page's own script, are not checked. To keep everything, transfer the whole workspace instead. Returns `404` unless the workspace is a retired member workspace of this organization. Requires organization Admin access, or an organization API key with `retired-workspaces:write`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+    workspaceKeyUnsupported: true,
+    handler: () =>
+      import(
+        '@/app/api/v2/organizations/[organizationId]/retired-workspaces/[workspaceId]/move/route'
+      ).then((route) => route.POST),
   },
   moveTables: {
     contract: v2MoveTablesContract,

@@ -57,14 +57,36 @@ export function extractEmbeddedFileRefs(
   content: string,
   owner?: EditableFileOwner
 ): { keys: string[]; ids: string[] } {
+  return collectEmbeddedFileRefs(content, MAX_EMBEDDED_IMAGES, owner)
+}
+
+/**
+ * Every workspace file a document displays, with no export's asset-count limit, for a caller that
+ * must not miss one. `format` is how the document is displayed, as in {@link hasEmbeddedFileRef}.
+ */
+export function listEmbeddedFileRefs(
+  content: string,
+  owner: EditableFileOwner,
+  format: 'markdown' | 'html'
+): { keys: string[]; ids: string[] } {
+  return collectEmbeddedFileRefs(content, Number.POSITIVE_INFINITY, owner, format)
+}
+
+function collectEmbeddedFileRefs(
+  content: string,
+  limit: number,
+  owner?: EditableFileOwner,
+  format: 'markdown' | 'html' = 'markdown'
+): { keys: string[]; ids: string[] } {
   const keys = new Set<string>()
   const ids = new Set<string>()
-  visitEmbeddedFileRefs(
+  const visit = format === 'html' ? visitHtmlFileRefs : visitEmbeddedFileRefs
+  visit(
     content,
     (ref) => {
       if ('key' in ref) keys.add(ref.key)
       else ids.add(ref.fileId)
-      return keys.size + ids.size >= MAX_EMBEDDED_IMAGES
+      return keys.size + ids.size >= limit
     },
     owner
   )

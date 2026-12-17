@@ -7,7 +7,7 @@ import { z } from 'zod'
 import { assertKnownSizeWithinLimit, isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
 import type { WorkspaceFileSecretProvenanceIdentity } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
 import { isObjectNotFoundError } from '@/lib/uploads/core/errors'
-import { downloadFile, uploadFile } from '@/lib/uploads/core/storage-service'
+import { downloadFile, headObject, uploadFile } from '@/lib/uploads/core/storage-service'
 import { MAX_BUFFERED_TRANSFER_BYTES } from '@/lib/uploads/shared/types'
 import { OWNED_FILE_CONTEXTS } from '@/lib/workspace-files/owned-files'
 import type { EditableFileOwner } from '@/lib/workspace-files/ownership'
@@ -38,7 +38,14 @@ export function compiledArtifactKey(
   const cacheInput = referencedInputIdentity
     ? JSON.stringify({ version: 1, source, referencedInputIdentity })
     : source
-  const hash = createHash('sha256').update(cacheInput, 'utf-8').digest('hex')
+  return artifactKeyFromHash(
+    owner,
+    createHash('sha256').update(cacheInput, 'utf-8').digest('hex'),
+    ext
+  )
+}
+
+function artifactKeyFromHash(owner: string | EditableFileOwner, hash: string, ext: string): string {
   return typeof owner === 'string' || owner.entityType === 'workspace'
     ? `copilot-doc-compiled/${typeof owner === 'string' ? owner : owner.entityId}/${hash}.${ext}`
     : `project/${owner.entityId}/compiled/${hash}.${ext}`
@@ -305,4 +312,30 @@ export async function storeCompiledDoc(
     })
     throw toError(err)
   }
+}
+
+/**
+ * Copies the binary compiled from a source alone to another workspace, for a generated document that
+ * moves there: artifacts are stored per workspace, those of a deleted workspace are deleted with it,
+ * and readers cannot rebuild this one. A document with referenced inputs is compiled again on its next
+ * read instead. `sourceHash` is the sha256 (hex) of the source. Does nothing when `from` has no such
+ * artifact; a copy for a move that then fails is inert.
+ */
+export async function copyCompiledDoc(
+  fromWorkspaceId: string,
+  toWorkspaceId: string,
+  sourceHash: string,
+  ext: string,
+  contentType: string
+): Promise<void> {
+  const key = artifactKeyFromHash(fromWorkspaceId, sourceHash, ext)
+  if (!(await headObject(key, 'copilot'))) return
+  await uploadFile({
+    file: await downloadFile({ key, context: 'copilot', maxBytes: MAX_BUFFERED_TRANSFER_BYTES }),
+    fileName: `doc.${ext}`,
+    contentType,
+    context: 'copilot',
+    customKey: artifactKeyFromHash(toWorkspaceId, sourceHash, ext),
+    preserveKey: true,
+  })
 }

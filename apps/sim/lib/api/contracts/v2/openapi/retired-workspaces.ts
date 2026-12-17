@@ -1,12 +1,14 @@
 import {
   documentedSchema,
   RATE_LIMIT_HEADERS,
+  RESOURCE_CONFLICT_ERRORS,
   RESOURCE_ERRORS,
   WORKSPACE_API_KEY_DENIED,
 } from '@/lib/api/contracts/v2/openapi/shared'
 import {
   v2GetRetiredWorkspaceReportContract,
   v2ListRetiredWorkspaceItemsContract,
+  v2MoveRetiredWorkspaceItemsContract,
 } from '@/lib/api/contracts/v2/retired-workspaces'
 import { defineOpenApiRoute } from '@/lib/api/openapi/types'
 import { retiredWorkspaceOperations } from '@/lib/workspaces/member-workspaces/operations'
@@ -113,6 +115,60 @@ export const retiredWorkspaceOpenApiRoutes = [
               },
             ],
             nextCursor: null,
+          },
+        ]
+      ),
+    }
+  ),
+  defineOpenApiRoute(
+    v2MoveRetiredWorkspaceItemsContract,
+    {
+      applicationOperation: retiredWorkspaceOperations.moveItems,
+      operationId: 'moveRetiredWorkspaceItems',
+      summary: 'Move retired workspace items',
+      description: `Move files and knowledge bases out of a retired workspace into another workspace of the organization. Each item keeps its identifier and history, lands outside any folder, and belongs to the destination's billing owner; public links to a moved file stop working. Either every item moves or none does, and moving an item again to the same workspace succeeds without changing anything. Returns \`409\` when an item cannot move, with every such item in \`error.details.items\`. Its \`reason\` is \`missing_dependency\` when the item needs something that would stay behind, listed in \`missing\`: a file it displays, which you can add to the same request, or the connected account of a knowledge base connector, which cannot be moved; otherwise \`not_found\`, \`already_moved\`, \`busy\` while a sync or import runs, \`search_index\`, \`source_permissions\` when access follows a connected source, \`too_large\` when the item is too large to move by itself, or \`too_many_documents\` when the knowledge bases in the request hold too many documents together, in which case move them in smaller groups. Links in text, and files named only by a page's own script, are not checked. To keep everything, transfer the whole workspace instead. Returns \`404\` unless the workspace is a retired member workspace of this organization. Requires organization Admin access, or an organization API key with \`retired-workspaces:write\`. ${WORKSPACE_API_KEY_DENIED}`,
+      tags: ['Organizations'],
+      errors: RESOURCE_CONFLICT_ERRORS,
+      success: { description: 'The moved items.', headers: RATE_LIMIT_HEADERS },
+    },
+    {
+      params: documentedSchema(
+        v2MoveRetiredWorkspaceItemsContract.params,
+        'MoveRetiredWorkspaceItemsParams',
+        'Move retired workspace items parameters',
+        'Organization and retired workspace identifiers.'
+      ),
+      query: v2MoveRetiredWorkspaceItemsContract.query,
+      body: documentedSchema(
+        v2MoveRetiredWorkspaceItemsContract.body,
+        'MoveRetiredWorkspaceItemsRequest',
+        'Move retired workspace items request',
+        'The destination and the items to move.',
+        [
+          {
+            targetWorkspaceId: 'workspace-456',
+            items: [
+              { kind: 'knowledge_base', id: 'kb-123' },
+              { kind: 'file', id: 'file-123' },
+            ],
+          },
+        ]
+      ),
+      response: documentedSchema(
+        v2MoveRetiredWorkspaceItemsContract.response.schema,
+        'MoveRetiredWorkspaceItemsResponse',
+        'Move retired workspace items response',
+        'The moved items, named as they are in the destination.',
+        [
+          {
+            data: {
+              workspaceId: 'workspace-123',
+              targetWorkspaceId: 'workspace-456',
+              items: [
+                { kind: 'knowledge_base', id: 'kb-123', name: 'Playbooks' },
+                { kind: 'file', id: 'file-123', name: 'Q3 pipeline (2).csv' },
+              ],
+            },
           },
         ]
       ),
