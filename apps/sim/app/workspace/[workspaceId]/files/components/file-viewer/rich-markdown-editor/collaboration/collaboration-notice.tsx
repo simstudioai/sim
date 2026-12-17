@@ -1,0 +1,34 @@
+import type { JoinFileDocError } from '@sim/realtime-protocol/file-doc'
+import type { CollaborationStatus } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/collaboration/readiness'
+
+interface CollaborationNoticeProps {
+  status: CollaborationStatus
+  failure: JoinFileDocError | null
+  /** Set where writing goes on without the connection. */
+  keepsChanges?: boolean
+}
+
+/** Says when a shared document is out of reach, and whether it will come back by itself. */
+export function CollaborationNotice({
+  status,
+  failure,
+  keepsChanges = false,
+}: CollaborationNoticeProps) {
+  const isFatal = status === 'fatal' && failure
+  if (status !== 'reconnecting' && !isFatal) return null
+  return (
+    <div
+      role='status'
+      aria-live='polite'
+      className='border-[var(--border)] border-b px-4 py-2 text-[var(--text-muted)] text-small'
+    >
+      {!isFatal
+        ? keepsChanges
+          ? 'Reconnecting. Your changes are kept and will be saved.'
+          : 'Reconnecting...'
+        : failure.code === 'ACCESS_REVOKED' || failure.code === 'ACCESS_DENIED'
+          ? 'You no longer have edit access to this document.'
+          : 'Live editing is unavailable.'}
+    </div>
+  )
+}

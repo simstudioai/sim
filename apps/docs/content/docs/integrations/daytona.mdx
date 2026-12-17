@@ -48,6 +48,21 @@ Create a new Daytona sandbox for running AI-generated code in isolation
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `sandbox` | json | The created sandbox |
+|   ↳ `id` | string | Sandbox ID |
+|   ↳ `name` | string | Sandbox name |
+|   ↳ `state` | string | Sandbox state \(e.g., started, stopped\) |
+|   ↳ `snapshot` | string | Snapshot the sandbox was created from |
+|   ↳ `target` | string | Region the sandbox runs in |
+|   ↳ `cpu` | number | CPU cores allocated |
+|   ↳ `gpu` | number | GPU units allocated |
+|   ↳ `memory` | number | Memory allocated in GB |
+|   ↳ `disk` | number | Disk space allocated in GB |
+|   ↳ `labels` | json | Labels attached to the sandbox |
+|   ↳ `public` | boolean | Whether the HTTP preview is public |
+|   ↳ `errorReason` | string | Error reason if in error state |
+|   ↳ `autoStopInterval` | number | Auto-stop interval in minutes \(0 means disabled\) |
+|   ↳ `createdAt` | string | Creation timestamp |
+|   ↳ `updatedAt` | string | Last update timestamp |
 
 </ReferenceDetails>
 
@@ -71,6 +86,21 @@ List Daytona sandboxes in the organization
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `sandboxes` | array | Sandboxes in the organization |
+|   ↳ `id` | string | Sandbox ID |
+|   ↳ `name` | string | Sandbox name |
+|   ↳ `state` | string | Sandbox state \(e.g., started, stopped\) |
+|   ↳ `snapshot` | string | Snapshot the sandbox was created from |
+|   ↳ `target` | string | Region the sandbox runs in |
+|   ↳ `cpu` | number | CPU cores allocated |
+|   ↳ `gpu` | number | GPU units allocated |
+|   ↳ `memory` | number | Memory allocated in GB |
+|   ↳ `disk` | number | Disk space allocated in GB |
+|   ↳ `labels` | json | Labels attached to the sandbox |
+|   ↳ `public` | boolean | Whether the HTTP preview is public |
+|   ↳ `errorReason` | string | Error reason if in error state |
+|   ↳ `autoStopInterval` | number | Auto-stop interval in minutes \(0 means disabled\) |
+|   ↳ `createdAt` | string | Creation timestamp |
+|   ↳ `updatedAt` | string | Last update timestamp |
 | `nextCursor` | string | Cursor for the next page of results |
 
 </ReferenceDetails>
@@ -92,6 +122,21 @@ Get details of a Daytona sandbox
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `sandbox` | json | The sandbox details |
+|   ↳ `id` | string | Sandbox ID |
+|   ↳ `name` | string | Sandbox name |
+|   ↳ `state` | string | Sandbox state \(e.g., started, stopped\) |
+|   ↳ `snapshot` | string | Snapshot the sandbox was created from |
+|   ↳ `target` | string | Region the sandbox runs in |
+|   ↳ `cpu` | number | CPU cores allocated |
+|   ↳ `gpu` | number | GPU units allocated |
+|   ↳ `memory` | number | Memory allocated in GB |
+|   ↳ `disk` | number | Disk space allocated in GB |
+|   ↳ `labels` | json | Labels attached to the sandbox |
+|   ↳ `public` | boolean | Whether the HTTP preview is public |
+|   ↳ `errorReason` | string | Error reason if in error state |
+|   ↳ `autoStopInterval` | number | Auto-stop interval in minutes \(0 means disabled\) |
+|   ↳ `createdAt` | string | Creation timestamp |
+|   ↳ `updatedAt` | string | Last update timestamp |
 
 </ReferenceDetails>
 
@@ -112,6 +157,21 @@ Start a stopped Daytona sandbox
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `sandbox` | json | The started sandbox |
+|   ↳ `id` | string | Sandbox ID |
+|   ↳ `name` | string | Sandbox name |
+|   ↳ `state` | string | Sandbox state \(e.g., started, stopped\) |
+|   ↳ `snapshot` | string | Snapshot the sandbox was created from |
+|   ↳ `target` | string | Region the sandbox runs in |
+|   ↳ `cpu` | number | CPU cores allocated |
+|   ↳ `gpu` | number | GPU units allocated |
+|   ↳ `memory` | number | Memory allocated in GB |
+|   ↳ `disk` | number | Disk space allocated in GB |
+|   ↳ `labels` | json | Labels attached to the sandbox |
+|   ↳ `public` | boolean | Whether the HTTP preview is public |
+|   ↳ `errorReason` | string | Error reason if in error state |
+|   ↳ `autoStopInterval` | number | Auto-stop interval in minutes \(0 means disabled\) |
+|   ↳ `createdAt` | string | Creation timestamp |
+|   ↳ `updatedAt` | string | Last update timestamp |
 
 </ReferenceDetails>
 
@@ -132,6 +192,21 @@ Stop a running Daytona sandbox
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `sandbox` | json | The stopped sandbox |
+|   ↳ `id` | string | Sandbox ID |
+|   ↳ `name` | string | Sandbox name |
+|   ↳ `state` | string | Sandbox state \(e.g., started, stopped\) |
+|   ↳ `snapshot` | string | Snapshot the sandbox was created from |
+|   ↳ `target` | string | Region the sandbox runs in |
+|   ↳ `cpu` | number | CPU cores allocated |
+|   ↳ `gpu` | number | GPU units allocated |
+|   ↳ `memory` | number | Memory allocated in GB |
+|   ↳ `disk` | number | Disk space allocated in GB |
+|   ↳ `labels` | json | Labels attached to the sandbox |
+|   ↳ `public` | boolean | Whether the HTTP preview is public |
+|   ↳ `errorReason` | string | Error reason if in error state |
+|   ↳ `autoStopInterval` | number | Auto-stop interval in minutes \(0 means disabled\) |
+|   ↳ `createdAt` | string | Creation timestamp |
+|   ↳ `updatedAt` | string | Last update timestamp |
 
 </ReferenceDetails>
 
@@ -152,6 +227,21 @@ Delete a Daytona sandbox
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `sandbox` | json | The deleted sandbox |
+|   ↳ `id` | string | Sandbox ID |
+|   ↳ `name` | string | Sandbox name |
+|   ↳ `state` | string | Sandbox state \(e.g., started, stopped\) |
+|   ↳ `snapshot` | string | Snapshot the sandbox was created from |
+|   ↳ `target` | string | Region the sandbox runs in |
+|   ↳ `cpu` | number | CPU cores allocated |
+|   ↳ `gpu` | number | GPU units allocated |
+|   ↳ `memory` | number | Memory allocated in GB |
+|   ↳ `disk` | number | Disk space allocated in GB |
+|   ↳ `labels` | json | Labels attached to the sandbox |
+|   ↳ `public` | boolean | Whether the HTTP preview is public |
+|   ↳ `errorReason` | string | Error reason if in error state |
+|   ↳ `autoStopInterval` | number | Auto-stop interval in minutes \(0 means disabled\) |
+|   ↳ `createdAt` | string | Creation timestamp |
+|   ↳ `updatedAt` | string | Last update timestamp |
 
 </ReferenceDetails>
 

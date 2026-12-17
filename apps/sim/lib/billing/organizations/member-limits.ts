@@ -11,6 +11,7 @@ import {
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import {
+  type AnyColumn,
   and,
   eq,
   gte,
@@ -79,7 +80,7 @@ export async function isOrgMemberUsageLimitTarget(
   return Boolean(workspaceMember)
 }
 
-/** Where a member's effective cap comes from; `none` when neither sets one. */
+/** Where a member's effective cap comes from; `none` when neither applies to them. */
 type OrgMemberUsageLimitSource = 'member' | 'organization_default' | 'none'
 
 export interface OrgMemberUsageLimit {
@@ -88,26 +89,37 @@ export interface OrgMemberUsageLimit {
   source: OrgMemberUsageLimitSource
   /** The member's own cap in dollars; null without one, or for a no-cap override row. */
   memberLimit: number | null
-  /** The organization default in dollars, or null when it sets none. */
+  /** The organization default in dollars, or null when it sets none. Never applies to the owner. */
   defaultLimit: number | null
+  isOrganizationOwner: boolean
 }
 
-/** A stored dollar column as a number, or null when unset. */
-export function readDollars(value: string | null): number | null {
+/** Whether the person owns the organization, as a column to select. */
+export function isOrganizationOwner(organizationId: string, userId: string | AnyColumn) {
+  return sql<boolean>`EXISTS (
+    SELECT 1 FROM ${member}
+    WHERE ${member.organizationId} = ${organizationId}
+      AND ${member.userId} = ${userId}
+      AND ${member.role} = 'owner'
+  )`
+}
+
+/** A dollar amount as a number, or null when unset. */
+export function readDollars(value: string | number | null): number | null {
   return value === null ? null : toNumber(toDecimal(value))
 }
 
 /**
  * Resolve a member's effective per-organization usage cap (dollars). The member's own row
  * wins, a row with a null limit being the explicit no-cap override; without a row the
- * organization default applies to everyone, owners and admins included. Independent of
+ * organization default applies ({@link resolveOrgMemberUsageLimit}). Independent of
  * `user_stats.current_usage_limit` (the user's personal subscription cap), so it covers
  * external members without clobbering their personal limit.
  *
  * With `forUpdate`, the read holds what it decided from until commit: the organization row
  * FOR SHARE (conflicting with a default change, which takes it FOR NO KEY UPDATE), then the
  * member's cap row FOR UPDATE. Postgres cannot lock the outer side of a join, so that read
- * takes two queries.
+ * takes two queries. Ownership changes take the organization mutation lock, which the caller holds.
  */
 export async function getOrgMemberUsageLimit(
   organizationId: string,
@@ -121,6 +133,7 @@ export async function getOrgMemberUsageLimit(
         defaultLimit: organization.defaultMemberUsageLimit,
         memberRowId: organizationMemberUsageLimit.id,
         memberLimit: organizationMemberUsageLimit.usageLimit,
+        isOwner: isOrganizationOwner(organizationId, userId),
       })
       .from(organization)
       .leftJoin(
@@ -132,13 +145,17 @@ export async function getOrgMemberUsageLimit(
       )
       .where(eq(organization.id, organizationId))
       .limit(1)
-    return resolveOrgMemberUsageLimit(
-      row?.defaultLimit ?? null,
-      row?.memberRowId ? { usageLimit: row.memberLimit } : undefined
-    )
+    return resolveOrgMemberUsageLimit({
+      defaultLimit: row?.defaultLimit ?? null,
+      memberRow: row?.memberRowId ? { usageLimit: row.memberLimit } : undefined,
+      isOwner: row?.isOwner ?? false,
+    })
   }
   const [org] = await executor
-    .select({ defaultLimit: organization.defaultMemberUsageLimit })
+    .select({
+      defaultLimit: organization.defaultMemberUsageLimit,
+      isOwner: isOrganizationOwner(organizationId, userId),
+    })
     .from(organization)
     .where(eq(organization.id, organizationId))
     .for('share')
@@ -154,27 +171,37 @@ export async function getOrgMemberUsageLimit(
     )
     .for('update')
     .limit(1)
-  return resolveOrgMemberUsageLimit(org?.defaultLimit ?? null, memberRow)
+  return resolveOrgMemberUsageLimit({
+    defaultLimit: org?.defaultLimit ?? null,
+    memberRow,
+    isOwner: org?.isOwner ?? false,
+  })
 }
 
 /**
  * The one place the member-cap rules live: the member's own row wins, a null limit on it being
- * the explicit no-cap override; without a row the organization default applies.
+ * the explicit no-cap override; without a row the organization default applies to everyone but the
+ * organization's owner. Runs nobody started (schedules, webhooks, workspace keys, indexing) are
+ * attributed to the workspace's billed account, the owner, so a default on them would stop the
+ * organization's automated work (SIM-1509). A cap set on the owner is deliberate, and applies.
  */
-function resolveOrgMemberUsageLimit(
-  defaultValue: string | null,
+export function resolveOrgMemberUsageLimit(params: {
+  defaultLimit: string | number | null
   memberRow: { usageLimit: string | null } | undefined
-): OrgMemberUsageLimit {
-  const defaultLimit = readDollars(defaultValue)
-  if (memberRow) {
-    const memberLimit = readDollars(memberRow.usageLimit)
-    return { limit: memberLimit, source: 'member', memberLimit, defaultLimit }
+  isOwner: boolean
+}): OrgMemberUsageLimit {
+  const defaultLimit = readDollars(params.defaultLimit)
+  const shared = { defaultLimit, isOrganizationOwner: params.isOwner }
+  if (params.memberRow) {
+    const memberLimit = readDollars(params.memberRow.usageLimit)
+    return { limit: memberLimit, source: 'member', memberLimit, ...shared }
   }
+  const limit = params.isOwner ? null : defaultLimit
   return {
-    limit: defaultLimit,
-    source: defaultLimit === null ? 'none' : 'organization_default',
+    limit,
+    source: limit === null ? 'none' : 'organization_default',
     memberLimit: null,
-    defaultLimit,
+    ...shared,
   }
 }
 
@@ -201,6 +228,7 @@ export async function loadActorUsageCaps(
       defaultLimit: organization.defaultMemberUsageLimit,
       memberRowId: organizationMemberUsageLimit.id,
       memberLimit: organizationMemberUsageLimit.usageLimit,
+      isOwner: isOrganizationOwner(organizationId, userId),
       budgetWorkspaceId: workspaceUsageBudget.workspaceId,
       budgetLimit: workspaceUsageBudget.usageLimit,
     })
@@ -225,10 +253,11 @@ export async function loadActorUsageCaps(
       row?.budgetWorkspaceId && budgetLimit !== null
         ? { workspaceId: row.budgetWorkspaceId, limit: budgetLimit }
         : null,
-    member: resolveOrgMemberUsageLimit(
-      row?.defaultLimit ?? null,
-      row?.memberRowId ? { usageLimit: row.memberLimit } : undefined
-    ),
+    member: resolveOrgMemberUsageLimit({
+      defaultLimit: row?.defaultLimit ?? null,
+      memberRow: row?.memberRowId ? { usageLimit: row.memberLimit } : undefined,
+      isOwner: row?.isOwner ?? false,
+    }),
   }
 }
 

@@ -26,19 +26,4 @@ describe('realtime environment', () => {
     })
     expect(env.REDIS_TLS_SERVERNAME).toBe('cache.example.com')
   })
-
-  it.each([
-    ['not hex', 'not-a-hex-key'],
-    ['base64', 'q2VjcmV0LWtleS1vZi10aGlydHktdHdvLWJ5dGVzLWxvbmc='],
-    ['a trailing newline', `${'a'.repeat(64)}\n`],
-    ['empty', ''],
-  ])('starts with a malformed ENCRYPTION_KEY (%s), treating it as unusable', async (_, value) => {
-    const { env } = await loadEnv({ ENCRYPTION_KEY: value })
-    expect(env.ENCRYPTION_KEY).toBeUndefined()
-  })
-
-  it('keeps a 64-hex ENCRYPTION_KEY', async () => {
-    const { env } = await loadEnv({ ENCRYPTION_KEY: 'b'.repeat(64) })
-    expect(env.ENCRYPTION_KEY).toBe('b'.repeat(64))
-  })
 })

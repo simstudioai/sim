@@ -84,6 +84,15 @@ Search Wiza's database of prospects using person, company, and financial filters
 | --------- | ---- | ----------- |
 | `total` | number | Total number of matching prospects |
 | `profiles` | array | Sample profiles matching the filter criteria |
+|   ↳ `full_name` | string |  |
+|   ↳ `linkedin_url` | string |  |
+|   ↳ `industry` | string |  |
+|   ↳ `job_title` | string |  |
+|   ↳ `job_title_role` | string |  |
+|   ↳ `job_title_sub_role` | string |  |
+|   ↳ `job_company_name` | string |  |
+|   ↳ `job_company_website` | string |  |
+|   ↳ `location_name` | string |  |
 
 </ReferenceDetails>
 
@@ -173,10 +182,16 @@ Reveal a contact by LinkedIn URL, name plus company/domain, or email. Starts the
 | `email_type` | string | Email type |
 | `email_status` | string | valid \| risky \| unfound |
 | `emails` | array | All emails found |
+|   ↳ `email` | string |  |
+|   ↳ `email_type` | string |  |
+|   ↳ `email_status` | string |  |
 | `mobile_phone` | string | Mobile phone |
 | `phone_number` | string | Direct/office phone |
 | `phone_status` | string | found \| unfound |
 | `phones` | array | All phones found |
+|   ↳ `number` | string |  |
+|   ↳ `pretty_number` | string |  |
+|   ↳ `type` | string |  |
 | `company_size` | number | Employee count |
 | `company_size_range` | string | Headcount range |
 | `company_type` | string | Company type |

@@ -329,6 +329,34 @@ Get CrowdStrike Falcon host records for one or more host agent IDs (POST /device
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `devices` | array | CrowdStrike host records |
+|   ↳ `deviceId` | string | Host agent ID \(AID\) |
+|   ↳ `cid` | string | Customer ID the host belongs to |
+|   ↳ `hostname` | string | Hostname |
+|   ↳ `status` | string | Host status reported by Falcon |
+|   ↳ `platformName` | string | Operating system platform |
+|   ↳ `osVersion` | string | Operating system version |
+|   ↳ `osProductName` | string | Operating system product name |
+|   ↳ `productTypeDesc` | string | Host type description |
+|   ↳ `agentVersion` | string | Falcon sensor version |
+|   ↳ `localIp` | string | Local IP address |
+|   ↳ `externalIp` | string | External IP address |
+|   ↳ `connectionIp` | string | Connection IP address |
+|   ↳ `macAddress` | string | MAC address |
+|   ↳ `machineDomain` | string | Machine domain |
+|   ↳ `ou` | array | Organizational units |
+|   ↳ `siteName` | string | Site name |
+|   ↳ `serialNumber` | string | Hardware serial number |
+|   ↳ `systemManufacturer` | string | Hardware manufacturer |
+|   ↳ `systemProductName` | string | Hardware product name |
+|   ↳ `lastLoginUser` | string | Last user to log in |
+|   ↳ `email` | string | Email address associated with the host |
+|   ↳ `hostHiddenStatus` | string | Whether the host is hidden in the Falcon console |
+|   ↳ `reducedFunctionalityMode` | string | Reduced functionality mode state |
+|   ↳ `groups` | array | Host group IDs the host belongs to |
+|   ↳ `tags` | array | Host tags |
+|   ↳ `firstSeen` | string | When Falcon first saw the host |
+|   ↳ `lastSeen` | string | When Falcon last saw the host |
+|   ↳ `modifiedTimestamp` | string | When the host record last changed |
 | `count` | number | Number of host records returned |
 | `errors` | array | Errors CrowdStrike returned alongside a partially successful response |
 |   ↳ `code` | number | CrowdStrike error code |

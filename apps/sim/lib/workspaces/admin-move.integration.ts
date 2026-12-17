@@ -600,7 +600,7 @@ describe('moveWorkspaceToOrganization against PostgreSQL', () => {
     expect(rows.map((row) => row.actorEmail)).not.toContain('spoofed-cfo@sim.test')
   })
 
-  it('reports the source default as the cap that stops applying, unless a collaborator has their own', async () => {
+  it('reports the source default as the cap that stops applying, unless a collaborator owns the source or has their own', async () => {
     const source = await createOrganization()
     await db
       .update(organization)
@@ -625,11 +625,16 @@ describe('moveWorkspaceToOrganization against PostgreSQL', () => {
     const caps = await findRetainedCollaboratorCaps(workspaceId, source.id)
     const capOf = (userId: string) =>
       caps.find((cap) => cap.userId === userId)?.sourceOrgLimitDollars
-    expect(capOf(source.ownerId)).toBe(1)
+    expect(capOf(source.ownerId)).toBeNull()
     expect(capOf(onDefault)).toBe(1)
     expect(capOf(ownCap)).toBe(3)
     expect(capOf(noCap)).toBeNull()
-    expect(caps.at(-1)?.userId).toBe(noCap)
+    expect(
+      caps
+        .slice(0, 2)
+        .map((cap) => cap.userId)
+        .sort()
+    ).toEqual([onDefault, ownCap].sort())
   })
 
   it('ends the source’s unlimited setting for people the move leaves without access there', async () => {

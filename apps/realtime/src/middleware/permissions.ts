@@ -19,13 +19,15 @@ import {
 } from '@sim/realtime-protocol/constants'
 import {
   isProjectRoom,
+  meetingDocTarget,
   ROOM_TYPES,
   type RoomRef,
   roomAuthority,
+  roomAuthorizesConnection,
   roomName,
 } from '@sim/realtime-protocol/rooms'
 import { and, eq, isNull } from 'drizzle-orm'
-import { fetchFileDocAccess } from '@/handlers/file-doc-app'
+import { fetchFileDocAccess, fetchMeetingDocAccess } from '@/handlers/file-doc-app'
 import { fetchProjectRoomAccess } from '@/handlers/file-list-app'
 
 const logger = createLogger('SocketPermissions')
@@ -228,9 +230,12 @@ export async function authorizeRoomAccess(
   action: PermissionType,
   connectionId?: string
 ): Promise<RoomAuthorizationResult & { docId?: string | null }> {
-  if (isProjectRoom(room)) {
-    if (!connectionId) throw new Error('Project room requires a socket identity')
-    return fetchProjectRoomAccess(room, { userId, connectionId })
+  if (roomAuthorizesConnection(room)) {
+    if (!connectionId) throw new Error('Room requires a socket identity')
+    if (isProjectRoom(room)) return fetchProjectRoomAccess(room, { userId, connectionId })
+    const meeting = meetingDocTarget(room)
+    if (!meeting) throw new Error('Invalid meeting document room')
+    return fetchMeetingDocAccess({ ...meeting, userId, connectionId })
   }
   if (roomAuthority(room) === 'workspace-file-doc') return fetchFileDocAccess(room.id, userId)
   return authorizeRoom({ userId, room, action })

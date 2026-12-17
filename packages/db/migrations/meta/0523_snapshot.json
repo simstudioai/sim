@@ -1,5 +1,5 @@
 {
-  "id": "18ee776c-78d1-42d0-a880-14ce9c9acfcf",
+  "id": "9da9186f-e0ce-4316-b7f3-3fb6a3fecb66",
   "prevId": "f83b5cda-9a9a-4f2f-b0d4-aadae5108c78",
   "version": "7",
   "dialect": "postgresql",
@@ -16794,6 +16794,77 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.meeting_doc_state": {
+      "name": "meeting_doc_state",
+      "schema": "",
+      "columns": {
+        "meeting_id": {
+          "name": "meeting_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "part": {
+          "name": "part",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "doc_state": {
+          "name": "doc_state",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_hash": {
+          "name": "source_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "meeting_doc_state_meeting_id_meeting_id_fk": {
+          "name": "meeting_doc_state_meeting_id_meeting_id_fk",
+          "tableFrom": "meeting_doc_state",
+          "tableTo": "meeting",
+          "columnsFrom": [
+            "meeting_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "meeting_doc_state_pk": {
+          "name": "meeting_doc_state_pk",
+          "columns": [
+            "meeting_id",
+            "part"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "meeting_doc_state_part_check": {
+          "name": "meeting_doc_state_part_check",
+          "value": "\"meeting_doc_state\".\"part\" IN ('notes', 'summary')"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.meeting_note": {
       "name": "meeting_note",
       "schema": "",
@@ -22550,119 +22621,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.people_directory_change": {
-      "name": "people_directory_change",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "person_key": {
-          "name": "person_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "before": {
-          "name": "before",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "after": {
-          "name": "after",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "managers": {
-          "name": "managers",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "published_at": {
-          "name": "published_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "people_directory_change_published_idx": {
-          "name": "people_directory_change_published_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "published_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "people_directory_change_expiry_idx": {
-          "name": "people_directory_change_expiry_idx",
-          "columns": [
-            {
-              "expression": "published_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "people_directory_change_organization_id_people_directory_sync_organization_id_fk": {
-          "name": "people_directory_change_organization_id_people_directory_sync_organization_id_fk",
-          "tableFrom": "people_directory_change",
-          "tableTo": "people_directory_sync",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "organization_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.people_directory_entry": {
       "name": "people_directory_entry",
       "schema": "",
@@ -22753,12 +22711,6 @@
         },
         "manager_external_id": {
           "name": "manager_external_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "source_key": {
-          "name": "source_key",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -23197,12 +23149,6 @@
         },
         "manager_external_id": {
           "name": "manager_external_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "source_key": {
-          "name": "source_key",
           "type": "text",
           "primaryKey": false,
           "notNull": false

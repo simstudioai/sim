@@ -230,10 +230,10 @@ export const account = pgTable(
     accessToken: sealedText('account', 'access_token'),
     refreshToken: sealedText('account', 'refresh_token'),
     /**
-     * The provider's OIDC id token. Reads open sealed values; writes stay plaintext until every
-     * reader can open them (SIM-1390). Shopify kept its shop domain here before `tenant_domain`.
+     * The provider's OIDC id token, sealed at rest. Shopify keeps its shop domain here, the value its
+     * tools receive as `idToken`; installs are looked up by `tenant_domain`.
      */
-    idToken: sealedText('account', 'id_token', { sealWrites: false }),
+    idToken: sealedText('account', 'id_token'),
     /**
      * The provider tenant's host the account is bound to, for a provider that addresses each
      * install by host (Shopify's `<shop>.myshopify.com`), stored lowercase. Not a secret, so
@@ -2665,7 +2665,7 @@ export const organization = pgTable('organization', {
   selfServeUsageLimit: decimal('self_serve_usage_limit'),
   /**
    * Credit cap, in dollars per billing period, for every person without their own
-   * `organization_member_usage_limit` row, owners and admins included. Null sets no default cap.
+   * `organization_member_usage_limit` row, except the owner. Null sets no default cap.
    * Hosted-only, like the per-member caps it backs.
    */
   defaultMemberUsageLimit: decimal('default_member_usage_limit'),
@@ -10112,8 +10112,8 @@ export const mothershipInboxWebhook = pgTable('mothership_inbox_webhook', {
     .unique()
     .references(() => workspace.id, { onDelete: 'cascade' }),
   webhookId: text('webhook_id').notNull(),
-  /** The AgentMail signing secret. Reads open sealed values; writes stay plaintext (SIM-1390). */
-  secret: sealedText('mothership_inbox_webhook', 'secret', { sealWrites: false }).notNull(),
+  /** The AgentMail signing secret, sealed at rest. */
+  secret: sealedText('mothership_inbox_webhook', 'secret').notNull(),
   createdAt: timestamp('created_at').notNull().defaultNow(),
 })
 
@@ -10777,6 +10777,14 @@ export const meetingEndedByEnum = pgEnum('meeting_ended_by', [
   'access_lost',
 ])
 
+/** Who gave a meeting its title. `owner` also stands for an import, and is never replaced. */
+export const meetingTitleSourceEnum = pgEnum('meeting_title_source', [
+  'automatic',
+  'summary',
+  'calendar',
+  'owner',
+])
+
 export const meetingSegmentKindEnum = pgEnum('meeting_segment_kind', ['speech', 'gap'])
 
 /** The audio a transcript line came from: the recorder's microphone, or the rest of the call. */
@@ -10787,11 +10795,20 @@ export interface MeetingCalendarEvent {
   provider: 'google' | 'microsoft'
   calendarId: string
   eventId: string
+  /** When it was linked, which also tells one linking of an event from the next. */
+  linkedAt: string
   iCalUid?: string
   recurringEventId?: string
   scheduledStart: string
   scheduledEnd: string
+  /** The event's own title and invite text, for the owner's eyes only. */
+  title?: string
   description?: string
+  /** What the meeting was called before the event named it, if it did. */
+  replacedTitle?: {
+    title: string
+    titleSource: (typeof meetingTitleSourceEnum.enumValues)[number]
+  }
 }
 
 export type ImportSource = (typeof IMPORT_SOURCES)[number]
@@ -10811,6 +10828,8 @@ export const meeting = pgTable(
       .notNull()
       .references(() => organization.id, { onDelete: 'cascade' }),
     title: text('title').notNull(),
+    /** Defaults to `owner`, so a title whose origin was not recorded is kept. */
+    titleSource: meetingTitleSourceEnum('title_source').notNull().default('owner'),
     titleSearch: tsvector('title_search').generatedAlwaysAs(
       (): SQL => sql`to_tsvector('simple', ${meeting.title})`
     ),
@@ -11004,6 +11023,28 @@ export const meetingSummary = pgTable(
     ),
   },
   (table) => [index('meeting_summary_search_idx').using('gin', table.search)]
+)
+
+/**
+ * The live editor's history of a meeting's notes or summary, as `workspace_file_collab_state` is of
+ * a file. The text itself is in `meeting_note` and `meeting_summary`; without this it opens afresh.
+ */
+export const meetingDocState = pgTable(
+  'meeting_doc_state',
+  {
+    meetingId: text('meeting_id')
+      .notNull()
+      .references(() => meeting.id, { onDelete: 'cascade' }),
+    part: text('part').$type<'notes' | 'summary'>().notNull(),
+    docState: bytea('doc_state').notNull(),
+    /** sha256 (hex) of the Markdown `docState` was saved with. */
+    sourceHash: text('source_hash').notNull(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ name: 'meeting_doc_state_pk', columns: [table.meetingId, table.part] }),
+    check('meeting_doc_state_part_check', sql`${table.part} IN ('notes', 'summary')`),
+  ]
 )
 
 /** The people a meeting is shared with. Reading it also takes current organization membership. */

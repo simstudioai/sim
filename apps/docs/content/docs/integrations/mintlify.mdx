@@ -550,7 +550,7 @@ Export Mintlify per-path and site-wide content view counts for a date range, spl
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `totals` | object | Site-wide totals for the date range |
+| `totals` | object | Site-wide content view event counts for the date range |
 |   ↳ `human` | number | Site-wide human traffic |
 |   ↳ `ai` | number | Site-wide AI bot traffic |
 |   ↳ `total` | number | Site-wide total |
@@ -584,7 +584,7 @@ Export Mintlify per-path and site-wide approximate distinct visitor counts for a
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `totals` | object | Site-wide totals for the date range |
+| `totals` | object | Site-wide unique visitor totals for the date range, deduplicated across human and AI |
 |   ↳ `human` | number | Site-wide human traffic |
 |   ↳ `ai` | number | Site-wide AI bot traffic |
 |   ↳ `total` | number | Site-wide total |

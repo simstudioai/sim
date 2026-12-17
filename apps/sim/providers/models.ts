@@ -219,19 +219,43 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     models: [
       {
         id: 'jev-latest',
-        pricing: { input: 0.042, output: 0, updatedAt: '2026-09-22' },
+        pricing: { input: 0.042, output: 0, updatedAt: '2026-12-17' },
         capabilities: { evaluation: true, memory: false },
         contextWindow: 64000,
       },
       {
+        id: 'jev-1.16.0',
+        pricing: {
+          input: 0.021,
+          output: 0,
+          scheduled: { effectiveFrom: '2027-01-01T00:00:00Z', input: 0.042, output: 0 },
+          updatedAt: '2026-12-17',
+        },
+        capabilities: { evaluation: true, memory: false },
+        contextWindow: 64000,
+        releaseDate: '2026-12-16',
+      },
+      {
+        id: 'jev-1.14.0',
+        pricing: { input: 0.042, output: 0, updatedAt: '2026-12-17' },
+        capabilities: { evaluation: true, memory: false },
+        contextWindow: 64000,
+        releaseDate: '2026-10-14',
+      },
+      {
         id: 'jev-1.13.0',
-        pricing: { input: 0.042, output: 0, updatedAt: '2026-09-22' },
+        pricing: { input: 0.042, output: 0, updatedAt: '2026-12-17' },
         capabilities: { evaluation: true, memory: false },
         contextWindow: 64000,
       },
       {
         id: 'jev-preview',
-        pricing: { input: 0.042, output: 0, updatedAt: '2026-09-22' },
+        pricing: {
+          input: 0.021,
+          output: 0,
+          scheduled: { effectiveFrom: '2027-01-01T00:00:00Z', input: 0.042, output: 0 },
+          updatedAt: '2026-12-17',
+        },
         capabilities: { evaluation: true, memory: false },
         contextWindow: 64000,
       },
@@ -1247,6 +1271,19 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         contextWindow: 1050000,
         releaseDate: '2026-09-22',
         speedOptimized: true,
+      },
+      {
+        id: 'gpt-6-luna-decisions',
+        pricing: {
+          input: 0.1,
+          cachedInput: 0.01,
+          output: 0,
+          tiers: [{ aboveInputTokens: 272000, input: 0.2, cachedInput: 0.02, output: 0 }],
+          updatedAt: '2026-12-17',
+        },
+        capabilities: { evaluation: true, memory: false, inputs: [], toolUsageControl: false },
+        contextWindow: 1050000,
+        releaseDate: '2026-10-06',
       },
       // GPT-4.1 family
       {
@@ -2947,6 +2984,13 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         contextWindow: 1048576,
         releaseDate: '2025-12-11',
         sunset: { status: 'deprecated', replacedBy: null },
+      },
+      {
+        id: 'gemini-decision-2',
+        pricing: { input: 0.1, output: 0, updatedAt: '2026-12-17' },
+        capabilities: { evaluation: true, memory: false, inputs: [], toolUsageControl: false },
+        contextWindow: 262144,
+        releaseDate: '2026-12-15',
       },
     ],
   },
@@ -7154,7 +7198,7 @@ export function getThinkingStreamVisibility(modelId: string): ThinkingStreamVisi
   return null
 }
 
-/** Models that consume native evaluation inputs in the Agent block. */
+/** Models that answer typed questions about a state in the Agent block, rather than chat. */
 export function getEvaluationModels(): string[] {
   return Object.values(PROVIDER_DEFINITIONS).flatMap((provider) =>
     provider.models.filter((model) => model.capabilities.evaluation).map((model) => model.id)

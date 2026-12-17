@@ -1,7 +1,11 @@
 import { createSerializer, parseAsInteger, parseAsStringLiteral } from 'nuqs/server'
 
-/** Both are absent until the reader opens or closes a panel; `line` opens it at that line. */
+/**
+ * All are absent until the reader chooses: `panel` once they open or close one, `line` to open the
+ * transcript at that line, and `tab` because a meeting with only notes opens on them.
+ */
 export const meetingParsers = {
+  tab: parseAsStringLiteral(['summary', 'notes'] as const),
   panel: parseAsStringLiteral(['transcript', 'ask', 'closed'] as const),
   line: parseAsInteger,
 } as const

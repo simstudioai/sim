@@ -1,4 +1,5 @@
 import type { DesktopMeetingRecording } from '@sim/desktop-bridge'
+import { createDeferred } from '@sim/testing/helpers/deferred'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 /** Electron's global shortcuts, where another app may already hold some. */
@@ -32,10 +33,15 @@ vi.mock('electron', async () => ({
 
 /** The recording itself, which has its own tests: here only what is shown of it matters. */
 const fake = vi.hoisted(() => ({
-  deps: null as unknown as Record<'onAccess' | 'onRecording', (value: unknown) => void>,
+  deps: null as unknown as Record<
+    'onAccess' | 'onRecording' | 'onSettled',
+    (value: unknown) => void
+  >,
   recording: null as unknown,
   access: null as unknown,
   calls: [] as string[],
+  /** How Sim says each meeting's summary is coming along; an error when it cannot say. */
+  summaries: new Map<string, unknown>(),
   /** What Sim answers the next starts with; a start goes through once these run out. */
   answers: [] as unknown[],
 }))
@@ -72,6 +78,11 @@ vi.mock('@/main/meetings/service', () => ({
       keepRecording: call('keepRecording'),
       askStillRecording: call('ask'),
       callWentOn: call('went on'),
+      readSummaryState: async ({ id }: { id: string }) => {
+        const state = fake.summaries.get(id)
+        if (state instanceof Error) throw state
+        return state
+      },
     }
   },
 }))
@@ -123,6 +134,7 @@ vi.mock('@/main/meetings/audio-use', () => ({
   },
 }))
 
+import { MeetingRequestError } from '@/main/meetings/client'
 import { createMeetings, type MeetingsDeps } from '@/main/meetings/feature'
 
 const RECORD = 'Control+Alt+R'
@@ -149,6 +161,8 @@ let trayShown: boolean
 /** The organization of what is on screen; `unknown` when it cannot be read. */
 let onScreen: string | null
 let meetings: ReturnType<typeof createMeetings>
+/** The routes opened in Sim's own window. */
+let opened: (string | undefined)[]
 
 function allow(allowed: boolean): void {
   fake.access = allowed ? { organizationId: 'org-1' } : null
@@ -171,6 +185,8 @@ beforeEach(() => {
   fake.access = null
   fake.calls = []
   fake.answers = []
+  fake.summaries.clear()
+  opened = []
   dialogs.shown = []
   dialogs.answer = 1
   pill.visible = false
@@ -189,6 +205,7 @@ beforeEach(() => {
       return onScreen
     },
     isTrayShown: () => trayShown,
+    openMainWindow: (route?: string) => opened.push(route),
     preferences: () => ({ notificationsEnabled: true, notificationSounds: false }),
     panelHost: {},
   } as unknown as MeetingsDeps)
@@ -410,5 +427,103 @@ describe('calls', () => {
     microphone.onChange?.([])
     vi.advanceTimersByTime(60_000)
     expect(fake.calls).toEqual(['stop'])
+  })
+})
+
+describe('the summary of a meeting that stopped', () => {
+  const waiting = { title: 'Meeting on Jan 1', status: 'waiting' }
+  const written = { title: 'Launch plan', status: 'written' }
+  const titles = () => notifications.map(({ title }) => title)
+  const READY = 'Your meeting summary is ready'
+  const later = (ms: number) => vi.advanceTimersByTimeAsync(ms)
+
+  const over = () => fake.deps.onSettled({ organizationId: 'org-1', id: 'meeting-1' })
+
+  beforeEach(() => {
+    allow(true)
+    show({})
+  })
+
+  it('is told of once, when it is there, and opens the meeting', async () => {
+    fake.summaries.set('meeting-1', waiting)
+    over()
+    await later(30_000)
+    expect(titles()).toEqual([])
+    fake.summaries.set('meeting-1', written)
+    await later(10 * 60_000)
+    expect(titles()).toEqual([READY])
+    notifications[0].click()
+    expect(opened).toEqual(['/o/org-1/meetings/meeting-1'])
+  })
+
+  it('is still told of while the next meeting is recorded', async () => {
+    fake.summaries.set('meeting-1', waiting)
+    over()
+    show({ meetingId: 'meeting-2' })
+    await later(5_000)
+    fake.summaries.set('meeting-1', written)
+    await later(10_000)
+    expect(titles()).toEqual([READY])
+  })
+
+  it('is not waited for once the meeting goes on, or the person signs out', async () => {
+    fake.summaries.set('meeting-1', waiting)
+    over()
+    show({ phase: 'recording', capture: 2 })
+    fake.summaries.set('meeting-1', written)
+    await later(60_000)
+    expect(titles()).toEqual([])
+
+    over()
+    allow(false)
+    await later(60_000)
+    expect(titles()).toEqual([])
+  })
+
+  it('is not told of when the meeting goes on while Sim is being asked', async () => {
+    const answer = createDeferred<unknown>()
+    fake.summaries.set('meeting-1', answer.promise)
+    over()
+    await later(10_000)
+    show({ phase: 'recording', capture: 2 })
+    answer.resolve(written)
+    await later(60_000)
+    expect(titles()).toEqual([])
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('is still told of when the Mac slept through it and wakes up offline', async () => {
+    fake.summaries.set('meeting-1', new MeetingRequestError('unreachable', 'offline'))
+    over()
+    vi.setSystemTime(Date.now() + 60 * 60_000)
+    await later(10_000)
+    fake.summaries.set('meeting-1', written)
+    await later(60_000)
+    expect(titles()).toEqual([READY])
+  })
+
+  it('is waited for through a lost connection, and says when it failed', async () => {
+    fake.summaries.set('meeting-1', new MeetingRequestError('unreachable', 'offline'))
+    over()
+    await later(60_000)
+    expect(titles()).toEqual([])
+    fake.summaries.set('meeting-1', { title: 'Meeting on Jan 1', status: 'failed' })
+    await later(60_000)
+    expect(titles()).toEqual(["The meeting summary couldn't be written"])
+  })
+
+  it('is not waited for without end', async () => {
+    fake.summaries.set('meeting-1', waiting)
+    over()
+    await later(25 * 60_000)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('is told of by nothing when there is none to come', async () => {
+    fake.summaries.set('meeting-1', { title: 'Meeting on Jan 1', status: 'none' })
+    over()
+    await later(60_000)
+    expect(titles()).toEqual([])
+    expect(vi.getTimerCount()).toBe(0)
   })
 })

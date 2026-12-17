@@ -1,6 +1,7 @@
 import { isPermissionType } from '@sim/platform-authz/predicates'
 import type { RoomAuthorizationResult } from '@sim/platform-authz/rooms'
 import { FILE_DOC_INTERNAL_HEADERS, FILE_DOC_TIMEOUTS } from '@sim/realtime-protocol/file-doc'
+import type { MeetingDocPart } from '@sim/realtime-protocol/rooms'
 import { toRecord } from '@sim/utils/object'
 import { env, getBaseUrl } from '@/env'
 
@@ -229,39 +230,119 @@ export async function fetchProjectFileDocAccess(
   }
 }
 
-/** Fetch a seed under the joining socket's current Project read access. */
-export async function fetchProjectFileDocSeed(
-  target: ProjectDocumentRequest
+interface DocumentActor {
+  userId: string
+  connectionId: string
+}
+
+/** A seed the app builds under one socket's own current access; null when there is no document. */
+async function fetchOwnedDocSeed(
+  path: string,
+  label: string,
+  actor: DocumentActor
 ): Promise<{ update: Uint8Array; version: number } | null> {
-  const response = await postToApp(
-    projectDocumentPath(target, 'seed'),
-    {},
-    FILE_DOC_TIMEOUTS.seedRequestMs,
-    target
-  )
+  const response = await postToApp(path, {}, FILE_DOC_TIMEOUTS.seedRequestMs, actor)
   if (response.status === 404) return null
-  if (!response.ok) throw new Error(`Project document seed failed: ${response.status}`)
+  if (!response.ok) throw new Error(`${label} document seed failed: ${response.status}`)
   const body = (await response.json()) as { update?: unknown; version?: unknown }
   if (typeof body.update !== 'string' || typeof body.version !== 'number')
-    throw new Error('Malformed Project document seed')
+    throw new Error(`Malformed ${label} document seed`)
   return { update: new Uint8Array(Buffer.from(body.update, 'base64')), version: body.version }
 }
 
 /** Persist as the authenticated author captured with the accepted stream snapshot. */
-export async function fetchProjectFileDocPersist(
-  target: ProjectDocumentRequest,
+async function fetchOwnedDocPersist(
+  path: string,
+  label: string,
+  actor: DocumentActor,
   docState: Uint8Array,
   expectedVersion?: number
 ): Promise<PersistResult> {
   const response = await postToApp(
-    projectDocumentPath(target, 'persist'),
+    path,
     { docState: Buffer.from(docState).toString('base64'), expectedVersion },
     FILE_DOC_TIMEOUTS.persistRequestMs,
-    target
+    actor
   )
-  if (!response.ok) throw new Error(`Project document persist failed: ${response.status}`)
+  if (!response.ok) throw new Error(`${label} document persist failed: ${response.status}`)
   const body = (await response.json()) as PersistResult
   if (!['persisted', 'missing', 'conflict', 'deferred'].includes(body?.status))
-    throw new Error('Malformed Project document persist')
+    throw new Error(`Malformed ${label} document persist`)
   return body
 }
+
+export const fetchProjectFileDocSeed = (target: ProjectDocumentRequest) =>
+  fetchOwnedDocSeed(projectDocumentPath(target, 'seed'), 'Project', target)
+
+export const fetchProjectFileDocPersist = (
+  target: ProjectDocumentRequest,
+  docState: Uint8Array,
+  expectedVersion?: number
+) =>
+  fetchOwnedDocPersist(
+    projectDocumentPath(target, 'persist'),
+    'Project',
+    target,
+    docState,
+    expectedVersion
+  )
+
+interface MeetingDocumentRequest extends DocumentActor {
+  meetingId: string
+  part: MeetingDocPart
+}
+
+function meetingDocumentPath(
+  target: MeetingDocumentRequest,
+  action: 'access' | 'seed' | 'persist'
+) {
+  return `/api/internal/meeting-doc/${encodeURIComponent(target.meetingId)}/${target.part}/${action}`
+}
+
+/**
+ * Resolve whether this socket's person owns the meeting now. Every refusal reads the same, so none
+ * of them tells anyone else that the meeting exists.
+ */
+export async function fetchMeetingDocAccess(
+  target: MeetingDocumentRequest
+): Promise<RoomAuthorizationResult & { docId?: string | null }> {
+  const response = await postToApp(
+    meetingDocumentPath(target, 'access'),
+    {},
+    FILE_DOC_TIMEOUTS.seedRequestMs,
+    target
+  )
+  if (response.status === 403 || response.status === 404) {
+    await response.body?.cancel()
+    return { allowed: false, status: 404, workspaceId: null, workspacePermission: null }
+  }
+  if (!response.ok) {
+    await response.body?.cancel()
+    throw new Error(`Meeting document authorization failed: ${response.status}`)
+  }
+  const body = toRecord(await response.json())
+  const { docId } = body
+  if (
+    body.meetingId !== target.meetingId ||
+    body.part !== target.part ||
+    (docId !== null && (typeof docId !== 'string' || !docId || docId.length > 128))
+  )
+    throw new Error('Malformed meeting document authorization')
+  return { allowed: true, status: 200, workspaceId: null, workspacePermission: 'write', docId }
+}
+
+export const fetchMeetingDocSeed = (target: MeetingDocumentRequest) =>
+  fetchOwnedDocSeed(meetingDocumentPath(target, 'seed'), 'meeting', target)
+
+export const fetchMeetingDocPersist = (
+  target: MeetingDocumentRequest,
+  docState: Uint8Array,
+  expectedVersion?: number
+) =>
+  fetchOwnedDocPersist(
+    meetingDocumentPath(target, 'persist'),
+    'meeting',
+    target,
+    docState,
+    expectedVersion
+  )

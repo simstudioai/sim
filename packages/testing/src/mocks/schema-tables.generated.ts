@@ -2649,6 +2649,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'ownerUserId',
     'organizationId',
     'title',
+    'titleSource',
     'titleSearch',
     'calendarEvent',
     'seriesKey',
@@ -2699,6 +2700,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'generatedAt',
     'search',
   ],
+  meetingDocState: ['meetingId', 'part', 'docState', 'sourceHash', 'updatedAt'],
   meetingShare: ['meetingId', 'userId', 'createdAt'],
   meetingChat: ['meetingId', 'userId', 'chatId', 'createdAt'],
   sourceImportSettings: [
@@ -2967,6 +2969,7 @@ export const GENERATED_SCHEMA_ENUMS = {
   sandboxImageStatusEnum: ['pending', 'building', 'ready', 'failed'],
   meetingStatusEnum: ['recording', 'paused', 'processing', 'ready', 'failed'],
   meetingEndedByEnum: ['owner', 'watchdog', 'takeover', 'access_lost'],
+  meetingTitleSourceEnum: ['automatic', 'summary', 'calendar', 'owner'],
   meetingSegmentKindEnum: ['speech', 'gap'],
   meetingTrackEnum: ['me', 'others'],
 } as const

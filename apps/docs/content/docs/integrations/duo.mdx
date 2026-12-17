@@ -192,6 +192,58 @@ List every Duo user, a page at a time. To look one person up, use Find User.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `users` | array | Users |
+|   ↳ `userId` | string | User ID |
+|   ↳ `username` | string | Username |
+|   ↳ `email` | string | Email |
+|   ↳ `realName` | string | Display name |
+|   ↳ `firstName` | string | First name |
+|   ↳ `lastName` | string | Last name |
+|   ↳ `status` | string | active, bypass, disabled, locked out, or pending deletion |
+|   ↳ `lockoutReason` | string | Why the user is locked out |
+|   ↳ `isEnrolled` | boolean | Whether the user can do MFA |
+|   ↳ `created` | number | Creation time \(Unix seconds\) |
+|   ↳ `lastLogin` | number | Last sign-in \(Unix seconds\) |
+|   ↳ `lastDirectorySync` | number | Last directory sync \(Unix seconds\) |
+|   ↳ `directoryKey` | string | Directory sync that owns the user |
+|   ↳ `notes` | string | Notes |
+|   ↳ `aliases` | json | Username aliases by position |
+|   ↳ `customAttributes` | json | Custom attributes by name |
+|   ↳ `groups` | array | Groups |
+|     ↳ `groupId` | string | Group ID |
+|     ↳ `name` | string | Group name |
+|     ↳ `description` | string | Group description |
+|     ↳ `status` | string | Sign-in status of every member: Active, Bypass, or Disabled \(casing varies\) |
+|   ↳ `phones` | array | Phones |
+|     ↳ `phoneId` | string | Phone ID |
+|     ↳ `number` | string | Phone number |
+|     ↳ `name` | string | Label |
+|     ↳ `extension` | string | Extension |
+|     ↳ `type` | string | Unknown, Mobile, or Landline |
+|     ↳ `platform` | string | Phone platform |
+|     ↳ `model` | string | Phone model |
+|     ↳ `osVersion` | string | Operating system version |
+|     ↳ `appVersion` | string | Duo Mobile version |
+|     ↳ `activated` | boolean | Whether Duo Mobile is activated |
+|     ↳ `capabilities` | array | What the phone can do: auto, push, sms, phone, mobile_otp |
+|     ↳ `quarantined` | boolean | Whether it is quarantined |
+|     ↳ `tampered` | string | Whether it is jailbroken or rooted |
+|     ↳ `screenLock` | string | Screen lock state |
+|     ↳ `encrypted` | string | Encryption state |
+|     ↳ `lastSeen` | string | When Duo Mobile last made contact |
+|     ↳ `users` | array | People who use the phone |
+|       ↳ `userId` | string | User ID |
+|       ↳ `username` | string | Username |
+|       ↳ `email` | string | Email |
+|   ↳ `hardwareTokens` | array | Hardware tokens |
+|     ↳ `tokenId` | string | Token ID |
+|     ↳ `type` | string | Token type |
+|     ↳ `serial` | string | Serial number |
+|   ↳ `webauthnCredentials` | array | Security keys and platform authenticators |
+|     ↳ `webauthnKey` | string | Credential key, used to delete it |
+|     ↳ `name` | string | Label |
+|     ↳ `label` | string | Kind of authenticator, such as Windows Hello |
+|     ↳ `dateAdded` | number | Registered \(Unix seconds\) |
+|     ↳ `dateLastUsed` | number | Last used \(Unix seconds\) |
 | `nextOffset` | number | Offset of the next page, or null on the last page |
 | `totalObjects` | number | Total matching records, when Duo reports it |
 
@@ -216,6 +268,58 @@ Find one Duo user by username, alias, or email.
 | --------- | ---- | ----------- |
 | `found` | boolean | Whether a user matched |
 | `user` | object | The user, or null when none matched |
+|   ↳ `userId` | string | User ID |
+|   ↳ `username` | string | Username |
+|   ↳ `email` | string | Email |
+|   ↳ `realName` | string | Display name |
+|   ↳ `firstName` | string | First name |
+|   ↳ `lastName` | string | Last name |
+|   ↳ `status` | string | active, bypass, disabled, locked out, or pending deletion |
+|   ↳ `lockoutReason` | string | Why the user is locked out |
+|   ↳ `isEnrolled` | boolean | Whether the user can do MFA |
+|   ↳ `created` | number | Creation time \(Unix seconds\) |
+|   ↳ `lastLogin` | number | Last sign-in \(Unix seconds\) |
+|   ↳ `lastDirectorySync` | number | Last directory sync \(Unix seconds\) |
+|   ↳ `directoryKey` | string | Directory sync that owns the user |
+|   ↳ `notes` | string | Notes |
+|   ↳ `aliases` | json | Username aliases by position |
+|   ↳ `customAttributes` | json | Custom attributes by name |
+|   ↳ `groups` | array | Groups |
+|     ↳ `groupId` | string | Group ID |
+|     ↳ `name` | string | Group name |
+|     ↳ `description` | string | Group description |
+|     ↳ `status` | string | Sign-in status of every member: Active, Bypass, or Disabled \(casing varies\) |
+|   ↳ `phones` | array | Phones |
+|     ↳ `phoneId` | string | Phone ID |
+|     ↳ `number` | string | Phone number |
+|     ↳ `name` | string | Label |
+|     ↳ `extension` | string | Extension |
+|     ↳ `type` | string | Unknown, Mobile, or Landline |
+|     ↳ `platform` | string | Phone platform |
+|     ↳ `model` | string | Phone model |
+|     ↳ `osVersion` | string | Operating system version |
+|     ↳ `appVersion` | string | Duo Mobile version |
+|     ↳ `activated` | boolean | Whether Duo Mobile is activated |
+|     ↳ `capabilities` | array | What the phone can do: auto, push, sms, phone, mobile_otp |
+|     ↳ `quarantined` | boolean | Whether it is quarantined |
+|     ↳ `tampered` | string | Whether it is jailbroken or rooted |
+|     ↳ `screenLock` | string | Screen lock state |
+|     ↳ `encrypted` | string | Encryption state |
+|     ↳ `lastSeen` | string | When Duo Mobile last made contact |
+|     ↳ `users` | array | People who use the phone |
+|       ↳ `userId` | string | User ID |
+|       ↳ `username` | string | Username |
+|       ↳ `email` | string | Email |
+|   ↳ `hardwareTokens` | array | Hardware tokens |
+|     ↳ `tokenId` | string | Token ID |
+|     ↳ `type` | string | Token type |
+|     ↳ `serial` | string | Serial number |
+|   ↳ `webauthnCredentials` | array | Security keys and platform authenticators |
+|     ↳ `webauthnKey` | string | Credential key, used to delete it |
+|     ↳ `name` | string | Label |
+|     ↳ `label` | string | Kind of authenticator, such as Windows Hello |
+|     ↳ `dateAdded` | number | Registered \(Unix seconds\) |
+|     ↳ `dateLastUsed` | number | Last used \(Unix seconds\) |
 
 </ReferenceDetails>
 
@@ -236,6 +340,58 @@ Get one Duo user with their groups, phones, and authenticators.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `user` | object | The user |
+|   ↳ `userId` | string | User ID |
+|   ↳ `username` | string | Username |
+|   ↳ `email` | string | Email |
+|   ↳ `realName` | string | Display name |
+|   ↳ `firstName` | string | First name |
+|   ↳ `lastName` | string | Last name |
+|   ↳ `status` | string | active, bypass, disabled, locked out, or pending deletion |
+|   ↳ `lockoutReason` | string | Why the user is locked out |
+|   ↳ `isEnrolled` | boolean | Whether the user can do MFA |
+|   ↳ `created` | number | Creation time \(Unix seconds\) |
+|   ↳ `lastLogin` | number | Last sign-in \(Unix seconds\) |
+|   ↳ `lastDirectorySync` | number | Last directory sync \(Unix seconds\) |
+|   ↳ `directoryKey` | string | Directory sync that owns the user |
+|   ↳ `notes` | string | Notes |
+|   ↳ `aliases` | json | Username aliases by position |
+|   ↳ `customAttributes` | json | Custom attributes by name |
+|   ↳ `groups` | array | Groups |
+|     ↳ `groupId` | string | Group ID |
+|     ↳ `name` | string | Group name |
+|     ↳ `description` | string | Group description |
+|     ↳ `status` | string | Sign-in status of every member: Active, Bypass, or Disabled \(casing varies\) |
+|   ↳ `phones` | array | Phones |
+|     ↳ `phoneId` | string | Phone ID |
+|     ↳ `number` | string | Phone number |
+|     ↳ `name` | string | Label |
+|     ↳ `extension` | string | Extension |
+|     ↳ `type` | string | Unknown, Mobile, or Landline |
+|     ↳ `platform` | string | Phone platform |
+|     ↳ `model` | string | Phone model |
+|     ↳ `osVersion` | string | Operating system version |
+|     ↳ `appVersion` | string | Duo Mobile version |
+|     ↳ `activated` | boolean | Whether Duo Mobile is activated |
+|     ↳ `capabilities` | array | What the phone can do: auto, push, sms, phone, mobile_otp |
+|     ↳ `quarantined` | boolean | Whether it is quarantined |
+|     ↳ `tampered` | string | Whether it is jailbroken or rooted |
+|     ↳ `screenLock` | string | Screen lock state |
+|     ↳ `encrypted` | string | Encryption state |
+|     ↳ `lastSeen` | string | When Duo Mobile last made contact |
+|     ↳ `users` | array | People who use the phone |
+|       ↳ `userId` | string | User ID |
+|       ↳ `username` | string | Username |
+|       ↳ `email` | string | Email |
+|   ↳ `hardwareTokens` | array | Hardware tokens |
+|     ↳ `tokenId` | string | Token ID |
+|     ↳ `type` | string | Token type |
+|     ↳ `serial` | string | Serial number |
+|   ↳ `webauthnCredentials` | array | Security keys and platform authenticators |
+|     ↳ `webauthnKey` | string | Credential key, used to delete it |
+|     ↳ `name` | string | Label |
+|     ↳ `label` | string | Kind of authenticator, such as Windows Hello |
+|     ↳ `dateAdded` | number | Registered \(Unix seconds\) |
+|     ↳ `dateLastUsed` | number | Last used \(Unix seconds\) |
 
 </ReferenceDetails>
 
@@ -265,6 +421,58 @@ Create a Duo user. This does not enroll a device.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `user` | object | The user |
+|   ↳ `userId` | string | User ID |
+|   ↳ `username` | string | Username |
+|   ↳ `email` | string | Email |
+|   ↳ `realName` | string | Display name |
+|   ↳ `firstName` | string | First name |
+|   ↳ `lastName` | string | Last name |
+|   ↳ `status` | string | active, bypass, disabled, locked out, or pending deletion |
+|   ↳ `lockoutReason` | string | Why the user is locked out |
+|   ↳ `isEnrolled` | boolean | Whether the user can do MFA |
+|   ↳ `created` | number | Creation time \(Unix seconds\) |
+|   ↳ `lastLogin` | number | Last sign-in \(Unix seconds\) |
+|   ↳ `lastDirectorySync` | number | Last directory sync \(Unix seconds\) |
+|   ↳ `directoryKey` | string | Directory sync that owns the user |
+|   ↳ `notes` | string | Notes |
+|   ↳ `aliases` | json | Username aliases by position |
+|   ↳ `customAttributes` | json | Custom attributes by name |
+|   ↳ `groups` | array | Groups |
+|     ↳ `groupId` | string | Group ID |
+|     ↳ `name` | string | Group name |
+|     ↳ `description` | string | Group description |
+|     ↳ `status` | string | Sign-in status of every member: Active, Bypass, or Disabled \(casing varies\) |
+|   ↳ `phones` | array | Phones |
+|     ↳ `phoneId` | string | Phone ID |
+|     ↳ `number` | string | Phone number |
+|     ↳ `name` | string | Label |
+|     ↳ `extension` | string | Extension |
+|     ↳ `type` | string | Unknown, Mobile, or Landline |
+|     ↳ `platform` | string | Phone platform |
+|     ↳ `model` | string | Phone model |
+|     ↳ `osVersion` | string | Operating system version |
+|     ↳ `appVersion` | string | Duo Mobile version |
+|     ↳ `activated` | boolean | Whether Duo Mobile is activated |
+|     ↳ `capabilities` | array | What the phone can do: auto, push, sms, phone, mobile_otp |
+|     ↳ `quarantined` | boolean | Whether it is quarantined |
+|     ↳ `tampered` | string | Whether it is jailbroken or rooted |
+|     ↳ `screenLock` | string | Screen lock state |
+|     ↳ `encrypted` | string | Encryption state |
+|     ↳ `lastSeen` | string | When Duo Mobile last made contact |
+|     ↳ `users` | array | People who use the phone |
+|       ↳ `userId` | string | User ID |
+|       ↳ `username` | string | Username |
+|       ↳ `email` | string | Email |
+|   ↳ `hardwareTokens` | array | Hardware tokens |
+|     ↳ `tokenId` | string | Token ID |
+|     ↳ `type` | string | Token type |
+|     ↳ `serial` | string | Serial number |
+|   ↳ `webauthnCredentials` | array | Security keys and platform authenticators |
+|     ↳ `webauthnKey` | string | Credential key, used to delete it |
+|     ↳ `name` | string | Label |
+|     ↳ `label` | string | Kind of authenticator, such as Windows Hello |
+|     ↳ `dateAdded` | number | Registered \(Unix seconds\) |
+|     ↳ `dateLastUsed` | number | Last used \(Unix seconds\) |
 
 </ReferenceDetails>
 
@@ -296,6 +504,58 @@ Change a Duo user. Fields left blank keep their value. Setting status to bypass 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `user` | object | The user |
+|   ↳ `userId` | string | User ID |
+|   ↳ `username` | string | Username |
+|   ↳ `email` | string | Email |
+|   ↳ `realName` | string | Display name |
+|   ↳ `firstName` | string | First name |
+|   ↳ `lastName` | string | Last name |
+|   ↳ `status` | string | active, bypass, disabled, locked out, or pending deletion |
+|   ↳ `lockoutReason` | string | Why the user is locked out |
+|   ↳ `isEnrolled` | boolean | Whether the user can do MFA |
+|   ↳ `created` | number | Creation time \(Unix seconds\) |
+|   ↳ `lastLogin` | number | Last sign-in \(Unix seconds\) |
+|   ↳ `lastDirectorySync` | number | Last directory sync \(Unix seconds\) |
+|   ↳ `directoryKey` | string | Directory sync that owns the user |
+|   ↳ `notes` | string | Notes |
+|   ↳ `aliases` | json | Username aliases by position |
+|   ↳ `customAttributes` | json | Custom attributes by name |
+|   ↳ `groups` | array | Groups |
+|     ↳ `groupId` | string | Group ID |
+|     ↳ `name` | string | Group name |
+|     ↳ `description` | string | Group description |
+|     ↳ `status` | string | Sign-in status of every member: Active, Bypass, or Disabled \(casing varies\) |
+|   ↳ `phones` | array | Phones |
+|     ↳ `phoneId` | string | Phone ID |
+|     ↳ `number` | string | Phone number |
+|     ↳ `name` | string | Label |
+|     ↳ `extension` | string | Extension |
+|     ↳ `type` | string | Unknown, Mobile, or Landline |
+|     ↳ `platform` | string | Phone platform |
+|     ↳ `model` | string | Phone model |
+|     ↳ `osVersion` | string | Operating system version |
+|     ↳ `appVersion` | string | Duo Mobile version |
+|     ↳ `activated` | boolean | Whether Duo Mobile is activated |
+|     ↳ `capabilities` | array | What the phone can do: auto, push, sms, phone, mobile_otp |
+|     ↳ `quarantined` | boolean | Whether it is quarantined |
+|     ↳ `tampered` | string | Whether it is jailbroken or rooted |
+|     ↳ `screenLock` | string | Screen lock state |
+|     ↳ `encrypted` | string | Encryption state |
+|     ↳ `lastSeen` | string | When Duo Mobile last made contact |
+|     ↳ `users` | array | People who use the phone |
+|       ↳ `userId` | string | User ID |
+|       ↳ `username` | string | Username |
+|       ↳ `email` | string | Email |
+|   ↳ `hardwareTokens` | array | Hardware tokens |
+|     ↳ `tokenId` | string | Token ID |
+|     ↳ `type` | string | Token type |
+|     ↳ `serial` | string | Serial number |
+|   ↳ `webauthnCredentials` | array | Security keys and platform authenticators |
+|     ↳ `webauthnKey` | string | Credential key, used to delete it |
+|     ↳ `name` | string | Label |
+|     ↳ `label` | string | Kind of authenticator, such as Windows Hello |
+|     ↳ `dateAdded` | number | Registered \(Unix seconds\) |
+|     ↳ `dateLastUsed` | number | Last used \(Unix seconds\) |
 
 </ReferenceDetails>
 
@@ -431,6 +691,58 @@ Sync one user from an external directory now, which can create, update, or mark 
 | --------- | ---- | ----------- |
 | `message` | string | Summary from Duo |
 | `user` | object | The user |
+|   ↳ `userId` | string | User ID |
+|   ↳ `username` | string | Username |
+|   ↳ `email` | string | Email |
+|   ↳ `realName` | string | Display name |
+|   ↳ `firstName` | string | First name |
+|   ↳ `lastName` | string | Last name |
+|   ↳ `status` | string | active, bypass, disabled, locked out, or pending deletion |
+|   ↳ `lockoutReason` | string | Why the user is locked out |
+|   ↳ `isEnrolled` | boolean | Whether the user can do MFA |
+|   ↳ `created` | number | Creation time \(Unix seconds\) |
+|   ↳ `lastLogin` | number | Last sign-in \(Unix seconds\) |
+|   ↳ `lastDirectorySync` | number | Last directory sync \(Unix seconds\) |
+|   ↳ `directoryKey` | string | Directory sync that owns the user |
+|   ↳ `notes` | string | Notes |
+|   ↳ `aliases` | json | Username aliases by position |
+|   ↳ `customAttributes` | json | Custom attributes by name |
+|   ↳ `groups` | array | Groups |
+|     ↳ `groupId` | string | Group ID |
+|     ↳ `name` | string | Group name |
+|     ↳ `description` | string | Group description |
+|     ↳ `status` | string | Sign-in status of every member: Active, Bypass, or Disabled \(casing varies\) |
+|   ↳ `phones` | array | Phones |
+|     ↳ `phoneId` | string | Phone ID |
+|     ↳ `number` | string | Phone number |
+|     ↳ `name` | string | Label |
+|     ↳ `extension` | string | Extension |
+|     ↳ `type` | string | Unknown, Mobile, or Landline |
+|     ↳ `platform` | string | Phone platform |
+|     ↳ `model` | string | Phone model |
+|     ↳ `osVersion` | string | Operating system version |
+|     ↳ `appVersion` | string | Duo Mobile version |
+|     ↳ `activated` | boolean | Whether Duo Mobile is activated |
+|     ↳ `capabilities` | array | What the phone can do: auto, push, sms, phone, mobile_otp |
+|     ↳ `quarantined` | boolean | Whether it is quarantined |
+|     ↳ `tampered` | string | Whether it is jailbroken or rooted |
+|     ↳ `screenLock` | string | Screen lock state |
+|     ↳ `encrypted` | string | Encryption state |
+|     ↳ `lastSeen` | string | When Duo Mobile last made contact |
+|     ↳ `users` | array | People who use the phone |
+|       ↳ `userId` | string | User ID |
+|       ↳ `username` | string | Username |
+|       ↳ `email` | string | Email |
+|   ↳ `hardwareTokens` | array | Hardware tokens |
+|     ↳ `tokenId` | string | Token ID |
+|     ↳ `type` | string | Token type |
+|     ↳ `serial` | string | Serial number |
+|   ↳ `webauthnCredentials` | array | Security keys and platform authenticators |
+|     ↳ `webauthnKey` | string | Credential key, used to delete it |
+|     ↳ `name` | string | Label |
+|     ↳ `label` | string | Kind of authenticator, such as Windows Hello |
+|     ↳ `dateAdded` | number | Registered \(Unix seconds\) |
+|     ↳ `dateLastUsed` | number | Last used \(Unix seconds\) |
 
 </ReferenceDetails>
 
@@ -477,6 +789,13 @@ List when everyone's bypass codes were made and expire. Never returns the codes 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `bypassCodes` | array | Bypass code details, without the codes |
+|   ↳ `bypassCodeId` | string | Bypass code ID |
+|   ↳ `adminEmail` | string | Admin who created it |
+|   ↳ `created` | number | Created \(Unix seconds\) |
+|   ↳ `expiration` | number | Expires \(Unix seconds\), or null when it never does |
+|   ↳ `reuseCount` | number | Uses left, or null when unlimited |
+|   ↳ `userId` | string | User ID, when listing every user |
+|   ↳ `username` | string | Username, when listing every user |
 | `nextOffset` | number | Offset of the next page, or null on the last page |
 | `totalObjects` | number | Total matching records, when Duo reports it |
 
@@ -552,6 +871,10 @@ List Duo groups.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `groups` | array | Groups |
+|   ↳ `groupId` | string | Group ID |
+|   ↳ `name` | string | Group name |
+|   ↳ `description` | string | Group description |
+|   ↳ `status` | string | Sign-in status of every member: Active, Bypass, or Disabled \(casing varies\) |
 | `nextOffset` | number | Offset of the next page, or null on the last page |
 | `totalObjects` | number | Total matching records, when Duo reports it |
 
@@ -630,6 +953,10 @@ Create a Duo group.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `group` | object | The group |
+|   ↳ `groupId` | string | Group ID |
+|   ↳ `name` | string | Group name |
+|   ↳ `description` | string | Group description |
+|   ↳ `status` | string | Sign-in status of every member: Active, Bypass, or Disabled \(casing varies\) |
 
 </ReferenceDetails>
 
@@ -653,6 +980,10 @@ Change a Duo group. Its status applies to every member: Bypass turns MFA off for
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `group` | object | The group |
+|   ↳ `groupId` | string | Group ID |
+|   ↳ `name` | string | Group name |
+|   ↳ `description` | string | Group description |
+|   ↳ `status` | string | Sign-in status of every member: Active, Bypass, or Disabled \(casing varies\) |
 
 </ReferenceDetails>
 
@@ -741,6 +1072,26 @@ List every phone in Duo, a page at a time.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `phones` | array | Phones |
+|   ↳ `phoneId` | string | Phone ID |
+|   ↳ `number` | string | Phone number |
+|   ↳ `name` | string | Label |
+|   ↳ `extension` | string | Extension |
+|   ↳ `type` | string | Unknown, Mobile, or Landline |
+|   ↳ `platform` | string | Phone platform |
+|   ↳ `model` | string | Phone model |
+|   ↳ `osVersion` | string | Operating system version |
+|   ↳ `appVersion` | string | Duo Mobile version |
+|   ↳ `activated` | boolean | Whether Duo Mobile is activated |
+|   ↳ `capabilities` | array | What the phone can do: auto, push, sms, phone, mobile_otp |
+|   ↳ `quarantined` | boolean | Whether it is quarantined |
+|   ↳ `tampered` | string | Whether it is jailbroken or rooted |
+|   ↳ `screenLock` | string | Screen lock state |
+|   ↳ `encrypted` | string | Encryption state |
+|   ↳ `lastSeen` | string | When Duo Mobile last made contact |
+|   ↳ `users` | array | People who use the phone |
+|     ↳ `userId` | string | User ID |
+|     ↳ `username` | string | Username |
+|     ↳ `email` | string | Email |
 | `nextOffset` | number | Offset of the next page, or null on the last page |
 | `totalObjects` | number | Total matching records, when Duo reports it |
 
@@ -807,6 +1158,26 @@ Get one phone, with the users it belongs to.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `phone` | object | The phone |
+|   ↳ `phoneId` | string | Phone ID |
+|   ↳ `number` | string | Phone number |
+|   ↳ `name` | string | Label |
+|   ↳ `extension` | string | Extension |
+|   ↳ `type` | string | Unknown, Mobile, or Landline |
+|   ↳ `platform` | string | Phone platform |
+|   ↳ `model` | string | Phone model |
+|   ↳ `osVersion` | string | Operating system version |
+|   ↳ `appVersion` | string | Duo Mobile version |
+|   ↳ `activated` | boolean | Whether Duo Mobile is activated |
+|   ↳ `capabilities` | array | What the phone can do: auto, push, sms, phone, mobile_otp |
+|   ↳ `quarantined` | boolean | Whether it is quarantined |
+|   ↳ `tampered` | string | Whether it is jailbroken or rooted |
+|   ↳ `screenLock` | string | Screen lock state |
+|   ↳ `encrypted` | string | Encryption state |
+|   ↳ `lastSeen` | string | When Duo Mobile last made contact |
+|   ↳ `users` | array | People who use the phone |
+|     ↳ `userId` | string | User ID |
+|     ↳ `username` | string | Username |
+|     ↳ `email` | string | Email |
 
 </ReferenceDetails>
 
@@ -831,6 +1202,26 @@ Create a phone. Add it to a user with Add Phone to User.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `phone` | object | The phone |
+|   ↳ `phoneId` | string | Phone ID |
+|   ↳ `number` | string | Phone number |
+|   ↳ `name` | string | Label |
+|   ↳ `extension` | string | Extension |
+|   ↳ `type` | string | Unknown, Mobile, or Landline |
+|   ↳ `platform` | string | Phone platform |
+|   ↳ `model` | string | Phone model |
+|   ↳ `osVersion` | string | Operating system version |
+|   ↳ `appVersion` | string | Duo Mobile version |
+|   ↳ `activated` | boolean | Whether Duo Mobile is activated |
+|   ↳ `capabilities` | array | What the phone can do: auto, push, sms, phone, mobile_otp |
+|   ↳ `quarantined` | boolean | Whether it is quarantined |
+|   ↳ `tampered` | string | Whether it is jailbroken or rooted |
+|   ↳ `screenLock` | string | Screen lock state |
+|   ↳ `encrypted` | string | Encryption state |
+|   ↳ `lastSeen` | string | When Duo Mobile last made contact |
+|   ↳ `users` | array | People who use the phone |
+|     ↳ `userId` | string | User ID |
+|     ↳ `username` | string | Username |
+|     ↳ `email` | string | Email |
 
 </ReferenceDetails>
 
@@ -856,6 +1247,26 @@ Change a phone. Fields left blank keep their value.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `phone` | object | The phone |
+|   ↳ `phoneId` | string | Phone ID |
+|   ↳ `number` | string | Phone number |
+|   ↳ `name` | string | Label |
+|   ↳ `extension` | string | Extension |
+|   ↳ `type` | string | Unknown, Mobile, or Landline |
+|   ↳ `platform` | string | Phone platform |
+|   ↳ `model` | string | Phone model |
+|   ↳ `osVersion` | string | Operating system version |
+|   ↳ `appVersion` | string | Duo Mobile version |
+|   ↳ `activated` | boolean | Whether Duo Mobile is activated |
+|   ↳ `capabilities` | array | What the phone can do: auto, push, sms, phone, mobile_otp |
+|   ↳ `quarantined` | boolean | Whether it is quarantined |
+|   ↳ `tampered` | string | Whether it is jailbroken or rooted |
+|   ↳ `screenLock` | string | Screen lock state |
+|   ↳ `encrypted` | string | Encryption state |
+|   ↳ `lastSeen` | string | When Duo Mobile last made contact |
+|   ↳ `users` | array | People who use the phone |
+|     ↳ `userId` | string | User ID |
+|     ↳ `username` | string | Username |
+|     ↳ `email` | string | Email |
 
 </ReferenceDetails>
 
@@ -1038,6 +1449,17 @@ List hardware tokens, or find one by type and serial number.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `tokens` | array | Hardware tokens |
+|   ↳ `tokenId` | string | Hardware token ID |
+|   ↳ `type` | string | h6 \(HOTP-6\), h8 \(HOTP-8\), yk \(YubiKey AES\), or d1 \(Duo-D100\) |
+|   ↳ `serial` | string | Serial number |
+|   ↳ `users` | array | Users of the token, when listing every token |
+|     ↳ `userId` | string | User ID |
+|     ↳ `username` | string | Username |
+|     ↳ `email` | string | Email |
+|   ↳ `admins` | array | Administrators of the token, when listing every token |
+|     ↳ `adminId` | string | Administrator ID |
+|     ↳ `name` | string | Name |
+|     ↳ `email` | string | Email |
 | `nextOffset` | number | Offset of the next page, or null on the last page |
 | `totalObjects` | number | Total matching records, when Duo reports it |
 
@@ -1095,6 +1517,17 @@ Get one hardware token with its users.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `token` | object | The hardware token |
+|   ↳ `tokenId` | string | Hardware token ID |
+|   ↳ `type` | string | h6 \(HOTP-6\), h8 \(HOTP-8\), yk \(YubiKey AES\), or d1 \(Duo-D100\) |
+|   ↳ `serial` | string | Serial number |
+|   ↳ `users` | array | Users of the token, when listing every token |
+|     ↳ `userId` | string | User ID |
+|     ↳ `username` | string | Username |
+|     ↳ `email` | string | Email |
+|   ↳ `admins` | array | Administrators of the token, when listing every token |
+|     ↳ `adminId` | string | Administrator ID |
+|     ↳ `name` | string | Name |
+|     ↳ `email` | string | Email |
 
 </ReferenceDetails>
 
@@ -1120,6 +1553,17 @@ Import an OTP hardware token. HOTP tokens need their secret; YubiKeys need their
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `token` | object | The hardware token |
+|   ↳ `tokenId` | string | Hardware token ID |
+|   ↳ `type` | string | h6 \(HOTP-6\), h8 \(HOTP-8\), yk \(YubiKey AES\), or d1 \(Duo-D100\) |
+|   ↳ `serial` | string | Serial number |
+|   ↳ `users` | array | Users of the token, when listing every token |
+|     ↳ `userId` | string | User ID |
+|     ↳ `username` | string | Username |
+|     ↳ `email` | string | Email |
+|   ↳ `admins` | array | Administrators of the token, when listing every token |
+|     ↳ `adminId` | string | Administrator ID |
+|     ↳ `name` | string | Name |
+|     ↳ `email` | string | Email |
 
 </ReferenceDetails>
 
@@ -1232,6 +1676,19 @@ List every security key, passkey, and platform authenticator registered in Duo.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `credentials` | array | Security keys and passkeys |
+|   ↳ `webauthnKey` | string | Credential key, used to delete it |
+|   ↳ `name` | string | Label |
+|   ↳ `label` | string | Kind of authenticator, such as Windows Hello |
+|   ↳ `dateAdded` | number | Registered \(Unix seconds\) |
+|   ↳ `dateLastUsed` | number | Last used \(Unix seconds\) |
+|   ↳ `registeredAs` | string | platform, cross-platform, or unknown |
+|   ↳ `userVerificationCapable` | boolean | Whether it can verify the person itself, allowing passwordless sign-in |
+|   ↳ `backupEligible` | boolean | Whether it can be used from several devices \(a synced passkey\) |
+|   ↳ `user` | object | Its user, or null when it belongs to an administrator |
+|     ↳ `userId` | string | User ID |
+|     ↳ `username` | string | Username |
+|     ↳ `email` | string | Email |
+|   ↳ `adminId` | string | Its administrator, when it belongs to one |
 | `nextOffset` | number | Offset of the next page, or null on the last page |
 | `totalObjects` | number | Total matching records, when Duo reports it |
 
@@ -1350,6 +1807,28 @@ List the computers and phones that have accessed Duo-protected applications, wit
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `endpoints` | array | Endpoints |
+|   ↳ `epkey` | string | Endpoint key |
+|   ↳ `deviceName` | string | Hostname |
+|   ↳ `username` | string | Duo username of its user |
+|   ↳ `email` | string | Email of its user |
+|   ↳ `type` | string | Device class |
+|   ↳ `model` | string | Device model |
+|   ↳ `osFamily` | string | Operating system |
+|   ↳ `osVersion` | string | Operating system version |
+|   ↳ `osSoftwareStatus` | string | up-to-date, out-of-date, end-of-life, and similar |
+|   ↳ `trustedEndpoint` | string | Whether Duo manages it: yes, no, or unknown |
+|   ↳ `diskEncryptionStatus` | string | On, Off, or Unknown |
+|   ↳ `firewallStatus` | string | On, Off, or Unknown |
+|   ↳ `passwordStatus` | string | Set, Unset, or Unknown |
+|   ↳ `duoDesktopVersion` | string | Duo Desktop version |
+|   ↳ `lastUpdated` | number | Last access to Duo \(Unix seconds\) |
+|   ↳ `browsers` | array | Browsers seen on it |
+|     ↳ `family` | string | Browser |
+|     ↳ `version` | string | Version |
+|     ↳ `lastUsed` | number | Last used \(Unix seconds\) |
+|   ↳ `securityAgents` | array | Security agents found on it \(Duo Premier\) |
+|     ↳ `name` | string | Agent |
+|     ↳ `version` | string | Version |
 | `nextOffset` | number | Offset of the next page, or null on the last page |
 | `totalObjects` | number | Total matching records, when Duo reports it |
 
@@ -1372,6 +1851,28 @@ Get one endpoint and its health. Needs Duo Advantage or Premier.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `endpoint` | object | The endpoint |
+|   ↳ `epkey` | string | Endpoint key |
+|   ↳ `deviceName` | string | Hostname |
+|   ↳ `username` | string | Duo username of its user |
+|   ↳ `email` | string | Email of its user |
+|   ↳ `type` | string | Device class |
+|   ↳ `model` | string | Device model |
+|   ↳ `osFamily` | string | Operating system |
+|   ↳ `osVersion` | string | Operating system version |
+|   ↳ `osSoftwareStatus` | string | up-to-date, out-of-date, end-of-life, and similar |
+|   ↳ `trustedEndpoint` | string | Whether Duo manages it: yes, no, or unknown |
+|   ↳ `diskEncryptionStatus` | string | On, Off, or Unknown |
+|   ↳ `firewallStatus` | string | On, Off, or Unknown |
+|   ↳ `passwordStatus` | string | Set, Unset, or Unknown |
+|   ↳ `duoDesktopVersion` | string | Duo Desktop version |
+|   ↳ `lastUpdated` | number | Last access to Duo \(Unix seconds\) |
+|   ↳ `browsers` | array | Browsers seen on it |
+|     ↳ `family` | string | Browser |
+|     ↳ `version` | string | Version |
+|     ↳ `lastUsed` | number | Last used \(Unix seconds\) |
+|   ↳ `securityAgents` | array | Security agents found on it \(Duo Premier\) |
+|     ↳ `name` | string | Agent |
+|     ↳ `version` | string | Version |
 
 </ReferenceDetails>
 
@@ -1393,6 +1894,14 @@ List computers registered through Duo Desktop.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `registeredDevices` | array | Registered devices |
+|   ↳ `compkey` | string | Device key, used to block or unblock it |
+|   ↳ `deviceName` | string | Hostname |
+|   ↳ `deviceOs` | string | Operating system |
+|   ↳ `identifier` | string | Device identifier |
+|   ↳ `users` | array | Its users |
+|     ↳ `userId` | string | User ID |
+|     ↳ `username` | string | Username |
+|     ↳ `email` | string | Email |
 | `nextOffset` | number | Offset of the next page, or null on the last page |
 | `totalObjects` | number | Total matching records, when Duo reports it |
 
@@ -1456,6 +1965,18 @@ List the applications protected by Duo and their settings. Secret keys are never
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `applications` | array | Applications |
+|   ↳ `integrationKey` | string | Integration key |
+|   ↳ `name` | string | Name |
+|   ↳ `type` | string | Application type, such as adminapi |
+|   ↳ `notes` | string | Description |
+|   ↳ `userAccess` | string | ALL_USERS, NO_USERS, or PERMITTED_GROUPS |
+|   ↳ `groupsAllowed` | array | Group IDs allowed in, when access is limited to groups |
+|   ↳ `policyKey` | string | Custom policy attached to it |
+|   ↳ `sensitivityLevel` | string | Critical, High, Medium, or Low |
+|   ↳ `complianceRequirements` | array | Frameworks such as SOX or HIPAA |
+|   ↳ `networksForApiAccess` | string | Networks allowed to call it, for Admin API applications |
+|   ↳ `selfServiceAllowed` | boolean | Whether people can manage their own devices from its prompt |
+|   ↳ `permissions` | json | Admin API permissions by name \(read_log, read_resource, write_resource, integrations, …\), true when granted |
 | `nextOffset` | number | Offset of the next page, or null on the last page |
 | `totalObjects` | number | Total matching records, when Duo reports it |
 
@@ -1478,6 +1999,18 @@ Get one application's settings. Its secret key is never returned. Needs Grant ap
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `application` | object | The application |
+|   ↳ `integrationKey` | string | Integration key |
+|   ↳ `name` | string | Name |
+|   ↳ `type` | string | Application type, such as adminapi |
+|   ↳ `notes` | string | Description |
+|   ↳ `userAccess` | string | ALL_USERS, NO_USERS, or PERMITTED_GROUPS |
+|   ↳ `groupsAllowed` | array | Group IDs allowed in, when access is limited to groups |
+|   ↳ `policyKey` | string | Custom policy attached to it |
+|   ↳ `sensitivityLevel` | string | Critical, High, Medium, or Low |
+|   ↳ `complianceRequirements` | array | Frameworks such as SOX or HIPAA |
+|   ↳ `networksForApiAccess` | string | Networks allowed to call it, for Admin API applications |
+|   ↳ `selfServiceAllowed` | boolean | Whether people can manage their own devices from its prompt |
+|   ↳ `permissions` | json | Admin API permissions by name \(read_log, read_resource, write_resource, integrations, …\), true when granted |
 
 </ReferenceDetails>
 
@@ -1499,6 +2032,13 @@ List every policy with its settings.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `policies` | array | Policies |
+|   ↳ `policyKey` | string | Policy key, or global |
+|   ↳ `name` | string | Name |
+|   ↳ `isGlobal` | boolean | Whether it is the global policy |
+|   ↳ `appliesTo` | json | Applications, and groups within them, it applies to |
+|   ↳ `sections` | json | Settings by section \(authentication_methods, new_user, remembered_devices, …\). Which sections exist depends on the Duo edition |
+|   ↳ `createdAt` | number | Created \(Unix seconds\) |
+|   ↳ `updatedAt` | number | Last changed \(Unix seconds\) |
 | `nextOffset` | number | Offset of the next page, or null on the last page |
 | `totalObjects` | number | Total matching records, when Duo reports it |
 
@@ -1521,6 +2061,13 @@ Get one policy with its settings. Use global for the global policy.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `policy` | object | The policy |
+|   ↳ `policyKey` | string | Policy key, or global |
+|   ↳ `name` | string | Name |
+|   ↳ `isGlobal` | boolean | Whether it is the global policy |
+|   ↳ `appliesTo` | json | Applications, and groups within them, it applies to |
+|   ↳ `sections` | json | Settings by section \(authentication_methods, new_user, remembered_devices, …\). Which sections exist depends on the Duo edition |
+|   ↳ `createdAt` | number | Created \(Unix seconds\) |
+|   ↳ `updatedAt` | number | Last changed \(Unix seconds\) |
 
 </ReferenceDetails>
 
@@ -1567,6 +2114,18 @@ List Duo administrators. Activation links are never returned.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `admins` | array | Administrators |
+|   ↳ `adminId` | string | Administrator ID |
+|   ↳ `name` | string | Name |
+|   ↳ `email` | string | Email |
+|   ↳ `phone` | string | Phone number |
+|   ↳ `role` | string | Owner, Administrator, User Manager, Help Desk, and so on |
+|   ↳ `status` | string | Active, Disabled, Expired, Pending Activation, and so on |
+|   ↳ `created` | number | Created \(Unix seconds\) |
+|   ↳ `lastLogin` | number | Last sign-in \(Unix seconds\) |
+|   ↳ `lastDirectorySync` | number | Last directory sync \(Unix seconds\) |
+|   ↳ `passwordChangeRequired` | boolean | Whether they must change their password |
+|   ↳ `restrictedByAdminUnits` | boolean | Whether administrative units limit what they manage |
+|   ↳ `adminUnits` | array | Administrative unit IDs |
 | `nextOffset` | number | Offset of the next page, or null on the last page |
 | `totalObjects` | number | Total matching records, when Duo reports it |
 
@@ -1589,6 +2148,18 @@ Get one Duo administrator. Activation links are never returned.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `admin` | object | The administrator |
+|   ↳ `adminId` | string | Administrator ID |
+|   ↳ `name` | string | Name |
+|   ↳ `email` | string | Email |
+|   ↳ `phone` | string | Phone number |
+|   ↳ `role` | string | Owner, Administrator, User Manager, Help Desk, and so on |
+|   ↳ `status` | string | Active, Disabled, Expired, Pending Activation, and so on |
+|   ↳ `created` | number | Created \(Unix seconds\) |
+|   ↳ `lastLogin` | number | Last sign-in \(Unix seconds\) |
+|   ↳ `lastDirectorySync` | number | Last directory sync \(Unix seconds\) |
+|   ↳ `passwordChangeRequired` | boolean | Whether they must change their password |
+|   ↳ `restrictedByAdminUnits` | boolean | Whether administrative units limit what they manage |
+|   ↳ `adminUnits` | array | Administrative unit IDs |
 
 </ReferenceDetails>
 
@@ -1640,6 +2211,23 @@ Read sign-in and enrollment events, optionally for certain users or applications
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `events` | array | Events |
+|   ↳ `txid` | string | Transaction ID |
+|   ↳ `timestamp` | number | When \(Unix seconds\) |
+|   ↳ `isoTimestamp` | string | When \(ISO 8601\) |
+|   ↳ `eventType` | string | authentication or enrollment |
+|   ↳ `result` | string | success, denied, failure, error, or fraud |
+|   ↳ `reason` | string | Why it had that result |
+|   ↳ `factor` | string | Method used, such as duo_push |
+|   ↳ `userId` | string | User ID |
+|   ↳ `username` | string | Username |
+|   ↳ `email` | string | Email |
+|   ↳ `alias` | string | Alias used to sign in |
+|   ↳ `groups` | array | The user's groups |
+|   ↳ `applicationKey` | string | Application key |
+|   ↳ `applicationName` | string | Application name |
+|   ↳ `accessDevice` | json | Device used to sign in \(browser, os, ip, location, hostname, epkey, and health details\) |
+|   ↳ `authDevice` | json | Device used to approve \(name, type, ip, location, key\) |
+|   ↳ `trustedEndpointStatus` | string | Whether the device passed a trust check |
 | `nextOffset` | string | Pass as Next Offset to read the next page, or null on the last page |
 | `totalObjects` | number | Total matching events, when Duo reports it |
 
@@ -1666,6 +2254,27 @@ Read what administrators and users changed in Duo, such as bypass codes made or 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `events` | array | Events |
+|   ↳ `activityId` | string | Event ID |
+|   ↳ `ts` | string | When \(ISO 8601\) |
+|   ↳ `action` | string | What happened, such as bypass_create |
+|   ↳ `actionDetails` | json | More about the action |
+|   ↳ `actor` | object | Who did it |
+|     ↳ `key` | string | ID |
+|     ↳ `name` | string | Name |
+|     ↳ `type` | string | Kind, such as user or admin |
+|     ↳ `details` | json | Properties Duo recorded for it |
+|   ↳ `target` | object | What it was done to, when anything |
+|     ↳ `key` | string | ID |
+|     ↳ `name` | string | Name |
+|     ↳ `type` | string | Kind, such as user or admin |
+|     ↳ `details` | json | Properties Duo recorded for it |
+|   ↳ `application` | object | Application used, when any |
+|     ↳ `key` | string | ID |
+|     ↳ `name` | string | Name |
+|     ↳ `type` | string | Kind, such as user or admin |
+|     ↳ `details` | json | Properties Duo recorded for it |
+|   ↳ `outcome` | string | SUCCESS or FAILURE, for sign-ins |
+|   ↳ `accessDevice` | json | Device used \(browser, os, ip, location, epkey\) |
 | `nextOffset` | string | Pass as Next Offset to read the next page, or null on the last page |
 | `totalObjects` | number | Total matching events, when Duo reports it |
 
@@ -1693,6 +2302,17 @@ Read the texts and phone calls Duo sent, and the credits they used. Duo allows t
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `events` | array | Events |
+|   ↳ `telephonyId` | string | Event ID |
+|   ↳ `ts` | string | When \(ISO 8601\) |
+|   ↳ `type` | string | sms or phone |
+|   ↳ `context` | string | What it was for |
+|   ↳ `phone` | string | Phone number |
+|   ↳ `credits` | number | Telephony credits used |
+|   ↳ `countryName` | string | Country |
+|   ↳ `regionCode` | string | ISO country code |
+|   ↳ `txid` | string | Related sign-in |
+|   ↳ `userId` | string | User ID, when a user was involved |
+|   ↳ `username` | string | Username, when a user was involved |
 | `nextOffset` | string | Pass as Next Offset to read the next page, or null on the last page |
 | `totalObjects` | number | Total matching events, when Duo reports it |
 

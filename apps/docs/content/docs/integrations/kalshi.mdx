@@ -474,6 +474,46 @@ Retrieve OHLC candlestick data for a specific market
 | --------- | ---- | ----------- |
 | `ticker` | string | Market ticker |
 | `candlesticks` | array | Array of OHLC candlestick data with nested bid/ask/price objects |
+|   ↳ `end_period_ts` | number | End period timestamp \(Unix\) |
+|   ↳ `yes_bid` | object | Yes bid OHLC data |
+|     ↳ `open` | number | Open price \(cents\) |
+|     ↳ `open_dollars` | string | Open price \(dollars\) |
+|     ↳ `low` | number | Low price \(cents\) |
+|     ↳ `low_dollars` | string | Low price \(dollars\) |
+|     ↳ `high` | number | High price \(cents\) |
+|     ↳ `high_dollars` | string | High price \(dollars\) |
+|     ↳ `close` | number | Close price \(cents\) |
+|     ↳ `close_dollars` | string | Close price \(dollars\) |
+|   ↳ `yes_ask` | object | Yes ask OHLC data |
+|     ↳ `open` | number | Open price \(cents\) |
+|     ↳ `open_dollars` | string | Open price \(dollars\) |
+|     ↳ `low` | number | Low price \(cents\) |
+|     ↳ `low_dollars` | string | Low price \(dollars\) |
+|     ↳ `high` | number | High price \(cents\) |
+|     ↳ `high_dollars` | string | High price \(dollars\) |
+|     ↳ `close` | number | Close price \(cents\) |
+|     ↳ `close_dollars` | string | Close price \(dollars\) |
+|   ↳ `price` | object | Trade price OHLC data with additional statistics |
+|     ↳ `open` | number | Open price \(cents\) |
+|     ↳ `open_dollars` | string | Open price \(dollars\) |
+|     ↳ `low` | number | Low price \(cents\) |
+|     ↳ `low_dollars` | string | Low price \(dollars\) |
+|     ↳ `high` | number | High price \(cents\) |
+|     ↳ `high_dollars` | string | High price \(dollars\) |
+|     ↳ `close` | number | Close price \(cents\) |
+|     ↳ `close_dollars` | string | Close price \(dollars\) |
+|     ↳ `mean` | number | Mean price \(cents\) |
+|     ↳ `mean_dollars` | string | Mean price \(dollars\) |
+|     ↳ `previous` | number | Previous price \(cents\) |
+|     ↳ `previous_dollars` | string | Previous price \(dollars\) |
+|     ↳ `min` | number | Min price \(cents\) |
+|     ↳ `min_dollars` | string | Min price \(dollars\) |
+|     ↳ `max` | number | Max price \(cents\) |
+|     ↳ `max_dollars` | string | Max price \(dollars\) |
+|   ↳ `volume` | number | Volume \(contracts\) |
+|   ↳ `volume_fp` | string | Volume \(fixed-point string\) |
+|   ↳ `open_interest` | number | Open interest \(contracts\) |
+|   ↳ `open_interest_fp` | string | Open interest \(fixed-point string\) |
 
 </ReferenceDetails>
 
@@ -500,6 +540,12 @@ Retrieve OHLC candlestick data aggregated across all markets in an event
 | `market_tickers` | array | Market tickers included in the aggregated candlesticks |
 | `adjusted_end_ts` | number | Adjusted end timestamp used for the candlestick range \(Unix seconds\) |
 | `market_candlesticks` | array | Array of event-level aggregated OHLC candlestick data with nested bid/ask/price |
+|   ↳ `end_period_ts` | number | End period timestamp \(Unix\) |
+|   ↳ `yes_bid` | object | Yes bid OHLC data |
+|   ↳ `yes_ask` | object | Yes ask OHLC data |
+|   ↳ `price` | object | Trade price OHLC data with statistics |
+|   ↳ `volume_fp` | string | Volume \(fixed-point string\) |
+|   ↳ `open_interest_fp` | string | Open interest \(fixed-point string\) |
 
 </ReferenceDetails>
 

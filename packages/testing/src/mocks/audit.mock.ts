@@ -135,6 +135,8 @@ const AuditAction = {
   MCP_SERVER_ADDED: 'mcp_server.added',
   MCP_SERVER_UPDATED: 'mcp_server.updated',
   MCP_SERVER_REMOVED: 'mcp_server.removed',
+  MEETING_CALENDAR_EVENT_LINKED: 'meeting.calendar_event_linked',
+  MEETING_CALENDAR_EVENT_UNLINKED: 'meeting.calendar_event_unlinked',
   MEETING_DELETED: 'meeting.deleted',
   MEETING_RESTORED: 'meeting.restored',
   MEETING_SHARED: 'meeting.shared',

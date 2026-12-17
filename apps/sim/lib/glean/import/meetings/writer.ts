@@ -24,15 +24,13 @@ import type { GleanItemWriter, GleanWriteResult } from '@/lib/glean/import/write
 import { linksToGlean } from '@/lib/glean/links'
 import type { GleanMeetingItem, GleanMeetingPart } from '@/lib/glean/types'
 import { holdMembership, type MeetingActor, ownedMeetings } from '@/lib/meetings/access'
-import { MEETING_TITLE_MAX_LENGTH } from '@/lib/meetings/constants'
+import {
+  MEETING_DOC_MAX_BYTES,
+  MEETING_GIST_MAX_LENGTH,
+  MEETING_TITLE_MAX_LENGTH,
+} from '@/lib/meetings/constants'
+import { reconcileMeetingDoc } from '@/lib/meetings/documents/live'
 
-/**
- * PostgreSQL refuses to index a text whose distinct words pass 1 MB, counted with what it adds to
- * each: up to three times the text's own size, when it is all hyphenated words.
- */
-const PART_MAX_BYTES = 300_000
-/** The first paragraph of a summary stands alone in lists, so one longer than this stays in the body. */
-const GIST_MAX_LENGTH = 1_000
 /** More people than any meeting's page or search is of use for. */
 const MAX_ATTENDEES = 1_000
 
@@ -72,7 +70,7 @@ const MARKDOWN = /[*_~`|[\]<>\\]|https?:\/\/|&#?\w+;/
 function splitSummary(markdown: string): { gist: string; body: string } {
   const whole = { gist: '', body: markdown }
   const [first] = markdown.split(/\r?\n[ \t]*\r?\n/, 1)
-  if (first.length > GIST_MAX_LENGTH) return whole
+  if (first.length > MEETING_GIST_MAX_LENGTH) return whole
   const lines = first.split(/\r?\n/)
   const gist = lines
     .map((line) => line.trim())
@@ -92,7 +90,7 @@ function contentOf(item: GleanMeetingItem): ImportedContent | Failure {
       detail: 'The summary and the notes are both empty',
     }
   for (const [name, text] of Object.entries({ summary, notes })) {
-    if (text && Buffer.byteLength(text) > PART_MAX_BYTES)
+    if (text && Buffer.byteLength(text) > MEETING_DOC_MAX_BYTES)
       return { outcome: 'failed', reason: 'too_large', detail: name }
   }
   const attendees = new Map<string, string | null>()
@@ -197,6 +195,7 @@ async function saveSummary(
       .set({ ...values, version: current.version + 1 })
       .where(eq(meetingSummary.meetingId, meetingId))
   else await tx.insert(meetingSummary).values({ meetingId, ...values })
+  await reconcileMeetingDoc(tx, meetingId, 'summary')
 }
 
 async function saveNotes(
@@ -211,6 +210,7 @@ async function saveNotes(
       .set({ content, version: current.version + 1, updatedAt: new Date() })
       .where(eq(meetingNote.meetingId, meetingId))
   else await tx.insert(meetingNote).values({ meetingId, content })
+  await reconcileMeetingDoc(tx, meetingId, 'notes')
 }
 
 /** The person's time zone, which an imported meeting's date is told in. */

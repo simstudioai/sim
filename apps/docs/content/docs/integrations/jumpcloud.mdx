@@ -35,6 +35,27 @@ Find JumpCloud users by partial text (such as part of an email or username) and/
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `users` | array | Users on this page |
+|   ↳ `id` | string | User ID |
+|   ↳ `username` | string | Username |
+|   ↳ `email` | string | Primary email address |
+|   ↳ `firstname` | string | First name |
+|   ↳ `lastname` | string | Last name |
+|   ↳ `displayname` | string | Display name |
+|   ↳ `state` | string | Account state: STAGED, ACTIVATED, or SUSPENDED |
+|   ↳ `activated` | boolean | Whether the user is activated |
+|   ↳ `suspended` | boolean | Whether the user is suspended |
+|   ↳ `accountLocked` | boolean | Whether the account is locked after failed logins |
+|   ↳ `passwordExpired` | boolean | Whether the password has expired |
+|   ↳ `passwordExpirationDate` | string | When the password expires |
+|   ↳ `mfaStatus` | string | Overall MFA enrollment status, such as ENROLLED or NOT_ENROLLED |
+|   ↳ `totpEnabled` | boolean | Whether TOTP MFA is enabled |
+|   ↳ `department` | string | Department |
+|   ↳ `jobTitle` | string | Job title |
+|   ↳ `employeeIdentifier` | string | Employee ID |
+|   ↳ `company` | string | Company |
+|   ↳ `location` | string | Location |
+|   ↳ `manager` | string | Manager's user ID |
+|   ↳ `created` | string | When the user was created |
 | `totalCount` | number | Total users matching the search |
 
 </ReferenceDetails>
@@ -56,6 +77,27 @@ Read a JumpCloud user by ID, including state, lock, password and MFA status.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `user` | json | The user |
+|   ↳ `id` | string | User ID |
+|   ↳ `username` | string | Username |
+|   ↳ `email` | string | Primary email address |
+|   ↳ `firstname` | string | First name |
+|   ↳ `lastname` | string | Last name |
+|   ↳ `displayname` | string | Display name |
+|   ↳ `state` | string | Account state: STAGED, ACTIVATED, or SUSPENDED |
+|   ↳ `activated` | boolean | Whether the user is activated |
+|   ↳ `suspended` | boolean | Whether the user is suspended |
+|   ↳ `accountLocked` | boolean | Whether the account is locked after failed logins |
+|   ↳ `passwordExpired` | boolean | Whether the password has expired |
+|   ↳ `passwordExpirationDate` | string | When the password expires |
+|   ↳ `mfaStatus` | string | Overall MFA enrollment status, such as ENROLLED or NOT_ENROLLED |
+|   ↳ `totpEnabled` | boolean | Whether TOTP MFA is enabled |
+|   ↳ `department` | string | Department |
+|   ↳ `jobTitle` | string | Job title |
+|   ↳ `employeeIdentifier` | string | Employee ID |
+|   ↳ `company` | string | Company |
+|   ↳ `location` | string | Location |
+|   ↳ `manager` | string | Manager's user ID |
+|   ↳ `created` | string | When the user was created |
 
 </ReferenceDetails>
 
@@ -88,6 +130,27 @@ Create a JumpCloud user. Without a state, JumpCloud applies the organization's d
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `user` | json | The created user |
+|   ↳ `id` | string | User ID |
+|   ↳ `username` | string | Username |
+|   ↳ `email` | string | Primary email address |
+|   ↳ `firstname` | string | First name |
+|   ↳ `lastname` | string | Last name |
+|   ↳ `displayname` | string | Display name |
+|   ↳ `state` | string | Account state: STAGED, ACTIVATED, or SUSPENDED |
+|   ↳ `activated` | boolean | Whether the user is activated |
+|   ↳ `suspended` | boolean | Whether the user is suspended |
+|   ↳ `accountLocked` | boolean | Whether the account is locked after failed logins |
+|   ↳ `passwordExpired` | boolean | Whether the password has expired |
+|   ↳ `passwordExpirationDate` | string | When the password expires |
+|   ↳ `mfaStatus` | string | Overall MFA enrollment status, such as ENROLLED or NOT_ENROLLED |
+|   ↳ `totpEnabled` | boolean | Whether TOTP MFA is enabled |
+|   ↳ `department` | string | Department |
+|   ↳ `jobTitle` | string | Job title |
+|   ↳ `employeeIdentifier` | string | Employee ID |
+|   ↳ `company` | string | Company |
+|   ↳ `location` | string | Location |
+|   ↳ `manager` | string | Manager's user ID |
+|   ↳ `created` | string | When the user was created |
 
 </ReferenceDetails>
 
@@ -121,6 +184,27 @@ Update a JumpCloud user. Only the fields you set are sent; everything else is le
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `user` | json | The updated user |
+|   ↳ `id` | string | User ID |
+|   ↳ `username` | string | Username |
+|   ↳ `email` | string | Primary email address |
+|   ↳ `firstname` | string | First name |
+|   ↳ `lastname` | string | Last name |
+|   ↳ `displayname` | string | Display name |
+|   ↳ `state` | string | Account state: STAGED, ACTIVATED, or SUSPENDED |
+|   ↳ `activated` | boolean | Whether the user is activated |
+|   ↳ `suspended` | boolean | Whether the user is suspended |
+|   ↳ `accountLocked` | boolean | Whether the account is locked after failed logins |
+|   ↳ `passwordExpired` | boolean | Whether the password has expired |
+|   ↳ `passwordExpirationDate` | string | When the password expires |
+|   ↳ `mfaStatus` | string | Overall MFA enrollment status, such as ENROLLED or NOT_ENROLLED |
+|   ↳ `totpEnabled` | boolean | Whether TOTP MFA is enabled |
+|   ↳ `department` | string | Department |
+|   ↳ `jobTitle` | string | Job title |
+|   ↳ `employeeIdentifier` | string | Employee ID |
+|   ↳ `company` | string | Company |
+|   ↳ `location` | string | Location |
+|   ↳ `manager` | string | Manager's user ID |
+|   ↳ `created` | string | When the user was created |
 
 </ReferenceDetails>
 
@@ -274,6 +358,11 @@ List JumpCloud user groups, optionally filtered, to find the ID of a group by na
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `groups` | array | User groups on this page |
+|   ↳ `id` | string | Group ID |
+|   ↳ `name` | string | Group name |
+|   ↳ `description` | string | Group description |
+|   ↳ `email` | string | Group email address |
+|   ↳ `membershipMethod` | string | NOTSET, STATIC, DYNAMIC_REVIEW_REQUIRED, or DYNAMIC_AUTOMATED |
 | `count` | number | Groups on this page; when it equals the limit, read the next page with skip |
 
 </ReferenceDetails>
@@ -397,6 +486,22 @@ Find JumpCloud devices (systems) by partial text, such as part of a hostname, an
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `devices` | array | Devices on this page |
+|   ↳ `id` | string | Device \(system\) ID |
+|   ↳ `displayName` | string | Display name |
+|   ↳ `hostname` | string | Hostname |
+|   ↳ `serialNumber` | string | Serial number |
+|   ↳ `os` | string | Operating system |
+|   ↳ `osFamily` | string | OS family, such as windows or darwin |
+|   ↳ `version` | string | OS version |
+|   ↳ `arch` | string | CPU architecture |
+|   ↳ `active` | boolean | Whether the agent is connected right now |
+|   ↳ `lastContact` | string | When the agent last checked in |
+|   ↳ `agentVersion` | string | JumpCloud agent version |
+|   ↳ `primaryUserId` | string | Primary user's ID |
+|   ↳ `fdeActive` | boolean | Whether full disk encryption is on |
+|   ↳ `fdeKeyPresent` | boolean | Whether JumpCloud holds the recovery key |
+|   ↳ `mdmVendor` | string | MDM vendor: internal, external, none, or unknown |
+|   ↳ `created` | string | When the device was added |
 | `totalCount` | number | Total devices matching the search |
 
 </ReferenceDetails>
@@ -418,6 +523,22 @@ Read a JumpCloud device (system) by ID: OS, serial number, agent check-in, prima
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `device` | json | The device |
+|   ↳ `id` | string | Device \(system\) ID |
+|   ↳ `displayName` | string | Display name |
+|   ↳ `hostname` | string | Hostname |
+|   ↳ `serialNumber` | string | Serial number |
+|   ↳ `os` | string | Operating system |
+|   ↳ `osFamily` | string | OS family, such as windows or darwin |
+|   ↳ `version` | string | OS version |
+|   ↳ `arch` | string | CPU architecture |
+|   ↳ `active` | boolean | Whether the agent is connected right now |
+|   ↳ `lastContact` | string | When the agent last checked in |
+|   ↳ `agentVersion` | string | JumpCloud agent version |
+|   ↳ `primaryUserId` | string | Primary user's ID |
+|   ↳ `fdeActive` | boolean | Whether full disk encryption is on |
+|   ↳ `fdeKeyPresent` | boolean | Whether JumpCloud holds the recovery key |
+|   ↳ `mdmVendor` | string | MDM vendor: internal, external, none, or unknown |
+|   ↳ `created` | string | When the device was added |
 
 </ReferenceDetails>
 
@@ -515,6 +636,14 @@ List the SSO applications set up in JumpCloud, optionally filtered, to find an a
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `applications` | array | Applications on this page |
+|   ↳ `id` | string | Application ID |
+|   ↳ `name` | string | Application name |
+|   ↳ `displayName` | string | Display name |
+|   ↳ `displayLabel` | string | Display label |
+|   ↳ `description` | string | Application description |
+|   ↳ `active` | boolean | Whether the application is active |
+|   ↳ `ssoUrl` | string | Single sign-on URL |
+|   ↳ `created` | string | When the application was added |
 | `totalCount` | number | Total number of applications |
 
 </ReferenceDetails>
@@ -810,6 +939,19 @@ Find the results of commands run on JumpCloud devices, such as every result of o
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `results` | array | Command results on this page |
+|   ↳ `id` | string | Command result ID |
+|   ↳ `name` | string | Name of the command |
+|   ↳ `deviceId` | string | Device the command ran on |
+|   ↳ `deviceName` | string | Display name of that device |
+|   ↳ `user` | string | User the command ran as |
+|   ↳ `sudo` | boolean | Whether it ran with sudo rights |
+|   ↳ `exitCode` | number | Exit code of the command |
+|   ↳ `output` | string | Output of the command; search results hold only its first 40 characters |
+|   ↳ `error` | string | Error output; search results hold only its first 40 characters |
+|   ↳ `requestTime` | string | When the command was sent |
+|   ↳ `responseTime` | string | When the command finished |
+|   ↳ `workflowId` | string | ID of the saved command |
+|   ↳ `workflowInstanceId` | string | ID of the run, as Run Command returns it |
 | `totalCount` | number | Total command results matching the search |
 
 </ReferenceDetails>
@@ -831,6 +973,19 @@ Read one result of a command run on a JumpCloud device, with its full output, er
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `result` | json | The command result |
+|   ↳ `id` | string | Command result ID |
+|   ↳ `name` | string | Name of the command |
+|   ↳ `deviceId` | string | Device the command ran on |
+|   ↳ `deviceName` | string | Display name of that device |
+|   ↳ `user` | string | User the command ran as |
+|   ↳ `sudo` | boolean | Whether it ran with sudo rights |
+|   ↳ `exitCode` | number | Exit code of the command |
+|   ↳ `output` | string | Output of the command; search results hold only its first 40 characters |
+|   ↳ `error` | string | Error output; search results hold only its first 40 characters |
+|   ↳ `requestTime` | string | When the command was sent |
+|   ↳ `responseTime` | string | When the command finished |
+|   ↳ `workflowId` | string | ID of the saved command |
+|   ↳ `workflowInstanceId` | string | ID of the run, as Run Command returns it |
 
 </ReferenceDetails>
 
@@ -873,6 +1028,22 @@ Delete a JumpCloud device (system) record. A connected device uninstalls the Jum
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `device` | json | The deleted device |
+|   ↳ `id` | string | Device \(system\) ID |
+|   ↳ `displayName` | string | Display name |
+|   ↳ `hostname` | string | Hostname |
+|   ↳ `serialNumber` | string | Serial number |
+|   ↳ `os` | string | Operating system |
+|   ↳ `osFamily` | string | OS family, such as windows or darwin |
+|   ↳ `version` | string | OS version |
+|   ↳ `arch` | string | CPU architecture |
+|   ↳ `active` | boolean | Whether the agent is connected right now |
+|   ↳ `lastContact` | string | When the agent last checked in |
+|   ↳ `agentVersion` | string | JumpCloud agent version |
+|   ↳ `primaryUserId` | string | Primary user's ID |
+|   ↳ `fdeActive` | boolean | Whether full disk encryption is on |
+|   ↳ `fdeKeyPresent` | boolean | Whether JumpCloud holds the recovery key |
+|   ↳ `mdmVendor` | string | MDM vendor: internal, external, none, or unknown |
+|   ↳ `created` | string | When the device was added |
 
 </ReferenceDetails>
 
@@ -894,6 +1065,27 @@ Permanently delete a JumpCloud user. To take access away and keep the account, u
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `user` | json | The deleted user |
+|   ↳ `id` | string | User ID |
+|   ↳ `username` | string | Username |
+|   ↳ `email` | string | Primary email address |
+|   ↳ `firstname` | string | First name |
+|   ↳ `lastname` | string | Last name |
+|   ↳ `displayname` | string | Display name |
+|   ↳ `state` | string | Account state: STAGED, ACTIVATED, or SUSPENDED |
+|   ↳ `activated` | boolean | Whether the user is activated |
+|   ↳ `suspended` | boolean | Whether the user is suspended |
+|   ↳ `accountLocked` | boolean | Whether the account is locked after failed logins |
+|   ↳ `passwordExpired` | boolean | Whether the password has expired |
+|   ↳ `passwordExpirationDate` | string | When the password expires |
+|   ↳ `mfaStatus` | string | Overall MFA enrollment status, such as ENROLLED or NOT_ENROLLED |
+|   ↳ `totpEnabled` | boolean | Whether TOTP MFA is enabled |
+|   ↳ `department` | string | Department |
+|   ↳ `jobTitle` | string | Job title |
+|   ↳ `employeeIdentifier` | string | Employee ID |
+|   ↳ `company` | string | Company |
+|   ↳ `location` | string | Location |
+|   ↳ `manager` | string | Manager's user ID |
+|   ↳ `created` | string | When the user was created |
 
 </ReferenceDetails>
 

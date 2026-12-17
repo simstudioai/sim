@@ -235,6 +235,8 @@ let recorder: MeetingRecorder
 let capture: ReturnType<typeof fakeCapture>
 let state: DesktopMeetingRecording | null
 let transcript: DesktopMeetingTranscriptEvent[]
+/** The meetings told of as over. */
+let settled: string[]
 
 function fakeCapture() {
   return {
@@ -265,6 +267,7 @@ async function launch(): Promise<void> {
         throw new Error('The pill failed')
       }
     },
+    onSettled: ({ id }) => settled.push(id),
     onTranscript: (event) => transcript.push(event),
   })
   recorder.restore()
@@ -324,6 +327,7 @@ beforeEach(async () => {
   signedOut = false
   state = null
   transcript = []
+  settled = []
   filePath = join(await mkdtemp(join(tmpdir(), 'sim-meetings-')), 'outbox.json')
   await launch()
 })
@@ -587,6 +591,7 @@ describe('after a crash', () => {
     await startRecording()
     sim.fault = () => null
     await advance(MINUTE)
+    expect(settled).toEqual([sim.only().id])
     expect(sim.texts()).toEqual(['first meeting'])
     expect([...sim.meetings.values()].map(({ status }) => status)).toEqual([
       'processing',

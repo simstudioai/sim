@@ -79,7 +79,7 @@ describe('fork preview revisions', () => {
     const admission = {
       workspaceId: 'source',
       requestId: 'request',
-      requestHash: 'request-hash',
+      requestHash: { value: 'request-hash', alternate: null },
       previewFingerprint: preview.fingerprint,
       choices: {},
     }

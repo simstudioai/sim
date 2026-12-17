@@ -70,6 +70,9 @@ Read records from a ServiceNow table
 | --------- | ---- | ----------- |
 | `records` | array | Array of ServiceNow records |
 | `metadata` | json | Operation metadata |
+|   ↳ `recordCount` | number | Number of records returned |
+|   ↳ `totalCount` | number | Records matching the query, from the X-Total-Count header; null when the instance does not send it |
+|   ↳ `nextOffset` | number | Offset of the next page, from the Link header's next link; null when the instance sends none. A page can hold fewer records than the limit while more follow, so a short page is not proof of the end. |
 
 </ReferenceDetails>
 
@@ -2022,8 +2025,44 @@ Preview what the Identification and Reconciliation engine (IRE) would do with a 
 |   ↳ `additionalRelatedItems` | array | Related lookup CIs taken from the CMDB IRE partial payloads table |
 |   ↳ `info` | array | Skipped reclassifications, each \{code \(SKIPPED_CLASS_SWITCH, SKIPPED_CLASS_DOWNGRADE, SKIPPED_CLASS_UPGRADE\), message, ruleSysId\} |
 | `relations` | array | One result per relationship in the payload relations array |
+|   ↳ `className` | string | sys_class_name of the record |
+|   ↳ `operation` | string | Operation performed, e.g. INSERT, UPDATE, NO_CHANGE, DELETE, UPDATE_WITH_UPGRADE, UPDATE_WITH_DOWNGRADE, UPDATE_WITH_SWITCH, INSERT_AS_INCOMPLETE, INSERT_AS_PARTIAL |
+|   ↳ `errorCount` | number | Number of errors encountered |
+|   ↳ `errors` | array | Errors encountered, each \{error, message\} |
+|     ↳ `error` | string | Type of error or warning |
+|     ↳ `message` | string | Error or warning message |
+|   ↳ `warnings` | array | Warnings encountered, each \{error, message\} |
+|     ↳ `error` | string | Type of error or warning |
+|     ↳ `message` | string | Error or warning message |
+|   ↳ `inputIndices` | array | Indexes of the request entries this result corresponds to |
+|   ↳ `mergedPayloadIds` | array | sys_ids of partial payloads merged while processing this entry |
 | `additionalCommittedItems` | array | CIs processed that were not in the payload items array |
+|   ↳ `className` | string | sys_class_name of the record |
+|   ↳ `operation` | string | Operation performed, e.g. INSERT, UPDATE, NO_CHANGE, DELETE, UPDATE_WITH_UPGRADE, UPDATE_WITH_DOWNGRADE, UPDATE_WITH_SWITCH, INSERT_AS_INCOMPLETE, INSERT_AS_PARTIAL |
+|   ↳ `errorCount` | number | Number of errors encountered |
+|   ↳ `errors` | array | Errors encountered, each \{error, message\} |
+|     ↳ `error` | string | Type of error or warning |
+|     ↳ `message` | string | Error or warning message |
+|   ↳ `warnings` | array | Warnings encountered, each \{error, message\} |
+|     ↳ `error` | string | Type of error or warning |
+|     ↳ `message` | string | Error or warning message |
+|   ↳ `inputIndices` | array | Indexes of the request entries this result corresponds to |
+|   ↳ `mergedPayloadIds` | array | sys_ids of partial payloads merged while processing this entry |
+|   ↳ `sysId` | string | sys_id found through identification, or "Unknown" when identification failed |
+|   ↳ `identifierEntrySysId` | string | sys_id of the identifier rule used, or "Unknown" when identification failed |
+|   ↳ `identificationAttempts` | array | Identification attempts, each \{identifierName, attemptResult \(MATCHED, MULTI_MATCH, NO_MATCH, SKIPPED\), attributes, searchOnTable, hybridEntryCiAttributes\} |
 | `additionalCommittedRelations` | array | Relationships processed that were not in the payload relations array |
+|   ↳ `className` | string | sys_class_name of the record |
+|   ↳ `operation` | string | Operation performed, e.g. INSERT, UPDATE, NO_CHANGE, DELETE, UPDATE_WITH_UPGRADE, UPDATE_WITH_DOWNGRADE, UPDATE_WITH_SWITCH, INSERT_AS_INCOMPLETE, INSERT_AS_PARTIAL |
+|   ↳ `errorCount` | number | Number of errors encountered |
+|   ↳ `errors` | array | Errors encountered, each \{error, message\} |
+|     ↳ `error` | string | Type of error or warning |
+|     ↳ `message` | string | Error or warning message |
+|   ↳ `warnings` | array | Warnings encountered, each \{error, message\} |
+|     ↳ `error` | string | Type of error or warning |
+|     ↳ `message` | string | Error or warning message |
+|   ↳ `inputIndices` | array | Indexes of the request entries this result corresponds to |
+|   ↳ `mergedPayloadIds` | array | sys_ids of partial payloads merged while processing this entry |
 | `errorCount` | number | Errors the reconciliation would hit across every item and relation. ServiceNow answers 200 even when a CI would be rejected, so check this before committing the payload. |
 | `logContextId` | string | Context ID reported for this payload |
 
@@ -2289,6 +2328,26 @@ Read the metadata of one attachment (file name, MIME type, size, owning record, 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `attachment` | json | Attachment metadata; absent fields are null |
+|   ↳ `sys_id` | string | sys_id of the attachment |
+|   ↳ `file_name` | string | File name |
+|   ↳ `content_type` | string | MIME type of the file |
+|   ↳ `size_bytes` | string | Size in bytes |
+|   ↳ `size_compressed` | string | Compressed size in bytes; empty when the file is not compressed |
+|   ↳ `compressed` | string | "true" when the stored file is compressed |
+|   ↳ `download_link` | string | Download URL of the file on the instance |
+|   ↳ `table_name` | string | Table of the record the attachment belongs to |
+|   ↳ `table_sys_id` | string | sys_id of the record the attachment belongs to |
+|   ↳ `image_height` | string | Image height in pixels, for images |
+|   ↳ `image_width` | string | Image width in pixels, for images |
+|   ↳ `average_image_color` | string | Average image color, for images |
+|   ↳ `sys_created_by` | string | User who created the attachment |
+|   ↳ `sys_created_on` | string | When the attachment was created |
+|   ↳ `created_by_name` | string | Full name of the user who created the attachment |
+|   ↳ `sys_updated_by` | string | User who last updated the attachment |
+|   ↳ `sys_updated_on` | string | When the attachment was last updated |
+|   ↳ `updated_by_name` | string | Full name of the user who last updated the attachment |
+|   ↳ `sys_mod_count` | string | Number of times the attachment was modified |
+|   ↳ `sys_tags` | string | System tags on the attachment |
 
 </ReferenceDetails>
 

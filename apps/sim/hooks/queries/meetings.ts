@@ -11,6 +11,12 @@ import { isApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import type { ContractJsonResponse } from '@/lib/api/contracts'
 import {
+  linkMeetingCalendarEventContract,
+  listMeetingCalendarEventsContract,
+  type NearbyCalendarEvent,
+  unlinkMeetingCalendarEventContract,
+} from '@/lib/api/contracts/meeting-calendar'
+import {
   listMeetingSharesContract,
   resendMeetingShareEmailContract,
   shareMeetingContract,
@@ -31,6 +37,10 @@ import { MEETING_TRANSCRIPT_PAGE_SIZE } from '@/lib/meetings/constants'
 export type MeetingView = 'mine' | 'shared' | 'deleted'
 
 const MEETINGS_STALE_TIME = 30 * 1000
+/** Read again whenever they are shown, since people leave to connect a calendar and come back. */
+const CALENDAR_EVENTS_STALE_TIME = 0
+/** Forgotten once out of sight, so an old answer never stands in for one that fails. */
+const CALENDAR_EVENTS_GC_TIME = 0
 
 /** An open page finds out this often that it may no longer show what it shows. */
 const ACCESS_CHECK_MS = 60 * 1000
@@ -58,6 +68,8 @@ const meetingKeys = {
     [...meetingKeys.detail(organizationId, meetingId), 'transcript-news'] as const,
   shares: (organizationId: string, meetingId: string) =>
     [...meetingKeys.detail(organizationId, meetingId), 'shares'] as const,
+  calendarEvents: (organizationId: string, meetingId: string) =>
+    [...meetingKeys.detail(organizationId, meetingId), 'calendar-events'] as const,
 }
 
 /** Whether a meeting is about to change on its own: still recording, or being summarized. */
@@ -125,6 +137,8 @@ export function useMeeting(organizationId: string, meetingId: string) {
     retry,
   })
 }
+
+type MeetingList = InfiniteData<ContractJsonResponse<typeof listMeetingsContract>>
 
 type TranscriptPage = ContractJsonResponse<typeof readMeetingTranscriptContract>
 type Transcript = InfiniteData<TranscriptPage, number | undefined>
@@ -254,6 +268,41 @@ export function useRenameMeeting(organizationId: string, meetingId: string) {
   })
 }
 
+/**
+ * Keeps what the owner just wrote in the copies of it shown elsewhere. The live editor is what saves
+ * it, moments later, so reading it again at once could bring back the text from before.
+ */
+export function useKeepMeetingEdit(organizationId: string, meetingId: string) {
+  const client = useQueryClient()
+  return (edit: Partial<Pick<Meeting, 'notes' | 'summary'>>) => {
+    client.setQueryData<Meeting>(
+      meetingKeys.meeting(organizationId, meetingId),
+      (meeting) => meeting && { ...meeting, ...edit }
+    )
+    const { summary } = edit
+    if (!summary) return
+    client.setQueriesData<MeetingList>(
+      { queryKey: meetingKeys.lists(organizationId) },
+      (list) =>
+        list && {
+          ...list,
+          pages: list.pages.map((page) => ({
+            ...page,
+            meetings: page.meetings.map((item) =>
+              item.id === meetingId ? { ...item, gist: summary.gist } : item
+            ),
+          })),
+        }
+    )
+  }
+}
+
+/** Reads a meeting again, after something said it may have changed. */
+export function useRefreshMeeting(organizationId: string, meetingId: string) {
+  const client = useQueryClient()
+  return () => void recheckAccess(client, organizationId, meetingId)
+}
+
 export function useDeleteMeeting(organizationId: string, meetingId: string) {
   const client = useQueryClient()
   return useMutation({
@@ -343,4 +392,56 @@ export function useResendMeetingShareEmail(organizationId: string, meetingId: st
       void client.invalidateQueries({ queryKey: meetingKeys.shares(organizationId, meetingId) })
     },
   })
+}
+
+/** The events on the owner's calendars around a meeting, and how each calendar answered. */
+export function useMeetingCalendarEvents(organizationId: string, meetingId: string) {
+  return useQuery({
+    queryKey: meetingKeys.calendarEvents(organizationId, meetingId),
+    queryFn: ({ signal }) =>
+      requestJson(listMeetingCalendarEventsContract, {
+        params: { id: organizationId, meetingId },
+        signal,
+      }),
+    staleTime: CALENDAR_EVENTS_STALE_TIME,
+    gcTime: CALENDAR_EVENTS_GC_TIME,
+    refetchOnWindowFocus: true,
+    retryOnMount: true,
+    retry,
+  })
+}
+
+/** A linked event can name the meeting, so the lists that show its title are read again. */
+function useCalendarEventMutation<Variables>(
+  organizationId: string,
+  meetingId: string,
+  change: (variables: Variables) => Promise<{ meeting: Meeting }>
+) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: change,
+    onSuccess: ({ meeting }) => {
+      client.setQueryData(meetingKeys.meeting(organizationId, meetingId), meeting)
+      void client.invalidateQueries({ queryKey: meetingKeys.lists(organizationId) })
+    },
+    onError: () => recheckAccess(client, organizationId, meetingId),
+  })
+}
+
+export function useLinkCalendarEvent(organizationId: string, meetingId: string) {
+  return useCalendarEventMutation(
+    organizationId,
+    meetingId,
+    ({ provider, calendarId, eventId }: NearbyCalendarEvent) =>
+      requestJson(linkMeetingCalendarEventContract, {
+        params: { id: organizationId, meetingId },
+        body: { provider, calendarId, eventId },
+      })
+  )
+}
+
+export function useUnlinkCalendarEvent(organizationId: string, meetingId: string) {
+  return useCalendarEventMutation(organizationId, meetingId, () =>
+    requestJson(unlinkMeetingCalendarEventContract, { params: { id: organizationId, meetingId } })
+  )
 }

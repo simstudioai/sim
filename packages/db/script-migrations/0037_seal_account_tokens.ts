@@ -9,7 +9,7 @@ import {
 } from '@sim/db/sealed-text'
 import { createLogger } from '@sim/logger'
 import { sealedKeyId, sealingKeyId } from '@sim/security/encryption'
-import { getPostgresCancellationReason } from '@sim/utils/errors'
+import { isPostgresBatchTimeout } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import type { Sql } from 'postgres'
 
@@ -153,12 +153,6 @@ const SEALED_READER_RELEASE_MIGRATION = '0036_archive_legacy_scheduled_jobs'
 const SEALED_READER_ROLLOUT_GRACE = '1 hour'
 
 /**
- * The lock and statement timeouts a batch sets on itself; either leaves the rest for the next run.
- * An operator's cancel (`user_cancel`) is not one of them, so it fails the run visibly.
- */
-const BATCH_TIMEOUTS = new Set(['lock_timeout', 'statement_timeout'])
-
-/**
  * Seals the account tokens stored before this deployment sealed its writes, during `migrate`.
  * Defers, leaving itself unrecorded, while writes would still store plaintext (sealing opted out,
  * or no usable `ENCRYPTION_KEY` on the migrations container), so it runs once an operator enables
@@ -192,9 +186,8 @@ export const sealAccountTokensMigration: ScriptMigration = {
       }
       logger.info('Account token backfill finished', result)
     } catch (error) {
-      const reason = getPostgresCancellationReason(error)
-      if (!reason || !BATCH_TIMEOUTS.has(reason)) throw error
-      throw new ScriptMigrationDeferred(`an account token batch hit its ${reason}`)
+      if (!isPostgresBatchTimeout(error)) throw error
+      throw new ScriptMigrationDeferred('an account token batch hit its lock or statement timeout')
     }
   },
 }

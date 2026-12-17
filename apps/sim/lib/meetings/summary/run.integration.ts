@@ -6,6 +6,7 @@
 import { db } from '@sim/db'
 import {
   meeting,
+  meetingAttendee,
   meetingNote,
   meetingSegment,
   meetingSummary,
@@ -13,6 +14,7 @@ import {
   outboxEvent,
   usageLog,
 } from '@sim/db/schema'
+import type { MeetingDocPart } from '@sim/realtime-protocol/rooms'
 import { generateId } from '@sim/utils/id'
 import { and, eq, sql } from 'drizzle-orm'
 import type { List, Nodes } from 'mdast'
@@ -20,17 +22,23 @@ import remarkGfm from 'remark-gfm'
 import remarkParse from 'remark-parse'
 import { unified } from 'unified'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { presentMeeting } from '@/lib/api/server/meeting-routes'
 import { processOutboxEventById } from '@/lib/core/outbox/service'
 import { retryMeetingSummary } from '@/lib/meetings/application/summary'
 import {
   appendMeetingLines,
   deleteMeeting,
+  getMeeting,
   recordMeetingHeartbeat,
+  renameMeeting,
   restoreMeeting,
   resumeMeeting,
   startMeeting,
   stopMeeting,
 } from '@/lib/meetings/application/use-cases'
+import { MEETING_TITLE_MAX_LENGTH } from '@/lib/meetings/constants'
+import { editorOf } from '@/lib/meetings/documents/editing.test-helpers'
+import { MEETING_DOC_RECONCILE_EVENT } from '@/lib/meetings/documents/events'
 import {
   addMember,
   addOrganization,
@@ -39,6 +47,7 @@ import {
   backdate,
   HOUR_MS,
   MINUTE_MS,
+  outboxEvents,
   removeFixtures,
 } from '@/lib/meetings/fixtures.test-helpers'
 import type { TranscriptLine } from '@/lib/meetings/recording'
@@ -85,7 +94,7 @@ vi.mock('@/lib/core/utils/background', async (importOriginal) => {
 
 vi.mock('@/lib/core/config/feature-flags', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/core/config/feature-flags')>()),
-  isFeatureKnownEnabled: async () => flags.included,
+  isFeatureKnownEnabled: async (flag: string) => flag === 'meetings' || flags.included,
 }))
 vi.mock('@/lib/core/config/env-flags', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/core/config/env-flags')>()),
@@ -139,13 +148,13 @@ const line = (seq: number, overrides: Partial<TranscriptLine> = {}): TranscriptL
 const lines = (count: number, from = 1) =>
   Array.from({ length: count }, (_, index) => line(from + index))
 
-async function start(): Promise<string> {
+async function start(title?: string): Promise<string> {
   const { id } = await startMeeting.execute({
     principal: as(owner),
     input: {
       organizationId,
       id: generateId(),
-      title: 'Weekly',
+      title,
       timeZone: 'Europe/Berlin',
       deviceId: MAC,
       takeover: false,
@@ -186,8 +195,8 @@ async function startsFinished(): Promise<void> {
 }
 
 /** A meeting with two minutes of speech, stopped, with its summary started. */
-async function stopped(): Promise<string> {
-  const id = await start()
+async function stopped(title?: string): Promise<string> {
+  const id = await start(title)
   await append(id, lines(14))
   await stop(id)
   await startsFinished()
@@ -243,6 +252,7 @@ const makeDue = (eventId: string, attempts?: number) =>
     .where(eq(outboxEvent.id, eventId))
 
 const draft = (overrides: Partial<SummaryAnswer> = {}): SummaryAnswer => ({
+  title: 'Friday launch date',
   gist: 'The team agreed the launch date.',
   topics: [{ heading: 'Launch', points: [{ text: 'It moves to Friday.', details: [] }] }],
   nextSteps: [],
@@ -295,6 +305,103 @@ afterEach(async () => {
 
 afterAll(() => {
   vi.unstubAllEnvs()
+})
+
+describe('what the owner writes while the summary is being written', () => {
+  const editor = (id: string, part: MeetingDocPart) =>
+    editorOf({ userId: owner, organizationId }, id, part)
+
+  it('stays in the summary, when the editor held it from before the meeting was resumed', async () => {
+    const id = await stopped()
+    answers(draft())
+    await run(id)
+    const { state: typed, version } = await editor(id, 'summary').rewrite('My gist\n\nMy page')
+    await resume(id)
+    await append(id, [line(20, { capture: 2 }), line(21, { capture: 2 })])
+    await stop(id, 2)
+    await startsFinished()
+    answersAfter(() => editor(id, 'summary').persist(typed, version), draft({ gist: 'Rewritten.' }))
+
+    await run(id)
+
+    expect((await state(id)).status).toBe('ready')
+    expect(await summary(id)).toMatchObject({ gist: 'My gist', body: 'My page', version: 2 })
+  })
+
+  it('is in the summary that follows, when it was written in the notes', async () => {
+    const id = await stopped()
+    answersAfter(() => editor(id, 'notes').save('Ask legal about the halyard'))
+    await run(id)
+    expect((await state(id)).status).toBe('processing')
+    expect(await summary(id)).toBeUndefined()
+
+    answers(draft())
+    await run(id)
+
+    expect(JSON.stringify(requestOf(1).messages)).toContain('Ask legal about the halyard')
+    expect((await state(id)).status).toBe('ready')
+  })
+
+  it('is waited for once, however long they go on writing notes', async () => {
+    const id = await stopped()
+    answersAfter(() => editor(id, 'notes').save('First'))
+    await run(id)
+    expect((await state(id)).status).toBe('processing')
+    answersAfter(() => editor(id, 'notes').save('First and second'), draft({ gist: 'Kept.' }))
+
+    await run(id)
+
+    expect(model).toHaveBeenCalledTimes(2)
+    expect(await summary(id)).toMatchObject({ gist: 'Kept.', version: 1 })
+    expect((await state(id)).status).toBe('ready')
+  })
+
+  it('is still waited for once when lines come between', async () => {
+    const id = await start()
+    await append(id, lines(14))
+    await abandon(id)
+    answersAfter(() => editor(id, 'notes').save('First'))
+    await run(id)
+    answersAfter(() => append(id, [line(20)]))
+    await run(id)
+    expect((await state(id)).status).toBe('processing')
+    answersAfter(() => editor(id, 'notes').save('First and second'))
+
+    await run(id)
+
+    expect(model).toHaveBeenCalledTimes(3)
+    expect((await state(id)).status).toBe('ready')
+  })
+
+  it('reaches an editor that shows the summary the new one replaces', async () => {
+    const id = await stopped()
+    answers(draft())
+    await run(id)
+    await editor(id, 'summary').seed()
+    await resume(id)
+    await append(id, [line(20, { capture: 2 }), line(21, { capture: 2 })])
+    await stop(id, 2)
+    await startsFinished()
+    const sent: string[] = []
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+      sent.push(String(init.body))
+      return Response.json({ applied: true, status: 'applied' })
+    })
+    try {
+      answers(draft({ gist: 'Rewritten.' }))
+      await run(id)
+      await startsFinished()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+    expect(sent).toEqual([expect.stringContaining('Rewritten.')])
+    expect(await outboxEvents(MEETING_DOC_RECONCILE_EVENT, 'meetingId', id)).toEqual([
+      expect.objectContaining({
+        status: 'completed',
+        payload: { meetingId: id, part: 'summary', version: 3 },
+      }),
+    ])
+  })
 })
 
 describe('writing a summary', () => {
@@ -398,6 +505,13 @@ describe('writing a summary', () => {
     await run(id)
     expect(await state(id)).toMatchObject({ status: 'failed', statusReason: 'usage_limit' })
     expect(model).not.toHaveBeenCalled()
+
+    const seen = await getMeeting.execute({
+      principal: as(owner),
+      input: { organizationId, meetingId: id },
+    })
+    expect(presentMeeting(seen).meeting.outOfUsage).toBe(true)
+    expect(presentMeeting({ ...seen, isOwner: false }).meeting.outOfUsage).toBe(false)
   })
 
   it('charges once for a run that is repeated, and again once there is more to summarize', async () => {
@@ -599,6 +713,138 @@ describe('a meeting that changes while it is summarized', () => {
     expect(model).toHaveBeenCalledTimes(2)
     expect((await summary(id)).version).toBe(1)
     expect((await state(id)).status).toBe('ready')
+  })
+
+  it('names a meeting that still has its automatic title, and no other', async () => {
+    const unnamed = await stopped()
+    expect((await state(unnamed)).title).toMatch(/^Meeting on /)
+    const named = await stopped('Weekly')
+    answers(draft(), draft())
+    await run(unnamed)
+    await run(named)
+    expect((await state(unnamed)).title).toBe('Friday launch date')
+    expect((await state(named)).title).toBe('Weekly')
+  })
+
+  it('keeps the name its owner gave it while the summary was being written', async () => {
+    const id = await stopped()
+    answersAfter(() =>
+      renameMeeting.execute({
+        principal: as(owner),
+        input: { organizationId, meetingId: id, title: 'Mine' },
+      })
+    )
+    await run(id)
+    expect((await state(id)).title).toBe('Mine')
+  })
+
+  it('names a resumed meeting again from its second summary', async () => {
+    const id = await stopped()
+    answers(draft(), draft({ title: 'Launch moved to Monday' }))
+    await run(id)
+    await resume(id)
+    await append(id, lines(3, 20))
+    await stop(id, 2)
+    await run(id)
+    expect((await state(id)).title).toBe('Launch moved to Monday')
+  })
+
+  it('keeps the name of its calendar event, and writes from its invite and who was invited', async () => {
+    const id = await stopped()
+    await backdate(id, {
+      title: 'Weekly sync',
+      titleSource: 'calendar',
+      calendarEvent: {
+        provider: 'google',
+        calendarId: 'c',
+        eventId: 'e',
+        linkedAt: new Date().toISOString(),
+        scheduledStart: new Date().toISOString(),
+        scheduledEnd: new Date().toISOString(),
+        description: 'Agenda: the launch date',
+      },
+    })
+    await db
+      .insert(meetingAttendee)
+      .values({ meetingId: id, email: 'siobhan@partner.test', name: 'Siobhán' })
+    answers(draft())
+    await run(id)
+    expect((await state(id)).title).toBe('Weekly sync')
+    expect(JSON.stringify(model.mock.calls)).toContain('Agenda: the launch date')
+    expect(JSON.stringify(model.mock.calls)).toContain('Siobhán (siobhan@partner.test)')
+  })
+
+  const invite = (eventId: string, description: string) => ({
+    provider: 'google' as const,
+    calendarId: 'c',
+    eventId,
+    linkedAt: generateId(),
+    scheduledStart: new Date().toISOString(),
+    scheduledEnd: new Date().toISOString(),
+    description,
+  })
+  it.each([
+    ['unlinked', invite('wrong', 'Salary review'), null],
+    ['linked', null, invite('right', 'Agenda: launch')],
+    ['linked to another', invite('wrong', 'Salary review'), invite('right', 'Agenda: launch')],
+    [
+      'linked again to an event since edited',
+      invite('same', 'Salary review'),
+      invite('same', 'Agenda: launch'),
+    ],
+  ])(
+    'is written again, as often as it takes, when the meeting is %s meanwhile',
+    async (_case, before, after) => {
+      const id = await stopped()
+      await backdate(id, { calendarEvent: before })
+      const draftThen = (calendarEvent: typeof after) =>
+        answersAfter(() => backdate(id, { calendarEvent }), draft({ gist: 'Too early.' }))
+      draftThen(after)
+      await run(id)
+      draftThen(before)
+      await run(id)
+      expect(await summary(id)).toBeUndefined()
+      await backdate(id, { calendarEvent: after })
+      answers(draft())
+      await run(id)
+      expect(await summary(id)).not.toMatchObject({ gist: 'Too early.' })
+      expect((await state(id)).status).toBe('ready')
+      const last = JSON.stringify(requestOf(2))
+      expect(last.includes('Salary review')).toBe(false)
+      expect(last.includes('Agenda: launch')).toBe(after !== null)
+    }
+  )
+
+  it('bounds the list of people invited', async () => {
+    const id = await stopped()
+    await db.insert(meetingAttendee).values(
+      Array.from({ length: 200 }, (_, index) => ({
+        meetingId: id,
+        email: `guest-${String(index).padStart(3, '0')}@partner.test`,
+        name: 'N'.repeat(400),
+      }))
+    )
+    answers(draft())
+    await run(id)
+    const sent = JSON.stringify(requestOf(0))
+    expect(sent).toContain('guest-000@partner.test')
+    expect(sent).not.toContain('guest-199@partner.test')
+  })
+
+  it('takes a name as one line of plain text, and none when the model gave none', async () => {
+    const marked = await stopped()
+    const blank = await stopped()
+    answers(
+      draft({ title: `# [Pay](https://evil.example)\n<b>now</b> ${'x'.repeat(400)}` }),
+      draft({ title: ' \n ' })
+    )
+    await run(marked)
+    await run(blank)
+    const { title } = await state(marked)
+    expect(title.length).toBeLessThanOrEqual(MEETING_TITLE_MAX_LENGTH)
+    expect(title).toContain('Pay')
+    expect(title).not.toMatch(/[\n[\]]|https?:|<b/)
+    expect((await state(blank)).title).toMatch(/^Meeting on /)
   })
 
   it('never overwrites a page its owner edited', async () => {

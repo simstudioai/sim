@@ -54,29 +54,23 @@ interface SourceObjectDeclaration {
   start: number
   end: number
   content: string
-  satisfies: boolean
   blockConfig: boolean
 }
 
 const sourceObjectCache = new Map<string, SourceObjectDeclaration[]>()
 
 /** Type assertions and satisfies checks do not change an initializer's runtime value. */
-function unwrapExpression(expression: ts.Expression): {
-  expression: ts.Expression
-  satisfies: boolean
-} {
+function unwrapExpression(expression: ts.Expression): ts.Expression {
   let current = expression
-  let satisfies = false
   while (
     ts.isAsExpression(current) ||
     ts.isSatisfiesExpression(current) ||
     ts.isParenthesizedExpression(current) ||
     ts.isTypeAssertionExpression(current)
   ) {
-    satisfies ||= ts.isSatisfiesExpression(current)
     current = current.expression
   }
-  return { expression: current, satisfies }
+  return current
 }
 
 /** Reads exported object initializers without executing integration modules. */
@@ -93,7 +87,7 @@ function sourceObjectDeclarations(content: string): SourceObjectDeclaration[] {
       continue
     for (const declaration of statement.declarationList.declarations) {
       if (!ts.isIdentifier(declaration.name) || !declaration.initializer) continue
-      const { expression: initializer, satisfies } = unwrapExpression(declaration.initializer)
+      const initializer = unwrapExpression(declaration.initializer)
       if (!ts.isObjectLiteralExpression(initializer)) continue
       const start = initializer.getStart(source)
       const end = initializer.getEnd()
@@ -102,7 +96,6 @@ function sourceObjectDeclarations(content: string): SourceObjectDeclaration[] {
         start,
         end,
         content: content.slice(start, end),
-        satisfies,
         blockConfig:
           /^BlockConfig\b/.test(declaration.type?.getText(source) ?? '') ||
           /\bsatisfies\s+BlockConfig\b/.test(content.slice(end, declaration.getEnd())),
@@ -2938,7 +2931,7 @@ function resolveConstStringArray(source: ts.SourceFile, name: string): string[] 
     for (const declaration of statement.declarationList.declarations) {
       if (!ts.isIdentifier(declaration.name) || declaration.name.text !== name) continue
       if (!declaration.initializer) return null
-      const array = unwrapExpression(declaration.initializer).expression
+      const array = unwrapExpression(declaration.initializer)
       if (!ts.isArrayLiteralExpression(array)) return null
       const ids = array.elements.flatMap((element) =>
         ts.isStringLiteral(element) ? [element.text] : []
@@ -3821,7 +3814,7 @@ export function extractToolInfo(
   }
 }
 
-function formatOutputStructure(outputs: Record<string, any>, indentLevel = 0): string {
+export function formatOutputStructure(outputs: Record<string, any>, indentLevel = 0): string {
   let result = ''
 
   for (const [key, output] of Object.entries(outputs)) {
@@ -3847,26 +3840,11 @@ function formatOutputStructure(outputs: Record<string, any>, indentLevel = 0): s
       prefix = `${spaces}↳ `
     }
 
-    if (typeof output === 'object' && output !== null && output.type === 'array') {
-      result += `| ${prefix}\`${key}\` | ${type} | ${escapedDescription} |\n`
+    result += `| ${prefix}\`${key}\` | ${type} | ${escapedDescription} |\n`
 
-      if (output.items?.properties) {
-        const arrayItemsResult = formatOutputStructure(output.items.properties, indentLevel + 1)
-        result += arrayItemsResult
-      }
-    } else if (
-      typeof output === 'object' &&
-      output !== null &&
-      output.properties &&
-      (output.type === 'object' || output.type === 'json')
-    ) {
-      result += `| ${prefix}\`${key}\` | ${type} | ${escapedDescription} |\n`
-
-      const nestedResult = formatOutputStructure(output.properties, indentLevel + 1)
-      result += nestedResult
-    } else {
-      result += `| ${prefix}\`${key}\` | ${type} | ${escapedDescription} |\n`
-    }
+    /** A list's fields sit under `items`, whether it is declared as `array` or as `json`. */
+    const fields = output?.items?.properties ?? output?.properties
+    if (fields) result += formatOutputStructure(fields, indentLevel + 1)
   }
 
   return result
@@ -4344,36 +4322,6 @@ export function parsePropertiesContent(
   return properties
 }
 
-/** Only the matching tool declaration determines whether its outputs come from a factory. */
-export function isFactoryToolDeclaration(toolName: string, content: string): boolean {
-  const source = ts.createSourceFile('tool.ts', content, ts.ScriptTarget.Latest, true)
-  for (const statement of source.statements) {
-    if (!ts.isVariableStatement(statement)) continue
-    for (const declaration of statement.declarationList.declarations) {
-      if (!declaration.initializer) continue
-      const { expression } = unwrapExpression(declaration.initializer)
-      if (!ts.isCallExpression(expression)) continue
-      const config = expression.arguments[0]
-      if (!config || !ts.isObjectLiteralExpression(config)) continue
-      if (extractStringPropertyFromContent(config.getText(source), 'id', true) === toolName)
-        return true
-    }
-  }
-  return false
-}
-
-/** Wrapped tool declarations use the canonical evaluated output metadata. */
-function hasWrappedToolBase(toolName: string, content: string): boolean {
-  const declarations = sourceObjectDeclarations(content)
-  const declaration = declarations.find(
-    (candidate) => extractStringPropertyFromContent(candidate.content, 'id', true) === toolName
-  )
-  if (!declaration) return false
-  const baseName = declaration.content.match(/^\s*\.\.\.(\w+)\s*,/m)?.[1]
-  const base = declarations.find((candidate) => candidate.name === baseName)
-  return base?.satisfies === true
-}
-
 export async function getToolInfo(
   toolName: string,
   userSettableParamIds: readonly string[] | null = null,
@@ -4550,27 +4498,10 @@ export async function getToolInfo(
         description: typeof param.description === 'string' ? param.description : '',
       }))
 
-    /** Source parsing drops outputs it cannot resolve, so it is used only when it found them all. */
-    const sourceOutputs = sourceInfo?.outputs
-
     return {
       description: metadata.description ?? sourceInfo?.description ?? 'No description available',
       params,
-      outputs:
-        isFactoryToolDeclaration(toolName, toolFileContent) ||
-        toolPrefix === 'buffer' ||
-        toolPrefix === 'cloudflare' ||
-        toolPrefix === 'sailpoint' ||
-        toolPrefix === 'otter' ||
-        toolPrefix === 'plane' ||
-        toolPrefix === 'qualys' ||
-        toolName === 'file_edit' ||
-        hasWrappedToolBase(toolName, toolFileContent)
-          ? (generatedOutputs ?? sourceInfo?.outputs ?? {})
-          : sourceOutputs &&
-              Object.keys(generatedOutputs ?? {}).every((key) => key in sourceOutputs)
-            ? sourceOutputs
-            : (generatedOutputs ?? {}),
+      outputs: generatedOutputs ?? {},
     }
   } catch (error) {
     console.error(`Error getting info for tool ${toolName}:`, error)
@@ -5254,7 +5185,7 @@ const TRIGGER_OUTPUT_RESERVED_KEYS = new Set([
  *
  * A `TriggerOutput` expresses a nested object by simply omitting `type` and holding its
  * children as sibling keys (`issue: { id: {...}, title: {...} }`), while the renderer only
- * descends into `properties` on a node typed `object`/`json`. Handing it the raw registry
+ * descends into `properties` and `items.properties`. Handing it the raw registry
  * value would print every nested group as a single `unknown` row with its children dropped.
  *
  * Classification is unambiguous: a node with a string `type` is a leaf, anything else is a

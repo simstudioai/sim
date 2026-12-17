@@ -78,9 +78,19 @@ Select `qwen4-max`, `qwen3.7-plus`, `qwen3.8-flash`, or the open-weight `qwen3.8
 
 Bring your own Model Studio API key from the Singapore (International) region; keys from other regions don't work with this endpoint. On Sim Cloud, a workspace Admin can add it under **Settings → BYOK → Alibaba Cloud**. On self-hosted Sim, provide the key in the Agent block's **API Key** field, using a [secret reference](/platform/credentials). Forcing a tool turns thinking off for that request, because Qwen can't force a tool while thinking. Structured outputs are requested through the prompt. Images are sent to multimodal models.
 
-#### Jev evaluation models
+#### Decision models [#jev-evaluation-models]
 
-Select `jev-latest` from TypeSafe in the Agent model selector. Sim Cloud supplies a key and bills model usage through the normal credit system; workspace or organization BYOK keys override Sim's key without model charges. Self-hosted users enter their TypeSafe key in the block. Use `jev-1.13.0` to pin a version or `jev-preview` to follow preview releases. These models use **State** and **Questions** in place of conversational messages. State accepts text or a reference to a JSON object or array. Questions is a JSON object keyed by the answer names you want:
+Decision models answer typed questions about some content instead of writing text. Each answer comes with a probability, so a workflow can act on clear results and send uncertain ones to a person.
+
+| Model | Provider | Input limit | Questions per request |
+| --- | --- | --- | --- |
+| `jev-latest` | TypeSafe | 64,000 tokens in total, and 32,000 for State plus the longest question | Within the token limit |
+| `gemini-decision-2` | Google | 262,144 tokens | 1,000 |
+| `gpt-6-luna-decisions` | OpenAI | 922,000 tokens | 400 |
+
+Select one in the Agent model selector. Sim Cloud supplies a key and bills model usage through the normal credit system; workspace or organization BYOK keys override Sim's key without model charges. Self-hosted users enter the provider's key in the block. For TypeSafe, use a versioned ID such as `jev-1.16.0` to pin a version or `jev-preview` to follow preview releases. `gpt-6-luna-decisions` runs GPT-6 Luna through OpenAI's Decisions API; to chat with the same model, select `gpt-6-luna`.
+
+These models use **State** and **Questions** in place of conversational messages. State accepts text or a reference to a JSON object or array. Questions is a JSON object keyed by the answer names you want:
 
 ```json
 {
@@ -100,7 +110,11 @@ Select `jev-latest` from TypeSafe in the Agent model selector. Sim Cloud supplie
 
 Read results from `<agent.answers>` or expand an answer in the reference picker, such as `<agent.answers.route.choice>`. Each Choice answer includes `choice`, `probabilities`, and `confidence`; each Score answer includes `score`, `legend`, `probabilities`, and `confidence`; each Noul answer includes `noul`, a probability from 0 to 1. `content` contains the same answers as JSON text, and the standard model, token, timing, and cost outputs remain available. Use a Condition block to route on these results.
 
-Jev evaluates the supplied state in one request. Chat messages, files, tools, skills, conversation memory, response-format schemas, and chat model fallbacks are hidden for these models. Saved settings return when you switch back to a chat model. TypeSafe documents a 64,000-token total request limit and a 32,000-token limit for state plus the longest question. See [TypeSafe's model documentation](https://docs.typesafe.ai/models) and [question formats](https://docs.typesafe.ai/api).
+All three providers take the same questions and return the same fields, so you can switch models without changing the rest of the workflow. Set thresholds for each model separately: providers calculate probabilities and confidence differently.
+
+Gemini and OpenAI need at least two options in a Choice question. Gemini question IDs can use only letters, numbers, underscores, and hyphens, up to 64 characters, and its Choice options can have at most 128 characters. OpenAI can decline a single question: that answer has `type` set to `refusal` and no other fields, and the other questions are still answered.
+
+A decision model evaluates the supplied state in one request. Files and images are not supported. Chat messages, files, tools, skills, conversation memory, response-format schemas, and chat model fallbacks are hidden for these models. Saved settings return when you switch back to a chat model. For each provider's own guidance, see [TypeSafe](https://docs.typesafe.ai/models), [Google](https://ai.google.dev/gemini-api/docs/decisions), and [OpenAI](https://developers.openai.com/api/docs/guides/decisions).
 
 ### Files
 
@@ -180,7 +194,7 @@ Some settings live under advanced, or appear only for models that support them:
 - **Max output tokens.** Caps the response length. Defaults to the model's full limit.
 - **Reasoning effort / Thinking level.** Controls supported models' reasoning budget. Higher settings can increase latency and token use; evaluate the result on your task.
 - **Prompt caching.** Reuses a stable system prompt and tool definitions on supported Claude models. Sim uses a five-minute cache. Cache-write pricing, read discounts, and minimum prefix length depend on the model; check [Anthropic's current requirements](https://platform.claude.com/docs/en/build-with-claude/prompt-caching#cache-limitations), or [AWS's limits](https://docs.aws.amazon.com/bedrock/latest/userguide/prompt-caching.html#prompt-caching-models) for Claude on AWS Bedrock. Enable it for repeated runs sharing a prefix; a one-off run can pay a write premium without a later cache hit.
-- **API key.** Your key for the chosen provider. Hidden when Sim Cloud supplies a key for the selected model, including Jev.
+- **API key.** Your key for the chosen provider. Hidden when Sim Cloud supplies a key for the selected model.
 - **Fallback models.** An ordered list of up to five models to try when the request to the selected model fails, whether the provider is overloaded, rate-limited, or down. Sim tries the 2nd choice, then the 3rd, and so on, once each, and `<agent.model>` reports the model that answered. On Sim Cloud, models Sim provides use your workspace's BYOK key or Sim's key; self-hosted deployments may still require a key. A model that needs its own key takes it from a workspace secret you pick on the row; a model on the same provider as the selected model reuses the block's key. A stored row key stops applying when its key field is hidden. Providers that require family-specific credentials, such as Vertex, can only be fallbacks for a selected model of the same family. The Auto model cannot be a fallback. A fallback runs with the selected model's settings where its provider accepts them: temperature and max output tokens are clamped to the fallback's limits, and when the fallback has a reasoning effort, thinking level, or verbosity setting that the selected model's value does not fit, the row shows that field so you can pick a value for it; leave it empty and the provider's default applies.
 - **Retry on fail.** Retries the selected model after a failure, up to a maximum number of tries with a wait between them. When its tries run out, the fallback models are tried in order, once each, with no wait before the first of them. A fallback is never retried. See [Retries and fallbacks](#retries-and-fallbacks) for how recorded tool results are reused and when a tool can execute again.
 

@@ -295,7 +295,7 @@ case "$group" in
         ASSISTANT_ACTIONS_E2E_REPORT_PATH="$report_dir/assistant-actions-ui-report.json" \
           bun --no-env-file scripts/test-assistant-actions-e2e.ts
         ;;
-      # The 500,000-identity import uploads 700 parts in order, so it runs beside the browser
+      # The 500,000-identity import uploads 300 parts in order, so it runs beside the browser
       # suite rather than ahead of it.
       search-permissions)
         GITLAB_CSV_E2E_BASE_URL="$local_app_url" \

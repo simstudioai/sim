@@ -62,6 +62,15 @@ describe('runSealAccountTokens', () => {
     expect(mockPostgres).not.toHaveBeenCalled()
   })
 
+  it('refuses to unseal, dry run included, while this worker still seals, before connecting', async () => {
+    for (const dryRun of [true, false]) {
+      await expect(
+        runSealAccountTokens({ mode: 'unseal', dryRun, expectedKeyId: WORKER_KEY_ID })
+      ).rejects.toThrow('Refusing to unseal')
+    }
+    expect(mockPostgres).not.toHaveBeenCalled()
+  })
+
   it('still allows unsealing while writers store plaintext, which is the rollback', async () => {
     vi.stubEnv('ENCRYPT_ACCOUNT_TOKENS', 'false')
 

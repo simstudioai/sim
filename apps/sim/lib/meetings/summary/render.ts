@@ -4,6 +4,7 @@ import { SummaryError } from '@/lib/meetings/summary/errors'
 import type { SummaryInput } from '@/lib/meetings/summary/prompt'
 import type { SummaryAnswer } from '@/lib/meetings/summary/schema'
 
+const TITLE_MAX_CHARS = 100
 const GIST_MAX_CHARS = 250
 const TEXT_MAX_CHARS = 600
 const MAX_TOPICS = 20
@@ -84,10 +85,10 @@ function renderNextSteps(steps: SummaryAnswer['nextSteps'], input: SummaryInput)
 export function renderSummary(
   answer: SummaryAnswer,
   input: SummaryInput
-): { gist: string; body: string } {
+): { title: string; gist: string; body: string } {
   const gist = plain(answer.gist, GIST_MAX_CHARS)
   const sections = [...renderTopics(answer.topics), ...renderNextSteps(answer.nextSteps, input)]
   if (!gist || sections.length === 0)
     throw new SummaryError('invalid_output', 'The model wrote an empty summary')
-  return { gist, body: sections.join('\n\n') }
+  return { title: plain(answer.title, TITLE_MAX_CHARS), gist, body: sections.join('\n\n') }
 }

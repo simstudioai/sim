@@ -52,6 +52,11 @@ export async function runSealAccountTokens(payload: SealAccountTokensPayload) {
     throw new Error(`ENCRYPTION_KEY has key id ${keyId}, not the expected ${expectedKeyId}`)
   }
   const disabledReason = accountTokenSealingDisabledReason()
+  if (mode === 'unseal' && !disabledReason) {
+    throw new Error(
+      'Refusing to unseal: account-token sealing is on for this worker, so writers would reseal what it opens'
+    )
+  }
   if (mode === 'seal' && disabledReason) {
     throw new Error(
       `Refusing to seal: ${disabledReason} on this worker, so writers still store plaintext`

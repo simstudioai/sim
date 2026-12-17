@@ -54,6 +54,7 @@ import {
 import { acquireUserBillingIdentityLock } from '@/lib/billing/organizations/identity-lock'
 import {
   getOrgDefaultMemberUsageLimit,
+  resolveOrgMemberUsageLimit,
   setOrgMemberUsageLimit,
 } from '@/lib/billing/organizations/member-limits'
 import {
@@ -791,7 +792,7 @@ export async function getDashboardOrganization(
           : db
               .select({
                 userId: organizationMemberUsageLimit.userId,
-                limit: organizationMemberUsageLimit.usageLimit,
+                usageLimit: organizationMemberUsageLimit.usageLimit,
               })
               .from(organizationMemberUsageLimit)
               .where(
@@ -823,24 +824,17 @@ export async function getDashboardOrganization(
       ? readDashboardEnterpriseSelfServe(organizationId, subscriptionRow)
       : Promise.resolve(null),
   ])
-  /** A person's own cap (a null limit being the no-cap override), else the organization default. */
-  const ownLimits = new Map(
-    page.limitRows.map((row) => [row.userId, row.limit === null ? null : Number(row.limit)])
-  )
-  const capOf = (userId: string) => {
-    if (ownLimits.has(userId)) {
-      const own = ownLimits.get(userId) ?? null
-      return {
-        usageLimitDollars: own,
-        effectiveUsageLimitDollars: own,
-        usageLimitSource: 'member' as const,
-      }
-    }
+  const ownLimits = new Map(page.limitRows.map((row) => [row.userId, row]))
+  const capOf = (userId: string, role?: string) => {
+    const cap = resolveOrgMemberUsageLimit({
+      defaultLimit: page.defaultLimitDollars,
+      memberRow: ownLimits.get(userId),
+      isOwner: role === 'owner',
+    })
     return {
-      usageLimitDollars: null,
-      effectiveUsageLimitDollars: page.defaultLimitDollars,
-      usageLimitSource:
-        page.defaultLimitDollars === null ? ('none' as const) : ('organization_default' as const),
+      usageLimitDollars: cap.memberLimit,
+      effectiveUsageLimitDollars: cap.limit,
+      usageLimitSource: cap.source,
     }
   }
   const usageByUser = page.spendByOrganization.get(organizationId) ?? new Map<string, number>()
@@ -865,7 +859,7 @@ export async function getDashboardOrganization(
     },
     members: page.memberRows.map((row) => ({
       ...row,
-      ...capOf(row.userId),
+      ...capOf(row.userId, row.role),
       usageDollars: usageByUser.get(row.userId) ?? 0,
       usageCredits: dollarsToCredits(usageByUser.get(row.userId) ?? 0),
       workflowRuns: runsOf(row.userId),

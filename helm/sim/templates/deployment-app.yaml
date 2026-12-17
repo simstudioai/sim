@@ -62,14 +62,14 @@ spec:
               export DATABASE_URL="{{ include "sim.databaseUrl" . }}"
               bun run db:migrate
           {{- /*
-            The account token backfill script migration seals with the app's key and honors its
-            ENCRYPT_ACCOUNT_TOKENS opt-out. Each resolves as it does on the app container: the last
+            The sealing backfill script migrations seal with the app's key and honor its
+            ENCRYPT_ACCOUNT_TOKENS and ENCRYPT_WORKFLOW_SECRETS opt-outs. Each resolves as it does on the app container: the last
             matching entry of the app's inline overrides (envDefaults, existingSecret inlining,
             extraEnvVars), else the app Secret. Without a usable key the step stays pending.
           */}}
           env:
             {{- $appOverrides := include "sim.envOverrides" (dict "root" . "component" "app") | fromYamlArray }}
-            {{- range $key := list "ENCRYPTION_KEY" "ENCRYPT_ACCOUNT_TOKENS" }}
+            {{- range $key := list "ENCRYPTION_KEY" "ENCRYPT_ACCOUNT_TOKENS" "ENCRYPT_WORKFLOW_SECRETS" }}
             {{- $override := dict }}
             {{- range $appOverrides }}
             {{- if eq (toString .name) $key }}
@@ -84,7 +84,7 @@ spec:
                 secretKeyRef:
                   name: {{ include "sim.appSecretName" $ }}
                   key: {{ $key }}
-                  optional: {{ eq $key "ENCRYPT_ACCOUNT_TOKENS" }}
+                  optional: {{ ne $key "ENCRYPTION_KEY" }}
             {{- end }}
             {{- end }}
           envFrom:

@@ -11,7 +11,7 @@
  * Reference and `{{ENV}}` tokens never count: `Bearer {{TOKEN}}` and `<start.key>` are not secrets.
  */
 import { isRecordLike } from '@sim/utils/object'
-import { withoutReferences } from '@sim/utils/workflow-references'
+import { isCredentialName, withoutReferences } from '@sim/utils/workflow-references'
 import { isCredentialIdTwin } from './catalog/surface'
 import type { CatalogSubBlock, CatalogValueKind } from './catalog/types'
 import type { ResourceKind, Value } from './model'
@@ -44,39 +44,6 @@ const TOKEN_PATTERNS: readonly RegExp[] = [
   /-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----/,
   /\bBearer\s+[A-Za-z0-9._~+/=-]{16,}/,
 ]
-
-/**
- * Names (lowercased, separators removed) whose value is a credential: header names, properties,
- * code variables and query parameters alike.
- */
-const CREDENTIAL_NAMES: ReadonlySet<string> = new Set([
-  'authorization',
-  'proxyauthorization',
-  'apikey',
-  'xapikey',
-  'apitoken',
-  'xapitoken',
-  'apisecret',
-  'authtoken',
-  'xauthtoken',
-  'accesstoken',
-  'xaccesstoken',
-  'refreshtoken',
-  'bearertoken',
-  'privatetoken',
-  'privatekey',
-  'secretkey',
-  'secretaccesskey',
-  'clientsecret',
-  'password',
-  'passwd',
-  'token',
-  'secret',
-])
-
-function isCredentialName(name: string): boolean {
-  return CREDENTIAL_NAMES.has(name.toLowerCase().replace(/[^a-z0-9]/g, ''))
-}
 
 /** Values that stand in for a secret rather than being one. */
 const PLACEHOLDER =

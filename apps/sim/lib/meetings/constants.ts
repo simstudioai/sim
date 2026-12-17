@@ -15,15 +15,24 @@ export const MEETING_STALE_AFTER_MS = 10 * MINUTE_MS
 export const MEETING_HEARTBEAT_MAX_MS = MINUTE_MS
 
 /**
- * The longest one speech session lasts; the recorder then opens another. A token spends money from
- * the moment it is used, so this bounds what one can spend before usage is checked again.
+ * The longest one speech session lasts; the recorder opens another at three quarters of it. Each
+ * session numbers the voices it hears afresh, so a meeting that needs a second one shows the same
+ * people as new speakers: most meetings must fit in one. A token spends money from the moment it
+ * is used, so this also bounds what one can spend if its recorder is never heard from again.
  */
-export const MEETING_SPEECH_SESSION_MAX_MS = 15 * MINUTE_MS
+export const MEETING_SPEECH_SESSION_MAX_MS = 2 * 60 * MINUTE_MS
+
+/** How much recording time goes unbilled, and usage unchecked, while a recording goes on. */
+export const MEETING_BILLING_INTERVAL_MS = 15 * MINUTE_MS
 
 /** How long after it stops a meeting can be resumed. */
 export const MEETING_RESUME_WINDOW_MS = 30 * MINUTE_MS
 
 export const MEETING_TITLE_MAX_LENGTH = 300
+/** The most people of one meeting that are taken from a calendar, or shown. */
+export const MEETING_ATTENDEES_MAX = 200
+/** Characters of a calendar invite that are kept and shown. */
+export const MEETING_INVITE_MAX_LENGTH = 20_000
 export const MEETING_SEGMENT_BATCH_MAX = 200
 export const MEETING_SPEAKER_BATCH_MAX = 1_000
 export const MEETING_SEGMENT_TEXT_MAX_LENGTH = 4_000
@@ -44,6 +53,20 @@ export const MEETING_TRANSCRIPT_PAGE_SIZE = 500
 /** Transcript lines one search passage covers. Stored passages depend on it, so it is fixed. */
 export const MEETING_PASSAGE_LINES = 12
 export const MEETING_LIST_PAGE_SIZE = 50
+
+/**
+ * The most Markdown a summary or notes hold, in bytes. PostgreSQL refuses to index a text whose
+ * distinct words pass 1 MB, counted with what it adds to each: up to three times the text's own
+ * size, when it is all hyphenated words.
+ */
+export const MEETING_DOC_MAX_BYTES = 300_000
+/**
+ * The most the editor lets someone write, so that they meet this limit, which tells them, before the
+ * one in bytes. It is also as much as a model is shown.
+ */
+export const MEETING_DOC_MAX_CHARACTERS = 100_000
+/** The first paragraph of a summary stands alone in lists, so one longer than this stays in the body. */
+export const MEETING_GIST_MAX_LENGTH = 1_000
 
 /** How long a deleted meeting can be restored, unless the organization chooses. */
 export const DELETED_MEETING_RETENTION_HOURS = 30 * 24

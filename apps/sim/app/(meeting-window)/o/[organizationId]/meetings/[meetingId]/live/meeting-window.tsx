@@ -2,8 +2,8 @@
 
 import { memo, useEffect, useState } from 'react'
 import type { DesktopMeetingRecording, SimMeetingWindowApi } from '@sim/desktop-bridge'
-import { Badge, Button, Chip, ChipLink, ChipSwitch, cn, OverflowText } from '@sim/emcn'
-import { Minus, PanelLeft } from '@sim/emcn/icons'
+import { Badge, Button, Chip, ChipLink, cn, OverflowText } from '@sim/emcn'
+import { FileText, MessageSquareText, Minus, PanelLeft } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import type { Meeting } from '@/lib/api/contracts/meetings'
@@ -12,6 +12,7 @@ import { formatOffset } from '@/lib/meetings/offset'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import MeetingWindowLoading from '@/app/(meeting-window)/o/[organizationId]/meetings/[meetingId]/live/loading'
 import { Ask } from '@/app/o/[organizationId]/meetings/[meetingId]/ask-panel'
+import { MeetingDocument } from '@/app/o/[organizationId]/meetings/[meetingId]/meeting-document'
 import { TranscriptPanel } from '@/app/o/[organizationId]/meetings/[meetingId]/transcript-panel'
 import { useLiveTranscript } from '@/app/o/[organizationId]/meetings/[meetingId]/use-live-transcript'
 import { MeetingStatus } from '@/app/o/[organizationId]/meetings/meeting-status'
@@ -23,14 +24,10 @@ import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organ
 import { ResourceLoadError } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
 import { isRefused, useMeeting } from '@/hooks/queries/meetings'
 
-const VIEWS = [
-  { value: 'transcript', label: 'Transcript' },
-  { value: 'ask', label: 'Ask' },
-] as const
-
 const NOTHING_SAID = {}
 
-type View = (typeof VIEWS)[number]['value']
+/** What shows over the notes, or beside them where there is room. */
+type Panel = 'transcript' | 'ask'
 
 const PHASE = {
   recording: { variant: 'red', label: 'Recording' },
@@ -199,41 +196,84 @@ const LiveMeeting = memo(function LiveMeeting({
   bridge,
   transcribing,
 }: LiveMeetingProps) {
-  const [view, setView] = useState<View>('transcript')
+  const [panel, setPanel] = useState<Panel | null>(null)
   const [askOpened, setAskOpened] = useState(false)
   const [line, setLine] = useState<number | null>(null)
   const { mothershipAvailable, searchAccess } = useOrganizationContext()
   const canAsk = mothershipAvailable && searchAccess.memberScoped
 
-  const showView = (next: View) => {
-    setView(next)
+  const togglePanel = (next: Panel) => {
+    setPanel(panel === next ? null : next)
     setLine(null)
     if (next === 'ask') setAskOpened(true)
   }
   const showLine = (seq: number) => {
     setLine(seq)
-    setView('transcript')
+    setPanel('transcript')
   }
+  const beside = '@3xl:w-[400px] @3xl:flex-none @3xl:border-l border-[var(--border)]'
 
   return (
     <>
-      {canAsk && (
-        <div className='flex shrink-0 px-3 py-2'>
-          <ChipSwitch aria-label='View' options={VIEWS} value={view} onChange={showView} />
-        </div>
-      )}
+      <div className='flex shrink-0 gap-1 px-3 py-2'>
+        <Chip
+          leftIcon={FileText}
+          active={panel === 'transcript'}
+          aria-pressed={panel === 'transcript'}
+          onClick={() => togglePanel('transcript')}
+        >
+          Transcript
+        </Chip>
+        {canAsk && (
+          <Chip
+            leftIcon={MessageSquareText}
+            active={panel === 'ask'}
+            aria-pressed={panel === 'ask'}
+            onClick={() => togglePanel('ask')}
+          >
+            Ask
+          </Chip>
+        )}
+      </div>
       <div className='@container flex min-h-0 flex-1'>
-        <LiveTranscriptView
-          organizationId={organizationId}
-          meeting={meeting}
-          transcribing={transcribing}
-          visible={view === 'transcript'}
-          line={line}
-          onLineChange={setLine}
-        />
+        <div
+          className={cn(
+            'flex min-w-0 flex-1 flex-col overflow-y-auto px-4 pb-4',
+            panel && '@max-3xl:hidden'
+          )}
+        >
+          <MeetingDocument
+            organizationId={organizationId}
+            meeting={meeting}
+            part='notes'
+            onLineSelect={showLine}
+          />
+        </div>
+        <div
+          className={cn(
+            'flex min-h-0 min-w-0 flex-1 flex-col',
+            beside,
+            panel !== 'transcript' && 'hidden'
+          )}
+        >
+          <LiveTranscriptView
+            organizationId={organizationId}
+            meeting={meeting}
+            transcribing={transcribing}
+            visible={panel === 'transcript'}
+            line={line}
+            onLineChange={setLine}
+          />
+        </div>
         {/* Once opened it stays, so reading the transcript loses neither a draft nor an answer. */}
         {askOpened && (
-          <div className={cn('flex min-h-0 min-w-0 flex-1 flex-col', view !== 'ask' && 'hidden')}>
+          <div
+            className={cn(
+              'flex min-h-0 min-w-0 flex-1 flex-col',
+              beside,
+              panel !== 'ask' && 'hidden'
+            )}
+          >
             <Ask
               organizationId={organizationId}
               meeting={meeting}

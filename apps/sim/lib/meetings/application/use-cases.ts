@@ -1,10 +1,11 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
-import type { CursorKey } from '@/lib/api/list-query'
+import type { CursorKey, ListSortOrder } from '@/lib/api/list-query'
 import {
   defineAuthorizedOrganizationUseCase,
   type OrganizationUseCaseContext,
 } from '@/lib/core/application/authorized-organization-use-case'
 import { recordUseCaseAuditTx } from '@/lib/core/application/authorized-workspace-use-case'
+import { runDetached } from '@/lib/core/utils/background'
 import { loadMeetingReader } from '@/lib/meetings/access'
 import {
   type MeetingInput,
@@ -12,19 +13,12 @@ import {
   requireEnabled,
 } from '@/lib/meetings/application/inputs'
 import { meetingOperations } from '@/lib/meetings/application/operations'
+import { checkMeetingUsage } from '@/lib/meetings/billing'
+import { deliverMeetingDocEvent } from '@/lib/meetings/documents/outbox'
+import { MeetingUsageExceededError } from '@/lib/meetings/errors'
 import * as recording from '@/lib/meetings/recording'
 import * as repository from '@/lib/meetings/repository'
 import { startSummary } from '@/lib/meetings/summary/start'
-
-/** The name a meeting has until it is given one. */
-function defaultTitle(timeZone: string): string {
-  const when = new Intl.DateTimeFormat('en-US', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone,
-  }).format(new Date())
-  return `Meeting on ${when}`
-}
 
 export const startMeeting = defineAuthorizedOrganizationUseCase({
   operation: meetingOperations.start,
@@ -41,10 +35,7 @@ export const startMeeting = defineAuthorizedOrganizationUseCase({
       takeover: boolean
     }
   >) {
-    return recording.startRecording(context, {
-      ...input,
-      title: input.title ?? defaultTitle(input.timeZone),
-    })
+    return recording.startRecording(context, input)
   },
 })
 
@@ -70,7 +61,14 @@ export const recordMeetingHeartbeat = defineAuthorizedOrganizationUseCase({
   }: OrganizationUseCaseContext<
     MeetingInput & { capture: number; status: 'recording' | 'paused' }
   >) {
-    return recording.heartbeat(context, input)
+    const alive = await recording.heartbeat(context, input)
+    if (recording.isBillingDue(alive)) {
+      // Refused before it is billed, so a recorder that misses the refusal hears it again.
+      const usage = await checkMeetingUsage(context)
+      if (usage.status === 'exceeded') throw new MeetingUsageExceededError(usage.message)
+      await recording.billRecordedTime(alive.id)
+    }
+    return alive
   },
 })
 
@@ -105,7 +103,12 @@ export const listMeetings = defineAuthorizedOrganizationUseCase({
     input,
     context,
   }: OrganizationUseCaseContext<
-    OrganizationInput & { view: repository.MeetingView; cursorKeys?: CursorKey[] }
+    OrganizationInput & {
+      view: repository.MeetingView
+      sortOrder?: ListSortOrder
+      limit?: number
+      cursorKeys?: CursorKey[]
+    }
   >) {
     return repository.listMeetings(context, input)
   },
@@ -125,7 +128,7 @@ export const readMeetingTranscript = defineAuthorizedOrganizationUseCase({
   async execute({
     input,
     context,
-  }: OrganizationUseCaseContext<MeetingInput & { afterSeq?: number }>) {
+  }: OrganizationUseCaseContext<MeetingInput & { afterSeq?: number; limit?: number }>) {
     return repository.readTranscript(await loadMeetingReader(context), input)
   },
 })
@@ -143,7 +146,8 @@ export const deleteMeeting = defineAuthorizedOrganizationUseCase({
   operation: meetingOperations.delete,
   authorizeResource: requireEnabled,
   async execute({ input, context }: OrganizationUseCaseContext<MeetingInput>) {
-    await repository.deleteMeeting(context, input.meetingId)
+    const events = await repository.deleteMeeting(context, input.meetingId)
+    runDetached('meeting-documents-retire', () => Promise.all(events.map(deliverMeetingDocEvent)))
   },
   /** Leaves out the title, as sharing does: admins read the audit log but cannot open meetings. */
   projectAudit: ({ input }) => ({

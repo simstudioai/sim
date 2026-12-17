@@ -809,15 +809,15 @@ async function restoreConnector({
   })
 }
 
-/** Brings a disconnected connector and its hidden documents back. */
+/**
+ * Brings a disconnected connector and its hidden documents back. A refused restore refetches
+ * nothing: the refetch would drop the source's row, and with it the reason shown there.
+ */
 export function useRestoreConnector() {
   const queryClient = useQueryClient()
 
   return useMutation({
     mutationFn: restoreConnector,
-    onError: (_error, { knowledgeBaseId }) => {
-      queryClient.invalidateQueries({ queryKey: connectorKeys.restorable(knowledgeBaseId) })
-    },
     onSuccess: (_data, { knowledgeBaseId }) => {
       queryClient.invalidateQueries({ queryKey: connectorKeys.lists(knowledgeBaseId) })
       queryClient.invalidateQueries({ queryKey: connectorKeys.restorable(knowledgeBaseId) })

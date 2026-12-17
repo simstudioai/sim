@@ -105,21 +105,13 @@ function collectLeaves(command: Command, chain: Command[]): Leaf[] {
  * so their response shapes come from those definitions, as the CLI's own `--help` text does.
  */
 async function unpublishedOpenApiDocuments(): Promise<ReferenceDocument[]> {
-  const [
-    { generateOpenApiDocument },
-    { filesAuditOpenApiDocument },
-    { unpublishedProjectFileDocumentation },
-  ] = await Promise.all([
+  const [{ generateOpenApiDocument }, { unpublishedDocumentation }] = await Promise.all([
     import(path.join(ROOT, 'scripts/openapi/generator.ts')),
-    import(path.join(ROOT, 'apps/sim/lib/api/contracts/v2/openapi/files-audit.ts')),
-    import(path.join(ROOT, 'apps/sim/lib/api/contracts/v2/openapi/unpublished-project-files.ts')),
+    import(path.join(ROOT, 'apps/sim/lib/api/contracts/v2/openapi/unpublished.ts')),
   ])
-  return [
-    generateOpenApiDocument({
-      ...filesAuditOpenApiDocument,
-      routes: unpublishedProjectFileDocumentation.routes,
-    }),
-  ]
+  return unpublishedDocumentation.map(({ document }: { document: unknown }) =>
+    generateOpenApiDocument(document)
+  )
 }
 
 const OPENAPI_DOCS: ReferenceDocument[] = [

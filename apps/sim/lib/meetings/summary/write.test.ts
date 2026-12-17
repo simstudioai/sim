@@ -15,6 +15,7 @@ const input: SummaryInput = {
   timeZone: 'UTC',
   ownerName: 'Ada',
   description: null,
+  attendees: [],
   notes: null,
   lines: [],
   transcriptFullAtMs: null,
@@ -32,6 +33,7 @@ function requested() {
 beforeEach(() => {
   execute.mockResolvedValue({
     content: JSON.stringify({
+      title: 'Release',
       gist: 'Shipped.',
       topics: [{ heading: 'Release', points: [{ text: 'It went out.', details: [] }] }],
       nextSteps: [],

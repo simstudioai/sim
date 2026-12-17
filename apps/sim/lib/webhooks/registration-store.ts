@@ -9,6 +9,7 @@ import { generateShortId } from '@sim/utils/id'
 import { isPlainRecord, toRecord } from '@sim/utils/object'
 import type { DbOrTx } from '@sim/workflow-persistence/types'
 import { and, eq, exists, gt, inArray, isNull, lt, lte, notExists, sql } from 'drizzle-orm'
+import type { StoredDigest } from '@/lib/core/security/keyed-digest'
 import { claimWebhookPath, WebhookPathClaimConflictError } from '@/lib/webhooks/path-claims'
 import { projectDesiredWebhookProviderConfig } from '@/lib/webhooks/provider-subscriptions'
 import {
@@ -121,7 +122,11 @@ function rowRegistrationGeneration(row: WebhookRegistrationRow): number {
   return row.registrationGeneration
 }
 
-function fingerprintPersistedWebhook(row: WebhookRegistrationRow): string {
+/**
+ * A stored registration's fingerprint in both forms (`storedDigest`), from the user-controlled
+ * projection of its persisted config.
+ */
+export function persistedWebhookFingerprint(row: WebhookRegistrationRow): StoredDigest {
   if (!row.provider) {
     throw new Error(`Webhook registration ${row.id} has no provider`)
   }
@@ -130,7 +135,11 @@ function fingerprintPersistedWebhook(row: WebhookRegistrationRow): string {
     path: row.path,
     routingKey: row.routingKey,
     desiredConfig: projectDesiredWebhookProviderConfig(row.provider, rowProviderConfig(row)),
-  }).value
+  })
+}
+
+function fingerprintPersistedWebhook(row: WebhookRegistrationRow): string {
+  return persistedWebhookFingerprint(row).value
 }
 
 async function adoptLegacyActiveRows(

@@ -83,6 +83,8 @@ export const FORBIDDEN_DETAIL_CODES = [
   'API_KEY_SCOPE_REQUIRED',
   /** The organization's identity provider owns this membership, so Sim will not change it. */
   'SCIM_MANAGED_MEMBERSHIP',
+  /** The caller can open the resource, but its transcript is not available to them. */
+  'TRANSCRIPT_UNAVAILABLE',
 ] as const
 
 export type ForbiddenDetailCode = (typeof FORBIDDEN_DETAIL_CODES)[number]

@@ -114,9 +114,9 @@ export function ConnectorActionFeedback({ state }: ConnectorActionFeedbackProps)
         onOpenChange={removal.onOpenChange}
         title='Remove connection'
         text={
-          removal.requiresDocumentDeletion
+          removal.requiresDocumentDeletion || removal.deleteDocuments
             ? 'Syncing will stop and its synced documents will be deleted from Sim.'
-            : removal.keptDocumentRetentionHours !== null && !removal.deleteDocuments
+            : removal.keptDocumentRetentionHours !== null
               ? `Syncing will stop. Its documents will be hidden. You can restore them until ${format(addHours(new Date(), removal.keptDocumentRetentionHours), 'MMM d, yyyy')}.`
               : 'Syncing will stop. Synced documents remain unless you delete them below.'
         }
