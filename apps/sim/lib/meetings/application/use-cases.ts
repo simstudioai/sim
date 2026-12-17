@@ -59,13 +59,14 @@ export const recordMeetingHeartbeat = defineAuthorizedOrganizationUseCase({
   }: OrganizationUseCaseContext<
     MeetingInput & { capture: number; status: 'recording' | 'paused' }
   >) {
-    const beat = await recording.heartbeat(context, input)
-    if (beat.billed) {
-      // Usage that cannot be read ends nothing: it is checked again at the next stretch.
+    const alive = await recording.heartbeat(context, input)
+    if (recording.isBillingDue(alive)) {
+      // Refused before it is billed, so a recorder that misses the refusal hears it again.
       const usage = await checkMeetingUsage(context)
       if (usage.status === 'exceeded') throw new MeetingUsageExceededError(usage.message)
+      await recording.billRecordedTime(alive.id)
     }
-    return beat.recording
+    return alive
   },
 })
 

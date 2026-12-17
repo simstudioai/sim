@@ -6,7 +6,6 @@ import {
 } from '@/lib/core/application/authorized-organization-use-case'
 import { type OrganizationInput, requireEnabled } from '@/lib/meetings/application/inputs'
 import { meetingOperations } from '@/lib/meetings/application/operations'
-import { requireMeetingsKnownEnabled } from '@/lib/meetings/feature-flag'
 import { loadMeetingSettings, updateMeetingSettings } from '@/lib/meetings/settings'
 
 export const getMeetingSettings = defineAuthorizedOrganizationUseCase({
@@ -38,8 +37,7 @@ export const saveMeetingSettings = defineAuthorizedOrganizationUseCase({
 /** What a member's recorder must do before it starts, for members who may record. */
 export const getMeetingRecordingPolicy = defineAuthorizedOrganizationUseCase({
   operation: meetingOperations.readRecordingPolicy,
-  authorizeResource: ({ input }: OrganizationUseCaseContext<OrganizationInput>) =>
-    requireMeetingsKnownEnabled(input.organizationId),
+  authorizeResource: requireEnabled,
   async execute({ input }: OrganizationUseCaseContext<OrganizationInput>) {
     const { consentReminder } = await loadMeetingSettings(input.organizationId)
     return { consentReminder }

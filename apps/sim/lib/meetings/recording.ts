@@ -200,8 +200,7 @@ export async function admitSpeech(
         ? new MeetingConflictError('not_recording', 'This meeting is not recording right now')
         : ended(row)
     }
-    await billUpTo(tx, row, row.recordedMs)
-    await tx.update(meeting).set({ billedMs: row.recordedMs }).where(eq(meeting.id, row.id))
+    await billSoFar(tx, row)
     return { remainingMs, sttModel: speechModel(row) }
   })
 }
@@ -292,6 +291,11 @@ async function billUpTo(tx: DbTransaction, row: Recording, recordedMs: number): 
     toMs: recordedMs,
     sttModel: speechModel(row),
   })
+}
+
+async function billSoFar(tx: DbTransaction, row: Recording): Promise<void> {
+  await billUpTo(tx, row, row.recordedMs)
+  await tx.update(meeting).set({ billedMs: row.recordedMs }).where(eq(meeting.id, row.id))
 }
 
 /**
@@ -653,7 +657,7 @@ async function tryHeartbeat(
   actor: MeetingActor,
   input: HeartbeatInput,
   { reopening }: { reopening: boolean }
-): Promise<{ row: Recording; alive?: Recording; billed?: boolean; mayReopen?: true }> {
+): Promise<{ row: Recording; alive?: Recording; mayReopen?: true }> {
   return db
     .transaction(async (tx) => {
       if (reopening) await holdMembership(tx, actor)
@@ -667,23 +671,19 @@ async function tryHeartbeat(
         if (!(await reopens(tx, row))) return { row }
         if (!reopening) return { row, mayReopen: true as const }
       }
-      const recordedMs = recordedMsBy(row, now)
-      const billed = recordedMs - row.billedMs >= MEETING_BILLING_INTERVAL_MS
-      if (billed) await billUpTo(tx, row, recordedMs)
       const [alive] = await tx
         .update(meeting)
         .set({
           status: input.status,
           lastHeartbeatAt: now,
-          recordedMs,
-          ...(billed ? { billedMs: recordedMs } : {}),
+          recordedMs: recordedMsBy(row, now),
           endedAt: null,
           endedBy: null,
           updatedAt: now,
         })
         .where(eq(meeting.id, row.id))
         .returning(recordingColumns)
-      return { row, alive, billed }
+      return { row, alive }
     })
     .catch((error: unknown) => {
       throw lostRace(error) ? ended({ endedBy: 'watchdog' }) : error
@@ -693,21 +693,32 @@ async function tryHeartbeat(
 /**
  * Keeps a recording alive, and carries whether it is paused. Uploads never write the meeting row,
  * so this is the one regular write to it. It also reopens a meeting that was ended only because
- * its Mac was offline, unless the owner has since shared it or moved on to another. Says whether it
- * billed time, so that a long meeting counts towards the organization's usage as it goes.
+ * its Mac was offline, unless the owner has since shared it or moved on to another.
  */
-export async function heartbeat(
-  actor: MeetingActor,
-  input: HeartbeatInput
-): Promise<{ recording: Recording; billed: boolean }> {
+export async function heartbeat(actor: MeetingActor, input: HeartbeatInput): Promise<Recording> {
   const first = await tryHeartbeat(actor, input, { reopening: false })
-  const {
-    row,
-    alive,
-    billed = false,
-  } = first.mayReopen ? await tryHeartbeat(actor, input, { reopening: true }) : first
+  const { row, alive } = first.mayReopen
+    ? await tryHeartbeat(actor, input, { reopening: true })
+    : first
   if (!alive) throw ended(row)
-  return { recording: alive, billed }
+  return alive
+}
+
+/** Whether so much of a recording is unbilled that its organization's usage must be checked. */
+export function isBillingDue(row: Recording): boolean {
+  return row.recordedMs - row.billedMs >= MEETING_BILLING_INTERVAL_MS
+}
+
+/** Bills a recording still under way, so that a long one counts towards usage as it goes. */
+export async function billRecordedTime(meetingId: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    const [row] = await tx
+      .select(recordingColumns)
+      .from(meeting)
+      .where(eq(meeting.id, meetingId))
+      .for('update')
+    if (row) await billSoFar(tx, row)
+  })
 }
 
 /**

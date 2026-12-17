@@ -70,11 +70,9 @@ const { flags, worker, session } = vi.hoisted(() => ({
 }))
 vi.mock('@/lib/core/config/feature-flags', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/core/config/feature-flags')>()
-  return {
-    ...actual,
-    isFeatureEnabled: (...args: Parameters<typeof actual.isFeatureEnabled>) =>
-      args[0] === 'meetings' ? Promise.resolve(flags.meetings) : actual.isFeatureEnabled(...args),
-  }
+  const isFeatureEnabled = (...args: Parameters<typeof actual.isFeatureEnabled>) =>
+    args[0] === 'meetings' ? Promise.resolve(flags.meetings) : actual.isFeatureEnabled(...args)
+  return { ...actual, isFeatureEnabled, isFeatureKnownEnabled: isFeatureEnabled }
 })
 /** Stopping starts a summary, which has a suite of its own. */
 vi.mock('@/lib/meetings/summary/start', () => ({ startSummary: vi.fn() }))

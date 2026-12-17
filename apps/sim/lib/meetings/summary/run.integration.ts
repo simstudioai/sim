@@ -88,7 +88,7 @@ vi.mock('@/lib/core/utils/background', async (importOriginal) => {
 
 vi.mock('@/lib/core/config/feature-flags', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/core/config/feature-flags')>()),
-  isFeatureKnownEnabled: async () => flags.included,
+  isFeatureKnownEnabled: async (flag: string) => flag === 'meetings' || flags.included,
 }))
 vi.mock('@/lib/core/config/env-flags', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/core/config/env-flags')>()),
@@ -641,6 +641,7 @@ describe('a meeting that changes while it is summarized', () => {
     await run(blank)
     const { title } = await state(marked)
     expect(title.length).toBeLessThanOrEqual(MEETING_TITLE_MAX_LENGTH)
+    expect(title).toContain('Pay')
     expect(title).not.toMatch(/[\n[\]]|https?:|<b/)
     expect((await state(blank)).title).toMatch(/^Meeting on /)
   })

@@ -39,7 +39,7 @@ vi.mock('@/lib/core/config/feature-flags', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/core/config/feature-flags')>()
   return {
     ...actual,
-    isFeatureKnownEnabled: async () => flags.included,
+    isFeatureKnownEnabled: async (flag: string) => flag === 'meetings' || flags.included,
   }
 })
 vi.mock('@/lib/billing/core/attribution', async (importOriginal) => ({
@@ -333,6 +333,8 @@ describe('billing', () => {
     limits.check.mockResolvedValue({ isExceeded: true, message: 'Out of usage' })
     expect((await sendHeartbeat(id)).status).toBe(200)
     expect((await beatAfterAStretch()).status).toBe(402)
+    // The recorder may never have heard that.
+    expect((await sendHeartbeat(id)).status).toBe(402)
   })
 
   it('records included usage at no cost', async () => {
