@@ -1876,6 +1876,26 @@ describe('documents', () => {
     expect(await session.read(ref)).toMatchObject({ status: 'unreadable', reason: 'too_large' })
   })
 
+  it('keeps Glean’s reason for leaving a file out', async () => {
+    glean.artifacts = [{ ...paper('1'), type: 'spreadsheet', text: undefined, files: [] }]
+    const session = openSession()
+    const [ref] = (await session.discover('artifact', {})).refs
+    glean.overrides.set('get_artifact_version', () => ({
+      content: [
+        {
+          type: 'text',
+          text: `artifactId: ${id('1')}\nfilesNote: MCP resources are disabled\ntype: SPREADSHEET`,
+        },
+      ],
+    }))
+
+    expect(await session.read(ref)).toMatchObject({
+      status: 'unreadable',
+      reason: 'toolset_disabled',
+      detail: expect.stringMatching(/spreadsheet: MCP resources are disabled$/),
+    })
+  })
+
   it('waits for the full text rather than take the reader’s, when its tool fails', async () => {
     glean.artifacts = [paper('1')]
     const session = openSession()

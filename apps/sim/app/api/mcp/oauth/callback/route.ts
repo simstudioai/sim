@@ -1,6 +1,7 @@
 import { db } from '@sim/db'
 import { mcpServers } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
+import { sha256Hex } from '@sim/security/hash'
 import { toError } from '@sim/utils/errors'
 import { and, eq, isNull } from 'drizzle-orm'
 import type { NextRequest } from 'next/server'
@@ -8,7 +9,9 @@ import { NextResponse } from 'next/server'
 import { mcpOauthCallbackContract } from '@/lib/api/contracts/mcp'
 import { parseRequest } from '@/lib/api/server'
 import { getSession } from '@/lib/auth'
+import { IdempotencyService } from '@/lib/core/idempotency/service'
 import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
+import { decryptSecret, encryptSecret } from '@/lib/core/security/encryption'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { credentialGroupOAuthAttemptPrincipal } from '@/lib/credential-groups/application/enrollment-auth'
 import { completePublicCredentialGroupMcpOAuth } from '@/lib/credential-groups/application/public-enrollment'
@@ -42,6 +45,13 @@ const logger = createLogger('McpOauthCallbackAPI')
 const timedStep = makeTimedStep(logger)
 
 export const dynamic = 'force-dynamic'
+
+/** Answers are kept as long as a sign-in may take; a claim, for as long as a slow provider needs. */
+const managedMcpCallbacks = new IdempotencyService({
+  namespace: 'managed-mcp-oauth-callback',
+  ttlSeconds: 10 * 60,
+  inProgressTtlSeconds: 5 * 60,
+})
 
 function escapeHtml(value: string): string {
   return value
@@ -86,12 +96,57 @@ function htmlClose(
   })
 }
 
-async function completeManagedMcpCallback(params: {
+interface ManagedMcpCallback {
   request: NextRequest
   state: string
   code?: string
   error?: string
-}): Promise<NextResponse> {
+}
+
+interface ManagedMcpCallbackAnswer {
+  status: number
+  headers: [string, string][]
+  body: string
+}
+
+/**
+ * Gives a repeated callback the first one's answer. A provider's page stays up while Sim finishes
+ * the sign-in, and a click on it there sends the person back again: the browser drops the first
+ * answer and shows only the second, which would find the state used and report a sign-in that
+ * worked as expired. Only the same signed-in person gets the answer, which is stored encrypted
+ * because it can carry their invitation token.
+ */
+async function answerManagedMcpCallback(params: ManagedMcpCallback): Promise<NextResponse> {
+  const session = await getSession()
+  if (!session?.user?.id) return completeManagedMcpCallback(params)
+  let own = undefined as NextResponse | undefined
+  let repeated: string
+  try {
+    repeated = await managedMcpCallbacks.executeWithIdempotency(
+      session.user.id,
+      sha256Hex(params.state),
+      async () => {
+        own = await completeManagedMcpCallback(params)
+        const answer: ManagedMcpCallbackAnswer = {
+          status: own.status,
+          headers: [...own.headers],
+          body: await own.clone().text(),
+        }
+        return (await encryptSecret(JSON.stringify(answer))).encrypted
+      }
+    )
+  } catch (error) {
+    // The sign-in is over, so failing to keep its answer for a repeat must not hide it.
+    if (own) return own
+    throw error
+  }
+  if (own) return own
+  const { decrypted } = await decryptSecret(repeated)
+  const { status, headers, body }: ManagedMcpCallbackAnswer = JSON.parse(decrypted)
+  return new NextResponse(body || null, { status, headers })
+}
+
+async function completeManagedMcpCallback(params: ManagedMcpCallback): Promise<NextResponse> {
   let attempt
   try {
     attempt = await consumeCredentialGroupMcpOAuthAttempt(params.state)
@@ -179,7 +234,7 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
   if (state && isCredentialGroupMcpOAuthState(state)) {
     const limited = await enforcePublicCredentialGroupIpRateLimit(request, 'oauth-callback')
     if (limited) return limited
-    return completeManagedMcpCallback({ request, state, code, error: errorParam })
+    return answerManagedMcpCallback({ request, state, code, error: errorParam })
   }
 
   // Echo the flow's `state` on every result so the opener can correlate a broadcast back to
