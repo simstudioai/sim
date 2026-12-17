@@ -12,9 +12,10 @@ export const maxDuration = 60
 const logger = createLogger('RetiredModelCheckAPI')
 
 /**
- * Logged once per run, with `findings` and `blindSpots` as numbers (0 on a clean run). Hosted
- * alerting reads these two fields from this line, so the module name, message and field names
- * are a contract: a clean run's zeros are what clear a raised alert.
+ * Logged once per run. Hosted alerting reads its numeric fields, so the module name, message and
+ * field names are a contract: `checkedModels` is always present (its absence means the check
+ * stopped running); `findings` and `blindSpots` are present when nonzero, and as 0 only when every
+ * provider was read, since a clean run's zeros are what clear a raised alert.
  */
 const RETIRED_MODEL_CHECK_SUMMARY = 'Retired model check finished'
 
@@ -38,11 +39,16 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
 
   try {
     const report = await checkModelRetirements()
-    if (report.alert) logger.warn('Retired model check alert', { ...report.alert })
+    if (report.alert) logger.warn('Retired model check alert', { alert: report.alert })
+    const findings = report.findings.length
+    const blindSpots = report.unread.filter((source) => source.lasting).length
+    // A source that failed in passing may hide a finding, so a run with one reports no zeros
+    // that would clear an alert nobody has fixed.
+    const complete = !report.unread.some((source) => !source.lasting)
     logger.info(RETIRED_MODEL_CHECK_SUMMARY, {
       checkedModels: report.checkedModels,
-      findings: report.findings.length,
-      blindSpots: report.unread.filter((source) => source.lasting).length,
+      ...(findings > 0 || complete ? { findings } : {}),
+      ...(blindSpots > 0 || complete ? { blindSpots } : {}),
       unread: report.unread.length,
     })
     return NextResponse.json({ success: true, ...report })

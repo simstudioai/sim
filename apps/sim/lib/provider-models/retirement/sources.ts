@@ -17,8 +17,13 @@ const PROBE_PROMPT = 'Hi'
 interface ServedDetails {
   /** Shutdown date, as `YYYY-MM-DD`. */
   retiresOn?: string
-  /** A lifecycle stage that puts the model on its way out (`deprecated`, `LEGACY`). */
-  stage?: string
+  /** What puts the model on its way out (`lifecycle deprecated`, `stage LEGACY`). */
+  announcement?: string
+  /**
+   * `retiresOn` is only the earliest date the provider may shut a current model down (Gemini's
+   * stable models), not an announcement: worth a warning in the two weeks before it, not after.
+   */
+  tentative?: boolean
 }
 
 /**
@@ -35,12 +40,13 @@ interface Unread {
 
 /**
  * What a provider said about one catalog model. `gone` is a definite refusal: the provider's own
- * not-found answer, its unknown-model code, or a lifecycle it calls retired. Anything unclear is
- * `unread`, never a retirement.
+ * not-found answer, its unknown-model code, or a lifecycle it calls retired. `verify` marks a
+ * not-found that may mean the model is retired or only that Sim's key cannot reach it. Anything
+ * unclear is `unread`, never a retirement.
  */
 export type ModelObservation =
   | ({ kind: 'served' } & ServedDetails)
-  | { kind: 'gone'; evidence: string }
+  | { kind: 'gone'; evidence: string; verify?: boolean }
   | Unread
 
 /** One provider's answer: an observation per model, in the order asked, or why it was unreadable. */
@@ -93,31 +99,18 @@ const isJsonBody = (body: unknown) => body !== null
  */
 function refusal(
   reply: ProviderReply,
-  goneEvidence: string,
+  gone: Extract<ModelObservation, { kind: 'gone' }>,
   isNotFound: (body: unknown) => boolean = isJsonBody
 ): ModelObservation | null {
   if (reply.status === 200) return null
-  if (reply.status === 404 && isNotFound(reply.body)) {
-    return { kind: 'gone', evidence: goneEvidence }
-  }
+  if (reply.status === 404 && isNotFound(reply.body)) return gone
   return unreadStatus(reply.status)
 }
 
-/** A protobuf `google.type.Date`; zero or out-of-range parts mean no usable date. */
-const calendarDateSchema = z.object({
-  year: z.number().int().positive(),
-  month: z.number().int().min(1).max(12),
-  day: z.number().int().min(1).max(31),
-})
-
-/** A provider date (an ISO string or a `{ year, month, day }` date) as `YYYY-MM-DD`. */
+/** An ISO date or timestamp from a provider as `YYYY-MM-DD`. */
 function toIsoDate(value: unknown): string | undefined {
-  let time = Number.NaN
-  if (typeof value === 'string') time = Date.parse(value)
-  else {
-    const date = calendarDateSchema.safeParse(value).data
-    if (date) time = Date.UTC(date.year, date.month - 1, date.day)
-  }
+  if (typeof value !== 'string') return undefined
+  const time = Date.parse(value)
   return Number.isNaN(time) ? undefined : new Date(time).toISOString().slice(0, 10)
 }
 
@@ -190,7 +183,12 @@ async function observeListedCatalog(
     if (details) return { kind: 'served', ...details }
     if (lookupBroken) return lookupBroken
     const reply = await lookUp(modelId)
-    const refused = refusal(reply, 'not listed; lookup HTTP 404', catalog.isNotFound)
+    const notFound = {
+      kind: 'gone',
+      evidence: 'not listed; lookup HTTP 404',
+      verify: true,
+    } as const
+    const refused = refusal(reply, notFound, catalog.isNotFound)
     return refused ?? { kind: 'served', ...read(toRecord(reply.body)) }
   })
 }
@@ -220,12 +218,14 @@ const lookUpAnthropicModel: ModelProbe = async (modelId, key, deadline) => {
     deadline
   )
   const isNotFound = (body: unknown) => errorField(body, 'type') === 'not_found_error'
-  const refused = refusal(reply, 'lookup HTTP 404', isNotFound)
+  const notFound = { kind: 'gone', evidence: 'lookup HTTP 404', verify: true } as const
+  const refused = refusal(reply, notFound, isNotFound)
   if (refused) return refused
   const model = anthropicModelSchema.safeParse(reply.body).data
   if (model?.lifecycle === 'retired') return { kind: 'gone', evidence: 'lifecycle retired' }
   if (model?.lifecycle === 'deprecated') {
-    return { kind: 'served', stage: 'deprecated', retiresOn: toIsoDate(model.retires_at) }
+    const retiresOn = toIsoDate(model.retires_at)
+    return { kind: 'served', announcement: 'lifecycle deprecated', retiresOn }
   }
   return { kind: 'served' }
 }
@@ -236,12 +236,8 @@ const geminiProbeReplySchema = z.object({
     .optional(),
 })
 
-/**
- * Gemini stages that put a model on its way out. A current model may also carry a
- * `retirementTime` (Google's earliest possible shutdown), which is not an announcement, so the
- * date is read only alongside one of these.
- */
-const GEMINI_LEAVING_STAGES = new Set(['LEGACY', 'DEPRECATED'])
+/** Gemini stages Google shuts down at short notice, whose `retirementTime` is a real date. */
+const GEMINI_SHORT_NOTICE_STAGES = new Set(['PREVIEW', 'EXPERIMENTAL'])
 
 /** Gemini's model list shows no lifecycle, but a generation reports the model's status. */
 const probeGemini: ModelProbe = async (modelId, key, deadline) => {
@@ -258,19 +254,24 @@ const probeGemini: ModelProbe = async (modelId, key, deadline) => {
     deadline
   )
   const isNotFound = (body: unknown) => errorField(body, 'status') === 'NOT_FOUND'
-  const refused = refusal(reply, 'generateContent HTTP 404', isNotFound)
+  const refused = refusal(reply, { kind: 'gone', evidence: 'generateContent HTTP 404' }, isNotFound)
   if (refused) return refused
   const status = geminiProbeReplySchema.safeParse(reply.body).data?.modelStatus
   const stage = status?.modelStage
+  const retiresOn = toIsoDate(status?.retirementTime)
   if (stage === 'RETIRED') return { kind: 'gone', evidence: 'model stage RETIRED' }
-  if (!stage || !GEMINI_LEAVING_STAGES.has(stage)) return { kind: 'served' }
-  return { kind: 'served', stage, retiresOn: toIsoDate(status?.retirementTime) }
+  if (stage === 'LEGACY') return { kind: 'served', announcement: 'stage LEGACY', retiresOn }
+  if (stage && GEMINI_SHORT_NOTICE_STAGES.has(stage)) return { kind: 'served', retiresOn }
+  if (stage === 'STABLE') return { kind: 'served', retiresOn, tentative: true }
+  return { kind: 'served' }
 }
 
 /** Z.ai's code for a model it does not know. */
 const ZAI_UNKNOWN_MODEL_CODE = '1211'
 /** Z.ai's code for an account out of balance; it arrives as a 429 but does not clear by itself. */
 const ZAI_NO_BALANCE_CODE = '1113'
+/** Z.ai's business codes are short numbers; anything else is provider text and stays out. */
+const ZAI_CODE = /^\d{1,6}$/
 
 /** Z.ai lists no models, so each gets a one-token completion. */
 const probeZai: ModelProbe = async (modelId, key, deadline) => {
@@ -288,8 +289,8 @@ const probeZai: ModelProbe = async (modelId, key, deadline) => {
     deadline
   )
   if (reply.status === 200) return { kind: 'served' }
-  const rawCode = errorField(reply.body, 'code')
-  const code = rawCode === undefined ? undefined : String(rawCode)
+  const rawCode = String(errorField(reply.body, 'code') ?? '')
+  const code = ZAI_CODE.test(rawCode) ? rawCode : undefined
   if (code === ZAI_UNKNOWN_MODEL_CODE) {
     return { kind: 'gone', evidence: `HTTP ${reply.status}, code ${code}` }
   }
@@ -303,10 +304,31 @@ const fireworksModelSchema = z.object({
   deprecationDate: z.unknown().optional(),
 })
 
+/** A protobuf `google.type.Date`: an omitted or zero part means the date is partial or unset. */
+const protoDateSchema = z.object({
+  year: z.number().int().min(0).max(9999).optional(),
+  month: z.number().int().min(0).max(12).optional(),
+  day: z.number().int().min(0).max(31).optional(),
+})
+
+/**
+ * Fireworks' `deprecationDate` as a shutdown date. A date without a day falls on the 1st of its
+ * month; a year alone announces a retirement without a date. A day with no month, or a day the
+ * month does not have, is no date at all.
+ */
+function readDeprecationDate(value: unknown): ServedDetails {
+  const { year = 0, month = 0, day = 0 } = protoDateSchema.safeParse(value).data ?? {}
+  if (!year || (!month && day)) return {}
+  if (!month) return { announcement: `deprecation set for ${year}` }
+  const date = new Date(Date.UTC(year, month - 1, day || 1))
+  if (date.getUTCMonth() !== month - 1) return {}
+  return { retiresOn: date.toISOString().slice(0, 10) }
+}
+
 /**
  * Fireworks' own model record carries the date its serverless deployment is taken down. Only an
- * explicit `supportsServerless: false` means retired: protobuf JSON may omit a false field, and
- * an absent one proves nothing.
+ * explicit `supportsServerless: false` means retired; a record without the field (protobuf JSON
+ * may omit a false one) proves nothing either way and reads as an unexpected response.
  */
 const readFireworksModel: ModelProbe = async (modelId, key, deadline) => {
   const wireName = resolveFireworksWireModel(modelId.replace(/^fireworks\//i, ''))
@@ -318,13 +340,14 @@ const readFireworksModel: ModelProbe = async (modelId, key, deadline) => {
     { headers: bearer(key) },
     deadline
   )
-  const refused = refusal(reply, 'model record HTTP 404')
+  const refused = refusal(reply, { kind: 'gone', evidence: 'model record HTTP 404' })
   if (refused) return refused
   const record = fireworksModelSchema.parse(reply.body)
-  if (record.supportsServerless === false) {
-    return { kind: 'gone', evidence: 'no longer served serverless' }
+  if (record.supportsServerless === undefined) {
+    return { kind: 'unread', evidence: 'unexpected response', lasting: true }
   }
-  return { kind: 'served', retiresOn: toIsoDate(record.deprecationDate) }
+  if (!record.supportsServerless) return { kind: 'gone', evidence: 'no longer served serverless' }
+  return { kind: 'served', ...readDeprecationDate(record.deprecationDate) }
 }
 
 /**
@@ -348,6 +371,16 @@ const RETIREMENT_SOURCES: Record<string, ListedCatalog | ModelProbe> = {
 
 export const RETIREMENT_PROVIDERS = Object.keys(RETIREMENT_SOURCES)
 
+/**
+ * Providers serving hosted models that the check deliberately does not read, each with why. Any
+ * other hosted provider without a source reads as a lasting blind spot, so a new one cannot go
+ * unchecked silently.
+ */
+export const UNCHECKED_HOSTED_PROVIDERS: Readonly<Record<string, string>> = {
+  typesafe:
+    'its API exposes no model list or lookup, and its only endpoint takes a request shape no one-token probe fits',
+}
+
 /** Sim's own key for `provider`, from its hosted key pool. */
 function platformKey(provider: string): string | undefined {
   const pool = hostedKeyPool(provider)
@@ -357,9 +390,10 @@ function platformKey(provider: string): string | undefined {
 /**
  * Asks `provider` about `modelIds` with Sim's own key, giving up at `deadline`; never throws.
  *
- * A retirement is trusted only when the same provider served another model in the same run: a
- * moved route or a broken key that answers not-found for everything would otherwise read as every
- * model retired at once. Such a run reads as unread instead, lasting when every model was refused.
+ * Retirements are trusted only when they are the exception: a moved route or a broken key that
+ * answers not-found for everything would otherwise read as many models retired at once. A run
+ * where nothing resolved, or where two or more models and over half of those read were refused,
+ * reads as unread instead, for a person to verify before any model is marked.
  */
 export async function observeProvider(
   provider: string,
@@ -367,6 +401,7 @@ export async function observeProvider(
   deadline: AbortSignal
 ): Promise<ProviderObservation> {
   const source = RETIREMENT_SOURCES[provider]
+  if (!source) return { kind: 'unread', evidence: 'no retirement source', lasting: true }
   const key = platformKey(provider)
   if (!key) return { kind: 'unread', evidence: 'no platform key', lasting: true }
   try {
@@ -375,9 +410,14 @@ export async function observeProvider(
         ? await observeEach(modelIds, (modelId) => source(modelId, key, deadline))
         : await observeListedCatalog(source, modelIds, key, deadline)
     const gone = models.filter((model) => model.kind === 'gone').length
-    if (gone > 0 && !models.some((model) => model.kind === 'served')) {
+    const read = models.filter((model) => model.kind !== 'unread').length
+    if (gone > 0 && gone === read && gone < models.length) {
       const evidence = `${gone} of ${models.length} models refused and none resolved`
-      return { kind: 'unread', evidence, lasting: gone === models.length }
+      return { kind: 'unread', evidence, lasting: false }
+    }
+    if (gone > 0 && (gone === read || (gone >= 2 && gone * 2 > read))) {
+      const evidence = `${gone} of ${read} models refused at once; verify before marking any`
+      return { kind: 'unread', evidence, lasting: true }
     }
     return { kind: 'read', models }
   } catch (error) {

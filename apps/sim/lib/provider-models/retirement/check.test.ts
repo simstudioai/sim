@@ -2,8 +2,17 @@ import { jsonResponse } from '@sim/testing/helpers/http'
 import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { checkModelRetirements } from '@/lib/provider-models/retirement/check'
+import {
+  RETIREMENT_PROVIDERS,
+  UNCHECKED_HOSTED_PROVIDERS,
+} from '@/lib/provider-models/retirement/sources'
 import { resolveFireworksWireModel } from '@/providers/fireworks/utils'
-import { getModelSunsetStatus, getStaticProviderModels } from '@/providers/models'
+import {
+  findProviderFromModel,
+  getHostedModels,
+  getModelSunsetStatus,
+  getStaticProviderModels,
+} from '@/providers/models'
 
 const PLATFORM_KEYS = {
   OPENAI_API_KEY_1: 'sk-openai-platform-key',
@@ -143,9 +152,25 @@ describe('checkModelRetirements', () => {
     expect(report.checkedModels).toBeGreaterThan(50)
   })
 
+  it('checks every provider serving hosted models, or names why it does not', () => {
+    const hostedProviders = new Set(getHostedModels().map((id) => findProviderFromModel(id)))
+
+    for (const provider of hostedProviders) {
+      const reason = provider ? UNCHECKED_HOSTED_PROVIDERS[provider] : undefined
+      expect({
+        provider,
+        covered: RETIREMENT_PROVIDERS.includes(String(provider)) || !!reason,
+      }).toEqual({
+        provider,
+        covered: true,
+      })
+    }
+  })
+
   it.each([
     [
       'OpenAI no longer lists or resolves',
+      'not-found',
       'openai',
       (gone: string): ProviderHandler =>
         ({ url }) =>
@@ -157,6 +182,7 @@ describe('checkModelRetirements', () => {
     ],
     [
       'Anthropic marks retired',
+      'retired',
       'anthropic',
       (gone: string): ProviderHandler =>
         ({ url }) =>
@@ -164,6 +190,7 @@ describe('checkModelRetirements', () => {
     ],
     [
       'Anthropic no longer resolves',
+      'not-found',
       'anthropic',
       (gone: string): ProviderHandler =>
         ({ url }) =>
@@ -171,18 +198,18 @@ describe('checkModelRetirements', () => {
             ? jsonResponse({ type: 'error', error: { type: 'not_found_error' } }, 404)
             : anthropicModel(lookedUp(url)),
     ],
-  ])('reports a model %s as retired', async (_case, provider, handler) => {
+  ])('reports a model %s as %s', async (_case, reason, provider, handler) => {
     const gone = liveModel(provider, undefined)
     serve({ [`api.${provider}.com`]: handler(gone) })
 
     const report = await checkModelRetirements()
 
-    expect(report.findings).toEqual([
-      expect.objectContaining({ provider, model: gone, reason: 'retired' }),
-    ])
+    expect(report.findings).toEqual([expect.objectContaining({ provider, model: gone, reason })])
     expect(report.alert?.subject).toContain('1 catalog model')
     expect(report.alert?.message).toContain(gone)
-    expect(report.alert?.message).toContain('deprecated')
+    expect(report.alert?.message).toContain(
+      reason === 'not-found' ? 'verify, then mark it deprecated' : 'mark it deprecated'
+    )
   })
 
   it('keeps a model the list omits but the provider still resolves, as for an alias', async () => {
@@ -319,18 +346,30 @@ describe('checkModelRetirements', () => {
       ])
     })
 
-    it('ignores the earliest shutdown a current stable model carries', async () => {
+    it.each([
+      ['a preview model shut down within 90 days', 'PREVIEW', '2027-02-20', 'retirement-announced'],
+      ['a stable model, earliest shutdown a month out', 'STABLE', '2027-01-20', undefined],
+      [
+        'a stable model, earliest shutdown within two weeks',
+        'STABLE',
+        '2026-12-26',
+        'retires-soon',
+      ],
+      ['a stable model, earliest shutdown already past', 'STABLE', '2026-12-01', undefined],
+    ])('reads %s', async (_case, modelStage, date, reason) => {
       const model = liveModel('google', undefined)
       serve({
         'generativelanguage.googleapis.com': geminiAnswers(model, () =>
           jsonResponse({
             candidates: [],
-            modelStatus: { modelStage: 'STABLE', retirementTime: '2027-01-20T00:00:00Z' },
+            modelStatus: { modelStage, retirementTime: `${date}T00:00:00Z` },
           })
         ),
       })
 
-      expect((await checkModelRetirements()).findings).toEqual([])
+      expect((await checkModelRetirements()).findings).toEqual(
+        reason ? [expect.objectContaining({ model, reason, retiresOn: date })] : []
+      )
     })
 
     it.each([
@@ -403,6 +442,28 @@ describe('checkModelRetirements', () => {
     })
 
     it.each([
+      [2, 'reports both as retired', 2],
+      [8, 'reads the provider as a blind spot to verify', 0],
+    ])('given %i unknown-model refusals in one run, %s', async (refusals, _outcome, findings) => {
+      const refused = new Set(liveModels('zai').slice(0, refusals))
+      serve({
+        'api.z.ai': ({ body }) =>
+          refused.has(String(body?.model))
+            ? jsonResponse({ error: { code: '1211' } }, 400)
+            : jsonResponse({ choices: [] }),
+      })
+
+      const report = await checkModelRetirements()
+
+      expect(report.findings).toHaveLength(findings)
+      if (findings === 0) {
+        expect(report.unread).toContainEqual(
+          expect.objectContaining({ provider: 'zai', lasting: true })
+        )
+      }
+    })
+
+    it.each([
       ['an overload', () => jsonResponse({ error: { code: '1305' } }, 429), false],
       ['an exhausted balance', () => jsonResponse({ error: { code: '1113' } }, 429), true],
       ['another 400', () => jsonResponse({ error: { code: '1214' } }, 400), true],
@@ -429,6 +490,20 @@ describe('checkModelRetirements', () => {
           ? reply()
           : jsonResponse({ name: url.pathname, supportsServerless: true })
 
+    it('reads a record without supportsServerless as unreadable, not as current', async () => {
+      serve({ 'api.fireworks.ai': fireworksAnswers(() => jsonResponse({ name: wireName })) })
+
+      const report = await checkModelRetirements()
+
+      expect(report.findings).toEqual([])
+      expect(report.unread).toContainEqual({
+        provider: 'fireworks',
+        model,
+        evidence: 'unexpected response',
+        lasting: true,
+      })
+    })
+
     it.each([
       ['a 404', () => jsonResponse({ code: 5, message: 'not found' }, 404)],
       ['a model no longer served serverless', () => jsonResponse({ supportsServerless: false })],
@@ -441,20 +516,33 @@ describe('checkModelRetirements', () => {
     })
 
     it.each([
+      ['a full date', { year: 2026, month: 12, day: 21 }, 'retires-soon', '2026-12-21'],
       [
-        'a dated record',
-        { year: 2026, month: 12, day: 21 },
-        [expect.objectContaining({ model, reason: 'retires-soon', retiresOn: '2026-12-21' })],
+        'a month without a day as its 1st',
+        { year: 2027, month: 2 },
+        'retirement-announced',
+        '2027-02-01',
       ],
-      ['an unset date', { year: 0, month: 0, day: 0 }, []],
-    ])('reads %s', async (_case, deprecationDate, findings) => {
+      [
+        'a year alone as a retirement without a date',
+        { year: 2027 },
+        'retirement-announced',
+        undefined,
+      ],
+      ['an unset date as nothing', { year: 0, month: 0, day: 0 }, undefined, undefined],
+      ['a day with no month as nothing', { year: 2027, day: 3 }, undefined, undefined],
+      ['a day the month lacks as nothing', { year: 2027, month: 2, day: 31 }, undefined, undefined],
+      ['a month past 12 as nothing', { year: 2027, month: 13, day: 1 }, undefined, undefined],
+    ])('reads %s', async (_case, deprecationDate, reason, retiresOn) => {
       serve({
         'api.fireworks.ai': fireworksAnswers(() =>
           jsonResponse({ supportsServerless: true, deprecationDate })
         ),
       })
 
-      expect((await checkModelRetirements()).findings).toEqual(findings)
+      expect((await checkModelRetirements()).findings).toEqual(
+        reason ? [expect.objectContaining({ model, reason, retiresOn })] : []
+      )
     })
   })
 
@@ -524,6 +612,10 @@ describe('checkModelRetirements', () => {
       jsonResponse({ error: { message: `Incorrect API key provided: ${key}` } }, 401)
     serve({
       'api.openai.com': echo(PLATFORM_KEYS.OPENAI_API_KEY_1),
+      'api.z.ai': ({ body }) =>
+        body?.model === liveModels('zai')[0]
+          ? jsonResponse({ error: { code: `bad key ${PLATFORM_KEYS.ZAI_API_KEY_1}` } }, 401)
+          : jsonResponse({ choices: [] }),
       'generativelanguage.googleapis.com': geminiAnswers(liveModels('google')[0], () =>
         jsonResponse(
           {

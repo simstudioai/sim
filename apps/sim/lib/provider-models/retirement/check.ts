@@ -2,8 +2,10 @@ import {
   type ModelObservation,
   observeProvider,
   RETIREMENT_PROVIDERS,
+  UNCHECKED_HOSTED_PROVIDERS,
 } from '@/lib/provider-models/retirement/sources'
 import {
+  getHostedModels,
   getModelSunsetStatus,
   getStaticProviderModels,
   PROVIDER_DEFINITIONS,
@@ -19,13 +21,15 @@ const RUN_DEADLINE_MS = 45_000
 
 /**
  * - `retired`: the provider no longer serves the model; mark it `deprecated` with a successor.
+ * - `not-found`: the provider no longer lists or finds it, which also happens when Sim's key
+ *   cannot reach a model; verify, then mark it `deprecated`.
  * - `retires-soon`: its shutdown is within {@link RETIRES_SOON_DAYS} days or past; mark it
  *   `deprecated` with a successor on that date.
  * - `retirement-announced`: a shutdown within {@link ANNOUNCED_HORIZON_DAYS} days, or a leaving
- *   lifecycle stage with no date; mark it `legacy`. Once it is, the model is not reported again
- *   until it retires soon.
+ *   lifecycle with no date; mark it `legacy`. Once it is, the model is not reported again until it
+ *   retires soon.
  */
-type RetirementReason = 'retired' | 'retires-soon' | 'retirement-announced'
+type RetirementReason = 'retired' | 'not-found' | 'retires-soon' | 'retirement-announced'
 
 interface RetirementFinding {
   provider: string
@@ -33,7 +37,7 @@ interface RetirementFinding {
   reason: RetirementReason
   /** The shutdown date the provider announces, as `YYYY-MM-DD`. */
   retiresOn?: string
-  /** What the provider answered: a status, code, lifecycle stage or shutdown date. */
+  /** What the provider answered: a status, code, announcement or shutdown date. */
   evidence: string
 }
 
@@ -69,16 +73,21 @@ function findingFor(
   now: Date
 ): RetirementFinding | null {
   if (observation.kind === 'gone') {
-    return { provider, model, reason: 'retired', evidence: observation.evidence }
+    const reason = observation.verify ? 'not-found' : 'retired'
+    return { provider, model, reason, evidence: observation.evidence }
   }
   if (observation.kind !== 'served') return null
-  const { retiresOn, stage } = observation
-  if (!retiresOn && !stage) return null
-  const evidence = [stage && `lifecycle stage ${stage}`, retiresOn && `shutdown date ${retiresOn}`]
+  const { retiresOn, announcement, tentative } = observation
+  if (!retiresOn && !announcement) return null
+  const evidence = [announcement, retiresOn && `shutdown date ${retiresOn}`]
     .filter(Boolean)
     .join(', ')
   const announced = { provider, model, retiresOn, evidence }
   const daysLeft = retiresOn ? daysUntil(retiresOn, now) : undefined
+  if (tentative) {
+    const imminent = daysLeft !== undefined && daysLeft >= 0 && daysLeft <= RETIRES_SOON_DAYS
+    return imminent ? { ...announced, reason: 'retires-soon' } : null
+  }
   if (daysLeft !== undefined && daysLeft <= RETIRES_SOON_DAYS) {
     return { ...announced, reason: 'retires-soon' }
   }
@@ -89,6 +98,8 @@ function findingFor(
 
 const ACTIONS: Record<RetirementReason, string> = {
   retired: 'no longer served, mark it deprecated with sunset.replacedBy',
+  'not-found':
+    "retired, or not available to Sim's key: verify, then mark it deprecated with sunset.replacedBy",
   'retires-soon': 'mark it deprecated with sunset.replacedBy by that date',
   'retirement-announced': 'retirement announced, mark it legacy',
 }
@@ -143,6 +154,20 @@ function buildAlert(
 }
 
 /**
+ * Every provider to read: those the check has a source for, and any other provider serving hosted
+ * models that is not excluded on purpose, which then reads as a blind spot until it gets a source.
+ */
+function providersToCheck(): string[] {
+  const hosted = new Set(getHostedModels().map((id) => id.toLowerCase()))
+  return Object.keys(PROVIDER_DEFINITIONS).filter(
+    (provider) =>
+      RETIREMENT_PROVIDERS.includes(provider) ||
+      (!(provider in UNCHECKED_HOSTED_PROVIDERS) &&
+        getStaticProviderModels(provider).some((model) => hosted.has(model.id.toLowerCase())))
+  )
+}
+
+/**
  * Compares the static model catalog with what each provider whose models Sim runs on its own keys
  * still serves: a model list where the provider has one (with any shutdown date it announces),
  * otherwise a lookup or one-token request per model. Models already marked `deprecated` are never read. A
@@ -153,7 +178,7 @@ export async function checkModelRetirements(): Promise<RetirementCheckReport> {
   const now = new Date()
   const deadline = AbortSignal.timeout(RUN_DEADLINE_MS)
   const providers = await Promise.all(
-    RETIREMENT_PROVIDERS.map(async (provider) => {
+    providersToCheck().map(async (provider) => {
       const modelIds = getStaticProviderModels(provider)
         .filter((model) => model.sunset?.status !== 'deprecated')
         .map((model) => model.id)

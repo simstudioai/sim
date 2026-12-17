@@ -1,11 +1,19 @@
 import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
-import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import { createMockRequest } from '@sim/testing/mocks/request.mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockCheckModelRetirements } = vi.hoisted(() => ({ mockCheckModelRetirements: vi.fn() }))
+/**
+ * Hosted alerting reads the route's lines as the production logger writes them, so this file runs
+ * the real logger in production mode and asserts on the JSON it prints.
+ */
+const { mockCheckModelRetirements } = vi.hoisted(() => {
+  process.env.NODE_ENV = 'production'
+  process.env.LOG_LEVEL = 'INFO'
+  return { mockCheckModelRetirements: vi.fn() }
+})
 
+vi.unmock('@sim/logger')
 vi.mock('@/lib/provider-models/retirement/check', () => ({
   checkModelRetirements: mockCheckModelRetirements,
 }))
@@ -14,22 +22,46 @@ import { GET } from '@/app/api/cron/retired-model-check/route'
 
 const CRON_SECRET = 'cron-secret-for-tests'
 const URL_PATH = 'http://localhost:3000/api/cron/retired-model-check'
-const logger = getMockLogger('RetiredModelCheckAPI')
 
 function cronRequest(authorization?: string) {
   return createMockRequest('GET', undefined, authorization ? { authorization } : {}, URL_PATH)
 }
 
+let printed: string[] = []
+
+/** The route's JSON log line with `message`, as the production logger serialized it. */
+function loggedLine(message: string): Record<string, unknown> | undefined {
+  return printed
+    .flatMap((line) => {
+      try {
+        return [JSON.parse(line) as Record<string, unknown>]
+      } catch {
+        return []
+      }
+    })
+    .find((entry) => entry.module === 'RetiredModelCheckAPI' && entry.message === message)
+}
+
 const CLEAN_REPORT = { checkedModels: 84, findings: [], unread: [], alert: null }
 
+const ALERT = {
+  subject: '1 catalog model retired or retiring',
+  message: '- gemini-x (Google): generateContent HTTP 404; no longer served',
+}
+
 const ALERTING_REPORT = {
-  checkedModels: 83,
+  checkedModels: 84,
   findings: [{ provider: 'google', model: 'gemini-x', reason: 'retired', evidence: 'HTTP 404' }],
-  unread: [
-    { provider: 'xai', evidence: 'no platform key', lasting: true },
-    { provider: 'zai', model: 'glm-x', evidence: 'HTTP 503', lasting: false },
-  ],
-  alert: { subject: '1 catalog model retired or retiring', message: '- gemini-x (Google): ...' },
+  unread: [{ provider: 'xai', evidence: 'no platform key', lasting: true }],
+  alert: ALERT,
+}
+
+/** A run where a provider failed in passing: it may hide a finding, so it must not clear one. */
+const INCOMPLETE_REPORT = {
+  checkedModels: 74,
+  findings: [],
+  unread: [{ provider: 'zai', evidence: 'HTTP 503', lasting: false }],
+  alert: null,
 }
 
 describe('GET /api/cron/retired-model-check', () => {
@@ -37,6 +69,10 @@ describe('GET /api/cron/retired-model-check', () => {
     setEnv({ CRON_SECRET })
     setEnvFlags({ isHosted: true })
     mockCheckModelRetirements.mockReset()
+    printed = []
+    vi.spyOn(console, 'log').mockImplementation((line: unknown) => {
+      printed.push(String(line))
+    })
   })
 
   afterEach(() => {
@@ -64,28 +100,42 @@ describe('GET /api/cron/retired-model-check', () => {
     expect(mockCheckModelRetirements).not.toHaveBeenCalled()
   })
 
-  // Hosted alerting raises on this line's `findings` and `blindSpots` and clears on its zeros.
   it.each([
-    ['a clean run, whose zeros clear the alert', CLEAN_REPORT, { findings: 0, blindSpots: 0 }],
-    ['a run that needs a person', ALERTING_REPORT, { findings: 1, blindSpots: 1 }],
-  ])('logs the summary line for %s', async (_case, report, counts) => {
+    [
+      'a clean run, whose zeros clear the alerts',
+      CLEAN_REPORT,
+      { checkedModels: 84, findings: 0, blindSpots: 0 },
+      [],
+    ],
+    [
+      'a run that needs a person',
+      ALERTING_REPORT,
+      { checkedModels: 84, findings: 1, blindSpots: 1 },
+      [],
+    ],
+    [
+      'a run a passing failure left incomplete, with no zeros to clear an alert',
+      INCOMPLETE_REPORT,
+      { checkedModels: 74 },
+      ['findings', 'blindSpots'],
+    ],
+  ])('writes the summary line for %s', async (_case, report, counts, absent) => {
     mockCheckModelRetirements.mockResolvedValueOnce(report)
 
     const response = await GET(cronRequest(`Bearer ${CRON_SECRET}`))
 
     expect(response.status).toBe(200)
-    expect(logger.info).toHaveBeenCalledWith(
-      'Retired model check finished',
-      expect.objectContaining(counts)
-    )
+    const summary = loggedLine('Retired model check finished')
+    expect(summary).toMatchObject(counts)
+    for (const field of absent) expect(summary).not.toHaveProperty(field)
   })
 
-  it('logs and answers with the alert naming the models when a person is needed', async () => {
+  it('writes the alert under its own field, keeping the line findable by its message', async () => {
     mockCheckModelRetirements.mockResolvedValueOnce(ALERTING_REPORT)
 
     const response = await GET(cronRequest(`Bearer ${CRON_SECRET}`))
 
-    expect((await response.json()).alert).toEqual(ALERTING_REPORT.alert)
-    expect(logger.warn).toHaveBeenCalledWith('Retired model check alert', ALERTING_REPORT.alert)
+    expect((await response.json()).alert).toEqual(ALERT)
+    expect(loggedLine('Retired model check alert')).toMatchObject({ level: 'WARN', alert: ALERT })
   })
 })
