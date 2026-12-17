@@ -83,7 +83,8 @@ export const SECTION_COPY: Record<ImportedSection, SectionCopy> = {
   memory: {
     label: 'Memories',
     reads: 'What Glean remembers for you',
-    detail: 'What you asked Glean to remember, and what other AI tools saved there.',
+    detail:
+      'What you asked Glean to remember, and what other AI tools saved there. What Glean learned by itself starts unticked.',
     landsIn: 'Your memory',
   },
 }
@@ -135,11 +136,6 @@ export function describeNotImportable(section: ImportedSection, count: number): 
     return count === 1
       ? "1 more has only a transcript, so it can't come over."
       : `${count.toLocaleString()} more have only a transcript, so they can't come over.`
-  }
-  if (section === 'memory') {
-    return count === 1
-      ? "1 more is something Glean learned by itself, so it can't come over."
-      : `${count.toLocaleString()} more are things Glean learned by itself, so they can't come over.`
   }
   return `${count.toLocaleString()} more can't come over.`
 }

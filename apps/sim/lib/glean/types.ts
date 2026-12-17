@@ -100,6 +100,8 @@ interface GleanRefFields {
   ownerEmail?: string
   /** Short facts for the preview, such as an agent whose author Glean hides. */
   previewNotes?: string[]
+  /** Left for the person to tick, such as what they may not know Glean has about them. */
+  startsUnticked?: boolean
 }
 
 /** A meeting is its AI summary, the person's typed notes, or both. */
@@ -217,14 +219,16 @@ export interface GleanChatItem extends GleanItemFields {
   endUnsure: boolean
 }
 
-/** Something Glean remembers about the person: one topic they asked it to, or one entry of a tool's. */
+/** Something Glean remembers about the person: one topic they asked it to, or one other entry. */
 export interface GleanMemoryItem extends GleanItemFields {
   kind: 'memory'
   /** The Glean entry it is in. What a person asked Glean to remember is all one entry. */
   entryId: string
   text: string
-  /** The AI tool that saved it to Glean; absent for what the person saved themself. */
+  /** The AI tool that saved it to Glean; absent for what is Glean's own or the person's. */
   savedBy?: string
+  /** Glean concluded it by itself. The person never said it, and may not know of it. */
+  isLearned?: boolean
 }
 
 /** A file with a project's instructions that an AI tool saved to Glean, such as a CLAUDE.md. */

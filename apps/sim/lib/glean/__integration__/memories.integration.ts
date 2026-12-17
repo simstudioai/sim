@@ -119,17 +119,29 @@ describe('what comes over', () => {
     expect(after[1].versionKey).toBe(before[1].versionKey)
   })
 
-  it('counts what Glean learned, and leaves out logs and files of projects uncounted', async () => {
+  it('is also what Glean learned by itself, whole and told apart, but no logs or files', async () => {
+    const summary = '**Role**. Engineer.\n**Team**. Harbour.'
     glean.memories = [
-      saved('Profile', { id: 'p', category: 'ProfileSummary' }),
+      saved(summary, { id: 'p', category: 'ProfileSummary' }),
+      saved('Anything else', { id: 'k', category: 'KnowledgeGraph' }),
       saved('Log', { id: 'l', category: 'DailySessionLog' }),
       fromTool('native', { category: 'NativeMemories' }),
-      fromTool('t1'),
     ]
-    const [{ refs, notImportable }] = await listAll(openSession())
+    const session = openSession()
+    const [{ refs, notImportable }] = await listAll(session)
 
-    expect(refs.map(({ externalId }) => externalId)).toEqual(['t1'])
-    expect(notImportable).toBe(1)
+    expect(refs.map(({ externalId, title }) => [externalId, title])).toEqual([
+      ['p', 'Role. Engineer. Team. Harbour.'],
+      ['k', 'Anything else'],
+    ])
+    for (const ref of refs) {
+      expect(ref).toMatchObject({ previewNotes: ['Learned by Glean'], startsUnticked: true })
+    }
+    expect(notImportable ?? 0).toBe(0)
+    expect(await session.read(refs[0])).toMatchObject({
+      status: 'ok',
+      item: { text: summary, isLearned: true },
+    })
   })
 })
 
@@ -239,7 +251,7 @@ describe('what is taken for deleted', () => {
 
   it('is nothing when only other things are left in the answer', async () => {
     glean.memories = [
-      saved('Profile', { id: 'p', category: 'ProfileSummary' }),
+      saved('Profile', { id: 'p', category: 'DailySessionLog' }),
       fromTool('native', { category: 'NativeMemories' }),
     ]
     await expect(openSession().read(lost)).rejects.toThrow()
