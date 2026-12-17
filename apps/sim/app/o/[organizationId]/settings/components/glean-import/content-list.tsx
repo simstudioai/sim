@@ -12,6 +12,7 @@ import { organizationRoutes } from '@/lib/navigation/paths'
 import {
   describeInterval,
   describeNotImportable,
+  describeOwnersUnknown,
   describeUnopened,
   type ImportedSection,
   SECTION_COPY,
@@ -153,6 +154,10 @@ function SectionRow({
                   notImportable > 0 &&
                   ` ${describeNotImportable(section, notImportable)}`}
                 {blocked === null && unopened > 0 && ` ${describeUnopened(unopened)}`}
+                {blocked === null &&
+                  found > 0 &&
+                  counts?.ownersUnknown &&
+                  ` ${describeOwnersUnknown(selected)}`}
               </span>
             </span>
             <span

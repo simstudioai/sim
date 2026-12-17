@@ -1,5 +1,5 @@
 import type { GleanImport } from '@/lib/api/contracts/glean-import'
-import type { GleanItemKind } from '@/lib/glean/types'
+import { type GleanImportSection, gleanImportKindOf } from '@/lib/glean/import/ledger'
 import {
   IMPORTED_SECTIONS,
   type ImportedSection,
@@ -36,21 +36,26 @@ export function gleanImportScreen(state: GleanImport): GleanImportScreen {
 }
 
 /** What comes over as files. */
-const NEEDS_WORKSPACE: ReadonlySet<GleanItemKind> = new Set(['artifact', 'project_file', 'chat'])
-
-const kindOf = (section: ImportedSection) => (section === 'shared_artifact' ? 'artifact' : section)
+const NEEDS_WORKSPACE: ReadonlySet<GleanImportSection> = new Set([
+  'artifact',
+  'project_file',
+  'agent',
+  'chat',
+])
 
 /** The types to show. One the organization has turned off is not among the kinds at all. */
 export function sectionsOf({ kinds }: Pick<GleanImport, 'kinds'>): ImportedSection[] {
-  return IMPORTED_SECTIONS.filter((section) => kinds.some(({ kind }) => kind === kindOf(section)))
+  return IMPORTED_SECTIONS.filter((section) =>
+    kinds.some(({ kind }) => kind === gleanImportKindOf(section))
+  )
 }
 
 /** Why nothing of a type can come over now; null when it can. */
 export function blockedReason(state: GleanImport, section: ImportedSection): string | null {
-  const kind = kindOf(section)
+  const kind = gleanImportKindOf(section)
   const unreadable = state.kinds.find((row) => row.kind === kind && !row.readable)
   if (unreadable) return unreadable.reason ?? 'Not available to import.'
-  if (NEEDS_WORKSPACE.has(kind) && !state.hasPersonalWorkspace) {
+  if (NEEDS_WORKSPACE.has(kind) && state.personalWorkspaceId === null) {
     return state.personalWorkspacesEnabled
       ? 'Needs your personal workspace, which is not ready yet.'
       : "Can't come over, because personal workspaces are turned off for your organization."

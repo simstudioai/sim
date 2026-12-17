@@ -27,7 +27,7 @@ function importOf(changes: Partial<GleanImport>): GleanImport {
     connection: 'connected',
     kinds: [],
     keepImporting: true,
-    hasPersonalWorkspace: true,
+    personalWorkspaceId: 'workspace',
     personalWorkspacesEnabled: true,
     latestRun: null,
     firstImportedAt: null,
@@ -84,13 +84,16 @@ describe('which types a person is shown', () => {
   })
 })
 
-describe.each(['artifact', 'chat'] as const)('why a %s cannot come over', (section) => {
-  const reason = (changes: Partial<GleanImport>) => blockedReason(importOf(changes), section)
+describe.each(['artifact', 'shared_artifact', 'agent', 'shared_agent', 'chat'] as const)(
+  'why %s cannot come over',
+  (section) => {
+    const reason = (changes: Partial<GleanImport>) => blockedReason(importOf(changes), section)
 
-  it('promises a workspace only where one is coming', () => {
-    const none = { hasPersonalWorkspace: false }
-    expect(reason({ ...none, personalWorkspacesEnabled: true })).toContain('not ready yet')
-    expect(reason({ ...none, personalWorkspacesEnabled: false })).toContain('turned off')
-    expect(reason({ personalWorkspacesEnabled: false })).toBeNull()
-  })
-})
+    it('promises a workspace only where one is coming', () => {
+      const none = { personalWorkspaceId: null }
+      expect(reason({ ...none, personalWorkspacesEnabled: true })).toContain('not ready yet')
+      expect(reason({ ...none, personalWorkspacesEnabled: false })).toContain('turned off')
+      expect(reason({ personalWorkspacesEnabled: false })).toBeNull()
+    })
+  }
+)

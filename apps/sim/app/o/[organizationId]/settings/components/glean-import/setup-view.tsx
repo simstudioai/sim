@@ -229,8 +229,8 @@ function LoadedSetup({
             <div className='mt-3'>
               <Notice tone='warning' icon={CircleAlert}>
                 Personal workspaces are turned off for your organization, so documents, project
-                files and chats only come over for members who already have one. Ask Sim to turn
-                them on. Everything else comes over for everyone.
+                files, agents and chats only come over for members who already have one. Ask Sim to
+                turn them on. Everything else comes over for everyone.
               </Notice>
             </div>
           )}

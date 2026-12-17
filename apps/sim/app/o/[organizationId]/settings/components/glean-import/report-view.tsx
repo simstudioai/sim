@@ -1,10 +1,10 @@
 'use client'
 
-import { Badge, Chip, ChipLink, OverflowText } from '@sim/emcn'
+import { Badge, Chip, OverflowText } from '@sim/emcn'
 import { Loader } from '@sim/emcn/icons'
 import type { GleanImport, GleanImportReport } from '@/lib/api/contracts/glean-import'
 import { formatMoment } from '@/lib/core/utils/date-display'
-import { isSafeHttpUrl } from '@/lib/core/utils/urls'
+import { AgentSteps } from '@/app/o/[organizationId]/settings/components/glean-import/agent-steps'
 import {
   ContentList,
   KeepImporting,
@@ -15,6 +15,7 @@ import {
   END_UNSURE,
   type ImportedSection,
 } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
+import { GleanSourceLink } from '@/app/o/[organizationId]/settings/components/glean-import/glean-source-link'
 import { LoadFailed } from '@/app/o/[organizationId]/settings/components/glean-import/notice'
 import {
   blockedReason,
@@ -92,11 +93,7 @@ function ProblemItems({ organizationId, section, problem, asOf, onRetry }: Probl
             </span>
           </div>
           <div className='flex shrink-0 items-center gap-1'>
-            {item.sourceUrl && isSafeHttpUrl(item.sourceUrl) && !item.gone && (
-              <ChipLink href={item.sourceUrl} target='_blank' rel='noreferrer'>
-                Open in Glean
-              </ChipLink>
-            )}
+            <GleanSourceLink item={item} />
             {/* A tick shows before the server has worked out what it changes. */}
             {item.selected && item.retryable && onRetry && (
               <Chip onClick={() => onRetry(item.id)}>Retry</Chip>
@@ -210,6 +207,13 @@ export function ReportView({
           )}
         </div>
       </SettingsSection>
+
+      <AgentSteps
+        organizationId={organizationId}
+        workspaceId={state.personalWorkspaceId}
+        report={report}
+        asOf={asOf}
+      />
 
       {toLookAt.map(({ problem, rows }) => (
         <SettingsSection key={problem.filter} label={problem.heading}>
