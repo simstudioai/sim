@@ -130,6 +130,8 @@ const RUN_ERRORS: Record<string, string> = {
     'You signed in to Glean as someone else. Disconnect, then connect with the account you used before.',
   glean_unavailable:
     "Glean didn't answer for part of your content, so some of it may be missing here.",
+  missing_permission:
+    "Your company's Glean doesn't let Sim read what an import needs. Ask your Glean admin to allow it, then try again.",
   stalled: 'This stopped before it finished. Nothing that came over is lost.',
 }
 

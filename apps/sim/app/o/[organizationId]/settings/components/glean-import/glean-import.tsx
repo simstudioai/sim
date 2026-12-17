@@ -196,7 +196,12 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
     }
     if (!isCanceled()) changeConnectOpen(false)
     await refresh()
-    if (!isCanceled() && state.firstImportedAt === null) lookThrough()
+    /** Read again: signing in can take minutes, with the page in use behind it. */
+    const { data: current = state } = await query.refetch()
+    if (isCanceled()) return
+    /** Someone who has imported gets what the lost sign-in held back, unless they only sync by hand. */
+    if (current.firstImportedAt === null) lookThrough()
+    else if (current.keepImporting) startRun({ action: 'import' })
   }
 
   const cancelSignIn = () => {
