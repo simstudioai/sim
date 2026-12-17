@@ -5,20 +5,27 @@ import {
   apiClientRequestMock,
   apiClientRequestMockFns,
 } from '@sim/testing/mocks/api-client-request.mock'
+import {
+  organizationAccountsQueriesMock,
+  organizationAccountsQueriesMockFns,
+} from '@sim/testing/mocks/organization-accounts-queries.mock'
+import {
+  organizationProviderMock,
+  organizationProviderMockFns,
+} from '@sim/testing/mocks/organization-provider.mock'
+import {
+  createMutationResultMock,
+  createQueryResultMock,
+} from '@sim/testing/mocks/react-query.mock'
 import { notifyManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { page, reconnect } = vi.hoisted(() => ({
-  page: { signIn: () => {}, cancel: () => {} },
-  reconnect: { finish: () => {} },
-}))
+const { page } = vi.hoisted(() => ({ page: { signIn: () => {}, cancel: () => {} } }))
 
 vi.mock('@/lib/api/client/request', () => apiClientRequestMock)
-vi.mock('@/app/o/[organizationId]/providers/organization-provider', () => ({
-  useOrganizationContext: () => ({ viewer: { isAdmin: false } }),
-}))
+vi.mock('@/app/o/[organizationId]/providers/organization-provider', () => organizationProviderMock)
 vi.mock('@/components/settings/settings-panel', () => ({
   SettingsPanel: ({ children }: { children: React.ReactNode }) => children,
 }))
@@ -32,27 +39,7 @@ vi.mock('@/app/o/[organizationId]/settings/components/glean-import/connect-modal
 vi.mock('@/app/o/[organizationId]/settings/components/glean-import/report-view', () => ({
   ReportView: () => null,
 }))
-vi.mock('@/hooks/queries/organization-accounts', () => {
-  const idle = { isPending: false, error: null, reset: () => {}, cancel: () => {} }
-  const server = { id: 'glean-server', managedConnectorId: 'glean' }
-  return {
-    useOrganizationAccounts: () => ({
-      data: {
-        credentialGroup: { mcpServers: [server] },
-        viewerMcpAccounts: [{ mcpServerId: server.id, credentialId: 'own' }],
-      },
-    }),
-    useConnectOrganizationAccount: () => idle,
-    useDisconnectPersonalOrganizationAccount: () => idle,
-    useReconnectPersonalOrganizationAccount: () => ({
-      ...idle,
-      mutateAsync: () =>
-        new Promise<void>((resolve) => {
-          reconnect.finish = resolve
-        }),
-    }),
-  }
-})
+vi.mock('@/hooks/queries/organization-accounts', () => organizationAccountsQueriesMock)
 
 import {
   type GleanImportRun,
@@ -87,6 +74,7 @@ let server: GleanImportState
 let isDown: boolean
 let reads: number
 let save: () => void
+let finishConnecting: () => void
 let started: string[]
 
 beforeEach(() => {
@@ -126,6 +114,28 @@ beforeEach(() => {
     server.latestRun = run
     return { run }
   })
+  organizationProviderMockFns.mockUseOrganizationContext.mockReturnValue({
+    viewer: { isAdmin: false },
+  })
+  const accounts = organizationAccountsQueriesMockFns
+  accounts.mockUseOrganizationAccounts.mockReturnValue(
+    createQueryResultMock({
+      data: {
+        credentialGroup: { mcpServers: [{ id: 'glean-server', managedConnectorId: 'glean' }] },
+        viewerMcpAccounts: [{ mcpServerId: 'glean-server', credentialId: 'own' }],
+      },
+    })
+  )
+  const signIn = {
+    ...createMutationResultMock(),
+    cancel: () => {},
+    mutateAsync: () =>
+      new Promise<void>((resolve) => {
+        finishConnecting = resolve
+      }),
+  }
+  accounts.mockUseConnectOrganizationAccount.mockReturnValue(signIn)
+  accounts.mockUseReconnectPersonalOrganizationAccount.mockReturnValue(signIn)
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   root = createRoot(document.createElement('div'))
 })
@@ -169,7 +179,7 @@ async function startSigningIn() {
 
 function finishSigningIn() {
   server.connection = 'connected'
-  reconnect.finish()
+  finishConnecting()
 }
 
 const keepImporting = (isOn: boolean) =>
