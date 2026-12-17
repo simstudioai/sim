@@ -157,11 +157,11 @@ const nextConfig: NextConfig = {
      */
     turbopackFileSystemCacheForBuild: false,
     /**
-     * `productionBrowserSourceMaps` only controls whether the browser's maps are published:
-     * Turbopack still generates maps for every chunk, and reads its inputs' maps, unless told not to.
+     * `productionBrowserSourceMaps: false` alone still leaves Turbopack generating maps for every
+     * server chunk and reading its inputs' maps. Set only to turn them off, so every other build
+     * keeps Next's defaults.
      */
-    turbopackSourceMaps: !skipSourceMaps,
-    turbopackInputSourceMaps: !skipSourceMaps,
+    ...(skipSourceMaps && { turbopackSourceMaps: false, turbopackInputSourceMaps: false }),
     /**
      * TypeScript 7 ships no JavaScript compiler API until 7.1, so Next's default
      * checker cannot load it — this shells out to the project-local `tsc` instead.
