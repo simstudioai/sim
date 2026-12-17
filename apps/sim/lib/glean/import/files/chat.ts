@@ -38,6 +38,7 @@ function definitionsIn(node: Nodes): number[] {
 /**
  * Such a name holds for a whole file, so it would lead another message's links elsewhere. It stays
  * as text, where it can still be read. In a code block it is text already.
+ * Looked for in the quote, where a tab reaches less far, so that a line it sets in is not code.
  */
 function withoutDefinitions(text: string): string {
   if (!text.includes(']:')) return text
@@ -50,10 +51,13 @@ function withoutDefinitions(text: string): string {
  * keeps its headings apart from the file's own.
  */
 const quoted = (text: string) =>
-  withoutDefinitions(text.replace(/\r\n?/g, '\n'))
-    .split('\n')
-    .map((each) => (each ? `> ${each}` : '>'))
-    .join('\n')
+  withoutDefinitions(
+    text
+      .replace(/\r\n?/g, '\n')
+      .split('\n')
+      .map((each) => (each ? `> ${each}` : '>'))
+      .join('\n')
+  )
 
 function linkTo(url: string | undefined): string | undefined {
   const { href } = (url && parseHttpUrl(url)) || {}

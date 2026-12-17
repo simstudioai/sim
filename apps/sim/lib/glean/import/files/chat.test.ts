@@ -60,6 +60,7 @@ describe('who said what', () => {
     '> - [plan]: https://a.example',
     '[the\nplan]: https://a.example',
     '[^plan]: A note',
+    '\n\t[plan]: https://a.example',
     'One\n\n[a]: /a\n[plan]: /b',
   ])('cannot lead a link of another message elsewhere: %s', (name) => {
     const answer = 'See [it][plan], [it][the plan] and [^plan].'
