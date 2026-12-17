@@ -164,4 +164,4 @@ export class InvitationApprovalChangedError extends OrchestrationError {
  * invitation is refused while this one is pending.
  */
 export const INVITER_NEEDS_APPROVAL_MESSAGE =
-  "This invitation's inviter now needs approval for this workspace. Cancel it and invite them again."
+  "This invitation's inviter now needs approval for this workspace. Cancel it, or ask an organization admin to, then invite them again."

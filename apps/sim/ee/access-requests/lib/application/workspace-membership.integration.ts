@@ -534,6 +534,18 @@ async function blockedBy(pids: readonly number[]) {
   return rows.map((row) => row.pid)
 }
 
+/** The first backend waiting on `pid`, once there is one. */
+async function waitForBlockedBy(pid: number): Promise<number> {
+  return vi.waitFor(
+    async () => {
+      const [waiting] = await blockedBy([pid])
+      if (waiting === undefined) throw new Error(`Nothing is waiting on backend ${pid}`)
+      return waiting
+    },
+    { timeout: 5_000, interval: 25 }
+  )
+}
+
 /** Holds the main workspace's row so writers queue behind it in the order a test starts them. */
 async function holdWorkspaceRow() {
   const holding = createDeferred<number>()
@@ -809,7 +821,7 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
       failed: [
         {
           email: emailOf('outsider'),
-          error: expect.stringContaining('Cancel that invitation and invite them again.'),
+          error: expect.stringContaining('Cancel that invitation, or ask an organization admin to'),
         },
       ],
     })
@@ -887,15 +899,7 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
     const filing = invite('wsAdmin', ['target'])
     let roleChange: ReturnType<typeof updateWorkspacePermissionRecords> | undefined
     try {
-      let filingPid = 0
-      await vi.waitFor(
-        async () => {
-          const [waiting] = await blockedBy([gate.pid])
-          expect(waiting).toBeDefined()
-          filingPid = waiting
-        },
-        { timeout: 5_000, interval: 25 }
-      )
+      const filingPid = await waitForBlockedBy(gate.pid)
       roleChange = updateWorkspacePermissionRecords(f.workspaceIds.main, f.users.orgAdmin, [
         { userId: f.users.target, permissions: 'admin' },
       ])
@@ -948,15 +952,7 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
       })
       let filing: ReturnType<typeof file> | undefined
       try {
-        let acceptingPid = 0
-        await vi.waitFor(
-          async () => {
-            const [waiting] = await blockedBy([gate.pid])
-            expect(waiting).toBeDefined()
-            acceptingPid = waiting
-          },
-          { timeout: 5_000, interval: 25 }
-        )
+        const acceptingPid = await waitForBlockedBy(gate.pid)
         filing = file()
         await vi.waitFor(
           async () => expect(await blockedBy([gate.pid, acceptingPid])).toHaveLength(2),
@@ -976,6 +972,71 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
       expect(await deadlocks()).toBe(deadlocksBefore)
     }
   )
+
+  it('deletes a workspace while its invitation is being accepted, without deadlocking', async () => {
+    const sent = await insertPendingInvitation('orgAdmin', emailOf('outsider'), [
+      { workspaceId: f.workspaceIds.main, permission: 'write' },
+    ])
+    const deadlocksBefore = await deadlocks()
+    const gate = await holdWorkspaceRow()
+
+    const deletion = archiveWorkspace(f.workspaceIds.main, {
+      requestId: 'fixture',
+      actor: { kind: 'system' },
+    })
+    let accepting: ReturnType<typeof acceptInvitation> | undefined
+    try {
+      const deletionPid = await waitForBlockedBy(gate.pid)
+      accepting = acceptInvitation({
+        userId: f.users.outsider,
+        userEmail: emailOf('outsider'),
+        invitationId: sent.id,
+        token: sent.token,
+      })
+      await vi.waitFor(
+        async () => expect(await blockedBy([gate.pid, deletionPid])).toHaveLength(2),
+        { timeout: 5_000, interval: 25 }
+      )
+    } finally {
+      await gate.release()
+    }
+
+    const [deletionOutcome, acceptingOutcome] = await Promise.allSettled([deletion, accepting])
+    expect(deletionOutcome).toMatchObject({ status: 'fulfilled', value: { archived: true } })
+    expect(acceptingOutcome).toEqual({
+      status: 'fulfilled',
+      value: { success: false, kind: 'already-processed' },
+    })
+    expect(await roleOf('outsider')).toBeNull()
+    expect(await deadlocks()).toBe(deadlocksBefore)
+  })
+
+  it('refuses deleting a workspace someone is invited to meanwhile, and deletes it on a retry', async () => {
+    await setGroupConfig({})
+    const gate = await holdWorkspaceRow()
+    const sending = invite('orgAdmin', ['outsider'])
+    const remove = () =>
+      archiveWorkspace(f.workspaceIds.main, { requestId: 'fixture', actor: { kind: 'system' } })
+    let deletion: ReturnType<typeof remove> | undefined
+    try {
+      const sendingPid = await waitForBlockedBy(gate.pid)
+      deletion = remove()
+      await waitForBlockedBy(sendingPid)
+    } finally {
+      await gate.release()
+    }
+
+    const [sendingOutcome, deletionOutcome] = await Promise.allSettled([sending, deletion])
+    expect(sendingOutcome).toMatchObject({ value: { successful: [emailOf('outsider')] } })
+    expect(deletionOutcome).toMatchObject({ status: 'rejected', reason: { code: 'conflict' } })
+    await expect(remove()).resolves.toMatchObject({ archived: true })
+    expect(
+      await db
+        .select({ status: invitation.status })
+        .from(invitation)
+        .where(eq(invitation.organizationId, f.orgId))
+    ).toEqual([{ status: 'cancelled' }])
+  })
 
   it('lets the inviter withdraw their request while they are still a workspace admin', async () => {
     const requestId = await fileForTarget()

@@ -397,7 +397,7 @@ async function extendPendingInvitation(
       if (await invitationNeedsApproval(existing.inviterId, workspaceId, tx))
         throw new OrchestrationError(
           'conflict',
-          `${normalizeEmail(input.email)} already has a pending invitation from someone who needs approval to add them to this workspace. Cancel that invitation and invite them again.`
+          `${normalizeEmail(input.email)} already has a pending invitation from someone who needs approval to add them to this workspace. Cancel that invitation, or ask an organization admin to, then invite them again.`
         )
     }
   }
