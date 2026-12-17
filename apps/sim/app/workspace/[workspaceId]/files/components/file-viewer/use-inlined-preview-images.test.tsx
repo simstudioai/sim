@@ -100,17 +100,21 @@ describe('useInlinedPreviewImages', () => {
     expect(output).toContain('"/api/files/view/file-1"')
   })
 
-  it('never requests a file of another workspace', async () => {
+  it('asks only its own workspace for a file that a link places in another', async () => {
     await render(
       [
         '<img src="/workspace/ws-other/files/file-1">',
         '<img src="/api/files/serve/workspace%2Fws-other%2Fa.png">',
-        '<img src="sim:file/file-1?workspace=ws-other">',
+        '<img src="sim:file/file-2?workspace=ws-other">',
       ].join(''),
       inWorkspace
     )
 
-    expect(requestedUrls()).toEqual([])
+    expect(requestedUrls()).toEqual([
+      '/api/workspaces/ws-1/files/inline?fileId=file-1',
+      '/api/workspaces/ws-1/files/inline?key=workspace%2Fws-other%2Fa.png',
+      '/api/workspaces/ws-1/files/inline?fileId=file-2',
+    ])
   })
 
   it('fetches a share page image through the token route only', async () => {

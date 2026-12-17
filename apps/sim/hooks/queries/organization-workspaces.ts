@@ -19,12 +19,19 @@ import {
   deleteRetiredWorkspaceContract,
   getRetiredWorkspaceReportContract,
   listRetiredWorkspaceItemsContract,
+  moveRetiredWorkspaceItemsContract,
   transferRetiredWorkspaceContract,
 } from '@/lib/api/contracts/retired-workspaces'
-import type { RetiredWorkspaceReportKind } from '@/lib/api/contracts/v2/retired-workspaces'
+import type {
+  MovableRetiredItemKind,
+  RetiredWorkspaceReportKind,
+} from '@/lib/api/contracts/v2/retired-workspaces'
 import { deleteWorkspaceContract } from '@/lib/api/contracts/workspaces'
+import { knowledgeKeys } from '@/hooks/queries/utils/knowledge-keys'
 import { organizationKeys } from '@/hooks/queries/utils/organization-keys'
 import { organizationWorkspaceKeys } from '@/hooks/queries/utils/organization-workspace-keys'
+import { invalidateWorkspaceFileReads } from '@/hooks/queries/utils/workspace-file-cache'
+import { workspaceFilesKeys } from '@/hooks/queries/utils/workspace-file-keys'
 import { workspaceKeys } from '@/hooks/queries/workspace'
 
 const ORGANIZATION_WORKSPACE_DIRECTORY_STALE_TIME = 30 * 1000
@@ -162,6 +169,49 @@ export function useDeleteRetiredWorkspace() {
     mutationFn: ({ organizationId, workspaceId }: OrganizationWorkspaceVariables) =>
       requestJson(deleteRetiredWorkspaceContract, { params: { id: organizationId, workspaceId } }),
     onSuccess: (_data, variables) => refreshAfterRetiredWorkspace(queryClient, variables),
+  })
+}
+
+/** Moves items out of a retired workspace into another one, all of them or none. */
+export function useMoveRetiredWorkspaceItems() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      organizationId,
+      workspaceId,
+      targetWorkspaceId,
+      items,
+    }: OrganizationWorkspaceVariables & {
+      targetWorkspaceId: string
+      items: { kind: MovableRetiredItemKind; id: string }[]
+    }) =>
+      requestJson(moveRetiredWorkspaceItemsContract, {
+        params: { id: organizationId, workspaceId },
+        body: { targetWorkspaceId, items },
+      }),
+    onSuccess: (_data, { workspaceId, targetWorkspaceId, items }) => {
+      for (const id of [workspaceId, targetWorkspaceId]) {
+        void invalidateWorkspaceFileReads(queryClient, id)
+      }
+      for (const { kind, id } of items) {
+        if (kind === 'file') {
+          queryClient.invalidateQueries({
+            queryKey: workspaceFilesKeys.contentFile(workspaceId, id),
+          })
+        } else {
+          queryClient.invalidateQueries({ queryKey: knowledgeKeys.detail(id) })
+        }
+      }
+      queryClient.invalidateQueries({ queryKey: workspaceFilesKeys.storageInfo() })
+      queryClient.invalidateQueries({ queryKey: knowledgeKeys.lists() })
+      queryClient.invalidateQueries({ queryKey: knowledgeKeys.searches() })
+    },
+    /** A refusal can mean the report is out of date too. */
+    onSettled: (_data, _error, { organizationId, workspaceId }) => {
+      queryClient.invalidateQueries({
+        queryKey: organizationWorkspaceKeys.retiredReport(organizationId, workspaceId),
+      })
+    },
   })
 }
 

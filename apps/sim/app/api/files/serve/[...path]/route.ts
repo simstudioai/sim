@@ -19,7 +19,6 @@ import { CopilotFiles, isUsingCloudStorage } from '@/lib/uploads'
 import type { StorageContext } from '@/lib/uploads/config'
 import { readOrganizationChatAttachment } from '@/lib/uploads/contexts/organization-assistant/application'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
-import { parseWorkspaceFileKey } from '@/lib/uploads/contexts/workspace/file-manager'
 import { hasObjectNotFoundCause } from '@/lib/uploads/core/errors'
 import { downloadFile, downloadFileStream, headObject } from '@/lib/uploads/core/storage-service'
 import { resolveServableDocBytes } from '@/lib/uploads/documents/compile'
@@ -30,7 +29,7 @@ import {
   workspaceFileCacheControl,
 } from '@/lib/uploads/server/delivery'
 import { resolveServableImageBytes } from '@/lib/uploads/server/image-derivative'
-import { getFileMetadataByKey, resolveStoredFileContext } from '@/lib/uploads/server/metadata'
+import { getFileMetadataByKey, resolveStoredFileOwner } from '@/lib/uploads/server/metadata'
 import { MAX_BUFFERED_TRANSFER_BYTES } from '@/lib/uploads/shared/types'
 import {
   inferContextFromKey,
@@ -294,10 +293,6 @@ function stripStorageKeyPrefix(segment: string): string {
   return STORAGE_KEY_PREFIX_RE.test(segment) ? segment.replace(STORAGE_KEY_PREFIX_RE, '') : segment
 }
 
-function getWorkspaceIdForCompile(key: string): string | undefined {
-  return parseWorkspaceFileKey(key) ?? undefined
-}
-
 const IMMUTABLE_CACHE_CONTROL = FILE_CACHE_CONTROL.immutable
 const WORKSPACE_REVALIDATE_CACHE_CONTROL = FILE_CACHE_CONTROL.revalidate
 /** For the genuinely-public, pre-auth asset routes (avatars, OG images, workspace logos) — these are
@@ -419,7 +414,8 @@ export const GET = withRouteHandler(
       // module files and mothership chat attachments. Reading the prefix alone here is
       // what sent every attachment into the workspace-file use case, which matches on
       // `context = 'workspace'` and answered 404 for a file that was present.
-      const storageContext = await resolveStoredFileContext(cloudKey)
+      const owner = await resolveStoredFileOwner(cloudKey)
+      const storageContext = owner.context
       const workspacePrincipal =
         storageContext === 'workspace'
           ? await internalWorkspaceFileServeAuth.authenticate(request, { path })
@@ -458,7 +454,13 @@ export const GET = withRouteHandler(
       }
 
       if (workspacePrincipal) {
-        return await handleWorkspaceFile(cloudKey, workspacePrincipal, options, request)
+        return await handleWorkspaceFile(
+          cloudKey,
+          owner.workspaceId,
+          workspacePrincipal,
+          options,
+          request
+        )
       }
 
       const userId = legacyAuthResult?.userId
@@ -468,15 +470,8 @@ export const GET = withRouteHandler(
         legacyAuthResult?.authType === AuthType.SESSION ? ('user' as const) : undefined
 
       const response = isUsingCloudStorage()
-        ? await handleCloudProxy(
-            cloudKey,
-            userId,
-            options,
-            request,
-            storageContext,
-            knowledgeAccess
-          )
-        : await handleLocalFile(cloudKey, userId, options, request, storageContext, knowledgeAccess)
+        ? await handleCloudProxy(cloudKey, userId, options, request, owner, knowledgeAccess)
+        : await handleLocalFile(cloudKey, userId, options, request, owner, knowledgeAccess)
       // A person opening it is a use; an internal token may be indexing or processing it.
       if (knowledgeAccess && request.method !== 'HEAD' && response.status < 400)
         recordStorageKeyUse(storageContext, cloudKey)
@@ -552,13 +547,15 @@ export const GET = withRouteHandler(
   }
 )
 
+type StoredFileOwner = Awaited<ReturnType<typeof resolveStoredFileOwner>>
+
 async function handleWorkspaceFile(
   key: string,
+  workspaceId: string | undefined,
   principal: Principal,
   options: ServeOptions,
   request: NextRequest
 ): Promise<NextResponse> {
-  const workspaceId = getWorkspaceIdForCompile(key)
   if (!workspaceId) throw new FileNotFoundError(`File not found: ${key}`)
 
   const input = { key, assertedWorkspaceId: workspaceId }
@@ -635,7 +632,7 @@ async function handleLocalFile(
   userId: string,
   options: ServeOptions,
   request: NextRequest,
-  context: StorageContext,
+  { context, workspaceId }: StoredFileOwner,
   knowledgeAccess: KnowledgeFileAccess | undefined
 ): Promise<NextResponse> {
   const ownerKey = `user:${userId}`
@@ -683,7 +680,6 @@ async function handleLocalFile(
       MAX_BUFFERED_TRANSFER_BYTES,
       'served file'
     )
-    const workspaceId = getWorkspaceIdForCompile(filename)
     const {
       buffer: fileBuffer,
       contentType,
@@ -725,7 +721,7 @@ async function handleCloudProxy(
   userId: string,
   options: ServeOptions,
   request: NextRequest,
-  context: StorageContext,
+  { context, workspaceId }: StoredFileOwner,
   knowledgeAccess: KnowledgeFileAccess | undefined
 ): Promise<NextResponse> {
   const ownerKey = `user:${userId}`
@@ -777,7 +773,6 @@ async function handleCloudProxy(
         maxBytes: MAX_BUFFERED_TRANSFER_BYTES,
       })
     }
-    const workspaceId = getWorkspaceIdForCompile(cloudKey)
     const {
       buffer: fileBuffer,
       contentType,

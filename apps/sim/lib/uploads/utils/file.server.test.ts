@@ -1,10 +1,6 @@
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { filesAuthorizationMock } from '@sim/testing/mocks/files-authorization.mock'
 import { storageServiceMock, storageServiceMockFns } from '@sim/testing/mocks/storage-service.mock'
-import {
-  workspaceFileManagerMock,
-  workspaceFileManagerMockFns,
-} from '@sim/testing/mocks/workspace-file-manager.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { mockResolveServableDocBytes, mockRenderPage } = vi.hoisted(() => ({
@@ -17,8 +13,6 @@ vi.mock('@/lib/uploads/core/storage-service', () => storageServiceMock)
 vi.mock('@/lib/uploads/contexts/execution/file-manager', () => ({
   downloadExecutionFile: storageServiceMockFns.mockDownloadFile,
 }))
-
-vi.mock('@/lib/uploads/contexts/workspace/file-manager', () => workspaceFileManagerMock)
 
 vi.mock('@/lib/uploads/documents/compile', () => ({
   resolveServableDocBytes: mockResolveServableDocBytes,
@@ -40,15 +34,12 @@ import {
 } from '@/lib/uploads/utils/file.server'
 import type { UserFile } from '@/executor/types'
 
-const mockParseWorkspaceFileKey = workspaceFileManagerMockFns.mockParseWorkspaceFileKey
-
 const mockDownloadFile = storageServiceMockFns.mockDownloadFile
 storageServiceMockFns.mockHasCloudStorage.mockImplementation(() => true)
 
 describe('downloadFileFromStorage context derivation', () => {
   beforeEach(() => {
     mockDownloadFile.mockResolvedValue(Buffer.from('bytes'))
-    mockParseWorkspaceFileKey.mockReturnValue(null)
     mockResolveServableDocBytes.mockImplementation(async ({ rawBuffer }) => ({
       buffer: rawBuffer,
       contentType: 'application/pdf',
@@ -111,10 +102,6 @@ describe('downloadFileFromStorage size ceiling', () => {
     key: 'workspace/ws-1/1700000000000-abc1234-clip.wav',
   })
 
-  beforeEach(() => {
-    mockParseWorkspaceFileKey.mockReturnValue(null)
-  })
-
   it('rejects on the declared size before moving any bytes', async () => {
     await expect(
       downloadFileFromStorage(fileOfSize(2048), 'req-1', logger, { maxBytes: 1024 })
@@ -144,7 +131,6 @@ describe('downloadServableFilesWithinBudget', () => {
   })
 
   beforeEach(() => {
-    mockParseWorkspaceFileKey.mockReturnValue(null)
     mockDownloadFile.mockImplementation(async ({ key }) =>
       Buffer.alloc(key.endsWith('big.bin') ? 900 : 400)
     )
@@ -195,7 +181,6 @@ describe('servable page provenance', () => {
       context: 'workspace' as const,
       contentUpdatedAt: new Date('2026-01-01T00:00:00Z'),
     }
-    mockParseWorkspaceFileKey.mockReturnValue(null)
     mockDownloadFile.mockResolvedValue(Buffer.from('---\ntitle: Example\n---\nPage body'))
     mockRenderPage.mockResolvedValue({
       html: '<html>rendered image</html>',
@@ -228,7 +213,6 @@ describe('servable page provenance', () => {
 
   it('never reports a page render as derived from its source alone, even with no inlined images', async () => {
     const workspaceId = '2f1d8c3e-5b6a-4c7d-8e9f-0a1b2c3d4e5f'
-    mockParseWorkspaceFileKey.mockReturnValue(workspaceId)
     mockDownloadFile.mockResolvedValue(Buffer.from('---\ntitle: Example\n---\nPage body'))
     mockRenderPage.mockResolvedValue({ html: '<html>styled page</html>', contributingFiles: [] })
 

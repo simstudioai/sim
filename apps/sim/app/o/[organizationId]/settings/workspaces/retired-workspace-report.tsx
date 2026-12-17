@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import {
+  Checkbox,
   ChipButtonGroup,
   ChipButtonGroupItem,
   ChipConfirmModal,
@@ -13,6 +14,8 @@ import { formatDate } from '@sim/utils/formatting'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { isApiClientError } from '@/lib/api/client/errors'
 import {
+  MAX_RETIRED_ITEMS_PER_MOVE,
+  MOVABLE_RETIRED_ITEM_KINDS,
   RETIRED_WORKSPACE_REPORT_KINDS,
   type RetiredWorkspaceCounts,
   type RetiredWorkspaceItem,
@@ -21,6 +24,10 @@ import {
 import { countLabel } from '@/lib/core/utils/count-label'
 import { formatFileSize } from '@/lib/uploads/utils/file'
 import { deletionText } from '@/app/o/[organizationId]/settings/workspaces/format'
+import {
+  MoveItemsModal,
+  type SelectedItem,
+} from '@/app/o/[organizationId]/settings/workspaces/move-items-modal'
 import { TransferWorkspaceModal } from '@/app/o/[organizationId]/settings/workspaces/transfer-workspace-modal'
 import {
   SettingsEmptyState,
@@ -114,7 +121,8 @@ interface RetiredWorkspaceReportProps {
 /**
  * What a departed member's retired workspace holds, one kind at a time, with whether each item was
  * used and what became of it, so an administrator can decide what to keep before it is deleted.
- * The workspace is transferred or deleted from here; once deleted, only its record is left.
+ * Items are moved out, and the workspace is transferred or deleted, from here; once deleted, only
+ * its record is left.
  */
 export function RetiredWorkspaceReport({
   organizationId,
@@ -140,7 +148,9 @@ export function RetiredWorkspaceReport({
     onLoadMore: fetchNextPage,
     enabled: hasNextPage && !isFetchingNextPage && !isFetchNextPageError,
   })
-  const [action, setAction] = useState<'transfer' | 'delete' | null>(null)
+  const [action, setAction] = useState<'move' | 'transfer' | 'delete' | null>(null)
+  /** Kept across kinds, so items that need each other can move together. */
+  const [selected, setSelected] = useState<SelectedItem[]>([])
   const deleteWorkspace = useDeleteRetiredWorkspace()
 
   const notFound = isApiClientError(report.error) && report.error.status === 404
@@ -149,6 +159,12 @@ export function RetiredWorkspaceReport({
   /** The workspace while it can still be transferred or deleted; another admin may have done it. */
   const actionable = workspace?.deletedAt ? undefined : workspace
   const counts = report.data?.counts
+  const movableKind = MOVABLE_RETIRED_ITEM_KINDS.find((option) => option === kind)
+  const toggle = (item: SelectedItem, checked: boolean) =>
+    setSelected((current) => [
+      ...current.filter((other) => other.kind !== item.kind || other.id !== item.id),
+      ...(checked ? [item] : []),
+    ])
   /** Deleted with nothing recorded, which zeros would state as having held nothing. */
   const unrecorded =
     Boolean(workspace?.deletedAt) &&
@@ -175,6 +191,18 @@ export function RetiredWorkspaceReport({
         actions={
           actionable
             ? [
+                {
+                  id: 'move',
+                  text: selected.length > 0 ? `Move ${selected.length}` : 'Move',
+                  disabled: selected.length === 0 || selected.length > MAX_RETIRED_ITEMS_PER_MOVE,
+                  tooltip:
+                    selected.length === 0
+                      ? 'Select files or knowledge bases'
+                      : selected.length > MAX_RETIRED_ITEMS_PER_MOVE
+                        ? `Move up to ${MAX_RETIRED_ITEMS_PER_MOVE} items at a time`
+                        : undefined,
+                  onSelect: () => setAction('move'),
+                },
                 { text: 'Transfer', onSelect: () => setAction('transfer') },
                 { id: 'delete', text: 'Delete', onSelect: () => setAction('delete') },
               ]
@@ -253,6 +281,28 @@ export function RetiredWorkspaceReport({
                 {rows.map((item) => (
                   <SettingsResourceRow
                     key={item.id}
+                    icon={
+                      actionable && movableKind ? (
+                        item.status === 'pending' ? (
+                          <Checkbox
+                            size='sm'
+                            aria-label={`Select ${item.name}`}
+                            checked={selected.some(
+                              (other) => other.kind === movableKind && other.id === item.id
+                            )}
+                            onCheckedChange={(checked) =>
+                              toggle(
+                                { kind: movableKind, id: item.id, name: item.name },
+                                checked === true
+                              )
+                            }
+                          />
+                        ) : (
+                          <span className='size-[14px] shrink-0' />
+                        )
+                      ) : undefined
+                    }
+                    iconVariant='custom'
                     title={item.name}
                     description={itemDescription(item)}
                     badge={
@@ -279,6 +329,25 @@ export function RetiredWorkspaceReport({
         )}
       </SettingsPanel>
 
+      {action === 'move' && actionable && (
+        <MoveItemsModal
+          organizationId={organizationId}
+          workspaceId={workspaceId}
+          items={selected}
+          onClose={(gone) => {
+            setSelected((current) =>
+              current.filter(
+                (item) => !gone.some((other) => other.kind === item.kind && other.id === item.id)
+              )
+            )
+            setAction(null)
+          }}
+          onMoved={() => {
+            setSelected([])
+            setAction(null)
+          }}
+        />
+      )}
       {action === 'transfer' && actionable && (
         <TransferWorkspaceModal
           organizationId={organizationId}

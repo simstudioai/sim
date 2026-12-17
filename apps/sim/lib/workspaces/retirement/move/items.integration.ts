@@ -1,0 +1,1300 @@
+/**
+ * Moving files and knowledge bases out of a retired workspace, against real PostgreSQL and local
+ * object storage.
+ */
+import { mkdtempSync } from 'node:fs'
+import { rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import type { SessionPrincipal } from '@sim/auth/principal'
+import { db } from '@sim/db'
+import {
+  credential,
+  document,
+  knowledgeBase,
+  knowledgeBaseImport,
+  knowledgeConnector,
+  member,
+  organization,
+  organizationApiKey,
+  permissions,
+  pinnedItem,
+  publicShare,
+  retiredWorkspaceItemOutcome,
+  subscription,
+  user,
+  userStats,
+  workspace,
+  workspaceFileSearchRevision,
+  workspaceFiles,
+  workspaceFileVersion,
+} from '@sim/db/schema'
+import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
+import { createLogger } from '@sim/logger'
+import { createDeferred } from '@sim/testing/helpers/deferred'
+import { auditMock, auditMockFns } from '@sim/testing/mocks/audit.mock'
+import { envFlagsMock, resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
+import { generateId, generateShortId } from '@sim/utils/id'
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { NextRequest } from 'next/server'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+
+const storage = vi.hoisted(() => ({ root: '' }))
+const session = vi.hoisted(() => ({ userId: '' }))
+vi.mock('@sim/audit', () => auditMock)
+vi.mock('@/lib/uploads/core/setup.server', () => ({
+  get UPLOAD_DIR_SERVER() {
+    return storage.root
+  },
+}))
+vi.mock('@/lib/core/config/env-flags', () => envFlagsMock)
+vi.mock('@/lib/auth', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/auth')>()),
+  getSession: async () => ({ user: { id: session.userId }, session: { id: 'session-fixture' } }),
+}))
+
+import type { RetiredItemBlocker } from '@/lib/api/contracts/v2/retired-workspaces'
+import { generateOrganizationApiKey, hashApiKey } from '@/lib/api-key/crypto'
+import { processInputFileFields } from '@/lib/execution/files'
+import { restoreDetachedConnector } from '@/lib/knowledge/connectors/restorable'
+import {
+  updateWorkspaceFileContent,
+  uploadWorkspaceFile,
+} from '@/lib/uploads/contexts/workspace/file-manager'
+import { uploadFile } from '@/lib/uploads/core/storage-service'
+import { storeCompiledDoc } from '@/lib/uploads/documents/compiled-store'
+import { fileDocumentInputIdentity } from '@/lib/uploads/documents/input-identity'
+import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
+import { StartBlockPath } from '@/lib/workflows/triggers/triggers'
+import { revertWorkspaceFileVersion } from '@/lib/workspace-files/application/file-versions'
+import { moveRetiredWorkspaceItems } from '@/lib/workspaces/application/move-retired-workspace-items'
+import { archiveWorkspace } from '@/lib/workspaces/lifecycle'
+import { listRetiredWorkspaceReportItems } from '@/lib/workspaces/member-workspaces/report'
+import { restoreMemberWorkspace } from '@/lib/workspaces/member-workspaces/retired'
+import { RetiredItemsNotMovableError } from '@/lib/workspaces/retirement/move/errors'
+import { verifyFileAccess } from '@/app/api/files/authorization'
+import { GET as openPublicImage } from '@/app/api/files/public/[token]/inline/route'
+import { GET as serveFile } from '@/app/api/files/serve/[...path]/route'
+import { POST as moveRoute } from '@/app/api/v2/organizations/[organizationId]/retired-workspaces/[workspaceId]/move/route'
+import { GET as openImage } from '@/app/api/workspaces/[id]/files/inline/route'
+import { buildStartBlockOutput } from '@/executor/utils/start-block'
+import {
+  createPublicFileContentSource,
+  createWorkspaceFileContentSource,
+  type FileContentSource,
+} from '@/hooks/use-file-content-source'
+import type { SerializedBlock } from '@/serializer/types'
+
+/** The smallest bytes a share recognizes as a raster image. */
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0])
+
+type Item = { kind: 'file' | 'knowledge_base'; id: string }
+
+describe('moving items out of a retired workspace', () => {
+  let organizationId: string
+  let ownerId: string
+  /** Owns the retired workspace; has left the organization. */
+  let leaverId: string
+  /** Can read the retired workspace and nothing else. */
+  let readerId: string
+  let recipientId: string
+  let sourceId: string
+  let targetId: string
+  const organizationIds: string[] = []
+  const userIds: string[] = []
+
+  beforeAll(() => {
+    storage.root = mkdtempSync(path.join(tmpdir(), 'sim-retired-move-'))
+  })
+
+  afterAll(() => rm(storage.root, { recursive: true, force: true }))
+
+  async function insertUsers(count: number): Promise<string[]> {
+    const ids = Array.from({ length: count }, () => generateId())
+    userIds.push(...ids)
+    const now = new Date()
+    await db.insert(user).values(
+      ids.map((id) => ({
+        id,
+        name: 'Move fixture',
+        email: `${id}@retired-move.test`,
+        emailVerified: true,
+        createdAt: now,
+        updatedAt: now,
+      }))
+    )
+    await db
+      .insert(userStats)
+      .values(ids.map((id) => ({ id: generateId(), userId: id, billingBlocked: false })))
+    return ids
+  }
+
+  async function insertOrganization(ownerUserId: string): Promise<string> {
+    const id = generateId()
+    organizationIds.push(id)
+    const now = new Date()
+    await db.insert(organization).values({ id, name: 'Move fixture', slug: id, createdAt: now })
+    await db.insert(subscription).values({
+      id: generateId(),
+      plan: 'enterprise',
+      referenceId: id,
+      status: 'active',
+      seats: 100,
+      metadata: { plan: 'enterprise', referenceId: id, seats: 100, monthlyPrice: 100 },
+      periodStart: now,
+      periodEnd: new Date(now.getTime() + 24 * 60 * 60 * 1000),
+    })
+    await db
+      .insert(member)
+      .values({ id: generateId(), userId: ownerUserId, organizationId: id, role: 'owner' })
+    return id
+  }
+
+  async function insertWorkspace(
+    values: Partial<typeof workspace.$inferInsert> = {}
+  ): Promise<string> {
+    const id = generateId()
+    await insertWorkspaceFixture(db, {
+      id,
+      name: 'Move fixture',
+      ownerId,
+      billedAccountUserId: ownerId,
+      workspaceMode: 'organization',
+      organizationId,
+      ...values,
+    })
+    return id
+  }
+
+  async function grant(userId: string, workspaceId: string, permissionType: 'read' | 'write') {
+    const now = new Date()
+    await db.insert(permissions).values({
+      id: generateId(),
+      userId,
+      entityType: 'workspace',
+      entityId: workspaceId,
+      permissionType,
+      createdAt: now,
+      updatedAt: now,
+    })
+  }
+
+  beforeEach(async () => {
+    vi.stubEnv('DB_TX_TRIPWIRE', 'throw')
+    setEnvFlags({ isBillingEnabled: true, isHosted: true })
+    ;[ownerId, leaverId, readerId, recipientId] = await insertUsers(4)
+    organizationId = await insertOrganization(ownerId)
+    await db.insert(member).values(
+      [readerId, recipientId].map((userId) => ({
+        id: generateId(),
+        userId,
+        organizationId,
+        role: 'member',
+      }))
+    )
+    sourceId = await insertWorkspace({ ownerId: leaverId, memberUserId: leaverId })
+    targetId = await insertWorkspace()
+    await grant(readerId, sourceId, 'read')
+    await grant(recipientId, targetId, 'write')
+  })
+
+  afterEach(async () => {
+    vi.unstubAllEnvs()
+    resetEnvFlagsMock()
+    const ids = organizationIds.splice(0)
+    const workspaces = await db
+      .select({ id: workspace.id })
+      .from(workspace)
+      .where(inArray(workspace.organizationId, ids))
+    await db.delete(workspaceFiles).where(
+      inArray(
+        workspaceFiles.workspaceId,
+        workspaces.map((row) => row.id)
+      )
+    )
+    await deleteWorkspaceFixture(db, inArray(workspace.organizationId, ids))
+    await db.delete(subscription).where(inArray(subscription.referenceId, ids))
+    await db.delete(organization).where(inArray(organization.id, ids))
+    await db.delete(user).where(inArray(user.id, userIds.splice(0)))
+  })
+
+  /** Retires the source; everything in it is created before this, as in production. */
+  async function retire(workspaceId = sourceId) {
+    await db.update(workspace).set({ retiredAt: sql`now()` }).where(eq(workspace.id, workspaceId))
+  }
+
+  async function upload(content: string | Buffer, name: string, contentType = 'text/plain') {
+    const { id, key } = await uploadWorkspaceFile(
+      sourceId,
+      leaverId,
+      Buffer.from(content),
+      name,
+      contentType,
+      { notifyWorkspaceChange: false }
+    )
+    return { kind: 'file' as const, id, key }
+  }
+
+  async function insertKnowledgeBase(
+    values: Partial<typeof knowledgeBase.$inferInsert> = {}
+  ): Promise<Item> {
+    const id = generateId()
+    await db
+      .insert(knowledgeBase)
+      .values({ id, userId: leaverId, workspaceId: sourceId, name: 'Playbooks', ...values })
+    return { kind: 'knowledge_base', id }
+  }
+
+  async function insertConnector(
+    base: Item,
+    values: Partial<typeof knowledgeConnector.$inferInsert> = {}
+  ): Promise<string> {
+    const id = generateId()
+    await db.insert(knowledgeConnector).values({
+      id,
+      knowledgeBaseId: base.id,
+      connectorType: 'confluence',
+      sourceConfig: {},
+      ...values,
+    })
+    return id
+  }
+
+  async function insertCredential(owner: { workspaceId: string } | { organizationId: string }) {
+    const id = generateId()
+    await db.insert(credential).values({
+      id,
+      ...owner,
+      type: 'service_account',
+      displayName: 'Team wiki',
+      providerId: 'atlassian-service-account',
+      encryptedServiceAccountKey: 'fixture',
+      createdBy: leaverId,
+    })
+    return id
+  }
+
+  function asOwner(): SessionPrincipal {
+    return { kind: 'session', userId: ownerId, sessionId: generateId() }
+  }
+
+  function move(items: Item[], targetWorkspaceId = targetId) {
+    return moveRetiredWorkspaceItems.execute({
+      principal: asOwner(),
+      input: {
+        organizationId,
+        workspaceId: sourceId,
+        targetWorkspaceId,
+        items: items.map(({ kind, id }) => ({ kind, id })),
+      },
+    })
+  }
+
+  /** The items a refused move names. */
+  async function refusal(items: Item[], targetWorkspaceId = targetId) {
+    const error = await move(items, targetWorkspaceId).then(
+      () => null,
+      (reason: unknown) => reason
+    )
+    if (!(error instanceof RetiredItemsNotMovableError)) throw error ?? new Error('it moved')
+    return error.details.items
+  }
+
+  function blocked(
+    item: Item,
+    reason: RetiredItemBlocker['reason'],
+    missing: RetiredItemBlocker['missing'] = []
+  ) {
+    return expect.objectContaining({ kind: item.kind, id: item.id, reason, missing })
+  }
+
+  async function workspaceOf(item: Item) {
+    const table = item.kind === 'file' ? workspaceFiles : knowledgeBase
+    const [row] = await db
+      .select({ workspaceId: table.workspaceId })
+      .from(table)
+      .where(eq(table.id, item.id))
+    return row?.workspaceId
+  }
+
+  function outcomes() {
+    return db
+      .select({
+        kind: retiredWorkspaceItemOutcome.itemKind,
+        id: retiredWorkspaceItemOutcome.itemId,
+        outcome: retiredWorkspaceItemOutcome.outcome,
+        targetWorkspaceId: retiredWorkspaceItemOutcome.targetWorkspaceId,
+        actorKind: retiredWorkspaceItemOutcome.actorKind,
+        actorId: retiredWorkspaceItemOutcome.actorId,
+      })
+      .from(retiredWorkspaceItemOutcome)
+      .where(eq(retiredWorkspaceItemOutcome.sourceWorkspaceId, sourceId))
+  }
+
+  /** A stored file as `userId` opens it in the app. */
+  async function open(key: string, userId: string) {
+    session.userId = userId
+    const response = await serveFile(
+      new NextRequest(`http://localhost:3000/api/files/serve/${key}?context=workspace`),
+      { params: Promise.resolve({ path: key.split('/') }) }
+    )
+    return { status: response.status, body: response.ok ? await response.text() : null }
+  }
+
+  /** Each workspace's ledger beside a recount of what it stores. */
+  async function ledgers() {
+    const rows = await db.execute<{ id: string; ledger: number; stored: number }>(sql`
+      SELECT w.id, w.storage_used_bytes::int AS ledger, (
+        COALESCE((SELECT sum(size_bytes) FROM workspace_files f
+          WHERE f.workspace_id = w.id AND f.context = 'workspace'), 0)
+        + COALESCE((SELECT sum(d.file_size) FROM document d
+          JOIN knowledge_base k ON k.id = d.knowledge_base_id
+          WHERE k.workspace_id = w.id AND d.connector_id IS NULL AND d.deleted_at IS NULL), 0)
+      )::int AS stored
+      FROM workspace w WHERE w.id IN (${sourceId}, ${targetId})`)
+    return Object.fromEntries(rows.map(({ id, ledger, stored }) => [id, { ledger, stored }]))
+  }
+
+  describe('a file', () => {
+    it('keeps its id, bytes and every version, and belongs to the destination alone', async () => {
+      const file = await upload('first', 'notes.txt')
+      for (const content of ['second', 'third and last']) {
+        await updateWorkspaceFileContent(
+          sourceId,
+          file.id,
+          leaverId,
+          Buffer.from(content),
+          undefined,
+          { version: { source: 'user', authorUserId: leaverId }, syncLiveDoc: false }
+        )
+      }
+      const versions = () =>
+        db
+          .select({
+            id: workspaceFileVersion.id,
+            version: workspaceFileVersion.version,
+            key: workspaceFileVersion.key,
+            authorUserIds: workspaceFileVersion.authorUserIds,
+          })
+          .from(workspaceFileVersion)
+          .where(eq(workspaceFileVersion.fileId, file.id))
+          .orderBy(asc(workspaceFileVersion.version))
+      const history = await versions()
+      const key = history[2].key
+      await db.insert(publicShare).values({
+        id: generateId(),
+        resourceType: 'file',
+        resourceId: file.id,
+        workspaceId: sourceId,
+        createdBy: leaverId,
+        token: generateId(),
+      })
+      await db.insert(pinnedItem).values({
+        id: generateId(),
+        userId: leaverId,
+        workspaceId: sourceId,
+        resourceType: 'file',
+        resourceId: file.id,
+      })
+      await retire()
+      expect(await open(key, readerId)).toEqual({ status: 200, body: 'third and last' })
+      expect((await open(key, recipientId)).status).toBe(404)
+
+      const result = await move([file])
+
+      expect(result.items).toEqual([{ kind: 'file', id: file.id, name: 'notes.txt' }])
+      expect(await open(key, recipientId)).toEqual({ status: 200, body: 'third and last' })
+      expect((await open(key, readerId)).status).toBe(404)
+      expect(await versions()).toEqual(history)
+      const [row] = await db.select().from(workspaceFiles).where(eq(workspaceFiles.id, file.id))
+      expect(row).toMatchObject({ workspaceId: targetId, userId: ownerId, key, folderId: null })
+      const owners = await db
+        .selectDistinct({ workspaceId: workspaceFileVersion.workspaceId })
+        .from(workspaceFileVersion)
+        .where(eq(workspaceFileVersion.fileId, file.id))
+      expect(owners).toEqual([{ workspaceId: targetId }])
+      expect(await db.$count(publicShare, eq(publicShare.resourceId, file.id))).toBe(0)
+      expect(await db.$count(pinnedItem, eq(pinnedItem.resourceId, file.id))).toBe(0)
+      const [revision] = await db
+        .select()
+        .from(workspaceFileSearchRevision)
+        .where(eq(workspaceFileSearchRevision.fileId, file.id))
+      expect(revision).toMatchObject({ workspaceId: targetId, status: 'pending' })
+      const { [sourceId]: source, [targetId]: target } = await ledgers()
+      expect(source).toEqual({ ledger: 0, stored: 0 })
+      expect(target).toEqual({ ledger: target.stored, stored: 'third and last'.length })
+      const audited = auditMockFns.mockRecordAudit.mock.calls.map(([entry]) => entry)
+      expect(audited).toEqual([
+        expect.objectContaining({ workspaceId: targetId, resourceId: file.id, actorId: ownerId }),
+        expect.objectContaining({ workspaceId: sourceId, resourceId: sourceId, actorId: ownerId }),
+      ])
+      expect(await outcomes()).toEqual([
+        {
+          kind: 'file',
+          id: file.id,
+          outcome: 'moved',
+          targetWorkspaceId: targetId,
+          actorKind: 'user',
+          actorId: ownerId,
+        },
+      ])
+    })
+
+    it('still opens as the built document when its content is the source that generates one', async () => {
+      setEnvFlags({ isDocSandboxEnabled: true })
+      const source = 'doc.addSection({ children: [] })'
+      const file = await upload(source, 'brief.docx', 'text/x-docxjs')
+      await storeCompiledDoc(
+        sourceId,
+        source,
+        'docx',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        Buffer.from('PK built document')
+      )
+      await retire()
+
+      await move([file])
+
+      expect(await open(file.key, recipientId)).toEqual({ status: 200, body: 'PK built document' })
+    })
+
+    it('keeps the published build of a document and its input for a reader with no account', async () => {
+      setEnvFlags({ isDocSandboxEnabled: true })
+      const image = await upload(PNG, 'chart.png', 'image/png')
+      const source = `doc.addImage(await getFileBase64('${image.id}'))`
+      const file = await upload(source, 'brief.docx', 'text/x-docxjs')
+      const inputs = await db.select().from(workspaceFiles).where(eq(workspaceFiles.id, image.id))
+      await storeCompiledDoc(
+        sourceId,
+        source,
+        'docx',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        Buffer.from('PK built with chart'),
+        fileDocumentInputIdentity({ entityType: 'workspace', entityId: sourceId }, inputs)
+      )
+      /** As an email attachment or a provider upload reads it. */
+      const attached = async () => {
+        const { buffer } = await downloadServableFileFromStorage(
+          {
+            id: file.id,
+            key: file.key,
+            name: 'brief.docx',
+            type: 'text/x-docxjs',
+            size: source.length,
+            url: '',
+          },
+          'request',
+          createLogger('MoveFixture'),
+          { maxBytes: 1024 }
+        )
+        return buffer.toString()
+      }
+      await retire()
+      expect(await attached()).toBe('PK built with chart')
+
+      await move([file, image])
+
+      expect(await attached()).toBe('PK built with chart')
+      await rm(path.join(storage.root, 'copilot-doc-compiled', sourceId), { recursive: true })
+      expect(await attached()).toBe('PK built with chart')
+      /** Found again under its inputs' identity, so the move left that unchanged. */
+      expect(await open(file.key, recipientId)).toEqual({
+        status: 200,
+        body: 'PK built with chart',
+      })
+    })
+
+    it('opens an earlier version of a generated document once the old workspace’s copies are gone', async () => {
+      setEnvFlags({ isDocSandboxEnabled: true })
+      const builds = ['first', 'second'].map((text) => ({
+        source: `doc.addSection({ children: ['${text}'] })`,
+        binary: `PK ${text} build`,
+      }))
+      for (const { source, binary } of builds) {
+        await storeCompiledDoc(
+          sourceId,
+          source,
+          'docx',
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+          Buffer.from(binary)
+        )
+      }
+      const file = await upload(builds[0].source, 'brief.docx', 'text/x-docxjs')
+      await updateWorkspaceFileContent(
+        sourceId,
+        file.id,
+        leaverId,
+        Buffer.from(builds[1].source),
+        undefined,
+        { version: { source: 'user', authorUserId: leaverId }, syncLiveDoc: false }
+      )
+      await retire()
+      await move([file])
+      /** As the storage sweep does once the departed member's account is deleted. */
+      await rm(path.join(storage.root, 'copilot-doc-compiled', sourceId), { recursive: true })
+
+      const { file: reverted } = await revertWorkspaceFileVersion.execute({
+        principal: { kind: 'session', userId: recipientId, sessionId: generateId() },
+        input: { fileId: file.id, assertedWorkspaceId: targetId, version: 1 },
+      })
+
+      expect(await open(reverted.key, recipientId)).toEqual({
+        status: 200,
+        body: builds[0].binary,
+      })
+    })
+
+    it('shows the images that moved with it in the app and on a new public link, and no others', async () => {
+      const image = await upload(PNG, 'chart.png', 'image/png')
+      const left = await upload(PNG, 'left.png', 'image/png')
+      const spellings = ({ id, key }: { id: string; key: string }) => [
+        `/api/files/view/${id}`,
+        `/api/files/serve/${encodeURIComponent(key)}?context=workspace`,
+        `/workspace/${sourceId}/files/${id}`,
+        `sim:file/${id}?workspace=${sourceId}`,
+      ]
+      const report = await upload(
+        spellings(image)
+          .map((src) => `![chart](${src})`)
+          .join('\n\n'),
+        'report.md',
+        'text/markdown'
+      )
+      await retire()
+      await move([report, image])
+      /** Now only the workspace can hide the one left: the document names it and the reader may open it. */
+      await updateWorkspaceFileContent(
+        targetId,
+        report.id,
+        recipientId,
+        Buffer.from(
+          [...spellings(image), ...spellings(left)].map((src) => `![chart](${src})`).join('\n\n')
+        ),
+        undefined,
+        {
+          version: { source: 'user', authorUserId: recipientId },
+          secretProvenancePolicy: { mode: 'preserve' },
+          syncLiveDoc: false,
+        }
+      )
+      await grant(recipientId, sourceId, 'read')
+      const token = generateId()
+      await db.insert(publicShare).values({
+        id: generateId(),
+        resourceType: 'file',
+        resourceId: report.id,
+        workspaceId: targetId,
+        createdBy: ownerId,
+        token,
+      })
+      const request = (url: string) =>
+        new NextRequest(`http://localhost:3000${url}`, {
+          headers: { 'x-forwarded-for': '127.0.0.1' },
+        })
+      /** Resolves `src` as the viewer does, then fetches the URL it displays. */
+      const statuses = async (
+        source: FileContentSource,
+        get: (request: NextRequest) => Response | Promise<Response>,
+        srcs: string[]
+      ) =>
+        Promise.all(
+          srcs.map(async (src) => {
+            const url = source.resolveImageSrc(src)
+            return url ? (await get(request(url))).status : 'hidden'
+          })
+        )
+      const inApp = (srcs: string[]) => {
+        session.userId = recipientId
+        return statuses(
+          createWorkspaceFileContentSource(targetId),
+          (req) => openImage(req, { params: Promise.resolve({ id: targetId }) }),
+          srcs
+        )
+      }
+      const shared = (srcs: string[]) =>
+        statuses(
+          createPublicFileContentSource(token, '', { entityType: 'workspace', entityId: targetId }),
+          (req) => openPublicImage(req, { params: Promise.resolve({ token }) }),
+          srcs
+        )
+
+      expect(await inApp(spellings(image))).toEqual([200, 200, 200, 200])
+      expect(await shared(spellings(image))).toEqual([200, 200, 200, 200])
+      expect(await inApp(spellings(left))).toEqual([404, 404, 404, 404])
+      expect(await shared(spellings(left))).toEqual([404, 404, 404, 404])
+    })
+
+    it('can be a workflow’s input where it is now, and no longer where it was', async () => {
+      const file = await upload('text', 'notes.txt')
+      await retire()
+      await move([file])
+      const block: SerializedBlock = {
+        id: 'start',
+        position: { x: 0, y: 0 },
+        metadata: { id: 'start_trigger', name: 'Start' },
+        config: { tool: '', params: {} },
+        inputs: {},
+        outputs: {},
+        enabled: true,
+      }
+      /** What the Start block of a run in `workspaceId` outputs for a caller naming the file. */
+      const run = async (workspaceId: string) => {
+        const resolvedFileKeys: string[] = []
+        const workflowInput = await processInputFileFields(
+          { files: [{ key: file.key }] },
+          [block],
+          { workspaceId, workflowId: 'workflow', executionId: 'execution' },
+          'request',
+          recipientId,
+          block.id,
+          ({ key }) => resolvedFileKeys.push(key),
+          'workspace'
+        )
+        return buildStartBlockOutput({
+          resolution: { blockId: block.id, block, path: StartBlockPath.UNIFIED },
+          workflowInput,
+          workspaceId,
+          resolvedFileKeys,
+        }).files
+      }
+
+      expect(await run(targetId)).toMatchObject([
+        { id: file.id, key: file.key, context: 'workspace', size: 4 },
+      ])
+      await expect(run(sourceId)).rejects.toThrow('File not found in this workspace')
+    })
+
+    it('moves only with the images its content displays', async () => {
+      const image = await upload('png', 'chart.png', 'image/png')
+      const keyed = await upload('png', 'logo.png', 'image/png')
+      const linked = await upload('text', 'appendix.txt')
+      const markdown = await upload(
+        [
+          `![chart](/api/files/view/${image.id})`,
+          `<img src="/api/files/serve/${keyed.key}">`,
+          `[appendix](/workspace/${sourceId}/files/${linked.id})`,
+        ].join('\n\n'),
+        'report.md',
+        'text/markdown'
+      )
+      const page = await upload(
+        `---\ntitle: Status\n---\n\n![chart](sim:file/${image.id})`,
+        'Status',
+        'text/x-sim-page'
+      )
+      /** Stored without a type, as a browser that does not know one uploads it. */
+      const html = await upload(
+        `<div>\n\n    <img src="/api/files/view/${image.id}">\n\n</div>`,
+        'board.html',
+        'application/octet-stream'
+      )
+      await retire()
+
+      const refused = await refusal([markdown, page, html])
+      expect(
+        new Map(refused.map(({ id, missing }) => [id, missing.map(({ name }) => name)]))
+      ).toEqual(
+        new Map([
+          [markdown.id, ['chart.png', 'logo.png']],
+          [page.id, ['chart.png']],
+          [html.id, ['chart.png']],
+        ])
+      )
+
+      await move([markdown, page, image, keyed])
+      const opened = await open(page.key, recipientId)
+      expect(opened.body).toContain(
+        `data:image/png;base64,${Buffer.from('png').toString('base64')}`
+      )
+      expect(await workspaceOf(linked)).toBe(sourceId)
+    })
+
+    it('refuses one whose content cannot be checked to its end for what it displays', async () => {
+      const image = await upload(PNG, 'chart.png', 'image/png')
+      /** The longer the document, the fewer open tags the scan follows. */
+      const nested = `${'<b>'.repeat(500)}${'text '.repeat(1_000_000)}<img src="/api/files/view/${image.id}">`
+      const html = await upload(nested, 'board.html', 'text/html')
+      const markdown = await upload(nested, 'board.md', 'text/markdown')
+      const page = await upload(
+        `---\ntitle: Gallery\n---\n\n${Array.from(
+          { length: 257 },
+          (_, index) => `![image](sim:file/missing-${index})`
+        ).join('\n\n')}\n\n![chart](sim:file/${image.id})`,
+        'Gallery',
+        'text/x-sim-page'
+      )
+      await retire()
+      expect(
+        new Map((await refusal([html, markdown, page])).map(({ id, reason }) => [id, reason]))
+      ).toEqual(new Map([html, markdown, page].map(({ id }) => [id, 'unchecked_content'])))
+    })
+
+    it('refuses one too large to check for what it displays', async () => {
+      const file = await upload('# Notes', 'notes.md', 'text/markdown')
+      await db
+        .update(workspaceFiles)
+        .set({ sizeBytes: 11 * 1024 * 1024 })
+        .where(eq(workspaceFiles.id, file.id))
+      await retire()
+      expect(await refusal([file])).toEqual([blocked(file, 'too_large')])
+    })
+  })
+
+  describe('a knowledge base', () => {
+    it('takes its documents, their files and their storage usage', async () => {
+      const base = await insertKnowledgeBase()
+      const key = `kb/${generateId()}-playbook.txt`
+      await uploadFile({
+        file: Buffer.from('playbook'),
+        fileName: key,
+        contentType: 'text/plain',
+        context: 'knowledge-base',
+        customKey: key,
+        preserveKey: true,
+        metadata: { workspaceId: sourceId, userId: leaverId, originalName: 'playbook.txt' },
+      })
+      await db.insert(document).values({
+        id: generateId(),
+        knowledgeBaseId: base.id,
+        filename: 'playbook.txt',
+        fileUrl: `/api/files/serve/${key}?context=knowledge-base`,
+        storageKey: key,
+        fileSize: 8,
+        mimeType: 'text/plain',
+        processingStatus: 'completed',
+      })
+      await db.update(workspace).set({ storageUsedBytes: 8 }).where(eq(workspace.id, sourceId))
+      await retire()
+      const canRead = (userId: string) =>
+        verifyFileAccess(key, userId, undefined, 'knowledge-base', { knowledgeAccess: 'user' })
+      expect([await canRead(readerId), await canRead(recipientId)]).toEqual([true, false])
+
+      await move([base])
+
+      expect([await canRead(readerId), await canRead(recipientId)]).toEqual([false, true])
+      const [row] = await db.select().from(knowledgeBase).where(eq(knowledgeBase.id, base.id))
+      expect(row).toMatchObject({ workspaceId: targetId, userId: ownerId, name: 'Playbooks' })
+      const [file] = await db.select().from(workspaceFiles).where(eq(workspaceFiles.key, key))
+      expect(file).toMatchObject({ workspaceId: targetId, userId: ownerId })
+      expect(await ledgers()).toEqual({
+        [sourceId]: { ledger: 0, stored: 0 },
+        [targetId]: { ledger: 8, stored: 8 },
+      })
+    })
+
+    it('is refused while a connector needs an account of the old workspace, and only then', async () => {
+      const needsAccount = await insertKnowledgeBase({ name: 'Needs account' })
+      const credentialId = await insertCredential({ workspaceId: sourceId })
+      await insertConnector(needsAccount, { credentialId })
+      const sharedAccount = await insertKnowledgeBase({ name: 'Shared account' })
+      await insertConnector(sharedAccount, {
+        credentialId: await insertCredential({ organizationId }),
+      })
+      const ownKey = await insertKnowledgeBase({ name: 'Own key' })
+      const ownKeyConnector = await insertConnector(ownKey, { encryptedApiKey: 'sealed' })
+      await retire()
+
+      expect(await refusal([needsAccount, sharedAccount, ownKey])).toEqual([
+        blocked(needsAccount, 'missing_dependency', [
+          { kind: 'credential', id: credentialId, name: 'Team wiki' },
+        ]),
+      ])
+      await move([sharedAccount, ownKey])
+      const [connector] = await db
+        .select({ encryptedApiKey: knowledgeConnector.encryptedApiKey })
+        .from(knowledgeConnector)
+        .where(eq(knowledgeConnector.id, ownKeyConnector))
+      expect(connector.encryptedApiKey).toBe('sealed')
+    })
+
+    it('never lets a disconnected connector restored later use the old workspace’s account', async () => {
+      const base = await insertKnowledgeBase()
+      const restorable = {
+        status: 'paused',
+        detachedAt: new Date(),
+        restorableUntil: new Date(Date.now() + 60 * 60 * 1000),
+      }
+      const oldAccount = await insertConnector(base, {
+        ...restorable,
+        credentialId: await insertCredential({ workspaceId: sourceId }),
+      })
+      const sharedCredentialId = await insertCredential({ organizationId })
+      const sharedAccount = await insertConnector(base, {
+        ...restorable,
+        credentialId: sharedCredentialId,
+      })
+      await retire()
+
+      await move([base])
+
+      for (const connectorId of [oldAccount, sharedAccount]) {
+        await restoreDetachedConnector({ knowledgeBaseId: base.id, connectorId })
+      }
+      const restored = await db
+        .select({ id: knowledgeConnector.id, credentialId: knowledgeConnector.credentialId })
+        .from(knowledgeConnector)
+        .where(
+          and(
+            eq(knowledgeConnector.knowledgeBaseId, base.id),
+            isNull(knowledgeConnector.detachedAt)
+          )
+        )
+      expect(new Map(restored.map((row) => [row.id, row.credentialId]))).toEqual(
+        new Map([
+          [oldAccount, null],
+          [sharedAccount, sharedCredentialId],
+        ])
+      )
+    })
+
+    it('is refused as the search index, under source permissions, and while work on it runs', async () => {
+      const searchIndex = await insertKnowledgeBase({ name: 'Search', isSearchIndex: true })
+      const mirrored = await insertKnowledgeBase({ name: 'Mirrored' })
+      await insertConnector(mirrored, { accessMode: 'admin', encryptedApiKey: 'sealed' })
+      const syncing = await insertKnowledgeBase({ name: 'Syncing' })
+      const syncingConnector = await insertConnector(syncing, {
+        encryptedApiKey: 'sealed',
+        status: 'syncing',
+        syncLockToken: generateId(),
+        syncLockLeaseAt: new Date(),
+      })
+      const queued = await insertKnowledgeBase({ name: 'Queued' })
+      const queuedConnector = await insertConnector(queued, {
+        encryptedApiKey: 'sealed',
+        status: 'pending',
+        syncLockToken: generateId(),
+        syncLockLeaseAt: new Date(),
+      })
+      const importing = await insertKnowledgeBase({ name: 'Importing' })
+      await db.insert(knowledgeBaseImport).values({
+        id: generateId(),
+        workspaceId: sourceId,
+        userId: leaverId,
+        sourceKey: 'bundle',
+        knowledgeBaseId: importing.id,
+      })
+      await retire()
+
+      const refused = await refusal([searchIndex, mirrored, syncing, queued, importing])
+      expect(new Map(refused.map(({ id, reason }) => [id, reason]))).toEqual(
+        new Map([
+          [searchIndex.id, 'search_index'],
+          [mirrored.id, 'source_permissions'],
+          [syncing.id, 'busy'],
+          [queued.id, 'busy'],
+          [importing.id, 'busy'],
+        ])
+      )
+      /** A sync that died, running or still queued, must not block the base until it is deleted. */
+      await db
+        .update(knowledgeConnector)
+        .set({ syncLockLeaseAt: new Date(Date.now() - 24 * 60 * 60 * 1000) })
+        .where(inArray(knowledgeConnector.id, [syncingConnector, queuedConnector]))
+      await move([syncing, queued])
+    })
+  })
+
+  it('is refused while its documents are being indexed, but not for work that died', async () => {
+    const ago = (milliseconds: number) => new Date(Date.now() - milliseconds)
+    const dayAgo = ago(24 * 60 * 60 * 1000)
+    const holding = async (name: string, values: Partial<typeof document.$inferInsert>) => {
+      const base = await insertKnowledgeBase({ name })
+      await db.insert(document).values({
+        id: generateId(),
+        knowledgeBaseId: base.id,
+        filename: 'playbook.txt',
+        fileUrl: '/api/files/serve/kb/playbook.txt',
+        fileSize: 0,
+        mimeType: 'text/plain',
+        uploadedAt: dayAgo,
+        ...values,
+      })
+      return base
+    }
+    const active = [
+      await holding('Just uploaded', { processingStatus: 'pending', uploadedAt: new Date() }),
+      await holding('Queued', { processingStatus: 'pending', processingQueuedAt: ago(60_000) }),
+      await holding('Deferred', {
+        processingStatus: 'pending',
+        processingQueuedAt: dayAgo,
+        processingDeferredUntil: new Date(Date.now() + 60_000),
+      }),
+      await holding('Running', {
+        processingStatus: 'processing',
+        processingStartedAt: ago(60_000),
+      }),
+    ]
+    const settled = [
+      await holding('Never queued', { processingStatus: 'pending' }),
+      await holding('Queue lost', { processingStatus: 'pending', processingQueuedAt: dayAgo }),
+      await holding('Died', { processingStatus: 'processing', processingStartedAt: dayAgo }),
+      await holding('Died unstamped', { processingStatus: 'processing' }),
+      await holding('Failed', { processingStatus: 'failed', processingQueuedAt: ago(60_000) }),
+      await holding('Deleted', {
+        processingStatus: 'pending',
+        processingQueuedAt: ago(60_000),
+        deletedAt: new Date(),
+      }),
+    ]
+    await retire()
+
+    const refused = await refusal([...active, ...settled])
+    expect(new Map(refused.map(({ id, reason }) => [id, reason]))).toEqual(
+      new Map(active.map(({ id }) => [id, 'busy']))
+    )
+    await move(settled)
+    expect(await Promise.all(settled.map(workspaceOf))).toEqual(settled.map(() => targetId))
+  })
+
+  it('refuses more stored documents than one move may carry, in one base or in several', async () => {
+    const [large, half, otherHalf] = [
+      await insertKnowledgeBase({ name: 'Large' }),
+      await insertKnowledgeBase({ name: 'Half' }),
+      await insertKnowledgeBase({ name: 'Other half' }),
+    ]
+    const empty = await insertKnowledgeBase({ name: 'Empty' })
+    for (const [base, stored] of [
+      [large, 50_001],
+      [half, 25_000],
+      [otherHalf, 25_001],
+    ] as const) {
+      await db.execute(sql`
+        INSERT INTO document (id, knowledge_base_id, filename, file_url, storage_key, file_size, mime_type, processing_status)
+        SELECT ${base.id} || '-' || n, ${base.id}, 'page.txt', 'kb/page', 'kb/' || ${base.id} || n, 1, 'text/plain', 'completed'
+        FROM generate_series(1, ${stored}::int) AS n`)
+    }
+    await retire()
+
+    const reasons = async (items: Item[]) =>
+      new Map((await refusal(items)).map(({ id, reason }) => [id, reason]))
+    expect(await reasons([large, half, empty])).toEqual(new Map([[large.id, 'too_large']]))
+    expect(await reasons([half, otherHalf, empty])).toEqual(
+      new Map([
+        [half.id, 'too_many_documents'],
+        [otherHalf.id, 'too_many_documents'],
+      ])
+    )
+    await move([half, empty])
+    await move([otherHalf])
+  })
+
+  describe('a request', () => {
+    it('moves nothing when one of its items cannot move', async () => {
+      const file = await upload('text', 'notes.txt')
+      const base = await insertKnowledgeBase()
+      const unknown = { kind: 'file' as const, id: generateId() }
+      const targetFile = { kind: 'file' as const, id: generateId() }
+      await db.insert(workspaceFiles).values({
+        id: targetFile.id,
+        key: `workspace/${targetId}/${targetFile.id}`,
+        userId: ownerId,
+        workspaceId: targetId,
+        context: 'workspace',
+        originalName: 'already there.txt',
+        contentType: 'text/plain',
+        sizeBytes: 1,
+      })
+      await retire()
+
+      expect(await refusal([file, base, unknown, targetFile])).toEqual([
+        { ...unknown, name: null, reason: 'not_found', missing: [] },
+        { ...targetFile, name: null, reason: 'not_found', missing: [] },
+      ])
+      expect([await workspaceOf(file), await workspaceOf(base)]).toEqual([sourceId, sourceId])
+      expect(await outcomes()).toEqual([])
+      expect(auditMockFns.mockRecordAudit).not.toHaveBeenCalled()
+    })
+
+    it('can be repeated, even once the old workspace is deleted, and moves nothing twice', async () => {
+      const file = await upload('text', 'notes.txt')
+      const base = await insertKnowledgeBase()
+      await retire()
+      const first = await move([file, base])
+      auditMockFns.mockRecordAudit.mockClear()
+
+      expect((await move([file, base])).items).toEqual(first.items)
+      await archiveWorkspace(sourceId, { requestId: 'test', actor: { kind: 'system' } })
+      expect((await move([file, base])).items).toEqual(first.items)
+
+      expect(await workspaceOf(file)).toBe(targetId)
+      expect(auditMockFns.mockRecordAudit).not.toHaveBeenCalled()
+      expect((await ledgers())[targetId]).toEqual({ ledger: 4, stored: 4 })
+      const elsewhere = await insertWorkspace()
+      expect(await refusal([file], elsewhere)).toEqual([blocked(file, 'already_moved')])
+    })
+
+    it('numbers a name the destination or the request already uses', async () => {
+      const taken = await upload('a', 'plan.txt')
+      const base = await insertKnowledgeBase()
+      await retire()
+      await move([taken, base])
+      const secondSource = await insertWorkspace({ ownerId: leaverId })
+      sourceId = secondSource
+      const again = await upload('b', 'plan.txt')
+      const sameBase = await insertKnowledgeBase()
+      await retire()
+
+      expect((await move([again, sameBase])).items).toEqual([
+        { kind: 'file', id: again.id, name: 'plan (2).txt' },
+        { kind: 'knowledge_base', id: sameBase.id, name: 'Playbooks (2)' },
+      ])
+    })
+
+    it('is recorded in the report, and deleting the old workspace leaves the record and the item', async () => {
+      const file = await upload('text', 'notes.txt')
+      const left = await upload('text', 'left.txt')
+      await retire()
+      await move([file])
+      await archiveWorkspace(sourceId, { requestId: 'test', actor: { kind: 'system' } })
+
+      const report = await listRetiredWorkspaceReportItems.execute({
+        principal: asOwner(),
+        input: { organizationId, workspaceId: sourceId, kind: 'file', sortOrder: 'asc', limit: 50 },
+      })
+      expect(report.data).toMatchObject([
+        { id: left.id, status: 'deleted', movedTo: null },
+        { id: file.id, status: 'moved', movedTo: { workspaceId: targetId } },
+      ])
+      expect((await open(file.key, recipientId)).status).toBe(200)
+    })
+  })
+
+  describe('racing another change', () => {
+    /**
+     * Runs `first` up to its commit, starts `second`, waits until it is blocked behind `first`,
+     * and lets both finish.
+     */
+    async function inOrder(
+      first: (tx: Parameters<Parameters<typeof db.transaction>[0]>[0]) => Promise<unknown>,
+      second: () => Promise<unknown>
+    ) {
+      const ready = createDeferred<number>()
+      const release = createDeferred<void>()
+      const holder = db.transaction(async (tx) => {
+        await first(tx)
+        const [{ pid }] = await tx.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`)
+        ready.resolve(pid)
+        await release.promise
+      })
+      const pid = await ready.promise
+      const settled = Promise.allSettled([second()])
+      try {
+        await expect
+          .poll(
+            async () =>
+              (
+                await db.execute(
+                  sql`SELECT 1 FROM pg_stat_activity WHERE ${pid} = ANY(pg_blocking_pids(pid))`
+                )
+              ).length,
+            { timeout: 5_000 }
+          )
+          .toBeGreaterThan(0)
+      } finally {
+        release.resolve()
+        await holder
+      }
+      const [result] = await settled
+      return result
+    }
+
+    it('moves nothing once the member’s return has restored the workspace', async () => {
+      const file = await upload('text', 'notes.txt')
+      await retire()
+      const result = await inOrder(
+        (tx) => tx.update(workspace).set({ retiredAt: null }).where(eq(workspace.id, sourceId)),
+        () => move([file])
+      )
+      expect(result).toMatchObject({ status: 'rejected', reason: { code: 'not_found' } })
+      expect(await workspaceOf(file)).toBe(sourceId)
+    })
+
+    it('moves nothing into a workspace that was retired meanwhile', async () => {
+      const file = await upload('text', 'notes.txt')
+      await retire()
+      const result = await inOrder(
+        (tx) =>
+          tx.update(workspace).set({ retiredAt: sql`now()` }).where(eq(workspace.id, targetId)),
+        () => move([file])
+      )
+      expect(result).toMatchObject({ status: 'rejected', reason: { code: 'validation' } })
+      expect(await workspaceOf(file)).toBe(sourceId)
+    })
+
+    it('asks for a retry when its name is taken in the destination meanwhile', async () => {
+      const base = await insertKnowledgeBase()
+      await retire()
+      const result = await inOrder(
+        (tx) =>
+          tx.insert(knowledgeBase).values({
+            id: generateId(),
+            userId: ownerId,
+            workspaceId: targetId,
+            name: 'Playbooks',
+          }),
+        () => move([base])
+      )
+      expect(result).toMatchObject({ status: 'rejected', reason: { code: 'conflict' } })
+      expect((await move([base])).items[0].name).toBe('Playbooks (2)')
+    })
+
+    it('settles against a deletion, a return and a second move without a deadlock', async () => {
+      const elsewhere = await insertWorkspace()
+      const base = await insertKnowledgeBase()
+      const file = await upload('text', 'notes.txt')
+      await db
+        .insert(member)
+        .values({ id: generateId(), userId: leaverId, organizationId, role: 'member' })
+      await retire()
+
+      const settled = await Promise.allSettled([
+        move([base, file]),
+        archiveWorkspace(sourceId, {
+          requestId: 'test',
+          actor: { kind: 'system' },
+          retiredBefore: new Date(Date.now() + 60_000),
+        }),
+        move([file, base], elsewhere),
+        restoreMemberWorkspace({ organizationId, userId: leaverId }),
+      ])
+
+      for (const result of settled) {
+        if (result.status === 'rejected')
+          expect(result.reason).toMatchObject({ code: expect.stringMatching(/conflict|not_found/) })
+      }
+      const places = [await workspaceOf(base), await workspaceOf(file)]
+      expect(new Set(places).size).toBe(1)
+      const recorded = await outcomes()
+      const moved = recorded.filter((row) => row.outcome === 'moved')
+      expect(moved.every((row) => row.targetWorkspaceId === places[0])).toBe(true)
+      expect(moved.length).toBe(places[0] === sourceId ? 0 : 2)
+    })
+  })
+
+  describe('through the API', () => {
+    async function call(scopes: ('retired-workspaces:read' | 'retired-workspaces:write')[]) {
+      const key = generateOrganizationApiKey()
+      const id = generateId()
+      await db.insert(organizationApiKey).values({
+        id,
+        organizationId,
+        name: `Move ${generateShortId(8)}`,
+        keyHash: hashApiKey(key),
+        displayKey: 'sim_org_...',
+        scopes,
+      })
+      return {
+        id,
+        post: async (body: object, workspaceId = sourceId) => {
+          const response = await moveRoute(
+            new NextRequest(
+              `http://localhost:3000/api/v2/organizations/${organizationId}/retired-workspaces/${workspaceId}/move`,
+              {
+                method: 'POST',
+                headers: {
+                  'x-api-key': key,
+                  'x-forwarded-for': '127.0.0.1',
+                  'content-type': 'application/json',
+                },
+                body: JSON.stringify(body),
+              }
+            ),
+            { params: Promise.resolve({ organizationId, workspaceId }) }
+          )
+          return { status: response.status, body: await response.json() }
+        },
+      }
+    }
+
+    it('lets a key with the write scope move items and names everything a refusal lacks', async () => {
+      const image = await upload('png', 'chart.png', 'image/png')
+      const file = await upload(
+        `![chart](/api/files/view/${image.id})`,
+        'report.md',
+        'text/markdown'
+      )
+      await retire()
+      const { id, post } = await call(['retired-workspaces:write'])
+      const items = [{ kind: 'file', id: file.id }]
+
+      expect(await post({ targetWorkspaceId: targetId, items })).toMatchObject({
+        status: 409,
+        body: {
+          error: {
+            code: 'CONFLICT',
+            details: {
+              code: 'RETIRED_ITEMS_NOT_MOVABLE',
+              items: [
+                {
+                  ...items[0],
+                  name: 'report.md',
+                  reason: 'missing_dependency',
+                  missing: [{ kind: 'file', id: image.id, name: 'chart.png' }],
+                },
+              ],
+            },
+          },
+        },
+      })
+      const both = [...items, { kind: 'file', id: image.id }]
+      expect(await post({ targetWorkspaceId: targetId, items: both })).toMatchObject({
+        status: 200,
+        body: { data: { workspaceId: sourceId, targetWorkspaceId: targetId } },
+      })
+      expect(await outcomes()).toMatchObject([
+        { actorKind: 'organization_api_key', actorId: id },
+        { actorKind: 'organization_api_key', actorId: id },
+      ])
+    })
+
+    it('refuses a key that can only read, and an ordinary member', async () => {
+      const file = await upload('text', 'notes.txt')
+      await retire()
+      const { post } = await call(['retired-workspaces:read'])
+      const refused = await post({
+        targetWorkspaceId: targetId,
+        items: [{ kind: 'file', id: file.id }],
+      })
+      /** A key without the scope is told nothing, as for every organization endpoint. */
+      expect(refused.status).toBe(404)
+      await expect(
+        moveRetiredWorkspaceItems.execute({
+          principal: { kind: 'session', userId: recipientId, sessionId: generateId() },
+          input: {
+            organizationId,
+            workspaceId: sourceId,
+            targetWorkspaceId: targetId,
+            items: [{ kind: 'file', id: file.id }],
+          },
+        })
+      ).rejects.toMatchObject({ code: 'forbidden' })
+      expect(await workspaceOf(file)).toBe(sourceId)
+    })
+
+    it('never reaches a workspace of another organization, retired or not', async () => {
+      const file = await upload('text', 'notes.txt')
+      const base = await insertKnowledgeBase()
+      const [otherOwnerId] = await insertUsers(1)
+      const otherOrganizationId = await insertOrganization(otherOwnerId)
+      const foreign = await insertWorkspace({ organizationId: otherOrganizationId })
+      const archived = await insertWorkspace({ archivedAt: new Date() })
+      await retire()
+      const { post } = await call(['retired-workspaces:write'])
+      const items = [
+        { kind: 'file', id: file.id },
+        { kind: 'knowledge_base', id: base.id },
+      ]
+      for (const targetWorkspaceId of [foreign, archived, sourceId, generateId()]) {
+        expect((await post({ targetWorkspaceId, items })).status).toBe(400)
+      }
+      const foreignRetired = await insertWorkspace({
+        organizationId: otherOrganizationId,
+        retiredAt: new Date(),
+      })
+      for (const workspaceId of [targetId, foreignRetired]) {
+        expect((await post({ targetWorkspaceId: targetId, items }, workspaceId)).status).toBe(404)
+      }
+      expect([await workspaceOf(file), await workspaceOf(base)]).toEqual([sourceId, sourceId])
+    })
+  })
+})

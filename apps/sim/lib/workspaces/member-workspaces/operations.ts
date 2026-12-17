@@ -34,4 +34,13 @@ export const retiredWorkspaceOperations = {
     delegationAudience: 'sim:settings',
     delegatedServices: ['copilot'],
   }),
+  // permission-group-exempt: organization administrators move what departed members left, outside any workspace group
+  moveItems: defineOrganizationOperation({
+    id: 'organization.retired_workspaces.items.move',
+    minimumRole: 'admin',
+    capability: 'none',
+    principalKinds: ['session', 'personal_api_key', 'oauth_access_token', 'organization_api_key'],
+    oauthScope: 'api:write',
+    organizationApiKeyScope: 'retired-workspaces:write',
+  }),
 } as const
