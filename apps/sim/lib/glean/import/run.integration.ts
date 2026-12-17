@@ -1944,6 +1944,17 @@ describe('a person whose organization withholds files', () => {
     await run(person, 'scheduled')
     expect(named(await filesIn(person.workspaceId))).toEqual(['Document a.md'])
   })
+
+  it('has what was being read just then wait as well', async () => {
+    const person = await addPerson()
+    glean.items = [document('a')]
+    glean.beforeRead = () => {
+      withheld.files = true
+    }
+    await run(person, 'manual')
+
+    expect((await itemsOf(person)).a).toMatchObject({ status: 'waiting', reason: 'files_off' })
+  })
 })
 
 describe('the storage files take up', () => {

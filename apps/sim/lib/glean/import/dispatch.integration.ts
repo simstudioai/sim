@@ -48,7 +48,7 @@ async function dispatched(trigger: GleanImportRunTrigger) {
   await dispatchRun(run.id)
   const [, payload, options] = mockTasksTrigger.mock.lastCall ?? []
   expect(payload).toEqual({ runId: run.id })
-  return { person, options: options as TriggerOptions }
+  return { person, runId: run.id, options: options as TriggerOptions }
 }
 
 it('queues a run with its own organization’s, ahead of what the schedule started', async () => {
@@ -61,7 +61,10 @@ it('queues a run with its own organization’s, ahead of what the schedule start
 })
 
 it('asks once for a run the sweep and its last worker both dispatch', async () => {
-  await dispatched('manual')
+  const { runId } = await dispatched('manual')
+  await dispatchRun(runId)
 
-  expect(mockIdempotencyKeysCreate).toHaveBeenCalledWith(expect.any(String), { scope: 'global' })
+  const [first, second] = mockIdempotencyKeysCreate.mock.calls
+  expect(first).toEqual([expect.any(String), { scope: 'global' }])
+  expect(second).toEqual(first)
 })

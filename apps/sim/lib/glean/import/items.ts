@@ -7,6 +7,7 @@ import { and, asc, eq, gt, inArray, ne, sql } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbTransaction } from '@/lib/db/types'
 import { itemMayBeRetried } from '@/lib/glean/import/conditions'
+import { GleanFilesOffError } from '@/lib/glean/import/errors'
 import type { GleanKindImport, PreparedGleanItem } from '@/lib/glean/import/kinds'
 import { type GleanWaitReason, mayLag } from '@/lib/glean/import/ledger'
 import { meetingParts } from '@/lib/glean/import/meeting-parts'
@@ -95,8 +96,9 @@ function priorOf(row: ItemRow): GleanPriorWrite | null {
   }
 }
 
-/** Sim's own refusal, which trying again would only repeat; null for anything that may pass. */
+/** What Sim itself refuses, which trying again now would only repeat; null for anything that may pass. */
 function refusalOf(error: unknown): GleanWriteResult | null {
+  if (error instanceof GleanFilesOffError) return { outcome: 'waiting', reason: 'files_off' }
   if (!(error instanceof OrchestrationError)) return null
   if (!['validation', 'payload_too_large', 'forbidden'].includes(error.code)) return null
   return { outcome: 'failed', reason: 'rejected', detail: error.message }

@@ -1,4 +1,4 @@
-import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { GleanFilesOffError } from '@/lib/glean/import/errors'
 import type { RenderedFile } from '@/lib/glean/import/files/render'
 import type { GleanImportPerson } from '@/lib/glean/import/writer'
 import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
@@ -28,7 +28,7 @@ export async function stageFiles<Name extends string>(
   if (!workspaceId) return null
   const { userId, organizationId } = person
   if (await isWorkspaceCapabilityWithheld(userId, workspaceId, 'files.use', organizationId)) {
-    throw new OrchestrationError('forbidden', 'Your organization has turned off files for you')
+    throw new GleanFilesOffError()
   }
   const staged: StagedFiles<Name> = { workspaceId, files: {} }
   try {

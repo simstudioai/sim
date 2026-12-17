@@ -1,3 +1,4 @@
+import { useCallback } from 'react'
 import { SOURCE_IMPORT_UNFINISHED_RUN_STATUSES } from '@sim/db/constants'
 import { toast } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -102,7 +103,10 @@ export function useGleanImport(organizationId: string) {
  */
 function useRefetchChoicesOnFocus(organizationId: string) {
   const client = useQueryClient()
-  return () => client.isMutating({ mutationKey: gleanImportKeys.selection(organizationId) }) === 0
+  return useCallback(
+    () => client.isMutating({ mutationKey: gleanImportKeys.selection(organizationId) }) === 0,
+    [client, organizationId]
+  )
 }
 
 /** The person's items counted by type, as they are now. */
@@ -377,7 +381,10 @@ export function useIsSavingGleanImportSelection(organizationId: string): boolean
 /** After the person signs in to Glean. */
 export function useRefreshGleanImport(organizationId: string) {
   const client = useQueryClient()
-  return () => client.invalidateQueries({ queryKey: gleanImportKeys.organization(organizationId) })
+  return useCallback(
+    () => client.invalidateQueries({ queryKey: gleanImportKeys.organization(organizationId) }),
+    [client, organizationId]
+  )
 }
 
 /** The organization's import as its admins set it up. */

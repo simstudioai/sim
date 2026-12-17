@@ -178,7 +178,7 @@ export async function readSSELines(source: SSESource, options: ReadSSELinesOptio
         if (signal?.aborted) return
 
         const line = stripCarriageReturn(rawLine)
-        if (line === '' && (await onEventEnd?.()) === true) return
+        if (!done && line === '' && (await onEventEnd?.()) === true) return
         if (!line.startsWith('data:')) continue
 
         let data = line.slice(5)

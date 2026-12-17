@@ -353,6 +353,14 @@ describe('storage', () => {
     expect(texts(await filesIn(workspaceId))).toEqual({ 'Plan.md': 'one' })
   })
 
+  it('leaves nothing scheduled for bytes that were let go of at once', async () => {
+    const failed = vi.spyOn(artifactFileWriter, 'write').mockRejectedValue(new GleanRunLostError())
+    await importNow(doc('one'))
+    failed.mockRestore()
+
+    expect(await scheduledCleanups()).toEqual([])
+  })
+
   it('is named after the kind of file alone, though a title can look like it has an ending', async () => {
     const files = await importNow({
       ...document('deck', { title: 'Plan.Acquisition Target' }),

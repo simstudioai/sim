@@ -670,7 +670,11 @@ export async function discardStagedFileContent(staged: StagedFileContent): Promi
     throw new Error('Staged bytes are owned by their upload session')
   let events: string[]
   try {
-    events = await enqueueWorkspaceFileStorageCleanups(db, [staged.key], staged.owner.entityType)
+    events = await db.transaction(async (tx) => {
+      const cleanupId = abandonedContentCleanups.get(staged)
+      if (cleanupId) await cancelWorkspaceFileStorageCleanupInTx(tx, cleanupId)
+      return enqueueWorkspaceFileStorageCleanups(tx, [staged.key], staged.owner.entityType)
+    })
   } catch (error) {
     logger.warn('Staged cleanup could not be persisted; attempting direct deletion', {
       owner: staged.owner,
