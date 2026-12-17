@@ -489,6 +489,7 @@ export function TeamManagement({
       <TransferOwnershipDialog
         open={transferDialogOpen}
         onOpenChange={handleTransferDialogOpenChange}
+        organizationId={displayOrganization.id}
         members={roster?.members ?? []}
         isLoadingMembers={isLoadingRoster}
         currentUserId={session?.user?.id ?? ''}

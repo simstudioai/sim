@@ -41,10 +41,12 @@ import { revokeUserOAuthGrants } from '@/lib/auth/oauth-access-token'
 import { invalidateMembershipCache } from '@/lib/auth/security-policy'
 import { applySessionPolicyToNewMember } from '@/lib/auth/session-policy'
 import { createUserStatsIfMissing, syncUsageLimitsFromSubscription } from '@/lib/billing/core/usage'
+import { dollarsToCredits } from '@/lib/billing/credits/conversion'
 import { assertNoUnresolvedEnterpriseIssuance } from '@/lib/billing/enterprise-outbox'
 import { acquireUserBillingIdentityLock } from '@/lib/billing/organizations/identity-lock'
 import {
   clearOrgMemberUnlimitedOverrideTx,
+  getOrgMemberUsageLimit,
   setOrgMemberUsageLimit,
 } from '@/lib/billing/organizations/member-limits'
 import { MEMBER_BILLING_RECONCILIATION_EVENT_TYPE } from '@/lib/billing/organizations/membership-reconciliation-event'
@@ -1985,8 +1987,20 @@ export interface TransferOwnershipResult {
   billedAccountReassigned: number
   overageMigrated: string
   billingBlockInherited: boolean
+  /** The new owner's own member limit, in credits, that the transfer removed; null when they had none. */
+  newOwnerCreditLimitCleared: number | null
+  /** Whether the former owner was set to "No limit" because the organization default would now cover them. */
+  formerOwnerSetToNoLimit: boolean
 }
 
+/**
+ * Makes another member the owner and the former owner an admin, moving what is billed to the owner.
+ *
+ * Automated work is attributed to the owner, so the new owner's own member limit is removed, and
+ * the former owner, whose usage this period includes that work, is exempted from the organization's
+ * default limit unless they have a setting of their own (SIM-1544). An admin can change either, and
+ * removing the former owner ends the exemption ({@link clearOrgMemberUnlimitedOverrideTx}).
+ */
 export async function transferOrganizationOwnership(
   params: TransferOwnershipParams
 ): Promise<TransferOwnershipResult> {
@@ -1998,6 +2012,8 @@ export async function transferOrganizationOwnership(
     billedAccountReassigned: 0,
     overageMigrated: '0',
     billingBlockInherited: false,
+    newOwnerCreditLimitCleared: null,
+    formerOwnerSetToNoLimit: false,
   }
 
   if (currentOwnerUserId === newOwnerUserId) {
@@ -2183,6 +2199,21 @@ export async function transferOrganizationOwnership(
         }
       }
 
+      /**
+       * After the usage rows: writing a limit locks the organization row through its foreign key,
+       * and billing settlement locks usage rows before the organization.
+       */
+      const newOwnerLimit = await getOrgMemberUsageLimit(organizationId, newOwnerUserId, tx)
+      if (newOwnerLimit.memberLimit !== null) {
+        await setOrgMemberUsageLimit(organizationId, newOwnerUserId, null, undefined, tx)
+        result.newOwnerCreditLimitCleared = dollarsToCredits(newOwnerLimit.memberLimit)
+      }
+      const formerOwnerLimit = await getOrgMemberUsageLimit(organizationId, currentOwnerUserId, tx)
+      if (formerOwnerLimit.source === 'organization_default') {
+        await setOrgMemberUsageLimit(organizationId, currentOwnerUserId, 'unlimited', undefined, tx)
+        result.formerOwnerSetToNoLimit = true
+      }
+
       const [orgSub] = await tx
         .select({
           id: subscriptionTable.id,
@@ -2213,6 +2244,8 @@ export async function transferOrganizationOwnership(
       billedAccountReassigned: result.billedAccountReassigned,
       overageMigrated: result.overageMigrated,
       billingBlockInherited: result.billingBlockInherited,
+      newOwnerCreditLimitCleared: result.newOwnerCreditLimitCleared,
+      formerOwnerSetToNoLimit: result.formerOwnerSetToNoLimit,
     })
 
     return { ...result, success: true }

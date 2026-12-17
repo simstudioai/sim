@@ -351,7 +351,7 @@ async function fetchOrganizationMemberUsageLimit(
 
 /**
  * Hook to fetch a single member's per-org credit usage + cap (values in credits).
- * Lazily enabled so it only fires while the Manage Credits modal is open.
+ * Lazily enabled so it only fires while a modal that shows it is open.
  */
 export function useOrganizationMemberUsageLimit(orgId?: string, userId?: string, enabled = true) {
   return useQuery({
