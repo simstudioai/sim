@@ -3,6 +3,12 @@ import type { DocxDocument } from '@/app/workspace/[workspaceId]/files/component
 import { substituteDocxFonts } from '@/app/workspace/[workspaceId]/files/components/file-viewer/docx-fonts'
 import { paginateDocx } from '@/app/workspace/[workspaceId]/files/components/file-viewer/docx-pagination'
 
+/** Every class docx-preview gives an element starts with `docx`. */
+const DOCUMENT_SELECTOR = /^[a-z]*\.docx/
+
+/** The only source of a font embedded in the file. */
+const EMBEDDED_FONT = /^url\("?blob:[^,]*\)$/
+
 export interface RenderedDocx {
   /** The sanitized pages plus the `<style>` elements they need, ready to attach. */
   content: DocumentFragment
@@ -47,9 +53,36 @@ function reuseImages(doc: DocxDocument) {
   }
 }
 
+/** Nested rules are refused because their selectors can lead out of the document again. */
+function isDocumentRule(rule: CSSRule): boolean {
+  if (rule.cssText.startsWith('@font-face')) {
+    return EMBEDDED_FONT.test((rule as CSSFontFaceRule).style.getPropertyValue('src'))
+  }
+  if (!(rule instanceof CSSStyleRule) || rule.cssRules?.length) return false
+  return rule.selectorText.split(',').every((part) => DOCUMENT_SELECTOR.test(part.trim()))
+}
+
+/**
+ * docx-preview writes the file's colors, sizes, fonts and names into its stylesheets unescaped, so
+ * a file can add rules of its own. Drops those that would style anything but the document. A parsed
+ * sheet does not list imports, so each one starts with an empty rule, after which none is valid.
+ */
+function scopeStyles(content: DocumentFragment) {
+  for (const style of content.querySelectorAll('style')) {
+    style.prepend('.docx{}\n')
+    const sheet = new CSSStyleSheet()
+    sheet.replaceSync(style.textContent)
+    const rules = Array.from(sheet.cssRules)
+    const documentRules = rules.filter(isDocumentRule)
+    if (documentRules.length === rules.length) continue
+    style.textContent = documentRules.map((rule) => rule.cssText).join('\n')
+  }
+}
+
 /**
  * Renders a Word document into a detached fragment. Nothing reaches the page until the
- * caller attaches `content`, and by then its links are sanitized and its frames removed.
+ * caller attaches `content`, and by then its links are sanitized, its frames removed and its
+ * styles limited to the document.
  *
  * Attach in the same task the promise settles in: docx-preview sizes VML shapes in an
  * animation frame after rendering, which needs them in the page.
@@ -78,6 +111,7 @@ export async function renderDocx(data: ArrayBuffer): Promise<RenderedDocx> {
     )
     sanitizeRenderedHyperlinks(content)
     stripEmbeddedFrames(content)
+    scopeStyles(content)
     const pages = Array.from(content.querySelectorAll<HTMLElement>('section.docx'))
     pages.forEach((page, index) => {
       page.dataset.page = String(index + 1)
