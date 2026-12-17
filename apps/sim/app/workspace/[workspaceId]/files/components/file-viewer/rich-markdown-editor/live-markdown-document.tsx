@@ -184,6 +184,8 @@ function LiveSurface({
     ...createMarkdownEditorExtensions({
       placeholder,
       collaboration: collaboration ?? undefined,
+      // One person owns the document, so any other cursor in it is their own in another window.
+      carets: false,
       pasteAdmission: {
         maxResultBytes: maxBytes,
         maxResultCharacters: maxSize,
@@ -249,7 +251,7 @@ function LiveSurface({
   const showsSavedCopy = awaitsSharedContent(status, collaboration?.doc)
   return (
     <div className={cn('relative flex flex-1 flex-col', isEditable && 'cursor-text')}>
-      <div className='sticky top-0 z-10 bg-[var(--bg)]'>
+      <div className='-mx-4 sticky top-0 z-10 bg-[var(--bg)]'>
         <CollaborationNotice
           status={status}
           failure={collaboration?.provider?.joinError ?? null}
