@@ -24,7 +24,7 @@ Workspace Admins can turn off **Allow personal API keys**. The workspace policy 
 ## Create and store a key [#generating-api-keys]
 
 1. Open **Settings → Sim API keys** and select **Create API key**.
-2. Choose the **Key type**, **Personal** or **Workspace**, and enter a name. Choose its **Access** and when it **Expires**, then create it. Workspace-key creation requires workspace **Admin** access and the applicable key-management permission; without it, the dialog creates a personal key.
+2. Choose the **Key type**, **Personal** or **Workspace**, and enter a name. If **Scopes** is shown, choose [what a personal key can do](#key-scopes). Choose its **Access** and when it **Expires**, then create it. Workspace-key creation requires workspace **Admin** access and the applicable key-management permission; without it, the dialog creates a personal key.
 3. Copy the key and store it in a server-side environment variable such as `SIM_API_KEY`.
 
 <Callout type="warn">
@@ -53,14 +53,28 @@ An organization key acts as the organization rather than a person, so it keeps w
 
 Any other `/api/v2` request with the key fails with `404`, including one for another organization. Outside `/api/v2`, such as on MCP servers, the key is refused as invalid with `401`, as is an expired key or one whose organization is no longer on the Enterprise plan. It is rate limited per key and per organization, on the organization's plan. Changes it makes are recorded in the audit log under the key's name.
 
+### Scopes [#key-scopes]
+
+A personal key reaches only what its scopes allow. The form shows **Scopes** when you can use more than the General API, and lists only the ones you can use.
+
+| Scope | Allows |
+| --- | --- |
+| **General API** (`api:read` or `api:write`) | Everything except organization Search and the Assistant, at the key's access level |
+| **Search** (`search:read`) | The [Search API](/search/api) and the search tools of [Search MCP](/search/mcp) |
+| **Assistant** (`assistant:use`) | The [Assistant endpoint](/search/api#ask-the-assistant), and the `chat` and `list_my_chat_history` tools of Search MCP |
+
+General API does not include the other two. On the Enterprise plan, Search and Assistant also need the **Search API** permission from an organization **Admin**, which is checked on every request.
+
+A request outside a key's scopes fails with `403` and the code `API_KEY_SCOPE_REQUIRED` on the v2 API and MCP servers. The v1 API, workflow MCP servers, and the `/api/workflows` endpoints refuse a key without the General API scope with `401`. Scopes are fixed at creation. Keys created before scopes existed have all three, and still need the **Search API** permission for Search and the Assistant.
+
 ### Access [#key-access]
 
 | Access | Allows |
 | --- | --- |
 | **Full access** | Everything the key's identity can do: reads, changes, deploys, and workflow runs |
-| **Read only** | The operations the [`api:read` scope](#oauth-access-tokens) allows, including searches sent as POST requests and search chat |
+| **Read only** | The operations the [`api:read` scope](#oauth-access-tokens) allows, including workspace searches sent as POST requests |
 
-A read-only key cannot change workspace resources or run, resume, or cancel workflows. Reads can still cost credits: searches use embedding credits, and search chat uses model credits and keeps a private conversation history. Selector lookups call third-party services with your connected accounts.
+A read-only key cannot change workspace resources or run, resume, or cancel workflows. Reads can still cost credits: searches use embedding credits. Selector lookups call third-party services with your connected accounts.
 
 A refused request fails with `403` and the message `This API key is read-only and cannot perform this operation. Use a full-access API key.` Where the surface carries a code, it is `READ_ONLY_API_KEY`: in `error.details.code` on the v2 API and the Sim MCP server, in `details.code` on the v1 API and workflow execution, and in `error.data.code` on a workflow MCP server.
 

@@ -14,7 +14,7 @@ import {
 import { formatFileSize } from '@/lib/uploads/utils/file'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
-import { plural } from '@/app/o/[organizationId]/settings/workspaces/format'
+import { deletionText, plural } from '@/app/o/[organizationId]/settings/workspaces/format'
 import { InactiveReportToggle } from '@/app/o/[organizationId]/settings/workspaces/inactive-report-toggle'
 import { RetiredWorkspaceReport } from '@/app/o/[organizationId]/settings/workspaces/retired-workspace-report'
 import {
@@ -42,16 +42,18 @@ const GROUP_OPTIONS = [
   { value: 'team', label: 'Team' },
   { value: 'member', label: 'Member' },
   { value: 'retired', label: 'Retired' },
+  { value: 'deleted', label: 'Deleted' },
   { value: 'inactive', label: 'Inactive' },
 ] as const
 
 /** Groups that list member workspaces, offered only to an organization that has them. */
-const MEMBER_GROUPS: readonly OrganizationWorkspaceGroup[] = ['member', 'retired']
+const MEMBER_GROUPS: readonly OrganizationWorkspaceGroup[] = ['member', 'retired', 'deleted']
 
 const EMPTY_GROUP_TEXT: Record<OrganizationWorkspaceGroup, string> = {
   team: 'No team workspaces',
   member: 'No member workspaces',
   retired: 'No retired workspaces',
+  deleted: 'No deleted member workspaces',
   inactive: 'No inactive workspaces',
 }
 
@@ -75,7 +77,10 @@ function workspaceDescription(workspace: OrganizationWorkspaceDirectoryEntry): s
   if (workspace.activity) return activityDescription(workspace.activity)
   const member = workspace.member ? `${workspace.member.name} · ${workspace.member.email}` : null
   if (workspace.deletesAt) {
-    const deletes = `Deletes ${formatDate(new Date(workspace.deletesAt))}`
+    const deletes = deletionText({
+      deletesAt: workspace.deletesAt,
+      deletedAt: workspace.deletedAt,
+    })
     return member ? `${member} · ${deletes}` : deletes
   }
   return member ?? undefined
@@ -120,7 +125,7 @@ function WorkspaceDirectory({ organizationId }: OrganizationWorkspacesProps) {
     setParams({ search: value }, options)
   )
   const search = useSearchFilterValue(params.search, SEARCH_DEBOUNCE_MS).trim()
-  /** Member and Retired list nothing for an organization that never had member workspaces. */
+  /** Member, Retired and Deleted list nothing for an organization that never had member workspaces. */
   const group =
     organization.hasMemberWorkspaces || !MEMBER_GROUPS.includes(params.group)
       ? params.group

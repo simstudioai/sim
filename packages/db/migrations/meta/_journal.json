@@ -3634,6 +3634,20 @@
       "when": 1797441465439,
       "tag": "0519_unused_document_review",
       "breakpoints": true
+    },
+    {
+      "idx": 520,
+      "version": "7",
+      "when": 1797451131479,
+      "tag": "0520_retired_workspace_item_outcome",
+      "breakpoints": true
+    },
+    {
+      "idx": 521,
+      "version": "7",
+      "when": 1797467772986,
+      "tag": "0521_personal_api_key_scopes",
+      "breakpoints": true
     }
   ]
 }

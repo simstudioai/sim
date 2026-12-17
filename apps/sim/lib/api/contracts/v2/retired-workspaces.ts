@@ -73,12 +73,18 @@ const v2RetiredWorkspaceReportSchema = z
     deletesAt: v2TimestampSchema.describe(
       'When the workspace and everything still in it are due to be deleted. An Admin can delete or transfer it sooner, and it is restored if the member rejoins.'
     ),
+    deletedAt: v2TimestampSchema
+      .nullable()
+      .describe(
+        'When the workspace was deleted, or null while it can still be transferred. When it is set and every count is zero, there is no record of what the workspace held.'
+      ),
     counts: v2RetiredWorkspaceCountsSchema,
   })
   .meta({
     id: 'V2RetiredWorkspaceReport',
     title: 'Retired workspace report',
-    description: 'What a departed member’s retired workspace holds, counted by kind.',
+    description:
+      'What a departed member’s retired workspace held and what became of it, counted by kind.',
   })
 
 const itemBase = {
@@ -88,6 +94,15 @@ const itemBase = {
     .enum(RETIRED_WORKSPACE_ITEM_STATUSES)
     .describe(
       '`pending` while the item is still in the retired workspace, `moved` once it was moved to another workspace, `deleted` once it was deleted.'
+    ),
+  movedTo: z
+    .object({
+      workspaceId: z.string().describe('Workspace the item was moved to.'),
+      name: z.string().describe('Name of that workspace.'),
+    })
+    .nullable()
+    .describe(
+      'Where a moved item went; null otherwise, and once that workspace is gone or no longer in the organization.'
     ),
   createdAt: v2TimestampSchema.describe('When the item was created.'),
   lastUsedAt: v2TimestampSchema.nullable().describe('When the item was last used, if recorded.'),

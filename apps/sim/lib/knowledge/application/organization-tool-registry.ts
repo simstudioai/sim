@@ -1,11 +1,13 @@
 import type { Principal } from '@sim/auth/principal'
 import type { z } from 'zod'
 import type { ApplicationOperation } from '@/lib/core/application'
+import type { OrganizationOperation } from '@/lib/core/application/organization-operation'
 import type { OrchestrationRequestContext } from '@/lib/core/orchestration/types'
 import {
   ORGANIZATION_TOOL_CATALOG as catalog,
   type OrganizationToolName,
 } from '@/lib/internal/organization-search/catalog'
+import { withApiKeyCallAudit } from '@/lib/knowledge/application/api-key-audit'
 import { listMyChatHistory } from '@/lib/knowledge/application/chat-history'
 import { searchExperts } from '@/lib/knowledge/application/experts'
 import { knowledgeOperations } from '@/lib/knowledge/application/operations'
@@ -37,9 +39,9 @@ interface OrganizationToolContext {
 /** How a tool runs, on its parsed input. */
 interface OrganizationToolRun<Schema extends z.ZodType> {
   /** The operation a call performs, for rate limits and activity. */
-  operation: ApplicationOperation
+  operation: OrganizationOperation
   /** The operation a call with this input performs instead, where it depends on the input. */
-  operationFor?: (input: z.output<Schema>) => ApplicationOperation
+  operationFor?: (input: z.output<Schema>) => OrganizationOperation
   /** Operations the call counts as, such as each document a batched read reads; one by default. */
   cost?: (input: z.output<Schema>) => number
   execute: (input: z.output<Schema>, context: OrganizationToolContext) => Promise<unknown>
@@ -57,20 +59,25 @@ interface PreparedOrganizationToolCall {
   operation: ApplicationOperation
   /** The operations the call counts as, or undefined for one. */
   cost?: number
-  run: (context: OrganizationToolContext) => Promise<unknown>
+  /** Runs the call and presents its result, which fails the call if the surface cannot return it. */
+  run: <T>(context: OrganizationToolContext, present: (result: unknown) => T) => Promise<T>
 }
 
 /** A tool's execution: it prepares each call from any input. */
 export interface OrganizationToolExecution {
+  /** The operation a caller must be admitted to for the tool to be offered. */
+  operation: ApplicationOperation
   prepare: (input: unknown) => PreparedOrganizationToolCall
 }
 
 /** A tool's execution over its catalog input schema. */
 function bind<Schema extends z.ZodType>(
+  name: OrganizationToolName,
   schema: Schema,
   run: OrganizationToolRun<Schema>
 ): OrganizationToolExecution {
   return {
+    operation: run.operation,
     prepare: (raw) => {
       const parsed = schema.safeParse(raw)
       if (!parsed.success)
@@ -83,11 +90,15 @@ function bind<Schema extends z.ZodType>(
           },
         }
       const input = parsed.data
+      const operation = run.operationFor ? run.operationFor(input) : run.operation
       return {
         input,
-        operation: run.operationFor ? run.operationFor(input) : run.operation,
+        operation,
         cost: run.cost?.(input),
-        run: (context) => run.execute(input, context),
+        run: (context, present) =>
+          withApiKeyCallAudit({ ...context, operation, tool: name }, async () =>
+            present(await run.execute(input, context))
+          ),
       }
     },
   }
@@ -99,29 +110,29 @@ function bind<Schema extends z.ZodType>(
  * case, so a tool returns the same result on every surface.
  */
 export const ORGANIZATION_TOOLS: Record<OrganizationToolName, OrganizationToolExecution> = {
-  search: bind(catalog.search.inputSchema, {
-    operation: knowledgeOperations.search,
+  search: bind('search', catalog.search.inputSchema, {
+    operation: knowledgeOperations.search.organizationOperation,
     execute: (input, context) => searchOrganizationSources({ ...context, input }),
   }),
-  read_document: bind(catalog.read_document.inputSchema, {
-    operation: knowledgeOperations.readDocument,
+  read_document: bind('read_document', catalog.read_document.inputSchema, {
+    operation: knowledgeOperations.readDocument.organizationOperation,
     /** Each document a batched read reads counts against the rate limit. */
     cost: (input) => (input.documentIds ? new Set(input.documentIds).size : 1),
     execute: (input, context) => readOrganizationDocuments({ ...context, input }),
   }),
-  search_people: bind(catalog.search_people.inputSchema, {
+  search_people: bind('search_people', catalog.search_people.inputSchema, {
     operation: listPeople.operation,
     operationFor: (input) => (input.personId ? getPerson.operation : listPeople.operation),
     execute: (input, { principal, organizationId, request }) =>
       searchDirectoryPeople({ principal, organizationId, request, ...input }),
   }),
-  list_my_chat_history: bind(catalog.list_my_chat_history.inputSchema, {
+  list_my_chat_history: bind('list_my_chat_history', catalog.list_my_chat_history.inputSchema, {
     operation: listMyChatHistory.operation,
     execute: (input, { principal, organizationId }) =>
       listMyChatHistory.execute({ principal, input: { ...input, organizationId } }),
   }),
-  search_experts: bind(catalog.search_experts.inputSchema, {
-    operation: knowledgeOperations.search,
+  search_experts: bind('search_experts', catalog.search_experts.inputSchema, {
+    operation: knowledgeOperations.search.organizationOperation,
     execute: (input, context) =>
       searchExperts.execute({
         principal: context.principal,
@@ -137,8 +148,8 @@ export const ORGANIZATION_TOOLS: Record<OrganizationToolName, OrganizationToolEx
         request: context.request,
       }),
   }),
-  list_my_activity: bind(catalog.list_my_activity.inputSchema, {
-    operation: knowledgeOperations.listActivity,
+  list_my_activity: bind('list_my_activity', catalog.list_my_activity.inputSchema, {
+    operation: knowledgeOperations.listActivity.organizationOperation,
     execute: (input, context) =>
       listMyActivity.execute({
         principal: context.principal,

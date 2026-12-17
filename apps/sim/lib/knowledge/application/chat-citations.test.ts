@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   resolveSearchChatCitations,
+  searchChatEvidence,
   stripInteractiveCards,
 } from '@/lib/knowledge/application/chat-citations'
 
@@ -24,9 +25,8 @@ describe('resolveSearchChatCitations', () => {
     const documentId = 'live:v2.reference'
     const { citations } = resolveSearchChatCitations(
       'See <source>{"id":"live:0123456789abcdef0123456789abcdef"}</source>.',
-      [
+      searchChatEvidence([
         {
-          id: 'call',
           name: 'search_workspace',
           status: 'success',
           result: {
@@ -43,7 +43,7 @@ describe('resolveSearchChatCitations', () => {
             },
           },
         },
-      ]
+      ])
     )
     expect(citations).toEqual([
       expect.objectContaining({ title: 'Plan', url: 'https://docs.example.com/plan', documentId }),

@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   createDocx,
   IMAGE,
+  PageStyleSheet,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/docx.test-helpers'
 import { renderDocx } from '@/app/workspace/[workspaceId]/files/components/file-viewer/render-docx'
 
@@ -28,6 +29,7 @@ let createdBlobUrls: number
 
 beforeEach(() => {
   createdBlobUrls = 0
+  vi.stubGlobal('CSSStyleSheet', PageStyleSheet)
   vi.stubGlobal(
     'URL',
     class extends URL {
@@ -258,5 +260,53 @@ describe('fonts of a document', () => {
       'Wingdings',
       'Wingdings',
     ])
+  })
+})
+
+describe('styles of a document', () => {
+  const cssOf = (content: DocumentFragment) =>
+    Array.from(content.querySelectorAll('style'), (style) => style.textContent).join('\n')
+  const theme = (color: string) =>
+    `<a:clrScheme name="Office"><a:dk1><a:srgbClr val="${color}"/></a:dk1></a:clrScheme>`
+  const style = (id: string, color: string) =>
+    `<w:style w:type="paragraph" w:styleId="${id}"><w:rPr><w:color w:val="${color}"/></w:rPr></w:style>`
+
+  it.each([
+    {
+      from: 'a font',
+      parts: { theme: theme('0;} @font-face{font-family:body;src:local(x)} .docx{') },
+    },
+    { from: 'a theme color', parts: { theme: theme('000;} body{display:none} .docx{') } },
+    { from: 'a text color', parts: { styles: style('A', '000;} body{display:none} .docx{') } },
+    { from: 'a style name', parts: { styles: style('a{} body{display:none} .docx_b', '000') } },
+    { from: 'a selector list', parts: { styles: style('a, body', '000') } },
+    {
+      from: 'a grouped rule',
+      parts: { theme: theme('0;} @media all{body{display:none}} .docx{') },
+    },
+  ])('cannot reach the rest of the page through $from', async ({ parts }) => {
+    const { content } = await render({ body: paragraph(run('text')), ...parts })
+
+    expect(cssOf(content)).not.toMatch(/\bbody\b/)
+    expect(cssOf(content)).toContain('section.docx')
+  })
+
+  it('start with a rule, after which an import is not valid', async () => {
+    const { content } = await render({ body: paragraph(run('text')) })
+
+    const sheets = Array.from(content.querySelectorAll('style'), (style) => style.textContent)
+    expect(sheets.length).toBeGreaterThan(0)
+    for (const sheet of sheets) expect(sheet).toMatch(/^\.docx\s*\{\s*\}/)
+  })
+
+  it('are kept as written when they only style the document', async () => {
+    const { content } = await render({
+      theme: theme('112233'),
+      styles: style('Heading 1', '445566'),
+      body: paragraph(run('text')),
+    })
+
+    expect(cssOf(content)).toContain('.docx {\r\n  --docx-dk1-color: #112233;\r\n}')
+    expect(cssOf(content)).toContain('p.docx_heading-1 span {\r\n  color: #445566;\r\n}')
   })
 })

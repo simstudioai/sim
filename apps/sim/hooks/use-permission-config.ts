@@ -57,10 +57,10 @@ export interface PermissionConfigResult {
   isToolAllowed: (toolId: string) => boolean
   isInvitationsDisabled: boolean
   /**
-   * Whether inviting people to this workspace is withheld. Where the viewer's group requires
-   * approval, a group that withholds invitations still lets workspace admins invite and each
-   * invitation becomes a request; with the organization's requests turned off, every invitation of
-   * someone who is not an owner or admin would fail, so inviting is withheld.
+   * Whether inviting people to this workspace is withheld: only when no invitation could succeed.
+   * Where the viewer's group requires approval, invitations become requests, except that an
+   * organization owner or admin adds existing members directly; their inviting anyone else still
+   * depends on `invitations.send`, checked per address.
    */
   isWorkspaceInvitationsDisabled: boolean
   isPublicApiDisabled: boolean

@@ -7651,7 +7651,8 @@
                             "allowedOAuthApps": null,
                             "deniedModelVendors": [],
                             "invitationApproval": "none",
-                            "disableBrowserTelemetry": false
+                            "disableBrowserTelemetry": false,
+                            "allowSearchApi": false
                           },
                           "isDefault": false,
                           "membershipMode": "inherit",
@@ -7817,7 +7818,8 @@
                           "allowedOAuthApps": null,
                           "deniedModelVendors": [],
                           "invitationApproval": "none",
-                          "disableBrowserTelemetry": false
+                          "disableBrowserTelemetry": false,
+                          "allowSearchApi": false
                         },
                         "isDefault": false,
                         "membershipMode": "inherit",
@@ -7983,7 +7985,8 @@
                           "allowedOAuthApps": null,
                           "deniedModelVendors": [],
                           "invitationApproval": "none",
-                          "disableBrowserTelemetry": false
+                          "disableBrowserTelemetry": false,
+                          "allowSearchApi": false
                         },
                         "isDefault": false,
                         "membershipMode": "inherit",
@@ -8157,7 +8160,8 @@
                           "allowedOAuthApps": null,
                           "deniedModelVendors": [],
                           "invitationApproval": "none",
-                          "disableBrowserTelemetry": false
+                          "disableBrowserTelemetry": false,
+                          "allowSearchApi": false
                         },
                         "isDefault": false,
                         "membershipMode": "inherit",
@@ -11924,6 +11928,271 @@
         }
       }
     },
+    "/api/v2/organizations/{organizationId}/search": {
+      "post": {
+        "operationId": "searchOrganization",
+        "summary": "Search organization",
+        "description": "Search the sources the caller connected, with their own access to each. A personal API key needs the Search scope, and its owner the Search API permission. Sources share one list of results, and each reports its own status and cursor in `live.accounts`; one failing does not fail the search.\n\nOAuth scope: `api:read`.",
+        "x-sim-operation": "knowledge.search",
+        "x-oauth-scope": "api:read",
+        "tags": ["Organizations"],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauthBearer": ["api:read"]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "description": "Organization whose sources to search.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Organization whose sources to search."
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "What to search for, and the filters that narrow it.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchOrganizationBody"
+              },
+              "examples": {
+                "example1": {
+                  "summary": "Request example 1",
+                  "value": {
+                    "query": "launch checklist",
+                    "source": "slack",
+                    "startDate": "2026-06-01T00:00:00Z"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Matching documents.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchOrganizationResponse"
+                },
+                "examples": {
+                  "example1": {
+                    "summary": "Response example 1",
+                    "value": {
+                      "data": {
+                        "results": [
+                          {
+                            "documentId": "live_8f2c",
+                            "title": "#launch",
+                            "citationUrl": "https://example.slack.com/archives/C01/p1780300800000000",
+                            "content": "The launch checklist is ready for review.",
+                            "connectorType": "slack",
+                            "sourceDate": "2026-06-01T09:00:00.000Z"
+                          }
+                        ],
+                        "retrieval": {
+                          "status": "complete"
+                        },
+                        "live": {
+                          "accounts": [
+                            {
+                              "provider": "slack",
+                              "displayName": "Example",
+                              "status": "ok"
+                            }
+                          ],
+                          "guidance": "Slack supports from:, in:, before:, and after:."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v2/organizations/{organizationId}/assistant": {
+      "post": {
+        "operationId": "askOrganizationAssistant",
+        "summary": "Ask organization Assistant",
+        "description": "Ask the organization Assistant a question and get a cited answer, from the sources the caller connected. It searches several times, so an answer usually takes 30 to 60 seconds, and at most three minutes. A personal API key needs the Assistant scope, and its owner the Search API permission. With `stream`, the response is `application/x-ndjson`: `heartbeat`, `chunk`, and `reset` events, then one `final` event whose `data` is the object documented here, or one `error` event with a `code`. Answers use credits.\n\nOAuth scope: `api:read`.",
+        "x-sim-operation": "knowledge.chat",
+        "x-oauth-scope": "api:read",
+        "tags": ["Organizations"],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauthBearer": ["api:read"]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "description": "Organization whose Assistant to ask.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Organization whose Assistant to ask."
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "The question, the filters that narrow its sources, and how to answer.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskOrganizationAssistantBody"
+              },
+              "examples": {
+                "example1": {
+                  "summary": "Request example 1",
+                  "value": {
+                    "query": "Who owns the launch checklist?",
+                    "source": "slack"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer and its sources, or with `stream` a newline-delimited JSON event stream.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AskOrganizationAssistantResponse"
+                },
+                "examples": {
+                  "example1": {
+                    "summary": "Response example 1",
+                    "value": {
+                      "data": {
+                        "content": "Dana owns the launch checklist [1](<https://example.slack.com/archives/C01/p1780300800000000>).",
+                        "citations": [
+                          {
+                            "id": "document:live_8f2c",
+                            "title": "#launch",
+                            "url": "https://example.slack.com/archives/C01/p1780300800000000",
+                            "documentId": "live_8f2c"
+                          }
+                        ],
+                        "chatId": "3f0d2c5e-8a41-4b7e-9c1d-6e2f7a90b134"
+                      }
+                    }
+                  }
+                }
+              },
+              "application/x-ndjson": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/UsageLimitExceeded"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
     "/api/v2/organizations/{organizationId}/webhooks": {
       "get": {
         "operationId": "listOrganizationWebhooks",
@@ -12942,7 +13211,7 @@
       "get": {
         "operationId": "getRetiredWorkspaceReport",
         "summary": "Get retired workspace report",
-        "description": "When a member leaves, their member workspace is retired: nothing in it runs, and it is deleted after 90 days, or sooner if an Admin deletes it, unless an Admin transfers it or the member rejoins first. Get what a retired workspace holds, counted by kind, and when it is deleted; list the items of one kind with List retired workspace items. Returns `404` unless the workspace is a retired member workspace of this organization that has not been deleted. Requires organization Admin access, or an organization API key with `retired-workspaces:read`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+        "description": "When a member leaves, their member workspace is retired: nothing in it runs, and it is deleted after 90 days, or sooner if an Admin deletes it, unless an Admin transfers it or the member rejoins first. Get what a retired workspace holds, counted by kind, and when it is deleted; list the items of one kind with List retired workspace items. If `deletedAt` is set and every count is zero, there is no record of what it held; that does not mean it was empty. Returns `404` unless the workspace is a retired member workspace of this organization; a deleted one still answers, from the record made when it was deleted, until the organization is deleted or its workspaces leave it, as when its subscription ends. Requires organization Admin access, or an organization API key with `retired-workspaces:read`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
         "x-sim-operation": "organization.retired_workspaces.report.read",
         "x-oauth-scope": "api:read",
         "tags": ["Organizations"],
@@ -13008,6 +13277,7 @@
                         "memberUserId": "user-123",
                         "retiredAt": "2026-06-01T09:00:00.000Z",
                         "deletesAt": "2026-08-30T09:00:00.000Z",
+                        "deletedAt": null,
                         "counts": {
                           "workflow": {
                             "pending": 4,
@@ -13075,7 +13345,7 @@
       "get": {
         "operationId": "listRetiredWorkspaceItems",
         "summary": "List retired workspace items",
-        "description": "List one kind of item a retired workspace holds, in name order, with when each was last used and whether it is still there, was moved, or was deleted. Returns `404` unless the workspace is a retired member workspace of this organization that has not been deleted. Requires organization Admin access, or an organization API key with `retired-workspaces:read`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+        "description": "List one kind of item a retired workspace holds, in name order, with when each was last used and whether it is still there, was moved, or was deleted. Returns `404` unless the workspace is a retired member workspace of this organization; a deleted one still answers, from the record made when it was deleted, until the organization is deleted or its workspaces leave it, as when its subscription ends. Requires organization Admin access, or an organization API key with `retired-workspaces:read`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
         "x-sim-operation": "organization.retired_workspaces.report.read",
         "x-oauth-scope": "api:read",
         "tags": ["Organizations"],
@@ -13200,6 +13470,7 @@
                           "id": "file-123",
                           "name": "Q3 pipeline.csv",
                           "status": "pending",
+                          "movedTo": null,
                           "createdAt": "2026-06-01T09:00:00.000Z",
                           "lastUsedAt": null,
                           "usage": "not_tracked",
@@ -18548,6 +18819,7 @@
           "INTEGRATION_NOT_ALLOWED",
           "INSUFFICIENT_SCOPE",
           "READ_ONLY_API_KEY",
+          "API_KEY_SCOPE_REQUIRED",
           "SCIM_MANAGED_MEMBERSHIP"
         ],
         "title": "Forbidden detail code",
@@ -22795,9 +23067,9 @@
             "type": "array",
             "items": {
               "type": "string",
-              "enum": ["api:read", "api:write", "search:read"]
+              "enum": ["api:read", "api:write", "search:read", "assistant:use"]
             },
-            "description": "API scopes the calling credential can use. api:write implies api:read, and either implies search:read. A read-only API key holds api:read and search:read: it is refused every operation that changes state and every operation that declares no API scope, so api:read alone does not authorize those. A full-access key holds all three; an OAuth access token holds what it was granted and what that implies."
+            "description": "API scopes the calling credential holds. api:write includes api:read. A personal API key holds the scopes chosen when it was created: search:read for organization Search, assistant:use for the Assistant, and api:read or api:write for the rest of the API. A read-only key is refused every operation that changes state. For an OAuth access token, api:read and api:write also include search:read. An organization can still withhold Search and the Assistant from a key that holds their scopes."
           },
           "keyId": {
             "anyOf": [
@@ -26241,6 +26513,11 @@
               "disableBrowserTelemetry": {
                 "type": "boolean",
                 "description": "Revoke browser telemetry. Members' browsers stop sending performance and error diagnostics to Sim."
+              },
+              "allowSearchApi": {
+                "default": false,
+                "type": "boolean",
+                "description": "Whether the group lets people use organization Search and the Assistant with their own API keys. On the default group it covers every organization member; on any other group, the members assigned to it, whichever workspaces the group targets. Off in every group, no one can."
               }
             },
             "required": [
@@ -26293,10 +26570,11 @@
               "allowedOAuthApps",
               "deniedModelVendors",
               "invitationApproval",
-              "disableBrowserTelemetry"
+              "disableBrowserTelemetry",
+              "allowSearchApi"
             ],
             "additionalProperties": false,
-            "description": "Resolved group settings. True disables a boolean capability; null allowlists permit every value and empty allowlists permit none. defaultAgentModel selects the default for new Agent blocks without restricting model selection."
+            "description": "Resolved group settings. True disables a boolean capability, except `allowSearchApi`, which it grants; null allowlists permit every value and empty allowlists permit none. defaultAgentModel selects the default for new Agent blocks without restricting model selection."
           },
           "isDefault": {
             "type": "boolean",
@@ -26311,7 +26589,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Workspaces governed by a non-default group. Empty for the default group."
+            "description": "Workspaces governed by a non-default group. Empty for the default group and for a group that targets none."
           },
           "createdBy": {
             "type": "string",
@@ -26431,7 +26709,8 @@
                   "allowedOAuthApps": null,
                   "deniedModelVendors": [],
                   "invitationApproval": "none",
-                  "disableBrowserTelemetry": false
+                  "disableBrowserTelemetry": false,
+                  "allowSearchApi": false
                 },
                 "isDefault": false,
                 "membershipMode": "inherit",
@@ -26514,7 +26793,8 @@
                 "allowedOAuthApps": null,
                 "deniedModelVendors": [],
                 "invitationApproval": "none",
-                "disableBrowserTelemetry": false
+                "disableBrowserTelemetry": false,
+                "allowSearchApi": false
               },
               "isDefault": false,
               "membershipMode": "inherit",
@@ -26860,6 +27140,10 @@
               "disableBrowserTelemetry": {
                 "type": "boolean",
                 "description": "Revoke browser telemetry. Members' browsers stop sending performance and error diagnostics to Sim."
+              },
+              "allowSearchApi": {
+                "type": "boolean",
+                "description": "Whether the group lets people use organization Search and the Assistant with their own API keys. On the default group it covers every organization member; on any other group, the members assigned to it, whichever workspaces the group targets. Off in every group, no one can."
               }
             },
             "additionalProperties": false,
@@ -26870,7 +27154,7 @@
             "type": "boolean"
           },
           "workspaceIds": {
-            "description": "Workspace IDs targeted by a non-default group. Required when creating a non-default group; omit for a default group.",
+            "description": "Workspace IDs targeted by a non-default group. Required when creating a non-default group; omit for a default group. With an empty list the group restricts no one and only gives its members `allowSearchApi`.",
             "maxItems": 500,
             "type": "array",
             "items": {
@@ -26959,7 +27243,8 @@
                 "allowedOAuthApps": null,
                 "deniedModelVendors": [],
                 "invitationApproval": "none",
-                "disableBrowserTelemetry": false
+                "disableBrowserTelemetry": false,
+                "allowSearchApi": false
               },
               "isDefault": false,
               "membershipMode": "inherit",
@@ -27040,7 +27325,8 @@
                 "allowedOAuthApps": null,
                 "deniedModelVendors": [],
                 "invitationApproval": "none",
-                "disableBrowserTelemetry": false
+                "disableBrowserTelemetry": false,
+                "allowSearchApi": false
               },
               "isDefault": false,
               "membershipMode": "inherit",
@@ -27393,6 +27679,10 @@
               "disableBrowserTelemetry": {
                 "type": "boolean",
                 "description": "Revoke browser telemetry. Members' browsers stop sending performance and error diagnostics to Sim."
+              },
+              "allowSearchApi": {
+                "type": "boolean",
+                "description": "Whether the group lets people use organization Search and the Assistant with their own API keys. On the default group it covers every organization member; on any other group, the members assigned to it, whichever workspaces the group targets. Off in every group, no one can."
               }
             },
             "additionalProperties": false,
@@ -27403,7 +27693,7 @@
             "type": "boolean"
           },
           "workspaceIds": {
-            "description": "Workspace identifiers for a non-default group. Required on creation; an empty update makes the group inactive.",
+            "description": "Workspace identifiers for a non-default group. Required on creation. With an empty list the group restricts no one.",
             "maxItems": 500,
             "type": "array",
             "items": {
@@ -29532,6 +29822,611 @@
         "title": "Get Search source response",
         "description": "Source operation result."
       },
+      "SearchOrganizationResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "results": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "documentId": {
+                      "type": "string",
+                      "description": "Identifies the document in later searches, as `documentIds`."
+                    },
+                    "title": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Document title, or null when the source gives none."
+                    },
+                    "citationUrl": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Link to the document in its source."
+                    },
+                    "content": {
+                      "description": "A passage around the match. Absent when the source provides no text.",
+                      "type": "string"
+                    },
+                    "author": {
+                      "description": "Person behind the document, when the source names one.",
+                      "type": "string"
+                    },
+                    "connectorType": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Source the result came from, such as `slack`."
+                    },
+                    "sourceDate": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "When the message was sent, the event starts, or the document last changed."
+                    },
+                    "sourceModifiedAt": {
+                      "description": "Last modification time, present only when it differs from `sourceDate`.",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "sourceContainerName": {
+                      "description": "Channel, project, or folder holding the document.",
+                      "type": "string"
+                    },
+                    "sourceContainerUrl": {
+                      "description": "Link to that channel, project, or folder.",
+                      "type": "string"
+                    },
+                    "queryIndexes": {
+                      "description": "Zero-based `nativeQueries` entries that returned this result.",
+                      "type": "array",
+                      "items": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    }
+                  },
+                  "required": ["documentId", "title", "citationUrl", "connectorType", "sourceDate"],
+                  "additionalProperties": false
+                },
+                "description": "Matching documents, best first."
+              },
+              "retrieval": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": ["complete", "partial"],
+                    "description": "partial when any source did not answer in full; see `live.accounts`."
+                  },
+                  "timedOutLegs": {
+                    "description": "Parts of the search that ran out of time.",
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": ["status"],
+                "additionalProperties": false,
+                "description": "Whether every source answered."
+              },
+              "live": {
+                "description": "Coverage of the connected sources.",
+                "type": "object",
+                "properties": {
+                  "notes": {
+                    "description": "Sentences that apply to the accounts flagged with the same key.",
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "accounts": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "accountId": {
+                          "description": "Connected account, for a `nativeQueries` entry.",
+                          "type": "string"
+                        },
+                        "displayName": {
+                          "description": "Account name in its source.",
+                          "type": "string"
+                        },
+                        "provider": {
+                          "type": "string",
+                          "description": "Source searched."
+                        },
+                        "status": {
+                          "type": "string",
+                          "description": "How the source answered: ok, partial, reconnect, rate_limited, unavailable, or timeout. Handle unknown values."
+                        },
+                        "message": {
+                          "description": "What limited this search, and what to do about it.",
+                          "type": "string"
+                        },
+                        "queryIndex": {
+                          "description": "Zero-based `nativeQueries` entry this status and its cursor belong to.",
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "nextCursor": {
+                          "description": "Continues this account. Send it as the cursor of a `nativeQueries` entry.",
+                          "type": "string"
+                        },
+                        "retryAfterSeconds": {
+                          "description": "Seconds to wait before retrying this source.",
+                          "type": "number"
+                        },
+                        "folders": {
+                          "description": "Child folders found when browsing.",
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "description": "Folder identifier, for browsing it next."
+                              },
+                              "name": {
+                                "type": "string",
+                                "description": "Folder name."
+                              }
+                            },
+                            "required": ["id", "name"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "connect": {
+                          "description": "Where the caller connects the source, when the status is reconnect.",
+                          "type": "object",
+                          "properties": {
+                            "providerId": {
+                              "type": "string",
+                              "description": "Source to connect."
+                            },
+                            "url": {
+                              "type": "string",
+                              "description": "Page where the caller connects it."
+                            }
+                          },
+                          "required": ["providerId", "url"],
+                          "additionalProperties": false
+                        },
+                        "moreBelow": {
+                          "description": "The sentence under this key of `live.notes` applies to this account.",
+                          "type": "boolean",
+                          "const": true
+                        },
+                        "dateOrderPartial": {
+                          "description": "The sentence under this key of `live.notes` applies to this account.",
+                          "type": "boolean",
+                          "const": true
+                        },
+                        "notSearchedByDeadline": {
+                          "description": "The sentence under this key of `live.notes` applies to this account.",
+                          "type": "boolean",
+                          "const": true
+                        },
+                        "notSearchedOverLimit": {
+                          "description": "The sentence under this key of `live.notes` applies to this account.",
+                          "type": "boolean",
+                          "const": true
+                        },
+                        "notFilteredByPerson": {
+                          "description": "The sentence under this key of `live.notes` applies to this account.",
+                          "type": "boolean",
+                          "const": true
+                        }
+                      },
+                      "required": ["provider", "status"],
+                      "additionalProperties": false
+                    },
+                    "description": "How each connected account answered."
+                  },
+                  "guidance": {
+                    "type": "string",
+                    "description": "Query syntax for the sources searched."
+                  }
+                },
+                "required": ["accounts", "guidance"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["results", "retrieval"],
+            "additionalProperties": false,
+            "description": "Response data."
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false,
+        "title": "Search organization response",
+        "description": "Matching documents and how each source answered.",
+        "examples": [
+          {
+            "data": {
+              "results": [
+                {
+                  "documentId": "live_8f2c",
+                  "title": "#launch",
+                  "citationUrl": "https://example.slack.com/archives/C01/p1780300800000000",
+                  "content": "The launch checklist is ready for review.",
+                  "connectorType": "slack",
+                  "sourceDate": "2026-06-01T09:00:00.000Z"
+                }
+              ],
+              "retrieval": {
+                "status": "complete"
+              },
+              "live": {
+                "accounts": [
+                  {
+                    "provider": "slack",
+                    "displayName": "Example",
+                    "status": "ok"
+                  }
+                ],
+                "guidance": "Slack supports from:, in:, before:, and after:."
+              }
+            }
+          }
+        ]
+      },
+      "SearchOrganizationBody": {
+        "type": "object",
+        "properties": {
+          "startDate": {
+            "description": "Live search: inclusive lower date bound. For a specific day or bounded date range, always supply endDate too, including exact-title lookups; startDate alone means an open-ended \"since\" search. Calendar, Google Meet, Zoom, Fireflies and Granola use event or meeting start; Gmail/Slack use message time; other sources use modification time. Include the user’s timezone offset.",
+            "type": "string",
+            "format": "date-time"
+          },
+          "endDate": {
+            "description": "Live search: exclusive upper date bound. Include this with startDate whenever the request names a specific day or bounded range, even if the title uniquely identifies a result. For whole days, startDate is local midnight on the first included day and endDate is local midnight after the final included day. Preserve the timezone offset at each boundary.",
+            "type": "string",
+            "format": "date-time"
+          },
+          "sortBy": {
+            "description": "Live search ordering by relevance or the provider date used by startDate/endDate. Date sorting covers retrieved results; inspect partial coverage before claiming latest or earliest overall. Without search terms or dates, newest or oldest lists items up to now.",
+            "type": "string",
+            "enum": ["relevance", "newest", "oldest"]
+          },
+          "source": {
+            "description": "Connector type or upload source; narrows the selected search scope.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "modifiedAfter": {
+            "description": "ISO datetime; restricts results to documents modified after this time.",
+            "type": "string",
+            "format": "date-time"
+          },
+          "modifiedBefore": {
+            "description": "ISO datetime; restricts results to documents modified before this time.",
+            "type": "string",
+            "format": "date-time"
+          },
+          "documentIds": {
+            "description": "Document IDs returned by search or selected by the user; narrows retrieval to these documents.",
+            "minItems": 1,
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000
+            }
+          },
+          "nativeQueries": {
+            "description": "Queries in a source’s own language, run instead of `query`. Up to four per connected account. `live.guidance` in a response describes each source’s syntax.",
+            "minItems": 1,
+            "maxItems": 9,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "provider": {
+                  "type": "string",
+                  "enum": [
+                    "google_drive",
+                    "gmail",
+                    "google_meet",
+                    "zoom",
+                    "google_calendar",
+                    "slack",
+                    "jira",
+                    "confluence",
+                    "github",
+                    "jama",
+                    "flow",
+                    "gitlab",
+                    "linear",
+                    "airtable",
+                    "lucid",
+                    "hex",
+                    "hubspot",
+                    "fireflies",
+                    "granola",
+                    "notion",
+                    "coda"
+                  ],
+                  "description": "Source to query."
+                },
+                "query": {
+                  "type": "string",
+                  "maxLength": 2000,
+                  "description": "Query in the source’s own language, such as JQL for Jira. Empty only with a date bound, a date sort, or `browse`."
+                },
+                "accountId": {
+                  "description": "Connected account to query, from `live.accounts`. Omitted, every account of the source.",
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "kind": {
+                  "description": "Collection to search, for a source that has several, such as `issues` or `code`.",
+                  "type": "string",
+                  "enum": [
+                    "issues",
+                    "code",
+                    "repositories",
+                    "commits",
+                    "merge_requests",
+                    "wiki",
+                    "contacts",
+                    "companies",
+                    "deals",
+                    "tickets",
+                    "lucidchart",
+                    "lucidspark",
+                    "transcript",
+                    "smart_notes",
+                    "meeting"
+                  ]
+                },
+                "project": {
+                  "description": "Project, page, or folder to search within.",
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300
+                },
+                "browse": {
+                  "description": "Queryless discovery: Lucid folder lists one folder page (omit project for root; otherwise use a returned numeric folder ID). Notion private/shared list sidebar pages, favorites lists pinned pages, recent lists recently viewed pages, not recently modified pages. These lists are not an exhaustive workspace inventory. Follow the returned cursor with the same account, browse mode, project, filters and topK.",
+                  "type": "string",
+                  "enum": ["folder", "private", "shared", "favorites", "recent"]
+                },
+                "cursor": {
+                  "description": "The account’s `nextCursor` from an earlier response, sent with the same query.",
+                  "type": "string",
+                  "maxLength": 4000
+                },
+                "termClauses": {
+                  "description": "Slack only: groups of terms a message must match, beside the query.",
+                  "maxItems": 10,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                },
+                "modifiers": {
+                  "description": "Slack only: search modifiers, such as `in:`.",
+                  "type": "string",
+                  "maxLength": 1000
+                },
+                "keywordOnly": {
+                  "description": "Slack only: match keywords without semantic search.",
+                  "type": "boolean"
+                }
+              },
+              "required": ["provider", "query"],
+              "additionalProperties": false
+            }
+          },
+          "query": {
+            "default": "",
+            "description": "Search terms, without dates already supplied as filters. May be empty for a live listing with a date bound or sortBy newest or oldest where supported, or use an explicit native browse mode. Notion date-only search depends on plan capabilities.",
+            "type": "string",
+            "maxLength": 2000
+          },
+          "involving": {
+            "description": "Only items this person acted on: \"me\" (you) or a colleague's email address, never a name. Each source applies its own meaning (sent, authored, owns, assigned, attended; your own mail means mail you sent) and skips sources that cannot filter by person. Use it for what someone did or is assigned, not for your exchanges with others, which it would cut to one side; with an empty query and a date range it lists that person's activity.",
+            "type": "string"
+          },
+          "topK": {
+            "description": "Maximum matching passage previews: 30 by default for a query across every source, otherwise 20. Retrieval ranking is independent of preview length.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          }
+        },
+        "additionalProperties": false,
+        "title": "Search organization input",
+        "description": "What to search for, and the filters that narrow it."
+      },
+      "AskOrganizationAssistantResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "content": {
+                "type": "string",
+                "description": "The answer in Markdown. Each source it cites is a numbered link, such as `[1](…)`."
+              },
+              "citations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "Identifies the source within this answer."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "Title of the document or web page."
+                    },
+                    "url": {
+                      "type": "string",
+                      "description": "Link to the source."
+                    },
+                    "documentId": {
+                      "description": "The document as search names it. Absent for a web page.",
+                      "type": "string"
+                    }
+                  },
+                  "required": ["id", "title", "url"],
+                  "additionalProperties": false
+                },
+                "description": "Sources cited, in the order of their numbers."
+              },
+              "chatId": {
+                "description": "Send it back to ask a follow-up. Absent only when the answer could not be stored.",
+                "type": "string"
+              },
+              "conversationUrl": {
+                "description": "Link to the conversation in Sim. Present when it is in the caller’s chat list.",
+                "type": "string"
+              }
+            },
+            "required": ["content", "citations"],
+            "additionalProperties": false,
+            "description": "Response data."
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false,
+        "title": "Ask organization Assistant response",
+        "description": "The answer and its sources.",
+        "examples": [
+          {
+            "data": {
+              "content": "Dana owns the launch checklist [1](<https://example.slack.com/archives/C01/p1780300800000000>).",
+              "citations": [
+                {
+                  "id": "document:live_8f2c",
+                  "title": "#launch",
+                  "url": "https://example.slack.com/archives/C01/p1780300800000000",
+                  "documentId": "live_8f2c"
+                }
+              ],
+              "chatId": "3f0d2c5e-8a41-4b7e-9c1d-6e2f7a90b134"
+            }
+          }
+        ]
+      },
+      "AskOrganizationAssistantBody": {
+        "type": "object",
+        "properties": {
+          "startDate": {
+            "description": "Live search: inclusive lower date bound. For a specific day or bounded date range, always supply endDate too, including exact-title lookups; startDate alone means an open-ended \"since\" search. Calendar, Google Meet, Zoom, Fireflies and Granola use event or meeting start; Gmail/Slack use message time; other sources use modification time. Include the user’s timezone offset.",
+            "type": "string",
+            "format": "date-time"
+          },
+          "endDate": {
+            "description": "Live search: exclusive upper date bound. Include this with startDate whenever the request names a specific day or bounded range, even if the title uniquely identifies a result. For whole days, startDate is local midnight on the first included day and endDate is local midnight after the final included day. Preserve the timezone offset at each boundary.",
+            "type": "string",
+            "format": "date-time"
+          },
+          "sortBy": {
+            "description": "Live search ordering by relevance or the provider date used by startDate/endDate. Date sorting covers retrieved results; inspect partial coverage before claiming latest or earliest overall. Without search terms or dates, newest or oldest lists items up to now.",
+            "type": "string",
+            "enum": ["relevance", "newest", "oldest"]
+          },
+          "source": {
+            "description": "Connector type or upload source; narrows the selected search scope.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "modifiedAfter": {
+            "description": "ISO datetime; restricts results to documents modified after this time.",
+            "type": "string",
+            "format": "date-time"
+          },
+          "modifiedBefore": {
+            "description": "ISO datetime; restricts results to documents modified before this time.",
+            "type": "string",
+            "format": "date-time"
+          },
+          "documentIds": {
+            "description": "Document IDs returned by search or selected by the user; narrows retrieval to these documents.",
+            "minItems": 1,
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000
+            }
+          },
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192,
+            "description": "The question."
+          },
+          "chatId": {
+            "description": "The `chatId` of an earlier answer, to ask a follow-up in that conversation. Omitted, a new one starts.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "stream": {
+            "default": false,
+            "description": "Stream the answer as it is written, as one JSON object per line (`application/x-ndjson`), instead of returning it whole.",
+            "type": "boolean"
+          },
+          "saveChat": {
+            "default": false,
+            "description": "Show the conversation in the caller’s Assistant chat list. Off, it is stored only so its `chatId` can continue it. On a follow-up, true adds it to the list, and false never removes it.",
+            "type": "boolean"
+          }
+        },
+        "required": ["query"],
+        "additionalProperties": false,
+        "title": "Ask organization Assistant input",
+        "description": "The question, the filters that narrow its sources, and how to answer."
+      },
       "CreateSearchSourceResponse": {
         "type": "object",
         "properties": {
@@ -30189,7 +31084,8 @@
                 "access_request.resolved",
                 "workspace.member.added",
                 "workspace.member.removed",
-                "workspace.retired"
+                "workspace.retired",
+                "workspace.retired_items.deleted"
               ]
             },
             "description": "Event types the endpoint receives."
@@ -30387,7 +31283,8 @@
                 "access_request.resolved",
                 "workspace.member.added",
                 "workspace.member.removed",
-                "workspace.retired"
+                "workspace.retired",
+                "workspace.retired_items.deleted"
               ]
             },
             "description": "Event types the endpoint receives."
@@ -30554,7 +31451,7 @@
           },
           "eventTypes": {
             "minItems": 1,
-            "maxItems": 5,
+            "maxItems": 6,
             "type": "array",
             "items": {
               "type": "string",
@@ -30563,7 +31460,8 @@
                 "access_request.resolved",
                 "workspace.member.added",
                 "workspace.member.removed",
-                "workspace.retired"
+                "workspace.retired",
+                "workspace.retired_items.deleted"
               ]
             },
             "description": "Event types the endpoint receives."
@@ -30661,7 +31559,7 @@
           },
           "eventTypes": {
             "minItems": 1,
-            "maxItems": 5,
+            "maxItems": 6,
             "type": "array",
             "items": {
               "type": "string",
@@ -30670,7 +31568,8 @@
                 "access_request.resolved",
                 "workspace.member.added",
                 "workspace.member.removed",
-                "workspace.retired"
+                "workspace.retired",
+                "workspace.retired_items.deleted"
               ]
             },
             "description": "Event types the endpoint receives."
@@ -30806,7 +31705,8 @@
               "access_request.resolved",
               "workspace.member.added",
               "workspace.member.removed",
-              "workspace.retired"
+              "workspace.retired",
+              "workspace.retired_items.deleted"
             ],
             "description": "Event type."
           },
@@ -31050,6 +31950,19 @@
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
             "description": "When the workspace and everything still in it are due to be deleted. An Admin can delete or transfer it sooner, and it is restored if the member rejoins."
           },
+          "deletedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the workspace was deleted, or null while it can still be transferred. When it is set and every count is zero, there is no record of what the workspace held."
+          },
           "counts": {
             "type": "object",
             "properties": {
@@ -31215,10 +32128,18 @@
             "description": "How many items of each kind there are, by status."
           }
         },
-        "required": ["workspaceId", "name", "memberUserId", "retiredAt", "deletesAt", "counts"],
+        "required": [
+          "workspaceId",
+          "name",
+          "memberUserId",
+          "retiredAt",
+          "deletesAt",
+          "deletedAt",
+          "counts"
+        ],
         "additionalProperties": false,
         "title": "Retired workspace report",
-        "description": "What a departed member’s retired workspace holds, counted by kind."
+        "description": "What a departed member’s retired workspace held and what became of it, counted by kind."
       },
       "GetRetiredWorkspaceReportResponse": {
         "type": "object",
@@ -31240,6 +32161,7 @@
               "memberUserId": "user-123",
               "retiredAt": "2026-06-01T09:00:00.000Z",
               "deletesAt": "2026-08-30T09:00:00.000Z",
+              "deletedAt": null,
               "counts": {
                 "workflow": {
                   "pending": 4,
@@ -31298,6 +32220,29 @@
                 "type": "string",
                 "enum": ["pending", "moved", "deleted"],
                 "description": "`pending` while the item is still in the retired workspace, `moved` once it was moved to another workspace, `deleted` once it was deleted."
+              },
+              "movedTo": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "workspaceId": {
+                        "type": "string",
+                        "description": "Workspace the item was moved to."
+                      },
+                      "name": {
+                        "type": "string",
+                        "description": "Name of that workspace."
+                      }
+                    },
+                    "required": ["workspaceId", "name"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Where a moved item went; null otherwise, and once that workspace is gone or no longer in the organization."
               },
               "createdAt": {
                 "type": "string",
@@ -31365,6 +32310,7 @@
               "id",
               "name",
               "status",
+              "movedTo",
               "createdAt",
               "lastUsedAt",
               "usage",
@@ -31395,6 +32341,29 @@
                 "type": "string",
                 "enum": ["pending", "moved", "deleted"],
                 "description": "`pending` while the item is still in the retired workspace, `moved` once it was moved to another workspace, `deleted` once it was deleted."
+              },
+              "movedTo": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "workspaceId": {
+                        "type": "string",
+                        "description": "Workspace the item was moved to."
+                      },
+                      "name": {
+                        "type": "string",
+                        "description": "Name of that workspace."
+                      }
+                    },
+                    "required": ["workspaceId", "name"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Where a moved item went; null otherwise, and once that workspace is gone or no longer in the organization."
               },
               "createdAt": {
                 "type": "string",
@@ -31476,6 +32445,7 @@
               "id",
               "name",
               "status",
+              "movedTo",
               "createdAt",
               "lastUsedAt",
               "usage",
@@ -31508,6 +32478,29 @@
                 "type": "string",
                 "enum": ["pending", "moved", "deleted"],
                 "description": "`pending` while the item is still in the retired workspace, `moved` once it was moved to another workspace, `deleted` once it was deleted."
+              },
+              "movedTo": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "workspaceId": {
+                        "type": "string",
+                        "description": "Workspace the item was moved to."
+                      },
+                      "name": {
+                        "type": "string",
+                        "description": "Name of that workspace."
+                      }
+                    },
+                    "required": ["workspaceId", "name"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Where a moved item went; null otherwise, and once that workspace is gone or no longer in the organization."
               },
               "createdAt": {
                 "type": "string",
@@ -31587,6 +32580,7 @@
               "id",
               "name",
               "status",
+              "movedTo",
               "createdAt",
               "lastUsedAt",
               "usage",
@@ -31619,6 +32613,29 @@
                 "type": "string",
                 "enum": ["pending", "moved", "deleted"],
                 "description": "`pending` while the item is still in the retired workspace, `moved` once it was moved to another workspace, `deleted` once it was deleted."
+              },
+              "movedTo": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "workspaceId": {
+                        "type": "string",
+                        "description": "Workspace the item was moved to."
+                      },
+                      "name": {
+                        "type": "string",
+                        "description": "Name of that workspace."
+                      }
+                    },
+                    "required": ["workspaceId", "name"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Where a moved item went; null otherwise, and once that workspace is gone or no longer in the organization."
               },
               "createdAt": {
                 "type": "string",
@@ -31675,6 +32692,7 @@
               "id",
               "name",
               "status",
+              "movedTo",
               "createdAt",
               "lastUsedAt",
               "usage",
@@ -31704,6 +32722,29 @@
                 "type": "string",
                 "enum": ["pending", "moved", "deleted"],
                 "description": "`pending` while the item is still in the retired workspace, `moved` once it was moved to another workspace, `deleted` once it was deleted."
+              },
+              "movedTo": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "workspaceId": {
+                        "type": "string",
+                        "description": "Workspace the item was moved to."
+                      },
+                      "name": {
+                        "type": "string",
+                        "description": "Name of that workspace."
+                      }
+                    },
+                    "required": ["workspaceId", "name"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Where a moved item went; null otherwise, and once that workspace is gone or no longer in the organization."
               },
               "createdAt": {
                 "type": "string",
@@ -31754,6 +32795,7 @@
               "id",
               "name",
               "status",
+              "movedTo",
               "createdAt",
               "lastUsedAt",
               "usage",
@@ -31782,6 +32824,29 @@
                 "type": "string",
                 "enum": ["pending", "moved", "deleted"],
                 "description": "`pending` while the item is still in the retired workspace, `moved` once it was moved to another workspace, `deleted` once it was deleted."
+              },
+              "movedTo": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "workspaceId": {
+                        "type": "string",
+                        "description": "Workspace the item was moved to."
+                      },
+                      "name": {
+                        "type": "string",
+                        "description": "Name of that workspace."
+                      }
+                    },
+                    "required": ["workspaceId", "name"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Where a moved item went; null otherwise, and once that workspace is gone or no longer in the organization."
               },
               "createdAt": {
                 "type": "string",
@@ -31842,6 +32907,7 @@
               "id",
               "name",
               "status",
+              "movedTo",
               "createdAt",
               "lastUsedAt",
               "usage",
@@ -31889,6 +32955,7 @@
                 "id": "file-123",
                 "name": "Q3 pipeline.csv",
                 "status": "pending",
+                "movedTo": null,
                 "createdAt": "2026-06-01T09:00:00.000Z",
                 "lastUsedAt": null,
                 "usage": "not_tracked",
@@ -33320,6 +34387,11 @@
                   "disableBrowserTelemetry": {
                     "type": "boolean",
                     "description": "Revoke browser telemetry. Members' browsers stop sending performance and error diagnostics to Sim."
+                  },
+                  "allowSearchApi": {
+                    "default": false,
+                    "type": "boolean",
+                    "description": "Whether the group lets people use organization Search and the Assistant with their own API keys. On the default group it covers every organization member; on any other group, the members assigned to it, whichever workspaces the group targets. Off in every group, no one can."
                   }
                 },
                 "required": [
@@ -33372,7 +34444,8 @@
                   "allowedOAuthApps",
                   "deniedModelVendors",
                   "invitationApproval",
-                  "disableBrowserTelemetry"
+                  "disableBrowserTelemetry",
+                  "allowSearchApi"
                 ],
                 "additionalProperties": false
               },
@@ -33380,7 +34453,7 @@
                 "type": "null"
               }
             ],
-            "description": "Effective group settings. True disables a boolean capability; null allowlists allow all values and empty allowlists allow none. Null config means no group applies."
+            "description": "Effective group settings. True disables a boolean capability; null allowlists allow all values and empty allowlists allow none. `allowSearchApi` says only whether this group gives its people the Search API, not whether the caller has it: another group can give it too. Null config means no group applies."
           },
           "entitled": {
             "type": "boolean",
@@ -33400,6 +34473,10 @@
           "isOrgAdmin": {
             "type": "boolean",
             "description": "Whether the caller is an owner or administrator of the workspace’s organization."
+          },
+          "managesPersonalApiKeys": {
+            "description": "Whether the caller has personal API keys to manage. Where their group withholds API keys, true only when they hold one or may create a Search key.",
+            "type": "boolean"
           },
           "invitationApproval": {
             "description": "How the caller’s group’s invitation approval applies to their invitations to this workspace: `required` when it applies here (an organization owner or admin still adds members directly), `unavailable` when it applies and they are not an owner or admin while the organization has access requests turned off, so their invitations fail, and `none` otherwise, including in a member workspace.",

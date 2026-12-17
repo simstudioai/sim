@@ -57,6 +57,7 @@ Payloads carry ids and fixed values only. Look up names and details through the 
 | `workspace.member.added` | Someone gains access to a workspace of the organization, including each member of a workspace that moves into it | `workspaceId`, `userId`, `permission` (`read`, `write` or `admin`) |
 | `workspace.member.removed` | Someone loses access to a workspace of the organization, including when their account is deleted and each member of a workspace that moves out of it | `workspaceId`, `userId` |
 | `workspace.retired` | A member leaves and their member workspace is retired: it runs nothing and is deleted after 90 days, or sooner if an Admin deletes it, unless an Admin transfers it or the member rejoins first. See [Get retired workspace report](/api-reference/organizations/getRetiredWorkspaceReport) for what it holds | `workspaceId`, `memberUserId`, `deletesAt` |
+| `workspace.retired_items.deleted` | A retired workspace is deleted, by an Admin or after 90 days, with everything still in it. Its report remains available | `workspaceId`, `counts` (how many of each were deleted: `workflow`, `schedule`, `deployment`, `knowledge_base`, `table`, `file`) |
 
 Changing an existing member's permission sends no event. A change that is rolled back sends nothing.
 

@@ -1735,6 +1735,12 @@ export const apiKey = pgTable(
     keyHash: text('key_hash'),
     type: text('type').notNull().default('personal'),
     access: apiKeyAccessEnum('access').notNull().default('write'),
+    /**
+     * What a personal key may do. Null is a key from before scopes existed, or a workspace key; a
+     * list grants only the scopes it names, so an empty or unknown one grants nothing. `access` is
+     * still written beside it: `write` only with `api:write`.
+     */
+    scopes: text('scopes').array(),
     lastUsed: timestamp('last_used'),
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
@@ -1875,6 +1881,75 @@ export const organizationWebhookEvent = pgTable(
       table.id
     ),
     createdIdx: index('organization_webhook_event_created_idx').on(table.createdAt),
+  })
+)
+
+/**
+ * What became of each item a departed member's retired workspace held: moved to another workspace,
+ * or deleted with the workspace. One row per item and retirement (`retired_at` is the workspace's),
+ * so the first outcome stands, and a member who returns and leaves again starts a new record.
+ *
+ * The row is a snapshot of all the report shows, and the workspace and item ids carry no foreign
+ * key, because it outlives both. `details` holds the kind's own fields and never a credential,
+ * token, webhook path or configuration.
+ *
+ * Rows last until the organization is deleted, so item names here outlive its data retention
+ * windows. A workspace deleted before this table was written to has none.
+ */
+export const retiredWorkspaceItemOutcome = pgTable(
+  'retired_workspace_item_outcome',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    sourceWorkspaceId: text('source_workspace_id').notNull(),
+    retiredAt: timestamp('retired_at').notNull(),
+    itemKind: text('item_kind')
+      .$type<'workflow' | 'schedule' | 'deployment' | 'knowledge_base' | 'table' | 'file'>()
+      .notNull(),
+    itemId: text('item_id').notNull(),
+    /** The workflow a schedule or deployment belongs to. */
+    parentItemId: text('parent_item_id'),
+    itemName: text('item_name').notNull(),
+    itemCreatedAt: timestamp('item_created_at').notNull(),
+    itemLastUsedAt: timestamp('item_last_used_at'),
+    itemUsage: text('item_usage').$type<'used' | 'never_used' | 'not_tracked'>().notNull(),
+    details: jsonb('details').$type<Record<string, unknown>>().notNull(),
+    outcome: text('outcome').$type<'moved' | 'deleted'>().notNull(),
+    targetWorkspaceId: text('target_workspace_id').references(() => workspace.id, {
+      onDelete: 'set null',
+    }),
+    actorKind: text('actor_kind').$type<'user' | 'organization_api_key' | 'system'>().notNull(),
+    actorId: text('actor_id'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    /** Also finds a retirement's rows of one kind, which the report then orders by name. */
+    itemUnique: uniqueIndex('retired_workspace_item_outcome_item_unique').on(
+      table.sourceWorkspaceId,
+      table.retiredAt,
+      table.itemKind,
+      table.itemId
+    ),
+    organizationIdx: index('retired_workspace_item_outcome_organization_idx').on(
+      table.organizationId
+    ),
+    targetWorkspaceIdx: index('retired_workspace_item_outcome_target_idx')
+      .on(table.targetWorkspaceId)
+      .where(sql`${table.targetWorkspaceId} IS NOT NULL`),
+    itemKindCheck: check(
+      'retired_workspace_item_outcome_item_kind_check',
+      sql`${table.itemKind} in ('workflow', 'schedule', 'deployment', 'knowledge_base', 'table', 'file')`
+    ),
+    outcomeCheck: check(
+      'retired_workspace_item_outcome_outcome_check',
+      sql`${table.outcome} in ('moved', 'deleted')`
+    ),
+    actorCheck: check(
+      'retired_workspace_item_outcome_actor_check',
+      sql`(${table.actorKind} = 'system' and ${table.actorId} is null) or (${table.actorKind} in ('user', 'organization_api_key') and ${table.actorId} is not null)`
+    ),
   })
 )
 
@@ -7544,7 +7619,7 @@ export const organizationMemberActivityDaily = pgTable(
       .references(() => user.id, { onDelete: 'cascade' }),
     day: date('day', { mode: 'string' }).notNull(),
     surface: text('surface')
-      .$type<'assistant' | 'agent' | 'search' | 'search_mcp' | 'slack' | 'workflows'>()
+      .$type<'assistant' | 'agent' | 'search' | 'search_mcp' | 'slack' | 'workflows' | 'api'>()
       .notNull(),
     eventCount: integer('event_count').notNull(),
     firstAt: timestamp('first_at', { withTimezone: true }).notNull(),
@@ -7559,7 +7634,7 @@ export const organizationMemberActivityDaily = pgTable(
     index('organization_member_activity_daily_user_idx').on(table.userId),
     check(
       'organization_member_activity_daily_surface_check',
-      sql`${table.surface} IN ('assistant', 'agent', 'search', 'search_mcp', 'slack', 'workflows')`
+      sql`${table.surface} IN ('assistant', 'agent', 'search', 'search_mcp', 'slack', 'workflows', 'api')`
     ),
     check('organization_member_activity_daily_count_check', sql`${table.eventCount} > 0`),
   ]
@@ -7582,7 +7657,7 @@ export const organizationSearchIntegrationDaily = pgTable(
       .references(() => organization.id, { onDelete: 'cascade' }),
     day: date('day', { mode: 'string' }).notNull(),
     surface: text('surface')
-      .$type<'assistant' | 'agent' | 'search' | 'search_mcp' | 'slack' | 'workflows'>()
+      .$type<'assistant' | 'agent' | 'search' | 'search_mcp' | 'slack' | 'workflows' | 'api'>()
       .notNull(),
     connectorType: text('connector_type').notNull(),
     userId: text('user_id')
@@ -7609,7 +7684,7 @@ export const organizationSearchIntegrationDaily = pgTable(
     index('organization_search_integration_daily_user_idx').on(table.userId),
     check(
       'organization_search_integration_daily_surface_check',
-      sql`${table.surface} IN ('assistant', 'agent', 'search', 'search_mcp', 'slack', 'workflows')`
+      sql`${table.surface} IN ('assistant', 'agent', 'search', 'search_mcp', 'slack', 'workflows', 'api')`
     ),
     check(
       'organization_search_integration_daily_connector_type_check',

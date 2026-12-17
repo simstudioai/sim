@@ -84,3 +84,16 @@ export async function createDocx({
   )
   return zip.generateAsync({ type: 'arraybuffer' })
 }
+
+/** jsdom parses only the stylesheets of a page, so this stands in for parsing a detached one. */
+export class PageStyleSheet {
+  cssRules: CSSRule[] = []
+
+  replaceSync(text: string) {
+    const style = document.createElement('style')
+    style.textContent = text
+    document.head.append(style)
+    this.cssRules = Array.from(style.sheet?.cssRules ?? [])
+    style.remove()
+  }
+}

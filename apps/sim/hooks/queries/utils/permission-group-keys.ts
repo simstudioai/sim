@@ -11,8 +11,9 @@ export const permissionGroupKeys = {
     [...permissionGroupKeys.details(), organizationId ?? '', id ?? ''] as const,
   members: (organizationId?: string, id?: string) =>
     [...permissionGroupKeys.detail(organizationId, id), 'members'] as const,
+  userConfigs: () => [...permissionGroupKeys.all, 'userConfig'] as const,
   userConfig: (workspaceId?: string) =>
-    [...permissionGroupKeys.all, 'userConfig', workspaceId ?? ''] as const,
+    [...permissionGroupKeys.userConfigs(), workspaceId ?? ''] as const,
   orgWorkspaces: (organizationId?: string) =>
     [...permissionGroupKeys.all, 'orgWorkspaces', organizationId ?? ''] as const,
   orgWorkspaceSearch: (organizationId: string, search: string) =>

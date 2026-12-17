@@ -271,6 +271,7 @@ export const CLI_CONTRACT: CliContract = {
   // Hidden in favour of the protocol `sim chat` command, which consumes the
   // endpoint as an NDJSON stream so the reply prints as it generates.
   chat: { hidden: true },
+  askOrganizationAssistant: { hidden: true },
   createCredentialConnection: { hidden: true },
   createCredentialWorkloadIdentitySubject: { hidden: true },
   createServiceAccountCredential: { hidden: true },
@@ -1475,6 +1476,29 @@ blocks you add from it.`,
     columns: [{ header: 'id' }, { header: 'name' }, { header: 'role' }],
   },
   getOrganization: { command: 'organizations get' },
+  searchOrganization: {
+    command: 'organizations search run',
+    pathFlags: ORGANIZATION_FLAG,
+    flags: {
+      query: { describe: 'Text to search for' },
+      documentIds: {
+        name: 'document',
+        list: true,
+        describe: 'Document ID to search in (repeatable)',
+      },
+      nativeQueries: {
+        json: true,
+        describe: 'Queries in a source’s own language, as [{"provider":"...","query":"..."}]',
+      },
+    },
+    itemsPath: 'results',
+    columns: [
+      { header: 'source', path: 'connectorType' },
+      { header: 'title' },
+      { header: 'date', path: 'sourceDate' },
+      { header: 'link', path: 'citationUrl' },
+    ],
+  },
   prepareSearchSources: {
     command: 'organizations search sources prepare',
     pathFlags: ORGANIZATION_FLAG,

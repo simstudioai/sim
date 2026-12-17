@@ -29,6 +29,10 @@
       "types": "./organization-api-key-scopes.ts",
       "default": "./organization-api-key-scopes.ts"
     },
+    "./personal-api-key-scopes": {
+      "types": "./personal-api-key-scopes.ts",
+      "default": "./personal-api-key-scopes.ts"
+    },
     "./sealed-text": {
       "types": "./sealed-text.ts",
       "default": "./sealed-text.ts"

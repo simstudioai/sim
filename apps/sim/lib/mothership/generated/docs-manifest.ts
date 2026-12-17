@@ -913,6 +913,7 @@ export const DOCS_MANIFEST: readonly string[] = [
   'quick-reference.mdx',
   'search.mdx',
   'search/airtable.mdx',
+  'search/api.mdx',
   'search/ask-questions.mdx',
   'search/coda.mdx',
   'search/confluence.mdx',

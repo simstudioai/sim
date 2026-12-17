@@ -39,6 +39,8 @@ const retiredWorkspaceReportSchema = z.object({
     member: z.object({ name: z.string(), email: z.string() }).nullable(),
     retiredAt: z.string(),
     deletesAt: z.string(),
+    /** When it was deleted; null while it can still be transferred or deleted. */
+    deletedAt: z.string().nullable(),
   }),
   counts: v2RetiredWorkspaceCountsSchema,
 })

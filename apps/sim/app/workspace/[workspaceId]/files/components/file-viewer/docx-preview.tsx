@@ -92,9 +92,10 @@ export const DocxPreview = memo(function DocxPreview({ file, workspaceId }: Docx
   return (
     <div className='flex h-full min-h-0 w-full flex-col overflow-hidden bg-[var(--surface-1)]'>
       <PreviewToolbar {...toolbar} />
+      {/* Paint containment stops a file's fixed positioning from drawing over the app. */}
       <div
         ref={scrollRef}
-        className='relative min-h-0 flex-1 overflow-auto bg-[var(--surface-1)] [scrollbar-gutter:stable]'
+        className='relative min-h-0 flex-1 overflow-auto bg-[var(--surface-1)] contain-paint [scrollbar-gutter:stable]'
       >
         {!shown && !error && PREVIEW_LOADING_OVERLAY}
         {error !== null && (

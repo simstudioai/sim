@@ -1848,6 +1848,41 @@ export type ArchiveProjectFileItemsResponse = {
   }
 }
 
+/** `POST /api/v2/organizations/[organizationId]/assistant` */
+export type AskOrganizationAssistantParams = {
+  organizationId: string
+}
+
+export type AskOrganizationAssistantQuery = Record<string, never>
+
+export type AskOrganizationAssistantBody = {
+  startDate?: string
+  endDate?: string
+  sortBy?: 'relevance' | 'newest' | 'oldest'
+  source?: string
+  modifiedAfter?: string
+  modifiedBefore?: string
+  documentIds?: Array<string>
+  query: string
+  chatId?: string
+  stream?: boolean
+  saveChat?: boolean
+}
+
+export type AskOrganizationAssistantResponse = {
+  data: {
+    content: string
+    citations: Array<{
+      id: string
+      title: string
+      url: string
+      documentId?: string
+    }>
+    chatId?: string
+    conversationUrl?: string
+  }
+}
+
 /** `POST /api/v2/organizations/[organizationId]/permission-groups/[groupId]/members/bulk` */
 export type BulkAddPermissionGroupMembersParams = {
   organizationId: string
@@ -4191,6 +4226,7 @@ export type CreateOrganizationWebhookBody = {
     | 'workspace.member.added'
     | 'workspace.member.removed'
     | 'workspace.retired'
+    | 'workspace.retired_items.deleted'
   >
   description?: string
 }
@@ -4205,6 +4241,7 @@ type CreateOrganizationWebhookResponseRef0 = {
     | 'workspace.member.added'
     | 'workspace.member.removed'
     | 'workspace.retired'
+    | 'workspace.retired_items.deleted'
   >
   enabled: boolean
   disabledReason: 'manual' | 'failing' | null
@@ -4334,6 +4371,7 @@ export type CreatePermissionGroupBody = {
     deniedModelVendors?: Array<'cohere' | 'falai'>
     invitationApproval?: 'none' | 'required'
     disableBrowserTelemetry?: boolean
+    allowSearchApi?: boolean
   }
   isDefault?: boolean
   workspaceIds?: Array<string>
@@ -4414,6 +4452,7 @@ type CreatePermissionGroupResponseRef0 = {
     deniedModelVendors: Array<'cohere' | 'falai'>
     invitationApproval: 'none' | 'required'
     disableBrowserTelemetry: boolean
+    allowSearchApi: boolean
   }
   isDefault: boolean
   membershipMode: string
@@ -8630,7 +8669,7 @@ type GetMetaResponseRef0 = {
   v2Enabled: boolean
   keyType: 'personal' | 'workspace' | 'oauth_access_token'
   expiresAt: string | null
-  scopes: Array<'api:read' | 'api:write' | 'search:read'>
+  scopes: Array<'api:read' | 'api:write' | 'search:read' | 'assistant:use'>
   keyId: string | null
   userId: string | null
   workspaceId: string | null
@@ -8856,6 +8895,7 @@ type GetOrganizationWebhookResponseRef0 = {
     | 'workspace.member.added'
     | 'workspace.member.removed'
     | 'workspace.retired'
+    | 'workspace.retired_items.deleted'
   >
   enabled: boolean
   disabledReason: 'manual' | 'failing' | null
@@ -8955,6 +8995,7 @@ type GetPermissionGroupResponseRef0 = {
     deniedModelVendors: Array<'cohere' | 'falai'>
     invitationApproval: 'none' | 'required'
     disableBrowserTelemetry: boolean
+    allowSearchApi: boolean
   }
   isDefault: boolean
   membershipMode: string
@@ -9154,6 +9195,7 @@ type GetRetiredWorkspaceReportResponseRef0 = {
   memberUserId: string | null
   retiredAt: string
   deletesAt: string
+  deletedAt: string | null
   counts: {
     workflow: {
       pending: number
@@ -11532,10 +11574,12 @@ type GetWorkspacePermissionConfigResponseRef0 = {
     deniedModelVendors: Array<'cohere' | 'falai'>
     invitationApproval: 'none' | 'required'
     disableBrowserTelemetry: boolean
+    allowSearchApi: boolean
   } | null
   entitled: boolean
   organizationId: string | null
   isOrgAdmin: boolean
+  managesPersonalApiKeys?: boolean
   invitationApproval?: 'none' | 'required' | 'unavailable'
 }
 
@@ -13634,6 +13678,7 @@ type ListOrganizationWebhookDeliveriesResponseRef0 = {
     | 'workspace.member.added'
     | 'workspace.member.removed'
     | 'workspace.retired'
+    | 'workspace.retired_items.deleted'
   status: 'pending' | 'succeeded' | 'failed' | 'cancelled'
   attempts: number
   nextAttemptAt: string | null
@@ -13668,6 +13713,7 @@ type ListOrganizationWebhooksResponseRef0 = {
     | 'workspace.member.added'
     | 'workspace.member.removed'
     | 'workspace.retired'
+    | 'workspace.retired_items.deleted'
   >
   enabled: boolean
   disabledReason: 'manual' | 'failing' | null
@@ -13888,6 +13934,7 @@ type ListPermissionGroupsResponseRef0 = {
     deniedModelVendors: Array<'cohere' | 'falai'>
     invitationApproval: 'none' | 'required'
     disableBrowserTelemetry: boolean
+    allowSearchApi: boolean
   }
   isDefault: boolean
   membershipMode: string
@@ -14041,6 +14088,10 @@ type ListRetiredWorkspaceItemsResponseRef0 =
       id: string
       name: string
       status: 'pending' | 'moved' | 'deleted'
+      movedTo: {
+        workspaceId: string
+        name: string
+      } | null
       createdAt: string
       lastUsedAt: string | null
       usage: 'used' | 'never_used' | 'not_tracked'
@@ -14054,6 +14105,10 @@ type ListRetiredWorkspaceItemsResponseRef0 =
       id: string
       name: string
       status: 'pending' | 'moved' | 'deleted'
+      movedTo: {
+        workspaceId: string
+        name: string
+      } | null
       createdAt: string
       lastUsedAt: string | null
       usage: 'used' | 'never_used' | 'not_tracked'
@@ -14069,6 +14124,10 @@ type ListRetiredWorkspaceItemsResponseRef0 =
       id: string
       name: string
       status: 'pending' | 'moved' | 'deleted'
+      movedTo: {
+        workspaceId: string
+        name: string
+      } | null
       createdAt: string
       lastUsedAt: string | null
       usage: 'used' | 'never_used' | 'not_tracked'
@@ -14084,6 +14143,10 @@ type ListRetiredWorkspaceItemsResponseRef0 =
       id: string
       name: string
       status: 'pending' | 'moved' | 'deleted'
+      movedTo: {
+        workspaceId: string
+        name: string
+      } | null
       createdAt: string
       lastUsedAt: string | null
       usage: 'used' | 'never_used' | 'not_tracked'
@@ -14096,6 +14159,10 @@ type ListRetiredWorkspaceItemsResponseRef0 =
       id: string
       name: string
       status: 'pending' | 'moved' | 'deleted'
+      movedTo: {
+        workspaceId: string
+        name: string
+      } | null
       createdAt: string
       lastUsedAt: string | null
       usage: 'used' | 'never_used' | 'not_tracked'
@@ -14107,6 +14174,10 @@ type ListRetiredWorkspaceItemsResponseRef0 =
       id: string
       name: string
       status: 'pending' | 'moved' | 'deleted'
+      movedTo: {
+        workspaceId: string
+        name: string
+      } | null
       createdAt: string
       lastUsedAt: string | null
       usage: 'used' | 'never_used' | 'not_tracked'
@@ -17984,6 +18055,7 @@ type RedeliverOrganizationWebhookResponseRef0 = {
     | 'workspace.member.added'
     | 'workspace.member.removed'
     | 'workspace.retired'
+    | 'workspace.retired_items.deleted'
   status: 'pending' | 'succeeded' | 'failed' | 'cancelled'
   attempts: number
   nextAttemptAt: string | null
@@ -19346,6 +19418,7 @@ type RotateOrganizationWebhookSecretResponseRef0 = {
     | 'workspace.member.added'
     | 'workspace.member.removed'
     | 'workspace.retired'
+    | 'workspace.retired_items.deleted'
   >
   enabled: boolean
   disabledReason: 'manual' | 'failing' | null
@@ -19548,6 +19621,123 @@ type SearchKnowledgeResponseRef1 = {
 
 export type SearchKnowledgeResponse = {
   data: SearchKnowledgeResponseRef1
+}
+
+/** `POST /api/v2/organizations/[organizationId]/search` */
+export type SearchOrganizationParams = {
+  organizationId: string
+}
+
+export type SearchOrganizationQuery = Record<string, never>
+
+export type SearchOrganizationBody = {
+  startDate?: string
+  endDate?: string
+  sortBy?: 'relevance' | 'newest' | 'oldest'
+  source?: string
+  modifiedAfter?: string
+  modifiedBefore?: string
+  documentIds?: Array<string>
+  nativeQueries?: Array<{
+    provider:
+      | 'google_drive'
+      | 'gmail'
+      | 'google_meet'
+      | 'zoom'
+      | 'google_calendar'
+      | 'slack'
+      | 'jira'
+      | 'confluence'
+      | 'github'
+      | 'jama'
+      | 'flow'
+      | 'gitlab'
+      | 'linear'
+      | 'airtable'
+      | 'lucid'
+      | 'hex'
+      | 'hubspot'
+      | 'fireflies'
+      | 'granola'
+      | 'notion'
+      | 'coda'
+    query: string
+    accountId?: string
+    kind?:
+      | 'issues'
+      | 'code'
+      | 'repositories'
+      | 'commits'
+      | 'merge_requests'
+      | 'wiki'
+      | 'contacts'
+      | 'companies'
+      | 'deals'
+      | 'tickets'
+      | 'lucidchart'
+      | 'lucidspark'
+      | 'transcript'
+      | 'smart_notes'
+      | 'meeting'
+    project?: string
+    browse?: 'folder' | 'private' | 'shared' | 'favorites' | 'recent'
+    cursor?: string
+    termClauses?: Array<string>
+    modifiers?: string
+    keywordOnly?: boolean
+  }>
+  query?: string
+  involving?: string
+  topK?: number
+}
+
+export type SearchOrganizationResponse = {
+  data: {
+    results: Array<{
+      documentId: string
+      title: string | null
+      citationUrl: string | null
+      content?: string
+      author?: string
+      connectorType: string | null
+      sourceDate: string | null
+      sourceModifiedAt?: string | null
+      sourceContainerName?: string
+      sourceContainerUrl?: string
+      queryIndexes?: Array<number>
+    }>
+    retrieval: {
+      status: 'complete' | 'partial'
+      timedOutLegs?: Array<string>
+    }
+    live?: {
+      notes?: Record<string, string>
+      accounts: Array<{
+        accountId?: string
+        displayName?: string
+        provider: string
+        status: string
+        message?: string
+        queryIndex?: number
+        nextCursor?: string
+        retryAfterSeconds?: number
+        folders?: Array<{
+          id: string
+          name: string
+        }>
+        connect?: {
+          providerId: string
+          url: string
+        }
+        moreBelow?: true
+        dateOrderPartial?: true
+        notSearchedByDeadline?: true
+        notSearchedOverLimit?: true
+        notFilteredByPerson?: true
+      }>
+      guidance: string
+    }
+  }
 }
 
 /** `GET /api/v2/projects/[projectId]/files/search` */
@@ -20559,6 +20749,7 @@ export type UpdateOrganizationWebhookBody = {
     | 'workspace.member.added'
     | 'workspace.member.removed'
     | 'workspace.retired'
+    | 'workspace.retired_items.deleted'
   >
   description?: string | null
   enabled?: boolean
@@ -20574,6 +20765,7 @@ type UpdateOrganizationWebhookResponseRef0 = {
     | 'workspace.member.added'
     | 'workspace.member.removed'
     | 'workspace.retired'
+    | 'workspace.retired_items.deleted'
   >
   enabled: boolean
   disabledReason: 'manual' | 'failing' | null
@@ -20671,6 +20863,7 @@ export type UpdatePermissionGroupBody = {
     deniedModelVendors?: Array<'cohere' | 'falai'>
     invitationApproval?: 'none' | 'required'
     disableBrowserTelemetry?: boolean
+    allowSearchApi?: boolean
   }
   isDefault?: boolean
   workspaceIds?: Array<string>
@@ -20751,6 +20944,7 @@ type UpdatePermissionGroupResponseRef0 = {
     deniedModelVendors: Array<'cohere' | 'falai'>
     invitationApproval: 'none' | 'required'
     disableBrowserTelemetry: boolean
+    allowSearchApi: boolean
   }
   isDefault: boolean
   membershipMode: string
@@ -22312,6 +22506,67 @@ export const V2_OPERATIONS = {
       },
     },
   },
+  askOrganizationAssistant: {
+    method: 'POST',
+    path: '/api/v2/organizations/[organizationId]/assistant',
+    pathParams: ['organizationId'] as const,
+    pathParamDocs: { organizationId: 'Organization whose Assistant to ask.' },
+    responseMode: 'json',
+    summary: 'Ask organization Assistant',
+    body: {
+      startDate: {
+        kind: 'string',
+        describe:
+          'Live search: inclusive lower date bound. For a specific day or bounded date range, always supply endDate too, including exact-title lookups; startDate alone means an open-ended "since" search. Calendar, Google Meet, Zoom, Fireflies and Granola use event or meeting start; Gmail/Slack use message time; other sources use modification time. Include the user’s timezone offset.',
+      },
+      endDate: {
+        kind: 'string',
+        describe:
+          'Live search: exclusive upper date bound. Include this with startDate whenever the request names a specific day or bounded range, even if the title uniquely identifies a result. For whole days, startDate is local midnight on the first included day and endDate is local midnight after the final included day. Preserve the timezone offset at each boundary.',
+      },
+      sortBy: {
+        kind: 'enum',
+        values: ['relevance', 'newest', 'oldest'] as const,
+        describe:
+          'Live search ordering by relevance or the provider date used by startDate/endDate. Date sorting covers retrieved results; inspect partial coverage before claiming latest or earliest overall. Without search terms or dates, newest or oldest lists items up to now.',
+      },
+      source: {
+        kind: 'string',
+        describe: 'Connector type or upload source; narrows the selected search scope.',
+      },
+      modifiedAfter: {
+        kind: 'string',
+        describe: 'ISO datetime; restricts results to documents modified after this time.',
+      },
+      modifiedBefore: {
+        kind: 'string',
+        describe: 'ISO datetime; restricts results to documents modified before this time.',
+      },
+      documentIds: {
+        kind: 'array',
+        describe:
+          'Document IDs returned by search or selected by the user; narrows retrieval to these documents.',
+      },
+      query: { kind: 'string', required: true, describe: 'The question.' },
+      chatId: {
+        kind: 'string',
+        describe:
+          'The `chatId` of an earlier answer, to ask a follow-up in that conversation. Omitted, a new one starts.',
+      },
+      stream: {
+        kind: 'boolean',
+        default: false,
+        describe:
+          'Stream the answer as it is written, as one JSON object per line (`application/x-ndjson`), instead of returning it whole.',
+      },
+      saveChat: {
+        kind: 'boolean',
+        default: false,
+        describe:
+          'Show the conversation in the caller’s Assistant chat list. Off, it is stored only so its `chatId` can continue it. On a follow-up, true adds it to the list, and false never removes it.',
+      },
+    },
+  },
   bulkAddPermissionGroupMembers: {
     method: 'POST',
     path: '/api/v2/organizations/[organizationId]/permission-groups/[groupId]/members/bulk',
@@ -23476,7 +23731,7 @@ export const V2_OPERATIONS = {
       workspaceIds: {
         kind: 'array',
         describe:
-          'Workspace IDs targeted by a non-default group. Required when creating a non-default group; omit for a default group.',
+          'Workspace IDs targeted by a non-default group. Required when creating a non-default group; omit for a default group. With an empty list the group restricts no one and only gives its members `allowSearchApi`.',
       },
     },
   },
@@ -31101,6 +31356,71 @@ export const V2_OPERATIONS = {
       },
     },
   },
+  searchOrganization: {
+    method: 'POST',
+    path: '/api/v2/organizations/[organizationId]/search',
+    pathParams: ['organizationId'] as const,
+    pathParamDocs: { organizationId: 'Organization whose sources to search.' },
+    responseMode: 'json',
+    summary: 'Search organization',
+    body: {
+      startDate: {
+        kind: 'string',
+        describe:
+          'Live search: inclusive lower date bound. For a specific day or bounded date range, always supply endDate too, including exact-title lookups; startDate alone means an open-ended "since" search. Calendar, Google Meet, Zoom, Fireflies and Granola use event or meeting start; Gmail/Slack use message time; other sources use modification time. Include the user’s timezone offset.',
+      },
+      endDate: {
+        kind: 'string',
+        describe:
+          'Live search: exclusive upper date bound. Include this with startDate whenever the request names a specific day or bounded range, even if the title uniquely identifies a result. For whole days, startDate is local midnight on the first included day and endDate is local midnight after the final included day. Preserve the timezone offset at each boundary.',
+      },
+      sortBy: {
+        kind: 'enum',
+        values: ['relevance', 'newest', 'oldest'] as const,
+        describe:
+          'Live search ordering by relevance or the provider date used by startDate/endDate. Date sorting covers retrieved results; inspect partial coverage before claiming latest or earliest overall. Without search terms or dates, newest or oldest lists items up to now.',
+      },
+      source: {
+        kind: 'string',
+        describe: 'Connector type or upload source; narrows the selected search scope.',
+      },
+      modifiedAfter: {
+        kind: 'string',
+        describe: 'ISO datetime; restricts results to documents modified after this time.',
+      },
+      modifiedBefore: {
+        kind: 'string',
+        describe: 'ISO datetime; restricts results to documents modified before this time.',
+      },
+      documentIds: {
+        kind: 'array',
+        describe:
+          'Document IDs returned by search or selected by the user; narrows retrieval to these documents.',
+      },
+      nativeQueries: {
+        kind: 'array',
+        describe:
+          'Queries in a source’s own language, run instead of `query`. Up to four per connected account. `live.guidance` in a response describes each source’s syntax.',
+      },
+      query: {
+        kind: 'string',
+        default: '',
+        describe:
+          'Search terms, without dates already supplied as filters. May be empty for a live listing with a date bound or sortBy newest or oldest where supported, or use an explicit native browse mode. Notion date-only search depends on plan capabilities.',
+      },
+      involving: {
+        kind: 'string',
+        describe:
+          'Only items this person acted on: "me" (you) or a colleague\'s email address, never a name. Each source applies its own meaning (sent, authored, owns, assigned, attended; your own mail means mail you sent) and skips sources that cannot filter by person. Use it for what someone did or is assigned, not for your exchanges with others, which it would cut to one side; with an empty query and a date range it lists that person\'s activity.',
+      },
+      topK: {
+        kind: 'integer',
+        maximum: 50,
+        describe:
+          'Maximum matching passage previews: 30 by default for a query across every source, otherwise 20. Retrieval ranking is independent of preview length.',
+      },
+    },
+  },
   searchProjectFileContent: {
     method: 'GET',
     path: '/api/v2/projects/[projectId]/files/search',
@@ -31880,7 +32200,7 @@ export const V2_OPERATIONS = {
       workspaceIds: {
         kind: 'array',
         describe:
-          'Workspace identifiers for a non-default group. Required on creation; an empty update makes the group inactive.',
+          'Workspace identifiers for a non-default group. Required on creation. With an empty list the group restricts no one.',
       },
     },
   },

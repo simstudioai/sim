@@ -1,3 +1,4 @@
+import { PERSONAL_API_KEY_SCOPES } from '@sim/db/personal-api-key-scopes'
 import { defineOperation } from '@/lib/core/application/operation'
 
 /**
@@ -14,6 +15,8 @@ export const v2MetaOperations = {
   read: defineOperation({
     id: 'meta.capabilities.read',
     oauthScope: 'api:read',
+    /** Any key may ask what it can do. */
+    personalApiKeyScopes: PERSONAL_API_KEY_SCOPES,
     capability: 'none',
     principalKinds: ['personal_api_key', 'oauth_access_token', 'workspace_api_key'],
   }),

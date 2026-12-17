@@ -10,22 +10,27 @@ const CLICK_LIFETIME_MS = 5_000
 const MAX_APP_LINK_LENGTH = 4_096
 
 /**
- * Whether the reader just clicked inside the frame that sent `event`. Chromium attaches the sender's
- * activation to the message, which the page cannot forge; undefined where the browser does not say.
+ * Where the reader just clicked, or `null` when they did not. Chromium attaches the sending frame's
+ * activation to the message, which the page cannot forge. Other browsers only report the host's,
+ * which a click in either one sets.
  */
-function wasFrameClicked(event: MessageEvent): boolean | undefined {
-  if (!('userActivation' in event)) return undefined
-  return (event.userActivation as UserActivation | null)?.isActive === true
+function recentClick(event: MessageEvent): 'frame' | 'frame-or-host' | null {
+  if ('userActivation' in event) {
+    return (event.userActivation as UserActivation | null)?.isActive ? 'frame' : null
+  }
+  return navigator.userActivation?.isActive ? 'frame-or-host' : null
 }
 
-/**
- * Whether a recent click can only have been in the frame. The host's activation covers clicks in
- * both, so it counts once the host's own last input is too old to explain it.
- */
-function wasOnlyFrameClicked(lastHostInputAt: number): boolean {
-  return (
-    navigator.userActivation?.isActive === true && Date.now() - lastHostInputAt > CLICK_LIFETIME_MS
-  )
+/** The in-app path `href` resolves to, or `null` when it leads anywhere but a workspace page. */
+function workspacePath(href: string): string | null {
+  try {
+    const url = new URL(href, window.location.origin)
+    if (url.origin !== window.location.origin || !url.pathname.startsWith('/workspace/'))
+      return null
+    return `${url.pathname}${url.search}${url.hash}`
+  } catch {
+    return null
+  }
 }
 
 interface UseHtmlFrameMessagesProps {
@@ -65,24 +70,17 @@ export function useHtmlFrameMessages({
 
   useEffect(() => {
     const openLink = (event: MessageEvent, href: string) => {
-      const clicked = wasFrameClicked(event)
-      if (clicked === false) return
-      if (href.startsWith('/workspace/')) {
-        router.push(href)
+      const click = recentClick(event)
+      if (!click) return
+      /** Covers absolute links too: the server-compiled document makes workspace links absolute. */
+      const path = workspacePath(href)
+      if (path) {
+        router.push(path)
       } else if (/^https?:\/\//i.test(href)) {
-        // The server-compiled document absolutizes workspace links (so a
-        // DOWNLOADED copy reaches Sim) — recognize our own origin and route
-        // in-app rather than spawning a new tab of the whole app.
-        try {
-          const url = new URL(href)
-          if (url.origin === window.location.origin && url.pathname.startsWith('/workspace/')) {
-            router.push(`${url.pathname}${url.search}${url.hash}`)
-            return
-          }
-        } catch {}
         window.open(href, '_blank', 'noopener,noreferrer')
       } else if (/^(?:mailto|tel):/i.test(href) && href.length <= MAX_APP_LINK_LENGTH) {
-        if (!clicked && !wasOnlyFrameClicked(lastHostInputAtRef.current)) return
+        const sinceHostInput = Date.now() - lastHostInputAtRef.current
+        if (click === 'frame-or-host' && sinceHostInput <= CLICK_LIFETIME_MS) return
         /** Activation outlives one message, so a click opens one app however many are posted. */
         if (Date.now() - lastAppLinkAtRef.current < CLICK_LIFETIME_MS) return
         lastAppLinkAtRef.current = Date.now()

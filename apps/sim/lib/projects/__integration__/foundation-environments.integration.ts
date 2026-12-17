@@ -157,7 +157,7 @@ describe('Project foundation at the database and application boundary', () => {
       await db
         .delete(permissions)
         .where(and(eq(permissions.userId, f.teammateId), eq(permissions.entityId, f.ids[1])))
-      await archiveWorkspace(f.ids[1], request)
+      await archiveWorkspace(f.ids[1], { ...request, actor: { kind: 'system' } })
       await expect(getProjectIssueAccess.execute(args)).resolves.toEqual({ projectId: f.projectId })
       await expect(
         renameProject.execute({
@@ -195,7 +195,9 @@ describe('Project foundation at the database and application boundary', () => {
 
   check('concurrent removal of every environment archives the Project', async () => {
     const f = await fixture(false)
-    const results = await Promise.allSettled(f.ids.map((id) => archiveWorkspace(id, request)))
+    const results = await Promise.allSettled(
+      f.ids.map((id) => archiveWorkspace(id, { ...request, actor: { kind: 'system' } }))
+    )
     expect(results).toMatchObject(f.ids.map(() => ({ status: 'fulfilled' })))
     const rows = await db.select().from(workspace).where(inArray(workspace.id, f.ids))
     expect(rows.map((row) => row.archivedAt)).not.toContain(null)
@@ -212,7 +214,7 @@ describe('Project foundation at the database and application boundary', () => {
 
   check('removing one of several environments keeps the Project active', async () => {
     const f = await fixture(false)
-    await archiveWorkspace(f.ids[0], request)
+    await archiveWorkspace(f.ids[0], { ...request, actor: { kind: 'system' } })
     const [record] = await db.select().from(project).where(eq(project.id, f.projectId))
     expect(record.archivedAt).toBeNull()
   })
@@ -221,9 +223,11 @@ describe('Project foundation at the database and application boundary', () => {
     'retrying an environment archive repairs previously unarchived child workflows',
     async () => {
       const f = await fixture(false)
-      await archiveWorkspace(f.ids[1], request)
+      await archiveWorkspace(f.ids[1], { ...request, actor: { kind: 'system' } })
       const workflowId = await addWorkflow(f.ids[1], f.ownerId)
-      expect(await archiveWorkspace(f.ids[1], request)).toMatchObject({ archived: false })
+      expect(
+        await archiveWorkspace(f.ids[1], { ...request, actor: { kind: 'system' } })
+      ).toMatchObject({ archived: false })
       const [row] = await db.select().from(workflow).where(eq(workflow.id, workflowId))
       expect(row.archivedAt).not.toBeNull()
       expect(row.isDeployed).toBe(false)
@@ -239,7 +243,7 @@ describe('Project foundation at the database and application boundary', () => {
       const release = createDeferred<void>()
       const archive = db.transaction(async (tx) => {
         const [connection] = await tx.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`)
-        await archiveProjectInTransaction(tx, f.projectId)
+        await archiveProjectInTransaction(tx, f.projectId, { kind: 'system' })
         held.resolve(connection.pid)
         await release.promise
       })
@@ -278,7 +282,7 @@ describe('Project foundation at the database and application boundary', () => {
     const archive = db.transaction(async (tx) => {
       const [connection] = await tx.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`)
       await tx.select().from(workflow).where(eq(workflow.id, workflowId)).for('update')
-      await archiveProjectInTransaction(tx, f.projectId)
+      await archiveProjectInTransaction(tx, f.projectId, { kind: 'system' })
       held.resolve(connection.pid)
       await release.promise
     })
@@ -305,7 +309,7 @@ describe('Project foundation at the database and application boundary', () => {
       const workflowIds = await Promise.all(f.ids.map((id) => addWorkflow(id, f.ownerId)))
       await expect(
         db.transaction(async (tx) => {
-          await archiveProjectInTransaction(tx, f.projectId)
+          await archiveProjectInTransaction(tx, f.projectId, { kind: 'system' })
           throw new Error('Abort compound archive')
         })
       ).rejects.toThrow('Abort compound archive')

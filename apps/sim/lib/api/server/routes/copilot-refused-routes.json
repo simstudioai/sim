@@ -80,6 +80,11 @@
     "operation": "access_requests.update_settings"
   },
   {
+    "method": "POST",
+    "path": "/api/v2/organizations/[organizationId]/assistant",
+    "operation": "knowledge.chat"
+  },
+  {
     "method": "GET",
     "path": "/api/v2/organizations/[organizationId]/invitations",
     "operation": "organizations.invitations.list"
@@ -188,6 +193,11 @@
     "method": "GET",
     "path": "/api/v2/organizations/[organizationId]/retired-workspaces/[workspaceId]/report/items",
     "operation": "organization.retired_workspaces.report.read"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/organizations/[organizationId]/search",
+    "operation": "knowledge.search"
   },
   {
     "method": "GET",

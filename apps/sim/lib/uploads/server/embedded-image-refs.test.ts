@@ -165,6 +165,25 @@ describe('hasEmbeddedFileRef', () => {
       '<!-- <img src="/api/files/view/wf_a"> --><script>"<img src=/api/files/view/wf_a>"</script><a href="/api/files/view/wf_a">a</a>'
     expect(hasEmbeddedFileRef(html, { fileId: 'wf_a' }, undefined, 'html')).toBe(false)
   })
+
+  it.each(['html', 'markdown'] as const)('stops looking in long, deeply nested %s', (format) => {
+    const text = 'text '.repeat(1_000_000)
+    const nested = (depth: number) =>
+      `${'<b>'.repeat(depth)}${text}<img src="/api/files/view/wf_image">`
+
+    expect(hasEmbeddedFileRef(nested(300), { fileId: 'wf_image' }, undefined, format)).toBe(true)
+    expect(hasEmbeddedFileRef(nested(500), { fileId: 'wf_image' }, undefined, format)).toBe(false)
+  })
+
+  it.each([
+    { document: 'closed tags', format: 'html', line: '<p>a <b>b</b><br></p>\n' },
+    { document: 'omitted end tags', format: 'html', line: '<tr><td><p>a<td><p>b\n' },
+    { document: 'placeholders', format: 'markdown', line: 'Set <name> to <value>.\n\n' },
+  ] as const)('reads all of a long document with $document', ({ format, line }) => {
+    const content = `${line.repeat(2_000)}<img src="/api/files/view/wf_image">`
+
+    expect(hasEmbeddedFileRef(content, { fileId: 'wf_image' }, undefined, format)).toBe(true)
+  })
 })
 
 describe('embedScanFormat', () => {
