@@ -45,6 +45,31 @@ export function PreviewError({ label, error }: { label: string; error: string })
   )
 }
 
+interface PreviewNoticeProps {
+  children: ReactNode
+}
+
+/** One line above a preview saying why it differs from the file's own rendering. */
+export function PreviewNotice({ children }: PreviewNoticeProps) {
+  return (
+    <p
+      role='status'
+      className='shrink-0 break-words border-[var(--border)] border-b px-4 py-2 text-[var(--text-body)] text-small'
+    >
+      {children}
+    </p>
+  )
+}
+
+/** Shown in place of a preview whose file holds no content. */
+export function PreviewEmpty() {
+  return (
+    <div className='flex min-h-0 flex-1 items-center justify-center p-6'>
+      <p className='text-[var(--text-muted)] text-small'>No data to display</p>
+    </div>
+  )
+}
+
 interface PreviewErrorBoundaryProps {
   /** Format label shown in the fallback, e.g. "PDF". */
   label: string
@@ -63,7 +88,7 @@ interface PreviewErrorBoundaryState {
  * and replacing the whole workspace view.
  *
  * Callers must `key` this boundary by the identity of the rendered content
- * (e.g. file id + data version) — the error state resets only via remount, so
+ * (the fetched buffer, not its version) — the error state resets only via remount, so
  * keying the child alone would leave a tripped boundary stuck on the fallback.
  */
 export class PreviewErrorBoundary extends Component<

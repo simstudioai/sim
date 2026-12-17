@@ -17,6 +17,15 @@ import type { EditableFileOwner } from '@/lib/workspace-files/ownership'
 export const MAX_EMBEDDED_IMAGES = 50
 
 /**
+ * How many tags may be open at once before a scan of `content` stops where it is. The parser
+ * searches them all at each closing tag, so a longer document, which can hold more of those, gets
+ * fewer. Tags left unclosed add up, such as a `<name>` placeholder on each line of a guide.
+ */
+function maxOpenTags(content: string): number {
+  return Math.max(256, Math.floor(2_000_000_000 / content.length))
+}
+
+/**
  * A parser of this module's own, not the `marked` singleton: the public share's referenced-by-doc
  * gate authorizes against what this returns, and a global `marked.use()` elsewhere in the process
  * must not be able to redefine an authorization boundary.
@@ -62,20 +71,60 @@ export function extractEmbeddedFileRefs(
   return { keys: [...keys], ids: [...ids] }
 }
 
-/** Matches one stored image reference without imposing a bulk export's asset-count limit. */
+/**
+ * Matches one stored image reference without imposing a bulk export's asset-count limit. `format`
+ * is how the document is displayed: HTML is parsed as HTML, because the markdown lexer would read
+ * its indented lines as code blocks and miss the images in them.
+ */
 export function hasEmbeddedFileRef(
   content: string,
   target: NonNullable<EmbeddedFileRef>,
+  owner?: EditableFileOwner,
+  format: 'markdown' | 'html' = 'markdown'
+): boolean {
+  const matches = (ref: NonNullable<EmbeddedFileRef>) =>
+    'fileId' in target
+      ? 'fileId' in ref && storedFileId(ref.fileId) === target.fileId
+      : 'key' in ref && ref.key === target.key
+  return format === 'html'
+    ? visitHtmlFileRefs(content, matches, owner)
+    : visitEmbeddedFileRefs(content, matches, owner)
+}
+
+/** How a document stored as `mimeType` is displayed, for {@link hasEmbeddedFileRef}. */
+export function embedScanFormat(mimeType: string): 'markdown' | 'html' {
+  const type = mimeType.split(';')[0].trim().toLowerCase()
+  return type === 'text/html' || type === 'application/xhtml+xml' ? 'html' : 'markdown'
+}
+
+/** Stops at the first accepted `<img>` reference in an HTML document. */
+function visitHtmlFileRefs(
+  content: string,
+  visit: (ref: NonNullable<EmbeddedFileRef>) => boolean,
   owner?: EditableFileOwner
 ): boolean {
-  return visitEmbeddedFileRefs(
-    content,
-    (ref) =>
-      'fileId' in target
-        ? 'fileId' in ref && storedFileId(ref.fileId) === target.fileId
-        : 'key' in ref && ref.key === target.key,
-    owner
-  )
+  const tagLimit = maxOpenTags(content)
+  let matched = false
+  let openTags = 0
+  const parser = new Parser({
+    onopentag(name, attributes) {
+      if (++openTags > tagLimit) {
+        parser.pause()
+        return
+      }
+      if (name !== 'img' || !attributes.src) return
+      const ref = extractEmbeddedFileRef(attributes.src, owner)
+      if (ref === null || !visit(ref)) return
+      matched = true
+      parser.pause()
+    },
+    onclosetag() {
+      openTags--
+    },
+  })
+  parser.write(content)
+  if (!matched) parser.end()
+  return matched
 }
 
 /** Stops at the first accepted reference; callers bound document bytes before parsing. */
@@ -96,12 +145,16 @@ function visitEmbeddedFileRefs(
     return false
   }
 
+  const tagLimit = maxOpenTags(content)
   let sourceDepth = 0
+  let openTags = 0
   let matched = false
   /** A single streaming parser preserves raw HTML context across inline Markdown tokens. */
   const htmlParser = new Parser({
     onopentag(name, attributes) {
-      if (
+      if (++openTags > tagLimit) {
+        htmlParser.pause()
+      } else if (
         sourceDepth > 0 ||
         name === 'pre' ||
         name === 'code' ||
@@ -116,6 +169,7 @@ function visitEmbeddedFileRefs(
       }
     },
     onclosetag() {
+      openTags--
       if (sourceDepth > 0) sourceDepth--
     },
   })
@@ -127,7 +181,7 @@ function visitEmbeddedFileRefs(
     if (token.type === 'image' && sourceDepth === 0 && record(token.href)) return true
     if (token.type === 'html') {
       htmlParser.write(token.text)
-      if (matched) return true
+      if (matched || openTags > tagLimit) return matched
     }
     const children = childrenOf(token)
     for (let i = children.length - 1; i >= 0; i--) stack.push(children[i])

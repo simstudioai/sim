@@ -101,10 +101,15 @@ export const AuditAction = {
    * server, outside any workflow or chat. Recorded for reads and writes alike.
    */
   TOOL_EXECUTED: 'tool.executed',
+  /** Organization Search or the Assistant called with a personal API key. */
+  SEARCH_API_CALLED: 'search_api.called',
 
   DOCUMENT_UPLOADED: 'document.uploaded',
   DOCUMENT_UPDATED: 'document.updated',
   DOCUMENT_DELETED: 'document.deleted',
+  DOCUMENT_KEPT: 'document.kept',
+  DOCUMENT_ARCHIVED: 'document.archived',
+  DOCUMENT_RESTORED: 'document.restored',
 
   ENVIRONMENT_UPDATED: 'environment.updated',
   ENVIRONMENT_DELETED: 'environment.deleted',
@@ -213,6 +218,7 @@ export const AuditAction = {
   ORG_MEMBER_REMOVED: 'org_member.removed',
   ORG_MEMBER_ROLE_CHANGED: 'org_member.role_changed',
   ORG_MEMBER_USAGE_LIMIT_CHANGED: 'org_member.usage_limit_changed',
+  ORG_DEFAULT_MEMBER_USAGE_LIMIT_CHANGED: 'organization.default_member_usage_limit_changed',
   ORG_MEMBER_PROFILE_UPDATED: 'org_member.profile_updated',
   ORG_PEOPLE_IMPORTED: 'org_people.imported',
   ORG_PEOPLE_SYNC_CONFIGURED: 'org_people.sync_configured',

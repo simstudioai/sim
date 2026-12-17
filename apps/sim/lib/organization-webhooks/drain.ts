@@ -41,6 +41,15 @@ const RETRY_DELAYS_MS = [
   2 * 60 * 60_000,
   4 * 60 * 60_000,
 ]
+/** The most a retry's jitter stretches its delay. */
+const RETRY_JITTER = 1.2
+/**
+ * How long after the previous failure the next one still continues the failure streak: past the
+ * longest jittered retry wait, plus an hour for a late wake. A longer gap means the endpoint had
+ * nothing to retry, so the next failure starts a new streak. organization-webhooks.mdx states it
+ * (5 hours 48 minutes): update it with this.
+ */
+const FAILURE_STREAK_GAP_MS = Math.max(...RETRY_DELAYS_MS) * RETRY_JITTER + 60 * 60_000
 /**
  * How long before its window ends a delivery whose backoff would outlast the window gets its last
  * attempt, so a failure late in the window still leaves it one more try.
@@ -292,7 +301,7 @@ async function recordSuccess(
     // Locks the endpoint first, like every writer of both, and only while it has state to change.
     await tx
       .update(organizationWebhookEndpoint)
-      .set({ lastSuccessAt: attemptedAt, failingSince: null })
+      .set({ lastSuccessAt: attemptedAt, failingSince: null, lastFailureAt: null })
       .where(
         and(
           sameEndpoint(endpoint),
@@ -331,7 +340,7 @@ async function recordSuccess(
 /** The wait after a delivery's `attempts`th failed attempt, jittered by ±20%. */
 function retryDelayMs(attempts: number): number {
   const delay = RETRY_DELAYS_MS[Math.min(attempts, RETRY_DELAYS_MS.length) - 1]
-  return backoffWithJitter(1, null, { baseMs: delay, maxMs: delay * 1.2 })
+  return backoffWithJitter(1, null, { baseMs: delay, maxMs: delay * RETRY_JITTER })
 }
 
 async function disableFailingEndpointTx(
@@ -358,11 +367,12 @@ async function disableFailingEndpointTx(
 
 /**
  * Records a failed attempt on the delivery, and on the endpoint unless its URL has changed since:
- * `failing_since` marks the first failure since the last success, and 72 hours of it turn the
- * endpoint off. The delivery's next attempt is the endpoint's backoff, since it heads the queue,
- * except after a URL change, when it stays due so the new URL gets it right away. A backoff that
- * would outlast the delivery's window is cut short to a last attempt just before the window ends;
- * the delivery fails only once its window has passed.
+ * `failing_since` marks the first failure of the streak, and 72 hours of it turn the endpoint off.
+ * A streak runs from failure to failure; a success, or a gap after the previous failure longer
+ * than {@link FAILURE_STREAK_GAP_MS}, ends it. The delivery's next attempt is the endpoint's
+ * backoff, since it heads the queue, except after a URL change, when it stays due so the new URL
+ * gets it right away. A backoff that would outlast the delivery's window is cut short to a last
+ * attempt just before the window ends; the delivery fails only once its window has passed.
  */
 async function recordFailure(
   endpoint: Endpoint,
@@ -416,10 +426,15 @@ async function recordFailure(
     if (!active) return { kind: 'done' }
     if (urlReplaced) return { kind: 'continue' }
 
+    const attemptedAtSql = sql`${attemptedAt.toISOString()}::timestamp`
+    const streakGapStart = new Date(attemptedAt.getTime() - FAILURE_STREAK_GAP_MS).toISOString()
+    // The endpoint row is locked above, so failures are recorded one at a time, in order.
     const [failing] = await tx
       .update(organizationWebhookEndpoint)
       .set({
-        failingSince: sql`coalesce(${organizationWebhookEndpoint.failingSince}, ${attemptedAt.toISOString()}::timestamp)`,
+        // A streak recorded before `last_failure_at` existed has none, and continues.
+        failingSince: sql`CASE WHEN ${organizationWebhookEndpoint.lastFailureAt} < ${streakGapStart}::timestamp THEN ${attemptedAtSql} ELSE coalesce(${organizationWebhookEndpoint.failingSince}, ${attemptedAtSql}) END`,
+        lastFailureAt: attemptedAt,
       })
       .where(sameEndpoint(endpoint))
       .returning({ failingSince: organizationWebhookEndpoint.failingSince })

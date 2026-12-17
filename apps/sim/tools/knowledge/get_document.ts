@@ -8,6 +8,7 @@ export const knowledgeGetDocumentTool: InternalToolConfig<any, KnowledgeGetDocum
     'Get full details of a single document including tags, connector metadata, and processing status',
   version: '1.0.0',
   effect: 'read',
+  contentUse: 'none',
 
   params: {
     knowledgeBaseId: {

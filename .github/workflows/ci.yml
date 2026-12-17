@@ -74,7 +74,7 @@ jobs:
         with:
           sparse-checkout: .github/scripts
           persist-credentials: false
-      - name: Require this commit's passed merge-queue run (staging) or push validation
+      - name: Require this commit's passed merge-queue run or push validation
         env:
           GH_TOKEN: ${{ github.token }}
           PUSH_BEFORE: ${{ github.event.before }}
@@ -270,9 +270,11 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
+      # Dev builds go to dev's own repository (`<repo>/dev`), which only the dev CI role can write
+      # and the dev pipelines deploy from.
       - name: Resolve ECR repo name
         id: ecr-repo
-        run: echo "name=$ECR_REPO" >> $GITHUB_OUTPUT
+        run: echo "name=${ECR_REPO:+$ECR_REPO/dev}" >> $GITHUB_OUTPUT
         env:
           ECR_REPO: ${{ matrix.ecr_repo_secret == 'ECR_APP' && secrets.ECR_APP || matrix.ecr_repo_secret == 'ECR_MIGRATIONS' && secrets.ECR_MIGRATIONS || matrix.ecr_repo_secret == 'ECR_REALTIME' && secrets.ECR_REALTIME || matrix.ecr_repo_secret == 'ECR_PII' && secrets.ECR_PII || '' }}
 
@@ -377,6 +379,8 @@ jobs:
     runs-on: *runner-matrix
     timeout-minutes: 30
     permissions:
+      # actions: read lets the app entry find this commit's merge-queue image build.
+      actions: read
       contents: read
       packages: write
       id-token: write
@@ -444,10 +448,14 @@ jobs:
           username: ${{ github.repository_owner }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # Staging builds go to staging's own repository (`<repo>/staging`), which only the staging CI
+      # role can write and the staging pipelines deploy from. Only main writes the shared
+      # repositories, which production deploys from and which refuse every other CI role.
       - name: Resolve ECR repo name
         id: ecr-repo
-        run: echo "name=$ECR_REPO" >> $GITHUB_OUTPUT
+        run: echo "name=${ECR_REPO:+$ECR_REPO$SUFFIX}" >> $GITHUB_OUTPUT
         env:
+          SUFFIX: ${{ github.ref == 'refs/heads/staging' && '/staging' || '' }}
           ECR_REPO: ${{ matrix.ecr_repo_secret == 'ECR_APP' && secrets.ECR_APP || matrix.ecr_repo_secret == 'ECR_MIGRATIONS' && secrets.ECR_MIGRATIONS || matrix.ecr_repo_secret == 'ECR_REALTIME' && secrets.ECR_REALTIME || matrix.ecr_repo_secret == 'ECR_PII' && secrets.ECR_PII || '' }}
 
       # Only sha tags here — the ECR deploy tags (latest/staging) are applied
@@ -485,8 +493,20 @@ jobs:
 
           echo "tags=${TAGS}" >> $GITHUB_OUTPUT
 
+      # A staging commit that went through the merge queue usually has its app image built already
+      # (app-image-candidate.yml): copy that instead of building. Builds as before otherwise.
+      - name: Reuse the merge queue's app image
+        id: candidate
+        if: matrix.id == 'app' && github.ref == 'refs/heads/staging'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          APP_REPO: ${{ steps.ecr-repo.outputs.name }}
+          CANDIDATE_REPO: ${{ secrets.ECR_APP_CANDIDATES }}
+        run: bash .github/scripts/reuse-app-image-candidate.sh
+
       - name: Build and push images
-        if: steps.meta.outputs.skip != 'true'
+        if: steps.meta.outputs.skip != 'true' && steps.candidate.outputs.reused != 'true'
         uses: ./.github/actions/image
         with:
           provider: ${{ vars.CI_PROVIDER }}
@@ -586,18 +606,23 @@ jobs:
         run: |
           REGISTRY="${{ steps.login-ecr.outputs.registry }}"
 
+          # Dev and staging deploy from their own repositories (`<repo>/<env>`); only main moves a
+          # tag in the shared repositories production deploys from.
           RELEASE_TAG=""
+          SUFFIX=""
           if [ "${{ github.ref }}" = "refs/heads/main" ]; then
             ECR_TAG="latest"
             # ECR lifecycle retains release- aliases as prod rollback targets.
             RELEASE_TAG="release-${SOURCE_TAG}"
           elif [ "${{ github.ref }}" = "refs/heads/dev" ]; then
             ECR_TAG="dev"
+            SUFFIX="/dev"
           else
             ECR_TAG="staging"
+            SUFFIX="/staging"
           fi
-
-          APP_REPO="${{ secrets.ECR_APP }}"
+          ECR_REPOS=$(for repo in $ECR_REPOS; do echo "${repo}${SUFFIX}"; done)
+          APP_REPO="${{ secrets.ECR_APP }}${SUFFIX}"
 
           # Verify every sha image exists before moving any deploy tag, so a
           # missing/expired image aborts the whole promotion up front.

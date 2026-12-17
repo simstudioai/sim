@@ -63,7 +63,12 @@ describe('GET /api/organizations/[id]/members/[memberId]/usage-limit', () => {
     queueTableRows(member, [{ role: 'admin' }])
     mockIsOrgMemberUsageLimitTarget.mockResolvedValue(true)
     mockGetOrgMemberUsageForCurrentPeriod.mockResolvedValue(1) // $1 -> 200 credits
-    mockGetOrgMemberUsageLimit.mockResolvedValue(2) // $2 -> 400 credits
+    mockGetOrgMemberUsageLimit.mockResolvedValue({
+      limit: 2,
+      source: 'member',
+      memberLimit: 2,
+      defaultLimit: null,
+    }) // $2 -> 400 credits
     mockGetOrganizationSubscription.mockResolvedValue(null)
   })
 
@@ -82,6 +87,9 @@ describe('GET /api/organizations/[id]/members/[memberId]/usage-limit', () => {
       data: {
         creditsUsed: 200,
         creditLimit: 400,
+        limitSource: 'member',
+        memberCreditLimit: 400,
+        defaultCreditLimit: null,
         billingInterval: 'month',
       },
     })

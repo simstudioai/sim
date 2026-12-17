@@ -116,10 +116,14 @@ export function toInternalKnowledgeDocument<
     processingCompletedAt?: Date | string | null
     date1?: Date | string | null
     date2?: Date | string | null
+    lastUsedAt?: Date | string | null
   },
 >(document: T): DocumentData {
   return documentDataSchema.parse({
     ...document,
+    ...(document.lastUsedAt !== undefined
+      ? { lastUsedAt: serializeNullableDate(document.lastUsedAt) }
+      : {}),
     uploadedAt: serializeDate(document.uploadedAt),
     processingQueuedAt: serializeNullableDate(document.processingQueuedAt ?? null),
     processingStartedAt: serializeNullableDate(document.processingStartedAt ?? null),
@@ -216,7 +220,7 @@ export function toInternalKnowledgeConnectorDetail<
 
 export function toInternalKnowledgeDocumentUpload(
   session: UploadSessionRecord,
-  document: CreatedKnowledgeDocument | null
+  document: (CreatedKnowledgeDocument & { lastUsedAt?: Date | null }) | null
 ) {
   if (!session.knowledgeBaseId) {
     throw new Error('Knowledge-document upload session is missing its knowledge base')
@@ -243,6 +247,7 @@ export function toInternalKnowledgeDocumentUpload(
           characterCount: document.characterCount,
           enabled: document.enabled,
           createdAt: serializeNullableDate(document.uploadedAt),
+          lastUsedAt: serializeNullableDate(document.lastUsedAt ?? null),
         }
       : null,
   }

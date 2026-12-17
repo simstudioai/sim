@@ -32,7 +32,7 @@ import {
   isCompiledDocumentBuffer,
 } from '@/lib/uploads/documents/compile'
 import { storedObjectEtag } from '@/lib/uploads/server/delivery'
-import { hasEmbeddedFileRef } from '@/lib/uploads/server/embedded-image-refs'
+import { embedScanFormat, hasEmbeddedFileRef } from '@/lib/uploads/server/embedded-image-refs'
 import { resolveServableImageBytes } from '@/lib/uploads/server/image-derivative'
 import { type ByteRange, MAX_BUFFERED_TRANSFER_BYTES } from '@/lib/uploads/shared/types'
 import { resolveEffectiveMimeType } from '@/lib/uploads/utils/file'
@@ -231,7 +231,9 @@ async function finish(
       organizationId: snapshot.organizationId,
     }
   })
-  await reportWorkspaceFileDelivery(result.secretProvenance, servedFile.id)
+  await reportWorkspaceFileDelivery(result.secretProvenance, servedFile.id, {
+    inputFileIds: manifest.dependencies.map((file) => file.id),
+  })
   recordPublicShareDownload({
     workspaceId: manifest.snapshot.workspaceId,
     organizationId: result.organizationId,
@@ -543,7 +545,14 @@ export async function readPublicFileShareInline({
                     (snapshot.owner.entityType === 'project' &&
                       ref.projectId === snapshot.owner.entityId))
               )
-            : hasEmbeddedFileRef(source, reference, snapshot.owner))
+            : hasEmbeddedFileRef(
+                source,
+                reference,
+                snapshot.owner,
+                embedScanFormat(
+                  resolveEffectiveMimeType(snapshot.file.contentType, snapshot.file.originalName)
+                )
+              ))
         if (!embedded) throw new OrchestrationError('not_found', 'Embedded image not found')
         const [file] = await tx
           .select()

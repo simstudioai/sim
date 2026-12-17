@@ -9,6 +9,7 @@ import {
   workflowEdges,
   workflowSubflows,
 } from '@sim/db'
+import { sealBlockSubBlocks } from '@sim/db/sealed-json'
 import { withUtcTimestamps } from '@sim/db/timestamps'
 import { createLogger } from '@sim/logger'
 import { getActiveWorkflowContext } from '@sim/platform-authz/workflow'
@@ -1029,7 +1030,7 @@ async function handleBlocksOperationTx(
             positionX: String((block.position as { x: number; y: number }).x),
             positionY: String((block.position as { x: number; y: number }).y),
             data: (block.data as Record<string, unknown> | undefined) || {},
-            subBlocks: mergedSubBlocks,
+            subBlocks: sealBlockSubBlocks(block.type as string, mergedSubBlocks),
             outputs: (block.outputs as Record<string, unknown>) || {},
             enabled: (block.enabled as boolean) ?? true,
             horizontalHandles: (block.horizontalHandles as boolean) ?? true,
@@ -1994,6 +1995,7 @@ async function loadSubblockUpdateBlocks(tx: DbOrTx, workflowId: string) {
   const allBlocks = await tx
     .select({
       id: workflowBlocks.id,
+      type: workflowBlocks.type,
       subBlocks: workflowBlocks.subBlocks,
       locked: workflowBlocks.locked,
       data: workflowBlocks.data,
@@ -2066,7 +2068,7 @@ async function handleSubblockOperationTx(
         await tx
           .update(workflowBlocks)
           .set({
-            subBlocks: blocksById[blockId].subBlocks,
+            subBlocks: sealBlockSubBlocks(blocksById[blockId].type, blocksById[blockId].subBlocks),
             updatedAt: new Date(),
           })
           .where(and(eq(workflowBlocks.id, blockId), eq(workflowBlocks.workflowId, workflowId)))
@@ -2096,7 +2098,7 @@ async function handleSubblockOperationTx(
       await tx
         .update(workflowBlocks)
         .set({
-          subBlocks,
+          subBlocks: sealBlockSubBlocks(block.type, subBlocks),
           data: { ...((block.data as Record<string, unknown>) || {}), canonicalModes },
           updatedAt: new Date(),
         })
@@ -2264,7 +2266,11 @@ async function handleWorkflowOperationTx(
 
       await tx.delete(workflowSubflows).where(eq(workflowSubflows.workflowId, workflowId))
 
-      const blockValues = Object.values(merged.blocks)
+      /** Protected blocks are carried over as read (plaintext), so every row is sealed here. */
+      const blockValues = Object.values(merged.blocks).map((row) => ({
+        ...row,
+        subBlocks: sealBlockSubBlocks(row.type, row.subBlocks),
+      }))
       if (blockValues.length > 0) {
         await tx.insert(workflowBlocks).values(blockValues)
       }

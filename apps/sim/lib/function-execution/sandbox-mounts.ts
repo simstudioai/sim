@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { recordStorageKeyUse } from '@/lib/content-use/record'
 import { reportDurableSecretProvenanceUnrecorded } from '@/lib/execution/durable-secret-provenance-telemetry'
 import { resolveStoredFileProvenanceSource } from '@/lib/execution/payloads/file-secret-provenance'
 import {
@@ -136,6 +137,7 @@ export async function pushSandboxFileMount(
       source.storageContext,
       MOUNT_URL_TTL_SECONDS
     )
+    recordStorageKeyUse(source.storageContext, source.key)
     /**
      * Granted exactly what it was charged, so the aggregate stays honest without a
      * stat round-trip per file. Charging the recorded size while permitting the

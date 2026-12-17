@@ -14,6 +14,7 @@ import { parseOrganizationApiKeyScopes } from '@/lib/api/contracts/api-keys'
 import type { V2CredentialHeaders } from '@/lib/api/server/routes/v2-credential-headers'
 import { hashApiKey, isOrganizationApiKeyFormat } from '@/lib/api-key/crypto'
 import { API_KEY_EXPIRED } from '@/lib/api-key/policy-messages'
+import { AUTH_DISABLED_PRINCIPAL, personalApiKeyPrincipal } from '@/lib/api-key/principal'
 import { updateApiKeyLastUsed, updateOrganizationApiKeyLastUsed } from '@/lib/api-key/service'
 import {
   InvalidOAuthAccessTokenError,
@@ -82,7 +83,9 @@ interface ApiKeyRow {
   userId: string
   workspaceId: string | null
   type: string
+  name: string
   access: ApiKeyAccess
+  scopes: string[] | null
   expiresAt: Date | null
   /** The joined owner's id: `null` only when the owner row is gone (`user.banned` is itself nullable). */
   ownerUserId: string | null
@@ -185,7 +188,9 @@ async function authenticateApiKey(
       userId: apiKey.userId,
       workspaceId: apiKey.workspaceId,
       type: apiKey.type,
+      name: apiKey.name,
       access: apiKey.access,
+      scopes: apiKey.scopes,
       expiresAt: apiKey.expiresAt,
       ownerUserId: user.id,
       userBanned: user.banned,
@@ -202,12 +207,7 @@ async function authenticateApiKey(
 
   if (row.type === 'personal') {
     return {
-      principal: {
-        kind: 'personal_api_key',
-        userId: row.userId,
-        keyId: row.id,
-        access: row.access,
-      },
+      principal: personalApiKeyPrincipal(row),
       rateLimitSubjectIds: [`api-key:${row.id}`, `user:${row.userId}`],
       rateLimitSubscription: await personalSubscription(row.userId),
       keyType: 'personal',
@@ -302,12 +302,7 @@ async function authenticate(
 ): Promise<V2ApiKeyAuthContext> {
   if (isAuthDisabled) {
     return {
-      principal: {
-        kind: 'personal_api_key',
-        userId: ANONYMOUS_USER_ID,
-        keyId: 'auth-disabled',
-        access: 'write',
-      },
+      principal: AUTH_DISABLED_PRINCIPAL,
       rateLimitSubjectIds: [`user:${ANONYMOUS_USER_ID}`],
       rateLimitSubscription: null,
       keyType: 'personal',

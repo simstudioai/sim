@@ -47,7 +47,7 @@ Sim checks returned content against these restrictions independently of the quer
 
 Choose **Group** in the source's **Scope** field and enter the numeric group ID or full group path. Enable **Include subgroups** only if descendant projects should be included. Sim supports up to **50,000 projects** visible to the source token, subject to the CSV limits below and a 16 MiB limit for saved project IDs and paths. Projects shared from outside the group are excluded.
 
-When you save a group, Sim lists up to 100 projects per page in the background. Keep the settings page open until the save finishes. The count advances after each page, even when GitLab omits the total. Discovery checkpoints expire after two hours. GitLab's offset and rate limits still apply.
+When you save a group, Sim reads the group's project list before the save completes. Keep the settings page open until the save finishes; the project count advances as Sim reads the list, even when GitLab doesn't report a total. A group of 50,000 projects typically takes 25 minutes or more, longer with queueing or GitLab rate limits. A read that hasn't finished within two hours fails; save the group again to restart it.
 
 The same permission strategies apply. Group membership alone never grants access to every project: administrator mode checks each project's current permissions, and non-admin mode requires a CSV grant for each project and reader. The source token must be able to read every project you want to search.
 
@@ -57,14 +57,14 @@ In CSV mode, search uses GitLab's group search API and checks each result agains
 
 Group search stops at 10,000 candidates per content type to respect GitLab's Advanced Search window. Sim marks this as partial and asks you to narrow the query or target a project. This candidate limit applies before permission filtering. Renamed or moved projects are blocked until a successful refresh; projects outside the configured group remain excluded. See GitLab's [search capabilities and pagination limits](https://docs.gitlab.com/api/search/).
 
-To expand an existing deployment, create a **separate group source** after the application deployment finishes. Keep the working project source and its CI variables unchanged while validating the group. Give the group job its new `SIM_SOURCE_ID`, then pause the old source after confirming the wider setup. Regular knowledge-base ingestion remains project-scoped.
+Each group needs its own source and, in CSV mode, its own CI job. If a project source already covers part of the group, keep it and its CI job running until the group source works, then pause the project source. GitLab knowledge base connectors cover a single project.
 
-An organization admin can add more groups without contacting Sim:
+To add a group, an organization **Admin**:
 
 1. Open **Settings → Sources → GitLab → Add connection**, choose **Scope → Group**, and enter the group ID and matching **Include subgroups** setting.
-2. Supply a token with access to that group and both permission CSVs, then save. For a large group, start with a small valid subset of grants and use CI to upload the full snapshot before expanding access to the wider team.
+2. Supply a token with access to that group and both permission CSVs, then save. For a large group, start with a small valid subset of grants, then upload the full snapshot with CI before giving the wider team access.
 3. Open the saved connection and copy **Source ID**. It is also the final segment of `/o/<organizationId>/settings/integrations/sources/<sourceId>`.
-4. Create a CI job for that group using its new `SIM_SOURCE_ID` and matching `--group` value. Reuse `SIM_ORG_ID` and the admin-owned `SIM_API_KEY`; leave existing groups' jobs unchanged.
+4. Create a CI job for that group using its new `SIM_SOURCE_ID` and matching `--group` value. Reuse `SIM_ORG_ID` and the admin-owned `SIM_API_KEY`; leave other groups' jobs unchanged.
 
 ## Non-admin CSV permissions
 
@@ -89,7 +89,7 @@ engineering/platform,456
 Use the full namespace path even if **Project** contains a numeric ID. Include inherited members explicitly. A grant without an email mapping grants nothing; rows for other projects cannot expand this source.
 
 - Each file has exactly two columns in the shown order and at least one data row. Template headers or headerless data are accepted.
-- Use UTF-8 CSV. Manual uploads accept **8 MiB and 500,000 data rows per file**. The existing single-request API also requires the complete JSON body to fit **10 MiB**.
+- Use UTF-8 CSV. Manual uploads accept **8 MiB and 500,000 data rows per file**. The single-request replacement API also requires the complete JSON body to fit **10 MiB**.
 - The [CI uploader](#automate-updates-with-gitlab-ci) accepts **500,000 user records** and **5 million project/user rows**, including duplicates. For larger groups, use [compact reader lists](#compact-reader-lists) for up to **50 million project/user grants**. Both formats allow **1 GiB** total across **4,096 parts**.
 - Identical rows are deduplicated. Conflicting user-ID/email mappings and malformed rows are rejected.
 
@@ -138,9 +138,9 @@ For 50,000 projects with one membership page each, budget approximately 51,000 r
 
 Repository count is not the request count for a search. In CSV group mode, Sim uses group-level search where GitLab supports it, then verifies the projects of readable results. For example, one group-search page with results from ten projects needs about 13 GitLab requests. Opening a code or wiki result adds about five calls; an issue with a short discussion adds about seven. Broader queries, more groups, pagination and project-search fallbacks increase these counts. These are planning examples, not measured latency or fixed per-question limits.
 
-These live Search sources do not periodically crawl projects. A 50,000-project catalog needs approximately 500 listing calls per discovery, plus identity checks. Saving group settings and replacing CSVs trigger discovery; a staged import validates at both creation and completion. Discovery reads pages sequentially and resumes from the last checkpoint between worker runs. At three seconds per page, allow about 25 minutes per pass for 50,000 projects, plus queue time, retries, and rate limits.
+Search sources don't crawl projects on a schedule. Sim re-reads a group's project list when you save group settings and when CSVs are replaced; a CI upload re-reads it at the start and again at the end. For 50,000 projects, each read makes about 500 GitLab requests and takes roughly 25 minutes, plus queue time.
 
-Sim can configure an organization-wide outbound ceiling for a GitLab host, shared by its Search sources and application processes. The CI exporter runs in your infrastructure and has a separate ceiling. Agree both budgets and GitLab's endpoint-specific limits before rollout. Self-hosted operators can use [`OUTBOUND_REQUEST_LIMITS`](/platform/self-hosting/environment-variables#outbound-request-limits).
+Search traffic and the CI exporter count separately against your GitLab instance's rate limits. Agree a budget for both with your GitLab administrator before giving the wider team access. On a self-hosted deployment, operators can cap Sim's requests to a GitLab host with [`OUTBOUND_REQUEST_LIMITS`](/platform/self-hosting/environment-variables#outbound-request-limits).
 
 One Search call covers at most 20 connected accounts. Skipped accounts are reported explicitly; API and MCP callers can repeat the query with `nativeQueries[].accountId`, targeting up to nine accounts per follow-up. The Search UI does not automatically traverse all remaining accounts. The group search candidate window described above also remains in effect.
 
@@ -160,11 +160,11 @@ To rotate the PAT, supply its replacement in source settings. A blank token reta
 
 ### Automate updates with GitLab CI
 
-After an admin configures a source in **Non-admin token** mode, a job can [read its revision](/api-reference/organizations/getSearchSourcePermissions), export current permissions, and upload both CSVs. Copy **Source ID** from the saved connection into `SIM_SOURCE_ID`; copy `SIM_ORG_ID` from `/o/<organizationId>/settings/integrations/sources/<sourceId>`. Set `SIM_BASE_URL` to your Sim origin (for hosted Sim, `https://www.sim.ai`).
+After an organization **Admin** configures a source in **Non-admin token** mode, a job can [read its revision](/api-reference/organizations/getSearchSourcePermissions), export current permissions, and upload both CSVs. Copy **Source ID** from the saved connection into `SIM_SOURCE_ID`; copy `SIM_ORG_ID` from `/o/<organizationId>/settings/integrations/sources/<sourceId>`. Set `SIM_BASE_URL` to your Sim origin (for Sim Cloud, `https://www.sim.ai`).
 
-Store an organization admin's [personal Sim API key](/api-reference/authentication) with [**Full access**](/api-reference/authentication#key-access) as a [masked, protected GitLab CI variable](https://docs.gitlab.com/ci/variables/) named `SIM_API_KEY`. A personal key inherits its owner's access; a read-only key can read the revision but not replace the CSVs. Permission uploads cannot change the GitLab PAT, host, or configured scope.
+Store an organization **Admin**'s [personal Sim API key](/api-reference/authentication) with [**Full access**](/api-reference/authentication#key-access) as a [masked, protected GitLab CI variable](https://docs.gitlab.com/ci/variables/) named `SIM_API_KEY`. A personal key inherits its owner's access; a read-only key can read the revision but not replace the CSVs. Permission uploads cannot change the GitLab PAT, host, or configured scope.
 
-For large groups, update the uploader in your repository before the next run. The current uploader and Sim CLI `permissions upload` command wait for background discovery before creating and completing each import. The Python uploader reports progress on stderr. The CLI shows progress in interactive use and keeps machine-readable output clean. Existing source IDs, CI variables, and CSV formats stay the same.
+For group sources, the uploader and the Sim CLI `permissions upload` command wait while Sim re-reads the group's project list before and after each upload. The Python uploader reports progress on stderr. The CLI shows progress in interactive use and keeps machine-readable output clean.
 
 Commit [the exporter above](#export-both-csvs-from-gitlab) at `ci/export-gitlab-permissions.py` and [upload-permissions.py](/static/examples/gitlab/upload-permissions.py) at `ci/upload-permissions.py`. Both use Python 3.10 or later with no extra packages. Set `GITLAB_EXPORT_TOKEN`, `GITLAB_PROJECT` (full path or numeric ID), and the Sim variables above. This example uses `CI_SERVER_URL` for the GitLab host and runs on a schedule against a protected branch. Choose the schedule based on how quickly permission changes must reach Sim.
 
@@ -208,13 +208,13 @@ python3 ci/export-gitlab-permissions.py \
   --output-dir "$export_root/permissions" --requests-per-minute 60
 ```
 
-Set `GITLAB_GROUP` to the configured group's full path or numeric ID. Add `--include-subgroups` if enabled in Sim. The existing `--project` command, CSV headers, source IDs, and revision checks are unchanged. The [single-request replacement API](/api-reference/organizations/replaceSearchSourcePermissions) remains available within its original limits. Grants for projects outside the configured group are rejected; a reused path with a different project ID requires a new connection.
+Set `GITLAB_GROUP` to the configured group's full path or numeric ID. Add `--include-subgroups` if enabled in Sim. The [single-request replacement API](/api-reference/organizations/replaceSearchSourcePermissions) accepts uploads within the manual-upload limits above. Grants for projects outside the configured group are rejected; a reused path with a different project ID requires a new connection.
 
 ### Compact reader lists
 
-For a group with more than 5 million grants, update [the exporter](/static/examples/gitlab/export-permissions.py) and [the uploader](/static/examples/gitlab/upload-permissions.py). Use **one** of these options per group.
+For a group with more than 5 million grants, use compact reader lists with [the exporter](/static/examples/gitlab/export-permissions.py) and [the uploader](/static/examples/gitlab/upload-permissions.py). Use **one** of these options per group.
 
-- **New export** — add `--compact` to the group **export** command. The current Python uploader and Sim CLI recognize the compact header automatically.
+- **New export** — add `--compact` to the group **export** command. The Python uploader and Sim CLI recognize the compact header automatically.
 - **Existing pair CSV** — if you have a complete, current export with all rows for each project together, add `--compact` to the Python **upload** command instead. Keep the revision read before that export. This converts the file on the runner without fetching GitLab memberships again.
 
 Keep `users.csv`, the source ID and the upload sequence unchanged. Compact files start with `project_path,user_ids` and have one row per project, such as `engineering/platform,12 34 56`. List only explicitly authorized user IDs, separated by single spaces, with no duplicates. Sim counts project rows in the saved summary. Each group can have up to 50,000 projects, 50,000 readers per project and 50 million grants total, subject to the upload size limits. A fresh export still reads GitLab membership pages. At 100 members per page and 60 requests per minute, 50 million memberships take at least 139 hours. Adjust the example job timeout or use a current permission snapshot from your own pipeline.
@@ -223,7 +223,7 @@ For direct staged imports set `projectPermissions.format` to `project-readers`, 
 
 ### Direct API uploads
 
-If you call the API directly, send `POST /api/v2/organizations/{organizationId}/search/sources/discoveries` with `sourceId` and `expectedRevision`. Poll `GET /api/v2/organizations/{organizationId}/search/sources/discoveries/{discoveryId}` with the same credential every five seconds until `ready`. Include the returned `discoveryId` in the import creation or inline replacement body. After uploading all parts, start a **new** discovery with the same inputs plus `importId`, then pass its ready ID to import completion. A ready listing expires after ten minutes. Project sources return `ready` without an ID. Requests without a discovery ID retain synchronous validation with a five-minute limit.
+If you call the API directly, send `POST /api/v2/organizations/{organizationId}/search/sources/discoveries` with `sourceId` and `expectedRevision`. Poll `GET /api/v2/organizations/{organizationId}/search/sources/discoveries/{discoveryId}` with the same credential every five seconds until `ready`. Include the returned `discoveryId` in the import creation or inline replacement body. After uploading all parts, start a **new** discovery with the same inputs plus `importId`, then pass its ready ID to import completion. A ready listing expires after ten minutes. Project sources return `ready` without an ID. Requests without a discovery ID use synchronous validation with a five-minute limit.
 
 A successful update returns the new revision. The uploader retries identical part and completion requests after transient connection errors, `429`, or server errors, honoring `Retry-After`. It never substitutes a newer revision. On a conflict, rerun the job from the revision read and export so the files reflect current permissions. Interrupted imports expire; they do not replace the previous grants. If the connection drops after completion, the update may already have succeeded.
 
@@ -231,14 +231,14 @@ An invalid or header-only export leaves the previous grants in place. Alert on f
 
 ## Manage sources from the CLI
 
-Organization admins can also configure sources with the [Sim CLI](/cli/organizations). Use a personal Sim API key with Full access, or an OAuth login with the required API scopes. Workspace API keys cannot administer organization sources.
+Organization **Admins** can also configure sources with the [Sim CLI](/cli/organizations). Use a personal Sim API key with Full access, or an OAuth login with the required API scopes. Workspace API keys cannot administer organization sources.
 
 ```bash
 sim organizations search sources list --organization "$SIM_ORG_ID"
 sim organizations search sources get "$SIM_SOURCE_ID" --organization "$SIM_ORG_ID"
 ```
 
-The returned `id` is `SIM_SOURCE_ID`. Creating an additional group requires a separate source and CI job targeting that ID. Existing sources and CI upload commands remain unchanged.
+The returned `id` is `SIM_SOURCE_ID`. Each additional group needs its own source and a CI job targeting its ID.
 
 For a new source, approve GitLab in Settings and run `prepare` once. For large groups, complete background discovery between `prepare` and `create`:
 
@@ -259,7 +259,7 @@ Use the same host, project/group selection, and permission strategy as Settings.
 
 To change a group, read the source first, edit the complete configuration, and supply matching CSVs with the current permission revision. To rotate only the GitLab PAT, discover with the replacement token for large groups. Use `sim organizations search sources update "$SIM_SOURCE_ID" --organization "$SIM_ORG_ID" --api-key @replacement-pat.txt --permission-config @permission-config.json --yes`. Keep `provider`, `mode`, the current `expectedRevision` and any ready `discoveryId` in the file. Omit both CSVs to retain grants. A successful rotation advances the revision. Use `--status paused --yes` or `--status active --yes` to pause or resume. Neither action changes the source ID. Integration approval remains a separate organization setting.
 
-The CLI can replace the Python uploader in an existing CI job:
+The CLI can replace the Python uploader in a CI job:
 
 ```bash
 # Pin before running the GitLab export.

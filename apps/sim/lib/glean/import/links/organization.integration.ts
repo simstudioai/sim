@@ -64,6 +64,7 @@ import { addPerson, importOf, withGleanFixtures } from '@/lib/glean/import/fixtu
 import { type GleanKindImport, importWith } from '@/lib/glean/import/kinds'
 import { organizationLinkKind } from '@/lib/glean/import/links/organization-writer'
 import { goLinkWriter } from '@/lib/glean/import/links/writer'
+import { readProgress } from '@/lib/glean/import/progress'
 import { workOnRun } from '@/lib/glean/import/run'
 import { startRun } from '@/lib/glean/import/runs'
 import { saveSettings } from '@/lib/glean/import/settings'
@@ -457,6 +458,31 @@ describe('what an admin sees and confirms', () => {
     await bring()
     expect(Object.keys(await simLinks())).toEqual(['open'])
     expect(byName(await results())['go/odd'].outcome).toBe('rejected')
+  })
+
+  it('never shows one it forgot as missing, though another worker finds it listed again', async () => {
+    const listed = [shortcut(1, 'back', emailOf(colleague)), shortcut(2, 'open', null)]
+    glean.shortcuts = listed
+    await look()
+    glean.shortcuts = listed.slice(1)
+    const { run } = await startRun(actor(admin), 'preview')
+    const isAsking = async () => {
+      const [row] = await db.select().from(sourceImportRun).where(eq(sourceImportRun.id, run.id))
+      return readProgress(row.progress).listing?.check !== undefined
+    }
+    for (let slice = 0; slice < 200 && !(await isAsking()); slice++) {
+      await workOnRun(run.id, { budgetMs: 1 })
+    }
+    expect(await isAsking()).toBe(true)
+    glean.shortcuts = listed
+    await workOnRun(run.id)
+    expect((await state()).listing).toBe(run.id)
+    expect((await toAdd()).map(({ name }) => name)).toEqual(['go/open'])
+    await look()
+    expect(byName(await toAdd())['go/back']).toMatchObject({
+      url: 'https://wiki.acme.example/1',
+      owner: nameOf(colleague),
+    })
   })
 
   it('refuses to confirm a listing once Glean was looked at again, even if that was cut short', async () => {

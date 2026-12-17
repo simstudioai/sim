@@ -1,4 +1,5 @@
 /** GitLab group Search: a complete 50,000-project group and its over-bound rediscovery. */
+import { createPersonalApiKeyPrincipal } from '@sim/testing/factories/principal.factory'
 import { describe, expect, it, vi } from 'vitest'
 import {
   createGitlabGroupFixture,
@@ -160,12 +161,7 @@ describe('GitLab group Search permission boundary', () => {
     if (!setup.discoveryId) throw new Error('Missing discovery ID')
     await expect(
       readSourceDiscovery.execute({
-        principal: {
-          kind: 'personal_api_key',
-          userId: ids.aliceId,
-          keyId: 'different',
-          access: 'write',
-        },
+        principal: createPersonalApiKeyPrincipal({ userId: ids.aliceId, keyId: 'different' }),
         input: { organizationId, discoveryId: setup.discoveryId },
       })
     ).rejects.toMatchObject({ code: 'not_found' })

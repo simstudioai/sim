@@ -37,7 +37,7 @@ The IDs, key, and URL above illustrate the fields. Use the values Sim returns; d
 | `base64` | Optional encoded bytes; not included on every object |
 | `version` | Optional content version for a workspace file |
 
-The internal `key` and `context` fields may be omitted from output pickers and displayed logs. Their absence in a preview does not mean a file reference is unusable.
+Output pickers and logs can hide `key` and `context`. A file reference still works when they are not shown.
 
 Generated documents can store generation source separately from the rendered download. Their recorded size or type can differ from the bytes a download returns.
 
@@ -57,13 +57,13 @@ Use the output picker or type `<` in a reference-capable input to select an earl
 
 Pass the full object to a file input when possible. The receiving block determines which formats, object or array inputs, and sizes it supports. Sim does not convert every file format for every block.
 
-Use `.base64` only when the object includes it. JavaScript without imports can explicitly read bytes with `await sim.files.readBase64(file)` or text with `await sim.files.readText(file)` under the Function helper limits. In remote Function code, `<file.files[0].path>` requests a file mount; it is a special indexed reference, not a UserFile property. See [Function files](/workflows/blocks/function#files).
+Use `.base64` only when the object includes it. JavaScript without imports can explicitly read bytes with `await sim.files.readBase64(file)` or text with `await sim.files.readText(file)` under the Function helper limits. In remote Function code, `<file.files[0].path>` copies the file into the sandbox and resolves to its path; it is a special indexed reference, not a UserFile property. See [Function files](/workflows/blocks/function#files).
 
 ## Supply files to the API [#triggering-workflows-with-files]
 
 Before calling the workflow, add a **Files** input named `document` to the entry trigger's input format and deploy that version. The UI uses the field type `file[]`; `files` remains a legacy compatibility alias. With a Start block named `Start`, the first processed file is available as `<start.document[0]>`.
 
-Set `WORKFLOW_ID` and `SIM_API_KEY` in your shell. On self-hosted Sim, replace the Cloud origin with your deployment URL. Put workflow fields inside the v2 request's `input` object.
+Set `WORKFLOW_ID` and `SIM_API_KEY` in your shell. On self-hosted Sim, replace the Sim Cloud origin with your deployment URL. Put workflow fields inside the v2 request's `input` object.
 
 <Tabs items={['Base64', 'URL']}>
   <Tab value="Base64">
@@ -108,7 +108,7 @@ Set `WORKFLOW_ID` and `SIM_API_KEY` in your shell. On self-hosted Sim, replace t
   </Tab>
 </Tabs>
 
-For a new file, `type` selects `file` or `url`; it is not the MIME type. `data` is a base64 data URL or a download URL, `name` is required, and `mime` is optional. The engine stores accepted new input files in execution storage and supplies an array of UserFile objects to the file-typed field before blocks run.
+For a new file, `type` selects `file` or `url`; it is not the MIME type. `data` is a base64 data URL or a download URL, `name` is required, and `mime` is optional. Sim saves each accepted file for the run and passes the field an array of file objects before any block runs.
 
 Authorized workspace-member callers can also supply an existing stored reference such as `{ "id": "CANONICAL_FILE_ID" }` or `{ "key": "STORAGE_KEY" }`. Public or system callers cannot use an arbitrary ID or key to read workspace files; their supplied stored references are limited to files already authorized for that execution. A caller-provided identifier does not grant access to neighboring files or another workspace.
 
@@ -160,11 +160,11 @@ To inline eligible output bytes, request `includeFileBase64: true`. The execute 
 
 There is no single limit for every upload or read path. Storage quota, parser limits, sandbox budgets, and the receiving provider's limits apply independently.
 
-| Path | Current hard limit |
+| Path | Limit |
 | --- | --- |
 | Workspace direct upload | 5 GiB per file, subject to workspace storage quota |
-| Legacy buffered workspace upload | 100 MiB per file |
-| New base64 or URL input processed for a workflow file field | 20 MiB per file |
+| File attached to a run in the workflow editor | 100 MiB per file |
+| Base64 or URL file supplied to a workflow file field | 20 MiB per file |
 | File Fetch | 100 MiB download; 30-second download timeout |
 | File Get Content | 64 MiB source per file and 64 MiB combined extracted text |
 | File Write text or existing-file input | 50 MiB per file |
@@ -172,7 +172,7 @@ There is no single limit for every upload or read path. Storage quota, parser li
 | Function URL mounts | 500 MiB per file; 2 GiB total |
 | Function automatic exports | 20 files; 50 MiB total |
 
-Workspace uploads use upload sessions for large transfers; API callers should follow the [file upload API](/api-reference/files/createFileUpload) rather than assume a multipart JSON or buffered upload shares the 5 GiB ceiling. A large stored file can still exceed a parser, model, or third-party upload limit. See [Function](/workflows/blocks/function) and the receiving block's reference before processing it.
+The 5 GiB limit applies to the [file upload API](/api-reference/files/createFileUpload). Creating a file with inline content has lower limits; use the upload API for large files. A large stored file can still exceed a parser, model, or third-party upload limit. See [Function](/workflows/blocks/function) and the receiving block's reference before processing it.
 
 ## Blocks that work with files
 

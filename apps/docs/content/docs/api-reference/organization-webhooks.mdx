@@ -1,6 +1,6 @@
 ---
 title: Organization webhooks
-description: Receive signed events when access requests and workspace memberships change.
+description: Receive signed events when access requests, workspace memberships and departed members' workspaces change.
 ---
 
 Register an endpoint and Sim sends it a signed `POST` whenever an access request is created or decided, or a workspace member is added or removed. Your approval or provisioning automation reacts to the event instead of polling.
@@ -22,7 +22,7 @@ curl -X POST "$BASE_URL/api/v2/organizations/$ORGANIZATION_ID/webhooks" \
 
 The response includes the endpoint's signing secret, `whsec_…`. Sim shows it only here and when you rotate it, so store it now. An organization can register up to 10 endpoints.
 
-On Sim's hosted service the URL must use HTTPS and resolve to a public address. A self-hosted deployment applies the same rule, except that plain HTTP and private addresses are allowed for a host its operator allowlists in `EGRESS_ALLOWED_HOSTS` or `EGRESS_ALLOWED_IP_RANGES`, and for the server's own loopback address. Sim checks the URL when you save it and again before every delivery, and never follows a redirect. See the [SSRF boundary](/platform/self-hosting/security#the-ssrf-boundary) for the allowlist.
+On Sim Cloud the URL must use HTTPS and resolve to a public address. A self-hosted deployment applies the same rule, except that plain HTTP and private addresses are allowed for a host its operator allowlists in `EGRESS_ALLOWED_HOSTS` or `EGRESS_ALLOWED_IP_RANGES`, and for the server's own loopback address. Sim checks the URL when you save it and again before every delivery, and never follows a redirect. See the [SSRF boundary](/platform/self-hosting/security#the-ssrf-boundary) for the allowlist.
 
 ## Events [#events]
 
@@ -53,9 +53,11 @@ Payloads carry ids and fixed values only. Look up names and details through the 
 | Type | Sent when | `data` |
 | --- | --- | --- |
 | `access_request.created` | A member requests access, or someone requests it for them | `accessRequest`: `id`, `requesterId`, `workspaceId` (null for an organization request), `target` (`kind` and the ids of what is requested), `status` (`pending`), `filedBy` (who filed it for the requester: `kind`, `user` or `organization_api_key`, and `id`; null when the requester filed it), `createdAt`, `expiresAt` (when the request closes if nobody decides it; null when it never expires) |
-| `access_request.resolved` | A request stops being pending: fulfilled, declined, cancelled, or closed because it no longer applies or expired | `accessRequest`: `id`, `requesterId`, `workspaceId`, `status`, `resolvedBy` (who decided it: `kind`, `user` or `organization_api_key`, and `id`; null when Sim ended it, as on expiry or when the requester leaves), `appliedPermission` (the permission a fulfilled workspace membership request granted, `read`, `write` or `admin`; null otherwise), `resolvedAt` |
-| `workspace.member.added` | Someone gains access to a workspace of the organization | `workspaceId`, `userId`, `permission` (`read`, `write` or `admin`) |
-| `workspace.member.removed` | Someone loses access to a workspace of the organization, including when their account is deleted | `workspaceId`, `userId` |
+| `access_request.resolved` | A request stops being pending: fulfilled, declined, cancelled, or closed because it no longer applies or expired | `accessRequest`: `id`, `requesterId`, `workspaceId`, `status`, `resolvedBy` (who decided it: `kind`, `user` or `organization_api_key`, and `id`; for a request closed because the requester was given the access another way, whoever gave it; null when Sim ended it, as on expiry or when the requester leaves), `appliedPermission` (the permission a fulfilled workspace membership request granted, `read`, `write` or `admin`; null otherwise), `resolvedAt` |
+| `workspace.member.added` | Someone gains access to a workspace of the organization, including each member of a workspace that moves into it | `workspaceId`, `userId`, `permission` (`read`, `write` or `admin`) |
+| `workspace.member.removed` | Someone loses access to a workspace of the organization, including when their account is deleted and each member of a workspace that moves out of it | `workspaceId`, `userId` |
+| `workspace.retired` | A member leaves and their member workspace is retired: it runs nothing and is deleted after 90 days, or sooner if an Admin deletes it, unless an Admin transfers it or the member rejoins first. See [Get retired workspace report](/api-reference/organizations/getRetiredWorkspaceReport) for what it holds | `workspaceId`, `memberUserId`, `deletesAt` |
+| `workspace.retired_items.deleted` | A retired workspace is deleted, by an Admin or after 90 days, with everything still in it. Its report remains available | `workspaceId`, `counts` (how many of each were deleted: `workflow`, `schedule`, `deployment`, `knowledge_base`, `table`, `file`) |
 
 Changing an existing member's permission sends no event. A change that is rolled back sends nothing.
 
@@ -103,7 +105,7 @@ Reply with any `2xx` status within 5 seconds. Anything else, including a timeout
 - Delivery is **at least once** and **not guaranteed to be in order**. Each endpoint receives its events one at a time, usually in the order they happened, but a retry or redelivery can arrive after newer events. Drop duplicates by `id`, and order events by the payload's `createdAt`.
 - When a delivery fails, the endpoint waits: the failed delivery is retried after about 1, 5, 15 and 30 minutes, 1 and 2 hours, then every 4 hours, and the events behind it wait their turn. A delivery has 24 hours from when it was created: when its next retry would come later, it gets a last try a minute before then. If it still has not succeeded at 24 hours, it fails and the next one moves up. Each retry is signed again with a fresh timestamp.
 - List an endpoint's deliveries, with each one's attempts, last status and error, for 30 days. Redeliver any of them: the event keeps its `id` and gets another 24 hours.
-- When an endpoint has failed every attempt for 72 hours, Sim turns it off, cancels its pending deliveries and emails the organization's Owners and Admins. Fix the endpoint, then update it with `"enabled": true`.
+- When an endpoint has failed every attempt for 72 hours, Sim turns it off. The 72 hours count from the first failure after a successful delivery, and restart when more than 5 hours 48 minutes pass between two failed attempts (longer than any retry waits), so a quiet stretch with nothing to deliver never counts toward them. Turning it off cancels its pending deliveries and emails the organization's Owners and Admins. Fix the endpoint, then update it with `"enabled": true`.
 
 ## Payload changes [#payload-changes]
 

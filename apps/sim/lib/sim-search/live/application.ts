@@ -937,7 +937,7 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
           signal.throwIfAborted()
           /** Bounds every resolution path, including those that take no signal (admin GitLab, managed OAuth). */
           const resolved = await measureSearchStage('live.resolve', () =>
-            waitWithAbort(resolveListedLiveAccount(input, userId, account, signal), signal)
+            waitWithAbort(resolveListedLiveAccount(input, userId, account, signal, pool), signal)
           )
           const opening = openLiveAccountSession({
             owner: input,

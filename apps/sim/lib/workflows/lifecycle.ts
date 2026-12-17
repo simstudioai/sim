@@ -441,6 +441,7 @@ export async function disableUserResources(userId: string): Promise<void> {
     try {
       await archiveWorkspace(row.id, {
         requestId,
+        actor: { kind: 'system' },
         expectedOwnerId: userId,
         /** Called once the archive commits, before its slower post-commit cleanup. */
         deliverStops: () => {

@@ -13,13 +13,14 @@ import { isOrganizationOnEnterprisePlan } from '@/lib/billing/core/subscription'
 import { resolveServerDeploymentShape } from '@/lib/core/config/deployment-shape.server'
 import { isInvitationsDisabled } from '@/lib/core/config/env-flags'
 import { isScopedCredentialGroupsAvailable } from '@/lib/credential-groups/scoped-availability'
-import { hasGleanImport } from '@/lib/glean/import/availability'
+import { isGleanImportSetUp } from '@/lib/glean/import/availability'
 import { resolveKnowledgeAccessAvailability } from '@/lib/knowledge/access/availability'
 import { isMeetingsEnabled } from '@/lib/meetings/feature-flag'
 import {
   type OrganizationChatAccess,
   projectOrganizationChatAccess,
 } from '@/lib/organizations/chat-access'
+import { readOrganizationMemberWorkspacePresence } from '@/lib/organizations/queries'
 import { getOrganizationSettingsAccess } from '@/lib/organizations/settings-access'
 import { capabilityDeniedBy } from '@/lib/permission-groups/capability-assertions'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
@@ -34,6 +35,16 @@ interface OrganizationSurfaceOrganization {
   slug: string
   logo: string | null
   memberCount: number
+  /**
+   * Whether the organization has member workspaces to browse: they are enabled, or some remain,
+   * retired ones included. Resolved for administrators only; false for others.
+   */
+  hasMemberWorkspaces: boolean
+  /**
+   * Whether any member workspace is active, so a member may have one to open, even after
+   * provisioning was turned off. Resolved for administrators only; false for others.
+   */
+  hasActiveMemberWorkspaces: boolean
 }
 
 interface OrganizationSurfaceViewer {
@@ -62,7 +73,7 @@ export interface OrganizationSurfaceContext extends OrganizationChatAccess {
   viewer: OrganizationSurfaceViewer
   connectedAccountsAvailable: boolean
   meetingsAvailable: boolean
-  /** Whether importing from Glean is on, or left this viewer something to read. */
+  /** Whether an admin has ever set importing from Glean up, also once it is turned off. */
   gleanImportAvailable: boolean
   settingsFeatures: OrganizationSettingsFeatures
   deployment: DeploymentShape
@@ -93,6 +104,7 @@ async function resolveOrganizationSurfaceContext(
       name: organization.name,
       slug: organization.slug,
       logo: organization.logo,
+      memberWorkspacesEnabled: organization.memberWorkspacesEnabled,
     })
     .from(organization)
     .where(eq(organization.id, organizationId))
@@ -109,6 +121,7 @@ async function resolveOrganizationSurfaceContext(
     searchAccess,
     hasEnterprisePlan,
     governanceActive,
+    memberWorkspacePresence,
   ] = await Promise.all([
     getUserPermissionConfigForOrganization(organizationId),
     db
@@ -117,8 +130,8 @@ async function resolveOrganizationSurfaceContext(
       .where(eq(member.organizationId, organizationId)),
     isScopedCredentialGroupsAvailable({ kind: 'organization', organizationId }),
     isMeetingsEnabled(organizationId),
-    /** Only decides a nav item, so a failed read must not take every organization page down. */
-    hasGleanImport({ organizationId, userId, isAdmin: access.isAdmin }).catch(() => false),
+    /** Only decides what is shown, so a failed read must not take every organization page down. */
+    isGleanImportSetUp(organizationId).catch(() => false),
     resolveKnowledgeAccessAvailability({ organizationId }),
     (deployment.hosted || deployment.billingEnabled) && access.isAdmin
       ? isOrganizationOnEnterprisePlan(organizationId)
@@ -134,6 +147,9 @@ async function resolveOrganizationSurfaceContext(
     deployment.hosted && access.isAdmin
       ? isOrganizationPermissionRegimeActive(organizationId).catch(() => false)
       : Promise.resolve(false),
+    access.isAdmin
+      ? readOrganizationMemberWorkspacePresence(organizationId)
+      : Promise.resolve({ any: false, active: false }),
   ])
   return {
     organization: {
@@ -142,6 +158,9 @@ async function resolveOrganizationSurfaceContext(
       slug: row.slug,
       logo: row.logo ?? null,
       memberCount,
+      hasMemberWorkspaces:
+        access.isAdmin && (row.memberWorkspacesEnabled || memberWorkspacePresence.any),
+      hasActiveMemberWorkspaces: memberWorkspacePresence.active,
     },
     viewer: {
       role: access.role,

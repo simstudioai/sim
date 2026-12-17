@@ -1,3 +1,5 @@
+import { flushMacrotask } from '@sim/testing/helpers/async'
+import { createDeferred } from '@sim/testing/helpers/deferred'
 import { describe, expect, it, vi } from 'vitest'
 import { readGitHub, searchGitHub } from '@/lib/sim-search/live/github'
 import { searchCalendar, searchDrive, searchGmail } from '@/lib/sim-search/live/google'
@@ -177,6 +179,49 @@ describe('native search endpoints', () => {
     })
     const result = await searchCalendar(api, { ...input, query: '', involving: 'me' })
     expect(result.documents.map(({ id }) => id)).toEqual(['organized', 'attended'])
+  })
+  it('searches every listed calendar at once rather than a few at a time', async () => {
+    const api = client()
+    const calendars = Array.from({ length: 6 }, (_, index) => ({ id: `cal-${index}@example.com` }))
+    const events = createDeferred<unknown>()
+    api.json.mockImplementation(async (path) =>
+      path.endsWith('/calendarList') ? { items: calendars } : events.promise
+    )
+    const search = searchCalendar(api, input)
+    await flushMacrotask()
+    expect(api.json.mock.calls.filter(([path]) => path.endsWith('/events'))).toHaveLength(6)
+    events.resolve({ items: [] })
+    await expect(search).resolves.toMatchObject({ documents: [], partial: false })
+  })
+  it('reads the account address for `me` while the calendar list is still loading', async () => {
+    const api = client()
+    const me = 'member@example.com'
+    const list = createDeferred<unknown>()
+    api.json.mockImplementation(async (path) => {
+      if (path.endsWith('/calendarList')) return list.promise
+      if (path.endsWith('/calendars/primary')) return { id: me }
+      return {
+        items: [
+          { id: 'mine', organizer: { email: me }, start: { dateTime: '2026-09-24T09:00:00Z' } },
+        ],
+      }
+    })
+    const search = searchCalendar(api, { ...input, involving: 'me' })
+    await flushMacrotask()
+    expect(api.json).toHaveBeenCalledWith('/calendar/v3/calendars/primary', { memo: true })
+    list.resolve({ items: [{ id: me, primary: true }] })
+    expect((await search).documents.map(({ id }) => id)).toEqual(['mine'])
+  })
+  it('reports the calendar list failure even when the account address read also fails', async () => {
+    const api = client()
+    api.json.mockImplementation(async (path) => {
+      if (path.endsWith('/calendars/primary')) throw new Error('address failed')
+      await flushMacrotask()
+      throw new Error('calendar list failed')
+    })
+    await expect(searchCalendar(api, { ...input, involving: 'me' })).rejects.toThrow(
+      'calendar list failed'
+    )
   })
   it('bounds GitHub commit search dates to one author-date range', async () => {
     const api = client()
@@ -510,7 +555,7 @@ describe('Slack channels', () => {
       native: { provider: 'slack', query: '', modifiers: 'in:#announcements' },
     })
     expect(api.json.mock.calls[1]?.[1]?.body).toMatchObject({ limit: 20 })
-    expect(result.message).not.toContain('No channel named')
+    expect(result.message).not.toContain('did not return')
     expect(result.message).toContain('Channels with similar names: #company-announcements')
   })
 
@@ -527,12 +572,127 @@ describe('Slack channels', () => {
     expect(result.message).not.toContain('#announcements')
   })
 
-  it('looks up no channel when the query is already scoped to a channel ID', async () => {
+  it('does not call a channel missing when the lookup returns only similar names', async () => {
+    const api = client()
+    api.json
+      .mockResolvedValueOnce(rts([]))
+      .mockResolvedValueOnce(rts([channel('C7', 'release_archive')]))
+    const result = await searchSlack(api, {
+      ...input,
+      scopes,
+      native: { provider: 'slack', query: 'launch', modifiers: 'in:#release' },
+    })
+    expect(result.message).toContain('can miss channels')
+    expect(result.message).toContain('Adding an app to a channel does not change that')
+    expect(result.message).toContain('Channels with similar names: #release_archive (in:<#C7>)')
+  })
+
+  it.each([
+    ['query', { query: 'launch in:<#C1>' }],
+    ['modifiers', { query: 'launch', modifiers: 'in:<#C1>' }],
+  ])(
+    'says the connected account cannot see the channel ID its %s names',
+    async (_where, native) => {
+      const api = client()
+      api.json
+        .mockResolvedValueOnce(rts([]))
+        .mockResolvedValueOnce({ ok: false, error: 'channel_not_found' })
+      const result = await searchSlack(api, {
+        ...input,
+        scopes,
+        native: { provider: 'slack', ...native },
+      })
+      expect(api.json.mock.calls[1]).toEqual([
+        '/api/conversations.info',
+        { query: { channel: 'C1' } },
+      ])
+      expect(result.message).toContain('cannot see channel C1')
+      expect(result.message).toContain('Adding an app to a channel does not change that')
+    }
+  )
+
+  it('says a visible channel ID had no matching messages', async () => {
+    const api = client()
+    api.json
+      .mockResolvedValueOnce(rts([]))
+      .mockResolvedValueOnce({ ok: true, channel: { id: 'C1', name: 'release' } })
+    const result = await searchSlack(api, {
+      ...input,
+      scopes,
+      native: { provider: 'slack', query: 'launch in:<#C1>' },
+    })
+    expect(result.message).toContain('#release (in:<#C1>) exists; none of its messages matched')
+  })
+
+  it.each([
+    [
+      'a group DM while direct messages are off',
+      { id: 'C1', name: 'mpdm-alice--bob-1', is_mpim: true, is_private: true },
+      { includeDirectMessages: false },
+    ],
+    [
+      'an archived channel while archived ones are off',
+      { id: 'C1', name: 'old-release', is_archived: true },
+      { includeArchived: false },
+    ],
+    ['a channel Slack resolved to another ID', { id: 'C2', name: 'moved' }, {}],
+  ])('does not name %s', async (_case, found, settings) => {
+    const api = client()
+    api.json.mockResolvedValueOnce(rts([])).mockResolvedValueOnce({ ok: true, channel: found })
+    const result = await searchSlack(api, {
+      ...input,
+      scopes: [...scopes, 'search:read.mpim'],
+      policy: { ...defaultLiveSearchPolicy('slack'), ...settings },
+      native: { provider: 'slack', query: 'launch in:<#C1>' },
+    })
+    expect(result.message).not.toContain(found.name)
+  })
+
+  it('does not call a private channel quiet when the grant cannot search private ones', async () => {
+    const api = client()
+    api.json
+      .mockResolvedValueOnce(rts([]))
+      .mockResolvedValueOnce({ ok: true, channel: { id: 'C1', name: 'leads', is_private: true } })
+    const result = await searchSlack(api, {
+      ...input,
+      scopes: ['search:read.public'],
+      native: { provider: 'slack', query: 'launch in:<#C1>' },
+    })
+    expect(result.message).not.toContain('leads')
+  })
+
+  it('keeps an empty search when the channel ID lookup fails', async () => {
+    const api = client()
+    api.json.mockResolvedValueOnce(rts([])).mockRejectedValueOnce(new Error('socket hang up'))
+    const result = await searchSlack(api, {
+      ...input,
+      scopes,
+      native: { provider: 'slack', query: 'launch in:<#C1>' },
+    })
+    expect(result.documents).toEqual([])
+    expect(result.message).not.toContain('C1')
+  })
+
+  it('reveals nothing about a channel ID the source settings exclude', async () => {
     const api = client()
     api.json.mockResolvedValue(rts([]))
     const result = await searchSlack(api, {
       ...input,
       scopes,
+      policy: { ...defaultLiveSearchPolicy('slack'), excluded: ['C1'] },
+      native: { provider: 'slack', query: 'launch in:<#C1>' },
+    })
+    expect(api.json).toHaveBeenCalledTimes(1)
+    expect(result.message).not.toContain('C1')
+  })
+
+  it('looks up no channel for a source limited to selected channels', async () => {
+    const api = client()
+    api.json.mockResolvedValue(rts([]))
+    const result = await searchSlack(api, {
+      ...input,
+      scopes,
+      policy: { ...defaultLiveSearchPolicy('slack'), mode: 'selected', included: ['C1'] },
       native: { provider: 'slack', query: 'launch in:<#C1>', modifiers: 'in:#announcements' },
     })
     expect(api.json).toHaveBeenCalledTimes(1)

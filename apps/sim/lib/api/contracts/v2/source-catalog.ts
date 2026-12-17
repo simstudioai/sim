@@ -182,7 +182,7 @@ const catalogSubBlockSchema = z
     hidden: z.boolean().optional().describe('Hidden from the editor.'),
     readOnly: z.boolean().optional().describe('Display-only.'),
     password: z.boolean().optional().describe('Holds a secret.'),
-    hideFromCopilot: z.boolean().optional().describe('Not offered to Copilot.'),
+    hideFromCopilot: z.boolean().optional().describe('Not offered to Sim.'),
     context: z.literal('tool-input').optional().describe('Only meaningful as an agent tool.'),
     paramVisibility: z.string().optional().describe('Tool param visibility override.'),
     emptyIsValid: z.boolean().optional().describe('An empty value satisfies `required`.'),
@@ -473,7 +473,9 @@ export const v2SourceCatalogSchema = z
       .optional()
       .describe('Present when the catalog includes an organization’s custom blocks.'),
   })
-  .describe('Source catalog core shard.')
+  .describe(
+    'Source catalog. Values several blocks share are stored once in `triggers`, `subBlocks`, `lists`, and `outputs`.'
+  )
 
 export const v2GetSourceCatalogContract = defineRouteContract({
   method: 'GET',

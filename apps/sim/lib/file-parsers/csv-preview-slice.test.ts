@@ -183,11 +183,21 @@ it('returns the leading rows of a file whose rows exhaust the byte budget before
   expect(slice.rows.map(([id]) => id)).toEqual(slice.rows.map((_, index) => String(index)))
 })
 
-it.each([
-  ['a quote followed by other characters', 'a,b\n1,2\n"x"y,3\n'],
-  ['a quote left open at the end of the file', 'a,b\n1,2\n"open,3'],
-])('skips a malformed record with %s instead of failing the preview', async (_, text) => {
-  mockDownloadFileStream.mockResolvedValue(streamOf(text))
+it('keeps a field with text past its closing quote as written, and every row after it', async () => {
+  mockDownloadFileStream.mockResolvedValue(streamOf('a,b\n1,2\n"x"y,3\n4,5\n'))
+  await expect(getCsvPreviewSlice(args)).resolves.toEqual({
+    headers: ['a', 'b'],
+    rows: [
+      ['1', '2'],
+      ['"x"y', '3'],
+      ['4', '5'],
+    ],
+    truncated: false,
+  })
+})
+
+it('skips a quote left open at the end of the file instead of failing the preview', async () => {
+  mockDownloadFileStream.mockResolvedValue(streamOf('a,b\n1,2\n"open,3'))
   await expect(getCsvPreviewSlice(args)).resolves.toEqual({
     headers: ['a', 'b'],
     rows: [['1', '2']],

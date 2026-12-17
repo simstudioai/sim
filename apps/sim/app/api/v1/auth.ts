@@ -5,7 +5,7 @@ import {
 } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
 import type { NextRequest } from 'next/server'
-import { apiKeyPrincipal } from '@/lib/api-key/principal'
+import { AUTH_DISABLED_PRINCIPAL, apiKeyPrincipal } from '@/lib/api-key/principal'
 import { authenticateApiKeyFromHeader, updateApiKeyLastUsed } from '@/lib/api-key/service'
 import { isAuthDisabled } from '@/lib/core/config/env-flags'
 
@@ -26,12 +26,7 @@ export async function authenticateV1Request(request: NextRequest): Promise<AuthR
       authenticated: true,
       userId: ANONYMOUS_USER_ID,
       keyType: 'personal',
-      principal: {
-        kind: 'personal_api_key',
-        userId: ANONYMOUS_USER_ID,
-        keyId: 'auth-disabled',
-        access: 'write',
-      },
+      principal: AUTH_DISABLED_PRINCIPAL,
     }
   }
 

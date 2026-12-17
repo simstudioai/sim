@@ -7,7 +7,8 @@ const { mockIsDeploymentOperationCurrent, mockClaimWebhookPath } = vi.hoisted(()
 }))
 
 vi.mock('@/lib/webhooks/provider-subscriptions', () => ({
-  projectDesiredWebhookProviderConfig: (config: Record<string, unknown>) => config,
+  projectDesiredWebhookProviderConfig: (_provider: string, config: Record<string, unknown>) =>
+    config,
 }))
 
 vi.mock('@/lib/webhooks/path-claims', () => ({

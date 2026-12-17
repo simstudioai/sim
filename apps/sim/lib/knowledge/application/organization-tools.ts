@@ -47,17 +47,18 @@ interface OrganizationToolCall<I> {
   signal: AbortSignal
   request?: OrchestrationRequestContext
   /** Who is calling, for the use cases' diagnostics. */
-  surface: 'mcp' | 'workflow'
+  surface: 'mcp' | 'api' | 'workflow'
 }
 
 /**
- * The adoption a tool call's searches count toward: a Search MCP call is its person's use, and a
- * workflow's search is the workflow's, so it counts nothing.
+ * The adoption a tool call's searches count toward: a Search MCP or API call is its person's use, and
+ * a workflow's search is the workflow's, so it counts nothing.
  */
 export function organizationToolActivitySurface(
   surface: OrganizationToolCall<unknown>['surface']
 ): MemberActivitySurface | undefined {
-  return surface === 'mcp' ? 'search_mcp' : undefined
+  if (surface === 'workflow') return undefined
+  return surface === 'mcp' ? 'search_mcp' : 'api'
 }
 
 /**

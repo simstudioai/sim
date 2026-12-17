@@ -42,16 +42,19 @@ import {
 
 const STATES = {
   imported: { label: 'Imported', variant: 'green' },
-  connected: { label: 'Connected', variant: 'amber' },
+  connected: { label: 'Started', variant: 'amber' },
   not_started: { label: 'Not started', variant: 'gray' },
 } as const
 
 const STATE_OPTIONS = [
   { value: 'all', label: 'Everyone' },
   { value: 'not_started', label: 'Not started' },
-  { value: 'connected', label: 'Connected, not imported' },
+  { value: 'connected', label: 'Started, not imported' },
   { value: 'imported', label: 'Imported' },
 ] as const
+
+const countPeople = (count: number) =>
+  count === 1 ? '1 person' : `${count.toLocaleString()} people`
 
 interface GleanImportAdoptionProps {
   organizationId: string
@@ -65,6 +68,8 @@ export function GleanImportAdoption({ organizationId }: GleanImportAdoptionProps
   const remind = useRemindGleanImportMembers(organizationId)
   const { gleanImportState: state, setState } = useUsageWindow()
   const [isConfirming, setIsConfirming] = useState(false)
+  /** Kept as it was asked, since the counts change while the dialog closes. */
+  const [toRemind, setToRemind] = useState(0)
   const { data } = adoption
   if (isSetUp && !data && adoption.isError) {
     return (
@@ -84,13 +89,12 @@ export function GleanImportAdoption({ organizationId }: GleanImportAdoptionProps
   const left = data.members - data.imported
   const metrics = [
     { label: 'Imported', value: data.imported },
-    { label: 'Connected, not imported', value: Math.max(0, data.connected - data.imported) },
+    { label: 'Started, not imported', value: Math.max(0, data.connected - data.imported) },
     {
       label: 'Not started',
       value: Math.max(0, data.members - Math.max(data.connected, data.imported)),
     },
   ]
-  const people = left === 1 ? '1 person' : `${left.toLocaleString()} people`
 
   return (
     <SettingsSection
@@ -103,12 +107,16 @@ export function GleanImportAdoption({ organizationId }: GleanImportAdoptionProps
           {left > 0 && data.enabled && data.registered && (
             <Chip
               variant='border'
+              disabled={data.remindable === 0}
               onClick={() => {
                 remind.reset()
+                setToRemind(data.remindable)
                 setIsConfirming(true)
               }}
             >
-              Remind {people}
+              {data.remindable === 0
+                ? 'Everyone reminded'
+                : `Remind ${countPeople(data.remindable)}`}
             </Chip>
           )}
         </div>
@@ -157,7 +165,7 @@ export function GleanImportAdoption({ organizationId }: GleanImportAdoptionProps
         onOpenChange={(open) => {
           if (!remind.isPending) setIsConfirming(open)
         }}
-        title={`Remind ${people}`}
+        title={`Remind ${countPeople(toRemind)}`}
         text='Everyone who has not imported yet gets an email with a link. Anyone reminded in the last 3 days is left out.'
         confirm={{
           label: 'Send reminders',

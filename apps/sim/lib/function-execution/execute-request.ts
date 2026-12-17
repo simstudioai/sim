@@ -3357,6 +3357,7 @@ export async function executeFunctionRequest(
         logger.error('Function execution failed in isolated-vm', {
           requestId,
           executionTime,
+          error: ivmError.message,
           hasStack: Boolean(ivmError.stack),
           line: enhancedError.line,
           column: enhancedError.column,

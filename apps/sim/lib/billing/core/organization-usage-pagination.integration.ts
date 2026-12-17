@@ -27,7 +27,7 @@ beforeAll(async () => {
     id text PRIMARY KEY, user_id text, category text, source text, description text,
     metadata jsonb, cost numeric, billing_entity_type text, billing_entity_id text,
     billing_period_start timestamp, billing_period_end timestamp, workspace_id text,
-    workflow_id text, execution_id text, created_at timestamp NOT NULL
+    workflow_id text, execution_id text, budget_workspace_id text, created_at timestamp NOT NULL
   ); CREATE TABLE workflow (id text PRIMARY KEY, name text);`)
   const database = drizzle(connection)
   select.mockImplementation((fields) => database.select(fields))

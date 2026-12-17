@@ -4,9 +4,15 @@ import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { describeError } from '@sim/utils/errors'
 import { eq } from 'drizzle-orm'
 import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
-import { recordPage, restartListing } from '@/lib/glean/import/discovery'
+import {
+  endCheckedListing,
+  readUnlisted,
+  recordChecked,
+  recordPage,
+  restartListing,
+} from '@/lib/glean/import/discovery'
 import { ensureFolders, GLEAN_LANDINGS } from '@/lib/glean/import/folders'
-import { importItem, putOff, readQueue } from '@/lib/glean/import/items'
+import { importItem, putOff, readQueue, refOf } from '@/lib/glean/import/items'
 import type { GleanKindImport } from '@/lib/glean/import/kinds'
 import type { GleanImportSection, GleanWaitReason } from '@/lib/glean/import/ledger'
 import {
@@ -34,6 +40,7 @@ import {
 import {
   GleanPermissionError,
   GleanRegistrationError,
+  GleanSignInChangedError,
   GleanSignInError,
   gleanTrouble,
   isSignInLost,
@@ -166,6 +173,10 @@ class Slice {
     while (this.progress.listing) {
       this.checkTime()
       const { listing } = this.progress
+      if (listing.check) {
+        await this.checkUnlisted(listing, listing.check)
+        continue
+      }
       let page: Awaited<ReturnType<GleanSession['discover']>>
       try {
         page = await this.session.discover(kind, {
@@ -174,14 +185,25 @@ class Slice {
           ticked: () => readTickedIds(this.held.importId, kind),
         })
       } catch (error) {
-        const { reason, refused } = gleanTrouble(error)
+        const { reason, refused, lasting } = gleanTrouble(error)
         logger.warn('Glean could not be listed', { runId: this.held.runId, kind, reason })
-        if (refused && listing.cursor !== undefined && listing.restarts < MAX_LISTING_RESTARTS) {
-          /** Glean forgets a cursor in time, as a run that was paused for long finds out. */
+        /**
+         * Glean forgets a cursor in time, as a run that was paused for long finds out. It may not say
+         * so: the page can come back empty, which is also how it looks while Glean is in trouble.
+         */
+        const mayBeForgotten =
+          refused ||
+          (lasting && listing.restarts === 0) ||
+          (this.progress.waits > 1 && reason !== 'rate_limited')
+        if (
+          mayBeForgotten &&
+          listing.cursor !== undefined &&
+          listing.restarts < MAX_LISTING_RESTARTS
+        ) {
           this.progress = await restartListing(this.held, this.progress, listing)
           continue
         }
-        if (!refused) this.waitAWhile()
+        if (!refused && !lasting) this.waitAWhile()
         await this.save({
           listing: null,
           listed: kind,
@@ -192,6 +214,48 @@ class Slice {
       this.progress = await recordPage(this.held, this.progress, listing, page)
       await this.count()
     }
+  }
+
+  /**
+   * Asks Glean about the next items a whole listing did not have. Only its word makes one gone. One
+   * it does not answer for is left as it is, and so is the rest once it answers for none.
+   */
+  private async checkUnlisted(
+    listing: GleanListing,
+    { unproven }: NonNullable<GleanListing['check']>
+  ): Promise<void> {
+    const rows = await readUnlisted(this.held, listing, BATCH_SIZE)
+    if (rows.length === 0) {
+      this.progress = await endCheckedListing(this.held, this.progress, listing)
+      return
+    }
+    const answers = await mapWithConcurrency(rows, ITEM_CONCURRENCY, async (row) => {
+      try {
+        return { id: row.id, status: (await this.session.read(refOf(row))).status }
+      } catch (error) {
+        const { reason } = gleanTrouble(error)
+        logger.warn('Glean did not say if an item is gone', { itemId: row.id, reason })
+        return { id: row.id, status: 'unanswered' as const }
+      }
+    })
+    /** Stopped while asking, which says nothing of the items: the next worker asks again. */
+    if (this.signal.aborted) throw new SliceOverError()
+    const having = (wanted: (typeof answers)[number]['status']) =>
+      answers.filter(({ status }) => status === wanted).map(({ id }) => id)
+    const unanswered = having('unanswered').length
+    const check = { afterId: rows[rows.length - 1].id, unproven: unproven || unanswered > 0 }
+    this.progress = await recordChecked(
+      this.held,
+      this.progress,
+      listing,
+      { goneIds: having('gone'), presentIds: having('ok') },
+      check
+    )
+    /** Not waited on, or a few it never answers for would hold up the import each time. */
+    if (unanswered === rows.length) {
+      this.progress = await endCheckedListing(this.held, this.progress, { ...listing, check })
+    }
+    await this.count()
   }
 
   /** Imports what is due of a kind, going round again for what was left unfinished. */
@@ -360,6 +424,7 @@ async function workOn(
   } catch (error) {
     if (error instanceof GleanRunLostError) return { next: 'nothing' }
     if (error instanceof SliceOverError) return handBack(error.resumeAt)
+    if (error instanceof GleanSignInChangedError) return handBack()
     if (error instanceof GleanRegistrationError) {
       await stopForRegistration(held)
       return { next: 'nothing' }

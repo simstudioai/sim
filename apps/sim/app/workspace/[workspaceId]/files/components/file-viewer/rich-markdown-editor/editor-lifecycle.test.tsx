@@ -407,6 +407,40 @@ describe('loaded rich editor lifecycle', () => {
     }
   })
 
+  it('keeps a file that is not UTF-8 read-only, unshared, and downloaded as stored', async () => {
+    authClientMockFns.mockUseSession.mockReturnValue({
+      data: { user: { id: 'user-1', name: 'User' } },
+      isPending: false,
+    })
+    editableFileContent.mockReturnValue({
+      content: 'Café',
+      acceptedBaselineContent: 'Café',
+      encoding: 'unsupported',
+      isStreamInteractionLocked: false,
+      isContentLoading: false,
+      hasContentError: false,
+      setDraftContent: onChange,
+      saveImmediately: onSaveShortcut,
+    })
+    const downloadSourceRef = { current: null as FileDownloadSource | null }
+    await act(async () =>
+      root.render(
+        <RichMarkdownEditor
+          file={FILE}
+          workspaceId={FILE.workspaceId}
+          canEdit
+          collaborative
+          downloadSourceRef={downloadSourceRef}
+        />
+      )
+    )
+    expect(getEditor().isEditable).toBe(false)
+    expect(useFileDocCollaboration).toHaveBeenLastCalledWith(
+      expect.objectContaining({ enabled: false })
+    )
+    expect(downloadSourceRef.current).toBeNull()
+  })
+
   it.each(['file', 'preview context'] as const)(
     'does not recover another %s after a write-loss remount',
     async (changedScope) => {

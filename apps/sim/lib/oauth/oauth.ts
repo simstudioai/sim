@@ -1301,7 +1301,7 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
       'manageengine-sdp': {
         name: 'ManageEngine ServiceDesk Plus',
         description:
-          'Manage ServiceDesk Plus Cloud requests, notes, problems, changes, assets, and knowledge base solutions. Connecting requires a Zoho account in the US data center — the authorize and token-exchange legs are pinned to accounts.zoho.com, and a Zoho access token is only valid in the data center that issued it.',
+          'Manage ServiceDesk Plus Cloud requests, notes, problems, changes, assets, and knowledge base solutions. Connecting requires a Zoho account in the US data center.',
         providerId: 'manageengine-sdp',
         icon: ManageEngineIcon,
         baseProviderIcon: ManageEngineIcon,
@@ -1414,6 +1414,7 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
         name: 'BambooHR',
         description: 'Read and update employees in BambooHR.',
         providerId: 'bamboohr',
+        serviceAccountProviderId: 'bamboohr-service-account',
         icon: BambooHRIcon,
         baseProviderIcon: BambooHRIcon,
         scopes: [

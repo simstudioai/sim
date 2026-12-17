@@ -59,7 +59,7 @@ export function readQueue(
     .limit(limit)
 }
 
-function refOf(row: ItemRow): GleanItemRef {
+export function refOf(row: ItemRow): GleanItemRef {
   const fields = {
     externalId: row.externalId,
     versionKey: row.versionKey,

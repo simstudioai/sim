@@ -146,6 +146,25 @@ export async function updateEmailPreferences(
   }
 }
 
+/** Whether stored email preferences opt out of `emailType`, for callers that already loaded them. */
+export function isUnsubscribedFrom(
+  preferences: EmailPreferences | null | undefined,
+  emailType: 'all' | 'marketing' | 'updates' | 'notifications' = 'all'
+): boolean {
+  if (!preferences) return false
+  if (preferences.unsubscribeAll) return true
+  switch (emailType) {
+    case 'marketing':
+      return preferences.unsubscribeMarketing || false
+    case 'updates':
+      return preferences.unsubscribeUpdates || false
+    case 'notifications':
+      return preferences.unsubscribeNotifications || false
+    default:
+      return false
+  }
+}
+
 /**
  * Check if user has unsubscribed from a specific email type
  */
@@ -154,21 +173,7 @@ export async function isUnsubscribed(
   emailType: 'all' | 'marketing' | 'updates' | 'notifications' = 'all'
 ): Promise<boolean> {
   try {
-    const preferences = await getEmailPreferences(email)
-    if (!preferences) return false
-
-    if (preferences.unsubscribeAll) return true
-
-    switch (emailType) {
-      case 'marketing':
-        return preferences.unsubscribeMarketing || false
-      case 'updates':
-        return preferences.unsubscribeUpdates || false
-      case 'notifications':
-        return preferences.unsubscribeNotifications || false
-      default:
-        return false
-    }
+    return isUnsubscribedFrom(await getEmailPreferences(email), emailType)
   } catch (error) {
     logger.error('Error checking unsubscribe status:', error)
     return false

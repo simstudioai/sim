@@ -14,7 +14,7 @@ Use [Microsoft Teams](https://teams.microsoft.com) to read, send, update, or del
 
 Switch to trigger mode to start a workflow from message notifications in a selected chat, or when the outgoing webhook is @mentioned in a channel. To mention a user, wrap the name in `<at>` tags, such as `<at>userName</at>`, and supply the mention details required by the action.
 
-Chat subscriptions request creation and update notifications, but Sim deduplicates them by subscription and message ID within a seven-day window. Later edits may not start a separate workflow run.
+Chat subscriptions request creation and update notifications, but each message starts at most one workflow run within seven days, so later edits may not start a separate run.
 {/* MANUAL-CONTENT-END */}
 
 ## OAuth scopes [#oauth-scopes]
@@ -701,9 +701,9 @@ Trigger workflows when the outgoing webhook is @mentioned in a Microsoft Teams c
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `hmacSecret` | string | Yes | The security token provided by Teams when creating an outgoing webhook. Used to verify request authenticity. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| HMAC Secret | Text | Yes | The security token provided by Teams when creating an outgoing webhook. Used to verify request authenticity. |
 
 #### Output
 
@@ -755,11 +755,11 @@ Trigger workflows from Microsoft Teams chat message notifications via Microsoft 
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | This trigger requires microsoft teams credentials to access your account. |
-| `triggerChatId` | string | Yes | The ID of the Teams chat to monitor |
-| `includeAttachments` | boolean | No | Fetch hosted contents and upload to storage |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Credentials | Credential | Yes | The Microsoft Teams account used to register the webhook. |
+| Chat ID | Text | Yes | The ID of the Teams chat to monitor |
+| Include Attachments | Toggle | No | Fetch hosted contents and upload to storage |
 
 #### Output
 

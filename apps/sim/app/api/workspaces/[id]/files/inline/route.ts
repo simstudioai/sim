@@ -5,6 +5,7 @@ import {
   internalSessionAuth,
 } from '@/lib/api/server/routes'
 import { presentFileDelivery, workspaceFileCacheControl } from '@/lib/uploads/server/delivery'
+import { resolveEffectiveMimeType } from '@/lib/uploads/utils/file'
 import { internalFileErrorPolicies } from '@/lib/workspace-files/api'
 import { readWorkspaceInlineFile } from '@/lib/workspace-files/application/read-workspace-inline-file'
 
@@ -36,7 +37,7 @@ export const GET = defineInternalBinaryRoute({
     presentFileDelivery({
       body: stream,
       filename: file.name,
-      contentType: file.type,
+      contentType: resolveEffectiveMimeType(file.type, file.name),
       contentLength: file.size,
       cacheControl: workspaceFileCacheControl(contentAddressed),
     }),
