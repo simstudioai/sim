@@ -12,6 +12,7 @@ import {
 import { columnMatchesRef, getColumnId } from '@/lib/table/column-keys'
 import { withReadGuards } from '@/lib/table/planner'
 import { validateStoragePredicate } from '@/lib/table/query-builder/validate'
+import { tableInWorkspace } from '@/lib/table/rows/scope'
 import { predicateToStorage } from '@/lib/table/select-values'
 import { buildPredicateClause } from '@/lib/table/sql'
 import type { ColumnDefinition, TableDefinition, TablePredicate } from '@/lib/table/types'
@@ -79,7 +80,7 @@ export function buildAnalyticsQuery(table: TableDefinition, query: AnalyticsQuer
   const bucket = resolveAnalyticsBucket(query)
   const conditions = [
     sql`${userTableRows.tableId} = ${table.id}`,
-    sql`${userTableRows.workspaceId} = ${table.workspaceId}`,
+    tableInWorkspace(table.id, table.workspaceId),
   ]
   /** Preserve the existing (table_id, created_at, id) index by casting bounds, never created_at. */
   if (timeField === 'createdAt' || timeField === 'updatedAt') {

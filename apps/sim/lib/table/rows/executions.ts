@@ -6,7 +6,7 @@
  */
 
 import { db } from '@sim/db'
-import { tableRowExecutions, userTableRows } from '@sim/db/schema'
+import { tableRowExecutions } from '@sim/db/schema'
 import { chunkArray } from '@sim/utils/helpers'
 import { and, eq, inArray, type SQL, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/lib/db/types'
@@ -14,6 +14,7 @@ import { getColumnId } from '@/lib/table/column-keys'
 import { areGroupDepsSatisfied } from '@/lib/table/deps'
 import { TableRunStateCollectionLimitExceededError } from '@/lib/table/rows/errors'
 import { normalizeBlockErrors } from '@/lib/table/rows/run-state'
+import { tableInWorkspace } from '@/lib/table/rows/scope'
 import type {
   EnrichmentRunDetail,
   RowData,
@@ -598,17 +599,15 @@ export async function stripGroupExecutions(
 ): Promise<void> {
   const ids = Array.from(new Set(groupIds))
   if (ids.length === 0) return
-  await trx.delete(tableRowExecutions).where(
-    and(
-      eq(tableRowExecutions.tableId, tableId),
-      inArray(tableRowExecutions.groupId, ids),
-      options?.expectedWorkspaceId
-        ? sql`EXISTS (
-              SELECT 1 FROM ${userTableRows}
-              WHERE ${userTableRows.id} = ${tableRowExecutions.rowId}
-                AND ${userTableRows.workspaceId} = ${options.expectedWorkspaceId}
-            )`
-        : undefined
-    ) as SQL
-  )
+  await trx
+    .delete(tableRowExecutions)
+    .where(
+      and(
+        eq(tableRowExecutions.tableId, tableId),
+        inArray(tableRowExecutions.groupId, ids),
+        options?.expectedWorkspaceId
+          ? tableInWorkspace(tableId, options.expectedWorkspaceId)
+          : undefined
+      ) as SQL
+    )
 }

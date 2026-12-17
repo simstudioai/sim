@@ -12,6 +12,7 @@ import { signalTableRowsChanged } from '@/lib/table/events'
 import { assertRowDelete, TableLockedError } from '@/lib/table/mutation-locks'
 import type { DbTransaction } from '@/lib/table/planner'
 import type { DeletedTableRow } from '@/lib/table/rows/ordering'
+import { tableInWorkspace } from '@/lib/table/rows/scope'
 import { withLockedTable } from '@/lib/table/service'
 import { fireTableTrigger } from '@/lib/table/trigger'
 import type { RowData, TableSchema } from '@/lib/table/types'
@@ -81,7 +82,6 @@ async function listExpiredTtlTables(nowUtc: string): Promise<ExpiredTtlTableRef[
         ) AS ttl_column(column_definition)
         JOIN ${userTableRows} AS table_row
           ON table_row.table_id = ${userTableDefinitions.id}
-         AND table_row.workspace_id = ${userTableDefinitions.workspaceId}
         WHERE ttl_column.column_definition->>'type' = 'ttl'
           AND ${expiredTtlPredicate(
             sql`table_row.data->>COALESCE(
@@ -161,8 +161,8 @@ async function deleteExpiredTableRowBatch(
       SELECT table_row.id, table_row.created_at, octet_length(table_row.data::text) AS snapshot_bytes
       FROM ${userTableRows} AS table_row
       WHERE table_row.table_id = ${tableId}
-        AND table_row.workspace_id = ${workspaceId}
-        AND ${workspaceNotRetired(sql`table_row.workspace_id`)}
+        AND ${tableInWorkspace(tableId, workspaceId)}
+        AND ${workspaceNotRetired(sql`${workspaceId}`)}
         ${
           after
             ? sql`AND (table_row.created_at, table_row.id) > (${after.createdAt}::timestamp, ${after.id})`

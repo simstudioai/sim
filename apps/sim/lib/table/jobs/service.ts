@@ -17,6 +17,7 @@ import type { Column, SQL } from 'drizzle-orm'
 import { and, asc, desc, eq, gt, inArray, isNull, ne, or, sql } from 'drizzle-orm'
 import type { CsvSkippedRecord } from '@/lib/table/import'
 import { pendingDeleteMask } from '@/lib/table/rows/pending-delete-mask'
+import { tableInWorkspace } from '@/lib/table/rows/scope'
 import type {
   RowData,
   TableDefinition,
@@ -362,7 +363,7 @@ export async function selectExportRowPage(
   const deleteMask = await pendingDeleteMask(table)
   const tableRows = and(
     eq(userTableRows.tableId, table.id),
-    eq(userTableRows.workspaceId, table.workspaceId),
+    tableInWorkspace(table.id, table.workspaceId),
     deleteMask
   )
   const selectPage = (seek: SQL | undefined) =>
