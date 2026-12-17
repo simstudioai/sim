@@ -1724,6 +1724,25 @@ describe('documents', () => {
     })
   })
 
+  it('reports a document unreadable when Glean refuses it, and not when its page fails to load', async () => {
+    glean.artifacts = [paper('1')]
+    glean.tools = ['search', 'read_document', 'memory_schema']
+    const session = openSession()
+    const [ref] = (await session.discover('artifact', {})).refs
+    const answer = (problem: string) =>
+      glean.overrides.set('read_document', ({ urls }) =>
+        toolText(
+          `documents[1]{problemType,url}:\n  ${problem},${JSON.stringify((urls as string[])[0])}`
+        )
+      )
+
+    answer('PERMISSION_DENIED')
+    expect(await session.read(ref)).toMatchObject({ status: 'unreadable', reason: 'missing_scope' })
+
+    answer('UNKNOWN_ERROR_LINK')
+    await expect(session.read(ref)).rejects.toMatchObject({ category: 'provider_unavailable' })
+  })
+
   it('does not report a document gone for a missing page when its history cannot be asked', async () => {
     glean.artifacts = [{ ...paper('1'), pageless: true }]
     glean.tools = glean.tools.filter((tool) => tool !== 'list_artifact_versions')
