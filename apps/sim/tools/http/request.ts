@@ -18,8 +18,9 @@ const FORM_DATA_SHAPE_ERROR =
 
 /**
  * The `formData` fields to send, or undefined when none were given: an object, JSON text of one, or
- * table rows. Blank text and an empty object or list mean none; anything else that holds no fields
- * is refused, so an agent's form is never dropped without a word.
+ * table rows. Blank text, an empty object or list, and table rows with no key (a blank row of the
+ * table editor) mean none; anything else that holds no fields is refused, so an agent's form is
+ * never dropped without a word.
  */
 function getFormFields(params: RequestParams): Record<string, unknown> | undefined {
   let formData: unknown = params.formData
