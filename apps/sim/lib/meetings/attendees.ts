@@ -1,16 +1,19 @@
 import { db } from '@sim/db'
 import { meeting, meetingAttendee } from '@sim/db/schema'
-import { and, asc, eq } from 'drizzle-orm'
-import { type MeetingActor, readableMeetings } from '@/lib/meetings/access'
+import { asc, desc, eq, type SQL } from 'drizzle-orm'
 import { MEETING_ATTENDEES_MAX } from '@/lib/meetings/constants'
 
-/** The people on a meeting's calendar event, for anyone who may open the meeting. */
-export function listAttendees(reader: MeetingActor, meetingId: string) {
+/** The people invited to the meeting that `where` picks, its organizer first. */
+export function selectAttendees(where: SQL | undefined) {
   return db
-    .select({ name: meetingAttendee.name, email: meetingAttendee.email })
+    .select({
+      email: meetingAttendee.email,
+      name: meetingAttendee.name,
+      isOrganizer: meetingAttendee.isOrganizer,
+    })
     .from(meetingAttendee)
     .innerJoin(meeting, eq(meeting.id, meetingAttendee.meetingId))
-    .where(and(eq(meeting.id, meetingId), readableMeetings(reader)))
-    .orderBy(asc(meetingAttendee.email))
+    .where(where)
+    .orderBy(desc(meetingAttendee.isOrganizer), asc(meetingAttendee.email))
     .limit(MEETING_ATTENDEES_MAX)
 }

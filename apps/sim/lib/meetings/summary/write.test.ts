@@ -15,6 +15,7 @@ const input: SummaryInput = {
   timeZone: 'UTC',
   ownerName: 'Ada',
   description: null,
+  attendees: [],
   notes: null,
   lines: [],
   transcriptFullAtMs: null,

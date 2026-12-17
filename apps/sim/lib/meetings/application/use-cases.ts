@@ -13,7 +13,6 @@ import {
   requireEnabled,
 } from '@/lib/meetings/application/inputs'
 import { meetingOperations } from '@/lib/meetings/application/operations'
-import { listAttendees } from '@/lib/meetings/attendees'
 import { checkMeetingUsage } from '@/lib/meetings/billing'
 import { deliverMeetingDocEvent } from '@/lib/meetings/documents/outbox'
 import { MeetingUsageExceededError } from '@/lib/meetings/errors'
@@ -119,12 +118,7 @@ export const getMeeting = defineAuthorizedOrganizationUseCase({
   operation: meetingOperations.get,
   authorizeResource: requireEnabled,
   async execute({ input, context }: OrganizationUseCaseContext<MeetingInput>) {
-    const reader = await loadMeetingReader(context)
-    const [meeting, attendees] = await Promise.all([
-      repository.getMeeting(reader, input.meetingId),
-      listAttendees(reader, input.meetingId),
-    ])
-    return { ...meeting, attendees }
+    return repository.getMeeting(await loadMeetingReader(context), input.meetingId)
   },
 })
 

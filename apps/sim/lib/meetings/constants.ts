@@ -29,6 +29,10 @@ export const MEETING_BILLING_INTERVAL_MS = 15 * MINUTE_MS
 export const MEETING_RESUME_WINDOW_MS = 30 * MINUTE_MS
 
 export const MEETING_TITLE_MAX_LENGTH = 300
+/** The most people of one meeting that are taken from a calendar, or shown. */
+export const MEETING_ATTENDEES_MAX = 200
+/** Characters of a calendar invite that are kept and shown. */
+export const MEETING_INVITE_MAX_LENGTH = 20_000
 export const MEETING_SEGMENT_BATCH_MAX = 200
 export const MEETING_SPEAKER_BATCH_MAX = 1_000
 export const MEETING_SEGMENT_TEXT_MAX_LENGTH = 4_000

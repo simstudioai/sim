@@ -18,3 +18,22 @@ export function formatMeetingLength(startedAt: string, endedAt: string | null): 
   const minutes = total % 60
   return [hours > 0 && `${hours} hr`, minutes > 0 && `${minutes} min`].filter(Boolean).join(' ')
 }
+
+const EVENT_TIME = new Intl.DateTimeFormat(undefined, {
+  weekday: 'short',
+  month: 'short',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+})
+
+/** "Tue, Dec 8, 10:00 – 10:30 AM". */
+export function formatEventTime({
+  startsAt,
+  endsAt,
+}: {
+  startsAt: string
+  endsAt: string
+}): string {
+  return EVENT_TIME.formatRange(new Date(startsAt), new Date(endsAt))
+}

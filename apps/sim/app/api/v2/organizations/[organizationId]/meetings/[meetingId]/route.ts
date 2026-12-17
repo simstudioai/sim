@@ -26,7 +26,7 @@ export const GET = defineV2JsonRoute({
       endedAt: meeting.endedAt?.toISOString() ?? null,
       timezone: meeting.timeZone,
       owner: { id: meeting.ownerUserId, name: meeting.ownerName },
-      attendees: meeting.attendees,
+      attendees: meeting.attendees.map(({ email, name }) => ({ email, name })),
       gist: meeting.gist,
       summary: meeting.body,
       notes: meeting.notes,

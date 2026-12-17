@@ -32,6 +32,7 @@ function meeting(said: Said[], overrides: Partial<Omit<SummaryInput, 'lines'>> =
     timeZone: 'Europe/Berlin',
     ownerName: 'Mara Lindt',
     description: null,
+    attendees: [],
     notes: null,
     transcriptFullAtMs: null,
     url: 'https://sim.example/o/org/meetings/fixture',

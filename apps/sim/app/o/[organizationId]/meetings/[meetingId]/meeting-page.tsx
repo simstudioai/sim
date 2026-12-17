@@ -21,6 +21,7 @@ import { PAGE_COLUMN_CLASS } from '@/app/o/[organizationId]/components/organizat
 import { AskPanel } from '@/app/o/[organizationId]/meetings/[meetingId]/ask-panel'
 import MeetingLoading from '@/app/o/[organizationId]/meetings/[meetingId]/loading'
 import { MeetingDocument } from '@/app/o/[organizationId]/meetings/[meetingId]/meeting-document'
+import { MeetingEvent } from '@/app/o/[organizationId]/meetings/[meetingId]/meeting-event'
 import { MeetingSummary } from '@/app/o/[organizationId]/meetings/[meetingId]/meeting-summary'
 import { meetingParsers } from '@/app/o/[organizationId]/meetings/[meetingId]/search-params'
 import { ShareMeetingModal } from '@/app/o/[organizationId]/meetings/[meetingId]/share-meeting-modal'
@@ -231,6 +232,7 @@ function MeetingView({ organizationId, meeting }: MeetingViewProps) {
                 <MeetingStatus status={meeting.status} />
                 {description}
               </div>
+              <MeetingEvent organizationId={organizationId} meeting={meeting} />
               {shownTab === 'notes' ? (
                 <MeetingDocument
                   organizationId={organizationId}

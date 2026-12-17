@@ -213,6 +213,12 @@ export const listMeetingsContract = defineRouteContract({
   },
 })
 
+const attendeeSchema = z.object({
+  email: z.string(),
+  name: z.string().nullable(),
+  isOrganizer: z.boolean(),
+})
+
 const meetingDetailSchema = z.object({
   id: z.string(),
   title: z.string(),
@@ -229,6 +235,18 @@ const meetingDetailSchema = z.object({
   importSource: z.enum(IMPORT_SOURCES).nullable(),
   /** Its owner's private notes; null when there are none, and always for everyone else. */
   notes: z.string().nullable(),
+  /** The calendar event its owner linked it to. */
+  calendarEvent: z
+    .object({
+      startsAt: z.iso.datetime(),
+      endsAt: z.iso.datetime(),
+      /** The event's title and invite text; null for everyone but the owner. */
+      title: z.string().nullable(),
+      description: z.string().nullable(),
+    })
+    .nullable(),
+  /** The people invited to it, its organizer first. */
+  attendees: z.array(attendeeSchema),
   /** Why this reader cannot open the transcript; null when they can. */
   transcriptUnavailable: z.enum(['imported', 'sharing_off', 'retention']).nullable(),
   /** Where the transcript reached its size limit and ends; null when it did not. */
