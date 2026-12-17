@@ -24,7 +24,7 @@ interface DefaultMemberLimitModalProps {
 
 /**
  * Sets the organization's default member credit limit: the cap for everyone without their
- * own limit, owners and admins included. Blank removes the default.
+ * own limit but the organization's owner. Blank removes the default.
  */
 export function DefaultMemberLimitModal({
   open,
@@ -155,7 +155,7 @@ function DefaultMemberLimitForm({
               Credit limit
               <Info side='top'>
                 {
-                  'Maximum credits per billing period for each member without their own limit. 1,000 credits = $5.'
+                  'Maximum credits per billing period for each member without their own limit, except the owner. 1,000 credits = $5.'
                 }
               </Info>
             </span>

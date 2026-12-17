@@ -2665,7 +2665,7 @@ export const organization = pgTable('organization', {
   selfServeUsageLimit: decimal('self_serve_usage_limit'),
   /**
    * Credit cap, in dollars per billing period, for every person without their own
-   * `organization_member_usage_limit` row, owners and admins included. Null sets no default cap.
+   * `organization_member_usage_limit` row, except the owner. Null sets no default cap.
    * Hosted-only, like the per-member caps it backs.
    */
   defaultMemberUsageLimit: decimal('default_member_usage_limit'),

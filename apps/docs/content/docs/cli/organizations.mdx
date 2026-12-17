@@ -309,7 +309,7 @@ sim organizations members usage-limit update <userId> [options]
 | Option | Required | Description |
 | --- | --- | --- |
 | `--organization <value>` | Yes | Organization identifier. |
-| `--credit-limit <number\|unlimited\|null>` | Yes | Credit cap for this person in whole credits; 0 prevents further credit-consuming usage. Send unlimited to exempt them from the default member credit limit, or null to clear their own setting so that default applies. Organization limits still apply. |
+| `--credit-limit <number\|unlimited\|null>` | Yes | Credit cap for this person in whole credits; 0 prevents further credit-consuming usage. Send unlimited to exempt them from the default member credit limit, or null to clear their own setting, so that default applies unless they own the organization. A cap on the owner also limits scheduled and other automated runs. Organization limits still apply. |
 
 </CommandTable>
 
@@ -1613,7 +1613,7 @@ sim organizations usage-limits default set [options]
 | Option | Required | Description |
 | --- | --- | --- |
 | `--organization <value>` | Yes | Organization identifier. |
-| `--credit-limit <number\|null>` | Yes | Default credit cap in whole credits for every person without their own credit limit; 0 prevents their further credit-consuming usage. Send null to remove the default. |
+| `--credit-limit <number\|null>` | Yes | Default credit cap in whole credits for every person without their own credit limit, except the organization owner; 0 prevents their further credit-consuming usage. Send null to remove the default. |
 
 </CommandTable>
 

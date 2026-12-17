@@ -218,16 +218,18 @@ describe('organization usage reads with an organization API key against PostgreS
       status: 200,
       body: { data: { creditLimit: 400 } },
     })
+    /** The person read is the organization's owner, whom the default never covers. */
     expect(
       await call(getMemberLimit as Handler, f.usageKey, memberPath, memberParams)
     ).toMatchObject({
       status: 200,
       body: {
         data: {
-          creditLimit: 400,
-          limitSource: 'organization_default',
+          creditLimit: null,
+          limitSource: 'none',
           memberCreditLimit: null,
           defaultCreditLimit: 400,
+          isOrganizationOwner: true,
         },
       },
     })
@@ -289,7 +291,7 @@ describe('organization usage reads with an organization API key against PostgreS
     expect(
       await call(getMemberLimit as Handler, f.usageKey, memberPath, memberParams)
     ).toMatchObject({
-      body: { data: { creditLimit: 400, limitSource: 'organization_default' } },
+      body: { data: { creditLimit: null, limitSource: 'none', defaultCreditLimit: 400 } },
     })
   })
 })

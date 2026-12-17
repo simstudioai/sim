@@ -475,6 +475,13 @@ export function useTransferOwnership() {
       queryClient.invalidateQueries({
         queryKey: organizationKeys.subscription(variables.orgId),
       })
+      /** The default credit limit covers everyone but the owner, so both people's caps change. */
+      queryClient.invalidateQueries({
+        queryKey: organizationKeys.memberUsageLimits(variables.orgId),
+      })
+      queryClient.invalidateQueries({
+        queryKey: accessRequestKeys.organizationDetails(variables.orgId),
+      })
       queryClient.invalidateQueries({ queryKey: organizationKeys.lists() })
       queryClient.invalidateQueries({ queryKey: subscriptionKeys.all })
       queryClient.invalidateQueries({ queryKey: workspaceKeys.lists() })

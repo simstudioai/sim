@@ -27,21 +27,28 @@ import { generateId } from '@sim/utils/id'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import Redis from 'ioredis'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { getDashboardOrganization } from '@/lib/admin/dashboard'
 import { removeAdminWorkspaceMemberByUser } from '@/lib/admin/workspaces/members'
 import {
+  getOrganizationMemberUsageLimit,
   type UpdateOrganizationMemberUsageLimitInput,
   updateOrganizationDefaultMemberUsageLimit,
   updateOrganizationMemberUsageLimit,
 } from '@/lib/billing/application/member-usage-limits/use-cases'
 import { checkActorUsageCaps } from '@/lib/billing/calculations/usage-monitor'
 import { releaseExecutionSlot } from '@/lib/billing/calculations/usage-reservation'
-import { resolveBillingAttribution } from '@/lib/billing/core/attribution'
-import { resetUsageGateCache } from '@/lib/billing/core/usage-gate-cache'
+import {
+  resolveBillingAttribution,
+  resolveSystemBillingAttribution,
+  resolveSystemOrganizationBillingAttribution,
+} from '@/lib/billing/core/attribution'
+import { checkIngestionUsageLimits, resetUsageGateCache } from '@/lib/billing/core/usage-gate-cache'
 import { getOrgMemberUsageLimit } from '@/lib/billing/organizations/member-limits'
 import {
   acquireOrganizationMutationLock,
   ensureUserInOrganization,
   removeUserFromOrganization,
+  transferOrganizationOwnership,
 } from '@/lib/billing/organizations/membership'
 import { OrganizationAdminRequiredError } from '@/lib/core/application/organization-role'
 import {
@@ -70,6 +77,7 @@ function newFixture() {
     orgId: generateId(),
     ownerId: generateId(),
     memberId: generateId(),
+    adminId: generateId(),
     externalId: generateId(),
   }
 }
@@ -83,7 +91,7 @@ const DAY_MS = 86_400_000
 async function seed(defaultLimitDollars: string | null) {
   const now = new Date()
   await db.insert(user).values(
-    [f.ownerId, f.memberId, f.externalId].map((id) => ({
+    [f.ownerId, f.memberId, f.adminId, f.externalId].map((id) => ({
       id,
       name: `Fixture ${id}`,
       email: `${id}@default-cap.test`,
@@ -102,7 +110,37 @@ async function seed(defaultLimitDollars: string | null) {
   await db.insert(member).values([
     { id: generateId(), userId: f.ownerId, organizationId: f.orgId, role: 'owner' },
     { id: generateId(), userId: f.memberId, organizationId: f.orgId, role: 'member' },
+    { id: generateId(), userId: f.adminId, organizationId: f.orgId, role: 'admin' },
   ])
+}
+
+/** An active plan with headroom, so only a member cap can refuse. */
+async function payForOrganization() {
+  const now = new Date()
+  await db.insert(subscription).values({
+    id: generateId(),
+    plan: 'enterprise',
+    referenceId: f.orgId,
+    status: 'active',
+    metadata: { workspaces: 'unlimited' },
+    periodStart: new Date(now.getTime() - DAY_MS),
+    periodEnd: new Date(now.getTime() + 29 * DAY_MS),
+  })
+  await db.update(organization).set({ orgUsageLimit: '1000' }).where(eq(organization.id, f.orgId))
+}
+
+async function createTeamWorkspace(name: string): Promise<string> {
+  const id = generateId()
+  await insertWorkspaceFixture(db, {
+    id,
+    name,
+    ownerId: f.ownerId,
+    organizationId: f.orgId,
+    workspaceMode: WORKSPACE_MODE.ORGANIZATION,
+    billedAccountUserId: f.ownerId,
+  })
+  workspaceIds.push(id)
+  return id
 }
 
 async function spend(userId: string, dollars: string) {
@@ -123,19 +161,11 @@ async function spend(userId: string, dollars: string) {
 
 /** Two of the organization's workspaces. */
 async function seedWorkspaces(): Promise<[string, string]> {
-  const ids: [string, string] = [generateId(), generateId()]
-  for (const id of ids) {
-    await insertWorkspaceFixture(db, {
-      id,
-      name: `Default cap ${id}`,
-      ownerId: f.ownerId,
-      organizationId: f.orgId,
-      workspaceMode: WORKSPACE_MODE.ORGANIZATION,
-      billedAccountUserId: f.ownerId,
-    })
-    workspaceIds.push(id)
-    await grantAccess(id, f.ownerId, 'admin')
-  }
+  const ids: [string, string] = [
+    await createTeamWorkspace('Default cap root'),
+    await createTeamWorkspace('Default cap target'),
+  ]
+  for (const id of ids) await grantAccess(id, f.ownerId, 'admin')
   return ids
 }
 
@@ -213,17 +243,7 @@ const externalLimit = () => getOrgMemberUsageLimit(f.orgId, f.externalId)
 
 /** An enterprise organization where the member has spent `spentDollars`, and the runs it admits. */
 async function seedAdmission(spentDollars: string) {
-  const now = new Date()
-  await db.insert(subscription).values({
-    id: generateId(),
-    plan: 'enterprise',
-    referenceId: f.orgId,
-    status: 'active',
-    metadata: { workspaces: 'unlimited' },
-    periodStart: new Date(now.getTime() - DAY_MS),
-    periodEnd: new Date(now.getTime() + 29 * DAY_MS),
-  })
-  await db.update(organization).set({ orgUsageLimit: '1000' }).where(eq(organization.id, f.orgId))
+  await payForOrganization()
   const [root, target] = await seedWorkspaces()
   const rootAttribution = await resolveBillingAttribution({
     actorUserId: f.memberId,
@@ -325,7 +345,7 @@ afterEach(async () => {
     .where(eq(organizationMemberUsageLimit.organizationId, f.orgId))
   await db.delete(member).where(eq(member.organizationId, f.orgId))
   await db.delete(organization).where(eq(organization.id, f.orgId))
-  await db.delete(user).where(inArray(user.id, [f.ownerId, f.memberId, f.externalId]))
+  await db.delete(user).where(inArray(user.id, [f.ownerId, f.memberId, f.adminId, f.externalId]))
 })
 
 afterAll(async () => {
@@ -335,13 +355,87 @@ afterAll(async () => {
 })
 
 describe('default member credit cap on PostgreSQL', () => {
-  it('refuses a member without their own cap, owners included, at the default', async () => {
+  it('refuses members and admins without their own cap at the default, but never the owner', async () => {
     await seed('1')
-    await spend(f.memberId, '1')
-    await spend(f.ownerId, '1')
+    for (const userId of [f.memberId, f.adminId, f.ownerId]) await spend(userId, '1')
 
     expect(await check(f.memberId)).toMatchObject({ isExceeded: true, currentUsage: 1, limit: 1 })
+    expect(await check(f.adminId)).toMatchObject({ isExceeded: true, currentUsage: 1, limit: 1 })
+    expect(await check(f.ownerId)).toMatchObject({ isExceeded: false, limit: null })
+  })
+
+  it('refuses the owner at a cap of their own', async () => {
+    await seed('1')
+    await spend(f.ownerId, '1')
+    await setOwnLimit(f.ownerId, 200)
+
     expect(await check(f.ownerId)).toMatchObject({ isExceeded: true, limit: 1 })
+  })
+
+  it('reports the default as applying to everyone but the owner', async () => {
+    await seed('1')
+    const read = (userId: string) =>
+      getOrganizationMemberUsageLimit.execute({
+        principal: { kind: 'session', userId: f.ownerId, sessionId: `session-${f.ownerId}` },
+        input: { organizationId: f.orgId, userId },
+      })
+
+    expect(await read(f.ownerId)).toMatchObject({
+      creditLimit: null,
+      limitSource: 'none',
+      memberCreditLimit: null,
+      defaultCreditLimit: 200,
+      isOrganizationOwner: true,
+    })
+    expect(await read(f.adminId)).toMatchObject({
+      creditLimit: 200,
+      limitSource: 'organization_default',
+      isOrganizationOwner: false,
+    })
+
+    const dashboard = await getDashboardOrganization(f.orgId)
+    const sources = new Map(
+      dashboard?.members.map((row) => [
+        row.userId,
+        [row.effectiveUsageLimitDollars, row.usageLimitSource],
+      ])
+    )
+    expect(sources.get(f.ownerId)).toEqual([null, 'none'])
+    expect(sources.get(f.adminId)).toEqual([1, 'organization_default'])
+  })
+
+  it('admits organization-wide system work attributed to an owner over the default', async () => {
+    await seed('0')
+    await payForOrganization()
+
+    expect(
+      await checkIngestionUsageLimits(await resolveSystemOrganizationBillingAttribution(f.orgId))
+    ).toMatchObject({ isExceeded: false })
+  })
+
+  it('moves the exemption with ownership at once, past answers already cached', async () => {
+    await seed('0')
+    await payForOrganization()
+    const workspaceId = await createTeamWorkspace('Ownership transfer')
+    const ownWork = async (actorUserId: string) =>
+      checkIngestionUsageLimits(await resolveBillingAttribution({ actorUserId, workspaceId }))
+    const systemWork = async () =>
+      checkIngestionUsageLimits(await resolveSystemBillingAttribution(workspaceId))
+    expect(await systemWork()).toMatchObject({ isExceeded: false })
+    expect(await ownWork(f.ownerId)).toMatchObject({ isExceeded: false })
+    expect(await ownWork(f.memberId)).toMatchObject({ isExceeded: true, scope: 'member' })
+
+    const transfer = await transferOrganizationOwnership({
+      organizationId: f.orgId,
+      currentOwnerUserId: f.ownerId,
+      newOwnerUserId: f.memberId,
+    })
+    expect(transfer).toMatchObject({ success: true })
+
+    expect((await resolveSystemBillingAttribution(workspaceId)).actorUserId).toBe(f.memberId)
+    expect(await systemWork()).toMatchObject({ isExceeded: false })
+    expect(await ownWork(f.memberId)).toMatchObject({ isExceeded: false })
+    expect(await ownWork(f.ownerId)).toMatchObject({ isExceeded: true, scope: 'member' })
   })
 
   it('lets a member’s own cap outrank the default', async () => {
