@@ -24,6 +24,7 @@ vi.mock('@/hooks/queries/workspace-files', () => ({
 import {
   createDocx,
   IMAGE,
+  PageStyleSheet,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/docx.test-helpers'
 import { DocxPreview } from '@/app/workspace/[workspaceId]/files/components/file-viewer/docx-preview'
 
@@ -79,6 +80,7 @@ const linkTargets = () =>
   Array.from(container.querySelectorAll('a'), (link) => link.getAttribute('href'))
 
 beforeEach(() => {
+  vi.stubGlobal('CSSStyleSheet', PageStyleSheet)
   liveBlobUrls = new Set()
   createdBlobUrls = 0
   vi.stubGlobal(
