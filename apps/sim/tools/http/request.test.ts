@@ -469,13 +469,17 @@ describe('HTTP Request Tool - form data', () => {
     expect(contentType).toBe('application/x-www-form-urlencoded')
   })
 
-  it('refuses formData text that is not a JSON object, pointing to body instead', () => {
-    expect(() => send({ formData: 'grant_type=client_credentials' })).toThrow(
+  it.each([
+    ['encoded text', 'grant_type=client_credentials'],
+    ['JSON text of a string', '"grant_type"'],
+    ['a list that is not table rows', [{ grant_type: 'client_credentials' }]],
+  ])('refuses formData given as %s, pointing to body instead', (_label, formData) => {
+    expect(() => send({ formData: formData as RequestParams['formData'] })).toThrow(
       /formData must be an object.*put it in body/
     )
   })
 
-  it.each(['', ' {} ', '[]'])('treats formData %j as no form data', (formData) => {
+  it.each(['', ' {} ', '{ }', '[\n]', '[]'])('treats formData %j as no form data', (formData) => {
     const { contentType, body } = send({ body: { a: 'b' }, formData })
     expect(contentType).toBe('application/json')
     expect(body).toBe('{"a":"b"}')
@@ -488,6 +492,19 @@ describe('HTTP Request Tool - form data', () => {
     const { contentType, body } = send({ headers, body: { a: 'b c', n: 1 } })
     expect(contentType).toBe(Object.values(headers)[0])
     expect(body).toBe('a=b+c&n=1')
+  })
+
+  it.each([
+    ['JSON text', '{"a":"b c","n":1}'],
+    ['table rows', [{ cells: { Key: 'a', Value: 'b c' } }, { cells: { Key: 'n', Value: 1 } }]],
+  ])('URL-encodes a form body given as %s', (_label, body) => {
+    const headers = { 'Content-Type': 'application/x-www-form-urlencoded' }
+    expect(send({ headers, body }).body).toBe('a=b+c&n=1')
+  })
+
+  it('sends a form body that is already encoded unchanged', () => {
+    const headers = { 'Content-Type': 'application/x-www-form-urlencoded' }
+    expect(send({ headers, body: 'a=b%20c&n=1' }).body).toBe('a=b%20c&n=1')
   })
 
   it('still sends the JSON body when formData is empty', () => {

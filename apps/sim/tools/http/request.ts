@@ -8,19 +8,38 @@ import {
   toHttpToolResponse,
 } from '@/tools/http/utils'
 import { transformTable } from '@/tools/shared/table'
-import type { ToolConfig } from '@/tools/types'
+import type { TableRow, ToolConfig } from '@/tools/types'
 
 const MAX_HTTP_RESPONSE_BODY_BYTES = 10 * 1024 * 1024
 const FORM_URLENCODED = 'application/x-www-form-urlencoded'
 
-/** The `formData` fields to send, or undefined when none were given. */
+const FORM_DATA_SHAPE_ERROR =
+  'formData must be an object of field names and values. To send a form that is already encoded, put it in body and set the Content-Type header to application/x-www-form-urlencoded.'
+
+/**
+ * The `formData` fields to send, or undefined when none were given: an object, JSON text of one, or
+ * table rows. Blank text and an empty object or list mean none; anything else that holds no fields
+ * is refused, so an agent's form is never dropped without a word.
+ */
 function getFormFields(params: RequestParams): Record<string, unknown> | undefined {
-  const fields = transformTable(params.formData ?? null)
+  let formData: unknown = params.formData
+  if (typeof formData === 'string') {
+    if (!formData.trim()) return undefined
+    try {
+      formData = JSON.parse(formData)
+    } catch {
+      throw new Error(FORM_DATA_SHAPE_ERROR)
+    }
+  }
+  if (formData === undefined || formData === null) return undefined
+  if (typeof formData !== 'object') throw new Error(FORM_DATA_SHAPE_ERROR)
+  const fields = transformTable(formData as TableRow[] | Record<string, unknown>)
   if (Object.keys(fields).length > 0) return fields
-  if (typeof params.formData === 'string' && !['', '{}', '[]'].includes(params.formData.trim())) {
-    throw new Error(
-      'formData must be an object of field names and values. To send a form that is already encoded, put it in body and set the Content-Type header to application/x-www-form-urlencoded.'
-    )
+  if (
+    Array.isArray(formData) &&
+    formData.some((row) => !row || typeof row !== 'object' || !('cells' in row))
+  ) {
+    throw new Error(FORM_DATA_SHAPE_ERROR)
   }
   return undefined
 }
@@ -182,9 +201,13 @@ export const requestTool: ToolConfig<RequestParams, RequestResponse> = {
       if (formFields) return encodeFormFields(formFields)
 
       if (params.body) {
-        const contentType = mediaType(transformTable(params.headers || null))
-        if (contentType === FORM_URLENCODED && typeof params.body === 'object') {
-          return encodeFormFields(params.body as Record<string, unknown>)
+        if (mediaType(transformTable(params.headers || null)) === FORM_URLENCODED) {
+          // An object, JSON text of one or table rows becomes fields; text already encoded is sent as is.
+          const fields = transformTable(
+            params.body as TableRow[] | Record<string, unknown> | string
+          )
+          const isObject = typeof params.body === 'object' && !Array.isArray(params.body)
+          if (Object.keys(fields).length > 0 || isObject) return encodeFormFields(fields)
         }
 
         return params.body as Record<string, any>
