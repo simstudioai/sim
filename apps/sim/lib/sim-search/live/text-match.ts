@@ -1,8 +1,8 @@
 import { findTermMatches, queryTerms, textWords } from '@/lib/knowledge/search/snippet'
 
 /**
- * How a plain query's words must match a document. Confluence and Jira text search require every
- * word by default, so one word a page lacks hides it; `any` also matches pages that contain only
+ * How a plain query's words must match a document. Confluence, Jira and GitLab require every word
+ * by default, so one word a page lacks hides it; `any` also matches pages that contain only
  * some of the query's words.
  */
 export type TextMatch = 'all' | 'any'
@@ -176,6 +176,31 @@ export function jiraTextClause(text: string, match: TextMatch = 'all'): string {
           terms.slice(index + 1).map((second) => `(${clause(first)} AND ${clause(second)})`)
         )
   return `(${groups.join(' OR ')})`
+}
+
+/**
+ * GitLab answers a query of more `|` alternatives than this with an empty page, as abuse, and
+ * reports nothing (`MAX_PIPE_SYNTAX_FILTERS` in its `Gitlab::Search::AbuseDetection`).
+ */
+const GITLAB_MAX_ALTERNATIVES = 5
+
+/** GitLab's advanced search operators beyond `SEARCH_SYNTAX`, such as `-` excluding a word. */
+const GITLAB_SEARCH_OPERATOR = /[~*\\+!#]|(?:^|\s)-/
+
+/**
+ * The GitLab advanced search query matching any of a plain query's longest terms. `undefined` for a
+ * query that uses GitLab's own syntax, which is searched only as written, so no term ever needs
+ * escaping, and for one with a single term, which the all-terms search covered.
+ */
+export function gitLabAnyTermQuery(text: string): string | undefined {
+  if (
+    SEARCH_SYNTAX.test(text) ||
+    GITLAB_SEARCH_OPERATOR.test(text) ||
+    text.split(/\s+/).some((word) => SEARCH_QUALIFIER.test(word))
+  )
+    return undefined
+  const terms = distinctTerms(text, singularKey).slice(0, GITLAB_MAX_ALTERNATIVES)
+  return terms.length < 2 ? undefined : terms.join(' | ')
 }
 
 /**

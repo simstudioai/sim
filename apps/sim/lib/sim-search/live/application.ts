@@ -876,6 +876,8 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
       })
       return searched
     }
+    /** With one provider searched, a second look at an empty search keeps no other results waiting. */
+    const soleProvider = new Set(selected.map(({ provider }) => provider)).size === 1
     /** One session per account serves each of its native queries, each reported on its own. */
     const searchAccount = async (account: LiveAccount): Promise<SearchedQuery[]> => {
       const natives = nativesFor(account)
@@ -946,6 +948,7 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
             policies,
             signal,
             pool,
+            emptyRetryUntil: soleProvider ? now + remaining : undefined,
             searches: natives.length,
           })
           /** Opening reads the database, which takes no signal; a session that opens late is closed. */
@@ -1387,6 +1390,7 @@ async function readLinkedDocument(
       `No connected ${sourceNames} account can open this link. Connect one for Search, or search for the document instead.`
     )
   let failure: unknown
+  let hostReached = false
   for (const account of candidates) {
     annotateSearchDiagnostics({ provider: account.provider })
     try {
@@ -1405,6 +1409,7 @@ async function readLinkedDocument(
             for (const link of links) {
               const located = await session.locate(link)
               if (located) return located
+              hostReached ||= session.sharesHost(link)
             }
             return undefined
           },
@@ -1445,7 +1450,9 @@ async function readLinkedDocument(
       'not_found',
       matching.length > candidates.length
         ? `None of the first ${MAX_LINK_ACCOUNTS} of your ${matching.length} connected ${sourceNames} accounts reaches this link. Search for the document instead.`
-        : `This link is not on a site, workspace or host your connected ${sourceNames} account reaches. Search for the document instead.`
+        : hostReached
+          ? `Search cannot open this link with your connected ${sourceNames} account. Search for the document instead.`
+          : `This link is not on a site, workspace or host your connected ${sourceNames} account reaches. Search for the document instead.`
     )
   )
 }

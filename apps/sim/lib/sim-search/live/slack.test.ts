@@ -5,7 +5,7 @@
 import { PDFDocument, StandardFonts } from 'pdf-lib'
 import { describe, expect, it, vi } from 'vitest'
 import { NativeSearchError } from '@/lib/sim-search/live/http'
-import { readSlack } from '@/lib/sim-search/live/slack'
+import { readSlack, searchSlack } from '@/lib/sim-search/live/slack'
 
 const FILE_URL = 'https://files.slack.com/files-pri/T1-F123/plan'
 
@@ -197,6 +197,72 @@ describe('Slack file reads', () => {
       expect(api.text).not.toHaveBeenCalled()
       expect(api.bytes).not.toHaveBeenCalled()
     }
+  })
+})
+
+describe('Slack file hits', () => {
+  async function hit(file: Record<string, unknown>) {
+    const api = fileClient({})
+    api.json.mockResolvedValue({
+      ok: true,
+      results: { files: [{ file_id: 'F1', title: 'Plan', content: 'Plan', size: 2048, ...file }] },
+    } as never)
+    const { documents } = await searchSlack(api, {
+      query: 'plan',
+      limit: 10,
+      scopes: ['search:read.public', 'search:read.files'],
+    })
+    return documents[0]
+  }
+  const READABLE = 'Reading it can return its full text.'
+  const UNREADABLE = 'Its contents cannot be read here; open the source.'
+  const UNSURE = 'Reading it may return its text.'
+
+  it.each([
+    ['pdf', 'PDF', READABLE],
+    ['docx', 'Word', READABLE],
+    ['text', 'Text', READABLE],
+    ['quip', 'Canvas', READABLE],
+    ['application/pdf', 'PDF', READABLE],
+    ['doc', 'Word', UNREADABLE],
+    ['xlsx', 'Excel', UNREADABLE],
+    ['png', 'Image', UNREADABLE],
+    ['application/msword', 'Word', UNREADABLE],
+    ['psd', 'PSD', UNREADABLE],
+    ['odt', 'ODT', UNREADABLE],
+    ['xlsm', 'XLSM', UNREADABLE],
+    ['yaml', 'YAML', UNSURE],
+    ['kotlin', 'KOTLIN', UNSURE],
+    ['application/octet-stream', 'File', UNSURE],
+    ['binary', 'File', UNSURE],
+    ['auto', 'File', UNSURE],
+    [undefined, 'File', UNSURE],
+  ])('says what a %s file is and whether a read returns its text', async (type, label, reading) => {
+    expect((await hit({ file_type: type })).content).toBe(`${label}, 2 KB. ${reading}`)
+  })
+  it('never offers to read a file past the download limit, whatever its type', async () => {
+    for (const file_type of ['pdf', 'text', undefined]) {
+      const { content } = await hit({ file_type, size: 500 * 1024 * 1024 })
+      expect(content).toContain('open the source.')
+      expect(content).not.toContain('Reading it')
+    }
+  })
+  it('offers a file too large to read as text only where it may be a document', async () => {
+    const size = 2 * 1024 * 1024
+    for (const file_type of [undefined, 'application/octet-stream', 'binary/octet-stream'])
+      expect((await hit({ file_type, size })).content).toContain('if it is a PDF or Word document')
+    for (const file_type of ['yaml', 'kotlin'])
+      expect((await hit({ file_type, size })).content).toContain(
+        'Too large to read in full here; open the source.'
+      )
+  })
+  it('does not take a type from the title', async () => {
+    expect((await hit({ title: 'plan.pdf', content: 'plan.pdf' })).content).toMatch(/^File, /)
+  })
+  it('credits a canvas to its author when Slack names its short type', async () => {
+    expect((await hit({ file_type: 'quip', author_user_id: 'U1' })).contributors?.[0]?.role).toBe(
+      'author'
+    )
   })
 })
 
