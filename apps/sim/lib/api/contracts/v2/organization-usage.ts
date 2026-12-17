@@ -10,7 +10,7 @@ import {
   organizationUsageSummaryQuerySchema,
   organizationUsageSummaryResponseSchema,
 } from '@/lib/api/contracts/organization-usage'
-import { noInputSchema } from '@/lib/api/contracts/primitives'
+import { noInputSchema, workspaceIdSchema } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import { usageLogSourceSchema } from '@/lib/api/contracts/user'
 import {
@@ -24,7 +24,10 @@ import {
   v2SortFields,
   v2TimestampSchema,
 } from '@/lib/api/contracts/v2/shared'
-import { defaultMemberCreditLimitUpdateSchema } from '@/lib/billing/application/usage-limit-validation'
+import {
+  defaultMemberCreditLimitUpdateSchema,
+  workspaceBudgetUpdateSchema,
+} from '@/lib/billing/application/usage-limit-validation'
 
 const v2OrganizationMemberUsageLimitSchema = organizationMemberUsageLimitDataSchema
   .extend({
@@ -124,6 +127,93 @@ export const v2UpdateOrganizationMemberUsageLimitContract = defineRouteContract(
       })
     ),
   },
+})
+
+const v2WorkspaceBudgetSchema = z
+  .object({
+    creditLimit: z
+      .number()
+      .nullable()
+      .describe(
+        'Monthly credit budget for the workspace, or null when it has none. Runs in a workspace with a budget answer to it instead of member credit limits; organization limits still apply.'
+      ),
+    creditsUsed: z
+      .number()
+      .describe(
+        'Credits counted against the workspace’s budget in the current budget month, rounded to whole credits. Usage while the workspace had no budget is not counted.'
+      ),
+    exhausted: z
+      .boolean()
+      .describe(
+        'Whether the budget is used up, so new runs in the workspace are refused. It compares unrounded usage, so it can differ from comparing the rounded creditsUsed with creditLimit. False without a budget.'
+      ),
+    period: z
+      .object({
+        start: v2TimestampSchema.describe('Inclusive start of the current budget month.'),
+        end: v2TimestampSchema.describe('Exclusive end of the current budget month.'),
+      })
+      .describe(
+        'The budget month: the organization’s monthly billing period, a month-long slice of a longer billing period, or the calendar month (UTC) without one.'
+      ),
+    pendingRequestId: z
+      .string()
+      .nullable()
+      .describe('Pending request for a higher budget. Always null for now.'),
+  })
+  .meta({ id: 'V2WorkspaceBudget' })
+
+const v2OrganizationWorkspaceBudgetParamsSchema = v2OrganizationParamsSchema
+  .extend({
+    workspaceId: workspaceIdSchema.describe(
+      'Workspace of this organization. Use List Organization Workspaces to find it.'
+    ),
+  })
+  .strict()
+
+const v2SetOrganizationWorkspaceBudgetBodySchema = workspaceBudgetUpdateSchema
+  .extend({
+    creditLimit: workspaceBudgetUpdateSchema.shape.creditLimit.describe(
+      'Monthly credit budget in whole credits; 0 prevents further credit-consuming usage in the workspace.'
+    ),
+  })
+  .strict()
+
+const organizationWorkspaceBudgetPath =
+  '/api/v2/organizations/[organizationId]/workspaces/[workspaceId]/usage-limit'
+
+export const v2GetOrganizationWorkspaceBudgetContract = defineRouteContract({
+  method: 'GET',
+  path: organizationWorkspaceBudgetPath,
+  params: v2OrganizationWorkspaceBudgetParamsSchema,
+  query: noInputSchema,
+  response: { mode: 'json', schema: v2DataResponse(v2WorkspaceBudgetSchema) },
+})
+
+export const v2SetOrganizationWorkspaceBudgetContract = defineRouteContract({
+  method: 'PUT',
+  path: organizationWorkspaceBudgetPath,
+  params: v2OrganizationWorkspaceBudgetParamsSchema,
+  query: noInputSchema,
+  body: v2SetOrganizationWorkspaceBudgetBodySchema,
+  response: { mode: 'json', schema: v2DataResponse(v2WorkspaceBudgetSchema) },
+})
+
+export const v2ClearOrganizationWorkspaceBudgetContract = defineRouteContract({
+  method: 'DELETE',
+  path: organizationWorkspaceBudgetPath,
+  params: v2OrganizationWorkspaceBudgetParamsSchema,
+  query: noInputSchema,
+  response: { mode: 'json', schema: v2DataResponse(v2WorkspaceBudgetSchema) },
+})
+
+export const v2GetWorkspaceBudgetContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/v2/workspaces/[workspaceId]/usage-limit',
+  params: z
+    .object({ workspaceId: workspaceIdSchema.describe('Workspace whose credit budget to read.') })
+    .strict(),
+  query: noInputSchema,
+  response: { mode: 'json', schema: v2DataResponse(v2WorkspaceBudgetSchema) },
 })
 
 const windowFields = {

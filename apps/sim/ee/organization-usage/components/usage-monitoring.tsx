@@ -34,6 +34,7 @@ import { UsageCalendar } from '@/ee/organization-usage/components/usage-calendar
 import { UsageConsumers } from '@/ee/organization-usage/components/usage-consumers'
 import { UsageCredits } from '@/ee/organization-usage/components/usage-credits'
 import { UsageTopCards } from '@/ee/organization-usage/components/usage-top-cards'
+import { WorkspaceBudgetSection } from '@/ee/organization-usage/components/workspace-budget-section'
 import {
   COLLAPSED_ROW_COUNT,
   EXPANDED_ROW_COUNT,
@@ -260,6 +261,9 @@ export function UsageMonitoring({
             : []
         }
       >
+        {hosted && (
+          <WorkspaceBudgetSection organizationId={organizationId} workspaceId={workspace} />
+        )}
         {/** The server withholds the organization allowance from a single workspace. */}
         <SettingsSection label={periodLabel}>
           <UsageCredits

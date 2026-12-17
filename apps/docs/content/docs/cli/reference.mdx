@@ -4000,6 +4000,149 @@ sim organizations access-requests resolve <requestId> [options]
 
 API request and response schemas: [resolveOrganizationAccessRequest](/api-reference/access-requests/resolveOrganizationAccessRequest).
 
+### sim organizations workspaces usage-limit clear
+
+Remove workspace credit budget (OAuth login or personal API key required)
+
+```bash
+sim organizations workspaces usage-limit clear <workspaceId> [options]
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `workspaceId` | Yes | Workspace of this organization. Use List Organization Workspaces to find it. |
+
+</CommandTable>
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+
+</CommandTable>
+
+API request and response schemas: [clearOrganizationWorkspaceBudget](/api-reference/organizations/clearOrganizationWorkspaceBudget).
+
+### sim organizations workspaces usage-limit get
+
+Get workspace credit budget (OAuth login or personal API key required)
+
+```bash
+sim organizations workspaces usage-limit get <workspaceId> [options]
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `workspaceId` | Yes | Workspace of this organization. Use List Organization Workspaces to find it. |
+
+</CommandTable>
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+
+</CommandTable>
+
+API request and response schemas: [getOrganizationWorkspaceBudget](/api-reference/organizations/getOrganizationWorkspaceBudget).
+
+### sim organizations workspaces usage-limit set
+
+Set workspace credit budget (OAuth login or personal API key required)
+
+```bash
+sim organizations workspaces usage-limit set <workspaceId> [options]
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `workspaceId` | Yes | Workspace of this organization. Use List Organization Workspaces to find it. |
+
+</CommandTable>
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--credit-limit <value>` | Yes | Monthly credit budget in whole credits; 0 prevents further credit-consuming usage in the workspace. |
+
+</CommandTable>
+
+API request and response schemas: [setOrganizationWorkspaceBudget](/api-reference/organizations/setOrganizationWorkspaceBudget).
+
+### sim organizations workspaces create
+
+Create organization workspace (OAuth login or personal API key required)
+
+```bash
+sim organizations workspaces create [options]
+```
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--name <value>` | Yes | Workspace display name. |
+| `--owner-user-id <value>` | Yes | User identifier of the organization member who owns the workspace and gets admin access to it. |
+| `--permission-group-id <value>` | No | Permission group of this organization that governs the workspace. The organization's default group already governs every workspace and cannot be named. |
+| `--credit-limit <value>` | No | The workspace's monthly credit budget in whole credits, set with the workspace. Runs in the workspace then answer to it instead of member credit limits; organization limits still apply. An organization API key needs the usage-limits:write scope to send it. Omit for no budget. |
+| `--context <json\|@file>` | No | The request this workspace fulfils. Every field is optional. (JSON, or @path / @- to read a file or stdin). |
+
+</CommandTable>
+
+API request and response schemas: [createOrganizationWorkspace](/api-reference/organizations/createOrganizationWorkspace).
+
+### sim organizations workspaces list [#sim-organizations-workspaces]
+
+List organization workspaces (OAuth login or personal API key required)
+
+```bash
+sim organizations workspaces list [options]
+```
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--search <value>` | No | Case-insensitive substring match against the workspace name, or the name or email of the member a member workspace belongs to. |
+| `--sort-by <value>` | No | Field used to sort the result. Do not rely on case-insensitive ordering when sorting by `name`. Defaults to "name". Accepted values: `name`, `id`. |
+| `--sort-order <value>` | No | Sort direction. Defaults to "asc". Accepted values: `asc`, `desc`. |
+| `--limit <n>` | No | Maximum items to return (0 for everything). Defaults to `0`. |
+| `--kind <value>` | No | Return only workspaces of this kind. Omit to include every kind. Accepted values: `team`, `member`, `managed`. |
+| `--status <value>` | No | Return only active workspaces, or only retired member workspaces. Omit to include both. Accepted values: `active`, `retired`. |
+| `--member-user-id <value>` | No | Return only the member workspace of this member. |
+
+</CommandTable>
+
+API request and response schemas: [listOrganizationWorkspaces](/api-reference/organizations/listOrganizationWorkspaces).
+
 ### sim organizations search sources permissions imports complete
 
 Complete source permission import
@@ -4876,57 +5019,6 @@ sim organizations webhooks update <webhookId> [options]
 </CommandTable>
 
 API request and response schemas: [updateOrganizationWebhook](/api-reference/organizations/updateOrganizationWebhook).
-
-### sim organizations workspaces create
-
-Create organization workspace (OAuth login or personal API key required)
-
-```bash
-sim organizations workspaces create [options]
-```
-
-**Options**
-
-<CommandTable>
-
-| Option | Required | Description |
-| --- | --- | --- |
-| `--organization <value>` | Yes | Organization identifier. |
-| `--name <value>` | Yes | Workspace display name. |
-| `--owner-user-id <value>` | Yes | User identifier of the organization member who owns the workspace and gets admin access to it. |
-| `--permission-group-id <value>` | No | Permission group of this organization that governs the workspace. The organization's default group already governs every workspace and cannot be named. |
-| `--context <json\|@file>` | No | The request this workspace fulfils. Every field is optional. (JSON, or @path / @- to read a file or stdin). |
-
-</CommandTable>
-
-API request and response schemas: [createOrganizationWorkspace](/api-reference/organizations/createOrganizationWorkspace).
-
-### sim organizations workspaces list [#sim-organizations-workspaces]
-
-List organization workspaces (OAuth login or personal API key required)
-
-```bash
-sim organizations workspaces list [options]
-```
-
-**Options**
-
-<CommandTable>
-
-| Option | Required | Description |
-| --- | --- | --- |
-| `--organization <value>` | Yes | Organization identifier. |
-| `--search <value>` | No | Case-insensitive substring match against the workspace name, or the name or email of the member a member workspace belongs to. |
-| `--sort-by <value>` | No | Field used to sort the result. Do not rely on case-insensitive ordering when sorting by `name`. Defaults to "name". Accepted values: `name`, `id`. |
-| `--sort-order <value>` | No | Sort direction. Defaults to "asc". Accepted values: `asc`, `desc`. |
-| `--limit <n>` | No | Maximum items to return (0 for everything). Defaults to `0`. |
-| `--kind <value>` | No | Return only workspaces of this kind. Omit to include every kind. Accepted values: `team`, `member`, `managed`. |
-| `--status <value>` | No | Return only active workspaces, or only retired member workspaces. Omit to include both. Accepted values: `active`, `retired`. |
-| `--member-user-id <value>` | No | Return only the member workspace of this member. |
-
-</CommandTable>
-
-API request and response schemas: [listOrganizationWorkspaces](/api-reference/organizations/listOrganizationWorkspaces).
 
 ### sim organizations sso providers delete
 
@@ -10036,6 +10128,16 @@ sim workspaces get
 ```
 
 API request and response schemas: [getWorkspace](/api-reference/workspaces/getWorkspace).
+
+### sim workspaces usage-limit get
+
+Get workspace credit budget for members
+
+```bash
+sim workspaces usage-limit get
+```
+
+API request and response schemas: [getWorkspaceBudget](/api-reference/workspaces/getWorkspaceBudget).
 
 ### sim workspaces fork-availability
 

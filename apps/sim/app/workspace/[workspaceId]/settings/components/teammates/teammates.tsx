@@ -23,6 +23,7 @@ import {
 } from '@/app/workspace/[workspaceId]/settings/components/member-list'
 import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
+import { CurrentWorkspaceBudget } from '@/app/workspace/[workspaceId]/settings/components/teammates/components/current-workspace-budget/current-workspace-budget'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import {
   useCancelWorkspaceInvitation,
@@ -203,6 +204,7 @@ export function Teammates() {
             : []
         }
       >
+        <CurrentWorkspaceBudget workspaceId={workspaceId} />
         <MemberSection
           label={`Teammates (${teammates.length})`}
           isEmpty={showNoResults}

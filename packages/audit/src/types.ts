@@ -306,6 +306,7 @@ export const AuditAction = {
   WORKSPACE_FORK_UNLINKED: 'workspace.fork_unlinked',
   WORKSPACE_FORK_SYNC_DEFAULT_CHANGED: 'workspace.fork_sync_default_changed',
   WORKSPACE_EXPORTED: 'workspace.exported',
+  WORKSPACE_USAGE_BUDGET_CHANGED: 'workspace.usage_budget_changed',
   SCIM_CONNECTION_ENABLED: 'scim_connection.enabled',
   SCIM_CONNECTION_DISABLED: 'scim_connection.disabled',
   SCIM_CONNECTION_SETTINGS_UPDATED: 'scim_connection.settings_updated',
