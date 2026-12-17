@@ -28,6 +28,7 @@ import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
 import { lockWorkspaceProject } from '@/lib/projects/membership'
 import { notifyFileListChanged, notifyWorkspaceTablesChanged } from '@/lib/realtime/notify'
 import { announceCancelledTableWork } from '@/lib/table/cancelled-work'
+import { signalTableSchemaChanged, signalTableViewsChanged } from '@/lib/table/events'
 import { lockFileDirectories } from '@/lib/workspace-files/locks'
 import type { EditableFileOwner } from '@/lib/workspace-files/ownership'
 import { retiredWorkspaceOperations } from '@/lib/workspaces/member-workspaces/operations'
@@ -140,6 +141,12 @@ export const moveRetiredWorkspaceItems = defineAuthorizedOrganizationUseCase({
       'retired workspace move'
     )
     const kinds = new Set(result.movedItems.map((item) => item.kind))
+    /** An open table refetches its definition and views, which name the workspace it now sits in. */
+    for (const item of result.movedItems) {
+      if (item.kind !== 'table') continue
+      signalTableSchemaChanged(item.id)
+      signalTableViewsChanged(item.id)
+    }
     await Promise.all(
       [input.workspaceId, input.targetWorkspaceId].flatMap((id) => [
         ...(kinds.has('file') ? [notifyFileListChanged(fileOwner(id))] : []),
