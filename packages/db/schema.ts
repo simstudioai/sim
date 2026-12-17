@@ -11321,7 +11321,7 @@ export const sourceImportItem = pgTable(
     ),
     check(
       'source_import_item_object_check',
-      sql`(${table.simObjectId} IS NULL) = (${table.simObjectType} IS NULL) AND (${table.simObjectId} IS NULL) = (${table.simRevision} IS NULL) AND (${table.status} <> 'imported' OR ${table.simObjectId} IS NOT NULL)`
+      sql`(${table.simObjectId} IS NULL) = (${table.simObjectType} IS NULL) AND (${table.simObjectId} IS NULL) = (${table.simRevision} IS NULL) AND (${table.status} <> 'imported' OR ${table.simObjectId} IS NOT NULL) AND (${table.simObjectId} IS NOT NULL OR ${table.contentHash} IS NULL)`
     ),
     check(
       'source_import_item_conflict_check',
