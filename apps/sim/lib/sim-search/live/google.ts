@@ -1016,13 +1016,15 @@ export async function searchCalendar(
    * is searched once more without them. Never sooner: `on call` without `on` finds every call.
    */
   const keywords = input.native ? text : withoutStopwords(text)
-  const foundNothing = searched.every(
-    ({ data }) => !array(data.items).length && !data.nextPageToken
-  )
+  const foundNothing = searched.every((page) => !eventsOf(page).length && !page.data.nextPageToken)
   let reworded = false
+  let retryCutShort = false
   if (keywords !== text && searched.length && foundNothing) {
-    const again = await searchEach(rows.slice(0, CALENDAR_RETRY_LIMIT), keywords)
+    const retried = rows.slice(0, CALENDAR_RETRY_LIMIT)
+    const again = await searchEach(retried, keywords)
     reworded = again.some((page) => eventsOf(page).length > 0)
+    retryCutShort =
+      again.length < retried.length || again.some(({ data }) => Boolean(data.nextPageToken))
     if (reworded) searched = again
   }
   if (rows.length > 0 && searched.length === 0)
@@ -1044,7 +1046,7 @@ export async function searchCalendar(
   const single = oneCalendar && !reworded ? searched[0] : undefined
   return {
     documents,
-    partial: Boolean(calendars.nextPageToken) || searched.length < rows.length,
+    partial: Boolean(calendars.nextPageToken) || searched.length < rows.length || retryCutShort,
     hasMore: searched.some(({ data }) => Boolean(data.nextPageToken)),
     nextCursor: single ? string(single.data.nextPageToken) || undefined : undefined,
     message:

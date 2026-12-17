@@ -113,6 +113,36 @@ describe('native search endpoints', () => {
       expect(21 + again * 2).toBeLessThanOrEqual(NATIVE_SEARCH_REQUEST_BUDGET)
       expect(page).toMatchObject({ documents: [], partial: false })
     })
+    it('says the search is incomplete when looking again fails', async () => {
+      const api = client()
+      api.json.mockImplementation(async (path, options) => {
+        if (path.endsWith('/calendarList'))
+          return { items: [{ id: 'me@example.com', primary: true }] }
+        if (options?.query?.q === 'launch') throw new Error('Calendar stopped answering')
+        return { items: [] }
+      })
+      const page = await searchCalendar(api, { ...input, query: 'when is the launch' })
+      expect(page).toMatchObject({ documents: [], partial: true })
+    })
+    it('looks again when the only match is a meeting the person declined', async () => {
+      const api = client()
+      const event = (summary: string, responseStatus: string) => ({
+        id: summary,
+        summary,
+        attendees: [{ email: 'me@example.com', responseStatus }],
+      })
+      api.json.mockImplementation(async (path, options) => {
+        if (path.endsWith('/primary')) return { id: 'me@example.com' }
+        if (path.endsWith('/calendarList'))
+          return { items: [{ id: 'me@example.com', primary: true }] }
+        return options?.query?.q === 'launch'
+          ? { items: [event('Launch', 'accepted')] }
+          : { items: [event('When is the launch', 'declined')] }
+      })
+      const query = 'when is the launch'
+      const { documents } = await searchCalendar(api, { ...input, query, involving: 'me' })
+      expect(documents.map(({ title }) => title)).toEqual(['Launch'])
+    })
     it('offers no cursor for words the caller never sent', async () => {
       const api = client()
       api.json.mockImplementation(async (path, options) => {
