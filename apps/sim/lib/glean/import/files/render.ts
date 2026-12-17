@@ -63,11 +63,11 @@ export function rendered(
 /** A value on one line, so that nothing in it can start a section of the file. */
 export const line = (value: string) => value.replace(/\s+/g, ' ').trim()
 
-/** Words as they are in a line of Markdown, whatever Markdown is in them. */
-export const plain = (value: string) =>
-  line(value)
-    .replace(/[\\`*_[\]<>]/g, '\\$&')
-    .replace(/^[#+~-]/, '\\$&')
+/** Words as they are, inside a line of Markdown that has begun. */
+export const escaped = (value: string) => value.replace(/[\\`*_[\]<>]/g, '\\$&')
+
+/** Words as they are, as a whole line of Markdown. */
+export const plain = (value: string) => escaped(line(value)).replace(/^[#+~-]/, '\\$&')
 
 const markdown = unified().use(remarkParse).use(remarkGfm)
 

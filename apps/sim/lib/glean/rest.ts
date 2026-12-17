@@ -96,11 +96,10 @@ export function createGleanRest(options: {
         body: JSON.stringify(body),
       })
       if (!response.ok) {
+        /** An endpoint Glean does not have gives the same status, without a code of Glean's. */
+        const isGone = looksUpItem && NOT_FOUND.test(await response.text())
+        if (isGone) throw new GleanGoneError()
         if (!looksUpItem) await response.body?.cancel().catch(() => {})
-        /** An endpoint Glean does not have gives the same status, without a code of Glean's. */ else if (
-          NOT_FOUND.test(await response.text())
-        )
-          throw new GleanGoneError()
         throw new GleanUnreadableError('toolset_disabled', `Glean does not offer ${endpoint}`)
       }
       return answerOf(endpoint, response, schema)

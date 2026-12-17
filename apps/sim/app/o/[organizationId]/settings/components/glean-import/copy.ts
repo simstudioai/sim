@@ -148,8 +148,8 @@ export function describeNotImportable(section: ImportedSection, count: number): 
 export function describeUnopened(section: ImportedSection, count: number): string {
   if (section === 'project') {
     return count === 1
-      ? "Glean didn't say who owns 1 project, so it isn't here even if it's yours. Sim checks again on each import."
-      : `Glean didn't say who owns ${count.toLocaleString()} projects, so they aren't here even if they're yours. Sim checks again on each import.`
+      ? "Glean didn't say who owns 1 project. If it's yours, it may be missing or out of date here. Sim checks again on each import."
+      : `Glean didn't say who owns ${count.toLocaleString()} projects. If any is yours, it may be missing or out of date here. Sim checks again on each import.`
   }
   return count === 1
     ? "Glean didn't open 1 meeting, so it may be missing or out of date here. Sim checks again on each import."

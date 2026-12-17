@@ -3,6 +3,7 @@ import { sha256Hex } from '@sim/security/hash'
 import { compareStrings, normalizeEmail } from '@sim/utils/string'
 import { z } from 'zod'
 import { createGleanTransientError, GleanGoneError, GleanUnreadableError } from '@/lib/glean/errors'
+import { refusalOf } from '@/lib/glean/readers/details'
 import type { GleanReader } from '@/lib/glean/readers/reader'
 import type { GleanRest } from '@/lib/glean/rest'
 import type { GleanOtherRef, GleanPerson } from '@/lib/glean/types'
@@ -153,16 +154,7 @@ export function createGoLinkReader(
   return {
     requiredTools: [],
 
-    async refusal() {
-      try {
-        await rest.post('listshortcuts', { pageSize: 1 }, z.unknown())
-        return null
-      } catch (error) {
-        /** Anything else may pass, and is the listing's to deal with. */
-        if (!(error instanceof GleanUnreadableError)) return null
-        return ['missing_scope', 'toolset_disabled'].includes(error.reason) ? error.detail : null
-      }
-    },
+    refusal: () => refusalOf(() => rest.post('listshortcuts', { pageSize: 1 }, z.unknown())),
 
     async discover({ cursor }) {
       if (cursor !== undefined && !listing) {

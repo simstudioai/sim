@@ -178,7 +178,7 @@ export class FakeGlean {
   /** What Glean's REST API holds as collections, each as `getcollection` writes it. */
   collections: Record<string, unknown>[] = []
   /** Answers a REST request with this status instead, going by its path. */
-  restStatus: (path: string) => number | undefined = () => undefined
+  restStatus: (path: string, id?: unknown) => number | undefined = () => undefined
   /** Every REST request that arrived, as `METHOD path`. */
   restCalls: string[] = []
   tools = [...FAKE_TOOLS]
@@ -250,7 +250,7 @@ export class FakeGlean {
     }
     if (request.url?.startsWith('/rest/') || request.url?.startsWith('/api/')) {
       this.restCalls.push(`${request.method} ${request.url}`)
-      const status = this.shortcutsStatus ?? this.restStatus(request.url)
+      const status = this.shortcutsStatus ?? this.restStatus(request.url, message.id)
       if (status) {
         response.writeHead(status).end()
         return

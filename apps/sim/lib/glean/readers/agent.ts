@@ -9,16 +9,14 @@ import {
   readAgentAnswer,
   readAgentSchemas,
 } from '@/lib/glean/readers/agent-definition'
+import { createDetailReads } from '@/lib/glean/readers/details'
 import type { GleanReader } from '@/lib/glean/readers/reader'
 import type { GleanRest } from '@/lib/glean/rest'
 import type { GleanAgentItem, GleanOtherRef } from '@/lib/glean/types'
-import { ConnectorSourceError } from '@/connectors/source-error'
 
 const PAGE_SIZE = 100
 /** Agents of the person's own whose details are read at the same time. */
 const DETAIL_CONCURRENCY = 3
-/** Agents on a page that may fail before the listing does. */
-const MAX_FAILED_AGENTS = 2
 
 const agentSchema = z.record(z.string(), z.unknown())
 const pageSchema = z
@@ -119,24 +117,13 @@ export function createAgentReader(
         .filter(isKnown)
       /** Nobody's ID is needed to list nothing. */
       const own = agents.length > 0 ? await ownId() : undefined
-      let failures = 0
+      const readDetail = createDetailReads()
       /**
        * The version an agent would be read with, so that a change in anything of it is noticed. It
-       * takes requests of its own, so only the person's agents and those they ticked get it. One that fails is listed all the same, and waits by itself when it is
-       * read. With more than a few, it is Glean that fails.
+       * takes requests of its own, so only the person's agents and those they ticked get it.
        */
-      const fullVersionOf = async (listed: KnownAgent): Promise<string> => {
-        try {
-          const read = await unlessDenied(() => readAgent(listed.agentId))
-          return read?.versionKey ?? versionOf(listed)
-        } catch (error) {
-          const isOfThisAgent =
-            error instanceof GleanUnreadableError ||
-            (error instanceof ConnectorSourceError && error.category === 'provider_unavailable')
-          if (!isOfThisAgent || ++failures > MAX_FAILED_AGENTS) throw error
-          return versionOf(listed)
-        }
-      }
+      const fullVersionOf = async (listed: KnownAgent): Promise<string> =>
+        (await readDetail(() => readAgent(listed.agentId)))?.versionKey ?? versionOf(listed)
       const tickedIds = agents.length > 0 ? await ticked?.() : undefined
       const refs = await mapWithConcurrency(
         agents,

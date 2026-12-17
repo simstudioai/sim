@@ -1,6 +1,8 @@
 import {
   blocks,
+  escaped,
   GLEAN_LINK,
+  line,
   linkTo,
   plain,
   quoted,
@@ -10,12 +12,24 @@ import {
 import type { GleanImportNote } from '@/lib/glean/import/ledger'
 import type { GleanProjectEntry, GleanProjectItem } from '@/lib/glean/types'
 
+const ADDRESS = /(https?:\/\/[^\s<>]*[^\s<>.,;:!?'")\]])/i
+
+/** Words on one line, with the addresses in them as links, which escaping would lead elsewhere. */
+const prose = (value: string) =>
+  line(value)
+    .split(ADDRESS)
+    .map((part, index) => {
+      const link = index % 2 === 1 && linkTo(part)
+      return link ? `[${escaped(part)}](${link})` : index === 0 ? plain(part) : escaped(part)
+    })
+    .join('')
+
 /** One thing in the project, under its name or else its address. A note of text can have neither. */
 function entryLine({ title, url, description }: GleanProjectEntry): string {
   const link = linkTo(url)
-  const name = plain(title ?? url ?? '')
-  const named = link ? `[${name}](${link})` : name
-  return `- ${[named, description && plain(description)].filter(Boolean).join(': ')}`
+  const name = title ?? url ?? ''
+  const named = link ? `[${plain(name)}](${link})` : prose(name)
+  return `- ${[named, description && prose(description)].filter(Boolean).join(': ')}`
 }
 
 function describeMissing(count: number): string | false {

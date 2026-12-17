@@ -94,6 +94,13 @@ describe('whose a project is', () => {
     expect(listed).toMatchObject({ ids: [1, 3], coverage: 'full', unopened: 0 })
   })
 
+  it('is in doubt when a group owns it, whoever made it', async () => {
+    const owner = { role: 'OWNER', group: { type: 'TEAM', id: 'boats' } }
+    const mine = { role: 'OWNER', person: byEmail(ME) }
+    const listed = await list(project(1, { roles: [owner] }), project(2, { roles: [owner, mine] }))
+    expect(listed).toMatchObject({ ids: [2], unopened: 1 })
+  })
+
   it('is told of those with an email even while the person’s ID cannot be looked up', async () => {
     glean.artifacts = [
       {
@@ -107,8 +114,10 @@ describe('whose a project is', () => {
       },
     ]
     glean.overrides.set('list_artifact_versions', () => toolFailure('Something broke'))
-    const listed = await list(project(1), project(2, { creator: byId('someone') }))
-    expect(listed).toMatchObject({ ids: [1], unopened: 1 })
+    const nameless = [2, 3, 4].map((id) => project(id, { creator: byId('someone') }))
+    expect(await list(project(1), ...nameless)).toMatchObject({ ids: [1], unopened: 3 })
+    const lookups = glean.callsTo('search').filter(({ args }) => args.app === 'artifacts')
+    expect(lookups, 'the ID is looked for once').toHaveLength(1)
   })
 
   it('goes by the person’s ID where Glean gives no email', async () => {
@@ -212,6 +221,35 @@ describe('reading', () => {
     const versions = [(await list(project(1, { itemCount: 1 }))).refs[0].versionKey]
     versions.push((await list(project(1, { itemCount: 1, items: [page('a')] }))).refs[0].versionKey)
     expect(new Set(versions).size).toBe(2)
+  })
+
+  it('waits by itself when Glean fails on it, with the others listed', async () => {
+    glean.collections = [project(1), project(2)]
+    glean.restStatus = (_, id) => (id === 2 ? 500 : undefined)
+    const session = openSession()
+    const { refs } = await session.discover('project', {})
+    expect(refs).toHaveLength(2)
+    expect(await session.read(refs[0])).toMatchObject({ status: 'ok' })
+    glean.restStatus = () => undefined
+    expect(await session.read(refs[1])).toMatchObject({ status: 'ok' })
+  }, 60_000)
+
+  it('is read again when it comes with less than was listed, but not when that is all', async () => {
+    const whole = project(1, { itemCount: 2, items: [page('a'), page('b')] })
+    glean.collections = [whole]
+    const session = openSession()
+    const { refs } = await session.discover('project', {})
+    glean.collections = [{ ...whole, items: [page('a')] }]
+    await expect(session.read(refs[0])).rejects.toThrow('not answering')
+    const again = await session.discover('project', {})
+    expect(await session.read(again.refs[0])).toMatchObject({ item: { missing: 1 } })
+  })
+
+  it('cannot be read at all where Glean does not offer it', async () => {
+    const readable = async () => (await openSession().probe()).readable.project
+    expect(await readable()).toEqual({ ok: true })
+    glean.restStatus = (path) => (path.includes('listcollections') ? 404 : undefined)
+    expect(await readable()).toEqual({ ok: false, why: expect.stringContaining('listcollections') })
   })
 
   it('tells a project that is gone from one Glean does not open', async () => {

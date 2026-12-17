@@ -50,6 +50,20 @@ describe('a link in an imported file, opened in Sim', () => {
     expect(isRoundTripSafe(text), 'it can be edited without losing anything').toBe(true)
   })
 
+  it('leads where an address in a note or a description does', () => {
+    const address = 'https://a.example/my_page_(1)*x'
+    const text = pageOf([
+      { title: 'See', description: `Read ${address}, then rest_up.` },
+      { title: address },
+    ])
+    expect(linksIn(text).map(([name, href]) => [name, decodeURI(href)])).toEqual([
+      [address, address],
+      [address, address],
+    ])
+    expect(text).toContain(', then rest\\_up.')
+    expect(isRoundTripSafe(text)).toBe(true)
+  })
+
   it('leads there from a chat’s sources too', () => {
     const url = 'https://a.example/x_(y)'
     const { file } = renderChat({
