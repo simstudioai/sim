@@ -40,7 +40,7 @@ import {
   mothershipHeadlessLifecycleMockFns,
 } from '@sim/testing/mocks/mothership-headless-lifecycle.mock'
 import { generateId } from '@sim/utils/id'
-import { and, eq, getTableColumns, inArray, sql } from 'drizzle-orm'
+import { and, eq, getTableColumns, inArray, like, sql } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/auth', () => authMock)
@@ -70,6 +70,7 @@ import {
 } from '@/lib/api-key/__integration__/route-call'
 import { hashApiKey } from '@/lib/api-key/crypto'
 import { GENERAL_API_SCOPE_REQUIRED } from '@/lib/api-key/policy-messages'
+import { DELEGATION_KEY_NAME_PREFIX } from '@/lib/api-key/reserved-names'
 import { hashOAuthToken } from '@/lib/auth/oauth-access-token'
 import { OAUTH_ACCESS_TOKEN_PREFIX } from '@/lib/auth/oauth-provider'
 import { readKnowledgeDocument } from '@/lib/knowledge/application/documents'
@@ -880,6 +881,36 @@ describe('personal API key scopes in PostgreSQL', () => {
       }
     })
 
+    it('replaces a Chat key from before scopes without ending the turn that holds it', async () => {
+      const mint = () => mintDelegationToken({ workspaceId, userId })
+      const minted = () =>
+        db
+          .select({ hash: apiKey.keyHash })
+          .from(apiKey)
+          .where(
+            and(eq(apiKey.userId, userId), like(apiKey.name, `${DELEGATION_KEY_NAME_PREFIX}%`))
+          )
+          .then((rows) => rows.map(({ hash }) => hash).sort())
+      const change = (key: string | null, set: Partial<typeof apiKey.$inferInsert>) =>
+        db
+          .update(apiKey)
+          .set(set)
+          .where(eq(apiKey.keyHash, hashApiKey(key ?? '')))
+
+      const before = await mint()
+      await change(before, { scopes: null })
+      const after = await mint()
+      expect(after).not.toBe(before)
+      expect(await mint()).toBe(after)
+      expect(await minted()).toEqual([before, after].map((key) => hashApiKey(key ?? '')).sort())
+
+      const soon = { expiresAt: new Date(Date.now() + 60_000) }
+      await change(before, soon)
+      await change(after, soon)
+      const renewed = await mint()
+      expect(await minted()).toEqual([hashApiKey(renewed ?? '')])
+    })
+
     it('refuses the key Chat mints for itself', async () => {
       await seedGroup({ isDefault: true, config: GRANT })
       const key = await mintDelegationToken({ workspaceId, userId })
@@ -1072,6 +1103,29 @@ describe('personal API key scopes in PostgreSQL', () => {
       await vi.waitFor(async () => expect(await auditEntries(key)).toHaveLength(1))
       const [{ metadata }] = await auditEntries(key)
       expect(metadata).toMatchObject({ kind: 'assistant', tool: 'chat', status: 'succeeded' })
+    })
+
+    it('records a chat answer its links push over the limit as failed', async () => {
+      await seedGroup({ isDefault: true, config: GRANT })
+      const key = await seedKey(['assistant:use'])
+      const result = {
+        success: true,
+        data: {
+          results: [
+            { citationId: 'document:one', citationUrl: `https://docs.example/${'x'.repeat(2000)}` },
+          ],
+        },
+      }
+      mothershipHeadlessLifecycleMockFns.mockRunHeadlessCopilotLifecycle.mockResolvedValueOnce({
+        success: true,
+        content: 'See <source>{"id":"document:one"}</source>. '.repeat(600),
+        contentBlocks: [],
+        toolCalls: [{ id: 'search', name: 'search_workspace', status: 'success', result }],
+      })
+      const refused = await searchMcp({ key }, mcpToolCall('chat', { query: 'launch checklist' }))
+      expect(refused.text).toContain('Result is too large')
+      await vi.waitFor(async () => expect(await auditEntries(key)).toHaveLength(1))
+      expect((await auditEntries(key))[0].metadata).toMatchObject({ status: 'failed' })
     })
 
     it('records a result too large to return as failed, on either surface', async () => {

@@ -96,7 +96,7 @@ export const userPermissionConfigSchema = z.object({
   config: permissionGroupFullConfigSchema
     .nullable()
     .describe(
-      'Effective group settings. True disables a boolean capability, except `allowSearchApi`, which it grants; null allowlists allow all values and empty allowlists allow none. Null config means no group applies.'
+      'Effective group settings. True disables a boolean capability; null allowlists allow all values and empty allowlists allow none. `allowSearchApi` says only whether this group gives its people the Search API, not whether the caller has it: another group can give it too. Null config means no group applies.'
     ),
   entitled: z.boolean().describe('Whether organization permission governance is active.'),
   organizationId: z

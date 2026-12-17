@@ -66,7 +66,7 @@ const searchResultSchema = z.object({
     .describe('Channel, project, or folder holding the document.'),
   sourceContainerUrl: z.string().optional().describe('Link to that channel, project, or folder.'),
   queryIndexes: z
-    .array(z.number().int())
+    .array(z.number().int().nonnegative())
     .optional()
     .describe('Zero-based `nativeQueries` entries that returned this result.'),
 })
@@ -90,6 +90,7 @@ const searchAccountSchema = z.object({
   queryIndex: z
     .number()
     .int()
+    .nonnegative()
     .optional()
     .describe('Zero-based `nativeQueries` entry this status and its cursor belong to.'),
   nextCursor: z

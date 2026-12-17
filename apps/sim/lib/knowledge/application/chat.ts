@@ -24,6 +24,7 @@ import {
 } from '@/lib/knowledge/application/chat-citations'
 import { SEARCH_MCP_CHAT_SURFACE } from '@/lib/knowledge/application/chat-history'
 import { organizationSearchChatOperation } from '@/lib/knowledge/application/chat-operations'
+import { projectOrganizationToolResult } from '@/lib/knowledge/application/organization-tool-result'
 import { loadCopilotSearchIntegrations } from '@/lib/mothership/application/load-search-integrations'
 import { conversationModeSelection } from '@/lib/mothership/chat/intent'
 import { persistCopilotChatTurn } from '@/lib/mothership/chat/messages-store'
@@ -306,7 +307,7 @@ async function answerSearchChat(
           }
         : {}
     controller.signal.throwIfAborted()
-    return { ...answer, ...conversation }
+    return projectOrganizationToolResult({ ...answer, ...conversation }, registry).value
   } finally {
     if (running) abort()
     running = false

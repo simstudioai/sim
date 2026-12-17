@@ -1,8 +1,10 @@
 /** Real database coverage for search-index visibility and destructive operation boundaries. */
+
 import type { Principal } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { document, folder, knowledgeBase, permissions, user, workspace } from '@sim/db/schema'
 import { deleteWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
+import { createPersonalApiKeyPrincipal } from '@sim/testing/factories/principal.factory'
 import { generateId } from '@sim/utils/id'
 import { and, eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -177,7 +179,7 @@ describe('canonical search knowledge-base policy', () => {
     )
     for (const principal of [
       writer,
-      { kind: 'personal_api_key', userId: ids.bobId, keyId: 'fixture-personal', access: 'write' },
+      createPersonalApiKeyPrincipal({ userId: ids.bobId, keyId: 'fixture-personal' }),
       workspaceKey,
       copilot(ids.bobId),
     ] as Principal[]) {
@@ -309,12 +311,7 @@ describe('canonical search knowledge-base policy', () => {
         .deletedAt
     ).not.toBeNull()
     await deleteKnowledgeBaseOperation.execute({
-      principal: {
-        kind: 'personal_api_key',
-        userId: ids.aliceId,
-        keyId: 'fixture-admin-key',
-        access: 'write',
-      },
+      principal: createPersonalApiKeyPrincipal({ userId: ids.aliceId, keyId: 'fixture-admin-key' }),
       input: { knowledgeBaseId: replacementId },
     })
     const restored = await restoreKnowledgeBase.execute({

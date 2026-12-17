@@ -2,7 +2,7 @@ import type { PersonalApiKeyScope } from '@sim/db/personal-api-key-scopes'
 import { apiKey } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { generateShortId } from '@sim/utils/id'
-import { and, eq, gt } from 'drizzle-orm'
+import { and, eq, gt, lte } from 'drizzle-orm'
 import { createApiKey } from '@/lib/api-key/auth'
 import { decryptApiKey, hashApiKey } from '@/lib/api-key/crypto'
 import { DELEGATION_KEY_NAME_PREFIX } from '@/lib/api-key/reserved-names'
@@ -40,6 +40,7 @@ export async function mintDelegationToken(params: {
   try {
     return await traceMothershipTransaction('delegation', async (tx) => {
       const name = delegationName(params.userId)
+      const reusableUntil = new Date(Date.now() + MIN_REMAINING_MS)
       await traceMothershipQuery('advisory_lock', 'api_key', () =>
         acquireAdvisoryXactLock(tx, 'mothership_delegation', name)
       )
@@ -53,7 +54,8 @@ export async function mintDelegationToken(params: {
               eq(apiKey.name, name),
               eq(apiKey.type, 'personal'),
               eq(apiKey.access, 'write'),
-              gt(apiKey.expiresAt, new Date(Date.now() + MIN_REMAINING_MS))
+              eq(apiKey.scopes, DELEGATION_SCOPES),
+              gt(apiKey.expiresAt, reusableUntil)
             )
           )
           .limit(1)
@@ -67,6 +69,7 @@ export async function mintDelegationToken(params: {
       const stored = encryptedKey ?? plainKey
       const now = new Date()
       const expiresAt = new Date(now.getTime() + DELEGATION_TTL_MS)
+      /** A live key from before scopes stays until it expires: a running turn may hold it. */
       await traceMothershipQuery('DELETE', 'api_key', () =>
         tx
           .delete(apiKey)
@@ -74,7 +77,8 @@ export async function mintDelegationToken(params: {
             and(
               eq(apiKey.userId, params.userId),
               eq(apiKey.name, name),
-              eq(apiKey.type, 'personal')
+              eq(apiKey.type, 'personal'),
+              lte(apiKey.expiresAt, reusableUntil)
             )
           )
       )
