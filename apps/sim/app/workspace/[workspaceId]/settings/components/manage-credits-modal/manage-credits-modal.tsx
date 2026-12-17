@@ -75,7 +75,8 @@ export function ManageCreditsModal({
   const trimmed = draft.trim()
   const parsedLimit = trimmed === '' ? null : Number(trimmed)
   const isValid =
-    trimmed === '' || (parsedLimit !== null && Number.isInteger(parsedLimit) && parsedLimit >= 0)
+    trimmed === '' ||
+    (parsedLimit !== null && Number.isSafeInteger(parsedLimit) && parsedLimit >= 0)
   const currentSetting = data?.memberCreditLimit ?? null
   const isOwner = data?.isOrganizationOwner ?? false
   /** The default this person follows without their own limit; it never covers the owner. */
@@ -137,7 +138,7 @@ export function ManageCreditsModal({
           type buys, and it paints browser chrome inside a flat chip surface. It also
           reports `''` for anything the browser considers invalid, so a typo arrived
           here indistinguishable from a cleared field and saved as "no limit"; as text
-          it reaches the `Number.isInteger` check below and is refused.
+          it reaches the `Number.isSafeInteger` check below and is refused.
         */}
         <ChipModalField
           type='input'

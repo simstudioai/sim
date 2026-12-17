@@ -380,12 +380,13 @@ export function useUpdateOrganizationMemberUsageLimit() {
         body: { creditLimit },
       })
     },
+    /** Returned, so the modal closes on the refetched limit and never reopens on the old one. */
     onSettled: (_data, _error, variables) => {
       queryClient.invalidateQueries({
-        queryKey: organizationKeys.memberUsageLimit(variables.orgId, variables.userId),
-      })
-      queryClient.invalidateQueries({
         queryKey: accessRequestKeys.organizationDetails(variables.orgId),
+      })
+      return queryClient.invalidateQueries({
+        queryKey: organizationKeys.memberUsageLimit(variables.orgId, variables.userId),
       })
     },
   })
