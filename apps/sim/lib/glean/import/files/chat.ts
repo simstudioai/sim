@@ -1,3 +1,7 @@
+import type { Nodes } from 'mdast'
+import remarkGfm from 'remark-gfm'
+import remarkParse from 'remark-parse'
+import { unified } from 'unified'
 import {
   blocks,
   day,
@@ -14,25 +18,41 @@ const END_UNSURE =
   "Glean shows a later change to this chat. If that was a new message, it isn't in this file."
 const NO_TEXT = "(No text. Files added to a chat don't come over.)"
 
-/** Where a line gives a link a name, also in a quote or a list. */
-const LINK_NAME = /^((?:[ \t>]|[-*+][ \t]|\d+[.)][ \t])*)\[(?=[^\]]+\]:)/
-
 /** Words as they are in a line of Markdown, whatever Markdown is in them. */
 const plain = (value: string) =>
   line(value)
     .replace(/[\\`*_[\]<>]/g, '\\$&')
     .replace(/^[#+~-]/, '\\$&')
 
+const markdown = unified().use(remarkParse).use(remarkGfm)
+
+/** Where a message names a link or a footnote for its other lines to use. */
+function definitionsIn(node: Nodes): number[] {
+  if (node.type === 'definition' || node.type === 'footnoteDefinition') {
+    const start = node.position?.start.offset
+    return start === undefined ? [] : [start]
+  }
+  return 'children' in node ? node.children.flatMap(definitionsIn) : []
+}
+
+/**
+ * Such a name holds for a whole file, so it would lead another message's links elsewhere. It stays
+ * as text, where it can still be read. In a code block it is text already.
+ */
+function withoutDefinitions(text: string): string {
+  if (!text.includes(']:')) return text
+  const starts = definitionsIn(markdown.parse(text))
+  return [0, ...starts].map((start, index) => text.slice(start, starts[index])).join('\\')
+}
+
 /**
  * A message in a quote, which ends whatever the message leaves open, such as a code block, and
- * keeps its headings apart from the file's own. Names of links hold for a whole file, so one that a
- * message gives is left as text, or it would lead another message's links elsewhere.
+ * keeps its headings apart from the file's own.
  */
 const quoted = (text: string) =>
-  text
-    .replace(/\r\n?/g, '\n')
+  withoutDefinitions(text.replace(/\r\n?/g, '\n'))
     .split('\n')
-    .map((each) => `> ${each.replace(LINK_NAME, '$1\\[')}`.trimEnd())
+    .map((each) => (each ? `> ${each}` : '>'))
     .join('\n')
 
 function linkTo(url: string | undefined): string | undefined {
@@ -57,8 +77,9 @@ function sources(citations: readonly GleanChatCitation[]): string {
 /** What one side said before the other did, under one heading. */
 function turn(messages: readonly GleanChatMessage[]): string {
   const text = messages
-    .map((message) => message.text.trim())
-    .filter(Boolean)
+    .filter((message) => message.text.trim())
+    /** Without the empty lines around it. Spaces before the first word can make it code. */
+    .map((message) => message.text.replace(/^\s*\n/, '').trimEnd())
     .join('\n\n')
   if (messages[0].role === 'user') return blocks('## You', quoted(text || NO_TEXT))
   return blocks(

@@ -39,7 +39,7 @@ function extensionOf(fileName: string): string {
   return /\.[a-z0-9]{1,10}$/i.exec(fileName)?.[0] ?? ''
 }
 
-export function nameWith(stem: string, extension: string): string {
+function nameWith(stem: string, extension: string): string {
   return stem.toLowerCase().endsWith(extension.toLowerCase()) ? stem : `${stem}${extension}`
 }
 

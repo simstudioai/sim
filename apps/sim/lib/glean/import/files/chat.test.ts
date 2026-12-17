@@ -1,3 +1,4 @@
+import remarkGfm from 'remark-gfm'
 import remarkParse from 'remark-parse'
 import { unified } from 'unified'
 import { describe, expect, it } from 'vitest'
@@ -24,7 +25,7 @@ function fileOf(messages: GleanChatMessage[], values: Partial<GleanChatItem> = {
   return { name: file.name, text: file.bytes.toString('utf8'), notes }
 }
 
-const parse = (text: string) => unified().use(remarkParse).parse(text)
+const parse = (text: string) => unified().use(remarkParse).use(remarkGfm).parse(text)
 /** The file as a reader sees it: the text of each top-level part. */
 const partsOf = (text: string) =>
   parse(text).children.map(({ position }) =>
@@ -48,19 +49,23 @@ describe('who said what', () => {
   })
 
   it('is word for word', () => {
-    const text = ' One\r\n\r\n  ```\n  # two\n  ```\n- [ ] three'
+    const text = '\n    One  \r\n\r\n```\n[a]: https://a.example \n```\n- [ ] three '
     expect(fileOf([asked('Q'), answered(text)]).text).toContain(
-      '\n\n> One\n>\n>   ```\n>   # two\n>   ```\n> - [ ] three\n'
+      '\n\n>     One  \n>\n> ```\n> [a]: https://a.example \n> ```\n> - [ ] three\n'
     )
   })
 
-  it.each(['[plan]: https://a.example', '> - [plan]: https://a.example'])(
-    'cannot lead a link of another message elsewhere: %s',
-    (name) => {
-      const { text } = fileOf([asked(name), answered('See [the plan][plan].')])
-      expect(JSON.stringify(parse(text))).not.toMatch(/linkReference|definition/)
-    }
-  )
+  it.each([
+    '[plan]: https://a.example',
+    '> - [plan]: https://a.example',
+    '[the\nplan]: https://a.example',
+    '[^plan]: A note',
+    'One\n\n[a]: /a\n[plan]: /b',
+  ])('cannot lead a link of another message elsewhere: %s', (name) => {
+    const answer = 'See [it][plan], [it][the plan] and [^plan].'
+    const { text } = fileOf([asked(name), answered(answer)])
+    expect(JSON.stringify(parse(text))).not.toMatch(/Reference|efinition/)
+  })
 
   it('is said once for an answer in parts, which share their sources', () => {
     const url = 'https://wiki.acme.example/boats'
