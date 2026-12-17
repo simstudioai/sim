@@ -11,7 +11,7 @@ import { Step, Steps } from '@/components/ui/steps'
 
 - **Public origin.** Serve Sim at its public origin, with `NEXT_PUBLIC_APP_URL` set to it. Provider sign-in returns to this address.
 - **Organization.** Search works only in an organization, not in a personal workspace. If you don't have one, [choose an organization model](/platform/enterprise/self-hosted#choose-an-organization-model) now; you create it in the steps below.
-- **Verified emails.** Members need a verified Sim email to connect an account or to search GitLab. Signing in with SSO, Google, or GitHub verifies it; signing in with Microsoft usually doesn't. If members sign in with a password, [configure email](/platform/self-hosting/email) and set `EMAIL_VERIFICATION_ENABLED=true`. Members who already have an account verify it the next time they sign in, and can select **Resend** if no code arrives.
+- **Verified emails.** Members need a verified Sim email to connect an account or to search GitLab. Signing in with SSO, Google, or GitHub verifies it; signing in with Microsoft usually doesn't. If members sign in with a password, [configure email](/platform/self-hosting/email) and set `EMAIL_VERIFICATION_ENABLED=true`. Members whose email isn't verified yet are emailed a code the next time they sign in with a password.
 
 Search queries each provider when someone searches, so it needs no embedding provider.
 

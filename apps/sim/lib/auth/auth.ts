@@ -914,6 +914,8 @@ export const auth = betterAuth({
   ),
   emailVerification: {
     autoSignInAfterVerification: true,
+    /** The login form sends an unverified account to a page that says a code was emailed. */
+    sendOnSignIn: true,
     afterEmailVerification: async (user) => {
       if (isHosted && user.email) {
         try {
