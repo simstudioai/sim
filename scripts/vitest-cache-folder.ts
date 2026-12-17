@@ -39,8 +39,12 @@ function trackedFiles(...args: string[]): string[] {
 
 const filesByImportPath = new Map<string, string[]>()
 for (const file of trackedFiles()) {
-  const path = file.match(/^(.+?)(?:\/index)?\.(?:[cm]?[jt]sx?|json)$/)?.[1]
-  if (path) filesByImportPath.set(path, [...(filesByImportPath.get(path) ?? []), file])
+  const path = file.match(/^(.+)\.(?:[cm]?[jt]sx?|json)$/)?.[1]
+  if (!path) continue
+  const importPaths = path.endsWith('/index') ? [path, path.slice(0, -'/index'.length)] : [path]
+  for (const importPath of importPaths) {
+    filesByImportPath.set(importPath, [...(filesByImportPath.get(importPath) ?? []), file])
+  }
 }
 const ambiguous = [...filesByImportPath.values()].filter((files) => files.length > 1)
 const contents = trackedFiles(
