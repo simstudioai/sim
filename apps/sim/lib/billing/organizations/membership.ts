@@ -43,7 +43,10 @@ import { applySessionPolicyToNewMember } from '@/lib/auth/session-policy'
 import { createUserStatsIfMissing, syncUsageLimitsFromSubscription } from '@/lib/billing/core/usage'
 import { assertNoUnresolvedEnterpriseIssuance } from '@/lib/billing/enterprise-outbox'
 import { acquireUserBillingIdentityLock } from '@/lib/billing/organizations/identity-lock'
-import { setOrgMemberUsageLimit } from '@/lib/billing/organizations/member-limits'
+import {
+  clearOrgMemberUnlimitedOverrideTx,
+  setOrgMemberUsageLimit,
+} from '@/lib/billing/organizations/member-limits'
 import { MEMBER_BILLING_RECONCILIATION_EVENT_TYPE } from '@/lib/billing/organizations/membership-reconciliation-event'
 import { reassignOrganizationSharedResourcesTx } from '@/lib/billing/organizations/resource-handoff'
 import { resolveOrganizationSeatPolicyTx } from '@/lib/billing/organizations/seat-policy'
@@ -1555,6 +1558,7 @@ export async function removeUserFromOrganization(
               eq(permissionGroupMember.organizationId, organizationId)
             )
           )
+        await clearOrgMemberUnlimitedOverrideTx(tx, organizationId, userId)
 
         /**
          * A retired member workspace is not handed over: it runs nothing and is restored whole if

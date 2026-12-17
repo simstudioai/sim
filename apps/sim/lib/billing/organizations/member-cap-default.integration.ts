@@ -8,6 +8,7 @@ import {
   member,
   organization,
   organizationMemberUsageLimit,
+  outboxEvent,
   subscription,
   usageLog,
   user,
@@ -19,7 +20,7 @@ import { createDeferred } from '@sim/testing/helpers/deferred'
 import { envFlagsMock, resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
 import { redisConfigMock, redisConfigMockFns } from '@sim/testing/mocks/redis-config.mock'
 import { generateId } from '@sim/utils/id'
-import { eq, inArray, sql } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import Redis from 'ioredis'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -31,7 +32,12 @@ import { checkActorUsageCaps } from '@/lib/billing/calculations/usage-monitor'
 import { releaseExecutionSlot } from '@/lib/billing/calculations/usage-reservation'
 import { resolveBillingAttribution } from '@/lib/billing/core/attribution'
 import { resetUsageGateCache } from '@/lib/billing/core/usage-gate-cache'
-import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
+import { getOrgMemberUsageLimit } from '@/lib/billing/organizations/member-limits'
+import {
+  acquireOrganizationMutationLock,
+  ensureUserInOrganization,
+  removeUserFromOrganization,
+} from '@/lib/billing/organizations/membership'
 import { OrganizationAdminRequiredError } from '@/lib/core/application/organization-role'
 import {
   prepareWorkflowExecutionAdmission,
@@ -163,6 +169,28 @@ function admitRun({ rootAttribution, target }: Awaited<ReturnType<typeof seedAdm
   )
 }
 
+/** Removes the member from the organization, then adds them back as an accepted re-invite does. */
+async function leaveAndRejoin() {
+  const [membership] = await db
+    .select({ id: member.id })
+    .from(member)
+    .where(and(eq(member.organizationId, f.orgId), eq(member.userId, f.memberId)))
+  const removal = await removeUserFromOrganization({
+    userId: f.memberId,
+    organizationId: f.orgId,
+    memberId: membership.id,
+    skipBillingLogic: true,
+  })
+  expect(removal).toMatchObject({ success: true })
+  const rejoined = await ensureUserInOrganization({
+    userId: f.memberId,
+    organizationId: f.orgId,
+    role: 'member',
+    skipSeatValidation: true,
+  })
+  expect(rejoined).toMatchObject({ success: true, alreadyMember: false })
+}
+
 function check(userId: string) {
   return checkActorUsageCaps(userId, f.orgId, null, period)
 }
@@ -198,6 +226,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   await Promise.all(reservations.splice(0).map(releaseExecutionSlot))
+  await db.delete(outboxEvent).where(sql`${outboxEvent.payload} ->> 'organizationId' = ${f.orgId}`)
   await db.delete(usageLog).where(eq(usageLog.billingEntityId, f.orgId))
   if (workspaceIds.length) {
     await deleteWorkspaceFixture(db, inArray(workspace.id, workspaceIds.splice(0)))
@@ -278,6 +307,37 @@ describe('default member credit cap on PostgreSQL', () => {
         creditLimit,
       }))
     )
+  })
+
+  it('returns an unlimited member to the default when they are removed and added back', async () => {
+    await seed('0.02')
+    const admission = await seedAdmission('1')
+    await setOwnLimit(f.memberId, 'unlimited')
+    await admitRun(admission)
+
+    await leaveAndRejoin()
+    resetUsageGateCache()
+
+    expect(await getOrgMemberUsageLimit(f.orgId, f.memberId)).toMatchObject({
+      source: 'organization_default',
+      limit: 0.02,
+    })
+    await expect(admitRun(admission)).rejects.toMatchObject({
+      statusCode: 402,
+      message: expect.stringContaining('Member credit limit'),
+    })
+  })
+
+  it('keeps a member’s own numeric cap when they are removed and added back', async () => {
+    await seed('10')
+    await setOwnLimit(f.memberId, 400)
+
+    await leaveAndRejoin()
+
+    expect(await getOrgMemberUsageLimit(f.orgId, f.memberId)).toMatchObject({
+      source: 'member',
+      limit: 2,
+    })
   })
 
   it('refuses a default change by an admin demoted while the change waited', async () => {

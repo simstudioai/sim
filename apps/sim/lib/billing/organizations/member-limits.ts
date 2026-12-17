@@ -288,6 +288,23 @@ export async function setOrgMemberUsageLimit(
   logger.info('Set per-member usage limit', { organizationId, userId, limitDollars, setBy })
 }
 
+/** A no-cap override ends with the membership; a numeric cap stays, as dropping it could loosen a limit. */
+export async function clearOrgMemberUnlimitedOverrideTx(
+  tx: DbOrTx,
+  organizationId: string,
+  userId: string
+): Promise<void> {
+  await tx
+    .delete(organizationMemberUsageLimit)
+    .where(
+      and(
+        eq(organizationMemberUsageLimit.organizationId, organizationId),
+        eq(organizationMemberUsageLimit.userId, userId),
+        isNull(organizationMemberUsageLimit.usageLimit)
+      )
+    )
+}
+
 /** The organization's default member cap in dollars, or null when it sets none. */
 export async function getOrgDefaultMemberUsageLimit(
   organizationId: string,
