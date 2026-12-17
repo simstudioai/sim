@@ -79,6 +79,11 @@ describe('the Vitest cache folder', () => {
       'apps/sim/lib/foo.ts',
       'export const v = 2',
     ],
+    [
+      'an index file gains an index folder',
+      'apps/sim/lib/foo/index/index.ts',
+      'export const v = 2',
+    ],
   ])('changes when %s', (_case, file, content) => {
     const before = cacheFolder()
     write(file, content)
