@@ -301,6 +301,7 @@ async function answerSearchChat(
       billingAttribution,
       resolvedSecretTraceRegistry: registry,
       abortSignal: controller.signal,
+      ...(isApi ? { memberActivitySurface: 'api' } : {}),
       ...(stream ? { onEvent: stream.onEvent } : {}),
     })
     running = false
@@ -368,6 +369,16 @@ async function answerSearchChat(
         `The Assistant did not finish within ${SEARCH_CHAT_TIMEOUT_MS / 60_000} minutes. Try again, or ask a narrower question.`,
         { cause: error }
       )
+    }
+    /**
+     * Stopped from elsewhere: the app, a deleted chat, a removed member, or a lost lock. Whoever may
+     * no longer ask is told that first.
+     */
+    if (isApi && controller.signal.aborted && !input.signal?.aborted) {
+      await authorize(principal, organizationId)
+      throw new OrchestrationError('conflict', 'This answer was stopped. Ask again to get one.', {
+        cause: error,
+      })
     }
     throw error
   } finally {

@@ -155,6 +155,8 @@ An answer usually takes 30 to 60 seconds. After three minutes Sim stops and retu
 
 Sim stores every conversation, so its `chatId` keeps working. With `saveChat` off, the conversation appears in none of your chat lists and not in `list_my_chat_history`, and your organization's data retention still applies to it. With `saveChat: true` it appears in your Assistant chats, and the response includes its `conversationUrl`. You can turn it on in a follow-up; a later request without it doesn't hide the chat again.
 
+Continuing an unsaved chat through the Search MCP `chat` tool adds it to your lists, because that tool always saves. Continuing it in the app, by opening its address, doesn't.
+
 ## Errors
 
 | Status | Meaning |
@@ -163,8 +165,8 @@ Sim stores every conversation, so its `chatId` keeps working. With `saveChat` of
 | `403` with `API_KEY_SCOPE_REQUIRED` | The key doesn't have the scope the request needs. Create one that does. |
 | `403` with `PERMISSION_GROUP_CAPABILITY_BLOCKED` | Your organization hasn't allowed you to use Search and the Assistant with an API key, or withholds that module. Ask an organization **Admin**. |
 | `404` on a follow-up | The `chatId` isn't one of your Assistant conversations in this organization. Leave it out to start a new one. |
-| `409` | The conversation is still answering an earlier question. Wait for it. |
-| `413` | The results are over 1 MiB. Lower `topK`. |
+| `409` | The conversation is still answering an earlier question, or the answer was stopped from elsewhere, such as in the app. Wait, then ask again. |
+| `413` | The response is over 1 MiB. Lower `topK` for a search, or ask the Assistant a narrower question. |
 | `429` | You reached the API rate limit. Wait for `Retry-After`. |
 | `503` | The Assistant didn't finish in three minutes, or Sim is briefly unavailable. Try again. |
 

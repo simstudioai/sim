@@ -20,6 +20,7 @@ import {
   user,
 } from '@sim/db/schema'
 import { authMock, authMockFns } from '@sim/testing'
+import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import {
   mothershipHeadlessLifecycleMock,
   mothershipHeadlessLifecycleMockFns,
@@ -32,6 +33,11 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 vi.mock('@/lib/auth', () => authMock)
 vi.mock('@/lib/mothership/application/load-search-integrations', () => ({
   loadCopilotSearchIntegrations: async () => '{"connections":[],"available":[]}',
+}))
+/** Copies the conversation the model worker holds, which no test has. */
+vi.mock('@/lib/mothership/chat/fork-worker', () => ({
+  copyWorkerConversation: async () => undefined,
+  discardWorkerConversation: async () => undefined,
 }))
 vi.mock('@/lib/mothership/request/session/explicit-abort', () => ({
   requestExplicitStreamAbort: async () => undefined,
@@ -53,11 +59,12 @@ import { hashApiKey } from '@/lib/api-key/crypto'
 import { hashOAuthToken } from '@/lib/auth/oauth-access-token'
 import { OAUTH_ACCESS_TOKEN_PREFIX } from '@/lib/auth/oauth-provider'
 import { getSearchMcpUrl } from '@/lib/knowledge/mcp/urls'
+import { forkChat } from '@/lib/mothership/chat/application/fork'
 import { listRecallChats } from '@/lib/mothership/chat/application/read-recall-chats'
 import { listMothershipChats } from '@/lib/mothership/chat/list-mothership-chats'
 import type { CopilotLifecycleOptions } from '@/lib/mothership/request/lifecycle/run'
+import { abortActiveStream } from '@/lib/mothership/request/session/abort'
 import type { OrchestratorResult, StreamEvent } from '@/lib/mothership/request/types'
-import { backfillMemberActivityDay } from '@/lib/organizations/member-activity/backfill'
 import { flushMemberActivity } from '@/lib/organizations/member-activity/record'
 import { GET as listCopilotChats } from '@/app/api/copilot/chats/route'
 import { POST as simMcpPost } from '@/app/api/mcp/route'
@@ -400,6 +407,26 @@ describe('the REST Assistant endpoint', () => {
       expect(await shownIn(chatId)).toEqual(SHOWN)
     })
 
+    it('lists a fork of an unsaved chat', async () => {
+      const { chatId } = await answerTo()
+      const [last] = await db
+        .select({ id: copilotMessages.messageId })
+        .from(copilotMessages)
+        .where(and(eq(copilotMessages.chatId, chatId), eq(copilotMessages.role, 'assistant')))
+      const fork = await forkChat.execute({
+        principal: createSessionPrincipal({ userId }),
+        input: { chatId, upToMessageId: last.id },
+      })
+      expect(await shownIn(fork.id)).toEqual(SHOWN)
+      expect(await shownIn(chatId)).toEqual(HIDDEN)
+    })
+
+    it('lists an unsaved chat once Search MCP continues it', async () => {
+      const { chatId } = await answerTo()
+      expect((await askThroughMcp({ chatId })).text).toContain('conversationUrl')
+      expect(await shownIn(chatId)).toEqual(SHOWN)
+    })
+
     it('leaves the chats of the Search MCP tool as they are', async () => {
       expect((await askThroughMcp({})).text).toContain('conversationUrl')
       const [chat] = await db
@@ -407,6 +434,7 @@ describe('the REST Assistant endpoint', () => {
         .from(copilotChats)
         .where(eq(copilotChats.userId, userId))
       expect(chat.config).toEqual({ surface: 'search_mcp' })
+      expect(mockRun.mock.calls[0][1]).not.toHaveProperty('memberActivitySurface')
       expect(await shownIn(chat.id)).toEqual(SHOWN)
     })
   })
@@ -558,6 +586,40 @@ describe('the REST Assistant endpoint', () => {
       }
     )
 
+    it.each([
+      ['stopped in the app', false, 409, 'CONFLICT', 'This answer was stopped'],
+      ['whose asker was removed', true, 404, 'NOT_FOUND', 'Organization not found'],
+    ] as const)(
+      'reports an answer %s, in both modes',
+      async (_name, removed, status, code, says) => {
+        const asked = async (body: object) => {
+          mockRun.mockReset()
+          runs([writes('Dana')], cancelledWhenStopped)
+          const answer = ask(body)
+          await vi.waitFor(() => expect(mockRun).toHaveBeenCalledOnce())
+          const [membership] = removed
+            ? await db.delete(member).where(eq(member.userId, userId)).returning()
+            : []
+          try {
+            const [[, { simRequestId }]] = mockRun.mock.calls as [
+              [unknown, CopilotLifecycleOptions],
+            ]
+            await abortActiveStream(simRequestId ?? '')
+            return await answer
+          } finally {
+            if (membership) await db.insert(member).values(membership)
+          }
+        }
+        const whole = await asked({})
+        expect(whole.status, whole.text).toBe(status)
+        expect(errorCode(whole.body)).toBe(code)
+        expect(whole.text).toContain(says)
+        const last = eventsOf((await asked({ stream: true })).text).at(-1)
+        expect(last).toMatchObject({ type: 'error', code })
+        expect(last?.error).toContain(says)
+      }
+    )
+
     it('refuses an answer its links push over the size limit, in both modes', async () => {
       const results = [
         { citationId: 'document:one', citationUrl: `${URL_ONE}/${'x'.repeat(2000)}` },
@@ -665,7 +727,7 @@ describe('the REST Assistant endpoint', () => {
     })
   })
 
-  it('leaves one audit entry and one API use per answer, which a backfill does not count again', async () => {
+  it('leaves one audit entry and one API use per answer', async () => {
     await flushMemberActivity()
     const mine = eq(organizationMemberActivityDaily.userId, userId)
     await db.delete(organizationMemberActivityDaily).where(mine)
@@ -688,31 +750,16 @@ describe('the REST Assistant endpoint', () => {
     }
 
     await flushMemberActivity()
-    const activity = () =>
-      db
-        .select({
-          surface: organizationMemberActivityDaily.surface,
-          uses: organizationMemberActivityDaily.eventCount,
-        })
-        .from(organizationMemberActivityDaily)
-        .where(mine)
-    expect(await activity()).toEqual([{ surface: 'api', uses: 2 }])
-
-    /** On a day of its own, since a backfill replaces the whole day for everyone. */
-    const day = '2020-02-03'
-    await db
-      .update(copilotMessages)
-      .set({ createdAt: new Date(`${day}T12:00:00Z`) })
-      .where(
-        inArray(
-          copilotMessages.chatId,
-          db
-            .select({ id: copilotChats.id })
-            .from(copilotChats)
-            .where(eq(copilotChats.userId, userId))
-        )
-      )
-    await backfillMemberActivityDay(day)
-    expect(await activity()).toEqual([{ surface: 'api', uses: 2 }])
+    const activity = await db
+      .select({
+        surface: organizationMemberActivityDaily.surface,
+        uses: organizationMemberActivityDaily.eventCount,
+      })
+      .from(organizationMemberActivityDaily)
+      .where(mine)
+    expect(activity).toEqual([{ surface: 'api', uses: 2 }])
+    /** The integrations it searches count as API use too. */
+    for (const [, options] of mockRun.mock.calls)
+      expect(options).toMatchObject({ memberActivitySurface: 'api' })
   })
 })

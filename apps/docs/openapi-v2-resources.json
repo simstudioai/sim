@@ -12113,7 +12113,7 @@
         },
         "responses": {
           "200": {
-            "description": "The answer and its sources.",
+            "description": "The answer and its sources, or with `stream` a newline-delimited JSON event stream.",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"
@@ -12148,6 +12148,11 @@
                       }
                     }
                   }
+                }
+              },
+              "application/x-ndjson": {
+                "schema": {
+                  "type": "string"
                 }
               }
             }

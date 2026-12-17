@@ -1057,7 +1057,16 @@ export const organizationOpenApiRoutes = [
         'Ask the organization Assistant a question and get a cited answer, from the sources the caller connected. It searches several times, so an answer usually takes 30 to 60 seconds, and at most three minutes. A personal API key needs the Assistant scope, and its owner the Search API permission. With `stream`, the response is `application/x-ndjson`: `heartbeat`, `chunk`, and `reset` events, then one `final` event whose `data` is the object documented here, or one `error` event with a `code`. Answers use credits.',
       tags: ['Organizations'],
       errors: [...RESOURCE_CONFLICT_ERRORS, 'UsageLimitExceeded'],
-      success: { description: 'The answer and its sources.', headers: RATE_LIMIT_HEADERS },
+      success: {
+        byStatus: {
+          200: {
+            description:
+              'The answer and its sources, or with `stream` a newline-delimited JSON event stream.',
+            headers: RATE_LIMIT_HEADERS,
+            additionalContentTypes: ['application/x-ndjson'],
+          },
+        },
+      },
     },
     {
       params: documentedSchema(
