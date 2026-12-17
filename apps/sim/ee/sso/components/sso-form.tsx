@@ -24,6 +24,7 @@ import {
   ACCESS_RESTRICTED_MESSAGE,
   isAccessRestrictedRedirect,
 } from '@/lib/auth/constants'
+import { buildSsoErrorCallbackPath, readSsoErrorCode } from '@/lib/auth/sso/error-callback'
 import { validateCallbackUrl } from '@/lib/core/security/input-validation'
 import { isDesktopApp } from '@/lib/desktop'
 import { quickValidateEmail } from '@/lib/messaging/email/validation'
@@ -37,9 +38,12 @@ const SSO_NO_PROVIDER_ERROR = 'No SSO provider is configured for this email doma
 const SSO_TEST_LINK_ERROR =
   'This sign-in link is not set up for your email domain. Ask your admin for the right link.'
 const SSO_ERROR_MESSAGES = {
+  access_denied:
+    'Your identity provider denied access. Try again, or ask your admin for access to Sim.',
   account_not_found: 'No account found. Ask your admin to set up SSO access.',
   sso_failed: 'Failed to sign in with SSO. Try again.',
-  invalid_provider: 'SSO is not set up correctly. Ask your admin.',
+  invalid_provider:
+    'SSO could not be completed. Try again, or ask your admin to check the SSO setup.',
   sso_no_seats:
     'Your organization has no seats available. Ask an admin to add seats or remove an unused member.',
   sso_account_conflict:
@@ -73,8 +77,7 @@ interface SSOFormProps {
 
 export default function SSOForm({ registrationDisabled, emailPasswordEnabled }: SSOFormProps) {
   const searchParams = useSearchParams()
-  /** The callback appends its own `error` after the generic one the sign-in was started with. */
-  const errorCode = searchParams?.getAll('error').at(-1) ?? null
+  const errorCode = searchParams ? readSsoErrorCode(searchParams) : null
   const initialError = errorCode
     ? Object.hasOwn(SSO_ERROR_MESSAGES, errorCode)
       ? SSO_ERROR_MESSAGES[errorCode as keyof typeof SSO_ERROR_MESSAGES]
@@ -171,12 +174,10 @@ function SSOFormContent({
         email: emailValue,
         providerId: resolved.providerId,
         callbackURL: safeCallbackUrl,
-        /**
-         * A failed test sign-in returns to the same test link, so a retry still reaches the provider
-         * being tried. `provider` precedes `callbackUrl` because the SSO plugin appends its own error
-         * with a raw `?`, which runs into whichever parameter comes last.
-         */
-        errorCallbackURL: `/sso?error=sso_failed${testProviderId ? `&provider=${encodeURIComponent(testProviderId)}` : ''}&callbackUrl=${encodeURIComponent(safeCallbackUrl)}`,
+        errorCallbackURL: buildSsoErrorCallbackPath({
+          callbackUrl: safeCallbackUrl,
+          providerId: testProviderId,
+        }),
       })
 
       if (!result || result.error) {
