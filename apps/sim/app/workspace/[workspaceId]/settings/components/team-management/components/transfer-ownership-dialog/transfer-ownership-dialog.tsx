@@ -229,10 +229,12 @@ export function TransferOwnershipDialog({
               )}
             </div>
 
-            {selectedMember && removedCreditLimit !== null && (
+            {selectedMember && (removedCreditLimit !== null || selectedLimit.isError) && (
               <p className='px-2 text-[var(--text-secondary)] text-sm'>
-                {selectedMember.name}'s limit of {removedCreditLimit.toLocaleString()} credits will
-                be removed, because scheduled and automated runs count toward the owner.
+                {removedCreditLimit !== null
+                  ? `${selectedMember.name}'s limit of ${removedCreditLimit.toLocaleString()} credits`
+                  : `Any credit limit set for ${selectedMember.name}`}{' '}
+                will be removed, because scheduled and automated runs count toward the owner.
               </p>
             )}
           </div>
