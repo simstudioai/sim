@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import type { z } from 'zod'
 import { GleanGoneError, GleanTokenFailure, GleanUnreadableError } from '@/lib/glean/errors'
 import { checkGleanAnswer } from '@/lib/glean/mcp'
 import { type GleanTokens, gleanTokenFrom } from '@/lib/glean/token'
@@ -13,7 +13,7 @@ const ENDPOINTS = {
   getcollection: '/rest/api/v1/getcollection',
 } as const
 
-const notFoundSchema = z.object({ error: z.object({ errorCode: z.literal('NOT_FOUND') }) })
+const NOT_FOUND = /"errorCode"\s*:\s*"NOT_FOUND"/
 
 type GleanRestEndpoint = keyof typeof ENDPOINTS
 
@@ -96,9 +96,11 @@ export function createGleanRest(options: {
         body: JSON.stringify(body),
       })
       if (!response.ok) {
-        /** An endpoint Glean does not have gives the same status, without a code of Glean's. */
-        const { data } = notFoundSchema.safeParse(await response.json().catch(() => undefined))
-        if (looksUpItem && data) throw new GleanGoneError()
+        if (!looksUpItem) await response.body?.cancel().catch(() => {})
+        /** An endpoint Glean does not have gives the same status, without a code of Glean's. */ else if (
+          NOT_FOUND.test(await response.text())
+        )
+          throw new GleanGoneError()
         throw new GleanUnreadableError('toolset_disabled', `Glean does not offer ${endpoint}`)
       }
       return answerOf(endpoint, response, schema)

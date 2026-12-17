@@ -78,7 +78,8 @@ export interface GleanDiscoverResult {
   notImportable?: number
   /**
    * Items Glean has and did not open, so that they may be missing here or out of date, such as a
-   * meeting whose transcript it refuses. Each listing counts them anew.
+   * meeting whose transcript it refuses, or a project that does not say whose it is. Each listing
+   * counts them anew.
    */
   unopened?: number
   /** Which items are the person's own could not be told, so all are given as someone else's. */

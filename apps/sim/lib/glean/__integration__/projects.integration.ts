@@ -4,7 +4,11 @@
  */
 import { generateId } from '@sim/utils/id'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { FakeGlean, shortcut } from '@/lib/glean/__integration__/fake-glean.test-helpers'
+import {
+  FakeGlean,
+  shortcut,
+  toolFailure,
+} from '@/lib/glean/__integration__/fake-glean.test-helpers'
 import { createGleanSession } from '@/lib/glean/session'
 import type { GleanProjectItem } from '@/lib/glean/types'
 
@@ -84,9 +88,27 @@ describe('whose a project is', () => {
       project(1),
       project(2, { creator: kim }),
       project(3, { creator: kim, roles: role('OWNER') }),
-      project(4, { creator: kim, roles: role('EDITOR') })
+      project(4, { creator: kim, roles: role('EDITOR') }),
+      project(5, { roles: [{ role: 'OWNER', person: kim }, ...role('EDITOR')] })
     )
-    expect(listed).toMatchObject({ ids: [1, 3], coverage: 'full', ownersUnknown: false })
+    expect(listed).toMatchObject({ ids: [1, 3], coverage: 'full', unopened: 0 })
+  })
+
+  it('is told of those with an email even while the person’s ID cannot be looked up', async () => {
+    glean.artifacts = [
+      {
+        id: 'a'.repeat(32),
+        title: 'Paper',
+        type: 'paper',
+        owner: 'Robin Vale',
+        created: '2026-03-01T09:00:00Z',
+        updated: '2026-03-01T09:00:00Z',
+        text: 'Text',
+      },
+    ]
+    glean.overrides.set('list_artifact_versions', () => toolFailure('Something broke'))
+    const listed = await list(project(1), project(2, { creator: byId('someone') }))
+    expect(listed).toMatchObject({ ids: [1], unopened: 1 })
   })
 
   it('goes by the person’s ID where Glean gives no email', async () => {
@@ -98,9 +120,10 @@ describe('whose a project is', () => {
     ]
     const listed = await list(
       project(1, { creator: byId('me') }),
-      project(2, { creator: byId('kim') })
+      project(2, { creator: byId('kim') }),
+      project(3, { creator: byId('') })
     )
-    expect(listed).toMatchObject({ ids: [1], coverage: 'full', ownersUnknown: false })
+    expect(listed, 'only the last is in doubt').toMatchObject({ ids: [1], unopened: 1 })
   })
 
   it.each([
@@ -109,7 +132,7 @@ describe('whose a project is', () => {
     ['there is no maker', undefined],
   ])('is not guessed, and nothing counts as gone, when %s', async (_, creator) => {
     const listed = await list(project(1), project(2, { creator }))
-    expect(listed).toMatchObject({ ids: [1], coverage: 'since', ownersUnknown: true })
+    expect(listed).toMatchObject({ ids: [1], coverage: 'since', unopened: 1 })
   })
 })
 
@@ -124,13 +147,19 @@ describe('listing', () => {
       { description: 'All of them' },
       { itemCount: 1 },
       { updateTime: '2026-03-03T09:00:00Z' },
+      { items: [page('a')] },
+      { items: [{ itemType: 'TEXT', description: 'A note' }] },
     ]) {
       expect(await versionOf(change)).not.toBe(before)
     }
   })
 
-  it('does not take a project it could not make out for gone', async () => {
-    expect(await list(project(1), { name: 'No ID' })).toMatchObject({ ids: [1], coverage: 'since' })
+  it('counts a project it could not make out, and takes none for gone', async () => {
+    expect(await list(project(1), { name: 'No ID' })).toMatchObject({
+      ids: [1],
+      coverage: 'since',
+      unopened: 1,
+    })
   })
 })
 
@@ -172,12 +201,17 @@ describe('reading', () => {
       (await itemOf({ itemCount, items })).missing
     expect(await missing(3, page('a'), note, note)).toBe(2)
     expect(await missing(2, page('a'), { itemType: 'DOCUMENT' }), 'one that says nothing').toBe(1)
+    expect(await missing(1, page('a'), { itemType: 'TEXT' }), 'a blank note').toBe(0)
+    expect(await missing(undefined, page('a'), 'odd'), 'one it could not make out').toBe(1)
     expect(await missing(undefined, page('a'), note), 'no count').toBe(0)
     expect(await missing(undefined), 'nothing in it').toBe(0)
   })
 
-  it('is tried again when Glean gives none of what it counts', async () => {
-    await expect(read({ itemCount: 2 })).rejects.toThrow('not answering')
+  it('is refused when Glean gives none of what it counts, and due again once it does', async () => {
+    expect(await read({ itemCount: 1 })).toMatchObject({ status: 'unreadable' })
+    const versions = [(await list(project(1, { itemCount: 1 }))).refs[0].versionKey]
+    versions.push((await list(project(1, { itemCount: 1, items: [page('a')] }))).refs[0].versionKey)
+    expect(new Set(versions).size).toBe(2)
   })
 
   it('tells a project that is gone from one Glean does not open', async () => {

@@ -1,11 +1,19 @@
 import { sha256Hex } from '@sim/security/hash'
+import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { normalizeEmail } from '@sim/utils/string'
 import { z } from 'zod'
-import { createGleanTransientError, GleanGoneError, GleanUnreadableError } from '@/lib/glean/errors'
+import {
+  GleanGoneError,
+  GleanUnreadableError,
+  unlessDenied,
+  unlessWithheld,
+} from '@/lib/glean/errors'
 import type { OwnGleanId } from '@/lib/glean/own-id'
 import type { GleanReader } from '@/lib/glean/readers/reader'
 import type { GleanRest } from '@/lib/glean/rest'
 import type { GleanOtherRef, GleanPerson, GleanProjectEntry } from '@/lib/glean/types'
+
+const DETAIL_CONCURRENCY = 3
 
 const text = z
   .string()
@@ -70,12 +78,38 @@ const readSchema = z.object({
   error: errorSchema,
 })
 
-const versionOf = ({ name, description, updateTime, itemCount }: Project) =>
-  sha256Hex(JSON.stringify([name ?? null, description ?? null, updateTime ?? null, itemCount ?? 0]))
+type ProjectAnswer = NonNullable<z.output<typeof readSchema>['collection']>
+
+/** What is in a project, as far as it can be made out. */
+function contentsOf({ items, itemCount }: ProjectAnswer) {
+  const given = items ?? []
+  const known = given
+    .flatMap((item) => itemSchema.safeParse(item).data ?? [])
+    .filter(({ isNote, entry }) => isNote || entry.title || entry.url || entry.description)
+  const pages = known.filter(({ isNote }) => !isNote).length
+  return {
+    items: known
+      .map(({ entry }) => entry)
+      .filter(({ title, url, description }) => title || url || description),
+    missing: Math.max(0, (itemCount ?? 0) - pages, given.length - known.length),
+  }
+}
+
+/** Changes with whatever the index tells. What is inside may change without Glean's date moving. */
+const versionOf = (project: Project, answer: ProjectAnswer | undefined) =>
+  sha256Hex(
+    JSON.stringify([
+      project.name ?? null,
+      project.description ?? null,
+      project.updateTime ?? null,
+      project.itemCount ?? 0,
+      answer ? contentsOf(answer) : null,
+    ])
+  )
 
 /**
- * Reads the projects the person owns: those they made, and those they were made an owner of. Glean
- * lists every project the person can see, all at once, and the others are dropped as they arrive.
+ * Reads the projects the person owns. Glean lists every project the person can see, all at once,
+ * and the others are dropped as they arrive.
  */
 export function createProjectReader(
   rest: GleanRest,
@@ -88,9 +122,24 @@ export function createProjectReader(
     const nameless = people.filter(({ email }) => !email)
     if (nameless.length === 0) return people.length > 0 ? false : undefined
     /** Finding the person's ID takes requests of its own, so it is asked for only here. */
-    const { personId } = await ownId()
-    if (personId !== null && nameless.some(({ id }) => id === personId)) return true
-    return personId !== null && nameless.every(({ id }) => id) ? false : undefined
+    const personId = (await unlessWithheld(ownId)).value?.personId
+    if (!personId) return undefined
+    if (nameless.some(({ id }) => id === personId)) return true
+    return nameless.every(({ id }) => id) ? false : undefined
+  }
+
+  const readProject = async (id: number): Promise<ProjectAnswer> => {
+    const { collection, error } = await rest.post(
+      'getcollection',
+      { id, withItems: true },
+      readSchema,
+      { looksUpItem: true }
+    )
+    if (error?.errorCode === 'NOT_FOUND') throw new GleanGoneError()
+    if (error || collection?.id !== id) {
+      throw new GleanUnreadableError('unexpected_shape', 'getcollection: collection')
+    }
+    return collection
   }
 
   return {
@@ -103,62 +152,52 @@ export function createProjectReader(
         rest.post('listcollections', { includeRoles: true }, listSchema),
       ])
       const callerEmail = normalizeEmail(email)
-      const refs: GleanOtherRef[] = []
-      let isWhole = true
-      let ownersUnknown = false
+      const theirs: Project[] = []
+      let unopened = 0
       for (const answer of collections) {
         const { data: project } = projectSchema.safeParse(answer)
         if (!project) {
-          isWhole = false
+          unopened++
           continue
         }
-        const owners = [
-          project.creator,
-          ...(project.roles ?? []).map(({ role, person }) => (role === 'OWNER' ? person : null)),
-        ].filter((person) => !!person)
-        const isTheirs = await isAmong(owners, callerEmail)
-        if (isTheirs === undefined) ownersUnknown = true
-        if (!isTheirs) continue
-        refs.push({
+        const owners = (project.roles ?? []).flatMap(({ role, person }) =>
+          role === 'OWNER' && person ? person : []
+        )
+        /** Whoever made it may have handed it on. */
+        const maker = project.creator ? [project.creator] : []
+        const isTheirs = await isAmong(owners.length > 0 ? owners : maker, callerEmail)
+        if (isTheirs) theirs.push(project)
+        if (isTheirs === undefined) unopened++
+      }
+      const refs = await mapWithConcurrency(
+        theirs,
+        DETAIL_CONCURRENCY,
+        async (project): Promise<GleanOtherRef> => ({
           kind: 'project',
           /** A project's ID is a small number, the same in every company's Glean. */
           externalId: `${host}/${project.id}`,
-          versionKey: versionOf(project),
+          versionKey: versionOf(project, await unlessDenied(() => readProject(project.id))),
           title: project.name ?? 'Untitled project',
           updatedAt: project.updateTime ?? undefined,
           ownedByCaller: true,
         })
-      }
-      /** One that cannot be told for theirs may have come over before, and is not gone. */
-      const coverage = isWhole && !ownersUnknown ? 'full' : 'since'
-      return { refs, hasMore: false, coverage, ownersUnknown }
+      )
+      /** One that may be theirs may have come over before, and is not gone. */
+      return { refs, hasMore: false, coverage: unopened > 0 ? 'since' : 'full', unopened }
     },
 
     async read(ref) {
-      const id = Number(ref.externalId.split('/').at(-1))
-      const { collection: project, error } = await rest.post(
-        'getcollection',
-        { id, withItems: true },
-        readSchema,
-        { looksUpItem: true }
-      )
-      if (error?.errorCode === 'NOT_FOUND') throw new GleanGoneError()
-      if (error || project?.id !== id) {
-        throw new GleanUnreadableError('unexpected_shape', 'getcollection: collection')
+      const project = await readProject(Number(ref.externalId.split('/').at(-1)))
+      /** Glean has some and gave none, which would be an empty index in place of a full one. */
+      if (project.itemCount && !project.items?.length) {
+        throw new GleanUnreadableError('unexpected_shape', 'getcollection: items')
       }
-      const items = (project.items ?? []).flatMap((item) => itemSchema.safeParse(item).data ?? [])
-      const known = items.filter(({ entry }) => entry.title || entry.url || entry.description)
-      const counted = project.itemCount ?? 0
-      const given = known.filter(({ isNote }) => !isNote).length
-      /** Glean has some and gave none, which says more of the answer than of the project. */
-      if (counted > 0 && items.length === 0) throw createGleanTransientError('provider_unavailable')
       return {
         ...ref,
+        ...contentsOf(project),
         name: project.name ?? ref.title,
         description: project.description,
         createdAt: project.createTime ?? undefined,
-        items: known.map(({ entry }) => entry),
-        missing: Math.max(0, counted - given, (project.items ?? []).length - known.length),
       }
     },
   }
