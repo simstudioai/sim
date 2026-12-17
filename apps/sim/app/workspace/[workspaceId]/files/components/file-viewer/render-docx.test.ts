@@ -243,7 +243,7 @@ describe('fonts of a document', () => {
         '<w:font w:name="Calibri"><w:embedRegular r:id="font" w:fontKey="{00112233-4455-6677-8899-AABBCCDDEEFF}"/></w:font>',
       header: `<w:p><w:r>${fonts('Calibri', 'MS Mincho')}<w:t>header</w:t></w:r></w:p>`,
       sectPr: '<w:sectPr><w:headerReference w:type="default" r:id="header"/></w:sectPr>',
-      body: `<w:p><w:r>${fonts('Times New Roman,Bold')}<w:t>one name</w:t></w:r><w:r>${fonts('Wingdings')}<w:t>symbol run</w:t></w:r><w:r><w:sym w:font="Wingdings" w:char="F0FC"/></w:r></w:p>`,
+      body: `<w:p><w:r>${fonts('Times New Roman,Bold')}<w:t>one name</w:t></w:r><w:r>${fonts('Wingdings')}<w:t>symbol run</w:t></w:r><w:r><w:sym w:font="Wingdings" w:char="F04A"/></w:r></w:p>`,
     })
 
     const css = Array.from(content.querySelectorAll('style'), (style) => style.textContent).join()
@@ -260,6 +260,54 @@ describe('fonts of a document', () => {
       'Wingdings',
       'Wingdings',
     ])
+  })
+})
+
+describe('symbols of a document', () => {
+  const bullet = (level: number, font: string, text: string) =>
+    `<w:lvl w:ilvl="${level}"><w:numFmt w:val="bullet"/><w:lvlText w:val="${text}"/><w:rPr><w:rFonts w:ascii="${font}" w:eastAsia="Times New Roman" w:hAnsi="${font}"/></w:rPr></w:lvl>`
+
+  it('are Unicode bullets in every list of a definition, and keep their font where there is no counterpart', async () => {
+    const { content } = await render({
+      numbering: `<w:abstractNum w:abstractNumId="1">${bullet(0, 'Symbol', '\uf0b7')}${bullet(1, 'Wingdings', '\uf0a7')}${bullet(2, 'Wingdings', '\uf04a')}</w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="1"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num>`,
+      body: paragraph(run('item'), '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr>'),
+    })
+
+    const css = Array.from(content.querySelectorAll('style'), (style) => style.textContent).join()
+    const markers = Array.from(css.matchAll(/content: "([^\\"]*)[^}]*\}/g), ([rule, text]) => [
+      text,
+      /font-family: (\w+)/.exec(rule)?.[1],
+    ])
+    const ofOneList = [
+      ['•', undefined],
+      ['▪', undefined],
+      ['\uf04a', 'Wingdings'],
+    ]
+    expect(markers).toEqual([...ofOneList, ...ofOneList])
+  })
+
+  it('are Unicode characters in the text, whichever way their code is written', async () => {
+    const { pages } = await render({
+      body: paragraph(
+        '<w:r><w:sym w:font="Wingdings" w:char="F0FE"/><w:sym w:font="Symbol" w:char="00AE"/></w:r>'
+      ),
+    })
+
+    expect(pages[0].textContent).toBe('☑→')
+  })
+})
+
+describe('line spacing of a document', () => {
+  it.each([
+    { rule: 'no rule', attribute: '', lineHeight: '1.32' },
+    { rule: 'auto', attribute: 'w:lineRule="auto"', lineHeight: '1.32' },
+    { rule: 'exact', attribute: 'w:lineRule="exact"', lineHeight: '13.8pt' },
+  ])('follows the text with $rule as Word does', async ({ attribute, lineHeight }) => {
+    const { pages } = await render({
+      body: paragraph(run('text'), `<w:spacing w:line="276" ${attribute}/>`),
+    })
+
+    expect(pages[0].querySelector('p')?.style.lineHeight).toBe(lineHeight)
   })
 })
 

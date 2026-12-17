@@ -1,6 +1,7 @@
 'use client'
 
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { cn } from '@sim/emcn'
 import { toError } from '@sim/utils/errors'
 import { useTheme } from 'next-themes'
 import '@sim/emcn/components/code/code.css'
@@ -28,6 +29,7 @@ import {
   PreviewError,
   PreviewLoadingFrame,
   PreviewNotice,
+  TRANSPARENCY_GRID,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-shared'
 import { ReadOnlySource } from '@/app/workspace/[workspaceId]/files/components/file-viewer/read-only-source'
 import { useHtmlFrameMessages } from '@/app/workspace/[workspaceId]/files/components/file-viewer/use-html-frame-messages'
@@ -416,6 +418,7 @@ const HtmlPreview = memo(function HtmlPreview({
 
 function SvgPreview({ content }: { content: string }) {
   const [blobUrl, setBlobUrl] = useState('')
+  const [failedUrl, setFailedUrl] = useState('')
 
   useEffect(() => {
     const url = URL.createObjectURL(new Blob([content], { type: 'image/svg+xml' }))
@@ -423,14 +426,19 @@ function SvgPreview({ content }: { content: string }) {
     return () => URL.revokeObjectURL(url)
   }, [content])
 
+  if (blobUrl && blobUrl === failedUrl) {
+    return <PreviewError label='SVG' error='This file is empty or is not a valid SVG image.' />
+  }
+
   return (
     <ZoomablePreview className='min-h-0 flex-1' contentClassName='size-full'>
       {blobUrl && (
         <img
           src={blobUrl}
           alt='SVG preview'
-          className='max-h-full max-w-full select-none bg-[image:repeating-conic-gradient(var(--surface-7)_0_25%,var(--surface-2)_0_50%)] bg-[length:16px_16px] object-contain'
+          className={cn('max-h-full max-w-full select-none object-contain', TRANSPARENCY_GRID)}
           draggable={false}
+          onError={() => setFailedUrl(blobUrl)}
         />
       )}
     </ZoomablePreview>

@@ -97,6 +97,24 @@ Remove the patch when Drizzle provides an explicit noninteractive create/drop
 policy and propagates push failures. Keep Drizzle pinned until the replacement
 passes these regression tests.
 
+# Word line spacing
+
+`docx-preview@0.4.1` reads a `w:spacing` that has a `w:line` but no `w:lineRule` as an exact
+height. ECMA-376 gives `lineRule` the default `auto`, and most Word files rely on it: text
+larger than that height then overlaps when it wraps.
+
+For `auto` it also multiplies the font size, while Word multiplies the height of the font's own
+line. CSS cannot multiply that height, so the patch scales by 1.15, the ratio of Arial and Times
+New Roman. Other common Office fonts are between 1.13 and 1.22.
+
+The version-pinned patch changes the ESM and CommonJS builds. The minified
+builds are not used or patched. The parsed document no longer says whether a rule was there, so
+this cannot be corrected after parsing.
+
+`apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/render-docx.test.ts`
+exercises the installed package. Remove this patch when an upstream release does both, and keep
+the test.
+
 # ECharts rich-text tooltip fonts
 
 `echarts@6.1.0` omits the configured font from its rich-text tooltip container
