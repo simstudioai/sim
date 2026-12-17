@@ -208,7 +208,7 @@ async function claimJob(
   const inserted = await db.execute<{ id: string }>(sql`
     INSERT INTO ${tableJobs} (id, table_id, workspace_id, type, status, payload)
     SELECT ${jobId}, definition.id, definition.workspace_id, ${type}, 'running',
-      ${payload === undefined ? null : JSON.stringify(payload)}::jsonb
+      ${payload == null ? null : JSON.stringify(payload)}::jsonb
     FROM ${userTableDefinitions} AS definition
     WHERE definition.id = ${tableId}
       ${workspaceId === undefined ? sql`` : sql`AND definition.workspace_id = ${workspaceId}`}
