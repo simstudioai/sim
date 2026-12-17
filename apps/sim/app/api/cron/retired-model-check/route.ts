@@ -13,9 +13,11 @@ const logger = createLogger('RetiredModelCheckAPI')
 
 /**
  * Logged once per run. Hosted alerting reads its numeric fields, so the module name, message and
- * field names are a contract: `checkedModels` is always present (its absence means the check
- * stopped running); `findings` and `blindSpots` are present when nonzero, and as 0 only when every
- * provider was read, since a clean run's zeros are what clear a raised alert.
+ * field names are a contract. `checkedModels` and `incomplete` (1 when a provider failed in
+ * passing) are always present; the line's absence means the check stopped running.
+ * `urgentFindings` (retired or not found: failing now), `scheduledFindings` and `blindSpots` are
+ * present when nonzero, and as 0 only when every provider was read, since a clean run's zeros are
+ * what clear a raised alert.
  */
 const RETIRED_MODEL_CHECK_SUMMARY = 'Retired model check finished'
 
@@ -40,15 +42,19 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
   try {
     const report = await checkModelRetirements()
     if (report.alert) logger.warn('Retired model check alert', { alert: report.alert })
-    const findings = report.findings.length
+    const urgentFindings = report.findings.filter((finding) => finding.urgent).length
+    const scheduledFindings = report.findings.length - urgentFindings
     const blindSpots = report.unread.filter((source) => source.lasting).length
     // A source that failed in passing may hide a finding, so a run with one reports no zeros
     // that would clear an alert nobody has fixed.
     const complete = !report.unread.some((source) => !source.lasting)
+    const counted = (count: number) => count > 0 || complete
     logger.info(RETIRED_MODEL_CHECK_SUMMARY, {
       checkedModels: report.checkedModels,
-      ...(findings > 0 || complete ? { findings } : {}),
-      ...(blindSpots > 0 || complete ? { blindSpots } : {}),
+      incomplete: complete ? 0 : 1,
+      ...(counted(urgentFindings) ? { urgentFindings } : {}),
+      ...(counted(scheduledFindings) ? { scheduledFindings } : {}),
+      ...(counted(blindSpots) ? { blindSpots } : {}),
       unread: report.unread.length,
     })
     return NextResponse.json({ success: true, ...report })

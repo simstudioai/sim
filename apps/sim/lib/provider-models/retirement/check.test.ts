@@ -204,7 +204,9 @@ describe('checkModelRetirements', () => {
 
     const report = await checkModelRetirements()
 
-    expect(report.findings).toEqual([expect.objectContaining({ provider, model: gone, reason })])
+    expect(report.findings).toEqual([
+      expect.objectContaining({ provider, model: gone, reason, urgent: true }),
+    ])
     expect(report.alert?.subject).toContain('1 catalog model')
     expect(report.alert?.message).toContain(gone)
     expect(report.alert?.message).toContain(
@@ -258,6 +260,47 @@ describe('checkModelRetirements', () => {
     expect(report.alert?.subject).toBe('Retired-model check cannot read 1 source')
   })
 
+  it('reads an Anthropic model without a known lifecycle as unreadable, not as current', async () => {
+    const model = liveModel('anthropic', undefined)
+    serve({
+      'api.anthropic.com': ({ url }) =>
+        lookedUp(url) === model
+          ? jsonResponse({ type: 'model', id: model, display_name: model })
+          : anthropicModel(lookedUp(url)),
+    })
+
+    const report = await checkModelRetirements()
+
+    expect(report.findings).toEqual([])
+    expect(report.unread).toContainEqual({
+      provider: 'anthropic',
+      model,
+      evidence: 'unexpected response',
+      lasting: true,
+    })
+  })
+
+  it.each([
+    ['a lasting failure, as a lasting blind spot', '1113', 429, true],
+    ['a passing failure, as a passing one', '1305', 503, false],
+  ])(
+    'reads one refusal while every other model failed with %s',
+    async (_case, code, status, lasting) => {
+      const [refused] = liveModels('zai')
+      serve({
+        'api.z.ai': ({ body }) =>
+          body?.model === refused
+            ? jsonResponse({ error: { code: '1211' } }, 400)
+            : jsonResponse({ error: { code } }, status),
+      })
+
+      const report = await checkModelRetirements()
+
+      expect(report.findings).toEqual([])
+      expect(report.unread).toContainEqual(expect.objectContaining({ provider: 'zai', lasting }))
+    }
+  )
+
   describe('an announced shutdown date', () => {
     const shutdownOn = (model: string, date: string) =>
       serve({
@@ -278,7 +321,13 @@ describe('checkModelRetirements', () => {
       const report = await checkModelRetirements()
 
       expect(report.findings).toEqual([
-        expect.objectContaining({ provider: 'openai', model, reason, retiresOn: date }),
+        expect.objectContaining({
+          provider: 'openai',
+          model,
+          reason,
+          retiresOn: date,
+          urgent: false,
+        }),
       ])
       expect(report.alert?.message).toContain(date)
     })
@@ -314,14 +363,22 @@ describe('checkModelRetirements', () => {
 
   describe('a one-token Gemini probe', () => {
     it.each([
-      ['a 404', () => jsonResponse({ error: { code: 404, status: 'NOT_FOUND' } }, 404)],
-      ['the RETIRED stage', () => jsonResponse({ modelStatus: { modelStage: 'RETIRED' } })],
-    ])('reports %s as retired', async (_case, reply) => {
+      [
+        'a 404 as not found, to verify',
+        () => jsonResponse({ error: { code: 404, status: 'NOT_FOUND' } }, 404),
+        'not-found',
+      ],
+      [
+        'the RETIRED stage as retired',
+        () => jsonResponse({ modelStatus: { modelStage: 'RETIRED' } }),
+        'retired',
+      ],
+    ])('reports %s', async (_case, reply, reason) => {
       const model = liveModels('google')[0]
       serve({ 'generativelanguage.googleapis.com': geminiAnswers(model, reply) })
 
       expect((await checkModelRetirements()).findings).toEqual([
-        expect.objectContaining({ provider: 'google', model, reason: 'retired' }),
+        expect.objectContaining({ provider: 'google', model, reason }),
       ])
     })
 
@@ -348,6 +405,12 @@ describe('checkModelRetirements', () => {
 
     it.each([
       ['a preview model shut down within 90 days', 'PREVIEW', '2027-02-20', 'retirement-announced'],
+      [
+        'an unrecognized stage with a date as a real date',
+        'SUNSETTING',
+        '2027-02-20',
+        'retirement-announced',
+      ],
       ['a stable model, earliest shutdown a month out', 'STABLE', '2027-01-20', undefined],
       [
         'a stable model, earliest shutdown within two weeks',
@@ -505,13 +568,21 @@ describe('checkModelRetirements', () => {
     })
 
     it.each([
-      ['a 404', () => jsonResponse({ code: 5, message: 'not found' }, 404)],
-      ['a model no longer served serverless', () => jsonResponse({ supportsServerless: false })],
-    ])('reports %s as retired', async (_case, reply) => {
+      [
+        'a 404 as not found, to verify',
+        () => jsonResponse({ code: 5, message: 'not found' }, 404),
+        'not-found',
+      ],
+      [
+        'a model no longer served serverless as retired',
+        () => jsonResponse({ supportsServerless: false }),
+        'retired',
+      ],
+    ])('reports %s', async (_case, reply, reason) => {
       serve({ 'api.fireworks.ai': fireworksAnswers(reply) })
 
       expect((await checkModelRetirements()).findings).toEqual([
-        expect.objectContaining({ provider: 'fireworks', model, reason: 'retired' }),
+        expect.objectContaining({ provider: 'fireworks', model, reason }),
       ])
     })
 
@@ -558,7 +629,7 @@ describe('checkModelRetirements', () => {
     const report = await checkModelRetirements()
 
     expect(report.findings).toEqual([
-      expect.objectContaining({ provider: 'google', model: gone, reason: 'retired' }),
+      expect.objectContaining({ provider: 'google', model: gone, reason: 'not-found' }),
     ])
     expect(report.unread).toContainEqual({
       provider: 'openai',

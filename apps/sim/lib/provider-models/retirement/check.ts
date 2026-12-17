@@ -35,6 +35,8 @@ interface RetirementFinding {
   provider: string
   model: string
   reason: RetirementReason
+  /** Runs on the model are failing now (`retired`, `not-found`), not on a scheduled date. */
+  urgent: boolean
   /** The shutdown date the provider announces, as `YYYY-MM-DD`. */
   retiresOn?: string
   /** What the provider answered: a status, code, announcement or shutdown date. */
@@ -74,7 +76,7 @@ function findingFor(
 ): RetirementFinding | null {
   if (observation.kind === 'gone') {
     const reason = observation.verify ? 'not-found' : 'retired'
-    return { provider, model, reason, evidence: observation.evidence }
+    return { provider, model, reason, urgent: true, evidence: observation.evidence }
   }
   if (observation.kind !== 'served') return null
   const { retiresOn, announcement, tentative } = observation
@@ -82,7 +84,7 @@ function findingFor(
   const evidence = [announcement, retiresOn && `shutdown date ${retiresOn}`]
     .filter(Boolean)
     .join(', ')
-  const announced = { provider, model, retiresOn, evidence }
+  const announced = { provider, model, retiresOn, evidence, urgent: false }
   const daysLeft = retiresOn ? daysUntil(retiresOn, now) : undefined
   if (tentative) {
     const imminent = daysLeft !== undefined && daysLeft >= 0 && daysLeft <= RETIRES_SOON_DAYS

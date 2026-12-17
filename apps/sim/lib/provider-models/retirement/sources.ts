@@ -41,8 +41,9 @@ interface Unread {
 /**
  * What a provider said about one catalog model. `gone` is a definite refusal: the provider's own
  * not-found answer, its unknown-model code, or a lifecycle it calls retired. `verify` marks a
- * not-found that may mean the model is retired or only that Sim's key cannot reach it. Anything
- * unclear is `unread`, never a retirement.
+ * not-found, which may mean the model is retired or only that Sim's key cannot reach it (project
+ * access, an unsupported method, a wrong wire name). Anything unclear is `unread`, never a
+ * retirement.
  */
 export type ModelObservation =
   | ({ kind: 'served' } & ServedDetails)
@@ -201,7 +202,7 @@ const readOpenAIModel = (item: Record<string, unknown>): ServedDetails => ({
 })
 
 const anthropicModelSchema = z.object({
-  lifecycle: z.string().optional(),
+  lifecycle: z.enum(['active', 'deprecated', 'retired']),
   retires_at: z.string().nullish(),
 })
 
@@ -209,7 +210,8 @@ const anthropicModelSchema = z.object({
  * Anthropic's lookup resolves the aliases the catalog uses and reports each model's `lifecycle`.
  * A retired model stays in the catalogue and answers 200, so `lifecycle: 'retired'` is the
  * retirement signal; `retires_at` on a deprecated model is the scheduled date, and a past one
- * means overdue rather than retired.
+ * means overdue rather than retired. A reply without a known lifecycle proves nothing. The API
+ * version is the one the Anthropic SDK sends; new output fields reach every version.
  */
 const lookUpAnthropicModel: ModelProbe = async (modelId, key, deadline) => {
   const reply = await call(
@@ -222,8 +224,9 @@ const lookUpAnthropicModel: ModelProbe = async (modelId, key, deadline) => {
   const refused = refusal(reply, notFound, isNotFound)
   if (refused) return refused
   const model = anthropicModelSchema.safeParse(reply.body).data
-  if (model?.lifecycle === 'retired') return { kind: 'gone', evidence: 'lifecycle retired' }
-  if (model?.lifecycle === 'deprecated') {
+  if (!model) return { kind: 'unread', evidence: 'unexpected response', lasting: true }
+  if (model.lifecycle === 'retired') return { kind: 'gone', evidence: 'lifecycle retired' }
+  if (model.lifecycle === 'deprecated') {
     const retiresOn = toIsoDate(model.retires_at)
     return { kind: 'served', announcement: 'lifecycle deprecated', retiresOn }
   }
@@ -236,10 +239,11 @@ const geminiProbeReplySchema = z.object({
     .optional(),
 })
 
-/** Gemini stages Google shuts down at short notice, whose `retirementTime` is a real date. */
-const GEMINI_SHORT_NOTICE_STAGES = new Set(['PREVIEW', 'EXPERIMENTAL'])
-
-/** Gemini's model list shows no lifecycle, but a generation reports the model's status. */
+/**
+ * Gemini's model list shows no lifecycle, but a generation reports the model's status. A stable
+ * model's `retirementTime` is only Google's earliest possible shutdown; with any other stage
+ * (preview and experimental models are shut down at short notice) it is a real date.
+ */
 const probeGemini: ModelProbe = async (modelId, key, deadline) => {
   const reply = await call(
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent`,
@@ -254,16 +258,16 @@ const probeGemini: ModelProbe = async (modelId, key, deadline) => {
     deadline
   )
   const isNotFound = (body: unknown) => errorField(body, 'status') === 'NOT_FOUND'
-  const refused = refusal(reply, { kind: 'gone', evidence: 'generateContent HTTP 404' }, isNotFound)
+  const notFound = { kind: 'gone', evidence: 'generateContent HTTP 404', verify: true } as const
+  const refused = refusal(reply, notFound, isNotFound)
   if (refused) return refused
   const status = geminiProbeReplySchema.safeParse(reply.body).data?.modelStatus
   const stage = status?.modelStage
   const retiresOn = toIsoDate(status?.retirementTime)
   if (stage === 'RETIRED') return { kind: 'gone', evidence: 'model stage RETIRED' }
   if (stage === 'LEGACY') return { kind: 'served', announcement: 'stage LEGACY', retiresOn }
-  if (stage && GEMINI_SHORT_NOTICE_STAGES.has(stage)) return { kind: 'served', retiresOn }
   if (stage === 'STABLE') return { kind: 'served', retiresOn, tentative: true }
-  return { kind: 'served' }
+  return { kind: 'served', retiresOn }
 }
 
 /** Z.ai's code for a model it does not know. */
@@ -340,7 +344,7 @@ const readFireworksModel: ModelProbe = async (modelId, key, deadline) => {
     { headers: bearer(key) },
     deadline
   )
-  const refused = refusal(reply, { kind: 'gone', evidence: 'model record HTTP 404' })
+  const refused = refusal(reply, { kind: 'gone', evidence: 'model record HTTP 404', verify: true })
   if (refused) return refused
   const record = fireworksModelSchema.parse(reply.body)
   if (record.supportsServerless === undefined) {
@@ -413,7 +417,8 @@ export async function observeProvider(
     const read = models.filter((model) => model.kind !== 'unread').length
     if (gone > 0 && gone === read && gone < models.length) {
       const evidence = `${gone} of ${models.length} models refused and none resolved`
-      return { kind: 'unread', evidence, lasting: false }
+      const lasting = models.some((model) => model.kind === 'unread' && model.lasting)
+      return { kind: 'unread', evidence, lasting }
     }
     if (gone > 0 && (gone === read || (gone >= 2 && gone * 2 > read))) {
       const evidence = `${gone} of ${read} models refused at once; verify before marking any`

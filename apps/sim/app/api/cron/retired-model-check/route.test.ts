@@ -49,9 +49,25 @@ const ALERT = {
   message: '- gemini-x (Google): generateContent HTTP 404; no longer served',
 }
 
+const RETIRED = {
+  provider: 'google',
+  model: 'gemini-x',
+  reason: 'retired',
+  urgent: true,
+  evidence: 'HTTP 404',
+}
+const RETIRING = {
+  provider: 'openai',
+  model: 'gpt-x',
+  reason: 'retires-soon',
+  urgent: false,
+  evidence: 'shutdown date 2026-12-28',
+}
+const PASSING_FAILURE = { provider: 'zai', evidence: 'HTTP 503', lasting: false }
+
 const ALERTING_REPORT = {
   checkedModels: 84,
-  findings: [{ provider: 'google', model: 'gemini-x', reason: 'retired', evidence: 'HTTP 404' }],
+  findings: [RETIRED, RETIRING],
   unread: [{ provider: 'xai', evidence: 'no platform key', lasting: true }],
   alert: ALERT,
 }
@@ -60,8 +76,16 @@ const ALERTING_REPORT = {
 const INCOMPLETE_REPORT = {
   checkedModels: 74,
   findings: [],
-  unread: [{ provider: 'zai', evidence: 'HTTP 503', lasting: false }],
+  unread: [PASSING_FAILURE],
   alert: null,
+}
+
+/** An incomplete run that still found a model failing now: the count must reach alerting. */
+const INCOMPLETE_URGENT_REPORT = {
+  checkedModels: 74,
+  findings: [RETIRED],
+  unread: [PASSING_FAILURE],
+  alert: ALERT,
 }
 
 describe('GET /api/cron/retired-model-check', () => {
@@ -104,20 +128,26 @@ describe('GET /api/cron/retired-model-check', () => {
     [
       'a clean run, whose zeros clear the alerts',
       CLEAN_REPORT,
-      { checkedModels: 84, findings: 0, blindSpots: 0 },
+      { checkedModels: 84, incomplete: 0, urgentFindings: 0, scheduledFindings: 0, blindSpots: 0 },
       [],
     ],
     [
       'a run that needs a person',
       ALERTING_REPORT,
-      { checkedModels: 84, findings: 1, blindSpots: 1 },
+      { checkedModels: 84, incomplete: 0, urgentFindings: 1, scheduledFindings: 1, blindSpots: 1 },
       [],
     ],
     [
       'a run a passing failure left incomplete, with no zeros to clear an alert',
       INCOMPLETE_REPORT,
-      { checkedModels: 74 },
-      ['findings', 'blindSpots'],
+      { checkedModels: 74, incomplete: 1 },
+      ['urgentFindings', 'scheduledFindings', 'blindSpots'],
+    ],
+    [
+      'an incomplete run that still found a model failing now',
+      INCOMPLETE_URGENT_REPORT,
+      { checkedModels: 74, incomplete: 1, urgentFindings: 1 },
+      ['scheduledFindings', 'blindSpots'],
     ],
   ])('writes the summary line for %s', async (_case, report, counts, absent) => {
     mockCheckModelRetirements.mockResolvedValueOnce(report)
