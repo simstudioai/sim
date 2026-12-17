@@ -641,7 +641,14 @@ describe('stopping a tool call', () => {
     processGroups.signal.mockImplementation(() => session.finishRun(1))
     const { running } = await startRun(terminal, session, 'call-slow-lookup')
 
-    await terminal.cancelTool('call-slow-lookup')
+    vi.useFakeTimers()
+    try {
+      const stopping = terminal.cancelTool('call-slow-lookup')
+      await vi.advanceTimersByTimeAsync(5_000)
+      await stopping
+    } finally {
+      vi.useRealTimers()
+    }
 
     expect(processGroups.signal).toHaveBeenCalledExactlyOnceWith([COMMAND_GROUP], 'SIGTERM')
     session.finishRun(0)

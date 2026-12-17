@@ -222,9 +222,10 @@ const TERMINAL_CHANGING_OPERATIONS: ReadonlySet<TerminalOperation> = new Set([
 const STOP_ESCALATION_MS = 2_000
 
 /**
- * How long a user's Stop keeps asking Windows which processes are the command's. A lookup starts
+ * How long a stop keeps asking Windows which processes are the command's. A lookup starts
  * PowerShell, which on a busy machine can outlast one lookup's own limit. Sign-out asks once: the
- * app cannot quit until it is done.
+ * app cannot quit until it is done. Nothing waits for an undelivered run's stop, and nothing else
+ * would end that run.
  */
 const STOP_LOOKUP_MS = 30_000
 const STOP_LOOKUP_GAP_MS = 500
