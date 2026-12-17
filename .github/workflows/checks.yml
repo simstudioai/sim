@@ -1279,7 +1279,7 @@ jobs:
           # already enforce.
           NEXT_BUILD_SKIP_TYPE_CHECK: 'true'
           # Maps only serve stack traces and devtools, which the suites never read; generating them
-          # added about 30 s to the build and 6 GB to its peak memory.
+          # added about 30 s to the build.
           NEXT_BUILD_SKIP_SOURCE_MAPS: 'true'
         run: bunx turbo run build --filter=@sim/app
 

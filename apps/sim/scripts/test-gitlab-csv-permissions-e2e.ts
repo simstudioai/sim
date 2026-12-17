@@ -11,6 +11,7 @@ import { sha256Hex } from '@sim/security/hash'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import postgres from 'postgres'
+import { PERMISSION_IMPORT_MAX_IDENTITIES } from '@/lib/knowledge/connectors/permission-import-limits'
 
 /** Exercises the public CI endpoint against a running Sim and preconfigured CSV source. */
 const base = new URL(process.env.GITLAB_CSV_E2E_BASE_URL ?? '')
@@ -553,12 +554,10 @@ try {
         where snapshot.connector_id = ${source} and snapshot.payload ->> 'importId' = import_row.id)`
 
   if (scale.enabled) {
-    const identities = 100_000
+    // The most people one import accepts, so every later part is checked against a full table.
+    const identities = PERMISSION_IMPORT_MAX_IDENTITIES
     const rowsPerPart = 5000
-    const projects = [
-      project,
-      ...Array.from({ length: 5 }, (_, index) => `outside/project-${index}`),
-    ]
+    const projects = [project, 'outside/project']
     const grantRows = identities * projects.length
     const largeManifest = {
       provider: 'gitlab',
@@ -699,7 +698,7 @@ try {
         and identity.subject_token = ${`u:${nextEmail}`}
         and grant_row.group_key = 'project' limit 1`
     checks.push(
-      'A real HTTP import persists 100,000 identities and 600,000 unique grants without publishing partial access; production readers enforce scope and revocation, and inline replacement retires the generation'
+      'A real HTTP import persists 500,000 identities and 1,000,000 unique grants without publishing partial access; production readers enforce scope and revocation, and inline replacement retires the generation'
     )
     scale.phase = 'verified'
     await writeReport('running')
