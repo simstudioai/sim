@@ -69,13 +69,11 @@ export function useCsvTruncationImport(
   // Surface the cap as a warning toast with an import action, once per file.
   const notifiedKeyRef = useRef<string | null>(null)
   useEffect(() => {
-    if (readOnly || shownRows === null || notifiedKeyRef.current === file.key) return
+    if (readOnly || !canImport || shownRows === null || notifiedKeyRef.current === file.key) return
     notifiedKeyRef.current = file.key
     toast.warning(`Showing the first ${shownRows.toLocaleString()} rows`, {
-      ...(canImport && {
-        description: 'Import this file as a table to view all of its rows.',
-        action: { label: 'Import as a table', onClick: importAsTable },
-      }),
+      description: 'Import this file as a table to view all of its rows.',
+      action: { label: 'Import as a table', onClick: importAsTable },
     })
   }, [readOnly, shownRows, file.key, canImport, importAsTable])
 }

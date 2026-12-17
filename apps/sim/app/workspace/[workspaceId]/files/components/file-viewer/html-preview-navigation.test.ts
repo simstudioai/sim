@@ -140,9 +140,9 @@ describe('a mounted preview', () => {
     const routerPush = nextNavigationMockFns.router.push
     const foreignFrame = document.createElement('iframe')
     document.body.append(foreignFrame)
-    await post({ __simPageNav: 'https://attacker.example/login' }, foreignFrame.contentWindow)
-    await post({ __simPageNav: 'https://attacker.example/login' }, null)
-    await post({ __simPageNav: '/workspace/victim/files' }, window)
+    await post({ __simPageNav: 'https://attacker.example/login' }, foreignFrame.contentWindow, true)
+    await post({ __simPageNav: 'https://attacker.example/login' }, null, true)
+    await post({ __simPageNav: '/workspace/victim/files' }, window, true)
     await post({ __simPageNav: 'mailto:a@attacker.example' }, foreignFrame.contentWindow, true)
     await post({ __simPageBlocked: 'https://cdn.example' }, foreignFrame.contentWindow)
     foreignFrame.remove()
@@ -150,8 +150,8 @@ describe('a mounted preview', () => {
     expect(routerPush).not.toHaveBeenCalled()
     expect(container.querySelector('[role="status"]')).toBeNull()
 
-    await post({ __simPageNav: 'https://example.com/help' }, frameWindow())
-    await post({ __simPageNav: '/workspace/ws-1/files' }, frameWindow())
+    await post({ __simPageNav: 'https://example.com/help' }, frameWindow(), true)
+    await post({ __simPageNav: '/workspace/ws-1/files' }, frameWindow(), true)
     expect(openWindow).toHaveBeenCalledWith(
       'https://example.com/help',
       '_blank',
@@ -172,6 +172,36 @@ describe('a mounted preview', () => {
     for (const href of links) await post({ __simPageNav: href }, frameWindow(), true)
     expect(routerPush).toHaveBeenCalledOnce()
     expect(openWindow).toHaveBeenCalledTimes(2)
+  })
+
+  it("falls back to the host's activation when the browser does not attach the frame's", async () => {
+    const userActivation = { isActive: false }
+    vi.stubGlobal('navigator', { userActivation })
+    await render('<p>page</p>')
+    const routerPush = nextNavigationMockFns.router.push
+    const links = ['/workspace/ws-1/files', 'https://example.com/help']
+    for (const href of links) await post({ __simPageNav: href }, frameWindow())
+    expect(routerPush).not.toHaveBeenCalled()
+    expect(openWindow).not.toHaveBeenCalled()
+
+    userActivation.isActive = true
+    for (const href of links) await post({ __simPageNav: href }, frameWindow())
+    expect(routerPush).toHaveBeenCalledOnce()
+    expect(openWindow).toHaveBeenCalledOnce()
+  })
+
+  it('opens only paths that resolve inside a workspace in the app', async () => {
+    await render('<p>page</p>')
+    const routerPush = nextNavigationMockFns.router.push
+    const follow = (href: string) => post({ __simPageNav: href }, frameWindow(), true)
+    await follow('/workspace/../api/auth/sign-out')
+    await follow('/workspace/%2e%2e/api/auth/sign-out')
+    await follow('/workspace/..\\api/auth/sign-out')
+    expect(routerPush).not.toHaveBeenCalled()
+    expect(openWindow).not.toHaveBeenCalled()
+
+    await follow(`${window.location.origin}/workspace/ws-1/tables?q=a#row`)
+    expect(routerPush.mock.calls).toEqual([['/workspace/ws-1/tables?q=a#row']])
   })
 
   it('opens one mail or phone app per click', async () => {
