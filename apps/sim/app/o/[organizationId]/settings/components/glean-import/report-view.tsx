@@ -17,6 +17,7 @@ import {
   type ImportedSection,
   ITEMS_MISSING,
 } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
+import { DestinationCard } from '@/app/o/[organizationId]/settings/components/glean-import/destination-card'
 import { GleanSourceLink } from '@/app/o/[organizationId]/settings/components/glean-import/glean-source-link'
 import { LoadFailed } from '@/app/o/[organizationId]/settings/components/glean-import/notice'
 import {
@@ -205,6 +206,7 @@ export function ReportView({
 
   return (
     <>
+      <DestinationCard state={state} report={report} stage='after' />
       <SettingsSection
         label='Contents'
         action={
