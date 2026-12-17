@@ -10,7 +10,7 @@ import {
   toast,
   useScrollEdges,
 } from '@sim/emcn'
-import { FileText, MessageSquareText, Mic, Pencil, Send, Trash } from '@sim/emcn/icons'
+import { Calendar, FileText, MessageSquareText, Mic, Pencil, Send, Trash } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { EmptyState } from '@/components/empty-state/empty-state'
@@ -19,6 +19,7 @@ import { MEETING_IMPORT_SOURCE_NAMES } from '@/lib/meetings/constants'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { PAGE_COLUMN_CLASS } from '@/app/o/[organizationId]/components/organization-page'
 import { AskPanel } from '@/app/o/[organizationId]/meetings/[meetingId]/ask-panel'
+import { LinkEventModal } from '@/app/o/[organizationId]/meetings/[meetingId]/link-event-modal'
 import MeetingLoading from '@/app/o/[organizationId]/meetings/[meetingId]/loading'
 import { MeetingDocument } from '@/app/o/[organizationId]/meetings/[meetingId]/meeting-document'
 import { MeetingEvent } from '@/app/o/[organizationId]/meetings/[meetingId]/meeting-event'
@@ -83,6 +84,7 @@ function MeetingView({ organizationId, meeting }: MeetingViewProps) {
   const contentEdges = useScrollEdges(contentRef)
   const [sharing, setSharing] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [linkingEvent, setLinkingEvent] = useState(false)
   const rename = useRenameMeeting(organizationId, meeting.id)
   const { editingId, editValue, isSaving, setEditValue, startRename, submitRename, cancelRename } =
     useInlineRename({
@@ -103,6 +105,8 @@ function MeetingView({ organizationId, meeting }: MeetingViewProps) {
     panel === 'transcript' || line !== null || (panel === null && opensByDefault)
   const { mothershipAvailable, searchAccess } = useOrganizationContext()
   const canAsk = mothershipAvailable && searchAccess.memberScoped
+  // Calendars are among the accounts people connect for Search.
+  const canLinkEvent = searchAccess.memberScoped && !meeting.importSource && !meeting.calendarEvent
   const askOpen = canAsk && panel === 'ask'
   // Once opened it stays, so putting it away loses neither a draft nor an answer.
   const [askOpened, setAskOpened] = useState(askOpen)
@@ -144,6 +148,15 @@ function MeetingView({ organizationId, meeting }: MeetingViewProps) {
                     icon: Pencil,
                     onClick: () => startRename(meeting.id, meeting.title),
                   },
+                  ...(canLinkEvent
+                    ? [
+                        {
+                          label: 'Link calendar event',
+                          icon: Calendar,
+                          onClick: () => setLinkingEvent(true),
+                        },
+                      ]
+                    : []),
                   ...(stopped
                     ? [{ label: 'Delete', icon: Trash, onClick: () => setDeleting(true) }]
                     : []),
@@ -279,6 +292,13 @@ function MeetingView({ organizationId, meeting }: MeetingViewProps) {
         open={sharing}
         onClose={() => setSharing(false)}
       />
+      {linkingEvent && (
+        <LinkEventModal
+          organizationId={organizationId}
+          meetingId={meeting.id}
+          onClose={() => setLinkingEvent(false)}
+        />
+      )}
       {deleting && (
         <DeleteMeetingModal
           organizationId={organizationId}

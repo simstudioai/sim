@@ -1,4 +1,4 @@
-import { sortBy } from 'es-toolkit'
+import { sortBy, uniqBy } from 'es-toolkit'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { MeetingActor } from '@/lib/meetings/access'
 import { type CalendarReading, readCalendars } from '@/lib/meetings/calendar/accounts'
@@ -35,38 +35,21 @@ const windowAround = (meeting: MeetingTime) => ({
   to: new Date(endOf(meeting) + AROUND_MS),
 })
 
-type AccountEvent = NearbyEvents['events'][number]
-
-/** Microsoft gives each occurrence of a series an iCalendar ID that no other calendar knows. */
-const hasOwnUid = ({ provider, recurringEventId }: AccountEvent) =>
-  provider === 'microsoft' && recurringEventId !== undefined
-
-/**
- * Whether events of two accounts are one, as their iCalendar IDs tell. Where one of those means
- * nothing elsewhere, the same name at the same time will do.
- */
-function isSameEvent(one: AccountEvent, other: AccountEvent): boolean {
-  if (one.startsAt.getTime() !== other.startsAt.getTime()) return false
-  if (one.iCalUid && one.iCalUid === other.iCalUid) return true
-  return (
-    (hasOwnUid(one) || hasOwnUid(other)) &&
-    one.title !== undefined &&
-    one.title === other.title &&
-    one.endsAt.getTime() === other.endsAt.getTime()
-  )
-}
-
 /** The events around a meeting, those it overlaps most first and then the nearest. */
 export async function listNearbyEvents(
   actor: MeetingActor,
   meeting: MeetingTime
 ): Promise<NearbyEvents> {
   const readings = await readCalendars(actor, windowAround(meeting))
-  const events: NearbyEvents['events'] = []
-  for (const { provider, account, events: found } of readings) {
-    const own = found.map((event) => ({ ...event, provider, account }))
-    events.push(...own.filter((event) => !events.some((earlier) => isSameEvent(earlier, event))))
-  }
+  const found = readings.flatMap(({ provider, account, events }) =>
+    events.map((event) => ({ ...event, provider, account }))
+  )
+  // An event on two connected calendars is one event. Every occurrence of a series shares its ID.
+  const events = uniqBy(found, (event) =>
+    event.iCalUid
+      ? `${event.iCalUid} ${event.startsAt.getTime()}`
+      : `${event.calendarId} ${event.eventId}`
+  )
   const startedAt = meeting.startedAt.getTime()
   const endedAt = endOf(meeting)
   const overlap = ({ startsAt, endsAt }: CalendarEvent) =>

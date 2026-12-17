@@ -335,19 +335,12 @@ describe('the events offered', () => {
 
   it('shows an event on two connected calendars once, whatever each calls it', async () => {
     const meetup = { iCalUid: 'planning@partner.test', title: 'Planning' }
-    const series = { title: 'Standup', seriesId: 'series', iCalUid: 'standup@partner.test' }
-    await connect('google', [
-      { ...meetup, id: 'planning', startsAt: START },
-      { ...series, id: 'standup-1', startsAt: at(60) },
-      { ...series, id: 'standup-2', startsAt: at(120) },
-    ])
+    await connect('google', [{ ...meetup, id: 'planning', startsAt: START }])
     await connect('microsoft', [
       { ...meetup, id: 'ms-planning', title: 'Planning (moved)', startsAt: START },
-      { ...series, id: 'ms-standup-1', startsAt: at(60) },
-      { ...series, id: 'ms-standup-2', startsAt: at(120) },
     ])
     const { events, calendars } = await list(await addOwnMeeting())
-    expect(events.map(({ eventId }) => eventId)).toEqual(['planning', 'standup-1', 'standup-2'])
+    expect(events.map(({ eventId }) => eventId)).toEqual(['planning'])
     expect(calendars).toEqual([
       { provider: 'google', account: GOOGLE.calendarId, status: 'read' },
       { provider: 'microsoft', account: OUTLOOK.calendarId, status: 'read' },

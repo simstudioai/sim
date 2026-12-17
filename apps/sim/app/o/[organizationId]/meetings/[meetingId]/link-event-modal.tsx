@@ -12,7 +12,6 @@ import { EmptyState } from '@/components/empty-state/empty-state'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { formatEventTime } from '@/app/o/[organizationId]/meetings/format'
 import { LoadingStatus } from '@/app/o/[organizationId]/people/loading-status'
-import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { ResourceLoadError } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
 import {
   RESOURCE_LIST_STACK,
@@ -30,16 +29,14 @@ interface LinkEventModalProps {
 
 /** Picks a meeting's event from those around it on its owner's calendars. */
 export function LinkEventModal({ organizationId, meetingId, onClose }: LinkEventModalProps) {
-  const { searchAccess } = useOrganizationContext()
   const nearby = useMeetingCalendarEvents(organizationId, meetingId)
   const link = useLinkCalendarEvent(organizationId, meetingId)
 
-  const connect = (label: string) =>
-    searchAccess.memberScoped && (
-      <ChipLink variant='border' href={organizationRoutes(organizationId).integrations}>
-        {label}
-      </ChipLink>
-    )
+  const connect = (label: string) => (
+    <ChipLink variant='border' href={organizationRoutes(organizationId).integrations}>
+      {label}
+    </ChipLink>
+  )
 
   const content = () => {
     if (!nearby.data)

@@ -1,4 +1,5 @@
 import { jsonResponse } from '@sim/testing/helpers/http'
+import { pickBy } from 'es-toolkit'
 
 /**
  * Google Calendar and Microsoft Graph as their documentation says they answer, for the endpoints
@@ -179,13 +180,22 @@ export function fakeCalendarProviders() {
         // Unexpanded, a series is one event at the time of its first occurrence.
         (!event.seriesId || query.get('singleEvents') === 'true')
     )
+    // Google sends only the fields it is asked for.
+    const asked = new Set(query.get('fields')?.match(/\w+/g))
+    const isAsked = (_value: unknown, field: string) => asked.has(field)
     const start = Number(query.get('pageToken') ?? 0)
     const end = start + Number(query.get('maxResults') ?? 250)
     return jsonResponse({
       kind: 'calendar#events',
       summary: calendar.id,
       timeZone: 'America/Los_Angeles',
-      items: found.slice(start, end).map((event) => googleEvent(event, calendar.id)),
+      items: found.slice(start, end).map((event) => {
+        const { attendees, ...rest } = googleEvent(event, calendar.id)
+        return pickBy(
+          { ...rest, attendees: attendees?.map((one) => pickBy(one, isAsked)) },
+          isAsked
+        )
+      }),
       ...(end < found.length ? { nextPageToken: String(end) } : {}),
     })
   }
