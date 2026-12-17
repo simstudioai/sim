@@ -122,8 +122,8 @@ function useAccountConnectionMutation<Variables>(
         () => undefined
       ),
   })
-  /** Ends the attempt and closes its window, and forgets it, so that the next can start at once. */
   const { reset } = mutation
+  /** Ends the attempt and closes its window, and forgets it, so that the next can start at once. */
   const cancel = useCallback(() => {
     pending.current?.abort()
     reset()
