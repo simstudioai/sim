@@ -74,6 +74,7 @@ import {
   downloadTableExportUseCase,
 } from '@/lib/table/application/exports'
 import { queryTableRows } from '@/lib/table/application/rows'
+import { updateColumnConstraints } from '@/lib/table/columns/service'
 import { markTableJobRunningInWorkspace, updateJobProgress } from '@/lib/table/jobs/service'
 import { readCurrentRowsVersion } from '@/lib/table/row-changes'
 import type { WorkflowGroup } from '@/lib/table/types'
@@ -1165,7 +1166,7 @@ describe('moving items out of a retired workspace', () => {
           .orderBy(asc(userTableRows.id))
       const before = await changes()
       await move([table])
-      const half = await restampTableRows(table.id, '', 2)
+      const { lastId: half } = await restampTableRows(table.id, '', 2)
       expect(await stampsOf(table)).toEqual([targetId, targetId, sourceId, sourceId, sourceId])
 
       /** The member returns, which takes nothing back, and the destination is retired in turn. */
@@ -1193,24 +1194,131 @@ describe('moving items out of a retired workspace', () => {
       expect(await changes()).toEqual(before)
     })
 
-    it('is refused with a column that runs a workflow of the old workspace, naming it', async () => {
+    it('is refused with a column that runs a workflow of the old workspace, deleted or not', async () => {
       const workflowId = await insertWorkflow()
-      const deleted = await insertWorkflow({ archivedAt: new Date() })
+      const deleted = await insertWorkflow({ name: 'Old router', archivedAt: new Date() })
       const column = (id: string): WorkflowGroup => ({
         id: `group-${id}`,
         workflowId: id,
         outputs: [],
       })
       const bound = await insertTable([column(workflowId), ENRICHMENT])
-      const unbound = await insertTable([column(deleted), ENRICHMENT], 'others')
+      const restorable = await insertTable([column(deleted)], 'restorable')
+      const unbound = await insertTable([column(generateId()), ENRICHMENT], 'others')
       await retire()
 
-      expect(await refusal([bound, unbound])).toEqual([
-        blocked(bound, 'missing_dependency', [
-          { kind: 'workflow', id: workflowId, name: 'Lead router' },
-        ]),
-      ])
+      expect(await refusal([bound, restorable, unbound])).toHaveLength(2)
+      expect(await refusal([bound, restorable, unbound])).toEqual(
+        expect.arrayContaining([
+          blocked(bound, 'missing_dependency', [
+            { kind: 'workflow', id: workflowId, name: 'Lead router' },
+          ]),
+          blocked(restorable, 'missing_dependency', [
+            { kind: 'workflow', id: deleted, name: 'Old router' },
+          ]),
+        ])
+      )
       expect((await move([unbound])).items).toHaveLength(1)
+    })
+
+    it('never runs a column whose workflow is in another workspace than the table', async () => {
+      const workflowId = await insertWorkflow({ workspaceId: targetId })
+      const table = await insertTable([
+        { id: 'group-run', workflowId, outputs: [], deploymentMode: 'live' },
+      ])
+      await insertCell(table, { groupId: 'group-run', workflowId })
+      await runRowCascadeLoop({
+        tableId: table.id,
+        tableName: 'leads',
+        rowId: `${table.id}-0`,
+        groupId: 'group-run',
+        workflowId,
+        workspaceId: sourceId,
+        executionId: generateId(),
+        capabilityGovernedUserId: null,
+        billingAttribution: await resolveBillingAttribution({
+          actorUserId: ownerId,
+          workspaceId: sourceId,
+        }),
+      })
+      const [cell] = await db
+        .select({ status: tableRowExecutions.status, error: tableRowExecutions.error })
+        .from(tableRowExecutions)
+        .where(eq(tableRowExecutions.tableId, table.id))
+      expect(cell).toEqual({ status: 'error', error: 'Workflow not found' })
+    })
+
+    it('refuses a unique column over duplicates in rows not yet re-stamped', async () => {
+      const table = await insertTable()
+      await db
+        .update(userTableRows)
+        .set({ data: { note: 'same' } })
+        .where(inArray(userTableRows.id, [`${table.id}-3`, `${table.id}-4`]))
+      await retire()
+      await move([table])
+      await restampTableRows(table.id, '', 2)
+      expect(await stampsOf(table)).toEqual([targetId, targetId, sourceId, sourceId, sourceId])
+
+      await expect(
+        updateColumnConstraints({ tableId: table.id, columnName: 'note', unique: true }, 'test')
+      ).rejects.toThrow()
+      const [definition] = await db
+        .select({ schema: userTableDefinitions.schema })
+        .from(userTableDefinitions)
+        .where(eq(userTableDefinitions.id, table.id))
+      expect(definition.schema).toEqual({
+        columns: [{ id: 'note', name: 'note', type: 'string' }],
+        workflowGroups: [],
+      })
+    })
+
+    it('corrects rows a batch stamped before a later move, and waits out a busy row', async () => {
+      const table = await insertTable()
+      await retire()
+      await move([table])
+      /** As if a batch read the destination while the table was moving on to another workspace. */
+      const elsewhere = await insertWorkspace()
+      await db
+        .update(userTableDefinitions)
+        .set({ workspaceId: elsewhere })
+        .where(eq(userTableDefinitions.id, table.id))
+      await db
+        .update(userTableRows)
+        .set({ workspaceId: targetId })
+        .where(eq(userTableRows.tableId, table.id))
+      const [first] = await restamps(table)
+      await db
+        .update(outboxEvent)
+        .set({
+          payload: { kind: 'table', itemId: table.id, afterId: `${table.id}-9`, changed: true },
+        })
+        .where(eq(outboxEvent.id, first.id))
+
+      const held = createDeferred<void>()
+      const locked = createDeferred<void>()
+      const holder = db.transaction(async (tx) => {
+        await tx.execute(
+          sql`SELECT 1 FROM ${userTableRows} WHERE id = ${`${table.id}-2`} FOR UPDATE`
+        )
+        locked.resolve()
+        await held.promise
+      })
+      await locked.promise
+      try {
+        expect(await processOutboxEventById(first.id, itemMoveOutboxHandlers)).toBe('pending')
+        const [waiting] = await db.select().from(outboxEvent).where(eq(outboxEvent.id, first.id))
+        expect(waiting.attempts).toBe(0)
+      } finally {
+        held.resolve()
+        await holder
+      }
+
+      await db
+        .update(outboxEvent)
+        .set({ availableAt: new Date() })
+        .where(eq(outboxEvent.id, first.id))
+      expect(await processOutboxEventById(first.id, itemMoveOutboxHandlers)).toBe('completed')
+      expect(new Set(await stampsOf(table))).toEqual(new Set([elsewhere]))
     })
 
     it.each(['import', 'export', 'delete'] as const)(
@@ -1268,7 +1376,7 @@ describe('moving items out of a retired workspace', () => {
       expect(run).toMatchObject({ status: 'cancelled', workspaceId: targetId })
     })
 
-    it('drops a cell queued before it moved, leaving nothing running or charged', async () => {
+    it('drops a cell queued before it moved, leaving it cancelled', async () => {
       const table = await insertTable([ENRICHMENT])
       const billingAttribution = await resolveBillingAttribution({
         actorUserId: ownerId,
@@ -1561,20 +1669,6 @@ describe('moving items out of a retired workspace', () => {
       )
       expect(result).toMatchObject({ status: 'rejected', reason: { code: 'conflict' } })
       expect((await move([base])).items[0].name).toBe('Playbooks (2)')
-    })
-
-    it('re-stamps rows for the workspace a move in flight gives their table', async () => {
-      const table = await insertTable()
-      const result = await inOrder(
-        (tx) =>
-          tx
-            .update(userTableDefinitions)
-            .set({ workspaceId: targetId })
-            .where(eq(userTableDefinitions.id, table.id)),
-        () => restampTableRows(table.id, '')
-      )
-      expect(result.status).toBe('fulfilled')
-      expect(new Set(await stampsOf(table))).toEqual(new Set([targetId]))
     })
 
     it('settles against a deletion, a return and a second move without a deadlock', async () => {

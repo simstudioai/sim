@@ -17,9 +17,11 @@ import {
   type MovedRetiredWorkspaceItems,
   type RetiredItemBlocker,
 } from '@/lib/api/contracts/v2/retired-workspaces'
+import { resolveSystemBillingAttribution } from '@/lib/billing/core/attribution'
 import { applyStorageUsageDeltasInTx, resolveStorageBillingContext } from '@/lib/billing/storage'
 import { defineAuthorizedOrganizationUseCase } from '@/lib/core/application/authorized-organization-use-case'
 import type { WorkspaceUseCaseAuditEntry } from '@/lib/core/application/authorized-workspace-use-case'
+import { getAsyncExecutionTimeoutForBillingAttribution } from '@/lib/core/execution-limits'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
@@ -106,8 +108,16 @@ export const moveRetiredWorkspaceItems = defineAuthorizedOrganizationUseCase({
       input.targetWorkspaceId,
       canGoAhead ? idsOf(input.items, 'file') : []
     )
+    const cellRunLimitMs =
+      canGoAhead && idsOf(input.items, 'table').length > 0
+        ? getAsyncExecutionTimeoutForBillingAttribution(
+            await resolveSystemBillingAttribution(input.workspaceId)
+          )
+        : 0
     try {
-      return await db.transaction((tx) => moveInTx(tx, input, actorOf(principal), prepared))
+      return await db.transaction((tx) =>
+        moveInTx(tx, input, actorOf(principal), prepared, cellRunLimitMs)
+      )
     } catch (error) {
       if (getPostgresErrorCode(error) === '23505') {
         throw new OrchestrationError(
@@ -134,7 +144,9 @@ async function moveInTx(
   tx: DbTransaction,
   input: MoveRetiredItemsInput,
   actor: RetiredItemActor,
-  prepared: Awaited<ReturnType<typeof prepareFiles>>
+  prepared: Awaited<ReturnType<typeof prepareFiles>>,
+  /** How long a cell of the source workspace can run, which ends the wait for one that died. */
+  cellRunLimitMs: number
 ): Promise<MoveResult> {
   const { workspaceId, targetWorkspaceId, items } = input
   const { knowledgeBases, source, target } = await lockMove(tx, input)
@@ -165,7 +177,7 @@ async function moveInTx(
       .filter((item) => !held.has(itemKey(item)))
       .map((item) => ({ ...item, name: null, reason: 'not_found' as const, missing: [] })),
     ...(await findKnowledgeBaseBlockers(tx, knowledgeBases)),
-    ...(await findTableBlockers(tx, workspaceId, tables)),
+    ...(await findTableBlockers(tx, workspaceId, tables, cellRunLimitMs)),
     ...(await findFileBlockers(tx, workspaceId, files, prepared))
   )
   if (blockers.length > 0) throw new RetiredItemsNotMovableError(blockers)

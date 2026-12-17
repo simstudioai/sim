@@ -841,7 +841,8 @@ async function runWorkflowAndWriteTerminal(
           .where(eq(workflowTable.id, workflowId))
           .limit(1)
 
-        if (!workflowRecord) {
+        /** One in another workspace would run with that workspace's secrets, into this table. */
+        if (!workflowRecord || workflowRecord.workspaceId !== workspaceId) {
           await writeState({
             status: 'error',
             executionId,

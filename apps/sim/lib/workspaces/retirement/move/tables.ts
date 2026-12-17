@@ -17,6 +17,9 @@ import type { TableSchema } from '@/lib/table/types'
 import { WORKSPACE_ITEM_RESTAMP_EVENT } from '@/lib/workspaces/retirement/move/restamp-event'
 import { freeName, type MoveScope } from '@/lib/workspaces/retirement/move/scope'
 
+/** Time a cell's worker takes to write its last state after its run limit. */
+const CELL_STOP_MARGIN_MS = 5 * 60 * 1000
+
 interface LockedTable {
   id: string
   name: string
@@ -55,18 +58,23 @@ export async function lockTables(
 /**
  * The tables that cannot move: one with a column that runs a workflow of the source workspace, which
  * would stay behind, and one that work is still writing to. That work names the old workspace, so it
- * would fail or lose its result. Work that has gone silent is dead and holds nothing here.
+ * would fail or lose its result. Work that has gone silent is dead and holds nothing here: a job
+ * without progress for {@link TABLE_JOB_STALE_THRESHOLD_MINUTES}, and a cell last written longer ago than
+ * `cellRunLimitMs`, the source's limit on a run, at which its worker gives up. A table job's 95 minutes
+ * do not bound a cell: an organization can allow runs longer than that.
  */
 export async function findTableBlockers(
   tx: DbTransaction,
   sourceWorkspaceId: string,
-  tables: readonly LockedTable[]
+  tables: readonly LockedTable[],
+  cellRunLimitMs: number
 ): Promise<RetiredItemBlocker[]> {
   if (tables.length === 0) return []
   const workflows = await readColumnWorkflows(tx, sourceWorkspaceId, tables)
   const busy = await findBusyTables(
     tx,
-    tables.map((table) => table.id)
+    tables.map((table) => table.id),
+    cellRunLimitMs
   )
   return tables.flatMap((table): RetiredItemBlocker[] => {
     const item = { kind: 'table', id: table.id, name: table.name } as const
@@ -85,7 +93,10 @@ export async function findTableBlockers(
   })
 }
 
-/** The live workflows of the source workspace that columns of the tables run, by name. */
+/**
+ * The workflows of the source workspace that columns of the tables run, by name. A deleted one counts
+ * too: restored there, it would run with the old workspace's secrets.
+ */
 async function readColumnWorkflows(
   tx: DbTransaction,
   sourceWorkspaceId: string,
@@ -99,18 +110,20 @@ async function readColumnWorkflows(
     .select({ id: workflow.id, name: workflow.name })
     .from(workflow)
     .where(
-      and(
-        inArray(workflow.id, [...new Set(ids)]),
-        eq(workflow.workspaceId, sourceWorkspaceId),
-        isNull(workflow.archivedAt)
-      )
+      and(inArray(workflow.id, [...new Set(ids)]), eq(workflow.workspaceId, sourceWorkspaceId))
     )
     .orderBy(asc(workflow.name), asc(workflow.id))
 }
 
-/** The tables with a job, or a cell a worker has started, that reported recently. */
-async function findBusyTables(tx: DbTransaction, tableIds: string[]): Promise<Set<string>> {
+/** The tables with a job, or a cell a worker has started, that may still be running. */
+async function findBusyTables(
+  tx: DbTransaction,
+  tableIds: string[],
+  cellRunLimitMs: number
+): Promise<Set<string>> {
   const staleBefore = new Date(Date.now() - TABLE_JOB_STALE_THRESHOLD_MINUTES * 60 * 1000)
+  /** A running cell is written when its worker starts it and as it goes, until its run limit. */
+  const writtenBefore = new Date(Date.now() - cellRunLimitMs - CELL_STOP_MARGIN_MS)
   const jobs = await tx
     .selectDistinct({ id: tableJobs.tableId })
     .from(tableJobs)
@@ -128,7 +141,7 @@ async function findBusyTables(tx: DbTransaction, tableIds: string[]): Promise<Se
       and(
         inArray(tableRowExecutions.tableId, tableIds),
         eq(tableRowExecutions.status, 'running'),
-        gt(tableRowExecutions.updatedAt, staleBefore)
+        gt(tableRowExecutions.updatedAt, writtenBefore)
       )
     )
   return new Set([...jobs, ...cells].map(({ id }) => id))
