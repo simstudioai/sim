@@ -42,6 +42,7 @@ import {
   withReadGuards,
   withSeqscanOff,
 } from '@/lib/table/planner'
+import { readCurrentRowCount } from '@/lib/table/row-changes'
 import { encodeCursor } from '@/lib/table/rows/cursor'
 import { TableRowNotFoundError } from '@/lib/table/rows/errors'
 import {
@@ -1282,28 +1283,19 @@ export async function queryRows(
   // Count and page drain are independent reads — run them concurrently so the
   // `includeTotal` hot path doesn't pay two serial round-trips. Filtered counts
   // go through the tenant-bounded variant (see countRowsTenantBounded); the
-  // unfiltered count already plans an index-only scan on the table_id prefix.
+  // whole table's total is kept as rows are written, so it counts nothing.
   // The count uses the full-view WHERE (no cursor seek): totals cover the whole
   // view, not the remaining pages.
   /**
    * The delete mask counts as a filter: it injects JSONB predicates into `baseConditions`, which
    * is exactly the plan shape `countRowsTenantBounded` exists to keep off a seq scan of the shared
-   * relation. Reading only `userClause` sent a masked-but-unfiltered count down the plain branch,
-   * bounded only by the statement timeout.
+   * relation, and the kept total still includes the rows it hides.
    */
   const hasFilter = Boolean(userClause || deleteMask)
   const countPromise = includeTotal
     ? hasFilter
       ? countRowsTenantBounded(whereClause)
-      : // Unfiltered count plans an index-only scan on the table_id prefix, but
-        // still runs under the read timeout so it can't pin a connection.
-        withReadGuards(async (trx) => {
-          const [r] = await trx
-            .select({ count: count() })
-            .from(userTableRows)
-            .where(whereClause ?? baseConditions)
-          return Number(r.count)
-        })
+      : withReadGuards((trx) => readCurrentRowCount(table.id, table.workspaceId, trx))
     : null
 
   // The inbound seek is honored whenever there's no custom sort; `keysetValid`
