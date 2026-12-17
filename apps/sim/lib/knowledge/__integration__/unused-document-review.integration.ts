@@ -1044,4 +1044,35 @@ describe('unused document review', () => {
     expect(review?.archivedAt).toBeNull()
     expect(review?.keptAt).toBeInstanceOf(Date)
   })
+
+  it('leaves a retired workspace alone, and asks again once it is active', async () => {
+    const uploader = await seedUser()
+    const { workspaceId, knowledgeBaseId } = await seedWorkspace(organizationOn, {
+      [uploader]: 'admin',
+    })
+    const doc = await seedDocument(knowledgeBaseId, { uploadedBy: uploader })
+    // Still inside its 30 days, so the digest queued below has something to list.
+    const recent = await seedDocument(knowledgeBaseId, { uploadedBy: uploader })
+    const setRetired = (retiredAt: Date | null) =>
+      db.update(workspace).set({ retiredAt }).where(eq(workspace.id, workspaceId))
+    await runWeek()
+    expect((await reviewOf(doc))?.requestedAt).toBeInstanceOf(Date)
+
+    // Queues next week's digest while the workspace is still active.
+    week++
+    await runUnusedDocumentReview(undefined, new Date(Date.now() + week * 7 * DAY_MS))
+    await backdateRequest(doc, 31)
+    await setRetired(new Date())
+    emailMailerMockFns.mockSendEmail.mockClear()
+    await runWeek()
+
+    expect(digestsByRecipient().get(uploader)).toBeUndefined()
+    expect(await archivedAtOf(doc)).toBeNull()
+    for (const id of [doc, recent]) expect((await reviewOf(id))?.requestedAt).toBeNull()
+
+    await setRetired(null)
+    await runWeek()
+    expect(digestsByRecipient().get(uploader)).toContain(`unused-${doc}`)
+    expect((await reviewOf(doc))?.requestedAt).toBeInstanceOf(Date)
+  })
 })

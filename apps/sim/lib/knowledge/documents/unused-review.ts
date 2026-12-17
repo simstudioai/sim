@@ -114,6 +114,8 @@ async function listUnusedDocumentReviewPolicies(
       and(
         inArray(workspace.organizationId, [...settingsByOrganization.keys()]),
         isNull(workspace.archivedAt),
+        // A retired workspace is read-only, so nobody could answer.
+        isNull(workspace.retiredAt),
         workspaceId ? eq(workspace.id, workspaceId) : undefined
       )
     )
