@@ -1,7 +1,6 @@
 /**
- * Output schemas for the Autodesk Forma tools, written as literal objects so the docs generator can
- * read them from source. Fields follow the APS reference pages; fields the API marks "Not relevant"
- * are left out.
+ * Output schemas for the Autodesk Forma tools. Fields follow the APS reference pages; fields the API
+ * marks "Not relevant" are left out.
  */
 
 import type { OutputProperty } from '@/tools/types'

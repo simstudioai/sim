@@ -92,7 +92,6 @@ export const listIndexesTool: ToolConfig<SplunkListIndexesParams, SplunkListInde
 
   errorExtractor: ErrorExtractorId.SPLUNK_ERRORS,
 
-  /** `total`/`offset` inline by necessity — see the note on `runSearchTool.outputs`. */
   outputs: {
     indexes: {
       type: 'array',
