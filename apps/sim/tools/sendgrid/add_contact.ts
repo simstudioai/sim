@@ -83,6 +83,7 @@ export const sendGridAddContactTool: ToolConfig<AddContactParams, ContactResult>
         contacts: [contact],
       }
 
+      // A reference to another block's output can resolve to an array.
       const listIds = (
         Array.isArray(params.listIds) ? params.listIds : String(params.listIds ?? '').split(',')
       )
