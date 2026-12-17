@@ -68,7 +68,7 @@ Secrets typed into workflow fields (API keys, bot tokens, passwords) and webhook
 - **Opt out** with `ENCRYPT_WORKFLOW_SECRETS=false` on the app, realtime, background workers, and migrations container. New writes are then stored as typed; sealed values stay readable.
 - **Unseal** with `--unseal` only after setting `ENCRYPT_WORKFLOW_SECRETS=false` everywhere (the tool refuses otherwise, since writers would reseal what it opens). `--target id_tokens_and_inbox_secrets --unseal` unseals those columns after `ENCRYPT_ACCOUNT_TOKENS=false`. To seal again later, turn sealing back on and run the seal command for each target again: `migrate` does not redo a step it already recorded.
 
-Never roll back below v0.9.82 once workflow secrets are sealed; see [v0.9.83](/platform/self-hosting/upgrades#v0983) in Upgrades.
+Never roll back below v0.9.82 once workflow secrets are sealed; see [v0.9.84](/platform/self-hosting/upgrades#v0984) in Upgrades.
 
 ## Verify the chart [#verify-the-chart]
 
