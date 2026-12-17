@@ -16,10 +16,11 @@ export function createDetailReads(): <T>(read: () => Promise<T>) => Promise<T | 
     try {
       return await unlessDenied(read)
     } catch (error) {
-      const isOfThisItem =
-        error instanceof GleanUnreadableError ||
-        (error instanceof ConnectorSourceError && error.category === 'provider_unavailable')
-      if (!isOfThisItem || ++failures > MAX_FAILED_ITEMS) throw error
+      /** A lasting answer, such as one that is too large, tells nothing of the other items. */
+      if (error instanceof GleanUnreadableError) return undefined
+      const mayBeOfThisItem =
+        error instanceof ConnectorSourceError && error.category === 'provider_unavailable'
+      if (!mayBeOfThisItem || ++failures > MAX_FAILED_ITEMS) throw error
       return undefined
     }
   }

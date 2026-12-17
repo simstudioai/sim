@@ -177,6 +177,29 @@ describe('listing', () => {
   })
 })
 
+describe('a long listing', () => {
+  const many = Array.from({ length: 45 }, (_, index) => project(45 - index))
+  const idsOf = ({ refs }: { refs: { externalId: string }[] }) =>
+    refs.map(({ externalId }) => Number(externalId.split('/')[1]))
+
+  it('comes in pages that another worker can go on from, and counts what is in doubt once', async () => {
+    glean.collections = [...many, project(50, { creator: undefined })]
+    const first = await openSession().discover('project', {})
+    expect(glean.restCalls.filter((call) => call.endsWith('getcollection'))).toHaveLength(20)
+    const other = openSession()
+    const second = await other.discover('project', { cursor: first.nextCursor })
+    const third = await other.discover('project', { cursor: second.nextCursor })
+    expect([first, second, third].flatMap(idsOf)).toEqual(many.map(({ id }) => id).reverse())
+    expect([first, second, third].map(({ hasMore, unopened }) => [hasMore, unopened])).toEqual([
+      [true, 0],
+      [true, 0],
+      [false, 1],
+    ])
+    const lists = glean.restCalls.filter((call) => call.endsWith('listcollections'))
+    expect(lists, 'once for each worker').toHaveLength(2)
+  }, 60_000)
+})
+
 describe('reading', () => {
   it('gives everything in it, in Glean’s order', async () => {
     const { name, description, items, missing } = await itemOf({

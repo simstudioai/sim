@@ -14,6 +14,8 @@ import type { GleanReader } from '@/lib/glean/readers/reader'
 import type { GleanRest } from '@/lib/glean/rest'
 import type { GleanOtherRef, GleanPerson, GleanProjectEntry } from '@/lib/glean/types'
 
+/** Each takes a request, so a worker that stops early has little to do again. */
+const PAGE_SIZE = 20
 const DETAIL_CONCURRENCY = 3
 
 const text = z
@@ -149,45 +151,66 @@ export function createProjectReader(
     return collection
   }
 
+  /** The projects that are theirs, by ID, and how many more may be. */
+  const listTheirs = async () => {
+    const [{ email }, { collections }] = await Promise.all([
+      caller(),
+      rest.post('listcollections', { includeRoles: true }, listSchema),
+    ])
+    const callerEmail = normalizeEmail(email)
+    /** It takes requests of its own, so it is looked for once, and only if someone has no email. */
+    let personId: Promise<string | null | undefined> | undefined
+    const findId = () => {
+      personId ??= unlessWithheld(ownId).then(({ value }) => value?.personId)
+      return personId
+    }
+    const theirs: Project[] = []
+    let unopened = 0
+    for (const answer of collections) {
+      const { data: project } = projectSchema.safeParse(answer)
+      if (!project) {
+        unopened++
+        continue
+      }
+      const owners = (project.roles ?? []).filter(({ role }) => role === 'OWNER')
+      /** Whoever made it may have handed it on. */
+      const people = owners.length > 0 ? owners.map(({ person }) => person) : [project.creator]
+      const named = people.filter((person) => !!person)
+      const isNamed = await isAmong(named, callerEmail, findId)
+      /** A group that owns it may have the person in it. */
+      const isTheirs = isNamed || (named.length === people.length ? isNamed : undefined)
+      if (isTheirs) theirs.push(project)
+      if (isTheirs === undefined) unopened++
+    }
+    return { theirs: theirs.sort((a, b) => a.id - b.id), unopened }
+  }
+  let listing: ReturnType<typeof listTheirs> | undefined
+
   return {
     requiredTools: [],
 
     refusal: () => refusalOf(() => rest.post('listcollections', {}, z.unknown())),
 
-    async discover() {
-      const [host, { email }, { collections }] = await Promise.all([
+    /**
+     * Glean lists them all at once, but each is read too, so they are given a page at a time. The
+     * cursor is the last one's ID, from which another worker can go on with a listing of its own.
+     */
+    async discover({ cursor }) {
+      if (cursor === undefined) listing = undefined
+      listing ??= listTheirs()
+      const [host, { theirs, unopened }] = await Promise.all([
         rest.host(),
-        caller(),
-        rest.post('listcollections', { includeRoles: true }, listSchema),
+        listing.catch((error: unknown) => {
+          listing = undefined
+          throw error
+        }),
       ])
-      const callerEmail = normalizeEmail(email)
-      /** It takes requests of its own, so it is looked for once, and only if someone has no email. */
-      let personId: Promise<string | null | undefined> | undefined
-      const findId = () => {
-        personId ??= unlessWithheld(ownId).then(({ value }) => value?.personId)
-        return personId
-      }
+      const left = cursor === undefined ? theirs : theirs.filter(({ id }) => id > Number(cursor))
+      const page = left.slice(0, PAGE_SIZE)
+      const hasMore = left.length > page.length
       const readDetail = createDetailReads()
-      const theirs: Project[] = []
-      let unopened = 0
-      for (const answer of collections) {
-        const { data: project } = projectSchema.safeParse(answer)
-        if (!project) {
-          unopened++
-          continue
-        }
-        const owners = (project.roles ?? []).filter(({ role }) => role === 'OWNER')
-        /** Whoever made it may have handed it on. */
-        const people = owners.length > 0 ? owners.map(({ person }) => person) : [project.creator]
-        const named = people.filter((person) => !!person)
-        const isNamed = await isAmong(named, callerEmail, findId)
-        /** A group that owns it may have the person in it. */
-        const isTheirs = isNamed || (named.length === people.length ? isNamed : undefined)
-        if (isTheirs) theirs.push(project)
-        if (isTheirs === undefined) unopened++
-      }
       const refs = await mapWithConcurrency(
-        theirs,
+        page,
         DETAIL_CONCURRENCY,
         async (project): Promise<GleanOtherRef> => ({
           kind: 'project',
@@ -199,8 +222,15 @@ export function createProjectReader(
           ownedByCaller: true,
         })
       )
-      /** One that may be theirs may have come over before, and is not gone. */
-      return { refs, hasMore: false, coverage: unopened > 0 ? 'since' : 'full', unopened }
+      return {
+        refs,
+        hasMore,
+        nextCursor: hasMore ? String(page[page.length - 1].id) : undefined,
+        /** One that may be theirs may have come over before, and is not gone. */
+        coverage: unopened > 0 ? 'since' : 'full',
+        /** Counted over all pages, so it is said once. */
+        unopened: hasMore ? 0 : unopened,
+      }
     },
 
     async read(ref) {
