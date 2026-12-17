@@ -14,7 +14,8 @@ const MAX_DECISION_ROUTES = 254
 
 /**
  * The routing choice as a typed question for a decision model. Options are numbered because the
- * model reads option names, and route ids mean nothing to it.
+ * model reads option names, and route ids mean nothing to it. A route with no description gets no
+ * criterion: OpenAI's model routes worse when told a description is missing than when it sees none.
  */
 export function buildRouteQuestion(routes: { value: string }[]): EvaluationQuestions {
   if (routes.length > MAX_DECISION_ROUTES) {
@@ -29,10 +30,7 @@ export function buildRouteQuestion(routes: { value: string }[]): EvaluationQuest
         'Which route fits this context best? Prefer a route that is even partially related. Choose no_match only when the context is unrelated to every route.',
       criteria: {
         ...Object.fromEntries(
-          routes.map((route, index) => [
-            optionName(index),
-            route.value || 'No description provided',
-          ])
+          routes.map((route, index) => [optionName(index), route.value || null])
         ),
         no_match: 'The context is unrelated to every route',
       },

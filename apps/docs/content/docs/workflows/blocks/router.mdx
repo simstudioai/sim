@@ -66,7 +66,7 @@ Only the selected path runs. Chat models have no fixed route-count limit, but ov
 ## Handle unmatched requests
 
 <Callout type="warn">
-If no route fits, the model's decision that nothing matches raises a routing error. Connect the error port to a fallback handler; it is not a normal successful route output.
+If no route fits, the model's decision that nothing matches raises a routing error, and so does a decision model that declines to choose. Connect the error port to a fallback handler; it is not a normal successful route output.
 </Callout>
 
 The model is instructed to prefer a fitting route and use NO_MATCH when all routes are unrelated. This remains a model judgment, so validate routes before using them for consequential actions.
