@@ -32,9 +32,9 @@ import {
   type NativePage,
   type NativeSearchInput,
 } from '@/lib/sim-search/live/types'
-import { formatFileSize } from '@/lib/uploads/utils/file'
+import { formatFileSize, GENERIC_MIME_TYPES } from '@/lib/uploads/utils/file'
 import { normalizeMimeType } from '@/lib/uploads/utils/mime'
-import { fileBrowserTypeLabel } from '@/lib/workspace-files/browser'
+import { fileBrowserMimeType, fileBrowserTypeLabel } from '@/lib/workspace-files/browser'
 
 /** Slack's own label for an account whose name is unavailable. */
 const SLACK_MEMBER = 'Slack member'
@@ -589,7 +589,7 @@ async function searchSlackPage(
       author: string(file.author_name),
       // A canvas is written in Slack; any other file was posted there.
       contributors: liveContributor(
-        string(file.file_type).startsWith('application/vnd.slack-docs') ? 'author' : 'sharer',
+        slackHitType(file).mimetype === SLACK_CANVAS_MIME ? 'author' : 'sharer',
         { name: string(file.author_name), providerUserId: string(file.author_user_id) }
       ),
       ...(Number.isFinite(updated) && updated > 0
@@ -613,6 +613,8 @@ async function searchSlackPage(
   }
 }
 
+const SLACK_CANVAS_MIME = 'application/vnd.slack-docs'
+
 type SlackFileFormat = 'html' | 'plain' | 'pdf' | 'docx'
 
 /** How a file's full text can be read, or undefined when Slack offers only its preview. */
@@ -620,7 +622,7 @@ function slackFileFormat(file: Record<string, unknown>): SlackFileFormat | undef
   const mimetype = normalizeMimeType(string(file.mimetype))
   if (
     string(file.filetype) === 'quip' ||
-    mimetype === 'application/vnd.slack-docs' ||
+    mimetype === SLACK_CANVAS_MIME ||
     mimetype === 'text/html'
   )
     return 'html'
@@ -634,14 +636,35 @@ function withinDownloadLimit(format: SlackFileFormat, size: unknown): boolean {
 }
 
 const SLACK_FILE_LABELS: Readonly<Record<string, string>> = {
-  'application/vnd.slack-docs': 'Canvas',
+  [SLACK_CANVAS_MIME]: 'Canvas',
   'application/vnd.slack-list': 'List',
 }
 
-/** The shared label for a known type; a title is not a filename, so it never supplies one. */
-function knownFileLabel(mimetype: string): string {
-  const label = fileBrowserTypeLabel(mimetype, '')
-  return label && label !== mimetype ? label : 'File'
+/**
+ * Slack filetypes that are not the file extension of their MIME type. Slack may serve XML and YAML
+ * as plain text, so their filetype alone does not settle whether a read returns them.
+ */
+const SLACK_FILETYPE_MIME: ReadonlyMap<string, string> = new Map([
+  ['quip', SLACK_CANVAS_MIME],
+  ['text', 'text/plain'],
+  ['markdown', 'text/markdown'],
+  ['xml', 'application/octet-stream'],
+  ['yaml', 'application/octet-stream'],
+])
+
+/**
+ * A search hit's MIME type and label. Slack documents `file_type` only by example, so it is read
+ * as either a MIME type or a filetype such as `pdf`. A title is not a filename, so it never
+ * supplies a type.
+ */
+function slackHitType(file: Record<string, unknown>): { mimetype: string; label: string } {
+  const declared = normalizeMimeType(string(file.file_type))
+  const filename = declared && !declared.includes('/') ? `file.${declared}` : ''
+  const mimetype = filename
+    ? (SLACK_FILETYPE_MIME.get(declared) ?? fileBrowserMimeType('', filename))
+    : declared
+  const label = SLACK_FILE_LABELS[mimetype] ?? fileBrowserTypeLabel(mimetype, filename)
+  return { mimetype, label: label && label !== mimetype ? label : 'File' }
 }
 
 /**
@@ -649,9 +672,9 @@ function knownFileLabel(mimetype: string): string {
  * and whether reading it can return its text, so a reader can tell which files to open.
  */
 function slackFileHitContent(file: Record<string, unknown>, users: Map<string, string>): string {
-  const mimetype = normalizeMimeType(string(file.file_type))
+  const { mimetype, label } = slackHitType(file)
   const summary = [
-    SLACK_FILE_LABELS[mimetype] ?? knownFileLabel(mimetype),
+    label,
     typeof file.size === 'number' && file.size >= 0
       ? formatFileSize(file.size, { includeBytes: true })
       : '',
@@ -659,13 +682,17 @@ function slackFileHitContent(file: Record<string, unknown>, users: Map<string, s
     .filter(Boolean)
     .join(', ')
   const format = slackFileFormat({ mimetype })
-  const reading = !format
-    ? 'Its contents cannot be read here; open the source.'
-    : file.size === 0
-      ? 'The file is empty.'
-      : withinDownloadLimit(format, file.size)
-        ? 'Reading it can return its full text.'
-        : 'Too large to read in full here; open the source.'
+  const unidentified = !mimetype || GENERIC_MIME_TYPES.has(mimetype)
+  const reading =
+    !format && !unidentified
+      ? 'Its contents cannot be read here; open the source.'
+      : file.size === 0
+        ? 'The file is empty.'
+        : !withinDownloadLimit(format ?? 'pdf', file.size)
+          ? 'Too large to read in full here; open the source.'
+          : format
+            ? 'Reading it can return its full text.'
+            : 'Reading it may return its text.'
   const text = slackPlainText(string(file.content), users)
   return [`${summary}. ${reading}`, text === string(file.title) ? '' : text]
     .filter(Boolean)
