@@ -552,9 +552,9 @@ describe('collectBlockFieldIssues with the model API Key rule', () => {
     expect(missing('vercel-ai-gateway/<start.model>')).toEqual([])
   })
 
-  it('still asks for the key on self-hosted Sim, and for a bare model reference on hosted', () => {
+  it('still asks for the key where no workspace key applies, and for a bare model reference', () => {
     setEnvFlags({ isHosted: false })
-    expect(missing('vercel-ai-gateway/google/gemini-3.6-flash')).toEqual(['API Key'])
+    expect(missing('openrouter/any')).toEqual(['API Key'])
     setEnvFlags({ isHosted: true })
     expect(missing('<start.model>')).toEqual(['API Key'])
   })

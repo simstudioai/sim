@@ -180,9 +180,12 @@ Moving an existing Helm release onto a cloud example values file keeps its data 
 3. Deploy the previous release on app, realtime, and migrations, then start the scheduler again.
 4. Run [Verify your install](/platform/self-hosting/verify) before reopening traffic.
 
+The restore below deletes the current database first: a backup loaded over an existing one fails on every object that is already there. Check that the backup file is complete before you run it.
+
 ```bash
 # Compose restore into the bundled database
-docker compose -f docker-compose.prod.yml exec -T db sh -c 'psql -U "$POSTGRES_USER" "$POSTGRES_DB"' < pre-upgrade-<date>.sql
+docker compose -f docker-compose.prod.yml stop simstudio realtime cron
+docker compose -f docker-compose.prod.yml exec -T db sh -c 'dropdb -U "$POSTGRES_USER" --force "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB" && psql -U "$POSTGRES_USER" -v ON_ERROR_STOP=1 "$POSTGRES_DB"' < pre-upgrade-<date>.sql
 ```
 
 ## When a migration fails

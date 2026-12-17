@@ -10,6 +10,8 @@ import {
   resolveEnterpriseFeatures,
 } from '@sim/deployment-config/enterprise-features'
 import {
+  EMAIL_CAPABILITY,
+  inspectCapability,
   isSandboxKindAvailable,
   knowledgeEmbeddingFamily,
   LLM_KEY_POOLS,
@@ -148,6 +150,16 @@ export const isBillingEnabled = resolveServerSwitch(env.BILLING_ENABLED, 'billin
  * Is email verification enabled
  */
 export const isEmailVerificationEnabled = isTruthyEnv(env.EMAIL_VERIFICATION_ENABLED)
+
+/**
+ * Whether an email provider is configured, so a sent email goes somewhere. Server-resolved; the
+ * browser reads the deployment-shape projection, and assumes yes on a document without one, so a
+ * missing projection never claims email is off.
+ */
+export const isEmailConfigured =
+  typeof window === 'undefined'
+    ? inspectCapability(EMAIL_CAPABILITY, env).configured
+    : (readProjectedBoolean('emailConfigured') ?? true)
 
 /**
  * Is authentication disabled (for self-hosted deployments behind private networks)

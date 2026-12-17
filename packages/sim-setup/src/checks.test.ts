@@ -475,6 +475,43 @@ describe('doctor live checks', () => {
   })
 })
 
+describe('doctor when Sim is stopped', () => {
+  const stopped = (findings: Awaited<ReturnType<typeof runChecks>>) =>
+    findings.filter((finding) => /^(app|realtime): not running/.test(finding.message))
+
+  beforeEach(() => mockPortOpen.mockImplementation(async () => false))
+
+  it('fails a Compose install and names the command that starts it', async () => {
+    const findings = await runChecks({ ...rootContext({}), live: true }, ['live'])
+
+    expect(stopped(findings)).toEqual(
+      ['app: not running on :3000', 'realtime: not running on :3002'].map((message) => ({
+        group: 'live',
+        status: 'fail',
+        message,
+        fix: 'npx sim-setup start',
+      }))
+    )
+  })
+
+  it('only skips ports published on an address it cannot probe', async () => {
+    const context = rootContext({
+      SIM_APP_PUBLISH: '10.0.0.5:3000',
+      SIM_REALTIME_PUBLISH: '127.0.0.1:3002',
+    })
+    const findings = await runChecks({ ...context, live: true }, ['live'])
+
+    expect(stopped(findings).map(({ status }) => status)).toEqual(['skip', 'fail'])
+  })
+
+  it('only skips a source checkout, where the dev server is often off', async () => {
+    const context = { ...rootContext({}), layout: 'split' as const, live: true }
+    const findings = await runChecks(context, ['live'])
+
+    expect(stopped(findings).map(({ status }) => status)).toEqual(['skip', 'skip'])
+  })
+})
+
 describe('doctor probing the database of a Compose install', () => {
   it('leaves a DATABASE_URL that Compose sets to Compose instead of calling it unusable', async () => {
     mockPgProbe.mockClear()

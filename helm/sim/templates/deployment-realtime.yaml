@@ -1,5 +1,6 @@
 {{- if .Values.realtime.enabled }}
 {{- include "sim.validateSecrets" . }}
+{{- include "sim.validatePublicUrl" (dict "root" . "component" "realtime") }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:

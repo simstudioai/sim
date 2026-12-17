@@ -188,6 +188,7 @@ describe('settings navigation boundaries', () => {
 
     expect(items.map(({ id }) => id)).toEqual([
       'teammates',
+      'byok',
       'workflow-mcp-servers',
       'recently-deleted',
       'forks',
@@ -195,6 +196,22 @@ describe('settings navigation boundaries', () => {
       'requests',
       'self-host',
     ])
+  })
+
+  it('offers Sandboxes on self-hosted only when the deployment runs them, never as an upgrade', () => {
+    const offers = (deployment: DeploymentShape) =>
+      resolveWorkspaceNavigation({
+        permission: 'admin',
+        permissionConfig: {},
+        entitlements: { ...ALL_ENTITLEMENTS, sandboxes: false },
+        deployment,
+      }).some(({ id }) => id === 'sandboxes')
+
+    expect(offers(SELF_HOSTED)).toBe(false)
+    expect(offers({ ...SELF_HOSTED, features: { ...SELF_HOSTED.features, sandboxes: true } })).toBe(
+      true
+    )
+    expect(offers(HOSTED)).toBe(true)
   })
 
   it('uses server-aligned mutation permissions for workspace settings', () => {
