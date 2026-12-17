@@ -1,11 +1,13 @@
 ---
 title: Search API
-description: Search your organization's sources from your own code
+description: Search your organization's sources and ask the Assistant from your own code
 ---
 
 import { Callout } from '@/components/ui/callout'
 
 The Search API runs the same search as Sim Search and returns the results as JSON. A key acts as the person who created it: it finds what they can open in the sources they connected, and nothing else.
+
+To get a written answer with citations instead of results, [ask the Assistant](#ask-the-assistant).
 
 ## Give people access
 
@@ -21,10 +23,10 @@ Deployments without permission groups allow every organization member.
 ## Create a key
 
 1. In a workspace, open **Settings → Sim API keys** and select **Create API key**.
-2. Under **Scopes**, choose **Search**. Clear **General API** unless the same key also needs the rest of the API. The form lists only the scopes you can use.
+2. Under **Scopes**, choose **Search**, **Assistant**, or both. Clear **General API** unless the same key also needs the rest of the API. The form lists only the scopes you can use.
 3. Create the key and store it on your server. Sim shows it once.
 
-A key with only the Search scope can't run workflows, read files, or call any other part of the API.
+A key with only these scopes can't run workflows, read files, or call any other part of the API. The Search scope doesn't include the Assistant, and the Assistant scope doesn't include search.
 
 ## Search
 
@@ -75,18 +77,100 @@ curl --fail-with-body -X POST \
 
 Each source answers for itself. When `retrieval.status` is `partial`, check `live.accounts` for the source that needs reconnecting, was rate limited, or ran out of time. See the [endpoint reference](/api-reference/organizations/searchOrganization) for every field.
 
+## Ask the Assistant
+
+The Assistant researches your question across the same sources and writes a cited answer. It needs a key with the **Assistant** scope.
+
+```bash
+curl --fail-with-body -X POST \
+  "https://www.sim.ai/api/v2/organizations/$SIM_ORGANIZATION_ID/assistant" \
+  -H "X-API-Key: $SIM_API_KEY" \
+  -H 'Content-Type: application/json' \
+  --max-time 200 \
+  -d '{ "query": "Who owns the launch checklist?" }'
+```
+
+```json
+{
+  "data": {
+    "content": "Dana owns the launch checklist [1](<https://example.slack.com/archives/C01/p1780300800000000>).",
+    "citations": [
+      {
+        "id": "document:live_8f2c",
+        "title": "#launch",
+        "url": "https://example.slack.com/archives/C01/p1780300800000000",
+        "documentId": "live_8f2c"
+      }
+    ],
+    "chatId": "3f0d2c5e-8a41-4b7e-9c1d-6e2f7a90b134"
+  }
+}
+```
+
+| Field | Use |
+| --- | --- |
+| `chatId` | Continue an earlier answer's conversation. Leave it out to start a new one. One question at a time can use a conversation. |
+| `source`, `startDate`, `endDate` | Narrow the sources it reads, as in search |
+| `stream` | Receive the answer as it is written. Off by default. |
+| `saveChat` | Show the conversation in your Assistant chat list. Off by default. |
+
+See the [endpoint reference](/api-reference/organizations/askOrganizationAssistant) for every field.
+
+### Stream the answer
+
+```bash
+curl --no-buffer --fail-with-body -X POST \
+  "https://www.sim.ai/api/v2/organizations/$SIM_ORGANIZATION_ID/assistant" \
+  -H "X-API-Key: $SIM_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{ "query": "Who owns the launch checklist?", "stream": true }'
+```
+
+The response is one JSON object per line:
+
+```json
+{"type":"heartbeat","timestamp":"2026-06-01T09:00:00.000Z"}
+{"type":"chunk","content":"Let me check."}
+{"type":"reset"}
+{"type":"chunk","content":"Dana owns the launch checklist "}
+{"type":"chunk","content":"[1](<https://example.slack.com/archives/C01/p1780300800000000>)."}
+{"type":"final","data":{"content":"Dana owns the launch checklist [1](<https://example.slack.com/archives/C01/p1780300800000000>).","citations":[{"id":"document:live_8f2c","title":"#launch","url":"https://example.slack.com/archives/C01/p1780300800000000","documentId":"live_8f2c"}],"chatId":"3f0d2c5e-8a41-4b7e-9c1d-6e2f7a90b134"}}
+```
+
+| Event | What to do |
+| --- | --- |
+| `heartbeat` | Ignore it. One arrives at the start and every 15 seconds, to keep the connection open. |
+| `chunk` | Append `content` to what you show |
+| `reset` | Clear what you show. The text so far was not part of the answer. |
+| `final` | The whole answer, in `data`, as the JSON response returns it. It is always last. |
+| `error` | The answer failed. `code` and `error` are the code and message the JSON response would carry. It is always last. |
+
+A request refused before the Assistant starts, such as for a missing scope, gets its usual status and JSON error instead of a stream. Ignore event types you don't know. Closing the connection stops the answer.
+
+### Timeouts
+
+An answer usually takes 30 to 60 seconds. After three minutes Sim stops and returns `503`. Set your client's timeout above that. If a proxy between your server and Sim closes quiet connections sooner, use `stream`.
+
+### Saved chats
+
+Sim stores every conversation, so its `chatId` keeps working. With `saveChat` off, the conversation appears in none of your chat lists and not in `list_my_chat_history`, and your organization's data retention still applies to it. With `saveChat: true` it appears in your Assistant chats, and the response includes its `conversationUrl`. You can turn it on in a follow-up; a later request without it doesn't hide the chat again.
+
 ## Errors
 
 | Status | Meaning |
 | --- | --- |
-| `403` with `API_KEY_SCOPE_REQUIRED` | The key doesn't have the Search scope. Create one that does. |
-| `403` with `PERMISSION_GROUP_CAPABILITY_BLOCKED` | Your organization hasn't allowed you to use Search with an API key, or withholds Search. Ask an organization **Admin**. |
+| `402` | You or your organization reached a usage limit. The message says who can raise it. |
+| `403` with `API_KEY_SCOPE_REQUIRED` | The key doesn't have the scope the request needs. Create one that does. |
+| `403` with `PERMISSION_GROUP_CAPABILITY_BLOCKED` | Your organization hasn't allowed you to use Search and the Assistant with an API key, or withholds that module. Ask an organization **Admin**. |
+| `404` on a follow-up | The `chatId` isn't one of your Assistant conversations in this organization. Leave it out to start a new one. |
+| `409` | The conversation is still answering an earlier question. Wait for it. |
 | `413` | The results are over 1 MiB. Lower `topK`. |
 | `429` | You reached the API rate limit. Wait for `Retry-After`. |
+| `503` | The Assistant didn't finish in three minutes, or Sim is briefly unavailable. Try again. |
 
 ## What is recorded
 
-Searches made with a key don't appear in your recent searches. They count in your organization's adoption report as **Search API**. Each search or Assistant call a key makes also adds an [audit log](/platform/enterprise/audit-logs) entry with the person, the key's name, and whether it succeeded, never the question.
+Searches made with a key don't appear in your recent searches. Searches and Assistant answers count in your organization's adoption report as **Search API**. Answers use credits like the Assistant in the app, and the same usage limits apply. Each search or Assistant call a key makes also adds an [audit log](/platform/enterprise/audit-logs) entry with the person, the key's name, and whether it succeeded, never the question.
 
 <Callout type="warn">
 The Search scope controls direct access to Search. A key with the **General API** scope can still reach search results by chatting with Sim, or by running a workflow with the Organization Search block. Both act as the key's owner. To prevent that, withhold **Personal API Keys**.
