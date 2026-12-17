@@ -24,6 +24,7 @@ describe('parseZip', () => {
 
   it('rejects archives that exceed media byte limits', async () => {
     const buffer = await createZip({
+      '[Content_Types].xml': '<Types />',
       'ppt/media/image1.png': new Uint8Array([1, 2, 3, 4]),
     })
 

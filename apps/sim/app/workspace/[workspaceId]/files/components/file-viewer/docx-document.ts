@@ -3,7 +3,7 @@ export interface DocxDocument {
   parts: DocxPart[]
   documentPart: DocxPart & { body: DocxElement & { props: DocxSection } }
   stylesPart?: { styles: DocxStyle[] }
-  numberingPart?: { domNumberings: { rStyle: CssProperties }[] }
+  numberingPart?: { domNumberings: DocxListLevel[] }
   themePart?: { theme?: { fontScheme?: { majorFont?: ThemeFont; minorFont?: ThemeFont } } }
   blobToURL: (blob: Blob, path: string) => string | null
   loadDocumentImage: (id: string, part: DocxPart | null) => Promise<string | null>
@@ -19,6 +19,12 @@ interface DocxPart {
   notes?: DocxElement[]
 }
 
+export interface DocxListLevel {
+  /** The marker's text, with `%1` for the number of the first level and so on. */
+  levelText?: string
+  rStyle: CssProperties
+}
+
 export interface DocxElement {
   type: string
   children?: DocxElement[]
@@ -28,6 +34,9 @@ export interface DocxElement {
   /** On a break: `page`, `column`, `textWrapping` or `lastRenderedPageBreak`. */
   break?: string
   text?: string
+  /** On a symbol: its font, and its character code in that font. */
+  font?: string
+  char?: number
   /** A run holding a field's code, which is not shown. */
   fieldRun?: boolean
   pageBreakBefore?: boolean

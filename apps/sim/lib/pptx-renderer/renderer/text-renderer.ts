@@ -6,10 +6,16 @@
 import { hexToRgb, toCssColor } from '@/lib/colors'
 import { isAllowedExternalUrl } from '@/lib/core/security/url-safety'
 import type { PlaceholderInfo } from '../model/nodes/base-node'
-import type { TextBody } from '../model/nodes/shape-node'
+import type { TextBody, TextRun } from '../model/nodes/shape-node'
+import {
+  findLayoutPlaceholder,
+  findMasterPlaceholder,
+  getPlaceholderCategory,
+} from '../model/placeholder'
 import { angleToDeg, emuToPx, pctToDecimal } from '../parser/units'
 import { SafeXmlNode } from '../parser/xml-parser'
 import { cssFontStack } from '../utils/font-stack'
+import { unicodeSymbolText } from '../utils/symbol-font'
 import type { RenderContext } from './render-context'
 import { resolveColor, resolveColorToCss } from './style-resolver'
 
@@ -28,60 +34,6 @@ function findStyleAtLevel(styleNode: SafeXmlNode | undefined, level: number): Sa
 }
 
 /**
- * Determine the placeholder category for style inheritance.
- * Returns 'title', 'body', or 'other'.
- */
-function getPlaceholderCategory(
-  placeholder: PlaceholderInfo | undefined
-): 'title' | 'body' | 'other' {
-  if (!placeholder || !placeholder.type) return 'other'
-  const t = placeholder.type
-  if (t === 'title' || t === 'ctrTitle') return 'title'
-  if (
-    t === 'body' ||
-    t === 'subTitle' ||
-    t === 'obj' ||
-    t === 'dt' ||
-    t === 'ftr' ||
-    t === 'sldNum'
-  ) {
-    return 'body'
-  }
-  return 'other'
-}
-
-/**
- * Find a placeholder node in a list by matching type and/or idx.
- */
-function findPlaceholderNode(
-  placeholders: SafeXmlNode[],
-  info: PlaceholderInfo
-): SafeXmlNode | undefined {
-  for (const ph of placeholders) {
-    let phEl: SafeXmlNode | undefined
-    const nvSpPr = ph.child('nvSpPr')
-    if (nvSpPr.exists()) {
-      phEl = nvSpPr.child('nvPr').child('ph')
-    }
-    if (!phEl || !phEl.exists()) {
-      const nvPicPr = ph.child('nvPicPr')
-      if (nvPicPr.exists()) {
-        phEl = nvPicPr.child('nvPr').child('ph')
-      }
-    }
-    if (!phEl || !phEl.exists()) continue
-
-    const phType = phEl.attr('type')
-    const phIdx = phEl.numAttr('idx')
-
-    // Match by idx first (most specific), then by type
-    if (info.idx !== undefined && phIdx === info.idx) return ph
-    if (info.type && phType === info.type) return ph
-  }
-  return undefined
-}
-
-/**
  * Extract lstStyle from a placeholder shape node.
  */
 function getPlaceholderLstStyle(phNode: SafeXmlNode): SafeXmlNode | undefined {
@@ -95,6 +47,11 @@ function getPlaceholderLstStyle(phNode: SafeXmlNode): SafeXmlNode | undefined {
  * Merge a source paragraph property node onto a target style object.
  * Later calls override earlier values (higher priority wins).
  */
+interface ListNumbering {
+  type: string
+  startAt: number
+}
+
 interface MergedParagraphStyle {
   align?: string
   marginLeft?: number
@@ -110,11 +67,14 @@ interface MergedParagraphStyle {
   spaceAfterPct?: number // percentage of font size (0-1 range)
   bulletChar?: string
   bulletFont?: string
-  bulletAutoNum?: string
+  bulletAutoNum?: ListNumbering
   bulletNone?: boolean
+  /** Bullet size as a ratio of the text's, or in points. */
+  bulletSize?: { ratio: number } | { points: number }
   /** When set, bullet color is taken from this OOXML buClr node (a:buClr with srgbClr/schemeClr child). */
   bulletColorNode?: SafeXmlNode
-  defRPr?: SafeXmlNode
+  /** Default run properties of every level that sets some, from the most general to the closest. */
+  defaultRunProps: SafeXmlNode[]
 }
 
 function mergeParagraphProps(target: MergedParagraphStyle, pPr: SafeXmlNode): void {
@@ -145,6 +105,7 @@ function mergeParagraphProps(target: MergedParagraphStyle, pPr: SafeXmlNode): vo
       if (val !== undefined) {
         // OOXML 100000 → CSS unitless 1.0; OOXML 120000 → CSS 1.2
         target.lineHeight = `${(val / 100000).toFixed(3)}`
+        target.lineHeightAbsolute = false
       }
     }
     const spcPts = lnSpc.child('spcPts')
@@ -162,12 +123,18 @@ function mergeParagraphProps(target: MergedParagraphStyle, pPr: SafeXmlNode): vo
     const spcPts = spcBef.child('spcPts')
     if (spcPts.exists()) {
       const val = spcPts.numAttr('val')
-      if (val !== undefined) target.spaceBefore = val / 100
+      if (val !== undefined) {
+        target.spaceBefore = val / 100
+        target.spaceBeforePct = undefined
+      }
     }
     const spcPct = spcBef.child('spcPct')
     if (spcPct.exists()) {
       const val = spcPct.numAttr('val')
-      if (val !== undefined) target.spaceBeforePct = val / 100000 // store as ratio
+      if (val !== undefined) {
+        target.spaceBeforePct = val / 100000 // store as ratio
+        target.spaceBefore = undefined
+      }
     }
   }
 
@@ -176,23 +143,34 @@ function mergeParagraphProps(target: MergedParagraphStyle, pPr: SafeXmlNode): vo
     const spcPts = spcAft.child('spcPts')
     if (spcPts.exists()) {
       const val = spcPts.numAttr('val')
-      if (val !== undefined) target.spaceAfter = val / 100
+      if (val !== undefined) {
+        target.spaceAfter = val / 100
+        target.spaceAfterPct = undefined
+      }
     }
     const spcPct = spcAft.child('spcPct')
     if (spcPct.exists()) {
       const val = spcPct.numAttr('val')
-      if (val !== undefined) target.spaceAfterPct = val / 100000 // store as ratio
+      if (val !== undefined) {
+        target.spaceAfterPct = val / 100000 // store as ratio
+        target.spaceAfter = undefined
+      }
     }
   }
 
   const buChar = pPr.child('buChar')
   if (buChar.exists()) {
     target.bulletChar = buChar.attr('char') || ''
+    target.bulletAutoNum = undefined
     target.bulletNone = false
   }
   const buAutoNum = pPr.child('buAutoNum')
   if (buAutoNum.exists()) {
-    target.bulletAutoNum = buAutoNum.attr('type') || 'arabicPeriod'
+    target.bulletAutoNum = {
+      type: buAutoNum.attr('type') || 'arabicPeriod',
+      startAt: buAutoNum.numAttr('startAt') ?? 1,
+    }
+    target.bulletChar = undefined
     target.bulletNone = false
   }
   const buNone = pPr.child('buNone')
@@ -205,17 +183,21 @@ function mergeParagraphProps(target: MergedParagraphStyle, pPr: SafeXmlNode): vo
   if (buFont.exists()) {
     target.bulletFont = buFont.attr('typeface')
   }
+  if (pPr.child('buFontTx').exists()) target.bulletFont = undefined
+  const bulletSizeRatio = pPr.child('buSzPct').numAttr('val')
+  if (bulletSizeRatio !== undefined) target.bulletSize = { ratio: bulletSizeRatio / 100000 }
+  const bulletSizePoints = pPr.child('buSzPts').numAttr('val')
+  if (bulletSizePoints !== undefined) target.bulletSize = { points: bulletSizePoints / 100 }
+  if (pPr.child('buSzTx').exists()) target.bulletSize = undefined
   // Explicit bullet color (a:buClr); when present overrides defRPr for bullet color
   const buClr = pPr.child('buClr')
   if (buClr.exists()) {
     target.bulletColorNode = buClr
   }
+  if (pPr.child('buClrTx').exists()) target.bulletColorNode = undefined
 
-  // Default run properties (used as fallback for runs without rPr)
   const defRPr = pPr.child('defRPr')
-  if (defRPr.exists()) {
-    target.defRPr = defRPr
-  }
+  if (defRPr.exists()) target.defaultRunProps.push(defRPr)
 }
 
 interface MergedRunStyle {
@@ -225,7 +207,10 @@ interface MergedRunStyle {
   underline?: boolean
   strikethrough?: boolean
   color?: string
-  fontFamily?: string
+  /** The fonts of the text's Latin, East Asian and complex scripts. */
+  latinFont?: string
+  eastAsianFont?: string
+  complexScriptFont?: string
   hlinkClick?: string
   /** Character spacing (tracking) in points — from a:spc @val (hundredths of pt). */
   letterSpacingPt?: number
@@ -269,6 +254,8 @@ function mergeRunProps(target: MergedRunStyle, rPr: SafeXmlNode, ctx: RenderCont
 
   const solidFill = rPr.child('solidFill')
   if (solidFill.exists()) {
+    target.textGradientCss = undefined
+    target.textNoFill = false
     const { color, alpha } = resolveColor(solidFill, ctx)
     const hex = color.startsWith('#') ? color : `#${color}`
     if (alpha < 1) {
@@ -281,34 +268,18 @@ function mergeRunProps(target: MergedRunStyle, rPr: SafeXmlNode, ctx: RenderCont
   const gradFill = rPr.child('gradFill')
   if (gradFill.exists()) {
     const css = resolveGradientForText(gradFill, ctx)
-    if (css) target.textGradientCss = css
+    if (css) {
+      target.textGradientCss = css
+      target.textNoFill = false
+    }
   }
 
-  const latin = rPr.child('latin')
-  if (latin.exists()) {
-    const typeface = latin.attr('typeface')
-    if (typeface) {
-      target.fontFamily = resolveThemeFont(typeface, ctx)
-    }
-  }
-  if (!target.fontFamily) {
-    const ea = rPr.child('ea')
-    if (ea.exists()) {
-      const typeface = ea.attr('typeface')
-      if (typeface) {
-        target.fontFamily = resolveThemeFont(typeface, ctx)
-      }
-    }
-  }
-  if (!target.fontFamily) {
-    const cs = rPr.child('cs')
-    if (cs.exists()) {
-      const typeface = cs.attr('typeface')
-      if (typeface) {
-        target.fontFamily = resolveThemeFont(typeface, ctx)
-      }
-    }
-  }
+  const latin = rPr.child('latin').attr('typeface')
+  if (latin) target.latinFont = resolveThemeFont(latin, ctx)
+  const eastAsian = rPr.child('ea').attr('typeface')
+  if (eastAsian) target.eastAsianFont = resolveThemeFont(eastAsian, ctx)
+  const complexScript = rPr.child('cs').attr('typeface')
+  if (complexScript) target.complexScriptFont = resolveThemeFont(complexScript, ctx)
 
   const hlinkClick = rPr.child('hlinkClick')
   if (hlinkClick.exists()) {
@@ -340,12 +311,17 @@ function mergeRunProps(target: MergedRunStyle, rPr: SafeXmlNode, ctx: RenderCont
 
   // Text noFill: a:noFill on rPr makes text interior transparent
   if (rPr.child('noFill').exists()) {
+    target.textGradientCss = undefined
     target.textNoFill = true
   }
 
   // Text outline: a:ln on rPr defines text stroke/outline
   const ln = rPr.child('ln')
-  if (ln.exists() && !ln.child('noFill').exists()) {
+  if (ln.child('noFill').exists()) {
+    target.textOutlineWidth = undefined
+    target.textOutlineColor = undefined
+    target.textOutlineGradientCss = undefined
+  } else if (ln.exists()) {
     const lnW = ln.numAttr('w')
     target.textOutlineWidth = lnW ? emuToPx(lnW) : 0.75 // default ~0.75px
     // Solid fill on outline
@@ -362,21 +338,65 @@ function mergeRunProps(target: MergedRunStyle, rPr: SafeXmlNode, ctx: RenderCont
   }
 }
 
+/** The style of a run: each level's defaults in turn, then the run's own properties. */
+function resolveRunStyle(
+  paragraph: MergedParagraphStyle,
+  run: TextRun | undefined,
+  ctx: RenderContext
+): MergedRunStyle {
+  const style: MergedRunStyle = {}
+  for (const defRPr of paragraph.defaultRunProps) mergeRunProps(style, defRPr, ctx)
+  if (run?.properties) mergeRunProps(style, run.properties, ctx)
+  return style
+}
+
+function hasOwnColor(run: TextRun | undefined): boolean {
+  const properties = run?.properties
+  if (!properties) return false
+  return properties.child('solidFill').exists() || properties.child('gradFill').exists()
+}
+
 /**
- * Resolve theme font placeholder references like "+mj-lt" or "+mn-lt".
+ * The color of a run. One set on the run itself wins, then the shape style's, then the table
+ * style's, then the inherited one.
  */
-function resolveThemeFont(typeface: string, ctx: RenderContext): string {
-  if (typeface === '+mj-lt' || typeface === '+mj-ea' || typeface === '+mj-cs') {
-    const key = typeface.slice(3) as 'lt' | 'ea' | 'cs'
-    const mapping: Record<string, 'latin' | 'ea' | 'cs'> = { lt: 'latin', ea: 'ea', cs: 'cs' }
-    return ctx.theme.majorFont[mapping[key] || 'latin'] || typeface
-  }
-  if (typeface === '+mn-lt' || typeface === '+mn-ea' || typeface === '+mn-cs') {
-    const key = typeface.slice(3) as 'lt' | 'ea' | 'cs'
-    const mapping: Record<string, 'latin' | 'ea' | 'cs'> = { lt: 'latin', ea: 'ea', cs: 'cs' }
-    return ctx.theme.minorFont[mapping[key] || 'latin'] || typeface
-  }
-  return typeface
+function resolveTextColor(
+  style: MergedRunStyle,
+  run: TextRun | undefined,
+  options: RenderTextBodyOptions | undefined
+): string | undefined {
+  if (hasOwnColor(run)) return style.color
+  return options?.fontRefColor ?? options?.cellTextColor ?? style.color
+}
+
+/** Points used when no level sets a size. */
+const DEFAULT_FONT_SIZE = 12
+
+/**
+ * The fonts of a run in CSS: the browser takes each character from the first that has it, so the
+ * East Asian font draws what the Latin one cannot. The generic family stays last.
+ */
+function fontFamilyOf({ latinFont, eastAsianFont, complexScriptFont }: MergedRunStyle): string {
+  const [first, ...others] = [latinFont, eastAsianFont, complexScriptFont].filter(
+    (font) => font !== undefined
+  )
+  if (!first) return ''
+  const stack = cssFontStack(first).split(', ')
+  const generic = stack.splice(-1)
+  return [...new Set([...stack, ...others.map((font) => `"${font}"`), ...generic])].join(', ')
+}
+
+const THEME_FONT = /^\+(mj|mn)-(lt|ea|cs)$/
+
+/**
+ * Resolve theme font placeholder references like "+mj-lt" or "+mn-ea". A theme names no East Asian
+ * or complex script font unless it has one of its own.
+ */
+function resolveThemeFont(typeface: string, ctx: RenderContext): string | undefined {
+  const [, role, script] = THEME_FONT.exec(typeface) ?? []
+  if (!role) return typeface
+  const fonts = role === 'mj' ? ctx.theme.majorFont : ctx.theme.minorFont
+  return (script === 'lt' ? fonts.latin : script === 'ea' ? fonts.ea : fonts.cs) || undefined
 }
 
 /**
@@ -480,7 +500,14 @@ export function renderTextBody(
   options?: RenderTextBodyOptions
 ): void {
   const category = getPlaceholderCategory(placeholder)
-  let bulletCounter = 0
+  const masterPlaceholder =
+    placeholder && findMasterPlaceholder(ctx.master.placeholders, placeholder)
+  const masterListStyle = masterPlaceholder && getPlaceholderLstStyle(masterPlaceholder)
+  const layoutPlaceholder =
+    placeholder && findLayoutPlaceholder(ctx.layout.placeholders, placeholder)
+  const layoutListStyle = layoutPlaceholder && getPlaceholderLstStyle(layoutPlaceholder.node)
+  /** How far each level's numbered list has come; a shallower paragraph ends the deeper ones. */
+  const lists: ((ListNumbering & { number: number }) | undefined)[] = []
 
   // Parse normAutofit from bodyPr (font scaling + line spacing reduction)
   let fontScale = 1
@@ -500,7 +527,7 @@ export function renderTextBody(
     const level = paragraph.level
 
     // Build merged paragraph style (7-level inheritance)
-    const merged: MergedParagraphStyle = {}
+    const merged: MergedParagraphStyle = { defaultRunProps: [] }
 
     // Level 1: master defaultTextStyle
     mergeParagraphProps(merged, findStyleAtLevel(ctx.master.defaultTextStyle, level))
@@ -515,25 +542,10 @@ export function renderTextBody(
     mergeParagraphProps(merged, findStyleAtLevel(masterTextStyle, level))
 
     // Level 3: master placeholder lstStyle
-    if (placeholder) {
-      const masterPh = findPlaceholderNode(ctx.master.placeholders, placeholder)
-      if (masterPh) {
-        const lstStyle = getPlaceholderLstStyle(masterPh)
-        mergeParagraphProps(merged, findStyleAtLevel(lstStyle, level))
-      }
-    }
+    mergeParagraphProps(merged, findStyleAtLevel(masterListStyle, level))
 
     // Level 4: layout placeholder lstStyle
-    if (placeholder) {
-      const layoutPh = findPlaceholderNode(
-        ctx.layout.placeholders.map((e) => e.node),
-        placeholder
-      )
-      if (layoutPh) {
-        const lstStyle = getPlaceholderLstStyle(layoutPh)
-        mergeParagraphProps(merged, findStyleAtLevel(lstStyle, level))
-      }
-    }
+    mergeParagraphProps(merged, findStyleAtLevel(layoutListStyle, level))
 
     // Level 5: shape lstStyle
     mergeParagraphProps(merged, findStyleAtLevel(textBody.listStyle, level))
@@ -574,89 +586,74 @@ export function renderTextBody(
       }
       paraDiv.style.lineHeight = effectiveLineHeight!
     }
-    // Determine effective font size for percentage-based spacing
-    // Use defRPr or first run's font size, fallback to 12pt
-    let effectiveFontSize = 12 // default 12pt
-    if (merged.defRPr) {
-      const sz = merged.defRPr.numAttr('sz')
-      if (sz !== undefined) effectiveFontSize = sz / 100
-    }
-    if (paragraph.runs.length > 0 && paragraph.runs[0].properties) {
-      const sz = paragraph.runs[0].properties.numAttr('sz')
-      if (sz !== undefined) effectiveFontSize = sz / 100
-    }
+    /** The bullet and percentage-based spacing follow the first visible run. */
+    const firstRun = paragraph.runs.find((run) => run.text && run.text !== '\n')
+    const firstRunStyle = resolveRunStyle(merged, firstRun ?? paragraph.runs[0], ctx)
+    const firstFontSize = firstRunStyle.fontSize ?? DEFAULT_FONT_SIZE
 
     if (merged.spaceBefore !== undefined) {
       paraDiv.style.marginTop = `${merged.spaceBefore}pt`
     } else if (merged.spaceBeforePct !== undefined) {
-      paraDiv.style.marginTop = `${merged.spaceBeforePct * effectiveFontSize}pt`
+      paraDiv.style.marginTop = `${merged.spaceBeforePct * firstFontSize}pt`
     }
     if (merged.spaceAfter !== undefined) {
       paraDiv.style.marginBottom = `${merged.spaceAfter}pt`
     } else if (merged.spaceAfterPct !== undefined) {
-      paraDiv.style.marginBottom = `${merged.spaceAfterPct * effectiveFontSize}pt`
+      paraDiv.style.marginBottom = `${merged.spaceAfterPct * firstFontSize}pt`
     }
 
     // Suppress bullets for metadata placeholders (slide number, date, footer)
     // Also suppress for empty paragraphs (no visible runs) — PowerPoint never shows bullets for them
-    const hasVisibleRuns = paragraph.runs.some((r) => r.text != null && r.text.length > 0)
     const suppressBullet =
-      !hasVisibleRuns ||
+      !firstRun ||
       placeholder?.type === 'sldNum' ||
       placeholder?.type === 'dt' ||
       placeholder?.type === 'ftr' ||
       placeholder?.type === 'title' ||
       placeholder?.type === 'ctrTitle' ||
       placeholder?.type === 'subTitle'
+    if (firstRun) {
+      lists.length = Math.min(lists.length, level + 1)
+      if (!merged.bulletAutoNum) lists[level] = undefined
+    }
     let bulletPrefix = ''
     if (!suppressBullet && merged.bulletNone !== true) {
       if (merged.bulletChar) {
         bulletPrefix = merged.bulletChar
       } else if (merged.bulletAutoNum) {
-        bulletPrefix = generateAutoNumber(merged.bulletAutoNum, bulletCounter)
-        bulletCounter++
+        const { type, startAt } = merged.bulletAutoNum
+        const list = lists[level]
+        const continues = list?.type === type && list.startAt === startAt
+        const number = continues ? list.number + 1 : startAt
+        lists[level] = { type, startAt, number }
+        bulletPrefix = generateAutoNumber(type, number - 1)
       }
     }
 
+    let bullet: HTMLElement | null = null
     if (bulletPrefix) {
       const bulletSpan = document.createElement('span')
-      bulletSpan.textContent = `${bulletPrefix} `
-      if (merged.bulletFont) {
-        bulletSpan.style.fontFamily = cssFontStack(merged.bulletFont)
-      }
-      // Bullet color: 1) explicit buClr from list style, 2) paragraph defRPr, 3) first run's color (so bullet matches text), 4) cell/fallback
-      let bulletColor: string | undefined
-      if (merged.bulletColorNode?.exists()) {
-        bulletColor = resolveColorToCss(merged.bulletColorNode, ctx)
-      }
-      if (bulletColor === undefined && merged.defRPr && merged.defRPr.exists()) {
-        const bulletRunStyle: MergedRunStyle = {}
-        mergeRunProps(bulletRunStyle, merged.defRPr, ctx)
-        bulletColor = bulletRunStyle.color
-      }
-      if (bulletColor === undefined && paragraph.runs.length > 0) {
-        const runStyle: MergedRunStyle = {}
-        if (merged.defRPr) mergeRunProps(runStyle, merged.defRPr, ctx)
-        if (paragraph.runs[0].properties) mergeRunProps(runStyle, paragraph.runs[0].properties, ctx)
-        bulletColor = runStyle.color
-      }
-      // Fallback: check shape's lstStyle defRPr for color (same as run fallback)
-      if (bulletColor === undefined && textBody.listStyle) {
-        const lstStyleLevel = findStyleAtLevel(textBody.listStyle, level)
-        if (lstStyleLevel.exists()) {
-          const lstDefRPr = lstStyleLevel.child('defRPr')
-          if (lstDefRPr.exists()) {
-            const fallbackStyle: MergedRunStyle = {}
-            mergeRunProps(fallbackStyle, lstDefRPr, ctx)
-            if (fallbackStyle.color !== undefined) {
-              bulletColor = fallbackStyle.color
-            }
-          }
-        }
-      }
+      const bulletFont = merged.bulletFont && resolveThemeFont(merged.bulletFont, ctx)
+      const symbol = bulletFont ? unicodeSymbolText(bulletFont, bulletPrefix) : null
+      bulletSpan.textContent = `${symbol ?? bulletPrefix} `
+      if (bulletFont && symbol === null) bulletSpan.style.fontFamily = cssFontStack(bulletFont)
+      const bulletFontSize =
+        merged.bulletSize && 'points' in merged.bulletSize
+          ? merged.bulletSize.points
+          : firstFontSize * (merged.bulletSize?.ratio ?? 1)
+      bulletSpan.style.fontSize = `${bulletFontSize * fontScale}pt`
       bulletSpan.style.color =
-        bulletColor ?? options?.fontRefColor ?? options?.cellTextColor ?? '#000000'
-      paraDiv.appendChild(bulletSpan)
+        (merged.bulletColorNode && resolveColorToCss(merged.bulletColorNode, ctx)) ??
+        resolveTextColor(firstRunStyle, firstRun, options) ??
+        '#000000'
+      /** A hanging indent is the bullet's column, so the first line starts where the others do. */
+      if (merged.textIndent !== undefined && merged.textIndent < 0) {
+        bulletSpan.style.display = 'inline-block'
+        bulletSpan.style.minWidth = `${-merged.textIndent}px`
+        bulletSpan.style.textIndent = '0'
+        bulletSpan.style.whiteSpace = 'pre'
+      }
+      bullet = bulletSpan
     }
 
     if (paragraph.runs.length === 0) {
@@ -683,6 +680,7 @@ export function renderTextBody(
       currentLineDiv.style.overflow = 'visible'
       paraDiv.appendChild(currentLineDiv)
     }
+    if (bullet) (currentLineDiv ?? paraDiv).appendChild(bullet)
 
     for (const run of paragraph.runs) {
       if (run.text === '\n') {
@@ -690,6 +688,7 @@ export function renderTextBody(
           currentLineDiv = document.createElement('div')
           currentLineDiv.style.height = effectiveLineHeight!
           currentLineDiv.style.overflow = 'visible'
+          currentLineDiv.style.textIndent = '0'
           paraDiv.appendChild(currentLineDiv)
         } else {
           paraDiv.appendChild(document.createElement('br'))
@@ -697,34 +696,7 @@ export function renderTextBody(
         continue
       }
 
-      const runStyle: MergedRunStyle = {}
-
-      // Apply default run properties from merged paragraph defRPr
-      if (merged.defRPr) {
-        mergeRunProps(runStyle, merged.defRPr, ctx)
-      }
-
-      // Level 7: run rPr
-      if (run.properties) {
-        mergeRunProps(runStyle, run.properties, ctx)
-      }
-
-      // Fallback: if no color resolved yet, check the shape's lstStyle defRPr.
-      // This handles the case where paragraph pPr has an empty <a:defRPr/> that
-      // overwrites the lstStyle's defRPr (which may carry solidFill color).
-      if (runStyle.color === undefined && textBody.listStyle) {
-        const lstStyleLevel = findStyleAtLevel(textBody.listStyle, level)
-        if (lstStyleLevel.exists()) {
-          const lstDefRPr = lstStyleLevel.child('defRPr')
-          if (lstDefRPr.exists()) {
-            const fallbackStyle: MergedRunStyle = {}
-            mergeRunProps(fallbackStyle, lstDefRPr, ctx)
-            if (fallbackStyle.color !== undefined) {
-              runStyle.color = fallbackStyle.color
-            }
-          }
-        }
-      }
+      const runStyle = resolveRunStyle(merged, run, ctx)
 
       let element: HTMLElement
       if (runStyle.hlinkClick) {
@@ -757,8 +729,7 @@ export function renderTextBody(
       }
 
       // Apply run styles (with normAutofit fontScale)
-      // Default to 12pt if no font size specified at any inheritance level
-      const fontSize = runStyle.fontSize || 12
+      const fontSize = runStyle.fontSize || DEFAULT_FONT_SIZE
       element.style.fontSize = `${fontSize * fontScale}pt`
       // Bold: explicit run rPr > cellTextBold (table style tcTxStyle) > inherited styles
       const hasExplicitRunBold = run.properties?.attr('b') !== undefined
@@ -778,24 +749,12 @@ export function renderTextBody(
         element.style.textDecoration = decorations.join(' ')
       }
 
-      // Color priority: explicit run rPr > hlink theme color > cellTextColor (table style tcTxStyle) > fontRef (shape style) > inherited styles > black default
-      // cellTextColor from table style overrides inherited cascade colors but yields to explicit run/paragraph solidFill/gradFill.
-      // fontRefColor overrides inherited styles but yields to explicit run solidFill/gradFill.
-      const hasExplicitRunColor =
-        run.properties?.child('solidFill').exists() || run.properties?.child('gradFill').exists()
-      let effectiveColor: string | undefined
-      if (options?.fontRefColor) {
-        effectiveColor = hasExplicitRunColor ? runStyle.color : options.fontRefColor
-      } else if (options?.cellTextColor && !hasExplicitRunColor) {
-        effectiveColor = options.cellTextColor
-      } else {
-        effectiveColor = runStyle.color
-      }
+      let effectiveColor = resolveTextColor(runStyle, run, options)
 
       // Hyperlink default color: when the run is a hyperlink and has no explicit
       // solidFill on its own rPr, use the theme's hlink color.  This matches
       // PowerPoint behaviour where hyperlink text defaults to the hlink scheme color.
-      if (runStyle.hlinkClick && !hasExplicitRunColor) {
+      if (runStyle.hlinkClick && !hasOwnColor(run)) {
         const hlinkHex = ctx.theme.colorScheme.get('hlink')
         if (hlinkHex) {
           effectiveColor = hlinkHex.startsWith('#') ? hlinkHex : `#${hlinkHex}`
@@ -854,10 +813,12 @@ export function renderTextBody(
         run.properties?.child('ea').exists() ||
         run.properties?.child('cs').exists()
       const effectiveFont = hasExplicitRunFont
-        ? runStyle.fontFamily
-        : (options?.cellTextFontFamily ?? runStyle.fontFamily)
+        ? fontFamilyOf(runStyle)
+        : options?.cellTextFontFamily
+          ? cssFontStack(options.cellTextFontFamily)
+          : fontFamilyOf(runStyle)
       if (effectiveFont) {
-        element.style.fontFamily = cssFontStack(effectiveFont)
+        element.style.fontFamily = effectiveFont
       } else {
         const fallback = ctx.theme.minorFont.latin || ctx.theme.minorFont.ea
         if (fallback) {

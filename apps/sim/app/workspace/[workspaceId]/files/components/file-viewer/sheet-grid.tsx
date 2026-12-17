@@ -8,11 +8,11 @@ import { useHorizontalWheelScroll } from '@/app/workspace/[workspaceId]/files/co
 
 const GRID_LINE = 'border-[var(--border)] border-r border-b'
 const GUTTER =
-  'bg-[var(--surface-4)] px-2 text-center align-middle text-[var(--text-muted)] text-caption'
+  'select-none bg-[var(--surface-4)] px-2 text-center align-middle text-[var(--text-muted)] text-caption'
 const CELL = cn(GRID_LINE, 'h-[28px] px-2 py-1 align-top')
 const NUMERIC_CELL = cn(CELL, 'text-right')
-const CELL_TEXT = 'whitespace-pre-wrap [overflow-wrap:anywhere]'
-const SINGLE_CELL_TEXT = cn(CELL_TEXT, 'max-w-[320px]')
+const CELL_TEXT = 'inline-block whitespace-pre-wrap [overflow-wrap:anywhere]'
+const SINGLE_CELL_TEXT = cn(CELL_TEXT, 'max-w-[480px]')
 const MERGED_CELL_TEXT = cn(CELL_TEXT, 'w-0 min-w-full')
 
 interface SheetGridProps {
@@ -29,14 +29,15 @@ interface SheetGridPreviewProps {
  * A sheet drawn the way a spreadsheet app draws it: column letters across the
  * top and row numbers down the side, both pinned while the grid scrolls.
  *
- * Each column sizes to its content between 80px and 320px, so a long value
+ * Each column sizes to its content between 80px and 480px, so a long value
  * wraps instead of pushing every other column off screen. A cell merged across
  * columns wraps inside a zero-width box, so a title over several columns never
- * widens them.
+ * widens them. Text is inline so that copied cells are separated by tabs, and
+ * the letters and numbers around the cells are left out of the copy.
  */
 const SheetGrid = memo(function SheetGrid({ data: { columns, rows } }: SheetGridProps) {
   return (
-    <table className='w-max min-w-full border-separate border-spacing-0 text-[var(--text-primary)] text-small'>
+    <table className='w-max border-separate border-spacing-0 text-[var(--text-primary)] text-small'>
       <thead>
         <tr>
           <td className={cn(GRID_LINE, GUTTER, 'sticky top-0 left-0 z-20 h-[24px] min-w-[44px]')} />
@@ -60,11 +61,12 @@ const SheetGrid = memo(function SheetGrid({ data: { columns, rows } }: SheetGrid
             {row.cells.map((cell) => (
               <td
                 key={cell.column}
+                dir='auto'
                 colSpan={cell.colSpan}
                 rowSpan={cell.rowSpan}
                 className={cell.numeric ? NUMERIC_CELL : CELL}
               >
-                <div dir='auto' className={cell.colSpan > 1 ? MERGED_CELL_TEXT : SINGLE_CELL_TEXT}>
+                <div className={cell.colSpan > 1 ? MERGED_CELL_TEXT : SINGLE_CELL_TEXT}>
                   {cell.text}
                 </div>
               </td>

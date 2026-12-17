@@ -15,20 +15,28 @@ export const XLSX_MAX_ROWS = 1_000
 
 interface XlsxModule {
   read: typeof import('xlsx').read
-  utils: Pick<
-    typeof import('xlsx').utils,
-    'decode_cell' | 'decode_range' | 'encode_cell' | 'format_cell'
-  >
+  utils: Pick<typeof import('xlsx').utils, 'decode_cell' | 'encode_cell' | 'format_cell'>
 }
 
 /**
  * Reads a workbook for preview with the options that make its cells carry
  * display text: without `cellDates` a date arrives as a bare serial and
  * without `cellNF` no cell has a format, so every rendered `w` would be
- * overwritten as a General number.
+ * overwritten as a General number. `sheetStubs` keeps a formula saved without
+ * a result.
  */
 export function readXlsxWorkbook(XLSX: XlsxModule, data: ArrayBuffer): WorkBook {
-  return XLSX.read(new Uint8Array(data), { type: 'array', ...SHEET_DISPLAY_READ_OPTIONS })
+  return XLSX.read(new Uint8Array(data), {
+    type: 'array',
+    sheetStubs: true,
+    ...SHEET_DISPLAY_READ_OPTIONS,
+  })
+}
+
+/** The sheets a spreadsheet app shows tabs for. Excel refuses to hide every sheet of a workbook. */
+export function visibleSheetNames({ SheetNames, Workbook }: WorkBook): string[] {
+  const visible = SheetNames.filter((_, index) => !Workbook?.Sheets?.[index]?.Hidden)
+  return visible.length > 0 ? visible : SheetNames
 }
 
 export interface XlsxPreviewData extends SheetGridData {
@@ -41,27 +49,32 @@ function hasValue(cell: CellObject | undefined): cell is CellObject {
 }
 
 /**
- * The last row and column that hold a value. A sheet's saved range (`!ref`)
+ * The formula of a cell saved without a result, as tools that write workbooks but do not calculate
+ * them leave it. A formula whose saved result is empty text is not one.
+ */
+function uncalculatedFormula(cell: CellObject | undefined): string | undefined {
+  return cell?.t === 'z' ? cell.f : undefined
+}
+
+/**
+ * The range from the first value to the last. A sheet's saved range (`!ref`)
  * often runs far past its data because formatting once reached there, so the
  * grid sizes itself from the cells instead.
  */
-function findUsedExtent(
-  XLSX: XlsxModule,
-  sheet: WorkSheet,
-  start: Range['s']
-): { lastRow: number; lastColumn: number } | null {
-  let lastRow = -1
-  let lastColumn = -1
+function findUsedRange(XLSX: XlsxModule, sheet: WorkSheet): Range | null {
+  let range: Range | null = null
   for (const address of Object.keys(sheet)) {
     if (address.startsWith('!')) continue
     const cell: CellObject | undefined = sheet[address]
-    if (!hasValue(cell)) continue
+    if (!hasValue(cell) && !uncalculatedFormula(cell)) continue
     const { r, c } = XLSX.utils.decode_cell(address)
-    if (r < start.r || c < start.c) continue
-    lastRow = Math.max(lastRow, r)
-    lastColumn = Math.max(lastColumn, c)
+    range ??= { s: { r, c }, e: { r, c } }
+    range.s.r = Math.min(range.s.r, r)
+    range.s.c = Math.min(range.s.c, c)
+    range.e.r = Math.max(range.e.r, r)
+    range.e.c = Math.max(range.e.c, c)
   }
-  return lastRow < 0 ? null : { lastRow, lastColumn }
+  return range
 }
 
 /**
@@ -72,12 +85,12 @@ function findUsedExtent(
  * column the title does not reach.
  */
 export function readXlsxPreviewData(XLSX: XlsxModule, sheet: WorkSheet): XlsxPreviewData {
-  const start = XLSX.utils.decode_range(sheet['!ref'] || 'A1').s
-  const used = findUsedExtent(XLSX, sheet, start)
+  const used = findUsedRange(XLSX, sheet)
   if (!used) return { columns: [], rows: [], rowTruncated: false, columnTruncated: false }
 
-  const lastRow = Math.min(used.lastRow, start.r + XLSX_MAX_ROWS - 1)
-  const lastColumn = Math.min(used.lastColumn, start.c + SHEET_GRID_MAX_COLUMNS - 1)
+  const start = used.s
+  const lastRow = Math.min(used.e.r, start.r + XLSX_MAX_ROWS - 1)
+  const lastColumn = Math.min(used.e.c, start.c + SHEET_GRID_MAX_COLUMNS - 1)
 
   /**
    * Shown as the text a user sees in Excel: a sheet read through
@@ -125,9 +138,10 @@ export function readXlsxPreviewData(XLSX: XlsxModule, sheet: WorkSheet): XlsxPre
       if (covered[index]) continue
       const cell: CellObject | undefined = sheet[XLSX.utils.encode_cell({ r, c })]
       const span = spans.get(index)
+      const formula = uncalculatedFormula(cell)
       cells.push({
         column: c - start.c,
-        text: hasValue(cell) ? XLSX.utils.format_cell(cell) : '',
+        text: hasValue(cell) ? XLSX.utils.format_cell(cell) : formula ? `=${formula}` : '',
         colSpan: span?.colSpan ?? 1,
         rowSpan: span?.rowSpan ?? 1,
         numeric: cell?.t === 'n' || cell?.t === 'd',
@@ -139,7 +153,7 @@ export function readXlsxPreviewData(XLSX: XlsxModule, sheet: WorkSheet): XlsxPre
   return {
     columns,
     rows,
-    rowTruncated: used.lastRow > lastRow,
-    columnTruncated: used.lastColumn > lastColumn,
+    rowTruncated: used.e.r > lastRow,
+    columnTruncated: used.e.c > lastColumn,
   }
 }
