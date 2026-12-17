@@ -4191,6 +4191,7 @@ export type CreateOrganizationWebhookBody = {
     | 'workspace.member.added'
     | 'workspace.member.removed'
     | 'workspace.retired'
+    | 'workspace.retired_items.deleted'
   >
   description?: string
 }
@@ -4205,6 +4206,7 @@ type CreateOrganizationWebhookResponseRef0 = {
     | 'workspace.member.added'
     | 'workspace.member.removed'
     | 'workspace.retired'
+    | 'workspace.retired_items.deleted'
   >
   enabled: boolean
   disabledReason: 'manual' | 'failing' | null
@@ -8856,6 +8858,7 @@ type GetOrganizationWebhookResponseRef0 = {
     | 'workspace.member.added'
     | 'workspace.member.removed'
     | 'workspace.retired'
+    | 'workspace.retired_items.deleted'
   >
   enabled: boolean
   disabledReason: 'manual' | 'failing' | null
@@ -9154,6 +9157,7 @@ type GetRetiredWorkspaceReportResponseRef0 = {
   memberUserId: string | null
   retiredAt: string
   deletesAt: string
+  deletedAt: string | null
   counts: {
     workflow: {
       pending: number
@@ -13634,6 +13638,7 @@ type ListOrganizationWebhookDeliveriesResponseRef0 = {
     | 'workspace.member.added'
     | 'workspace.member.removed'
     | 'workspace.retired'
+    | 'workspace.retired_items.deleted'
   status: 'pending' | 'succeeded' | 'failed' | 'cancelled'
   attempts: number
   nextAttemptAt: string | null
@@ -13668,6 +13673,7 @@ type ListOrganizationWebhooksResponseRef0 = {
     | 'workspace.member.added'
     | 'workspace.member.removed'
     | 'workspace.retired'
+    | 'workspace.retired_items.deleted'
   >
   enabled: boolean
   disabledReason: 'manual' | 'failing' | null
@@ -14041,6 +14047,10 @@ type ListRetiredWorkspaceItemsResponseRef0 =
       id: string
       name: string
       status: 'pending' | 'moved' | 'deleted'
+      movedTo: {
+        workspaceId: string
+        name: string
+      } | null
       createdAt: string
       lastUsedAt: string | null
       usage: 'used' | 'never_used' | 'not_tracked'
@@ -14054,6 +14064,10 @@ type ListRetiredWorkspaceItemsResponseRef0 =
       id: string
       name: string
       status: 'pending' | 'moved' | 'deleted'
+      movedTo: {
+        workspaceId: string
+        name: string
+      } | null
       createdAt: string
       lastUsedAt: string | null
       usage: 'used' | 'never_used' | 'not_tracked'
@@ -14069,6 +14083,10 @@ type ListRetiredWorkspaceItemsResponseRef0 =
       id: string
       name: string
       status: 'pending' | 'moved' | 'deleted'
+      movedTo: {
+        workspaceId: string
+        name: string
+      } | null
       createdAt: string
       lastUsedAt: string | null
       usage: 'used' | 'never_used' | 'not_tracked'
@@ -14084,6 +14102,10 @@ type ListRetiredWorkspaceItemsResponseRef0 =
       id: string
       name: string
       status: 'pending' | 'moved' | 'deleted'
+      movedTo: {
+        workspaceId: string
+        name: string
+      } | null
       createdAt: string
       lastUsedAt: string | null
       usage: 'used' | 'never_used' | 'not_tracked'
@@ -14096,6 +14118,10 @@ type ListRetiredWorkspaceItemsResponseRef0 =
       id: string
       name: string
       status: 'pending' | 'moved' | 'deleted'
+      movedTo: {
+        workspaceId: string
+        name: string
+      } | null
       createdAt: string
       lastUsedAt: string | null
       usage: 'used' | 'never_used' | 'not_tracked'
@@ -14107,6 +14133,10 @@ type ListRetiredWorkspaceItemsResponseRef0 =
       id: string
       name: string
       status: 'pending' | 'moved' | 'deleted'
+      movedTo: {
+        workspaceId: string
+        name: string
+      } | null
       createdAt: string
       lastUsedAt: string | null
       usage: 'used' | 'never_used' | 'not_tracked'
@@ -17984,6 +18014,7 @@ type RedeliverOrganizationWebhookResponseRef0 = {
     | 'workspace.member.added'
     | 'workspace.member.removed'
     | 'workspace.retired'
+    | 'workspace.retired_items.deleted'
   status: 'pending' | 'succeeded' | 'failed' | 'cancelled'
   attempts: number
   nextAttemptAt: string | null
@@ -19346,6 +19377,7 @@ type RotateOrganizationWebhookSecretResponseRef0 = {
     | 'workspace.member.added'
     | 'workspace.member.removed'
     | 'workspace.retired'
+    | 'workspace.retired_items.deleted'
   >
   enabled: boolean
   disabledReason: 'manual' | 'failing' | null
@@ -20559,6 +20591,7 @@ export type UpdateOrganizationWebhookBody = {
     | 'workspace.member.added'
     | 'workspace.member.removed'
     | 'workspace.retired'
+    | 'workspace.retired_items.deleted'
   >
   description?: string | null
   enabled?: boolean
@@ -20574,6 +20607,7 @@ type UpdateOrganizationWebhookResponseRef0 = {
     | 'workspace.member.added'
     | 'workspace.member.removed'
     | 'workspace.retired'
+    | 'workspace.retired_items.deleted'
   >
   enabled: boolean
   disabledReason: 'manual' | 'failing' | null

@@ -19,7 +19,7 @@ import {
   type RetiredWorkspaceReportKind,
 } from '@/lib/api/contracts/v2/retired-workspaces'
 import { formatFileSize } from '@/lib/uploads/utils/file'
-import { plural } from '@/app/o/[organizationId]/settings/workspaces/format'
+import { deletionText, plural } from '@/app/o/[organizationId]/settings/workspaces/format'
 import { TransferWorkspaceModal } from '@/app/o/[organizationId]/settings/workspaces/transfer-workspace-modal'
 import {
   SettingsEmptyState,
@@ -97,7 +97,9 @@ function itemDescription(item: RetiredWorkspaceItem): string {
         return [item.sizeBytes === null ? null : formatFileSize(item.sizeBytes), usageText(item)]
     }
   })()
-  return parts.filter(Boolean).join(' · ')
+  return [item.movedTo ? `Moved to ${item.movedTo.name}` : null, ...parts]
+    .filter(Boolean)
+    .join(' · ')
 }
 
 interface RetiredWorkspaceReportProps {
@@ -111,7 +113,7 @@ interface RetiredWorkspaceReportProps {
 /**
  * What a departed member's retired workspace holds, one kind at a time, with whether each item was
  * used and what became of it, so an administrator can decide what to keep before it is deleted.
- * The workspace is transferred or deleted from here.
+ * The workspace is transferred or deleted from here; once deleted, only its record is left.
  */
 export function RetiredWorkspaceReport({
   organizationId,
@@ -141,9 +143,16 @@ export function RetiredWorkspaceReport({
   const deleteWorkspace = useDeleteRetiredWorkspace()
 
   const notFound = isApiClientError(report.error) && report.error.status === 404
-  /** A cached report outlives a workspace another admin has since transferred or deleted. */
+  /** A cached report outlives a workspace since transferred or restored. */
   const workspace = notFound ? undefined : report.data?.workspace
+  /** The workspace while it can still be transferred or deleted; another admin may have done it. */
+  const actionable = workspace?.deletedAt ? undefined : workspace
   const counts = report.data?.counts
+  /** Deleted with nothing recorded, which zeros would state as having held nothing. */
+  const unrecorded =
+    Boolean(workspace?.deletedAt) &&
+    counts !== undefined &&
+    RETIRED_WORKSPACE_REPORT_KINDS.every((option) => total(counts[option]) === 0)
 
   return (
     <>
@@ -154,14 +163,16 @@ export function RetiredWorkspaceReport({
           workspace
             ? [
                 workspace.member?.name,
-                `Deletes ${formatDate(new Date(workspace.deletesAt))} unless you transfer it or the member rejoins`,
+                workspace.deletedAt
+                  ? deletionText(workspace)
+                  : `${deletionText(workspace)} unless you transfer it or the member rejoins`,
               ]
                 .filter(Boolean)
                 .join(' · ')
             : undefined
         }
         actions={
-          workspace
+          actionable
             ? [
                 { text: 'Transfer', onSelect: () => setAction('transfer') },
                 { id: 'delete', text: 'Delete', onSelect: () => setAction('delete') },
@@ -180,7 +191,8 @@ export function RetiredWorkspaceReport({
         )}
         {notFound ? (
           <SettingsEmptyState variant='inline'>
-            This workspace is no longer retired. It was transferred, restored or deleted.
+            This report is no longer available. The workspace may have been transferred, restored or
+            moved out of the organization.
           </SettingsEmptyState>
         ) : report.error && !report.data ? (
           <SettingsQueryErrorState
@@ -189,6 +201,10 @@ export function RetiredWorkspaceReport({
             isRetrying={report.isFetching}
             onRetry={() => void report.refetch()}
           />
+        ) : unrecorded ? (
+          <SettingsEmptyState variant='fill'>
+            There’s no record of what this workspace held.
+          </SettingsEmptyState>
         ) : (
           <>
             <ChipButtonGroup
@@ -262,16 +278,16 @@ export function RetiredWorkspaceReport({
         )}
       </SettingsPanel>
 
-      {action === 'transfer' && workspace && (
+      {action === 'transfer' && actionable && (
         <TransferWorkspaceModal
           organizationId={organizationId}
-          workspace={workspace}
+          workspace={actionable}
           onClose={() => setAction(null)}
           onTransferred={onClose}
         />
       )}
       <ChipConfirmModal
-        open={action === 'delete' && Boolean(workspace)}
+        open={action === 'delete' && Boolean(actionable)}
         onOpenChange={(open) => {
           if (open || deleteWorkspace.isPending) return
           setAction(null)
@@ -279,11 +295,11 @@ export function RetiredWorkspaceReport({
         }}
         title='Delete workspace'
         text={
-          workspace
+          actionable
             ? [
                 'Delete ',
-                { text: workspace.name, bold: true },
-                ` now instead of on ${formatDate(new Date(workspace.deletesAt))}? Its workflows, files and history are deleted with it.`,
+                { text: actionable.name, bold: true },
+                ` now instead of on ${formatDate(new Date(actionable.deletesAt))}? Its workflows, files and history are deleted with it.`,
               ]
             : undefined
         }

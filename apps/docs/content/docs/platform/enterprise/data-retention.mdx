@@ -67,6 +67,12 @@ Permanently removes resources that have remained soft-deleted beyond the window:
 
 Recover supported resources through Recently Deleted before cleanup removes them. Not every stored resource in this list has a corresponding recovery action in that interface. Permanent cleanup cannot be undone.
 
+### Records of deleted member workspaces
+
+When a departed member's workspace is deleted, Sim keeps a record of the items it held: each item's name, kind, dates, basic details such as size or row count, and whether it was moved or deleted. Organization Admins see it under **Deleted** on the organization's **Workspaces** settings page, or through [Get retired workspace report](/api-reference/organizations/getRetiredWorkspaceReport).
+
+No retention setting removes these records. They last until the organization is deleted, so an item's name can outlive the item itself. If the organization's subscription ends, its workspaces leave the organization and the report of a deleted workspace can no longer be opened.
+
 ### Task cleanup
 
 Removes old Chat conversations with their run history, and inbox tasks. Chat conversations and runs use their last update time; inbox tasks use creation time. This is separate from execution-log retention and soft-deletion cleanup.

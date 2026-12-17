@@ -1,6 +1,6 @@
 import { db } from '@sim/db'
-import { user, workspace } from '@sim/db/schema'
-import { and, eq, isNotNull, isNull, type SQL, sql } from 'drizzle-orm'
+import { retiredWorkspaceItemOutcome, user, workspace } from '@sim/db/schema'
+import { and, eq, isNotNull, type SQL, sql } from 'drizzle-orm'
 import {
   RETIRED_WORKSPACE_REPORT_KINDS,
   type RetiredWorkspaceCounts,
@@ -25,17 +25,22 @@ import { retiredWorkspaceDeletesAt } from '@/lib/workspaces/retirement/state'
 /** The retired workspace a report describes. */
 export interface RetiredWorkspaceSummary {
   id: string
+  organizationId: string
   name: string
   memberUserId: string | null
   /** The departed member, while their account exists. */
   member: { name: string; email: string } | null
   retiredAt: Date
   deletesAt: Date
+  /** When it was deleted; null while it can still be transferred. */
+  deletedAt: Date | null
 }
 
 /**
- * A retired, unarchived workspace of the organization, or not-found: one in another organization,
- * one that is active, and one already deleted all answer the same.
+ * A retired workspace of the organization, deleted or not, or not-found: one in another
+ * organization and one that is active again answer the same. Losing the organization's subscription
+ * detaches its workspaces and ends their retirement, so a deleted one's report is unreachable from
+ * then on, though its records remain.
  */
 export async function findRetiredWorkspaceSummary(
   organizationId: string,
@@ -47,6 +52,7 @@ export async function findRetiredWorkspaceSummary(
       name: workspace.name,
       memberUserId: workspace.memberUserId,
       retiredAt: workspace.retiredAt,
+      deletedAt: workspace.archivedAt,
       memberName: user.name,
       memberEmail: user.email,
     })
@@ -56,14 +62,14 @@ export async function findRetiredWorkspaceSummary(
       and(
         eq(workspace.id, workspaceId),
         eq(workspace.organizationId, organizationId),
-        isNotNull(workspace.retiredAt),
-        isNull(workspace.archivedAt)
+        isNotNull(workspace.retiredAt)
       )
     )
     .limit(1)
   if (!row?.retiredAt) throw new OrchestrationError('not_found', 'Retired workspace not found')
   return {
     id: row.id,
+    organizationId,
     name: row.name,
     memberUserId: row.memberUserId,
     member:
@@ -72,15 +78,33 @@ export async function findRetiredWorkspaceSummary(
         : null,
     retiredAt: row.retiredAt,
     deletesAt: retiredWorkspaceDeletesAt(row.retiredAt),
+    deletedAt: row.deletedAt,
   }
 }
 
 /**
  * Every item of one kind the report shows, as a subquery both the counts and the pages read, so
- * they cannot disagree.
+ * they cannot disagree: live items without an outcome, then the recorded outcomes of this
+ * retirement. Archiving turns the first into the second under the same names and ids, so a cursor
+ * keeps its place across it.
  */
 function reportItems(kind: RetiredWorkspaceReportKind, workspaceId: string): SQL {
-  return sql`(SELECT live.*, 'pending' AS status FROM ${liveItems(kind, workspaceId)} AS live)`
+  /** Plain subqueries throughout, so a count never computes the columns it does not read. */
+  const recorded = sql`FROM ${retiredWorkspaceItemOutcome} AS outcome
+    INNER JOIN ${workspace} AS source
+      ON source.id = outcome.source_workspace_id AND source.retired_at = outcome.retired_at
+    WHERE outcome.source_workspace_id = ${workspaceId} AND outcome.item_kind = ${kind}`
+  return sql`(
+    SELECT live.id, live.name, live.parent_item_id, live.created_at, live.last_used_at, live.usage,
+      live.details, 'pending' AS status, NULL::text AS target_workspace_id
+    FROM ${liveItems(kind, workspaceId)} AS live
+    WHERE NOT EXISTS (SELECT 1 ${recorded} AND outcome.item_id = live.id)
+    UNION ALL
+    SELECT outcome.item_id, outcome.item_name, outcome.parent_item_id, outcome.item_created_at,
+      outcome.item_last_used_at, outcome.item_usage, outcome.details, outcome.outcome,
+      outcome.target_workspace_id
+    ${recorded}
+  )`
 }
 
 /** How many items of each kind the report shows, by status. */
@@ -122,6 +146,8 @@ interface ItemRow extends Record<string, unknown> {
   usage: string
   status: RetiredWorkspaceItemStatus
   details: Record<string, unknown>
+  target_workspace_id: string | null
+  target_name: string | null
 }
 
 /** Name order; `id` separates items of the same name. */
@@ -138,7 +164,10 @@ export interface ListRetiredWorkspaceItemsInput {
   cursorKeys?: CursorKey[]
 }
 
-/** One page of one kind of item, in name order. */
+/**
+ * One page of one kind of item, in name order. A destination is named only while it is a live
+ * workspace of the organization: one that left is no longer its administrators' to see.
+ */
 export async function listRetiredWorkspaceItems({
   workspace: source,
   kind,
@@ -151,9 +180,12 @@ export async function listRetiredWorkspaceItems({
 }> {
   const after = resumeKeyset(ITEM_KEYS, cursorKeys, sortOrder)
   const rows = await db.execute<ItemRow>(sql`
-    SELECT id, name, parent_item_id, ${isoText(sql`created_at`)} AS created_at,
-      ${isoText(sql`last_used_at`)} AS last_used_at, usage, status, details
+    SELECT items.id, items.name, parent_item_id, ${isoText(sql`items.created_at`)} AS created_at,
+      ${isoText(sql`last_used_at`)} AS last_used_at, usage, status, details,
+      target_workspace_id, target.name AS target_name
     FROM ${reportItems(kind, source.id)} AS items
+    LEFT JOIN ${workspace} AS target ON target.id = target_workspace_id
+      AND target.organization_id = ${source.organizationId} AND target.archived_at IS NULL
     ${after ? sql`WHERE ${after}` : sql``}
     ORDER BY ${sql.join(listOrderBy(keysetColumns(ITEM_KEYS), sortOrder), sql`, `)}
     LIMIT ${limit + 1}`)
@@ -171,6 +203,10 @@ export async function listRetiredWorkspaceItems({
         createdAt: row.created_at,
         lastUsedAt: row.last_used_at,
         usage: row.usage,
+        movedTo:
+          row.target_workspace_id !== null && row.target_name !== null
+            ? { workspaceId: row.target_workspace_id, name: row.target_name }
+            : null,
         deletesAt: row.status === 'pending' ? source.deletesAt.toISOString() : null,
       })
     ),
