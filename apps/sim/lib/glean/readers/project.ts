@@ -8,8 +8,9 @@ import {
   GleanUnreadableError,
   unlessWithheld,
 } from '@/lib/glean/errors'
+import { once, remember } from '@/lib/glean/once'
 import type { OwnGleanId } from '@/lib/glean/own-id'
-import { createDetailReads, refusalOf } from '@/lib/glean/readers/details'
+import { createDetailReads, gleanInstant, readabilityOf } from '@/lib/glean/readers/details'
 import type { GleanReader } from '@/lib/glean/readers/reader'
 import type { GleanRest } from '@/lib/glean/rest'
 import type { GleanOtherRef, GleanPerson, GleanProjectEntry } from '@/lib/glean/types'
@@ -22,13 +23,6 @@ const text = z
   .string()
   .nullish()
   .transform((value) => value?.trim() || undefined)
-
-/** A date Glean wrote some other way is done without. */
-const instant = z.iso
-  .datetime({ offset: true })
-  .transform((value) => new Date(value))
-  .nullish()
-  .catch(undefined)
 
 const personSchema = z
   .object({
@@ -46,8 +40,8 @@ const projectSchema = z.object({
   id: z.number(),
   name: text,
   description: text,
-  createTime: instant,
-  updateTime: instant,
+  createTime: gleanInstant,
+  updateTime: gleanInstant,
   creator: personSchema.nullish(),
   roles: z.array(z.object({ role: text, person: personSchema.nullish() })).nullish(),
   /** Left out where there are none. It counts everything but notes of text. */
@@ -160,11 +154,7 @@ export function createProjectReader(
     ])
     const callerEmail = normalizeEmail(email)
     /** It takes requests of its own, so it is looked for once, and only if someone has no email. */
-    let personId: Promise<string | null | undefined> | undefined
-    const findId = () => {
-      personId ??= unlessWithheld(ownId).then(({ value }) => value?.personId)
-      return personId
-    }
+    const findId = once(async () => (await unlessWithheld(ownId)).value?.personId)
     const theirs: Project[] = []
     let unopened = 0
     for (const answer of collections) {
@@ -185,26 +175,21 @@ export function createProjectReader(
     }
     return { theirs: theirs.sort((a, b) => a.id - b.id), unopened }
   }
-  let listing: ReturnType<typeof listTheirs> | undefined
+  const listing = remember(listTheirs)
 
   return {
     requiredTools: [],
 
-    refusal: () => refusalOf(() => rest.post('listcollections', {}, z.unknown())),
+    readability: () => readabilityOf(() => rest.post('listcollections', {}, z.unknown())),
 
     /**
      * Glean lists them all at once, but each is read too, so they are given a page at a time. The
      * cursor is the last one's ID, from which another worker can go on with a listing of its own.
      */
     async discover({ cursor }) {
-      if (cursor === undefined) listing = undefined
-      listing ??= listTheirs()
       const [host, { theirs, unopened }] = await Promise.all([
         rest.host(),
-        listing.catch((error: unknown) => {
-          listing = undefined
-          throw error
-        }),
+        cursor === undefined ? listing.refresh() : listing.get(),
       ])
       const left = cursor === undefined ? theirs : theirs.filter(({ id }) => id > Number(cursor))
       const page = left.slice(0, PAGE_SIZE)
@@ -217,11 +202,11 @@ export function createProjectReader(
         DETAIL_CONCURRENCY,
         async (project): Promise<GleanOtherRef> => ({
           kind: 'project',
-          /** A project's ID is a small number, the same in every company's Glean. */
+          // A project's ID is a small number, the same in every company's Glean.
           externalId: `${host}/${project.id}`,
           versionKey: versionOf(project, await readDetail(() => readProject(project.id))),
           title: project.name ?? 'Untitled project',
-          updatedAt: project.updateTime ?? undefined,
+          updatedAt: project.updateTime,
           ownedByCaller: true,
         })
       )
@@ -229,9 +214,9 @@ export function createProjectReader(
         refs,
         hasMore,
         nextCursor: hasMore ? String(page[page.length - 1].id) : undefined,
-        /** One that may be theirs may have come over before, and is not gone. */
+        // One that may be theirs may have come over before, and is not gone.
         coverage: unopened > 0 || isCutShort ? 'since' : 'full',
-        /** Counted over all pages, so it is said once. */
+        // Counted over all pages, so it is said once.
         unopened: hasMore ? 0 : unopened,
       }
     },
@@ -248,7 +233,7 @@ export function createProjectReader(
       if (contents.missing > 0 && listed && listed !== contentsVersionOf(project)) {
         throw createGleanTransientError('provider_unavailable')
       }
-      /** Glean has some and gave none, which would be an empty index in place of a full one. */
+      // Glean has some and gave none, which would be an empty index in place of a full one.
       if (project.itemCount && !project.items?.length) {
         throw new GleanUnreadableError('unexpected_shape', 'getcollection: items')
       }
@@ -257,7 +242,7 @@ export function createProjectReader(
         ...contents,
         name: project.name ?? ref.title,
         description: project.description,
-        createdAt: project.createTime ?? undefined,
+        createdAt: project.createTime,
       }
     },
   }

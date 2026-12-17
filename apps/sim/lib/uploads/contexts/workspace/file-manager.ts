@@ -109,6 +109,7 @@ import {
   type WorkspaceFileSecretProvenancePolicy,
 } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
 import {
+  cancelWorkspaceFileStorageCleanupInTx,
   enqueueWorkspaceFileStorageCleanups,
   processWorkspaceFileStorageCleanupsNow,
 } from '@/lib/uploads/contexts/workspace/file-storage-cleanup-outbox'
@@ -525,6 +526,11 @@ export interface StagedFileContent {
 
 const stagedFileContents = new WeakSet<StagedFileContent>()
 const adoptedUploadContents = new WeakSet<StagedFileContent>()
+/** The scheduled cleanup of content staged with `deleteIfAbandoned`, which its commit takes back. */
+const abandonedContentCleanups = new WeakMap<StagedFileContent, string>()
+
+/** Long after any process that staged content could still commit it. */
+const STAGED_CONTENT_ABANDONED_AFTER_MS = 6 * 60 * 60 * 1000
 
 export interface PlannedFileIdentity {
   readonly id: string
@@ -577,8 +583,11 @@ export async function stageFileContent(args: {
   folderId?: string | null
   /** What the stored object is called where the file's own name should not show; its name by default. */
   storageName?: string
-  /** Runs before anything is stored, so that the object can be found again if this process dies. */
-  beforeUpload?: (key: string) => Promise<void>
+  /**
+   * Deletes the object hours later unless `commitFileCreateInTx` or `commitFileContentInTx` took
+   * it, so that nothing is left behind by a process that died in between.
+   */
+  deleteIfAbandoned?: boolean
   signal?: AbortSignal
 }): Promise<StagedFileContent> {
   args.signal?.throwIfAborted()
@@ -597,7 +606,12 @@ export async function stageFileContent(args: {
     contentType: args.contentType,
     contentHash: sha256Hex(args.content),
   })
-  await args.beforeUpload?.(key)
+  if (args.deleteIfAbandoned) {
+    const [cleanupId] = await enqueueWorkspaceFileStorageCleanups(db, [key], owner.entityType, {
+      availableAt: new Date(Date.now() + STAGED_CONTENT_ABANDONED_AFTER_MS),
+    })
+    abandonedContentCleanups.set(staged, cleanupId)
+  }
   stagedFileContents.add(staged)
   try {
     const uploaded = await uploadFile({
@@ -637,6 +651,16 @@ function assertStagedFileOwner(owner: EditableFileOwner, staged: StagedFileConte
   ) {
     throw new Error('Staged file content does not belong to this owner')
   }
+}
+
+/** Keeps the staged object for the file this transaction gives it to. */
+async function keepStagedFileContentInTx(
+  tx: DbTransaction,
+  staged: StagedFileContent
+): Promise<void> {
+  const cleanupId = abandonedContentCleanups.get(staged)
+  if (cleanupId && !(await cancelWorkspaceFileStorageCleanupInTx(tx, cleanupId)))
+    throw new Error('Staged file content was abandoned before it was committed')
 }
 
 /** Discards definitely uncommitted bytes without replacing the operation's original failure. */
@@ -769,6 +793,7 @@ export async function commitFileCreateInTx(
     size: args.staged.size,
   })
   if (!inserted) throw new FileConflictError(name)
+  await keepStagedFileContentInTx(tx, args.staged)
   if (args.secretProvenance) {
     await replaceWorkspaceFileSecretProvenanceInTx(
       tx,
@@ -3088,6 +3113,7 @@ export async function commitFileContentInTx(tx: DbTransaction, options: CommitFi
     currentFile.contentUpdatedAt.getTime() !== options.expectedUpdatedAt.getTime()
   )
     throw new ContentVersionConflictError(fileId)
+  await keepStagedFileContentInTx(tx, staged)
   if (options.collabDocState) await saveCollabDocStateInTx(tx, fileId, options.collabDocState)
   const versionHead = await loadWorkspaceFileVersionHead(fileId, tx)
   const missingProjectProvenance =

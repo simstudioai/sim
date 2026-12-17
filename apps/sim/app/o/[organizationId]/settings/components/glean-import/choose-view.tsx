@@ -3,14 +3,12 @@
 import type { ReactNode } from 'react'
 import { Chip } from '@sim/emcn'
 import type { GleanImport, GleanImportReport } from '@/lib/api/contracts/glean-import'
+import { countLabel } from '@/lib/core/utils/count-label'
 import {
   ContentList,
   KeepImporting,
 } from '@/app/o/[organizationId]/settings/components/glean-import/content-list'
-import {
-  countItems,
-  describePrivacy,
-} from '@/app/o/[organizationId]/settings/components/glean-import/copy'
+import { describePrivacy } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
 import {
   blockedReason,
   sectionsOf,
@@ -65,9 +63,9 @@ export function ChooseView({
           onClick={onImport}
         >
           {isStarting
-            ? 'Starting'
+            ? 'Starting...'
             : total > 0
-              ? `Import ${countItems(total)}`
+              ? `Import ${countLabel(total, 'item')}`
               : takesNew
                 ? 'Import only new items'
                 : 'Import'}

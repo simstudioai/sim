@@ -30,10 +30,7 @@ import type { LazyOutboxHandlerGroup } from '@/lib/core/outbox/service'
 import { CONNECTION_REQUEST_EMAIL_EVENT } from '@/lib/credential-groups/connection-request-event'
 import { CONNECTION_RECONNECT_NOTICE_EVENT } from '@/lib/credentials/reconnect-notice-event'
 import { EXECUTION_REMOVAL_STOP_EVENT } from '@/lib/execution/removal-stop-event'
-import {
-  GLEAN_IMPORT_NOTICE_EVENT,
-  GLEAN_IMPORT_STAGED_FILE_EVENT,
-} from '@/lib/glean/import/events'
+import { GLEAN_IMPORT_NOTICE_EVENT } from '@/lib/glean/import/events'
 import { DIRECT_GRANT_EMAIL_EVENT_TYPE } from '@/lib/invitations/direct-grant-event'
 import { SLACK_SEARCH_TURN_EVENT } from '@/lib/knowledge/application/slack-search/turn-event'
 import {
@@ -451,7 +448,7 @@ export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
     },
   },
   {
-    events: [GLEAN_IMPORT_NOTICE_EVENT, GLEAN_IMPORT_STAGED_FILE_EVENT],
+    events: [GLEAN_IMPORT_NOTICE_EVENT],
     load: async () => {
       const { gleanImportOutboxHandlers } = await import('@/lib/glean/import/outbox')
       return gleanImportOutboxHandlers

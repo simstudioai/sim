@@ -34,6 +34,7 @@ beforeEach(async () => {
   addNote('note-1')
 })
 afterEach(async () => {
+  vi.restoreAllMocks()
   await Promise.all(open.splice(0).map((session) => session.close()))
   await glean.stop()
 })
@@ -227,6 +228,26 @@ describe('listing', () => {
     expect(page.coverage).toBe('since')
   })
 
+  it('stops on a cursor that leads back to itself', async () => {
+    glean.agents = [agent('a'), agent('b')]
+    glean.pageSize = 0
+    await expect(list(openSession(), '0')).rejects.toThrow('next_cursor')
+  })
+
+  it.each([
+    [403, 'missing_scope'],
+    [404, 'toolset_disabled'],
+  ])(
+    'says that agents cannot be read when Glean answers %i, and not for an outage',
+    async (status, reason) => {
+      const readable = async () => (await openSession().probe()).readable.agent
+      glean.restStatus = (path) => (path === '/api/agents/search' ? status : undefined)
+      expect(await readable()).toEqual({ ok: false, reason, detail: expect.any(String) })
+      glean.restStatus = () => 500
+      expect(await readable()).toEqual({ ok: true })
+    }
+  )
+
   it('does not take an answer without a list for an empty one', async () => {
     glean.scripted = [
       (label) => (label === 'POST' ? { status: 200, body: '{"has_more":false}' } : undefined),
@@ -328,6 +349,23 @@ describe('reading', () => {
     expect(unpublished).toMatchObject({ neverPublished: true, draft: undefined })
   })
 
+  it('reads the same inputs from the fields themselves and from a JSON Schema of them', async () => {
+    glean.agents = [agent('mine')]
+    const ref = await listOne('mine')
+    const fields = { Tone: { type: 'string' }, type: { type: 'number' } }
+    for (const input_schema of [
+      fields,
+      { type: 'object', properties: fields, required: ['Tone'] },
+    ]) {
+      glean.schemas.set('mine', { input_schema })
+      const { schemas } = await readOne(ref)
+      expect(schemas?.inputs).toMatchObject([
+        { name: 'Tone', type: 'string' },
+        { name: 'type', type: 'number' },
+      ])
+    }
+  })
+
   it('calls an agent gone that Glean no longer has for the person', async () => {
     glean.agents = [agent('mine')]
     const ref = await listOne('mine')
@@ -360,7 +398,6 @@ describe('reading', () => {
     const ref = await listOne('mine')
     const item = await readOne(ref)
     const said = JSON.stringify([logged.mock.calls, ...logs.map(({ mock }) => mock.calls)])
-    vi.restoreAllMocks()
 
     expect(JSON.stringify([ref, item])).not.toContain(SECRET)
     expect(said).not.toContain(SECRET)

@@ -15,6 +15,7 @@ import {
   workspaceFiles,
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
+import { resetUploadsSetupMock, setUploadDirServer } from '@sim/testing/mocks/uploads-setup.mock'
 import { generateId } from '@sim/utils/id'
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, vi } from 'vitest'
@@ -43,6 +44,7 @@ import {
 import {
   fetchWorkspaceFileBuffer,
   getWorkspaceFile,
+  updateWorkspaceFileContent,
 } from '@/lib/uploads/contexts/workspace/file-manager'
 
 export const DAY_MS = 24 * HOUR_MS
@@ -86,8 +88,6 @@ export class FakeGlean implements GleanImportSource {
         scope: scope ?? ('person' as const),
         probe: async () => ({
           person: { gleanPersonId: this.personId, email: 'person@example.test', name: 'Person' },
-          grantedScopes: ['MCP'],
-          mcpTools: ['search'],
           readable: Object.fromEntries(
             GLEAN_ITEM_KINDS.map((kind) => [kind, { ok: true }])
           ) as Record<GleanItemKind, { ok: true }>,
@@ -158,20 +158,23 @@ export function document(
   }
 }
 
-/** Local object storage for the suite, at the root its `setup.server` mock reads. */
-export function withGleanFixtures(storage: { root: string }) {
+/** Local object storage for a suite that mocks `setup.server` with `uploadsSetupMock`. */
+export function withGleanFixtures() {
+  let root: string
   beforeAll(() => {
-    storage.root = mkdtempSync(path.join(tmpdir(), 'sim-glean-import-'))
+    root = mkdtempSync(path.join(tmpdir(), 'sim-glean-import-'))
+    setUploadDirServer(root)
   })
   afterEach(() => {
-    vi.useRealTimers()
+    vi.restoreAllMocks()
   })
   afterAll(async () => {
     if (workspaces.length > 0) {
       await deleteWorkspaceFixture(db, inArray(workspace.id, workspaces.splice(0)))
     }
     await removeFixtures()
-    await rm(storage.root, { recursive: true, force: true })
+    resetUploadsSetupMock()
+    await rm(root, { recursive: true, force: true })
   })
 }
 
@@ -261,14 +264,29 @@ export async function filesIn(workspaceId: string | null) {
   return files.sort((a, b) => (a.name < b.name ? -1 : 1))
 }
 
+/** Changes a file's text as its person does in Sim. */
+export const editFile = (
+  { userId }: GleanImportPerson,
+  workspaceId: string,
+  fileId: string,
+  text: string
+) =>
+  updateWorkspaceFileContent(workspaceId, fileId, userId, Buffer.from(text), undefined, {
+    version: { source: 'user', authorUserId: userId },
+    syncLiveDoc: false,
+  })
+
 /** A source whose sessions read a local server, as they read Glean's. */
-export const sourceOn = (server: FakeGleanServer): GleanImportSource => ({
+export const sourceOn = (
+  server: FakeGleanServer,
+  { grantedScopes = ['mcp', 'collections'] }: { grantedScopes?: string[] } = {}
+): GleanImportSource => ({
   isRegistered: async () => true,
   connection: async () => 'connected',
   async open({ userId }, signal) {
     const token = {
       accessToken: server.token,
-      grantedScopes: ['mcp', 'collections'],
+      grantedScopes,
       backendOrigin: server.origin,
       mcpServerUrl: `${server.origin}/mcp/default`,
     }

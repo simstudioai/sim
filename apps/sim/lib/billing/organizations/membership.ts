@@ -65,7 +65,6 @@ import { revokeWorkspaceCredentialMembershipsTx } from '@/lib/credentials/access
 import { acquireAdvisoryXactLock, acquireAdvisoryXactLocks } from '@/lib/db/advisory-locks'
 import { isRetryableTransactionError } from '@/lib/db/transaction'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
-import { stopMemberImports } from '@/lib/glean/import/membership'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
 import { removeMemberMeetings } from '@/lib/meetings/membership'
 import { type StoppedRun, stopLiveRunsTx } from '@/lib/mothership/async-runs/repository'
@@ -81,6 +80,7 @@ import {
   lockProjectsForResourceDepartureTx,
 } from '@/lib/projects/resource-handoff'
 import { removeWorkspaceSkillMembershipsTx } from '@/lib/skills/access'
+import { stopMemberImports } from '@/lib/source-import/membership'
 import { MEMBER_WORKSPACE_ENSURE_EVENT } from '@/lib/workspaces/member-workspaces/events'
 import { notAnotherMembersWorkspace } from '@/lib/workspaces/member-workspaces/scope'
 import { reassignSharedResourceOwnershipForWorkspaceMemberRemovalTx } from '@/lib/workspaces/resource-handoff'

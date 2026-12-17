@@ -1,10 +1,5 @@
 import type { RenderedFile } from '@/lib/glean/import/files/render'
-import {
-  contentsToCommit,
-  discardFiles,
-  type StagedFiles,
-  stageFiles,
-} from '@/lib/glean/import/files/staging'
+import { discardFiles, type StagedFiles, stageFiles } from '@/lib/glean/import/files/staging'
 import { type FileOutcome, FileTransaction } from '@/lib/glean/import/files/transaction'
 import { folderFor } from '@/lib/glean/import/folders'
 import type { GleanImportNote } from '@/lib/glean/import/ledger'
@@ -49,13 +44,13 @@ export function singleFileWriter<K extends GleanItemKind>({
         prior && keeps?.(prior, staged.notes)
           ? { outcome: 'unchanged' }
           : await files.write(staged.files.file, prior, folderFor(item, destinations))
-      await files.finish(contentsToCommit(staged))
+      await files.finish()
       switch (result.outcome) {
         case 'created':
         case 'updated':
         case 'conflict_copy':
           return { ...result, notes: staged.notes }
-        /** Nothing was written, so what was said of the file that is there still holds. */
+        // Nothing was written, so what was said of the file that is there still holds.
         default:
           return result
       }

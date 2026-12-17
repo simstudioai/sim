@@ -96,7 +96,9 @@ describe('signing in to Glean', () => {
       })
       if (url.href !== `${TENANT}/oauth/token`)
         throw new Error(`Fixture token request left the tenant: ${url.origin}`)
-      return answerToken(body)
+      const answer = await answerToken(body)
+      init.signal?.throwIfAborted()
+      return answer
     }
     if (url.origin !== TENANT) throw new Error(`Unexpected fixture request: ${url.origin}`)
     if (unavailable.some((document) => url.pathname.includes(document)))
@@ -301,21 +303,21 @@ describe('signing in to Glean', () => {
       expect(await registrations()).toBe(1)
       await signedIn(admin, first.mcpServer.id, { tokens: held(), expiresInMs: 60 * MINUTE })
       const owner = { organizationId: org, userId: admin }
-      await expect(loadOwnGleanGrant(owner, 'mcp')).resolves.toBeDefined()
+      await expect(loadOwnGleanGrant(owner)).resolves.toBeDefined()
 
       await removeOrganizationAccountMcpProvider.execute({
         principal,
         input: { ...input, connectorId: 'glean' },
       })
       expect(await registrations()).toBe(0)
-      await expect(loadOwnGleanGrant(owner, 'mcp')).rejects.toMatchObject({
+      await expect(loadOwnGleanGrant(owner)).rejects.toMatchObject({
         reason: 'not_registered',
       })
 
       await ensureOrganizationAccounts.execute({ principal, input })
       await register()
       expect(await registrations()).toBe(1)
-      await expect(loadOwnGleanGrant(owner, 'mcp')).rejects.toMatchObject({
+      await expect(loadOwnGleanGrant(owner)).rejects.toMatchObject({
         reason: 'not_signed_in',
       })
     })
@@ -457,8 +459,7 @@ describe('signing in to Glean', () => {
       mcpServerUrl: MCP_URL,
       signedInAt: expect.any(Date),
     }
-    expect(await source.getToken('mcp')).toEqual(expected)
-    expect(await source.getToken('rest')).toEqual(expected)
+    expect(await source.getToken()).toEqual(expected)
     expect(tokenPosts).toHaveLength(1)
   })
 
@@ -475,7 +476,7 @@ describe('signing in to Glean', () => {
         principal: createSessionPrincipal({ userId: admin, sessionId: generateId() }),
         input: { organizationId: org, connectorId: 'glean' },
       })
-      await expect(source().getToken('mcp')).rejects.toMatchObject({ reason: 'not_registered' })
+      await expect(source().getToken()).rejects.toMatchObject({ reason: 'not_registered' })
       await expect(loadPreregisteredClient(serverId)).rejects.toThrow(
         'Glean OAuth registration is not available'
       )
@@ -487,21 +488,21 @@ describe('signing in to Glean', () => {
       await db
         .insert(member)
         .values({ id: generateId(), organizationId: org, userId: other, role: 'member' })
-      await expect(source(other).getToken('rest')).rejects.toMatchObject({
+      await expect(source(other).getToken()).rejects.toMatchObject({
         reason: 'not_signed_in',
       })
       await enroll(other)
-      await expect(source(other).getToken('mcp')).rejects.toBeInstanceOf(GleanSignInRequiredError)
-      await expect(
-        loadOwnGleanGrant({ organizationId: org, userId: other }, 'mcp')
-      ).rejects.toMatchObject({ reason: 'not_signed_in' })
-      expect((await source().getToken('rest')).accessToken).toBe('held-access')
+      await expect(source(other).getToken()).rejects.toBeInstanceOf(GleanSignInRequiredError)
+      await expect(loadOwnGleanGrant({ organizationId: org, userId: other })).rejects.toMatchObject(
+        { reason: 'not_signed_in' }
+      )
+      expect((await source().getToken()).accessToken).toBe('held-access')
       await db.delete(user).where(eq(user.id, other))
     })
 
     it('returns a token with no recorded deadline as it is', async () => {
       await signedIn(admin, serverId, { tokens: held(), expiresInMs: null })
-      expect((await source().getToken('rest')).accessToken).toBe('held-access')
+      expect((await source().getToken()).accessToken).toBe('held-access')
       expect(tokenPosts).toEqual([])
     })
 
@@ -521,28 +522,49 @@ describe('signing in to Glean', () => {
           scope: SCOPE,
         })
       }
-      const token = await source().getToken('rest')
+      const token = await source().getToken()
       expect(token.accessToken).toBe('refreshed-access')
       expect(token.grantedScopes).toEqual(SCOPE.split(' '))
       expect(tokenPosts.map((post) => post.url)).toEqual([`${TENANT}/oauth/token`])
       expect((await stored(id)).accessTokenExpiresAt?.getTime()).toBeGreaterThan(
         Date.now() + 50 * MINUTE
       )
-      const grant = await loadOwnGleanGrant({ organizationId: org, userId: admin }, 'mcp')
+      const grant = await loadOwnGleanGrant({ organizationId: org, userId: admin })
       expect(grant.tokens.refresh_token).toBe('rotated-refresh')
 
-      expect((await source().getToken('mcp')).accessToken).toBe('refreshed-access')
+      expect((await source().getToken()).accessToken).toBe('refreshed-access')
       expect(tokenPosts).toHaveLength(1)
+    })
+
+    it('saves a rotated token though its caller stopped waiting while Glean was answering', async () => {
+      const id = await signedIn(admin, serverId, { tokens: held(), expiresInMs: -MINUTE })
+      const before = (await stored(id)).encryptedOauthTokenSet
+      const caller = new AbortController()
+      answerToken = () => {
+        caller.abort(new Error('Run paused'))
+        return jsonResponse({
+          access_token: 'refreshed-access',
+          refresh_token: 'rotated-refresh',
+          token_type: 'Bearer',
+          expires_in: 3600,
+        })
+      }
+      await source()
+        .getToken(caller.signal)
+        .catch(() => undefined)
+      await expect.poll(async () => (await stored(id)).encryptedOauthTokenSet).not.toBe(before)
+      const grant = await loadOwnGleanGrant({ organizationId: org, userId: admin })
+      expect(grant.tokens.refresh_token).toBe('rotated-refresh')
     })
 
     it('keeps the refresh token when Glean returns none', async () => {
       await signedIn(admin, serverId, { tokens: held(), expiresInMs: -MINUTE })
       answerToken = () =>
         jsonResponse({ access_token: 'refreshed-access', token_type: 'Bearer', expires_in: 3600 })
-      const token = await source().getToken('mcp')
+      const token = await source().getToken()
       expect(token.accessToken).toBe('refreshed-access')
       expect(token.grantedScopes).toEqual(SCOPE.split(' '))
-      const grant = await loadOwnGleanGrant({ organizationId: org, userId: admin }, 'mcp')
+      const grant = await loadOwnGleanGrant({ organizationId: org, userId: admin })
       expect(grant.tokens.refresh_token).toBe('held-refresh')
     })
 
@@ -551,20 +573,20 @@ describe('signing in to Glean', () => {
         tokens: held({ refresh_token: undefined }),
         expiresInMs: 2 * MINUTE,
       })
-      expect((await source().getToken('rest')).accessToken).toBe('held-access')
+      expect((await source().getToken()).accessToken).toBe('held-access')
       expect((await stored(id)).managedOauthStatus).toBe('active')
 
       await db
         .update(credential)
         .set({ accessTokenExpiresAt: new Date(Date.now() - MINUTE) })
         .where(eq(credential.id, id))
-      await expect(source().getToken('rest')).rejects.toMatchObject({ reason: 'needs_reauth' })
+      await expect(source().getToken()).rejects.toMatchObject({ reason: 'needs_reauth' })
       expect(await stored(id)).toMatchObject({
         managedOauthStatus: 'needs_reauth',
         encryptedOauthTokenSet: null,
       })
       expect(tokenPosts).toEqual([])
-      await expect(source().getToken('mcp')).rejects.toMatchObject({ reason: 'needs_reauth' })
+      await expect(source().getToken()).rejects.toMatchObject({ reason: 'needs_reauth' })
     })
 
     it('refreshes once after Glean refuses a token, and hands later callers the result', async () => {
@@ -577,21 +599,19 @@ describe('signing in to Glean', () => {
           expires_in: 3600,
         })
       const [first, second] = await Promise.all([
-        source().refreshToken('rest', 'held-access'),
-        source().refreshToken('mcp', 'held-access'),
+        source().refreshToken('held-access'),
+        source().refreshToken('held-access'),
       ])
       expect(first.accessToken).toBe('refreshed-access')
       expect(second.accessToken).toBe('refreshed-access')
-      expect((await source().refreshToken('rest', 'held-access')).accessToken).toBe(
-        'refreshed-access'
-      )
+      expect((await source().refreshToken('held-access')).accessToken).toBe('refreshed-access')
       expect(tokenPosts).toHaveLength(1)
     })
 
     it('marks the sign-in for reauthorization when Glean rejects the refresh token', async () => {
       const id = await signedIn(admin, serverId, { tokens: held(), expiresInMs: 2 * MINUTE })
       answerToken = () => jsonResponse({ error: 'invalid_grant' }, 400)
-      await expect(source().getToken('rest')).rejects.toMatchObject({ reason: 'needs_reauth' })
+      await expect(source().getToken()).rejects.toMatchObject({ reason: 'needs_reauth' })
       expect(await stored(id)).toMatchObject({
         managedOauthStatus: 'needs_reauth',
         encryptedOauthTokenSet: null,
@@ -604,7 +624,7 @@ describe('signing in to Glean', () => {
         await signInAgain(id)
         return jsonResponse({ error: 'invalid_grant' }, 400)
       }
-      expect((await source().getToken('rest')).accessToken).toBe('second-sign-in')
+      expect((await source().getToken()).accessToken).toBe('second-sign-in')
       expect((await stored(id)).managedOauthStatus).toBe('active')
     })
 
@@ -618,8 +638,8 @@ describe('signing in to Glean', () => {
           expires_in: 3600,
         })
       }
-      expect((await source().getToken('rest')).accessToken).toBe('second-sign-in')
-      const grant = await loadOwnGleanGrant({ organizationId: org, userId: admin }, 'rest')
+      expect((await source().getToken()).accessToken).toBe('second-sign-in')
+      const grant = await loadOwnGleanGrant({ organizationId: org, userId: admin })
       expect(grant.tokens.refresh_token).toBe('second-refresh')
     })
 
@@ -632,7 +652,7 @@ describe('signing in to Glean', () => {
         })
         return jsonResponse({ access_token: 'orphan', token_type: 'Bearer', expires_in: 3600 })
       }
-      await expect(source().getToken('rest')).rejects.toMatchObject({ reason: 'not_registered' })
+      await expect(source().getToken()).rejects.toMatchObject({ reason: 'not_registered' })
     })
 
     it('does not fall back to a sign-in that was removed while the refresh failed', async () => {
@@ -644,7 +664,7 @@ describe('signing in to Glean', () => {
         })
         throw new TypeError('fetch failed')
       }
-      await expect(source().getToken('rest')).rejects.toMatchObject({ reason: 'not_registered' })
+      await expect(source().getToken()).rejects.toMatchObject({ reason: 'not_registered' })
     })
 
     it('does not fall back to a token that a newer, unusable sign-in replaced', async () => {
@@ -657,7 +677,7 @@ describe('signing in to Glean', () => {
           .where(eq(credential.id, id))
         return jsonResponse({ error: 'invalid_grant' }, 400)
       }
-      await expect(source().getToken('rest')).rejects.toBeInstanceOf(GleanTokenRefreshConflictError)
+      await expect(source().getToken()).rejects.toBeInstanceOf(GleanTokenRefreshConflictError)
       expect((await stored(id)).managedOauthStatus).toBe('active')
     })
 
@@ -677,26 +697,26 @@ describe('signing in to Glean', () => {
     ])('treats %s as an outage and leaves the sign-in alone', async (_name, answer) => {
       const id = await signedIn(admin, serverId, { tokens: held(), expiresInMs: 2 * MINUTE })
       answerToken = answer
-      expect((await source().getToken('rest')).accessToken).toBe('held-access')
+      expect((await source().getToken()).accessToken).toBe('held-access')
 
       await db
         .update(credential)
         .set({ accessTokenExpiresAt: new Date(Date.now() - MINUTE) })
         .where(eq(credential.id, id))
       const failure = await source()
-        .getToken('rest')
+        .getToken()
         .catch((error: unknown) => error)
       expect(failure).toBeInstanceOf(Error)
       expect(failure).not.toBeInstanceOf(GleanSignInRequiredError)
       expect(await stored(id)).toMatchObject({ managedOauthStatus: 'active' })
-      const grant = await loadOwnGleanGrant({ organizationId: org, userId: admin }, 'rest')
+      const grant = await loadOwnGleanGrant({ organizationId: org, userId: admin })
       expect(grant.tokens.refresh_token).toBe('held-refresh')
     })
 
     it('reports a 5xx as the token endpoint being unavailable', async () => {
       await signedIn(admin, serverId, { tokens: held(), expiresInMs: -MINUTE })
       answerToken = () => jsonResponse({ error: 'invalid_grant' }, 503)
-      await expect(source().getToken('rest')).rejects.toBeInstanceOf(
+      await expect(source().getToken()).rejects.toBeInstanceOf(
         McpOauthTokenEndpointUnavailableError
       )
     })
@@ -704,14 +724,14 @@ describe('signing in to Glean', () => {
     it("leaves the sign-in alone when Glean refuses the organization's client", async () => {
       const id = await signedIn(admin, serverId, { tokens: held(), expiresInMs: 2 * MINUTE })
       answerToken = () => jsonResponse({ error: 'invalid_client' }, 401)
-      expect((await source().getToken('rest')).accessToken).toBe('held-access')
+      expect((await source().getToken()).accessToken).toBe('held-access')
 
       await db
         .update(credential)
         .set({ accessTokenExpiresAt: new Date(Date.now() - MINUTE) })
         .where(eq(credential.id, id))
       const failure = await source()
-        .getToken('rest')
+        .getToken()
         .catch((error: unknown) => error)
       expect(failure).toBeInstanceOf(GleanRegistrationRejectedError)
       expect(failure).toMatchObject({ problem: 'invalid_client' })
@@ -721,10 +741,10 @@ describe('signing in to Glean', () => {
     it('never posts the refresh token or the secret to a token endpoint off the tenant', async () => {
       const id = await signedIn(admin, serverId, { tokens: held(), expiresInMs: -MINUTE })
       tokenEndpoint = `${ELSEWHERE}/oauth/token`
-      await expect(source().getToken('rest')).rejects.toMatchObject({
+      await expect(source().getToken()).rejects.toMatchObject({
         problem: 'token_endpoint_off_tenant',
       })
-      await expect(source().refreshToken('mcp', 'held-access')).rejects.toMatchObject({
+      await expect(source().refreshToken('held-access')).rejects.toMatchObject({
         problem: 'token_endpoint_off_tenant',
       })
       expect(tokenPosts).toEqual([])
@@ -736,9 +756,9 @@ describe('signing in to Glean', () => {
       unavailable = ['oauth-protected-resource']
       answerToken = () =>
         jsonResponse({ access_token: 'refreshed-access', token_type: 'Bearer', expires_in: 3600 })
-      expect((await source().getToken('rest')).accessToken).toBe('refreshed-access')
+      expect((await source().getToken()).accessToken).toBe('refreshed-access')
 
-      const grant = await loadOwnGleanGrant({ organizationId: org, userId: admin }, 'rest')
+      const grant = await loadOwnGleanGrant({ organizationId: org, userId: admin })
       expect(grant.tokens.issuer).toBe(`${TENANT}/oauth`)
     })
 
@@ -747,8 +767,8 @@ describe('signing in to Glean', () => {
       advertisedServers = []
       answerToken = () =>
         jsonResponse({ access_token: 'refreshed-access', token_type: 'Bearer', expires_in: 3600 })
-      expect((await source().getToken('rest')).accessToken).toBe('refreshed-access')
-      const grant = await loadOwnGleanGrant({ organizationId: org, userId: admin }, 'rest')
+      expect((await source().getToken()).accessToken).toBe('refreshed-access')
+      const grant = await loadOwnGleanGrant({ organizationId: org, userId: admin })
       expect(grant.tokens.issuer).toBe(`${TENANT}/oauth`)
     })
 
@@ -757,7 +777,7 @@ describe('signing in to Glean', () => {
       const before = await stored(id)
       unavailable = ['/.well-known/']
       const failure = await source()
-        .getToken('rest')
+        .getToken()
         .catch((error: unknown) => error)
       expect(failure).toBeInstanceOf(Error)
       expect(failure).not.toBeInstanceOf(GleanRegistrationRejectedError)
@@ -766,7 +786,7 @@ describe('signing in to Glean', () => {
       expect(await stored(id)).toEqual(before)
     })
 
-    /** The SDK quotes a refusal's body in its error, and every caller up the stack logs that error. */
+    // The SDK quotes a refusal's body in its error, and every caller up the stack logs that error.
     describe('a token response that echoes the request', () => {
       /** Short, because the engine truncates a long body when it quotes one. */
       const ECHOED = 'kR7-echoed'
@@ -788,7 +808,7 @@ describe('signing in to Glean', () => {
       ])('never reaches the error of a token refresh (%s)', async (_name, answer) => {
         await signedIn(admin, serverId, { tokens: held(), expiresInMs: -MINUTE })
         answerToken = answer
-        expect(await failureOf(source().getToken('rest'))).not.toContain(ECHOED)
+        expect(await failureOf(source().getToken())).not.toContain(ECHOED)
         expect(tokenPosts).toHaveLength(1)
       })
 
@@ -799,7 +819,7 @@ describe('signing in to Glean', () => {
         })
         await signedIn(admin, serverId, { tokens: held(), expiresInMs: 60 * MINUTE })
         answerToken = echo('invalid_client')
-        const grant = await loadOwnGleanGrant({ organizationId: org, userId: admin }, 'mcp')
+        const grant = await loadOwnGleanGrant({ organizationId: org, userId: admin })
         const failure = await failureOf(
           mcpService.discoverManagedMcpTools(
             serverId,
@@ -817,7 +837,7 @@ describe('signing in to Glean', () => {
         tokens: held({ issuer: `${ELSEWHERE}/` }),
         expiresInMs: -MINUTE,
       })
-      await expect(source().getToken('rest')).rejects.toMatchObject({
+      await expect(source().getToken()).rejects.toMatchObject({
         problem: 'authorization_server_changed',
       })
       expect(tokenPosts).toEqual([])

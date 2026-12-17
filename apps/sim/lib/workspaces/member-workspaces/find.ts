@@ -1,6 +1,7 @@
 import { db } from '@sim/db'
 import { organization, workspace } from '@sim/db/schema'
 import { and, eq, isNull } from 'drizzle-orm'
+import { isMemberWorkspaceOrganizationEntitled } from '@/lib/workspaces/member-workspaces/provision'
 
 /** A member's own workspace in the organization; null while they have none they can use. */
 export async function findMemberWorkspace({
@@ -24,11 +25,14 @@ export async function findMemberWorkspace({
   return row?.id ?? null
 }
 
-/** Whether members without a workspace of their own are given one; those who have one keep it. */
+/**
+ * Whether members without a workspace of their own are given one: the setting is on and the plan
+ * still has it. Those who have one keep it.
+ */
 export async function areMemberWorkspacesEnabled(organizationId: string): Promise<boolean> {
   const [row] = await db
     .select({ enabled: organization.memberWorkspacesEnabled })
     .from(organization)
     .where(eq(organization.id, organizationId))
-  return row?.enabled ?? false
+  return row?.enabled === true && isMemberWorkspaceOrganizationEntitled(organizationId)
 }

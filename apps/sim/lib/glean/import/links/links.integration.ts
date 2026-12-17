@@ -6,17 +6,13 @@ import { db } from '@sim/db'
 import { auditLog, member, simLink, sourceImport, sourceImportItem } from '@sim/db/schema'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { createDeferred } from '@sim/testing/helpers/deferred'
+import { uploadsSetupMock } from '@sim/testing/mocks/uploads-setup.mock'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const storage = vi.hoisted(() => ({ root: '' }))
 const links = vi.hoisted(() => ({ on: true }))
 const wiring = vi.hoisted(() => ({ source: undefined as unknown, kinds: [] as unknown[] }))
-vi.mock('@/lib/uploads/core/setup.server', () => ({
-  get UPLOAD_DIR_SERVER() {
-    return storage.root
-  },
-}))
+vi.mock('@/lib/uploads/core/setup.server', () => uploadsSetupMock)
 vi.mock('@/lib/core/config/feature-flags', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/core/config/feature-flags')>()
   return {
@@ -56,7 +52,7 @@ import type { GleanImportSource } from '@/lib/glean/import/source'
 import type { GleanImportPerson } from '@/lib/glean/import/writer'
 import { createGleanSession } from '@/lib/glean/session'
 import type { GleanGoLinkItem } from '@/lib/glean/types'
-import { addMember } from '@/lib/meetings/fixtures.test-helpers'
+import { addMember, waitForBlockedQuery } from '@/lib/meetings/fixtures.test-helpers'
 import {
   createSimLink,
   deleteSimLink,
@@ -66,7 +62,7 @@ import {
 import { isSimLinksEnabled } from '@/lib/sim-links/feature-flag'
 import type { SimLinkFields } from '@/lib/sim-links/validation'
 
-withGleanFixtures(storage)
+withGleanFixtures()
 
 const OTHER = 'someone.else@acme.example'
 
@@ -400,14 +396,12 @@ describe('a name that is taken', () => {
     await inserted.promise
     shortcuts = [own(1, 'plan')]
     const running = runFor(person)
-    await vi.waitFor(async () => {
-      const [{ count }] = await db.execute<{ count: number }>(
-        `SELECT count(*)::int AS count FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE 'insert into "sim_link"%' AND datname = current_database()`
-      )
-      expect(count).toBe(1)
-    })
-    commit.resolve()
-    await byHand
+    try {
+      await waitForBlockedQuery('insert into "sim_link"')
+    } finally {
+      commit.resolve()
+      await byHand
+    }
     await running
     expect((await items())[1].reason).toBe('name_conflict')
   })
@@ -686,7 +680,7 @@ it('keeps the links of two Glean tenants apart, though their IDs are the same', 
   await changeSelection(person, { sections: [{ section: 'go_link', mode: 'only_selected' }] })
   const listed = await items()
   await changeSelection(person, { items: [{ id: listed[1].id, selected: true }] })
-  /** The same person, signed in to another tenant: a server at another address. */
+  // The same person, signed in to another tenant: a server at another address.
   await (await gleanOf(person)).stop()
   servers.delete(person.userId)
   shortcuts = [own(1, 'second')]

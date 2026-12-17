@@ -1,4 +1,4 @@
-import type { sourceImport, sourceImportRun } from '@sim/db/schema'
+import type { sourceImport } from '@sim/db/schema'
 import { z } from 'zod'
 import { GLEAN_IMPORT_SECTIONS } from '@/lib/glean/import/ledger'
 import { GLEAN_ITEM_KINDS, type GleanItemKind } from '@/lib/glean/types'
@@ -110,4 +110,3 @@ export function readDiscoveryState(stored: unknown): GleanDiscoveryState {
 }
 
 export type GleanImportRow = typeof sourceImport.$inferSelect
-export type GleanImportRunRow = typeof sourceImportRun.$inferSelect

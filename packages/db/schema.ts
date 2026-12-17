@@ -11024,7 +11024,7 @@ export interface SourceImportObjectRef {
   contentHash?: string
 }
 
-/** One more Sim object an item became, such as a skill's second file. */
+/** One more Sim object an item became, such as the file beside a document with its comments. */
 export interface SourceImportExtraObject {
   /** Stable within its item. */
   key: string
@@ -11099,8 +11099,6 @@ export const sourceImport = pgTable(
     destinations: jsonb('destinations').$type<Record<string, string>>().notNull().default({}),
     firstImportedAt: timestamp('first_imported_at'),
     lastRunCompletedAt: timestamp('last_run_completed_at'),
-    /** When they last opened their report. A run that finished after it is news to them. */
-    reportSeenAt: timestamp('report_seen_at'),
     /** Items that have a Sim object, counted from the items when a run ends. */
     importedCount: integer('imported_count').notNull().default(0),
     /** Items whose last attempt failed, counted from the items when a run ends. */
@@ -11172,7 +11170,6 @@ export const sourceImportRun = pgTable(
     importId: text('import_id')
       .notNull()
       .references(() => sourceImport.id, { onDelete: 'cascade' }),
-    /** What started it. */
     trigger: text('trigger').notNull(),
     /** Who started it. Null for one nobody did, and once their account is deleted. */
     startedBy: text('started_by').references(() => user.id, { onDelete: 'set null' }),
@@ -11181,6 +11178,11 @@ export const sourceImportRun = pgTable(
     lease: integer('lease').notNull().default(0),
     /** The step it has reached, saved before the next one starts. */
     progress: jsonb('progress').notNull().default({}),
+    /**
+     * The items an admin confirmed as they started the organization's import; null for any other run.
+     * They never change, and can be thousands, so they are kept out of what is saved as it goes.
+     */
+    confirmedItemIds: jsonb('confirmed_item_ids').$type<string[]>(),
     /** What it has done so far, for the progress screen. The items are the record. */
     counts: jsonb('counts').notNull().default({}),
     error: text('error'),
@@ -11309,10 +11311,6 @@ export const sourceImportItem = pgTable(
     index('source_import_item_pending_idx')
       .on(table.importId, table.kind, table.id)
       .where(sql`${table.pending}`),
-    index('source_import_item_status_idx').on(table.importId, table.status, table.section),
-    index('source_import_item_object_idx')
-      .on(table.simObjectId)
-      .where(sql`${table.simObjectId} IS NOT NULL`),
     check(
       'source_import_item_status_check',
       sql`${table.status} IN (${sqlTextList(SOURCE_IMPORT_ITEM_STATUSES)})`

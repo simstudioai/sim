@@ -29,8 +29,9 @@ export function GleanImportNoticeEmail({
     <EmailLayout preview='Importing from Glean is turned off' showUnsubscribe={false}>
       <Text style={baseStyles.paragraph}>
         Glean no longer accepts the connection that <EmailStrong>{organizationName}</EmailStrong>{' '}
-        set up for Sim, so importing from Glean is turned off for everyone. Check the client ID and
-        secret in Glean and in Sim, then turn the import on again. What was already imported stays.
+        set up for Sim, so importing from Glean is turned off for everyone. Check the OAuth client
+        your Glean admin made for Sim. If its ID or secret changed, remove the Glean connection in
+        Sim and set it up again. Then turn importing back on. What was already imported stays.
       </Text>
       <EmailButton href={link}>Open settings</EmailButton>
     </EmailLayout>

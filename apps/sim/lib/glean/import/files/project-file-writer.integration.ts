@@ -2,15 +2,11 @@
  * Project files as files in the person's workspace, on real PostgreSQL and storage: word for word,
  * never over the person's own work, and never undone by an answer of Glean's that is out of date.
  */
+import { uploadsSetupMock } from '@sim/testing/mocks/uploads-setup.mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const storage = vi.hoisted(() => ({ root: '' }))
 const wiring = vi.hoisted(() => ({ source: undefined as unknown, kinds: [] as unknown[] }))
-vi.mock('@/lib/uploads/core/setup.server', () => ({
-  get UPLOAD_DIR_SERVER() {
-    return storage.root
-  },
-}))
+vi.mock('@/lib/uploads/core/setup.server', () => uploadsSetupMock)
 vi.mock('@/lib/glean/import/wiring', () => ({ gleanImportWiring: wiring }))
 
 import {
@@ -20,6 +16,7 @@ import {
 import { projectFileWriter } from '@/lib/glean/import/files/project-file-writer'
 import {
   addPerson,
+  editFile,
   FakeGlean,
   filesIn,
   itemsOf,
@@ -30,12 +27,9 @@ import { importWith } from '@/lib/glean/import/kinds'
 import { workOnRun } from '@/lib/glean/import/run'
 import { startRun } from '@/lib/glean/import/runs'
 import type { GleanProjectFileItem } from '@/lib/glean/types'
-import {
-  deleteWorkspaceFile,
-  updateWorkspaceFileContent,
-} from '@/lib/uploads/contexts/workspace/file-manager'
+import { deleteWorkspaceFile } from '@/lib/uploads/contexts/workspace/file-manager'
 
-withGleanFixtures(storage)
+withGleanFixtures()
 
 let glean: FakeGlean
 let person: Awaited<ReturnType<typeof addPerson>>
@@ -67,11 +61,7 @@ async function importNow(...items: GleanProjectFileItem[]) {
   await workOnRun(run.id)
   return filesIn(workspaceId)
 }
-const edit = (fileId: string, text: string) =>
-  updateWorkspaceFileContent(workspaceId, fileId, person.userId, Buffer.from(text), undefined, {
-    version: { source: 'user', authorUserId: person.userId },
-    syncLiveDoc: false,
-  })
+const edit = (fileId: string, text: string) => editFile(person, workspaceId, fileId, text)
 const texts = (files: { name: string; text: string }[]) =>
   files.map(({ name, text }) => [name, text])
 

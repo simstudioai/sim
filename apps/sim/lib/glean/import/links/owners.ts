@@ -31,7 +31,7 @@ export async function findCreators(
     if (creators.has(email)) shared.add(email)
     creators.set(email, person)
   }
-  /** Accounts can differ only in the case of their email, and then nothing says which one it is. */
+  // Accounts can differ only in the case of their email, and then nothing says which one it is.
   for (const email of shared) creators.delete(email)
   return creators
 }

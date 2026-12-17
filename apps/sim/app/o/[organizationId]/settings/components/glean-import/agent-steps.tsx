@@ -12,7 +12,7 @@ import { LoadFailed } from '@/app/o/[organizationId]/settings/components/glean-i
 import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
-import { useFinishGleanImportStep, useGleanImportItems } from '@/hooks/queries/glean-import'
+import { useGleanImportItems, useUpdateGleanImportItem } from '@/hooks/queries/glean-import'
 
 interface StepItemProps {
   organizationId: string
@@ -26,7 +26,7 @@ interface StepItemProps {
 }
 
 function StepItem({ organizationId, step, item, workspaceId, onPress, onDone }: StepItemProps) {
-  const finish = useFinishGleanImportStep(organizationId)
+  const finish = useUpdateGleanImportItem(organizationId)
   const title = item.title || 'Untitled'
   /** Until the list is read again and it goes away. A newer version takes its place in the same row. */
   const isFinished = finish.isSuccess && finish.variables.version === item.version
@@ -34,7 +34,7 @@ function StepItem({ organizationId, step, item, workspaceId, onPress, onDone }: 
   /** Where the keyboard went when no other agent was left to go on to. */
   const wentToRef = useRef<Element | null>(null)
 
-  /** It stays when saving fails, so the keyboard comes back to it, unless the person has moved on. */
+  // It stays when saving fails, so the keyboard comes back to it, unless the person has moved on.
   useEffect(() => {
     if (finish.isError && wentToRef.current === document.activeElement) buttonRef.current?.focus()
   }, [finish.isError])
@@ -77,11 +77,13 @@ function StepItem({ organizationId, step, item, workspaceId, onPress, onDone }: 
             if (!item.version) return
             const wasLast = onPress(event.currentTarget)
             wentToRef.current = wasLast ? document.activeElement : null
-            /** Not `mutate`: this is gone by the end, and its callbacks with it. The hook says what failed. */
-            finish.mutateAsync({ itemId: item.id, step, version: item.version }).then(
-              () => onDone(title),
-              () => {}
-            )
+            // Not `mutate`: this is gone by the end, and its callbacks with it. The hook says what failed.
+            finish
+              .mutateAsync({ itemId: item.id, completedStep: step, version: item.version })
+              .then(
+                () => onDone(title),
+                () => {}
+              )
           }}
         >
           Done

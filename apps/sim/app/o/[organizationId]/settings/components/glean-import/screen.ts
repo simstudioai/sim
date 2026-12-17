@@ -4,6 +4,7 @@ import {
   hasFoundNothing,
   IMPORTED_SECTIONS,
   type ImportedSection,
+  KIND_REFUSALS,
 } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
 import { isRunGoing } from '@/hooks/queries/glean-import'
 
@@ -24,7 +25,7 @@ type GleanImportScreen =
 export function gleanImportScreen(state: GleanImport): GleanImportScreen {
   const { latestRun: run } = state
   if (state.firstImportedAt !== null) return 'report'
-  /** A run that was stopped by turning imports off waits, with its progress, to carry on. */
+  // A run that was stopped by turning imports off waits, with its progress, to carry on.
   if (run && isRunGoing(run)) return run.trigger === 'preview' ? 'scanning' : 'importing'
   if (!state.enabled) return 'off'
   if (state.connection === 'not_registered') return 'unavailable'
@@ -65,8 +66,8 @@ export function sectionsOf({ kinds }: Pick<GleanImport, 'kinds'>): ImportedSecti
 /** Why nothing of a type can come over now; null when it can. */
 export function blockedReason(state: GleanImport, section: ImportedSection): string | null {
   const kind = gleanImportKindOf(section)
-  const unreadable = state.kinds.find((row) => row.kind === kind && !row.readable)
-  if (unreadable) return unreadable.reason ?? 'Not available to import.'
+  const refusal = state.kinds.find((row) => row.kind === kind)?.reason
+  if (refusal) return KIND_REFUSALS[refusal]
   if (NEEDS_WORKSPACE.has(kind) && state.personalWorkspaceId === null) {
     return state.personalWorkspacesEnabled
       ? 'Needs your personal workspace, which is not ready yet.'

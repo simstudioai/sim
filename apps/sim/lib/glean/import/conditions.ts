@@ -225,16 +225,12 @@ export const itemToRebuild = sql<boolean>`(${and(
 
 export function itemMatches(filter: GleanImportItemView): SQL | undefined {
   switch (filter) {
-    case 'imported':
-      return itemInSim
     case 'failed':
       return itemFailed
     case 'waiting':
       return itemWaiting
     case 'skipped':
       return eq(sourceImportItem.status, 'skipped')
-    case 'deleted_in_sim':
-      return itemDeletedInSim
     case 'kept_sim_edit':
       return itemKeptSimEdit
     case 'end_unsure':

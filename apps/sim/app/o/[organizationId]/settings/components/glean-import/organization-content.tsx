@@ -18,7 +18,7 @@ import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/compo
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   type useGleanOrganizationImport,
-  useStartGleanOrganizationListing,
+  useStartGleanOrganizationRun,
 } from '@/hooks/queries/glean-import'
 
 interface OrganizationContentProps {
@@ -62,8 +62,8 @@ interface GoLinksRowProps extends Omit<OrganizationContentProps, 'query'> {
 }
 
 function GoLinksRow({ organizationId, state, onOpenOwnImport }: GoLinksRowProps) {
-  const { blocked, run, last } = state
-  const look = useStartGleanOrganizationListing(organizationId)
+  const { blocked, run, lastImport: last } = state
+  const look = useStartGleanOrganizationRun(organizationId)
   const [isAddOpen, setIsAddOpen] = useState(false)
   /** Which import's, since another admin can finish one while these are read. */
   const [resultsOf, setResultsOf] = useState<string | null>(null)
@@ -99,7 +99,7 @@ function GoLinksRow({ organizationId, state, onOpenOwnImport }: GoLinksRowProps)
       <Chip
         disabled={blocked !== null || adding !== null}
         onClick={() => {
-          look.mutate()
+          look.mutate({ action: 'preview' })
           setIsAddOpen(true)
         }}
       >

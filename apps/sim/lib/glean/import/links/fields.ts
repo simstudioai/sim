@@ -2,6 +2,7 @@ import { sha256Hex } from '@sim/security/hash'
 import { truncateAtCodePoint } from '@sim/utils/string'
 import type { GleanImportNote } from '@/lib/glean/import/ledger'
 import type { GleanWriteResult } from '@/lib/glean/import/writer'
+import { isGleanHost } from '@/lib/glean/links'
 import type { GleanGoLinkItem } from '@/lib/glean/types'
 import {
   SIM_LINK_DESCRIPTION_MAX_LENGTH,
@@ -27,9 +28,7 @@ const FIELD_NAMES: Record<string, string> = { name: 'Name', url: 'Destination' }
 
 /** Whether a destination Sim took is a page of Glean itself. */
 function isInGlean(url: string | null): boolean {
-  if (!url) return false
-  const { hostname } = new URL(url.replaceAll(SIM_LINK_VARIABLE, 'value'))
-  return hostname === 'glean.com' || hostname.endsWith('.glean.com')
+  return url !== null && isGleanHost(new URL(url.replaceAll(SIM_LINK_VARIABLE, 'value')).hostname)
 }
 
 /**
@@ -48,7 +47,7 @@ export function toSimLinkFields(link: GoLinkContent): GoLinkFields {
     defaultUrl: null,
     description: truncateAtCodePoint(description, SIM_LINK_DESCRIPTION_MAX_LENGTH, ''),
     unlisted: link.unlisted,
-    /** Nobody may change in Sim what they could not in Glean. */
+    // Nobody may change in Sim what they could not in Glean.
     restrictEdit: !link.editableByEveryone,
   }
   const withoutDefault = simLinkFieldsSchema.safeParse(candidate)

@@ -34,7 +34,7 @@ export const signedInGlean: GleanImportSource = {
 
   async connection(person) {
     try {
-      await loadOwnGleanGrant(person, 'mcp')
+      await loadOwnGleanGrant(person)
       return 'connected'
     } catch (error) {
       if (error instanceof GleanSignInRequiredError) return error.reason
@@ -44,7 +44,7 @@ export const signedInGlean: GleanImportSource = {
 
   async open(actor, signal) {
     const source = createGleanTokenSource(actor)
-    const { backendOrigin, signedInAt } = await inImportTerms(source.getToken('mcp', signal))
+    const { backendOrigin, signedInAt } = await inImportTerms(source.getToken(signal))
     /** A session asks whose Glean it is once, so it is never carried on with another sign-in. */
     const ofSameSignIn = async (asked: Promise<GleanToken>): Promise<GleanToken> => {
       const token = await inImportTerms(asked)
@@ -71,9 +71,9 @@ export const signedInGlean: GleanImportSource = {
             return await probe()
           } catch (error) {
             if (!(error instanceof GleanUnreadableError)) throw error
-            /** A sign-in without the scope everything needs is put right by signing in again. */
+            // A sign-in without the scope everything needs is put right by signing in again.
             if (error.reason === 'missing_scope') throw new GleanSignInError('needs_reauth')
-            /** A tool the server does not offer is the Glean admin's to turn on. */
+            // A tool the server does not offer is the Glean admin's to turn on.
             if (error.reason === 'toolset_disabled') throw new GleanPermissionError()
             throw error
           }

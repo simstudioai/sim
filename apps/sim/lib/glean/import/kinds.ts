@@ -74,7 +74,6 @@ export interface GleanRemoteKind extends GleanKind {
   remote: RemoteStore
 }
 
-/** A kind of Glean item that Sim can import. */
 export type GleanKindImport = GleanWrittenKind | GleanRemoteKind
 
 /** Joins a writer to the import, keeping what it staged to itself. */

@@ -6,7 +6,7 @@ import {
   apiClientRequestMockFns,
 } from '@sim/testing/mocks/api-client-request.mock'
 import { emcnMock } from '@sim/testing/mocks/emcn.mock'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
@@ -14,10 +14,16 @@ vi.mock('@/lib/api/client/request', () => apiClientRequestMock)
 vi.mock('@sim/emcn', () => emcnMock)
 
 import {
+  getGleanImportContract,
   listGleanImportItemsContract,
   updateGleanImportSelectionContract,
 } from '@/lib/api/contracts/glean-import'
-import { useGleanImportItems, useUpdateGleanImportSelection } from '@/hooks/queries/glean-import'
+import {
+  useGleanImport,
+  useGleanImportItems,
+  useUpdateGleanImportSelection,
+} from '@/hooks/queries/glean-import'
+import { gleanImportKeys } from '@/hooks/queries/utils/glean-import-keys'
 
 const mockRequestJson = apiClientRequestMockFns.mockRequestJson
 
@@ -33,6 +39,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   await act(async () => root.unmount())
+  focusManager.setFocused(undefined)
   client.clear()
 })
 
@@ -92,4 +99,40 @@ it('puts back only the choice that failed to save, and keeps the one made after 
   saves[0].fail()
   await settled(() => expect(saves.map(({ id }) => id)).toEqual(['first', 'second']))
   await settled(() => expect(ticked()).toEqual(['first']))
+})
+
+it('keeps showing a choice that is being saved when the person comes back to the page', async () => {
+  mockRequestJson.mockImplementation((contract) =>
+    contract === getGleanImportContract
+      ? Promise.resolve({ import: { keepImporting: true, latestRun: null } })
+      : new Promise(() => {})
+  )
+  let current!: ReturnType<typeof useGleanImport>
+  let choose!: ReturnType<typeof useUpdateGleanImportSelection>
+  function Probe() {
+    current = useGleanImport('org-1')
+    choose = useUpdateGleanImportSelection('org-1')
+    return null
+  }
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <Probe />
+      </QueryClientProvider>
+    )
+  )
+  await settled(() => expect(current.data?.keepImporting).toBe(true))
+  await act(async () => choose.mutate({ body: { keepImporting: false } }))
+  await settled(() => expect(current.data?.keepImporting).toBe(false))
+
+  const later = Date.now() + 60_000
+  vi.spyOn(Date, 'now').mockReturnValue(later)
+  await act(async () => {
+    focusManager.setFocused(false)
+    focusManager.setFocused(true)
+  })
+  await settled(() => expect(client.isFetching()).toBe(0))
+  expect(client.getQueryData(gleanImportKeys.detail('org-1'))).toMatchObject({
+    keepImporting: false,
+  })
 })

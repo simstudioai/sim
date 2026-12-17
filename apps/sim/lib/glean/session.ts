@@ -46,7 +46,6 @@ const EXTRA_SCOPES: { [K in GleanItemKind]?: string } = {
   go_link: 'shortcuts',
   project: 'collections',
   agent: 'agents',
-  skill: 'skills',
 }
 
 /** Glean's metadata and its docs write the same scope in different case. */
@@ -86,17 +85,14 @@ export function createGleanSession({
     const answer = await mcp.call('memory_schema', {})
     return parseGleanAnswer('memory_schema', callerSchema, answer).authenticated_user
   }
-  /** Who the sign-in belongs to. */
   const caller = once(askWhoTheyAre)
   /** The ID Glean knows the person by, as far as it can be told. */
   const ownId = once(() => findOwnGleanId({ mcp, rest, caller }))
 
   const memoryEntries = createMemoryEntries(mcp)
   const goLinks = createGoLinkReader(rest, caller, scope)
-  /**
-   * Skills would add a reader here. For the organization's import
-   * only one that goes by its scope: any other would list the admin's own things for every admin.
-   */
+  // An organization's import gets only readers that go by scope: any other would list the admin's
+  // own items for every admin.
   const readers: { [K in GleanItemKind]?: GleanReader<K> } =
     scope === 'organization'
       ? { go_link: goLinks }
@@ -118,21 +114,30 @@ export function createGleanSession({
   ): Promise<GleanKindReadability> => {
     const scope = EXTRA_SCOPES[kind]
     if (scope && lacksScope(grantedScopes, scope)) {
-      return { ok: false, why: `The Glean sign-in lacks the ${scope} permission` }
+      return {
+        ok: false,
+        reason: 'missing_scope',
+        detail: `The Glean sign-in lacks the ${scope} permission`,
+      }
     }
     const reader = readers[kind]
-    if (!reader) return { ok: false, why: 'Sim does not import these yet' }
+    if (!reader) {
+      return { ok: false, reason: 'toolset_disabled', detail: `This import has no ${kind} items` }
+    }
     const missing = reader.requiredTools.filter((tool) => !tools.has(tool))
     if (missing.length > 0) {
-      return { ok: false, why: `Glean's MCP server does not offer ${missing.join(' or ')}` }
+      return {
+        ok: false,
+        reason: 'toolset_disabled',
+        detail: `Glean's MCP server does not offer ${missing.join(' or ')}`,
+      }
     }
-    const why = (await reader.refusal?.()) ?? null
-    return why === null ? { ok: true } : { ok: false, why }
+    return (await reader.readability?.()) ?? { ok: true }
   }
 
   const readerOf = <K extends GleanItemKind>(kind: K): GleanReader<K> => {
     const reader: GleanReader<K> | undefined = readers[kind]
-    if (!reader) throw new Error(`Sim cannot import this kind from Glean yet: ${kind}`)
+    if (!reader) throw new Error(`This Glean import cannot have items of this kind: ${kind}`)
     return reader
   }
 
@@ -140,7 +145,7 @@ export function createGleanSession({
     scope,
 
     async probe() {
-      const { grantedScopes } = await tokens.getToken('mcp', signal)
+      const { grantedScopes } = await tokens.getToken(signal)
       if (lacksScope(grantedScopes, 'mcp')) {
         throw new GleanUnreadableError(
           'missing_scope',
@@ -156,7 +161,7 @@ export function createGleanSession({
           )
         )
       ) as Record<GleanItemKind, GleanKindReadability>
-      return { person, grantedScopes: grantedScopes ?? [], mcpTools: [...tools], readable }
+      return { person, readable }
     },
 
     async discover(kind, page) {

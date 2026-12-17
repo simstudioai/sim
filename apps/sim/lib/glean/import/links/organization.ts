@@ -89,26 +89,30 @@ function problemOf(
 export async function listLinksToAdd(actor: GleanImportActor, page: PageQuery = {}) {
   const { organizationId } = actor
   const row = await readImport(actor)
-  const listing = row && (await readLastListing(db, row.id)).confirmable
-  if (!listing) return { links: [], nextCursorKeys: null }
+  const listingRunId = row && (await readLastListing(row.id)).listingRunId
+  if (!listingRunId) return { data: [], nextCursorKeys: null }
   /** In Sim at this version, or left there as someone changed it. */
   const isDone = and(
     eq(sourceImportItem.status, 'imported'),
     sql`${sourceImportItem.handledVersionKey} IS NOT DISTINCT FROM ${sourceImportItem.versionKey}`,
     sql`(${itemMayBeRetried}) IS NOT TRUE`
   )
-  const { data, nextCursorKeys } = await listItems(actor, {
+  const { data: rows, nextCursorKeys } = await listItems(actor, {
     ...page,
     section: SECTION,
-    where: and(itemLive, eq(sourceImportItem.lastSeenRunId, listing), sql`(${isDone}) IS NOT TRUE`),
+    where: and(
+      itemLive,
+      eq(sourceImportItem.lastSeenRunId, listingRunId),
+      sql`(${isDone}) IS NOT TRUE`
+    ),
   })
-  const emails = data.flatMap(({ ownerEmail }) => ownerEmail ?? [])
+  const emails = rows.flatMap(({ ownerEmail }) => ownerEmail ?? [])
   const [creators, own, named] = await Promise.all([
     findCreators(db, organizationId, emails),
-    simLinksOf(organizationId, data),
-    linksNamed(organizationId, data),
+    simLinksOf(organizationId, rows),
+    linksNamed(organizationId, rows),
   ])
-  const links = data.map((row) => {
+  const data = rows.map((row) => {
     const existing = row.simObjectId ? own.get(row.simObjectId) : undefined
     const creator = row.ownerEmail ? creators.get(row.ownerEmail) : undefined
     return {
@@ -121,7 +125,7 @@ export async function listLinksToAdd(actor: GleanImportActor, page: PageQuery = 
       problem: problemOf(row, existing, named),
     }
   })
-  return { links, nextCursorKeys }
+  return { data, nextCursorKeys }
 }
 
 /**
@@ -132,26 +136,26 @@ export async function listLinksToAdd(actor: GleanImportActor, page: PageQuery = 
 export async function listLinkResults(actor: GleanImportActor, page: PageQuery = {}) {
   const row = await readImport(actor)
   const last = row && (await readLastImport(row.id))
-  if (!last) return { links: [], nextCursorKeys: null }
-  const { data, nextCursorKeys } = await listItems(actor, {
+  if (!last) return { data: [], nextCursorKeys: null }
+  const { data: rows, nextCursorKeys } = await listItems(actor, {
     ...page,
     section: SECTION,
     where: dealtWithBy(last.run),
   })
-  const own = await simLinksOf(actor.organizationId, data)
-  const links = data.map((item) => {
+  const own = await simLinksOf(actor.organizationId, rows)
+  const data = rows.map((item) => {
     const link = item.simObjectId ? own.get(item.simObjectId) : undefined
     const outcome = outcomeOf(last.run, item)
-    const shown = outcome === 'brought' ? link : undefined
+    const shown = outcome === 'imported' ? link : undefined
     return {
       id: item.id,
       name: shown ? `go/${shown.name}` : item.title,
       url: outcome === 'gone' ? null : (shown?.url ?? item.sourceUrl),
       outcome,
       detail: item.detail,
-      notes: outcome === 'brought' ? (item.notes as GleanImportNote[]) : [],
+      notes: outcome === 'imported' ? (item.notes as GleanImportNote[]) : [],
       owner: link?.owner ?? null,
     }
   })
-  return { links, nextCursorKeys }
+  return { data, nextCursorKeys }
 }

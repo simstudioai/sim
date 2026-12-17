@@ -42,6 +42,7 @@ import {
   type OutboxHandlerRegistry,
 } from '@/lib/core/outbox/service'
 import { getBaseUrl } from '@/lib/core/utils/urls'
+import { readDatabaseTime } from '@/lib/db/clock'
 import type { DbTransaction } from '@/lib/db/types'
 import { UNUSED_DOCUMENT_DIGEST_EVENT } from '@/lib/knowledge/documents/unused-review-event'
 import { hasEmailService, sendEmail } from '@/lib/messaging/email/mailer'
@@ -392,14 +393,6 @@ function digestWeekStart(now: Date): Date {
 function reviewInWorkspaces(workspaceIds: string[]) {
   if (workspaceIds.length === 0) return sql`false`
   return sql`EXISTS (SELECT 1 FROM ${knowledgeBase} WHERE ${knowledgeBase.id} = ${documentReview.knowledgeBaseId} AND ${inArray(knowledgeBase.workspaceId, workspaceIds)})`
-}
-
-/** The database's current time, to the millisecond. */
-async function readDatabaseTime(): Promise<Date> {
-  const [row] = await db.execute<{ ms: string }>(
-    sql`SELECT floor(extract(epoch FROM statement_timestamp()) * 1000)::text AS ms`
-  )
-  return new Date(Number(row?.ms))
 }
 
 /**

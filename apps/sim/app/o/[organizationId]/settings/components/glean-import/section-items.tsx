@@ -115,7 +115,7 @@ export function SectionItems({
                     </span>
                   )}
                   {date && (
-                    <span className='w-[84px] shrink-0 text-right text-[var(--text-muted)] text-caption'>
+                    <span className='w-[84px] shrink-0 text-right text-[var(--text-muted)] text-caption max-sm:hidden'>
                       {formatDay(date)}
                     </span>
                   )}
@@ -136,15 +136,15 @@ export function SectionItems({
       )}
       <div className='flex flex-wrap items-center justify-between gap-2'>
         <p className='order-last text-[var(--text-muted)] text-caption'>
-          {newComeOver ? 'New ones come over too.' : 'Only the ones you tick come over.'}{' '}
+          {newComeOver ? 'New items come over too.' : 'Only the items you select come over.'}{' '}
           {hasImported
-            ? 'Unticking stops updates from Glean. A copy already in Sim stays.'
-            : newComeOver && 'Unticked ones stay out.'}
+            ? 'Deselecting stops updates from Glean. A copy already in Sim stays.'
+            : newComeOver && 'Items you deselect stay out.'}
         </p>
         {hasMore && (
           <Chip onClick={showMore} disabled={list.isFetchingNextPage}>
             {list.isFetchingNextPage
-              ? 'Loading'
+              ? 'Loading...'
               : query
                 ? 'Show more'
                 : `Show ${Math.min(remaining, SHOWN_MORE).toLocaleString()} more`}

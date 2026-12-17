@@ -1,13 +1,8 @@
 import { db } from '@sim/db'
+import { folder, sourceImportItem } from '@sim/db/schema'
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
+import type { GleanImportReport } from '@/lib/api/contracts/glean-import'
 import {
-  folder,
-  type SourceImportChoiceMode,
-  type SourceImportObjectType,
-  sourceImportItem,
-} from '@sim/db/schema'
-import { and, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
-import {
-  type GleanImportActor,
   itemDeletedInSim,
   itemFailed,
   itemInSim,
@@ -24,48 +19,45 @@ import { GLEAN_LANDINGS } from '@/lib/glean/import/folders'
 import {
   GLEAN_IMPORT_NOTES,
   GLEAN_IMPORT_SECTIONS,
-  type GleanAgentStep,
-  type GleanImportNote,
   type GleanImportSection,
   gleanImportKindOf,
   isSharedSection,
 } from '@/lib/glean/import/ledger'
-import { type GleanSectionCounts, readDiscoveryState } from '@/lib/glean/import/progress'
+import { readDiscoveryState } from '@/lib/glean/import/progress'
 import { readImport } from '@/lib/glean/import/runs'
 import { readModes, tickedWithSection } from '@/lib/glean/import/ticking'
+import type { GleanImportPerson } from '@/lib/glean/import/writer'
 import { checkWorkspaceAccess } from '@/lib/workspaces/permissions/utils'
 
-/** Steps only the person can take once their import is done. */
-type GleanLeftToDo = 'share_again' | 'rename_link' | GleanAgentStep
-
-export interface GleanReport {
-  sections: (GleanSectionCounts & {
-    section: GleanImportSection
-    unopened: number
-    ownersUnknown: boolean
-    mode: SourceImportChoiceMode
-    tickable: number
-    tickableSelected: number
-    importedSelected: number
-    deletedInSim: number
-    retryable: number
-    notSynced: number
-    keptSimEdit: number
-    separateCopies: number
-    destination: {
-      type: SourceImportObjectType
-      id: string | null
-      workspaceId: string | null
-    } | null
-    notes: { note: GleanImportNote; count: number }[]
-  })[]
-  whatsLeft: { action: GleanLeftToDo; count: number }[]
+/** The report as the API gives it, with its date still one. */
+export type GleanReport = Omit<GleanImportReport, 'lastRunCompletedAt'> & {
   lastRunCompletedAt: Date | null
+}
+type GleanReportSection = GleanReport['sections'][number]
+
+/** What is counted of a section's items, for one that has none. */
+const NONE = {
+  found: 0,
+  selected: 0,
+  imported: 0,
+  skipped: 0,
+  waiting: 0,
+  failed: 0,
+  tickable: 0,
+  tickableSelected: 0,
+  importedSelected: 0,
+  deletedInSim: 0,
+  retryable: 0,
+  notSynced: 0,
+  keptSimEdit: 0,
+  shareable: 0,
+  toExport: 0,
+  toRebuild: 0,
 }
 
 /** The workspace of each folder that is still there, where the person can open it. */
 async function openableFolders(
-  { userId }: GleanImportActor,
+  { userId }: GleanImportPerson,
   folderIds: string[]
 ): Promise<Map<string, string>> {
   if (folderIds.length === 0) return new Map()
@@ -85,8 +77,8 @@ async function openableFolders(
  * What Sim found in a person's Glean and what became of it, counted from the items. It needs no
  * sign-in, so it can be read while the import is off and after the person's Glean is gone.
  */
-export async function readReport(actor: GleanImportActor): Promise<GleanReport> {
-  const row = await readImport(actor)
+export async function readReport(person: GleanImportPerson): Promise<GleanReport> {
+  const row = await readImport(person)
   if (!row) return { sections: [], whatsLeft: [], lastRunCompletedAt: null }
 
   const inImport = eq(sourceImportItem.importId, row.id)
@@ -100,8 +92,8 @@ export async function readReport(actor: GleanImportActor): Promise<GleanReport> 
         skipped: tally(eq(sourceImportItem.status, 'skipped')),
         waiting: tally(itemWaiting),
         failed: tally(itemFailed),
-        tickable: tally(tickedWithSection(actor.scope)),
-        tickableSelected: tally(and(sourceImportItem.selected, tickedWithSection(actor.scope))),
+        tickable: tally(tickedWithSection),
+        tickableSelected: tally(and(sourceImportItem.selected, tickedWithSection)),
         importedSelected: tally(and(sourceImportItem.selected, itemInSim)),
         deletedInSim: tally(and(sourceImportItem.selected, itemDeletedInSim)),
         retryable: tally(itemRetryable),
@@ -113,13 +105,11 @@ export async function readReport(actor: GleanImportActor): Promise<GleanReport> 
           )
         ),
         keptSimEdit: tally(itemKeptSimEdit),
-        separateCopies: tally(and(itemKeptSimEdit, isNotNull(sourceImportItem.conflictObjectId))),
         shareable: tally(
           and(eq(sourceImportItem.status, 'imported'), itemInSim, sourceImportItem.ownedByCaller)
         ),
         toExport: tally(itemToExport),
         toRebuild: tally(itemToRebuild),
-        nameConflicts: tally(eq(sourceImportItem.reason, 'name_conflict')),
       })
       .from(sourceImportItem)
       .where(and(inImport, itemRelevant))
@@ -138,57 +128,44 @@ export async function readReport(actor: GleanImportActor): Promise<GleanReport> 
       .where(and(inImport, itemNotedInSim))
       .groupBy(sourceImportItem.section, sql`note.value`),
     readModes(db, row.id),
-    openableFolders(actor, Object.values(row.destinations)),
+    openableFolders(person, Object.values(row.destinations)),
   ])
   const discovered = readDiscoveryState(row.discoveryState)
   const state = Object.values(discovered)
   const notImportable = (section: GleanImportSection) =>
     state.reduce((sum, kind) => sum + (kind.notImportable[section] ?? 0), 0)
 
-  const sections = GLEAN_IMPORT_SECTIONS.map((section): GleanReport['sections'][number] => {
-    const found = counts.find((count) => count.section === section)
-    const left = notImportable(section)
+  const countsOf = (section: GleanImportSection) =>
+    counts.find((count) => count.section === section) ?? NONE
+
+  const sections = GLEAN_IMPORT_SECTIONS.map((section): GleanReportSection => {
+    const { shareable, toExport, toRebuild, ...counted } = countsOf(section)
     const { type, folder } = GLEAN_LANDINGS[section]
     const folderId = folder && row.destinations[folder]
     const workspaceId = (folderId && workspaceOf.get(folderId)) || null
     /** Named only where it can be opened, so a page never links to a folder that is gone. */
     const id = (workspaceId && folderId) || null
     return {
+      ...counted,
       section,
-      found: found?.found ?? 0,
-      selected: found?.selected ?? 0,
-      imported: found?.imported ?? 0,
-      skipped: found?.skipped ?? 0,
-      waiting: found?.waiting ?? 0,
-      failed: found?.failed ?? 0,
-      notImportable: left,
+      notImportable: notImportable(section),
       unopened: isSharedSection(section) ? 0 : (discovered[section]?.unopened ?? 0),
       ownersUnknown:
         isSharedSection(section) &&
         (discovered[gleanImportKindOf(section)]?.ownersUnknown ?? false),
       mode: modeOf(section),
-      tickable: found?.tickable ?? 0,
-      tickableSelected: found?.tickableSelected ?? 0,
-      importedSelected: found?.importedSelected ?? 0,
-      deletedInSim: found?.deletedInSim ?? 0,
-      retryable: found?.retryable ?? 0,
-      notSynced: found?.notSynced ?? 0,
-      keptSimEdit: found?.keptSimEdit ?? 0,
-      separateCopies: found?.separateCopies ?? 0,
-      destination: found && found.imported > 0 ? { type, id, workspaceId } : null,
+      destination: counted.imported > 0 ? { type, id, workspaceId } : null,
       notes: GLEAN_IMPORT_NOTES.flatMap((note) => {
         const match = noted.find((entry) => entry.section === section && entry.note === note)
         return match ? [{ note, count: match.count }] : []
       }),
     }
   })
-  const of = (section: GleanImportSection) => counts.find((count) => count.section === section)
   /** Other people's agents too: the person picked each of those. */
   const ofAgents = (key: 'toExport' | 'toRebuild') =>
-    (of('agent')?.[key] ?? 0) + (of('shared_agent')?.[key] ?? 0)
+    countsOf('agent')[key] + countsOf('shared_agent')[key]
   const whatsLeft: GleanReport['whatsLeft'] = [
-    { action: 'share_again', count: of('artifact')?.shareable ?? 0 },
-    { action: 'rename_link', count: of('go_link')?.nameConflicts ?? 0 },
+    { action: 'share_again', count: countsOf('artifact').shareable },
     { action: 'rebuild_agent', count: ofAgents('toRebuild') },
     { action: 'export_agent', count: ofAgents('toExport') },
   ]

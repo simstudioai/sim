@@ -5,7 +5,7 @@ import { LinkTable } from '@/app/o/[organizationId]/settings/components/glean-im
 import { LoadFailed } from '@/app/o/[organizationId]/settings/components/glean-import/notice'
 import {
   byOutcome,
-  describeBrought,
+  describeImported,
   describeLinkReason,
   OUTCOMES,
 } from '@/app/o/[organizationId]/settings/components/glean-import/organization-copy'
@@ -44,7 +44,7 @@ export function LinkResultsModal({ organizationId, runId, onClose }: LinkResults
                   url,
                   note:
                     describeLinkReason(outcome, detail) ??
-                    describeBrought(owner?.name ?? null, notes),
+                    describeImported(owner?.name ?? null, notes),
                   ownerName: owner?.name ?? '',
                   end: (
                     <Badge variant={OUTCOMES[outcome].variant} size='sm'>

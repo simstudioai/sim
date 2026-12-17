@@ -120,8 +120,8 @@ describe('decodeToon', () => {
   })
 
   it('leaves an unquoted ID that only looks partly numeric as text', () => {
-    expect(decodeToon('id: 19e47d9c3a4e478e928f8db9c0f619d4\nrevision: 007')).toEqual({
-      id: '19e47d9c3a4e478e928f8db9c0f619d4',
+    expect(decodeToon('id: 19e47d0123456789abcdef0123456789\nrevision: 007')).toEqual({
+      id: '19e47d0123456789abcdef0123456789',
       revision: '007',
     })
   })

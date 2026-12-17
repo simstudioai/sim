@@ -1,5 +1,5 @@
 import { db } from '@sim/db'
-import { sourceImportRun } from '@sim/db/schema'
+import { sourceImport, sourceImportRun } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { eq } from 'drizzle-orm'
@@ -12,6 +12,8 @@ const logger = createLogger('GleanImportDispatch')
 
 /** Runs one process works on at a time where there is no worker fleet. */
 const MAX_INLINE_RUNS = 3
+/** Head start over the runs the schedule started, which nobody is waiting for. */
+const STARTED_BY_SOMEONE_PRIORITY_SECONDS = 24 * 60 * 60
 let inlineRuns = 0
 
 async function workInline(runId: string): Promise<void> {
@@ -29,8 +31,14 @@ async function workInline(runId: string): Promise<void> {
 /** One task each time the run is waiting for a worker: asking twice in between starts it once. */
 async function startWork(runId: string, resumeAt?: Date): Promise<void> {
   const [run] = await db
-    .select({ lease: sourceImportRun.lease, heartbeatAt: sourceImportRun.heartbeatAt })
+    .select({
+      lease: sourceImportRun.lease,
+      heartbeatAt: sourceImportRun.heartbeatAt,
+      trigger: sourceImportRun.trigger,
+      organizationId: sourceImport.organizationId,
+    })
     .from(sourceImportRun)
+    .innerJoin(sourceImport, eq(sourceImport.id, sourceImportRun.importId))
     .where(eq(sourceImportRun.id, runId))
   if (!run) return
   await dispatchBackgroundTask<typeof gleanImportTask>(
@@ -38,10 +46,11 @@ async function startWork(runId: string, resumeAt?: Date): Promise<void> {
     { runId },
     {
       runInProcess: () => workInline(runId),
-      globalIdempotency: true,
       trigger: {
         idempotencyKey: `${GLEAN_IMPORT_TASK_ID}:${runId}:${run.lease}:${run.heartbeatAt.getTime()}`,
         idempotencyKeyTTL: '30m',
+        concurrencyKey: run.organizationId,
+        ...(run.trigger !== 'scheduled' && { priority: STARTED_BY_SOMEONE_PRIORITY_SECONDS }),
         ...(resumeAt && { delay: resumeAt }),
       },
     }

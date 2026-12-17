@@ -9,7 +9,7 @@ import {
   readAgentAnswer,
   readAgentSchemas,
 } from '@/lib/glean/readers/agent-definition'
-import { createDetailReads } from '@/lib/glean/readers/details'
+import { createDetailReads, readabilityOf } from '@/lib/glean/readers/details'
 import type { GleanReader } from '@/lib/glean/readers/reader'
 import type { GleanRest } from '@/lib/glean/rest'
 import type { GleanAgentItem, GleanOtherRef } from '@/lib/glean/types'
@@ -81,7 +81,7 @@ export function createAgentReader(
     }
     const { neverPublished, version: current } = answer
     const [draft, schemas] = await Promise.all([
-      /** Glean does not say that there is a newer draft, only what it holds. */
+      // Glean does not say that there is a newer draft, only what it holds.
       neverPublished ? answer : unlessDenied(() => readAnswer('agent draft', agentId)),
       unlessDenied(() => rest.get('agent schemas', agentId, agentSchema)),
     ])
@@ -105,9 +105,12 @@ export function createAgentReader(
   return {
     requiredTools: [],
 
+    readability: () =>
+      readabilityOf(() => rest.post('agents/search', { page_size: 1 }, z.unknown())),
+
     async discover({ cursor, ticked }) {
       const page = await rest.post('agents/search', { page_size: PAGE_SIZE, cursor }, pageSchema)
-      if (page.has_more && !page.next_cursor) {
+      if (page.has_more && (!page.next_cursor || page.next_cursor === cursor)) {
         throw new GleanUnreadableError('unexpected_shape', 'agents/search: next_cursor')
       }
       const entries = page.results ?? page.agents ?? []
@@ -172,9 +175,7 @@ export function createAgentReader(
         ...ref,
         ...content,
         createdAt: answer.createdAt,
-        owner: answer.creator.id
-          ? { gleanPersonId: answer.creator.id, name: answer.creator.name }
-          : undefined,
+        owner: answer.creator.name ? { name: answer.creator.name } : undefined,
       }
     },
   }

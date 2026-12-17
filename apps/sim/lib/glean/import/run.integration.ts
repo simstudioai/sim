@@ -13,21 +13,18 @@ import {
   sourceImportSettings,
   user,
 } from '@sim/db/schema'
+import { createDeferred } from '@sim/testing/helpers/deferred'
 import { emailMailerMock, emailMailerMockFns } from '@sim/testing/mocks/email-mailer.mock'
-import { sleep } from '@sim/utils/helpers'
+import { uploadsSetupMock } from '@sim/testing/mocks/uploads-setup.mock'
 import { generateId } from '@sim/utils/id'
-import { and, eq, isNotNull, sql } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const storage = vi.hoisted(() => ({ root: '' }))
 const dispatched = vi.hoisted(() => [] as string[])
-const withheld = vi.hoisted(() => ({ files: false }))
+const withheld = vi.hoisted(() => ({ files: false, search: false }))
+const storageChecks = vi.hoisted(() => [] as (string | undefined)[])
 const wiring = vi.hoisted(() => ({ source: undefined as unknown, kinds: [] as unknown[] }))
-vi.mock('@/lib/uploads/core/setup.server', () => ({
-  get UPLOAD_DIR_SERVER() {
-    return storage.root
-  },
-}))
+vi.mock('@/lib/uploads/core/setup.server', () => uploadsSetupMock)
 vi.mock('@/lib/permission-groups/capability-assertions', async (importOriginal) => {
   const actual =
     await importOriginal<typeof import('@/lib/permission-groups/capability-assertions')>()
@@ -38,6 +35,21 @@ vi.mock('@/lib/permission-groups/capability-assertions', async (importOriginal) 
     ) => withheld.files || actual.isWorkspaceCapabilityWithheld(...args),
   }
 })
+vi.mock('@/lib/knowledge/access/availability', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/knowledge/access/availability')>()
+  return {
+    ...actual,
+    isKnowledgeMemberAccessAvailable: async (
+      ...args: Parameters<typeof actual.isKnowledgeMemberAccessAvailable>
+    ) => !withheld.search && actual.isKnowledgeMemberAccessAvailable(...args),
+  }
+})
+vi.mock('@/lib/billing/storage', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/billing/storage')>()),
+  maybeNotifyStorageLimitForBillingContext: async ({ workspaceId }: { workspaceId?: string }) => {
+    storageChecks.push(workspaceId)
+  },
+}))
 vi.mock('@/lib/messaging/email/mailer', () => emailMailerMock)
 vi.mock('@/lib/glean/import/wiring', () => ({ gleanImportWiring: wiring }))
 vi.mock('@/lib/glean/import/dispatch', () => ({
@@ -54,7 +66,7 @@ import { GleanUnreadableError } from '@/lib/glean/errors'
 import { readAdoption, remindMembers } from '@/lib/glean/import/adoption'
 import { IMPORT_SOURCE, ownImport } from '@/lib/glean/import/conditions'
 import { GLEAN_IMPORT_NOTICE_EVENT } from '@/lib/glean/import/events'
-import { gleanFileWriter } from '@/lib/glean/import/files/writer'
+import { artifactFileWriter } from '@/lib/glean/import/files/artifact-writer'
 import {
   addPerson,
   addPersonalWorkspace,
@@ -74,7 +86,7 @@ import { readReport } from '@/lib/glean/import/report'
 import { workOnRun } from '@/lib/glean/import/run'
 import { claimRun, recordLastCounts, startRun } from '@/lib/glean/import/runs'
 import { changeSelection } from '@/lib/glean/import/selection'
-import { saveSettings } from '@/lib/glean/import/settings'
+import { readSettings, saveSettings } from '@/lib/glean/import/settings'
 import { GleanRegistrationError } from '@/lib/glean/import/source'
 import { sweepGleanImports } from '@/lib/glean/import/sweep'
 import type { GleanImportPerson, GleanItemWriter } from '@/lib/glean/import/writer'
@@ -85,11 +97,12 @@ import {
   deliver,
   HOUR_MS,
   outboxEvents,
+  waitForBlockedQuery,
 } from '@/lib/meetings/fixtures.test-helpers'
 import { ensureMemberWorkspace } from '@/lib/workspaces/member-workspaces/provision'
 import { ConnectorSourceError } from '@/connectors/source-error'
 
-withGleanFixtures(storage)
+withGleanFixtures()
 
 let glean: FakeGlean
 /** What the stand-in for the meeting writer was given, by the record it was given for. */
@@ -107,13 +120,15 @@ const meetingWriter: GleanItemWriter<'meeting'> = {
 }
 
 beforeEach(async () => {
-  /** The sweep looks after everyone's, so each test starts with nobody's. */
+  // The sweep looks after everyone's, so each test starts with nobody's.
   await db.delete(sourceImport)
   glean = new FakeGlean()
   meetings = new Map()
   dispatched.length = 0
+  storageChecks.length = 0
+  Object.assign(withheld, { files: false, search: false })
   wiring.source = glean
-  wiring.kinds = [importWith(meetingWriter), importWith(gleanFileWriter)]
+  wiring.kinds = [importWith(meetingWriter), importWith(artifactFileWriter)]
 })
 
 const throttled = () => new ConnectorSourceError('Slow down', 429, 'rate_limit')
@@ -196,8 +211,10 @@ describe('a run that is cut short', () => {
     const { run: started } = await startRun(person, 'manual')
     glean.beforeRead = async ({ externalId }) => {
       if (externalId !== 'b') return
-      /** Long enough for the items beside it to be written. */
-      await vi.waitFor(async () => expect(await filesIn(person.workspaceId)).toHaveLength(2))
+      // Long enough for the items beside it to be written.
+      await vi.waitFor(async () => expect(await filesIn(person.workspaceId)).toHaveLength(2), {
+        timeout: 10_000,
+      })
       await abandon(started.id)
       await workOnRun(started.id, { budgetMs: 0 })
     }
@@ -252,10 +269,26 @@ describe('one run at a time', () => {
   it('answers two starts at once with the same run', async () => {
     const person = await addPerson()
 
-    const starts = await Promise.all([startRun(person, 'manual'), startRun(person, 'preview')])
+    const starts = await Promise.all([startRun(person, 'manual'), startRun(person, 'manual')])
 
     expect(new Set(starts.map(({ run }) => run.id)).size).toBe(1)
     expect(starts.filter(({ started }) => started)).toHaveLength(1)
+  })
+
+  it.each([
+    ['a preview, which would import nothing', 'preview', 'manual'],
+    ['a preview, which would try nothing again', 'preview', 'retry'],
+    ['a retry, which brings only what it is for', 'retry', 'manual'],
+    ['an import, which may be past the items', 'manual', 'retry'],
+  ] as const)('refuses what %s', async (_, going, asked) => {
+    const person = await addPerson()
+    const { run: first } = await startRun(person, going)
+
+    await expect(startRun(person, asked)).rejects.toMatchObject({ code: 'conflict' })
+    expect(await startRun(person, 'preview')).toMatchObject({
+      run: { id: first.id },
+      started: false,
+    })
   })
 
   it('lets a live worker be, so a second dispatch does nothing', async () => {
@@ -348,7 +381,7 @@ describe('what a person left out', () => {
 
   it('starts documents other people own unticked, and copies one that is ticked', async () => {
     const person = await addPerson()
-    const owner = { gleanPersonId: 'someone', name: 'Ada Example' }
+    const owner = { name: 'Ada Example' }
     glean.items = [
       document('mine'),
       document('theirs', { ownedByCaller: false, owner }),
@@ -562,6 +595,35 @@ describe('what Glean no longer lists', () => {
 })
 
 describe('a listing that cannot be finished', () => {
+  it('starts over only once a change of selection is through, whose items are the same', async () => {
+    const person = await addPerson()
+    glean.pageSize = 1
+    glean.items = [document('a'), document('b')]
+    const { run: started } = await startRun(person, 'manual')
+    const [locked, commit] = [createDeferred<void>(), createDeferred<void>()]
+    let choosing: Promise<void> | undefined
+    glean.beforeDiscover = async (kind, { cursor }) => {
+      if (kind !== 'artifact' || !cursor || choosing) return
+      choosing = db.transaction(async (tx) => {
+        await tx.select().from(sourceImport).where(ownImport(person)).for('update')
+        locked.resolve()
+        await commit.promise
+      })
+      await locked.promise
+      throw new ConnectorSourceError('Unknown cursor', 400, 'request_rejected')
+    }
+    const working = finish(started.id)
+    try {
+      await waitForBlockedQuery()
+      expect((await itemsOf(person)).a.lastSeenRunId).toBe(started.id)
+    } finally {
+      commit.resolve()
+      await choosing
+    }
+
+    expect((await working).status).toBe('completed')
+  })
+
   it('starts over when its place in it no longer works after a wait', async () => {
     const person = await addPerson()
     glean.pageSize = 1
@@ -685,7 +747,7 @@ describe('a meeting whose parts Glean lists apart', () => {
 
     glean.items = [meeting({ summary: part('summary'), notes: part('notes') })]
     glean.beforeRead = (ref) => {
-      /** The record keeps the ID it was first seen under, and Glean now lists it by the other. */
+      // The record keeps the ID it was first seen under, and Glean now lists it by the other.
       if (ref.kind === 'meeting') glean.items[0].externalId = ref.externalId
     }
     await run(person, 'manual')
@@ -782,8 +844,8 @@ describe('when Glean will not answer', () => {
   it('goes on past an item Sim cannot save, and says so in the end', async () => {
     const person = await addPerson()
     glean.items = [document('good'), document('bad')]
-    const { write } = gleanFileWriter
-    const broken = vi.spyOn(gleanFileWriter, 'write').mockImplementation(async (tx, input) => {
+    const { write } = artifactFileWriter
+    const broken = vi.spyOn(artifactFileWriter, 'write').mockImplementation(async (tx, input) => {
       if (input.item.externalId === 'bad') throw new Error('secret parameter values')
       return write(tx, input)
     })
@@ -806,23 +868,65 @@ describe('when Glean will not answer', () => {
   })
 })
 
+describe('a worker told to stop while it asks Glean', () => {
+  const worker = () => {
+    const controller = new AbortController()
+    return {
+      signal: controller.signal,
+      stop: () => {
+        controller.abort()
+        controller.signal.throwIfAborted()
+      },
+    }
+  }
+
+  it('leaves the items it was on to the next worker, not to the next run', async () => {
+    const person = await addPerson()
+    glean.items = [document('a')]
+    const { run: started } = await startRun(person, 'manual')
+    const { signal, stop } = worker()
+    glean.beforeRead = stop
+
+    expect(await workOnRun(started.id, { signal })).toMatchObject({ next: 'continue' })
+    expect((await itemsOf(person)).a).toMatchObject({ status: 'found', settledRunId: null })
+
+    glean.beforeRead = () => {}
+    await finish(started.id)
+    expect((await itemsOf(person)).a.status).toBe('imported')
+  })
+
+  it('does not give a listing up for it, however long the run has waited', async () => {
+    const person = await addPerson()
+    glean.items = [document('a')]
+    const { run: started } = await startRun(person, 'manual')
+    await db
+      .update(sourceImportRun)
+      .set({ progress: { waits: 4 } })
+      .where(eq(sourceImportRun.id, started.id))
+    const { signal, stop } = worker()
+    glean.beforeDiscover = stop
+
+    expect(await workOnRun(started.id, { signal })).toMatchObject({ next: 'continue' })
+
+    glean.beforeDiscover = () => {}
+    expect(await finish(started.id)).toMatchObject({ status: 'completed', error: null })
+  })
+})
+
 describe('trying failed items again', () => {
   async function withFailures(person: GleanImportPerson) {
     glean.items = ['one', 'two', 'slow'].map((id) => document(id))
-    const reads = vi.fn()
     glean.beforeRead = ({ externalId }) => {
       if (externalId === 'slow') throw throttled()
     }
-    const original = gleanFileWriter.write
-    const refuse = vi.spyOn(gleanFileWriter, 'write').mockResolvedValue({
+    const refuse = vi.spyOn(artifactFileWriter, 'write').mockResolvedValue({
       outcome: 'failed',
       reason: 'rejected',
       detail: 'No',
     })
     await run(person, 'manual')
     refuse.mockRestore()
-    expect(gleanFileWriter.write).toBe(original)
-    glean.beforeRead = reads
+    glean.beforeRead = () => {}
     glean.reads = []
   }
 
@@ -835,6 +939,17 @@ describe('trying failed items again', () => {
     expect(glean.reads.sort()).toEqual(['one', 'two'])
     const { one, two, slow } = await itemsOf(person)
     expect([one.status, two.status, slow.status]).toEqual(['imported', 'imported', 'waiting'])
+  })
+
+  it('does not put off the scheduled import, since it lists nothing new', async () => {
+    const person = await addPerson()
+    await withFailures(person)
+    const nextRunAt = new Date(Date.now() + 5 * 60_000)
+    await db.update(sourceImport).set({ nextRunAt }).where(ownImport(person))
+
+    await run(person, 'retry')
+
+    expect((await importOf(person)).nextRunAt).toEqual(nextRunAt)
   })
 
   it('leaves out what is too large, unless it is named', async () => {
@@ -865,7 +980,7 @@ describe('trying failed items again', () => {
   it('brings only the one that was named, also after being cut short', async () => {
     const person = await addPerson()
     await withFailures(person)
-    /** Due again by itself, since Glean changed it. */
+    // Due again by itself, since Glean changed it.
     glean.items = [document('one'), document('two', { body: 'Changed' }), document('slow')]
     await run(person, 'preview')
     const { one, two: changed } = await itemsOf(person)
@@ -978,7 +1093,9 @@ describe('turning the import off', () => {
     glean.items = [document('a'), document('b')]
     glean.beforeRead = async ({ externalId }) => {
       if (externalId !== 'a') return
-      await vi.waitFor(async () => expect(await filesIn(person.workspaceId)).toHaveLength(1))
+      await vi.waitFor(async () => expect(await filesIn(person.workspaceId)).toHaveLength(1), {
+        timeout: 10_000,
+      })
       await saveSettings(person.organizationId, person.userId, { enabled: false })
     }
     await run(person, 'manual')
@@ -1005,6 +1122,24 @@ describe('turning the import off', () => {
 })
 
 describe('when a person cannot be imported', () => {
+  it('reads nothing once their organization has no Sim Search, and looks again a day later', async () => {
+    const person = await addPerson()
+    glean.items = [document('a')]
+    await run(person, 'manual')
+    glean.items.push(document('b'))
+    glean.opened = 0
+    withheld.search = true
+
+    expect(await run(person, 'scheduled')).toMatchObject({ status: 'failed', error: 'search_off' })
+    expect(glean.opened).toBe(0)
+    const { nextRunAt } = await importOf(person)
+    expect(nextRunAt?.getTime()).toBeGreaterThan(Date.now() + 23 * HOUR_MS)
+
+    withheld.search = false
+    await run(person, 'scheduled')
+    expect(await filesIn(person.workspaceId)).toHaveLength(2)
+  })
+
   it('asks them to reconnect once, keeps what is due, and looks again within the day', async () => {
     const person = await addPerson()
     glean.items = [document('a')]
@@ -1031,7 +1166,9 @@ describe('when a person cannot be imported', () => {
     glean.items = [document('a'), document('b')]
     glean.beforeRead = async ({ externalId }) => {
       if (externalId !== 'a') return
-      await vi.waitFor(async () => expect(await filesIn(person.workspaceId)).toHaveLength(1))
+      await vi.waitFor(async () => expect(await filesIn(person.workspaceId)).toHaveLength(1), {
+        timeout: 10_000,
+      })
       throw new ConnectorSourceError('Signed out', 401, 'authorization')
     }
 
@@ -1208,6 +1345,27 @@ describe('scheduled runs', () => {
     expect(await runRow(dispatched[0])).toMatchObject({ importId: (await importOf(due)).id })
   })
 
+  it('are not held up by imports of people who are no longer members', async () => {
+    const due = await addPerson()
+    await run(due, 'manual')
+    const { organizationId } = due
+    const gone = await Promise.all(Array.from({ length: 200 }, () => addMember(organizationId)))
+    await db.insert(sourceImport).values(
+      gone.map((userId) => ({
+        id: generateId(),
+        organizationId,
+        userId,
+        source: IMPORT_SOURCE,
+        nextRunAt: ago(DAY_MS),
+      }))
+    )
+    await db.delete(member).where(inArray(member.userId, gone))
+
+    await sweepLater(25)
+
+    expect(dispatched).toHaveLength(1)
+  })
+
   it('follow the interval, and a new one moves what is already scheduled', async () => {
     const person = await addPerson()
     const { organizationId, userId } = person
@@ -1297,6 +1455,34 @@ describe('a run whose worker is gone', () => {
 
     expect(dispatched).toEqual([lost.id])
   })
+
+  it('is picked up before any number that only wait in their queue', async () => {
+    const person = await addPerson()
+    const { run: lost } = await startRun(person, 'manual')
+    await abandon(lost.id)
+    const { organizationId } = person
+    const waiting = await Promise.all(Array.from({ length: 200 }, () => addMember(organizationId)))
+    const imports = waiting.map((userId) => ({
+      id: generateId(),
+      organizationId,
+      userId,
+      source: IMPORT_SOURCE,
+    }))
+    await db.insert(sourceImport).values(imports)
+    await db.insert(sourceImportRun).values(
+      imports.map(({ id }) => ({
+        id: generateId(),
+        importId: id,
+        trigger: 'manual',
+        heartbeatAt: ago(DAY_MS),
+        createdAt: ago(DAY_MS),
+      }))
+    )
+
+    await sweepGleanImports()
+
+    expect(dispatched).toContain(lost.id)
+  })
 })
 
 describe('an organization that never turned the import on', () => {
@@ -1306,13 +1492,12 @@ describe('an organization that never turned the import on', () => {
     for (const trigger of ['preview', 'manual', 'retry', 'scheduled'] as const) {
       await expect(startRun(person, trigger)).rejects.toMatchObject({ code: 'conflict' })
     }
-    await expect(remindMembers(person.organizationId, [person.userId])).rejects.toMatchObject({
-      code: 'conflict',
-    })
+    await expect(remindMembers(person.organizationId)).rejects.toMatchObject({ code: 'conflict' })
     await expect(changeSelection(person, { keepImporting: false })).rejects.toMatchObject({
       code: 'conflict',
     })
     expect(await importOf(person)).toBeUndefined()
+    expect(await readSettings(person.organizationId)).toBeNull()
 
     const saved = await saveSettings(person.organizationId, person.userId, {
       syncIntervalMinutes: 7 * 24 * 60,
@@ -1563,19 +1748,22 @@ describe('the records of someone who left', () => {
 
   it('are not deleted from under someone who is coming back at that moment', async () => {
     const person = await someoneWhoLeft()
-    let lockTaken = () => {}
-    const locked = new Promise<void>((resolve) => {
-      lockTaken = resolve
-    })
+    const [locked, commit] = [createDeferred<void>(), createDeferred<void>()]
     const returning = db.transaction(async (tx) => {
       await acquireOrganizationMutationLock(tx, person.organizationId)
-      lockTaken()
-      await sleep(300)
+      locked.resolve()
+      await commit.promise
       const { organizationId, userId } = person
       await tx.insert(member).values({ id: generateId(), organizationId, userId, role: 'member' })
     })
-    await locked
-    await Promise.all([daysLater(31), returning])
+    await locked.promise
+    const sweeping = daysLater(31)
+    try {
+      await waitForBlockedQuery()
+    } finally {
+      commit.resolve()
+    }
+    await Promise.all([sweeping, returning])
 
     expect(Object.keys(await itemsOf(person))).toEqual(['a'])
   })
@@ -1643,7 +1831,7 @@ describe('the same person’s import from another source', () => {
     expect(await importOf(person), 'nothing of this source yet').toBeUndefined()
     expect(await readReport(person)).toMatchObject({ sections: [] })
     expect(await readAdoption(organizationId)).toMatchObject({ connected: 0, imported: 0 })
-    expect(await remindMembers(organizationId, [userId])).toMatchObject({ reminded: 1 })
+    expect(await remindMembers(organizationId)).toMatchObject({ reminded: 2 })
 
     glean.items = [document('a'), document('b')]
     expect((await run(person, 'manual')).status).toBe('completed')
@@ -1685,25 +1873,37 @@ describe('the same person’s import from another source', () => {
 })
 
 describe('a person whose organization withholds files', () => {
-  it('gets neither files nor folders, and is told why', async () => {
+  it('has them wait unread, and gets them once files are back', async () => {
     const person = await addPerson()
     glean.items = [document('a')]
     withheld.files = true
-    try {
-      await run(person, 'manual')
-    } finally {
-      withheld.files = false
-    }
+    await run(person, 'manual')
 
-    expect((await itemsOf(person)).a).toMatchObject({ status: 'failed', reason: 'rejected' })
+    expect((await itemsOf(person)).a).toMatchObject({ status: 'waiting', reason: 'files_off' })
     expect((await importOf(person)).destinations).toEqual({})
+    expect(glean.reads).toEqual([])
+
+    withheld.files = false
+    await run(person, 'scheduled')
+    expect(named(await filesIn(person.workspaceId))).toEqual(['Document a.md'])
+  })
+})
+
+describe('the storage files take up', () => {
+  it('is checked against its limit once for each batch written', async () => {
+    const person = await addPerson()
+    glean.items = Array.from({ length: 14 }, (_, n) => document(`item-${n}`))
+
+    await run(person, 'manual')
+
+    expect(storageChecks).toEqual([person.workspaceId, person.workspaceId])
   })
 })
 
 describe('a kind the organization does not have', () => {
   it('is neither listed nor imported', async () => {
     const person = await addPerson()
-    wiring.kinds = [importWith(gleanFileWriter, { isAvailable: async () => false })]
+    wiring.kinds = [importWith(artifactFileWriter, { isAvailable: async () => false })]
     glean.items = [document('a')]
 
     expect((await run(person, 'manual')).status).toBe('completed')
@@ -1716,35 +1916,27 @@ describe('a kind the organization does not have', () => {
 describe('reminding people', () => {
   it('reaches only members who have not imported, and not again for a few days', async () => {
     const person = await addPerson()
-    const done = { ...person, userId: await addMember(person.organizationId) }
-    const stranger = (await addPerson()).userId
+    const { organizationId } = person
+    const done = { organizationId, userId: await addMember(organizationId) }
+    await addPerson()
     await addPersonalWorkspace(done)
     await run(done, 'manual')
-    const everyone = [person.userId, done.userId, stranger, person.userId]
+    const remind = (now?: Date) => remindMembers(organizationId, now)
 
-    expect(await remindMembers(person.organizationId, everyone)).toEqual({
-      reminded: 1,
-      skipped: 2,
-      hasMore: false,
-    })
-    expect(await remindMembers(person.organizationId, everyone)).toEqual({
-      reminded: 0,
-      skipped: 3,
-      hasMore: false,
-    })
-    const later = new Date(Date.now() + 4 * DAY_MS)
-    expect(await remindMembers(person.organizationId, everyone, later)).toMatchObject({
-      reminded: 1,
-    })
+    expect(await remind()).toEqual({ reminded: 1, skipped: 0, hasMore: false })
+    expect(await remind()).toEqual({ reminded: 0, skipped: 1, hasMore: false })
+    expect(await remind(new Date(Date.now() + 4 * DAY_MS))).toMatchObject({ reminded: 1 })
+    const owed = await outboxEvents(GLEAN_IMPORT_NOTICE_EVENT, 'organizationId', organizationId)
+    expect(owed.map(({ payload }) => payload)).toEqual(
+      Array(2).fill({ kind: 'reminder', organizationId, userId: person.userId })
+    )
   })
 
   it('does not send one that was owed when the import was turned off', async () => {
     emailMailerMockFns.mockHasEmailService.mockReturnValue(true)
     emailMailerMockFns.mockSendEmail.mockResolvedValue({ success: true, message: 'Sent' })
     const [off, going] = [await addPerson(), await addPerson()]
-    for (const { organizationId, userId } of [off, going]) {
-      await remindMembers(organizationId, [userId])
-    }
+    for (const { organizationId } of [off, going]) await remindMembers(organizationId)
     await saveSettings(off.organizationId, off.userId, { enabled: false })
 
     for (const { organizationId } of [off, going]) {
@@ -1758,20 +1950,27 @@ describe('reminding people', () => {
     ])
   })
 
-  it('finds everyone who has yet to import when nobody is named, a batch at a time', async () => {
+  it('finds everyone who has yet to import, a batch at a time', async () => {
     const person = await addPerson()
     const { organizationId } = person
     const done = { organizationId, userId: await addMember(organizationId) }
     await addPersonalWorkspace(done)
     await run(done, 'manual')
+    const lastRemindedAt = ago(HOUR_MS)
     const recent = await addMember(organizationId)
-    await remindMembers(organizationId, [recent])
-    const others = await Promise.all(Array.from({ length: 200 }, () => addMember(organizationId)))
+    await db.insert(sourceImport).values({
+      id: generateId(),
+      organizationId,
+      userId: recent,
+      source: IMPORT_SOURCE,
+      lastRemindedAt,
+    })
+    const others = await Promise.all(Array.from({ length: 1_000 }, () => addMember(organizationId)))
 
-    /** Neither who has imported nor who was just reminded. */
-    expect(await readAdoption(organizationId)).toMatchObject({ members: 203, remindable: 201 })
+    // Neither who has imported nor who was just reminded.
+    expect(await readAdoption(organizationId)).toMatchObject({ members: 1_003, remindable: 1_001 })
     expect(await remindMembers(organizationId)).toEqual({
-      reminded: 200,
+      reminded: 1_000,
       skipped: 1,
       hasMore: true,
     })
@@ -1779,17 +1978,15 @@ describe('reminding people', () => {
     expect(await remindMembers(organizationId)).toMatchObject({ reminded: 0, hasMore: false })
     expect(await readAdoption(organizationId)).toMatchObject({ remindable: 0 })
 
-    const reminded = await db
-      .select({ userId: sourceImport.userId })
-      .from(sourceImport)
-      .where(
-        and(eq(sourceImport.organizationId, organizationId), isNotNull(sourceImport.lastRemindedAt))
-      )
-    expect(reminded.map(({ userId }) => userId).sort()).toEqual(
-      [...others, recent, person.userId].sort()
-    )
     const owed = await outboxEvents(GLEAN_IMPORT_NOTICE_EVENT, 'organizationId', organizationId)
-    expect(owed).toHaveLength(202)
+    expect(owed.map(({ payload }) => (payload as { userId: string }).userId).sort()).toEqual(
+      [...others, person.userId].sort()
+    )
+    const [untouched] = await db
+      .select({ lastRemindedAt: sourceImport.lastRemindedAt })
+      .from(sourceImport)
+      .where(and(eq(sourceImport.organizationId, organizationId), eq(sourceImport.userId, recent)))
+    expect(untouched).toEqual({ lastRemindedAt })
   })
 
   it('reminds a person once when several admins ask at the same moment', async () => {
@@ -1808,9 +2005,7 @@ describe('reminding people', () => {
     const person = await addPerson()
     await saveSettings(person.organizationId, person.userId, { enabled: false })
 
-    await expect(remindMembers(person.organizationId, [person.userId])).rejects.toMatchObject({
-      code: 'conflict',
-    })
+    await expect(remindMembers(person.organizationId)).rejects.toMatchObject({ code: 'conflict' })
     expect(await importOf(person)).toBeUndefined()
   })
 })

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
   Badge,
   ChipModal,
@@ -17,47 +17,48 @@ import {
   type GleanOrganizationImport,
   type GleanOrganizationItem,
 } from '@/lib/api/contracts/glean-import'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { LinkTable } from '@/app/o/[organizationId]/settings/components/glean-import/link-table'
 import {
   BLOCKED_TEXT,
   byProblem,
-  countLinks,
   describeLinkReason,
   LISTING_ERROR_TEXT,
   OUTCOMES,
 } from '@/app/o/[organizationId]/settings/components/glean-import/organization-copy'
 import {
   useGleanOrganizationItems,
-  useStartGleanOrganizationImport,
-  type useStartGleanOrganizationListing,
+  useStartGleanOrganizationRun,
 } from '@/hooks/queries/glean-import'
 
 interface AddLinksModalProps {
   organizationId: string
   state: GleanOrganizationImport
   /** Started by whoever opens this, and again by "Look again". */
-  look: ReturnType<typeof useStartGleanOrganizationListing>
+  look: ReturnType<typeof useStartGleanOrganizationRun>
   onClose: () => void
 }
 
 /** The company's links that are not in Sim yet, to choose from before any is added. */
 export function AddLinksModal({ organizationId, state, look, onClose }: AddLinksModalProps) {
-  const { blocked, run, listing, listingError } = state
-  const isLooking = look.isPending || (run?.action === 'listing' && run.status !== 'paused')
-  const items = useGleanOrganizationItems(organizationId, isLooking ? null : listing)
+  const { blocked, run, listingRunId, listingError } = state
+  const isLooking = look.isPending || (run?.action === 'preview' && run.status !== 'paused')
+  // A look that failed to start leaves the listing before it, which is not what was asked for.
+  const listed = isLooking || look.isError ? null : listingRunId
+  const items = useGleanOrganizationItems(organizationId, listed)
   /** Here and not beside the list, which goes away as soon as the import it starts is there. */
-  const start = useStartGleanOrganizationImport(organizationId)
+  const start = useStartGleanOrganizationRun(organizationId)
   const lookAgain = {
     label: 'Look again',
     onClick: () => {
       start.reset()
-      look.mutate()
+      look.mutate({ action: 'preview' })
     },
   }
 
   const body = () => {
     const isStarted = run !== null && start.isPending
-    if (isLooking || isStarted || (listing !== null && items.isPending)) {
+    if (isLooking || isStarted || (listed !== null && items.isPending)) {
       return (
         <ChipModalBody>
           <p
@@ -65,12 +66,12 @@ export function AddLinksModal({ organizationId, state, look, onClose }: AddLinks
             role='status'
           >
             <Loader animate className='size-[14px]' />
-            {isStarted ? 'Starting' : "Looking through your company's Glean links"}
+            {isStarted ? 'Starting...' : "Looking through your company's Glean links"}
           </p>
         </ChipModalBody>
       )
     }
-    /** Someone else's, or one turned off while it looked. */
+    // Someone else's, or one turned off while it looked.
     if (blocked || run) {
       return (
         <ChipModalBody>
@@ -82,7 +83,7 @@ export function AddLinksModal({ organizationId, state, look, onClose }: AddLinks
         </ChipModalBody>
       )
     }
-    if (listing === null || !items.data) {
+    if (listed === null || !items.data) {
       return (
         <>
           <ChipModalBody>
@@ -108,11 +109,16 @@ export function AddLinksModal({ organizationId, state, look, onClose }: AddLinks
     }
     return (
       <LinksToAdd
-        key={listing}
+        key={listed}
         items={items.data}
         start={start}
         lookAgain={lookAgain}
-        onConfirm={(changed) => start.mutate({ listing, items: changed }, { onSuccess: onClose })}
+        onConfirm={(changed) =>
+          start.mutate(
+            { action: 'import', listingRunId: listed, items: changed },
+            { onSuccess: onClose }
+          )
+        }
         onClose={onClose}
       />
     )
@@ -138,13 +144,15 @@ export function AddLinksModal({ organizationId, state, look, onClose }: AddLinks
 
 interface LinksToAddProps {
   items: GleanOrganizationItem[]
-  start: ReturnType<typeof useStartGleanOrganizationImport>
+  start: ReturnType<typeof useStartGleanOrganizationRun>
   lookAgain: { label: string; onClick: () => void }
   onConfirm: (changed: { id: string; selected: boolean }[]) => void
   onClose: () => void
 }
 
 function LinksToAdd({ items, start, lookAgain, onConfirm, onClose }: LinksToAddProps) {
+  // A company can have thousands of links, and every choice draws the table again.
+  const sorted = useMemo(() => [...items].sort(byProblem), [items])
   /** Only the ticks that differ from what an admin chose before. */
   const [changed, setChanged] = useState<ReadonlyMap<string, boolean>>(new Map())
   const isTicked = ({ id, selected }: GleanOrganizationItem) => changed.get(id) ?? selected
@@ -178,7 +186,7 @@ function LinksToAdd({ items, start, lookAgain, onConfirm, onClose }: LinksToAddP
             endLabel='Will belong to'
             onTick={tick}
             isReadOnly={start.isPending}
-            rows={[...items].sort(byProblem).map((item) => {
+            rows={sorted.map((item) => {
               const { id, name, url, isInSim, owner, problem } = item
               /** With none, it is the admin's to be, or its owner's account is gone. */
               const ownerName = owner?.name ?? (isInSim ? 'No owner' : 'You')
@@ -208,7 +216,7 @@ function LinksToAdd({ items, start, lookAgain, onConfirm, onClose }: LinksToAddP
           {isOutdated
             ? 'The links have changed since you looked, so nothing was added. Look again to see them as they are now.'
             : isTooMany
-              ? `Sim can save up to ${GLEAN_ORGANIZATION_MAX_CHANGED_ITEMS.toLocaleString()} changed ticks at once. Change fewer, add those links, then look again for the rest.`
+              ? `Sim can save up to ${GLEAN_ORGANIZATION_MAX_CHANGED_ITEMS.toLocaleString()} changed selections at once. Change fewer, add those links, then look again for the rest.`
               : start.error?.message}
         </ChipModalError>
       </ChipModalBody>
@@ -219,7 +227,9 @@ function LinksToAdd({ items, start, lookAgain, onConfirm, onClose }: LinksToAddP
           isOutdated
             ? lookAgain
             : {
-                label: start.isPending ? 'Starting...' : `${verb} ${countLinks(picked.length)}`,
+                label: start.isPending
+                  ? 'Starting...'
+                  : `${verb} ${countLabel(picked.length, 'link')}`,
                 onClick: () => onConfirm([...changed].map(([id, selected]) => ({ id, selected }))),
                 disabled: start.isPending || picked.length === 0 || isTooMany,
               }

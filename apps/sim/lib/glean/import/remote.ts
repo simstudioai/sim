@@ -9,6 +9,7 @@ import {
 import { createLogger } from '@sim/logger'
 import { describeError } from '@sim/utils/errors'
 import { and, asc, eq, gt, isNotNull, isNull, lte, ne, not, or, type SQL, sql } from 'drizzle-orm'
+import { readDatabaseTime } from '@/lib/db/clock'
 import type { DbTransaction } from '@/lib/db/types'
 import type {
   GleanRemoteKind,
@@ -89,13 +90,6 @@ const asExtras = (notes: CallNotes): SourceImportExtraObject[] =>
 const hasNote = (key: keyof CallNotes) =>
   sql`${sourceImportItem.extraObjects} @> ${JSON.stringify([{ key }])}::jsonb`
 
-async function databaseNow(tx: DbTransaction): Promise<Date> {
-  const [row] = await tx.execute<{ ms: string }>(
-    sql`SELECT (extract(epoch FROM clock_timestamp()) * 1000)::bigint::text AS ms`
-  )
-  return new Date(Number(row.ms))
-}
-
 const mayStillLand = (save: SourceImportObjectRef | undefined, now: Date) =>
   save !== undefined && now.getTime() - new Date(save.revision).getTime() < SAVE_MAY_LAND_MS
 
@@ -138,7 +132,7 @@ async function approveSave(
     const row = await lockItem(tx, and(isItem, itemStillDue(held)))
     if (!row) return null
     const before = notesOf(row)
-    const now = await databaseNow(tx)
+    const now = await readDatabaseTime(tx)
     const { saving, late_save: late, removing, removed } = before
     /** A slow save of other text could land on top of this one. */
     const isCrossed = [saving, late].some(
@@ -171,7 +165,7 @@ async function approveSave(
       .update(sourceImportItem)
       .set({
         extraObjects,
-        /** So that it stays due until this is settled, also if Glean goes back to the version before. */
+        // So that it stays due until this is settled, also if Glean goes back to the version before.
         handledVersionKey: null,
       })
       .where(isItem)
@@ -242,7 +236,7 @@ async function settle(
           ...ledgerUpdateFor(result, contextOf(held, versionKey, row)),
           attempts: 0,
         }),
-        /** It can be newer than what was listed, and a listing from before it must not undo it. */
+        // It can be newer than what was listed, and a listing from before it must not undo it.
         ...(sent && {
           versionKey,
           sourceUpdatedAt: sent.updatedAt ?? row.sourceUpdatedAt,
@@ -398,8 +392,8 @@ async function remove(
     const row = await lockItem(tx, and(isItem, toTakeOut(held, kind, missingSince)))
     if (!row) return null
     const before = notesOf(row)
-    const now = await databaseNow(tx)
-    /** Sooner, the removal could find nothing and the save land after it. */
+    const now = await readDatabaseTime(tx)
+    // Sooner, the removal could find nothing and the save land after it.
     if (mayStillLand(before.saving, now) || mayStillLand(before.late_save, now)) return null
     if (await target.refusal(tx)) return null
     const id = before.removing?.id ?? row.simObjectId ?? before.saving?.id
@@ -409,7 +403,7 @@ async function remove(
       .update(sourceImportItem)
       .set({
         extraObjects: asExtras({ ...before, removing }),
-        /** So that it is looked at again if it returns, whatever becomes of this call. */
+        // So that it is looked at again if it returns, whatever becomes of this call.
         handledVersionKey: null,
       })
       .where(isItem)

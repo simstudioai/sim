@@ -7,7 +7,9 @@ import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js'
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { interruptibleSleep } from '@sim/utils/helpers'
+import { type BackoffOptions, backoffWithJitter } from '@sim/utils/retry'
 import { z } from 'zod'
+import { createConcurrencyLimit } from '@/lib/core/utils/concurrency'
 import {
   createGleanTransientError,
   GleanGoneError,
@@ -15,6 +17,7 @@ import {
   GleanToolError,
   GleanUnreadableError,
 } from '@/lib/glean/errors'
+import { once } from '@/lib/glean/once'
 import { type GleanTokens, gleanTokenFrom } from '@/lib/glean/token'
 import { decodeToon, ToonDecodeError } from '@/lib/glean/toon'
 import {
@@ -53,8 +56,13 @@ const USER_GOAL = 'Import into Sim'
 /** Longer than one request's budget, so the transport's own answer arrives first. */
 const CALL_TIMEOUT_MS = GLEAN_REQUEST_BUDGET_MS + 30_000
 const MAX_TOOL_PAGES = 50
-/** The waits before a failed tool is tried again. The transport retries failed requests itself. */
-const TOOL_RETRY_DELAYS_MS = [1_000, 3_000]
+/** Times a failed tool is called. The transport retries failed requests itself. */
+const MAX_TOOL_ATTEMPTS = 3
+const TOOL_RETRY_WAIT: BackoffOptions = { baseMs: 1_000, maxMs: 3_000 }
+
+const LARGE_FILE_BYTES = 5 * 1024 * 1024
+/** A file is in memory several times over while its reply is taken apart: one at a time, then. */
+const readLargeFile = createConcurrencyLimit(1)
 
 const RATE_LIMITED = /rate.?limit|too many requests|\b429\b/i
 const GONE =
@@ -145,7 +153,6 @@ export function createGleanMcp(options: {
   const { tokens, signal } = options
   const transport = createGleanTransport(options)
   let connection: Promise<Client> | undefined
-  let tools: Promise<ReadonlySet<string>> | undefined
 
   /**
    * Without the session's signal: the SDK never takes its listener off it again, and each one holds
@@ -154,7 +161,7 @@ export function createGleanMcp(options: {
   const callOptions = { timeout: CALL_TIMEOUT_MS }
 
   const connect = async (): Promise<Client> => {
-    const { mcpServerUrl } = await gleanTokenFrom(tokens.getToken('mcp', signal))
+    const { mcpServerUrl } = await gleanTokenFrom(tokens.getToken(signal))
     const client = new Client({ name: 'sim-platform', version: '1.0.0' }, { capabilities: {} })
     // No `authProvider`: the SDK would answer an outage during a refresh with "sign in again".
     await client.connect(
@@ -220,8 +227,8 @@ export function createGleanMcp(options: {
     }
   }
 
-  const listTools = (): Promise<ReadonlySet<string>> =>
-    request('tools/list', async (client) => {
+  const toolNames = once(() =>
+    request('tools/list', async (client): Promise<ReadonlySet<string>> => {
       const names = new Set<string>()
       let cursor: string | undefined
       for (let page = 0; page < MAX_TOOL_PAGES; page++) {
@@ -232,14 +239,7 @@ export function createGleanMcp(options: {
       }
       throw new GleanUnreadableError('unexpected_shape', 'tools/list: more pages than expected')
     })
-
-  const toolNames = (): Promise<ReadonlySet<string>> => {
-    tools ??= listTools().catch((error: unknown) => {
-      tools = undefined
-      throw error
-    })
-    return tools
-  }
+  )
 
   const callOnce = async (
     tool: GleanReadTool,
@@ -285,38 +285,44 @@ export function createGleanMcp(options: {
     }
   }
 
+  const fileTooLarge = () =>
+    new GleanUnreadableError('too_large', 'The file is over the size limit')
+
+  const readFile = async (uri: string): Promise<GleanResource> => {
+    const { contents } = await request('resources/read', (client) =>
+      client.readResource({ uri }, callOptions)
+    )
+    const [content] = contents
+    if (contents.length !== 1) {
+      throw new GleanUnreadableError('unexpected_shape', 'resources/read: contents')
+    }
+    const bytes =
+      'blob' in content ? Buffer.from(content.blob, 'base64') : Buffer.from(content.text, 'utf8')
+    if (bytes.byteLength > GLEAN_MAX_FILE_BYTES) throw fileTooLarge()
+    if (bytes.byteLength === 0) {
+      throw new GleanUnreadableError('unexpected_shape', 'resources/read: contents')
+    }
+    return { bytes, mimeType: content.mimeType ?? 'application/octet-stream' }
+  }
+
   return {
     toolNames,
     async call(tool, args, options) {
-      for (const delay of TOOL_RETRY_DELAYS_MS) {
+      for (let attempt = 1; ; attempt++) {
         try {
           return await callOnce(tool, args, options)
         } catch (error) {
-          if (!(error instanceof GleanToolError)) throw error
-          await interruptibleSleep(delay, signal)
+          if (!(error instanceof GleanToolError) || attempt === MAX_TOOL_ATTEMPTS) throw error
+          await interruptibleSleep(backoffWithJitter(attempt, null, TOOL_RETRY_WAIT), signal)
           signal.throwIfAborted()
         }
       }
-      return callOnce(tool, args, options)
     },
-    async readResource({ uri, size = 0 }) {
-      const tooLarge = () =>
-        new GleanUnreadableError('too_large', 'The file is over the size limit')
-      if (size > GLEAN_MAX_FILE_BYTES) throw tooLarge()
-      const { contents } = await request('resources/read', (client) =>
-        client.readResource({ uri }, callOptions)
-      )
-      const [content] = contents
-      if (contents.length !== 1) {
-        throw new GleanUnreadableError('unexpected_shape', 'resources/read: contents')
-      }
-      const bytes =
-        'blob' in content ? Buffer.from(content.blob, 'base64') : Buffer.from(content.text, 'utf8')
-      if (bytes.byteLength > GLEAN_MAX_FILE_BYTES) throw tooLarge()
-      if (bytes.byteLength === 0) {
-        throw new GleanUnreadableError('unexpected_shape', 'resources/read: contents')
-      }
-      return { bytes, mimeType: content.mimeType ?? 'application/octet-stream' }
+    async readResource({ uri, size }) {
+      if (size !== undefined && size > GLEAN_MAX_FILE_BYTES) throw fileTooLarge()
+      // One whose size Glean leaves out may be as large as any.
+      const isLarge = size === undefined || size > LARGE_FILE_BYTES
+      return isLarge ? readLargeFile(() => readFile(uri)) : readFile(uri)
     },
     async close() {
       const open = connection

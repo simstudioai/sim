@@ -2,15 +2,11 @@
  * Assistant chats as files in the person's workspace: read over HTTP from a local server that
  * answers as Glean does, and written to real PostgreSQL and storage.
  */
+import { uploadsSetupMock } from '@sim/testing/mocks/uploads-setup.mock'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
-const storage = vi.hoisted(() => ({ root: '' }))
 const wiring = vi.hoisted(() => ({ source: undefined as unknown, kinds: [] as unknown[] }))
-vi.mock('@/lib/uploads/core/setup.server', () => ({
-  get UPLOAD_DIR_SERVER() {
-    return storage.root
-  },
-}))
+vi.mock('@/lib/uploads/core/setup.server', () => uploadsSetupMock)
 vi.mock('@/lib/glean/import/wiring', () => ({ gleanImportWiring: wiring }))
 
 import {
@@ -18,9 +14,10 @@ import {
   type FakeChat,
   FakeGlean,
 } from '@/lib/glean/__integration__/fake-glean.test-helpers'
-import { chatFileWriter } from '@/lib/glean/import/files/chat-writer'
+import { chatFileWriter } from '@/lib/glean/import/files/chat'
 import {
   addPerson,
+  editFile,
   filesIn,
   itemsOf,
   sourceOn,
@@ -31,12 +28,9 @@ import { listItems } from '@/lib/glean/import/listing'
 import { readReport } from '@/lib/glean/import/report'
 import { workOnRun } from '@/lib/glean/import/run'
 import { startRun } from '@/lib/glean/import/runs'
-import {
-  deleteWorkspaceFile,
-  updateWorkspaceFileContent,
-} from '@/lib/uploads/contexts/workspace/file-manager'
+import { deleteWorkspaceFile } from '@/lib/uploads/contexts/workspace/file-manager'
 
-withGleanFixtures(storage)
+withGleanFixtures()
 
 let glean: FakeGlean
 let person: Awaited<ReturnType<typeof addPerson>>
@@ -84,11 +78,7 @@ async function importNow(...chats: FakeChat[]) {
   await workOnRun(run.id)
   return filesIn(workspaceId)
 }
-const edit = (fileId: string, text: string) =>
-  updateWorkspaceFileContent(workspaceId, fileId, person.userId, Buffer.from(text), undefined, {
-    version: { source: 'user', authorUserId: person.userId },
-    syncLiveDoc: false,
-  })
+const edit = (fileId: string, text: string) => editFile(person, workspaceId, fileId, text)
 async function unsure() {
   const { sections } = await readReport(person)
   const { data } = await listItems(person, { section: 'chat', filter: 'end_unsure', limit: 10 })
@@ -120,18 +110,6 @@ it('follows a chat that went on, and gives one of the same title a file of its o
   const files = await importNow(chat('c1', 2), chat('c2', 1))
   expect(files.map(({ name }) => name)).toEqual(['Boats (1).md', 'Boats.md'])
   expect(files.filter(({ text }) => text.includes('Answer 2'))).toHaveLength(1)
-})
-
-it('keeps what the person changed with a copy beside it, and what they deleted away', async () => {
-  const [{ id }] = await importNow(chat('c1', 1))
-  await edit(id, 'Mine')
-  const files = await importNow(chat('c1', 2))
-  expect(files.map(({ name }) => name)).toEqual(['Boats (from Glean).md', 'Boats.md'])
-  expect(files[0].text).toContain('Answer 2')
-  expect(files[1].text).toBe('Mine')
-
-  for (const file of files) await deleteWorkspaceFile(workspaceId, file.id)
-  expect(await importNow(chat('c1', 3))).toEqual([])
 })
 
 it('keeps a chat when Glean lists none, and does not bring one Glean cut off', async () => {

@@ -22,10 +22,9 @@ import {
   itemStatusNow,
   itemWrittenVersion,
 } from '@/lib/glean/import/conditions'
-import type { GleanImportSection } from '@/lib/glean/import/ledger'
+import { GLEAN_IMPORT_PAGE_SIZE, type GleanImportSection } from '@/lib/glean/import/ledger'
 import { readImport } from '@/lib/glean/import/runs'
 
-const PAGE_SIZE = 50
 /** A search or a filter reads all of one person's items of a section: no index narrows either. */
 const LIST_TIMEOUT_MS = 5_000
 
@@ -81,7 +80,7 @@ export interface GleanItemsQuery {
 /** One page of an import's items in one section, newest first. */
 export async function listItems(
   actor: GleanImportActor,
-  { section, filter, search, cursorKeys, limit = PAGE_SIZE, where }: GleanItemsQuery
+  { section, filter, search, cursorKeys, limit = GLEAN_IMPORT_PAGE_SIZE, where }: GleanItemsQuery
 ) {
   const own = await readImport(actor)
   if (!own) return { data: [], nextCursorKeys: null }
@@ -94,7 +93,7 @@ export async function listItems(
         and(
           eq(sourceImportItem.importId, own.id),
           eq(sourceImportItem.section, section),
-          /** An admin's results also say what had gone before it could be brought. */
+          // An admin's results also say what had gone before it could be brought.
           actor.scope === 'organization' ? undefined : itemRelevant,
           filter && itemMatches(filter),
           where,

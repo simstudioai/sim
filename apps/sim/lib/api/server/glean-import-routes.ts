@@ -11,10 +11,10 @@ import {
   internalSessionAuth,
 } from '@/lib/api/server/routes'
 import { adoptionStateOf, type GleanAdoptionMember } from '@/lib/glean/import/adoption'
-import { GLEAN_IMPORT_NOTES } from '@/lib/glean/import/ledger'
+import { GLEAN_IMPORT_NOTES, type GleanRunError } from '@/lib/glean/import/ledger'
 import type { listItems } from '@/lib/glean/import/listing'
-import type { OrganizationRunRow } from '@/lib/glean/import/organization'
-import { type GleanImportRunRow, readCounts } from '@/lib/glean/import/progress'
+import { readCounts } from '@/lib/glean/import/progress'
+import type { GleanImportRunRow } from '@/lib/glean/import/runs'
 import { effectiveSettings, type GleanImportSettingsRow } from '@/lib/glean/import/settings'
 
 const policy = {
@@ -39,6 +39,9 @@ export const gleanImportRoutePolicy = {
 
 const iso = (date: Date | null) => date?.toISOString() ?? null
 
+/** A run's error as its column holds it. The engine writes only these. */
+export const presentRunError = (error: string | null) => error as GleanRunError | null
+
 export function presentRun(run: GleanImportRunRow): GleanImportRun {
   return {
     id: run.id,
@@ -48,7 +51,7 @@ export function presentRun(run: GleanImportRunRow): GleanImportRun {
       section: section as GleanImportRun['sections'][number]['section'],
       ...counts,
     })),
-    error: run.error,
+    error: presentRunError(run.error),
     createdAt: run.createdAt.toISOString(),
     startedAt: iso(run.startedAt),
     completedAt: iso(run.completedAt),
@@ -72,7 +75,7 @@ export function presentItem(row: ItemRow): GleanImportItem {
     reason: row.reason as GleanImportItem['reason'],
     detail: row.detail,
     previewNotes: row.previewNotes,
-    /** Beside them are the steps the person is done with, which only the report's lists go by. */
+    // Beside them are the steps the person is done with, which only the report's lists go by.
     notes: GLEAN_IMPORT_NOTES.filter((note) => row.notes.includes(note)),
     sourceCreatedAt: iso(row.sourceCreatedAt),
     sourceUpdatedAt: iso(row.sourceUpdatedAt),
@@ -114,26 +117,22 @@ export function presentAdoptionMember(row: GleanAdoptionMember): GleanImportAdop
   }
 }
 
-/** The engine writes only these for an organization's run. */
-export const presentOrganizationError = (error: string | null) =>
-  error as GleanOrganizationRun['error']
-
 /** A run of the organization's import, with who started it. */
 export function presentOrganizationRun({
   run,
   startedBy,
 }: {
-  run: OrganizationRunRow
+  run: GleanImportRunRow
   startedBy: { userId: string; name: string } | null
 }): GleanOrganizationRun {
-  const isListing = run.trigger === 'preview'
-  const sections = isListing ? [] : Object.values(readCounts(run.counts))
+  const isPreview = run.trigger === 'preview'
+  const sections = isPreview ? [] : Object.values(readCounts(run.counts))
   const sum = (numbers: number[]) => numbers.reduce((total, number) => total + number, 0)
   return {
     id: run.id,
-    action: isListing ? 'listing' : 'import',
+    action: isPreview ? 'preview' : 'import',
     status: run.status,
-    error: presentOrganizationError(run.error),
+    error: presentRunError(run.error),
     startedBy,
     total: sum(sections.map(({ selected }) => selected)),
     done: sum(

@@ -72,9 +72,7 @@
         "lib/api/contracts/tools/communication/index.ts": ["files"],
         "lib/api/contracts/tools/databases/index.ts": ["files"],
         "lib/api/contracts/tools/media/index.ts": ["files"],
-        "lib/api/contracts/v1/index.ts": ["files"],
-        // What each kind of Glean item is. Some kinds are described here before Sim imports them.
-        "lib/glean/types.ts": ["types"]
+        "lib/api/contracts/v1/index.ts": ["files"]
       },
       "ignoreDependencies": [
         // docker/app.Dockerfile invokes this binary to rebuild isolated-vm.

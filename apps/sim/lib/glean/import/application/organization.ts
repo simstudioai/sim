@@ -11,7 +11,6 @@ import type { GleanImportActor } from '@/lib/glean/import/conditions'
 import { dispatchRun } from '@/lib/glean/import/dispatch'
 import { listLinkResults, listLinksToAdd } from '@/lib/glean/import/links/organization'
 import { readOrganizationImport, readStarter } from '@/lib/glean/import/organization'
-import type { GleanImportRunRow } from '@/lib/glean/import/progress'
 import { startRun } from '@/lib/glean/import/runs'
 import type { GleanItemTick } from '@/lib/glean/import/ticking'
 import type { GleanImportPerson } from '@/lib/glean/import/writer'
@@ -50,48 +49,36 @@ export const listGleanOrganizationResults = defineAuthorizedOrganizationUseCase(
     listLinkResults(forOrganization(context), { cursorKeys, limit }),
 })
 
-async function requireReady(person: GleanImportPerson): Promise<void> {
-  await requireSimLinksEnabled(person.organizationId)
-  await requireConnected(person)
-}
+type StartInput = OrganizationInput &
+  ({ action: 'preview' } | { action: 'import'; listingRunId: string; items?: GleanItemTick[] })
 
-/** The run may be one that another admin started. */
-const withStarter = async <T extends { run: GleanImportRunRow }>(result: T) => ({
-  ...result,
-  startedBy: await readStarter(result.run),
-})
-
-/** Looks through Glean for what there is to add. Writes nothing to Sim Links. */
-export const lookForGleanOrganizationItems = defineAuthorizedOrganizationUseCase({
+/**
+ * Looks through Glean for what there is to add, or adds what is ticked in a listing once these ticks
+ * have changed, if it is still the latest.
+ */
+export const startGleanOrganizationRun = defineAuthorizedOrganizationUseCase({
   operation: gleanImportOperations.startOrganization,
   authorizeResource: requireEnabled,
-  async execute({ context }: OrganizationUseCaseContext<OrganizationInput>) {
-    await requireReady(context)
-    return withStarter(await startRun(forOrganization(context), 'preview'))
+  async execute({ input, context }: OrganizationUseCaseContext<StartInput>) {
+    await requireSimLinksEnabled(context.organizationId)
+    await requireConnected(context)
+    const actor = forOrganization(context)
+    const { run, started } =
+      input.action === 'preview'
+        ? await startRun(actor, 'preview')
+        : await startRun(actor, 'manual', { listingRunId: input.listingRunId, items: input.items })
+    // The run may be one that another admin started.
+    return { run, started, startedBy: await readStarter(run) }
   },
+  projectAudit: ({ input, result }) =>
+    input.action === 'import'
+      ? {
+          action: AuditAction.GLEAN_IMPORT_STARTED,
+          resourceType: AuditResourceType.ORGANIZATION,
+          resourceId: input.organizationId,
+          description: "Started importing the organization's content from Glean",
+          metadata: { runId: result.run.id, trigger: result.run.trigger, scope: 'organization' },
+        }
+      : [],
   afterSuccess: ({ result }) => (result.started ? dispatchRun(result.run.id) : undefined),
-})
-
-interface ConfirmInput extends OrganizationInput {
-  listing: string
-  items?: GleanItemTick[]
-}
-
-/** Adds what is ticked in a listing once these ticks have changed, if it is still the latest. */
-export const startGleanOrganizationImport = defineAuthorizedOrganizationUseCase({
-  operation: gleanImportOperations.startOrganization,
-  authorizeResource: requireEnabled,
-  async execute({ input, context }: OrganizationUseCaseContext<ConfirmInput>) {
-    await requireReady(context)
-    const { listing, items } = input
-    return withStarter(await startRun(forOrganization(context), 'manual', { listing, items }))
-  },
-  projectAudit: ({ input, result }) => ({
-    action: AuditAction.GLEAN_IMPORT_STARTED,
-    resourceType: AuditResourceType.ORGANIZATION,
-    resourceId: input.organizationId,
-    description: "Started importing the organization's content from Glean",
-    metadata: { runId: result.run.id, trigger: result.run.trigger, scope: 'organization' },
-  }),
-  afterSuccess: ({ result }) => dispatchRun(result.run.id),
 })

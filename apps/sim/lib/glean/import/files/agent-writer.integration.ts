@@ -2,21 +2,18 @@
  * Imported agents as files, on real PostgreSQL and storage: which of them come over, where they
  * land, and what is left for the person to do about each.
  */
+import { uploadsSetupMock } from '@sim/testing/mocks/uploads-setup.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const storage = vi.hoisted(() => ({ root: '' }))
 const wiring = vi.hoisted(() => ({ source: undefined as unknown, kinds: [] as unknown[] }))
-vi.mock('@/lib/uploads/core/setup.server', () => ({
-  get UPLOAD_DIR_SERVER() {
-    return storage.root
-  },
-}))
+vi.mock('@/lib/uploads/core/setup.server', () => uploadsSetupMock)
 vi.mock('@/lib/glean/import/wiring', () => ({ gleanImportWiring: wiring }))
 
 import { buildFileDocSeed } from '@/lib/collab-doc/seed'
 import { agentFileWriter } from '@/lib/glean/import/files/agent-writer'
 import {
   addPerson,
+  editFile,
   FakeGlean,
   filesIn,
   itemsOf,
@@ -30,12 +27,9 @@ import { startRun } from '@/lib/glean/import/runs'
 import { changeSelection } from '@/lib/glean/import/selection'
 import { finishStep } from '@/lib/glean/import/steps'
 import type { GleanAgentItem } from '@/lib/glean/types'
-import {
-  deleteWorkspaceFile,
-  updateWorkspaceFileContent,
-} from '@/lib/uploads/contexts/workspace/file-manager'
+import { deleteWorkspaceFile } from '@/lib/uploads/contexts/workspace/file-manager'
 
-withGleanFixtures(storage)
+withGleanFixtures()
 
 let glean: FakeGlean
 let person: Awaited<ReturnType<typeof addPerson>>
@@ -57,14 +51,14 @@ function agent(
   return {
     kind: 'agent',
     externalId,
-    /** Whose it is is not part of it, so that a move alone is no new version. */
+    // Whose it is is not part of it, so that a move alone is no new version.
     versionKey: JSON.stringify([instructions, { ...values, ownedByCaller: undefined }]),
     title: `Agent ${externalId}`,
     ownedByCaller: true,
     current: { instructions, skills: [], dependencies: [], toolsets: [], subagents: [] },
     neverPublished: false,
     draftRefused: false,
-    owner: { gleanPersonId: 'maker', name: 'Robin Vale' },
+    owner: { name: 'Robin Vale' },
     schemas: { inputs: [], toolNames: [] },
     leftOut: [],
     ...values,
@@ -91,11 +85,7 @@ const tick = async (externalId: string, selected: boolean) => {
   const { [externalId]: item } = await itemsOf(person)
   await changeSelection(person, { items: [{ id: item.id, selected }] })
 }
-const edit = (fileId: string, text: string) =>
-  updateWorkspaceFileContent(workspaceId, fileId, person.userId, Buffer.from(text), undefined, {
-    version: { source: 'user', authorUserId: person.userId },
-    syncLiveDoc: false,
-  })
+const edit = (fileId: string, text: string) => editFile(person, workspaceId, fileId, text)
 const leftToDo = async () =>
   Object.fromEntries(
     (await readReport(person)).whatsLeft.map(({ action, count }) => [action, count])
@@ -199,7 +189,7 @@ describe('an agent found to be the person’s own after all', () => {
     await tick('a', true)
     const link = { sourceUrl: 'https://acme.example/chat/agents/a' }
     const before = await importNow(shared('a', link))
-    /** Opened, so that anything new in the file would go into a copy beside it. */
+    // Opened, so that anything new in the file would go into a copy beside it.
     await buildFileDocSeed(workspaceId, before[0].id)
     expect(await importNow(own('a', { ...link, versionKey: 'own' }))).toEqual(before)
     expect((await look(shared('a', { versionKey: 'shared' }))).a.sourceUrl).toBe(link.sourceUrl)
@@ -290,8 +280,8 @@ describe('a step the person is done with', () => {
     if (!row?.version) throw new Error('The agent has not come over')
     return { itemId: row.id, version: row.version }
   }
-  const finish = async (externalId: string, step: 'export_agent' | 'rebuild_agent') =>
-    finishStep(person, { ...(await seen(externalId)), step })
+  const finish = async (externalId: string, completedStep: 'export_agent' | 'rebuild_agent') =>
+    finishStep(person, { ...(await seen(externalId)), completedStep })
 
   it('leaves its list, and an exported agent is then to be rebuilt', async () => {
     const before = await importNow(agent('a'), own('b'))
@@ -342,7 +332,7 @@ describe('a step the person is done with', () => {
     expect(await seen('a'), 'nothing was written').toEqual(first)
 
     await importNow(own('a', { instructions: 'Two.' }))
-    const old = { step: 'rebuild_agent' as const }
+    const old = { completedStep: 'rebuild_agent' as const }
     await expect(finishStep(person, { ...first, ...old })).rejects.toMatchObject({
       code: 'conflict',
     })

@@ -3,22 +3,13 @@ import { sha256Hex } from '@sim/security/hash'
 import { compareStrings, normalizeEmail } from '@sim/utils/string'
 import { z } from 'zod'
 import { createGleanTransientError, GleanGoneError, GleanUnreadableError } from '@/lib/glean/errors'
-import { refusalOf } from '@/lib/glean/readers/details'
+import { remember } from '@/lib/glean/once'
+import { gleanInstant, readabilityOf } from '@/lib/glean/readers/details'
 import type { GleanReader } from '@/lib/glean/readers/reader'
 import type { GleanRest } from '@/lib/glean/rest'
+import { SHORTCUTS_PAGE_SIZE, shortcutPages } from '@/lib/glean/shortcuts'
 import type { GleanOtherRef, GleanPerson } from '@/lib/glean/types'
 import { ConnectorSourceError } from '@/connectors/source-error'
-
-const PAGE_SIZE = 100
-/** Far past any company's links; only a listing that never ends reaches it. */
-const MAX_PAGES = 1_000
-
-/** A date Glean wrote some other way is done without. */
-const instant = z.iso
-  .datetime({ offset: true })
-  .transform((value) => new Date(value))
-  .nullish()
-  .catch(undefined)
 
 /** Keeps of a link only what Sim has a use for, since a whole company's are held at once. */
 const shortcutSchema = z
@@ -30,8 +21,8 @@ const shortcutSchema = z
     description: z.string().nullish(),
     /** Left out for a listed link. */
     unlisted: z.boolean().nullish(),
-    createTime: instant,
-    updateTime: instant,
+    createTime: gleanInstant,
+    updateTime: gleanInstant,
     createdBy: z
       .object({ metadata: z.object({ email: z.string().nullish() }).nullish() })
       .nullish(),
@@ -51,19 +42,14 @@ const shortcutSchema = z
     urlTemplate: link.urlTemplate || undefined,
     description: link.description || undefined,
     unlisted: link.unlisted ?? false,
-    createdAt: link.createTime ?? undefined,
-    updatedAt: link.updateTime ?? undefined,
+    createdAt: link.createTime,
+    updatedAt: link.updateTime,
     creatorEmail: normalizeEmail(createdBy?.metadata?.email ?? ''),
     editableByEveryone: (roles ?? []).some(
       ({ role, group }) => role === 'EDITOR' && group?.type === 'ALL'
     ),
   }))
 type Shortcut = z.output<typeof shortcutSchema>
-
-const pageSchema = z.object({
-  shortcuts: z.array(z.unknown()).nullish(),
-  meta: z.object({ cursor: z.string().nullish(), hasNextPage: z.boolean().nullish() }),
-})
 
 interface Listing {
   /** What this import may bring, by external ID. */
@@ -72,7 +58,7 @@ interface Listing {
   ids: readonly string[]
   /** Whose sign-in read them. */
   callerEmail: string
-  /** False when Glean gave a link that could not be made out, which may be any that is missing. */
+  /** False when a link the import may bring could be missing from it. */
   isWhole: boolean
 }
 
@@ -93,79 +79,64 @@ const versionOf = (link: Shortcut) =>
 /**
  * Reads go links through the one endpoint that gives them whole, which returns the company's listed
  * links and the caller's own unlisted ones together. A person's import has only the unlisted links
- * they made, and the organization's only the listed ones. A link of the other sort is dropped as it
- * arrives, so nothing after this can keep, count, log or show it.
+ * they made, and the organization's only the listed ones. Of a link of the other sort only the ID is
+ * looked at, to tell whether the listing is whole, so nothing after this can keep, log or show it.
  */
 export function createGoLinkReader(
   rest: GleanRest,
   caller: () => Promise<GleanPerson>,
   scope: SourceImportScope
 ): GleanReader<'go_link'> {
-  let listing: Promise<Listing> | undefined
-
   /** Every page or an error: a link missing from part of a listing would be taken for deleted. */
   const listAll = async (): Promise<Listing> => {
     const [host, { email }] = await Promise.all([rest.host(), caller()])
     const callerEmail = normalizeEmail(email)
     const links = new Map<string, Shortcut>()
-    const cursors = new Set<string>()
+    /** By ID, or by itself where it has none. */
+    const seen = new Set<string | Shortcut>()
+    let most = 0
     let isWhole = true
-    let cursor: string | undefined
-    for (let page = 0; page < MAX_PAGES; page++) {
-      const { shortcuts, meta } = await rest.post(
-        'listshortcuts',
-        { pageSize: PAGE_SIZE, cursor },
-        pageSchema
-      )
-      for (const shortcut of shortcuts ?? []) {
+    for await (const { shortcuts, total } of shortcutPages(rest)) {
+      most = Math.max(most, total ?? 0)
+      for (const shortcut of shortcuts) {
         const { data: link } = shortcutSchema.safeParse(shortcut)
         if (!link) {
           isWhole = false
           continue
         }
+        seen.add(link.linkId || link)
+        // It may be theirs, or another person's, whose unlisted links a Glean admin is given too.
+        if (scope === 'person' && link.unlisted && !link.creatorEmail) isWhole = false
         const isTheirs = link.unlisted && link.creatorEmail === callerEmail
         const belongs = scope === 'organization' ? !link.unlisted : isTheirs
         if (!belongs) continue
-        /** A link's ID is a small number, the same in every company's Glean. */
+        // A link's ID is a small number, the same in every company's Glean.
         if (link.linkId && link.alias) links.set(`${host}/${link.linkId}`, link)
         else isWhole = false
       }
-      if (!meta.hasNextPage) {
-        return { links, ids: [...links.keys()].sort(compareStrings), callerEmail, isWhole }
-      }
-      if (!meta.cursor || cursors.has(meta.cursor)) {
-        throw new GleanUnreadableError('unexpected_shape', 'listshortcuts: meta.cursor')
-      }
-      cursor = meta.cursor
-      cursors.add(cursor)
     }
-    throw new GleanUnreadableError('unexpected_shape', 'listshortcuts: more pages than expected')
+    // Glean counts its pages from the start, so a link deleted meanwhile moves another past them.
+    if (seen.size < most) isWhole = false
+    return { links, ids: [...links.keys()].sort(compareStrings), callerEmail, isWhole }
   }
-
-  const startListing = (): Promise<Listing> => {
-    const loading = listAll().catch((error: unknown) => {
-      if (listing === loading) listing = undefined
-      throw error
-    })
-    listing = loading
-    return loading
-  }
+  const listing = remember(listAll)
 
   return {
     requiredTools: [],
 
-    refusal: () => refusalOf(() => rest.post('listshortcuts', { pageSize: 1 }, z.unknown())),
+    readability: () =>
+      readabilityOf(() => rest.post('listshortcuts', { pageSize: 1 }, z.unknown())),
 
     async discover({ cursor }) {
-      if (cursor !== undefined && !listing) {
-        /** Another session's listing may have had other links, so the job has to start over. */
+      if (cursor !== undefined && !listing.isKept()) {
+        // Another session's listing may have had other links, so the job has to start over.
         throw new ConnectorSourceError('The listing is no longer kept', 409, 'request_rejected')
       }
-      const { links, ids, callerEmail, isWhole } = await (cursor !== undefined && listing
-        ? listing
-        : startListing())
+      const { links, ids, callerEmail, isWhole } = await (cursor === undefined
+        ? listing.refresh()
+        : listing.get())
       const left = cursor === undefined ? ids : ids.slice(ids.indexOf(cursor) + 1)
-      const page = left.slice(0, PAGE_SIZE)
+      const page = left.slice(0, SHORTCUTS_PAGE_SIZE)
       const hasMore = left.length > page.length
       return {
         refs: page.flatMap((externalId): GleanOtherRef[] => {
@@ -193,22 +164,17 @@ export function createGoLinkReader(
     },
 
     async read(ref) {
-      const { links, callerEmail, isWhole } = await (listing ?? startListing()).catch(
-        (error: unknown) => {
-          /** Glean's answer was wrong as a whole, which says nothing lasting about this link. */
-          if (error instanceof GleanUnreadableError) {
-            throw createGleanTransientError('provider_unavailable')
-          }
-          throw error
+      const { links, callerEmail, isWhole } = await listing.get().catch((error: unknown) => {
+        // Glean's answer was wrong as a whole, which says nothing lasting about this link.
+        if (error instanceof GleanUnreadableError) {
+          throw createGleanTransientError('provider_unavailable')
         }
-      )
+        throw error
+      })
       const link = links.get(ref.externalId)
       if (!link) {
         if (isWhole) throw new GleanGoneError()
-        throw new GleanUnreadableError(
-          'unexpected_shape',
-          'listshortcuts: a link without its fields'
-        )
+        throw new GleanUnreadableError('unexpected_shape', 'listshortcuts: links are missing')
       }
       if (!link.destinationUrl && !link.urlTemplate) {
         throw new GleanUnreadableError('unexpected_shape', 'listshortcuts: destinationUrl')

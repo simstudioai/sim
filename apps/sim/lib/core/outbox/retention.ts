@@ -10,10 +10,7 @@ import {
 } from '@/lib/cleanup/chat-backend-cleanup-event'
 import { getRedisClient } from '@/lib/core/config/redis'
 import { CONNECTION_REQUEST_EMAIL_EVENT } from '@/lib/credential-groups/connection-request-event'
-import {
-  GLEAN_IMPORT_NOTICE_EVENT,
-  GLEAN_IMPORT_STAGED_FILE_EVENT,
-} from '@/lib/glean/import/events'
+import { GLEAN_IMPORT_NOTICE_EVENT } from '@/lib/glean/import/events'
 import {
   EMBEDDING_CHECKPOINT_CLEANUP_EVENT,
   OCR_CHECKPOINT_CLEANUP_OUTBOX_EVENT,
@@ -77,7 +74,6 @@ const PRUNABLE_OUTBOX_EVENT_TYPES = [
   MEETING_SUMMARY_EVENT,
   MEETING_USAGE_EVENT,
   GLEAN_IMPORT_NOTICE_EVENT,
-  GLEAN_IMPORT_STAGED_FILE_EVENT,
   ORGANIZATION_WEBHOOK_FANOUT_EVENT,
   ORGANIZATION_WEBHOOK_DRAIN_EVENT,
   ORGANIZATION_WEBHOOK_DISABLED_NOTICE_EVENT,

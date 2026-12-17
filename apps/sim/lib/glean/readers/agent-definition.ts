@@ -141,7 +141,7 @@ function readDefinition(fields: Fields): GleanAgentDefinition {
       mode: model.text('mode'),
       followsUpgrades: model.flag('auto_upgrade'),
     })),
-    /** Glean searches everything for an agent whose settings are there and empty. */
+    // Glean searches everything for an agent whose settings are there and empty.
     search: fields.one(
       'glean_search_config',
       (search) => ({
@@ -250,18 +250,23 @@ export function readAgentAnswer(source: Record<string, unknown>): GleanAgentAnsw
 }
 
 /**
- * What `/schemas` adds to an agent. Its inputs are the fields of `input_schema` itself, each with
- * its type. The rest of a tool's facts are about the person asking, not the agent.
+ * What `/schemas` adds to an agent. Its inputs are the fields of `input_schema` itself or, as
+ * Glean documents it, the properties of a JSON Schema there, each with its type. The rest of a
+ * tool's facts are about the person asking, not the agent.
  */
 export function readAgentSchemas(source: Record<string, unknown>): GleanAgentItem['schemas'] {
   const text = (value: unknown) => toStringOrNull(value) || undefined
+  const schema = toRecord(source.input_schema)
+  const isJsonSchema = schema.type === 'object' && isPlainRecord(schema.properties)
   return {
-    inputs: Object.entries(toRecord(source.input_schema)).map(([name, input]) => ({
-      name,
-      type: text(toRecord(input).type),
-      optional: false,
-      options: [],
-    })),
+    inputs: Object.entries(isJsonSchema ? toRecord(schema.properties) : schema).map(
+      ([name, input]) => ({
+        name,
+        type: text(toRecord(input).type),
+        optional: false,
+        options: [],
+      })
+    ),
     toolNames: toArray(source.tools).flatMap((tool) => text(toRecord(tool).display_name) ?? []),
   }
 }

@@ -1,17 +1,17 @@
 import { normalizeEmail } from '@sim/utils/string'
 import { z } from 'zod'
 import { gleanArtifactIdOf, readGleanArtifactHistory } from '@/lib/glean/artifacts'
-import { GleanToolError, GleanUnreadableError, unlessDenied } from '@/lib/glean/errors'
-import type { GleanMcp } from '@/lib/glean/mcp'
+import { GleanToolError, unlessDenied } from '@/lib/glean/errors'
+import { checkGleanAnswer, type GleanMcp } from '@/lib/glean/mcp'
 import type { GleanRest } from '@/lib/glean/rest'
 import { searchGleanStep } from '@/lib/glean/search'
+import { shortcutPages } from '@/lib/glean/shortcuts'
 import type { GleanPerson } from '@/lib/glean/types'
 
 /** Documents that have to agree, where the person has that many. */
 const WITNESSES = 3
 const MAX_DOCUMENTS_TRIED = 10
-const LINKS_PAGE_SIZE = 100
-/** A last resort is not worth more of everyone's allowance: past this the ID stays unknown. */
+/** Pages of go links to search before the ID is left unknown: each spends the tenant's shared rate limit. */
 const MAX_LINK_PAGES = 100
 
 const personSchema = z
@@ -31,10 +31,7 @@ const documentsSchema = z.object({
   ),
 })
 
-const linksSchema = z.object({
-  shortcuts: z.array(z.object({ createdBy: personSchema })).nullish(),
-  meta: z.object({ cursor: z.string().nullish(), hasNextPage: z.boolean().nullish() }),
-})
+const linksSchema = z.array(z.object({ createdBy: personSchema }))
 
 export interface OwnGleanId {
   /** The ID Glean's REST API knows the person by; null when it cannot be told for certain. */
@@ -70,7 +67,7 @@ export async function findOwnGleanId({
   }
   const ids = await unlessDenied(() => ownLinkCreators(rest, email))
   const personId = ids ? onlyOne(ids) : null
-  /** The document that could not be looked at may be the one that tells. */
+  // The document that could not be looked at may be the one that tells.
   if (personId === null && failure) throw failure
   return { personId, origin }
 }
@@ -119,25 +116,16 @@ async function ownersOf(rest: GleanRest, links: string[]): Promise<ReadonlySet<s
 
 /** The IDs the person has as the maker of go links, from the first page that has any of theirs. */
 async function ownLinkCreators(rest: GleanRest, email: string): Promise<ReadonlySet<string>> {
-  const cursors = new Set<string>()
-  let cursor: string | undefined
-  for (let page = 0; page < MAX_LINK_PAGES; page++) {
-    const { shortcuts, meta } = await rest.post(
-      'listshortcuts',
-      { pageSize: LINKS_PAGE_SIZE, cursor },
-      linksSchema
+  let pages = 0
+  for await (const { shortcuts } of shortcutPages(rest)) {
+    const ids = checkGleanAnswer('listshortcuts', linksSchema, shortcuts).flatMap(
+      ({ createdBy }) =>
+        createdBy?.obfuscatedId && normalizeEmail(createdBy.metadata?.email ?? '') === email
+          ? [createdBy.obfuscatedId]
+          : []
     )
-    const ids = (shortcuts ?? []).flatMap(({ createdBy }) =>
-      createdBy?.obfuscatedId && normalizeEmail(createdBy.metadata?.email ?? '') === email
-        ? [createdBy.obfuscatedId]
-        : []
-    )
-    if (ids.length > 0 || !meta.hasNextPage) return new Set(ids)
-    if (!meta.cursor || cursors.has(meta.cursor)) {
-      throw new GleanUnreadableError('unexpected_shape', 'listshortcuts: meta.cursor')
-    }
-    cursor = meta.cursor
-    cursors.add(cursor)
+    if (ids.length > 0) return new Set(ids)
+    if (++pages === MAX_LINK_PAGES) break
   }
   return new Set()
 }

@@ -10,6 +10,9 @@ import {
   ChipModalHeader,
   toast,
 } from '@sim/emcn'
+import { mcpOauthCallbackContract } from '@/lib/api/contracts/mcp'
+import { getBaseUrl } from '@/lib/core/utils/urls'
+import { GLEAN_SIGN_IN_SCOPES } from '@/lib/credential-groups/managed-mcp-connectors'
 import {
   useAddOrganizationAccountMcpProvider,
   useEnsureOrganizationAccounts,
@@ -18,15 +21,10 @@ import {
 interface RegistrationModalProps {
   organizationId: string
   onClose: () => void
-  onRegistered: () => void
 }
 
 /** The organization's Glean and the OAuth client its Glean admin made for Sim. */
-export function RegistrationModal({
-  organizationId,
-  onClose,
-  onRegistered,
-}: RegistrationModalProps) {
+export function RegistrationModal({ organizationId, onClose }: RegistrationModalProps) {
   const ensureAccounts = useEnsureOrganizationAccounts()
   const register = useAddOrganizationAccountMcpProvider()
   const [url, setUrl] = useState('')
@@ -37,7 +35,7 @@ export function RegistrationModal({
 
   const submit = () => {
     register.reset()
-    /** Glean joins the organization's connected accounts, which this may be the first use of. */
+    // Glean joins the organization's connected accounts, which this may be the first use of.
     ensureAccounts.mutate(
       { organizationId },
       {
@@ -53,7 +51,6 @@ export function RegistrationModal({
             {
               onSuccess: () => {
                 toast.success('Glean is set up')
-                onRegistered()
                 onClose()
               },
             }
@@ -77,8 +74,21 @@ export function RegistrationModal({
       </ChipModalHeader>
       <ChipModalBody>
         <ChipModalField
+          type='copy'
+          title='Redirect URI'
+          value={`${getBaseUrl()}${mcpOauthCallbackContract.path}`}
+          copyLabel='Copy redirect URI'
+        />
+        <ChipModalField
+          type='copy'
+          title='Scopes'
+          value={GLEAN_SIGN_IN_SCOPES.join(' ')}
+          copyLabel='Copy scopes'
+          hint="Your Glean admin needs this redirect URI and these scopes to create Sim's OAuth client."
+        />
+        <ChipModalField
           type='input'
-          title='MCP server address'
+          title='MCP URL'
           value={url}
           onChange={setUrl}
           placeholder='https://your-company-be.glean.com/mcp/default'

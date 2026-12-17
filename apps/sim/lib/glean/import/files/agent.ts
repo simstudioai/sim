@@ -138,7 +138,7 @@ function modelAndSearch(level: number, definition: GleanAgentDefinition): Part {
       fact('Effort', model?.mode?.toLowerCase()),
       model?.followsUpgrades !== undefined &&
         `Moves to newer models: ${model.followsUpgrades ? 'yes' : 'no'}`,
-      /** A summary says nothing of search, so nothing can be said here. */
+      // A summary says nothing of search, so nothing can be said here.
       !search && instructions && 'Glean search: off',
       everything && 'Glean search: on, with no limits given',
       datasources.length > 0 && `Searches only: ${datasources.map(line).join(', ')}`,

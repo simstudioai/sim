@@ -85,7 +85,7 @@ export type GleanWriteResult =
     }
   /** The person deleted the object. It is never written again. */
   | { outcome: 'deleted_in_sim' }
-  | { outcome: 'skipped'; reason: GleanSkipReason; detail?: string }
+  | { outcome: 'skipped'; reason: GleanSkipReason }
   | { outcome: 'waiting'; reason: GleanWaitReason }
   | { outcome: 'failed'; reason: GleanFailReason; detail: string }
 
@@ -249,7 +249,7 @@ export function ledgerUpdateFor(
     case 'removed':
       return {
         ...base,
-        /** Not settled while Glean lists it, so that this run can still bring it. */
+        // Not settled while Glean lists it, so that this run can still bring it.
         settledRunId: result.isListed ? null : context.runId,
         handledVersionKey: null,
         notes: [],
@@ -269,7 +269,7 @@ export function ledgerUpdateFor(
         ...settled,
         status: unlessImported('skipped'),
         reason: result.reason,
-        detail: result.detail ?? null,
+        detail: null,
       }
     case 'waiting':
       return { ...base, status: unlessImported('waiting'), reason: result.reason, detail: null }

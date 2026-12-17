@@ -49,14 +49,16 @@ const dayWithYearFormat = new Intl.DateTimeFormat('en-US', {
 const timeFormat = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' })
 
 /** `Dec 31`, with the year only when it is not this one. */
-export function formatDay(iso: string, now = new Date()): string {
+export function formatDay(iso: string): string {
   const date = new Date(iso)
-  return (date.getFullYear() === now.getFullYear() ? dayFormat : dayWithYearFormat).format(date)
+  return (date.getFullYear() === new Date().getFullYear() ? dayFormat : dayWithYearFormat).format(
+    date
+  )
 }
 
 /** `today at 6:00 AM`, or the day and time. */
-export function formatMoment(iso: string, now = new Date()): string {
+export function formatMoment(iso: string): string {
   const date = new Date(iso)
-  const day = date.toDateString() === now.toDateString() ? 'today' : formatDay(iso, now)
+  const day = date.toDateString() === new Date().toDateString() ? 'today' : formatDay(iso)
   return `${day} at ${timeFormat.format(date)}`
 }

@@ -34,7 +34,6 @@ import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/componen
 import {
   useGleanImportSettings,
   useGleanOrganizationImport,
-  useRefreshGleanImport,
   useUpdateGleanImportSettings,
 } from '@/hooks/queries/glean-import'
 import { useRemoveOrganizationAccountMcpProvider } from '@/hooks/queries/organization-accounts'
@@ -55,14 +54,9 @@ export function SetupView({ organizationId, tabs, onOpenOwnImport }: SetupViewPr
         organizationId={organizationId}
         settings={query.data}
         organizationImport={organizationImport}
-        isOutdated={query.isError}
+        query={query}
         onOpenOwnImport={onOpenOwnImport}
-        tabs={
-          <>
-            {tabs}
-            <RefreshFailed queries={[query, organizationImport]} />
-          </>
-        }
+        tabs={tabs}
       />
     )
   }
@@ -104,24 +98,22 @@ function SetupRow({ title, htmlFor, detail, children }: SetupRowProps) {
 }
 
 interface LoadedSetupProps extends SetupViewProps {
+  query: ReturnType<typeof useGleanImportSettings>
   organizationImport: ReturnType<typeof useGleanOrganizationImport>
-  /** The settings shown are from before, since they could not be loaded again. */
-  isOutdated: boolean
   settings: GleanImportSettings
 }
 
 function LoadedSetup({
   organizationId,
+  query,
   settings,
   organizationImport,
-  isOutdated,
   tabs,
   onOpenOwnImport,
 }: LoadedSetupProps) {
   const router = useRouter()
   const update = useUpdateGleanImportSettings(organizationId)
   const remove = useRemoveOrganizationAccountMcpProvider()
-  const refresh = useRefreshGleanImport(organizationId)
   const [dialog, setDialog] = useState<'register' | 'remove' | 'off' | null>(null)
   const { registered, enabled, syncIntervalMinutes, personalWorkspacesEnabled } = settings
   const interval = String(syncIntervalMinutes)
@@ -135,11 +127,11 @@ function LoadedSetup({
     update.mutate(body, {
       onSuccess: () => {
         setDialog(null)
-        /** The server decides who sees this page in their settings by whether it was set up. */
+        // The server decides who sees this page in their settings by whether it was set up.
         if (body.enabled !== undefined) router.refresh()
       },
       onError: (error) => {
-        /** The dialog that turns importing off shows its own error. */
+        // The dialog that turns importing off shows its own error.
         if (body.enabled !== false) toast.error(getErrorMessage(error, "Couldn't save the setup"))
       },
     })
@@ -162,6 +154,7 @@ function LoadedSetup({
     <>
       <SettingsPanel>
         {tabs}
+        <RefreshFailed queries={[query, organizationImport]} />
         <SettingsSection label='Glean'>
           <ul className='rounded-lg border border-[var(--border)]'>
             <SetupRow
@@ -230,13 +223,13 @@ function LoadedSetup({
               <Notice tone='warning' icon={CircleAlert}>
                 Personal workspaces are turned off for your organization, so documents, project
                 files, agents, chats and projects only come over for members who already have one.
-                Ask Sim to turn them on. Everything else comes over for everyone.
+                Contact support to turn them on. Everything else comes over for everyone.
               </Notice>
             </div>
           )}
         </SettingsSection>
         {/* Otherwise the notice above already says that the page did not load. */}
-        {!(isOutdated && organizationImport.isLoadingError) && (
+        {!(query.isError && organizationImport.isLoadingError) && (
           <OrganizationContent
             organizationId={organizationId}
             query={organizationImport}
@@ -245,11 +238,7 @@ function LoadedSetup({
         )}
       </SettingsPanel>
       {dialog === 'register' && (
-        <RegistrationModal
-          organizationId={organizationId}
-          onClose={() => setDialog(null)}
-          onRegistered={() => void refresh()}
-        />
+        <RegistrationModal organizationId={organizationId} onClose={() => setDialog(null)} />
       )}
       <ChipConfirmModal
         open={dialog === 'remove'}
@@ -258,17 +247,12 @@ function LoadedSetup({
         text='Everyone is signed out of Glean, and importing stops until you set it up again and they reconnect. What they imported stays.'
         confirm={{
           label: 'Remove',
-          pendingLabel: 'Removing',
+          pendingLabel: 'Removing...',
           pending: remove.isPending,
           onClick: () =>
             remove.mutate(
               { organizationId, connectorId: 'glean' },
-              {
-                onSuccess: () => {
-                  setDialog(null)
-                  void refresh()
-                },
-              }
+              { onSuccess: () => setDialog(null) }
             ),
         }}
       >
@@ -281,7 +265,7 @@ function LoadedSetup({
         text='Every import stops where it is, and nobody can start one. What came over stays in Sim, and imports carry on if you turn it back on. Nobody is signed out of Glean. To sign everyone out, remove the Glean connection.'
         confirm={{
           label: 'Turn off',
-          pendingLabel: 'Turning off',
+          pendingLabel: 'Turning off...',
           pending: update.isPending,
           variant: 'primary',
           onClick: () => save({ enabled: false }),

@@ -5,16 +5,12 @@
  */
 import { db } from '@sim/db'
 import { workspaceFiles } from '@sim/db/schema'
+import { uploadsSetupMock } from '@sim/testing/mocks/uploads-setup.mock'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
-const storage = vi.hoisted(() => ({ root: '' }))
 const wiring = vi.hoisted(() => ({ source: undefined as unknown, kinds: [] as unknown[] }))
-vi.mock('@/lib/uploads/core/setup.server', () => ({
-  get UPLOAD_DIR_SERVER() {
-    return storage.root
-  },
-}))
+vi.mock('@/lib/uploads/core/setup.server', () => uploadsSetupMock)
 vi.mock('@/lib/glean/import/wiring', () => ({ gleanImportWiring: wiring }))
 
 import { FakeGlean } from '@/lib/glean/__integration__/fake-glean.test-helpers'
@@ -23,16 +19,14 @@ import {
   addPerson,
   filesIn,
   runRow,
+  sourceOn,
   withGleanFixtures,
 } from '@/lib/glean/import/fixtures.test-helpers'
 import { importWith } from '@/lib/glean/import/kinds'
 import { workOnRun } from '@/lib/glean/import/run'
 import { startRun } from '@/lib/glean/import/runs'
-import type { GleanImportSource } from '@/lib/glean/import/source'
-import { createGleanSession } from '@/lib/glean/session'
-import { updateWorkspaceFileContent } from '@/lib/uploads/contexts/workspace/file-manager'
 
-withGleanFixtures(storage)
+withGleanFixtures()
 
 const ME = 'person-me'
 /** What is easily lost or changed on the way: other alphabets, code, blank lines and spaces, length. */
@@ -65,26 +59,9 @@ beforeEach(async () => {
   if (!person.workspaceId) throw new Error('The person has no workspace')
   workspaceId = person.workspaceId
   wiring.kinds = [importWith(agentFileWriter)]
-  wiring.source = {
-    isRegistered: async () => true,
-    connection: async () => 'connected',
-    open: async ({ userId }, signal) => {
-      if (!userId) throw new Error('Only a person imports agents')
-      const token = async () => ({
-        accessToken: glean.token,
-        grantedScopes: ['mcp', 'shortcuts', 'documents', 'agents'],
-        backendOrigin: glean.origin,
-        mcpServerUrl: `${glean.origin}/mcp/default`,
-      })
-      const session = createGleanSession({
-        tokens: { getToken: token, refreshToken: token },
-        userId,
-        signal,
-        scope: 'person',
-      })
-      return { session, host: new URL(glean.origin).host, close: () => session.close() }
-    },
-  } satisfies GleanImportSource
+  wiring.source = sourceOn(glean, {
+    grantedScopes: ['mcp', 'shortcuts', 'documents', 'agents'],
+  })
 })
 afterEach(() => glean.stop())
 
@@ -111,7 +88,7 @@ async function importNow(...agents: Record<string, unknown>[]) {
     })
     .from(workspaceFiles)
     .where(eq(workspaceFiles.workspaceId, workspaceId))
-  /** With where the bytes are and since when, which tell a file left alone from one rewritten alike. */
+  // With where the bytes are and since when, which tell a file left alone from one rewritten alike.
   return (await filesIn(workspaceId)).map((file) => ({
     ...file,
     stored: stored.find(({ id }) => id === file.id),
@@ -146,35 +123,4 @@ it('keeps every word, leaves the file alone until the agent changes, and then ha
   const after = await importNow(agent('a', { ...values, instructions }))
   expect(after.map(({ id }) => id)).toEqual([before[0].id])
   expect(copied(after[0].text)).toBe(instructions)
-})
-
-it('keeps an edited file to the letter, with all of the newer agent beside it', async () => {
-  const [file] = await importNow(agent('a', { instructions: 'Plan.' }))
-  const mine = 'My own words 👋\n\n  as I left them\n'
-  await updateWorkspaceFileContent(
-    workspaceId,
-    file.id,
-    person.userId,
-    Buffer.from(mine),
-    undefined,
-    { version: { source: 'user', authorUserId: person.userId }, syncLiveDoc: false }
-  )
-  const files = await importNow(agent('a', { instructions: INSTRUCTIONS }))
-  expect(files).toHaveLength(2)
-  expect(files.find(({ id }) => id === file.id)?.text).toBe(mine)
-  expect(copied(files.find(({ id }) => id !== file.id)?.text ?? '')).toBe(INSTRUCTIONS)
-  expect(await importNow(agent('a', { instructions: INSTRUCTIONS })), 'again').toEqual(files)
-})
-
-it('marks an agent Glean gave no instructions of, in its file', async () => {
-  const files = await importNow(
-    agent('part', { description: 'Plans trips.' }),
-    agent('whole', { instructions: 'Plan.' })
-  )
-  const says = files.map(({ name, text }) => [name, text.includes("didn't give Sim this agent's")])
-  expect(says).toEqual([
-    ['Agent part.md', true],
-    ['Agent whole.md', false],
-  ])
-  expect(files[0].text).toContain('Plans trips.')
 })

@@ -34,7 +34,6 @@ export const GLEAN_LANDINGS: Record<GleanImportSection, GleanLanding> = {
   project: { type: 'workspace_folder', inWorkspace: true, folder: 'projects' },
   agent: { type: 'workspace_folder', inWorkspace: true, folder: 'root' },
   shared_agent: { type: 'workspace_folder', inWorkspace: true, folder: 'shared' },
-  skill: { type: 'skill', inWorkspace: true },
   chat: { type: 'workspace_folder', inWorkspace: true, folder: 'chats' },
 }
 

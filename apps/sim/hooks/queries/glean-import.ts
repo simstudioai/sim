@@ -13,8 +13,6 @@ import {
 } from '@tanstack/react-query'
 import { requestJson } from '@/lib/api/client/request'
 import {
-  type FinishGleanImportStepBody,
-  finishGleanImportStepContract,
   type GleanImport,
   type GleanImportAdoptionMember,
   type GleanImportItem,
@@ -35,17 +33,22 @@ import {
   listGleanOrganizationResultsContract,
   remindGleanImportMembersContract,
   type StartGleanImportRunBody,
-  type StartGleanOrganizationImportBody,
-  startGleanImportPreviewContract,
+  type StartGleanOrganizationRunBody,
   startGleanImportRunContract,
-  startGleanOrganizationImportContract,
-  startGleanOrganizationListingContract,
+  startGleanOrganizationRunContract,
+  type UpdateGleanImportItemBody,
   type UpdateGleanImportSelectionBody,
   type UpdateGleanImportSettingsBody,
+  updateGleanImportItemContract,
   updateGleanImportSelectionContract,
   updateGleanImportSettingsContract,
 } from '@/lib/api/contracts/glean-import'
-import { GLEAN_AGENT_STEPS, type GleanImportSection } from '@/lib/glean/import/ledger'
+import {
+  GLEAN_AGENT_STEPS,
+  GLEAN_ORGANIZATION_MAX_PAGE_SIZE,
+  type GleanImportSection,
+} from '@/lib/glean/import/ledger'
+import { gleanImportKeys } from '@/hooks/queries/utils/glean-import-keys'
 
 const GLEAN_IMPORT_STALE_TIME = 10 * 1000
 /** The server counts a running import every few seconds, so asking more often shows nothing new. */
@@ -54,51 +57,6 @@ const GLEAN_IMPORT_POLL_MS = 5 * 1000
 const GLEAN_IMPORT_PAUSED_POLL_MS = 30 * 1000
 
 type AdoptionState = GleanImportAdoptionMember['state']
-
-const gleanImportKeys = {
-  all: ['glean-import'] as const,
-  organization: (organizationId: string) => [...gleanImportKeys.all, organizationId] as const,
-  detail: (organizationId: string) =>
-    [...gleanImportKeys.organization(organizationId), 'detail'] as const,
-  reports: (organizationId: string) =>
-    [...gleanImportKeys.organization(organizationId), 'report'] as const,
-  report: (organizationId: string, asOf: string) =>
-    [...gleanImportKeys.reports(organizationId), asOf] as const,
-  itemLists: (organizationId: string) =>
-    [...gleanImportKeys.organization(organizationId), 'items'] as const,
-  items: (
-    organizationId: string,
-    section: GleanImportSection,
-    filter: GleanImportItemsQuery['filter'],
-    search: string | undefined,
-    asOf: string
-  ) =>
-    [
-      ...gleanImportKeys.itemLists(organizationId),
-      section,
-      filter ?? '',
-      search ?? '',
-      asOf,
-    ] as const,
-  /** Which view a list of items is of. Empty for a whole section's. */
-  filterOf: (itemsKey: QueryKey) => itemsKey[gleanImportKeys.itemLists('').length + 1],
-  settings: (organizationId: string) =>
-    [...gleanImportKeys.organization(organizationId), 'settings'] as const,
-  adoption: (organizationId: string) =>
-    [...gleanImportKeys.organization(organizationId), 'adoption'] as const,
-  adoptionMembers: (organizationId: string, state: AdoptionState | undefined) =>
-    [...gleanImportKeys.adoption(organizationId), 'members', state ?? ''] as const,
-  organizationImport: (organizationId: string) =>
-    [...gleanImportKeys.organization(organizationId), 'organization-import'] as const,
-  organizationItems: (organizationId: string, listing: string) =>
-    [...gleanImportKeys.organization(organizationId), 'organization-items', listing] as const,
-  organizationResults: (organizationId: string, runId: string) =>
-    [...gleanImportKeys.organization(organizationId), 'organization-results', runId] as const,
-  selection: (organizationId: string) =>
-    [...gleanImportKeys.organization(organizationId), 'selection'] as const,
-  finishStep: (organizationId: string) =>
-    [...gleanImportKeys.organization(organizationId), 'finish-step'] as const,
-}
 
 /** Queued, running, or held by an admin's pause: it goes on without the person doing anything. */
 export function isRunGoing(run: GleanImportRun | null): boolean {
@@ -117,6 +75,7 @@ export function itemsAsOf(run: GleanImportRun | null): string {
 
 /** Where the person's import stands, kept current while a run is going. */
 export function useGleanImport(organizationId: string) {
+  const refetchOnWindowFocus = useRefetchChoicesOnFocus(organizationId)
   return useQuery({
     queryKey: gleanImportKeys.detail(organizationId),
     queryFn: async ({ signal }) => {
@@ -132,13 +91,13 @@ export function useGleanImport(organizationId: string) {
       if (!isRunGoing(run)) return false
       return run?.status === 'paused' ? GLEAN_IMPORT_PAUSED_POLL_MS : GLEAN_IMPORT_POLL_MS
     },
-    /** A scheduled run, another tab or an admin changes this without the page doing anything. */
-    refetchOnWindowFocus: true,
+    // A scheduled run, another tab or an admin changes this without the page doing anything.
+    refetchOnWindowFocus,
   })
 }
 
 /**
- * Another tab can change the ticks without starting a run, so coming back reads them again. Not
+ * Another tab can change the choices without starting a run, so coming back reads them again. Not
  * while a choice is being saved: that shows what the person picked, and reads again once done.
  */
 function useRefetchChoicesOnFocus(organizationId: string) {
@@ -206,16 +165,7 @@ async function showRun(client: QueryClient, organizationId: string, run: GleanIm
   await client.invalidateQueries({ queryKey })
 }
 
-export function useStartGleanImportPreview(organizationId: string) {
-  const client = useQueryClient()
-  return useMutation({
-    mutationFn: () =>
-      requestJson(startGleanImportPreviewContract, { params: { id: organizationId } }),
-    onSuccess: ({ run }) => showRun(client, organizationId, run),
-    onError: () => client.invalidateQueries({ queryKey: gleanImportKeys.detail(organizationId) }),
-  })
-}
-
+/** Starts looking through the person's Glean, importing from it, or trying again what failed. */
 export function useStartGleanImportRun(organizationId: string) {
   const client = useQueryClient()
   return useMutation({
@@ -267,7 +217,7 @@ function tickReport(
       return {
         ...section,
         selected: within(found, section.selected),
-        /** Right for nearly every item. The reading after the save corrects the rest. */
+        // Right for nearly every item. The reading after the save corrects the rest.
         tickableSelected: within(tickable, tickableSelected),
         importedSelected:
           status === 'imported'
@@ -278,18 +228,6 @@ function tickReport(
       }
     }),
   }
-}
-
-/**
- * Organizations with a change since the last reading whose effect on single items only the server
- * knows. Kept beside the client, as its queue of changes is: any control may finish that queue.
- */
-const unreadItems = new WeakMap<QueryClient, Set<string>>()
-
-function unreadItemsOf(client: QueryClient): Set<string> {
-  const unread = unreadItems.get(client) ?? new Set<string>()
-  unreadItems.set(client, unread)
-  return unread
 }
 
 interface UpdateGleanImportSelectionVariables {
@@ -312,12 +250,9 @@ export function useUpdateGleanImportSelection(organizationId: string) {
   const reportsKey = gleanImportKeys.reports(organizationId)
   const itemsKey = gleanImportKeys.itemLists(organizationId)
 
-  const showItems = (body: UpdateGleanImportSelectionBody) =>
-    client.setQueriesData<ItemPages>({ queryKey: itemsKey }, (data) => tickItems(data, body))
-
   const show = (change: UpdateGleanImportSelectionVariables) => {
     const { body } = change
-    showItems(body)
+    client.setQueriesData<ItemPages>({ queryKey: itemsKey }, (data) => tickItems(data, body))
     client.setQueriesData<GleanImportReport>({ queryKey: reportsKey }, (report) =>
       tickReport(report, change)
     )
@@ -356,21 +291,10 @@ export function useUpdateGleanImportSelection(organizationId: string) {
     items: client.getQueriesData<ItemPages>({ queryKey: itemsKey }),
   })
 
-  const readItems = async (all: boolean) => {
-    /** A first load that began before the save may bring the old choice, and only stops if told to. */
-    await client.cancelQueries({
-      queryKey: itemsKey,
-      predicate: ({ state }) => state.data === undefined,
-    })
-    await client.invalidateQueries({
-      queryKey: itemsKey,
-      predicate: ({ queryKey, state }) =>
-        all ||
-        state.data === undefined ||
-        state.fetchStatus === 'fetching' ||
-        /** The report's short lists say what a retry would take, which goes by the ticks. */
-        gleanImportKeys.filterOf(queryKey) !== '',
-    })
+  /** A first load that began before the save is otherwise kept, with what it read then. */
+  const readAgain = async (queryKey: QueryKey) => {
+    await client.cancelQueries({ queryKey })
+    await client.invalidateQueries({ queryKey })
   }
 
   return useMutation({
@@ -380,12 +304,6 @@ export function useUpdateGleanImportSelection(organizationId: string) {
       requestJson(updateGleanImportSelectionContract, { params: { id: organizationId }, body }),
     onMutate: async (variables) => {
       const snapshot = variables.body.sections ? takeSnapshot() : undefined
-      /** A reading cut short here still has to happen, once everything is saved. */
-      const isReadingItems = client.isFetching({
-        queryKey: itemsKey,
-        predicate: ({ state }) => state.data !== undefined,
-      })
-      if (isReadingItems > 0) unreadItemsOf(client).add(organizationId)
       await Promise.all([
         client.cancelQueries({ queryKey: detailKey }),
         client.cancelQueries({ queryKey: reportsKey }),
@@ -394,15 +312,10 @@ export function useUpdateGleanImportSelection(organizationId: string) {
       show(variables)
       return snapshot
     },
-    /** A list loaded while this was being saved shows the choice from before it. */
-    onSuccess: (_data, variables) => {
-      const { items } = notReplaced(variables)
-      if (items.length > 0) showItems({ items })
-    },
-    /** Here, not where it is called: a caller hears only of its latest change, and any can fail. */
+    // Here, not where it is called: a caller hears only of its latest change, and any can fail.
     onError: (error, variables, snapshot) => {
       toast.error(getErrorMessage(error, "Couldn't save your choice"))
-      /** With more waiting, the reading that follows them puts a type back instead. */
+      // With more waiting, the reading that follows them puts a type back instead.
       if (snapshot && client.isMutating({ mutationKey }) === 1) {
         for (const [key, data] of [...snapshot.reports, ...snapshot.items]) {
           client.setQueryData(key, data)
@@ -417,50 +330,41 @@ export function useUpdateGleanImportSelection(organizationId: string) {
         status: variables.status,
       })
     },
-    onSettled: async (_data, error, { body }) => {
-      const unread = unreadItemsOf(client)
-      if (error || body.sections) unread.add(organizationId)
+    onSettled: async () => {
       if (client.isMutating({ mutationKey }) > 1) return
-      /** Not waited for: an import starts from what is saved, not from what the lists show. */
-      void readItems(unread.delete(organizationId))
-      /** A first load that began before the save is otherwise kept, with what it read then. */
-      await client.cancelQueries({ queryKey: reportsKey })
-      await Promise.all([
-        client.invalidateQueries({ queryKey: detailKey }),
-        client.invalidateQueries({ queryKey: reportsKey }),
-      ])
+      // Not waited for: an import starts from what is saved, not from what the lists show.
+      void readAgain(itemsKey)
+      await Promise.all([client.invalidateQueries({ queryKey: detailKey }), readAgain(reportsKey)])
     },
   })
 }
 
 /**
- * Takes an agent off one of the lists of what is left to do, and reads the lists and counts again.
- * It is saved in turn with the ticks: one still waiting was made later and is followed by the same
- * reading, which starting now would undo it on the page.
+ * Records that a step is done, which takes an agent off one of the lists of what is left to do, and
+ * reads the lists and counts again. It is saved in turn with the choices: one still waiting was made
+ * later and is followed by the same reading, which starting now would undo it on the page.
  */
-export function useFinishGleanImportStep(organizationId: string) {
+export function useUpdateGleanImportItem(organizationId: string) {
   const client = useQueryClient()
-  const mutationKey = gleanImportKeys.finishStep(organizationId)
+  const mutationKey = gleanImportKeys.itemUpdate(organizationId)
   const selectionKey = gleanImportKeys.selection(organizationId)
   return useMutation({
     mutationKey,
     scope: { id: selectionKey.join(':') },
-    mutationFn: (body: FinishGleanImportStepBody) =>
-      requestJson(finishGleanImportStepContract, { params: { id: organizationId }, body }),
+    mutationFn: ({ itemId, ...body }: { itemId: string } & UpdateGleanImportItemBody) =>
+      requestJson(updateGleanImportItemContract, { params: { id: organizationId, itemId }, body }),
     onError: (error) => toast.error(getErrorMessage(error, "Couldn't save that")),
-    /** After a failure too, since those saved before it left the reading to the last. */
+    // After a failure too, since those saved before it left the reading to the last.
     onSettled: async () => {
       if (client.isMutating({ mutationKey }) > 1) return
       if (client.isMutating({ mutationKey: selectionKey }) > 0) return
-      const reports = { queryKey: gleanImportKeys.reports(organizationId) }
-      const lists = {
-        queryKey: gleanImportKeys.itemLists(organizationId),
-        predicate: ({ queryKey }: { queryKey: QueryKey }) =>
-          GLEAN_AGENT_STEPS.some((step) => step === gleanImportKeys.filterOf(queryKey)),
-      }
-      /** A first load that began before the save is otherwise kept, with what it read then. */
-      await Promise.all([client.cancelQueries(reports), client.cancelQueries(lists)])
-      await Promise.all([client.invalidateQueries(reports), client.invalidateQueries(lists)])
+      const changed: QueryKey[] = [
+        gleanImportKeys.reports(organizationId),
+        ...GLEAN_AGENT_STEPS.map((step) => gleanImportKeys.itemView(organizationId, step)),
+      ]
+      // A first load that began before the save is otherwise kept, with what it read then.
+      await Promise.all(changed.map((queryKey) => client.cancelQueries({ queryKey })))
+      await Promise.all(changed.map((queryKey) => client.invalidateQueries({ queryKey })))
     },
   })
 }
@@ -470,7 +374,7 @@ export function useIsSavingGleanImportSelection(organizationId: string): boolean
   return useIsMutating({ mutationKey: gleanImportKeys.selection(organizationId) }) > 0
 }
 
-/** After the person signs in to Glean or out of it. */
+/** After the person signs in to Glean. */
 export function useRefreshGleanImport(organizationId: string) {
   const client = useQueryClient()
   return () => client.invalidateQueries({ queryKey: gleanImportKeys.organization(organizationId) })
@@ -546,7 +450,6 @@ export function useRemindGleanImportMembers(organizationId: string) {
       const remind = () =>
         requestJson(remindGleanImportMembersContract, {
           params: { id: organizationId },
-          body: {},
         })
       /** The first answer says who had been reminded before; later ones count this round's too. */
       const first = await remind()
@@ -554,7 +457,7 @@ export function useRemindGleanImportMembers(organizationId: string) {
       while (hasMore) {
         const next = await remind()
         reminded += next.reminded
-        /** None reminded is not the end: another admin can have reminded all of these meanwhile. */
+        // None reminded is not the end: another admin can have reminded all of these meanwhile.
         hasMore = next.hasMore
       }
       return { reminded, skipped: first.skipped }
@@ -578,15 +481,12 @@ export function useGleanOrganizationImport(organizationId: string) {
       const run = state.data?.run
       if (!run) return false
       if (run.status === 'paused') return GLEAN_IMPORT_PAUSED_POLL_MS
-      return run.action === 'listing' ? GLEAN_LISTING_POLL_MS : GLEAN_IMPORT_POLL_MS
+      return run.action === 'preview' ? GLEAN_LISTING_POLL_MS : GLEAN_IMPORT_POLL_MS
     },
-    /** Another admin may have run it meanwhile. */
+    // Another admin may have run it meanwhile.
     refetchOnWindowFocus: true,
   })
 }
-
-/** The most a page can have, for lists that are read to their end. */
-const WHOLE_LIST_PAGE_SIZE = 500
 
 /** Every page of a list that is searched, sorted and counted as a whole. */
 async function readAllPages<T>(
@@ -603,18 +503,18 @@ async function readAllPages<T>(
 }
 
 /** All there is to add from a listing. Null while there is no listing to read. */
-export function useGleanOrganizationItems(organizationId: string, listing: string | null) {
+export function useGleanOrganizationItems(organizationId: string, listingRunId: string | null) {
   return useQuery({
-    queryKey: gleanImportKeys.organizationItems(organizationId, listing ?? ''),
+    queryKey: gleanImportKeys.organizationItems(organizationId, listingRunId ?? ''),
     queryFn: ({ signal }) =>
       readAllPages((cursor) =>
         requestJson(listGleanOrganizationItemsContract, {
           params: { id: organizationId },
-          query: { section: 'go_link', cursor, limit: WHOLE_LIST_PAGE_SIZE },
+          query: { cursor, limit: GLEAN_ORGANIZATION_MAX_PAGE_SIZE },
           signal,
         })
       ),
-    enabled: listing !== null,
+    enabled: listingRunId !== null,
     staleTime: GLEAN_IMPORT_STALE_TIME,
   })
 }
@@ -631,13 +531,15 @@ export function useGleanOrganizationResults(organizationId: string, runId: strin
       const results = await readAllPages((cursor) =>
         requestJson(listGleanOrganizationResultsContract, {
           params,
-          query: { section: 'go_link', cursor, limit: WHOLE_LIST_PAGE_SIZE },
+          query: { cursor, limit: GLEAN_ORGANIZATION_MAX_PAGE_SIZE },
           signal,
         })
       )
       const state = await requestJson(getGleanOrganizationImportContract, { params, signal })
-      if (state.last?.id === runId && state.run?.action !== 'import') return results
-      client.setQueryData(gleanImportKeys.organizationImport(organizationId), state)
+      if (state.lastImport?.id === runId && state.run?.action !== 'import') return results
+      void client.invalidateQueries({
+        queryKey: gleanImportKeys.organizationImport(organizationId),
+      })
       return null
     },
     staleTime: Number.POSITIVE_INFINITY,
@@ -655,27 +557,24 @@ async function showOrganizationRun(
   await client.cancelQueries({ queryKey })
   client.setQueryData<GleanOrganizationImport>(
     queryKey,
-    (current) => current && { ...current, run, listing: null }
+    (current) => current && { ...current, run, listingRunId: null }
   )
   await client.invalidateQueries({ queryKey })
 }
 
-export function useStartGleanOrganizationListing(organizationId: string) {
+/** Starts looking for what the organization can bring, or adding what was picked from that. */
+export function useStartGleanOrganizationRun(organizationId: string) {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: () =>
-      requestJson(startGleanOrganizationListingContract, { params: { id: organizationId } }),
+    mutationFn: (body: StartGleanOrganizationRunBody) =>
+      requestJson(startGleanOrganizationRunContract, { params: { id: organizationId }, body }),
     onSuccess: ({ run }) => showOrganizationRun(client, organizationId, run),
-    onError: () =>
-      client.invalidateQueries({ queryKey: gleanImportKeys.organizationImport(organizationId) }),
-  })
-}
-
-export function useStartGleanOrganizationImport(organizationId: string) {
-  const client = useQueryClient()
-  return useMutation({
-    mutationFn: (body: StartGleanOrganizationImportBody) =>
-      requestJson(startGleanOrganizationImportContract, { params: { id: organizationId }, body }),
-    onSuccess: ({ run }) => showOrganizationRun(client, organizationId, run),
+    onError: (_error, { action }) => {
+      // A refused import leaves the admin's picks on screen, which a newer listing would replace.
+      if (action === 'import') return
+      return client.invalidateQueries({
+        queryKey: gleanImportKeys.organizationImport(organizationId),
+      })
+    },
   })
 }

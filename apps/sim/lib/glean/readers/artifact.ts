@@ -73,13 +73,7 @@ const threadSchema = z
       context.addIssue({ code: 'custom', path: ['threadId'] })
       return z.NEVER
     }
-    return comments.map(
-      (comment, index): GleanArtifactComment => ({
-        ...comment,
-        threadId: thread,
-        replyTo: index === 0 ? undefined : thread,
-      })
-    )
+    return comments.map((comment): GleanArtifactComment => ({ ...comment, threadId: thread }))
   })
 
 const threadsSchema = z.object({ threads: z.array(threadSchema) })

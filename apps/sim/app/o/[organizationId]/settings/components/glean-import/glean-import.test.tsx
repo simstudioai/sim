@@ -17,6 +17,7 @@ import {
   createMutationResultMock,
   createQueryResultMock,
 } from '@sim/testing/mocks/react-query.mock'
+import { sleep } from '@sim/utils/helpers'
 import { notifyManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { createRoot, type Root } from 'react-dom/client'
@@ -46,15 +47,11 @@ import {
   type GleanImport as GleanImportState,
   getGleanImportContract,
   getGleanImportReportContract,
-  startGleanImportPreviewContract,
   startGleanImportRunContract,
   updateGleanImportSelectionContract,
 } from '@/lib/api/contracts/glean-import'
 import { GleanImport } from '@/app/o/[organizationId]/settings/components/glean-import/glean-import'
 import { useUpdateGleanImportSelection } from '@/hooks/queries/glean-import'
-
-/** Shows what was read within the same `act`, and not from a timer some time after it. */
-notifyManager.setScheduler(queueMicrotask)
 
 const RUN: GleanImportRun = {
   id: 'run',
@@ -80,6 +77,8 @@ let started: string[]
 
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  // Shows what was read within the same `act`, and not from a timer some time after it.
+  notifyManager.setScheduler(queueMicrotask)
   started = []
   isDown = false
   reads = 0
@@ -109,9 +108,10 @@ beforeEach(() => {
       server.keepImporting = body.keepImporting
       return {}
     }
-    started.push(contract === startGleanImportRunContract ? body.action : 'preview')
-    expect([startGleanImportRunContract, startGleanImportPreviewContract]).toContain(contract)
-    const run = { ...RUN, id: `run-${started.length}`, status: 'completed' as const }
+    started.push(
+      contract === startGleanImportRunContract ? body.action : `unexpected ${contract.path}`
+    )
+    const run = { ...RUN, id: `run-${started.length}` }
     server.latestRun = run
     return { run }
   })
@@ -214,6 +214,19 @@ describe('signing in to Glean again', () => {
     await readAgain(finishSigningIn)
     expect(started).toEqual([])
     expect(container.textContent).not.toContain('Reconnect Glean')
+  })
+
+  it('goes by what was read after the sign-in, not by the page from before it', async () => {
+    server.connection = 'connected'
+    server.latestRun = { ...RUN, status: 'failed', error: 'needs_reauth' }
+    await startSigningIn()
+    server.keepImporting = false
+    await sleep(2)
+    // As in the app, where the page hears of a reading later than of its own state.
+    notifyManager.setScheduler((callback) => setTimeout(callback, 0))
+    await readAgain(finishSigningIn)
+    await act(() => sleep(0))
+    expect(started).toEqual([])
   })
 
   it('looks through the Glean of someone who has not imported yet, once', async () => {

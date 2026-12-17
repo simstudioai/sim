@@ -1,7 +1,6 @@
 import { outboxEvent } from '@sim/db/schema'
 import { and, eq, ne, sql } from 'drizzle-orm'
 import type { DbTransaction } from '@/lib/db/types'
-import type { GleanImportPerson } from '@/lib/glean/import/writer'
 import { MEMORY_CLEANUP_EVENT } from '@/lib/mothership/memories/cleanup-event'
 
 /**
@@ -12,7 +11,7 @@ import { MEMORY_CLEANUP_EVENT } from '@/lib/mothership/memories/cleanup-event'
  */
 export async function isMemoryEraseOutstanding(
   tx: DbTransaction,
-  { organizationId, userId }: GleanImportPerson,
+  { organizationId, userId }: { organizationId: string; userId: string },
   baseUrl: string
 ): Promise<boolean> {
   const target = sql`${outboxEvent.payload} -> 'request' -> 'target'`

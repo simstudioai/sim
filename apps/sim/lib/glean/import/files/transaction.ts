@@ -17,7 +17,6 @@ import {
   type StagedFileContent,
 } from '@/lib/uploads/contexts/workspace/file-manager'
 import { EXACT_EMPTY_WORKSPACE_FILE_SECRET_PROVENANCE } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
-import { enqueueWorkspaceFileStorageCleanups } from '@/lib/uploads/contexts/workspace/file-storage-cleanup-outbox'
 import { enqueueFileLiveDocReconciliation } from '@/lib/uploads/server/live-doc-outbox'
 import { isMarkdownFile } from '@/lib/uploads/utils/file'
 import { lockFileDirectories } from '@/lib/workspace-files/locks'
@@ -60,7 +59,6 @@ function refTo(row: FileRow, content: StagedFileContent): SourceImportObjectRef 
  * safe, so every kind of item that becomes a file is written through here.
  */
 export class FileTransaction {
-  private readonly used = new Set<string>()
   private bytes = 0
 
   private constructor(
@@ -121,7 +119,6 @@ export class FileTransaction {
       folderId,
       secretProvenance: EXACT_EMPTY_WORKSPACE_FILE_SECRET_PROVENANCE,
     })
-    this.used.add(content.key)
     this.bytes += content.size
     return refTo(row, content)
   }
@@ -152,7 +149,6 @@ export class FileTransaction {
         provenance: EXACT_EMPTY_WORKSPACE_FILE_SECRET_PROVENANCE,
       },
     })
-    this.used.add(content.key)
     this.bytes += sizeDiff
     if (isMarkdownFile({ type: file.contentType, name: file.originalName })) {
       await enqueueFileLiveDocReconciliation(this.tx, {
@@ -178,10 +174,10 @@ export class FileTransaction {
 
     const row = await this.lock(prior.object.id)
     if (!row) return { outcome: 'deleted_in_sim' }
-    /** Moved out of the person's workspace, where it is no longer the import's to change. */
+    // Moved out of the person's workspace, where it is no longer the import's to change.
     if (row.workspaceId !== this.workspaceId) return { outcome: 'kept_sim_edit' }
     const edited = fileRevision(row.contentUpdatedAt) !== prior.object.revision
-    /** Once there is a copy, that is what Glean's changes go to, even a change back. */
+    // Once a copy exists, every Glean change goes to it, including a change back.
     if (prior.object.contentHash === hash && !prior.conflictCopy) return { outcome: 'unchanged' }
     if (!edited && !(await this.wasOpened(row))) {
       await this.renameFor(row, staged)
@@ -207,12 +203,8 @@ export class FileTransaction {
     return { outcome: 'conflict_copy', copy: await this.replace(copyRow, staged) }
   }
 
-  /** Counts what was written and lets go of the stored bytes nothing took. */
-  async finish(staged: readonly StagedFileContent[]): Promise<void> {
-    const unused = staged.filter(({ key }) => !this.used.has(key)).map(({ key }) => key)
-    if (unused.length > 0) {
-      await enqueueWorkspaceFileStorageCleanups(this.tx, unused, 'workspace')
-    }
+  /** Counts what was written. Stored bytes that nothing took are deleted in time. */
+  async finish(): Promise<void> {
     await this.applyDelta(this.bytes)
   }
 }

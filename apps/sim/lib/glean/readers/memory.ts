@@ -55,7 +55,7 @@ function memoriesIn(entry: GleanMemoryEntry): GleanMemoryItem[] {
       {
         kind: 'memory' as const,
         externalId,
-        /** Not Glean's date, which every topic of an entry shares. */
+        // Not Glean's date, which every topic of an entry shares.
         versionKey: sha256Hex(JSON.stringify([title, text, origin ?? null])),
         title,
         updatedAt,

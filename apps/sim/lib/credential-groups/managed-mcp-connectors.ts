@@ -160,6 +160,8 @@ export function managedMcpAccountLimit(connectorId: string | null | undefined): 
  * Every scope a Glean sign-in requests: the MCP server, the REST and Platform reads, and the
  * refresh token. A registration cannot widen or narrow it. Spelled as Glean's authorization server
  * advertises them, since scopes are case-sensitive; its API docs write the same names in capitals.
+ * This is the set a live tenant was tested with. Nothing is read under `skills`, `triggers` or
+ * `tools` by name, but whether Glean's answers about agents depend on them is not known.
  */
 export const GLEAN_SIGN_IN_SCOPES = [
   'mcp',

@@ -20,13 +20,17 @@ import { ApiClientError } from '@/lib/api/client/errors'
 import { resourceScopeKey } from '@/lib/core/resource-scope'
 import { credentialGroupOAuthCompletionChannel } from '@/lib/credential-groups/oauth-completion'
 import {
+  refreshConnectedAccounts,
   useConnectOrganizationAccount,
+  useDisconnectPersonalOrganizationAccount,
   useOrganizationAccountPeople,
+  useRemoveOrganizationAccountMcpProvider,
 } from '@/hooks/queries/organization-accounts'
 import {
   useRemovePersonalSearchCredential,
   useSavePersonalSearchCredential,
 } from '@/hooks/queries/personal-search-integrations'
+import { gleanImportKeys } from '@/hooks/queries/utils/glean-import-keys'
 import { knowledgeKeys } from '@/hooks/queries/utils/knowledge-keys'
 
 const mockRequestJson = apiClientRequestMockFns.mockRequestJson
@@ -160,6 +164,36 @@ describe('organization accounts', () => {
       await render('')
       expect(result.isError).toBe(true)
       expect(mockRequestJson).toHaveBeenCalledOnce()
+    }
+  )
+
+  it.each(['connect', 'disconnect', 'remove the registration'] as const)(
+    'has the Glean import read again after a page elsewhere does this: %s',
+    async (change) => {
+      let disconnect!: ReturnType<typeof useDisconnectPersonalOrganizationAccount>
+      let remove!: ReturnType<typeof useRemoveOrganizationAccountMcpProvider>
+      function AccountsProbe() {
+        disconnect = useDisconnectPersonalOrganizationAccount()
+        remove = useRemoveOrganizationAccountMcpProvider()
+        return null
+      }
+      const detail = gleanImportKeys.detail('org-1')
+      client.setQueryData(detail, { connection: 'connected' })
+      mockRequestJson.mockResolvedValue({ success: true })
+      await act(async () =>
+        root.render(
+          <QueryClientProvider client={client}>
+            <AccountsProbe />
+          </QueryClientProvider>
+        )
+      )
+      await act(async () => {
+        if (change === 'connect') await refreshConnectedAccounts(client)
+        else if (change === 'disconnect') {
+          await disconnect.mutateAsync({ credentialId: 'credential-1', organizationId: 'org-1' })
+        } else await remove.mutateAsync({ organizationId: 'org-1', connectorId: 'glean' })
+      })
+      expect(client.getQueryState(detail)?.isInvalidated).toBe(true)
     }
   )
 

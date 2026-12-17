@@ -14,11 +14,11 @@ import {
   sourceImportRun,
   user,
 } from '@sim/db/schema'
+import { uploadsSetupMock } from '@sim/testing/mocks/uploads-setup.mock'
 import { and, eq } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const storage = vi.hoisted(() => ({ root: '' }))
 const links = vi.hoisted(() => ({ on: true }))
 const signedIn = vi.hoisted(() => ({ userId: '' }))
 const wiring = vi.hoisted(() => ({
@@ -26,11 +26,7 @@ const wiring = vi.hoisted(() => ({
   kinds: [] as unknown[],
   organizationKinds: [] as unknown[],
 }))
-vi.mock('@/lib/uploads/core/setup.server', () => ({
-  get UPLOAD_DIR_SERVER() {
-    return storage.root
-  },
-}))
+vi.mock('@/lib/uploads/core/setup.server', () => uploadsSetupMock)
 vi.mock('@/lib/core/config/feature-flags', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/core/config/feature-flags')>()
   return {
@@ -72,12 +68,11 @@ import type { GleanConnection, GleanImportSource } from '@/lib/glean/import/sour
 import { createGleanSession } from '@/lib/glean/session'
 import { addMember } from '@/lib/meetings/fixtures.test-helpers'
 import * as itemsRoute from '@/app/api/organizations/[id]/glean-import/organization/items/route'
-import * as listingRoute from '@/app/api/organizations/[id]/glean-import/organization/listing/route'
 import * as resultsRoute from '@/app/api/organizations/[id]/glean-import/organization/results/route'
 import * as stateRoute from '@/app/api/organizations/[id]/glean-import/organization/route'
 import * as runsRoute from '@/app/api/organizations/[id]/glean-import/organization/runs/route'
 
-withGleanFixtures(storage)
+withGleanFixtures()
 
 type State = z.output<typeof getGleanOrganizationImportContract.response.schema>
 type Items = z.output<typeof listGleanOrganizationItemsContract.response.schema>
@@ -175,25 +170,33 @@ async function ok<T>(response: Promise<Response>): Promise<T> {
   return JSON.parse(text) as T
 }
 
+/** The run a start was answered with. It is worked on after the answer. */
+async function accepted(response: Promise<Response>): Promise<{ run: GleanOrganizationRun }> {
+  const settled = await response
+  const text = await settled.text()
+  expect(settled.status, text).toBe(202)
+  return JSON.parse(text)
+}
+
 const state = (userId = admin) => ok<State>(call(userId, stateRoute.GET))
-const toAdd = async (userId = admin) =>
-  (await ok<Items>(call(userId, itemsRoute.GET, { query: '?section=go_link' }))).items
-const results = async (userId = admin) =>
-  (await ok<Results>(call(userId, resultsRoute.GET, { query: '?section=go_link' }))).items
+const toAdd = async (userId = admin) => (await ok<Items>(call(userId, itemsRoute.GET))).items
+const results = async (userId = admin) => (await ok<Results>(call(userId, resultsRoute.GET))).items
+
+const preview = (userId: string) =>
+  call(userId, runsRoute.POST, { method: 'POST', body: { action: 'preview' } })
 
 async function look(userId = admin): Promise<string> {
-  const { run } = await ok<{ run: GleanOrganizationRun }>(
-    call(userId, listingRoute.POST, { method: 'POST' })
-  )
+  const { run } = await accepted(preview(userId))
   await workOnRun(run.id)
   return run.id
 }
 
 const confirm = (
-  listing: string,
+  listingRunId: string,
   items: { id: string; selected: boolean }[] = [],
   userId = admin
-) => call(userId, runsRoute.POST, { method: 'POST', body: { listing, items } })
+) =>
+  call(userId, runsRoute.POST, { method: 'POST', body: { action: 'import', listingRunId, items } })
 
 /** Looks, confirms everything but what is named, and works the import to its end. */
 async function bring({
@@ -203,11 +206,11 @@ async function bring({
   without?: string[]
   userId?: string
 } = {}) {
-  const listing = await look(userId)
+  const listingRunId = await look(userId)
   const unticked = (await toAdd(userId))
     .filter(({ name }) => without.includes(name))
     .map(({ id }) => ({ id, selected: false }))
-  const { run } = await ok<{ run: GleanOrganizationRun }>(confirm(listing, unticked, userId))
+  const { run } = await accepted(confirm(listingRunId, unticked, userId))
   await workOnRun(run.id)
   return run
 }
@@ -260,12 +263,12 @@ describe('what an admin sees and confirms', () => {
     expect(await state()).toEqual({
       blocked: null,
       run: null,
-      last: null,
-      listing: null,
+      lastImport: null,
+      listingRunId: null,
       listingError: null,
     })
-    const listing = await look()
-    expect(await state()).toMatchObject({ run: null, last: null, listing })
+    const listingRunId = await look()
+    expect(await state()).toMatchObject({ run: null, lastImport: null, listingRunId })
     expect(await simLinks()).toEqual({})
 
     const offered = byName(await toAdd())
@@ -284,7 +287,7 @@ describe('what an admin sees and confirms', () => {
     })
 
     const unticked = [{ id: offered['go/unwanted'].id, selected: false }]
-    const { run } = await ok<{ run: GleanOrganizationRun }>(confirm(listing, unticked))
+    const { run } = await accepted(confirm(listingRunId, unticked))
     expect(run).toMatchObject({ action: 'import', status: 'queued', startedBy: nameOf(admin) })
     expect((await state()).run?.id).toBe(run.id)
     await workOnRun(run.id)
@@ -302,19 +305,19 @@ describe('what an admin sees and confirms', () => {
     const after = await state(await addAdmin())
     expect(after).toMatchObject({
       run: null,
-      listing: run.id,
-      last: {
+      listingRunId: run.id,
+      lastImport: {
         id: run.id,
         status: 'completed',
         error: null,
         startedBy: nameOf(admin),
         total: 4,
         done: 4,
-        outcomes: [{ outcome: 'brought', count: 4 }],
+        outcomes: [{ outcome: 'imported', count: 4 }],
       },
     })
     expect(byName(await results())['go/handbook']).toMatchObject({
-      outcome: 'brought',
+      outcome: 'imported',
       owner: nameOf(colleague),
     })
     expect((await toAdd()).map(({ name, selected }) => [name, selected])).toEqual([
@@ -350,7 +353,7 @@ describe('what an admin sees and confirms', () => {
     ])
     expect(said).not.toContain('hush')
     expect(said).not.toContain(GONE_PERSON)
-    expect((await state()).last?.outcomes).toEqual([{ outcome: 'brought', count: 1 }])
+    expect((await state()).lastImport?.outcomes).toEqual([{ outcome: 'imported', count: 1 }])
   })
 
   it('stores nothing at all when Glean is opened as if for the admin’s own import', async () => {
@@ -364,7 +367,7 @@ describe('what an admin sees and confirms', () => {
     await look()
     expect(await db.select().from(sourceImportItem)).toEqual([])
     expect(await toAdd()).toEqual([])
-    expect((await state()).listing).toBeNull()
+    expect((await state()).listingRunId).toBeNull()
   })
 
   it('does not write one that became unlisted after it was confirmed, and says only that it is gone', async () => {
@@ -373,8 +376,8 @@ describe('what an admin sees and confirms', () => {
       destinationUrl: 'https://hidden.example/all',
     }
     glean.shortcuts = [shortcut(1, 'open', null), shortcut(2, 'soon-hidden', null, hidden)]
-    const listing = await look()
-    const { run } = await ok<{ run: GleanOrganizationRun }>(confirm(listing))
+    const listingRunId = await look()
+    const { run } = await accepted(confirm(listingRunId))
     glean.shortcuts = [
       shortcut(1, 'open', null),
       shortcut(2, 'soon-hidden', null, { ...hidden, unlisted: true }),
@@ -385,9 +388,9 @@ describe('what an admin sees and confirms', () => {
     expect(byName(await results())['go/soon-hidden']).toMatchObject({ outcome: 'gone', url: null })
     const kept = JSON.stringify(await db.select().from(sourceImportItem))
     expect(kept).not.toContain('hidden.example')
-    expect((await state()).last?.outcomes).toEqual(
+    expect((await state()).lastImport?.outcomes).toEqual(
       expect.arrayContaining([
-        { outcome: 'brought', count: 1 },
+        { outcome: 'imported', count: 1 },
         { outcome: 'gone', count: 1 },
       ])
     )
@@ -400,7 +403,7 @@ describe('what an admin sees and confirms', () => {
     await look(await addAdmin())
     expect(await state()).toMatchObject({
       run: null,
-      listing: null,
+      listingRunId: null,
       listingError: 'missing_permission',
     })
   })
@@ -428,11 +431,11 @@ describe('what an admin sees and confirms', () => {
       shortcut(1, 'empty', null, { destinationUrl: undefined }),
       shortcut(2, 'open', null),
     ]
-    const listing = await look()
+    const listingRunId = await look()
     const offered = byName(await toAdd())
     expect(offered['go/empty'].problem?.reason).toBe('rejected')
     const without = [{ id: offered['go/empty'].id, selected: false }]
-    const { run } = await ok<{ run: GleanOrganizationRun }>(confirm(listing, without))
+    const { run } = await accepted(confirm(listingRunId, without))
     await workOnRun(run.id)
     expect((await results()).map(({ name }) => name)).toEqual(['go/open'])
   })
@@ -442,9 +445,9 @@ describe('what an admin sees and confirms', () => {
     glean.shortcuts = [shortcut(1, 'secret', null), shortcut(2, 'open', null)]
     await look()
     glean.shortcuts = [shortcut(2, 'open', null), odd]
-    const listing = await look()
+    const listingRunId = await look()
     expect((await toAdd()).map(({ name }) => name)).toEqual(['go/open'])
-    const { run } = await ok<{ run: GleanOrganizationRun }>(confirm(listing))
+    const { run } = await accepted(confirm(listingRunId))
     glean.shortcuts = [shortcut(1, 'secret', null), shortcut(2, 'open', null)]
     await workOnRun(run.id)
     expect(Object.keys(await simLinks())).toEqual(['open'])
@@ -476,7 +479,7 @@ describe('what an admin sees and confirms', () => {
     expect(await isAsking()).toBe(true)
     glean.shortcuts = listed
     await workOnRun(run.id)
-    expect((await state()).listing).toBe(run.id)
+    expect((await state()).listingRunId).toBe(run.id)
     expect((await toAdd()).map(({ name }) => name)).toEqual(['go/open'])
     await look()
     expect(byName(await toAdd())['go/back']).toMatchObject({
@@ -487,11 +490,11 @@ describe('what an admin sees and confirms', () => {
 
   it('refuses to confirm a listing once Glean was looked at again, even if that was cut short', async () => {
     glean.shortcuts = [shortcut(1, 'open', null)]
-    const listing = await look()
+    const listingRunId = await look()
     glean.shortcutsPage = () => ({ shortcuts: [], meta: { hasNextPage: true } })
     await look()
-    expect(await state()).toMatchObject({ listing: null })
-    const refused = await confirm(listing)
+    expect(await state()).toMatchObject({ listingRunId: null })
+    const refused = await confirm(listingRunId)
     expect(refused.status).toBe(409)
     expect(await simLinks()).toEqual({})
   })
@@ -577,12 +580,12 @@ describe('running it again', () => {
     expect(
       Object.fromEntries((await results()).map(({ name, outcome }) => [name, outcome]))
     ).toEqual({
-      'go/link-1': 'brought',
+      'go/link-1': 'imported',
       'go/link-2': 'edited_in_sim',
       'go/link-3': 'deleted_in_sim',
-      'go/link-5': 'brought',
+      'go/link-5': 'imported',
     })
-    expect((await state()).last).toMatchObject({ total: 3, done: 3 })
+    expect((await state()).lastImport).toMatchObject({ total: 3, done: 3 })
     expect(await toAdd()).toEqual([])
   })
 
@@ -601,7 +604,7 @@ describe('running it again', () => {
     await bring()
     const found = byName(await results())
     expect(found['go/new-name']).toMatchObject({ outcome: 'name_conflict', notes: [] })
-    expect(found['go/find']).toMatchObject({ outcome: 'brought', notes: ['default_left_out'] })
+    expect(found['go/find']).toMatchObject({ outcome: 'imported', notes: ['default_left_out'] })
     expect(Object.keys(await simLinks()).sort()).toEqual(['find', 'new-name', 'old-name'])
   })
 
@@ -609,11 +612,11 @@ describe('running it again', () => {
     await addSimLink('plan')
     glean.shortcuts = [shortcut(1, 'plan', null)]
     await bring()
-    const listing = await look()
-    const { run } = await ok<{ run: GleanOrganizationRun }>(confirm(listing))
+    const listingRunId = await look()
+    const { run } = await accepted(confirm(listingRunId))
     glean.shortcuts = []
     await workOnRun(run.id)
-    expect((await state()).last).toMatchObject({
+    expect((await state()).lastImport).toMatchObject({
       total: 0,
       done: 0,
       outcomes: [{ outcome: 'gone', count: 1 }],
@@ -622,8 +625,8 @@ describe('running it again', () => {
 
   it('never says it brought one that was gone then and is listed again now', async () => {
     glean.shortcuts = [shortcut(1, 'plan', null)]
-    const listing = await look()
-    const { run } = await ok<{ run: GleanOrganizationRun }>(confirm(listing))
+    const listingRunId = await look()
+    const { run } = await accepted(confirm(listingRunId))
     glean.shortcuts = []
     await workOnRun(run.id)
     glean.shortcuts = [shortcut(1, 'plan', null)]
@@ -635,12 +638,12 @@ describe('running it again', () => {
   it('goes on telling what the last import did after Glean is looked at again', async () => {
     const template = { urlTemplate: 'https://a.example/{*}', destinationUrl: 'https://b.example/' }
     glean.shortcuts = [shortcut(1, 'plan', null), shortcut(2, 'astray', null, template)]
-    const listing = await look()
-    const { run } = await ok<{ run: GleanOrganizationRun }>(confirm(listing))
+    const listingRunId = await look()
+    const { run } = await accepted(confirm(listingRunId))
     glean.shortcuts = [shortcut(2, 'astray', null, template)]
     await workOnRun(run.id)
     expect(byName(await results())['go/astray']).toMatchObject({
-      outcome: 'brought',
+      outcome: 'imported',
       notes: ['default_left_out'],
     })
 
@@ -650,13 +653,13 @@ describe('running it again', () => {
     ]
     const again = await look()
     expect(await results()).toMatchObject([
-      { name: 'go/astray', url: 'https://a.example/{*}', outcome: 'brought' },
+      { name: 'go/astray', url: 'https://a.example/{*}', outcome: 'imported' },
     ])
-    expect((await state()).last?.outcomes).toEqual([{ outcome: 'brought', count: 1 }])
+    expect((await state()).lastImport?.outcomes).toEqual([{ outcome: 'imported', count: 1 }])
 
-    /** The next import takes the items over, so of the one before nothing is told any more. */
-    await ok(confirm(again))
-    expect((await state()).last).toBeNull()
+    // The next import takes the items over, so of the one before nothing is told any more.
+    await accepted(confirm(again))
+    expect((await state()).lastImport).toBeNull()
     expect(await results()).toEqual([])
   })
 
@@ -697,15 +700,15 @@ describe('running it again', () => {
     )
     await bring({ userId: second })
     expect(Object.keys(await simLinks())).toEqual(['other'])
-    expect((await state(second)).last?.startedBy).toEqual(nameOf(second))
+    expect((await state(second)).lastImport?.startedBy).toEqual(nameOf(second))
   })
 })
 
 describe('who a new link belongs to', () => {
   it('is the admin when the person left after it was confirmed', async () => {
     glean.shortcuts = [shortcut(1, 'theirs', emailOf(colleague))]
-    const listing = await look()
-    const { run } = await ok<{ run: GleanOrganizationRun }>(confirm(listing))
+    const listingRunId = await look()
+    const { run } = await accepted(confirm(listingRunId))
     await leave(colleague)
     await workOnRun(run.id)
     expect((await simLinks()).theirs.createdBy).toBe(admin)
@@ -763,14 +766,13 @@ describe('who a new link belongs to', () => {
 describe('who may do it', () => {
   it('is no member who is not an admin, at any step', async () => {
     glean.shortcuts = [shortcut(1, 'open', null)]
-    const listing = await look()
-    const query = '?section=go_link'
+    const listingRunId = await look()
     const refused = await Promise.all([
       call(colleague, stateRoute.GET),
-      call(colleague, itemsRoute.GET, { query }),
-      call(colleague, resultsRoute.GET, { query }),
-      call(colleague, listingRoute.POST, { method: 'POST' }),
-      confirm(listing, [], colleague),
+      call(colleague, itemsRoute.GET),
+      call(colleague, resultsRoute.GET),
+      preview(colleague),
+      confirm(listingRunId, [], colleague),
     ])
     expect(refused.every(({ status }) => status === 403 || status === 404)).toBe(true)
     expect(await simLinks()).toEqual({})
@@ -778,16 +780,16 @@ describe('who may do it', () => {
 
   it('is not the admin who lost the role after confirming, and another goes on', async () => {
     glean.shortcuts = [shortcut(1, 'open', null)]
-    const listing = await look()
-    const { run } = await ok<{ run: GleanOrganizationRun }>(confirm(listing))
+    const listingRunId = await look()
+    const { run } = await accepted(confirm(listingRunId))
     await setRole(admin, 'member')
     await workOnRun(run.id)
     expect(await simLinks()).toEqual({})
 
     const second = await addAdmin()
     expect(await state(second)).toMatchObject({
-      last: { status: 'failed', error: 'not_an_admin' },
-      listing: null,
+      lastImport: { status: 'failed', error: 'not_an_admin' },
+      listingRunId: null,
       listingError: 'not_an_admin',
     })
     await bring({ userId: second })
@@ -797,18 +799,18 @@ describe('who may do it', () => {
   it('is one admin at a time', async () => {
     glean.shortcuts = [shortcut(1, 'open', null)]
     const second = await addAdmin()
-    const listing = await look()
-    const { run } = await ok<{ run: GleanOrganizationRun }>(confirm(listing))
-    expect((await confirm(listing, [], second)).status).toBe(409)
+    const listingRunId = await look()
+    const { run } = await accepted(confirm(listingRunId))
+    expect((await confirm(listingRunId, [], second)).status).toBe(409)
     expect((await state(second)).run).toMatchObject({ id: run.id, startedBy: nameOf(admin) })
     await workOnRun(run.id)
-    expect((await confirm(listing, [], second)).status).toBe(409)
+    expect((await confirm(listingRunId, [], second)).status).toBe(409)
   })
 })
 
 describe('what it needs', () => {
   it('says what is missing, and starts nothing until it is there', async () => {
-    const start = () => call(admin, listingRoute.POST, { method: 'POST' })
+    const start = () => preview(admin)
     await saveSettings(organizationId, admin, { enabled: false })
     expect((await state()).blocked).toBe('imports_off')
     expect((await start()).status).toBe(409)
@@ -838,10 +840,10 @@ describe('what it needs', () => {
       } satisfies GleanKindImport,
     ]
     await bring()
-    const { blocked, run, last } = await state()
+    const { blocked, run, lastImport } = await state()
     const made = Object.keys(await simLinks()).length
     expect({ blocked, run }).toEqual({ blocked: 'links_off', run: null })
-    expect(last).toMatchObject({ status: 'completed', total: 30, done: made })
+    expect(lastImport).toMatchObject({ status: 'completed', total: 30, done: made })
     expect(made).toBeGreaterThan(0)
     expect(made).toBeLessThan(30)
 
@@ -855,8 +857,8 @@ describe('what it needs', () => {
 
   it('waits while imports are off, and goes on from there', async () => {
     glean.shortcuts = [shortcut(1, 'open', null)]
-    const listing = await look()
-    const { run } = await ok<{ run: GleanOrganizationRun }>(confirm(listing))
+    const listingRunId = await look()
+    const { run } = await accepted(confirm(listingRunId))
     await saveSettings(organizationId, admin, { enabled: false })
     await workOnRun(run.id)
     expect(await state()).toMatchObject({ blocked: 'imports_off', run: { status: 'paused' } })
@@ -869,25 +871,23 @@ describe('what it needs', () => {
 
 it('pages through a large company, and a worker that is replaced brings exactly what was confirmed', async () => {
   glean.shortcuts = Array.from({ length: 70 }, (_, index) => shortcut(index + 1, `n${index}`, null))
-  const listing = await look()
-  const whole = await ok<Items>(
-    call(admin, itemsRoute.GET, { query: '?section=go_link&limit=500' })
-  )
+  const listingRunId = await look()
+  const whole = await ok<Items>(call(admin, itemsRoute.GET, { query: '?limit=500' }))
   expect([whole.items.length, whole.nextCursor]).toEqual([70, null])
-  const first = await ok<Items>(call(admin, itemsRoute.GET, { query: '?section=go_link' }))
+  const first = await ok<Items>(call(admin, itemsRoute.GET))
   const rest = await ok<Items>(
-    call(admin, itemsRoute.GET, { query: `?section=go_link&cursor=${first.nextCursor}` })
+    call(admin, itemsRoute.GET, { query: `?cursor=${first.nextCursor}` })
   )
   const all = [...first.items, ...rest.items]
   expect(new Set(all.map(({ id }) => id)).size).toBe(70)
   expect(rest.nextCursor).toBeNull()
 
   const unticked = all.slice(0, 10).map(({ id }) => ({ id, selected: false }))
-  const { run } = await ok<{ run: GleanOrganizationRun }>(confirm(listing, unticked))
+  const { run } = await accepted(confirm(listingRunId, unticked))
   for (let slice = 0; slice < 200; slice++) {
     if ((await workOnRun(run.id, { budgetMs: 1 })).next === 'nothing') break
   }
-  expect((await state()).last).toMatchObject({ status: 'completed', total: 60, done: 60 })
+  expect((await state()).lastImport).toMatchObject({ status: 'completed', total: 60, done: 60 })
   const made = await simLinks()
   expect(Object.keys(made)).toHaveLength(60)
   for (const { name } of all.slice(0, 10)) expect(made[name.slice(3)]).toBeUndefined()
@@ -901,8 +901,8 @@ it('runs beside the admin’s own import, and neither brings the other’s links
     shortcut(1, 'open', emailOf(admin)),
     shortcut(2, 'mine', emailOf(admin), { unlisted: true }),
   ]
-  const listing = await look()
-  const { run } = await ok<{ run: GleanOrganizationRun }>(confirm(listing))
+  const listingRunId = await look()
+  const { run } = await accepted(confirm(listingRunId))
   const own = await startRun({ organizationId, userId: admin }, 'manual')
   await Promise.all([workOnRun(run.id), workOnRun(own.run.id)])
   expect(await simLinks()).toMatchObject({ open: { unlisted: false }, mine: { unlisted: true } })

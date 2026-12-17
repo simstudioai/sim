@@ -113,11 +113,7 @@ export function gleanPersonIdOf(email: string): string {
 
 function ownerOf(person: z.infer<typeof personSchema> | undefined): GleanOwner | undefined {
   if (!person?.email) return undefined
-  return {
-    gleanPersonId: gleanPersonIdOf(person.email),
-    email: person.email,
-    name: person.name,
-  }
+  return { email: person.email, name: person.name }
 }
 
 /** Whether `read_document` says it no longer has the item, rather than that it failed. */

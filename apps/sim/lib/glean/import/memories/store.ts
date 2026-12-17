@@ -10,7 +10,6 @@ import { isHosted } from '@/lib/core/config/env-flags'
 import { uuidV5 } from '@/lib/core/utils/uuid-v5'
 import type { DbTransaction } from '@/lib/db/types'
 import type { GleanRemoteKind, RemoteAnswer } from '@/lib/glean/import/kinds'
-import { isMemoryEraseOutstanding } from '@/lib/glean/import/memories/erase'
 import type { GleanImportPerson } from '@/lib/glean/import/writer'
 import type { GleanItem, GleanMemoryItem } from '@/lib/glean/types'
 import {
@@ -18,6 +17,7 @@ import {
   MemoryImportRefusal,
   MemoryImportResult,
 } from '@/lib/mothership/generated/memory-import'
+import { isMemoryEraseOutstanding } from '@/lib/mothership/memories/outstanding-erase'
 import { mothershipRequestHeaders } from '@/lib/mothership/request/headers'
 import { fetchWorker } from '@/lib/mothership/request/worker/fetch'
 import { getMothershipBaseURL } from '@/lib/mothership/server/agent-url'
@@ -48,7 +48,7 @@ function documentOf(memory: GleanMemoryItem) {
   return {
     title,
     kind: 'memory',
-    /** What Glean or another tool concluded is no statement of the person's. */
+    // What Glean or another tool concluded is no statement of the person's.
     status: savedBy || isLearned ? ('inference' as const) : ('assertion' as const),
     summary: '',
     content: text,
@@ -89,7 +89,7 @@ async function answerOf(response: Response): Promise<RemoteAnswer> {
     return { outcome: 'unanswered' }
   }
   if (response.status >= 500) return { outcome: 'unanswered' }
-  /** A worker that is older than the import. */
+  // The worker predates this endpoint.
   if (response.status === 404) return { outcome: 'refused', reason: 'memory_off' }
   if (response.status === 400) {
     const issues = issuesSchema.safeParse(body).data?.issues.join(', ')

@@ -28646,12 +28646,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "report_seen_at": {
-          "name": "report_seen_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": false
-        },
         "imported_count": {
           "name": "imported_count",
           "type": "integer",
@@ -29279,49 +29273,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "source_import_item_status_idx": {
-          "name": "source_import_item_status_idx",
-          "columns": [
-            {
-              "expression": "import_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "status",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "section",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "source_import_item_object_idx": {
-          "name": "source_import_item_object_idx",
-          "columns": [
-            {
-              "expression": "sim_object_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"source_import_item\".\"sim_object_id\" IS NOT NULL",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -29410,6 +29361,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'{}'::jsonb"
+        },
+        "confirmed_item_ids": {
+          "name": "confirmed_item_ids",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
         },
         "counts": {
           "name": "counts",

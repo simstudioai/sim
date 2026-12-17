@@ -2,19 +2,15 @@
  * Projects as files in the person's workspace, each a page of links: read over HTTP from a
  * local server that answers as Glean does, and written to real PostgreSQL and storage.
  */
+import { uploadsSetupMock } from '@sim/testing/mocks/uploads-setup.mock'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
-const storage = vi.hoisted(() => ({ root: '' }))
 const wiring = vi.hoisted(() => ({ source: undefined as unknown, kinds: [] as unknown[] }))
-vi.mock('@/lib/uploads/core/setup.server', () => ({
-  get UPLOAD_DIR_SERVER() {
-    return storage.root
-  },
-}))
+vi.mock('@/lib/uploads/core/setup.server', () => uploadsSetupMock)
 vi.mock('@/lib/glean/import/wiring', () => ({ gleanImportWiring: wiring }))
 
 import { FakeGlean } from '@/lib/glean/__integration__/fake-glean.test-helpers'
-import { projectWriter } from '@/lib/glean/import/files/project-writer'
+import { projectPageWriter } from '@/lib/glean/import/files/project'
 import {
   addPerson,
   filesIn,
@@ -26,12 +22,8 @@ import { importWith } from '@/lib/glean/import/kinds'
 import { listItems } from '@/lib/glean/import/listing'
 import { workOnRun } from '@/lib/glean/import/run'
 import { startRun } from '@/lib/glean/import/runs'
-import {
-  deleteWorkspaceFile,
-  updateWorkspaceFileContent,
-} from '@/lib/uploads/contexts/workspace/file-manager'
 
-withGleanFixtures(storage)
+withGleanFixtures()
 
 let glean: FakeGlean
 let person: Awaited<ReturnType<typeof addPerson>>
@@ -41,7 +33,7 @@ beforeEach(async () => {
   glean = new FakeGlean()
   await glean.start()
   wiring.source = sourceOn(glean)
-  wiring.kinds = [importWith(projectWriter)]
+  wiring.kinds = [importWith(projectPageWriter)]
   person = await addPerson()
   if (!person.workspaceId) throw new Error('The person has no workspace')
   workspaceId = person.workspaceId
@@ -69,11 +61,6 @@ async function importNow(...projects: Record<string, unknown>[]) {
   await workOnRun(run.id)
   return filesIn(workspaceId)
 }
-const edit = (fileId: string, text: string) =>
-  updateWorkspaceFileContent(workspaceId, fileId, person.userId, Buffer.from(text), undefined, {
-    version: { source: 'user', authorUserId: person.userId },
-    syncLiveDoc: false,
-  })
 
 it('brings a project as one file of links', async () => {
   expect(await importNow(project(1, 'Boats', { description: 'All of them' }))).toMatchObject([
@@ -93,18 +80,6 @@ it('follows a project though Glean’s date stays, and gives one of the same nam
   )
   expect(files.filter(({ text }) => text.includes('[sails]'))).toHaveLength(1)
   expect(files.map(({ name }) => name)).toEqual(['Boats (1).md', 'Boats.md'])
-})
-
-it('keeps what the person changed with a copy beside it, and what they deleted away', async () => {
-  const [{ id }] = await importNow(project(1, 'Boats'))
-  await edit(id, 'Mine')
-  const files = await importNow(project(1, 'Boats', { items: [page('sails')] }))
-  expect(files).toMatchObject([
-    { folder: 'Projects', name: 'Boats (from Glean).md' },
-    { folder: 'Projects', name: 'Boats.md', text: 'Mine' },
-  ])
-  for (const file of files) await deleteWorkspaceFile(workspaceId, file.id)
-  expect(await importNow(project(1, 'Boats', { items: [page('hulls')] }))).toEqual([])
 })
 
 it('keeps a project when Glean lists none', async () => {

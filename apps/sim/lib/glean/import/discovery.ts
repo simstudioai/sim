@@ -34,6 +34,7 @@ import {
 import {
   type GleanRunLease,
   goneValues,
+  lockImportRow,
   saveProgressInTx,
   UNLISTED_VALUES,
   withRun,
@@ -54,7 +55,7 @@ const MAX_SHARED_ITEMS = 5_000
 
 /** Pages in a row of nothing new after which a listing is taken to be going round. */
 const MAX_STALE_PAGES = 50
-/** What is passed over is not kept, so only how much of it there was can tell that it repeats. */
+/** Passed-over items are not recorded, so a repeating listing can only be caught by how many there were. */
 const MAX_PASSED_OVER = 1_000_000
 
 const TITLE_MAX_LENGTH = 1_000
@@ -218,7 +219,7 @@ async function recordItems(
         and(inImport, eq(sourceImportItem.section, sharedSection), isNull(sourceImportItem.goneAt))
       )
     let room = MAX_SHARED_ITEMS - stored.shared
-    /** One that comes back is let in whatever the room: the person may have imported it. */
+    // One that comes back is let in whatever the room: the person may have imported it.
     kept = listed.filter((ref) => !isShared(ref) || known.has(ref.externalId) || room-- > 0)
   }
   const values = kept.map(
@@ -252,7 +253,7 @@ async function recordItems(
           ownedByCaller: sql`excluded.owned_by_caller`,
           ownerEmail: sql`excluded.owner_email`,
           title: newest(sourceImportItem.title),
-          /** An agent's link is put together from where the person's documents are, which may go. */
+          // An agent's link is put together from where the person's documents are, which may go.
           sourceUrl:
             kind === 'agent'
               ? sql`coalesce(excluded.source_url, ${sourceImportItem.sourceUrl})`
@@ -297,7 +298,7 @@ export async function recordPage(
   const { kind } = listing
   return withRun(held, 'update', async (tx) => {
     const now = new Date()
-    await holdImport(tx, held)
+    await lockImportRow(tx, held.importId)
     const modeOf = await readModes(tx, held.importId)
     const refs = page.refs.filter((ref) => ref.kind === kind)
     const { fresh, leftOut } =
@@ -345,7 +346,7 @@ export async function recordPage(
     if (!page.hasMore && held.person.scope === 'organization') {
       await forgetUnlisted(tx, held, listed)
     }
-    /** An item can move up past the page it was on, so one that is not listed may still be there. */
+    // An item can move up past the page it was on, so one that is not listed may still be there.
     if (!page.hasMore && listed.full && (await hasUnlisted(tx, held, listed))) {
       const next: GleanRunProgress = {
         ...progress,
@@ -426,7 +427,7 @@ export async function recordChecked(
   check: NonNullable<GleanListing['check']>
 ): Promise<GleanRunProgress> {
   return withRun(held, 'update', async (tx) => {
-    await holdImport(tx, held)
+    await lockImportRow(tx, held.importId)
     const now = new Date()
     /** What it knew of them is forgotten, so an admin is shown one only once it is listed again. */
     const seenIds = held.person.scope === 'organization' ? [] : presentIds
@@ -454,16 +455,6 @@ export async function endCheckedListing(
   )
 }
 
-/** Also what keeps a person's change of mind from crossing with the items it is about. */
-async function holdImport(tx: DbTransaction, held: GleanRunLease) {
-  const [row] = await tx
-    .select({ discoveryState: sourceImport.discoveryState })
-    .from(sourceImport)
-    .where(eq(sourceImport.id, held.importId))
-    .for('update')
-  return row
-}
-
 /**
  * Ends a listing. One cut short says nothing of what it did not reach, which is neither gone nor
  * found, and the run says so.
@@ -477,7 +468,7 @@ async function endListing(
 ): Promise<GleanRunProgress> {
   const { kind } = listed
   if (complete) {
-    const row = await holdImport(tx, held)
+    const row = await lockImportRow(tx, held.importId)
     const [unexplained] = listed.full
       ? await tx
           .select({ id: sourceImportItem.id })
@@ -523,6 +514,8 @@ export async function restartListing(
   listing: GleanListing
 ): Promise<GleanRunProgress> {
   return withRun(held, 'update', async (tx) => {
+    // As a change of selection does first, which may be about the same items.
+    await lockImportRow(tx, held.importId)
     await tx
       .update(sourceImportItem)
       .set({ lastSeenRunId: null })

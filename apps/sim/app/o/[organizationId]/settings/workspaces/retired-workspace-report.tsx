@@ -18,8 +18,9 @@ import {
   type RetiredWorkspaceItem,
   type RetiredWorkspaceReportKind,
 } from '@/lib/api/contracts/v2/retired-workspaces'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { formatFileSize } from '@/lib/uploads/utils/file'
-import { deletionText, plural } from '@/app/o/[organizationId]/settings/workspaces/format'
+import { deletionText } from '@/app/o/[organizationId]/settings/workspaces/format'
 import { TransferWorkspaceModal } from '@/app/o/[organizationId]/settings/workspaces/transfer-workspace-modal'
 import {
   SettingsEmptyState,
@@ -72,7 +73,7 @@ function itemDescription(item: RetiredWorkspaceItem): string {
       case 'workflow':
         return [
           item.isDeployed ? 'Deployed' : 'Not deployed',
-          plural(item.runCount, 'run'),
+          countLabel(item.runCount, 'run'),
           usageText(item),
         ]
       case 'schedule':
@@ -90,9 +91,9 @@ function itemDescription(item: RetiredWorkspaceItem): string {
           usageText(item),
         ]
       case 'knowledge_base':
-        return [plural(item.documentCount, 'document'), usageText(item)]
+        return [countLabel(item.documentCount, 'document'), usageText(item)]
       case 'table':
-        return [plural(item.rowCount, 'row'), usageText(item)]
+        return [countLabel(item.rowCount, 'row'), usageText(item)]
       case 'file':
         return [item.sizeBytes === null ? null : formatFileSize(item.sizeBytes), usageText(item)]
     }

@@ -1,7 +1,8 @@
 import type { z } from 'zod'
 import { GleanGoneError, GleanTokenFailure, GleanUnreadableError } from '@/lib/glean/errors'
 import { checkGleanAnswer } from '@/lib/glean/mcp'
-import { type GleanTokens, gleanTokenFrom } from '@/lib/glean/token'
+import { once } from '@/lib/glean/once'
+import type { GleanTokens } from '@/lib/glean/token'
 import { createGleanTransport } from '@/lib/glean/transport'
 
 /** Every REST endpoint a session may post to. None of them writes. */
@@ -53,37 +54,25 @@ export function createGleanRest(options: {
   signal: AbortSignal
 }): GleanRest {
   const { tokens, signal } = options
-  const transport = createGleanTransport({ ...options, audience: 'rest' })
+  const transport = createGleanTransport({ ...options, api: 'rest' })
 
-  const asItself = async <T>(work: Promise<T>): Promise<T> => {
-    try {
-      return await work
-    } catch (error) {
-      throw error instanceof GleanTokenFailure ? error.failure : error
-    }
-  }
-  let pinned: Promise<string> | undefined
   /**
    * The tenant the session began with. Its IDs mean something only there, so one the sign-in moves
    * to later is refused by the transport instead of answering in its place.
    */
-  const origin = (): Promise<string> => {
-    pinned ??= asItself(gleanTokenFrom(tokens.getToken('rest', signal)))
-      .then(({ backendOrigin }) => backendOrigin)
-      .catch((error: unknown) => {
-        pinned = undefined
-        throw error
-      })
-    return pinned
-  }
-  const request = async (path: string, init: RequestInit): Promise<Response> =>
-    asItself(
-      transport.fetch(`${await origin()}${path}`, {
+  const origin = once(async () => (await tokens.getToken(signal)).backendOrigin)
+  const request = async (path: string, init: RequestInit): Promise<Response> => {
+    const url = `${await origin()}${path}`
+    try {
+      return await transport.fetch(url, {
         ...init,
         redirect: 'manual',
         headers: { ...init.headers, accept: 'application/json' },
       })
-    )
+    } catch (error) {
+      throw error instanceof GleanTokenFailure ? error.failure : error
+    }
+  }
   const answerOf = async <T>(name: string, response: Response, schema: z.ZodType<T>) =>
     checkGleanAnswer(name, schema, await response.json().catch(() => undefined))
 
@@ -96,7 +85,7 @@ export function createGleanRest(options: {
         body: JSON.stringify(body),
       })
       if (!response.ok) {
-        /** An endpoint Glean does not have gives the same status, without a code of Glean's. */
+        // An endpoint Glean does not have gives the same status, without a code of Glean's.
         const isGone = looksUpItem && NOT_FOUND.test(await response.text())
         if (isGone) throw new GleanGoneError()
         if (!looksUpItem) await response.body?.cancel().catch(() => {})

@@ -1,5 +1,6 @@
 import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { chunkArray } from '@sim/utils/helpers'
+import { compareStrings } from '@sim/utils/string'
 import { z } from 'zod'
 import {
   type GleanArtifactLocation,
@@ -20,6 +21,7 @@ import {
   unlessWithheld,
 } from '@/lib/glean/errors'
 import { type GleanMcp, parseGleanAnswer } from '@/lib/glean/mcp'
+import { remember } from '@/lib/glean/once'
 import type { GleanReader } from '@/lib/glean/readers/reader'
 import {
   createChatTimes,
@@ -35,10 +37,13 @@ import type {
   GleanMeetingPartsOf,
   GleanMeetingRef,
 } from '@/lib/glean/types'
+import { ConnectorSourceError } from '@/connectors/source-error'
 
 const MINUTE_MS = 60 * 1000
 const DAY_MS = 24 * 60 * MINUTE_MS
 const TRANSCRIPTS_PER_READ = 10
+/** Recordings and parts without one on a page. Each can take several requests. */
+const PAGE_SIZE = 100
 const LOOKUPS_AT_ONCE = 4
 
 /**
@@ -110,6 +115,26 @@ const eventsSchema = z.object({
   ),
 })
 
+const placeSchema = z.object({ madeAt: z.number(), link: z.string() })
+type Place = z.infer<typeof placeSchema>
+
+const linksSchema = z.array(z.string())
+/** All that a session needs to go on with a listing that another began. */
+const cursorSchema = z.object({
+  /** When the parts were first listed. */
+  partsListedAt: z.number(),
+  /** How many recordings were read, and the last of them. */
+  read: z.number(),
+  last: placeSchema.optional(),
+  /** Every part a recording named, or that was looked at without one. */
+  partIds: z.array(z.string()),
+  /** Recordings that did not open. */
+  gone: linksSchema,
+  refused: linksSchema,
+  failed: linksSchema,
+})
+type MeetingCursor = z.infer<typeof cursorSchema>
+
 const titleKey = (title: string) => title.trim().replace(/\s+/g, ' ').toLowerCase()
 const isDefined = <T>(value: T | undefined): value is T => value !== undefined
 
@@ -134,20 +159,6 @@ function isPlaceholder(markdown: string): boolean {
 }
 
 const isBlank = (markdown: string) => markdown.trim() === ''
-
-/** Keeps one answer until asked for a new one. A failure is not kept. */
-function remember<T>(load: () => Promise<T>) {
-  let kept: Promise<T> | undefined
-  const refresh = (): Promise<T> => {
-    const loading = load().catch((error: unknown) => {
-      if (kept === loading) kept = undefined
-      throw error
-    })
-    kept = loading
-    return loading
-  }
-  return { refresh, get: () => kept ?? refresh() }
-}
 
 function openedWithRecording(
   part: { createdAt?: Date },
@@ -180,6 +191,33 @@ function joinByTranscript(parts: Part[], transcript: Transcript): MeetingParts[]
   const notes = parts.filter((part) => part !== summary)
   if (summary && others.length === 0 && notes.length === 1) return [{ summary, notes: notes[0] }]
   return parts.map((part) => (isSummary(part) ? { summary: part } : { notes: part }))
+}
+
+const placeOf = ({ createdAt, link }: { createdAt?: Date; link: string }): Place => ({
+  madeAt: createdAt?.getTime() ?? 0,
+  link,
+})
+
+/** Oldest first, so that what is made while a listing runs comes after what it has read. */
+const comparePlaces = (one: Place, other: Place) =>
+  one.madeAt - other.madeAt || compareStrings(one.link, other.link)
+
+const inOrder = <T extends { createdAt?: Date; link: string }>(items: T[]): T[] =>
+  [...items].sort((one, other) => comparePlaces(placeOf(one), placeOf(other)))
+
+/**
+ * The first of the parts that no transcript has, in order. They are cut only where more time passes
+ * than a meeting lasts, so no part of a later page can belong with one of these, or could have been
+ * taken for it.
+ */
+function firstApart(parts: Part[], count: number): Part[] {
+  const isCloseToNext = (index: number) => {
+    const [madeAt, nextMadeAt] = [parts[index].createdAt, parts[index + 1].createdAt]
+    return !!madeAt && !!nextMadeAt && nextMadeAt.getTime() - madeAt.getTime() <= LONGEST_MEETING_MS
+  }
+  let end = Math.min(count, parts.length)
+  while (end > 0 && end < parts.length && isCloseToNext(end - 1)) end++
+  return parts.slice(0, end)
 }
 
 /** Whether a part may be of a meeting whose transcript could not be read. */
@@ -290,12 +328,14 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
       filter: 'app:meetingnotes',
       sources: ['scribe', 'meetingnotes'],
     })
-    return results.map(({ title, link, createdAt, updatedAt }) => ({
-      title,
-      link,
-      createdAt,
-      updatedAt,
-    }))
+    return inOrder(
+      results.map(({ title, link, createdAt, updatedAt }) => ({
+        title,
+        link,
+        createdAt,
+        updatedAt,
+      }))
+    )
   })
 
   const chatTimes = createChatTimes(mcp)
@@ -307,7 +347,7 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
       owner: 'me',
       filter: 'type:scribe',
     })
-    return results.map(partOf)
+    return inOrder(results.map(partOf))
   })
 
   /**
@@ -394,6 +434,24 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
       if (error instanceof GleanGoneError) return undefined
       throw error
     }
+  }
+
+  /** The parts only their transcripts name, less those a listing has dealt with. */
+  const findUnlisted = async (
+    transcripts: Transcript[],
+    dealtWith: ReadonlySet<string>
+  ): Promise<Part[]> => {
+    const naming = new Map<string, Transcript>()
+    for (const transcript of transcripts) {
+      for (const id of transcript.partIds) {
+        if (!dealtWith.has(id) && !naming.has(id)) naming.set(id, transcript)
+      }
+    }
+    for (const { id } of await listedParts.get()) naming.delete(id)
+    const parts = await mapWithConcurrency([...naming], LOOKUPS_AT_ONCE, ([id, transcript]) =>
+      findPart(transcript, id)
+    )
+    return parts.filter(isDefined)
   }
 
   const readPart = async (
@@ -613,43 +671,87 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
     requiredTools: ['search', 'read_document'],
 
     /**
-     * Lists every meeting at once and ignores `since`. A meeting's two parts are separate results
-     * with their own dates, so a page or a filter could hold one without the other.
+     * Lists a page of recordings with the parts of each, then what parts are left, and ignores
+     * `since`. A meeting's two parts are separate results with their own dates, so a page or a
+     * filter of Glean's could hold one without the other: both lists are taken whole first, and
+     * again by a session that goes on with the listing.
      */
-    async discover() {
-      const found = await listedParts.refresh()
-      const foundIds = new Set(found.map(({ id }) => id))
-      const {
-        opened: transcripts,
-        gone,
-        refused,
-        failed,
-      } = await readTranscripts(await recordings.refresh())
-      const unlisted = transcripts.flatMap((transcript) =>
-        transcript.partIds.filter((id) => !foundIds.has(id)).map((id) => [transcript, id] as const)
-      )
-      const lookedUp = await mapWithConcurrency(unlisted, LOOKUPS_AT_ONCE, ([transcript, id]) =>
-        findPart(transcript, id)
-      )
-      const parts = [...found, ...lookedUp.filter(isDefined)]
-      const { meetings: told, unclaimed } = joinByTranscripts(parts, transcripts)
-      const present = [...transcripts, ...refused]
-      const meetings = [...told, ...(await joinWithoutTranscript(unclaimed, { failed, present }))]
+    async discover({ cursor }) {
+      const at = cursor ? cursorSchema.parse(JSON.parse(cursor)) : undefined
+      // The parts before the recordings, or a new one could be found without its recording.
+      const found = await (at ? listedParts.get() : listedParts.refresh())
+      const partsListedAt = at?.partsListedAt ?? Date.now()
+      const all = await (at ? recordings.get() : recordings.refresh())
+      const last = at?.last
+      const left = last ? all.filter((one) => comparePlaces(placeOf(one), last) > 0) : all
+      const read = at?.read ?? 0
+      if (all.length - left.length > read) {
+        // One turned up among those already read, so its parts would pass for parts without any.
+        throw new ConnectorSourceError('The recordings have changed', 409, 'request_rejected')
+      }
+      const batch = left.slice(0, PAGE_SIZE)
+      const isEachRead = batch.length === left.length
+      const { opened: transcripts, ...unread } = await readTranscripts(batch)
+      const unreadSoFar = (why: keyof typeof unread) =>
+        new Set([...(at?.[why] ?? []), ...unread[why].map(({ link }) => link)])
+      const [gone, refused, failed] = [
+        unreadSoFar('gone'),
+        unreadSoFar('refused'),
+        unreadSoFar('failed'),
+      ]
+
+      const before = new Set(at?.partIds)
+      const parts = found.filter(({ id }) => !before.has(id))
+      const unlisted = await findUnlisted(transcripts, before)
+      const { meetings: told, unclaimed } = joinByTranscripts([...parts, ...unlisted], transcripts)
+      // One made since may be of a recording read before it was, which the next listing can tell.
+      const apart = isEachRead
+        ? unclaimed.filter(({ createdAt }) => !createdAt || createdAt.getTime() <= partsListedAt)
+        : []
+      const untold = firstApart(apart, PAGE_SIZE - batch.length)
+      const joined = await joinWithoutTranscript(untold, {
+        failed: all.filter(({ link }) => failed.has(link)),
+        present: all.filter(({ link }) => !failed.has(link) && !gone.has(link)),
+      })
+      const meetings = [...told, ...joined]
       const worthReading = await mapWithConcurrency(meetings, LOOKUPS_AT_ONCE, hasContent)
       const kept = meetings.filter((_meeting, index) => worthReading[index])
-      const ids = new Set(kept.flatMap(({ summary, notes }) => [summary?.id, notes?.id]))
+      const keptIds = new Set(kept.flatMap(({ summary, notes }) => [summary?.id, notes?.id]))
+      // A refused recording's parts are listed without it, so only one with none may be missing,
+      // which shows once the parts that the others have are known.
+      const mayHaveMore = isEachRead
+        ? all.filter(
+            (recording) =>
+              refused.has(recording.link) && !unclaimed.some((part) => mayBelongTo(part, recording))
+          )
+        : []
+
+      const hasMore = !isEachRead || untold.length < apart.length
+      const next: MeetingCursor = {
+        partsListedAt,
+        read: read + batch.length,
+        last: batch.length > 0 ? placeOf(batch[batch.length - 1]) : last,
+        partIds: [
+          ...new Set([
+            ...before,
+            ...transcripts.flatMap(({ partIds }) => partIds),
+            ...untold.map(({ id }) => id),
+          ]),
+        ],
+        gone: [...gone],
+        refused: isEachRead ? [] : [...refused],
+        failed: [...failed],
+      }
       return {
         refs: kept.map(refOf),
-        hasMore: false,
+        hasMore,
+        nextCursor: hasMore ? JSON.stringify(next) : undefined,
         // What an unread transcript would have named must not be taken for gone from Glean.
-        coverage: [gone, refused, failed].every(({ length }) => length === 0) ? 'full' : 'since',
-        notImportable: transcripts.filter(({ partIds }) => !partIds.some((id) => ids.has(id)))
-          .length,
-        // A refused recording's parts are listed without it, so only one with none may be missing.
-        unopened:
-          failed.length +
-          refused.filter((recording) => !unclaimed.some((part) => mayBelongTo(part, recording)))
-            .length,
+        coverage: Object.values(unread).every(({ length }) => length === 0) ? 'full' : 'since',
+        notImportable: transcripts.filter(
+          ({ partIds }) => !partIds.some((id) => keptIds.has(id) || before.has(id))
+        ).length,
+        unopened: unread.failed.length + mayHaveMore.length,
       }
     },
 

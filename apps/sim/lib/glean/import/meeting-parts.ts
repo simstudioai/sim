@@ -72,7 +72,7 @@ export function matchMeeting<Row extends MeetingIdentity>(
   })
   for (const [name, part] of listed) {
     const holder = holderOf(part.externalId)
-    /** Glean may call a part by its other name one day; the record knows it by the first. */
+    // Glean may call a part by its other name one day; the record knows it by the first.
     if (holder) give(holder, heldAs(holder, part.externalId) ?? name, part)
     else orphans.push([name, part])
   }

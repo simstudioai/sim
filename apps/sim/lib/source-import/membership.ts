@@ -6,9 +6,9 @@ import { runUnfinished } from '@/lib/glean/import/conditions'
 /**
  * What leaving an organization does to a person's imports there, from every source: they stop, and
  * their records are deleted later, unless the person comes back. Until then an item they deleted in
- * Sim stays deleted and nothing comes over twice. Memories are the exception: leaving erases them, so
- * their records go at once and someone who returns starts over with them. Runs in the transaction that ends the membership,
- * and takes the runs first, as their workers do.
+ * Sim stays deleted and nothing comes over twice. Memories are the exception: leaving erases them,
+ * so their records go at once and someone who returns starts over with them. Runs in the transaction
+ * that ends the membership, and takes the runs first, as their workers do.
  */
 export async function stopMemberImports(
   tx: DbTransaction,

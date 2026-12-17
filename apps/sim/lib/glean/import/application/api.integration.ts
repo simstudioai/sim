@@ -13,21 +13,27 @@ import {
   sourceImportItem,
   workspaceFiles,
 } from '@sim/db/schema'
+import { uploadsSetupMock } from '@sim/testing/mocks/uploads-setup.mock'
 import { generateId } from '@sim/utils/id'
 import { and, eq } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.hoisted(() => vi.stubEnv('USAGE_MONITORING_ENABLED', 'true'))
-const storage = vi.hoisted(() => ({ root: '' }))
 const wiring = vi.hoisted(() => ({ source: undefined as unknown, kinds: [] as unknown[] }))
 const signedIn = vi.hoisted(() => ({ userId: '' }))
-vi.mock('@/lib/uploads/core/setup.server', () => ({
-  get UPLOAD_DIR_SERVER() {
-    return storage.root
-  },
-}))
+const search = vi.hoisted(() => ({ on: true }))
+vi.mock('@/lib/uploads/core/setup.server', () => uploadsSetupMock)
 vi.mock('@/lib/glean/import/wiring', () => ({ gleanImportWiring: wiring }))
+vi.mock('@/lib/knowledge/access/availability', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/knowledge/access/availability')>()
+  return {
+    ...actual,
+    isKnowledgeMemberAccessAvailable: async (
+      ...args: Parameters<typeof actual.isKnowledgeMemberAccessAvailable>
+    ) => search.on && actual.isKnowledgeMemberAccessAvailable(...args),
+  }
+})
 vi.mock('@/lib/auth', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/auth')>()),
   getSession: async () => ({ user: { id: signedIn.userId }, session: { id: 'session' } }),
@@ -35,11 +41,12 @@ vi.mock('@/lib/auth', async (importOriginal) => ({
 
 import type { GleanImport, GleanImportItem, GleanImportRun } from '@/lib/api/contracts/glean-import'
 import { agentFileWriter } from '@/lib/glean/import/files/agent-writer'
-import { gleanFileWriter } from '@/lib/glean/import/files/writer'
+import { artifactFileWriter } from '@/lib/glean/import/files/artifact-writer'
 import {
   addPerson,
   DAY_MS,
   document,
+  editFile,
   FakeGlean,
   filesIn,
   importOf,
@@ -51,31 +58,29 @@ import { GLEAN_IMPORT_SECTIONS } from '@/lib/glean/import/ledger'
 import type { GleanReport } from '@/lib/glean/import/report'
 import type { GleanMeetingItem } from '@/lib/glean/types'
 import { addMeeting, addMember, backdate } from '@/lib/meetings/fixtures.test-helpers'
-import { updateWorkspaceFileContent } from '@/lib/uploads/contexts/workspace/file-manager'
 import * as membersRoute from '@/app/api/organizations/[id]/glean-import/adoption/members/route'
 import * as remindersRoute from '@/app/api/organizations/[id]/glean-import/adoption/reminders/route'
 import * as adoptionRoute from '@/app/api/organizations/[id]/glean-import/adoption/route'
+import * as itemRoute from '@/app/api/organizations/[id]/glean-import/items/[itemId]/route'
 import * as itemsRoute from '@/app/api/organizations/[id]/glean-import/items/route'
-import * as previewRoute from '@/app/api/organizations/[id]/glean-import/preview/route'
-import * as doneRoute from '@/app/api/organizations/[id]/glean-import/report/done/route'
 import * as reportRoute from '@/app/api/organizations/[id]/glean-import/report/route'
 import * as importRoute from '@/app/api/organizations/[id]/glean-import/route'
-import * as runRoute from '@/app/api/organizations/[id]/glean-import/runs/[runId]/route'
 import * as runsRoute from '@/app/api/organizations/[id]/glean-import/runs/route'
 import * as selectionRoute from '@/app/api/organizations/[id]/glean-import/selection/route'
 import * as settingsRoute from '@/app/api/organizations/[id]/glean-import/settings/route'
 import { GET as exportAdoption } from '@/app/api/organizations/[id]/usage/adoption/export/route'
 
-withGleanFixtures(storage)
+withGleanFixtures()
 
 let glean: FakeGlean
 let person: Awaited<ReturnType<typeof addPerson>>
 let admin: string
 
 beforeEach(async () => {
+  search.on = true
   glean = new FakeGlean()
   wiring.source = glean
-  wiring.kinds = [importWith(gleanFileWriter)]
+  wiring.kinds = [importWith(artifactFileWriter)]
   person = await addPerson()
   admin = await addMember(person.organizationId, 'owner')
 })
@@ -114,31 +119,32 @@ async function call(
   return (handler as Handler)(request, { params: params_ })
 }
 
-async function ok<T>(response: Promise<Response>): Promise<T> {
+async function ok<T>(response: Promise<Response>, status = 200): Promise<T> {
   const settled = await response
   const text = await settled.text()
-  expect(settled.status, text).toBe(200)
+  expect(settled.status, text).toBe(status)
   return JSON.parse(text) as T
 }
 
-/** Starts a run through its route and watches it through its own until it is over. */
+/** Starts a run through its route and watches it as the page does until it is over. */
 async function follow(started: Promise<Response>, userId = person.userId): Promise<GleanImportRun> {
-  const { run } = await ok<{ run: GleanImportRun }>(started)
+  const { run } = await ok<{ run: GleanImportRun }>(started, 202)
   return vi.waitFor(
     async () => {
-      const current = await ok<{ run: GleanImportRun }>(
-        call(userId, runRoute.GET, { params: { runId: run.id } })
-      )
-      expect(['completed', 'failed']).toContain(current.run.status)
-      return current.run
+      const { latestRun } = (await ok<{ import: GleanImport }>(call(userId, importRoute.GET)))
+        .import
+      if (latestRun?.id !== run.id) throw new Error('Another run has taken its place')
+      expect(['completed', 'failed']).toContain(latestRun.status)
+      return latestRun
     },
     { timeout: 10_000, interval: 50 }
   )
 }
 
-const preview = () => follow(call(person.userId, previewRoute.POST, { method: 'POST' }))
-const importAll = () =>
-  follow(call(person.userId, runsRoute.POST, { method: 'POST', body: { action: 'import' } }))
+const start = (userId: string, body: unknown, organizationId = person.organizationId) =>
+  call(userId, runsRoute.POST, { method: 'POST', body, organizationId })
+const preview = (userId = person.userId) => follow(start(userId, { action: 'preview' }), userId)
+const importAll = () => follow(start(person.userId, { action: 'import' }))
 
 const list = (query: string, userId = person.userId) =>
   ok<{ items: GleanImportItem[]; nextCursor: string | null }>(
@@ -159,7 +165,7 @@ describe('a person’s import, from start to report', () => {
       personalWorkspaceId: expect.any(String),
       latestRun: null,
     })
-    expect(before.import.kinds.find(({ kind }) => kind === 'memory')?.readable).toBe(false)
+    expect(before.import.kinds).toEqual([{ kind: 'artifact', readable: true, reason: null }])
 
     const previewed = await preview()
     expect(previewed.sections).toContainEqual(
@@ -172,18 +178,12 @@ describe('a person’s import, from start to report', () => {
 
     const { items } = await list('section=artifact&search=bet')
     expect(items.map(({ title }) => title)).toEqual(['Beta'])
-    const selection = await ok<{ sections: unknown[] }>(
+    await ok(
       call(person.userId, selectionRoute.PATCH, {
         method: 'PATCH',
         body: { items: [{ id: items[0].id, selected: false }] },
       })
     )
-    expect(selection.sections).toContainEqual({
-      section: 'artifact',
-      mode: 'all_except_excluded',
-      found: 2,
-      selected: 1,
-    })
 
     const imported = await importAll()
     expect(imported).toMatchObject({ status: 'completed', trigger: 'manual', error: null })
@@ -193,6 +193,8 @@ describe('a person’s import, from start to report', () => {
     expect(report.sections).toContainEqual(
       expect.objectContaining({
         section: 'artifact',
+        found: 2,
+        selected: 1,
         imported: 1,
         mode: 'all_except_excluded',
         destination: {
@@ -203,8 +205,10 @@ describe('a person’s import, from start to report', () => {
       })
     )
     expect(report.whatsLeft).toEqual([{ action: 'share_again', count: 1 }])
-    const { items: done } = await list('section=artifact&filter=imported')
-    expect(done).toMatchObject([{ title: 'Alpha', simObject: { type: 'workspace_file' } }])
+    const { items: done } = await list('section=artifact&search=alpha')
+    expect(done).toMatchObject([
+      { title: 'Alpha', status: 'imported', simObject: { type: 'workspace_file' } },
+    ])
     const audited = await db
       .select({ action: auditLog.action })
       .from(auditLog)
@@ -240,16 +244,13 @@ describe('a person’s import, from start to report', () => {
   })
 
   it('cannot start until Glean is connected and the import is turned on', async () => {
-    const start = () => call(person.userId, previewRoute.POST, { method: 'POST' })
+    const asked = { action: 'preview' }
     glean.status = 'not_signed_in'
-    expect((await start()).status).toBe(409)
+    expect((await start(person.userId, asked)).status).toBe(409)
 
     glean.status = 'connected'
     const elsewhere = await addPerson({ settings: false })
-    const refused = await call(elsewhere.userId, previewRoute.POST, {
-      method: 'POST',
-      organizationId: elsewhere.organizationId,
-    })
+    const refused = await start(elsewhere.userId, asked, elsewhere.organizationId)
     expect(refused.status).toBe(409)
   })
 
@@ -279,18 +280,11 @@ describe('the report', () => {
     const [kept, plain] = [document('kept'), document('plain')]
     glean.items = [kept, plain]
     await importAll()
-    expect(await section('artifact')).toMatchObject({ keptSimEdit: 0, separateCopies: 0 })
+    expect(await section('artifact')).toMatchObject({ keptSimEdit: 0 })
     const files = await filesIn(person.workspaceId)
     const edited = files.find(({ name }) => name === 'Document kept.md')
     if (!edited || !person.workspaceId) throw new Error('The document did not come over')
-    await updateWorkspaceFileContent(
-      person.workspaceId,
-      edited.id,
-      person.userId,
-      Buffer.from('my words'),
-      undefined,
-      { version: { source: 'user', authorUserId: person.userId }, syncLiveDoc: false }
-    )
+    await editFile(person, person.workspaceId, edited.id, 'my words')
 
     glean.items = [document('kept', { body: 'newer' }), document('plain', { body: 'newer' })]
     await importAll()
@@ -298,19 +292,18 @@ describe('the report', () => {
     expect(await section('artifact')).toMatchObject({
       imported: 2,
       keptSimEdit: 1,
-      separateCopies: 1,
     })
     const { items } = await list('section=artifact&filter=kept_sim_edit')
     expect(items).toMatchObject([
       { title: 'Document kept', reason: 'edited_in_sim', conflictObjectId: expect.any(String) },
     ])
 
-    /** A later attempt that has to wait replaces the reason, and the change is still not applied. */
+    // A later attempt that has to wait replaces the reason, and the change is still not applied.
     await db
       .update(sourceImportItem)
       .set({ reason: 'rate_limited' })
       .where(eq(sourceImportItem.id, items[0].id))
-    expect(await section('artifact')).toMatchObject({ keptSimEdit: 1, separateCopies: 1 })
+    expect(await section('artifact')).toMatchObject({ keptSimEdit: 1 })
     await db
       .update(sourceImportItem)
       .set({ status: 'deleted_in_sim', reason: null })
@@ -321,7 +314,7 @@ describe('the report', () => {
         .set({ deletedAt })
         .where(eq(workspaceFiles.id, items[0].simObject?.id ?? ''))
     await setDeleted(new Date())
-    expect(await section('artifact')).toMatchObject({ keptSimEdit: 0, separateCopies: 0 })
+    expect(await section('artifact')).toMatchObject({ keptSimEdit: 0 })
     await setDeleted(null)
     expect(await section('artifact'), 'restored').toMatchObject({ keptSimEdit: 1 })
   })
@@ -347,12 +340,16 @@ describe('the report', () => {
     const { items } = await list('section=agent&filter=export_agent')
     expect(items).toMatchObject([{ title: 'Helper', notes: ['instructions_missing'] }])
     const [{ id: itemId, version }] = items
-    const done = (userId: string, step: string, seen = version) =>
-      call(userId, doneRoute.POST, { method: 'POST', body: { itemId, step, version: seen } })
+    const done = (userId: string, completedStep: string, seen = version) =>
+      call(userId, itemRoute.PATCH, {
+        method: 'PATCH',
+        params: { itemId },
+        body: { completedStep, version: seen },
+      })
 
     /** With an import of their own, which has an agent too. */
     const other = await addMember(person.organizationId)
-    await follow(call(other, previewRoute.POST, { method: 'POST' }), other)
+    await preview(other)
     for (const userId of [other, admin]) {
       expect((await done(userId, 'export_agent')).status).toBe(404)
     }
@@ -373,7 +370,7 @@ describe('the report', () => {
     await preview()
     const { items } = await list('section=artifact&search=First')
     const tick = (selected: boolean) =>
-      ok<{ sections: { section: string; found: number; selected: number }[] }>(
+      ok(
         call(person.userId, selectionRoute.PATCH, {
           method: 'PATCH',
           body: { items: items.map(({ id }) => ({ id, selected })) },
@@ -385,9 +382,9 @@ describe('the report', () => {
     expect(await section('artifact')).toMatchObject({ ...two, tickable: 2, tickableSelected: 2 })
     expect((await list('section=artifact')).items).toHaveLength(2)
     await tick(false)
-    expect((await tick(true)).sections).toContainEqual(
-      expect.objectContaining({ section: 'artifact', ...two })
-    )
+    expect(await section('artifact')).toMatchObject({ found: 2, selected: 1 })
+    await tick(true)
+    expect(await section('artifact')).toMatchObject(two)
 
     await importAll()
     glean.remove('Second')
@@ -457,9 +454,7 @@ describe('the report', () => {
 
   it('turns a section off with its last tick, and not before', async () => {
     const change = (body: unknown) =>
-      ok<{ sections: { section: string; mode: string; selected: number }[] }>(
-        call(person.userId, selectionRoute.PATCH, { method: 'PATCH', body })
-      )
+      ok(call(person.userId, selectionRoute.PATCH, { method: 'PATCH', body }))
     const untick = (ids: string[]) => change({ items: ids.map((id) => ({ id, selected: false })) })
     glean.items = [document('a'), document('b'), document('c')]
     await preview()
@@ -467,13 +462,9 @@ describe('the report', () => {
 
     await untick([a, b])
     expect(await section('artifact')).toMatchObject({ mode: 'all_except_excluded', selected: 1 })
-    const { sections } = await untick([c])
-    expect(sections).toContainEqual(
-      expect.objectContaining({ section: 'artifact', mode: 'only_selected', selected: 0 })
-    )
-    expect(sections).toContainEqual(
-      expect.objectContaining({ section: 'meeting', mode: 'all_except_excluded' })
-    )
+    await untick([c])
+    expect(await section('artifact')).toMatchObject({ mode: 'only_selected', selected: 0 })
+    expect(await section('meeting')).toMatchObject({ mode: 'all_except_excluded' })
 
     glean.items = [...glean.items, document('new')]
     await preview()
@@ -515,7 +506,7 @@ describe('the report', () => {
         kind: 'meeting',
         write: async () => ({ outcome: 'skipped', reason: 'not_owned' }),
       }),
-      importWith(gleanFileWriter),
+      importWith(artifactFileWriter),
     ]
     glean.items = [
       theirs,
@@ -638,16 +629,13 @@ describe('the report', () => {
 })
 
 describe('what is another person’s', () => {
-  it('is not found, listed, ticked or retried by a colleague', async () => {
+  it('is not listed, ticked or retried by a colleague', async () => {
     glean.items = [document('a', { title: 'Private' })]
-    const run = await preview()
+    await preview()
     const [item] = (await list('section=artifact')).items
     const colleague = await addMember(person.organizationId)
-    await follow(call(person.userId, previewRoute.POST, { method: 'POST' }))
-    await follow(call(colleague, previewRoute.POST, { method: 'POST' }), colleague)
+    await preview(colleague)
 
-    const read = await call(colleague, runRoute.GET, { params: { runId: run.id } })
-    expect(read.status).toBe(404)
     await ok(
       call(colleague, selectionRoute.PATCH, {
         method: 'PATCH',
@@ -663,13 +651,7 @@ describe('what is another person’s', () => {
       .update(sourceImportItem)
       .set({ status: 'failed', attempts: 3, handledVersionKey: item.id })
       .where(eq(sourceImportItem.id, item.id))
-    await follow(
-      call(colleague, runsRoute.POST, {
-        method: 'POST',
-        body: { action: 'retry', ids: [item.id] },
-      }),
-      colleague
-    )
+    await follow(start(colleague, { action: 'retry', itemIds: [item.id] }), colleague)
     const [untouched] = await db
       .select()
       .from(sourceImportItem)
@@ -697,11 +679,11 @@ describe('what the person deleted in Sim', () => {
       )
       return report.sections.find(({ section }) => section === 'artifact')
     }
-    const listed = async (filter: string) =>
-      (await list(`section=artifact&filter=${filter}`)).items.map(({ title, status }) => ({
-        title,
-        status,
-      }))
+    const statuses = async () =>
+      Object.fromEntries(
+        (await list('section=artifact')).items.map(({ title, status }) => [title, status])
+      )
+    const others = { 'Document b': 'imported', 'Document c': 'imported' }
     const setDeleted = (deletedAt: Date | null) =>
       db
         .update(workspaceFiles)
@@ -716,8 +698,7 @@ describe('what the person deleted in Sim', () => {
       importedSelected: 2,
       deletedInSim: 1,
     })
-    expect(await listed('deleted_in_sim')).toEqual([{ title: a.title, status: 'deleted_in_sim' }])
-    expect(await listed('imported')).toHaveLength(2)
+    expect(await statuses()).toEqual({ 'Document a': 'deleted_in_sim', ...others })
 
     await db
       .update(sourceImportItem)
@@ -732,7 +713,7 @@ describe('what the person deleted in Sim', () => {
 
     await setDeleted(null)
     expect(await artifacts()).toMatchObject({ imported: 3, importedSelected: 2, deletedInSim: 0 })
-    expect(await listed('deleted_in_sim')).toEqual([])
+    expect(await statuses()).toEqual({ 'Document a': 'imported', ...others })
   })
 
   it('is looked up among meetings and links too', async () => {
@@ -795,8 +776,7 @@ describe('an admin', () => {
       () => settings(person.userId, { enabled: false }),
       () => call(person.userId, adoptionRoute.GET),
       () => call(person.userId, membersRoute.GET),
-      () =>
-        call(person.userId, remindersRoute.POST, { method: 'POST', body: { userIds: [admin] } }),
+      () => call(person.userId, remindersRoute.POST, { method: 'POST' }),
     ]
     for (const request of requests) expect((await request()).status).toBe(403)
 
@@ -805,13 +785,12 @@ describe('an admin', () => {
       settings: { registered: true, personalWorkspacesEnabled: false, ...weekly },
     })
     expect(await ok(call(person.userId, importRoute.GET))).toMatchObject({ import: weekly })
-    expect((await call(person.userId, previewRoute.POST, { method: 'POST' })).status).toBe(409)
+    expect((await start(person.userId, { action: 'preview' })).status).toBe(409)
     expect((await settings(admin, { syncIntervalMinutes: 60 })).status, 'too often').toBe(400)
   })
 
   it('cannot remind anyone while Glean is not set up, and can see that it is not', async () => {
-    const remind = () =>
-      call(admin, remindersRoute.POST, { method: 'POST', body: { userIds: [person.userId] } })
+    const remind = () => call(admin, remindersRoute.POST, { method: 'POST' })
 
     glean.status = 'not_registered'
     expect(await ok(call(admin, adoptionRoute.GET))).toMatchObject({
@@ -823,7 +802,7 @@ describe('an admin', () => {
     expect(await ok(call(admin, adoptionRoute.GET))).toMatchObject({
       adoption: { registered: true },
     })
-    expect(await ok(remind())).toMatchObject({ reminded: 1 })
+    expect(await ok(remind())).toMatchObject({ reminded: 2 })
   })
 
   it('can tell personal workspaces being turned off from one still being made, as a person can', async () => {
@@ -865,5 +844,22 @@ describe('an admin', () => {
     expect(list.find(({ userId }) => userId === admin)).toMatchObject({ state: 'not_started' })
     expect(csv.split('\n').find((line) => line.includes(person.userId))).toMatch(/Imported,.*,2,0$/)
     for (const text of [adoption, members, csv]) expect(text).not.toContain('Very private')
+  })
+
+  it('finds nothing of it in the export where the page shows nothing either', async () => {
+    const header = async () => {
+      const csv = await (await call(admin, exportAdoption, { query: '?preset=30d' })).text()
+      return csv.split('\n')[0]
+    }
+    expect(await header()).toContain('Glean import')
+    await ok(settings(admin, { enabled: false }))
+    expect(await header(), 'off, and nobody has begun').not.toContain('Glean import')
+
+    await ok(settings(admin, { enabled: true }))
+    await importAll()
+    await ok(settings(admin, { enabled: false }))
+    expect(await header(), 'off, and someone has').toContain('Glean import')
+    search.on = false
+    expect(await header(), 'without Sim Search').not.toContain('Glean import')
   })
 })

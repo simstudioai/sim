@@ -1,14 +1,15 @@
 import {
   blocks,
   day,
-  GLEAN_LINK,
   linkTo,
   plain,
   quoted,
   type RenderedFile,
   renderedPage,
 } from '@/lib/glean/import/files/render'
+import { singleFileWriter } from '@/lib/glean/import/files/single-file-writer'
 import type { GleanImportNote } from '@/lib/glean/import/ledger'
+import { linksToGlean } from '@/lib/glean/links'
 import type { GleanChatCitation, GleanChatItem, GleanChatMessage } from '@/lib/glean/types'
 
 const END_UNSURE =
@@ -72,9 +73,12 @@ export function renderChat(item: GleanChatItem): { file: RenderedFile; notes: Gl
   )
   const notes: GleanImportNote[] = []
   if (item.endUnsure) notes.push('end_unsure')
-  if (GLEAN_LINK.test(text)) notes.push('glean_links')
+  if (linksToGlean(text)) notes.push('glean_links')
   return {
     file: renderedPage(item.title, text),
     notes,
   }
 }
+
+/** Brings an Assistant chat into Sim as a file to read. It never makes a Sim chat. */
+export const chatFileWriter = singleFileWriter({ kind: 'chat', render: renderChat })

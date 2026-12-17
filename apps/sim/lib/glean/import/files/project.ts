@@ -1,6 +1,5 @@
 import {
   blocks,
-  GLEAN_LINK,
   linkTo,
   plain,
   prose,
@@ -8,7 +7,9 @@ import {
   type RenderedFile,
   renderedPage,
 } from '@/lib/glean/import/files/render'
+import { singleFileWriter } from '@/lib/glean/import/files/single-file-writer'
 import type { GleanImportNote } from '@/lib/glean/import/ledger'
+import { linksToGlean } from '@/lib/glean/links'
 import type { GleanProjectEntry, GleanProjectItem } from '@/lib/glean/types'
 
 const GLEAN_LINKS = 'The links to Glean itself only open while you have Glean.'
@@ -58,7 +59,7 @@ export function renderProject(item: GleanProjectItem): {
     description && quoted(description),
     items.map(entry).join('\n').trimEnd() || (missing === 0 && 'Nothing was in it.')
   )
-  const leadsToGlean = GLEAN_LINK.test(contents)
+  const leadsToGlean = linksToGlean(contents)
   const text = blocks(
     `# ${plain(name)}`,
     describeMissing(missing),
@@ -70,3 +71,6 @@ export function renderProject(item: GleanProjectItem): {
   if (leadsToGlean) notes.push('glean_links')
   return { file: renderedPage(name, text), notes }
 }
+
+/** Brings a Glean project into Sim as a page of links to what was in it. */
+export const projectPageWriter = singleFileWriter({ kind: 'project', render: renderProject })

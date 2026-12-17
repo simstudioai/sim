@@ -7,7 +7,8 @@ import { runDetached } from '@/lib/core/utils/background'
  * deployment routes to, when Trigger.dev is enabled; otherwise detached in this
  * process through the runner the task wraps. A caller names its task by type
  * alone (`import type`), and the SDK loads only on the Trigger.dev path, so
- * neither enters the caller's static import graph.
+ * neither enters the caller's static import graph. An idempotency key counts
+ * wherever the task is asked for, not only within the task that asks.
  */
 export async function dispatchBackgroundTask<TTask extends AnyTask>(
   id: TaskIdentifier<TTask>,
@@ -15,8 +16,6 @@ export async function dispatchBackgroundTask<TTask extends AnyTask>(
   options: {
     runInProcess: (payload: TaskPayload<TTask>) => Promise<unknown>
     trigger?: Omit<TriggerOptions, 'region' | 'idempotencyKey'> & { idempotencyKey?: string }
-    /** The key counts wherever the task is asked for, not only within the task that asks. */
-    globalIdempotency?: boolean
   }
 ): Promise<void> {
   if (!isTriggerDevEnabled) {
@@ -30,10 +29,7 @@ export async function dispatchBackgroundTask<TTask extends AnyTask>(
   const key = options.trigger?.idempotencyKey
   await tasks.trigger<TTask>(id, payload, {
     ...options.trigger,
-    ...(key &&
-      options.globalIdempotency && {
-        idempotencyKey: await idempotencyKeys.create(key, { scope: 'global' }),
-      }),
+    ...(key && { idempotencyKey: await idempotencyKeys.create(key, { scope: 'global' }) }),
     region: await resolveTriggerRegion(),
   })
 }

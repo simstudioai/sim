@@ -8,7 +8,10 @@ import { useQueryState } from 'nuqs'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { isApiClientError } from '@/lib/api/client/errors'
-import type { GleanImport as GleanImportState } from '@/lib/api/contracts/glean-import'
+import type {
+  GleanImport as GleanImportState,
+  StartGleanImportRunBody,
+} from '@/lib/api/contracts/glean-import'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { ChooseView } from '@/app/o/[organizationId]/settings/components/glean-import/choose-view'
 import { ConnectModal } from '@/app/o/[organizationId]/settings/components/glean-import/connect-modal'
@@ -40,7 +43,6 @@ import {
   useGleanImportReport,
   useIsSavingGleanImportSelection,
   useRefreshGleanImport,
-  useStartGleanImportPreview,
   useStartGleanImportRun,
 } from '@/hooks/queries/glean-import'
 import {
@@ -122,7 +124,6 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
   const refresh = useRefreshGleanImport(organizationId)
   const connectNew = useConnectOrganizationAccount()
   const reconnect = useReconnectPersonalOrganizationAccount()
-  const preview = useStartGleanImportPreview(organizationId)
   const start = useStartGleanImportRun(organizationId)
   const isSaving = useIsSavingGleanImportSelection(organizationId)
   const [isConnectOpen, setIsConnectOpen] = useState(false)
@@ -130,8 +131,8 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
   const isConnectOpenRef = useRef(false)
   /** Which sign-in counts. One that was canceled can still end, and then changes nothing here. */
   const attemptRef = useRef(0)
-  /** They just signed in to Glean, and what that was for has yet to start. */
-  const [isSignedInAnew, setIsSignedInAnew] = useState(false)
+  /** When they just signed in to Glean, until what that was for has started. */
+  const [signedInAt, setSignedInAt] = useState<number | null>(null)
   /** The run they last signed in after, whose refusal of the sign-in before says nothing now. */
   const [signedInAfter, setSignedInAfter] = useState<string | null>(null)
   const changeConnectOpen = (open: boolean) => {
@@ -157,15 +158,11 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
   const canConnect = state.enabled && state.connection !== 'not_registered'
   const canReadGlean = state.enabled && state.connection === 'connected' && !isGoing
   /**
-   * Nothing starts before every tick is saved, or it would go by the ones before. Nor while the
+   * Nothing starts before every choice is saved, or it would go by the ones before. Nor while the
    * counts are still those of the run before, which is not what would come over.
    */
   const canStart =
-    canReadGlean &&
-    !isSaving &&
-    !start.isPending &&
-    !preview.isPending &&
-    !(showsReport && reportQuery.isPlaceholderData)
+    canReadGlean && !isSaving && !start.isPending && !(showsReport && reportQuery.isPlaceholderData)
   const server = accounts.data?.credentialGroup?.mcpServers.find(
     ({ managedConnectorId }) => managedConnectorId === 'glean'
   )
@@ -173,10 +170,19 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
     ({ mcpServerId }) => mcpServerId === server?.id
   )
 
-  const lookThrough = () =>
-    preview.mutate(undefined, {
-      onError: (error) => toast.error(getErrorMessage(error, "Couldn't look through your Glean")),
+  const startRun = (body: StartGleanImportRunBody) =>
+    start.mutate(body, {
+      onError: (error) =>
+        toast.error(
+          getErrorMessage(
+            error,
+            body.action === 'preview'
+              ? "Couldn't look through your Glean"
+              : "Couldn't start the import"
+          )
+        ),
     })
+  const lookThrough = () => startRun({ action: 'preview' })
 
   /** A lapsed account is signed in to again by name: Sim refuses a second one beside it. */
   const isConnecting = connectNew.isPending || reconnect.isPending
@@ -186,14 +192,14 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
     attemptRef.current += 1
     const attempt = attemptRef.current
     const isCanceled = () => attemptRef.current !== attempt
-    setIsSignedInAnew(false)
+    setSignedInAt(null)
     connectNew.reset()
     reconnect.reset()
     try {
       if (own) await reconnect.mutateAsync(own.credentialId)
       else await connectNew.mutateAsync({ organizationId, mcpServerId: server.id })
     } catch (error) {
-      /** Glean may have let them in just before. */
+      // Glean may have let them in just before.
       if (isCanceled()) void refresh()
       else if (!isConnectOpenRef.current) {
         toast.error(getErrorMessage(error, "Glean didn't connect"))
@@ -202,7 +208,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
     }
     if (!isCanceled()) {
       changeConnectOpen(false)
-      setIsSignedInAnew(true)
+      setSignedInAt(Date.now())
       setSignedInAfter(run?.id ?? null)
     }
     await refresh()
@@ -210,7 +216,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
 
   const cancelSignIn = () => {
     attemptRef.current += 1
-    setIsSignedInAnew(false)
+    setSignedInAt(null)
     connectNew.cancel()
     reconnect.cancel()
     changeConnectOpen(false)
@@ -224,31 +230,23 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
     changeConnectOpen(true)
   }
 
-  const startRun = (body: Parameters<typeof start.mutate>[0]) =>
-    start.mutate(body, {
-      onSuccess: ({ run: going }) => {
-        /** The server answers with whatever is already going, which may not be what was asked. */
-        if (going.trigger === 'preview' || (body.action === 'retry' && going.trigger !== 'retry')) {
-          toast.info('Sim is already looking through your Glean. Try again when it finishes.')
-        }
-      },
-      onError: (error) => toast.error(getErrorMessage(error, "Couldn't start the import")),
-    })
-
   /** Read since, and not only shown: a reading that failed leaves what was there before. */
-  const isFresh = !query.isError && query.fetchStatus === 'idle' && state.connection === 'connected'
+  const isFresh =
+    signedInAt !== null &&
+    query.dataUpdatedAt >= signedInAt &&
+    !query.isError &&
+    query.fetchStatus === 'idle' &&
+    state.connection === 'connected'
   const isSettling = isSaving || (showsReport && reportQuery.isPlaceholderData)
-  /**
-   * Carries on once the page has read that they are connected, and has saved what they chose while
-   * signing in. Someone who has imported gets what was held back, unless they only sync by hand.
-   */
+  // Carries on once the page has read that they are connected, and has saved what they chose while
+  // signing in. Someone who has imported gets what was held back, unless they only sync by hand.
   useEffect(() => {
-    if (!isSignedInAnew || !isFresh || (canReadGlean && isSettling)) return
-    setIsSignedInAnew(false)
+    if (!isFresh || (canReadGlean && isSettling)) return
+    setSignedInAt(null)
     if (!canStart) return
     if (state.firstImportedAt === null) lookThrough()
     else if (state.keepImporting) startRun({ action: 'import' })
-  }, [isSignedInAnew, isFresh, canReadGlean, isSettling])
+  }, [isFresh, canReadGlean, isSettling])
 
   const account = own && (
     <DisconnectGlean organizationId={organizationId} credentialId={own.credentialId} />
@@ -436,7 +434,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
           report={reportQuery.data}
           asOf={asOf}
           account={account}
-          isStarting={start.isPending}
+          isStarting={start.isPending && start.variables.action === 'import'}
           canStart={canStart}
           onImport={() => startRun({ action: 'import' })}
         />
@@ -449,7 +447,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
         report={reportQuery.data}
         asOf={asOf}
         account={account}
-        onRetry={canStart ? (ids) => startRun({ action: 'retry', ids }) : null}
+        onRetry={canStart ? (ids) => startRun({ action: 'retry', itemIds: ids }) : null}
       />
     )
   }

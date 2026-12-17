@@ -27,32 +27,30 @@ export function assertPinnedOauthOrigin(
 interface PinnedClient {
   clientId: string
   clientSecret?: string
-  tokenEndpointAuthMethod?: 'client_secret_basic' | 'client_secret_post'
   authorizationOrigin?: string
 }
 
 /**
  * The SDK calls this for every token request with the endpoint it is about to post to, on every
  * path that reaches the provider. Refusing here keeps the client secret, the authorization code
- * and the refresh token off any other origin, whatever the server's metadata names. Undefined for a
- * registration with no pinned origin, which keeps the SDK's own handling.
+ * and the refresh token off any other origin, whatever the server's metadata names. The client is
+ * presented in the form body. Undefined for a registration with no pinned origin, which keeps the
+ * SDK's own handling.
  */
 export function pinnedClientAuthentication(
   client: PinnedClient | undefined
 ): OAuthClientProvider['addClientAuthentication'] {
   if (!client?.authorizationOrigin) return undefined
-  return (headers, params, url) => {
+  return (_headers, params, url) => {
     assertPinnedOauthOrigin(url, client.authorizationOrigin, 'token endpoint')
-    if (client.clientSecret && client.tokenEndpointAuthMethod === 'client_secret_basic') {
-      headers.set(
-        'Authorization',
-        `Basic ${Buffer.from(`${client.clientId}:${client.clientSecret}`).toString('base64')}`
-      )
-      return
-    }
     params.set('client_id', client.clientId)
     if (client.clientSecret) params.set('client_secret', client.clientSecret)
   }
+}
+
+/** An OAuth provider that says whether its registration is pinned to its authorization origin. */
+export interface PinnableOauthProvider extends OAuthClientProvider {
+  readonly isOriginPinned?: boolean
 }
 
 /** The token endpoint answered with a server error. Retry later; nothing about the grant changed. */
@@ -73,9 +71,8 @@ function oauthErrorCode(body: unknown): string {
 }
 
 /**
- * Wraps the fetch a provider's token requests go through, when its registration is pinned; only
- * those providers define `addClientAuthentication`. Every other request passes untouched: the SDK
- * sends only token requests as a form.
+ * Wraps the fetch a provider's token requests go through, when its registration is pinned. Every
+ * other request passes untouched: the SDK sends only token requests as a form.
  *
  * A 5xx is an outage whatever its body says. The SDK picks its error class from the body alone, so
  * a 503 carrying `invalid_grant` would otherwise discard a working grant.
@@ -84,10 +81,10 @@ function oauthErrorCode(body: unknown): string {
  * message, which callers log, and a server can echo the client secret, the code or a token in it.
  */
 export function guardPinnedTokenResponses(
-  provider: OAuthClientProvider | undefined,
+  provider: PinnableOauthProvider | undefined,
   fetchFn: FetchLike
 ): FetchLike {
-  if (!provider?.addClientAuthentication) return fetchFn
+  if (!provider?.isOriginPinned) return fetchFn
   return async (url, init) => {
     const response = await fetchFn(url, init)
     if (!(init?.body instanceof URLSearchParams)) return response

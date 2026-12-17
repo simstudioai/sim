@@ -60,6 +60,7 @@ import { connectDesktopSource } from '@/lib/desktop/source-connect'
 import { assistantActionKeys } from '@/hooks/queries/assistant-actions'
 import { personalCredentialKeys } from '@/hooks/queries/personal-credentials'
 import { personalSearchIntegrationKeys } from '@/hooks/queries/personal-search-integrations'
+import { gleanImportKeys } from '@/hooks/queries/utils/glean-import-keys'
 import { knowledgeKeys } from '@/hooks/queries/utils/knowledge-keys'
 import { mcpKeys } from '@/hooks/queries/utils/mcp-keys'
 import {
@@ -179,6 +180,9 @@ export function useDisconnectPersonalOrganizationAccount() {
           queryKey: organizationAccountsKeys.detail(organizationId),
         }),
         queryClient.invalidateQueries({ queryKey: organizationAccountsKeys.personal() }),
+        queryClient.invalidateQueries({
+          queryKey: gleanImportKeys.organization(organizationId),
+        }),
       ])
       router.refresh()
     },
@@ -239,6 +243,7 @@ function invalidateOrganizationMcpProviders(queryClient: QueryClient, organizati
     queryClient.invalidateQueries({ queryKey: organizationAccountsKeys.workspaces() }),
     queryClient.invalidateQueries({ queryKey: personalCredentialKeys.lists() }),
     queryClient.invalidateQueries({ queryKey: mcpKeys.managedCatalog() }),
+    queryClient.invalidateQueries({ queryKey: gleanImportKeys.organization(organizationId) }),
     invalidateSelectorQueries(queryClient),
   ])
 }
@@ -322,6 +327,7 @@ export async function refreshConnectedAccounts(client: ReturnType<typeof useQuer
     client.invalidateQueries({ queryKey: searchSourceKeys.lists() }),
     client.invalidateQueries({ queryKey: knowledgeKeys.searches() }),
     client.invalidateQueries({ queryKey: mcpKeys.managedCatalog() }),
+    client.invalidateQueries({ queryKey: gleanImportKeys.all }),
     invalidateSelectorQueries(client),
   ])
 }

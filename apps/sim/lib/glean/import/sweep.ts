@@ -1,14 +1,14 @@
 import { db } from '@sim/db'
-import { sourceImport, sourceImportRun, sourceImportSettings } from '@sim/db/schema'
+import { member, sourceImport, sourceImportRun, sourceImportSettings } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { getErrorMessage } from '@sim/utils/errors'
-import { and, asc, eq, lte, notExists, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, lte, notExists, or, sql } from 'drizzle-orm'
 import { asOrchestrationError } from '@/lib/core/orchestration/types'
 import { IMPORT_SOURCE, runUnfinished } from '@/lib/glean/import/conditions'
-import { deleteDepartedImports } from '@/lib/glean/import/departures'
 import { dispatchRun } from '@/lib/glean/import/dispatch'
 import { RUN_STALE_AFTER_MS, startRun } from '@/lib/glean/import/runs'
+import { deleteDepartedImports } from '@/lib/source-import/departures'
 
 const logger = createLogger('GleanImportSweep')
 
@@ -39,7 +39,8 @@ async function pickUpRuns(now: Date): Promise<number> {
         )
       )
     )
-    .orderBy(asc(sourceImportRun.createdAt))
+    // A waiting run may only be in its queue, and enough of them would fill every sweep.
+    .orderBy(desc(eq(sourceImportRun.status, 'running')), asc(sourceImportRun.heartbeatAt))
     .limit(SWEEP_LIMIT)
   await mapWithConcurrency(rows, DISPATCH_CONCURRENCY, ({ id }) => dispatchRun(id))
   return rows.length
@@ -54,8 +55,7 @@ async function startDueRuns(now: Date): Promise<number> {
     .select({
       id: sourceImport.id,
       organizationId: sourceImport.organizationId,
-      /** Only people's imports are ever due. */
-      userId: sql<string>`${sourceImport.userId}`,
+      userId: member.userId,
     })
     .from(sourceImport)
     .innerJoin(
@@ -63,6 +63,14 @@ async function startDueRuns(now: Date): Promise<number> {
       and(
         eq(sourceImportSettings.organizationId, sourceImport.organizationId),
         eq(sourceImportSettings.source, sourceImport.source)
+      )
+    )
+    // One whose person is no longer a member cannot start, and would be the first found each time.
+    .innerJoin(
+      member,
+      and(
+        eq(member.organizationId, sourceImport.organizationId),
+        eq(member.userId, sourceImport.userId)
       )
     )
     .where(

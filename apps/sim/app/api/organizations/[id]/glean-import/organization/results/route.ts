@@ -7,9 +7,8 @@ import { readSortedCursor, writeSortedCursor } from '@/app/api/v2/lib/response'
 
 const SORT = ['sortAt', 'desc'] as const
 
-/** One section for now, which is all that the use case reads. */
 const cursorScope = (id: string) =>
-  cursorScopeKey(cursorRoute(listGleanOrganizationResultsContract, { id }), { section: 'go_link' })
+  cursorScopeKey(cursorRoute(listGleanOrganizationResultsContract, { id }))
 
 export const GET = defineInternalJsonRoute({
   ...gleanImportReadRoutePolicy,
@@ -21,8 +20,8 @@ export const GET = defineInternalJsonRoute({
     cursorKeys: readSortedCursor(cursor, ...SORT, cursorScope(params.id)),
     limit,
   }),
-  present: ({ links, nextCursorKeys }, { input }) => ({
-    items: links,
+  present: ({ data, nextCursorKeys }, { input }) => ({
+    items: data,
     nextCursor: writeSortedCursor(nextCursorKeys, ...SORT, cursorScope(input.organizationId)),
   }),
 })

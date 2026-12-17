@@ -22,7 +22,7 @@ export async function deleteDepartedImports(now: Date): Promise<number> {
     .select({
       id: sourceImport.id,
       organizationId: sourceImport.organizationId,
-      /** Only people leave. */
+      // Only people leave.
       userId: sql<string>`${sourceImport.userId}`,
     })
     .from(sourceImport)

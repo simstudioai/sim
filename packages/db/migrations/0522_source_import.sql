@@ -25,7 +25,6 @@ CREATE TABLE IF NOT EXISTS "source_import" (
 	"destinations" jsonb DEFAULT '{}'::jsonb NOT NULL,
 	"first_imported_at" timestamp,
 	"last_run_completed_at" timestamp,
-	"report_seen_at" timestamp,
 	"imported_count" integer DEFAULT 0 NOT NULL,
 	"failed_count" integer DEFAULT 0 NOT NULL,
 	"last_reminded_at" timestamp,
@@ -99,6 +98,7 @@ CREATE TABLE IF NOT EXISTS "source_import_run" (
 	"status" text DEFAULT 'queued' NOT NULL,
 	"lease" integer DEFAULT 0 NOT NULL,
 	"progress" jsonb DEFAULT '{}'::jsonb NOT NULL,
+	"confirmed_item_ids" jsonb,
 	"counts" jsonb DEFAULT '{}'::jsonb NOT NULL,
 	"error" text,
 	"heartbeat_at" timestamp DEFAULT now() NOT NULL,
@@ -171,10 +171,6 @@ CREATE UNIQUE INDEX IF NOT EXISTS "source_import_item_notes_unique" ON "source_i
 CREATE INDEX IF NOT EXISTS "source_import_item_list_idx" ON "source_import_item" USING btree ("import_id","section","sort_at","id");
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "source_import_item_pending_idx" ON "source_import_item" USING btree ("import_id","kind","id") WHERE "source_import_item"."pending";
---> statement-breakpoint
-CREATE INDEX IF NOT EXISTS "source_import_item_status_idx" ON "source_import_item" USING btree ("import_id","status","section");
---> statement-breakpoint
-CREATE INDEX IF NOT EXISTS "source_import_item_object_idx" ON "source_import_item" USING btree ("sim_object_id") WHERE "source_import_item"."sim_object_id" IS NOT NULL;
 --> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS "source_import_run_one_unfinished_idx" ON "source_import_run" USING btree ("import_id") WHERE "source_import_run"."status" IN ('queued', 'running', 'paused');
 --> statement-breakpoint

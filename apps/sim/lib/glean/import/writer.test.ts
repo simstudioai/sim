@@ -1,6 +1,3 @@
-/**
- * @vitest-environment node
- */
 import type { SourceImportObjectRef } from '@sim/db/schema'
 import { describe, expect, it } from 'vitest'
 import { type GleanWriteResult, ledgerUpdateFor } from '@/lib/glean/import/writer'
@@ -87,9 +84,9 @@ describe('ledgerUpdateFor', () => {
   })
 
   it('reports what a conflict copy left out', () => {
-    const result: GleanWriteResult = { outcome: 'conflict_copy', copy, notes: ['layout_lost'] }
+    const result: GleanWriteResult = { outcome: 'conflict_copy', copy, notes: ['comments_missing'] }
 
-    expect(ledgerUpdateFor(result, imported).notes).toEqual(['layout_lost'])
+    expect(ledgerUpdateFor(result, imported).notes).toEqual(['comments_missing'])
   })
 
   it('makes an item deleted in Sim final for the version it was found deleted at', () => {

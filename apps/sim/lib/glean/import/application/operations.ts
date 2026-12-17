@@ -21,14 +21,14 @@ export const gleanImportOperations = {
     ...member,
   }),
   // permission-group-exempt: people choose only what their own import brings over.
-  select: defineOrganizationOperation({
-    id: 'organization.glean_import.select',
+  updateSelection: defineOrganizationOperation({
+    id: 'organization.glean_import.selection.update',
     capability: 'none',
     ...member,
   }),
   // permission-group-exempt: people tick off only what their own import left them to do.
-  finishStep: defineOrganizationOperation({
-    id: 'organization.glean_import.finish_step',
+  updateItem: defineOrganizationOperation({
+    id: 'organization.glean_import.item.update',
     capability: 'none',
     ...member,
   }),

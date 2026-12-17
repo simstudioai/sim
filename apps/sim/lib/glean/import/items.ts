@@ -1,5 +1,5 @@
 import { db } from '@sim/db'
-import { sourceImport, sourceImportItem } from '@sim/db/schema'
+import { sourceImportItem } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { describeError, isPostgresCommitRejection } from '@sim/utils/errors'
 import { sanitizeForJsonb, truncateAtCodePoint } from '@sim/utils/string'
@@ -17,6 +17,7 @@ import {
   goneValues,
   itemDue,
   itemStillDue,
+  lockImportRow,
   withRun,
 } from '@/lib/glean/import/runs'
 import { GleanRunStoppedError, gleanTrouble } from '@/lib/glean/import/source'
@@ -102,8 +103,7 @@ function refusalOf(error: unknown): GleanWriteResult | null {
 }
 
 function boundedDetail(result: GleanWriteResult): GleanWriteResult {
-  if (result.outcome !== 'failed' && result.outcome !== 'skipped') return result
-  if (result.detail === undefined) return result
+  if (result.outcome !== 'failed') return result
   return {
     ...result,
     detail: truncateAtCodePoint(sanitizeForJsonb(result.detail), DETAIL_MAX_LENGTH),
@@ -208,6 +208,8 @@ export async function importItem(
   try {
     read = await session.read(refOf(row))
   } catch (error) {
+    // Stopped while asking, which says nothing of the item: the next worker asks again.
+    if (signal.aborted) return 'unfinished'
     const { reason } = gleanTrouble(error)
     logger.warn('Glean item could not be read now', { itemId: row.id, kind: row.kind, reason })
     await record(held, row, { outcome: 'waiting', reason })
@@ -239,7 +241,7 @@ export async function importItem(
     if (outcome === null) await discard(prepared, row)
     return 'settled'
   } catch (error) {
-    /** Once everything is written, only a COMMIT known to have failed means its bytes are unused. */
+    // Once everything is written, only a COMMIT known to have failed means its bytes are unused.
     if (prepared && (!written || isPostgresCommitRejection(error))) await discard(prepared, row)
     if (error instanceof GleanRunStoppedError) throw error
     const refusal = refusalOf(error)
@@ -283,12 +285,8 @@ export async function putOff(
   const ids = rows.map(({ id }) => id)
   await withRun(held, 'share', async (tx) => {
     const now = new Date()
-    /** As a change of selection does first, which may be about the same items. */
-    await tx
-      .select({ id: sourceImport.id })
-      .from(sourceImport)
-      .where(eq(sourceImport.id, held.importId))
-      .for('update')
+    // As a change of selection does first, which may be about the same items.
+    await lockImportRow(tx, held.importId)
     for (const wasImported of [true, false]) {
       /** Waiting settles no version, so which one the items are at makes no difference. */
       const update = ledgerUpdateFor(

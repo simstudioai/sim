@@ -2,9 +2,10 @@ import { db } from '@sim/db'
 import { sourceImportItem } from '@sim/db/schema'
 import { and, eq } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { type GleanImportActor, itemWrittenVersion, notesWith } from '@/lib/glean/import/conditions'
+import { itemWrittenVersion, notesWith } from '@/lib/glean/import/conditions'
 import { GLEAN_STEP_DONE, type GleanAgentStep } from '@/lib/glean/import/ledger'
 import { readImport } from '@/lib/glean/import/runs'
+import type { GleanImportPerson } from '@/lib/glean/import/writer'
 
 /**
  * Takes an agent off one of the report's lists because the person says they are done with it.
@@ -12,10 +13,14 @@ import { readImport } from '@/lib/glean/import/runs'
  * written another version since the one they saw, or what is new would go by unnoticed.
  */
 export async function finishStep(
-  actor: GleanImportActor,
-  { itemId, step, version }: { itemId: string; step: GleanAgentStep; version: string }
+  person: GleanImportPerson,
+  {
+    itemId,
+    completedStep,
+    version,
+  }: { itemId: string; completedStep: GleanAgentStep; version: string }
 ): Promise<void> {
-  const own = await readImport(actor)
+  const own = await readImport(person)
   if (!own) throw new OrchestrationError('not_found', 'Agent not found')
   const theirs = and(
     eq(sourceImportItem.id, itemId),
@@ -24,7 +29,7 @@ export async function finishStep(
   )
   const [done] = await db
     .update(sourceImportItem)
-    .set({ notes: notesWith(GLEAN_STEP_DONE[step]), updatedAt: new Date() })
+    .set({ notes: notesWith(GLEAN_STEP_DONE[completedStep]), updatedAt: new Date() })
     .where(and(theirs, eq(itemWrittenVersion, version)))
     .returning({ id: sourceImportItem.id })
   if (done) return

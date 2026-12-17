@@ -18,27 +18,23 @@ import {
   sourceImportItem,
   subscription,
 } from '@sim/db/schema'
+import { uploadsSetupMock } from '@sim/testing/mocks/uploads-setup.mock'
 import { generateId } from '@sim/utils/id'
 import { eq, isNotNull } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const TENANT = 'https://fixture-be.glean.com'
 
-const storage = vi.hoisted(() => ({ root: '' }))
 const switches = vi.hoisted((): Record<string, boolean> => ({}))
 /** Where memories are kept, and whether this is the Sim that has them. */
 const memories = vi.hoisted(() => {
-  process.env.COPILOT_API_KEY = 'fixture-key'
+  vi.stubEnv('COPILOT_API_KEY', 'fixture-key')
   return { isHosted: false, url: '' }
 })
 const tenant = vi.hoisted(() => ({
   request: (async () => new Response(null, { status: 500 })) as typeof fetch,
 }))
-vi.mock('@/lib/uploads/core/setup.server', () => ({
-  get UPLOAD_DIR_SERVER() {
-    return storage.root
-  },
-}))
+vi.mock('@/lib/uploads/core/setup.server', () => uploadsSetupMock)
 vi.mock('@/lib/core/config/feature-flags', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/core/config/feature-flags')>()
   return {
@@ -66,7 +62,7 @@ vi.mock('@/lib/core/security/input-validation.server', async (importOriginal) =>
 }))
 vi.mock('@/lib/mcp/domain-check', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/mcp/domain-check')>()),
-  /** Any public address: what is sent to it goes through the fetch above. */
+  // Any public address: what is sent to it goes through the fetch above.
   validateMcpServerSsrf: async () => '8.8.8.8',
 }))
 
@@ -94,7 +90,7 @@ import { readSettings } from '@/lib/glean/import/settings'
 import { gleanImportWiring } from '@/lib/glean/import/wiring'
 import { addMember, HOUR_MS } from '@/lib/meetings/fixtures.test-helpers'
 
-withGleanFixtures(storage)
+withGleanFixtures()
 
 /** Who the sign-in belongs to in the made-up Glean. */
 const NAME = 'Robin Vale'
@@ -231,10 +227,11 @@ const PLAN = {
   ...at(START),
   text: 'Paint it blue.',
 }
+const PAGE = '<html><body><p>Boats</p></body></html>'
 
 describe('the joined import', () => {
   it('brings meetings and documents, follows them, and doubles none', async () => {
-    const [summary, notes, plan, theirs] = ['a', 'b', 'd', 'e'].map(artifactId)
+    const [summary, notes, plan, theirs, page] = ['a', 'b', 'd', 'e', 'f'].map(artifactId)
     const scribe = { title: 'Harbour review', type: 'scribe', owner: NAME }
     const paper = { type: 'paper', ...at('2026-03-05T10:00:00Z') }
     glean.artifacts = [
@@ -247,6 +244,7 @@ describe('the joined import', () => {
       { id: notes, ...scribe, ...at(START), text: 'bring rope' },
       { id: plan, title: 'Boat plan', owner: NAME, ...paper, text: 'Paint it blue.' },
       { id: theirs, title: 'Tide table', owner: 'Kim Sato', ...paper, text: 'High at noon.' },
+      { id: page, title: 'Boat page', owner: NAME, ...paper, type: 'html_code', text: PAGE },
     ]
     glean.transcripts = [
       {
@@ -271,6 +269,7 @@ describe('the joined import', () => {
       },
     ])
     expect(await files()).toEqual([
+      { name: 'Boat page.html', text: PAGE },
       { name: 'Boat plan.md', text: expect.stringContaining('Paint it blue.') },
     ])
 
@@ -281,6 +280,7 @@ describe('the joined import', () => {
     Object.assign(glean.artifacts[2], { updated: '2026-03-06T10:00:00Z', text: 'Paint it red.' })
     expect(await runFor(person)).toMatchObject({ status: 'completed', error: null })
     expect(await files()).toEqual([
+      { name: 'Boat page.html', text: PAGE },
       { name: 'Boat plan.md', text: expect.stringContaining('Paint it red.') },
     ])
     expect(await meetings()).toEqual(brought)
@@ -353,7 +353,7 @@ describe('the joined import', () => {
       { folder: 'Chats', name: 'Sails.md' },
     ])
 
-    /** One that can still be read is not gone, whatever the listing lacked. */
+    // One that can still be read is not gone, whatever the listing lacked.
     glean.chats = [
       { ...other, unlisted: true },
       { id: 'c3', title: 'Oars', updated: START, page: chatPage('c3', messages) },
@@ -422,7 +422,7 @@ describe('the joined import', () => {
       )
       expect(await files()).toHaveLength(1)
 
-      /** Missing once can be an old answer, so it takes two listings some time apart. */
+      // Missing once can be an old answer, so it takes two listings some time apart.
       glean.memories = glean.memories.filter(({ id }) => id !== 'asked')
       expect(await runFor(person)).toMatchObject({ status: 'completed', error: null })
       expect(asked).toHaveLength(1)

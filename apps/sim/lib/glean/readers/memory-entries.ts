@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { createGleanTransientError, GleanGoneError, GleanUnreadableError } from '@/lib/glean/errors'
 import { type GleanMcp, parseGleanAnswer } from '@/lib/glean/mcp'
 import { once } from '@/lib/glean/once'
+import { gleanInstant } from '@/lib/glean/readers/details'
 import type { GleanReader } from '@/lib/glean/readers/reader'
 import type { GleanMemoryItem, GleanOtherRef, GleanProjectFileItem } from '@/lib/glean/types'
 import { ConnectorSourceError } from '@/connectors/source-error'
@@ -34,19 +35,13 @@ const TOOL_NAMES: ReadonlyMap<string, string> = new Map([
   ['GleanTau', 'Glean'],
 ])
 
-const instant = z.iso
-  .datetime({ offset: true })
-  .transform((value) => new Date(value))
-  .optional()
-  .catch(undefined)
-
 const entrySchema = z.object({
   id: z.string().min(1),
   category: z.string(),
   source: z.string(),
   content: z.string(),
-  createdAt: instant,
-  updatedAt: instant,
+  createdAt: gleanInstant,
+  updatedAt: gleanInstant,
   metadata: z.record(z.string(), z.unknown()).optional().catch(undefined),
 })
 export type GleanMemoryEntry = z.output<typeof entrySchema>
@@ -132,7 +127,7 @@ export function createEntryReader<Item extends EntryItem>(
 
     async discover({ cursor }) {
       if (cursor !== undefined && !isListed) {
-        /** Another session's answer may have been in another order, so the job has to start over. */
+        // Another session's answer may have been in another order, so the job has to start over.
         throw new ConnectorSourceError('The listing is no longer kept', 409, 'request_rejected')
       }
       const { byId, isWhole } = await listing()
@@ -152,7 +147,7 @@ export function createEntryReader<Item extends EntryItem>(
 
     async read(ref) {
       const { byId, isWhole } = await listing().catch((error: unknown) => {
-        /** Glean's answer was wrong as a whole, which says nothing lasting about this item. */
+        // Glean's answer was wrong as a whole, which says nothing lasting about this item.
         if (error instanceof GleanUnreadableError) {
           throw createGleanTransientError('provider_unavailable')
         }
@@ -160,7 +155,7 @@ export function createEntryReader<Item extends EntryItem>(
       })
       const item = byId.get(ref.externalId)
       if (!item) {
-        /** Nothing at all is more often Glean's trouble than everything deleted. */
+        // Nothing at all is more often Glean's trouble than everything deleted.
         if (isWhole && byId.size > 0) throw new GleanGoneError()
         throw createGleanTransientError('provider_unavailable')
       }

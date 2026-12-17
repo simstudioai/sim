@@ -94,7 +94,7 @@ describe('whose import it reads for', () => {
   ]
 
   it('gives a person the unlisted links they made, and no other', async () => {
-    glean.shortcuts = everySort()
+    glean.shortcuts = everySort().slice(0, 5)
     const session = openSession()
     const refs = refsOf(await listAll(session))
     expect(refs.map(({ title, ownedByCaller }) => [title, ownedByCaller])).toEqual([
@@ -111,7 +111,7 @@ describe('whose import it reads for', () => {
       false,
       true,
     ])
-    await expect(session.discover('meeting', {})).rejects.toThrow('cannot import')
+    await expect(session.discover('meeting', {})).rejects.toThrow('cannot have')
   })
 
   it('gives the organization every listed link, and nothing of an unlisted one', async () => {
@@ -188,8 +188,35 @@ it('goes on without a link it cannot make out, and then calls none gone', async 
   expect(await session.read(refTo(9))).toMatchObject({ status: 'unreadable' })
 
   /** Someone else's is dropped whatever it looks like, so it takes nothing from the person's. */
-  glean.shortcuts = [{ ...shortcut(1, 'theirs', OTHER), id: undefined }, ...mine(1, 2)]
+  const theirs = { ...shortcut(1, 'theirs', OTHER), id: undefined }
+  glean.shortcuts = [theirs, theirs, ...mine(1, 2)]
   expect((await listAll(openSession()))[0].coverage).toBe('full')
+})
+
+it('says a listing is not whole when an unlisted link does not say whose it is', async () => {
+  glean.shortcuts = [...mine(1), shortcut(2, 'nobody-unlisted', null, { unlisted: true })]
+  const session = openSession()
+  const [page] = await listAll(session)
+  expect(page.refs.map(({ title }) => title)).toEqual(['go/link-1'])
+  expect(page.coverage).toBe('since')
+  expect(await session.read(refTo(2))).toMatchObject({ status: 'unreadable' })
+  const ofOrganization = openSession(tokensFrom(), 'organization')
+  expect((await listAll(ofOrganization))[0].coverage).toBe('full')
+})
+
+it('calls no link gone that a deletion moved off the page still to be read', async () => {
+  const links = mine(150)
+  glean.shortcuts = links
+  glean.shortcutsPage = (cursor) => {
+    if (cursor) glean.shortcuts = links.slice(1)
+    return undefined
+  }
+  const session = openSession()
+  const pages = await listAll(session)
+  const refs = refsOf(pages)
+  expect(refs.map(({ externalId }) => externalId)).not.toContain(idOf(101))
+  expect(pages.map(({ coverage }) => coverage)).toEqual(['since', 'since'])
+  expect(await session.read(refTo(101))).toMatchObject({ status: 'unreadable' })
 })
 
 it('refuses a tenant the sign-in moves to while it is being read', async () => {
@@ -199,16 +226,17 @@ it('refuses a tenant the sign-in moves to while it is being read', async () => {
   elsewhere.shortcuts = mine(1)
   glean.shortcuts = mine(1)
   const tokens = tokensFrom()
-  let asked = 0
+  let hasMoved = false
   const moving = tokensFrom({
-    getToken: async (audience) => {
-      const token = await tokens.getToken(audience)
-      return audience === 'rest' && ++asked > 1
-        ? { ...token, backendOrigin: elsewhere.origin }
-        : token
+    getToken: async () => {
+      const token = await tokens.getToken()
+      return hasMoved ? { ...token, backendOrigin: elsewhere.origin } : token
     },
   })
-  await expect(openSession(moving).discover('go_link', {})).rejects.toThrow('registration changed')
+  const session = openSession(moving)
+  await session.probe()
+  hasMoved = true
+  await expect(session.discover('go_link', {})).rejects.toThrow('registration changed')
   expect(elsewhere.requests).toEqual([])
 })
 
@@ -248,18 +276,19 @@ it('refuses only the link whose destination Glean left out', async () => {
 })
 
 it.each([
-  [403, 'scopes'],
-  [404, 'does not offer'],
+  [403, 'missing_scope'],
+  [404, 'toolset_disabled'],
 ])(
   'says that links cannot be read when Glean answers %i, and not for an outage',
-  async (status, why) => {
+  async (status, reason) => {
     const unsaid = tokensFrom({
-      getToken: async () => ({ ...(await tokensFrom().getToken('mcp')), grantedScopes: null }),
+      getToken: async () => ({ ...(await tokensFrom().getToken()), grantedScopes: null }),
     })
     glean.shortcutsStatus = status
     expect((await openSession(unsaid).probe()).readable.go_link).toEqual({
       ok: false,
-      why: expect.stringContaining(why),
+      reason,
+      detail: expect.any(String),
     })
     glean.shortcutsStatus = 400
     expect((await openSession(unsaid).probe()).readable.go_link).toEqual({ ok: true })
@@ -273,13 +302,13 @@ describe('the sign-in', () => {
     let current = 'token-1'
     const tokens = tokensFrom()
     const refreshing = tokensFrom({
-      getToken: async (audience) => ({
-        ...(await tokens.getToken(audience)),
+      getToken: async () => ({
+        ...(await tokens.getToken()),
         accessToken: current,
       }),
-      refreshToken: async (audience) => {
+      refreshToken: async () => {
         current = 'token-2'
-        return tokens.refreshToken(audience, '')
+        return tokens.refreshToken('')
       },
     })
     expect(refsOf(await listAll(openSession(refreshing)))).toHaveLength(1)

@@ -24,6 +24,7 @@ import {
   useScrollEdges,
 } from '@sim/emcn'
 import type { GleanImportAdoptionMember } from '@/lib/api/contracts/glean-import'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { formatDay } from '@/lib/core/utils/date-display'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { useOptionalOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
@@ -53,8 +54,7 @@ const STATE_OPTIONS = [
   { value: 'imported', label: 'Imported' },
 ] as const
 
-const countPeople = (count: number) =>
-  count === 1 ? '1 person' : `${count.toLocaleString()} people`
+const countPeople = (count: number) => countLabel(count, 'person', 'people')
 
 interface GleanImportAdoptionProps {
   organizationId: string
@@ -73,7 +73,7 @@ export function GleanImportAdoption({ organizationId }: GleanImportAdoptionProps
   const { data } = adoption
   if (isSetUp && !data && adoption.isError) {
     return (
-      <SettingsSection label='Import'>
+      <SettingsSection label='Glean import'>
         <SettingsQueryErrorState
           variant='inline'
           error={adoption.error}
@@ -81,6 +81,13 @@ export function GleanImportAdoption({ organizationId }: GleanImportAdoptionProps
           isRetrying={adoption.isFetching}
           onRetry={() => void adoption.refetch()}
         />
+      </SettingsSection>
+    )
+  }
+  if (isSetUp && adoption.isPending) {
+    return (
+      <SettingsSection label='Glean import'>
+        <SettingsEmptyState variant='inline'>Loading the Glean import...</SettingsEmptyState>
       </SettingsSection>
     )
   }
@@ -98,7 +105,7 @@ export function GleanImportAdoption({ organizationId }: GleanImportAdoptionProps
 
   return (
     <SettingsSection
-      label='Import'
+      label='Glean import'
       action={
         <div className='flex items-center gap-1'>
           <ChipLink href={organizationRoutes(organizationId).gleanImportSetup}>
@@ -169,7 +176,7 @@ export function GleanImportAdoption({ organizationId }: GleanImportAdoptionProps
         text='Everyone who has not imported yet gets an email with a link. Anyone reminded in the last 3 days is left out.'
         confirm={{
           label: 'Send reminders',
-          pendingLabel: 'Sending',
+          pendingLabel: 'Sending...',
           pending: remind.isPending,
           variant: 'primary',
           onClick: () =>
@@ -209,7 +216,7 @@ function AdoptionMembers({ organizationId, state }: AdoptionMembersProps) {
         onRetry={() => void list.refetch()}
       />
     ) : (
-      <SettingsEmptyState variant='inline'>Loading members</SettingsEmptyState>
+      <SettingsEmptyState variant='inline'>Loading members...</SettingsEmptyState>
     )
   }
   const refreshError = list.isError && !list.isFetchNextPageError && (
@@ -222,7 +229,9 @@ function AdoptionMembers({ organizationId, state }: AdoptionMembersProps) {
     />
   )
   if (members.length === 0) {
-    return refreshError || <SettingsEmptyState variant='inline'>No one here.</SettingsEmptyState>
+    return (
+      refreshError || <SettingsEmptyState variant='inline'>No members match.</SettingsEmptyState>
+    )
   }
   return (
     <>
@@ -242,7 +251,7 @@ function AdoptionMembers({ organizationId, state }: AdoptionMembersProps) {
                 Failed
               </TableHead>
               <TableHead scope='col' className='whitespace-nowrap'>
-                Ongoing
+                Keep importing
               </TableHead>
               <TableHead scope='col' className='whitespace-nowrap'>
                 Reminded
@@ -279,10 +288,10 @@ function AdoptionMembers({ organizationId, state }: AdoptionMembersProps) {
                     </Badge>
                   </TableCell>
                   <TableCell className='whitespace-nowrap'>
-                    {row.lastImportAt ? formatDay(row.lastImportAt) : '-'}
+                    {row.lastImportAt ? formatDay(row.lastImportAt) : '—'}
                   </TableCell>
                   <TableCell className='text-right tabular-nums'>
-                    {hasImported ? row.importedCount.toLocaleString() : '-'}
+                    {hasImported ? row.importedCount.toLocaleString() : '—'}
                   </TableCell>
                   <TableCell
                     className={cn(
@@ -290,11 +299,11 @@ function AdoptionMembers({ organizationId, state }: AdoptionMembersProps) {
                       row.failedCount > 0 && 'text-[var(--text-error)]'
                     )}
                   >
-                    {hasImported ? row.failedCount.toLocaleString() : '-'}
+                    {hasImported ? row.failedCount.toLocaleString() : '—'}
                   </TableCell>
-                  <TableCell>{hasImported ? (row.keepImporting ? 'On' : 'Off') : '-'}</TableCell>
+                  <TableCell>{hasImported ? (row.keepImporting ? 'On' : 'Off') : '—'}</TableCell>
                   <TableCell className='whitespace-nowrap'>
-                    {row.lastRemindedAt ? formatDay(row.lastRemindedAt) : '-'}
+                    {row.lastRemindedAt ? formatDay(row.lastRemindedAt) : '—'}
                   </TableCell>
                 </TableRow>
               )

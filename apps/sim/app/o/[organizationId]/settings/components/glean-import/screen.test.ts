@@ -95,27 +95,24 @@ describe('which screen a person’s import calls for', () => {
 
 describe('which types a person is shown', () => {
   const shown = (kinds: GleanImport['kinds']) => sectionsOf({ kinds })
-  const unreadable = { readable: false, reason: 'Glean refused it' }
 
   it('leaves out a type the organization has turned off, but not one Glean refuses', () => {
     expect(shown([{ kind: 'artifact', readable: true, reason: null }])).toEqual([
       'artifact',
       'shared_artifact',
     ])
-    expect(shown([{ kind: 'meeting', ...unreadable }])).toEqual(['meeting'])
+    expect(shown([{ kind: 'meeting', readable: false, reason: 'missing_scope' }])).toEqual([
+      'meeting',
+    ])
   })
 })
 
-describe.each(['artifact', 'shared_artifact', 'agent', 'shared_agent', 'chat', 'project'] as const)(
-  'why %s cannot come over',
-  (section) => {
-    const reason = (changes: Partial<GleanImport>) => blockedReason(importOf(changes), section)
-
-    it('promises a workspace only where one is coming', () => {
-      const none = { personalWorkspaceId: null }
-      expect(reason({ ...none, personalWorkspacesEnabled: true })).toContain('not ready yet')
-      expect(reason({ ...none, personalWorkspacesEnabled: false })).toContain('turned off')
-      expect(reason({ personalWorkspacesEnabled: false })).toBeNull()
-    })
-  }
-)
+it('promises a workspace for files only where one is coming', () => {
+  const reason = (changes: Partial<GleanImport>) => blockedReason(importOf(changes), 'artifact')
+  const coming = reason({ personalWorkspaceId: null, personalWorkspacesEnabled: true })
+  const never = reason({ personalWorkspaceId: null, personalWorkspacesEnabled: false })
+  expect(coming).not.toBeNull()
+  expect(never).not.toBeNull()
+  expect(coming).not.toBe(never)
+  expect(reason({ personalWorkspacesEnabled: false })).toBeNull()
+})

@@ -3,7 +3,16 @@
  * as Glean's REST API does.
  */
 import { generateId } from '@sim/utils/id'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+/** Requests are tried again as often as ever, without the waits between. */
+vi.mock('@/lib/knowledge/documents/utils', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/knowledge/documents/utils')>()
+  const retryWithExponentialBackoff: typeof actual.retryWithExponentialBackoff = (work, options) =>
+    actual.retryWithExponentialBackoff(work, { ...options, initialDelayMs: 1, maxDelayMs: 5 })
+  return { ...actual, retryWithExponentialBackoff }
+})
+
 import {
   FakeGlean,
   shortcut,
@@ -201,7 +210,7 @@ describe('a long listing', () => {
     glean.collections = []
     const emptied = await openSession().discover('project', { cursor: first.nextCursor })
     expect(emptied, 'nothing is gone by an empty answer').toMatchObject({ coverage: 'since' })
-  }, 60_000)
+  })
 })
 
 describe('reading', () => {
@@ -269,7 +278,7 @@ describe('reading', () => {
     expect(await session.read(refs[0])).toMatchObject({ status: 'ok' })
     glean.restStatus = () => undefined
     expect(await session.read(refs[1])).toMatchObject({ status: 'ok' })
-  }, 60_000)
+  })
 
   it('is read again when it comes with less than was listed, but not when that is all', async () => {
     const whole = project(1, { itemCount: 2, items: [page('a'), page('b')] })
@@ -289,7 +298,11 @@ describe('reading', () => {
     const readable = async () => (await openSession().probe()).readable.project
     expect(await readable()).toEqual({ ok: true })
     glean.restStatus = (path) => (path.includes('listcollections') ? 404 : undefined)
-    expect(await readable()).toEqual({ ok: false, why: expect.stringContaining('listcollections') })
+    expect(await readable()).toEqual({
+      ok: false,
+      reason: 'toolset_disabled',
+      detail: expect.stringContaining('listcollections'),
+    })
   })
 
   it('never reads the project another company’s Glean has under the same number', async () => {

@@ -3,6 +3,10 @@ import { createLogger } from '@sim/logger'
 import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { describeError } from '@sim/utils/errors'
 import { eq } from 'drizzle-orm'
+import {
+  maybeNotifyStorageLimitForBillingContext,
+  resolveStorageBillingContext,
+} from '@/lib/billing/storage'
 import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
 import {
   endCheckedListing,
@@ -14,7 +18,7 @@ import {
 import { ensureFolders, GLEAN_LANDINGS } from '@/lib/glean/import/folders'
 import { importItem, putOff, readQueue, refOf } from '@/lib/glean/import/items'
 import type { GleanKindImport, GleanRemoteKind } from '@/lib/glean/import/kinds'
-import type { GleanImportSection, GleanWaitReason } from '@/lib/glean/import/ledger'
+import type { GleanImportSection, GleanRunError, GleanWaitReason } from '@/lib/glean/import/ledger'
 import {
   type GleanListing,
   type GleanRunProgress,
@@ -27,10 +31,10 @@ import {
   failRun,
   finishRun,
   GleanAdminLostError,
-  type GleanRunError,
   type GleanRunLease,
   GleanRunLostError,
   handBackRun,
+  lockImportRow,
   readImport,
   recordLastCounts,
   saveCounts,
@@ -50,6 +54,7 @@ import {
 import { readTickedIds } from '@/lib/glean/import/ticking'
 import { gleanImportWiring } from '@/lib/glean/import/wiring'
 import type { GleanCapabilities, GleanItemKind, GleanSession } from '@/lib/glean/types'
+import { isKnowledgeMemberAccessAvailable } from '@/lib/knowledge/access/availability'
 import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
 import { notifyFileListChanged } from '@/lib/realtime/notify'
 import { findMemberWorkspace } from '@/lib/workspaces/member-workspaces/find'
@@ -106,6 +111,15 @@ function nextWait(
   }
 }
 
+/** Says once for a batch that storage is running out, which writing a file leaves to its caller. */
+async function warnOfStorageLimit(workspaceId: string): Promise<void> {
+  try {
+    await maybeNotifyStorageLimitForBillingContext(await resolveStorageBillingContext(workspaceId))
+  } catch (error) {
+    logger.warn('The storage limit was not checked', { workspaceId, error: describeError(error) })
+  }
+}
+
 /** One worker's work on a run, with its progress as last saved. */
 class Slice {
   private countAgainAt = 0
@@ -127,7 +141,7 @@ class Slice {
       if (this.progress.done.includes(kind)) continue
       const available = await kindImport.isAvailable(this.held.person.organizationId)
       const readable = this.capabilities.readable[kind].ok
-      /** A person is told of each kind they cannot read. An admin looks for nothing else. */
+      // A person is told of each kind they cannot read. An admin looks for nothing else.
       if (available && !readable && ofOrganization) throw new GleanPermissionError()
       if (available && readable) {
         if (this.held.trigger !== 'retry' && this.progress.listed !== kind) await this.list(kind)
@@ -191,6 +205,7 @@ class Slice {
           ticked: () => readTickedIds(this.held.importId, kind),
         })
       } catch (error) {
+        if (this.signal.aborted) throw new SliceOverError()
         const { reason, refused, lasting } = gleanTrouble(error)
         logger.warn('Glean could not be listed', { runId: this.held.runId, kind, reason })
         /**
@@ -244,7 +259,7 @@ class Slice {
         return { id: row.id, status: 'unanswered' as const }
       }
     })
-    /** Stopped while asking, which says nothing of the items: the next worker asks again. */
+    // Stopped while asking, which says nothing of the items: the next worker asks again.
     if (this.signal.aborted) throw new SliceOverError()
     const having = (wanted: (typeof answers)[number]['status']) =>
       answers.filter(({ status }) => status === wanted).map(({ id }) => id)
@@ -257,7 +272,7 @@ class Slice {
       { goneIds: having('gone'), presentIds: having('ok') },
       check
     )
-    /** Not waited on, or a few it never answers for would hold up the import each time. */
+    // Not waited on, or a few it never answers for would hold up the import each time.
     if (unanswered === rows.length) {
       this.progress = await endCheckedListing(this.held, this.progress, { ...listing, check })
     }
@@ -274,24 +289,27 @@ class Slice {
       await this.putOffRest(kind, 'no_personal_workspace')
       return
     }
-    /** Without it every item is refused, and folders would be made for nothing. */
-    const mayKeepFiles =
+    if (
       workspaceId !== null &&
-      !(await isWorkspaceCapabilityWithheld(
+      (await isWorkspaceCapabilityWithheld(
         this.held.person.userId,
         workspaceId,
         'files.use',
         organizationId
       ))
+    ) {
+      await this.putOffRest(kind, 'files_off')
+      return
+    }
     let waitsInARow = 0
     for (let afterId = '', unfinished = 0; ; ) {
       this.checkTime()
-      /** Turned off since: what is left stays due, for when it is turned on again. */
+      // Turned off since: what is left stays due, for when it is turned on again.
       if (!(await isAvailable(organizationId))) return
       const rows = await readQueue(this.held, this.progress, kind, { afterId, limit: BATCH_SIZE })
       if (rows.length === 0) {
         if (unfinished === 0) return
-        /** Sim may be the one in trouble, so each time round is given longer to pass. */
+        // Sim may be the one in trouble, so each time round is given longer to pass.
         this.waitAWhile()
         afterId = ''
         unfinished = 0
@@ -299,7 +317,8 @@ class Slice {
       }
       afterId = rows[rows.length - 1].id
       const sections = new Set(rows.map((row) => row.section as GleanImportSection))
-      const destinations = mayKeepFiles ? await ensureFolders(this.held, workspaceId, sections) : {}
+      const destinations =
+        workspaceId === null ? {} : await ensureFolders(this.held, workspaceId, sections)
       const attempts = await mapWithConcurrency(rows, ITEM_CONCURRENCY, (row) =>
         importItem(this.held, this.session, kindImport, row, destinations, this.signal)
       )
@@ -310,6 +329,7 @@ class Slice {
       if (!(await this.count())) await this.save({})
       if (settled && workspaceId !== null) {
         await notifyFileListChanged({ entityType: 'workspace', entityId: workspaceId })
+        await warnOfStorageLimit(workspaceId)
       }
       if (waitsInARow >= MAX_WAITS_IN_A_ROW) {
         this.waitAWhile()
@@ -385,15 +405,7 @@ async function recordSignIn(
   capabilities: GleanCapabilities
 ): Promise<GleanRunError | null> {
   return withRun(held, 'share', async (tx) => {
-    const [row] = await tx
-      .select({
-        externalAccountId: sourceImport.externalAccountId,
-        externalHost: sourceImport.externalHost,
-        connectedAt: sourceImport.connectedAt,
-      })
-      .from(sourceImport)
-      .where(eq(sourceImport.id, held.importId))
-      .for('update')
+    const row = await lockImportRow(tx, held.importId)
     const now = new Date()
     if (held.person.scope === 'organization') {
       if (row.externalHost !== null && row.externalHost !== host) return 'different_glean_host'
@@ -439,9 +451,14 @@ async function workOn(
     return { next: 'nothing' }
   }
   try {
+    // Nobody can reach the import to stop it while Sim Search is off, so it stops by itself.
+    const { organizationId } = held.person
+    if (!(await isKnowledgeMemberAccessAvailable({ organizationId }))) {
+      return await fail('search_off')
+    }
     glean = await gleanImportWiring.source.open(held.person, signal)
     const { session } = glean
-    /** Listed as a person's, the organization's would show every admin that person's unlisted links. */
+    // Listed as a person's, the organization's would show every admin that person's unlisted links.
     if (session.scope !== (held.person.scope ?? 'person')) {
       throw new Error("Glean was opened for someone else's import")
     }
@@ -498,7 +515,7 @@ export async function workOnRun(
     )
     if (result.next === 'continue') return result
   } catch (error) {
-    /** Paused or taken over while it was being handed back. */
+    // Paused or taken over while it was being handed back.
     if (!(error instanceof GleanRunLostError)) stopped(error)
   }
   await recordLastCounts(lease).catch(stopped)

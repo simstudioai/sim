@@ -13,9 +13,10 @@ import {
   sourceImportItem,
   sourceImportRun,
 } from '@sim/db/schema'
+import { createDeferred } from '@sim/testing/helpers/deferred'
 import { generateId } from '@sim/utils/id'
 import { and, eq, sql } from 'drizzle-orm'
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const worker = vi.hoisted(() => ({ url: '', failures: 0 }))
 const chat = vi.hoisted(() => ({ withheld: false }))
@@ -65,7 +66,7 @@ import { MemoryImportInput } from '@/lib/mothership/generated/memory-import'
 import { MEMORY_CLEANUP_EVENT } from '@/lib/mothership/memories/cleanup-event'
 import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
 
-withGleanFixtures({ root: '' })
+withGleanFixtures()
 
 interface Memory {
   owner: string
@@ -152,9 +153,6 @@ class FakeWorker {
 let memory: FakeWorker
 let glean: FakeGlean
 
-beforeAll(async () => {
-  vi.useRealTimers()
-})
 beforeEach(async () => {
   await db.delete(sourceImport)
   await db.delete(outboxEvent).where(eq(outboxEvent.eventType, MEMORY_CLEANUP_EVENT))
@@ -221,10 +219,17 @@ const section = async (person: GleanImportPerson) =>
   (await readReport(person)).sections.find(({ section }) => section === 'memory')
 const calls = () => memory.requests.map(({ action }) => action)
 
-/** Lets calls through, but not their answers, and has the run end as if its worker had died. */
-async function runAndDie(person: GleanImportPerson) {
+/**
+ * Lets calls through, but not their answers, and has the run end as if its worker had died. It ends
+ * once all of its calls have arrived: sooner, those not approved yet would never be sent.
+ */
+async function runAndDie(person: GleanImportPerson, callCount = 1) {
+  const expected = memory.requests.length + callCount
+  const arrived = createDeferred<void>()
   memory.losesAnswers = true
   memory.onCall = async () => {
+    if (memory.requests.length === expected) arrived.resolve()
+    await arrived.promise
     await db
       .update(sourceImportRun)
       .set({ status: 'failed', completedAt: new Date() })
@@ -309,15 +314,14 @@ describe('saving', () => {
   })
 
   it.each([
-    ['answered', async () => {}],
-    ['never answered', runAndDie],
-  ] as [string, (person: GleanImportPerson) => Promise<void>][])(
+    ['answered', run],
+    ['never answered', (person: GleanImportPerson) => runAndDie(person, 2)],
+  ] as [string, (person: GleanImportPerson) => Promise<unknown>][])(
     'leaves what the person changed or deleted alone, when the first save was %s',
     async (_, first) => {
       const person = await addPerson({ withWorkspace: false })
       glean.items = [topic('Likes', 'Tea'), topic('Work', 'At 8')]
       await first(person)
-      if (memory.requests.length === 0) await run(person)
       memory.byText('Tea').by = 'chat:1'
       memory.byText('At 8').isDeleted = true
       await age(11)
@@ -600,7 +604,7 @@ describe('a call that was never answered', () => {
     let calls = 0
     const clock = vi.spyOn(Date, 'now')
     glean.beforeRead = () => {
-      /** From here on every look at the clock is ten seconds after the last. */
+      // From here on every look at the clock is ten seconds after the last.
       clock.mockImplementation(() => now() + 10_000 * calls++)
     }
     await workOnRun(started.id)
@@ -662,7 +666,7 @@ describe('what Glean no longer has', () => {
   it('is removed even if its save was never answered', async () => {
     const person = await addPerson({ withWorkspace: false })
     glean.items = [topic('Likes', 'Tea'), topic('Work', 'At 8')]
-    await runAndDie(person)
+    await runAndDie(person, 2)
     glean.items = [topic('Work', 'At 8')]
     await age(11)
     await listTwice(person)
@@ -836,7 +840,7 @@ describe('who it may save for', () => {
     }
     let happened = -1
     await run(person)
-    /** Those that were approved just before may still arrive. */
+    // Those that were approved just before may still arrive.
     expect(happened).toBeGreaterThan(0)
     expect(memory.requests.length - happened).toBeLessThanOrEqual(2)
   })

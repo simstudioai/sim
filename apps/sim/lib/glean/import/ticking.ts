@@ -1,6 +1,6 @@
 import { db } from '@sim/db'
 import { type SourceImportChoiceMode, sourceImportChoice, sourceImportItem } from '@sim/db/schema'
-import { and, eq, inArray, ne, or, type SQL, sql } from 'drizzle-orm'
+import { and, eq, inArray, ne, or, sql } from 'drizzle-orm'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { type GleanImportActor, notesWith } from '@/lib/glean/import/conditions'
 import {
@@ -57,14 +57,11 @@ export const isNewlyOwn = sql`(${sourceImportItem.section} = ${gleanImportSectio
   AND ${sourceImportItem.status} = 'found' AND ${sourceImportItem.handledVersionKey} IS NULL
   AND NOT ${sourceImportItem.notes} ? ${GLEAN_CHOSEN})`
 
-/** The recorded items that ticking their whole section may tick. */
-export function tickedWithSection(scope: GleanImportActor['scope']): SQL | undefined {
-  if (scope === 'organization') return sql`true`
-  return or(
-    eq(sourceImportItem.ownedByCaller, true),
-    inArray(sourceImportItem.section, [...GLEAN_IMPORT_SHARED_SECTIONS])
-  )
-}
+/** The recorded items that a person's ticking of their whole section may tick. */
+export const tickedWithSection = or(
+  eq(sourceImportItem.ownedByCaller, true),
+  inArray(sourceImportItem.section, [...GLEAN_IMPORT_SHARED_SECTIONS])
+)
 
 /** Glean's IDs of the items of a kind that are ticked, which is what keeps them up to date. */
 export async function readTickedIds(

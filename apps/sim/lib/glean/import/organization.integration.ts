@@ -5,21 +5,18 @@
  */
 import { db } from '@sim/db'
 import { member, sourceImport, sourceImportItem, sourceImportRun, user } from '@sim/db/schema'
+import { createDeferred } from '@sim/testing/helpers/deferred'
+import { uploadsSetupMock } from '@sim/testing/mocks/uploads-setup.mock'
 import { sleep } from '@sim/utils/helpers'
 import { and, eq, sql } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const storage = vi.hoisted(() => ({ root: '' }))
 const wiring = vi.hoisted(() => ({
   source: undefined as unknown,
   kinds: [] as unknown[],
   organizationKinds: [] as unknown[],
 }))
-vi.mock('@/lib/uploads/core/setup.server', () => ({
-  get UPLOAD_DIR_SERVER() {
-    return storage.root
-  },
-}))
+vi.mock('@/lib/uploads/core/setup.server', () => uploadsSetupMock)
 vi.mock('@/lib/glean/import/wiring', () => ({ gleanImportWiring: wiring }))
 vi.mock('@/lib/glean/import/dispatch', () => ({ dispatchRun: async () => {} }))
 
@@ -38,7 +35,6 @@ import { importItem, readQueue } from '@/lib/glean/import/items'
 import { importWith } from '@/lib/glean/import/kinds'
 import type { GleanImportRunTrigger } from '@/lib/glean/import/ledger'
 import { listItems } from '@/lib/glean/import/listing'
-import { readReport } from '@/lib/glean/import/report'
 import { workOnRun } from '@/lib/glean/import/run'
 import {
   claimRun,
@@ -52,10 +48,10 @@ import { saveSettings } from '@/lib/glean/import/settings'
 import { sweepGleanImports } from '@/lib/glean/import/sweep'
 import type { GleanItemWriter } from '@/lib/glean/import/writer'
 import type { GleanGoLinkItem } from '@/lib/glean/types'
-import { addMember, ago, HOUR_MS } from '@/lib/meetings/fixtures.test-helpers'
+import { addMember, ago, HOUR_MS, waitForBlockedQuery } from '@/lib/meetings/fixtures.test-helpers'
 import { ConnectorSourceError } from '@/connectors/source-error'
 
-withGleanFixtures(storage)
+withGleanFixtures()
 
 let glean: FakeGlean
 /** What each writer was given: the item and who the import acted as. */
@@ -131,8 +127,12 @@ async function leave({ organizationId, userId }: GleanImportActor) {
   return removeUserFromOrganization({ organizationId, userId, memberId })
 }
 
-async function run(actor: GleanImportActor, trigger: GleanImportRunTrigger, itemIds?: string[]) {
-  const { run, started } = await startRun(actor, trigger, { itemIds })
+async function run(
+  actor: GleanImportActor,
+  trigger: GleanImportRunTrigger,
+  options?: Parameters<typeof startRun>[2]
+) {
+  const { run, started } = await startRun(actor, trigger, options)
   expect(started).toBe(true)
   await workOnRun(run.id)
   return runRow(run.id)
@@ -155,8 +155,7 @@ describe('what the admin confirmed', () => {
     ])
     expect(written).toEqual([])
 
-    await changeSelection(admin, { items: [{ id: items.b.id, selected: false }] })
-    const done = await run(admin, 'manual')
+    const done = await run(admin, 'manual', { items: [{ id: items.b.id, selected: false }] })
 
     expect(done).toMatchObject({ status: 'completed', startedBy: admin.userId })
     expect(done.counts).toMatchObject({ go_link: { selected: 2, imported: 2 } })
@@ -169,18 +168,12 @@ describe('what the admin confirmed', () => {
     })
   })
 
-  it('stays what it was while ticks and Glean change, after a takeover too', async () => {
+  it('stays what it was while Glean changes, after a takeover too', async () => {
     const [admin] = await admins()
     await run(admin, 'preview')
-    const items = await itemsOf(admin)
-    await changeSelection(admin, { items: [{ id: items.c.id, selected: false }] })
-
-    const { run: started } = await startRun(admin, 'manual')
-    await changeSelection(admin, {
-      items: [
-        { id: items.a.id, selected: false },
-        { id: items.c.id, selected: true },
-      ],
+    const { c } = await itemsOf(admin)
+    const { run: started } = await startRun(admin, 'manual', {
+      items: [{ id: c.id, selected: false }],
     })
     glean.organizationItems.push(link('new'))
     expect(await claimRun(started.id)).not.toBeNull()
@@ -195,21 +188,16 @@ describe('what the admin confirmed', () => {
     expect((await itemsOf(admin)).new).toMatchObject({ selected: true, status: 'found' })
   })
 
-  it('ticks all again with the section, and new links even after each was unticked', async () => {
+  it('starts with new links ticked, even after each before them was unticked', async () => {
     const [admin] = await admins()
     await run(admin, 'preview')
     const ids = Object.values(await itemsOf(admin)).map(({ id }) => id)
-    await changeSelection(admin, { items: ids.map((id) => ({ id, selected: false })) })
+    await run(admin, 'manual', { items: ids.map((id) => ({ id, selected: false })) })
+    expect(written).toEqual([])
     glean.organizationItems.push(link('new'))
     await run(admin, 'preview')
-    const ticked = async () =>
-      Object.values(await itemsOf(admin)).flatMap((item) => (item.selected ? item.externalId : []))
-    expect(await ticked()).toEqual(['new'])
-
-    await changeSelection(admin, {
-      sections: [{ section: 'go_link', mode: 'all_except_excluded' }],
-    })
-    expect(await ticked()).toEqual(['a', 'b', 'c', 'new'])
+    const ticked = Object.values(await itemsOf(admin)).filter(({ selected }) => selected)
+    expect(ticked.map(({ externalId }) => externalId)).toEqual(['new'])
   })
 
   it('leaves out what Glean no longer lists, and what was deleted in Sim since', async () => {
@@ -236,7 +224,7 @@ describe('what the admin confirmed', () => {
     const impossible: GleanItemWriter<'go_link', null> = {
       kind: 'go_link',
       stage: async () => null,
-      /** Only an item that was imported before can be, so the record refuses it. */
+      // Only an item that was imported before can be, so the record refuses it.
       write: async () => ({ outcome: 'unchanged' }),
       discard: async () => {
         discarded++
@@ -254,7 +242,7 @@ describe('what the admin confirmed', () => {
     expect((await itemsOf(admin)).a).toMatchObject({ status: 'found', simObjectId: null })
   })
 
-  it('brings an item that changed in Glean again, and retries only the one that is named', async () => {
+  it('brings again only an item that changed in Glean', async () => {
     const [admin] = await admins()
     await run(admin, 'preview')
     await run(admin, 'manual')
@@ -262,19 +250,6 @@ describe('what the admin confirmed', () => {
     glean.organizationItems[0] = link('a', { destinationUrl: 'https://example.test/new' })
     await run(admin, 'manual')
     expect(names()).toEqual(['a'])
-
-    written = []
-    const { b, c } = await itemsOf(admin)
-    for (const { id } of [b, c]) {
-      await db
-        .update(sourceImportItem)
-        .set({ reason: 'rejected' })
-        .where(eq(sourceImportItem.id, id))
-    }
-    await run(admin, 'retry', [c.id])
-    expect(names()).toEqual(['c'])
-    await run(admin, 'retry')
-    expect(names()).toEqual(['c', 'b'])
   })
 })
 
@@ -305,7 +280,7 @@ describe('whose a link is and where it leads', () => {
     glean.organizationItems = [owned('b')]
     glean.changeDiscovery = (result) => ({ ...result, coverage: 'since' })
     await run(admin, 'preview')
-    /** It did not cover everything, so the link may still be there, but it may have been hidden. */
+    // It did not cover everything, so the link may still be there, but it may have been hidden.
     expect((await itemsOf(admin)).a).toMatchObject({ ...forgotten, goneAt: null })
 
     glean.changeDiscovery = (result) => result
@@ -341,15 +316,12 @@ describe('whose a link is and where it leads', () => {
 })
 
 describe('who may run it', () => {
-  it('is refused to a member, for starting and for ticking', async () => {
+  it('is refused to a member', async () => {
     const [admin] = await admins()
     await run(admin, 'preview')
     const someone = { ...admin, userId: await addMember(admin.organizationId) }
 
     await expect(startRun(someone, 'manual')).rejects.toThrow()
-    await expect(
-      changeSelection(someone, { sections: [{ section: 'go_link', mode: 'only_selected' }] })
-    ).rejects.toThrow()
   })
 
   it('stops halfway when the admin loses the role, and lets another start at once', async () => {
@@ -459,10 +431,7 @@ describe('who may run it', () => {
       const { run: waiting } = await startRun(first, 'manual')
       await setRole(first, 'member')
       /** Given back by a change that is not yet saved when the role is asked for. */
-      let release = () => {}
-      const held = new Promise<void>((resolve) => {
-        release = resolve
-      })
+      const [changed, commit] = [createDeferred<void>(), createDeferred<void>()]
       const giving = db.transaction(async (tx) => {
         await tx
           .update(member)
@@ -470,12 +439,16 @@ describe('who may run it', () => {
           .where(
             and(eq(member.organizationId, first.organizationId), eq(member.userId, first.userId))
           )
-        await held
+        changed.resolve()
+        await commit.promise
       })
-      await sleep(100)
+      await changed.promise
       const asked = when === 'it is taken up' ? claimRun(waiting.id) : startRun(second, 'preview')
-      await sleep(300)
-      release()
+      try {
+        await waitForBlockedQuery()
+      } finally {
+        commit.resolve()
+      }
       await Promise.all([giving, asked])
 
       expect((await runRow(waiting.id)).error).toBeNull()
@@ -523,19 +496,19 @@ describe('who may run it', () => {
 describe('confirming', () => {
   it('saves the ticks and starts in one step, or changes nothing', async () => {
     const [admin, other] = await admins(2)
-    const { id: listing } = await run(admin, 'preview')
+    const { id: listingRunId } = await run(admin, 'preview')
     const { a, b } = await itemsOf(admin)
     const items = [{ id: a.id, selected: false }]
     const { id: later } = await run(other, 'preview')
 
-    await expect(startRun(admin, 'manual', { items, listing })).rejects.toMatchObject({
+    await expect(startRun(admin, 'manual', { items, listingRunId })).rejects.toMatchObject({
       code: 'conflict',
     })
     expect((await itemsOf(admin)).a.selected).toBe(true)
 
-    const { run: started } = await startRun(admin, 'manual', { items, listing: later })
+    const { run: started } = await startRun(admin, 'manual', { items, listingRunId: later })
     await expect(
-      startRun(other, 'manual', { items: [{ id: b.id, selected: false }], listing: later })
+      startRun(other, 'manual', { items: [{ id: b.id, selected: false }], listingRunId: later })
     ).rejects.toMatchObject({ code: 'conflict' })
     expect(await startRun(other, 'preview')).toMatchObject({
       run: { id: started.id },
@@ -547,22 +520,16 @@ describe('confirming', () => {
     expect((await itemsOf(admin)).b.selected).toBe(true)
   })
 
-  it('is refused for a listing that was cut short, and not because of a retry since', async () => {
+  it('is refused for a listing that was cut short', async () => {
     const [admin] = await admins()
     glean.beforeDiscover = () => {
       throw new ConnectorSourceError('Refused', 403, 'request_rejected')
     }
     const { run: short } = await startRun(admin, 'preview')
     await workOnRun(short.id)
-    await expect(startRun(admin, 'manual', { listing: short.id })).rejects.toMatchObject({
+    await expect(startRun(admin, 'manual', { listingRunId: short.id })).rejects.toMatchObject({
       code: 'conflict',
     })
-
-    await db.delete(sourceImport).where(ownImport(admin))
-    glean.beforeDiscover = () => {}
-    const { id: listing } = await run(admin, 'preview')
-    await run(admin, 'retry')
-    expect(await startRun(admin, 'manual', { listing })).toMatchObject({ started: true })
   })
 })
 
@@ -603,11 +570,9 @@ describe('beside people’s own imports', () => {
       (await listItems(actor, { section: 'go_link' })).data.length
     expect([await listed(own), await listed(admin)]).toEqual([1, 3])
 
-    await changeSelection(admin, { sections: [{ section: 'go_link', mode: 'only_selected' }] })
-    expect((await itemsOf(own)).mine.selected).toBe(true)
-    const tickable = async (actor: GleanImportActor) =>
-      (await readReport(actor)).sections.find(({ section }) => section === 'go_link')?.tickable
-    expect([await tickable(own), await tickable(admin)]).toEqual([1, 3])
+    await changeSelection(own, { sections: [{ section: 'go_link', mode: 'only_selected' }] })
+    expect((await itemsOf(own)).mine.selected).toBe(false)
+    expect((await itemsOf(admin)).a.selected).toBe(true)
   })
 
   it('says how far it came when imports are turned off partway, and goes on from there', async () => {
@@ -642,7 +607,6 @@ describe('beside people’s own imports', () => {
     const [admin, other] = await admins(2)
     const before = await readAdoption(admin.organizationId)
     await run(admin, 'preview')
-    await expect(changeSelection(admin, { keepImporting: true })).rejects.toThrow()
     await run(admin, 'manual')
     expect(await readAdoption(admin.organizationId)).toEqual(before)
 

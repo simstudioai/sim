@@ -1,5 +1,6 @@
 'use client'
 
+import type { ReactNode } from 'react'
 import { Badge, Chip, OverflowText } from '@sim/emcn'
 import { Loader } from '@sim/emcn/icons'
 import type { GleanImport, GleanImportReport } from '@/lib/api/contracts/glean-import'
@@ -38,7 +39,7 @@ const KEPT = {
   filter: 'kept_sim_edit',
   label: 'Kept',
   variant: 'gray',
-  heading: 'Kept as you changed it',
+  heading: 'Your version was kept',
 } as const
 
 /** It came over, and Glean shows a later change than what it gave. */
@@ -91,7 +92,10 @@ function ProblemItems({ organizationId, section, problem, asOf, onRetry }: Probl
   return (
     <>
       {items.map((item) => (
-        <li key={item.id} className='flex items-start gap-3 py-1.5 text-sm'>
+        <li
+          key={item.id}
+          className='flex items-start gap-x-3 gap-y-1 py-1.5 text-sm max-sm:flex-wrap'
+        >
           <Badge variant={problem.variant} size='sm' className='mt-0.5 w-[58px] justify-center'>
             {problem.label}
           </Badge>
@@ -101,7 +105,7 @@ function ProblemItems({ organizationId, section, problem, asOf, onRetry }: Probl
               {'reason' in problem ? problem.reason : describeOutcome(item, filter === KEPT.filter)}
             </span>
           </div>
-          <div className='flex shrink-0 items-center gap-1'>
+          <div className='flex shrink-0 items-center gap-1 empty:hidden max-sm:w-full max-sm:pl-[62px]'>
             <GleanSourceLink item={item} />
             {/* A tick shows before the server has worked out what it changes. */}
             {item.selected && item.retryable && onRetry && (
@@ -133,7 +137,7 @@ interface ReportViewProps {
   state: GleanImport
   report: GleanImportReport
   asOf: string
-  account: React.ReactNode
+  account: ReactNode
   onRetry: ((ids?: string[]) => void) | null
 }
 
@@ -154,7 +158,7 @@ export function ReportView({
   })
   const retryable = sections.reduce((total, { counts }) => total + counts.retryable, 0)
   const problems = sections.flatMap(({ section, counts }) =>
-    /** A type that is blocked whole says why on its own row, not again for every item. */
+    // A type that is blocked whole says why on its own row, not again for every item.
     PROBLEMS.filter(
       ({ filter }) =>
         counts[filter] > 0 && !(filter === 'waiting' && blockedReason(state, section) !== null)

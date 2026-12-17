@@ -84,7 +84,6 @@ export const SOURCE_IMPORT_OBJECT_TYPES = [
   'meeting',
   'workspace_file',
   'workspace_folder',
-  'skill',
   'sim_link',
   'memory',
 ] as const

@@ -1,12 +1,7 @@
 import type { SourceImportExtraObject } from '@sim/db/schema'
 import type { DbTransaction } from '@/lib/db/types'
 import { renderArtifact } from '@/lib/glean/import/files/render'
-import {
-  contentsToCommit,
-  discardFiles,
-  type StagedFiles,
-  stageFiles,
-} from '@/lib/glean/import/files/staging'
+import { discardFiles, type StagedFiles, stageFiles } from '@/lib/glean/import/files/staging'
 import { type FileOutcome, FileTransaction } from '@/lib/glean/import/files/transaction'
 import { folderFor } from '@/lib/glean/import/folders'
 import type { GleanImportNote } from '@/lib/glean/import/ledger'
@@ -36,7 +31,6 @@ async function writeArtifact(
   { person, item, prior, destinations, staged }: GleanWriteInput<'artifact', StagedArtifact | null>
 ): Promise<GleanWriteResult> {
   if (!staged?.files.document) return { outcome: 'waiting', reason: 'no_personal_workspace' }
-  const contents = contentsToCommit(staged)
   const folderId = folderFor(item, destinations)
   const files = await FileTransaction.open(tx, staged.workspaceId, person.userId)
   const main = await files.write(staged.files.document, prior, folderId)
@@ -51,7 +45,7 @@ async function writeArtifact(
     const comments = await files.write(staged.files.comments, known, folderId)
     extraObjects = [asExtra(comments, before)]
   }
-  await files.finish(contents)
+  await files.finish()
 
   switch (main.outcome) {
     case 'created':
@@ -61,7 +55,7 @@ async function writeArtifact(
     case 'deleted_in_sim':
       return main
     case 'unchanged':
-      /** `unchanged` cannot say that comments missing before have been read since; `updated` can. */
+      // `unchanged` cannot say that comments missing before have been read since; `updated` can.
       return prior && !staged.notes.includes('comments_missing')
         ? { outcome: 'updated', object: prior.object, extraObjects, notes: staged.notes }
         : { ...main, extraObjects }
@@ -74,7 +68,7 @@ async function writeArtifact(
  * Brings Glean documents into the person's own workspace as files. A file the person edited is
  * never written to again: Glean's newer version goes into a copy beside it.
  */
-export const gleanFileWriter: GleanItemWriter<'artifact', StagedArtifact | null> = {
+export const artifactFileWriter: GleanItemWriter<'artifact', StagedArtifact | null> = {
   kind: 'artifact',
   async stage({ person, item }) {
     const { file, comments, notes } = renderArtifact(item)

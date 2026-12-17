@@ -2,8 +2,8 @@ import type { ReactNode } from 'react'
 import { cn } from '@sim/emcn'
 import { CircleCheck, Loader } from '@sim/emcn/icons'
 import type { GleanImportReport, GleanImportRun } from '@/lib/api/contracts/glean-import'
+import { countLabel } from '@/lib/core/utils/count-label'
 import {
-  countItems,
   type ImportedSection,
   SECTION_COPY,
 } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
@@ -64,13 +64,19 @@ export function ScanningView({ run, sections, account }: ScanningViewProps) {
   return (
     <SettingsSection label='Looking through your Glean' action={account}>
       <div className='flex flex-col gap-4'>
-        <p className='text-pretty text-[var(--text-body)] text-sm'>
+        <p
+          className='flex items-start gap-2 text-pretty text-[var(--text-body)] text-sm'
+          role='status'
+        >
+          {!isPaused && (
+            <Loader animate className='mt-[3px] size-[14px] shrink-0 text-[var(--text-icon)]' />
+          )}
           Nothing is copied yet. This can take a few minutes, and you can leave this page.
         </p>
         <ProgressRows
           rows={sections.map((section) => ({
             label: SECTION_COPY[section].label,
-            value: found(section) > 0 ? `${found(section).toLocaleString()} found` : 'Waiting',
+            value: found(section) > 0 ? `${found(section).toLocaleString()} found` : 'None yet',
             state: !isPaused && found(section) > 0 ? 'going' : 'waiting',
           }))}
         />
@@ -109,8 +115,8 @@ export function ImportingView({ run, sections, report, account }: ImportingViewP
       <div className='flex flex-col gap-4'>
         <div className='flex flex-col gap-3'>
           <p className='text-pretty text-[var(--text-body)] text-sm'>
-            {done.toLocaleString()} of {countItems(total)}. You can leave this page. Sim keeps going
-            and shows the result here.
+            {done.toLocaleString()} of {countLabel(total, 'item')}. You can leave this page. Sim
+            keeps going and shows the result here.
           </p>
           <div
             role='progressbar'

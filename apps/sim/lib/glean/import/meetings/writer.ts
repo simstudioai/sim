@@ -1,6 +1,4 @@
-import { IMPORT_SOURCES } from '@sim/db/constants'
 import {
-  type ImportSource,
   meeting,
   meetingAttendee,
   meetingNote,
@@ -20,8 +18,10 @@ import { isValidTimezone } from '@sim/utils/timezone'
 import { and, eq, inArray, isNull } from 'drizzle-orm'
 import { isEqual } from 'es-toolkit'
 import type { DbTransaction } from '@/lib/db/types'
+import { IMPORT_SOURCE } from '@/lib/glean/import/conditions'
 import type { GleanImportNote } from '@/lib/glean/import/ledger'
 import type { GleanItemWriter, GleanWriteResult } from '@/lib/glean/import/writer'
+import { linksToGlean } from '@/lib/glean/links'
 import type { GleanMeetingItem, GleanMeetingPart } from '@/lib/glean/types'
 import { holdMembership, type MeetingActor, ownedMeetings } from '@/lib/meetings/access'
 import { MEETING_TITLE_MAX_LENGTH } from '@/lib/meetings/constants'
@@ -164,9 +164,7 @@ const meetingRef = (id: string, text: ImportedText): SourceImportObjectRef => ({
 })
 
 function reportNotes({ summary, notes }: Omit<MeetingText, 'title'>): GleanImportNote[] {
-  return [summary?.gist, summary?.body, notes].some(
-    (text) => text && /https?:\/\/([\w-]+\.)*glean\.com\b/i.test(text)
-  )
+  return [summary?.gist, summary?.body, notes].some((text) => text && linksToGlean(text))
     ? ['glean_links']
     : []
 }
@@ -226,23 +224,19 @@ async function timeZoneOf(tx: DbTransaction, userId: string): Promise<string> {
 
 async function createMeeting(
   tx: DbTransaction,
-  source: ImportSource,
   person: MeetingActor,
   item: GleanMeetingItem,
   content: ImportedContent
 ): Promise<GleanWriteResult> {
-  /** The database takes any source, and one without a name could not be shown. */
-  if (!IMPORT_SOURCES.includes(source))
-    throw new Error('Meetings are not imported from this source')
   const { parts, externalId } = item
-  /** Deleted ones too: without its record there is no telling what the person did with it. */
+  // Deleted ones too: without its record there is no telling what the person did with it. */
   const [existing] = await tx
     .select({ id: meeting.id })
     .from(meeting)
     .where(
       and(
         ownedMeetings(person),
-        eq(meeting.importSource, source),
+        eq(meeting.importSource, IMPORT_SOURCE),
         inArray(
           meeting.importExternalId,
           [externalId, parts.summary?.externalId, parts.notes?.externalId].filter(
@@ -269,7 +263,7 @@ async function createMeeting(
     organizationId: person.organizationId,
     title,
     status: 'ready',
-    importSource: source,
+    importSource: IMPORT_SOURCE,
     importExternalId: externalId,
     ...times,
     timeZone: await timeZoneOf(tx, person.userId),
@@ -293,12 +287,7 @@ async function createMeeting(
  * The meeting an import made, alone with it until commit, or null once the person deleted it or
  * left. The summary and notes are locked too, since an edit of one need not touch the meeting.
  */
-async function lockMeeting(
-  tx: DbTransaction,
-  source: ImportSource,
-  person: MeetingActor,
-  meetingId: string
-) {
+async function lockMeeting(tx: DbTransaction, person: MeetingActor, meetingId: string) {
   const [row] = await tx
     .select({ title: meeting.title, startedAt: meeting.startedAt, endedAt: meeting.endedAt })
     .from(meeting)
@@ -306,7 +295,7 @@ async function lockMeeting(
       and(
         eq(meeting.id, meetingId),
         ownedMeetings(person),
-        eq(meeting.importSource, source),
+        eq(meeting.importSource, IMPORT_SOURCE),
         isNull(meeting.deletedAt)
       )
     )
@@ -455,29 +444,26 @@ async function addLateParts(
 }
 
 /**
- * Turns a past meeting of the person's from `source` into a meeting in Sim, private to them, with
- * its summary and their typed notes and no transcript. The caller's `item.externalId` is the ID its
- * record first listed the meeting under, which the meeting keeps for life. One source's IDs say
- * nothing about another's, so the same ID from two sources is two meetings.
+ * Turns a past meeting of the person's into a meeting in Sim, private to them, with its summary and
+ * their typed notes and no transcript. The caller's `item.externalId` is the ID its record first
+ * listed the meeting under, which the meeting keeps for life.
  */
-export function meetingWriter(source: ImportSource): GleanItemWriter<'meeting'> {
-  return {
-    kind: 'meeting',
-    async write(tx, { person, item, prior }) {
-      await holdMembership(tx, person)
-      const current = prior && (await lockMeeting(tx, source, person, prior.object.id))
-      if (prior && !current) return { outcome: 'deleted_in_sim' }
-      if (!item.ownedByCaller) return { outcome: 'skipped', reason: 'not_owned' }
-      const content = contentOf(item)
-      if ('outcome' in content) return content
-      if (!current) return createMeeting(tx, source, person, item, content)
-      const imported: ImportedText = JSON.parse(prior.object.revision)
-      const held = hashesOf(textOf(current))
-      /** A title or notes put back as they were are no edit. A summary its owner saved always is. */
-      const edited = Boolean(current.summary?.editedByOwnerAt) || !isEqual(held, imported)
-      return edited
-        ? addLateParts(tx, current, held, imported, item, content)
-        : updateMeeting(tx, current, held, item, content)
-    },
-  }
+export const meetingWriter: GleanItemWriter<'meeting'> = {
+  kind: 'meeting',
+  async write(tx, { person, item, prior }) {
+    await holdMembership(tx, person)
+    const current = prior && (await lockMeeting(tx, person, prior.object.id))
+    if (prior && !current) return { outcome: 'deleted_in_sim' }
+    if (!item.ownedByCaller) return { outcome: 'skipped', reason: 'not_owned' }
+    const content = contentOf(item)
+    if ('outcome' in content) return content
+    if (!current) return createMeeting(tx, person, item, content)
+    const imported: ImportedText = JSON.parse(prior.object.revision)
+    const held = hashesOf(textOf(current))
+    // A title or notes put back as they were are no edit. A summary its owner saved always is.
+    const edited = Boolean(current.summary?.editedByOwnerAt) || !isEqual(held, imported)
+    return edited
+      ? addLateParts(tx, current, held, imported, item, content)
+      : updateMeeting(tx, current, held, item, content)
+  },
 }

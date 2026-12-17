@@ -9,12 +9,7 @@ import {
   GleanUnreadableError,
 } from '@/lib/glean/errors'
 import { type GleanRequester, pauseGleanRequests, waitForGleanCapacity } from '@/lib/glean/pacing'
-import {
-  type GleanAccessToken,
-  type GleanAudience,
-  type GleanTokens,
-  gleanTokenFrom,
-} from '@/lib/glean/token'
+import { type GleanAccessToken, type GleanTokens, gleanTokenFrom } from '@/lib/glean/token'
 import {
   createRetryableHttpError,
   getRetryAfterMs,
@@ -155,9 +150,10 @@ export function createGleanTransport(options: {
   tokens: GleanTokens
   userId: string
   signal: AbortSignal
-  audience?: GleanAudience
+  /** The API behind it, whose replies are read differently. */
+  api?: 'mcp' | 'rest'
 }): GleanTransport {
-  const { tokens, userId, signal: sessionSignal, audience = 'mcp' } = options
+  const { tokens, userId, signal: sessionSignal, api = 'mcp' } = options
   const guarded = createSsrfGuardedFetchWithDispatcher({
     profile: MCP_EGRESS_PROFILE,
     maxResponseSize: MAX_REPLY_BYTES,
@@ -200,17 +196,17 @@ export function createGleanTransport(options: {
       return { response, signal }
     }
 
-    const token = await gleanTokenFrom(tokens.getToken(audience, budget))
+    const token = await gleanTokenFrom(tokens.getToken(budget))
     let { response, signal } = await send(token)
     if (response.status === 401) {
       await response.body?.cancel().catch(() => {})
       ;({ response, signal } = await send(
-        await gleanTokenFrom(tokens.refreshToken(audience, token.accessToken, budget))
+        await gleanTokenFrom(tokens.refreshToken(token.accessToken, budget))
       ))
     }
     if (response.ok) {
-      /** Read here, so that one that breaks off is an ordinary failed attempt. */
-      if (audience === 'rest') return new Response(await response.arrayBuffer())
+      // Read here, so that one that breaks off is an ordinary failed attempt.
+      if (api === 'rest') return new Response(await response.arrayBuffer())
       return request.id === undefined ? response : readReply(response, request.id, signal)
     }
     // Redirects are the SDK's to follow, and it stays on the tenant's origin.
@@ -232,7 +228,7 @@ export function createGleanTransport(options: {
   return {
     async fetch(input, init = {}) {
       // Glean's replies come with each POST, so the optional stream of server messages stays shut.
-      if (audience === 'mcp' && init.method === 'GET') return new Response(null, { status: 405 })
+      if (api === 'mcp' && init.method === 'GET') return new Response(null, { status: 405 })
       const request = describeRequest(init.body)
       const signal = init.signal ? AbortSignal.any([sessionSignal, init.signal]) : sessionSignal
       try {

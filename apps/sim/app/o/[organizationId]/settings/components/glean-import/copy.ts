@@ -1,5 +1,6 @@
-import type { GleanImportItem, GleanImportRun } from '@/lib/api/contracts/glean-import'
-import type { GleanAgentStep, GleanImportSection } from '@/lib/glean/import/ledger'
+import type { GleanImport, GleanImportItem, GleanImportRun } from '@/lib/api/contracts/glean-import'
+import { countLabel } from '@/lib/core/utils/count-label'
+import type { GleanAgentStep, GleanImportSection, GleanRunError } from '@/lib/glean/import/ledger'
 
 interface SectionCopy {
   label: string
@@ -9,7 +10,7 @@ interface SectionCopy {
   landsIn: string
 }
 
-/** The types this release brings over, in the order they are shown. */
+/** The sections shown, in display order. */
 export const IMPORTED_SECTIONS = [
   'meeting',
   'artifact',
@@ -85,15 +86,23 @@ export const SECTION_COPY: Record<ImportedSection, SectionCopy> = {
     label: 'Memories',
     reads: 'What Glean remembers for you',
     detail:
-      'What you asked Glean to remember, and what other AI tools saved there. What Glean learned by itself starts unticked.',
+      "What you asked Glean to remember, and what other AI tools saved there. What Glean learned by itself isn't selected at first.",
     landsIn: 'Your memory',
   },
+}
+
+/** Why a type cannot be read with the person's sign-in, by the code its kind carries. */
+export const KIND_REFUSALS: Record<NonNullable<GleanImport['kinds'][number]['reason']>, string> = {
+  missing_scope:
+    "Your Glean sign-in doesn't let Sim read these. Ask your Glean admin to allow it, then disconnect Glean and connect it again.",
+  toolset_disabled:
+    "Your company's Glean doesn't offer these to Sim. Ask your Glean admin to turn them on.",
 }
 
 /** Beside a type whose owners Glean did not tell, where the person's own may be among the rest. */
 export function describeOwnersUnknown(selected: number): string {
   const unknown = "Sim couldn't tell which of these are yours"
-  return selected === 0 ? `${unknown}, so none are ticked.` : `${unknown}.`
+  return selected === 0 ? `${unknown}, so none are selected.` : `${unknown}.`
 }
 
 interface StepCopy {
@@ -107,7 +116,7 @@ interface StepCopy {
 
 /** What is left to do about agents that came over. */
 export function describeAgentStep(step: GleanAgentStep, count: number): StepCopy {
-  const agents = count === 1 ? '1 agent' : `${count.toLocaleString()} agents`
+  const agents = countLabel(count, 'agent')
   if (step === 'export_agent') {
     return {
       title: `Export ${agents} from Glean`,
@@ -160,6 +169,7 @@ const ITEM_REASONS: Record<NonNullable<GleanImportItem['reason']>, string> = {
   rate_limited: 'Glean asked Sim to slow down. Sim will try again.',
   glean_unavailable: "Glean didn't respond. Sim will try again.",
   removed_in_source: 'It was removed in Glean, so Sim removed it too.',
+  files_off: 'It needs Files, which is turned off for you.',
   memory_off: 'Memory is turned off in Sim for now. Sim will try again.',
   chat_off: 'It needs Chat, which is turned off for you.',
   memory_erasing: 'Sim is still clearing your earlier memories. Sim will try again.',
@@ -176,7 +186,7 @@ const ITEM_REASONS: Record<NonNullable<GleanImportItem['reason']>, string> = {
 
 /** How far an item has come, in a word or two beside its title. */
 export function describeProgress({ status, selected, failed }: GleanImportItem): string {
-  /** An item that came over before stays `imported` when its latest update fails. */
+  // An item that came over before stays `imported` when its latest update fails.
   if (failed) return 'Failed'
   switch (status) {
     case 'imported':
@@ -194,17 +204,23 @@ export function describeProgress({ status, selected, failed }: GleanImportItem):
   }
 }
 
+/** Sim's own words for why it refuses a link, which the person can then put right. */
+export function describeRefusal(detail: string | null): string {
+  return detail
+    ? `Sim can't take this link. ${detail.replace(/\.$/, '')}.`
+    : "Sim can't take this link."
+}
+
 /** What became of an item the report singles out, and why. */
 export function describeOutcome(item: GleanImportItem, wasKept: boolean): string {
   if (wasKept) {
     return item.conflictObjectId
-      ? "You changed it in Sim, so Glean's newer version came over as a separate copy."
+      ? "You opened or changed it in Sim, so Glean's newer version came over as a separate copy."
       : ITEM_REASONS.edited_in_sim
   }
-  /** Sim's own words are there for a link it refuses, which the person can then put right. */
   const reason =
-    item.kind === 'go_link' && item.reason === 'rejected' && item.detail
-      ? `Sim can't take this link. ${item.detail}.`
+    item.kind === 'go_link' && item.reason === 'rejected'
+      ? describeRefusal(item.detail)
       : item.reason
         ? ITEM_REASONS[item.reason]
         : "It didn't come over."
@@ -219,15 +235,24 @@ export const END_UNSURE =
 export const ITEMS_MISSING =
   "Glean counts more items in it than it gave Sim. Compare Sim's page with the project in Glean."
 
-/** Why an import stopped, by the code its run carries. */
-const RUN_ERRORS: Record<string, string> = {
-  not_registered: "Glean isn't set up for your organization any more. Ask an admin to check it.",
+/**
+ * Why an import stopped, by the code its run carries. Null for a lost sign-in, which has its own
+ * notice with a button to fix it, and for what only ends an organization's run.
+ */
+const RUN_ERRORS: Record<GleanRunError, string | null> = {
+  not_signed_in: null,
+  needs_reauth: null,
+  different_glean_host: null,
+  not_an_admin: null,
+  not_registered: "Glean isn't set up for your organization anymore. Ask an admin to check it.",
   different_glean_person:
     'You signed in to Glean as someone else. Disconnect, then connect with the account you used before.',
   glean_unavailable:
     "Glean didn't answer every time Sim asked, so some of your content may be missing or out of date here.",
   missing_permission:
-    "Your company's Glean doesn't let Sim read what an import needs. Ask your Glean admin to allow it, then try again.",
+    "Your company's Glean doesn't let Sim read what an import needs. Ask your Glean admin to allow it and to turn on Glean's memory tools, then try again.",
+  search_off:
+    'This stopped because Sim Search was turned off for your organization. Nothing that came over is lost.',
   stalled: 'This stopped before it finished. Nothing that came over is lost.',
 }
 
@@ -236,14 +261,13 @@ export function hasFoundNothing({ sections }: GleanImportRun): boolean {
   return sections.every(({ found }) => found === 0)
 }
 
-/** Null for a lost sign-in, which has its own notice with a button to fix it. */
+/** Null when there is nothing to say about the run. */
 export function describeRunError(run: GleanImportRun | null): string | null {
   if (run?.status !== 'failed' || !run.error) return null
-  if (run.error === 'not_signed_in' || run.error === 'needs_reauth') return null
   if (run.error === 'glean_unavailable' && hasFoundNothing(run)) {
     return "Glean didn't answer. Try again in a few minutes."
   }
-  return RUN_ERRORS[run.error] ?? RUN_ERRORS.stalled
+  return RUN_ERRORS[run.error]
 }
 
 /** How often an organization's imports can run. Daily is the most Glean's limits leave room for. */
@@ -262,8 +286,4 @@ export function describeInterval(minutes: number): string {
   return minutes % 60 === 0
     ? `Every ${minutes / 60} hours`
     : `Every ${minutes.toLocaleString()} minutes`
-}
-
-export function countItems(count: number): string {
-  return count === 1 ? '1 item' : `${count.toLocaleString()} items`
 }

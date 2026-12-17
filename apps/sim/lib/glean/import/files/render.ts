@@ -4,11 +4,13 @@ import {
   toWellFormed,
   truncateAtCodePoint,
 } from '@sim/utils/string'
+import { escape as escapeHtml } from 'es-toolkit'
 import type { Nodes } from 'mdast'
 import remarkGfm from 'remark-gfm'
 import remarkParse from 'remark-parse'
 import { unified } from 'unified'
 import type { GleanImportNote } from '@/lib/glean/import/ledger'
+import { linksToGlean } from '@/lib/glean/links'
 import type { GleanArtifactComment, GleanArtifactItem } from '@/lib/glean/types'
 import { parseHttpUrl } from '@/lib/sim-links/validation'
 
@@ -27,9 +29,6 @@ export interface RenderedArtifact {
 }
 
 const NAME_MAX_LENGTH = 180
-/** Types whose look is lost when Glean has no file of them to give. */
-const LAID_OUT_TYPES: ReadonlySet<string> = new Set(['slide', 'spreadsheet'])
-export const GLEAN_LINK = /https?:\/\/[^\s/"'<>)]*\bglean\.com\//i
 
 /** A title as a file's name: without what a path or a file system would take to mean something. */
 export function fileStem(title: string): string {
@@ -171,18 +170,13 @@ function commentsSection(comments: readonly GleanArtifactComment[]): string {
   const threads = inThreadOrder(comments).map((thread) =>
     thread
       .map(({ author, createdAt, text }, index) => {
-        const who = `**${author}**${createdAt ? `, ${day(createdAt)}` : ''}`
+        const who = `**${plain(author)}**${createdAt ? `, ${day(createdAt)}` : ''}`
         const indent = index === 0 ? '' : '  '
-        const lines = text.trim().split('\n').join(`\n${indent}  `)
-        return `${indent}- ${who}: ${lines}`
+        return `${indent}- ${who}:\n${quoted(text.trim()).replace(/^/gm, `${indent}  `)}`
       })
       .join('\n')
   )
   return `## Comments from Glean\n\n${threads.join('\n')}\n`
-}
-
-function escapeHtml(value: string): string {
-  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 }
 
 /** Before `</body>`, where the document has one, so that what is added is still part of the page. */
@@ -228,9 +222,8 @@ export function renderArtifact(item: GleanArtifactItem): RenderedArtifact {
   }
 
   const body = sanitizeForJsonb(item.body ?? '')
-  if (LAID_OUT_TYPES.has(item.artifactType)) notes.push('layout_lost')
-  if (GLEAN_LINK.test(body)) notes.push('glean_links')
-  if (item.artifactType === 'html') {
+  if (linksToGlean(body)) notes.push('glean_links')
+  if (item.artifactType === 'html_code') {
     const credit = owner ? `<p>Shared in Glean by ${escapeHtml(owner)}</p>\n` : ''
     const added = credit + (comments.length > 0 ? htmlComments(comments) : '')
     return {
@@ -244,7 +237,7 @@ export function renderArtifact(item: GleanArtifactItem): RenderedArtifact {
     }
   }
   const parts = [
-    owner && `_Shared in Glean by ${owner}_`,
+    owner && `_Shared in Glean by ${plain(owner)}_`,
     body.trimEnd(),
     comments.length > 0 && commentsSection(comments).trimEnd(),
   ].filter(Boolean)

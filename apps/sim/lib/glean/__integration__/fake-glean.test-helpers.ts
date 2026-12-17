@@ -44,6 +44,8 @@ export interface FakeTranscript {
   updated: string
   text: string
   attachments: string[]
+  /** Why it does not open, as `read_document` says it. */
+  problem?: string
   /** Set to false for one that was only shared with the caller. */
   mine?: boolean
 }
@@ -193,6 +195,8 @@ export class FakeGlean {
   scripted: ((label: string) => FakeReply | undefined)[] = []
   /** Replaces one tool's answer. */
   overrides = new Map<string, (args: Record<string, unknown>) => object | undefined>()
+  /** Waited for before a file is given. */
+  beforeFile: (uri: string) => Promise<void> = async () => {}
   eventStream = true
   /** Sends a streamed reply as one event of several `data:` lines. */
   splitReplies = false
@@ -287,6 +291,7 @@ export class FakeGlean {
       headers['mcp-session-id'] = generateId()
       this.sessions.add(headers['mcp-session-id'])
     }
+    if (message.method === 'resources/read') await this.beforeFile(String(message.params.uri))
     const reply = JSON.stringify({ jsonrpc: '2.0', id: message.id, ...this.answer(message) })
     if (!this.eventStream) {
       response.writeHead(200, { ...headers, 'content-type': 'application/json' }).end(reply)
@@ -417,7 +422,7 @@ export class FakeGlean {
     /** Ten is what it gives when no limit is named. */
     const asked = typeof limit === 'number' ? limit : 10
     const memories = this.memories.slice(0, Math.min(asked, this.memoryCeiling))
-    /** Without any there is no list at all, not an empty one. */
+    // Without any there is no list at all, not an empty one.
     if (memories.length === 0) return 'source: ALL'
     return [
       `memories[${memories.length}]:`,
@@ -592,6 +597,9 @@ export class FakeGlean {
       const transcript = url.includes('/transcript/')
         ? this.transcripts.find((item) => item.id === id)
         : undefined
+      if (transcript?.problem) {
+        return [`  - problemType: ${transcript.problem}`, `    url: ${quote(url)}`]
+      }
       if (transcript) {
         return [
           `  - attachments[${transcript.attachments.length}]{fileId}:`,

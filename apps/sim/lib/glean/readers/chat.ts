@@ -121,7 +121,7 @@ function refTo(result: GleanSearchResult, externalId: string): GleanOtherRef {
   return {
     kind: 'chat',
     externalId,
-    /** With the title, since a chat that was only renamed may keep its date. */
+    // With the title, since a chat that was only renamed may keep its date.
     versionKey: `${updatedAt.toISOString()} ${sha256Hex(title)}`,
     title,
     sourceUrl: link,
@@ -153,7 +153,7 @@ function conversationIn({ messages }: Chat): GleanChatMessage[] {
       ...(fragments ?? []).flatMap(({ citation }) => citation ?? []),
       ...(citations ?? []),
     ].filter(({ title, url }) => title || url)
-    /** A question without text can be a file alone, and its answer needs something to follow. */
+    // A question without text can be a file alone, and its answer needs something to follow.
     if (role === 'assistant' && !text.trim() && cited.length === 0) return []
     return [{ role, text, ts: ts ?? undefined, citations: cited }]
   })

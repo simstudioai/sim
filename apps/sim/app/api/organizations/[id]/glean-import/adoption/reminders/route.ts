@@ -8,6 +8,6 @@ export const POST = defineInternalJsonRoute({
   contract: remindGleanImportMembersContract,
   operation: remindGleanImportMembers.operation,
   useCase: remindGleanImportMembers,
-  mapInput: ({ params, body }) => ({ organizationId: params.id, userIds: body.userIds }),
+  mapInput: ({ params }) => ({ organizationId: params.id }),
   present: (result) => result,
 })

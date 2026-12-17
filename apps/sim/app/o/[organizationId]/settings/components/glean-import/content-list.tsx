@@ -35,25 +35,14 @@ interface DestinationProps {
 /** Where a type's items land, as a link once there is something there to open. */
 function Destination({ organizationId, destination, children }: DestinationProps) {
   if (destination?.type === 'meeting') {
-    return (
-      <ChipLink className='-ml-2' href={organizationRoutes(organizationId).meetings}>
-        Open Meetings
-      </ChipLink>
-    )
+    return <ChipLink href={organizationRoutes(organizationId).meetings}>Open Meetings</ChipLink>
   }
   if (destination?.type === 'sim_link') {
-    return (
-      <ChipLink className='-ml-2' href={organizationRoutes(organizationId).simLinks}>
-        Open Links
-      </ChipLink>
-    )
+    return <ChipLink href={organizationRoutes(organizationId).simLinks}>Open Links</ChipLink>
   }
   if (destination?.id && destination.workspaceId) {
     return (
-      <ChipLink
-        className='-ml-2'
-        href={folderedResourceListHref('file', destination.workspaceId, destination.id)}
-      >
+      <ChipLink href={folderedResourceListHref('file', destination.workspaceId, destination.id)}>
         Open folder
       </ChipLink>
     )
@@ -64,7 +53,7 @@ function Destination({ organizationId, destination, children }: DestinationProps
 interface SectionRowProps {
   organizationId: string
   section: ImportedSection
-  counts: GleanImportReport['sections'][number] | undefined
+  counts: GleanImportReport['sections'][number]
   /** Why nothing of this type can come over now; null when it can. */
   blocked: string | null
   asOf: string
@@ -87,33 +76,33 @@ function SectionRow({
   const [open, setOpen] = useState(false)
   const { label, detail, landsIn } = SECTION_COPY[section]
   const {
-    found = 0,
-    tickable = 0,
-    tickableSelected = 0,
-    selected = 0,
-    imported = 0,
-    failed = 0,
-    notImportable = 0,
-    unopened = 0,
-    deletedInSim = 0,
-  } = counts ?? {}
+    found,
+    tickable,
+    tickableSelected,
+    selected,
+    imported,
+    importedSelected,
+    failed,
+    notImportable,
+    unopened,
+    deletedInSim,
+    destination,
+  } = counts
   const canChoose = blocked === null && found > 0
   /** Never more than are ticked: unticking the whole type shows before the rest is counted again. */
   const deleted = Math.min(selected, deletedInSim)
   /** Everything ticking the type can reach, which leaves out what belongs to someone else. */
   const isAll = tickableSelected === tickable
   /** With nothing found yet, the box says whether new items of the type will come over. */
-  const isEmpty = blocked === null && found === 0 && counts !== undefined
-  const takesNew = counts?.mode === 'all_except_excluded'
+  const isEmpty = blocked === null && found === 0
+  const takesNew = counts.mode === 'all_except_excluded'
   const canOpen =
-    counts?.destination?.type === 'meeting' ||
-    counts?.destination?.type === 'sim_link' ||
-    Boolean(counts?.destination?.id)
+    destination?.type === 'meeting' || destination?.type === 'sim_link' || Boolean(destination?.id)
 
   const describeCount = () => {
     if (found === 0) return 'None'
     if (hasImported && selected > 0) {
-      const done = Math.min(selected, counts?.importedSelected ?? 0)
+      const done = Math.min(selected, importedSelected)
       return `${done.toLocaleString()} of ${selected.toLocaleString()} imported`
     }
     if (hasImported) {
@@ -156,7 +145,7 @@ function SectionRow({
                 {blocked === null && unopened > 0 && ` ${describeUnopened(section, unopened)}`}
                 {blocked === null &&
                   found > 0 &&
-                  counts?.ownersUnknown &&
+                  counts.ownersUnknown &&
                   ` ${describeOwnersUnknown(selected)}`}
               </span>
             </span>
@@ -179,8 +168,13 @@ function SectionRow({
               )}
             </span>
           </button>
-          <span className='flex h-5 w-[128px] shrink-0 items-center text-[var(--text-muted)] text-sm max-sm:hidden'>
-            <Destination organizationId={organizationId} destination={counts?.destination ?? null}>
+          <span
+            className={cn(
+              'flex h-5 w-[128px] shrink-0 items-center text-[var(--text-muted)] text-sm max-sm:hidden',
+              canOpen && '-ml-2 w-[136px]'
+            )}
+          >
+            <Destination organizationId={organizationId} destination={destination}>
               {landsIn}
             </Destination>
           </span>
@@ -200,8 +194,8 @@ function SectionRow({
           </button>
         </div>
         {canOpen && (
-          <div className='pb-2 pl-[38px] sm:hidden'>
-            <Destination organizationId={organizationId} destination={counts?.destination ?? null}>
+          <div className='pb-2 pl-[30px] sm:hidden'>
+            <Destination organizationId={organizationId} destination={destination}>
               {landsIn}
             </Destination>
           </div>
@@ -235,27 +229,31 @@ export function ContentList({ organizationId, state, report, asOf }: ContentList
   const update = useUpdateGleanImportSelection(organizationId)
   return (
     <ul className='overflow-hidden rounded-lg border border-[var(--border)]'>
-      {sectionsOf(state).map((section) => (
-        <SectionRow
-          key={section}
-          organizationId={organizationId}
-          section={section}
-          counts={report.sections.find((row) => row.section === section)}
-          blocked={blockedReason(state, section)}
-          asOf={asOf}
-          hasImported={state.firstImportedAt !== null}
-          onTickAll={(selected) =>
-            update.mutate({
-              body: {
-                sections: [{ section, mode: selected ? 'all_except_excluded' : 'only_selected' }],
-              },
-            })
-          }
-          onTick={({ id, status }, selected) =>
-            update.mutate({ body: { items: [{ id, selected }] }, section, status })
-          }
-        />
-      ))}
+      {sectionsOf(state).map((section) => {
+        const counts = report.sections.find((row) => row.section === section)
+        if (!counts) return null
+        return (
+          <SectionRow
+            key={section}
+            organizationId={organizationId}
+            section={section}
+            counts={counts}
+            blocked={blockedReason(state, section)}
+            asOf={asOf}
+            hasImported={state.firstImportedAt !== null}
+            onTickAll={(selected) =>
+              update.mutate({
+                body: {
+                  sections: [{ section, mode: selected ? 'all_except_excluded' : 'only_selected' }],
+                },
+              })
+            }
+            onTick={({ id, status }, selected) =>
+              update.mutate({ body: { items: [{ id, selected }] }, section, status })
+            }
+          />
+        )
+      })}
     </ul>
   )
 }
@@ -274,7 +272,7 @@ export function KeepImporting({ organizationId, state }: KeepImportingProps) {
         <Label htmlFor='glean-keep-importing'>Keep importing</Label>
         <p className='text-pretty text-[var(--text-muted)] text-caption'>
           New and changed items come over{' '}
-          {describeInterval(state.syncIntervalMinutes).toLowerCase()}. Anything you untick stays
+          {describeInterval(state.syncIntervalMinutes).toLowerCase()}. Anything you deselect stays
           out.
         </p>
       </div>

@@ -2,6 +2,7 @@
  * Imported documents as files, on real PostgreSQL and storage: Glean's changes reach a file nobody
  * touched, and never a word the person wrote.
  */
+import { existsSync } from 'node:fs'
 import { db } from '@sim/db'
 import {
   folder,
@@ -10,25 +11,20 @@ import {
   workspaceFiles,
   workspaceFileVersion,
 } from '@sim/db/schema'
-import { eq, sql } from 'drizzle-orm'
+import { uploadsSetupMock } from '@sim/testing/mocks/uploads-setup.mock'
+import { and, eq, gt, inArray, sql } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const storage = vi.hoisted(() => ({ root: '' }))
 const wiring = vi.hoisted(() => ({ source: undefined as unknown, kinds: [] as unknown[] }))
-vi.mock('@/lib/uploads/core/setup.server', () => ({
-  get UPLOAD_DIR_SERVER() {
-    return storage.root
-  },
-}))
+vi.mock('@/lib/uploads/core/setup.server', () => uploadsSetupMock)
 vi.mock('@/lib/glean/import/wiring', () => ({ gleanImportWiring: wiring }))
 
 import { buildFileDocSeed } from '@/lib/collab-doc/seed'
-import { GLEAN_IMPORT_STAGED_FILE_EVENT } from '@/lib/glean/import/events'
-import { deleteUnusedBytes } from '@/lib/glean/import/files/staging'
-import { gleanFileWriter } from '@/lib/glean/import/files/writer'
+import { artifactFileWriter } from '@/lib/glean/import/files/artifact-writer'
 import {
   addPerson,
   document,
+  editFile,
   FakeGlean,
   filesIn,
   importOf,
@@ -39,14 +35,14 @@ import { importWith } from '@/lib/glean/import/kinds'
 import { workOnRun } from '@/lib/glean/import/run'
 import { GleanRunLostError, startRun } from '@/lib/glean/import/runs'
 import type { GleanArtifactItem } from '@/lib/glean/types'
+import { deliver, HOUR_MS } from '@/lib/meetings/fixtures.test-helpers'
 import {
   deleteWorkspaceFile,
   renameWorkspaceFile,
-  updateWorkspaceFileContent,
 } from '@/lib/uploads/contexts/workspace/file-manager'
 import { WORKSPACE_FILE_STORAGE_CLEANUP_OUTBOX_EVENT } from '@/lib/uploads/contexts/workspace/file-outbox-events'
 
-withGleanFixtures(storage)
+withGleanFixtures()
 
 let glean: FakeGlean
 let person: Awaited<ReturnType<typeof addPerson>>
@@ -55,7 +51,7 @@ let workspaceId: string
 beforeEach(async () => {
   glean = new FakeGlean()
   wiring.source = glean
-  wiring.kinds = [importWith(gleanFileWriter)]
+  wiring.kinds = [importWith(artifactFileWriter)]
   person = await addPerson()
   if (!person.workspaceId) throw new Error('The person has no workspace')
   workspaceId = person.workspaceId
@@ -72,11 +68,7 @@ async function importNow(...items: GleanArtifactItem[]) {
 const doc = (body: string, values: Parameters<typeof document>[1] = {}) =>
   document('doc', { title: 'Plan', body, ...values })
 
-const edit = (fileId: string, text: string) =>
-  updateWorkspaceFileContent(workspaceId, fileId, person.userId, Buffer.from(text), undefined, {
-    version: { source: 'user', authorUserId: person.userId },
-    syncLiveDoc: false,
-  })
+const edit = (fileId: string, text: string) => editFile(person, workspaceId, fileId, text)
 
 const versionCount = (fileId: string) =>
   db.$count(workspaceFileVersion, eq(workspaceFileVersion.fileId, fileId))
@@ -340,37 +332,25 @@ describe('storage', () => {
     expect(await cleanups()).toBe(before + 1)
   })
 
-  it('finds bytes a worker stored and died with, and keeps those a file came to hold', async () => {
-    await importNow(doc('one', { title: 'Secret plan' }))
-    glean.beforeRead = () => {}
-    const died = vi.spyOn(gleanFileWriter, 'write').mockImplementation(async () => {
-      throw new GleanRunLostError()
-    })
-    const discard = vi.spyOn(gleanFileWriter, 'discard').mockResolvedValue()
-    await importNow(doc('two', { title: 'Secret plan' }))
+  it('deletes bytes a worker stored and died with, and only those', async () => {
+    await importNow(doc('one'))
+    expect(await scheduledCleanups(), 'the file holds these').toEqual([])
+
+    const died = vi.spyOn(artifactFileWriter, 'write').mockRejectedValue(new GleanRunLostError())
+    const discard = vi.spyOn(artifactFileWriter, 'discard').mockResolvedValue()
+    await importNow(doc('two'))
     died.mockRestore()
     discard.mockRestore()
 
-    const staged = (await outboxEvents(GLEAN_IMPORT_STAGED_FILE_EVENT)).filter(({ key }) =>
-      key.includes(workspaceId)
-    )
-    expect(staged).toHaveLength(2)
-    expect(staged.map(({ key }) => key).join()).not.toContain('Secret')
-    for (const { key } of staged) await deleteUnusedBytes(key)
-
-    const deleted = (await outboxEvents(WORKSPACE_FILE_STORAGE_CLEANUP_OUTBOX_EVENT)).map(
-      ({ key }) => key
-    )
-    const [held] = await db
-      .select({ id: workspaceFiles.id, key: workspaceFiles.key })
-      .from(workspaceFiles)
-      .where(eq(workspaceFiles.workspaceId, workspaceId))
-    expect(deleted).not.toContain(held.key)
-    await edit(held.id, 'newer')
-    const before = await cleanups()
-    await deleteUnusedBytes(held.key)
-    expect(await cleanups(), 'now held by the file’s history').toBe(before)
-    expect(deleted).toContain(staged.find(({ key }) => key !== held.key)?.key)
+    const [left, ...others] = await scheduledCleanups()
+    expect(others).toEqual([])
+    expect(left.availableAt.getTime()).toBeGreaterThan(Date.now() + HOUR_MS)
+    const path = `${uploadsSetupMock.UPLOAD_DIR_SERVER}/${left.key}`
+    expect(existsSync(path)).toBe(true)
+    await db.update(outboxEvent).set({ availableAt: new Date() }).where(eq(outboxEvent.id, left.id))
+    await deliver(left.id, WORKSPACE_FILE_STORAGE_CLEANUP_OUTBOX_EVENT)
+    expect(existsSync(path)).toBe(false)
+    expect(texts(await filesIn(workspaceId))).toEqual({ 'Plan.md': 'one' })
   })
 
   it('is named after the kind of file alone, though a title can look like it has an ending', async () => {
@@ -387,33 +367,46 @@ describe('storage', () => {
     expect(key).toMatch(/-imported\.pdf$/)
   })
 
-  it('does not commit bytes that may have been deleted while the worker was held up', async () => {
-    const now = Date.now()
-    glean.beforeRead = () => {}
-    const { stage } = gleanFileWriter
-    const heldUp = vi.spyOn(gleanFileWriter, 'stage').mockImplementation(async (input) => {
+  it('does not commit bytes whose deletion began while the worker was held up', async () => {
+    const [file] = await importNow(doc('one'))
+    const { stage } = artifactFileWriter
+    const heldUp = vi.spyOn(artifactFileWriter, 'stage').mockImplementation(async (input) => {
       const staged = await stage?.(input)
-      return staged ? { ...staged, stagedAt: now - 2 * 3_600_000 } : null
+      await db
+        .update(outboxEvent)
+        .set({ status: 'processing' })
+        .where(
+          inArray(
+            outboxEvent.id,
+            (await scheduledCleanups()).map(({ id }) => id)
+          )
+        )
+      return staged ?? null
     })
-    await importNow(doc('one'))
+    await importNow(doc('two'), document('new'))
     heldUp.mockRestore()
 
-    expect(await filesIn(workspaceId)).toEqual([])
+    expect(await filesIn(workspaceId)).toEqual([file])
     expect((await itemsOf(person)).doc.pending).toBe(true)
+    expect((await itemsOf(person)).new.pending).toBe(true)
   })
 
-  const outboxEvents = async (eventType: string) =>
-    (
-      await db
-        .select({ payload: outboxEvent.payload })
-        .from(outboxEvent)
-        .where(eq(outboxEvent.eventType, eventType))
-        .orderBy(outboxEvent.createdAt)
-    ).map(({ payload }) => payload as { key: string })
+  const isCleanup = and(
+    eq(outboxEvent.eventType, WORKSPACE_FILE_STORAGE_CLEANUP_OUTBOX_EVENT),
+    eq(outboxEvent.status, 'pending')
+  )
+  const ofWorkspace = () => sql`${outboxEvent.payload} ->> 'key' LIKE ${`%${workspaceId}%`}`
 
-  const cleanups = () =>
-    db.$count(
-      outboxEvent,
-      sql`${outboxEvent.eventType} = ${WORKSPACE_FILE_STORAGE_CLEANUP_OUTBOX_EVENT} AND ${outboxEvent.payload} ->> 'key' LIKE ${`%${workspaceId}%`}`
-    )
+  /** Deletions that are still to come, unless a file takes the bytes first. */
+  const scheduledCleanups = () =>
+    db
+      .select({
+        id: outboxEvent.id,
+        key: sql<string>`${outboxEvent.payload} ->> 'key'`,
+        availableAt: outboxEvent.availableAt,
+      })
+      .from(outboxEvent)
+      .where(and(isCleanup, ofWorkspace(), gt(outboxEvent.availableAt, new Date())))
+
+  const cleanups = () => db.$count(outboxEvent, and(isCleanup, ofWorkspace()))
 })

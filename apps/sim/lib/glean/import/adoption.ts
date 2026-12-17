@@ -1,5 +1,6 @@
 import { db } from '@sim/db'
 import { member, sourceImport, user } from '@sim/db/schema'
+import { generateId } from '@sim/utils/id'
 import {
   and,
   asc,
@@ -22,21 +23,19 @@ import {
   resumeKeyset,
   textKey,
 } from '@/lib/api/list-query'
-import { OrganizationMembershipNotFoundError } from '@/lib/core/application/organization-authorization'
+import { acquireSharedOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { enqueueOutboxEvents } from '@/lib/core/outbox/service'
-import { IMPORT_SOURCE } from '@/lib/glean/import/conditions'
+import { IMPORT_SOURCE, tally } from '@/lib/glean/import/conditions'
 import { turnedOff } from '@/lib/glean/import/errors'
 import { GLEAN_IMPORT_NOTICE_EVENT, type GleanImportNotice } from '@/lib/glean/import/events'
-import { lockImport } from '@/lib/glean/import/runs'
-import { readSettings } from '@/lib/glean/import/settings'
+import { GLEAN_IMPORT_PAGE_SIZE, type GleanAdoptionState } from '@/lib/glean/import/ledger'
+import { holdSettings, readSettings } from '@/lib/glean/import/settings'
+import { isKnowledgeMemberAccessAvailable } from '@/lib/knowledge/access/availability'
 
-const PAGE_SIZE = 50
 /** A person is reminded at most this often, whoever asks. */
 const REMIND_EVERY_MS = 3 * 24 * 60 * 60_000
-/** People reminded by one request that names nobody. Each is a transaction of their own. */
-const REMIND_BATCH_SIZE = 200
-
-export type GleanAdoptionState = 'not_started' | 'connected' | 'imported'
+/** People reminded by one request, in one transaction. No more emails can be owed at once. */
+const REMIND_BATCH_SIZE = 1_000
 
 /** How far each current member has come. Counts and dates only: an admin never sees an item. */
 const columns = {
@@ -108,7 +107,7 @@ export async function readAdoption(organizationId: string) {
         members: count(),
         connected: count(sourceImport.connectedAt),
         imported: count(sourceImport.firstImportedAt),
-        remindable: sql<number>`count(*) FILTER (WHERE ${isToRemind(remindedBeforeAt(new Date()))})::int`,
+        remindable: tally(isToRemind(remindedBeforeAt(new Date()))),
       })
       .from(member)
       .leftJoin(sourceImport, ofMember)
@@ -133,135 +132,87 @@ export async function listAdoptionMembers(
     )
   )
     .orderBy(...keysetOrderBy(keys, 'asc'))
-    .limit(PAGE_SIZE + 1)
-  return keysetPage(keys, rows, PAGE_SIZE)
-}
-
-const STATE_LABELS: Record<GleanAdoptionState, string> = {
-  not_started: 'Not started',
-  connected: 'Started',
-  imported: 'Imported',
+    .limit(GLEAN_IMPORT_PAGE_SIZE + 1)
+  return keysetPage(keys, rows, GLEAN_IMPORT_PAGE_SIZE)
 }
 
 /**
- * What the organization's adoption export says of these members' imports, as columns to add to it;
- * null where no admin has saved any import settings. Counts only, as everywhere an admin looks.
+ * How far these members have come, by their user ID, for the organization's adoption export. Null
+ * wherever the adoption page shows nothing of it either. Counts only, as everywhere an admin looks.
  */
-export async function readAdoptionColumns(
+export async function readAdoptionByMember(
   organizationId: string,
   userIds: string[]
-): Promise<{ headers: string[]; cellsOf: (userId: string) => string[] } | null> {
-  if (!(await readSettings(organizationId))) return null
-  const rows =
-    userIds.length === 0
-      ? []
-      : await membersWithImports(
-          and(eq(member.organizationId, organizationId), inArray(member.userId, userIds))
-        )
-  const byUser = new Map(rows.map((row) => [row.userId, row]))
-  return {
-    headers: [
-      'Glean import',
-      'Last Glean import (UTC)',
-      'Imported from Glean',
-      'Failed to import from Glean',
-    ],
-    cellsOf(userId) {
-      const row = byUser.get(userId)
-      if (!row) return ['', '', '', '']
-      return [
-        STATE_LABELS[adoptionStateOf(row)],
-        row.lastImportAt?.toISOString() ?? '',
-        String(row.importedCount),
-        String(row.failedCount),
-      ]
-    },
-  }
-}
-
-/** The next members to remind, and how many of those yet to import were reminded too recently. */
-async function membersToRemind(organizationId: string, remindedBefore: Date) {
-  /** One snapshot, so someone another admin reminds in between is not counted on both sides. */
-  const { due, recent } = await db.transaction(
-    async (tx) => {
-      const due = await tx
-        .select({ userId: member.userId })
-        .from(member)
-        .leftJoin(sourceImport, ofMember)
-        .where(and(eq(member.organizationId, organizationId), isToRemind(remindedBefore)))
-        .orderBy(asc(member.userId))
-        .limit(REMIND_BATCH_SIZE + 1)
-      const [{ recent }] = await tx
-        .select({ recent: count() })
-        .from(member)
-        .leftJoin(sourceImport, ofMember)
-        .where(
-          and(
-            eq(member.organizationId, organizationId),
-            isNull(sourceImport.firstImportedAt),
-            gt(sourceImport.lastRemindedAt, remindedBefore)
-          )
-        )
-      return { due, recent }
-    },
-    { isolationLevel: 'repeatable read', accessMode: 'read only' }
+): Promise<Record<string, GleanAdoptionMember> | null> {
+  if (!(await isKnowledgeMemberAccessAvailable({ organizationId }))) return null
+  const settings = await readSettings(organizationId)
+  if (!settings) return null
+  const rows = await membersWithImports(
+    and(eq(member.organizationId, organizationId), inArray(member.userId, userIds))
   )
-  return {
-    userIds: due.slice(0, REMIND_BATCH_SIZE).map(({ userId }) => userId),
-    recent,
-    hasMore: due.length > REMIND_BATCH_SIZE,
-  }
+  const isShown =
+    settings.enabled || rows.some((row) => row.connectedAt !== null || row.firstImportedAt !== null)
+  return isShown ? Object.fromEntries(rows.map((row) => [row.userId, row])) : null
 }
 
 /**
- * Reminds members who have not imported yet: the named ones, or the next batch of all of them.
- * Someone who has, who was reminded in the last few days, or who is not a member, is left alone.
- * Marking a person reminded and owing them the email are one step, so nobody is marked without
- * getting it, and asking again goes on from there.
+ * Reminds the next batch of members who have not imported yet and were not reminded in the last few
+ * days. Marking a person reminded and owing them the email are one step, so nobody is marked without
+ * getting it, and asking again goes on from there. Several admins asking at once go one by one.
  */
 export async function remindMembers(
   organizationId: string,
-  userIds?: string[],
   now = new Date()
 ): Promise<{ reminded: number; skipped: number; hasMore: boolean }> {
-  const settings = await readSettings(organizationId)
-  if (!settings?.enabled) throw turnedOff()
   const remindedBefore = remindedBeforeAt(now)
-  const next = userIds ? null : await membersToRemind(organizationId, remindedBefore)
-  const people = next?.userIds ?? [...new Set(userIds)]
-  let reminded = 0
-  for (const userId of people) {
-    const sent = await remindOne({ organizationId, userId }, remindedBefore, now)
-    if (sent) reminded++
-  }
-  return {
-    reminded,
-    skipped: people.length - reminded + (next?.recent ?? 0),
-    hasMore: next?.hasMore ?? false,
-  }
-}
-
-async function remindOne(
-  person: { organizationId: string; userId: string },
-  remindedBefore: Date,
-  now: Date
-): Promise<boolean> {
-  try {
-    return await db.transaction(async (tx) => {
-      const { row } = await lockImport(tx, person, now)
-      if (row.firstImportedAt) return false
-      if (row.lastRemindedAt && row.lastRemindedAt > remindedBefore) return false
+  return db.transaction(async (tx) => {
+    const settings = await holdSettings(tx, organizationId, 'update')
+    if (!settings?.enabled) throw turnedOff()
+    // Keeps everyone found here a member until they are written down as reminded.
+    await acquireSharedOrganizationMutationLock(tx, organizationId)
+    const [{ recent }] = await tx
+      .select({ recent: count() })
+      .from(member)
+      .leftJoin(sourceImport, ofMember)
+      .where(
+        and(
+          eq(member.organizationId, organizationId),
+          isNull(sourceImport.firstImportedAt),
+          gt(sourceImport.lastRemindedAt, remindedBefore)
+        )
+      )
+    const due = await tx
+      .select({ userId: member.userId })
+      .from(member)
+      .leftJoin(sourceImport, ofMember)
+      .where(and(eq(member.organizationId, organizationId), isToRemind(remindedBefore)))
+      .orderBy(asc(member.userId))
+      .limit(REMIND_BATCH_SIZE + 1)
+    const people = due.slice(0, REMIND_BATCH_SIZE)
+    if (people.length > 0) {
       await tx
-        .update(sourceImport)
-        .set({ lastRemindedAt: now, updatedAt: now })
-        .where(eq(sourceImport.id, row.id))
-      await enqueueOutboxEvents<GleanImportNotice>(tx, GLEAN_IMPORT_NOTICE_EVENT, [
-        { kind: 'reminder', ...person },
-      ])
-      return true
-    })
-  } catch (error) {
-    if (error instanceof OrganizationMembershipNotFoundError) return false
-    throw error
-  }
+        .insert(sourceImport)
+        .values(
+          people.map(({ userId }) => ({
+            id: generateId(),
+            organizationId,
+            userId,
+            source: IMPORT_SOURCE,
+            lastRemindedAt: now,
+            createdAt: now,
+            updatedAt: now,
+          }))
+        )
+        .onConflictDoUpdate({
+          target: [sourceImport.organizationId, sourceImport.userId, sourceImport.source],
+          set: { lastRemindedAt: now, updatedAt: now },
+        })
+      await enqueueOutboxEvents<GleanImportNotice>(
+        tx,
+        GLEAN_IMPORT_NOTICE_EVENT,
+        people.map(({ userId }) => ({ kind: 'reminder', organizationId, userId }))
+      )
+    }
+    return { reminded: people.length, skipped: recent, hasMore: due.length > REMIND_BATCH_SIZE }
+  })
 }

@@ -21,7 +21,11 @@ import {
   getMcpOauthClientMetadataUrl,
   getMcpOauthRedirectUrl,
 } from '@/lib/mcp/oauth/client-metadata'
-import { assertPinnedOauthOrigin, pinnedClientAuthentication } from '@/lib/mcp/oauth/origin-pin'
+import {
+  assertPinnedOauthOrigin,
+  type PinnableOauthProvider,
+  pinnedClientAuthentication,
+} from '@/lib/mcp/oauth/origin-pin'
 import { getSharedHubSpotMcpClient, getSharedZoomMcpClient } from '@/lib/mcp/oauth/shared-clients'
 import {
   clearClient,
@@ -59,8 +63,9 @@ export interface PreregisteredClient {
   /**
    * The only origin the token and authorization endpoints may be on. Set for a registration
    * whose authorization server is known to share its MCP server's host. It also reduces a token
-   * refusal to its error code, treats a 5xx as an outage, keeps the recorded scopes when a
-   * response omits them, and keeps a person's grant when the server refuses the client.
+   * refusal to its error code and treats a 5xx as an outage. For a person's own grant, kept by
+   * `ManagedMcpOauthProvider`, the recorded scopes stay when a response omits them, and the grant
+   * stays when the server refuses the client.
    */
   authorizationOrigin?: string
 }
@@ -104,12 +109,13 @@ class McpOauthGrantPreservedError extends Error {
   }
 }
 
-export class SimMcpOauthProvider implements OAuthClientProvider {
+export class SimMcpOauthProvider implements PinnableOauthProvider {
   private row: McpOauthRow
   private readonly serverUrl: string
   private readonly scope?: string
   private readonly preregistered?: PreregisteredClient
   private readonly preserveGrant: boolean
+  readonly isOriginPinned: boolean
   /** Defined only for a pinned registration, so every other client keeps the SDK's own handling. */
   addClientAuthentication?: OAuthClientProvider['addClientAuthentication']
 
@@ -125,6 +131,7 @@ export class SimMcpOauthProvider implements OAuthClientProvider {
     this.scope = preregistered?.scope ?? scope
     this.preregistered = preregistered
     this.preserveGrant = preserveGrant
+    this.isOriginPinned = preregistered?.authorizationOrigin !== undefined
     this.addClientAuthentication = pinnedClientAuthentication(preregistered)
   }
 
@@ -250,6 +257,18 @@ export class SimMcpOauthProvider implements OAuthClientProvider {
   }
 }
 
+async function decryptClientSecret(serverId: string, encrypted: string): Promise<string> {
+  try {
+    return (await decryptSecret(encrypted)).decrypted
+  } catch (error) {
+    logger.error('Failed to decrypt preregistered MCP OAuth client secret', {
+      serverId,
+      error: toError(error).message,
+    })
+    throw new Error('Failed to decrypt preregistered MCP OAuth client secret')
+  }
+}
+
 export async function loadPreregisteredClient(
   serverId: string
 ): Promise<PreregisteredClient | undefined> {
@@ -316,33 +335,21 @@ export async function loadPreregisteredClient(
       throw new Error('Glean OAuth registration is not available')
     if (!row.clientId || !row.clientSecret)
       throw new Error('Glean OAuth registration is incomplete')
-  }
-  const issuer =
-    row.connectorId === 'hubspot' ? MANAGED_MCP_CONNECTORS.hubspot.authorizationServer : undefined
-  if (!row.clientId) return undefined
-  let clientSecret: string | undefined
-  if (row.clientSecret) {
-    try {
-      const { decrypted } = await decryptSecret(row.clientSecret)
-      clientSecret = decrypted
-    } catch (error) {
-      logger.error('Failed to decrypt preregistered MCP OAuth client secret', {
-        serverId,
-        error: toError(error).message,
-      })
-      throw new Error('Failed to decrypt preregistered MCP OAuth client secret')
-    }
-  }
-  if (row.connectorId === 'glean' && row.url) {
     // Glean's authorization server shares the tenant's backend host. Its exact issuer string is
     // only known from discovery, so the registration is pinned by origin instead of by issuer.
     return {
       clientId: row.clientId,
-      clientSecret,
+      clientSecret: await decryptClientSecret(serverId, row.clientSecret),
       scope: GLEAN_SIGN_IN_SCOPES.join(' '),
       tokenEndpointAuthMethod: 'client_secret_post',
       authorizationOrigin: new URL(requireManagedMcpConnectorUrl('glean', row.url)).origin,
     }
   }
+  const issuer =
+    row.connectorId === 'hubspot' ? MANAGED_MCP_CONNECTORS.hubspot.authorizationServer : undefined
+  if (!row.clientId) return undefined
+  const clientSecret = row.clientSecret
+    ? await decryptClientSecret(serverId, row.clientSecret)
+    : undefined
   return { clientId: row.clientId, clientSecret, issuer }
 }

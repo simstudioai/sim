@@ -5,7 +5,6 @@
  */
 import { db } from '@sim/db'
 import {
-  type ImportSource,
   meeting,
   meetingAttendee,
   meetingNote,
@@ -24,6 +23,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getMeetingContract } from '@/lib/api/contracts/meetings'
 import { presentMeeting } from '@/lib/api/server/meeting-routes'
 import type { DbTransaction } from '@/lib/db/types'
+import { meetingWriter } from '@/lib/glean/import/meetings/writer'
 import { ledgerUpdateFor } from '@/lib/glean/import/writer'
 import type { GleanMeetingItem } from '@/lib/glean/types'
 import { shareMeeting, unshareMeeting } from '@/lib/meetings/application/shares'
@@ -50,8 +50,8 @@ import {
   HOUR_MS,
   meetingRow,
   removeFixtures,
+  waitForBlockedQuery,
 } from '@/lib/meetings/fixtures.test-helpers'
-import { meetingWriter } from '@/lib/meetings/import'
 import { readMeetingReference } from '@/lib/meetings/live-reference'
 import { removeMemberMeetings } from '@/lib/meetings/membership'
 import { endAbandonedRecordings } from '@/lib/meetings/recording'
@@ -63,14 +63,6 @@ vi.hoisted(() => {
   vi.stubEnv('ELEVENLABS_API_KEY', 'fixture')
 })
 vi.mock('@/lib/messaging/email/mailer', () => emailMailerMock)
-/** With a second source, made up, to import the same IDs from. */
-vi.mock('@sim/db/constants', async (importOriginal) => {
-  const constants = await importOriginal<typeof import('@sim/db/constants')>()
-  return { ...constants, IMPORT_SOURCES: [...constants.IMPORT_SOURCES, 'made_up'] }
-})
-
-/** A source the types do not know, as a value from anywhere but the code could be. */
-const sourceNamed = (name: string) => name as ImportSource
 
 const STARTED = new Date('2026-03-04T17:00:00.000Z')
 const ENDED = new Date('2026-03-04T17:30:00.000Z')
@@ -118,11 +110,11 @@ function glean(
 }
 
 /** The import's record of a meeting it has listed and not yet written. */
-async function listed(item: GleanMeetingItem, listedBy = importId): Promise<string> {
+async function listed(item: GleanMeetingItem): Promise<string> {
   const id = generateId()
   await db.insert(sourceImportItem).values({
     id,
-    importId: listedBy,
+    importId,
     kind: 'meeting',
     section: 'meeting',
     externalId: item.externalId,
@@ -146,8 +138,7 @@ async function recordOf(id: string) {
 function importOnce(
   recordId: string,
   item: GleanMeetingItem,
-  after: (tx: DbTransaction) => Promise<void> = async () => {},
-  source: ImportSource = 'glean'
+  after: (tx: DbTransaction) => Promise<void> = async () => {}
 ) {
   return db.transaction(async (tx) => {
     const [record] = await tx
@@ -156,13 +147,18 @@ function importOnce(
       .where(eq(sourceImportItem.id, recordId))
       .for('update')
     const { simObjectType: type, simObjectId: id, simRevision: revision } = record
-    const result = await meetingWriter(source).write(tx, {
+    const result = await meetingWriter.write(tx, {
       person: { organizationId, userId: owner },
       ledgerItemId: recordId,
       item: { ...item, externalId: record.externalId },
       prior:
         type && id && revision
-          ? { object: { type, id, revision }, conflictCopy: null, extraObjects: [] }
+          ? {
+              object: { type, id, revision },
+              conflictCopy: null,
+              extraObjects: [],
+              notes: record.notes,
+            }
           : null,
       destinations: {},
       staged: undefined,
@@ -267,7 +263,7 @@ describe('a past meeting comes over', () => {
       transcriptUnavailable: 'imported',
       recorder: null,
     })
-    /** A year of meetings imported today did not all change today. */
+    // A year of meetings imported today did not all change today.
     expect((await meetingRow(id)).updatedAt).toEqual(UPDATED)
     await expect(page(id, colleague)).rejects.toMatchObject({ code: 'not_found' })
     expect(await recordOf(recordId)).toMatchObject({ status: 'imported', simObjectId: id })
@@ -317,7 +313,7 @@ describe('a past meeting comes over', () => {
       title: 'AB',
       summary: { gist: 'beforeafter \ufffd', body: '' },
     })
-    /** Hashed as it is stored, or the meeting would pass for edited and never update again. */
+    // Hashed as it is stored, or the meeting would pass for edited and never update again.
     expect(await again({ summary: 'It moves to June.' })).toBe('updated')
   })
 
@@ -359,7 +355,7 @@ describe('a past meeting comes over', () => {
     ['lines broken on purpose', 'Owner: Priya  \nDue: Friday\n\nWe met.'],
     ['an indented first line', '    npm run build\n\nWe met.'],
     ['a first line indented with a tab', '  \tnpm run build\n\nWe met.'],
-    /** Also slow enough to time out if what reads it backtracks over the spaces. */
+    // Also slow enough to time out if what reads it backtracks over the spaces.
     ['one very long paragraph, mostly spaces', `a${' '.repeat(290_000)}b`],
   ])('with a summary kept whole when it has %s', async (_, summary) => {
     const { id } = await imported({ summary })
@@ -448,44 +444,6 @@ describe('a past meeting comes over', () => {
     await remove(id)
     expect(await importOnce(await listed(glean(key, parts)), glean(key, parts))).toEqual(skipped)
     expect(await meetingsOf(owner)).toBe(1)
-  })
-
-  it('as its own meeting when another source gives one the same ID, and stays its own', async () => {
-    const source = sourceNamed('made_up')
-    const otherImport = generateId()
-    await db.insert(sourceImport).values({ id: otherImport, organizationId, userId: owner, source })
-    const first = await imported({ summary: SUMMARY })
-    const item = glean(first.key, { summary: 'From elsewhere.' })
-    const recordId = await listed(item, otherImport)
-    const result = await importOnce(recordId, item, undefined, source)
-    if (result.outcome !== 'created') throw new Error(`The meeting was ${result.outcome}`)
-    const { id } = result.object
-
-    expect(id).not.toBe(first.id)
-    expect(await meetingRow(id)).toMatchObject({
-      importSource: source,
-      importExternalId: item.externalId,
-    })
-    const revised = glean(first.key, { summary: 'It moved.' })
-    expect(await importOnce(recordId, revised, undefined, source)).toMatchObject({
-      outcome: 'updated',
-      object: { id },
-    })
-    expect((await page(first.id)).summary).toMatchObject({
-      gist: 'The halyard launch moves to May.',
-    })
-    expect(await first.again({ summary: SUMMARY })).toBe('unchanged')
-    expect(await meetingsOf(owner)).toBe(2)
-  })
-
-  it('never from a source Sim has no name for, which the database would take', async () => {
-    const item = glean(generateId(), { summary: SUMMARY })
-    const recordId = await listed(item)
-
-    await expect(importOnce(recordId, item, undefined, sourceNamed('unknown'))).rejects.toThrow(
-      'Meetings are not imported from this source'
-    )
-    expect(await meetingsOf(owner)).toBe(0)
   })
 
   it('with both texts when Glean keeps them under the ID of the notes', async () => {
@@ -586,7 +544,7 @@ describe('a later run', () => {
 
     const changed = { summary: 'Changed in Glean.', notes: 'Changed in Glean' }
     expect(await again(changed, { title: 'Changed in Glean' })).toBe('kept_sim_edit')
-    /** The edit is not taken for the import's own write by the run after, either. */
+    // The edit is not taken for the import's own write by the run after, either.
     expect(await again({ summary: 'Changed again.', notes: NOTES })).toBe('kept_sim_edit')
 
     expect(await page(id)).toEqual(before)
@@ -633,16 +591,7 @@ describe('a later run', () => {
 
     const run = again({ summary: 'Changed in Glean.', notes: 'Changed in Glean' })
     try {
-      await vi.waitFor(
-        async () => {
-          const [{ waiting }] = await db.execute<{ waiting: number }>(
-            sql`SELECT count(*)::int AS waiting FROM pg_stat_activity
-                WHERE datname = current_database() AND wait_event_type = 'Lock'`
-          )
-          expect(waiting).toBeGreaterThan(0)
-        },
-        { timeout: 3_000 }
-      )
+      await waitForBlockedQuery()
     } finally {
       finish.resolve()
       await editing
@@ -668,10 +617,10 @@ describe('a later run', () => {
         summary: { gist: 'The halyard launch moves to May.' },
         notes: NOTES,
       })
-      /** Nothing of Glean's was held back, so there is nothing to report. */
+      // Nothing of Glean's was held back, so there is nothing to report.
       expect((await recordOf(recordId)).reason).toBeNull()
 
-      /** The next run neither writes it again nor takes the name for the import's own. */
+      // The next run neither writes it again nor takes the name for the import's own.
       expect(await again({ ...first, ...late })).toBe('unchanged')
       expect(await page(id)).toEqual(added)
       const table = part === 'notes' ? meetingNote : meetingSummary
@@ -706,7 +655,7 @@ describe('a later run', () => {
       reason: 'edited_in_sim',
       notes: ['glean_links'],
     })
-    /** Removed after it was added late, it is still a part the import once wrote. */
+    // Removed after it was added late, it is still a part the import once wrote.
     await db.delete(meetingSummary).where(eq(meetingSummary.meetingId, id))
     expect(await again({ summary: 'Changed again', notes: NOTES })).toBe('kept_sim_edit')
     expect((await page(id)).summary).toBeNull()
