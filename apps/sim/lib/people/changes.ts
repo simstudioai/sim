@@ -70,6 +70,35 @@ export function changedFields(before: string, after: string): SQL {
 }
 
 /**
+ * Moves saved history to the key each person has after this publish, where they are the person or
+ * anyone's manager. A SCIM provider may edit an `externalId` in place, or first send one, for a
+ * user resource it keeps: left under the old key, that person's earlier changes would name no one,
+ * and as a manager they would lose sight of their own reports' departures. All keys move in one
+ * statement, so two people whose IDs were swapped each keep their own history.
+ */
+async function moveHistoryToNewKeys(tx: DbTransaction, { organizationId, runId }: StageRun) {
+  const managerMoved = (side: 'before' | 'after') =>
+    sql.raw(`CASE WHEN m.keys ? (c.${side}->>'managerKey')
+      THEN jsonb_set(c.${side}, '{managerKey}', m.keys->(c.${side}->>'managerKey')) ELSE c.${side} END`)
+  await tx.execute(sql`
+    WITH moved AS MATERIALIZED (
+      SELECT jsonb_object_agg(${personKey('e')}, ${personKey('s')}) AS keys
+      FROM ${entry} e JOIN ${stage} s ON s.external_id = e.external_id
+      WHERE e.organization_id = ${organizationId} AND s.organization_id = ${organizationId}
+        AND s.run_id = ${runId} AND e.source_key IS DISTINCT FROM s.source_key
+    )
+    UPDATE ${change} c SET person_key = coalesce(m.keys->>c.person_key, c.person_key),
+      managers = ARRAY(SELECT coalesce(m.keys->>k.key, k.key)
+        FROM unnest(c.managers) WITH ORDINALITY k(key, position) ORDER BY k.position),
+      before = ${managerMoved('before')}, after = ${managerMoved('after')}
+    FROM moved m
+    WHERE m.keys IS NOT NULL AND c.organization_id = ${organizationId}
+      AND (m.keys ? c.person_key OR m.keys ?| c.managers
+        OR m.keys ? (c.before->>'managerKey') OR m.keys ? (c.after->>'managerKey'))
+  `)
+}
+
+/**
  * Records what this publish changes, in the publish's transaction and before it writes the
  * entries: everyone staged but not published joins, everyone published but not staged leaves, and
  * anyone whose published fields differ changes. It compares the final staged values, after
@@ -85,7 +114,11 @@ export function changedFields(before: string, after: string): SQL {
  * that changes nothing writes nothing. Changes carry the time they are written, which is nearer
  * the publish's commit than the start of its transaction.
  */
-export async function recordDirectoryChanges(tx: DbTransaction, run: StageRun): Promise<void> {
+export async function recordDirectoryChanges(
+  tx: DbTransaction,
+  run: StageRun,
+  source: typeof sync.$inferSelect.source
+): Promise<void> {
   const { organizationId, runId } = run
   const [state] = await tx.execute<{ published: boolean; nestloop: string; jit: string }>(sql`
     SELECT last_success_at IS NOT NULL AS published, current_setting('enable_nestloop') AS nestloop,
@@ -101,6 +134,8 @@ export async function recordDirectoryChanges(tx: DbTransaction, run: StageRun): 
   await tx.execute(
     sql`SELECT set_config('enable_nestloop', 'off', true), set_config('jit', 'off', true)`
   )
+  // Only a SCIM person's key can change under one external ID: the other sources' key is that ID.
+  if (source === 'scim') await moveHistoryToNewKeys(tx, run)
   const chained = await tx.execute<{ id: string; live: string | null; staged: string | null }>(sql`
     WITH live AS MATERIALIZED (
       SELECT e.external_id AS id, e.source_key, ${personKey('e')} AS key,

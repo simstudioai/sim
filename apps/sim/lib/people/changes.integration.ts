@@ -192,8 +192,9 @@ describe('recording', () => {
       person(org, 'mover', 'ceo'),
       person(org, 'hire', 'lead', { department: 'Platform' }),
     ])
-    const events = Object.fromEntries((await recorded(org)).map((e) => [e.personKey, e]))
-    expect(Object.keys(events).sort()).toEqual(['hire', 'leaver', 'mover', 'promoted'])
+    const rows = await recorded(org)
+    expect(rows.map((e) => e.personKey).sort()).toEqual(['hire', 'leaver', 'mover', 'promoted'])
+    const events = Object.fromEntries(rows.map((e) => [e.personKey, e]))
     expect(events.leaver).toMatchObject({
       kind: 'left',
       after: null,
@@ -387,6 +388,54 @@ describe('SCIM identity', () => {
       after: { name: 'Report Renamed', managerKey: 'scim:okta-lead' },
       managers: [],
     })
+  })
+
+  it('keeps people’s history, and a manager’s past departures, when the provider edits an ID in place or first sends one', async () => {
+    const connectionId = generateId()
+    const org = await connectedOrganization('scim', connectionId)
+    await db.insert(scimConnection).values({ id: connectionId, organizationId: org })
+    const lead = await provision(connectionId, 'Lead', 'okta-lead')
+    const report = await provision(connectionId, 'Report', null, { manager: lead.id })
+    const leaver = await provision(connectionId, 'Leaver', 'okta-leaver', { manager: lead.id })
+    const leadMember = generateId()
+    await db
+      .insert(member)
+      .values({ id: leadMember, organizationId: org, userId: lead.userId, role: 'member' })
+    await publishScim(org, connectionId)
+
+    const since = new Date(Date.now() - 60_000).toISOString()
+    await db.delete(scimUser).where(eq(scimUser.id, leaver.id))
+    await db
+      .update(scimUser)
+      .set({ attributes: sql`jsonb_set(${scimUser.attributes}, '{extra}', '{"title":"Manager"}')` })
+      .where(eq(scimUser.id, report.id))
+    await publishScim(org, connectionId)
+    const seenByLead = (managerPersonId?: string) =>
+      findDirectoryChanges({
+        principal: createSessionPrincipal({ userId: lead.userId }),
+        organizationId: org,
+        changedSince: since,
+        managerPersonId,
+      })
+    const all = await seenByLead()
+    const ofReports = await seenByLead(leadMember)
+    for (const { changes } of [all, ofReports])
+      expect(changes.map((change) => `${change.change} ${change.name}`).sort()).toEqual([
+        'changed Report',
+        'no_longer_in_directory Leaver',
+      ])
+
+    const renumber = (id: string, externalId: string) =>
+      db.update(scimUser).set({ externalId }).where(eq(scimUser.id, id))
+    await renumber(lead.id, 'new-lead')
+    await renumber(report.id, 'new-report')
+    await publishScim(org, connectionId)
+    expect(await seenByLead()).toEqual(all)
+    expect(await seenByLead(leadMember)).toEqual(ofReports)
+    expect((await recorded(org)).map((event) => event.personKey).sort()).toEqual([
+      'scim:new-report',
+      'scim:okta-leaver',
+    ])
   })
 })
 

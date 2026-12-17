@@ -291,7 +291,7 @@ export async function publishStagedSnapshot(
     restoredIds
   )
 
-  await recordDirectoryChanges(tx, run)
+  await recordDirectoryChanges(tx, run, source)
   // An entry an earlier release published gets its source key on the next publish.
   const written = [...PUBLISHED_COLUMNS, 'manager_external_id', 'source_key']
   const columns = (alias: string) => qualifiedColumns(alias, written)
