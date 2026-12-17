@@ -197,6 +197,7 @@ describe('an agent’s file', () => {
   it('does not ask for an export when its draft has the instructions', () => {
     const item = agent({}, { draft: version({ instructions: 'Plan better.' }) })
     expect(textOf(item)).not.toContain('rootWorkflow')
+    expect(textOf(item)).toContain('the published version may say something else')
     expect(renderAgent(item).notes).toEqual([])
     expect(textOf(item)).not.toContain('then Export')
     expect(textOf(item)).toContain('Those of its newer draft are below')
