@@ -306,6 +306,8 @@ export const documentDataSchema = z
     processingError: z.string().nullable().optional(),
     enabled: z.boolean(),
     uploadedAt: wireDateSchema,
+    /** When the content was last returned to a person or an agent, at most once a day; null if not since tracking began. */
+    lastUsedAt: nullableWireDateSchema.optional(),
     tag1: documentTagFieldSchema,
     tag2: documentTagFieldSchema,
     tag3: documentTagFieldSchema,

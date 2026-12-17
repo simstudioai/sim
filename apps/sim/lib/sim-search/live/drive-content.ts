@@ -5,13 +5,15 @@ import { documentExtension, extractDocumentText } from '@/lib/sim-search/live/fi
 import { NATIVE_RESPONSE_MAX_BYTES, NativeSearchError, segment } from '@/lib/sim-search/live/http'
 import type { NativeClient } from '@/lib/sim-search/live/types'
 
-/** Extracts bounded text from the exact downloadable PDF or DOCX identified by Drive metadata. */
-export async function readDriveFileContent(
-  client: NativeClient,
+/**
+ * The text extension of the PDF or DOCX Drive metadata describes, once the metadata shows this read
+ * may download it. Refuses before any request, so a file Drive will not hand over costs no reads.
+ */
+export function driveDownloadExtension(
   id: string,
   row: Record<string, unknown>,
   signal?: AbortSignal
-): Promise<string> {
+): 'pdf' | 'docx' {
   signal?.throwIfAborted()
   if (row.id !== id)
     throw new NativeSearchError(
@@ -42,7 +44,16 @@ export async function readDriveFileContent(
         'This file exceeds the 4 MiB live-read limit. Split it into smaller files or open the source.'
       )
   }
+  return extension
+}
 
+/** Extracts bounded text from a Drive file {@link driveDownloadExtension} allowed. */
+export async function readDriveFileContent(
+  client: NativeClient,
+  id: string,
+  extension: 'pdf' | 'docx',
+  signal?: AbortSignal
+): Promise<string> {
   let bytes: Buffer
   try {
     bytes = await client.bytes(`/drive/v3/files/${segment(id)}`, {

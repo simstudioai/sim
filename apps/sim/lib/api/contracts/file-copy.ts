@@ -39,6 +39,13 @@ export const copiedFileSchema = projectFileRecordSchema
       .datetime()
       .nullable()
       .describe('Time the current file content was written.'),
+    lastUsedAt: z.iso
+      .datetime()
+      .nullable()
+      .optional()
+      .describe(
+        'Time the file content was last returned to a person or an agent; null for a new copy.'
+      ),
     owner: fileCopyDestinationSchema.shape.owner.describe(
       'Canonical destination owner of the copied file.'
     ),

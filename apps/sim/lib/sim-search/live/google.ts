@@ -10,8 +10,15 @@ import {
   nativeText,
 } from '@/lib/sim-search/live/dates'
 import { readDiscussionSection } from '@/lib/sim-search/live/discussion'
-import { readDriveFileContent } from '@/lib/sim-search/live/drive-content'
-import { array, NativeSearchError, object, segment, string } from '@/lib/sim-search/live/http'
+import { driveDownloadExtension, readDriveFileContent } from '@/lib/sim-search/live/drive-content'
+import {
+  array,
+  NativeSearchError,
+  object,
+  segment,
+  string,
+  withRequestSignal,
+} from '@/lib/sim-search/live/http'
 import { interleaveByRank } from '@/lib/sim-search/live/pages'
 import { permitsResources } from '@/lib/sim-search/live/policy'
 import { providerText } from '@/lib/sim-search/live/text'
@@ -257,14 +264,49 @@ export async function readDrive(
     })
   )
   const document = driveDocument(row)
+  const download =
+    document.kind === 'application/pdf' ||
+    document.kind === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+      ? driveDownloadExtension(id, row, signal)
+      : undefined
+  const stopDiscussion = new AbortController()
+  /** Never rejects: a failed comment read becomes a coverage warning, not a failed read. */
+  const discussionRead = readDriveDiscussion(withRequestSignal(client, stopDiscussion.signal), id)
+  try {
+    document.content = await readDriveBody(client, id, document, download, signal)
+  } catch (error) {
+    stopDiscussion.abort()
+    throw error
+  }
+  const discussion = await discussionRead
+  document.content = [
+    discussion.warning,
+    document.content,
+    `Source: ${document.url}`,
+    discussion.content,
+  ]
+    .filter(Boolean)
+    .join('\n\n')
+  return document
+}
+
+/** The text a Drive read returns for the file's kind, without its comments. */
+async function readDriveBody(
+  client: NativeClient,
+  id: string,
+  document: NativeDocument,
+  download: 'pdf' | 'docx' | undefined,
+  signal?: AbortSignal
+): Promise<string> {
   if (
     document.kind === 'application/vnd.google-apps.document' ||
     document.kind === 'application/vnd.google-apps.presentation'
   ) {
-    document.content = await client.text(`/drive/v3/files/${segment(id)}/export`, {
+    return client.text(`/drive/v3/files/${segment(id)}/export`, {
       mimeType: 'text/plain',
     })
-  } else if (document.kind === 'application/vnd.google-apps.spreadsheet') {
+  }
+  if (document.kind === 'application/vnd.google-apps.spreadsheet') {
     const metadata = object(
       await client.json(`/v4/spreadsheets/${segment(id)}`, {
         service: 'sheets',
@@ -281,34 +323,23 @@ export async function readDrive(
         },
       })
     )
-    document.content =
+    return (
       'Spreadsheet values (up to 20 sheets, first 1,000 rows and 52 columns each; formulas are shown as formatted values):\n' +
       array(values.valueRanges)
         .map((range) => `${string(range.range)}\n${JSON.stringify(range.values ?? [])}`)
         .join('\n\n')
-  } else if (
-    document.kind === 'application/pdf' ||
-    document.kind === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-  ) {
-    document.content = await readDriveFileContent(client, id, row, signal)
-  } else if (document.kind?.startsWith('text/') || document.kind === 'application/json') {
-    document.content = await client.text(`/drive/v3/files/${segment(id)}`, {
+    )
+  }
+  if (download) {
+    return readDriveFileContent(client, id, download, signal)
+  }
+  if (document.kind?.startsWith('text/') || document.kind === 'application/json') {
+    return client.text(`/drive/v3/files/${segment(id)}`, {
       alt: 'media',
       supportsAllDrives: 'true',
     })
-  } else {
-    document.content = `File metadata only. Open the source to read this ${document.kind} file.\n${document.content}`
   }
-  const discussion = await readDriveDiscussion(client, id)
-  document.content = [
-    discussion.warning,
-    document.content,
-    `Source: ${document.url}`,
-    discussion.content,
-  ]
-    .filter(Boolean)
-    .join('\n\n')
-  return document
+  return `File metadata only. Open the source to read this ${document.kind} file.\n${document.content}`
 }
 
 /** Drive returns the complete chronological reply list on each comment resource. */
@@ -890,6 +921,19 @@ export async function searchCalendar(
   const onlyPrimary = input.involving === 'me' && !input.native?.project
   /** One calendar is searched, so its page token continues the search. */
   const oneCalendar = Boolean(input.native?.project) || onlyPrimary
+  /**
+   * For `me`, the connected account's address: its primary calendar ID, since a shared calendar's
+   * `self` flag marks that calendar's owner rather than the caller. Read alongside the calendar
+   * list and awaited after it, so a calendar list failure still wins.
+   */
+  const primaryAddress =
+    input.involving === 'me'
+      ? (async () =>
+          string(
+            object(await client.json('/calendar/v3/calendars/primary', { memo: true })).id
+          ).toLowerCase())()
+      : undefined
+  primaryAddress?.catch(() => {})
   const calendars = input.native?.project
     ? { items: [{ id: input.native.project }] }
     : object(
@@ -908,23 +952,19 @@ export async function searchCalendar(
     .slice(0, 20)
     .sort((left, right) => Number(right.primary === true) - Number(left.primary === true))
   const chronological = hasDateBounds(input.filters) || Boolean(dateSortDirection(input.filters))
-  /**
-   * The person's email: `me` is the connected account, whose primary calendar ID is its address,
-   * since a shared calendar's `self` flag marks that calendar's owner rather than the caller.
-   */
-  const person =
-    input.involving === 'me'
-      ? string(
-          object(await client.json('/calendar/v3/calendars/primary', { memo: true })).id
-        ).toLowerCase()
-      : input.involving
+  const person = primaryAddress ? await primaryAddress : input.involving
   if (input.involving && !person?.includes('@'))
     throw new NativeSearchError('unavailable', 'Calendar did not return your account address.')
   /** Another person's email narrows the provider search to events they are invited to. */
   const q = [nativeText(input), input.involving === 'me' ? '' : input.involving]
     .filter(Boolean)
     .join(' ')
-  const pages = await mapWithConcurrency(rows, 4, async (row) => {
+  /**
+   * Every listed calendar (at most 20) is searched at once. Calendar rate-limits requests per user
+   * and per calendar over time, not concurrent ones, and each request reads a different calendar,
+   * so this sends the same requests sooner.
+   */
+  const pages = await mapWithConcurrency(rows, 20, async (row) => {
     const calendarId = string(row.id)
     try {
       const data = object(

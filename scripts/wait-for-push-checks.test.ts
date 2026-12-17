@@ -295,11 +295,51 @@ describe('independent push-validation admission', () => {
     expect(result.stdout).toContain('WATCH 101')
   })
 
-  it('makes a main release wait for validation even with a passed merge-queue run', () => {
-    const run = validation({ head_branch: 'main' })
+  it("admits a main release's passed single-entry merge-queue run without waiting for validation", () => {
     const result = runGate({
       ref: 'main',
-      queue: { total_count: 1, workflow_runs: [queueRun()] },
+      queue: {
+        total_count: 1,
+        workflow_runs: [queueRun({ head_branch: `gh-readonly-queue/main/pr-7-${before}` })],
+      },
+      listings: [{ total_count: 0, workflow_runs: [] }],
+    })
+    expect(result.status, result.stderr).toBe(0)
+    expect(result.stdout).toContain(`Merge queue run 201 passed for ${sha}.`)
+    expect(result.stdout).not.toContain('WATCH')
+  })
+
+  it.each([
+    ['the staging queue', `gh-readonly-queue/staging/pr-7-${before}`],
+    [
+      'a group entry queued behind another pull request',
+      `gh-readonly-queue/main/pr-7-${'d'.repeat(40)}`,
+    ],
+    ['a branch push', 'main'],
+  ])(
+    'makes a main release wait for validation when its merge-queue run is from %s',
+    (_name, branch) => {
+      const run = validation({ head_branch: 'main' })
+      const result = runGate({
+        ref: 'main',
+        queue: { total_count: 1, workflow_runs: [queueRun({ head_branch: branch })] },
+        listings: [{ total_count: 1, workflow_runs: [run] }],
+        terminal: run,
+      })
+      expect(result.status, result.stderr).toBe(0)
+      expect(result.stdout).toContain('WATCH 101')
+      expect(result.stdout).not.toContain('Merge queue run')
+    }
+  )
+
+  it('makes a push to another branch wait for validation even with a passed merge-queue run', () => {
+    const run = validation({ head_branch: 'dev' })
+    const result = runGate({
+      ref: 'dev',
+      queue: {
+        total_count: 1,
+        workflow_runs: [queueRun({ head_branch: `gh-readonly-queue/dev/pr-7-${before}` })],
+      },
       listings: [{ total_count: 1, workflow_runs: [run] }],
       terminal: run,
     })

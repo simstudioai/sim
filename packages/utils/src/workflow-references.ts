@@ -128,3 +128,16 @@ export function collectStringLeaves(value: unknown, out: string[]): void {
   else if (typeof value === 'object' && value !== null)
     for (const item of Object.values(value)) collectStringLeaves(item, out)
 }
+
+/** `text` with every reference and `{{ENV}}` token blanked to one space. */
+export function withoutReferences(text: string): string {
+  const parts: string[] = []
+  let at = 0
+  for (const token of findWorkflowReferenceTokens(text)) {
+    if (token.start < at) continue
+    parts.push(text.slice(at, token.start), ' ')
+    at = token.end
+  }
+  parts.push(text.slice(at))
+  return parts.join('')
+}

@@ -108,14 +108,34 @@ const SYSTEM_MANAGED_FIELDS = new Set([
 ])
 
 /**
+ * System-managed fields that only a subscription the provider creates writes. On any other
+ * trigger the user types them, so they are part of its registration identity.
+ */
+const SUBSCRIPTION_ISSUED_FIELDS = new Set([
+  'webhookSecret',
+  'signingSecret',
+  'secretToken',
+  'eventTypes',
+])
+
+/**
  * Returns the user-controlled projection used for stable registration identity.
  *
  * Provider-managed subscription metadata and mutable polling cursors are intentionally omitted.
+ * Subscription-issued fields are omitted only when this config registers a subscription;
+ * otherwise a redeploy that changes only one of them must register again.
  */
 export function projectDesiredWebhookProviderConfig(
+  provider: string,
   providerConfig: Readonly<Record<string, unknown>>
 ): Record<string, unknown> {
-  return omit(providerConfig, [...SYSTEM_MANAGED_FIELDS])
+  const handler = getProviderHandler(provider)
+  const issuesSubscriptions =
+    Boolean(handler.createSubscription) && (handler.createsSubscription?.(providerConfig) ?? true)
+  const omitted = [...SYSTEM_MANAGED_FIELDS].filter(
+    (field) => issuesSubscriptions || !SUBSCRIPTION_ISSUED_FIELDS.has(field)
+  )
+  return omit(providerConfig, omitted)
 }
 
 /** Returns true when user-controlled persisted webhook configuration changed. */

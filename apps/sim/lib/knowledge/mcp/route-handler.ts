@@ -50,7 +50,7 @@ export function createKnowledgeMcpHandlers() {
       const resource = getSearchMcpUrl(params.organizationId)
       const admission = await admitV2Request(
         request,
-        knowledgeOperations.readSearchIndex,
+        knowledgeOperations.readSearchIndex.organizationOperation,
         mcpAuth(resource),
         v2RateLimits.publicApi
       )
@@ -99,7 +99,7 @@ export function createKnowledgeMcpHandlers() {
       const resource = getSearchMcpUrl(params.organizationId)
       const admission = await admitV2Request(
         request,
-        knowledgeOperations.readSearchIndex,
+        knowledgeOperations.readSearchIndex.organizationOperation,
         mcpAuth(resource),
         v2RateLimits.publicApi
       )

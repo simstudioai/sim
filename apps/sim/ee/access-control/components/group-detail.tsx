@@ -15,6 +15,7 @@ import {
   ChipModalFooter,
   ChipModalHeader,
   ChipModalTabs,
+  Info,
   Label,
   OverflowText,
   Skeleton,
@@ -90,6 +91,7 @@ import {
   validateAccessRequestTarget,
 } from '@/ee/access-requests/lib/targets'
 import { SettingRow } from '@/ee/components/setting-row'
+import { useAccessRequestSettings } from '@/hooks/queries/access-requests'
 import { useBlacklistedProviders } from '@/hooks/queries/allowed-providers'
 import { useOrganizationRoster } from '@/hooks/queries/organization'
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
@@ -422,6 +424,7 @@ export function GroupDetail({
     viewingGroup.id
   )
   const { data: roster } = useOrganizationRoster(organizationId)
+  const { data: accessRequestSettings } = useAccessRequestSettings(organizationId)
   const blacklistedProviders = useBlacklistedProviders()
 
   // Recompute when custom (deploy-as-block) blocks or the viewer's block
@@ -578,6 +581,10 @@ export function GroupDetail({
     )
   }, [searchedPlatformFeatures, statusFilter, getState])
 
+  /** A grant has no request state to filter by, so only a search narrows it. */
+  const matchesSearchApi =
+    statusFilter === 'all' && 'search api'.includes(searchTerm.trim().toLowerCase())
+
   const platformCategories = useMemo(() => {
     const categories: Record<string, (typeof PLATFORM_FEATURES)[number][]> = {}
     for (const feature of filteredPlatformFeatures) {
@@ -723,18 +730,26 @@ export function GroupDetail({
       />
     ),
     'disable-invitations': (
-      <div className='flex items-center justify-between gap-3'>
-        <Label htmlFor='invitation-approval'>Invites need approval</Label>
-        <Switch
-          id='invitation-approval'
-          checked={editingConfig.invitationApproval === 'required'}
-          onCheckedChange={(checked) =>
-            setEditingConfig((previous) => ({
-              ...previous,
-              invitationApproval: checked ? 'required' : 'none',
-            }))
-          }
-        />
+      <div className='flex flex-col gap-1'>
+        <div className='flex items-center justify-between gap-3'>
+          <Label htmlFor='invitation-approval'>Invites need approval</Label>
+          <Switch
+            id='invitation-approval'
+            checked={editingConfig.invitationApproval === 'required'}
+            onCheckedChange={(checked) =>
+              setEditingConfig((previous) => ({
+                ...previous,
+                invitationApproval: checked ? 'required' : 'none',
+              }))
+            }
+          />
+        </div>
+        {editingConfig.invitationApproval === 'required' &&
+          accessRequestSettings?.allowRequests === false && (
+            <p className='text-[var(--text-muted)] text-caption'>
+              Access requests are turned off, so only organization admins can add people.
+            </p>
+          )}
       </div>
     ),
     'hide-knowledge-base': (
@@ -997,7 +1012,7 @@ export function GroupDetail({
                         ? `Governs ${viewingGroup.workspaces.length} workspace${
                             viewingGroup.workspaces.length === 1 ? '' : 's'
                           }`
-                        : 'Select the workspaces this group governs'}
+                        : 'Restricts no one until you select workspaces'}
                     </span>
                     <WorkspaceSelect
                       aria-label='Workspaces'
@@ -1031,7 +1046,7 @@ export function GroupDetail({
                   <div className='flex items-center justify-between gap-3'>
                     <span className='text-[var(--text-muted)] text-small'>
                       {members.length === 0
-                        ? group.membershipMode === 'inherit'
+                        ? group.membershipMode === 'inherit' && viewingGroup.workspaces.length > 0
                           ? 'Applies to all members of its workspaces. Add members to restrict it to specific people.'
                           : 'No members assigned.'
                         : `Restricted to ${members.length} member${members.length === 1 ? '' : 's'}`}
@@ -1234,7 +1249,7 @@ export function GroupDetail({
                 {...controls}
               />
             </div>
-            {platformCategorySections.length === 0 && (
+            {platformCategorySections.length === 0 && !matchesSearchApi && (
               <SettingsEmptyState variant='inline'>
                 No features match your filters.
               </SettingsEmptyState>
@@ -1260,6 +1275,40 @@ export function GroupDetail({
                 </div>
               </SettingsSection>
             ))}
+            {matchesSearchApi && (
+              <SettingsSection label='API'>
+                <div className='flex items-center justify-between gap-3'>
+                  <div className='flex items-center gap-2'>
+                    <Label htmlFor='allow-search-api'>Search API</Label>
+                    <Info label='About Search API'>
+                      {viewingGroup.isDefault
+                        ? 'Everyone in the organization can'
+                        : 'Members added to this group can'}{' '}
+                      use Search and the Assistant with their own API keys, even where API keys are
+                      withheld. Without this, a General API key can still reach Search through chat
+                      or a workflow.
+                    </Info>
+                  </div>
+                  <Switch
+                    id='allow-search-api'
+                    checked={editingConfig.allowSearchApi}
+                    onCheckedChange={(allowSearchApi) =>
+                      setEditingConfig((previous) => ({ ...previous, allowSearchApi }))
+                    }
+                  />
+                </div>
+                {editingConfig.allowSearchApi &&
+                  !viewingGroup.isDefault &&
+                  !membersLoading &&
+                  members.length === 0 && (
+                    <span className='text-[var(--text-muted)] text-small'>
+                      {group.membershipMode === 'inherit' && viewingGroup.workspaces.length > 0
+                        ? "Gives access to no one until you add members. Adding one limits this group's rules to them, so use a separate group without workspaces."
+                        : 'Gives access to no one until you add members.'}
+                    </span>
+                  )}
+              </SettingsSection>
+            )}
             <ProjectIssueRestrictions
               organizationId={organizationId}
               value={editingConfig.deniedPartialAccessProjectIssues}

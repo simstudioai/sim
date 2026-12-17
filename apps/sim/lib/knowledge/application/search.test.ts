@@ -254,7 +254,7 @@ describe('knowledge search application use case', () => {
     )
     await expect(
       searchKnowledge.execute({
-        principal: createPersonalApiKeyPrincipal(),
+        principal: createPersonalApiKeyPrincipal({ scopes: ['search:read'] }),
         input: { knowledgeBaseIds: ['knowledge-1'], query: 'answer', topK: 5 },
       })
     ).rejects.toThrow('Search is not enabled for this organization')

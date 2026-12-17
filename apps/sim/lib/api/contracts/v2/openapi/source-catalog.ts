@@ -92,7 +92,7 @@ export const sourceCatalogOpenApiRoutes = [
         v2GetSourceCatalogContract.response.schema,
         'GetSourceCatalogResponse',
         'Get source catalog response',
-        'The source catalog core shard.',
+        'The source catalog: block types, fields, outputs, triggers, and SDK builder names.',
         [{ data: BLOCK_CATALOG_EXAMPLE }]
       ),
     }

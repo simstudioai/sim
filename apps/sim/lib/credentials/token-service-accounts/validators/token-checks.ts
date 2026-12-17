@@ -22,8 +22,10 @@ import {
 } from '@/lib/credentials/token-service-accounts/validators/http'
 import { githubTokenExpiration, gitlabTokenExpiration } from '@/lib/credentials/vendor-token-expiry'
 import { buildJupyterAuthHeaders, normalizeJupyterServerUrl } from '@/lib/internal/jupyter/protocol'
+import { normalizeBambooHRCompanyDomain } from '@/lib/oauth/bamboohr'
 import { getDashboardHost } from '@/tools/amplitude/utils'
 import { ashbyAuthHeaders } from '@/tools/ashby/utils'
+import { bambooHRHeaders, bambooHRUrl } from '@/tools/bamboohr/utils'
 import { BITBUCKET_API_BASE, bitbucketHeaders } from '@/tools/bitbucket/utils'
 import { CBINSIGHTS_API_BASE } from '@/tools/cbinsights/utils'
 import { checkrHeaders } from '@/tools/checkr/utils'
@@ -714,6 +716,25 @@ export const validateGammaServiceAccount = tokenCheckValidator({
   request: ({ apiToken }) => ({
     url: 'https://public-api.gamma.app/v1.0/themes?limit=1',
     headers: { 'X-API-KEY': apiToken, Accept: 'application/json' },
+  }),
+})
+
+/**
+ * Reads the caller's own record (`/employees/0`), which also answers when the key's user has no
+ * employee record. BambooHR answers 401 to an unknown key and 403 once repeated
+ * unknown keys have paused API access, so both reject it.
+ * https://documentation.bamboohr.com/docs/getting-started
+ */
+export const validateBambooHRServiceAccount = tokenCheckValidator({
+  serviceLabel: 'BambooHR',
+  domain: ({ domain }) => {
+    const companyDomain = normalizeBambooHRCompanyDomain(domain ?? '')
+    if (!companyDomain) throw new Error('invalid company domain')
+    return companyDomain
+  },
+  request: ({ apiToken, domain = '' }) => ({
+    url: bambooHRUrl({ domain }, '/api/v1/employees/0'),
+    headers: bambooHRHeaders({ accessToken: apiToken, credentialType: 'service_account' }),
   }),
 })
 

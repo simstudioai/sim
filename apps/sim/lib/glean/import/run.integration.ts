@@ -50,6 +50,7 @@ import {
   acquireOrganizationMutationLock,
   removeUserFromOrganization,
 } from '@/lib/billing/organizations/membership'
+import { GleanUnreadableError } from '@/lib/glean/errors'
 import { readAdoption, remindMembers } from '@/lib/glean/import/adoption'
 import { IMPORT_SOURCE, ownImport } from '@/lib/glean/import/conditions'
 import { GLEAN_IMPORT_NOTICE_EVENT } from '@/lib/glean/import/events'
@@ -68,6 +69,7 @@ import {
 } from '@/lib/glean/import/fixtures.test-helpers'
 import { importWith } from '@/lib/glean/import/kinds'
 import type { GleanImportRunTrigger } from '@/lib/glean/import/ledger'
+import { readDiscoveryState } from '@/lib/glean/import/progress'
 import { readReport } from '@/lib/glean/import/report'
 import { workOnRun } from '@/lib/glean/import/run'
 import { claimRun, recordLastCounts, startRun } from '@/lib/glean/import/runs'
@@ -395,6 +397,122 @@ describe('what Glean no longer lists', () => {
     expect((await itemsOf(person)).c.goneAt).toBeNull()
   })
 
+  it('is not taken from a listing that moved up past an item between two pages', async () => {
+    const person = await addPerson()
+    glean.pageSize = 2
+    glean.items = ['a', 'b', 'c', 'd', 'e'].map((id) => document(id))
+    await run(person, 'manual')
+    glean.remove('e')
+    glean.beforeDiscover = (_, { cursor }) => {
+      if (cursor) glean.remove('a')
+    }
+
+    expect((await run(person, 'manual')).status).toBe('completed')
+    const items = await itemsOf(person)
+    expect(items.e.goneAt).toBeInstanceOf(Date)
+    expect(items.c.goneAt, 'never listed, and still there').toBeNull()
+  })
+
+  it.each([
+    ['Glean will not open it', () => glean.unreadable.add('b')],
+    [
+      'Glean does not answer',
+      () => {
+        glean.beforeRead = ({ externalId }) => {
+          if (externalId === 'b') throw throttled()
+        }
+      },
+    ],
+  ])('is not taken from a listing without it while %s', async (_, obstruct) => {
+    const person = await addPerson()
+    glean.items = [document('a'), document('b')]
+    await run(person, 'manual')
+    glean.remove('b')
+    obstruct()
+    expect((await run(person, 'manual')).status).toBe('completed')
+    expect((await itemsOf(person)).b.goneAt).toBeNull()
+
+    glean.unreadable.clear()
+    glean.beforeRead = () => {}
+    await run(person, 'manual')
+    expect((await itemsOf(person)).b.goneAt).toBeInstanceOf(Date)
+  })
+
+  it('is asked about again soon when Glean did not answer, without holding up the import', async () => {
+    const person = await addPerson()
+    const lost = Array.from({ length: 5 }, (_, n) => `lost-${n}`)
+    glean.items = [document('a'), document('deleted'), ...lost.map((id) => document(id))]
+    await run(person, 'manual')
+    const state = readDiscoveryState((await importOf(person)).discoveryState)
+    if (!state.artifact) throw new Error('Documents were not listed')
+    const artifact = { ...state.artifact, fullyListedAt: ago(8 * DAY_MS).toISOString() }
+    await db
+      .update(sourceImport)
+      .set({ discoveryState: { ...state, artifact } })
+      .where(ownImport(person))
+    glean.items = [document('a'), document('new')]
+    glean.beforeRead = ({ externalId }) => {
+      if (externalId.startsWith('lost')) throw throttled()
+    }
+
+    const { run: started } = await startRun(person, 'manual')
+    expect(await workOnRun(started.id)).toEqual({ next: 'nothing' })
+    expect(named(await filesIn(person.workspaceId))).toContain('Document new.md')
+    expect((await itemsOf(person)).deleted.goneAt).toBeInstanceOf(Date)
+
+    glean.beforeRead = () => {}
+    glean.discoveries = []
+    await run(person, 'scheduled')
+    expect(glean.discoveries.filter(({ page }) => page.since)).toEqual([
+      expect.objectContaining({ kind: 'meeting' }),
+    ])
+    expect((await itemsOf(person))['lost-0'].goneAt).toBeInstanceOf(Date)
+  })
+
+  it('is not asked about further once Glean answers for none of them', async () => {
+    const person = await addPerson()
+    glean.items = Array.from({ length: 31 }, (_, n) => document(`old-${n}`))
+    await run(person, 'preview')
+    glean.items = [document('old-0')]
+    glean.reads = []
+    glean.beforeRead = () => {
+      throw throttled()
+    }
+
+    expect((await run(person, 'preview')).status).toBe('completed')
+    expect(glean.reads).toHaveLength(12)
+  })
+
+  it('is asked about item by item, going on where an earlier worker stopped', async () => {
+    const person = await addPerson()
+    const ids = Array.from({ length: 30 }, (_, n) => `old-${n}`)
+    glean.items = [document('a'), ...ids.map((id) => document(id))]
+    await run(person, 'preview')
+    glean.items = [document('a')]
+    glean.reads = []
+    const worker = new AbortController()
+    glean.beforeRead = () => {
+      if (glean.reads.length === 14) worker.abort()
+      worker.signal.throwIfAborted()
+    }
+
+    const { run: started } = await startRun(person, 'preview')
+    expect(await workOnRun(started.id, { signal: worker.signal })).toMatchObject({
+      next: 'continue',
+    })
+    const settled = Object.values(await itemsOf(person))
+      .filter(({ goneAt }) => goneAt !== null)
+      .map(({ externalId }) => externalId)
+    expect(settled).toHaveLength(12)
+    glean.reads = []
+    glean.beforeRead = () => {}
+
+    expect((await finish(started.id)).status).toBe('completed')
+    expect(glean.reads.sort()).toEqual(ids.filter((id) => !settled.includes(id)).sort())
+    const items = await itemsOf(person)
+    expect(Object.keys(items).filter((id) => items[id].goneAt === null)).toEqual(['a'])
+  })
+
   it('is not taken from a scheduled run, which asks only for what changed', async () => {
     const person = await addPerson()
     const old = ago(10 * DAY_MS)
@@ -444,6 +562,36 @@ describe('what Glean no longer lists', () => {
 })
 
 describe('a listing that cannot be finished', () => {
+  it('starts over when its place in it no longer works after a wait', async () => {
+    const person = await addPerson()
+    glean.pageSize = 1
+    glean.items = [document('a'), document('b')]
+    let begun = 0
+    glean.beforeDiscover = (kind, { cursor }) => {
+      if (kind !== 'artifact') return
+      if (!cursor) begun++
+      else if (begun < 2) {
+        throw new ConnectorSourceError('The page is empty', 502, 'provider_unavailable')
+      }
+    }
+
+    expect(await run(person, 'manual')).toMatchObject({ status: 'completed', error: null })
+    expect(named(await filesIn(person.workspaceId))).toEqual(['Document a.md', 'Document b.md'])
+  })
+
+  it('is not waited on when Glean’s answer cannot be read, and the rest comes over', async () => {
+    const person = await addPerson()
+    glean.items = [document('a')]
+    glean.beforeDiscover = (kind) => {
+      if (kind === 'meeting') throw new GleanUnreadableError('unexpected_shape', 'search: the date')
+    }
+    const { run: started } = await startRun(person, 'manual')
+
+    expect(await workOnRun(started.id)).toEqual({ next: 'nothing' })
+    expect(await runRow(started.id)).toMatchObject({ status: 'failed', error: 'glean_unavailable' })
+    expect(named(await filesIn(person.workspaceId))).toEqual(['Document a.md'])
+  })
+
   it('is given up when Glean keeps refusing its own cursor, and what it found comes over', async () => {
     const person = await addPerson()
     glean.pageSize = 1
@@ -1620,6 +1768,8 @@ describe('reminding people', () => {
     await remindMembers(organizationId, [recent])
     const others = await Promise.all(Array.from({ length: 200 }, () => addMember(organizationId)))
 
+    /** Neither who has imported nor who was just reminded. */
+    expect(await readAdoption(organizationId)).toMatchObject({ members: 203, remindable: 201 })
     expect(await remindMembers(organizationId)).toEqual({
       reminded: 200,
       skipped: 1,
@@ -1627,6 +1777,7 @@ describe('reminding people', () => {
     })
     expect(await remindMembers(organizationId)).toMatchObject({ reminded: 1, hasMore: false })
     expect(await remindMembers(organizationId)).toMatchObject({ reminded: 0, hasMore: false })
+    expect(await readAdoption(organizationId)).toMatchObject({ remindable: 0 })
 
     const reminded = await db
       .select({ userId: sourceImport.userId })

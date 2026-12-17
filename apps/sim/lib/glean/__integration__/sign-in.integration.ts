@@ -455,6 +455,7 @@ describe('signing in to Glean', () => {
       grantedScopes: ['mcp', 'search', 'offline_access'],
       backendOrigin: TENANT,
       mcpServerUrl: MCP_URL,
+      signedInAt: expect.any(Date),
     }
     expect(await source.getToken('mcp')).toEqual(expected)
     expect(await source.getToken('rest')).toEqual(expected)

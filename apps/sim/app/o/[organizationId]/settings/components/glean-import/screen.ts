@@ -1,6 +1,7 @@
 import type { GleanImport } from '@/lib/api/contracts/glean-import'
 import { type GleanImportSection, gleanImportKindOf } from '@/lib/glean/import/ledger'
 import {
+  hasFoundNothing,
   IMPORTED_SECTIONS,
   type ImportedSection,
 } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
@@ -31,8 +32,18 @@ export function gleanImportScreen(state: GleanImport): GleanImportScreen {
   if (run === null) return 'start'
   /** A preview that Glean cut short still listed something to choose from. */
   const listed =
-    run.trigger !== 'preview' || run.status === 'completed' || run.error === 'glean_unavailable'
+    run.trigger !== 'preview' ||
+    run.status === 'completed' ||
+    (run.error === 'glean_unavailable' && !hasFoundNothing(run))
   return listed ? 'choose' : 'start'
+}
+
+/**
+ * Whether Glean refused a sign-in that still looks good to Sim, as one without a permission that
+ * every import needs does. Only the last run tells, so it can have been made again since.
+ */
+export function isSignInRefused({ connection, latestRun: run }: GleanImport): boolean {
+  return connection === 'connected' && run?.status === 'failed' && run.error === 'needs_reauth'
 }
 
 /** What comes over as files. */

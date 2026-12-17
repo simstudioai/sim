@@ -47,6 +47,11 @@ const TeamManagement = dynamic(() =>
     (m) => m.TeamManagement
   )
 )
+const OrganizationWorkspaces = dynamic(() =>
+  import('@/app/o/[organizationId]/settings/workspaces/organization-workspaces').then(
+    (m) => m.OrganizationWorkspaces
+  )
+)
 const Billing = dynamic(() =>
   import('@/app/workspace/[workspaceId]/settings/components/billing/billing').then((m) => m.Billing)
 )
@@ -118,8 +123,10 @@ export function OrganizationSettings({ section }: OrganizationSettingsProps) {
           organizationId={organizationId}
           canInviteMembers={viewer.canInviteMembers}
           billingHref={getOrganizationSettingsHref(organizationId, 'billing')}
+          canOpenMemberWorkspaces={organization.hasActiveMemberWorkspaces}
         />
       )}
+      {section === 'workspaces' && <OrganizationWorkspaces organizationId={organizationId} />}
       {section === 'billing' && <Billing scope='organization' organizationId={organizationId} />}
       {section === 'access-control' && (
         <AccessControl

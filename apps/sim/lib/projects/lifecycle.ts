@@ -8,11 +8,16 @@ import {
   type EnvironmentArchiveEffects,
   finishEnvironmentArchive,
 } from '@/lib/workspaces/lifecycle'
+import {
+  recordRetiredWorkspaceDeletionTx,
+  type WorkspaceArchiveActor,
+} from '@/lib/workspaces/retirement/outcomes'
 
 /** All durable archive state commits together; external notifications follow the commit. */
 export async function archiveProjectInTransaction(
   tx: DbTransaction,
-  projectId: string
+  projectId: string,
+  actor: WorkspaceArchiveActor
 ): Promise<EnvironmentArchiveEffects[]> {
   await lockProject(tx, projectId)
   const [record] = await tx.select().from(project).where(eq(project.id, projectId))
@@ -25,8 +30,10 @@ export async function archiveProjectInTransaction(
     .orderBy(asc(workspace.id))
     .for('no key update')
   const effects: EnvironmentArchiveEffects[] = []
-  for (const { id } of environments)
+  for (const { id } of environments) {
+    await recordRetiredWorkspaceDeletionTx(tx, id, actor)
     effects.push(await archiveEnvironmentInTransaction(tx, id, now))
+  }
   await tx.update(project).set({ archivedAt: now, updatedAt: now }).where(eq(project.id, projectId))
   return effects
 }

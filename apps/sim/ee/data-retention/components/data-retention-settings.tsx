@@ -94,6 +94,7 @@ interface PolicyDraft {
   logDays: string
   softDeleteDays: string
   taskCleanupDays: string
+  unusedDocumentReviewDays: string
   /** These are null for a workspace override, and where the organization does not have meeting notes. */
   transcriptDays: string | null
   deletedMeetingDays: string | null
@@ -148,6 +149,7 @@ function buildRetentionOverride(
     logRetentionHours: overrideValueToHours(draft.logDays),
     softDeleteRetentionHours: overrideValueToHours(draft.softDeleteDays),
     taskCleanupHours: overrideValueToHours(draft.taskCleanupDays),
+    unusedDocumentReviewHours: overrideValueToHours(draft.unusedDocumentReviewDays),
   }
   for (const [field, hours] of Object.entries(edited) as [
     keyof typeof edited,
@@ -182,6 +184,7 @@ function normalizePolicyDraft(draft: PolicyDraft): string {
     logDays: draft.logDays,
     softDeleteDays: draft.softDeleteDays,
     taskCleanupDays: draft.taskCleanupDays,
+    unusedDocumentReviewDays: draft.unusedDocumentReviewDays,
     transcriptDays: draft.transcriptDays,
     deletedMeetingDays: draft.deletedMeetingDays,
     piiOverride: draft.piiOverride,
@@ -218,15 +221,15 @@ function stageSummary(stages: PiiStages): string {
 }
 
 /** Row-summary label for a retention field driven by stored hours. */
-function retentionLabel(hours: number | null | undefined): string {
+function retentionLabel(hours: number | null | undefined, neverLabel = 'forever'): string {
   if (hours === undefined) return 'inherited'
-  if (hours === null) return 'forever'
+  if (hours === null) return neverLabel
   return `${Math.round(hours / 24)}d`
 }
 
 /** Row-summary label for a retention field driven by a `RetentionSelect` day value. */
-function dayValueLabel(days: string): string {
-  if (days === 'never') return 'forever'
+function dayValueLabel(days: string, neverLabel = 'forever'): string {
+  if (days === 'never') return neverLabel
   if (!days) return '—'
   return `${days}d`
 }
@@ -241,10 +244,20 @@ interface RetentionSelectProps {
   onChange: (value: string) => void
   /** Prepend an "Inherit from organization" option (workspace-override fields). */
   allowInherit?: boolean
+  /** Label of the `'never'` option, for a policy where no period means it is off. */
+  neverLabel?: string
 }
 
-function RetentionSelect({ value, onChange, allowInherit = false }: RetentionSelectProps) {
-  const base = DAY_OPTIONS.map((o) => ({ value: o.value, label: o.label }))
+function RetentionSelect({
+  value,
+  onChange,
+  allowInherit = false,
+  neverLabel,
+}: RetentionSelectProps) {
+  const base = DAY_OPTIONS.map((o) => ({
+    value: o.value,
+    label: o.value === 'never' && neverLabel ? neverLabel : o.label,
+  }))
   const withInherit = allowInherit
     ? [{ value: INHERIT, label: 'Inherit from organization' }, ...base]
     : base
@@ -544,6 +557,28 @@ function PolicyDetail({
                   onChange={(taskCleanupDays) => onChange({ ...draft, taskCleanupDays })}
                 />
               </div>
+              <div className='flex items-center justify-between gap-3'>
+                <div className='flex flex-col gap-1'>
+                  <span className='text-[var(--text-muted)] text-small'>
+                    Unused document review
+                  </span>
+                  {draft.unusedDocumentReviewDays !== 'never' &&
+                    draft.unusedDocumentReviewDays !== INHERIT && (
+                      <p className='text-[var(--text-muted)] text-caption'>
+                        Uploads nobody uses are sent for review weekly, then archived after 30 days
+                        without an answer.
+                      </p>
+                    )}
+                </div>
+                <RetentionSelect
+                  allowInherit={!isOrg}
+                  neverLabel='Off'
+                  value={draft.unusedDocumentReviewDays}
+                  onChange={(unusedDocumentReviewDays) =>
+                    onChange({ ...draft, unusedDocumentReviewDays })
+                  }
+                />
+              </div>
               {draft.transcriptDays !== null && (
                 <div className='flex items-center justify-between gap-3'>
                   <div className='flex flex-col gap-1'>
@@ -708,6 +743,9 @@ function DataRetentionForm({ initialData: data, orgId, workspaces }: DataRetenti
   const [taskCleanupDays, setTaskCleanupDays] = useState(() =>
     hoursToDisplayDays(data.effective.taskCleanupHours)
   )
+  const [unusedDocumentReviewDays, setUnusedDocumentReviewDays] = useState(() =>
+    hoursToDisplayDays(data.effective.unusedDocumentReviewHours)
+  )
   const [transcriptDays, setTranscriptDays] = useState(() => {
     const hours = data.configured.meetingTranscriptRetentionHours
     return hours === undefined ? null : hoursToDisplayDays(hours)
@@ -762,6 +800,7 @@ function DataRetentionForm({ initialData: data, orgId, workspaces }: DataRetenti
       `Log ${dayValueLabel(logDays)}`,
       `Soft-delete ${dayValueLabel(softDeleteDays)}`,
       `Task ${dayValueLabel(taskCleanupDays)}`,
+      `Unused document review ${dayValueLabel(unusedDocumentReviewDays, 'off')}`,
       ...(transcriptDays === null ? [] : [`Transcripts ${dayValueLabel(transcriptDays)}`]),
       ...(deletedMeetingDays === null
         ? []
@@ -782,6 +821,7 @@ function DataRetentionForm({ initialData: data, orgId, workspaces }: DataRetenti
       `Log ${retentionLabel(ov?.logRetentionHours)}`,
       `Soft-delete ${retentionLabel(ov?.softDeleteRetentionHours)}`,
       `Task ${retentionLabel(ov?.taskCleanupHours)}`,
+      `Unused document review ${retentionLabel(ov?.unusedDocumentReviewHours, 'off')}`,
     ]
     parts.push(pii ? `PII: ${stageSummary(pii.stages)}` : 'PII inherited')
     return parts.join(' · ')
@@ -793,6 +833,7 @@ function DataRetentionForm({ initialData: data, orgId, workspaces }: DataRetenti
     setLogDays(next.logDays)
     setSoftDeleteDays(next.softDeleteDays)
     setTaskCleanupDays(next.taskCleanupDays)
+    setUnusedDocumentReviewDays(next.unusedDocumentReviewDays)
     setTranscriptDays(next.transcriptDays)
     setDeletedMeetingDays(next.deletedMeetingDays)
     setOverrides(next.overrides)
@@ -805,6 +846,7 @@ function DataRetentionForm({ initialData: data, orgId, workspaces }: DataRetenti
       logDays,
       softDeleteDays,
       taskCleanupDays,
+      unusedDocumentReviewDays,
       transcriptDays,
       deletedMeetingDays,
       defaultPii,
@@ -820,6 +862,7 @@ function DataRetentionForm({ initialData: data, orgId, workspaces }: DataRetenti
       logDays,
       softDeleteDays,
       taskCleanupDays,
+      unusedDocumentReviewDays,
       transcriptDays,
       deletedMeetingDays,
       piiOverride: true,
@@ -836,6 +879,7 @@ function DataRetentionForm({ initialData: data, orgId, workspaces }: DataRetenti
       logDays: INHERIT,
       softDeleteDays: INHERIT,
       taskCleanupDays: INHERIT,
+      unusedDocumentReviewDays: INHERIT,
       transcriptDays: null,
       deletedMeetingDays: null,
       piiOverride: false,
@@ -853,6 +897,7 @@ function DataRetentionForm({ initialData: data, orgId, workspaces }: DataRetenti
       logDays: hoursToOverrideValue(ov?.logRetentionHours),
       softDeleteDays: hoursToOverrideValue(ov?.softDeleteRetentionHours),
       taskCleanupDays: hoursToOverrideValue(ov?.taskCleanupHours),
+      unusedDocumentReviewDays: hoursToOverrideValue(ov?.unusedDocumentReviewHours),
       transcriptDays: null,
       deletedMeetingDays: null,
       piiOverride: Boolean(pii),
@@ -879,6 +924,7 @@ function DataRetentionForm({ initialData: data, orgId, workspaces }: DataRetenti
           logDays: draft.logDays,
           softDeleteDays: draft.softDeleteDays,
           taskCleanupDays: draft.taskCleanupDays,
+          unusedDocumentReviewDays: draft.unusedDocumentReviewDays,
           transcriptDays: draft.transcriptDays,
           deletedMeetingDays: draft.deletedMeetingDays,
           defaultPii: anyStageHasContent(draft.piiStages)

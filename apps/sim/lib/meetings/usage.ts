@@ -11,6 +11,8 @@ export const meetingUsageSchema = z.object({
   /** The stretch of the meeting's recorded time to record; stretches never overlap. */
   fromMs: z.number().int().min(0),
   toMs: z.number().int().min(0),
+  /** The model that transcribed the stretch; absent from usage queued before it was recorded. */
+  sttModel: z.string().optional(),
   /** Whether it was free when it was recorded; null when that could not be read. */
   included: z.boolean().nullable(),
 })

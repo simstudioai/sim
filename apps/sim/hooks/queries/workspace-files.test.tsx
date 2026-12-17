@@ -38,6 +38,7 @@ import {
   useReloadWorkspaceFileContent,
   useRenameWorkspaceFile,
   useUpdateWorkspaceFileContent,
+  useWorkspaceFileBinary,
   useWorkspaceFileContent,
   useWorkspaceFileFolderSizes,
   useWorkspaceFileList,
@@ -206,7 +207,7 @@ describe('useReloadWorkspaceFileContent', () => {
       await act(async () => {
         await expect(
           mutation.mutateAsync({ workspaceId: 'ws-1', fileId: file.id, raw })
-        ).resolves.toEqual({ file: nextFile, content: 'replacement bytes' })
+        ).resolves.toEqual({ file: nextFile, content: 'replacement bytes', encoding: 'utf-8' })
       })
       expect(mockRequestJson).toHaveBeenCalledTimes(2)
       expect(fetchMock).toHaveBeenCalledTimes(2)
@@ -219,7 +220,7 @@ describe('useReloadWorkspaceFileContent', () => {
         client.getQueryData(
           workspaceFilesKeys.content('ws-1', file.id, raw ? 'raw' : 'text', nextFile.key)
         )
-      ).toBe('replacement bytes')
+      ).toEqual({ text: 'replacement bytes', encoding: 'utf-8' })
     }
   )
 
@@ -371,6 +372,64 @@ describe('useWorkspaceFileContent while a superseded key is being re-resolved', 
     await vi.waitFor(() => expect(getResult().error).not.toBeNull())
     resolveRecord()
     unmount()
+  })
+})
+
+describe('useWorkspaceFileBinary on refocus', () => {
+  /** Seven bytes: one whole 4-byte word and a three-byte tail. */
+  const BYTES = [1, 2, 3, 4, 5, 6, 7]
+
+  afterEach(() => {
+    focusManager.setFocused(undefined)
+  })
+
+  /** Serves `first`, then `second` on a refocus, and returns the buffer held after each. */
+  async function buffersAcrossRefocus(first: number[], second: number[]) {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(new Uint8Array(first)))
+      .mockResolvedValueOnce(new Response(new Uint8Array(second)))
+    vi.stubGlobal('fetch', fetchMock)
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const root = createRoot(document.createElement('div'))
+    let data: ArrayBuffer | undefined
+    function Probe() {
+      data = useWorkspaceFileBinary('ws-1', 'file-1', 'workspace/ws-1/a.pdf', { version: 1 }).data
+      return null
+    }
+    act(() => {
+      root.render(
+        <QueryClientProvider client={client}>
+          <Probe />
+        </QueryClientProvider>
+      )
+    })
+    await vi.waitFor(() => expect(data).toBeDefined())
+    const before = data
+    await act(async () => {
+      focusManager.setFocused(false)
+      focusManager.setFocused(true)
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+      await vi.waitFor(() => expect(client.isFetching()).toBe(0))
+    })
+    const after = data
+    act(() => root.unmount())
+    client.clear()
+    return { before, after }
+  }
+
+  it('keeps the same buffer when the bytes are unchanged', async () => {
+    const { before, after } = await buffersAcrossRefocus(BYTES, BYTES)
+    expect(after).toBe(before)
+  })
+
+  it.each([
+    ['a byte in a whole word', [1, 2, 9, 4, 5, 6, 7]],
+    ['the last byte of an odd length', [1, 2, 3, 4, 5, 6, 9]],
+    ['the length alone', [1, 2, 3, 4, 5, 6, 7, 0]],
+  ])('delivers new bytes that differ in %s', async (_name, changed) => {
+    const { after } = await buffersAcrossRefocus(BYTES, changed)
+    expect([...new Uint8Array(after ?? new ArrayBuffer(0))]).toEqual(changed)
   })
 })
 

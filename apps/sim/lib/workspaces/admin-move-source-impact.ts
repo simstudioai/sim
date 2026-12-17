@@ -66,6 +66,7 @@ const ENTERPRISE_GATED_SECTION_LABELS: Record<OrganizationSettingsSection, strin
   'search-slack': 'Sim Search in Slack',
   'connected-accounts': 'organization connected accounts',
   members: null,
+  workspaces: null,
   billing: null,
   usage: 'organization usage monitoring',
   'access-control': 'permission groups',
@@ -585,7 +586,8 @@ export interface RetainedCollaboratorCap {
 
 /**
  * Collaborators who keep explicit workspace access after the move, together
- * with the per-member usage cap that stops applying to them.
+ * with the per-member usage cap that stops applying to them: their own, else
+ * the source organization's default member cap.
  *
  * The cap is looked up as `(payer organization, actor)`, so once the payer
  * becomes the destination these people fall back to the destination's pooled
@@ -601,10 +603,13 @@ export async function findRetainedCollaboratorCaps(
     .select({
       userId: permissions.userId,
       email: user.email,
+      capRowId: organizationMemberUsageLimit.id,
       usageLimit: organizationMemberUsageLimit.usageLimit,
+      defaultLimit: organization.defaultMemberUsageLimit,
     })
     .from(permissions)
     .innerJoin(user, eq(user.id, permissions.userId))
+    .leftJoin(organization, eq(organization.id, sourceOrganizationId))
     /**
      * No membership join. `setOrgMemberUsageLimit` explicitly supports targets
      * that are not `member` rows — "external members are supported" — so an
@@ -629,11 +634,15 @@ export async function findRetainedCollaboratorCaps(
    * real cap in favour of a collaborator who has none.
    */
   return rows
-    .map((row) => ({
-      userId: row.userId,
-      email: row.email,
-      sourceOrgLimitDollars: row.usageLimit === null ? null : Number(row.usageLimit),
-    }))
+    .map((row) => {
+      /** Their own row wins, a null limit there being no cap; otherwise the source default. */
+      const limit = row.capRowId ? row.usageLimit : row.defaultLimit
+      return {
+        userId: row.userId,
+        email: row.email,
+        sourceOrgLimitDollars: limit === null ? null : Number(limit),
+      }
+    })
     .sort((left, right) => {
       if (left.sourceOrgLimitDollars === right.sourceOrgLimitDollars) return 0
       if (left.sourceOrgLimitDollars === null) return 1

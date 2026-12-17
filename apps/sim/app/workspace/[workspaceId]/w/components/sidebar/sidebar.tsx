@@ -53,6 +53,7 @@ import { buildFolderTree, getFolderPathNames } from '@/lib/folders/tree'
 import { DOCS_URL, SLACK_COMMUNITY_URL } from '@/lib/help-links'
 import { isIntegrationUsable } from '@/lib/integrations/access'
 import { SIM_RESOURCES_DRAG_TYPE } from '@/lib/mothership/resource-types'
+import { organizationRoutes } from '@/lib/navigation/paths'
 import { captureEvent } from '@/lib/posthog/client'
 import { LOGO_ACCEPT_ATTRIBUTE } from '@/lib/uploads/client/logo-file'
 import { useSidebarChrome } from '@/app/workspace/[workspaceId]/components/workspace-chrome'
@@ -883,6 +884,18 @@ export const Sidebar = memo(function Sidebar({
       onNavigate: () => handleOpenSettings(id),
     }))
 
+  /**
+   * Admins of this workspace's organization browse all of its workspaces from the switcher, when
+   * that organization's surface is rolled out (`organizationSearch`, the check the organization
+   * entry path uses).
+   */
+  const organizationWorkspacesHref =
+    hostContext.hostOrganizationId &&
+    hostContext.viewer.isHostOrganizationAdmin &&
+    hostContext.features?.organizationSearch
+      ? organizationRoutes(hostContext.hostOrganizationId).settingsSection('workspaces')
+      : null
+
   if (organizationHref) {
     profileNavigationLinks.push({
       label: 'Organization',
@@ -1398,6 +1411,7 @@ export const Sidebar = memo(function Sidebar({
             >
               <WorkspaceHeader
                 organizationHref={organizationHref}
+                organizationWorkspacesHref={organizationWorkspacesHref}
                 activeWorkspace={activeWorkspace ?? routeWorkspace}
                 workspaceId={workspaceId}
                 workspaces={workspaces}

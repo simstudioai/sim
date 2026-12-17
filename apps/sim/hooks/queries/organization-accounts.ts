@@ -53,6 +53,7 @@ import {
   updateOrganizationAccountWorkspaceAccessContract,
   updateOrganizationConnectionRequestPolicyContract,
 } from '@/lib/api/contracts/organization-accounts'
+import { waitWithAbort } from '@/lib/core/utils/concurrency'
 import { connectCredentialGroupInPopup } from '@/lib/credential-groups/oauth-popup'
 import { isDesktopApp } from '@/lib/desktop'
 import { connectDesktopSource } from '@/lib/desktop/source-connect'
@@ -78,7 +79,7 @@ function useAccountConnectionMutation<Variables>(
   const client = useQueryClient()
   const pending = useRef<AbortController | null>(null)
   useEffect(() => () => pending.current?.abort(), [])
-  return useMutation({
+  const mutation = useMutation({
     mutationKey: organizationAccountsKeys.connection(),
     mutationFn: async (variables: Variables) => {
       if (client.isMutating({ mutationKey: organizationAccountsKeys.connection() }) > 1) {
@@ -114,8 +115,18 @@ function useAccountConnectionMutation<Variables>(
         )
       }
     },
-    onSettled: () => refreshConnectedAccounts(client),
+    /** Not waited for once the attempt is cut short, or it would hold up the next one. */
+    onSettled: () =>
+      waitWithAbort(refreshConnectedAccounts(client), pending.current?.signal).catch(
+        () => undefined
+      ),
   })
+  /** Ends the attempt and closes its window, and forgets it, so that the next can start at once. */
+  const cancel = () => {
+    pending.current?.abort()
+    mutation.reset()
+  }
+  return { ...mutation, cancel }
 }
 
 export function useReconnectPersonalOrganizationAccount() {

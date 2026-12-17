@@ -155,6 +155,30 @@ describe('prepared file write across tool invocations', () => {
     ).toBeUndefined()
   })
 
+  it('tells the agent why an .html file it wrote is not a page', async () => {
+    const write = async (content: string) => {
+      const workspaceId = generateId()
+      const prepareContext = context(workspaceId)
+      executeFileUseCase.mockResolvedValue({ file: file('page.html', workspaceId) })
+      await workspaceFileServerTool.execute(
+        {
+          operation: 'create',
+          target: { kind: 'new_file', fileName: 'page.html' },
+          title: 'Page',
+        },
+        prepareContext
+      )
+      return editContentServerTool.execute({ content }, { ...prepareContext, toolCallId: 'apply' })
+    }
+
+    const invalid = await write('---\nlayout: docs\n---\n# Body\n')
+    expect(invalid.success, invalid.message).toBe(true)
+    expect(invalid.message).toContain('not a valid Sim page: header field "title"')
+    const valid = await write('---\ntitle: T\n---\n# Body\n')
+    expect(valid.success, valid.message).toBe(true)
+    expect(valid.message).not.toContain('WARNING')
+  })
+
   it('prepares empty document targets without trying to compile absent source', async () => {
     const prepareContext = context()
     const created = file('report.pdf', prepareContext.workspaceId!)
@@ -173,6 +197,62 @@ describe('prepared file write across tool invocations', () => {
     expect(
       (await consumeLatestFileIntent(prepareContext.workspaceId!, prepareContext))?.fileId
     ).toBe(created.id)
+  })
+
+  it.each([
+    { operation: 'append' },
+    {
+      operation: 'patch',
+      edit: { strategy: 'search_replace', search: 'total', replace: 'sum' },
+    },
+  ] as const)('refuses to $operation a file that is not UTF-8', async (change) => {
+    const workspaceId = generateId()
+    const prepareContext = context(workspaceId)
+    const stored = file('export.csv', workspaceId)
+    executeFileUseCase.mockResolvedValue({
+      file: stored,
+      content: Buffer.from('caf\u00e9,total\n', 'latin1'),
+    })
+
+    const prepared = await workspaceFileServerTool.execute(
+      { ...change, target: { kind: 'file_id', fileId: stored.id }, title: 'Edit' },
+      prepareContext
+    )
+
+    expect(prepared.success).toBe(false)
+    expect(prepared.message).toContain('not UTF-8')
+    expect(await consumeLatestFileIntent(workspaceId, prepareContext)).toBeUndefined()
+  })
+
+  it('keeps the byte order mark of a file it appends to', async () => {
+    const workspaceId = generateId()
+    const prepareContext = context(workspaceId)
+    const stored = file('export.csv', workspaceId)
+    executeFileUseCase.mockResolvedValue({
+      file: stored,
+      content: Buffer.from('\uFEFFcaf\u00e9,1'),
+    })
+    const prepared = await workspaceFileServerTool.execute(
+      {
+        operation: 'append',
+        target: { kind: 'file_id', fileId: stored.id },
+        title: 'Edit',
+      },
+      prepareContext
+    )
+    expect(prepared.success, prepared.message).toBe(true)
+
+    await editContentServerTool.execute(
+      { content: 'th\u00e9,2' },
+      { ...prepareContext, toolCallId: 'apply' }
+    )
+
+    expect(executeFileUseCase).toHaveBeenLastCalledWith(
+      expect.anything(),
+      updateWorkspaceFileContent,
+      expect.objectContaining({ content: '\uFEFFcaf\u00e9,1\nth\u00e9,2' }),
+      { fileId: stored.id }
+    )
   })
 
   it('keeps parallel subagent file preparations on their own channels', async () => {

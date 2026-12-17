@@ -16,6 +16,7 @@ export const fileAppendTool: InternalToolConfig<FileAppendParams, ToolResponse> 
     'Append content to an existing workspace file. The file must already exist. Content is added to the end of the file.',
   version: '1.0.0',
   effect: 'write',
+  contentUse: 'none',
 
   params: {
     fileName: {

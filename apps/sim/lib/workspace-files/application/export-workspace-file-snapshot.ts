@@ -2,6 +2,7 @@ import { AuditAction, AuditResourceType } from '@sim/audit'
 import type { Principal } from '@sim/auth/principal'
 import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { PASTE_LIMITS, utf8ByteLength } from '@sim/utils/paste'
+import { recordContentUse } from '@/lib/content-use/record'
 import { admitContent } from '@/lib/core/application'
 import { asOrchestrationError, OrchestrationError } from '@/lib/core/orchestration/types'
 import { MATERIALIZE_CONCURRENCY } from '@/lib/core/utils/concurrency'
@@ -96,4 +97,6 @@ export const exportWorkspaceFileSnapshot = defineAuthorizedWorkspaceFileUseCase(
       assetCount: result.assetCount,
     },
   }),
+  // The snapshot text is the caller's own; the embedded files the export carries were read.
+  afterSuccess: ({ result }) => recordContentUse({ fileIds: result.includedAssetIds }),
 })

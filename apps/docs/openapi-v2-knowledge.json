@@ -6131,6 +6131,7 @@
           "INTEGRATION_NOT_ALLOWED",
           "INSUFFICIENT_SCOPE",
           "READ_ONLY_API_KEY",
+          "API_KEY_SCOPE_REQUIRED",
           "SCIM_MANAGED_MEMBERSHIP"
         ],
         "title": "Forbidden detail code",
@@ -8443,6 +8444,19 @@
             "format": "date-time",
             "examples": ["2025-06-18T16:45:00Z"]
           },
+          "lastUsedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ISO 8601 timestamp when the document content was last returned to a person or an agent (a search hit, a chunk, or its original file), updated at most once a day; null if not since tracking began.",
+            "format": "date-time",
+            "examples": ["2025-07-02T09:15:00Z"]
+          },
           "tags": {
             "type": "object",
             "propertyNames": {
@@ -8486,6 +8500,7 @@
           "characterCount",
           "enabled",
           "createdAt",
+          "lastUsedAt",
           "tags"
         ],
         "additionalProperties": false,
@@ -8673,6 +8688,19 @@
             "description": "ISO 8601 timestamp when the document was uploaded, or null.",
             "format": "date-time",
             "examples": ["2025-06-18T16:45:00Z"]
+          },
+          "lastUsedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ISO 8601 timestamp when the document content was last returned to a person or an agent (a search hit, a chunk, or its original file), updated at most once a day; null if not since tracking began.",
+            "format": "date-time",
+            "examples": ["2025-07-02T09:15:00Z"]
           }
         },
         "required": [
@@ -8686,7 +8714,8 @@
           "tokenCount",
           "characterCount",
           "enabled",
-          "createdAt"
+          "createdAt",
+          "lastUsedAt"
         ],
         "additionalProperties": false,
         "title": "Knowledge document summary",
@@ -9066,6 +9095,19 @@
             "format": "date-time",
             "examples": ["2025-06-18T16:45:00Z"]
           },
+          "lastUsedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ISO 8601 timestamp when the document content was last returned to a person or an agent (a search hit, a chunk, or its original file), updated at most once a day; null if not since tracking began.",
+            "format": "date-time",
+            "examples": ["2025-07-02T09:15:00Z"]
+          },
           "tags": {
             "type": "object",
             "propertyNames": {
@@ -9179,6 +9221,7 @@
           "characterCount",
           "enabled",
           "createdAt",
+          "lastUsedAt",
           "tags",
           "processingError",
           "processingStartedAt",

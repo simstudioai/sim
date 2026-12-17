@@ -15,7 +15,7 @@ export const airtableWebhookTrigger: TriggerConfig = {
       id: 'triggerCredentials',
       title: 'Credentials',
       type: 'oauth-input',
-      description: 'This trigger requires airtable credentials to access your account.',
+      description: 'Airtable account that can manage webhooks and read records in the base.',
       serviceId: 'airtable',
       requiredScopes: ['webhook:manage', 'data.records:read'],
       required: true,

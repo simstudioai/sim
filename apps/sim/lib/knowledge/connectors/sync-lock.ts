@@ -49,8 +49,8 @@ export function stillHoldsSyncLock(connectorId: string, syncLockToken: string) {
 
 /**
  * The archived/deleted/detached half of {@link stillHoldsSyncLock}, and the canonical test for a
- * connector that can still be synced or managed. A detached connector's documents stay readable,
- * so document visibility checks `archivedAt` and `deletedAt` alone.
+ * connector that can still be synced or managed. A detached connector's documents stay readable
+ * unless it is held restorable, so document visibility uses `connectorShowsDocuments` instead.
  */
 export function connectorIsLive() {
   return and(

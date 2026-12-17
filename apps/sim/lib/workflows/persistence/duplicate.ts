@@ -6,6 +6,7 @@ import {
   workflowEdges,
   workflowSubflows,
 } from '@sim/db/schema'
+import { sealBlockSubBlocks } from '@sim/db/sealed-json'
 import { createLogger } from '@sim/logger'
 import {
   authorizeWorkflowByWorkspacePermission,
@@ -307,7 +308,7 @@ export async function duplicateWorkflow(
           parentId: newParentId,
           extent: newExtent,
           data: updatedData,
-          subBlocks: updatedSubBlocks,
+          subBlocks: sealBlockSubBlocks(block.type, updatedSubBlocks),
           locked: false, // Duplicated blocks should always be unlocked
           createdAt: now,
           updatedAt: now,

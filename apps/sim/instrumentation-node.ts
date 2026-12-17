@@ -411,6 +411,8 @@ export async function register() {
 
   const { reportAccountTokenSealing } = await import('@sim/db/sealed-text')
   reportAccountTokenSealing()
+  const { reportWorkflowSecretSealing } = await import('@sim/db/sealed-json')
+  reportWorkflowSecretSealing()
 
   const shutdownPostHog = async () => {
     try {
@@ -450,4 +452,7 @@ export async function register() {
 
   const { startMemberActivityRecorder } = await import('@/lib/organizations/member-activity/record')
   startMemberActivityRecorder()
+
+  const { startContentUseRecorder } = await import('@/lib/content-use/record')
+  startContentUseRecorder()
 }

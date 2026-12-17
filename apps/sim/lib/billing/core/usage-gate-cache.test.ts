@@ -76,10 +76,9 @@ describe('checkIngestionUsageLimits', () => {
     mockCheck.mockReset().mockResolvedValue({ isExceeded: false })
   })
 
-  it('reads the ledger once per payer, period and actor within the TTL', async () => {
+  it('reads the ledger once per payer, period, actor and workspace within the TTL', async () => {
     await checkIngestionUsageLimits(ATTRIBUTION)
     await checkIngestionUsageLimits(ATTRIBUTION)
-    await checkIngestionUsageLimits({ ...ATTRIBUTION, workspaceId: 'workspace-9' })
     expect(mockCheck).toHaveBeenCalledTimes(1)
   })
 
@@ -111,6 +110,68 @@ describe('checkIngestionUsageLimits', () => {
       expect(mockCheck).toHaveBeenCalledTimes(2)
     } finally {
       restoreRealTimers()
+    }
+  })
+
+  it('drops a workspace budget refusal when its budget month ends', async () => {
+    useFakeTimeouts()
+    const now = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-09-30T23:59:00.000Z'))
+    try {
+      mockCheck.mockResolvedValueOnce({
+        isExceeded: true,
+        scope: 'workspace',
+        message: 'budget spent',
+        workspaceUsage: {
+          currentUsage: 5,
+          limit: 5,
+          monthEnd: new Date('2026-10-01T00:00:00.000Z'),
+        },
+      })
+      const budgeted = { ...ATTRIBUTION, workspaceId: 'workspace-1' }
+      expect((await checkIngestionUsageLimits(budgeted)).isExceeded).toBe(true)
+      expect((await checkIngestionUsageLimits(budgeted)).isExceeded).toBe(true)
+      expect(mockCheck).toHaveBeenCalledTimes(1)
+
+      now.mockReturnValue(Date.parse('2026-10-01T00:01:01.000Z'))
+      await advanceClockPast(2 * 60 * 1000)
+      expect((await checkIngestionUsageLimits(budgeted)).isExceeded).toBe(false)
+      expect(mockCheck).toHaveBeenCalledTimes(2)
+    } finally {
+      now.mockRestore()
+      restoreRealTimers()
+    }
+  })
+
+  it('never stores a budget answer whose read finished after its budget month ended', async () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-09-30T23:59:59.000Z'))
+    try {
+      mockCheck.mockImplementationOnce(async () => {
+        now.mockReturnValue(Date.parse('2026-10-01T00:00:30.000Z'))
+        return {
+          isExceeded: true,
+          scope: 'workspace',
+          message: 'budget spent',
+          workspaceUsage: {
+            currentUsage: 5,
+            limit: 5,
+            monthEnd: new Date('2026-10-01T00:00:00.000Z'),
+          },
+        }
+      })
+      const budgeted: BillingAttributionSnapshot = {
+        ...ATTRIBUTION,
+        workspaceId: 'workspace-1',
+        billingPeriod: {
+          start: '1970-01-01T00:00:00.000Z',
+          end: '9999-12-31T00:00:00.000Z',
+          source: 'default',
+        },
+      }
+      expect((await checkIngestionUsageLimits(budgeted)).isExceeded).toBe(true)
+      expect((await checkIngestionUsageLimits(budgeted)).isExceeded).toBe(false)
+      expect(mockCheck).toHaveBeenCalledTimes(2)
+    } finally {
+      now.mockRestore()
     }
   })
 
@@ -152,12 +213,6 @@ describe('checkSearchUsageLimits', () => {
     mockCheck.mockReset().mockResolvedValue({ isExceeded: false })
   })
 
-  it('reuses an admission across workspaces of the same payer', async () => {
-    await checkSearchUsageLimits(ATTRIBUTION)
-    await checkSearchUsageLimits({ ...ATTRIBUTION, workspaceId: 'workspace-9' })
-    expect(mockCheck).toHaveBeenCalledTimes(1)
-  })
-
   it('re-reads a refusal, so a raised limit applies on the next search', async () => {
     mockCheck.mockResolvedValueOnce({ isExceeded: true, scope: 'payer', message: 'over' })
     expect((await checkSearchUsageLimits(ATTRIBUTION)).isExceeded).toBe(true)
@@ -192,12 +247,6 @@ describe('checkExecutionUsageLimits', () => {
   beforeEach(() => {
     resetUsageGateCache()
     mockCheck.mockReset().mockResolvedValue({ isExceeded: false })
-  })
-
-  it('reuses an admission across workspaces of the same payer', async () => {
-    await checkExecutionUsageLimits(ATTRIBUTION)
-    await checkExecutionUsageLimits({ ...ATTRIBUTION, workspaceId: 'ws-2' })
-    expect(mockCheck).toHaveBeenCalledTimes(1)
   })
 
   it('re-reads a refusal', async () => {

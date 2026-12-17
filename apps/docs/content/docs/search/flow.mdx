@@ -21,13 +21,9 @@ Use a short phrase, optionally scoped to a known Flow project ID. Without a proj
 
 Sim reads the matched items with the same credential and project scope. Results include current text and scalar field values, formulas, and available modification timestamps. Dates and sorting apply to retrieved candidates. Comments, attached files, and structured field values are not included; item text is limited to 120,000 characters with a truncation notice.
 
-Citations currently point to the exact REST item resource, which may require API authentication to open. Search uses the default project branch.
+Citations point to the item's REST API address, which may require API authentication to open. Search uses the default project branch.
 
-## Requests and permissions
-
-Search uses `GET /project`, `GET /project/{projectId}/entities/search`, and `GET /project/{projectId}/entities/{entity_ids}`. Reads use the project-scoped entity endpoint; identity checks use `GET /users/me`. Requests carry the saved API key and workspace identifier.
-
-Live Search applies timeouts, response-size limits, and a per-call request budget. These are not a fixed requests-per-minute ceiling. Rate limits and permission denials are reported; inaccessible or deleted items are not returned.
+Rate limits and permission denials are reported; inaccessible or deleted items are not returned.
 
 ## Related docs
 

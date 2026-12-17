@@ -1,4 +1,5 @@
 import { permissionAccessRequest, user } from '@sim/db/schema'
+import { type PermissionType, permissionSatisfies } from '@sim/platform-authz/workspace'
 import { chunkArray } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { and, count, eq, gt, gte, inArray, isNotNull, isNull, lte, or, type SQL } from 'drizzle-orm'
@@ -28,7 +29,10 @@ import {
   storedAccessRequestTargetSchema,
 } from '@/ee/access-requests/lib/schemas'
 import { isAccessRequestEnabled } from '@/ee/access-requests/lib/settings'
-import type { AccessRequestScope } from '@/ee/access-requests/lib/targets'
+import {
+  type AccessRequestScope,
+  WORKSPACE_MEMBERSHIP_TARGET_KEY,
+} from '@/ee/access-requests/lib/targets'
 import type { AccessRequestParty } from '@/ee/access-requests/lib/types'
 
 /**
@@ -201,16 +205,23 @@ export async function decideAccessRequest(
 
 /**
  * Cancels the pending requests a removal leaves nothing to decide about: those for an archived
- * workspace, or a person's once they leave the organization. Runs in the removal's transaction.
+ * workspace or one that left the organization, or a person's once they leave the organization.
+ * Runs in the removal's transaction.
  */
 export async function cancelPendingAccessRequestsTx(
   executor: DbTransaction,
-  scope: { organizationId?: string; workspaceId?: string; requesterId?: string; reason: string }
+  scope: {
+    organizationId?: string
+    workspaceIds?: readonly string[]
+    requesterId?: string
+    reason: string
+  }
 ): Promise<number> {
   const conditions: SQL[] = [eq(permissionAccessRequest.status, 'pending')]
   if (scope.organizationId)
     conditions.push(eq(permissionAccessRequest.organizationId, scope.organizationId))
-  if (scope.workspaceId) conditions.push(eq(permissionAccessRequest.workspaceId, scope.workspaceId))
+  if (scope.workspaceIds)
+    conditions.push(inArray(permissionAccessRequest.workspaceId, [...scope.workspaceIds]))
   if (scope.requesterId) conditions.push(eq(permissionAccessRequest.requesterId, scope.requesterId))
   const where = conditions.length > 1 ? and(...conditions) : undefined
   if (!where) throw new Error('Cancelling access requests needs a scope')
@@ -219,6 +230,46 @@ export async function cancelPendingAccessRequestsTx(
     decisionReason: scope.reason,
   })
   return cancelled.length
+}
+
+/**
+ * Closes the person's pending request to join the workspace once they hold `permission` there,
+ * when that is what it asked for or more: whoever gave them the access answered it. Runs in the
+ * transaction that gave it, which holds the workspace's invitation key, as resolving a membership
+ * request does, so the two cannot lock the request and the member rows in opposite orders.
+ */
+export async function closeSatisfiedMembershipRequestTx(
+  executor: DbTransaction,
+  access: {
+    organizationId: string
+    workspaceId: string
+    userId: string
+    permission: PermissionType
+    /** Who gave the access, recorded as the request's decider. */
+    grantedBy: AccessRequestActor
+  }
+): Promise<void> {
+  const pending = await findPendingAccessRequest(executor, {
+    organizationId: access.organizationId,
+    requesterId: access.userId,
+    scopeKey: accessRequestScopeKey({ kind: 'workspace', workspaceId: access.workspaceId }),
+    targetKey: WORKSPACE_MEMBERSHIP_TARGET_KEY,
+  })
+  const target = pending && storedAccessRequestTargetSchema.safeParse(pending.target).data
+  const stillPending =
+    pending &&
+    and(eq(permissionAccessRequest.id, pending.id), eq(permissionAccessRequest.status, 'pending'))
+  if (
+    !stillPending ||
+    target?.kind !== 'workspace_membership' ||
+    !permissionSatisfies(access.permission, target.permission)
+  )
+    return
+  await decideAccessRequestsTx(executor, stillPending, {
+    status: 'closed',
+    decisionReason: 'They were given this access or more another way.',
+    decider: access.grantedBy,
+  })
 }
 
 /** Pending requests that have not reached their expiry, the only ones still awaiting review. */

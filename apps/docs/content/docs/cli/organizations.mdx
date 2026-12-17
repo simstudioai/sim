@@ -217,7 +217,7 @@ sim organizations members usage-limit update <userId> [options]
 | Option | Required | Description |
 | --- | --- | --- |
 | `--organization <value>` | Yes | Organization identifier. |
-| `--credit-limit <number\|null>` | Yes | Credit cap for this person. Send null to clear the cap or 0 to prevent further credit-consuming usage. Organization limits still apply. |
+| `--credit-limit <number\|null>` | Yes | Credit cap for this person in whole credits; 0 prevents further credit-consuming usage. Send null to clear their own cap so the default member credit limit applies. Organization limits still apply. |
 
 </CommandTable>
 
@@ -1408,6 +1408,26 @@ sim organizations search sources get <sourceId> [options]
 
 API request and response schemas: [getSearchSource](/api-reference/organizations/getSearchSource).
 
+### Get default member credit limit
+
+OAuth login or personal API key required.
+
+```bash
+sim organizations usage-limits default get [options]
+```
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+
+</CommandTable>
+
+API request and response schemas: [getOrganizationDefaultMemberUsageLimit](/api-reference/organizations/getOrganizationDefaultMemberUsageLimit).
+
 ### Get organization webhook
 
 OAuth login or personal API key required.
@@ -1484,6 +1504,27 @@ sim organizations webhooks create [options]
 </CommandTable>
 
 API request and response schemas: [createOrganizationWebhook](/api-reference/organizations/createOrganizationWebhook).
+
+### Set default member credit limit
+
+OAuth login or personal API key required.
+
+```bash
+sim organizations usage-limits default set [options]
+```
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--credit-limit <number\|null>` | Yes | Default credit cap in whole credits for every person without their own credit limit; 0 prevents their further credit-consuming usage. Send null to remove the default. |
+
+</CommandTable>
+
+API request and response schemas: [updateOrganizationDefaultMemberUsageLimit](/api-reference/organizations/updateOrganizationDefaultMemberUsageLimit).
 
 ### Update search source
 
@@ -1618,6 +1659,100 @@ sim organizations webhooks delete <webhookId> [options]
 </CommandTable>
 
 API request and response schemas: [deleteOrganizationWebhook](/api-reference/organizations/deleteOrganizationWebhook).
+
+### List retired workspace items
+
+OAuth login or personal API key required.
+
+```bash
+sim organizations retired-workspaces items <workspaceId> [options]
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `workspaceId` | Yes | Identifier of the retired workspace. |
+
+</CommandTable>
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--kind <value>` | Yes | Kind of item to list: `workflow`, `schedule`, `deployment`, `knowledge_base`, `table`, `file`. Accepted values: `workflow`, `schedule`, `deployment`, `knowledge_base`, `table`, `file`. |
+| `--sort-by <value>` | No | Field used to sort the result. Do not rely on case-insensitive ordering when sorting by `name`. Defaults to "name". Accepted values: `name`. |
+| `--sort-order <value>` | No | Sort direction. Defaults to "asc". Accepted values: `asc`, `desc`. |
+| `--limit <n>` | No | Maximum items to return (0 for everything). Defaults to `100`. |
+| `--cursor <value>` | No | Continue from nextCursor returned by a previous result. |
+
+</CommandTable>
+
+API request and response schemas: [listRetiredWorkspaceItems](/api-reference/organizations/listRetiredWorkspaceItems).
+
+### Get retired workspace report
+
+OAuth login or personal API key required.
+
+```bash
+sim organizations retired-workspaces report <workspaceId> [options]
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `workspaceId` | Yes | Identifier of the retired workspace. |
+
+</CommandTable>
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+
+</CommandTable>
+
+API request and response schemas: [getRetiredWorkspaceReport](/api-reference/organizations/getRetiredWorkspaceReport).
+
+### Search organization
+
+```bash
+sim organizations search run [options]
+```
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--start-date <value>` | No | Live search: inclusive lower date bound. For a specific day or bounded date range, always supply endDate too, including exact-title lookups; startDate alone means an open-ended "since" search. Calendar, Google Meet, Zoom, Fireflies and Granola use event or meeting start; Gmail/Slack use message time; other sources use modification time. Include the user’s timezone offset. |
+| `--end-date <value>` | No | Live search: exclusive upper date bound. Include this with startDate whenever the request names a specific day or bounded range, even if the title uniquely identifies a result. For whole days, startDate is local midnight on the first included day and endDate is local midnight after the final included day. Preserve the timezone offset at each boundary. |
+| `--sort-by <value>` | No | Live search ordering by relevance or the provider date used by startDate/endDate. Date sorting covers retrieved results; inspect partial coverage before claiming latest or earliest overall. Without search terms or dates, newest or oldest lists items up to now. Accepted values: `relevance`, `newest`, `oldest`. |
+| `--source <value>` | No | Connector type or upload source; narrows the selected search scope. |
+| `--modified-after <value>` | No | ISO datetime; restricts results to documents modified after this time. |
+| `--modified-before <value>` | No | ISO datetime; restricts results to documents modified before this time. |
+| `--document <value...>` | No | Document ID to search in (repeatable) (space- or comma-separated, a JSON array, or @path / @- with one value per line; @@value for a literal leading @). |
+| `--native-queries <json\|@file>` | No | Queries in a source’s own language, as [&#123;"provider":"...","query":"..."&#125;] (JSON, or @path / @- to read a file or stdin). |
+| `--query <value>` | No | Text to search for. Defaults to "". |
+| `--involving <value>` | No | Only items this person acted on: "me" (you) or a colleague's email address, never a name. Each source applies its own meaning (sent, authored, owns, assigned, attended; your own mail means mail you sent) and skips sources that cannot filter by person. Use it for what someone did or is assigned, not for your exchanges with others, which it would cut to one side; with an empty query and a date range it lists that person's activity. |
+| `--top-k <value>` | No | Maximum matching passage previews: 30 by default for a query across every source, otherwise 20. Retrieval ranking is independent of preview length. |
+
+</CommandTable>
+
+API request and response schemas: [searchOrganization](/api-reference/organizations/searchOrganization).
 
 ### Start search source discovery
 

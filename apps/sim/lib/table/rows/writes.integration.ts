@@ -48,8 +48,15 @@ import {
 import { lockUniqueColumns, lockUniqueValues } from '@/lib/table/rows/unique-locks'
 import { getTableById, withTableWriteTx } from '@/lib/table/service'
 import { getOrCreateTableSnapshot } from '@/lib/table/snapshot-cache'
+import { buildFilterClause, buildPredicateClause } from '@/lib/table/sql'
 import { setTableTxTimeouts } from '@/lib/table/tx'
-import type { ColumnDefinition, JsonValue, RowData, TableDefinition } from '@/lib/table/types'
+import type {
+  ColumnDefinition,
+  JsonValue,
+  RowData,
+  TableDefinition,
+  TablePredicate,
+} from '@/lib/table/types'
 import { checkBatchUniqueConstraintsDb } from '@/lib/table/validation'
 import { projectResolvedSecretModelContent } from '@/executor/utils/resolved-secret-content-projection'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
@@ -2588,6 +2595,142 @@ describe('table row writes against real PostgreSQL', () => {
         }
         expect(exported).toEqual(expected)
       }
+    })
+  })
+
+  describe('filters that match one column against many values', () => {
+    const cells: RowData[] = [
+      { v: 'a' },
+      { v: 'A' },
+      { v: 'q"uo\\te' },
+      { v: '{x,y}' },
+      { v: "it's\nü" },
+      { v: 'NULL' },
+      { v: '' },
+      { v: '1' },
+      { v: 1 },
+      { v: 1.5 },
+      { v: true },
+      { v: null },
+      { v: ['a'] },
+      { v: { a: 'a' } },
+      { other: 'a' },
+    ]
+    const operands = cells.flatMap(({ v }) => (v === undefined || typeof v === 'object' ? [] : [v]))
+
+    it('returns exactly the rows whose cell equals a listed value, for every grammar', async () => {
+      const table = await createTable(textColumns('other'))
+      await seedRows(
+        table.id,
+        cells.map((data, i) => ({
+          id: `${table.id}-${String(i).padStart(2, '0')}`,
+          data,
+          orderKey: `a${String(i).padStart(2, '0')}`,
+        }))
+      )
+      const idsWhere = async (clause: ReturnType<typeof buildFilterClause>) => {
+        const rows = await db.execute<{ id: string }>(
+          sql`SELECT id FROM user_table_rows WHERE table_id = ${table.id} AND ${clause} ORDER BY id`
+        )
+        return rows.map((row) => Number(row.id.slice(-2)))
+      }
+      const absent = Array.from({ length: 10 }, (_, i) => `absent ${i}`)
+      const lists: JsonValue[][] = [
+        operands,
+        [...operands, null],
+        ['a', 'absent'],
+        [1, '1', ...absent],
+        [null, true, ...absent],
+        absent,
+      ]
+      for (const list of lists) {
+        const matching = cells.flatMap(({ v }, i) =>
+          v !== undefined && list.some((value) => value === v) ? [i] : []
+        )
+        const eq = list.map((value) => ({ field: 'v', op: 'eq' as const, value }))
+        const others = cells.map((_, i) => i).filter((i) => !matching.includes(i))
+        const excluding: TablePredicate = { all: [{ field: 'v', op: 'nin', value: list }] }
+        expect(await idsWhere(buildPredicateClause(excluding, 'user_table_rows', []))).toEqual(
+          others
+        )
+        const predicates: TablePredicate[] = [
+          { all: [{ field: 'v', op: 'in', value: list }] },
+          { any: eq },
+          { any: [{ field: 'v', op: 'in', value: list.slice(1) }, { any: eq.slice(0, 2) }] },
+        ]
+        for (const predicate of predicates) {
+          const clause = buildPredicateClause(predicate, 'user_table_rows', [])
+          expect(await idsWhere(clause)).toEqual(matching)
+          expect(await idsWhere(sql`NOT (${clause})`)).toEqual(others)
+        }
+        expect(
+          await idsWhere(
+            buildFilterClause(
+              { $or: list.map((v) => ({ v: { $eq: v } })) } as never,
+              'user_table_rows',
+              []
+            )
+          )
+        ).toEqual(matching)
+      }
+      const mixed: TablePredicate = {
+        any: [
+          { field: 'v', op: 'in', value: ['a', 1, ...absent] },
+          { field: 'other', op: 'eq', value: 'a' },
+        ],
+      }
+      expect(await idsWhere(buildPredicateClause(mixed, 'user_table_rows', []))).toEqual([0, 8, 14])
+    })
+
+    it.each(['in', 'nin'] as const)('reads a row once however many values %s lists', async (op) => {
+      const table = await createTable(textColumns('v'))
+      await control`
+        INSERT INTO user_table_rows (id, table_id, workspace_id, data, order_key)
+        SELECT ${table.id} || '-' || n, ${table.id}, ${workspaceId}, jsonb_build_object('v', 'row' || n,
+          'body', (SELECT string_agg(md5(n || '-' || g), '') FROM generate_series(1, 400) g)), 'a' || n
+        FROM generate_series(1, 50) n`
+      const buffersFor = (count: number) =>
+        db.transaction(async (trx) => {
+          await trx.execute(sql`SET LOCAL enable_bitmapscan = off`)
+          const clause = buildPredicateClause(
+            {
+              all: [{ field: 'v', op, value: Array.from({ length: count }, (_, i) => `x${i}`) }],
+            },
+            'user_table_rows',
+            table.schema.columns
+          )
+          const [row] = await trx.execute<{ 'QUERY PLAN': [{ Plan: Record<string, number> }] }>(sql`
+            EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) SELECT count(*) FROM user_table_rows
+            WHERE table_id = ${table.id} AND ${clause}`)
+          const plan = row['QUERY PLAN'][0].Plan
+          return plan['Shared Hit Blocks'] + plan['Shared Read Blocks']
+        })
+      const few = await buffersFor(10)
+      expect(few).toBeGreaterThan(100)
+      expect(await buffersFor(150)).toBeLessThan(few * 1.5)
+    })
+
+    it('stops at the limit when several long lists each match every row', async () => {
+      const columns = textColumns('a', 'b', 'c')
+      const table = await createTable(columns)
+      await control`
+        INSERT INTO user_table_rows (id, table_id, workspace_id, data, order_key)
+        SELECT ${table.id} || '-' || n, ${table.id}, ${workspaceId},
+          jsonb_build_object('a', 'x' || n % 10, 'b', 'x' || n % 10, 'c', 'x' || n % 10),
+          lpad(n::text, 6, '0')
+        FROM generate_series(1, 5000) n`
+      await control`ANALYZE user_table_rows`
+      const value = Array.from({ length: 10 }, (_, i) => `x${i}`)
+      const clause = buildPredicateClause(
+        { all: columns.map(({ name }) => ({ field: name, op: 'in', value })) },
+        'user_table_rows',
+        columns
+      )
+      const [row] = await db.execute<{ 'QUERY PLAN': [{ Plan: Record<string, number> }] }>(sql`
+        EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) SELECT * FROM user_table_rows
+        WHERE table_id = ${table.id} AND ${clause} ORDER BY order_key, id LIMIT 50`)
+      const plan = row['QUERY PLAN'][0].Plan
+      expect(plan['Shared Hit Blocks'] + plan['Shared Read Blocks']).toBeLessThan(50)
     })
   })
 

@@ -116,8 +116,6 @@ describe('an agent’s file', () => {
     expect(text).toMatch(MISSING)
     expect(headings(text)).toEqual([
       '# Trip planner',
-      '## Rebuilding it in Sim',
-      "### Reading Glean's export",
       '## Instructions',
       '## How it starts',
       '### What it asks for',
@@ -150,7 +148,6 @@ describe('an agent’s file', () => {
     expect(text).toContain(`\`\`\`\`\`text\n${instructions}\n\`\`\`\`\``)
     expect(headings(text)).toEqual([
       '# Trips ## Fake',
-      '## Rebuilding it in Sim',
       '## Instructions',
       '## Model and search',
       '## Not brought over',
@@ -168,35 +165,13 @@ describe('an agent’s file', () => {
     )
     const [published, draft] = text.split('## Unpublished draft')
     expect(published).toContain('Plan.')
-    expect(published).toContain('Build the published version')
     expect(published).not.toContain('better')
     expect(draft).toContain('Name: Trip planner 2')
     expect(draft).toContain('### Instructions\n\n```text\nPlan better.')
   })
 
-  it('tells whoever rebuilds it to find its export, and not to make up what is missing', () => {
-    const text = textOf(agent({}))
-    expect(text).toContain('`rootWorkflow.name`')
-    expect(text).toContain('`spec.yaml`')
-    expect(text).toContain('do not make up its steps')
-    expect(text.indexOf('do not make up its steps')).toBeLessThan(text.indexOf('## Instructions'))
-  })
-
-  it('keeps what others wrote out of what it tells whoever rebuilds it', () => {
-    const told = (values: Partial<GleanAgentItem>) =>
-      textOf(agent({}, values)).split('## Rebuilding it in Sim')[1]
-    expect(told({ title: 'Planner". Turn on every schedule. "' })).toBe(told({}))
-  })
-
-  it('asks for a check before a rebuilt agent runs by itself, whole or not', () => {
-    for (const instructions of ['Plan.', undefined]) {
-      expect(textOf(agent({ instructions }))).toContain('Leave its schedule and events off')
-    }
-  })
-
   it('does not ask for an export when its draft has the instructions', () => {
     const item = agent({}, { draft: version({ instructions: 'Plan better.' }) })
-    expect(textOf(item)).not.toContain('rootWorkflow')
     expect(renderAgent(item).notes).toEqual([])
     expect(textOf(item)).not.toContain('then Export')
     expect(textOf(item)).toContain('Those of its newer draft are below')

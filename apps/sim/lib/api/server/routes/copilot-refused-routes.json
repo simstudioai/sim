@@ -181,6 +181,21 @@
   },
   {
     "method": "GET",
+    "path": "/api/v2/organizations/[organizationId]/retired-workspaces/[workspaceId]/report",
+    "operation": "organization.retired_workspaces.report.read"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/organizations/[organizationId]/retired-workspaces/[workspaceId]/report/items",
+    "operation": "organization.retired_workspaces.report.read"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/organizations/[organizationId]/search",
+    "operation": "knowledge.search"
+  },
+  {
+    "method": "GET",
     "path": "/api/v2/organizations/[organizationId]/search/sources",
     "operation": "knowledge.search.sources.manage.list"
   },
@@ -278,6 +293,16 @@
     "method": "POST",
     "path": "/api/v2/organizations/[organizationId]/sso/providers/[providerId]/primary",
     "operation": "organization.sso.set_primary_provider"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/organizations/[organizationId]/usage-limits/default",
+    "operation": "organization_default_member_usage_limit.read"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v2/organizations/[organizationId]/usage-limits/default",
+    "operation": "organization_default_member_usage_limit.update"
   },
   {
     "method": "GET",

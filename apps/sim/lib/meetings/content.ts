@@ -11,6 +11,7 @@ import { and, asc, desc, eq, gte, isNull, lte, type SQL, sql } from 'drizzle-orm
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import { type MeetingReader, readableMeetings, transcriptUnavailable } from '@/lib/meetings/access'
 import {
+  MEETING_IMPORT_SOURCE_NAMES,
   MEETING_LINE_OVERHEAD_BYTES,
   MEETING_TRANSCRIPT_READ_MAX_BYTES,
 } from '@/lib/meetings/constants'
@@ -83,6 +84,7 @@ export async function readMeetingContent(
         id: meeting.id,
         title: meeting.title,
         status: meeting.status,
+        importSource: meeting.importSource,
         startedAt: meeting.startedAt,
         updatedAt: meeting.updatedAt,
         timeZone: meeting.timeZone,
@@ -154,6 +156,7 @@ export function formatTranscript({
 }
 
 const TRANSCRIPT_UNAVAILABLE = {
+  imported: 'None: the meeting was imported without one.',
   sharing_off: 'Not available: the organization has turned off sharing transcripts.',
   retention: "Not available: deleted under the organization's retention policy.",
 } as const
@@ -189,13 +192,22 @@ function transcriptNotice(
 const section = (title: string, text: string | null | undefined) =>
   text?.trim() ? `# ${title}\n${text.trim()}` : undefined
 
+/** The summary, or that an imported meeting has none: one recorded in Sim may still get its own. */
+function summaryText({ gist, body, importSource }: MeetingContent): string | null {
+  if (gist !== null) return `${gist}\n\n${body}`
+  return importSource && 'None: the meeting was imported without one.'
+}
+
 /** A meeting's details, summary and, for its owner, notes and invite: all but the transcript. */
 export function formatMeetingDetails(content: MeetingContent): string {
+  const origin = content.importSource
+    ? `Imported from ${MEETING_IMPORT_SOURCE_NAMES[content.importSource]} by`
+    : 'Recorded by'
   const facts = [
     `Title: ${content.title}`,
     `Started: ${formatMeetingStart(content, 'short')} (${content.timeZone})`,
     `Status: ${STATUS[content.status]}`,
-    `Recorded by: ${content.ownerName}${content.isOwner ? ', the person asking' : ''}`,
+    `${origin}: ${content.ownerName}${content.isOwner ? ', the person asking' : ''}`,
     ...(content.attendees.length
       ? [
           `Invited: ${content.attendees
@@ -208,7 +220,7 @@ export function formatMeetingDetails(content: MeetingContent): string {
   return [
     section('Meeting', facts.join('\n')),
     section('Transcript', notice),
-    section('Summary', content.gist === null ? null : `${content.gist}\n\n${content.body}`),
+    section('Summary', summaryText(content)),
     section("The person's private notes", content.notes),
     section('Calendar invite, seen only by the person', content.invite),
   ]

@@ -21,7 +21,7 @@ import {
   type V2ErrorPolicy,
   v2OrchestrationErrorPolicy,
 } from '@/lib/api/server/routes'
-import { API_KEY_EXPIRED } from '@/lib/api-key/policy-messages'
+import { actionableApiKeyError } from '@/lib/api-key/policy-messages'
 import { apiKeyPrincipal } from '@/lib/api-key/principal'
 import { authenticateApiKeyFromHeader, updateApiKeyLastUsed } from '@/lib/api-key/service'
 import { asOrchestrationError, statusForOrchestrationError } from '@/lib/core/orchestration/types'
@@ -174,7 +174,7 @@ type WorkflowApiKeyPrincipal = PersonalApiKeyPrincipal | WorkspaceApiKeyPrincipa
 async function authenticateWorkflowApiKey(rawApiKey: string): Promise<WorkflowApiKeyPrincipal> {
   const result = await authenticateApiKeyFromHeader(rawApiKey)
   if (!result.success) {
-    throw new InternalUnauthenticatedError(result.expired ? API_KEY_EXPIRED : 'Unauthorized')
+    throw new InternalUnauthenticatedError(actionableApiKeyError(result.error) ?? 'Unauthorized')
   }
   const principal = apiKeyPrincipal(result)
   updateApiKeyLastUsed(principal.keyId)

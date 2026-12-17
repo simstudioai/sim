@@ -93,13 +93,22 @@ describe('the recorder session', () => {
     ['ws://api.elevenlabs.io/', true],
     ['wss://evil-elevenlabs.io/', true],
     ['wss://api.elevenlabs.io.evil.example/', true],
+    ['wss://api.openai.com/v1/realtime?intent=transcription', false],
+    ['https://api.openai.com/v1/realtime/client_secrets', true],
+    [
+      'wss://transcribestreaming.us-gov-west-1.amazonaws.com:8443/stream-transcription-websocket',
+      false,
+    ],
+    ['wss://s3.us-east-1.amazonaws.com:8443/', true],
     ['https://sim.ai/api/organizations', true],
   ])('reaches %s only where allowed (cancelled: %s)', async (url, cancel) => {
     expect(await answer('request', { url })).toEqual({ cancel })
   })
 
   it('connects to speech-to-text as the app, with no web origin', async () => {
-    expect(headerFilter).toEqual({ urls: ['wss://*.elevenlabs.io/*'] })
+    expect(headerFilter).toEqual({
+      urls: ['wss://*.elevenlabs.io/*', 'wss://api.openai.com/*', 'wss://*.amazonaws.com/*'],
+    })
     const requestHeaders = { Origin: 'sim-shell://pages', origin: 'x', 'User-Agent': 'Sim' }
     expect(await answer('headers', { requestHeaders })).toEqual({
       requestHeaders: { 'User-Agent': 'Sim' },
