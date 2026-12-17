@@ -1,6 +1,5 @@
 /**
- * Param groups shared by the Autodesk Forma tools, as plain object constants so a tool spreads
- * them (`...FORMA_PROJECT_PARAMS`) and the docs generator can still read every row from source.
+ * Param groups the Autodesk Forma tools spread into their `params` (`...FORMA_PROJECT_PARAMS`).
  */
 
 import type { ToolConfig } from '@/tools/types'

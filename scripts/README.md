@@ -22,8 +22,8 @@ For a service like Gmail, three TS sources define it:
 | `apps/sim/lib/oauth/**` and auth capability metadata | Requested scopes, callback routes, client configuration and deployment gates | `## OAuth scopes` |
 | `apps/sim/components/icons.tsx` | The brand glyph | The page icon |
 
-The block references actions by id in `tools.access`; the generator looks each one up in
-`apps/sim/tools/`.
+The block references actions by id in `tools.access`; the generator reads each one from
+the tool metadata generated in `apps/sim/tools/generated/`.
 
 ## What the generator does
 

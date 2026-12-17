@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-16",
+  "updatedAt": "2026-12-17",
   "integrations": [
     {
       "type": "onepassword",
@@ -6145,7 +6145,7 @@
         },
         {
           "name": "Get Zone Settings",
-          "description": "Reads zone settings such as SSL mode, minimum TLS version, security level, and caching level. Cloudflare retired the endpoint that read every setting in one request, so each setting is read individually — name the ones you need to keep the read small. Defaults to ${DEFAULT_ZONE_SETTING_IDS.join(', ')}."
+          "description": "Reads zone settings such as SSL mode, minimum TLS version, security level, and caching level. Cloudflare retired the endpoint that read every setting in one request, so each setting is read individually — name the ones you need to keep the read small. Defaults to ssl, always_use_https, min_tls_version, tls_1_3, security_level, cache_level, browser_cache_ttl, development_mode, rocket_loader, email_obfuscation, hotlink_protection, ip_geolocation, http2, http3, websockets."
         },
         {
           "name": "Update Zone Setting",
@@ -6177,7 +6177,7 @@
         },
         {
           "name": "Create Ruleset",
-          "description": ""
+          "description": "Creates a zone ruleset for a phase, optionally seeded with its first rules. Use this when a phase has no entry point ruleset yet — reading the entry point returns 404 on a zone that has never had a rule in that phase, and rules can only be appended to a ruleset that already exists. Create the entry point with kind \"zone\" and the target phase (for example http_ratelimit for rate limiting rules or http_request_firewall_custom for WAF custom rules), then use the returned ruleset ID for later rule operations. Requires an API token with Zone WAF Edit (or another matching ruleset Edit permission)."
         },
         {
           "name": "Create Ruleset Rule",
@@ -6245,7 +6245,7 @@
         },
         {
           "name": "Update Access Policy",
-          "description": ""
+          "description": "Updates a Cloudflare Access (Zero Trust) policy on an application. Cloudflare does not document merge behavior for this PUT, so treat it as a replace: resend all settings to retain, including exclude, require, approval_groups, connection_rules, and mfa_config; omitted rules or security settings may be dropped and widen access. The change applies to live traffic immediately. Read the current policy with \"List Access Policies\" first. Requires an API token with Account Access: Apps and Policies Edit."
         },
         {
           "name": "Delete Access Policy",
@@ -6416,7 +6416,7 @@
       "category": "tools",
       "integrationType": "devops",
       "tags": ["cloud", "monitoring"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2026-12-17"
     },
     {
       "type": "cloudformation_v2",
@@ -10594,7 +10594,7 @@
         },
         {
           "name": "Create Entities",
-          "description": "Create 1\\u2013100 entities atomically on a single branch. A timed-out request may already have committed; inspect the branch before retrying."
+          "description": "Create 1–100 entities atomically on a single branch. A timed-out request may already have committed; inspect the branch before retrying."
         },
         {
           "name": "Set Value",
@@ -10602,7 +10602,7 @@
         },
         {
           "name": "Set Values",
-          "description": "Set 1\\u2013100 field values atomically on one branch. Returns each affected entity once in first-touched order."
+          "description": "Set 1–100 field values atomically on one branch. Returns each affected entity once in first-touched order."
         },
         {
           "name": "Delete Entity",
@@ -10657,7 +10657,7 @@
       "category": "tools",
       "integrationType": "devops",
       "tags": ["project-management", "automation", "version-control"],
-      "updatedAt": "2026-12-09"
+      "updatedAt": "2026-12-17"
     },
     {
       "type": "freshservice",
@@ -12029,35 +12029,35 @@
         },
         {
           "name": "Block User",
-          "description": ""
+          "description": "Block a GitLab user, preventing them from signing in or accessing the instance"
         },
         {
           "name": "Unblock User",
-          "description": ""
+          "description": "Unblock a previously blocked GitLab user"
         },
         {
           "name": "Deactivate User",
-          "description": ""
+          "description": "Deactivate a dormant GitLab user"
         },
         {
           "name": "Activate User",
-          "description": ""
+          "description": "Reactivate a deactivated GitLab user"
         },
         {
           "name": "Ban User",
-          "description": ""
+          "description": "Ban a GitLab user"
         },
         {
           "name": "Unban User",
-          "description": ""
+          "description": "Unban a previously banned GitLab user"
         },
         {
           "name": "Approve User Signup",
-          "description": ""
+          "description": "Approve a GitLab user whose signup is pending administrator approval"
         },
         {
           "name": "Reject User Signup",
-          "description": ""
+          "description": "Reject a GitLab user whose signup is pending administrator approval"
         },
         {
           "name": "Delete User Identity",
@@ -12111,7 +12111,7 @@
       "category": "tools",
       "integrationType": "devops",
       "tags": ["version-control", "ci-cd"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2026-12-17"
     },
     {
       "type": "gmail_v2",
@@ -16408,11 +16408,11 @@
         },
         {
           "name": "Update Computer Group Members",
-          "description": ""
+          "description": "Add devices to, or remove them from, a static computer group without touching its other members"
         },
         {
           "name": "Update Mobile Device Group Members",
-          "description": ""
+          "description": "Add devices to, or remove them from, a static mobile device group without touching its other members"
         },
         {
           "name": "List Policies",
@@ -16512,7 +16512,7 @@
         },
         {
           "name": "Find Computers by Application",
-          "description": "Find the Macs with an app installed, grouped by version. Enter a below version to list the Macs on an older version; versions it cannot compare are listed separately rather than guessed. Compare on the short version string, such as 12.4.1. For a widely installed app, enter a version or below version: each list stops at ${MAX_COMPUTERS} Macs. Needs the Classic privilege Read - Advanced Computer Searches"
+          "description": "Find the Macs with an app installed, grouped by version. Enter a below version to list the Macs on an older version; versions it cannot compare are listed separately rather than guessed. Compare on the short version string, such as 12.4.1. For a widely installed app, enter a version or below version: each list stops at 500 Macs. Needs the Classic privilege Read - Advanced Computer Searches"
         },
         {
           "name": "List Patch Titles",
@@ -16623,7 +16623,7 @@
       "category": "tools",
       "integrationType": "security",
       "tags": ["identity", "monitoring", "automation"],
-      "updatedAt": "2026-12-16"
+      "updatedAt": "2026-12-17"
     },
     {
       "type": "jina",
@@ -24824,7 +24824,7 @@
         },
         {
           "name": "Export Report",
-          "description": ""
+          "description": "Export a report to a file and return it in execution files: Power BI reports as PDF, PowerPoint, or PNG; paginated reports as PDF, PowerPoint, XLSX, DOCX, CSV, XML, MHTML, IMAGE (TIFF), or ACCESSIBLEPDF. Paginated report parameters and identities are not supported, so a paginated report that requires them fails. Waits for the export and its download, up to the timeout; the file can be at most 100 MB. The workspace must be on Premium, Embedded, or Fabric capacity: shared (Pro) capacity is not supported, and Premium Per User supports only paginated reports, one export per five minutes. PNG needs the tenant setting \"Export reports as image files\", and a multi-page PNG export arrives as a .zip of pages."
         },
         {
           "name": "List Semantic Models",
@@ -24855,7 +24855,7 @@
       "category": "tools",
       "integrationType": "analytics",
       "tags": ["data-analytics", "microsoft-365", "automation"],
-      "updatedAt": "2026-12-16"
+      "updatedAt": "2026-12-17"
     },
     {
       "type": "profound_v2",
@@ -28298,7 +28298,7 @@
         },
         {
           "name": "Update Customer",
-          "description": ""
+          "description": "Update fields on an A_Customer entity in SAP S/4HANA Cloud (API_BUSINESS_PARTNER). Uses HTTP MERGE (OData v2 partial update) — only the fields you provide are written; existing values are preserved. A_Customer is limited to modifiable fields such as OrderIsBlockedForCustomer, DeliveryIsBlocked, BillingIsBlockedForCustomer (Edm.String reason codes like \"01\"), PostingIsBlocked, and DeletionIndicator (Edm.Boolean). If-Match defaults to a wildcard - for safe concurrent updates pass the ETag from a prior GET to avoid lost updates."
         },
         {
           "name": "List Suppliers",
@@ -28310,7 +28310,7 @@
         },
         {
           "name": "Update Supplier",
-          "description": ""
+          "description": "Update fields on an A_Supplier entity in SAP S/4HANA Cloud (API_BUSINESS_PARTNER). Uses HTTP MERGE (OData v2 partial update) — only the fields you provide are written; existing values are preserved. A_Supplier is limited to modifiable fields such as PostingIsBlocked, PurchasingIsBlocked, PaymentIsBlockedForSupplier, DeletionIndicator, and SupplierAccountGroup; company-code/purchasing-org segments must be updated via the `to_SupplierCompany` / `to_SupplierPurchasingOrg` deep-update endpoints. If-Match defaults to a wildcard - for safe concurrent updates pass the ETag from a prior GET to avoid lost updates."
         },
         {
           "name": "List Sales Orders",
@@ -28326,7 +28326,7 @@
         },
         {
           "name": "Update Sales Order",
-          "description": ""
+          "description": "Update fields on an A_SalesOrder header in SAP S/4HANA Cloud (API_SALES_ORDER_SRV). Uses HTTP MERGE (OData v2 partial update) — only the fields you provide are written; existing values are preserved. Header-only — deep updates to to_Item / to_Partner / to_PricingElement navigations are not supported (see SAP KBA 2833338); use A_SalesOrderItem operations for line-level changes. If-Match defaults to a wildcard (unconditional) — for safe concurrent updates pass the ETag from a prior GET to avoid lost updates."
         },
         {
           "name": "Delete Sales Order",
@@ -28366,7 +28366,7 @@
         },
         {
           "name": "Update Product",
-          "description": ""
+          "description": "Update fields on an A_Product entity in SAP S/4HANA Cloud (API_PRODUCT_SRV). Uses HTTP MERGE (OData v2 partial update) — only the fields you provide are written; existing values are preserved. Flat scalar header fields only — deep/multi-entity updates across navigation properties are not supported by API_PRODUCT_SRV MERGE/PUT (see SAP KBA 2833338); update child entities (plant, valuation, sales data, etc.) via their own endpoints. If-Match defaults to a wildcard (unconditional) — for safe concurrent updates pass the ETag from a prior GET."
         },
         {
           "name": "List Material Stock",
@@ -28394,7 +28394,7 @@
         },
         {
           "name": "Update Purchase Requisition",
-          "description": ""
+          "description": "Update fields on an A_PurchaseRequisitionHeader entity in SAP S/4HANA Cloud (API_PURCHASEREQ_PROCESS_SRV; deprecated since S/4HANA 2402, successor is API_PURCHASEREQUISITION_2 OData v4). Uses HTTP MERGE (OData v2 partial update) — only the fields you provide are written; existing values are preserved. Header-only — deep updates across navigations are not supported (SAP KBA 2833338); use the A_PurchaseReqnItem entity directly to modify items. If-Match defaults to a wildcard - for safe concurrent updates pass the ETag from a prior GET to avoid lost updates."
         },
         {
           "name": "List Purchase Orders",
@@ -28432,7 +28432,7 @@
       "category": "tools",
       "integrationType": "hr",
       "tags": ["automation"],
-      "updatedAt": "2026-09-08"
+      "updatedAt": "2026-12-17"
     },
     {
       "type": "semrush",

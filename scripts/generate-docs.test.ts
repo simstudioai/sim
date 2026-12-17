@@ -4,19 +4,15 @@ import remarkGfm from 'remark-gfm'
 import remarkParse from 'remark-parse'
 import { unified } from 'unified'
 import { describe, expect, it } from 'vitest'
-import toolOutputs from '../apps/sim/tools/generated/tool-outputs'
 import {
   escapeMdxCell,
   extractAllBlockConfigs,
   extractBlockSuppliedParamIds,
   extractInheritedBlockCategory,
-  extractToolInfo,
   extractUserSettableParamIds,
   formatOutputStructure,
   generateIconMappings,
   getToolInfo,
-  parseConstProperties,
-  parsePropertiesContent,
 } from './generate-docs'
 
 describe('documentation editor icon metadata', () => {
@@ -52,99 +48,11 @@ describe('documentation editor icon metadata', () => {
 })
 
 describe('documentation tool metadata', () => {
-  it.each(['duo_list_admins', 'tailscale_get_device', 'tailscale_list_devices'])(
-    'documents the runtime output field paths of %s',
-    async (toolId) => {
-      interface OutputNode {
-        properties?: Record<string, OutputNode>
-        items?: { properties?: Record<string, OutputNode> }
-      }
-      const fieldPaths = (outputs: Record<string, OutputNode>, prefix = ''): string[] =>
-        Object.entries(outputs)
-          .flatMap(([key, output]) => {
-            const field = prefix ? `${prefix}.${key}` : key
-            return [
-              field,
-              ...fieldPaths(output.properties ?? output.items?.properties ?? {}, field),
-            ]
-          })
-          .sort()
-
-      const info = await getToolInfo(toolId)
-      expect(fieldPaths(info?.outputs ?? {})).toEqual(
-        fieldPaths(toolOutputs[toolId] as Record<string, OutputNode>)
-      )
-    }
-  )
-
   it('lists the fields of a list declared as json', () => {
     const table = formatOutputStructure({
       data: { type: 'json', items: { properties: { Supplier: { type: 'string' } } } },
     })
     expect(table).toContain('↳ `Supplier`')
-  })
-
-  it('preserves nested fields referenced by private constants in the same module', () => {
-    const source = `
-      const MONEY_FIELDS = {
-        currency: { type: 'string', description: 'Currency code' },
-        value: { type: 'number', description: 'Minor units' },
-      } as const
-    `
-    expect(
-      parseConstProperties(
-        "amount: { type: 'json', properties: MONEY_FIELDS }",
-        'private-constant-fixture',
-        source,
-        0
-      )
-    ).toEqual({
-      amount: {
-        type: 'json',
-        description: '',
-        properties: {
-          currency: { type: 'string', description: 'Currency code' },
-          value: { type: 'number', description: 'Minor units' },
-        },
-      },
-    })
-  })
-
-  it.each(['object', 'array'])('keeps nested constant fields inside their %s container', (type) => {
-    const source = `
-      const IMAGE_FIELDS = {
-        url: { type: 'string', description: 'Image URL' },
-        altText: { type: 'string', description: 'Alternative text' },
-      } as const
-    `
-    const properties = `
-      id: { type: 'string', description: 'Product ID' },
-      featuredImage: { type: 'object', properties: IMAGE_FIELDS },
-    `
-    const descriptor =
-      type === 'array'
-        ? `type: 'array', items: { type: 'object', properties: { ${properties} } }`
-        : `type: 'object', properties: { ${properties} }`
-    const parsed = parseConstProperties(
-      `products: { ${descriptor} }`,
-      `nested-constant-${type}-fixture`,
-      source,
-      0
-    )
-    const expected = {
-      id: { type: 'string', description: 'Product ID' },
-      featuredImage: {
-        type: 'object',
-        description: '',
-        properties: {
-          url: { type: 'string', description: 'Image URL' },
-          altText: { type: 'string', description: 'Alternative text' },
-        },
-      },
-    }
-    expect(
-      type === 'array' ? parsed.products.items.properties : parsed.products.properties
-    ).toEqual(expected)
   })
 
   it('preserves versioned inherited tools when the access array appends another operation', () => {
@@ -199,173 +107,6 @@ describe('documentation tool metadata', () => {
     expect(block.userSettableParamIds).toContain('fileId')
     expect(block.outputs).toHaveProperty('file')
     expect(block.outputs).not.toHaveProperty('content')
-  })
-
-  it('inherits tool descriptions and params but omits removed outputs from a versioned tool', () => {
-    const source = `
-      export const downloadTool = ({
-        id: 'example_download', description: 'Download a file',
-        params: { fileId: { type: 'string', required: true, description: 'File ID', } },
-        outputs: { file: { type: 'file', description: 'Stored file' }, content: { type: 'string' } },
-      }) satisfies ToolConfig<Params, Response>
-      export const downloadV2Tool: ToolConfig<Params, V2Response> = {
-        ...downloadTool, id: 'example_download_v2',
-        outputs: omit(downloadTool.outputs, ['content']),
-      }
-    `
-    const legacy = extractToolInfo('example_download', source)
-    const current = extractToolInfo('example_download_v2', source)
-    expect(legacy?.outputs).toHaveProperty('content')
-    expect(current?.description).toBe('Download a file')
-    expect(current?.params).toEqual([
-      { name: 'fileId', type: 'string', required: true, description: 'File ID' },
-    ])
-    expect(current?.outputs).toHaveProperty('file')
-    expect(current?.outputs).not.toHaveProperty('content')
-  })
-
-  it('uses evaluated outputs for factory-defined tools', async () => {
-    const approve = await getToolInfo('sailpoint_approve_access_request')
-    const identity = await getToolInfo('sailpoint_get_identity')
-
-    expect(Object.keys(approve?.outputs ?? {})).toEqual(['accepted', 'status'])
-    expect(Object.keys(identity?.outputs ?? {})).toEqual(['identity'])
-    expect(identity?.outputs.identity.properties).toHaveProperty('name')
-  }, 15_000)
-})
-
-describe('documentation input parameter parsing', () => {
-  it('stops at operation metadata', () => {
-    const tool = extractToolInfo(
-      'example_generate',
-      `
-        export const exampleTool = {
-          id: 'example_generate',
-          description: 'Generate an example',
-          params: {
-            prompt: {
-              type: 'string',
-              required: true,
-              description: 'The prompt',
-            },
-          },
-          operation: {
-            modelInput: {
-              mode: 'project',
-              select: (params) => ({ prompt: params.prompt }),
-            },
-            secretProvenance: {
-              inputPaths: ['prompt'],
-            },
-            input: (params) => ({
-              body: { prompt: params.prompt },
-            }),
-          },
-          outputs: {},
-        }
-      `
-    )
-
-    expect(tool?.params).toEqual([
-      {
-        name: 'prompt',
-        type: 'string',
-        required: true,
-        description: 'The prompt',
-      },
-    ])
-  })
-
-  /**
-   * Pins the hidden-param filter on the source-parsing path in {@link extractToolInfo}. Tools
-   * with an entry in tool-metadata.ts never reach it, so it must be driven with synthetic
-   * source rather than through `getToolInfo`. Without this the filter can be deleted outright
-   * and the whole suite stays green.
-   */
-  describe('the hidden-param filter on the source-parsing path', () => {
-    const source = `
-        export const exampleTool = {
-          id: 'example_send',
-          description: 'Send an example',
-          params: {
-            message: {
-              type: 'string',
-              required: true,
-              description: 'The message',
-            },
-            apiKey: {
-              type: 'string',
-              required: true,
-              visibility: 'hidden',
-              description: 'The API key the block injects',
-            },
-            instanceUrl: {
-              type: 'string',
-              required: true,
-              visibility: 'hidden',
-              description: 'Resolved from the credential',
-            },
-          },
-          outputs: {},
-        }
-      `
-
-    const paramNames = (ids: ReadonlySet<string> | null) =>
-      extractToolInfo('example_send', source, '', '', '', ids)?.params.map(({ name }) => name)
-
-    it('drops a hidden param the block does not supply', () => {
-      expect(paramNames(new Set(['message']))).toEqual(['message'])
-    })
-  })
-})
-
-describe('documentation output property parsing', () => {
-  it('keeps a response field named items inside an array element', () => {
-    const properties = parsePropertiesContent(`
-      vaults: {
-        type: 'array',
-        description: 'List of accessible vaults',
-        items: {
-          type: 'object',
-          properties: {
-            id: { type: 'string', description: 'Vault ID' },
-            items: { type: 'number', description: 'Number of items in the vault' },
-          },
-        },
-      },
-    `)
-
-    expect(Object.keys(properties)).toEqual(['vaults'])
-    expect(properties.vaults.items.properties.items).toEqual({
-      type: 'number',
-      description: 'Number of items in the vault',
-    })
-  })
-
-  it('inlines a shared output group spread into the outputs object', () => {
-    const source = `
-      const SHARED_OUTPUTS = {
-        sources: { type: 'array', description: 'Cited sources' },
-        warnings: { type: 'array', description: 'Research warnings' },
-      }
-
-      export const exampleResearchTool = {
-        id: 'example_research',
-        name: 'Example Research',
-        description: 'Research a question',
-        params: {},
-        outputs: {
-          taskId: { type: 'string', description: 'Background task ID' },
-          ...SHARED_OUTPUTS,
-        },
-      }
-    `
-
-    expect(Object.keys(extractToolInfo('example_research', source)?.outputs ?? {})).toEqual([
-      'taskId',
-      'sources',
-      'warnings',
-    ])
   })
 })
 
