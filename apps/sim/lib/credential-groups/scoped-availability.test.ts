@@ -1,3 +1,4 @@
+import { db } from '@sim/db'
 import { billingAccessMock, billingAccessMockFns } from '@sim/testing/mocks/billing-access.mock'
 import {
   billingSubscriptionMock,
@@ -42,8 +43,8 @@ describe('owner-scoped connected accounts availability', () => {
     await expect(
       isScopedCredentialGroupsAvailable({ kind: 'organization', organizationId: 'org-1' })
     ).resolves.toBe(true)
-    expect(mockSubscription).toHaveBeenCalledWith('org-1', { onError: 'throw' })
-    expect(mocks.blocked).toHaveBeenCalledWith('org-1')
+    expect(mockSubscription).toHaveBeenCalledWith('org-1', { onError: 'throw', executor: db })
+    expect(mocks.blocked).toHaveBeenCalledWith('org-1', db)
     expect(mocks.workspace).not.toHaveBeenCalled()
   })
   it.each([{ plan: 'team', status: 'active' }, { plan: 'enterprise', status: 'canceled' }, null])(
