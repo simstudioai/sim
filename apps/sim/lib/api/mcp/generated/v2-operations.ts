@@ -1634,7 +1634,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2GetOrganizationDefaultMemberUsageLimitContract,
     summary: 'Get default member credit limit',
     description:
-      'Read the credit cap that applies to every person in the organization without their own credit limit, owners and admins included. Hosted deployments only. Null means no default. Requires organization Admin access, or an organization API key with `usage:read`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.',
+      'Read the credit cap that applies to every person in the organization without their own credit limit, except the organization owner, whose account also runs schedules, webhooks and other automated work. Hosted deployments only. Null means no default. Requires organization Admin access, or an organization API key with `usage:read`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.',
     workspaceKeyUnsupported: true,
     handler: () =>
       import('@/app/api/v2/organizations/[organizationId]/usage-limits/default/route').then(
@@ -1656,7 +1656,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2GetOrganizationMemberUsageLimitContract,
     summary: 'Get organization member credit limit',
     description:
-      'Read the credit cap that applies to a person, where it comes from, and credits consumed in the organization billing period. Hosted deployments only. The `userId` identifies an organization member or external collaborator with workspace access in this organization; it is not a membership record ID. The cap is the person’s own setting, else the organization’s default member credit limit; null means no per-person cap, while organization limits still apply. Requires organization Admin access, or an organization API key with `usage:read`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.',
+      'Read the credit cap that applies to a person, where it comes from, and credits consumed in the organization billing period. Hosted deployments only. The `userId` identifies an organization member or external collaborator with workspace access in this organization; it is not a membership record ID. The cap is the person’s own setting, else the organization’s default member credit limit, which never applies to the organization owner; null means no per-person cap, while organization limits still apply. Requires organization Admin access, or an organization API key with `usage:read`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.',
     workspaceKeyUnsupported: true,
     handler: () =>
       import('@/app/api/v2/organizations/[organizationId]/members/[userId]/usage-limit/route').then(
@@ -3337,7 +3337,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2UpdateOrganizationDefaultMemberUsageLimitContract,
     summary: 'Set default member credit limit',
     description:
-      'Set or remove the credit cap for every person in the organization without their own credit limit, owners and admins included. Hosted deployments only. The cap is a nonnegative whole number of credits per billing period, not dollars: `0` prevents further credit-consuming usage; `null` removes the default. A person’s own credit limit takes precedence. Organization limits continue to apply. Retrying the same value is safe. Requires organization Admin access, or an organization API key with `usage-limits:write`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
+      'Set or remove the credit cap for every person in the organization without their own credit limit, except the organization owner, whose account also runs schedules, webhooks and other automated work. Hosted deployments only. The cap is a nonnegative whole number of credits per billing period, not dollars: `0` prevents further credit-consuming usage; `null` removes the default. A person’s own credit limit takes precedence. Organization limits continue to apply. Retrying the same value is safe. Requires organization Admin access, or an organization API key with `usage-limits:write`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
     workspaceKeyUnsupported: true,
     handler: () =>
       import('@/app/api/v2/organizations/[organizationId]/usage-limits/default/route').then(
@@ -3359,7 +3359,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2UpdateOrganizationMemberUsageLimitContract,
     summary: 'Update organization member credit limit',
     description:
-      'Set a person’s own credit cap, exempt them from the organization’s default member credit limit, or clear their setting so that default applies. Hosted deployments only. The `userId` must identify an organization member or external collaborator with workspace access in this organization. The cap is a nonnegative whole number of credits, not dollars: `0` prevents further credit-consuming usage. `"unlimited"` removes any per-person cap, whatever the default is or becomes. `null` clears the person’s own setting so the default applies, or no per-person cap when the organization has none. Organization limits continue to apply. Retrying the same value is safe. Requires organization Admin access, or an organization API key with `usage-limits:write`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
+      'Set a person’s own credit cap, exempt them from the organization’s default member credit limit, or clear their setting so that default applies. Hosted deployments only. The `userId` must identify an organization member or external collaborator with workspace access in this organization. The cap is a nonnegative whole number of credits, not dollars: `0` prevents further credit-consuming usage. `"unlimited"` removes any per-person cap, whatever the default is or becomes. `null` clears the person’s own setting so the default applies, or no per-person cap for the organization owner, whom the default never covers, or when there is no default. A cap on the owner also limits scheduled and other automated runs. Organization limits continue to apply. Retrying the same value is safe. Requires organization Admin access, or an organization API key with `usage-limits:write`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
     workspaceKeyUnsupported: true,
     handler: () =>
       import('@/app/api/v2/organizations/[organizationId]/members/[userId]/usage-limit/route').then(

@@ -77,6 +77,7 @@ beforeEach(() => {
     source: 'member',
     memberLimit: 2,
     defaultLimit: null,
+    isOrganizationOwner: false,
   })
   mocks.usage.mockResolvedValue(1)
   mockGetOrganizationSubscription.mockResolvedValue(null)

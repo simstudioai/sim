@@ -68,6 +68,7 @@ describe('GET /api/organizations/[id]/members/[memberId]/usage-limit', () => {
       source: 'member',
       memberLimit: 2,
       defaultLimit: null,
+      isOrganizationOwner: false,
     }) // $2 -> 400 credits
     mockGetOrganizationSubscription.mockResolvedValue(null)
   })
@@ -90,6 +91,7 @@ describe('GET /api/organizations/[id]/members/[memberId]/usage-limit', () => {
         limitSource: 'member',
         memberCreditLimit: 400,
         defaultCreditLimit: null,
+        isOrganizationOwner: false,
         billingInterval: 'month',
       },
     })

@@ -8857,6 +8857,7 @@ type GetOrganizationMemberUsageLimitResponseRef0 = {
   limitSource: 'member' | 'organization_default' | 'none'
   memberCreditLimit: number | null
   defaultCreditLimit: number | null
+  isOrganizationOwner: boolean
   billingInterval: 'month' | 'year'
 }
 
@@ -32578,7 +32579,7 @@ export const V2_OPERATIONS = {
         nullable: true,
         required: true,
         describe:
-          'Default credit cap in whole credits for every person without their own credit limit; 0 prevents their further credit-consuming usage. Send null to remove the default.',
+          'Default credit cap in whole credits for every person without their own credit limit, except the organization owner; 0 prevents their further credit-consuming usage. Send null to remove the default.',
       },
     },
   },
@@ -32621,7 +32622,7 @@ export const V2_OPERATIONS = {
         keywords: ['unlimited'] as const,
         required: true,
         describe:
-          'Credit cap for this person in whole credits; 0 prevents further credit-consuming usage. Send unlimited to exempt them from the default member credit limit, or null to clear their own setting so that default applies. Organization limits still apply.',
+          'Credit cap for this person in whole credits; 0 prevents further credit-consuming usage. Send unlimited to exempt them from the default member credit limit, or null to clear their own setting, so that default applies unless they own the organization. A cap on the owner also limits scheduled and other automated runs. Organization limits still apply.',
       },
     },
   },
