@@ -5,6 +5,7 @@
  */
 import { db } from '@sim/db'
 import {
+  folder as fileFolder,
   type ImportSource,
   member,
   sourceImport,
@@ -407,6 +408,27 @@ describe('what a person left out', () => {
       ['Document theirs.md', 'Shared with you'],
     ])
     expect(files[1].text).toContain('Ada Example')
+  })
+
+  it('links the report to the “From Glean” folder when only a subfolder was filled', async () => {
+    const person = await addPerson()
+    const owner = { name: 'Ada Example' }
+    glean.items = [document('theirs', { ownedByCaller: false, owner })]
+    await run(person, 'preview')
+    const { theirs } = await itemsOf(person)
+    await changeSelection(person, { items: [{ id: theirs.id, selected: true }] })
+
+    await run(person, 'manual')
+
+    const { folder } = await readReport(person)
+    const [landing] = folder
+      ? await db
+          .select({ name: fileFolder.name, workspaceId: fileFolder.workspaceId })
+          .from(fileFolder)
+          .where(eq(fileFolder.id, folder.id))
+      : []
+    expect(landing).toEqual({ name: 'From Glean', workspaceId: person.workspaceId })
+    expect(folder?.workspaceId).toBe(person.workspaceId)
   })
 })
 

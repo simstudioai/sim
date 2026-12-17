@@ -319,6 +319,8 @@ export const getGleanImportReportContract = defineRouteContract({
           .array(z.object({ action: z.enum(GLEAN_LEFT_TO_DO), count: z.number().int().min(1) }))
           .max(GLEAN_LEFT_TO_DO.length),
         lastRunCompletedAt: timestamp.nullable(),
+        /** The “From Glean” folder, which holds the others; null until it can be opened. */
+        folder: z.object({ id: z.string(), workspaceId: z.string() }).nullable(),
       }),
     }),
   },

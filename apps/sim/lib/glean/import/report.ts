@@ -79,7 +79,7 @@ async function openableFolders(
  */
 export async function readReport(person: GleanImportPerson): Promise<GleanReport> {
   const row = await readImport(person)
-  if (!row) return { sections: [], whatsLeft: [], lastRunCompletedAt: null }
+  if (!row) return { sections: [], whatsLeft: [], lastRunCompletedAt: null, folder: null }
 
   const inImport = eq(sourceImportItem.importId, row.id)
   const [counts, noted, modeOf, workspaceOf] = await Promise.all([
@@ -164,6 +164,8 @@ export async function readReport(person: GleanImportPerson): Promise<GleanReport
   /** Other people's agents too: the person picked each of those. */
   const ofAgents = (key: 'toExport' | 'toRebuild') =>
     countsOf('agent')[key] + countsOf('shared_agent')[key]
+  const rootFolder = row.destinations.root
+  const rootWorkspace = rootFolder && workspaceOf.get(rootFolder)
   const whatsLeft: GleanReport['whatsLeft'] = [
     { action: 'share_again', count: countsOf('artifact').shareable },
     { action: 'rebuild_agent', count: ofAgents('toRebuild') },
@@ -173,5 +175,6 @@ export async function readReport(person: GleanImportPerson): Promise<GleanReport
     sections,
     whatsLeft: whatsLeft.filter(({ count }) => count > 0),
     lastRunCompletedAt: row.lastRunCompletedAt,
+    folder: rootFolder && rootWorkspace ? { id: rootFolder, workspaceId: rootWorkspace } : null,
   }
 }
