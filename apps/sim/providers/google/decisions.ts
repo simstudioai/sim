@@ -20,6 +20,9 @@ const responseSchema = z.object({
   }),
 })
 
+/** Vertex AI reports a blocked input as a success with a reason and no answers. */
+const blockedSchema = z.object({ prompt_feedback: z.object({ block_reason: z.string() }) })
+
 function isBlank(content: EvaluationContent): boolean {
   return toEvaluationText(content).trim() === ''
 }
@@ -59,11 +62,8 @@ function toGeminiQuestion(question: EvaluationQuestion) {
   }
 }
 
-/** Gemini Decisions API: https://ai.google.dev/gemini-api/docs/decisions-api */
-export const geminiDecisionsAdapter: EvaluationAdapter = {
-  vendor: 'Google',
-  url: 'https://generativelanguage.googleapis.com/v1beta/decisions',
-  headers: (apiKey) => ({ 'x-goog-api-key': apiKey }),
+/** The request and answers Gemini Decisions share on every Google endpoint. */
+export const geminiDecisionsFormat: Pick<EvaluationAdapter, 'buildBody' | 'parseResponse'> = {
   buildBody: (call) => {
     assertDecisionLimits(call, MAX_QUESTIONS)
     const { model, state, questions } = call
@@ -89,7 +89,7 @@ export const geminiDecisionsAdapter: EvaluationAdapter = {
       }
     }
     return {
-      model,
+      model: model.replace(/^vertex\//i, ''),
       input: toEvaluationText(state),
       questions: Object.fromEntries(
         Object.entries(questions).map(([id, question]) => [id, toGeminiQuestion(question)])
@@ -97,6 +97,12 @@ export const geminiDecisionsAdapter: EvaluationAdapter = {
     }
   },
   parseResponse: (response) => {
+    const blocked = blockedSchema.safeParse(response)
+    if (blocked.success) {
+      throw new Error(
+        `Google blocked the evaluation input (${blocked.data.prompt_feedback.block_reason})`
+      )
+    }
     const result = responseSchema.safeParse(response)
     if (!result.success) throw new Error('Google returned an invalid evaluation response')
     const { answers, usage } = result.data
@@ -105,4 +111,12 @@ export const geminiDecisionsAdapter: EvaluationAdapter = {
       usage: { input: usage.total_input_tokens, output: usage.total_output_tokens },
     }
   },
+}
+
+/** Gemini Decisions API: https://ai.google.dev/gemini-api/docs/decisions-api */
+export const geminiDecisionsAdapter: EvaluationAdapter = {
+  ...geminiDecisionsFormat,
+  vendor: 'Google',
+  url: 'https://generativelanguage.googleapis.com/v1beta/decisions',
+  headers: (apiKey) => ({ 'x-goog-api-key': apiKey }),
 }

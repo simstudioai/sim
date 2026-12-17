@@ -833,6 +833,7 @@ export const DOCS_MANIFEST: readonly string[] = [
   'models/vertex/gemini-4-carbon.mdx',
   'models/vertex/gemini-4-hydrogen.mdx',
   'models/vertex/gemini-4-neon.mdx',
+  'models/vertex/gemini-decision-2.mdx',
   'models/xai.mdx',
   'models/xai/grok-3-fast-latest.mdx',
   'models/xai/grok-3-latest.mdx',

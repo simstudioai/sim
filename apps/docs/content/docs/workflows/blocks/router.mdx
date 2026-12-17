@@ -30,7 +30,7 @@ Sim Cloud supplies credentials for supported hosted models. Other models and sel
 
 ### Decision models
 
-A decision model picks from a fixed list instead of writing text, which is all a Router needs. Select `jev-latest`, `gemini-decision-2`, or `gpt-6-luna-decisions` in **Model**; Context and Routes stay the same.
+A decision model picks from a fixed list instead of writing text, which is all a Router needs. Select `jev-latest`, `gemini-decision-2`, or `gpt-6-luna-decisions` in **Model**, or `vertex/gemini-decision-2` to run in your own Google Cloud project; Context and Routes stay the same.
 
 - `<router.confidence>` says how sure the model is, from 0 to 1. Follow the Router with a [Condition](/workflows/blocks/condition) such as `<router.confidence> < 0.6` to send unsure requests to a person. Each provider calculates confidence differently, so choose a threshold per model.
 - There is no `<router.reasoning>`, because a decision model does not explain its choice. Use a chat model if you need the explanation.

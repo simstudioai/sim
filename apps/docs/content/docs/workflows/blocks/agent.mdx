@@ -110,7 +110,9 @@ These models use **State** and **Questions** in place of conversational messages
 
 Read results from `<agent.answers>` or expand an answer in the reference picker, such as `<agent.answers.route.choice>`. Each Choice answer includes `choice`, `probabilities`, and `confidence`; each Score answer includes `score`, `legend`, `probabilities`, and `confidence`; each Noul answer includes `noul`, a probability from 0 to 1. `content` contains the same answers as JSON text, and the standard model, token, timing, and cost outputs remain available. Use a Condition block to route on these results.
 
-All three providers take the same questions and return the same fields, so you can switch models without changing the rest of the workflow. Set thresholds for each model separately: providers calculate probabilities and confidence differently.
+To run Gemini Decision 2 in your own Google Cloud project, select `vertex/gemini-decision-2` and fill in the Vertex AI fields. Set **Vertex AI Location** to `global`, `us`, or `eu`; decision models do not run in a single region. Google offers this in preview. If Google refuses a personal login, grant it the Service Usage Consumer role on the project.
+
+All of these models take the same questions and return the same fields, so you can switch models without changing the rest of the workflow. Set thresholds for each model separately: providers calculate probabilities and confidence differently.
 
 Gemini and OpenAI need at least two options in a Choice question. Gemini question IDs can use only letters, numbers, underscores, and hyphens, up to 64 characters, and its Choice options can have at most 128 characters. OpenAI can decline a single question: that answer has `type` set to `refusal` and no other fields, and the other questions are still answered.
 

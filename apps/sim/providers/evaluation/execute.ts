@@ -17,6 +17,7 @@ export interface EvaluationAdapter {
   vendor: string
   url: string
   headers: (apiKey: string) => Record<string, string>
+  fetch?: typeof fetch
   /** Throws when the questions break a limit only this vendor has. */
   buildBody: (call: EvaluationCall) => unknown
   parseResponse: (response: unknown) => {
@@ -57,6 +58,7 @@ export async function executeEvaluation(
       vendor,
       url: adapter.url,
       headers: adapter.headers(request.apiKey),
+      fetch: adapter.fetch,
       body,
       abortSignal: request.abortSignal,
     })
