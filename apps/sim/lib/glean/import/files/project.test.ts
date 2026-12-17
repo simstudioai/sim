@@ -59,10 +59,13 @@ describe('a link in an imported file, opened in Sim', () => {
     ['See [the plan](https://a.example/my_plan).', 'https://a.example/my_plan'],
     ['https://a.example/my_page', 'https://a.example/my_page'],
   ])('leads where one in a note or a description does: %s', (words, address) => {
-    const text = pageOf([{ description: words }, { title: 'Page', description: words }])
+    const text = pageOf([
+      { isNote: true, description: words },
+      { title: 'Page', description: words },
+    ])
     expect(linksIn(text).map(([, href]) => decodeURI(href))).toEqual([address, address])
     const shown = words.replace(/\[(.*)\]\(.*\)/, '$1')
-    expect(textOf(parseMarkdownToDoc(text))).toBe(`Boats${shown}Page: ${shown}`)
+    expect(textOf(parseMarkdownToDoc(text))).toBe(`BoatsNote${shown}Page: ${shown}`)
     expect(isRoundTripSafe(text)).toBe(true)
   })
 
@@ -90,18 +93,29 @@ describe('what is in a project', () => {
       { title: 'Costs', url: 'https://drive.example/2', source: 'GDRIVE' },
       { isNote: true, title: 'Remember', description: 'Paint it\nblue\n\n# Loud' },
       { isNote: true, description: 'And sail' },
+      { isNote: true, title: '3. Ship' },
       { title: 'Odd', url: 'javascript:alert(1)' },
     ])
     expect(text).toBe(
       [
-        '# Boats',
-        '- [Plan](https://wiki.example/1) (Confluence): First\n- [Costs](https://drive.example/2) (Google Drive)',
-        'Remember',
-        '> Paint it\n> blue\n>\n> # Loud',
-        '> And sail',
+        '# Boats\n',
+        '- [Plan](https://wiki.example/1) (Confluence): First',
+        '- [Costs](https://drive.example/2) (Google Drive)',
+        '- Remember\n',
+        '  > Paint it',
+        '  > blue',
+        '  >',
+        '  > # Loud\n',
+        '- Note\n',
+        '  > And sail\n',
+        '- 3\\. Ship',
         '- Odd\n',
-      ].join('\n\n')
+      ].join('\n')
     )
+    expect(parseMarkdownToDoc(text).content?.map(({ type }) => type)).toEqual([
+      'heading',
+      'bulletList',
+    ])
     expect(isRoundTripSafe(text)).toBe(true)
   })
 
@@ -111,6 +125,8 @@ describe('what is in a project', () => {
         .length - 1
     const inGlean = 'https://acme.glean.com/chat/agents/1'
     expect(said(inGlean, inGlean, 'https://a.example')).toBe(1)
+    const inNote = pageOf([{ isNote: true, description: `See ${inGlean}` }])
+    expect(inNote).toContain('only open while you have Glean')
     expect(said('https://a.example')).toBe(0)
   })
 

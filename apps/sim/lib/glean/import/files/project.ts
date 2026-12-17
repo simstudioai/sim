@@ -25,30 +25,20 @@ const SOURCES: Record<string, string> = {
 }
 
 const sourceName = (source: string) =>
-  SOURCES[source.toUpperCase()] ?? source.charAt(0).toUpperCase() + source.slice(1).toLowerCase()
+  SOURCES[source.toUpperCase()] ??
+  source.charAt(0).toUpperCase() + source.slice(1).toLowerCase().replaceAll('_', ' ')
 
-/** What a person wrote in the project itself, line by line. */
-const note = ({ title, description }: GleanProjectEntry) =>
-  blocks(title && prose(title), description && quoted(description))
-
-/** A link under the item's name, or else its address. */
-function link({ title, url, source, description }: GleanProjectEntry): string {
+/** An item under its name, or else its address. What a note says keeps its lines, set in below it. */
+function entry({ isNote, title, url, source, description }: GleanProjectEntry): string {
   const address = linkTo(url)
-  const name = title ?? url ?? ''
+  const name = title ?? url ?? (isNote ? 'Note' : '')
   const named = address ? `[${plain(name)}](${address})` : prose(name)
   const where = source && `(${plain(sourceName(source))})`
   const what = [named, where].filter(Boolean).join(' ')
+  if (isNote && description) {
+    return `- ${what}\n\n${quoted(description).replace(/^/gm, '  ')}\n`
+  }
   return `- ${[what, description && prose(description)].filter(Boolean).join(': ')}`
-}
-
-/** In Glean's order: links in a row make one list, and each note stands by itself. */
-function contents(items: readonly GleanProjectEntry[]): string {
-  const parts = items.map((item) => (item.isNote ? note(item) : link(item)))
-  return parts.reduce((text, part, index) => {
-    if (index === 0) return part
-    const isSameList = !items[index].isNote && !items[index - 1].isNote
-    return `${text}${isSameList ? '\n' : '\n\n'}${part}`
-  }, '')
 }
 
 function describeMissing(count: number): string | false {
@@ -64,15 +54,19 @@ export function renderProject(item: GleanProjectItem): {
   notes: GleanImportNote[]
 } {
   const { name, description, items, missing } = item
+  const contents = blocks(
+    description && quoted(description),
+    items.map(entry).join('\n').trimEnd() || (missing === 0 && 'Nothing was in it.')
+  )
+  const leadsToGlean = GLEAN_LINK.test(contents)
   const text = blocks(
     `# ${plain(name)}`,
     describeMissing(missing),
-    items.some(({ url }) => url && GLEAN_LINK.test(url)) && `_${GLEAN_LINKS}_`,
-    description && quoted(description),
-    items.length > 0 ? contents(items) : missing === 0 && 'Nothing was in it.'
+    leadsToGlean && `_${GLEAN_LINKS}_`,
+    contents
   )
   const notes: GleanImportNote[] = []
   if (missing > 0) notes.push('items_missing')
-  if (GLEAN_LINK.test(text)) notes.push('glean_links')
+  if (leadsToGlean) notes.push('glean_links')
   return { file: renderedPage(name, text), notes }
 }
