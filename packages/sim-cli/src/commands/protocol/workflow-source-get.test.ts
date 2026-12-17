@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   symlinkSync,
@@ -15,6 +16,7 @@ import { COOKBOOK_EXAMPLES, WORKSPACE_COOKBOOK } from '@sim/workflow-sdk/codegen
 import { Command } from 'commander'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runEmbeddedCli } from '../../embed'
+import { CLI_HOST_ENV, MOTHERSHIP_CLI_HOST } from '../../host'
 import { SimApiError } from '../../http/client'
 import { buildProgram } from '../../program'
 import { buildGeneratedCommands } from '../../runtime/build'
@@ -592,7 +594,7 @@ describe('sim workflows source get --dir', () => {
     vi.stubEnv('SIM_CLI_HOST', 'mothership')
     for (const chat of [mothership, render()]) {
       expect(chat).not.toMatch(/ --run(?![\w-])|workspaces source/)
-      expect(chat).toContain("workflows run <workflowId> --dry --input '{…}' --dir ./wf")
+      expect(chat).toContain("workflows run <workflowId> --dry --trigger <name> --input '{…}' --dir ./wf")
     }
   })
 
@@ -891,6 +893,24 @@ describe('sim workflows source get --dir', () => {
     )
     expect(readFileSync(fullIndex, 'utf8')).toContain("import './blocks/google_sheets_v2'")
     expect(existsSync(join(dirname(fullIndex), 'blocks/google_sheets_v2.d.ts'))).toBe(true)
+  })
+
+  it("holds the used blocks and generates no full SDK in Mothership's workbench", async () => {
+    vi.stubEnv(CLI_HOST_ENV, MOTHERSHIP_CLI_HOST)
+    serve({
+      [SOURCE_PATH]: () =>
+        source({ 'workflow.ts': "// @sim-sdk 1\nconst mail = gmail.sendEmail('Mail', {})\n" }),
+    })
+
+    await get('--dir', outDir)
+
+    const include = tsconfigInclude('tsconfig.json')
+    expect(include).toContain('.sim/sdk/blocks/gmail_v2.d.ts')
+    expect(include.every((path) => existsSync(join(outDir, path)))).toBe(true)
+    expect(existsSync(join(outDir, '.sim/sdk/blocks/google_sheets_v2.d.ts'))).toBe(false)
+    expect(existsSync(join(outDir, 'tsconfig.full.json'))).toBe(false)
+    const cache = join(rootDir, 'config/cache/source-catalog')
+    expect(readdirSync(cache).sort()).toEqual([`${CATALOG.hash}.json`, 'workspaces'])
   })
 
   it('revalidates one cached catalog per workspace, whatever the output directory, and reuses it on 304', async () => {

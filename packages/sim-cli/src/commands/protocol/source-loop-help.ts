@@ -82,7 +82,7 @@ if that run completed (without it the draft stays undeployed).`,
 ${GET_LINE}
   edit every file, then: ${WORKFLOW_LOOP}
 then test the saved draft with sim_cli (the shell refuses a synchronous run):
-  workflows run <workflowId> --dry --input '{…}' --dir ./wf
+  workflows run <workflowId> --dry --trigger <name> --input '{…}' --dir ./wf
 and once it completes, deploy that draft with sim_cli:
   workflows deploy <workflowId> --expected-draft-fingerprint <fingerprint in ./wf/.sim/base.json>
 ${CHAIN_STOPS} check
