@@ -98,6 +98,11 @@ export interface LiveAccountSession {
    */
   locate(link: DocumentLink): Promise<Reference | undefined>
   /**
+   * Whether a GitLab link names this account's own host. Compares hosts only, so it says nothing
+   * about whether the linked project exists.
+   */
+  sharesHost(link: DocumentLink): boolean
+  /**
    * Full text of a search result whose provider returned only an excerpt or metadata; `signal`
    * cancels the read when its preview is no longer wanted.
    */
@@ -348,6 +353,11 @@ export async function openLiveAccountSession(
       }
       const located = await locateDocumentLink(link, { client, origin })
       return located && (connectionBinding ? { ...located, connectionBinding } : located)
+    },
+    sharesHost(link) {
+      return (
+        link.provider === 'gitlab' && provider === 'gitlab' && link.host === new URL(origin).host
+      )
     },
     async previewText(document, previewSignal) {
       if (admin || !client) return undefined

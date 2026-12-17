@@ -38,8 +38,11 @@ import {
   object,
   segment,
   string,
+  withRequestSignal,
 } from '@/lib/sim-search/live/http'
 import { collectNativePages, interleaveByRank, joinMessages } from '@/lib/sim-search/live/pages'
+import { searchWithAnyTermFallback } from '@/lib/sim-search/live/term-fallback'
+import { gitLabAnyTermQuery, holdsHalfTheTerms } from '@/lib/sim-search/live/text-match'
 import type {
   LiveAccount,
   NativeActivityInput,
@@ -536,6 +539,18 @@ const failureMessage = (error: unknown) =>
     ? error.message
     : 'One GitLab collection could not be searched.'
 
+/**
+ * Collections searched again for any of the query's words. Code is left out: GitLab's two code
+ * search backends write OR differently, and a question's words match code at random.
+ */
+const ANY_TERM_KINDS: readonly GitLabSearchKind[] = ['issues', 'merge_requests', 'wiki']
+
+/**
+ * How long an all-words search may take and still be followed by an any-word one, so a slow
+ * instance is not asked twice and the second search cannot run into the account's deadline.
+ */
+const ANY_TERM_LATEST_START_MS = 5000
+
 const groupCursorSchema = z
   .object({
     revision: z.number().int().nonnegative(),
@@ -655,11 +670,83 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     }
     return result
   }
+  /** One group search of one collection, keeping only projects the viewer is granted. */
+  const searchCollection = async (
+    client: NativeClient,
+    query: NativeSearchInput,
+    kind: GitLabSearchKind,
+    person?: GitLabPerson
+  ): Promise<NativePage> => {
+    const result = await searchGitLab(client, query, { groupId: metadata.group.id, person })
+    const byId = new Set(result.documents.map((document) => document.container))
+    const candidates = [...byId].flatMap((id) => {
+      const project = id && projectsById.get(id)
+      return project ? [project] : []
+    })
+    const allowed = new Map(
+      (await permittedProjects(candidates)).map((project) => [String(project.id), project])
+    )
+    result.documents = result.documents.filter((document) => allowed.has(document.container ?? ''))
+    for (const document of result.documents) {
+      const project = allowed.get(document.container ?? '')
+      if (!document.url && project) {
+        document.url = gitLabDocumentUrl(
+          `https://${metadata.host}/${project.path.split('/').map(segment).join('/')}`,
+          kind,
+          document.id,
+          document.revision
+        )
+      }
+    }
+    return result
+  }
+  /**
+   * An empty first page, followed by documents holding some of the query's words. Only advanced
+   * search reads `|` as OR, and only it answers a group wiki search (others refuse it with a 400),
+   * so `answered` holding the wiki is the proof it runs here. The page keeps its own cursor, which
+   * continues the all-words search.
+   */
+  const withAnyTermMatches = async (
+    page: NativePage,
+    search: NativeSearchInput,
+    answered: ReadonlySet<GitLabSearchKind>
+  ): Promise<NativePage> => {
+    const query = gitLabAnyTermQuery(search.query)
+    if (!query || !answered.has('wiki')) return page
+    const { nextCursor, ...strict } = page
+    const relevant = holdsHalfTheTerms(search.query)
+    const found = await searchWithAnyTermFallback(
+      async (request) => {
+        if (request.textMatch !== 'any') return strict
+        const scoped = withRequestSignal(client, request.signal ?? input.signal)
+        const relaxed = await collectNativePages(
+          ANY_TERM_KINDS.filter((kind) => answered.has(kind)).map((kind) =>
+            searchCollection(
+              scoped,
+              { ...request, native: { provider: 'gitlab', query, kind } },
+              kind
+            )
+          ),
+          ''
+        )
+        return {
+          ...relaxed,
+          documents: relaxed.documents.filter((document) =>
+            relevant(`${document.title}\n${document.content}`)
+          ),
+        }
+      },
+      search,
+      input.signal
+    )
+    return { ...page, ...found }
+  }
   const searchGroup = async (
     search: NativeSearchInput,
     kinds: GitLabSearchKind[],
     raw?: string
   ): Promise<NativePage> => {
+    const startedAt = Date.now()
     const person = await gitLabPerson(client, own, search.involving)
     /** Group search takes no branch, so a source limited to one searches its projects instead. */
     const fallback = (kind: string) =>
@@ -712,6 +799,8 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     let partial = false
     let attempts = 0
     let searched = false
+    /** Collections a group search answered, rather than refused or failed. */
+    const answered = new Set<GitLabSearchKind>()
     let firstError: unknown
     let stopped: unknown
     const documents: NativeDocument[] = []
@@ -736,32 +825,8 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
       try {
         let result: NativePage
         if (position.mode === 'group') {
-          result = await searchGitLab(client, query, {
-            groupId: metadata.group.id,
-            person,
-          })
-          const byId = new Set(result.documents.map((document) => document.container))
-          const candidates = [...byId].flatMap((id) => {
-            const project = id && projectsById.get(id)
-            return project ? [project] : []
-          })
-          const allowed = new Map(
-            (await permittedProjects(candidates)).map((project) => [String(project.id), project])
-          )
-          result.documents = result.documents.filter((document) =>
-            allowed.has(document.container ?? '')
-          )
-          for (const document of result.documents) {
-            const project = allowed.get(document.container ?? '')
-            if (!document.url && project) {
-              document.url = gitLabDocumentUrl(
-                `https://${metadata.host}/${project.path.split('/').map(segment).join('/')}`,
-                kind,
-                document.id,
-                document.revision
-              )
-            }
-          }
+          result = await searchCollection(client, query, kind, person)
+          answered.add(kind)
         } else {
           const permitted = await fallbackProjects()
           const project = permitted[position.projectIndex]
@@ -848,7 +913,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     if (stopped !== undefined && !documents.length) throw stopped
     // Refused collections had their project searches first; only then is a failure the page's answer.
     if (firstError !== undefined && !searched) throw firstError
-    return {
+    const page: NativePage = {
       documents,
       partial: partial || cursor.capped || Boolean(cursor.skipped),
       ...(cursor.capped ? { hasMore: true } : {}),
@@ -869,6 +934,9 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
         ...failures,
       ]),
     }
+    return documents.length || Date.now() - startedAt > ANY_TERM_LATEST_START_MS
+      ? page
+      : withAnyTermMatches(page, search, answered)
   }
   const referencedProject = async (container?: string) => {
     const project = container

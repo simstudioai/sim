@@ -1541,6 +1541,36 @@ describe('authorized live retrieval', () => {
       })
     })
 
+    it('says the same of a missing and a forbidden project on the account’s own GitLab host', async () => {
+      mocks.accounts.mockResolvedValue([
+        { ...account, id: 'gitlab-source:s1', provider: 'gitlab', type: 'admin_source' },
+      ])
+      mocks.resolveAccount.mockImplementation(async (_owner, _userId, _id) => ({
+        account: { ...account, id: 'gitlab-source:s1', provider: 'gitlab', type: 'admin_source' },
+        accessToken: 'admin-token',
+        origin: 'https://gitlab.example.com',
+        adminSource: { id: 's1', config: {} },
+      }))
+      mocks.adminVerify.mockResolvedValue(false)
+      const failure = (link: string) =>
+        read(link).then(
+          () => 'read',
+          (error: Error) => error.message
+        )
+      const file = 'https://gitlab.example.com/team/repo/-/blob/main/a.ts'
+      mocks.json.mockResolvedValue({ id: 7, default_branch: 'main' })
+      const forbidden = await failure(file)
+      mocks.json.mockRejectedValue(
+        new NativeSearchError('unavailable', 'Not found', undefined, 404)
+      )
+      expect(await failure(file)).toBe(forbidden)
+      expect(await failure('https://gitlab.example.com/team/repo/-/issues/7')).toBe(forbidden)
+      expect(forbidden).toContain('may not exist, or its project or branch may be outside')
+      expect(await failure('https://other.example.com/team/repo/-/issues/7')).toContain(
+        'not on a site, workspace or host'
+      )
+    })
+
     it('names the source to connect when no account can open the link', async () => {
       await expect(read('https://acme.slack.com/archives/C0123/p1700000000123456')).rejects.toThrow(
         'No connected Slack account'

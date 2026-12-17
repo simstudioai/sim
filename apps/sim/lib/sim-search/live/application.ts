@@ -1387,6 +1387,7 @@ async function readLinkedDocument(
       `No connected ${sourceNames} account can open this link. Connect one for Search, or search for the document instead.`
     )
   let failure: unknown
+  let hostReached = false
   for (const account of candidates) {
     annotateSearchDiagnostics({ provider: account.provider })
     try {
@@ -1405,6 +1406,7 @@ async function readLinkedDocument(
             for (const link of links) {
               const located = await session.locate(link)
               if (located) return located
+              hostReached ||= session.sharesHost(link)
             }
             return undefined
           },
@@ -1445,7 +1447,9 @@ async function readLinkedDocument(
       'not_found',
       matching.length > candidates.length
         ? `None of the first ${MAX_LINK_ACCOUNTS} of your ${matching.length} connected ${sourceNames} accounts reaches this link. Search for the document instead.`
-        : `This link is not on a site, workspace or host your connected ${sourceNames} account reaches. Search for the document instead.`
+        : hostReached
+          ? `Your connected ${sourceNames} account cannot open this link: it may not exist, or its project or branch may be outside what you can search. Search for the document instead.`
+          : `This link is not on a site, workspace or host your connected ${sourceNames} account reaches. Search for the document instead.`
     )
   )
 }
