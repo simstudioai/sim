@@ -261,7 +261,9 @@ const probeGemini: ModelProbe = async (modelId, key, deadline) => {
   const notFound = { kind: 'gone', evidence: 'generateContent HTTP 404', verify: true } as const
   const refused = refusal(reply, notFound, isNotFound)
   if (refused) return refused
-  const status = geminiProbeReplySchema.safeParse(reply.body).data?.modelStatus
+  const parsed = geminiProbeReplySchema.safeParse(reply.body)
+  if (!parsed.success) return { kind: 'unread', evidence: 'unexpected response', lasting: true }
+  const status = parsed.data.modelStatus
   const stage = status?.modelStage
   const retiresOn = toIsoDate(status?.retirementTime)
   if (stage === 'RETIRED') return { kind: 'gone', evidence: 'model stage RETIRED' }

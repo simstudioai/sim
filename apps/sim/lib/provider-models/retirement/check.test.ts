@@ -1,11 +1,11 @@
 import { jsonResponse } from '@sim/testing/helpers/http'
 import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { checkModelRetirements } from '@/lib/provider-models/retirement/check'
 import {
+  checkModelRetirements,
   RETIREMENT_PROVIDERS,
   UNCHECKED_HOSTED_PROVIDERS,
-} from '@/lib/provider-models/retirement/sources'
+} from '@/lib/provider-models/retirement'
 import { resolveFireworksWireModel } from '@/providers/fireworks/utils'
 import {
   findProviderFromModel,
@@ -469,6 +469,7 @@ describe('checkModelRetirements', () => {
         () => jsonResponse({ error: { status: 'INVALID_ARGUMENT' } }, 400),
         'HTTP 400',
       ],
+      ['an empty 200', () => new Response('', { status: 200 }), 'unexpected response'],
     ])(
       'treats %s as a blind spot: unread, not retired, alerted',
       async (_case, reply, evidence) => {

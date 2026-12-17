@@ -15,7 +15,7 @@ const { mockCheckModelRetirements } = vi.hoisted(() => {
 })
 
 vi.unmock('@sim/logger')
-vi.mock('@/lib/provider-models/retirement/check', () => ({
+vi.mock('@/lib/provider-models/retirement', () => ({
   checkModelRetirements: mockCheckModelRetirements,
 }))
 
@@ -89,6 +89,14 @@ const INCOMPLETE_URGENT_REPORT = {
   alert: ALERT,
 }
 
+/** A provider blind for a lasting reason may hide its models' findings, but not other blind spots. */
+const BLIND_REPORT = {
+  checkedModels: 77,
+  findings: [],
+  unread: [{ provider: 'xai', evidence: 'no platform key', lasting: true }],
+  alert: null,
+}
+
 describe('GET /api/cron/retired-model-check', () => {
   beforeEach(() => {
     setEnv({ CRON_SECRET })
@@ -149,6 +157,12 @@ describe('GET /api/cron/retired-model-check', () => {
       INCOMPLETE_URGENT_REPORT,
       { checkedModels: 74, incomplete: 1, urgentFindings: 1 },
       ['scheduledFindings', 'blindSpots'],
+    ],
+    [
+      'a run with a lasting blind spot, with no finding zeros to clear an alert',
+      BLIND_REPORT,
+      { checkedModels: 77, incomplete: 0, blindSpots: 1 },
+      ['urgentFindings', 'scheduledFindings'],
     ],
   ])('writes the summary line for %s', async (_case, report, counts, absent) => {
     mockCheckModelRetirements.mockResolvedValueOnce(report)
