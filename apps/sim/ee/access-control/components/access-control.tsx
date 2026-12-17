@@ -323,7 +323,7 @@ export function AccessControl({
                 ? undefined
                 : newGroupWorkspaces.length > 0
                   ? 'Applies to all members of the selected workspaces.'
-                  : 'Without workspaces, the group restricts no one. Use it to give its members the Search API.'
+                  : 'Without workspaces, the group restricts no one.'
             }
           >
             {(aria) => (

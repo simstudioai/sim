@@ -11,6 +11,7 @@ import {
 } from '@/lib/api/contracts'
 import type { WorkspaceHostContext } from '@/lib/api/contracts/workspaces'
 import { type ApiKeyScope, apiKeysKeys, apiKeysQueryOptions } from '@/hooks/queries/api-key-list'
+import { permissionGroupKeys } from '@/hooks/queries/utils/permission-group-keys'
 import { workspaceKeys } from '@/hooks/queries/workspace'
 import { workspaceHostKeys } from '@/hooks/queries/workspace-host'
 
@@ -67,6 +68,7 @@ export function useCreateApiKey() {
     onSettled: (_data, _error, variables) => {
       if (variables.keyType === 'personal') {
         void queryClient.invalidateQueries({ queryKey: apiKeysKeys.personal() })
+        void queryClient.invalidateQueries({ queryKey: permissionGroupKeys.userConfigs() })
         return queryClient.invalidateQueries({ queryKey: apiKeysKeys.combineds() })
       }
       void queryClient.invalidateQueries({ queryKey: apiKeysKeys.workspace(variables.workspaceId) })
@@ -105,6 +107,7 @@ export function useDeleteApiKey() {
     onSettled: (_data, _error, variables) => {
       if (variables.keyType === 'personal') {
         void queryClient.invalidateQueries({ queryKey: apiKeysKeys.personal() })
+        void queryClient.invalidateQueries({ queryKey: permissionGroupKeys.userConfigs() })
         return queryClient.invalidateQueries({ queryKey: apiKeysKeys.combineds() })
       }
       void queryClient.invalidateQueries({ queryKey: apiKeysKeys.workspace(variables.workspaceId) })

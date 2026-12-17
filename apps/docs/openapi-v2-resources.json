@@ -34199,7 +34199,7 @@
             "description": "Whether the caller is an owner or administrator of the workspace’s organization."
           },
           "managesPersonalApiKeys": {
-            "description": "Whether the caller has personal API keys to manage. False only when their group withholds API keys, no group gives them the Search API, and they hold no personal key.",
+            "description": "Whether the caller has personal API keys to manage. Where their group withholds API keys, true only when they hold one or may create a Search key.",
             "type": "boolean"
           },
           "invitationApproval": {

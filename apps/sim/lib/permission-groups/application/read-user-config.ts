@@ -1,5 +1,5 @@
 import { requirePrincipalSubjectUserId } from '@sim/auth/principal'
-import { managesOwnPersonalKeys } from '@/lib/api-key/application/personal-key-scopes'
+import { managesOwnPersonalKeys } from '@/lib/api-key/application/own-keys'
 import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application/authorized-workspace-use-case'
 import { permissionGroupWorkspaceOperations } from '@/lib/permission-groups/application/operations'
 import {
@@ -33,16 +33,20 @@ export const readUserPermissionConfig = defineAuthorizedWorkspaceUseCase({
         ? await resolveWorkspaceGroup(userId, organizationId, context.workspaceId)
         : null
 
-    return {
-      managesPersonalApiKeys:
-        !organizationId || !resolved?.config.hideApiKeysTab
-          ? true
-          : await managesOwnPersonalKeys(userId, organizationId),
-      invitationApproval: await readViewerInvitationApproval(
+    const [managesPersonalApiKeys, invitationApproval] = await Promise.all([
+      organizationId && resolved?.config.hideApiKeysTab
+        ? managesOwnPersonalKeys(userId, organizationId)
+        : true,
+      readViewerInvitationApproval(
         userId,
         context.workspaceId,
         resolved?.config?.invitationApproval === 'required'
       ),
+    ])
+
+    return {
+      managesPersonalApiKeys,
+      invitationApproval,
       permissionGroupId: resolved?.permissionGroupId ?? null,
       groupName: resolved?.groupName ?? null,
       config: resolved?.config ?? null,

@@ -15,7 +15,7 @@ import {
   getUserPermissionConfig,
   getUserPermissionConfigForOrganization,
   isOrganizationPermissionRegimeActive,
-  isSearchApiGranted,
+  resolveSearchApiAccess,
   resolveVerifiedUserAccessControlContext,
 } from '@/lib/permission-groups/resolve.server'
 
@@ -118,14 +118,19 @@ describe('permission-group resolution under a failed entitlement read', () => {
 
   it('allows the Search API where permission groups are not in force, and never from a failed read', async () => {
     mockIsOrganizationGovernanceActive.mockResolvedValue(false)
-    await expect(isSearchApiGranted(USER_ID, ORGANIZATION_ID)).resolves.toBe(true)
+    await expect(resolveSearchApiAccess(USER_ID, ORGANIZATION_ID)).resolves.toMatchObject({
+      granted: true,
+    })
 
+    mockIsOrganizationGovernanceActive.mockResolvedValue(true)
     setEnvFlags({ isHosted: false, isAccessControlEnabled: false })
-    await expect(isSearchApiGranted(USER_ID, ORGANIZATION_ID)).resolves.toBe(true)
+    await expect(resolveSearchApiAccess(USER_ID, ORGANIZATION_ID)).resolves.toMatchObject({
+      granted: true,
+    })
 
     setEnvFlags({ isHosted: true, isAccessControlEnabled: true })
     entitlementReadFails()
-    await expect(isSearchApiGranted(USER_ID, ORGANIZATION_ID)).rejects.toThrow(
+    await expect(resolveSearchApiAccess(USER_ID, ORGANIZATION_ID)).rejects.toThrow(
       'billing database unavailable'
     )
   })

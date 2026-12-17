@@ -17,7 +17,7 @@ export interface MockUserAccessControlContext {
  *
  * Defaults model "no permission group governs this user" (the unrestricted state):
  * every config/group lookup resolves `null`, `isOrganizationPermissionRegimeActive` resolves
- * `false`, `isSearchApiGranted` resolves `true`, `resolveVerifiedUserAccessControlContext` resolves an unentitled context with no group,
+ * `false`, `resolveSearchApiAccess` grants with no config, `resolveVerifiedUserAccessControlContext` resolves an unentitled context with no group,
  * and `mergeEnvAllowlist` returns its input (the real behavior when no env allowlist is set).
  *
  * @example
@@ -54,7 +54,12 @@ export const permissionGroupsResolveMockFns = {
   mockGetEntitledOrganizationPermissionConfig: vi.fn(
     async (..._args: unknown[]): Promise<unknown> => null
   ),
-  mockIsSearchApiGranted: vi.fn(async (..._args: unknown[]): Promise<boolean> => true),
+  mockResolveSearchApiAccess: vi.fn(
+    async (..._args: unknown[]): Promise<{ config: unknown; granted: boolean }> => ({
+      config: null,
+      granted: true,
+    })
+  ),
 }
 
 /**
@@ -78,5 +83,5 @@ export const permissionGroupsResolveMock = {
     permissionGroupsResolveMockFns.mockIsOrganizationPermissionRegimeActive,
   getEntitledOrganizationPermissionConfig:
     permissionGroupsResolveMockFns.mockGetEntitledOrganizationPermissionConfig,
-  isSearchApiGranted: permissionGroupsResolveMockFns.mockIsSearchApiGranted,
+  resolveSearchApiAccess: permissionGroupsResolveMockFns.mockResolveSearchApiAccess,
 }

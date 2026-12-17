@@ -112,6 +112,10 @@ beforeEach(() => {
   resetDbChainMock()
   v2RouteMocks.authenticate.mockResolvedValue(auth)
   permissionGroupsResolveMockFns.mockGetUserPermissionConfigForOrganization.mockResolvedValue(null)
+  permissionGroupsResolveMockFns.mockResolveSearchApiAccess.mockResolvedValue({
+    config: null,
+    granted: true,
+  })
   knowledgeAvailabilityMockFns.mockRequireOrganizationSearchAvailable.mockResolvedValue(undefined)
   mocks.index.mockResolvedValue({ id: 'index-1' })
   mocks.createServer.mockReturnValue({ connect: mocks.connect, close: mocks.close })
@@ -240,9 +244,9 @@ describe('organization MCP request admission', () => {
     expect(mocks.createServer).not.toHaveBeenCalled()
   })
   it('enforces current organization policy', async () => {
-    permissionGroupsResolveMockFns.mockGetUserPermissionConfigForOrganization.mockResolvedValue({
-      ...DEFAULT_PERMISSION_GROUP_CONFIG,
-      hideKnowledgeBaseTab: true,
+    permissionGroupsResolveMockFns.mockResolveSearchApiAccess.mockResolvedValue({
+      config: { ...DEFAULT_PERMISSION_GROUP_CONFIG, hideKnowledgeBaseTab: true },
+      granted: true,
     })
     expect((await post()).status).toBe(403)
     expect(mocks.index).not.toHaveBeenCalled()

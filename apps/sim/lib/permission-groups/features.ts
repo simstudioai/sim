@@ -1,5 +1,6 @@
 import {
   PERMISSION_GROUP_FIELDS,
+  type PermissionGroupConfig,
   type PermissionGroupConfigKey,
   type PermissionGroupFields,
   type PlatformFeatureMeta,
@@ -14,6 +15,18 @@ export type BooleanPermissionGroupConfigKey = {
 
 export interface PermissionGroupPlatformFeature extends PlatformFeatureMeta {
   configKey: BooleanPermissionGroupConfigKey
+}
+
+/**
+ * The config that decides which pages open. A group that withholds API keys still leaves a person
+ * the page when they have keys of their own to manage.
+ */
+export function pageAccessConfig<
+  Config extends Partial<Pick<PermissionGroupConfig, 'hideApiKeysTab'>> | null | undefined,
+>(config: Config, managesPersonalApiKeys: boolean): Config {
+  return config?.hideApiKeysTab && managesPersonalApiKeys
+    ? { ...config, hideApiKeysTab: false }
+    : config
 }
 
 /**

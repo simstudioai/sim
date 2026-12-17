@@ -616,8 +616,8 @@ export const PERMISSION_GROUP_FIELDS = {
     hint: "Revoke browser telemetry. Members' browsers stop sending performance and error diagnostics to Sim.",
   }),
   /**
-   * The one key that gives access rather than withholding it: `true` grants, and the default withholds.
-   * Read by `isSearchApiGranted`, across every group that names the person.
+   * The one key that gives access rather than withholding it. Read by `resolveSearchApiAccess`, across
+   * every group that names the person.
    */
   allowSearchApi: {
     kind: 'grant',

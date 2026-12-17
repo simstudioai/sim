@@ -387,24 +387,24 @@ export async function isOrganizationPermissionRegimeActive(
 }
 
 /**
- * Whether `userId` may use organization Search and the Assistant with an API key: the organization's
- * default group allows it, or any other group that names them as a member does, whichever workspaces
- * that group targets. A group without members names no one, even in `inherit` mode. Where permission
- * groups govern nothing it is allowed, as every rule is; where they govern and no group grants it,
- * an organization with no groups included, it is not.
+ * The organization's config, as {@link getUserPermissionConfigForOrganization} reads it, with whether
+ * `userId` may use Search and the Assistant with an API key: the default group allows it, or another
+ * group that names them as a member does. A group without members names no one, even in `inherit` mode.
  *
- * A grant is the person's alone: an organization's admins need it too. Callers establish that the
- * person is a current member first. Nothing here is cached, so removing a grant applies to the next
- * request.
+ * Where permission groups govern nothing it is granted, as every rule allows; where they govern and
+ * no group grants it, it is not, for admins too. Callers establish current membership first. Nothing
+ * is cached, so removing a grant applies to the next request.
  */
-export async function isSearchApiGranted(
+export async function resolveSearchApiAccess(
   userId: string,
   organizationId: string,
   executor?: DbOrTx
-): Promise<boolean> {
-  if (!(await isOrganizationPermissionRegimeActive(organizationId, executor))) return true
-  const groups = await (executor ?? db)
-    .select({ config: permissionGroup.config })
+): Promise<{ config: PermissionGroupConfig | null; granted: boolean }> {
+  if (!(await isOrganizationPermissionRegimeActive(organizationId, executor))) {
+    return { config: mergeEnvAllowlist(null), granted: true }
+  }
+  const rows = await (executor ?? db)
+    .select({ isDefault: permissionGroup.isDefault, config: permissionGroup.config })
     .from(permissionGroup)
     .leftJoin(
       permissionGroupMember,
@@ -419,7 +419,14 @@ export async function isSearchApiGranted(
         or(eq(permissionGroup.isDefault, true), isNotNull(permissionGroupMember.id))
       )
     )
-  return groups.some(({ config }) => parsePermissionGroupConfig(config).allowSearchApi)
+  const groups = rows.map(({ isDefault, config }) => ({
+    isDefault,
+    config: parsePermissionGroupConfig(config),
+  }))
+  return {
+    config: mergeEnvAllowlist(groups.find(({ isDefault }) => isDefault)?.config ?? null),
+    granted: groups.some(({ config }) => config.allowSearchApi),
+  }
 }
 
 /**

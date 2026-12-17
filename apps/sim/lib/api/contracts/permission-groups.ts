@@ -110,7 +110,7 @@ export const userPermissionConfigSchema = z.object({
     .boolean()
     .optional()
     .describe(
-      'Whether the caller has personal API keys to manage. False only when their group withholds API keys, no group gives them the Search API, and they hold no personal key.'
+      'Whether the caller has personal API keys to manage. Where their group withholds API keys, true only when they hold one or may create a Search key.'
     ),
   invitationApproval: z
     .enum(['none', 'required', 'unavailable'])
