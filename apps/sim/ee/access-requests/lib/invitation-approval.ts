@@ -159,6 +159,9 @@ export class InvitationApprovalChangedError extends OrchestrationError {
   }
 }
 
-/** Resending cannot help when it is the original inviter who now needs approval. */
+/**
+ * Resending cannot help when it is the original inviter who now needs approval, and a new
+ * invitation is refused while this one is pending.
+ */
 export const INVITER_NEEDS_APPROVAL_MESSAGE =
-  "This invitation's inviter now needs approval for this workspace. Send a new invitation instead."
+  "This invitation's inviter now needs approval for this workspace. Cancel it, or ask an organization admin to, then invite them again."

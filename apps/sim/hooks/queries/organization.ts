@@ -369,6 +369,7 @@ interface UpdateMemberUsageLimitParams {
   creditLimit: ContractBodyInput<typeof updateOrganizationMemberUsageLimitContract>['creditLimit']
 }
 
+/** Open access-request previews refetch too: their fingerprint includes the member's cap. */
 export function useUpdateOrganizationMemberUsageLimit() {
   const queryClient = useQueryClient()
 
@@ -382,6 +383,9 @@ export function useUpdateOrganizationMemberUsageLimit() {
     onSettled: (_data, _error, variables) => {
       queryClient.invalidateQueries({
         queryKey: organizationKeys.memberUsageLimit(variables.orgId, variables.userId),
+      })
+      queryClient.invalidateQueries({
+        queryKey: accessRequestKeys.organizationDetails(variables.orgId),
       })
     },
   })

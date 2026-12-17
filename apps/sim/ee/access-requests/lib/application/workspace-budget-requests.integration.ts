@@ -36,6 +36,10 @@ import { NextRequest } from 'next/server'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { hashApiKey } from '@/lib/api-key/crypto'
 import {
+  type UpdateOrganizationMemberUsageLimitInput,
+  updateOrganizationMemberUsageLimit,
+} from '@/lib/billing/application/member-usage-limits/use-cases'
+import {
   getWorkspaceBudget,
   type SetOrganizationWorkspaceBudgetInput,
   setOrganizationWorkspaceBudget,
@@ -593,6 +597,45 @@ describe('workspace credit budget requests on PostgreSQL and Redis', () => {
       .where(eq(organizationMemberUsageLimit.userId, f.writerId))
     expect(cap.usageLimit).toBe('10')
     expect(await budgetCredits()).toBe(200)
+  })
+
+  it('cannot apply a pending member limit request once the member is unlimited', async () => {
+    await db
+      .update(organization)
+      .set({ defaultMemberUsageLimit: '1' })
+      .where(eq(organization.id, f.orgId))
+    const fileMemberRequest = () =>
+      createAccessRequest.execute({
+        principal: session(f.writerId),
+        input: {
+          scope: { kind: 'organization', organizationId: f.orgId },
+          target: { kind: 'usage_limit', id: 'member' },
+        },
+      })
+    const { request } = await fileMemberRequest()
+    const before = await preview(request.id)
+    const input: UpdateOrganizationMemberUsageLimitInput = {
+      organizationId: f.orgId,
+      userId: f.writerId,
+      creditLimit: 'unlimited',
+    }
+    await updateOrganizationMemberUsageLimit.execute({ principal: session(f.ownerId), input })
+
+    expect(await requestStatus(request.id)).toBe('pending')
+    const current = await preview(request.id)
+    expect(current).toMatchObject({ canApply: false, currentLimitCredits: null })
+    for (const { fingerprint } of [before, current])
+      await expect(
+        apply(request.id, { expectedFingerprint: fingerprint, newLimitCredits: 5000 })
+      ).rejects.toMatchObject({ code: 'conflict' })
+    expect(
+      await db
+        .select({ usageLimit: organizationMemberUsageLimit.usageLimit })
+        .from(organizationMemberUsageLimit)
+        .where(eq(organizationMemberUsageLimit.userId, f.writerId))
+    ).toEqual([{ usageLimit: null }])
+
+    expect((await fileMemberRequest()).request).toMatchObject({ id: request.id, status: 'closed' })
   })
 
   it('resolves with the scope the member kind needs: access-requests:review, not usage-limits:write', async () => {

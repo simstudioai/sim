@@ -632,6 +632,58 @@ describe('moveWorkspaceToOrganization against PostgreSQL', () => {
     expect(caps.at(-1)?.userId).toBe(noCap)
   })
 
+  it('ends the source’s unlimited setting for people the move leaves without access there', async () => {
+    const source = await createOrganization()
+    const destination = await createOrganization()
+    const workspaceId = await createWorkspace({ ownerId: source.ownerId, organization: source })
+    const siblingId = await createWorkspace({ ownerId: source.ownerId, organization: source })
+    const [leaving, staying, capped] = [await createUser(), await createUser(), await createUser()]
+    await db.insert(permissions).values(
+      [
+        [workspaceId, leaving],
+        [workspaceId, staying],
+        [siblingId, staying],
+        [workspaceId, capped],
+      ].map(([entityId, userId]) => ({
+        id: generateId(),
+        userId,
+        entityType: 'workspace' as const,
+        entityId,
+        permissionType: 'write' as const,
+      }))
+    )
+    await db.insert(organizationMemberUsageLimit).values(
+      [
+        [source.ownerId, null],
+        [leaving, null],
+        [staying, null],
+        [capped, '3'],
+      ].map(([userId, usageLimit]) => ({
+        id: generateId(),
+        organizationId: source.id,
+        userId: String(userId),
+        usageLimit,
+      }))
+    )
+
+    const operationId = generateId()
+    operationIds.push(operationId)
+    await moveWorkspaceToOrganization({
+      workspaceId,
+      destinationOrganizationId: destination.id,
+      adminEmail: 'admin@sim.test',
+      durableOperationId: operationId,
+    })
+
+    const kept = await db
+      .select({ userId: organizationMemberUsageLimit.userId })
+      .from(organizationMemberUsageLimit)
+      .where(eq(organizationMemberUsageLimit.organizationId, source.id))
+    expect(kept.map(({ userId }) => userId).sort()).toEqual(
+      [source.ownerId, staying, capped].sort()
+    )
+  })
+
   it('drops the moving workspace’s credit budget, so its usage after the move is unstamped', async () => {
     const source = await createOrganization()
     const destination = await createOrganization()

@@ -2,6 +2,7 @@ import { AuditAction, AuditResourceType } from '@sim/audit'
 import { db } from '@sim/db'
 import { createLogger } from '@sim/logger'
 import { memberUsageLimitOperations } from '@/lib/billing/application/member-usage-limits/operations'
+import type { MemberCreditLimit } from '@/lib/billing/application/usage-limit-validation'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { creditsToDollars, dollarsToCredits } from '@/lib/billing/credits/conversion'
 import {
@@ -42,8 +43,8 @@ type MemberUsageLimitReadContext = OrganizationUseCaseContext<
 >
 
 export interface UpdateOrganizationMemberUsageLimitInput extends OrganizationMemberUsageLimitInput {
-  /** Whole credits, or null to clear the member's own cap so the organization default applies. */
-  creditLimit: number | null
+  /** Whole credits, `'unlimited'` for no cap, or null to follow the organization default. */
+  creditLimit: MemberCreditLimit
 }
 
 export interface UpdateOrganizationDefaultMemberUsageLimitInput {
@@ -121,7 +122,7 @@ export const updateOrganizationMemberUsageLimit = defineAuthorizedOrganizationUs
       await setOrgMemberUsageLimit(
         organizationId,
         userId,
-        creditLimit === null ? null : creditsToDollars(creditLimit),
+        typeof creditLimit === 'number' ? creditsToDollars(creditLimit) : creditLimit,
         actingUserId,
         tx
       )
@@ -141,7 +142,9 @@ export const updateOrganizationMemberUsageLimit = defineAuthorizedOrganizationUs
     description:
       result.creditLimit === null
         ? `Cleared the credit limit for member ${input.userId}, who now follows the organization default`
-        : `Set credit limit for member ${input.userId} to ${result.creditLimit} credits`,
+        : result.creditLimit === 'unlimited'
+          ? `Removed the credit limit for member ${input.userId}, who is exempt from the organization default`
+          : `Set credit limit for member ${input.userId} to ${result.creditLimit} credits`,
     metadata: { targetUserId: input.userId, creditLimit: result.creditLimit },
   }),
 })
