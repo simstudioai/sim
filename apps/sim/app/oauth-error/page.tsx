@@ -65,7 +65,7 @@ const FRIENDLY: Record<string, string> = {
 }
 
 /**
- * A callback link that expired or was already used. A browser that reloads one
+ * A callback link that expired, was already used or lost its state. A browser that reloads one
  * (the back button, a restored tab) is usually signed in already, so the page
  * offers Open Sim, which leads to the app or to login.
  */
@@ -86,7 +86,7 @@ export default async function OAuthErrorPage({ searchParams }: OAuthErrorPagePro
     <DesktopHandoffShell
       title={isInactiveLink ? 'This link is no longer active' : 'Sign-in couldn’t be completed'}
       description={`${
-        isInactiveLink ? 'It expired or was already used.' : messageForError(code)
+        isInactiveLink ? 'It may have expired or already been used.' : messageForError(code)
       } If you started in the Sim desktop app, close this tab and return to it.`}
     >
       <AuthLinkButton variant='primary' href={APP_ENTRY_PATH}>
