@@ -160,13 +160,16 @@ export function ReportView({
       blockedReason(state, section) === null ? total + counts.notSynced : total,
     0
   )
-  const inDoubt = [
-    { problem: KEPT, rows: sections.filter(({ counts }) => counts.keptSimEdit > 0) },
+  /** By its counts alone: a copy can outlive every file that puts its type among the contents. */
+  const rowsWith = (isCounted: (counts: GleanImportReport['sections'][number]) => boolean) =>
+    shown.filter((section) =>
+      report.sections.some((counts) => counts.section === section && isCounted(counts))
+    )
+  const toLookAt = [
+    { problem: KEPT, rows: rowsWith(({ keptSimEdit }) => keptSimEdit > 0) },
     {
       problem: UNSURE,
-      rows: sections.filter(({ counts }) =>
-        counts.notes.some(({ note }) => note === UNSURE.filter)
-      ),
+      rows: rowsWith(({ notes }) => notes.some(({ note }) => note === UNSURE.filter)),
     },
   ].filter(({ rows }) => rows.length > 0)
   const activity =
@@ -208,10 +211,10 @@ export function ReportView({
         </div>
       </SettingsSection>
 
-      {inDoubt.map(({ problem, rows }) => (
+      {toLookAt.map(({ problem, rows }) => (
         <SettingsSection key={problem.filter} label={problem.heading}>
           <ul className='flex flex-col'>
-            {rows.map(({ section }) => (
+            {rows.map((section) => (
               <ProblemItems
                 key={section}
                 organizationId={organizationId}
