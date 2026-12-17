@@ -1,3 +1,4 @@
+import { createRouteContext } from '@sim/testing/helpers/http'
 import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
 import { createMockRequest } from '@sim/testing/mocks/request.mock'
@@ -8,8 +9,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
  * the real logger in production mode and asserts on the JSON it prints.
  */
 const { mockCheckModelRetirements } = vi.hoisted(() => {
-  process.env.NODE_ENV = 'production'
-  process.env.LOG_LEVEL = 'INFO'
+  vi.stubEnv('NODE_ENV', 'production')
+  vi.stubEnv('LOG_LEVEL', 'INFO')
   return { mockCheckModelRetirements: vi.fn() }
 })
 
@@ -108,7 +109,7 @@ describe('GET /api/cron/retired-model-check', () => {
     ['no credentials', undefined],
     ['a wrong secret', 'Bearer not-the-cron-secret'],
   ])('refuses %s before running the check', async (_case, authorization) => {
-    const response = await GET(cronRequest(authorization))
+    const response = await GET(cronRequest(authorization), createRouteContext({}))
 
     expect(response.status).toBe(401)
     expect(mockCheckModelRetirements).not.toHaveBeenCalled()
@@ -117,7 +118,7 @@ describe('GET /api/cron/retired-model-check', () => {
   it('skips a deployment that runs no hosted models, without running the check', async () => {
     setEnvFlags({ isHosted: false })
 
-    const response = await GET(cronRequest(`Bearer ${CRON_SECRET}`))
+    const response = await GET(cronRequest(`Bearer ${CRON_SECRET}`), createRouteContext({}))
 
     expect(response.status).toBe(200)
     expect(await response.json()).toMatchObject({ status: 'skip' })
@@ -152,7 +153,7 @@ describe('GET /api/cron/retired-model-check', () => {
   ])('writes the summary line for %s', async (_case, report, counts, absent) => {
     mockCheckModelRetirements.mockResolvedValueOnce(report)
 
-    const response = await GET(cronRequest(`Bearer ${CRON_SECRET}`))
+    const response = await GET(cronRequest(`Bearer ${CRON_SECRET}`), createRouteContext({}))
 
     expect(response.status).toBe(200)
     const summary = loggedLine('Retired model check finished')
@@ -163,7 +164,7 @@ describe('GET /api/cron/retired-model-check', () => {
   it('writes the alert under its own field, keeping the line findable by its message', async () => {
     mockCheckModelRetirements.mockResolvedValueOnce(ALERTING_REPORT)
 
-    const response = await GET(cronRequest(`Bearer ${CRON_SECRET}`))
+    const response = await GET(cronRequest(`Bearer ${CRON_SECRET}`), createRouteContext({}))
 
     expect((await response.json()).alert).toEqual(ALERT)
     expect(loggedLine('Retired model check alert')).toMatchObject({ level: 'WARN', alert: ALERT })
