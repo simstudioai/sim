@@ -1,6 +1,6 @@
 'use client'
 
-import { type ReactNode, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Chip, ChipModalTabs, toast } from '@sim/emcn'
 import { CircleAlert, CirclePause } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -129,6 +129,8 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
   const isConnectOpenRef = useRef(false)
   /** Which sign-in counts. One that was canceled can still end, and then changes nothing here. */
   const attemptRef = useRef(0)
+  /** They just signed in to Glean, and what that was for has yet to start. */
+  const [isSignedInAnew, setIsSignedInAnew] = useState(false)
   const changeConnectOpen = (open: boolean) => {
     isConnectOpenRef.current = open
     setIsConnectOpen(open)
@@ -194,14 +196,11 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
       }
       return
     }
-    if (!isCanceled()) changeConnectOpen(false)
+    if (!isCanceled()) {
+      changeConnectOpen(false)
+      setIsSignedInAnew(true)
+    }
     await refresh()
-    /** Read again: signing in can take minutes, with the page in use behind it. */
-    const { data: current = state } = await query.refetch()
-    if (isCanceled()) return
-    /** Someone who has imported gets what the lost sign-in held back, unless they only sync by hand. */
-    if (current.firstImportedAt === null) lookThrough()
-    else if (current.keepImporting) startRun({ action: 'import' })
   }
 
   const cancelSignIn = () => {
@@ -229,6 +228,20 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
       },
       onError: (error) => toast.error(getErrorMessage(error, "Couldn't start the import")),
     })
+
+  const isUpToDate =
+    state.connection === 'connected' && !isSaving && !(showsReport && reportQuery.isPlaceholderData)
+  /**
+   * Carries on once the page has read that they are connected, and has saved what they chose while
+   * signing in. Someone who has imported gets what was held back, unless they only sync by hand.
+   */
+  useEffect(() => {
+    if (!isSignedInAnew || !isUpToDate) return
+    setIsSignedInAnew(false)
+    if (!canStart) return
+    if (state.firstImportedAt === null) lookThrough()
+    else if (state.keepImporting) startRun({ action: 'import' })
+  }, [isSignedInAnew, isUpToDate])
 
   const account = own && (
     <DisconnectGlean organizationId={organizationId} credentialId={own.credentialId} />
