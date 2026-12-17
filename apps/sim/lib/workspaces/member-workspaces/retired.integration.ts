@@ -558,7 +558,11 @@ describe('retired member workspaces in PostgreSQL', () => {
       .set({ retiredAt: null })
       .where(rt.eq(rt.schema.workspace.id, workspaceId))
     expect(
-      await rt.archiveWorkspace(workspaceId, { requestId: generateId(), retiredBefore: new Date() })
+      await rt.archiveWorkspace(workspaceId, {
+        requestId: generateId(),
+        actor: { kind: 'system' },
+        retiredBefore: new Date(),
+      })
     ).toMatchObject({ archived: false })
 
     await rt.db

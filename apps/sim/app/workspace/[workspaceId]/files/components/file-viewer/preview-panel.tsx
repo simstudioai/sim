@@ -2,7 +2,6 @@
 
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { toError } from '@sim/utils/errors'
-import { useRouter } from 'next/navigation'
 import { useTheme } from 'next-themes'
 import '@sim/emcn/components/code/code.css'
 import {
@@ -11,7 +10,11 @@ import {
   simTokenOverrides,
   usesSimArtifactStyles,
 } from '@/lib/workspace-files/artifact-stylesheet'
-import { compileSimPage, isSimPageSource } from '@/lib/workspace-files/page-compile'
+import {
+  compileSimPage,
+  isSimPageSource,
+  simPageHeaderError,
+} from '@/lib/workspace-files/page-compile'
 import { ChartPreview } from '@/app/workspace/[workspaceId]/files/components/file-viewer/chart-preview'
 import {
   CsvGridPreview,
@@ -24,7 +27,11 @@ import { MermaidDiagram } from '@/app/workspace/[workspaceId]/files/components/f
 import {
   PreviewError,
   PreviewLoadingFrame,
+  PreviewNotice,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-shared'
+import { ReadOnlySource } from '@/app/workspace/[workspaceId]/files/components/file-viewer/read-only-source'
+import { useHtmlFrameMessages } from '@/app/workspace/[workspaceId]/files/components/file-viewer/use-html-frame-messages'
+import { useInlinedPreviewImages } from '@/app/workspace/[workspaceId]/files/components/file-viewer/use-inlined-preview-images'
 import { ZoomablePreview } from '@/app/workspace/[workspaceId]/files/components/file-viewer/zoomable-preview'
 import { useWorkspaceFileBinary } from '@/hooks/queries/workspace-files'
 
@@ -56,9 +63,22 @@ export const PreviewPanel = memo(function PreviewPanel({
 }: PreviewPanelProps) {
   const previewType = resolvePreviewType(mimeType, filename)
 
-  if (previewType === 'html')
+  if (previewType === 'html') {
+    /** A header still streaming in is not an error yet; the preview holds the empty page. */
+    const headerError = isStreaming ? null : simPageHeaderError(content)
+    if (headerError)
+      return (
+        <div className='flex min-h-0 flex-1 flex-col'>
+          <PreviewNotice>
+            Showing the source because the --- block that opens this file is not a valid Sim page
+            header: {headerError}.
+          </PreviewNotice>
+          <ReadOnlySource key={fileId} content={content} name={filename} type={mimeType ?? ''} />
+        </div>
+      )
     return (
       <HtmlPreview
+        key={fileId}
         content={content}
         isStreaming={isStreaming}
         workspaceId={workspaceId}
@@ -66,6 +86,7 @@ export const PreviewPanel = memo(function PreviewPanel({
         fileKey={fileKey}
       />
     )
+  }
   if (previewType === 'csv')
     return (
       <CsvPreview
@@ -102,7 +123,9 @@ const HTML_PREVIEW_CSP = [
 
 const HTML_PREVIEW_BOOTSTRAP = `<script>
 (() => {
-  const allowHref = (href) => /^\\s*javascript:/i.test(href)
+  /** Captured now because the page's own scripts may declare a global named parent. */
+  const host = parent
+  const isScriptHref = (href) => /^\\s*javascript:/i.test(href)
 
   document.addEventListener(
     'click',
@@ -126,13 +149,16 @@ const HTML_PREVIEW_BOOTSTRAP = `<script>
         }
         return
       }
-      if (allowHref(href)) return
+      if (isScriptHref(href)) return
       event.preventDefault()
       // The sandbox can neither navigate nor open windows, so hand the click
       // to the host: workspace routes go through the app router, external
-      // http(s) links open a new tab.
-      if (href.startsWith('/workspace/') || /^https?:\\/\\//i.test(href)) {
-        parent.postMessage({ __simPageNav: href }, '*')
+      // http(s) links open a new tab, mail and phone links open their app.
+      if (href.startsWith('/workspace/') || /^(?:https?:\\/\\/|mailto:|tel:)/i.test(href)) {
+        host.postMessage(
+          { __simPageNav: href },
+          { targetOrigin: '*', includeUserActivation: true }
+        )
       }
     },
     true
@@ -146,6 +172,23 @@ const HTML_PREVIEW_BOOTSTRAP = `<script>
     true
   )
 
+  /**
+   * Tells the host this document is alive: on load, since a check sent while it was loading is
+   * lost, and whenever the host asks.
+   */
+  const reportAlive = () => host.postMessage({ __simPageAlive: true }, '*')
+  reportAlive()
+  window.addEventListener('message', (event) => {
+    if (event.source === host && event.data?.__simPagePing) reportAlive()
+  })
+
+  const reportedOrigins = new Set()
+  document.addEventListener('securitypolicyviolation', (event) => {
+    const origin = /^https?:\\/\\/[^/]+/i.exec(event.blockedURI)?.[0]
+    if (!origin || event.disposition !== 'enforce' || reportedOrigins.has(origin)) return
+    reportedOrigins.add(origin)
+    host.postMessage({ __simPageBlocked: origin }, '*')
+  })
 })()
 </script>`
 
@@ -170,10 +213,10 @@ export function buildHtmlPreviewDocument(
   if (isSimPageSource(content)) {
     content = compileSimPage(content, { workspaceId })
   } else if (content.trimStart().startsWith('---')) {
-    // Page source that does not compile yet — frontmatter still streaming in,
-    // or a malformed header. Never show a reader raw source: hold the empty
+    // Page source whose frontmatter is still streaming in. Hold the empty
     // themed shell (the marker pulls the stylesheet in below) until a
-    // compilable snapshot arrives.
+    // compilable snapshot arrives; PreviewPanel shows the source of a saved
+    // file whose header is invalid.
     content =
       '<!DOCTYPE html><html><head><meta name="sim-artifact"><title>Page</title></head><body></body></html>'
   }
@@ -207,91 +250,31 @@ export function buildHtmlPreviewDocument(
   return `<!DOCTYPE html><html data-theme="${theme}"><head>${headInjection}</head><body>${content}</body></html>`
 }
 
-/**
- * Batches iframe content updates while an agent streams. Every content change
- * replaces the srcDoc (a full document reload), so applying each chunk as it
- * arrives would reload the page several times a second; ~2s batches keep the
- * growing page readable. Off-stream, the live value passes straight through.
- */
-function useStreamBatchedValue(value: string, streaming: boolean, intervalMs: number): string {
-  const [batched, setBatched] = useState(value)
-  const lastAppliedAtRef = useRef(0)
-  useEffect(() => {
-    if (!streaming) {
-      lastAppliedAtRef.current = 0
-      setBatched(value)
-      return
-    }
-    const elapsed = Date.now() - lastAppliedAtRef.current
-    if (elapsed >= intervalMs) {
-      lastAppliedAtRef.current = Date.now()
-      setBatched(value)
-      return
-    }
-    const timer = setTimeout(() => {
-      lastAppliedAtRef.current = Date.now()
-      setBatched(value)
-    }, intervalMs - elapsed)
-    return () => clearTimeout(timer)
-  }, [value, streaming, intervalMs])
-  return streaming ? batched : value
-}
+const STREAM_BATCH_MS = 2000
+const TYPING_DEBOUNCE_MS = 400
+
+/** How long the frame may take to answer before it is taken for dead and remounted. */
+const FRAME_REPLY_TIMEOUT_MS = 2000
 
 /**
- * The sandboxed frame carries no cookies, so a workspace image
- * (`/api/files/view/<id>`, what `![alt](sim:file/<id>)` compiles to) would
- * 401 inside it. The host fetches the bytes with its own session and hands
- * the frame blob: URLs, which the preview CSP already allows.
+ * Paces iframe content updates, since every one replaces the srcDoc (a full
+ * document reload). While an agent streams, ~2s batches keep the growing page
+ * readable; off-stream, an edit lands once typing pauses.
  */
-function useInlinedWorkspaceImages(content: string): string {
-  const [resolved, setResolved] = useState<Record<string, string>>({})
-  const cacheRef = useRef<Map<string, string> | null>(null)
-  cacheRef.current ??= new Map()
+function usePacedValue(value: string, streaming: boolean): string {
+  const [paced, setPaced] = useState(value)
+  const lastAppliedAtRef = useRef(0)
   useEffect(() => {
-    const cache = cacheRef.current
-    if (!cache) return
-    const urls = [...content.matchAll(/src="(\/api\/files\/view\/[^"]+)"/g)].map((m) => m[1])
-    const missing = [...new Set(urls)].filter((url) => !cache.has(url))
-    if (missing.length === 0) return
-    let cancelled = false
-    for (const url of missing) {
-      // boundary-raw-fetch: binary image bytes for the cookie-less sandboxed preview
-      fetch(url)
-        .then((response) => (response.ok ? response.blob() : null))
-        .then(
-          (blob) =>
-            new Promise<string | null>((resolve) => {
-              if (!blob) return resolve(null)
-              // data: URIs, NOT blob: URLs — blob URLs are origin-bound and
-              // the sandboxed frame's origin is opaque, so Chromium refuses
-              // to render a parent-origin blob inside it. data: is
-              // origin-independent and already allowed by the preview CSP.
-              const reader = new FileReader()
-              reader.onload = () =>
-                resolve(typeof reader.result === 'string' ? reader.result : null)
-              reader.onerror = () => resolve(null)
-              reader.readAsDataURL(blob)
-            })
-        )
-        .then((dataUri) => {
-          if (!dataUri || cancelled) return
-          cache.set(url, dataUri)
-          setResolved((prev) => ({ ...prev, [url]: dataUri }))
-        })
-        .catch(() => {})
-    }
-    return () => {
-      cancelled = true
-    }
-  }, [content])
-  return useMemo(
-    () =>
-      content.replace(/src="(\/api\/files\/view\/[^"]+)"/g, (match, url: string) => {
-        const blobUrl = cacheRef.current?.get(url) ?? resolved[url]
-        return blobUrl ? `src="${blobUrl}"` : match
-      }),
-    [content, resolved]
-  )
+    const delay = streaming
+      ? Math.max(0, STREAM_BATCH_MS - (Date.now() - lastAppliedAtRef.current))
+      : TYPING_DEBOUNCE_MS
+    const timer = setTimeout(() => {
+      lastAppliedAtRef.current = Date.now()
+      setPaced(value)
+    }, delay)
+    return () => clearTimeout(timer)
+  }, [value, streaming])
+  return paced
 }
 
 const HtmlPreview = memo(function HtmlPreview({
@@ -308,8 +291,7 @@ const HtmlPreview = memo(function HtmlPreview({
   fileKey?: string
 }) {
   const { resolvedTheme } = useTheme()
-  const router = useRouter()
-  const batchedContent = useStreamBatchedValue(content, isStreaming === true, 2000)
+  const pacedContent = usePacedValue(content, isStreaming === true)
   // A SAVED sim page prefers the server-compiled document — the pptx/docx
   // model: the serve route resolves chart references (reading a table's
   // CURRENT rows under the viewer's authorization) and inlines the chart
@@ -326,57 +308,30 @@ const HtmlPreview = memo(function HtmlPreview({
     [isSavedPage, served.data]
   )
   const builtContent = buildHtmlPreviewDocument(
-    servedHtml ?? batchedContent,
+    servedHtml ?? pacedContent,
     resolvedTheme === 'dark' ? 'dark' : 'light',
     workspaceId
   )
   // AFTER the build: workspace image srcs (/api/files/view/…) only exist in
   // the COMPILED document — the raw source says sim:file/… — so substituting
-  // the host-fetched blob: URLs must run on the built output, or the
+  // the host-fetched data: URIs must run on the built output, or the
   // sandboxed (cookie-less) frame 401s every image.
-  const wrappedContent = useInlinedWorkspaceImages(builtContent)
+  const wrappedContent = useInlinedPreviewImages(builtContent)
 
   const iframeRef = useRef<HTMLIFrameElement>(null)
+  const hasBlockedContent = useHtmlFrameMessages({ iframeRef, documentHtml: wrappedContent })
 
-  // Receives sim-resource link clicks bridged out of the sandboxed page and
-  // routes them in the app. Only workspace-internal paths are honored.
-  useEffect(() => {
-    const onMessage = (event: MessageEvent) => {
-      // The sandboxed frame's origin is opaque ('null'), so bind to its window:
-      // any other window holding a handle to this tab could post the same shape.
-      if (event.source !== iframeRef.current?.contentWindow) return
-      const href = (event.data as { __simPageNav?: unknown } | null)?.__simPageNav
-      if (typeof href !== 'string') return
-      if (href.startsWith('/workspace/')) {
-        router.push(href)
-      } else if (/^https?:\/\//i.test(href)) {
-        // The server-compiled document absolutizes workspace links (so a
-        // DOWNLOADED copy reaches Sim) — recognize our own origin and route
-        // in-app rather than spawning a new tab of the whole app.
-        try {
-          const url = new URL(href)
-          if (url.origin === window.location.origin && url.pathname.startsWith('/workspace/')) {
-            router.push(`${url.pathname}${url.search}${url.hash}`)
-            return
-          }
-        } catch {}
-        window.open(href, '_blank', 'noopener,noreferrer')
-      }
-    }
-    window.addEventListener('message', onMessage)
-    return () => window.removeEventListener('message', onMessage)
-  }, [router])
   const containerRef = useRef<HTMLDivElement>(null)
   const [isRenderable, setIsRenderable] = useState(false)
   const [resumeNonce, setResumeNonce] = useState(0)
-  const pageWasHiddenRef = useRef(false)
 
   useEffect(() => {
     const container = containerRef.current
     if (!container) return
 
+    /** Never unset: a panel collapsed to zero width keeps its frame, and the reader's place in it. */
     const updateRenderability = (width: number, height: number) => {
-      setIsRenderable(width > 0 && height > 0)
+      if (width > 0 && height > 0) setIsRenderable(true)
     }
 
     const initialRect = container.getBoundingClientRect()
@@ -392,36 +347,53 @@ const HtmlPreview = memo(function HtmlPreview({
     return () => observer.disconnect()
   }, [])
 
+  /**
+   * A browser can drop a hidden tab's frame, leaving it blank on return. Only a frame that no
+   * longer answers is remounted, since a remount loses the reader's place.
+   */
   useEffect(() => {
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'hidden') {
-        pageWasHiddenRef.current = true
-        return
-      }
+    let replyTimer: ReturnType<typeof setTimeout> | undefined
 
-      if (document.visibilityState === 'visible' && pageWasHiddenRef.current) {
-        pageWasHiddenRef.current = false
-        setResumeNonce((nonce) => nonce + 1)
-      }
+    const handleVisibilityChange = () => {
+      clearTimeout(replyTimer)
+      const frameWindow = iframeRef.current?.contentWindow
+      if (document.visibilityState !== 'visible' || !frameWindow) return
+      frameWindow.postMessage({ __simPagePing: true }, '*')
+      replyTimer = setTimeout(() => setResumeNonce((nonce) => nonce + 1), FRAME_REPLY_TIMEOUT_MS)
+    }
+
+    const handleFrameReply = (event: MessageEvent) => {
+      if (event.source !== iframeRef.current?.contentWindow) return
+      const data = event.data as { __simPageAlive?: unknown } | null
+      if (data?.__simPageAlive === true) clearTimeout(replyTimer)
     }
 
     const handlePageShow = (event: PageTransitionEvent) => {
       if (event.persisted) {
+        clearTimeout(replyTimer)
         setResumeNonce((nonce) => nonce + 1)
       }
     }
 
     document.addEventListener('visibilitychange', handleVisibilityChange)
+    window.addEventListener('message', handleFrameReply)
     window.addEventListener('pageshow', handlePageShow)
 
     return () => {
+      clearTimeout(replyTimer)
       document.removeEventListener('visibilitychange', handleVisibilityChange)
+      window.removeEventListener('message', handleFrameReply)
       window.removeEventListener('pageshow', handlePageShow)
     }
   }, [])
 
   return (
-    <div ref={containerRef} className='flex min-h-0 flex-1 overflow-hidden'>
+    <div ref={containerRef} className='flex min-h-0 flex-1 flex-col overflow-hidden'>
+      {hasBlockedContent && !isStreaming && (
+        <PreviewNotice>
+          This page loads content from other sites, which previews block. Some parts may be missing.
+        </PreviewNotice>
+      )}
       {isRenderable && (
         <iframe
           ref={iframeRef}
@@ -435,7 +407,7 @@ const HtmlPreview = memo(function HtmlPreview({
           sandbox='allow-scripts'
           referrerPolicy='no-referrer'
           title='HTML Preview'
-          className='size-full border-0 bg-[var(--surface-2)]'
+          className='min-h-0 w-full flex-1 border-0 bg-[var(--surface-2)]'
         />
       )}
     </div>
@@ -457,7 +429,7 @@ function SvgPreview({ content }: { content: string }) {
         <img
           src={blobUrl}
           alt='SVG preview'
-          className='max-h-full max-w-full select-none object-contain'
+          className='max-h-full max-w-full select-none bg-[image:repeating-conic-gradient(var(--surface-7)_0_25%,var(--surface-2)_0_50%)] bg-[length:16px_16px] object-contain'
           draggable={false}
         />
       )}

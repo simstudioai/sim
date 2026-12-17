@@ -96,30 +96,87 @@ function searchableChannels(data: Record<string, unknown>, input: NativeSearchIn
 const channelLabel = ({ id, name, archived }: SlackChannel) =>
   `#${name} (in:<#${id}>${archived ? ', archived' : ''})`
 
+const CHANNEL_ACCESS =
+  'Slack search covers only what the person whose account is connected can open in the workspace they connected: public channels, and private channels they are a member of. Adding an app to a channel does not change that.'
+
 /**
- * The channel name an `in:#name` filter in the query or modifiers names, without a trailing period.
- * A query that also carries an `in:<#ID>` scope gets no lookup: a source limited to selected
- * channels adds one to each search it runs per channel and drops the notes of the empty ones.
+ * The channel a query or its modifiers filter to, as an `in:<#ID>` ID or an `in:#name` name without
+ * a trailing period. A source limited to selected channels adds an ID to each search it runs per
+ * channel and drops the notes of the empty ones, so it gets no lookup.
  */
-function filteredChannelName(input: NativeSearchInput): string | undefined {
+function filteredChannel(input: NativeSearchInput): { id: string } | { name: string } | undefined {
+  if (input.policy?.mode === 'selected') return undefined
   const text = [nativeText(input), input.native?.modifiers].join(' ')
-  if (text.includes('in:<#')) return undefined
-  return text.match(/(?:^|\s)in:#([\p{L}\p{M}\p{N}_.-]*[\p{L}\p{M}\p{N}_-])/iu)?.[1]?.toLowerCase()
+  const id = text.match(/(?:^|\s)in:<#([CG][A-Z0-9]+)(?:\|[^>]*)?>/)?.[1]
+  if (id) return { id }
+  const name = text.match(/(?:^|\s)in:#([\p{L}\p{M}\p{N}_.-]*[\p{L}\p{M}\p{N}_-])/iu)?.[1]
+  return name ? { name: name.toLowerCase() } : undefined
 }
 
 /**
- * Whether the channel a query filtered to exists, said when the query found nothing, since RTS
- * returns the same empty page for a quiet channel and a name that matches no channel. A lookup
- * that fails says nothing rather than failing the search.
+ * Whether the channel a query filtered to can be searched, said when the query found nothing, since
+ * RTS returns the same empty page for a quiet channel and one the member cannot see. A lookup that
+ * fails says nothing rather than failing the search.
  */
 async function channelFilterNote(
+  client: NativeClient,
+  input: NativeSearchInput,
+  channelTypes: string[]
+): Promise<string | undefined> {
+  const filter = filteredChannel(input)
+  if (!filter) return undefined
+  try {
+    return 'id' in filter
+      ? await channelIdNote(client, input, filter.id, channelTypes)
+      : await channelNameNote(client, input, filter.name, channelTypes)
+  } catch (error) {
+    if (input.signal?.aborted) throw error
+    recordSearchProviderSignal('slack.channel_lookup_failed')
+    return undefined
+  }
+}
+
+const quietChannelNote = (channel: SlackChannel) => {
+  recordSearchProviderSignal('slack.channel_filter_exists')
+  return `${channelLabel(channel)} exists; none of its messages matched this query and date window.`
+}
+
+/** Names only a channel this search covered; one the source settings hide is never confirmed. */
+async function channelIdNote(
+  client: NativeClient,
+  input: NativeSearchInput,
+  id: string,
+  channelTypes: string[]
+): Promise<string | undefined> {
+  if (input.policy && !permitsResources(input.policy, [id])) return undefined
+  const response = await client.json('/api/conversations.info', { query: { channel: id } })
+  if (object(response).error === 'channel_not_found') {
+    recordSearchProviderSignal('slack.channel_filter_missing')
+    return `The connected Slack account cannot see channel ${id}, so none of its messages were searched. ${CHANNEL_ACCESS}`
+  }
+  const channel = object(slackResult(response).channel)
+  const name = string(channel.name)
+  const archived = channel.is_archived === true
+  const type =
+    channel.is_mpim === true
+      ? 'mpim'
+      : channel.is_private === true
+        ? 'private_channel'
+        : 'public_channel'
+  if (channel.id !== id || !name || !channelTypes.includes(type)) return undefined
+  if (archived && input.policy?.includeArchived === false) return undefined
+  return quietChannelNote({ id, name, archived })
+}
+
+/** The lookup ranks channels by relevance, so a name it does not return may still be searchable. */
+async function channelNameNote(
   client: NativeClient,
   input: NativeSearchInput,
   name: string,
   channelTypes: string[]
 ): Promise<string | undefined> {
-  const data = await client
-    .json('/api/assistant.search.context', {
+  const data = slackResult(
+    await client.json('/api/assistant.search.context', {
       body: {
         query: name,
         channel_types: channelTypes,
@@ -128,29 +185,19 @@ async function channelFilterNote(
         limit: SLACK_PAGE_SIZE,
       },
     })
-    .then(slackResult)
-    .catch((error: unknown) => {
-      if (input.signal?.aborted) throw error
-      return undefined
-    })
-  if (!data) {
-    recordSearchProviderSignal('slack.channel_lookup_failed')
-    return undefined
-  }
+  )
   const channels = searchableChannels(data, input)
   const named = channels.find((channel) => channel.name.toLowerCase() === name)
-  if (named) {
-    recordSearchProviderSignal('slack.channel_filter_exists')
-    return `${channelLabel(named)} exists; none of its messages matched this query and date window.`
-  }
-  /** A lookup with another page has not ruled the name out, so it only names what it found. */
+  if (named) return quietChannelNote(named)
   const complete = !string(object(data.response_metadata).next_cursor)
   recordSearchProviderSignal(
     complete ? 'slack.channel_filter_missing' : 'slack.channel_filter_unresolved'
   )
   const similar = channels.slice(0, MAX_LISTED_CHANNELS).map(channelLabel).join(', ')
   return joinMessages([
-    complete ? `No channel named #${name} can be searched here.` : '',
+    complete
+      ? `Slack’s channel lookup did not return #${name}. It can miss channels, so search without the channel filter or with in:<#CHANNEL_ID> before treating it as missing. ${CHANNEL_ACCESS}`
+      : '',
     similar ? `Channels with similar names: ${similar}.` : '',
   ])
 }
@@ -554,15 +601,14 @@ async function searchSlackPage(
   if (listed.length) recordSearchProviderSignal('slack.channels_listed', listed.length)
   const nextCursor = string(object(data.response_metadata).next_cursor) || undefined
   /** Only a search with no result on any page can say what its channel filter matched. */
-  const filtered =
-    !documents.length && !cursor && !nextCursor ? filteredChannelName(input) : undefined
+  const empty = !documents.length && !cursor && !nextCursor
   return {
     documents,
     nextCursor,
     message: joinMessages([
       `Slack RTS searches ${channels.join(', ')} with your user token. Semantic matching depends on your Slack plan; date ordering uses keyword retrieval. Message timestamps are posting dates; edits may not be reflected in date filtering.`,
       listed.length ? `Channels matching the query: ${listed.map(channelLabel).join(', ')}.` : '',
-      filtered ? await channelFilterNote(client, input, filtered, channels) : '',
+      empty ? await channelFilterNote(client, input, channels) : '',
     ]),
   }
 }

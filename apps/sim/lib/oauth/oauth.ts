@@ -1414,6 +1414,7 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
         name: 'BambooHR',
         description: 'Read and update employees in BambooHR.',
         providerId: 'bamboohr',
+        serviceAccountProviderId: 'bamboohr-service-account',
         icon: BambooHRIcon,
         baseProviderIcon: BambooHRIcon,
         scopes: [

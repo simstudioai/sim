@@ -322,7 +322,7 @@ jobs:
       matrix: ${{ fromJSON(needs.changes.outputs.docs_matrix) }}
     services:
       search-postgres:
-        image: ${{ (matrix.group == 'http' || matrix.group == 'platform') && 'pgvector/pgvector:pg17' || '' }}
+        image: ${{ (matrix.group == 'http' || matrix.group == 'platform') && 'mirror.gcr.io/pgvector/pgvector:pg17' || '' }}
         env:
           POSTGRES_USER: docs_test
           POSTGRES_PASSWORD: docs_test
@@ -337,7 +337,7 @@ jobs:
       # The platform consumer runs the app's docs search in-process, and its provider admission
       # needs Redis.
       search-redis:
-        image: ${{ (matrix.group == 'http' || matrix.group == 'platform') && 'redis:8.2-alpine' || '' }}
+        image: ${{ (matrix.group == 'http' || matrix.group == 'platform') && 'mirror.gcr.io/library/redis:8.2-alpine' || '' }}
         ports:
           - 6379:6379
         options: >-

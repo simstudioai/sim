@@ -310,6 +310,7 @@ function buildExecutionSnapshot(
     stopAfterBlockId: metadataFromContext?.stopAfterBlockId,
     /** A resume by someone other than the run's person stays on the run for every later segment. */
     resumedBy: metadataFromContext?.resumedBy,
+    slackAsk: metadataFromContext?.slackAsk,
   }
 
   const snapshot = new ExecutionSnapshot(
