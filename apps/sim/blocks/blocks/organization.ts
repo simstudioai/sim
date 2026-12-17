@@ -47,6 +47,7 @@ export const OrganizationBlock: BlockConfig = {
           'Find people',
           { text: 'matching', field: 'query' },
           { text: ', counted by', field: 'groupBy' },
+          { text: ', changed since', field: 'changedSince' },
         ],
         list_my_chat_history: [
           'List my questions to Sim',
