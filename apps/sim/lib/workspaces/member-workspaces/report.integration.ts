@@ -9,6 +9,7 @@ import {
   document,
   documentLastUsed,
   knowledgeBase,
+  knowledgeConnector,
   member,
   organization,
   organizationApiKey,
@@ -348,14 +349,27 @@ describe('retired workspace report in PostgreSQL', () => {
       workspaceId,
       name: 'Playbooks',
     })
-    await db.insert(document).values({
-      id: documentId,
+    /** A disconnected source still restorable: its documents are hidden, so they are not counted. */
+    const heldConnectorId = generateId()
+    await db.insert(knowledgeConnector).values({
+      id: heldConnectorId,
+      knowledgeBaseId,
+      connectorType: 'confluence',
+      sourceConfig: {},
+      status: 'paused',
+      restorableUntil: new Date(now.getTime() + 24 * 60 * 60 * 1000),
+    })
+    const playbook = {
       knowledgeBaseId,
       filename: 'playbook.pdf',
       fileUrl: 'https://files.example.test/playbook.pdf',
       fileSize: 10,
       mimeType: 'application/pdf',
-    })
+    }
+    await db.insert(document).values([
+      { ...playbook, id: documentId },
+      { ...playbook, id: generateId(), connectorId: heldConnectorId },
+    ])
     await db.insert(documentLastUsed).values({ documentId, lastUsedAt: now })
     await db.insert(userTableDefinitions).values({
       id: generateId(),

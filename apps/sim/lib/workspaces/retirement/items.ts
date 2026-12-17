@@ -16,6 +16,7 @@ import {
 import { and, type SQL, type SQLWrapper, sql } from 'drizzle-orm'
 import type { RetiredWorkspaceReportKind } from '@/lib/api/contracts/v2/retired-workspaces'
 import { ACTIVE_DOCUMENT_CONDITIONS } from '@/lib/knowledge/documents/active'
+import { documentConnectorIsActive } from '@/lib/knowledge/documents/connector-lifecycle'
 import { fileOwnerCondition } from '@/lib/workspace-files/ownership-query'
 
 /** A UTC timestamp without time zone as the ISO 8601 text the API returns. */
@@ -140,7 +141,7 @@ const LIVE_ITEMS: Record<RetiredWorkspaceReportKind, (workspaceId: string) => SQ
       CASE WHEN EXISTS (SELECT 1 ${uses}) THEN 'used' ELSE 'not_tracked' END AS usage,
       jsonb_build_object('tokenCount', ${knowledgeBase.tokenCount}, 'documentCount',
         (SELECT count(*) FROM ${document} WHERE ${document.knowledgeBaseId} = ${knowledgeBase.id}
-          AND ${and(...ACTIVE_DOCUMENT_CONDITIONS)})) AS details
+          AND ${and(...ACTIVE_DOCUMENT_CONDITIONS, documentConnectorIsActive())})) AS details
     FROM ${knowledgeBase}
     WHERE ${knowledgeBase.workspaceId} = ${workspaceId} AND ${knowledgeBase.deletedAt} IS NULL`
   },

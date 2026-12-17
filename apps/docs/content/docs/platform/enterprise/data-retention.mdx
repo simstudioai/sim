@@ -95,7 +95,7 @@ A document added with a workspace API key or by a workflow run is attributed to 
 
 Decides what happens to a knowledge base source's documents when someone removes the source and keeps them. It is **Off** by default: the documents stay as ordinary knowledge base documents. With a period set, the documents are hidden from search, agents, document lists, and exports as soon as the source is removed. The knowledge base lists the source under **Disconnected** with the date its documents will be deleted, and **Restore** reconnects the source, shows the documents again, and resumes syncing it on its usual schedule. The knowledge base shows a **Disconnected** chip while any source is restorable, even when it has no connected sources left. When the period ends, the documents are permanently deleted.
 
-The period is fixed when the source is removed: changing or turning off the setting later does not move or cancel an existing deadline. Restoring requires the same knowledge base access as removing a source. Through the API, `detachedConnectorDocumentRetentionHours` sets the period, and `null` turns it off, also in a workspace override. Removing a source and deleting its documents is unaffected.
+The period is fixed when the source is removed: changing or turning off the setting later does not move or cancel an existing deadline. The deadline also keeps running while a departed member's workspace is retired, and the source cannot be restored until the workspace is active again. Restoring requires the same knowledge base access as removing a source. Through the API, `detachedConnectorDocumentRetentionHours` sets the period, and `null` turns it off, also in a workspace override. Removing a source and deleting its documents is unaffected.
 
 ## PII redaction
 
