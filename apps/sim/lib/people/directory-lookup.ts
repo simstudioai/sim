@@ -13,7 +13,7 @@ import {
   listPeople,
   listPeopleChanges,
 } from '@/lib/people/application/use-cases'
-import { DIRECTORY_CHANGE_RETENTION_DAYS, type DirectorySnapshot } from '@/lib/people/changes'
+import type { DirectorySnapshot } from '@/lib/people/changes'
 import { isPeopleEnabled } from '@/lib/people/feature-flag'
 import type {
   DirectoryIdentity,
@@ -296,7 +296,8 @@ type ChangeName = (typeof CHANGE_NAMES)[PeopleChangeRecord['kind']]
 const CHANGE_KINDS: PeopleChangeRecord['kind'][] = ['joined', 'changed', 'left']
 
 /** Said with every change listing, so a caller takes neither a time nor a removal for more than it is. */
-const PEOPLE_CHANGES_NOTE = `Each time is when the directory sync, which runs about hourly, published the change, not when it took effect at the source. no_longer_in_directory means the source stopped listing the person; it says nothing about why, and it may be temporary, such as a leave of absence. A change is listed once its sync finishes, which can be seconds after its time, so overlap repeated changedSince windows by a few minutes. Changes are kept ${DIRECTORY_CHANGE_RETENTION_DAYS} days.`
+const PEOPLE_CHANGES_NOTE =
+  'Times are when the roughly hourly directory sync published the change, not when it took effect; overlap repeated changedSince windows by a few minutes. no_longer_in_directory means the source stopped listing the person, not why, and it may be temporary. Only organization admins and the people someone reported to see it, and workflow runs never do, so none listed does not mean no one left.'
 
 function changeDetails(snapshot: DirectorySnapshot | null) {
   const { name, email, title, department, manager } = snapshot ?? {}

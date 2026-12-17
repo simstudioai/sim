@@ -7952,7 +7952,7 @@ export const TOOL_RUNTIME_SCHEMAS: Record<string, ToolRuntimeSchemaEntry> = {
         },
         changedSince: {
           description:
-            'Lists directory changes since this time, an ISO datetime with your timezone offset, instead of people, newest first: who joined, who is no longer in the directory, and whose title, department, manager or other details changed, with before and after values. underPersonId keeps changes of people under that person now, or under them when they joined, changed manager or left; managerPersonId keeps changes of people who reported directly to them before or after the change. The other filters match the details before or after it. Changes are kept 90 days.',
+            'Lists directory changes since this ISO datetime, with your timezone offset, instead of people, newest first, with values before and after and a count of each kind. underPersonId keeps changes of people under that person now, or when they joined, changed manager or left; managerPersonId, of their direct reports before or after the change. Other filters match the details before or after. Changes are kept 90 days.',
           type: 'string',
           format: 'date-time',
           pattern:

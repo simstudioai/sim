@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS "people_directory_change" (
 	"before" jsonb,
 	"after" jsonb,
 	"managers" text[] NOT NULL,
+	"departed_managers" text[],
 	"published_at" timestamp DEFAULT now() NOT NULL
 );
 --> statement-breakpoint

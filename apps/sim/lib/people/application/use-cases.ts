@@ -96,15 +96,7 @@ export const listPeopleChanges = defineAuthorizedOrganizationUseCase({
     input: { organizationId, ...filters },
     context,
   }: OrganizationUseCaseContext<
-    OrganizationInput & {
-      since: Date
-      kinds?: readonly repository.PeopleChangeRecord['kind'][]
-      search?: string
-      fields?: repository.PeopleFieldFilters
-      managerId?: string
-      underId?: string
-      cursorKeys?: CursorKey[]
-    }
+    OrganizationInput & Omit<Parameters<typeof repository.listPeopleChanges>[1], 'viewer'>
   >) =>
     repository.listPeopleChanges(organizationId, {
       ...filters,

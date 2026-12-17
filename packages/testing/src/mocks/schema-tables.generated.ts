@@ -762,6 +762,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'before',
     'after',
     'managers',
+    'departedManagers',
     'publishedAt',
   ],
   peopleSlackIdentity: ['organizationId', 'slackTeamId', 'email', 'slackUserId', 'timezone'],

@@ -123,9 +123,7 @@ export async function publishStagedSnapshot(
     FROM ${stage} WHERE ${inRun()} AND issue = 'invalid_email'
   `)
   const kept = await tx.execute<{ externalId: string }>(sql`
-    UPDATE ${stage} s SET email = e.email, name = e.name, title = e.title, department = e.department,
-      location = e.location, start_date = e.start_date, timezone = e.timezone,
-      cost_center = e.cost_center, division = e.division, employee_type = e.employee_type,
+    UPDATE ${stage} s SET ${sql.raw(PUBLISHED_COLUMNS.map((name) => `${name} = e.${name}`).join(', '))},
       manager_external_id = e.manager_external_id, issue = NULL, issue_fields = NULL
     FROM ${entry} e
     WHERE ${inRun('s')} AND s.issue IN ('invalid_email', 'duplicate_email')

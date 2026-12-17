@@ -22675,6 +22675,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "departed_managers": {
+          "name": "departed_managers",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": false
+        },
         "published_at": {
           "name": "published_at",
           "type": "timestamp",

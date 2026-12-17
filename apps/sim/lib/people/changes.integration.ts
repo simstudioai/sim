@@ -16,7 +16,7 @@ import {
 } from '@sim/db/schema'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { generateId } from '@sim/utils/id'
-import { eq, inArray, sql } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { OrganizationMembershipNotFoundError } from '@/lib/core/application/organization-authorization'
 import type { DbTransaction } from '@/lib/db/types'
@@ -562,6 +562,8 @@ describe('listing changes', () => {
 
   it('says no_longer_in_directory with the person’s last details and no personId, and gives a current person their personId', async () => {
     const result = await listAs(ids.admin, { changeKinds: ['no_longer_in_directory', 'joined'] })
+    const times = result.changes.map((change) => change.at)
+    expect(times).toEqual([...times].sort().reverse())
     expect(result.note).toMatch(/published the change, not when it took effect/)
     const leaver = result.changes.find((change) => change.name === 'leaver')
     expect(leaver).toEqual({
@@ -619,6 +621,20 @@ describe('listing changes', () => {
     expect((await seen(ids.peer, { managerPersonId: ceo.id })).changes).toEqual([
       'changed other manager:ceo>vp',
     ])
+  })
+
+  it('matches filters on the details before or after a change, ignoring case and spacing', async () => {
+    expect((await seen(ids.peer, { title: 'senior   engineer' })).changes).toEqual([
+      'changed peer title:Engineer>Senior Engineer',
+    ])
+    // Only the manager-change row and the rows of people titled Engineer before or after match.
+    expect((await seen(ids.peer, { query: 'returner', title: 'Engineer' })).changes).toEqual([
+      'changed returner title:Engineer>Staff Engineer',
+    ])
+    expect((await seen(ids.peer, { email: `PEER@${org}.test` })).changes).toEqual([
+      'changed peer title:Engineer>Senior Engineer',
+    ])
+    expect((await seen(ids.peer, { department: 'Platform' })).changes).toEqual([])
   })
 
   it('refuses a caller from another organization', async () => {
@@ -683,6 +699,103 @@ describe('who sees what', () => {
       changes: [],
       counts: { joined: 0, changed: 0, no_longer_in_directory: 0 },
     })
+  })
+
+  it('doesn’t tell a former manager that someone who moved away is gone before the directory says so', async () => {
+    const org = await connectedOrganization()
+    const former = await addMember(org, `former@${org}.test`)
+    const admin = await addMember(org, `admin@${org}.test`, 'admin')
+    const managers = [person(org, 'former'), person(org, 'current')]
+    await publish(org, [...managers, person(org, 'mover', 'former')])
+    await publish(org, [...managers, person(org, 'mover', 'current')])
+    const window = new Date(Date.now() - 60_000).toISOString()
+    const moved = ['changed mover manager:former>current']
+    expect((await changesSeen(org, former, window)).changes).toEqual(moved)
+    // Suspending their Sim account hides them from the chart at once, with no departure recorded.
+    const account = await addMember(org, `mover@${org}.test`)
+    await db.update(user).set({ suspendedAt: new Date() }).where(eq(user.id, account))
+    expect((await changesSeen(org, former, window)).changes).toEqual([])
+    expect((await changesSeen(org, admin, window)).changes).toEqual(moved)
+  })
+
+  it('scopes a return a caller can’t see as one like the plain change it reads as', async () => {
+    const org = await connectedOrganization()
+    const peer = await addMember(org, `peer@${org}.test`)
+    const admin = await addMember(org, `admin@${org}.test`, 'admin')
+    const stays = [person(org, 'first'), person(org, 'second'), person(org, 'peer')]
+    const title = { title: 'Director' }
+    await publish(org, [...stays, person(org, 'plain', 'first'), person(org, 'returner', 'first')])
+    await publish(org, [...stays, person(org, 'plain', 'first', title)])
+    await publish(org, [
+      ...stays,
+      person(org, 'plain', 'first', title),
+      person(org, 'returner', 'first', title),
+    ])
+    await publish(org, [
+      ...stays,
+      person(org, 'plain', 'second', title),
+      person(org, 'returner', 'second', title),
+    ])
+    const [first] = await db
+      .select({ id: peopleDirectoryEntry.id })
+      .from(peopleDirectoryEntry)
+      .where(eq(peopleDirectoryEntry.email, `first@${org}.test`))
+    const window = new Date(Date.now() - 60_000).toISOString()
+    const under = { underPersonId: first.id }
+    expect((await changesSeen(org, peer, window, under)).changes).toEqual([
+      'changed plain manager:first>second',
+      'changed returner manager:first>second',
+    ])
+    expect((await changesSeen(org, admin, window, under)).changes).toContain(
+      'joined returner (returned) title:Engineer>Director'
+    )
+  })
+
+  it('still shows a manager the departure of their report who came back under someone else and left again', async () => {
+    const org = await connectedOrganization()
+    const first = await addMember(org, `first@${org}.test`)
+    const stays = [person(org, 'first'), person(org, 'second')]
+    await publish(org, [...stays, person(org, 'leaver', 'first')])
+    await publish(org, stays)
+    await publish(org, [...stays, person(org, 'leaver', 'second')])
+    await publish(org, stays)
+    const window = new Date(Date.now() - 60_000).toISOString()
+    expect((await changesSeen(org, first, window)).changes).toEqual([
+      'no_longer_in_directory leaver',
+    ])
+  })
+
+  it('keeps hiding a return after its departure’s own row is deleted', async () => {
+    const org = await connectedOrganization()
+    const peer = await addMember(org, `peer@${org}.test`)
+    const admin = await addMember(org, `admin@${org}.test`, 'admin')
+    const stays = [person(org, 'peer')]
+    await publish(org, [...stays, person(org, 'returner')])
+    await publish(org, stays)
+    await publish(org, [...stays, person(org, 'returner')])
+    await db
+      .delete(peopleDirectoryChange)
+      .where(
+        and(eq(peopleDirectoryChange.organizationId, org), eq(peopleDirectoryChange.kind, 'left'))
+      )
+    const window = new Date(Date.now() - 60_000).toISOString()
+    expect((await changesSeen(org, peer, window)).changes).toEqual([])
+    expect((await changesSeen(org, admin, window)).changes).toEqual(['joined returner (returned)'])
+  })
+
+  it('reads a return as a plain join once the departure is past retention, even if the purge lags', async () => {
+    const org = await connectedOrganization()
+    const admin = await addMember(org, `admin@${org}.test`, 'admin')
+    const stays = [person(org, 'stay')]
+    await publish(org, [...stays, person(org, 'returner')])
+    await publish(org, stays)
+    await db
+      .update(peopleDirectoryChange)
+      .set({ publishedAt: new Date(Date.now() - 91 * 86_400_000) })
+      .where(eq(peopleDirectoryChange.organizationId, org))
+    await publish(org, [...stays, person(org, 'returner', null, { title: 'Director' })])
+    const window = new Date(Date.now() - 60_000).toISOString()
+    expect((await changesSeen(org, admin, window)).changes).toEqual(['joined returner'])
   })
 
   it('shows a workflow run no departures, even when an admin runs it', async () => {

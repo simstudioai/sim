@@ -3112,7 +3112,9 @@ export const peopleDirectoryIssue = pgTable(
  * `person_key`, the entry's `source_key` or else its `external_id`, never by entry ID, which someone
  * who returns gets anew. For a departure, a join or a manager change, `managers` holds the keys of
  * everyone the person reported to at any level before or after it, which scopes an org's changes
- * and decides who may see a departure; other changes are scoped by the chart as it is now.
+ * and decides who may see a departure; other changes are scoped by the chart as it is now. A join
+ * of someone the directory listed before holds their departure too, so it reads as a return for as
+ * long as it is kept, whatever happens to the departure's own row.
  */
 export const peopleDirectoryChange = pgTable(
   'people_directory_change',
@@ -3123,11 +3125,13 @@ export const peopleDirectoryChange = pgTable(
       .references(() => peopleDirectorySync.organizationId, { onDelete: 'cascade' }),
     personKey: text('person_key').notNull(),
     kind: text('kind').$type<'joined' | 'left' | 'changed'>().notNull(),
-    /** The person's published details before the change; null for `joined`. */
+    /** The person's published details before the change; for `joined`, when they last left, if they did. */
     before: jsonb('before').$type<Record<string, string | null>>(),
     /** The person's published details after the change; null for `left`. */
     after: jsonb('after').$type<Record<string, string | null>>(),
     managers: text('managers').array().notNull(),
+    /** For a return, the departure's `managers`, who alone may see it as one; null for anything else. */
+    departedManagers: text('departed_managers').array(),
     publishedAt: timestamp('published_at').notNull().defaultNow(),
   },
   (table) => [

@@ -366,7 +366,6 @@ export const OrganizationBlock: BlockConfig = {
       options: [
         { label: 'Joined', id: 'joined' },
         { label: 'Changed', id: 'changed' },
-        { label: 'No longer in the directory', id: 'no_longer_in_directory' },
       ],
       placeholder: 'All changes',
       condition: { field: 'operation', value: 'search_people' },
