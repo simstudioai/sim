@@ -21,7 +21,7 @@ import {
   transferUserBetweenOrganizations,
 } from '@/lib/billing/organizations/membership'
 import { lockWorkspaceStorageForMutationInTx } from '@/lib/billing/storage/tracking'
-import { archiveWorkspace } from '@/lib/workspaces/lifecycle'
+import { archiveProjectInTransaction } from '@/lib/projects/lifecycle'
 
 readTestDatabaseUrl()
 
@@ -255,12 +255,20 @@ describe('organization member removal lock order', () => {
       external: true,
     },
   ])(
-    'does not deadlock $path with deleting the workspace their pending $record is for',
+    'does not deadlock $path with deleting the project of the workspace their pending $record is for',
     async ({ depart, seed, external }) => {
       const departure = await seedDeparture({ external })
       const status = await seed(departure)
 
-      /** Holds the workspace row, so the deletion waits with its project locked. */
+      const [{ projectId }] = await db
+        .select({ projectId: workspace.projectId })
+        .from(workspace)
+        .where(eq(workspace.id, departure.workspaceId))
+
+      /**
+       * Holds the workspace row, so the deletion waits with its project locked. Deleting a project
+       * takes no invitation key, which would serialize it with the departure before either cancels.
+       */
       const holding = createDeferred<number>()
       const release = createDeferred<void>()
       const holder = db.transaction(async (tx) => {
@@ -274,10 +282,9 @@ describe('organization member removal lock order', () => {
         await release.promise
       })
       const holderPid = await holding.promise
-      const deletion = archiveWorkspace(departure.workspaceId, {
-        requestId: 'fixture',
-        actor: { kind: 'system' },
-      })
+      const deletion = db.transaction((tx) =>
+        archiveProjectInTransaction(tx, projectId, { kind: 'system' })
+      )
       let leaving: ReturnType<typeof depart> | undefined
       try {
         const deletionPid = await waitForBlockedBy(holderPid)
@@ -289,7 +296,10 @@ describe('organization member removal lock order', () => {
       }
 
       const [deletionOutcome, leavingOutcome] = await Promise.allSettled([deletion, leaving])
-      expect(deletionOutcome).toMatchObject({ status: 'fulfilled', value: { archived: true } })
+      expect(deletionOutcome).toMatchObject({
+        status: 'fulfilled',
+        value: [{ workspaceId: departure.workspaceId }],
+      })
       expect(leavingOutcome).toMatchObject({ status: 'fulfilled', value: { success: true } })
       expect(await status()).toBe('cancelled')
     }

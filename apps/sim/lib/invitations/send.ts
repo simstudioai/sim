@@ -343,8 +343,10 @@ async function createOrExtendPendingInvitation(
  * than resolved silently. Permissions on grants that already exist are likewise
  * untouched, so an invite can never downgrade access already promised.
  *
- * Acceptance judges every grant by the invitation's own inviter, so a grant someone else sends is
- * refused where that inviter needs approval: it would be withheld from the invitee.
+ * Acceptance judges every grant by the invitation's own inviter, so a grant is refused where that
+ * inviter needs approval: it would be withheld from the invitee. The inviter adding it themselves is
+ * checked too, as a durable invitation job sends as whoever owned the organization when it was
+ * created.
  */
 async function extendPendingInvitation(
   tx: DbTransaction,
@@ -390,14 +392,16 @@ async function extendPendingInvitation(
   const grantedWorkspaceIds = new Set(existingGrants.map((grant) => grant.workspaceId))
   const addedGrants = input.grants.filter((grant) => !grantedWorkspaceIds.has(grant.workspaceId))
 
-  if (addedGrants.length > 0 && existing.inviterId !== input.inviterId) {
+  if (addedGrants.length > 0) {
     const addedWorkspaceIds = addedGrants.map((grant) => grant.workspaceId)
     await lockInvitationApprovalGroups(tx, addedWorkspaceIds)
     for (const workspaceId of addedWorkspaceIds) {
       if (await invitationNeedsApproval(existing.inviterId, workspaceId, tx))
         throw new OrchestrationError(
           'conflict',
-          `${normalizeEmail(input.email)} already has a pending invitation from someone who needs approval to add them to this workspace. Cancel that invitation, or ask an organization admin to, then invite them again.`
+          existing.inviterId === input.inviterId
+            ? `${normalizeEmail(input.email)}'s pending invitation cannot add this workspace because its inviter now needs approval there. Ask an organization admin to cancel it and invite them again.`
+            : `${normalizeEmail(input.email)} already has a pending invitation from someone who needs approval to add them to this workspace. Cancel that invitation, or ask an organization admin to, then invite them again.`
         )
     }
   }

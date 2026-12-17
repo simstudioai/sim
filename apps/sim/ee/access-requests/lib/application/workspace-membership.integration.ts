@@ -32,7 +32,9 @@ import { generateId, generateShortId } from '@sim/utils/id'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ADMIN_INVITATION_OPERATION_EVENT_TYPE } from '@/lib/admin/invitation-operation-event'
 import { hashApiKey } from '@/lib/api-key/crypto'
+import { inviteEnterprisePeople } from '@/lib/billing/enterprise-provisioning'
 import {
   removeUserFromOrganization,
   transferUserBetweenOrganizations,
@@ -832,6 +834,57 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
       successful: [emailOf('outsider')],
       failed: [],
     })
+  })
+
+  it('refuses a durable invitation job adding a workspace to an invitation its sender now needs approval for', async () => {
+    await setGroupConfig({ invitationApproval: 'required' })
+    await openSecondWorkspace()
+    const pending = await insertPendingInvitation('wsAdmin', emailOf('outsider'), [
+      { workspaceId: f.workspaceIds.second, permission: 'write' },
+    ])
+    /** Queued while the workspace admin still owned the organization. */
+    const operation = {
+      organizationId: f.orgId,
+      ownerUserId: f.users.wsAdmin,
+      role: 'member',
+      permission: 'write',
+    }
+    const operationId = generateId()
+    await db.insert(outboxEvent).values({
+      id: operationId,
+      eventType: ADMIN_INVITATION_OPERATION_EVENT_TYPE,
+      status: 'completed',
+      payload: {
+        request: {
+          ...operation,
+          emails: [emailOf('outsider')],
+          workspaceIds: [f.workspaceIds.main],
+          actor: { id: null, name: 'Platform admin', email: null },
+        },
+      },
+    })
+
+    await expect(
+      inviteEnterprisePeople(
+        {
+          ...operation,
+          source: 'admin',
+          provisioningOperationId: operationId,
+          email: emailOf('outsider'),
+          sequence: 0,
+        },
+        {
+          eventId: generateId(),
+          eventType: 'fixture',
+          attempts: 0,
+          maxAttempts: 1,
+          signal: new AbortController().signal,
+          checkpointPayload: async () => {},
+        }
+      )
+    ).rejects.toThrow('its inviter now needs approval there')
+    expect(await grantedWorkspaceIds(pending.id)).toEqual([f.workspaceIds.second])
+    await db.delete(outboxEvent).where(eq(outboxEvent.id, operationId))
   })
 
   it("adds a workspace to a colleague's pending invitation where they need no approval", async () => {
