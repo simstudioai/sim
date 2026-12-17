@@ -40,4 +40,15 @@ describe('getModelPricing', () => {
       expect(getModelPricing(model)).toMatchObject({ input: 1.5, cachedInput: 0.15, output: 7.5 })
     }
   )
+
+  it.each(['jev-1.16.0', 'jev-preview'])(
+    'bills %s at the introductory rate until TypeSafe raises it at midnight UTC',
+    (model) => {
+      vi.useFakeTimers({ now: new Date('2026-12-31T23:59:59Z') })
+      expect(getModelPricing(model)).toMatchObject({ input: 0.021, output: 0 })
+
+      vi.setSystemTime(new Date('2027-01-01T00:00:00Z'))
+      expect(getModelPricing(model)).toMatchObject({ input: 0.042, output: 0 })
+    }
+  )
 })
