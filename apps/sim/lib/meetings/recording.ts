@@ -14,6 +14,7 @@ import {
   transcriptUnavailable,
 } from '@/lib/meetings/access'
 import {
+  MEETING_BILLING_INTERVAL_MS,
   MEETING_HEARTBEAT_MAX_MS,
   MEETING_LINE_OVERHEAD_BYTES,
   MEETING_MAX_DURATION_MS,
@@ -24,6 +25,7 @@ import {
 } from '@/lib/meetings/constants'
 import { MeetingConflictError, MeetingGoneError, MeetingNotFoundError } from '@/lib/meetings/errors'
 import { requestSummary, summarizeLateLines } from '@/lib/meetings/summary/request'
+import { automaticTitle } from '@/lib/meetings/title'
 import { queueMeetingUsage } from '@/lib/meetings/usage'
 import { currentRealtimeSpeechModel } from '@/lib/speech/realtime'
 
@@ -180,9 +182,8 @@ function requireCurrentCapture(row: Recording, capture: number): void {
 /**
  * Lets the owner's meeting be transcribed, and tells for how long it may be. Refused unless it is
  * recording now: a paused one hears nothing, and its time is not counted. One that a heartbeat can
- * still bring back is refused for now rather than for good. The time recorded so far is billed, so
- * that a long meeting counts towards the organization's usage as it goes, at the price of the model
- * that heard it.
+ * still bring back is refused for now rather than for good. The time recorded so far is billed at
+ * the price of the model that heard it, which the new session may not be.
  */
 export async function admitSpeech(
   reader: MeetingReader,
@@ -357,7 +358,7 @@ async function releaseActiveRecording(
 interface StartInput {
   /** Chosen by the recorder, so a start whose reply was lost can be sent again. */
   id: string
-  title: string
+  title?: string
   timeZone: string
   deviceId: string
   takeover: boolean
@@ -387,7 +388,7 @@ async function tryStart(actor: MeetingActor, input: StartInput): Promise<Recordi
         id: input.id,
         ownerUserId: actor.userId,
         organizationId: actor.organizationId,
-        title: input.title,
+        title: input.title ?? automaticTitle({ startedAt: now, timeZone: input.timeZone }),
         timeZone: input.timeZone,
         recorderDeviceId: input.deviceId,
         sttModel: currentRealtimeSpeechModel('meeting'),
@@ -652,7 +653,7 @@ async function tryHeartbeat(
   actor: MeetingActor,
   input: HeartbeatInput,
   { reopening }: { reopening: boolean }
-): Promise<{ row: Recording; alive?: Recording; mayReopen?: true }> {
+): Promise<{ row: Recording; alive?: Recording; billed?: boolean; mayReopen?: true }> {
   return db
     .transaction(async (tx) => {
       if (reopening) await holdMembership(tx, actor)
@@ -666,19 +667,23 @@ async function tryHeartbeat(
         if (!(await reopens(tx, row))) return { row }
         if (!reopening) return { row, mayReopen: true as const }
       }
+      const recordedMs = recordedMsBy(row, now)
+      const billed = recordedMs - row.billedMs >= MEETING_BILLING_INTERVAL_MS
+      if (billed) await billUpTo(tx, row, recordedMs)
       const [alive] = await tx
         .update(meeting)
         .set({
           status: input.status,
           lastHeartbeatAt: now,
-          recordedMs: recordedMsBy(row, now),
+          recordedMs,
+          ...(billed ? { billedMs: recordedMs } : {}),
           endedAt: null,
           endedBy: null,
           updatedAt: now,
         })
         .where(eq(meeting.id, row.id))
         .returning(recordingColumns)
-      return { row, alive }
+      return { row, alive, billed }
     })
     .catch((error: unknown) => {
       throw lostRace(error) ? ended({ endedBy: 'watchdog' }) : error
@@ -688,15 +693,21 @@ async function tryHeartbeat(
 /**
  * Keeps a recording alive, and carries whether it is paused. Uploads never write the meeting row,
  * so this is the one regular write to it. It also reopens a meeting that was ended only because
- * its Mac was offline, unless the owner has since shared it or moved on to another.
+ * its Mac was offline, unless the owner has since shared it or moved on to another. Says whether it
+ * billed time, so that a long meeting counts towards the organization's usage as it goes.
  */
-export async function heartbeat(actor: MeetingActor, input: HeartbeatInput): Promise<Recording> {
+export async function heartbeat(
+  actor: MeetingActor,
+  input: HeartbeatInput
+): Promise<{ recording: Recording; billed: boolean }> {
   const first = await tryHeartbeat(actor, input, { reopening: false })
-  const { row, alive } = first.mayReopen
-    ? await tryHeartbeat(actor, input, { reopening: true })
-    : first
+  const {
+    row,
+    alive,
+    billed = false,
+  } = first.mayReopen ? await tryHeartbeat(actor, input, { reopening: true }) : first
   if (!alive) throw ended(row)
-  return alive
+  return { recording: alive, billed }
 }
 
 /**

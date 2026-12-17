@@ -32,6 +32,8 @@ const CHARS_PER_TOKEN = 4
 const CHUNK_MAX_CHARS = 60_000 * CHARS_PER_TOKEN
 
 export interface WrittenSummary {
+  /** What to call a meeting nobody named. Empty when the model gave none. */
+  title: string
   gist: string
   body: string
   model: string

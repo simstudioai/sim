@@ -12,19 +12,11 @@ import {
   requireEnabled,
 } from '@/lib/meetings/application/inputs'
 import { meetingOperations } from '@/lib/meetings/application/operations'
+import { checkMeetingUsage } from '@/lib/meetings/billing'
+import { MeetingUsageExceededError } from '@/lib/meetings/errors'
 import * as recording from '@/lib/meetings/recording'
 import * as repository from '@/lib/meetings/repository'
 import { startSummary } from '@/lib/meetings/summary/start'
-
-/** The name a meeting has until it is given one. */
-function defaultTitle(timeZone: string): string {
-  const when = new Intl.DateTimeFormat('en-US', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone,
-  }).format(new Date())
-  return `Meeting on ${when}`
-}
 
 export const startMeeting = defineAuthorizedOrganizationUseCase({
   operation: meetingOperations.start,
@@ -41,10 +33,7 @@ export const startMeeting = defineAuthorizedOrganizationUseCase({
       takeover: boolean
     }
   >) {
-    return recording.startRecording(context, {
-      ...input,
-      title: input.title ?? defaultTitle(input.timeZone),
-    })
+    return recording.startRecording(context, input)
   },
 })
 
@@ -70,7 +59,13 @@ export const recordMeetingHeartbeat = defineAuthorizedOrganizationUseCase({
   }: OrganizationUseCaseContext<
     MeetingInput & { capture: number; status: 'recording' | 'paused' }
   >) {
-    return recording.heartbeat(context, input)
+    const beat = await recording.heartbeat(context, input)
+    if (beat.billed) {
+      // Usage that cannot be read ends nothing: it is checked again at the next stretch.
+      const usage = await checkMeetingUsage(context)
+      if (usage.status === 'exceeded') throw new MeetingUsageExceededError(usage.message)
+    }
+    return beat.recording
   },
 })
 

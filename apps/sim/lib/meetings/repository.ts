@@ -104,6 +104,7 @@ export async function getMeeting(reader: MeetingReader, meetingId: string) {
       id: meeting.id,
       title: meeting.title,
       status: meeting.status,
+      statusReason: meeting.statusReason,
       capture: meeting.capture,
       startedAt: meeting.startedAt,
       endedAt: meeting.endedAt,

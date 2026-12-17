@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 /** What the model answers with. Sim writes the Markdown, so none of it is trusted as Markdown. */
 export const summarySchema = z.object({
+  title: z.string(),
   gist: z.string(),
   topics: z.array(
     z.object({

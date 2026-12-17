@@ -223,6 +223,8 @@ const meetingDetailSchema = z.object({
   owner: ownerSchema,
   isOwner: z.boolean(),
   summary: z.object({ gist: z.string(), body: z.string() }).nullable(),
+  /** Its summary failed because the organization was out of usage; false for everyone but the owner. */
+  outOfUsage: z.boolean(),
   /** The product it was imported from; null for one recorded in Sim. */
   importSource: z.enum(IMPORT_SOURCES).nullable(),
   /** Its owner's notes, for now only ones that were imported; null for everyone else. */

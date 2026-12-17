@@ -15,6 +15,7 @@ import { loadMeetingReader, type MeetingReader, transcriptUnavailable } from '@/
 import type { SummaryRequest } from '@/lib/meetings/summary/event'
 import type { SummaryLine } from '@/lib/meetings/summary/prompt'
 import type { WrittenSummary } from '@/lib/meetings/summary/write'
+import { automaticTitle } from '@/lib/meetings/title'
 
 const logger = createLogger('MeetingSummaryStore')
 
@@ -143,7 +144,7 @@ export type SummarySource = NonNullable<Awaited<ReturnType<typeof loadSummarySou
  * moved on since `source` was loaded: resumed, deleted, finished by another run, or
  * (`transcript_changed`) given more lines or its end, which the summary would be missing. A page
  * its owner has edited stays as they left it, and a transcript that has expired is summarized no
- * more.
+ * more. A meeting still under its automatic title takes the summary's.
  */
 export async function saveSummary(
   source: SummarySource,
@@ -155,7 +156,7 @@ export async function saveSummary(
   })
   return db.transaction(async (tx) => {
     const [current] = await tx
-      .select({ id: meeting.id })
+      .select({ title: meeting.title, startedAt: meeting.startedAt, timeZone: meeting.timeZone })
       .from(meeting)
       .where(awaitingSummary(source.request))
       .for('update')
@@ -163,6 +164,7 @@ export async function saveSummary(
 
     const transcript = await transcriptState(tx, reader, source.id)
     const now = new Date()
+    let { title } = current
     if (!transcript.expired) {
       if (
         transcript.lineCount !== source.transcript.lineCount ||
@@ -172,13 +174,15 @@ export async function saveSummary(
         return 'transcript_changed'
       }
       if (summary) {
+        const { title: suggested, ...page } = summary
+        if (suggested && title === automaticTitle(current)) title = suggested
         await tx
           .insert(meetingSummary)
-          .values({ meetingId: source.id, ...summary, generatedAt: now })
+          .values({ meetingId: source.id, ...page, generatedAt: now })
           .onConflictDoUpdate({
             target: meetingSummary.meetingId,
             set: {
-              ...summary,
+              ...page,
               version: sql`${meetingSummary.version} + 1`,
               generatedAt: now,
             },
@@ -188,7 +192,7 @@ export async function saveSummary(
     }
     await tx
       .update(meeting)
-      .set({ status: 'ready', statusReason: null, updatedAt: now })
+      .set({ title, status: 'ready', statusReason: null, updatedAt: now })
       .where(eq(meeting.id, source.id))
     return 'saved'
   })

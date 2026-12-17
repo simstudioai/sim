@@ -15,10 +15,15 @@ export const MEETING_STALE_AFTER_MS = 10 * MINUTE_MS
 export const MEETING_HEARTBEAT_MAX_MS = MINUTE_MS
 
 /**
- * The longest one speech session lasts; the recorder then opens another. A token spends money from
- * the moment it is used, so this bounds what one can spend before usage is checked again.
+ * The longest one speech session lasts; the recorder opens another at three quarters of it. Each
+ * session numbers the voices it hears afresh, so a meeting that needs a second one shows the same
+ * people as new speakers: most meetings must fit in one. A token spends money from the moment it
+ * is used, so this also bounds what one can spend if its recorder is never heard from again.
  */
-export const MEETING_SPEECH_SESSION_MAX_MS = 15 * MINUTE_MS
+export const MEETING_SPEECH_SESSION_MAX_MS = 2 * 60 * MINUTE_MS
+
+/** How much recording time goes unbilled, and usage unchecked, while a recording goes on. */
+export const MEETING_BILLING_INTERVAL_MS = 15 * MINUTE_MS
 
 /** How long after it stops a meeting can be resumed. */
 export const MEETING_RESUME_WINDOW_MS = 30 * MINUTE_MS

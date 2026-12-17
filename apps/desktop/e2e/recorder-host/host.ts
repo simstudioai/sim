@@ -47,6 +47,7 @@ function open({ origin, cookie, userDataPath, nowMs }: Init): void {
     askConsent: async () => true,
     onRecording: () => {},
     onAccess: () => {},
+    onSettled: () => {},
     onTranscript: () => {},
   })
   service.start()

@@ -32,6 +32,7 @@ function requested() {
 beforeEach(() => {
   execute.mockResolvedValue({
     content: JSON.stringify({
+      title: 'Release',
       gist: 'Shipped.',
       topics: [{ heading: 'Release', points: [{ text: 'It went out.', details: [] }] }],
       nextSteps: [],
