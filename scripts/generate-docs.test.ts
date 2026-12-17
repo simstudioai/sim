@@ -4,6 +4,9 @@ import remarkGfm from 'remark-gfm'
 import remarkParse from 'remark-parse'
 import { unified } from 'unified'
 import { describe, expect, it } from 'vitest'
+// Loads the multi-megabyte artifacts getToolInfo reads before any test's time limit starts.
+import '../apps/sim/tools/generated/tool-metadata'
+import '../apps/sim/tools/generated/tool-outputs'
 import {
   escapeMdxCell,
   extractAllBlockConfigs,
