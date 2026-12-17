@@ -271,6 +271,7 @@ describe('editing the summary', () => {
         timeZone: 'UTC',
         ownerName: 'Ann',
         description: null,
+        attendees: [],
         notes: 'Book a room',
         lines: [
           {

@@ -6,6 +6,7 @@
 import { db } from '@sim/db'
 import {
   meeting,
+  meetingAttendee,
   meetingNote,
   meetingSegment,
   meetingSummary,
@@ -29,6 +30,7 @@ import {
   deleteMeeting,
   getMeeting,
   recordMeetingHeartbeat,
+  renameMeeting,
   restoreMeeting,
   resumeMeeting,
   startMeeting,
@@ -726,9 +728,107 @@ describe('a meeting that changes while it is summarized', () => {
 
   it('keeps the name its owner gave it while the summary was being written', async () => {
     const id = await stopped()
-    answersAfter(() => db.update(meeting).set({ title: 'Mine' }).where(eq(meeting.id, id)))
+    answersAfter(() =>
+      renameMeeting.execute({
+        principal: as(owner),
+        input: { organizationId, meetingId: id, title: 'Mine' },
+      })
+    )
     await run(id)
     expect((await state(id)).title).toBe('Mine')
+  })
+
+  it('names a resumed meeting again from its second summary', async () => {
+    const id = await stopped()
+    answers(draft(), draft({ title: 'Launch moved to Monday' }))
+    await run(id)
+    await resume(id)
+    await append(id, lines(3, 20))
+    await stop(id, 2)
+    await run(id)
+    expect((await state(id)).title).toBe('Launch moved to Monday')
+  })
+
+  it('keeps the name of its calendar event, and writes from its invite and who was invited', async () => {
+    const id = await stopped()
+    await backdate(id, {
+      title: 'Weekly sync',
+      titleSource: 'calendar',
+      calendarEvent: {
+        provider: 'google',
+        calendarId: 'c',
+        eventId: 'e',
+        linkedAt: new Date().toISOString(),
+        scheduledStart: new Date().toISOString(),
+        scheduledEnd: new Date().toISOString(),
+        description: 'Agenda: the launch date',
+      },
+    })
+    await db
+      .insert(meetingAttendee)
+      .values({ meetingId: id, email: 'siobhan@partner.test', name: 'Siobhán' })
+    answers(draft())
+    await run(id)
+    expect((await state(id)).title).toBe('Weekly sync')
+    expect(JSON.stringify(model.mock.calls)).toContain('Agenda: the launch date')
+    expect(JSON.stringify(model.mock.calls)).toContain('Siobhán (siobhan@partner.test)')
+  })
+
+  const invite = (eventId: string, description: string) => ({
+    provider: 'google' as const,
+    calendarId: 'c',
+    eventId,
+    linkedAt: generateId(),
+    scheduledStart: new Date().toISOString(),
+    scheduledEnd: new Date().toISOString(),
+    description,
+  })
+  it.each([
+    ['unlinked', invite('wrong', 'Salary review'), null],
+    ['linked', null, invite('right', 'Agenda: launch')],
+    ['linked to another', invite('wrong', 'Salary review'), invite('right', 'Agenda: launch')],
+    [
+      'linked again to an event since edited',
+      invite('same', 'Salary review'),
+      invite('same', 'Agenda: launch'),
+    ],
+  ])(
+    'is written again, as often as it takes, when the meeting is %s meanwhile',
+    async (_case, before, after) => {
+      const id = await stopped()
+      await backdate(id, { calendarEvent: before })
+      const draftThen = (calendarEvent: typeof after) =>
+        answersAfter(() => backdate(id, { calendarEvent }), draft({ gist: 'Too early.' }))
+      draftThen(after)
+      await run(id)
+      draftThen(before)
+      await run(id)
+      expect(await summary(id)).toBeUndefined()
+      await backdate(id, { calendarEvent: after })
+      answers(draft())
+      await run(id)
+      expect(await summary(id)).not.toMatchObject({ gist: 'Too early.' })
+      expect((await state(id)).status).toBe('ready')
+      const last = JSON.stringify(requestOf(2))
+      expect(last.includes('Salary review')).toBe(false)
+      expect(last.includes('Agenda: launch')).toBe(after !== null)
+    }
+  )
+
+  it('bounds the list of people invited', async () => {
+    const id = await stopped()
+    await db.insert(meetingAttendee).values(
+      Array.from({ length: 200 }, (_, index) => ({
+        meetingId: id,
+        email: `guest-${String(index).padStart(3, '0')}@partner.test`,
+        name: 'N'.repeat(400),
+      }))
+    )
+    answers(draft())
+    await run(id)
+    const sent = JSON.stringify(requestOf(0))
+    expect(sent).toContain('guest-000@partner.test')
+    expect(sent).not.toContain('guest-199@partner.test')
   })
 
   it('takes a name as one line of plain text, and none when the model gave none', async () => {

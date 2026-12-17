@@ -13,12 +13,13 @@ import { INFLIGHT_OUTBOX_STATUSES } from '@/lib/core/outbox/service'
 import { runDetached } from '@/lib/core/utils/background'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { loadMeetingReader, type MeetingReader, transcriptUnavailable } from '@/lib/meetings/access'
+import { selectAttendees } from '@/lib/meetings/attendees'
 import { reconcileMeetingDoc } from '@/lib/meetings/documents/live'
 import { deliverMeetingDocEvent } from '@/lib/meetings/documents/outbox'
 import type { SummaryRequest } from '@/lib/meetings/summary/event'
 import type { SummaryLine } from '@/lib/meetings/summary/prompt'
 import type { WrittenSummary } from '@/lib/meetings/summary/write'
-import { automaticTitle } from '@/lib/meetings/title'
+import { titleAfterSummary } from '@/lib/meetings/title'
 
 const logger = createLogger('MeetingSummaryStore')
 
@@ -133,9 +134,13 @@ export async function loadSummarySource(request: SummaryRequest) {
     userId: row.ownerUserId,
     organizationId: row.organizationId,
   })
-  const transcript = await transcriptState(db, reader, row.id)
+  const [transcript, attendees] = await Promise.all([
+    transcriptState(db, reader, row.id),
+    selectAttendees(eq(meeting.id, row.id)),
+  ])
   return {
     ...row,
+    attendees,
     request,
     transcript,
     lines: transcript.expired || row.editedByOwnerAt ? [] : await loadLines(row.id),
@@ -156,15 +161,15 @@ async function notesVersion(tx: DbTransaction, meetingId: string): Promise<numbe
 /**
  * Finishes a meeting with its summary, or without one. Nothing is written when the meeting has
  * moved on since `source` was loaded: resumed, deleted, finished by another run, or given what the
- * summary would be missing: more lines or its end (`transcript_changed`), or other notes
- * (`notes_changed`, the first time only). A page its owner has edited stays as they left it, and a
- * transcript that has expired is summarized no more. A meeting still under its automatic title
- * takes the summary's.
+ * summary would be missing: more lines or its end (`transcript_changed`), a calendar event linked
+ * or unlinked (`event_changed`), or other notes (`notes_changed`, the first time only). A page its
+ * owner has edited stays as they left it, and a transcript that has expired is summarized no more.
+ * A meeting nobody has named takes the summary's title.
  */
 export async function saveSummary(
   source: SummarySource,
   summary: WrittenSummary | null
-): Promise<'saved' | 'superseded' | 'transcript_changed' | 'notes_changed'> {
+): Promise<'saved' | 'superseded' | 'transcript_changed' | 'event_changed' | 'notes_changed'> {
   const reader = await loadMeetingReader({
     userId: source.ownerUserId,
     organizationId: source.organizationId,
@@ -172,7 +177,11 @@ export async function saveSummary(
   let liveDocEvent: string | null = null
   const outcome = await db.transaction(async (tx) => {
     const [current] = await tx
-      .select({ title: meeting.title, startedAt: meeting.startedAt, timeZone: meeting.timeZone })
+      .select({
+        title: meeting.title,
+        titleSource: meeting.titleSource,
+        calendarEvent: meeting.calendarEvent,
+      })
       .from(meeting)
       .where(awaitingSummary(source.request))
       .for('update')
@@ -180,7 +189,7 @@ export async function saveSummary(
 
     const transcript = await transcriptState(tx, reader, source.id)
     const now = new Date()
-    let { title } = current
+    let suggestedTitle = ''
     if (!transcript.expired) {
       if (
         transcript.lineCount !== source.transcript.lineCount ||
@@ -190,13 +199,15 @@ export async function saveSummary(
         return 'transcript_changed'
       }
       if (summary) {
+        if (current.calendarEvent?.linkedAt !== source.calendarEvent?.linkedAt)
+          return 'event_changed'
         if (
           !source.request.isNotesRerun &&
           (await notesVersion(tx, source.id)) !== source.notesVersion
         )
           return 'notes_changed'
-        const { title: suggested, ...page } = summary
-        if (suggested && title === automaticTitle(current)) title = suggested
+        const { title, ...page } = summary
+        suggestedTitle = title
         const [written] = await tx
           .insert(meetingSummary)
           .values({ meetingId: source.id, ...page, generatedAt: now })
@@ -215,7 +226,12 @@ export async function saveSummary(
     }
     await tx
       .update(meeting)
-      .set({ title, status: 'ready', statusReason: null, updatedAt: now })
+      .set({
+        ...titleAfterSummary(current, suggestedTitle),
+        status: 'ready',
+        statusReason: null,
+        updatedAt: now,
+      })
       .where(eq(meeting.id, source.id))
     return 'saved'
   })

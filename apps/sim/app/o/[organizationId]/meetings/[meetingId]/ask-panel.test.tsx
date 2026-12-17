@@ -39,6 +39,8 @@ const MEETING: Meeting = {
   outOfUsage: false,
   importSource: null,
   notes: null,
+  calendarEvent: null,
+  attendees: [],
   transcriptUnavailable: null,
   transcriptFullAtMs: null,
   recorder: null,

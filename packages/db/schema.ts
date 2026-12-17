@@ -10740,6 +10740,14 @@ export const meetingEndedByEnum = pgEnum('meeting_ended_by', [
   'access_lost',
 ])
 
+/** Who gave a meeting its title. `owner` also stands for an import, and is never replaced. */
+export const meetingTitleSourceEnum = pgEnum('meeting_title_source', [
+  'automatic',
+  'summary',
+  'calendar',
+  'owner',
+])
+
 export const meetingSegmentKindEnum = pgEnum('meeting_segment_kind', ['speech', 'gap'])
 
 /** The audio a transcript line came from: the recorder's microphone, or the rest of the call. */
@@ -10750,11 +10758,20 @@ export interface MeetingCalendarEvent {
   provider: 'google' | 'microsoft'
   calendarId: string
   eventId: string
+  /** When it was linked, which also tells one linking of an event from the next. */
+  linkedAt: string
   iCalUid?: string
   recurringEventId?: string
   scheduledStart: string
   scheduledEnd: string
+  /** The event's own title and invite text, for the owner's eyes only. */
+  title?: string
   description?: string
+  /** What the meeting was called before the event named it, if it did. */
+  replacedTitle?: {
+    title: string
+    titleSource: (typeof meetingTitleSourceEnum.enumValues)[number]
+  }
 }
 
 export type ImportSource = (typeof IMPORT_SOURCES)[number]
@@ -10774,6 +10791,8 @@ export const meeting = pgTable(
       .notNull()
       .references(() => organization.id, { onDelete: 'cascade' }),
     title: text('title').notNull(),
+    /** Defaults to `owner`, so a title whose origin was not recorded is kept. */
+    titleSource: meetingTitleSourceEnum('title_source').notNull().default('owner'),
     titleSearch: tsvector('title_search').generatedAlwaysAs(
       (): SQL => sql`to_tsvector('simple', ${meeting.title})`
     ),

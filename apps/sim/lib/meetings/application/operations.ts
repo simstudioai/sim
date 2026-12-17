@@ -76,6 +76,24 @@ export const meetingOperations = {
     capability: 'none',
     ...member,
   }),
+  // permission-group-exempt: people read only their own calendar, for a meeting they recorded.
+  listCalendarEvents: defineOrganizationOperation({
+    id: 'organization.meetings.calendar_events.list',
+    capability: 'none',
+    ...member,
+  }),
+  // permission-group-exempt: people change only meetings they recorded.
+  linkCalendarEvent: defineOrganizationOperation({
+    id: 'organization.meetings.calendar_event.link',
+    capability: 'none',
+    ...member,
+  }),
+  // permission-group-exempt: people change only meetings they recorded.
+  unlinkCalendarEvent: defineOrganizationOperation({
+    id: 'organization.meetings.calendar_event.unlink',
+    capability: 'none',
+    ...member,
+  }),
   // permission-group-exempt: people change only meetings they recorded.
   delete: defineOrganizationOperation({
     id: 'organization.meetings.delete',

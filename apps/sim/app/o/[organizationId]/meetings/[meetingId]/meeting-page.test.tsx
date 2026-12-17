@@ -23,6 +23,8 @@ vi.mock('@/hooks/queries/meetings', () => ({
       owner: { id: 'user-1', name: 'Grace' },
       isOwner: false,
       summary: { gist: '', body: '' },
+      calendarEvent: null,
+      attendees: [],
     },
     error: null,
   }),

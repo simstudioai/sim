@@ -120,6 +120,8 @@ export function presentMeeting(row: Awaited<ReturnType<typeof getMeeting>>) {
         row.statusReason === ('usage_limit' satisfies SummaryFailure),
       importSource: row.importSource,
       notes: row.notes,
+      calendarEvent: row.calendarEvent,
+      attendees: row.attendees,
       transcriptUnavailable: row.transcriptUnavailable,
       transcriptFullAtMs: row.transcriptFullAtMs,
       recorder:
