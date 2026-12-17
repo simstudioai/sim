@@ -29,6 +29,9 @@ const UNCLOSED_CARD = new RegExp(
   `<(${CARD_TAGS})>(?![\\s\\S]*</\\1>)\\s*(?:\\{\\s*"|\\[\\s*[{"])[\\s\\S]*$`
 )
 const THINKING = /<thinking>[\s\S]*?<\/thinking>/g
+/** Every tag whose text leaves the answer, or becomes a link, once the tag is closed. */
+const REWRITTEN_TAGS = [...CARD_TAGS.split('|'), 'thinking', 'source']
+const REWRITTEN_TAG = new RegExp(`<(${REWRITTEN_TAGS.join('|')})>`, 'g')
 
 function isJsonPayload(body: string): boolean {
   try {
@@ -51,6 +54,30 @@ export function stripInteractiveCards(content: string): string {
 }
 
 /**
+ * The part of an answer still being written that later text cannot change: everything before a tag
+ * that is still open, or that may be starting at the end.
+ */
+export function settledAnswerPrefix(content: string): string {
+  /** The closed tags being read, as one: what is open inside them can still change all of them. */
+  let outer = { start: 0, end: 0 }
+  for (const { index, 0: opening, 1: tag } of content.matchAll(REWRITTEN_TAG)) {
+    const start = index + opening.length
+    const end = content.indexOf(`</${tag}>`, start)
+    const inside = index < outer.end
+    const body = content.slice(start, end).trim()
+    /** A closing tag inside a card's own JSON string does not close it. */
+    if (end === -1 || (/^[[{]/.test(body) && !isJsonPayload(body)))
+      return content.slice(0, inside ? outer.start : index)
+    outer = inside ? { start: outer.start, end: Math.max(outer.end, end) } : { start: index, end }
+  }
+  const last = content.lastIndexOf('<')
+  const tail = content.slice(last)
+  return last !== -1 && REWRITTEN_TAGS.some((tag) => `<${tag}>`.startsWith(tail))
+    ? content.slice(0, last)
+    : content
+}
+
+/**
  * The document each citation of one tool result names, from the full result: the saved,
  * compacted evidence leaves document IDs out.
  */
@@ -68,8 +95,12 @@ function citedDocumentIds(toolName: string, raw: unknown): Map<string, string> {
   return ids
 }
 
-/** Resolves Assistant source tags only against successful, bounded retrieval evidence. */
-export function resolveSearchChatCitations(content: string, toolCalls: ToolCallSummary[]) {
+type SearchChatEvidence = ReadonlyMap<string, SearchChatCitation>
+
+/** The sources an answer may cite, by the id its source tags name them with. */
+export function searchChatEvidence(
+  toolCalls: Iterable<Pick<ToolCallSummary, 'name' | 'status' | 'result'>>
+): SearchChatEvidence {
   const evidence = new Map<string, SearchChatCitation>()
   for (const tool of toolCalls) {
     if (tool.status !== 'success') continue
@@ -100,7 +131,11 @@ export function resolveSearchChatCitations(content: string, toolCalls: ToolCallS
       })
     }
   }
+  return evidence
+}
 
+/** Resolves Assistant source tags only against successful, bounded retrieval evidence. */
+export function resolveSearchChatCitations(content: string, evidence: SearchChatEvidence) {
   const citations: SearchChatCitation[] = []
   const resolved = content.replace(/<source>\s*([\s\S]*?)\s*<\/source>/g, (_tag, json: string) => {
     let source: unknown

@@ -271,6 +271,7 @@ export const CLI_CONTRACT: CliContract = {
   // Hidden in favour of the protocol `sim chat` command, which consumes the
   // endpoint as an NDJSON stream so the reply prints as it generates.
   chat: { hidden: true },
+  askOrganizationAssistant: { hidden: true },
   createCredentialConnection: { hidden: true },
   createCredentialWorkloadIdentitySubject: { hidden: true },
   createServiceAccountCredential: { hidden: true },

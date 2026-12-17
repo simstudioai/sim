@@ -12,6 +12,7 @@ import {
   defineWorkspaceOperation,
   type WorkspaceOperation,
 } from '@/lib/core/application/workspace-operation'
+import { organizationSearchChatOperation } from '@/lib/knowledge/application/chat-operations'
 
 export type ScopedKnowledgeOperation<O extends WorkspaceOperation = WorkspaceOperation> = O & {
   readonly organizationOperation: OrganizationOperation
@@ -1171,4 +1172,5 @@ export type KnowledgeOperation = (typeof knowledgeOperations)[keyof typeof knowl
  */
 export const organizationForms = {
   search: knowledgeOperations.search.organizationOperation,
+  chat: organizationSearchChatOperation,
 } as const

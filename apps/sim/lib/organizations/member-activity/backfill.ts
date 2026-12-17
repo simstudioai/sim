@@ -20,8 +20,9 @@ const DAY_MS = 86_400_000
  * mode each question was asked in; automated task and job turns, benchmark chats and inbox email
  * turns (run for an external sender as the workspace owner), including their forked copies,
  * never, though what a person types into an inbox chat afterwards is theirs. Chats the person later
- * deleted still count: the use happened. Chats started over the API are left out: their questions are
- * counted as API use when asked, and nothing here says which were asked in the app since.
+ * deleted still count: the use happened. Chats started over the API are left out, since their
+ * questions were counted as API use when asked. No question says where it was asked, so one asked
+ * over the API in a chat started elsewhere counts here as Assistant use too.
  */
 function chatActivity(from: string, to: string): SQL {
   return sql`

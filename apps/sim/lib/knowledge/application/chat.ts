@@ -17,16 +17,24 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { requireOrganizationSearchAvailable } from '@/lib/knowledge/access/availability'
 import { withApiKeyCallAudit } from '@/lib/knowledge/application/api-key-audit'
+import { KnowledgeUsageLimitExceededError } from '@/lib/knowledge/application/billing'
+import {
+  createSearchChatAnswerStream,
+  type SearchChatAnswerUpdate,
+} from '@/lib/knowledge/application/chat-answer-stream'
 import {
   resolveSearchChatCitations,
   type SearchChatCitation,
+  searchChatEvidence,
   stripInteractiveCards,
 } from '@/lib/knowledge/application/chat-citations'
-import { SEARCH_MCP_CHAT_SURFACE } from '@/lib/knowledge/application/chat-history'
+import { API_CHAT_SURFACE, SEARCH_MCP_CHAT_SURFACE } from '@/lib/knowledge/application/chat-history'
 import { organizationSearchChatOperation } from '@/lib/knowledge/application/chat-operations'
 import { projectOrganizationToolResult } from '@/lib/knowledge/application/organization-tool-result'
 import { loadCopilotSearchIntegrations } from '@/lib/mothership/application/load-search-integrations'
+import { parseCitationRecord } from '@/lib/mothership/chat/citation-evidence'
 import { conversationModeSelection } from '@/lib/mothership/chat/intent'
+import { listConversation, listedChats, UNLISTED_CHAT } from '@/lib/mothership/chat/listing'
 import { persistCopilotChatTurn } from '@/lib/mothership/chat/messages-store'
 import { buildCopilotRequestPayload } from '@/lib/mothership/chat/payload'
 import {
@@ -65,6 +73,14 @@ export interface OrganizationSearchChatInput {
   filters?: WorkspaceSearchFilters
   resultSecretRegistry: ResolvedSecretTraceRegistry
   signal?: AbortSignal
+  /** Where the question came from; Search MCP unless given. */
+  surface?: typeof SEARCH_MCP_CHAT_SURFACE | typeof API_CHAT_SURFACE
+  /** Lists the conversation among the person's chats; true unless given. False never unlists one. */
+  saveChat?: boolean
+  /** Called once the question is admitted and its conversation held, before the Assistant runs. */
+  onStart?: () => void
+  /** Receives the answer as it is written. */
+  onAnswer?: (update: SearchChatAnswerUpdate) => void
 }
 
 export interface OrganizationSearchChatResult {
@@ -105,7 +121,7 @@ const CONVERSATION_NOT_FOUND =
 async function findConversation(chatId: string, userId: string, organizationId: string) {
   if (!isValidUuid(chatId)) return undefined
   const [chat] = await db
-    .select({ id: copilotChats.id })
+    .select({ id: copilotChats.id, listed: sql<boolean>`${listedChats()}` })
     .from(copilotChats)
     .where(
       and(
@@ -121,7 +137,11 @@ async function findConversation(chatId: string, userId: string, organizationId: 
   return chat
 }
 
-async function createConversation(userId: string, organizationId: string, query: string) {
+async function createConversation(
+  { organizationId, query, surface = SEARCH_MCP_CHAT_SURFACE }: OrganizationSearchChatInput,
+  userId: string,
+  listed: boolean
+) {
   const [chat] = await db
     .insert(copilotChats)
     .values({
@@ -132,11 +152,22 @@ async function createConversation(userId: string, organizationId: string, query:
       title: truncate(query.replace(/\s+/g, ' '), 80),
       lastSeenAt: new Date(),
       /** Names where the conversation started, so chat history can tell it from the Assistant's. */
-      config: { surface: SEARCH_MCP_CHAT_SURFACE },
+      config: { surface, ...(listed ? {} : UNLISTED_CHAT) },
     })
     .returning({ id: copilotChats.id })
   if (!chat) throw new OrchestrationError('internal', 'Unable to create a Search conversation')
-  return chat
+  return { ...chat, listed }
+}
+
+/**
+ * Over the API a spent usage limit is an error of its own, not an answer: the upgrade card that says
+ * so is for the app.
+ */
+function requireWithinUsageLimit(content: string): void {
+  const [, card] = content.match(/<usage_upgrade>([\s\S]*?)<\/usage_upgrade>/) ?? []
+  const payload = parseCitationRecord(card)
+  if (typeof payload?.message === 'string')
+    throw new KnowledgeUsageLimitExceededError(payload.message)
 }
 
 /**
@@ -195,7 +226,11 @@ async function answerSearchChat(
     organizationId,
   })
   input.signal?.throwIfAborted()
-  const chat = existing ?? (await createConversation(userId, organizationId, query))
+  const isApi = input.surface === API_CHAT_SURFACE
+  const saveChat = input.saveChat ?? true
+  const chat =
+    existing ?? (await createConversation({ ...input, organizationId, query }, userId, saveChat))
+  let listed = chat.listed
 
   const chatId = chat.id
   const messageId = generateId()
@@ -216,7 +251,11 @@ async function answerSearchChat(
         .catch(() => logger.warn('Unable to stop Search chat remotely', { chatId }))
     }
   }
-  const timeout = setTimeout(abort, SEARCH_CHAT_TIMEOUT_MS)
+  let timedOut = false
+  const timeout = setTimeout(() => {
+    timedOut = true
+    abort()
+  }, SEARCH_CHAT_TIMEOUT_MS)
   input.signal?.addEventListener('abort', abort, { once: true })
   if (input.signal?.aborted) abort()
 
@@ -230,6 +269,8 @@ async function answerSearchChat(
     registerActiveStream(messageId, controller)
     lockPoller = startAbortPoller(messageId, controller, { chatId })
     controller.signal.throwIfAborted()
+    input.onStart?.()
+    const stream = input.onAnswer && createSearchChatAnswerStream(registry, input.onAnswer)
     running = true
     const payload = await buildCopilotRequestPayload({
       message: query,
@@ -260,6 +301,7 @@ async function answerSearchChat(
       billingAttribution,
       resolvedSecretTraceRegistry: registry,
       abortSignal: controller.signal,
+      ...(stream ? { onEvent: stream.onEvent } : {}),
     })
     running = false
     controller.signal.throwIfAborted()
@@ -269,6 +311,7 @@ async function answerSearchChat(
         'The assistant could not finish this answer. Try again.'
       )
     }
+    if (isApi) requireWithinUsageLimit(result.content)
     if (!result.content.trim()) {
       throw new OrchestrationError('internal', 'The assistant returned no answer. Try again.')
     }
@@ -285,7 +328,7 @@ async function answerSearchChat(
     /** MCP clients receive text; interactive Chat cards stay only in the saved transcript. */
     const answer = resolveSearchChatCitations(
       stripInteractiveCards(assistantMessage.content),
-      result.toolCalls
+      searchChatEvidence(result.toolCalls)
     )
     if (!answer.content.trim())
       throw new OrchestrationError('internal', 'The assistant returned no answer. Try again.')
@@ -295,6 +338,10 @@ async function answerSearchChat(
     try {
       await persistCopilotChatTurn(chatId, [userMessage, assistantMessage])
       persisted = true
+      if (saveChat && !listed) {
+        await listConversation(chatId)
+        listed = true
+      }
     } catch {
       logger.warn('Unable to save Search chat transcript', { chatId })
     }
@@ -303,11 +350,26 @@ async function answerSearchChat(
       persisted || resumed
         ? {
             chatId,
-            conversationUrl: `${getBaseUrl()}/o/${encodeURIComponent(organizationId)}/chat/${encodeURIComponent(chatId)}`,
+            ...(listed
+              ? {
+                  conversationUrl: `${getBaseUrl()}/o/${encodeURIComponent(organizationId)}/chat/${encodeURIComponent(chatId)}`,
+                }
+              : {}),
           }
         : {}
     controller.signal.throwIfAborted()
-    return projectOrganizationToolResult({ ...answer, ...conversation }, registry).value
+    const { value } = projectOrganizationToolResult({ ...answer, ...conversation }, registry)
+    stream?.finish(value.content)
+    return value
+  } catch (error) {
+    if (isApi && timedOut) {
+      throw new OrchestrationError(
+        'unavailable',
+        `The Assistant did not finish within ${SEARCH_CHAT_TIMEOUT_MS / 60_000} minutes. Try again, or ask a narrower question.`,
+        { cause: error }
+      )
+    }
+    throw error
   } finally {
     if (running) abort()
     running = false

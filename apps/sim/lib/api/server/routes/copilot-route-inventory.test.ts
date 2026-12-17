@@ -158,5 +158,9 @@ it('inventories private operation admission without executing use cases', async 
       .filter((route) => route.operation.personalApiKeyScopes)
       .map(({ method, path }) => `${method} ${path}`)
       .sort()
-  ).toEqual(['GET /api/v2/meta', 'POST /api/v2/organizations/[organizationId]/search'])
+  ).toEqual([
+    'GET /api/v2/meta',
+    'POST /api/v2/organizations/[organizationId]/assistant',
+    'POST /api/v2/organizations/[organizationId]/search',
+  ])
 }, 60000)

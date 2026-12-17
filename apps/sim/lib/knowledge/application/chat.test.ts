@@ -45,7 +45,10 @@ vi.mock('@/lib/mothership/request/session/explicit-abort', () => ({
 }))
 
 import { organizationSearchChat } from '@/lib/knowledge/application/chat'
-import { resolveSearchChatCitations } from '@/lib/knowledge/application/chat-citations'
+import {
+  resolveSearchChatCitations,
+  searchChatEvidence,
+} from '@/lib/knowledge/application/chat-citations'
 
 const persistTurn = mothershipChatMessagesMockFns.mockPersistCopilotChatTurn
 
@@ -281,7 +284,10 @@ describe('Search Assistant citations', () => {
     tool({ data: { ...citation, citationUrl: 'https://user:password@docs.example' } }),
   ])('does not cite failed, unrelated, or unsafe evidence', (result) => {
     expect(
-      resolveSearchChatCitations('Violet <source>{"id":"document:one"}</source>', [result])
+      resolveSearchChatCitations(
+        'Violet <source>{"id":"document:one"}</source>',
+        searchChatEvidence([result])
+      )
     ).toEqual({ content: 'Violet ', citations: [] })
   })
 })
