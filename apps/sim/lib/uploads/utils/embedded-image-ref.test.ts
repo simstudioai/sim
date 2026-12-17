@@ -19,6 +19,27 @@ describe('extractEmbeddedFileRef', () => {
     expect(extractEmbeddedFileRef(`/api/files/serve/gcs/${ENCODED}`)).toEqual({ key: KEY })
   })
 
+  it('keeps a reference naming the workspace a moved file came from, but never another Project’s', () => {
+    const embed = (key: string) => `/api/files/serve/${encodeURIComponent(key)}`
+    const workspace = { entityType: 'workspace', entityId: 'W2' } as const
+    expect(extractEmbeddedFileRef(embed(KEY), workspace)).toEqual({ key: KEY })
+    for (const src of ['/workspace/W1/files/wf_abc', 'sim:file/wf_abc?workspace=W1']) {
+      expect(extractEmbeddedFileRef(src, workspace)).toEqual({ fileId: 'wf_abc' })
+    }
+    const project = { entityType: 'project', entityId: 'P1' } as const
+    for (const src of [
+      embed('project/P2/photo.png'),
+      embed(KEY),
+      '/projects/P2/files/wf_abc',
+      '/workspace/W1/files/wf_abc',
+      'sim:file/wf_abc?project=P2',
+      'sim:file/wf_abc?workspace=W1',
+    ]) {
+      expect(extractEmbeddedFileRef(src, project)).toBeNull()
+    }
+    expect(extractEmbeddedFileRef('sim:file/wf_abc?project=P1', workspace)).toBeNull()
+  })
+
   it('parses view-url and in-app-path embeds to the file id', () => {
     expect(extractEmbeddedFileRef('/api/files/view/wf_YwDXi8eWOkTxn0sbgChlB')).toEqual({
       fileId: 'wf_YwDXi8eWOkTxn0sbgChlB',

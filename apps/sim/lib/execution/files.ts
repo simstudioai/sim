@@ -97,10 +97,12 @@ async function resolveStoredFileReference(
     !record ||
     record.deletedAt ||
     record.workspaceId !== executionContext.workspaceId ||
-    extractWorkspaceIdFromStorageKey(record.key) !== executionContext.workspaceId ||
     (record.context !== 'workspace' &&
       record.context !== 'mothership' &&
-      record.context !== 'execution')
+      record.context !== 'execution') ||
+    /** A workspace file keeps its key when it moves; a run's own file is addressed by its key. */
+    (record.context === 'execution' &&
+      extractWorkspaceIdFromStorageKey(record.key) !== executionContext.workspaceId)
   ) {
     throw new Error(
       storedFileScope === 'workspace'

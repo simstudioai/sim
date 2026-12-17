@@ -16,14 +16,12 @@ import {
 } from '@/lib/core/utils/stream-limits'
 import { StorageService } from '@/lib/uploads'
 import { isExecutionFile } from '@/lib/uploads/contexts/execution/utils'
-// This file is lazily imported back by `contexts/workspace/file-manager`, so that edge
-// stays dynamic on their side; these statics do not close a load-time cycle.
-import { parseWorkspaceFileKey } from '@/lib/uploads/contexts/workspace/file-manager'
 import {
   isModelSafeWorkspaceFileKey,
   MODEL_UNSAFE_WORKSPACE_FILE_ERROR_MESSAGE,
   type WorkspaceFileSecretProvenanceIdentity,
 } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
+import { resolveStoredFileOwner } from '@/lib/uploads/server/metadata'
 import {
   extractStorageKey,
   extractWorkspaceIdFromExecutionKey,
@@ -481,6 +479,17 @@ export function recordServableFileUse(
   recordContentUse({ fileIds: (contributingFiles ?? []).map((source) => source.fileId) })
 }
 
+/**
+ * The workspace whose compiled artifacts and embedded files a stored file renders against: its
+ * owner for a workspace file, which may have moved since its key was written, and the run's
+ * workspace for an execution file.
+ */
+async function resolveRenderWorkspaceId(key: string): Promise<string | undefined> {
+  return key.startsWith('workspace/')
+    ? (await resolveStoredFileOwner(key)).workspaceId
+    : (extractWorkspaceIdFromExecutionKey(key) ?? undefined)
+}
+
 async function resolveServableFile(
   userFile: UserFile,
   requestId: string,
@@ -500,11 +509,7 @@ async function resolveServableFile(
   if (userFile.name.toLowerCase().endsWith('.html') || userFile.type === SIM_PAGE_CONTENT_TYPE) {
     const text = buffer.toString('utf8')
     if (isSimPageSource(text)) {
-      const workspaceId = userFile.key
-        ? (parseWorkspaceFileKey(userFile.key) ??
-          extractWorkspaceIdFromExecutionKey(userFile.key) ??
-          undefined)
-        : undefined
+      const workspaceId = await resolveRenderWorkspaceId(userFile.key)
       const page = await renderSimPageDocumentWithContributors(text, { workspaceId })
       const rendered = Buffer.from(page.html, 'utf8')
       // Rendering inlines referenced assets, so a source well under the ceiling can
@@ -527,11 +532,7 @@ async function resolveServableFile(
     return { buffer, contentType: userFile.type || getMimeTypeFromExtension(ext) }
   }
 
-  const workspaceId = userFile.key
-    ? (parseWorkspaceFileKey(userFile.key) ??
-      extractWorkspaceIdFromExecutionKey(userFile.key) ??
-      undefined)
-    : undefined
+  const workspaceId = await resolveRenderWorkspaceId(userFile.key)
 
   const { resolveServableDocBytes } = await import('@/lib/uploads/documents/compile')
   const resolved = await resolveServableDocBytes({
