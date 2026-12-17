@@ -202,14 +202,17 @@ function referencesKey(column: unknown, envKey: string) {
 }
 
 /**
- * A row that may hold a sealed value. A sealed secret field may hide a reference (`Bearer {{KEY}}`
- * is a literal secret) that no text match can see, so such rows are read on their own budget and
- * the walk over their opened values decides; a string that only starts like an envelope opens to
- * nothing there.
+ * A row holding a sealed value. A sealed secret field may hide a reference (`Bearer {{KEY}}` is a
+ * literal secret) that no text match can see, so such rows are read on their own budget and the
+ * walk over their opened values decides. Only a whole envelope counts, so text that merely starts
+ * like one never spends that budget.
  */
 function holdsSealedValue(column: unknown) {
-  return sql`${column} LIKE '%"enc:v1:%'`
+  return sql`${column} ~ ${SEALED_VALUE_PATTERN}`
 }
+
+/** A whole envelope as a JSON string, the only form the codec opens (`isSealed`). */
+const SEALED_VALUE_PATTERN = '"enc:v1:[0-9a-f]{8}:[0-9a-f]{24}:([0-9a-f]{2})*:[0-9a-f]{32}"'
 
 /**
  * Every place in a workspace that names one secret: the blocks that reference it as
