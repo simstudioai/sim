@@ -2,7 +2,7 @@ import { db } from '@sim/db'
 import { customTools, mcpServers, workflow, workflowBlocks } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import type { CanonicalModeOverrides } from '@sim/workflow-code/catalog/canonical-index'
-import { and, asc, eq, isNull, type SQL, sql } from 'drizzle-orm'
+import { and, asc, eq, isNull, or, type SQL, sql } from 'drizzle-orm'
 import type { SubBlockRecord } from '@/lib/workflows/persistence/remap-internal-ids'
 import { ENV_REF_PATTERN, remapSubBlocks } from '@/lib/workflows/references/remap-references'
 import { isSyntheticToolSubBlockId } from '@/lib/workflows/tool-input/synthetic-subblocks'
@@ -268,6 +268,9 @@ export async function scanSecretReferences({
       .limit(limit + 1)
 
   const blockText = sql`${workflowBlocks.subBlocks}::text`
+  // `headers` is a `json` column, so `::text` is the only safe read here — a jsonb
+  // operator would raise 42883 and abort the statement.
+  const headersText = sql`${mcpServers.headers}::text`
   const [candidates, sealedCandidates, tools, servers] = await Promise.all([
     readCandidates(referencesKey(blockText, name), BLOCK_CANDIDATE_CEILING),
     readCandidates(holdsSealedValue(blockText), SEALED_CANDIDATE_CEILING),
@@ -289,9 +292,11 @@ export async function scanSecretReferences({
         and(
           eq(mcpServers.workspaceId, workspaceId),
           isNull(mcpServers.deletedAt),
-          // `headers` is a `json` column, so `::text` is the only safe read here — a jsonb
-          // operator would raise 42883 and abort the statement.
-          sql`(${referencesKey(mcpServers.url, name)} OR ${referencesKey(sql`${mcpServers.headers}::text`, name)})`
+          or(
+            referencesKey(mcpServers.url, name),
+            referencesKey(headersText, name),
+            holdsSealedValue(headersText)
+          )
         )
       )
       .orderBy(asc(mcpServers.name))

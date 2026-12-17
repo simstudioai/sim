@@ -4,8 +4,11 @@
  * stored row can see it, yet the scan must still report the block using the secret.
  */
 import { db } from '@sim/db'
-import { user, workflow, workflowBlocks, workspace } from '@sim/db/schema'
+import { mcpServers, user, workflow, workflowBlocks, workspace } from '@sim/db/schema'
+import { SEALED_JSON_CONTEXT } from '@sim/db/sealed-json'
+import { readEncryptionKey } from '@sim/db/sealed-text'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
+import { seal } from '@sim/security/encryption'
 import { generateId } from '@sim/utils/id'
 import { eq, sql } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -96,5 +99,29 @@ describe('scanning for a secret referenced inside a sealed field', () => {
     const scan = await scanSecretReferences({ workspaceId, name: 'OPENAI_SECRET' })
 
     expect(scan.workflows).toEqual([])
+  })
+
+  it('reports only the MCP server whose sealed header names the secret', async () => {
+    const sealedHeader = (value: string) =>
+      seal(JSON.stringify(value), readEncryptionKey(), SEALED_JSON_CONTEXT)
+    const naming = generateId()
+    await db.insert(mcpServers).values(
+      [
+        { id: naming, header: 'Bearer {{OPENAI_SECRET}}' },
+        { id: generateId(), header: 'Bearer {{OTHER_SECRET}}' },
+      ].map(({ id, header }) => ({
+        id,
+        workspaceId,
+        name: id,
+        transport: 'http',
+        headers: { Authorization: sealedHeader(header) },
+      }))
+    )
+
+    const scan = await scanSecretReferences({ workspaceId, name: 'OPENAI_SECRET' })
+
+    expect(scan.resources).toEqual([
+      { id: naming, kind: 'mcp-server', name: naming, field: 'header: Authorization' },
+    ])
   })
 })
