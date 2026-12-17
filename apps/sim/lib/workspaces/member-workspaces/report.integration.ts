@@ -1107,6 +1107,14 @@ describe('retired workspace report in PostgreSQL', () => {
       expect((await listItems('file')).data[0]).toMatchObject({ status: 'moved', movedTo: null })
     })
 
+    it('does not name a destination that has since been deleted', async () => {
+      const targetId = await memberWorkspaceOf(colleagueId)
+      const [file] = (await listItems('file')).data
+      await recordMoved(file, targetId)
+      await db.update(workspace).set({ archivedAt: new Date() }).where(eq(workspace.id, targetId))
+      expect((await listItems('file')).data[0]).toMatchObject({ status: 'moved', movedTo: null })
+    })
+
     it('keeps a moved outcome when the item is still in the workspace at the archive', async () => {
       const [file] = (await listItems('file')).data
       await recordMoved(file, await memberWorkspaceOf(colleagueId))

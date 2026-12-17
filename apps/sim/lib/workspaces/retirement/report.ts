@@ -165,8 +165,8 @@ export interface ListRetiredWorkspaceItemsInput {
 }
 
 /**
- * One page of one kind of item, in name order. A destination is named only while it belongs to the
- * organization: one that left is no longer its administrators' to see.
+ * One page of one kind of item, in name order. A destination is named only while it is a live
+ * workspace of the organization: one that left is no longer its administrators' to see.
  */
 export async function listRetiredWorkspaceItems({
   workspace: source,
@@ -185,7 +185,7 @@ export async function listRetiredWorkspaceItems({
       target_workspace_id, target.name AS target_name
     FROM ${reportItems(kind, source.id)} AS items
     LEFT JOIN ${workspace} AS target ON target.id = target_workspace_id
-      AND target.organization_id = ${source.organizationId}
+      AND target.organization_id = ${source.organizationId} AND target.archived_at IS NULL
     ${after ? sql`WHERE ${after}` : sql``}
     ORDER BY ${sql.join(listOrderBy(keysetColumns(ITEM_KEYS), sortOrder), sql`, `)}
     LIMIT ${limit + 1}`)
