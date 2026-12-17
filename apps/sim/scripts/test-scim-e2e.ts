@@ -22,6 +22,8 @@ const GROUP_SCHEMA = 'urn:ietf:params:scim:schemas:core:2.0:Group'
 const PATCH_SCHEMA = 'urn:ietf:params:scim:api:messages:2.0:PatchOp'
 const CUSTOM_SCHEMA = 'urn:ietf:params:scim:schemas:extension:CustomExtensionName:2.0:User'
 const PASSWORD_MARKER = 'synthetic-password-that-must-never-be-stored-or-returned'
+/** Just past the page's idle refresh of a directory connection (`IDLE_SYNC_POLL_MS`). */
+const STATUS_REFRESH_MS = 30_001
 const ALL_SCOPES = ['users:read', 'users:write', 'groups:read', 'groups:write']
 
 function requiredEnvironment(name: string): string {
@@ -551,6 +553,7 @@ async function run() {
           await page.route(statusUrl, (route) =>
             route.fulfill({ status: 503, json: { error: 'Unavailable' } })
           )
+          await page.clock.install()
           await page.goto(
             new URL(`/o/${primary.orgId}/people?focus=${aliceMemberId}`, baseUrl).href
           )
@@ -558,6 +561,7 @@ async function run() {
           const modal = page.getByRole('dialog', { name: 'Directory sync', exact: true })
           await modal.getByRole('button', { name: 'Retry connection' }).waitFor()
           await page.unroute(statusUrl)
+          await page.clock.fastForward(STATUS_REFRESH_MS)
           await expect(modal.getByText('Other warnings in the CSV export')).toBeVisible({
             timeout: 60_000,
           })
@@ -575,6 +579,7 @@ async function run() {
             { op: 'replace', path: 'title', value: 'Staff Platform Engineer' },
           ])
           await tick()
+          await page.clock.fastForward(STATUS_REFRESH_MS)
           await expect(page.getByText('Staff Platform Engineer', { exact: true })).toBeAttached({
             timeout: 60_000,
           })
