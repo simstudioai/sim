@@ -9,6 +9,7 @@ import { prepareFileAccountingInTx } from '@/lib/billing/storage/accounting'
 import type { DbTransaction } from '@/lib/db/types'
 import { copyName } from '@/lib/glean/import/files/render'
 import { fileRevision } from '@/lib/glean/import/files/revision'
+import type { GleanImportPerson } from '@/lib/glean/import/writer'
 import {
   commitFileContentInTx,
   commitFileCreateInTx,
@@ -20,6 +21,7 @@ import { EXACT_EMPTY_WORKSPACE_FILE_SECRET_PROVENANCE } from '@/lib/uploads/cont
 import { enqueueFileLiveDocReconciliation } from '@/lib/uploads/server/live-doc-outbox'
 import { isMarkdownFile } from '@/lib/uploads/utils/file'
 import { lockFileDirectories } from '@/lib/workspace-files/locks'
+import { findMemberWorkspace } from '@/lib/workspaces/member-workspaces/find'
 
 type FileRow = typeof workspaceFiles.$inferSelect
 
@@ -68,16 +70,24 @@ export class FileTransaction {
     private readonly applyDelta: (bytes: number) => Promise<unknown>
   ) {}
 
-  /** Takes the locks every writer of a workspace's files takes, in the order they take them. */
+  /**
+   * Takes the locks every writer of a workspace's files takes, in the order they take them. Null when
+   * the workspace is no longer the person's own: it can have been moved to another organization, where
+   * others would see what is written, since the files were staged for it.
+   */
   static async open(
     tx: DbTransaction,
     workspaceId: string,
-    userId: string
-  ): Promise<FileTransaction> {
+    person: GleanImportPerson
+  ): Promise<FileTransaction | null> {
     const owner = { entityType: 'workspace', entityId: workspaceId } as const
     const { mutation } = await prepareFileAccountingInTx(tx, owner)
+    // With the workspace locked, so that it stays theirs until commit.
+    if ((await findMemberWorkspace(person, tx)) !== workspaceId) return null
     await lockFileDirectories(tx, [owner])
-    return new FileTransaction(tx, workspaceId, userId, (bytes) => mutation.applyDelta(bytes))
+    return new FileTransaction(tx, workspaceId, person.userId, (bytes) =>
+      mutation.applyDelta(bytes)
+    )
   }
 
   private get owner() {

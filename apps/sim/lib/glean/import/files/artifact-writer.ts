@@ -32,7 +32,8 @@ async function writeArtifact(
 ): Promise<GleanWriteResult> {
   if (!staged?.files.document) return { outcome: 'waiting', reason: 'no_personal_workspace' }
   const folderId = folderFor(item, destinations)
-  const files = await FileTransaction.open(tx, staged.workspaceId, person.userId)
+  const files = await FileTransaction.open(tx, staged.workspaceId, person)
+  if (!files) return { outcome: 'waiting', reason: 'no_personal_workspace' }
   const main = await files.write(staged.files.document, prior, folderId)
 
   const before = prior?.extraObjects.find(({ key }) => key === COMMENTS_KEY)

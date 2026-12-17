@@ -39,7 +39,8 @@ export function singleFileWriter<K extends GleanItemKind>({
     },
     async write(tx, { person, item, prior, destinations, staged }) {
       if (!staged?.files.file) return { outcome: 'waiting', reason: 'no_personal_workspace' }
-      const files = await FileTransaction.open(tx, staged.workspaceId, person.userId)
+      const files = await FileTransaction.open(tx, staged.workspaceId, person)
+      if (!files) return { outcome: 'waiting', reason: 'no_personal_workspace' }
       const result: FileOutcome =
         prior && keeps?.(prior, staged.notes)
           ? { outcome: 'unchanged' }

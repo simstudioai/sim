@@ -361,6 +361,23 @@ describe('storage', () => {
     expect(await scheduledCleanups()).toEqual([])
   })
 
+  it('writes nothing into a workspace that was moved away while the bytes were stored', async () => {
+    const { stage } = artifactFileWriter
+    const moved = vi.spyOn(artifactFileWriter, 'stage').mockImplementation(async (input) => {
+      const staged = await stage?.(input)
+      await db.update(workspace).set({ memberUserId: null }).where(eq(workspace.id, workspaceId))
+      return staged ?? null
+    })
+    await importNow(doc('one'))
+    moved.mockRestore()
+
+    expect(await filesIn(workspaceId)).toEqual([])
+    expect((await itemsOf(person)).doc).toMatchObject({
+      status: 'waiting',
+      reason: 'no_personal_workspace',
+    })
+  })
+
   it('is named after the kind of file alone, though a title can look like it has an ending', async () => {
     const files = await importNow({
       ...document('deck', { title: 'Plan.Acquisition Target' }),

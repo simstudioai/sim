@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { generateId } from '@sim/utils/id'
 import {
   isServer,
@@ -123,10 +123,11 @@ function useAccountConnectionMutation<Variables>(
       ),
   })
   /** Ends the attempt and closes its window, and forgets it, so that the next can start at once. */
-  const cancel = () => {
+  const { reset } = mutation
+  const cancel = useCallback(() => {
     pending.current?.abort()
-    mutation.reset()
-  }
+    reset()
+  }, [reset])
   return { ...mutation, cancel }
 }
 
