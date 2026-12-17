@@ -62,7 +62,7 @@ const grant = groupToken({
 const client = { json: vi.fn(), text: vi.fn(), bytes: vi.fn() }
 const session = (
   config: Record<string, unknown> = source.config,
-  deadline?: number,
+  emptyRetryUntil?: number,
   signal = AbortSignal.timeout(5000)
 ) =>
   createAdminGitLabSession({
@@ -72,7 +72,7 @@ const session = (
     token: 'admin-token',
     client,
     signal,
-    deadline,
+    emptyRetryUntil,
   })
 const file = { id: 'src/a.ts', container: '42', kind: 'code', revision: 'main' }
 
@@ -683,10 +683,30 @@ describe('administrator-managed GitLab group search with CSV permissions', () =>
     const ask = async (
       query: string,
       config: Record<string, unknown> = groupConfig,
-      deadline?: number
-    ) => (await session(config, deadline)).search({ query, limit: 10, scopes: [] })
+      emptyRetryUntil: number | undefined = Date.now() + 20_000
+    ) => (await session(config, emptyRetryUntil)).search({ query, limit: 10, scopes: [] })
     const found = (page: { documents: { kind?: string; id: string }[] }) =>
       page.documents.map(({ kind, id }) => `${kind}:${id}`).sort()
+
+    /** Grants the reader more projects of the group, returning their IDs. */
+    const grantOthers = async (count: number) => {
+      const others = Array.from({ length: count }, (_, n) => 101 + n)
+      const [stored] = await mocks.metadata()
+      mocks.metadata.mockResolvedValue([
+        {
+          ...stored,
+          metadata: {
+            ...stored.metadata,
+            projects: [
+              ...stored.metadata.projects,
+              ...others.map((id) => ({ id, path: `team/other-${id}` })),
+            ],
+          },
+        },
+      ])
+      mocks.grants.mockResolvedValue(new Set([42, ...others].map((id) => `project:${id}`)))
+      return others
+    }
 
     it('adds results holding most words, only from granted projects, for three more searches', async () => {
       const { relaxed } = await gitlab()
@@ -766,26 +786,19 @@ describe('administrator-managed GitLab group search with CSV permissions', () =>
       }
     })
     it('gives hidden issues none of the places partial matches have', async () => {
-      const others = Array.from({ length: 8 }, (_, n) => 101 + n)
-      const [stored] = await mocks.metadata()
-      mocks.metadata.mockResolvedValue([
-        {
-          ...stored,
-          metadata: {
-            ...stored.metadata,
-            projects: [
-              ...stored.metadata.projects,
-              ...others.map((id) => ({ id, path: `team/other-${id}` })),
-            ],
-          },
-        },
-      ])
-      mocks.grants.mockResolvedValue(new Set([42, ...others].map((id) => `project:${id}`)))
+      const others = await grantOthers(8)
       const hidden = others.map((id) =>
         issue(1, { project_id: id, confidential: true, title: question })
       )
       await gitlab({ partial: [...hidden, issue(1)] })
       expect(found(await ask(question))).toEqual(['issues:1'])
+    })
+    it('says results are incomplete when it stops before a project that may hold one', async () => {
+      const moved = await grantOthers(5)
+      await gitlab({ partial: [...moved.map((id) => issue(1, { project_id: id })), issue(1)] })
+      const page = await ask(question)
+      expect(page.documents).toEqual([])
+      expect(page.partial).toBe(true)
     })
     it('keeps what the other collections found when one outlasts its time', async () => {
       const expiry = new AbortController()
@@ -801,7 +814,11 @@ describe('administrator-managed GitLab group search with CSV permissions', () =>
             return new Promise(() => {})
           }
         )
-        const current = await session(groupConfig, undefined, new AbortController().signal)
+        const current = await session(
+          groupConfig,
+          Date.now() + 20_000,
+          new AbortController().signal
+        )
         const page = await current.search({ query: question, limit: 10, scopes: [] })
         expect(found(page)).toEqual(['issues:1'])
         expect(page.partial).toBe(true)
@@ -839,16 +856,23 @@ describe('administrator-managed GitLab group search with CSV permissions', () =>
       [10_000, 3],
     ])('with %i ms left before the deadline makes %i more searches', async (left, searches) => {
       const { relaxed } = await gitlab()
-      const deadline = Date.now() + left
-      await ask(question, groupConfig, deadline)
+      await ask(question, groupConfig, Date.now() + left)
       expect(relaxed()).toHaveLength(searches)
+    })
+    it('looks again only when the caller allows it', async () => {
+      const { relaxed } = await gitlab()
+      const sources = await session(groupConfig)
+      expect((await sources.search({ query: question, limit: 10, scopes: [] })).documents).toEqual(
+        []
+      )
+      expect(relaxed()).toEqual([])
     })
   })
   it('adds no search when some result holds every word', async () => {
     mocks.search.mockImplementation(async (_client, input) =>
       kindOf(input) === 'issues' ? hit('issues') : { documents: [] }
     )
-    await (await session(groupConfig)).search({
+    await (await session(groupConfig, Date.now() + 20_000)).search({
       query: 'rotate billing credentials',
       limit: 10,
       scopes: [],

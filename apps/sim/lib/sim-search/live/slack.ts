@@ -652,19 +652,38 @@ const SLACK_FILETYPE_MIME: ReadonlyMap<string, string> = new Map([
   ['yaml', 'application/octet-stream'],
 ])
 
+/** Slack filetypes that say nothing about a file's type. */
+const SLACK_UNTYPED: ReadonlySet<string> = new Set(['auto', 'binary'])
+
 /**
  * A search hit's MIME type and label. Slack documents `file_type` only by example, so it is read
  * as either a MIME type or a filetype such as `pdf`. A title is not a filename, so it never
  * supplies a type.
  */
-function slackHitType(file: Record<string, unknown>): { mimetype: string; label: string } {
-  const declared = normalizeMimeType(string(file.file_type))
-  const filename = declared && !declared.includes('/') ? `file.${declared}` : ''
+function slackHitType(file: Record<string, unknown>) {
+  const given = normalizeMimeType(string(file.file_type))
+  const declared = !given || SLACK_UNTYPED.has(given) ? 'application/octet-stream' : given
+  const filename = declared.includes('/') ? '' : `file.${declared}`
   const mimetype = filename
     ? (SLACK_FILETYPE_MIME.get(declared) ?? fileBrowserMimeType('', filename))
     : declared
   const label = SLACK_FILE_LABELS[mimetype] ?? fileBrowserTypeLabel(mimetype, filename)
-  return { mimetype, label: label && label !== mimetype ? label : 'File' }
+  return { mimetype, label: label && label !== mimetype ? label : 'File', named: Boolean(filename) }
+}
+
+/** Whether reading a search hit can return its text, as far as its type and size tell. */
+function slackReadingNote({ mimetype, named }: ReturnType<typeof slackHitType>, size: unknown) {
+  const format = slackFileFormat({ mimetype })
+  if (!format && !GENERIC_MIME_TYPES.has(mimetype))
+    return 'Its contents cannot be read here; open the source.'
+  if (size === 0) return 'The file is empty.'
+  /** A hit Slack names no type for may be a document; one it names, such as `yaml`, is not. */
+  if (!withinDownloadLimit(format ?? (named ? 'plain' : 'pdf'), size))
+    return 'Too large to read in full here; open the source.'
+  if (format) return 'Reading it can return its full text.'
+  return withinDownloadLimit('plain', size)
+    ? 'Reading it may return its text.'
+    : 'Reading it may return its text if it is a PDF or Word document.'
 }
 
 /**
@@ -672,33 +691,20 @@ function slackHitType(file: Record<string, unknown>): { mimetype: string; label:
  * and whether reading it can return its text, so a reader can tell which files to open.
  */
 function slackFileHitContent(file: Record<string, unknown>, users: Map<string, string>): string {
-  const { mimetype, label } = slackHitType(file)
+  const type = slackHitType(file)
   const summary = [
-    label,
+    type.label,
     typeof file.size === 'number' && file.size >= 0
       ? formatFileSize(file.size, { includeBytes: true })
       : '',
   ]
     .filter(Boolean)
     .join(', ')
-  const format = slackFileFormat({ mimetype })
-  const unidentified = !mimetype || GENERIC_MIME_TYPES.has(mimetype)
-  /** A hit Slack names no usable type for may be a document; one it names, such as `yaml`, is not. */
-  const largest = format ?? (label === 'File' ? 'pdf' : 'plain')
-  const reading =
-    !format && !unidentified
-      ? 'Its contents cannot be read here; open the source.'
-      : file.size === 0
-        ? 'The file is empty.'
-        : !withinDownloadLimit(largest, file.size)
-          ? 'Too large to read in full here; open the source.'
-          : format
-            ? 'Reading it can return its full text.'
-            : withinDownloadLimit('plain', file.size)
-              ? 'Reading it may return its text.'
-              : 'Reading it may return its text if it is a PDF or Word document.'
   const text = slackPlainText(string(file.content), users)
-  return [`${summary}. ${reading}`, text === string(file.title) ? '' : text]
+  return [
+    `${summary}. ${slackReadingNote(type, file.size)}`,
+    text === string(file.title) ? '' : text,
+  ]
     .filter(Boolean)
     .join('\n')
 }

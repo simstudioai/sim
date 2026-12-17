@@ -231,6 +231,8 @@ describe('Slack file hits', () => {
     ['yaml', 'YAML', UNSURE],
     ['kotlin', 'KOTLIN', UNSURE],
     ['application/octet-stream', 'File', UNSURE],
+    ['binary', 'File', UNSURE],
+    ['auto', 'File', UNSURE],
     [undefined, 'File', UNSURE],
   ])('says what a %s file is and whether a read returns its text', async (type, label, reading) => {
     expect((await hit({ file_type: type })).content).toBe(`${label}, 2 KB. ${reading}`)

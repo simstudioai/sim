@@ -44,18 +44,22 @@ const documentKey = ({ container, kind, id }: NativeDocument) =>
  * slow OR query is cancelled rather than awaited. Whenever it fails short of the caller's own
  * cancellation (a provider refusal, the budget running out, a transport error), the all-terms page
  * is kept, reported as partial. Cancellation through `signal` propagates like the first search.
- *
- * `readable` narrows the ranked partial matches to those the reader may open before any is chosen,
- * for a provider whose matches are only candidates: otherwise one dropped later would still have
- * changed the page's message.
  */
 export async function searchWithAnyTermFallback(
   search: (input: NativeSearchInput) => Promise<NativePage>,
   input: NativeSearchInput,
-  signal: AbortSignal,
-  readable?: (ranked: NativeDocument[], signal: AbortSignal) => Promise<NativeDocument[]>
+  signal: AbortSignal
 ): Promise<NativePage> {
-  const strict = await search(input)
+  return addPartialMatches(await search(input), search, input, signal)
+}
+
+/** The second half of {@link searchWithAnyTermFallback}, for a page whose all-terms search is done. */
+export async function addPartialMatches(
+  strict: NativePage,
+  search: (input: NativeSearchInput) => Promise<NativePage>,
+  input: NativeSearchInput,
+  signal: AbortSignal
+): Promise<NativePage> {
   const terms = significantTerms(input.query)
   if (
     input.native ||
@@ -71,19 +75,14 @@ export async function searchWithAnyTermFallback(
     () => budget.abort(new DOMException('Any-term search budget exhausted', 'TimeoutError')),
     ANY_TERM_BUDGET_MS
   )
-  const bounded = AbortSignal.any([signal, budget.signal])
   let relaxed: NativePage
-  let matches: NativeDocument[]
   try {
     relaxed = await search({
       ...input,
       limit: Math.max(input.limit, ANY_TERM_CANDIDATES),
       textMatch: 'any',
-      signal: bounded,
+      signal: AbortSignal.any([signal, budget.signal]),
     })
-    const ranked = rankPartialMatches(relaxed.documents, strict.documents, terms)
-    matches = readable ? await readable(ranked, bounded) : ranked
-    signal.throwIfAborted()
   } catch (error) {
     signal.throwIfAborted()
     if (error instanceof NativeSearchError)
@@ -103,7 +102,7 @@ export async function searchWithAnyTermFallback(
   } finally {
     clearTimeout(timer)
   }
-  const additions = matches.slice(
+  const additions = rankPartialMatches(relaxed.documents, strict.documents, terms).slice(
     0,
     Math.min(ANY_TERM_RESULTS, input.limit - strict.documents.length)
   )
@@ -120,7 +119,7 @@ export async function searchWithAnyTermFallback(
 }
 
 /** Documents the all-terms page lacks: most terms first, then most in the title, then provider order. */
-function rankPartialMatches(
+export function rankPartialMatches(
   documents: NativeDocument[],
   strict: NativeDocument[],
   terms: string[]

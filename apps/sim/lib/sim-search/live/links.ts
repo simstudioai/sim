@@ -333,6 +333,10 @@ export function parseDocumentLinks(value: string): DocumentLink[] | undefined {
   return [jiraLink(url), confluenceLink(url), gitlabLink(url)].filter((link) => link !== undefined)
 }
 
+/** Whether a link names the host an account's API is on, port included. */
+export const isOnHost = (link: { host?: string }, origin: string): boolean =>
+  new URL(origin).host === link.host
+
 /**
  * The location within one account that `link` names, finishing what the link alone cannot say
  * with the account's provider client, or undefined when the account cannot hold it: another
@@ -351,7 +355,7 @@ export async function locateDocumentLink(
       return container ? { ...link.reference, container } : undefined
     }
     case 'gitlab':
-      return new URL(account.origin).host === link.host ? link.reference : undefined
+      return isOnHost(link, account.origin) ? link.reference : undefined
     case 'linear':
       return account.client
         ? linearIssueReference(account.client, link.workspace, link.issueKey)
@@ -367,7 +371,7 @@ async function locateFile(
   account: { client: NativeClient | null; origin: string }
 ): Promise<LinkedReference | undefined> {
   if (!account.client) return undefined
-  if (link.provider === 'gitlab' && new URL(account.origin).host !== link.host) return undefined
+  if (link.provider === 'gitlab' && !isOnHost(link, account.origin)) return undefined
   const row = object(
     await account.client.json(
       link.provider === 'github'

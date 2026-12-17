@@ -15,7 +15,7 @@ import {
   withRequestSignal,
 } from '@/lib/sim-search/live/http'
 import { readHubSpotMcp, searchHubSpotMcp } from '@/lib/sim-search/live/hubspot-mcp'
-import { type DocumentLink, locateDocumentLink } from '@/lib/sim-search/live/links'
+import { type DocumentLink, isOnHost, locateDocumentLink } from '@/lib/sim-search/live/links'
 import { readLucidMcp, searchLucidMcp } from '@/lib/sim-search/live/lucid-mcp'
 import { createManagedSearchMcpClient } from '@/lib/sim-search/live/managed-mcp'
 import { isManagedSearchMcpProvider } from '@/lib/sim-search/live/managed-mcp-config'
@@ -123,8 +123,8 @@ interface OpenLiveAccountSessionInput {
   policies: Record<string, unknown>
   signal: AbortSignal
   pool?: PinnedConnectionPool
-  /** When the caller stops waiting for this session, in epoch milliseconds. */
-  deadline?: number
+  /** Until when, in epoch milliseconds, an empty search may look again; absent, it never does. */
+  emptyRetryUntil?: number
   /** Native searches this session serves; each gets the budget a separate call would have. */
   searches?: number
 }
@@ -173,7 +173,7 @@ export async function openLiveAccountSession(
           token: resolved.accessToken,
           client,
           signal,
-          deadline: input.deadline,
+          emptyRetryUntil: input.emptyRetryUntil,
         })
       : undefined
   const openMcp = async () => {
@@ -357,11 +357,8 @@ export async function openLiveAccountSession(
       const located = await locateDocumentLink(link, { client, origin })
       return located && (connectionBinding ? { ...located, connectionBinding } : located)
     },
-    sharesHost(link) {
-      return (
-        link.provider === 'gitlab' && provider === 'gitlab' && link.host === new URL(origin).host
-      )
-    },
+    sharesHost: (link) =>
+      link.provider === 'gitlab' && provider === 'gitlab' && isOnHost(link, origin),
     async previewText(document, previewSignal) {
       if (admin || !client) return undefined
       return previewNativeText(provider, withRequestSignal(client, previewSignal), document)

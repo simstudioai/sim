@@ -876,6 +876,8 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
       })
       return searched
     }
+    /** With one provider searched, a second look at an empty search keeps no other results waiting. */
+    const soleProvider = new Set(selected.map(({ provider }) => provider)).size === 1
     /** One session per account serves each of its native queries, each reported on its own. */
     const searchAccount = async (account: LiveAccount): Promise<SearchedQuery[]> => {
       const natives = nativesFor(account)
@@ -946,7 +948,7 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
             policies,
             signal,
             pool,
-            deadline: now + remaining,
+            emptyRetryUntil: soleProvider ? now + remaining : undefined,
             searches: natives.length,
           })
           /** Opening reads the database, which takes no signal; a session that opens late is closed. */

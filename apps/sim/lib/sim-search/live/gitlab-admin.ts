@@ -42,8 +42,16 @@ import {
   withRequestSignal,
 } from '@/lib/sim-search/live/http'
 import { collectNativePages, interleaveByRank, joinMessages } from '@/lib/sim-search/live/pages'
-import { ANY_TERM_BUDGET_MS, searchWithAnyTermFallback } from '@/lib/sim-search/live/term-fallback'
-import { gitLabAnyTermQuery, holdsHalfTheTerms } from '@/lib/sim-search/live/text-match'
+import {
+  ANY_TERM_BUDGET_MS,
+  addPartialMatches,
+  rankPartialMatches,
+} from '@/lib/sim-search/live/term-fallback'
+import {
+  gitLabAnyTermQuery,
+  holdsHalfTheTerms,
+  significantTerms,
+} from '@/lib/sim-search/live/text-match'
 import type {
   LiveAccount,
   NativeActivityInput,
@@ -71,6 +79,7 @@ import {
   setGitLabCsvContext,
 } from '@/connectors/gitlab/permission-config/types'
 import { getGitLabDocumentAcls, openGitLabDirectory } from '@/connectors/gitlab/permissions'
+import { parseMultiValue } from '@/connectors/utils'
 import { normalizeGitLabHost } from '@/tools/gitlab/utils'
 
 const logger = createLogger('SimSearchGitLabSources')
@@ -257,10 +266,7 @@ function gitLabSourceKinds(config: Record<string, unknown>): GitLabSearchKind[] 
 function servesIssue(config: Record<string, unknown>, row: Record<string, unknown>): boolean {
   const state = string(config.issueState)
   if (state && state !== 'all' && row.state !== state) return false
-  const labels = string(config.issueLabels)
-    .split(',')
-    .map((value) => value.trim())
-    .filter(Boolean)
+  const labels = parseMultiValue(string(config.issueLabels))
   if (labels.some((label) => !Array.isArray(row.labels) || !row.labels.includes(label)))
     return false
   return !config.issueMilestone || object(row.milestone).title === config.issueMilestone
@@ -274,8 +280,8 @@ interface GitLabSessionInput {
   token: string
   client: NativeClient
   signal: AbortSignal
-  /** When the caller gives up on this session, in epoch milliseconds. */
-  deadline?: number
+  /** Until when, in epoch milliseconds, an empty search may look again; absent, it never does. */
+  emptyRetryUntil?: number
 }
 
 export async function createAdminGitLabSession(input: GitLabSessionInput) {
@@ -433,9 +439,7 @@ async function createProjectSession(
         authorId: object(row.author).id,
         assigneeIds: array(row.assignees).map((person) => person.id),
       }
-      if (reference.kind === 'issues') {
-        if (!servesIssue(config, row)) return false
-      }
+      if (reference.kind === 'issues' && !servesIssue(config, row)) return false
     }
     const sha = reference.id.toLowerCase()
     if (reference.kind === 'commits' && ref && evidence?.ref !== ref && !onRef.has(sha)) {
@@ -763,6 +767,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
         })
       )
     )
+    if (!readable.size && ids.length > ANY_TERM_MAX_PROJECTS) onFailure()
     return visible.filter((document) => readable.has(document))
   }
   /**
@@ -780,18 +785,16 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
       !query ||
       !answered.has('wiki') ||
       page.documents.length ||
-      (input.deadline !== undefined && input.deadline - Date.now() < ANY_TERM_RESERVE_MS)
+      (input.emptyRetryUntil ?? 0) - Date.now() < ANY_TERM_RESERVE_MS
     )
       return page
     const relevant = holdsHalfTheTerms(search.query)
     let incomplete = false
-    const found = await searchWithAnyTermFallback(
+    const found = await addPartialMatches(
+      page,
       async (request) => {
-        if (request.textMatch !== 'any') return page
-        const signal = AbortSignal.any([
-          request.signal ?? input.signal,
-          AbortSignal.timeout(ANY_TERM_SEARCH_MS),
-        ])
+        const budget = request.signal ?? input.signal
+        const signal = AbortSignal.any([budget, AbortSignal.timeout(ANY_TERM_SEARCH_MS)])
         const scoped = withRequestSignal(client, signal)
         const { documents, partial } = await collectNativePages(
           ANY_TERM_KINDS.filter((kind) => answered.has(kind)).map((kind) =>
@@ -807,18 +810,20 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
           ''
         )
         incomplete = Boolean(partial)
+        const ranked = rankPartialMatches(
+          documents.filter((document) => relevant(`${document.title}\n${document.content}`)),
+          [],
+          significantTerms(search.query)
+        )
+        /** Checked before any is chosen: one dropped later would still have changed the message. */
         return {
-          documents: documents.filter((document) =>
-            relevant(`${document.title}\n${document.content}`)
-          ),
+          documents: await readableDocuments(ranked, budget, () => {
+            incomplete = true
+          }),
         }
       },
       search,
-      input.signal,
-      (ranked, signal) =>
-        readableDocuments(ranked, signal, () => {
-          incomplete = true
-        })
+      input.signal
     )
     return incomplete
       ? {
