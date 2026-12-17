@@ -479,9 +479,18 @@ export function KnowledgeBase({
   } = useKnowledgeBase(id)
   const canDeleteBase = canDeleteKnowledgeBase(knowledgeBase, userPermissions)
 
-  const { data: connectors = EMPTY_CONNECTORS, isLoading: isLoadingConnectors } =
-    useConnectorList(id)
-  const { data: restorableConnectors = EMPTY_CONNECTORS } = useRestorableConnectorList(id)
+  const {
+    data: connectors = EMPTY_CONNECTORS,
+    isLoading: isLoadingConnectors,
+    isFetching: isFetchingConnectors,
+  } = useConnectorList(id)
+  const { data: restorableConnectors = EMPTY_CONNECTORS, isFetching: isFetchingRestorable } =
+    useRestorableConnectorList(id)
+  /** A connector moving between the lists can leave both empty until the slower one refetches. */
+  const isSettlingConnectors =
+    connectors.length === 0 &&
+    restorableConnectors.length === 0 &&
+    (isFetchingConnectors || isFetchingRestorable)
   const hasSyncingConnectors = connectors.some(isConnectorSyncingOrPending)
   const hasSyncingConnectorsRef = useRef(hasSyncingConnectors)
   hasSyncingConnectorsRef.current = hasSyncingConnectors
@@ -1540,7 +1549,7 @@ export function KnowledgeBase({
             connectors={connectors}
             restorableConnectors={restorableConnectors}
             isSearchIndex={knowledgeBase?.isSearchIndex}
-            isLoading={isLoadingConnectors}
+            isLoading={isLoadingConnectors || isSettlingConnectors}
             canEdit={userPermissions.canEdit}
             className='mt-0'
           />
