@@ -201,6 +201,7 @@ describe('proxy matcher', () => {
   it('leaves the document snapshot persists unbuffered, so a whole snapshot reaches the route', () => {
     expect(matches('/api/internal/file-doc/persist')).toBe(false)
     expect(matches('/api/internal/project-file-doc/project-1/file-1/persist')).toBe(false)
+    expect(matches('/api/internal/meeting-doc/meeting-1/notes/persist')).toBe(false)
   })
 
   it('leaves a workspace source apply and plan unbuffered, so a body past 10 MB reaches the route', () => {

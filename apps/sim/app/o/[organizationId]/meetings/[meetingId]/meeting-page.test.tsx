@@ -37,6 +37,9 @@ vi.mock('@/app/o/[organizationId]/providers/organization-provider', () => organi
 vi.mock('@/app/o/[organizationId]/meetings/use-record-meeting', () => ({
   useResumeMeeting: () => null,
 }))
+vi.mock('@/app/o/[organizationId]/meetings/[meetingId]/meeting-document', () => ({
+  MeetingDocument: () => null,
+}))
 vi.mock('@/app/o/[organizationId]/meetings/[meetingId]/meeting-summary', () => ({
   MeetingSummary: () => null,
 }))

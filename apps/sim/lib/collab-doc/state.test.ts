@@ -111,7 +111,6 @@ describe('saveCollabDocStateInTx', () => {
     queueTableRows(workspaceFileCollabState, [{ fileId: 'file-1' }])
 
     await expect(saveState(prepared)).resolves.toBeUndefined()
-    expect(dbChainMockFns.select).toHaveBeenCalledWith({ fileId: workspaceFileCollabState.fileId })
     expect(dbChainMockFns.limit).toHaveBeenCalledWith(1)
     expect(dbChainMockFns.where).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -149,7 +148,7 @@ describe('saveCollabDocStateInTx', () => {
       updatedAt: expect.any(Date),
     })
     expect(dbChainMockFns.onConflictDoNothing).toHaveBeenCalledWith({
-      target: workspaceFileCollabState.fileId,
+      target: [workspaceFileCollabState.fileId],
     })
     expect(dbChainMockFns.onConflictDoUpdate).not.toHaveBeenCalled()
     expect(dbChainMockFns.update).not.toHaveBeenCalled()

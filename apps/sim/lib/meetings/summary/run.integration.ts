@@ -13,6 +13,7 @@ import {
   outboxEvent,
   usageLog,
 } from '@sim/db/schema'
+import type { MeetingDocPart } from '@sim/realtime-protocol/rooms'
 import { generateId } from '@sim/utils/id'
 import { and, eq, sql } from 'drizzle-orm'
 import type { List, Nodes } from 'mdast'
@@ -34,6 +35,8 @@ import {
   stopMeeting,
 } from '@/lib/meetings/application/use-cases'
 import { MEETING_TITLE_MAX_LENGTH } from '@/lib/meetings/constants'
+import { editorOf } from '@/lib/meetings/documents/editing.test-helpers'
+import { MEETING_DOC_RECONCILE_EVENT } from '@/lib/meetings/documents/events'
 import {
   addMember,
   addOrganization,
@@ -42,6 +45,7 @@ import {
   backdate,
   HOUR_MS,
   MINUTE_MS,
+  outboxEvents,
   removeFixtures,
 } from '@/lib/meetings/fixtures.test-helpers'
 import type { TranscriptLine } from '@/lib/meetings/recording'
@@ -299,6 +303,103 @@ afterEach(async () => {
 
 afterAll(() => {
   vi.unstubAllEnvs()
+})
+
+describe('what the owner writes while the summary is being written', () => {
+  const editor = (id: string, part: MeetingDocPart) =>
+    editorOf({ userId: owner, organizationId }, id, part)
+
+  it('stays in the summary, when the editor held it from before the meeting was resumed', async () => {
+    const id = await stopped()
+    answers(draft())
+    await run(id)
+    const { state: typed, version } = await editor(id, 'summary').rewrite('My gist\n\nMy page')
+    await resume(id)
+    await append(id, [line(20, { capture: 2 }), line(21, { capture: 2 })])
+    await stop(id, 2)
+    await startsFinished()
+    answersAfter(() => editor(id, 'summary').persist(typed, version), draft({ gist: 'Rewritten.' }))
+
+    await run(id)
+
+    expect((await state(id)).status).toBe('ready')
+    expect(await summary(id)).toMatchObject({ gist: 'My gist', body: 'My page', version: 2 })
+  })
+
+  it('is in the summary that follows, when it was written in the notes', async () => {
+    const id = await stopped()
+    answersAfter(() => editor(id, 'notes').save('Ask legal about the halyard'))
+    await run(id)
+    expect((await state(id)).status).toBe('processing')
+    expect(await summary(id)).toBeUndefined()
+
+    answers(draft())
+    await run(id)
+
+    expect(JSON.stringify(requestOf(1).messages)).toContain('Ask legal about the halyard')
+    expect((await state(id)).status).toBe('ready')
+  })
+
+  it('is waited for once, however long they go on writing notes', async () => {
+    const id = await stopped()
+    answersAfter(() => editor(id, 'notes').save('First'))
+    await run(id)
+    expect((await state(id)).status).toBe('processing')
+    answersAfter(() => editor(id, 'notes').save('First and second'), draft({ gist: 'Kept.' }))
+
+    await run(id)
+
+    expect(model).toHaveBeenCalledTimes(2)
+    expect(await summary(id)).toMatchObject({ gist: 'Kept.', version: 1 })
+    expect((await state(id)).status).toBe('ready')
+  })
+
+  it('is still waited for once when lines come between', async () => {
+    const id = await start()
+    await append(id, lines(14))
+    await abandon(id)
+    answersAfter(() => editor(id, 'notes').save('First'))
+    await run(id)
+    answersAfter(() => append(id, [line(20)]))
+    await run(id)
+    expect((await state(id)).status).toBe('processing')
+    answersAfter(() => editor(id, 'notes').save('First and second'))
+
+    await run(id)
+
+    expect(model).toHaveBeenCalledTimes(3)
+    expect((await state(id)).status).toBe('ready')
+  })
+
+  it('reaches an editor that shows the summary the new one replaces', async () => {
+    const id = await stopped()
+    answers(draft())
+    await run(id)
+    await editor(id, 'summary').seed()
+    await resume(id)
+    await append(id, [line(20, { capture: 2 }), line(21, { capture: 2 })])
+    await stop(id, 2)
+    await startsFinished()
+    const sent: string[] = []
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+      sent.push(String(init.body))
+      return Response.json({ applied: true, status: 'applied' })
+    })
+    try {
+      answers(draft({ gist: 'Rewritten.' }))
+      await run(id)
+      await startsFinished()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+    expect(sent).toEqual([expect.stringContaining('Rewritten.')])
+    expect(await outboxEvents(MEETING_DOC_RECONCILE_EVENT, 'meetingId', id)).toEqual([
+      expect.objectContaining({
+        status: 'completed',
+        payload: { meetingId: id, part: 'summary', version: 3 },
+      }),
+    ])
+  })
 })
 
 describe('writing a summary', () => {

@@ -30,6 +30,9 @@ vi.mock('@/app/o/[organizationId]/meetings/[meetingId]/transcript-panel', () => 
     </aside>
   ),
 }))
+vi.mock('@/app/o/[organizationId]/meetings/[meetingId]/meeting-document', () => ({
+  MeetingDocument: () => <input aria-label='Notes' />,
+}))
 vi.mock('@/app/o/[organizationId]/meetings/[meetingId]/ask-panel', () => ({
   Ask: ({ onLineSelect }: Pick<TranscriptProps, 'onLineSelect'>) => {
     drawn.chat += 1
@@ -126,7 +129,19 @@ describe("a meeting's window", () => {
     expect(button('Pause')).toBeUndefined()
   })
 
+  it('keeps the notes being written while the transcript or the chat is over them', async () => {
+    const notes = () => container.querySelector('input')
+    const input = notes()
+    if (input) input.value = 'Ask about the'
+    await press('Transcript')
+    await press('Ask')
+    await press('Ask')
+    expect(transcript()).toBeNull()
+    expect(notes()?.value).toBe('Ask about the')
+  })
+
   it('goes back to following the transcript after a line was shown and left', async () => {
+    await press('Transcript')
     await press('Line 7')
     expect(transcript()?.dataset.line).toBe('7')
     await press('Ask')

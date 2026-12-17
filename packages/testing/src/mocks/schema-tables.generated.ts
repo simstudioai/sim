@@ -2687,6 +2687,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'generatedAt',
     'search',
   ],
+  meetingDocState: ['meetingId', 'part', 'docState', 'sourceHash', 'updatedAt'],
   meetingShare: ['meetingId', 'userId', 'createdAt'],
   meetingChat: ['meetingId', 'userId', 'chatId', 'createdAt'],
   sourceImportSettings: [

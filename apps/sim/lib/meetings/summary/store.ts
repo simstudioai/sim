@@ -10,8 +10,11 @@ import {
 import { createLogger } from '@sim/logger'
 import { and, asc, count, eq, gt, inArray, isNull, lt, max, notExists, sql } from 'drizzle-orm'
 import { INFLIGHT_OUTBOX_STATUSES } from '@/lib/core/outbox/service'
-import type { DbOrTx } from '@/lib/db/types'
+import { runDetached } from '@/lib/core/utils/background'
+import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { loadMeetingReader, type MeetingReader, transcriptUnavailable } from '@/lib/meetings/access'
+import { reconcileMeetingDoc } from '@/lib/meetings/documents/live'
+import { deliverMeetingDocEvent } from '@/lib/meetings/documents/outbox'
 import type { SummaryRequest } from '@/lib/meetings/summary/event'
 import type { SummaryLine } from '@/lib/meetings/summary/prompt'
 import type { WrittenSummary } from '@/lib/meetings/summary/write'
@@ -116,6 +119,8 @@ export async function loadSummarySource(request: SummaryRequest) {
       ownerName: user.name,
       organizationId: meeting.organizationId,
       notes: meetingNote.content,
+      /** Null when there are none. */
+      notesVersion: meetingNote.version,
       editedByOwnerAt: meetingSummary.editedByOwnerAt,
     })
     .from(meeting)
@@ -139,22 +144,33 @@ export async function loadSummarySource(request: SummaryRequest) {
 
 export type SummarySource = NonNullable<Awaited<ReturnType<typeof loadSummarySource>>>
 
+/** The notes' version now, held until commit by the meeting's lock, which every writer takes. */
+async function notesVersion(tx: DbTransaction, meetingId: string): Promise<number | null> {
+  const [row] = await tx
+    .select({ version: meetingNote.version })
+    .from(meetingNote)
+    .where(eq(meetingNote.meetingId, meetingId))
+  return row?.version ?? null
+}
+
 /**
  * Finishes a meeting with its summary, or without one. Nothing is written when the meeting has
- * moved on since `source` was loaded: resumed, deleted, finished by another run, or
- * (`transcript_changed`) given more lines or its end, which the summary would be missing. A page
- * its owner has edited stays as they left it, and a transcript that has expired is summarized no
- * more. A meeting still under its automatic title takes the summary's.
+ * moved on since `source` was loaded: resumed, deleted, finished by another run, or given what the
+ * summary would be missing: more lines or its end (`transcript_changed`), or other notes
+ * (`notes_changed`, the first time only). A page its owner has edited stays as they left it, and a
+ * transcript that has expired is summarized no more. A meeting still under its automatic title
+ * takes the summary's.
  */
 export async function saveSummary(
   source: SummarySource,
   summary: WrittenSummary | null
-): Promise<'saved' | 'superseded' | 'transcript_changed'> {
+): Promise<'saved' | 'superseded' | 'transcript_changed' | 'notes_changed'> {
   const reader = await loadMeetingReader({
     userId: source.ownerUserId,
     organizationId: source.organizationId,
   })
-  return db.transaction(async (tx) => {
+  let liveDocEvent: string | null = null
+  const outcome = await db.transaction(async (tx) => {
     const [current] = await tx
       .select({ title: meeting.title, startedAt: meeting.startedAt, timeZone: meeting.timeZone })
       .from(meeting)
@@ -174,9 +190,14 @@ export async function saveSummary(
         return 'transcript_changed'
       }
       if (summary) {
+        if (
+          !source.request.isNotesRerun &&
+          (await notesVersion(tx, source.id)) !== source.notesVersion
+        )
+          return 'notes_changed'
         const { title: suggested, ...page } = summary
         if (suggested && title === automaticTitle(current)) title = suggested
-        await tx
+        const [written] = await tx
           .insert(meetingSummary)
           .values({ meetingId: source.id, ...page, generatedAt: now })
           .onConflictDoUpdate({
@@ -188,6 +209,8 @@ export async function saveSummary(
             },
             setWhere: isNull(meetingSummary.editedByOwnerAt),
           })
+          .returning({ version: meetingSummary.version })
+        if (written) liveDocEvent = await reconcileMeetingDoc(tx, source.id, 'summary')
       }
     }
     await tx
@@ -196,6 +219,11 @@ export async function saveSummary(
       .where(eq(meeting.id, source.id))
     return 'saved'
   })
+  if (liveDocEvent) {
+    const eventId = liveDocEvent
+    runDetached('meeting-summary-live-doc', () => deliverMeetingDocEvent(eventId))
+  }
+  return outcome
 }
 
 /** Gives up on a summary, so that the owner can retry it. */

@@ -126,6 +126,8 @@ export function useMeeting(organizationId: string, meetingId: string) {
   })
 }
 
+type MeetingList = InfiniteData<ContractJsonResponse<typeof listMeetingsContract>>
+
 type TranscriptPage = ContractJsonResponse<typeof readMeetingTranscriptContract>
 type Transcript = InfiniteData<TranscriptPage, number | undefined>
 
@@ -252,6 +254,41 @@ export function useRenameMeeting(organizationId: string, meetingId: string) {
     },
     onError: () => recheckAccess(client, organizationId, meetingId),
   })
+}
+
+/**
+ * Keeps what the owner just wrote in the copies of it shown elsewhere. The live editor is what saves
+ * it, moments later, so reading it again at once could bring back the text from before.
+ */
+export function useKeepMeetingEdit(organizationId: string, meetingId: string) {
+  const client = useQueryClient()
+  return (edit: Partial<Pick<Meeting, 'notes' | 'summary'>>) => {
+    client.setQueryData<Meeting>(
+      meetingKeys.meeting(organizationId, meetingId),
+      (meeting) => meeting && { ...meeting, ...edit }
+    )
+    const { summary } = edit
+    if (!summary) return
+    client.setQueriesData<MeetingList>(
+      { queryKey: meetingKeys.lists(organizationId) },
+      (list) =>
+        list && {
+          ...list,
+          pages: list.pages.map((page) => ({
+            ...page,
+            meetings: page.meetings.map((item) =>
+              item.id === meetingId ? { ...item, gist: summary.gist } : item
+            ),
+          })),
+        }
+    )
+  }
+}
+
+/** Reads a meeting again, after something said it may have changed. */
+export function useRefreshMeeting(organizationId: string, meetingId: string) {
+  const client = useQueryClient()
+  return () => void recheckAccess(client, organizationId, meetingId)
 }
 
 export function useDeleteMeeting(organizationId: string, meetingId: string) {

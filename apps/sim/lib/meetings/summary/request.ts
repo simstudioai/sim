@@ -7,8 +7,8 @@ import type { DbTransaction } from '@/lib/db/types'
 import { MEETING_SUMMARY_EVENT, type SummaryRequest } from '@/lib/meetings/summary/event'
 import { awaitingSummary } from '@/lib/meetings/summary/store'
 
-/** How long late lines are given to finish arriving before they are summarized. */
-const LATE_LINES_SETTLE_MS = 30_000
+/** How long late lines, or notes still being written, are given before they are summarized. */
+const SETTLE_MS = 30_000
 
 /**
  * How often a summary is started before it is given up on. Where Trigger.dev runs it, each start
@@ -23,6 +23,12 @@ interface EndedMeeting {
   endedAt: Date | null
 }
 
+interface RequestOptions {
+  delayMs?: number
+  /** See {@link SummaryRequest}. */
+  isNotesRerun?: boolean
+}
+
 /**
  * Asks for a summary in the transaction that leaves the meeting `processing`. A meeting has one
  * request at a time: asking again replaces it, and what was begun for an older one can no longer
@@ -31,7 +37,7 @@ interface EndedMeeting {
 export async function requestSummary(
   tx: DbTransaction,
   { id: meetingId, capture, endedAt }: EndedMeeting,
-  delayMs = 0
+  { delayMs = 0, isNotesRerun }: RequestOptions = {}
 ): Promise<void> {
   if (!endedAt) throw new Error('Only a meeting that has ended can be summarized')
   await tx
@@ -45,7 +51,13 @@ export async function requestSummary(
     )
   const id = generateId()
   await tx.update(meeting).set({ summaryRequestId: id }).where(eq(meeting.id, meetingId))
-  const request: SummaryRequest = { id, meetingId, capture, endedAt: endedAt.toISOString() }
+  const request: SummaryRequest = {
+    id,
+    meetingId,
+    capture,
+    endedAt: endedAt.toISOString(),
+    ...(isNotesRerun ? { isNotesRerun } : {}),
+  }
   await enqueueOutboxEvent(tx, MEETING_SUMMARY_EVENT, request, {
     id,
     availableAt: new Date(Date.now() + delayMs),
@@ -57,7 +69,7 @@ export async function requestSummary(
 async function summarizeAgainTx(
   tx: DbTransaction,
   where: SQL | undefined,
-  delayMs?: number
+  options?: RequestOptions
 ): Promise<boolean> {
   const [requested] = await tx
     .update(meeting)
@@ -65,13 +77,13 @@ async function summarizeAgainTx(
     .where(and(where, isNull(meeting.deletedAt)))
     .returning({ id: meeting.id, capture: meeting.capture, endedAt: meeting.endedAt })
   if (!requested) return false
-  await requestSummary(tx, requested, delayMs)
+  await requestSummary(tx, requested, options)
   return true
 }
 
 /** {@link summarizeAgainTx} on its own. */
-export function summarizeAgain(where: SQL | undefined, delayMs?: number): Promise<boolean> {
-  return db.transaction((tx) => summarizeAgainTx(tx, where, delayMs))
+export function summarizeAgain(where: SQL | undefined, options?: RequestOptions): Promise<boolean> {
+  return db.transaction((tx) => summarizeAgainTx(tx, where, options))
 }
 
 /**
@@ -82,11 +94,20 @@ export async function summarizeLateLines(tx: DbTransaction, meetingId: string): 
   await summarizeAgainTx(
     tx,
     and(eq(meeting.id, meetingId), inArray(meeting.status, ['ready', 'failed'])),
-    LATE_LINES_SETTLE_MS
+    { delayMs: SETTLE_MS }
   )
 }
 
-/** Summarizes a meeting again for lines that came while its summary was being written. */
-export async function summarizeGrownTranscript(request: SummaryRequest): Promise<void> {
-  await summarizeAgain(awaitingSummary(request), LATE_LINES_SETTLE_MS)
+/**
+ * Summarizes a meeting again for lines or notes that came while its summary was being written, once
+ * they have had time to settle. Notes are the reason at most once for each ending.
+ */
+export async function summarizeNewMaterial(
+  request: SummaryRequest,
+  reason: 'transcript_changed' | 'notes_changed'
+): Promise<void> {
+  await summarizeAgain(awaitingSummary(request), {
+    delayMs: SETTLE_MS,
+    isNotesRerun: request.isNotesRerun || reason === 'notes_changed',
+  })
 }

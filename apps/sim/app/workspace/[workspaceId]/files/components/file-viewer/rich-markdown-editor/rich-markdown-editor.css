@@ -504,6 +504,13 @@
 }
 
 /*
+ * A document that is one part of a page, whose own title outranks every heading in it.
+ */
+.rich-markdown-page-prose :is(h1, h2, h3, h4, h5, h6, strong) {
+  font-weight: 500;
+}
+
+/*
  * Collaborative carets (TipTap CollaborationCaret). The caret bar and the name
  * label's background use the collaborator's identity palette slot from CSS
  * (the same `getUserColor` mechanism the canvas cursors use); the selection is a

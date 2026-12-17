@@ -10969,6 +10969,28 @@ export const meetingSummary = pgTable(
   (table) => [index('meeting_summary_search_idx').using('gin', table.search)]
 )
 
+/**
+ * The live editor's history of a meeting's notes or summary, as `workspace_file_collab_state` is of
+ * a file. The text itself is in `meeting_note` and `meeting_summary`; without this it opens afresh.
+ */
+export const meetingDocState = pgTable(
+  'meeting_doc_state',
+  {
+    meetingId: text('meeting_id')
+      .notNull()
+      .references(() => meeting.id, { onDelete: 'cascade' }),
+    part: text('part').$type<'notes' | 'summary'>().notNull(),
+    docState: bytea('doc_state').notNull(),
+    /** sha256 (hex) of the Markdown `docState` was saved with. */
+    sourceHash: text('source_hash').notNull(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ name: 'meeting_doc_state_pk', columns: [table.meetingId, table.part] }),
+    check('meeting_doc_state_part_check', sql`${table.part} IN ('notes', 'summary')`),
+  ]
+)
+
 /** The people a meeting is shared with. Reading it also takes current organization membership. */
 export const meetingShare = pgTable(
   'meeting_share',
