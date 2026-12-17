@@ -53,6 +53,7 @@ afterAll(async () => {
 beforeEach(async () => {
   vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', 'true')
   await db.delete(workflowBlocks).where(eq(workflowBlocks.workflowId, workflowId))
+  await db.delete(mcpServers).where(eq(mcpServers.workspaceId, workspaceId))
 })
 
 afterEach(() => {
@@ -101,9 +102,10 @@ describe('scanning for a secret referenced inside a sealed field', () => {
     expect(scan.workflows).toEqual([])
   })
 
+  const sealedHeader = (value: string) =>
+    seal(JSON.stringify(value), readEncryptionKey(), SEALED_JSON_CONTEXT)
+
   it('reports only the MCP server whose sealed header names the secret', async () => {
-    const sealedHeader = (value: string) =>
-      seal(JSON.stringify(value), readEncryptionKey(), SEALED_JSON_CONTEXT)
     const naming = generateId()
     await db.insert(mcpServers).values(
       [
@@ -123,5 +125,30 @@ describe('scanning for a secret referenced inside a sealed field', () => {
     expect(scan.resources).toEqual([
       { id: naming, kind: 'mcp-server', name: naming, field: 'header: Authorization' },
     ])
+  })
+
+  it('keeps a server that names the secret in its URL ahead of a full cap of sealed ones', async () => {
+    const naming = generateId()
+    const sealedServers = Array.from({ length: 201 }, (_, index) => ({
+      id: generateId(),
+      workspaceId,
+      name: `a-${index}`,
+      transport: 'http',
+      headers: { Authorization: sealedHeader('unrelated') },
+    }))
+    await db.insert(mcpServers).values([
+      ...sealedServers,
+      {
+        id: naming,
+        workspaceId,
+        name: 'z-names-the-secret',
+        transport: 'http',
+        url: 'https://mcp.test/{{OPENAI_SECRET}}',
+      },
+    ])
+
+    const scan = await scanSecretReferences({ workspaceId, name: 'OPENAI_SECRET' })
+
+    expect(scan.resources.map((resource) => resource.id)).toEqual([naming])
   })
 })
