@@ -23,6 +23,7 @@ import { applyPendingRename } from '@/lib/table/columns/service'
 import { NAME_PATTERN, TABLE_LIMITS } from '@/lib/table/constants'
 import { assertColumnDestructive, assertSchemaMutable } from '@/lib/table/mutation-locks'
 import { stripGroupExecutions } from '@/lib/table/rows/executions'
+import { tableInWorkspace } from '@/lib/table/rows/scope'
 import { updateTableRowsWithDerivedSecretProvenance } from '@/lib/table/rows/secret-provenance'
 import { assertValidSchema } from '@/lib/table/schema-invariants'
 import { withLockedTable } from '@/lib/table/service'
@@ -592,7 +593,7 @@ export async function updateWorkflowGroup(
           await updateTableRowsWithDerivedSecretProvenance(trx, {
             rowWhere: and(
               eq(userTableRows.tableId, data.tableId),
-              eq(userTableRows.workspaceId, table.workspaceId)
+              tableInWorkspace(data.tableId, table.workspaceId)
             )!,
             transformation: { mode: 'remove-columns', columnIds: clearedColumnIds },
           })
@@ -750,7 +751,7 @@ export async function deleteWorkflowGroup(
         await updateTableRowsWithDerivedSecretProvenance(trx, {
           rowWhere: and(
             eq(userTableRows.tableId, data.tableId),
-            eq(userTableRows.workspaceId, table.workspaceId)
+            tableInWorkspace(data.tableId, table.workspaceId)
           )!,
           transformation: { mode: 'remove-columns', columnIds: removedIds },
         })

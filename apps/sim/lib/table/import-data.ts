@@ -18,6 +18,7 @@ import { nKeysBetween } from '@/lib/table/order-key'
 import type { DbTransaction } from '@/lib/table/planner'
 import { lockLiveTableSchema, refitRowToSchema, withLiveSchema } from '@/lib/table/rows/live-schema'
 import { guardBatch, type MutationRevalidator } from '@/lib/table/rows/ordering'
+import { tableInWorkspace } from '@/lib/table/rows/scope'
 import {
   createExactEmptyTableRowSecretProvenance,
   mutateTableRowsWithSecretProvenance,
@@ -191,7 +192,7 @@ export async function deleteAllTableRows(
     await trx
       .delete(userTableRows)
       .where(
-        and(eq(userTableRows.tableId, table.id), eq(userTableRows.workspaceId, table.workspaceId))
+        and(eq(userTableRows.tableId, table.id), tableInWorkspace(table.id, table.workspaceId))
       )
   })
 }

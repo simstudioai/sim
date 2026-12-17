@@ -42,6 +42,7 @@ import {
   withReadGuards,
   withSeqscanOff,
 } from '@/lib/table/planner'
+import { readCurrentRowCount } from '@/lib/table/row-changes'
 import { encodeCursor } from '@/lib/table/rows/cursor'
 import { TableRowNotFoundError } from '@/lib/table/rows/errors'
 import {
@@ -71,6 +72,7 @@ import {
   selectRowIdPage,
 } from '@/lib/table/rows/ordering'
 import { pendingDeleteMask } from '@/lib/table/rows/pending-delete-mask'
+import { tableInWorkspace } from '@/lib/table/rows/scope'
 import {
   mutateTableRowsWithSecretProvenance,
   type TableRowProvenanceReader,
@@ -653,7 +655,7 @@ export async function replaceTableRowsWithTx(
       DELETE FROM ${userTableRows}
       WHERE ${and(
         eq(userTableRows.tableId, data.tableId),
-        eq(userTableRows.workspaceId, data.workspaceId)
+        tableInWorkspace(data.tableId, data.workspaceId)
       )}
       RETURNING 1
     )
@@ -861,7 +863,7 @@ export async function upsertRow(
       .where(
         and(
           eq(userTableRows.tableId, data.tableId),
-          eq(userTableRows.workspaceId, data.workspaceId),
+          tableInWorkspace(data.tableId, data.workspaceId),
           matchFilter
         )
       )
@@ -901,7 +903,7 @@ export async function upsertRow(
               and(
                 eq(userTableRows.id, matchedRowId),
                 eq(userTableRows.tableId, data.tableId),
-                eq(userTableRows.workspaceId, data.workspaceId)
+                tableInWorkspace(data.tableId, data.workspaceId)
               )
             )
             .returning()
@@ -1128,7 +1130,7 @@ export async function findRowMatches(
 
   const baseConditions = and(
     eq(userTableRows.tableId, table.id),
-    eq(userTableRows.workspaceId, table.workspaceId),
+    tableInWorkspace(table.id, table.workspaceId),
     deleteMask
   )
   let whereClause: SQL | undefined = baseConditions
@@ -1256,7 +1258,7 @@ export async function queryRows(
 
   const baseConditions = and(
     eq(userTableRows.tableId, table.id),
-    eq(userTableRows.workspaceId, table.workspaceId),
+    tableInWorkspace(table.id, table.workspaceId),
     deleteMask
   )
 
@@ -1281,28 +1283,19 @@ export async function queryRows(
   // Count and page drain are independent reads — run them concurrently so the
   // `includeTotal` hot path doesn't pay two serial round-trips. Filtered counts
   // go through the tenant-bounded variant (see countRowsTenantBounded); the
-  // unfiltered count already plans an index-only scan on the table_id prefix.
+  // whole table's total is kept as rows are written, so it counts nothing.
   // The count uses the full-view WHERE (no cursor seek): totals cover the whole
   // view, not the remaining pages.
   /**
    * The delete mask counts as a filter: it injects JSONB predicates into `baseConditions`, which
    * is exactly the plan shape `countRowsTenantBounded` exists to keep off a seq scan of the shared
-   * relation. Reading only `userClause` sent a masked-but-unfiltered count down the plain branch,
-   * bounded only by the statement timeout.
+   * relation, and the kept total still includes the rows it hides.
    */
   const hasFilter = Boolean(userClause || deleteMask)
   const countPromise = includeTotal
     ? hasFilter
       ? countRowsTenantBounded(whereClause)
-      : // Unfiltered count plans an index-only scan on the table_id prefix, but
-        // still runs under the read timeout so it can't pin a connection.
-        withReadGuards(async (trx) => {
-          const [r] = await trx
-            .select({ count: count() })
-            .from(userTableRows)
-            .where(whereClause ?? baseConditions)
-          return Number(r.count)
-        })
+      : withReadGuards((trx) => readCurrentRowCount(table.id, table.workspaceId, trx))
     : null
 
   // The inbound seek is honored whenever there's no custom sort; `keysetValid`
@@ -1782,7 +1775,7 @@ function selectRowRecord(
       and(
         eq(userTableRows.id, rowId),
         eq(userTableRows.tableId, tableId),
-        eq(userTableRows.workspaceId, workspaceId)
+        tableInWorkspace(tableId, workspaceId)
       )
     )
     .limit(1)
@@ -1867,7 +1860,7 @@ export async function requireTableRowIds(
       .where(
         and(
           eq(userTableRows.tableId, tableId),
-          eq(userTableRows.workspaceId, workspaceId),
+          tableInWorkspace(tableId, workspaceId),
           inArray(userTableRows.id, chunk)
         )
       )
@@ -1954,7 +1947,7 @@ export async function writeRowExecutionsPatches(params: {
             params.patches.map((patch) => patch.rowId)
           ),
           eq(userTableRows.tableId, params.tableId),
-          eq(userTableRows.workspaceId, params.workspaceId)
+          tableInWorkspace(params.tableId, params.workspaceId)
         )
       )
       .orderBy(asc(userTableRows.id))
@@ -1996,7 +1989,7 @@ async function updateRowContents(
     FROM jsonb_to_recordset(${rows}::jsonb) AS target(id text, patch jsonb)
     WHERE ${userTableRows.id} = target.id
       AND ${userTableRows.tableId} = ${tableId}
-      AND ${userTableRows.workspaceId} = ${workspaceId}
+      AND ${tableInWorkspace(tableId, workspaceId)}
     RETURNING ${userTableRows.id} AS id
   `)
   return new Set(updated.map((row) => row.id))
@@ -2153,7 +2146,7 @@ export async function updateRow(
         const condition = and(
           eq(userTableRows.id, data.rowId),
           eq(userTableRows.tableId, data.tableId),
-          eq(userTableRows.workspaceId, data.workspaceId)
+          tableInWorkspace(data.tableId, data.workspaceId)
         )
         /**
          * Execution metadata has its own sidecar clock. Lock the content row for
@@ -2476,7 +2469,7 @@ async function persistBulkUpdateBatch(params: {
           .where(
             and(
               eq(userTableRows.tableId, table.id),
-              eq(userTableRows.workspaceId, table.workspaceId),
+              tableInWorkspace(table.id, table.workspaceId),
               inArray(userTableRows.id, ids),
               filterClause
             )
@@ -2506,7 +2499,7 @@ async function persistBulkUpdateBatch(params: {
             .where(
               and(
                 eq(userTableRows.tableId, table.id),
-                eq(userTableRows.workspaceId, table.workspaceId),
+                tableInWorkspace(table.id, table.workspaceId),
                 inArray(userTableRows.id, batchIds)
               )
             )
@@ -2597,7 +2590,7 @@ export async function updateRowsByFilter(
 
   const baseConditions = and(
     eq(userTableRows.tableId, table.id),
-    eq(userTableRows.workspaceId, table.workspaceId)
+    tableInWorkspace(table.id, table.workspaceId)
   )
 
   const patch = deriveBulkUpdatePatch(data.data, table.schema, table, options.uncoercibleValues)
@@ -2869,7 +2862,7 @@ export async function batchUpdateRowsWithTx(
     .where(
       and(
         eq(userTableRows.tableId, data.tableId),
-        eq(userTableRows.workspaceId, data.workspaceId),
+        tableInWorkspace(data.tableId, data.workspaceId),
         inArray(userTableRows.id, rowIds)
       )
     )
@@ -3154,7 +3147,7 @@ export async function deleteRowsByFilter(
   // Find matching rows
   const baseConditions = and(
     eq(userTableRows.tableId, table.id),
-    eq(userTableRows.workspaceId, table.workspaceId)
+    tableInWorkspace(table.id, table.workspaceId)
   )
 
   const limit = data.limit

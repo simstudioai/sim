@@ -16,6 +16,7 @@ import { and, eq } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { TableRowLimitError, wouldExceedRowLimit } from '@/lib/table/billing'
 import type { DbTransaction } from '@/lib/table/planner'
+import { tableInWorkspace } from '@/lib/table/rows/scope'
 import { createExactEmptyTableRowSecretProvenance } from '@/lib/table/rows/secret-provenance'
 import {
   batchInsertRowsWithTx,
@@ -96,9 +97,7 @@ export async function writeKeyedRowsWithTx(
   const stored = await trx
     .select({ id: userTableRows.id, data: userTableRows.data })
     .from(userTableRows)
-    .where(
-      and(eq(userTableRows.tableId, table.id), eq(userTableRows.workspaceId, table.workspaceId))
-    )
+    .where(and(eq(userTableRows.tableId, table.id), tableInWorkspace(table.id, table.workspaceId)))
   const storedByKey = new Map<string, { id: string; data: RowData }>()
   // A stored row with no key value is no declared row's (the grid's "add row" makes one): it is
   // never matched, and kept.
