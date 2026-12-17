@@ -58,7 +58,7 @@ import {
   getProjectAccountDeletionBlockers,
   prepareProjectsForAccountDeletion,
 } from '@/lib/projects/account-deletion'
-import { appendTableEvent, type TableEvent } from '@/lib/table/events'
+import { announceCancelledTableWork, type CancelledDispatch } from '@/lib/table/cancelled-work'
 import {
   type CancelledCellMarker,
   cancelPendingMarkersForGovernedSubject,
@@ -682,65 +682,6 @@ async function purgeStorageObjects(userId: string, batches: StorageKeyBatch[]): 
 }
 
 /** One dispatch the deletion stopped, in the shape its terminal event needs. */
-interface CancelledDispatch {
-  id: string
-  tableId: string
-  scope: unknown
-  cursor: number
-  mode: string
-  isManualRun: boolean
-}
-
-/**
- * Publishes the terminal events for work the deletion cancelled.
- *
- * The cancels above are direct writes rather than the ordinary cancel path, so
- * nothing had announced them: a collaborator in a surviving workspace kept
- * watching a dispatch that will never advance and cells stuck on their in-flight
- * pill. These are the same two events `markActiveDispatchesCancelled` and the
- * cell writers publish, so the client reconciles exactly as it does for a Stop.
- *
- * After the commit, never inside it: an event announcing a rollback would be a
- * lie, and the SSE log is not transactional. Failures are logged rather than
- * raised — the account is already gone, and the periodic refetch is the backstop.
- */
-async function announceCancelledTableWork(
-  dispatches: CancelledDispatch[],
-  markers: CancelledCellMarker[]
-): Promise<void> {
-  const events = [
-    ...dispatches.map((dispatch) =>
-      appendTableEvent({
-        kind: 'dispatch' as const,
-        tableId: dispatch.tableId,
-        dispatchId: dispatch.id,
-        status: 'cancelled' as const,
-        scope: (dispatch.scope ?? undefined) as Extract<TableEvent, { kind: 'dispatch' }>['scope'],
-        cursor: dispatch.cursor,
-        mode: dispatch.mode as 'all' | 'incomplete' | 'new',
-        isManualRun: dispatch.isManualRun,
-      })
-    ),
-    ...markers.map((marker) =>
-      appendTableEvent({
-        kind: 'cell' as const,
-        tableId: marker.tableId,
-        rowId: marker.rowId,
-        groupId: marker.groupId,
-        status: 'cancelled' as const,
-        executionId: null,
-        jobId: null,
-        error: 'Cancelled',
-      })
-    ),
-  ]
-  const results = await Promise.allSettled(events)
-  const failed = results.filter((result) => result.status === 'rejected').length
-  if (failed > 0) {
-    logger.warn('Some cancellation events were not published during account deletion', { failed })
-  }
-}
-
 interface DeleteUserAccountOptions {
   /**
    * Keep keyed digests of the account's sign-in identities so a new account on
@@ -1081,7 +1022,7 @@ export async function deleteUserAccount(
 
   await invalidateReportingUsagePrefixes()
 
-  await announceCancelledTableWork(cancelledDispatches, cancelledMarkers)
+  await announceCancelledTableWork(cancelledDispatches, cancelledMarkers, 'account deletion')
 
   deliverRunStops(stoppedRuns, { mothershipBaseURL })
 

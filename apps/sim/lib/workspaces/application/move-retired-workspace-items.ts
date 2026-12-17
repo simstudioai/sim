@@ -27,6 +27,7 @@ import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
 import { lockWorkspaceProject } from '@/lib/projects/membership'
 import { notifyFileListChanged, notifyWorkspaceTablesChanged } from '@/lib/realtime/notify'
+import { announceCancelledTableWork } from '@/lib/table/cancelled-work'
 import { lockFileDirectories } from '@/lib/workspace-files/locks'
 import type { EditableFileOwner } from '@/lib/workspace-files/ownership'
 import { retiredWorkspaceOperations } from '@/lib/workspaces/member-workspaces/operations'
@@ -44,6 +45,7 @@ import {
 } from '@/lib/workspaces/retirement/move/knowledge-bases'
 import type { MoveScope } from '@/lib/workspaces/retirement/move/scope'
 import {
+  type CancelledTableWork,
   findTableBlockers,
   lockTables,
   rehomeTables,
@@ -70,6 +72,8 @@ interface MoveResult extends MovedRetiredWorkspaceItems {
   movedItems: MovedRetiredWorkspaceItems['items']
   source: MoveWorkspace
   target: MoveWorkspace | null
+  /** Table runs the move stopped, announced once it commits. */
+  cancelled: CancelledTableWork
 }
 
 type MoveWorkspace = Pick<
@@ -130,6 +134,11 @@ export const moveRetiredWorkspaceItems = defineAuthorizedOrganizationUseCase({
   },
   projectAudit: ({ result }) => auditEntries(result),
   async afterSuccess({ input, result }) {
+    await announceCancelledTableWork(
+      result.cancelled.dispatches,
+      result.cancelled.cells,
+      'retired workspace move'
+    )
     const kinds = new Set(result.movedItems.map((item) => item.kind))
     await Promise.all(
       [input.workspaceId, input.targetWorkspaceId].flatMap((id) => [
@@ -182,6 +191,7 @@ async function moveInTx(
   )
   if (blockers.length > 0) throw new RetiredItemsNotMovableError(blockers)
 
+  let cancelled: CancelledTableWork = { dispatches: [], cells: [] }
   if (pending.length > 0 && target) {
     for (const kind of MOVABLE_RETIRED_ITEM_KINDS) {
       const itemIds = idsOf(pending, kind)
@@ -203,7 +213,7 @@ async function moveInTx(
     const storageBytes =
       (await rehomeKnowledgeBases(tx, scope, knowledgeBases)) +
       (await rehomeFiles(tx, scope, files))
-    await rehomeTables(tx, scope, tables)
+    cancelled = await rehomeTables(tx, scope, tables)
     await moveStorageUsage(tx, scope, storageBytes)
   }
 
@@ -219,6 +229,7 @@ async function moveInTx(
     movedItems: pending.map(inTarget),
     source,
     target,
+    cancelled,
   }
 }
 

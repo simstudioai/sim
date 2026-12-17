@@ -538,13 +538,13 @@ function cancelledCell() {
   }
 }
 
-/** Cancels every unfinished cell run of the tables, in the caller's transaction. */
+/** Cancels every unfinished cell run of the tables, in the caller's transaction, returning them. */
 export async function cancelUnfinishedCells(
   trx: DbOrTx,
   tableIds: readonly string[]
-): Promise<void> {
-  if (tableIds.length === 0) return
-  await trx
+): Promise<CancelledCellMarker[]> {
+  if (tableIds.length === 0) return []
+  return trx
     .update(tableRowExecutions)
     .set(cancelledCell())
     .where(
@@ -553,6 +553,11 @@ export async function cancelUnfinishedCells(
         inArray(tableRowExecutions.status, ['pending', 'queued', 'running'])
       )
     )
+    .returning({
+      tableId: tableRowExecutions.tableId,
+      rowId: tableRowExecutions.rowId,
+      groupId: tableRowExecutions.groupId,
+    })
 }
 
 /** One cell whose unclaimed marker {@link cancelPendingMarkersForGovernedSubject} stopped. */

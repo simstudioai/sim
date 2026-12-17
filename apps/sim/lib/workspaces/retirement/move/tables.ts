@@ -11,14 +11,21 @@ import { and, asc, eq, gt, inArray, isNull } from 'drizzle-orm'
 import type { RetiredItemBlocker } from '@/lib/api/contracts/v2/retired-workspaces'
 import { enqueueOutboxEvents } from '@/lib/core/outbox/service'
 import type { DbTransaction } from '@/lib/db/types'
+import type { CancelledDispatch } from '@/lib/table/cancelled-work'
 import { TABLE_JOB_STALE_THRESHOLD_MINUTES, TABLE_LIMITS } from '@/lib/table/constants'
-import { cancelUnfinishedCells } from '@/lib/table/rows/executions'
+import { type CancelledCellMarker, cancelUnfinishedCells } from '@/lib/table/rows/executions'
 import type { TableSchema } from '@/lib/table/types'
 import { WORKSPACE_ITEM_RESTAMP_EVENT } from '@/lib/workspaces/retirement/move/restamp-event'
 import { freeName, type MoveScope } from '@/lib/workspaces/retirement/move/scope'
 
 /** Time a cell's worker takes to write its last state after its run limit. */
 const CELL_STOP_MARGIN_MS = 5 * 60 * 1000
+
+/** The runs a move stopped, to announce once it commits. */
+export interface CancelledTableWork {
+  dispatches: CancelledDispatch[]
+  cells: CancelledCellMarker[]
+}
 
 interface LockedTable {
   id: string
@@ -122,8 +129,12 @@ async function findBusyTables(
   cellRunLimitMs: number
 ): Promise<Set<string>> {
   const staleBefore = new Date(Date.now() - TABLE_JOB_STALE_THRESHOLD_MINUTES * 60 * 1000)
-  /** A running cell is written when its worker starts it and as it goes, until its run limit. */
-  const writtenBefore = new Date(Date.now() - cellRunLimitMs - CELL_STOP_MARGIN_MS)
+  /**
+   * A running cell is written when its worker starts it and as it goes, until its run limit. With no
+   * limit, nothing tells a dead one from a slow one, so every running cell holds the table.
+   */
+  const writtenBefore =
+    cellRunLimitMs > 0 ? new Date(Date.now() - cellRunLimitMs - CELL_STOP_MARGIN_MS) : null
   const jobs = await tx
     .selectDistinct({ id: tableJobs.tableId })
     .from(tableJobs)
@@ -141,7 +152,7 @@ async function findBusyTables(
       and(
         inArray(tableRowExecutions.tableId, tableIds),
         eq(tableRowExecutions.status, 'running'),
-        gt(tableRowExecutions.updatedAt, writtenBefore)
+        writtenBefore ? gt(tableRowExecutions.updatedAt, writtenBefore) : undefined
       )
     )
   return new Set([...jobs, ...cells].map(({ id }) => id))
@@ -164,8 +175,8 @@ export async function rehomeTables(
   tx: DbTransaction,
   { targetWorkspaceId, ownerId }: MoveScope,
   tables: readonly LockedTable[]
-): Promise<void> {
-  if (tables.length === 0) return
+): Promise<CancelledTableWork> {
+  if (tables.length === 0) return { dispatches: [], cells: [] }
   const ids = tables.map((table) => table.id)
   const now = new Date()
   await tx
@@ -180,7 +191,7 @@ export async function rehomeTables(
       updatedAt: now,
     })
     .where(and(inArray(tableJobs.tableId, ids), eq(tableJobs.status, 'running')))
-  await tx
+  const dispatches = await tx
     .update(tableRunDispatches)
     .set({ status: 'cancelled', cancelledAt: now })
     .where(
@@ -189,7 +200,15 @@ export async function rehomeTables(
         inArray(tableRunDispatches.status, ['pending', 'dispatching'])
       )
     )
-  await cancelUnfinishedCells(tx, ids)
+    .returning({
+      id: tableRunDispatches.id,
+      tableId: tableRunDispatches.tableId,
+      scope: tableRunDispatches.scope,
+      cursor: tableRunDispatches.cursor,
+      mode: tableRunDispatches.mode,
+      isManualRun: tableRunDispatches.isManualRun,
+    })
+  const cells = await cancelUnfinishedCells(tx, ids)
   for (const child of [tableJobs, tableRunDispatches, tableViews]) {
     await tx
       .update(child)
@@ -231,4 +250,5 @@ export async function rehomeTables(
     WORKSPACE_ITEM_RESTAMP_EVENT,
     ids.map((itemId) => ({ kind: 'table', itemId }))
   )
+  return { dispatches, cells }
 }

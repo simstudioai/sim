@@ -75,6 +75,7 @@ import {
 } from '@/lib/table/application/exports'
 import { queryTableRows } from '@/lib/table/application/rows'
 import { updateColumnConstraints } from '@/lib/table/columns/service'
+import { readTableEventsSince } from '@/lib/table/events'
 import { markTableJobRunningInWorkspace, updateJobProgress } from '@/lib/table/jobs/service'
 import { readCurrentRowsVersion } from '@/lib/table/row-changes'
 import type { WorkflowGroup } from '@/lib/table/types'
@@ -1261,7 +1262,7 @@ describe('moving items out of a retired workspace', () => {
 
       await expect(
         updateColumnConstraints({ tableId: table.id, columnName: 'note', unique: true }, 'test')
-      ).rejects.toThrow()
+      ).rejects.toThrow('Cannot set column "note" as unique: duplicate values exist')
       const [definition] = await db
         .select({ schema: userTableDefinitions.schema })
         .from(userTableDefinitions)
@@ -1369,11 +1370,31 @@ describe('moving items out of a retired workspace', () => {
         .where(eq(tableRowExecutions.tableId, table.id))
         .orderBy(asc(tableRowExecutions.rowId))
       expect(cells.map((cell) => cell.status)).toEqual(['cancelled', 'cancelled', 'completed'])
+      const announced = await readTableEventsSince(table.id, 0)
+      expect(announced.status === 'ok' ? announced.events.map((entry) => entry.event) : []).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            kind: 'dispatch',
+            dispatchId: dispatch.id,
+            status: 'cancelled',
+          }),
+          expect.objectContaining({ kind: 'cell', rowId: `${table.id}-0`, status: 'cancelled' }),
+          expect.objectContaining({ kind: 'cell', rowId: `${table.id}-1`, status: 'cancelled' }),
+        ])
+      )
       const [run] = await db
         .select()
         .from(tableRunDispatches)
         .where(eq(tableRunDispatches.id, dispatch.id))
       expect(run).toMatchObject({ status: 'cancelled', workspaceId: targetId })
+    })
+
+    it('holds a running cell while runs have no time limit', async () => {
+      setEnvFlags({ isBillingEnabled: false })
+      const table = await insertTable([ENRICHMENT])
+      await insertCell(table, { status: 'running', executionId: 'run-1', updatedAt: LONG_AGO })
+      await retire()
+      expect(await refusal([table])).toEqual([blocked(table, 'busy')])
     })
 
     it('drops a cell queued before it moved, leaving it cancelled', async () => {
@@ -1630,6 +1651,20 @@ describe('moving items out of a retired workspace', () => {
       const [result] = await settled
       return result
     }
+
+    it('claims no job in the old workspace once a move of the table is under way', async () => {
+      const table = await insertTable()
+      const result = await inOrder(
+        (tx) =>
+          tx
+            .update(userTableDefinitions)
+            .set({ workspaceId: targetId })
+            .where(eq(userTableDefinitions.id, table.id)),
+        () => markTableJobRunningInWorkspace(table.id, sourceId, generateId(), 'import')
+      )
+      expect(result).toEqual({ status: 'fulfilled', value: false })
+      expect(await db.$count(tableJobs, eq(tableJobs.tableId, table.id))).toBe(0)
+    })
 
     it('moves nothing once the member’s return has restored the workspace', async () => {
       const file = await upload('text', 'notes.txt')
