@@ -47,7 +47,7 @@ POST starts runs by default. Enable **Accept Other HTTP Methods** to accept GET,
 
 ### Deduplication
 
-Send a stable `Idempotency-Key` for each event, or set **Deduplication Field (Optional)** to a scalar payload path such as `event.id`. Reuse that value for retries of the same event. Duplicate delivery identifiers are skipped within the deduplication window, currently seven days.
+Send a stable `Idempotency-Key` for each event, or set **Deduplication Field (Optional)** to a scalar payload path such as `event.id`. Reuse that value for retries of the same event. A delivery whose identifier Sim has seen in the last seven days is skipped.
 
 Without an identifier, repeated identical payloads can start separate runs. A field containing an object is not a scalar delivery identifier.
 

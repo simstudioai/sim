@@ -5,6 +5,7 @@ import { createLogger } from '@sim/logger'
 import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { getErrorMessage } from '@sim/utils/errors'
 import { and, asc, inArray, isNull } from 'drizzle-orm'
+import { recordContentUse } from '@/lib/content-use/record'
 import type { AuthorizingUseCase } from '@/lib/core/application'
 import { requireAdmittedContent } from '@/lib/core/application/content-delivery'
 import { isDocSandboxEnabled } from '@/lib/core/config/env-flags'
@@ -437,7 +438,11 @@ async function requeueRenderedSearchArtifact(completion: FileSearchArtifactCompl
 }
 
 /** Renders only source-owned dependencies, then rechecks the source, every input, and current authority. */
-function defineArtifactRead(view: ArtifactView) {
+/**
+ * `recordsUse` is false for a read whose caller returns only part of it, or still has checks to
+ * pass, and records the use itself from the result's `receipt`.
+ */
+function defineArtifactRead(view: ArtifactView, { recordsUse }: { recordsUse: boolean }) {
   const snapshotSource = defineSnapshotSource(view)
   const snapshotDependencies = defineSnapshotDependencies(view)
   return defineAuthorizedProjectFileUseCase<
@@ -517,7 +522,10 @@ function defineArtifactRead(view: ArtifactView) {
         provenance: result.secretProvenance,
         view,
       })
-      await reportWorkspaceFileDelivery(result.secretProvenance, result.file.id)
+      await reportWorkspaceFileDelivery(result.secretProvenance, result.file.id, {
+        inputFileIds: result.receipt.files.map((file) => file.id),
+        recordUse: recordsUse,
+      })
       const completion = renderedSearchArtifacts.get(result)
       renderedSearchArtifacts.delete(result)
       if (completion) await requeueRenderedSearchArtifact(completion)
@@ -526,13 +534,18 @@ function defineArtifactRead(view: ArtifactView) {
 }
 
 /** A Project file's stored or rendered bytes. No redaction reaches them, so a secret refuses the read. */
-export const readProjectFileArtifact = defineArtifactRead('opaque')
+export const readProjectFileArtifact = defineArtifactRead('opaque', { recordsUse: true })
+
+/** The same read for a Project zip, which records what it carries once the archive passes its checks. */
+export const readProjectFileArtifactForArchive = defineArtifactRead('opaque', { recordsUse: false })
 
 /** Admitted as text, so these bytes never leave except as extracted text. */
-const readProjectFileArtifactAsText = defineArtifactRead('complete')
+const readProjectFileArtifactAsText = defineArtifactRead('complete', { recordsUse: false })
 
 interface ProjectFileTextInput extends ProjectFileTarget {
   fileId: string
+  /** False for a read that only searches the text (a grep scan), which records matches itself. */
+  recordUse?: boolean
   maxBytes?: number
   offset?: number
   limit?: number
@@ -543,6 +556,8 @@ interface ProjectFileTextResult extends ExtractedFileText {
   file: OwnedFileRecord<ProjectOwner>
   contentType: string
   secretProvenance: WorkspaceFileSecretProvenance
+  /** The file and every file its rendered text was compiled from. */
+  usedFileIds: string[]
 }
 
 /**
@@ -599,11 +614,15 @@ export const readProjectFileText: AuthorizingUseCase<
         signal: args.request?.signal,
       }
     )
+    const usedFileIds = artifact.receipt.files.map((file) => file.id)
+    // A degraded read returns a placeholder, not the file's content.
+    if (input.recordUse !== false && !extracted.degraded) recordContentUse({ fileIds: usedFileIds })
     return {
       ...extracted,
       file: artifact.file,
       contentType: artifact.contentType,
       secretProvenance: artifact.secretProvenance,
+      usedFileIds,
     }
   },
 }

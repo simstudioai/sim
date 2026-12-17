@@ -4,6 +4,10 @@ export {
 } from '@/components/emails/notifications/permission-access-request-email'
 export { ConnectionNeedsReconnectEmail } from './connection-needs-reconnect-email'
 export { DeprecatedModelEmail } from './deprecated-model-email'
+export {
+  type InactiveWorkspaceEmailRow,
+  InactiveWorkspacesEmail,
+} from './inactive-workspaces-email'
 export { MeetingSharedEmail } from './meeting-shared-email'
 export { OrganizationWebhookDisabledEmail } from './organization-webhook-disabled-email'
 export { ScheduleDisabledEmail } from './schedule-disabled-email'

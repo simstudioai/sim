@@ -20,6 +20,7 @@ const FILE: ListFilesResponse['data'][number] = {
   uploadedByEmail: 'user@example.test',
   uploadedAt: '2026-09-06T00:00:00.000Z',
   updatedAt: '2026-09-06T00:00:00.000Z',
+  lastUsedAt: null,
   deletedAt: null,
 }
 const originalLevel = chalk.level

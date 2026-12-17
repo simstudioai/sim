@@ -1065,7 +1065,7 @@ send a placeholder is held back too (reason placeholder), and an MCP call its se
 read-only says so (reason mcp-read-only). Reads, model calls and code run for real; code in a
 remote sandbox (shell, Python, imports) runs for real too, its network requests included, and is
 listed in sideEffects.unchecked. Child workflows run
-dry too; custom, Human in the loop and Wait blocks are answered whole, so the run never pauses.
+dry too; custom, Human and Wait blocks are answered whole, so the run never pauses.
 --allow <block> sends that block's writes for real (use a test resource). --mock <block>=<json>
 answers a block with fixed output, to steer a branch; --mock-from <runId> with a bare
 --mock <block> answers it with the output that run recorded. --allow and --mock also name a

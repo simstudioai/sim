@@ -187,6 +187,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'correctionsAt',
     'updatedAt',
   ],
+  contentUseTracking: ['id', 'trackingStartedAt'],
   activityRollupBlocked: ['bucketStart', 'attempts', 'retryAt'],
   activityRollupDirty: ['workspaceId', 'bucketStart', 'dueAt', 'attempts'],
   activityRollupInflight: ['workspaceId', 'bucketStart', 'nextCheckAt', 'attempts'],
@@ -578,6 +579,8 @@ export const GENERATED_SCHEMA_TABLES = {
     'requireSso',
     'requireTwoFactor',
     'memberWorkspacesEnabled',
+    'inactiveWorkspaceReportEnabled',
+    'inactiveWorkspaceReportSentAt',
     'dataRetentionSettings',
     'meetingSettings',
     'orgUsageLimit',
@@ -807,6 +810,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'workspaceMode',
     'billedAccountUserId',
     'storageUsedBytes',
+    'lastRunAt',
     'allowPersonalApiKeys',
     'inboxEnabled',
     'inboxAddress',
@@ -2186,6 +2190,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'deletedAt',
     'detachedAt',
     'detachReservedBytes',
+    'restorableUntil',
   ],
   knowledgeConnectorPartition: [
     'connectorId',
@@ -2754,6 +2759,8 @@ export const GENERATED_SCHEMA_TABLES = {
     'createdAt',
     'updatedAt',
   ],
+  documentLastUsed: ['documentId', 'lastUsedAt'],
+  workspaceFileLastUsed: ['fileId', 'lastUsedAt'],
 } as const
 
 /** Every `pgEnum` export mapped to its values. */

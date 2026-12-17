@@ -20,6 +20,10 @@ export interface SearchKnowledgeAsExecutorInput {
   signal?: AbortSignal
 }
 
+/**
+ * Searches as the executor for the hallucination guardrail. Its results go to a judge model, not to
+ * a person or an agent, so they are not a use of the documents.
+ */
 export async function searchKnowledgeAsExecutor({
   knowledgeBaseIds,
   query,
@@ -49,6 +53,7 @@ export async function searchKnowledgeAsExecutor({
       query,
       topK,
       surface: 'workflow',
+      recordUse: false,
       resolveBillingAttribution: async () => billingAttribution,
       resultSecretRegistry,
     },

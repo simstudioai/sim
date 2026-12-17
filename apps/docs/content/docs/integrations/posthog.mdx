@@ -16,7 +16,7 @@ Choose event capture or batch capture to record activity. For reporting, retriev
 
 ## Person deletion
 
-**Delete Person** submits a person ID to PostHog's bulk-deletion endpoint without requesting event or recording deletion. [PostHog can accept the request and queue it for background deletion](https://posthog.com/docs/privacy/data-storage). Sim currently checks `persons_deleted`, so a queued deletion can appear as a failed block. Verify the person in PostHog before treating that result as unchanged data or retrying.
+**Delete Person** asks PostHog to delete one person; it does not delete their events or recordings. [PostHog can queue the deletion to run in the background](https://posthog.com/docs/privacy/data-storage). The block succeeds with the status `Person deletion queued` in that case, and the person can stay visible in PostHog until the deletion finishes. If no matching person is found, the block fails.
 {/* MANUAL-CONTENT-END */}
 
 ## Use the block [#usage-instructions]
@@ -139,7 +139,7 @@ Get detailed information about a specific person in PostHog by their ID or UUID.
 
 ### PostHog Delete Person
 
-Request deletion of one PostHog person. Associated event and recording deletion is not requested. Deletion can be queued asynchronously even when the current result reports no person deleted.
+Request deletion of one PostHog person. Their events and recordings are not deleted. PostHog may queue the deletion, which is reported as success with the status "Person deletion queued".
 
 <ReferenceDetails>
 

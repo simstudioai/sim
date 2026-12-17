@@ -24,6 +24,7 @@ import {
 } from '@/lib/api/list-query'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
+import { inactiveWorkspaceCutoff, isInactiveWorkspace } from '@/lib/workspaces/inactivity'
 import { isMemberWorkspace, isNotMemberWorkspace } from '@/lib/workspaces/member-workspaces/scope'
 
 export interface OrganizationListOptions<SortBy extends string> {
@@ -164,6 +165,8 @@ export interface OrganizationWorkspaceFilters {
   kind?: OrganizationWorkspaceKind | readonly OrganizationWorkspaceKind[]
   status?: OrganizationWorkspaceStatus
   memberUserId?: string
+  /** Only workspaces nobody has visited or run anything in for 90 days ({@link isInactiveWorkspace}). */
+  activity?: 'inactive'
 }
 
 const workspaceKindFilters = {
@@ -267,6 +270,9 @@ export async function listOrganizationWorkspaceRecords(
         workspaceKindFilter(options.kind),
         options.status ? workspaceStatusFilters[options.status] : undefined,
         options.memberUserId ? eq(workspace.memberUserId, options.memberUserId) : undefined,
+        options.activity === 'inactive'
+          ? isInactiveWorkspace(inactiveWorkspaceCutoff())
+          : undefined,
         workspaceOrMemberSearch(options.search),
         resumeKeyset(keys, options.cursorKeys, options.sortOrder)
       )
