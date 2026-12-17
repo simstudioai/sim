@@ -6,10 +6,12 @@ import {
   BEDROCK_SAVED_CREDENTIAL_INPUTS,
   getModelOptionsWithAuto,
   getProviderCredentialSubBlocks,
+  getRouterModelOptions,
   PROVIDER_CREDENTIAL_INPUTS,
   resolveModelProviderId,
 } from '@/blocks/utils'
 import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
+import { getEvaluationModels } from '@/providers/models'
 
 interface TargetBlock {
   id: string
@@ -117,6 +119,8 @@ Respond with a JSON object containing:
 - reasoning: A brief explanation (1-2 sentences) of why you chose this route`
 }
 
+const EVALUATION_MODELS = getEvaluationModels()
+
 /**
  * Legacy Router Block (block-based routing).
  * Hidden from toolbar but still supported for existing workflows.
@@ -220,12 +224,13 @@ export const RouterV2Block: BlockConfig = {
   authMode: AuthMode.ApiKey,
   docsLink: 'https://docs.sim.ai/workflows/blocks/router',
   longDescription:
-    'Intelligently route workflow execution to different paths based on context analysis. Define multiple routes with descriptions, and an LLM will determine which route to take based on the provided context.',
+    'Intelligently route workflow execution to different paths based on context analysis. Define multiple routes with descriptions, and an LLM or a decision model will determine which route to take based on the provided context.',
   bestPractices: `
   - Write clear, specific descriptions for each route
   - The context field should contain all relevant information for routing decisions
   - Route descriptions should be mutually exclusive when possible
   - Use descriptive route names to make the workflow readable
+  - Decision models (Jev, Gemini Decision, GPT-6 Luna Decisions) return a confidence instead of a reasoning
   `,
   category: 'blocks',
   bgColor: '#28C43F',
@@ -249,10 +254,13 @@ export const RouterV2Block: BlockConfig = {
       placeholder: 'Type or select a model...',
       required: true,
       defaultValue: DEFAULT_BLOCK_MODEL,
-      options: getModelOptionsWithAuto,
+      options: getRouterModelOptions,
     },
     ...getProviderCredentialSubBlocks({ bedrockSavedCredential: true }),
-    getModelFallbackSubBlock(),
+    {
+      ...getModelFallbackSubBlock(),
+      condition: { field: 'model', value: EVALUATION_MODELS, not: true },
+    },
   ],
   tools: {
     access: [...MODEL_PROVIDER_ACCESS_IDS],
@@ -274,7 +282,16 @@ export const RouterV2Block: BlockConfig = {
     tokens: { type: 'json', description: 'Token usage' },
     cost: { type: 'json', description: 'Cost information' },
     selectedRoute: { type: 'string', description: 'Selected route ID' },
-    reasoning: { type: 'string', description: 'Explanation of why this route was chosen' },
+    reasoning: {
+      type: 'string',
+      description: 'Explanation of why this route was chosen',
+      condition: { field: 'model', value: EVALUATION_MODELS, not: true },
+    },
+    confidence: {
+      type: 'number',
+      description: 'How sure the decision model is of the route, from 0 to 1',
+      condition: { field: 'model', value: EVALUATION_MODELS, allowReference: true },
+    },
     selectedPath: { type: 'json', description: 'Selected routing path' },
   },
 }
