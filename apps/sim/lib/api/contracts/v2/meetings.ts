@@ -1,5 +1,4 @@
 import { z } from 'zod'
-import { seq } from '@/lib/api/contracts/meetings'
 import { noInputSchema } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import { v2OrganizationParamsSchema } from '@/lib/api/contracts/v2/organizations'
@@ -126,8 +125,11 @@ const v2MeetingTranscriptLineSchema = z
     description: 'One line of a meeting transcript.',
   })
 
-/** What a transcript cursor resumes after: the number of the last line read. */
-export const v2MeetingTranscriptCursorKeysSchema = z.tuple([seq])
+/**
+ * What a transcript cursor resumes after: the number of the last line read. Bounded, so that a
+ * forged one cannot overflow the column.
+ */
+export const v2MeetingTranscriptCursorKeysSchema = z.tuple([z.number().int().min(0).max(1_000_000)])
 
 export const v2ListMeetingsContract = defineRouteContract({
   method: 'GET',

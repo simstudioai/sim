@@ -125,7 +125,7 @@ export async function loadSummaries(
     import(path.join(ROOT, 'apps/sim/lib/api/contracts/v2/openapi/unpublished.ts')),
   ])
   /** Runtime help retains canonical metadata even when its public reference is unpublished. */
-  const specs: Record<string, any>[] = unpublishedDocumentation.map(
+  const specs: { paths?: Record<string, unknown> }[] = unpublishedDocumentation.map(
     ({ document }: { document: unknown }) => generateOpenApiDocument(document)
   )
   for (const file of specFiles()) {
