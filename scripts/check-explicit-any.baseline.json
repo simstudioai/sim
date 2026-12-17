@@ -1015,7 +1015,7 @@
     "scripts/check-fork-dependent-coverage.ts": 2,
     "scripts/check-import-specifiers.ts": 1,
     "scripts/create-single-release.ts": 2,
-    "scripts/generate-docs.ts": 40,
+    "scripts/generate-docs.ts": 25,
     "scripts/generate-v2-cli-api.ts": 3
   },
   "nonNullAssertion": {
@@ -1813,7 +1813,6 @@
     "packages/sim-cli/src/transfer/embedded-files.test.ts": 1,
     "packages/sim-setup/src/lifecycle.test.ts": 3,
     "packages/workflow-types/src/workflow.ts": 1,
-    "scripts/create-single-release.ts": 1,
-    "scripts/generate-docs.ts": 2
+    "scripts/create-single-release.ts": 1
   }
 }

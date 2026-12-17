@@ -15,7 +15,7 @@ import {
   withRequestSignal,
 } from '@/lib/sim-search/live/http'
 import { readHubSpotMcp, searchHubSpotMcp } from '@/lib/sim-search/live/hubspot-mcp'
-import { type DocumentLink, locateDocumentLink } from '@/lib/sim-search/live/links'
+import { type DocumentLink, isOnHost, locateDocumentLink } from '@/lib/sim-search/live/links'
 import { readLucidMcp, searchLucidMcp } from '@/lib/sim-search/live/lucid-mcp'
 import { createManagedSearchMcpClient } from '@/lib/sim-search/live/managed-mcp'
 import { isManagedSearchMcpProvider } from '@/lib/sim-search/live/managed-mcp-config'
@@ -98,6 +98,11 @@ export interface LiveAccountSession {
    */
   locate(link: DocumentLink): Promise<Reference | undefined>
   /**
+   * Whether a GitLab link names this account's own host. Compares hosts only, so it says nothing
+   * about whether the linked project exists.
+   */
+  sharesHost(link: DocumentLink): boolean
+  /**
    * Full text of a search result whose provider returned only an excerpt or metadata; `signal`
    * cancels the read when its preview is no longer wanted.
    */
@@ -118,6 +123,8 @@ interface OpenLiveAccountSessionInput {
   policies: Record<string, unknown>
   signal: AbortSignal
   pool?: PinnedConnectionPool
+  /** Until when, in epoch milliseconds, an empty search may look again; absent, it never does. */
+  emptyRetryUntil?: number
   /** Native searches this session serves; each gets the budget a separate call would have. */
   searches?: number
 }
@@ -166,6 +173,7 @@ export async function openLiveAccountSession(
           token: resolved.accessToken,
           client,
           signal,
+          emptyRetryUntil: input.emptyRetryUntil,
         })
       : undefined
   const openMcp = async () => {
@@ -349,6 +357,8 @@ export async function openLiveAccountSession(
       const located = await locateDocumentLink(link, { client, origin })
       return located && (connectionBinding ? { ...located, connectionBinding } : located)
     },
+    sharesHost: (link) =>
+      link.provider === 'gitlab' && provider === 'gitlab' && isOnHost(link, origin),
     async previewText(document, previewSignal) {
       if (admin || !client) return undefined
       return previewNativeText(provider, withRequestSignal(client, previewSignal), document)

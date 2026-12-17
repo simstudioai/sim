@@ -213,8 +213,12 @@ export function sealBlockSubBlocks<T>(blockType: string, subBlocks: T): T {
 
 interface SealedJsonOptions {
   dataType: 'json' | 'jsonb'
-  /** Where the column keeps typed secrets; see {@link SecretLeafShape}. */
-  shape: SecretLeafShape
+  /**
+   * Where the column keeps typed secrets; see {@link SecretLeafShape}. Without one, writes are
+   * stored as given while reads still open sealed leaves. A column starts that way for one release,
+   * so every process that reads it can open envelopes before any writer stores one.
+   */
+  shape?: SecretLeafShape
 }
 
 /**
@@ -231,7 +235,7 @@ export function sealedJson(name: string, { dataType, shape }: SealedJsonOptions)
       return dataType
     },
     toDriver(value) {
-      return JSON.stringify(sealWorkflowSecrets(value, shape))
+      return JSON.stringify(shape ? sealWorkflowSecrets(value, shape) : value)
     },
     fromDriver(value) {
       const opened = openStoredJson(value)

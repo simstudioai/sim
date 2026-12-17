@@ -448,13 +448,7 @@ export function extractIdentity(properties: CrunchbaseProperties | undefined): {
   }
 }
 
-/**
- * Builds a Search API body.
- *
- * Shared at runtime only — each tool still spells out its own `params` and
- * `outputs` literally, because the docs generator reads tool sources statically
- * and cannot follow a spread from this module.
- */
+/** Builds a Search API body. */
 export function buildSearchBody(
   params: CrunchbaseSearchParams,
   defaultFieldIds?: readonly string[]

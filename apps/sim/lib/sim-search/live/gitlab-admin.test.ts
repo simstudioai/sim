@@ -60,14 +60,19 @@ const grant = groupToken({
   groupId: 'repository',
 })!
 const client = { json: vi.fn(), text: vi.fn(), bytes: vi.fn() }
-const session = (config: Record<string, unknown> = source.config) =>
+const session = (
+  config: Record<string, unknown> = source.config,
+  emptyRetryUntil?: number,
+  signal = AbortSignal.timeout(5000)
+) =>
   createAdminGitLabSession({
     owner: { organizationId: 'org' },
     userId: 'reader',
     source: { ...source, config },
     token: 'admin-token',
     client,
-    signal: AbortSignal.timeout(5000),
+    signal,
+    emptyRetryUntil,
   })
 const file = { id: 'src/a.ts', container: '42', kind: 'code', revision: 'main' }
 
@@ -606,6 +611,273 @@ describe('administrator-managed GitLab group search with CSV permissions', () =>
       return { documents: [] }
     })
     await expect(groupSearch()).rejects.toThrow('Slow down.')
+  })
+  describe('when no result holds every word', () => {
+    const question = 'rotate the billing credentials runbook'
+    /**
+     * GitLab's search over one issue, one merge request and one wiki page that each lack a word of
+     * the question, with a group wiki search refused unless advanced search runs.
+     */
+    const text = 'Rotate billing credentials'
+    const issue = (iid: number, row: Record<string, unknown> = {}) => ({
+      project_id: 42,
+      iid,
+      title: text,
+      state: 'opened',
+      confidential: false,
+      web_url: `https://gitlab.example.com/i/${iid}`,
+      ...row,
+    })
+    const gitlab = async ({
+      advanced = true,
+      strict = [],
+      partial,
+      relaxedFailure,
+    }: {
+      advanced?: boolean
+      /** Issues holding every word. */
+      strict?: Record<string, unknown>[]
+      /** The only results holding some of the words, in place of the standard ones. */
+      partial?: Record<string, unknown>[]
+      relaxedFailure?: string
+    } = {}) => {
+      const actual = await vi.importActual<typeof import('@/lib/sim-search/live/gitlab')>(
+        '@/lib/sim-search/live/gitlab'
+      )
+      mocks.search.mockImplementation(actual.searchGitLab)
+      const permissions = await vi.importActual<typeof import('@/connectors/gitlab/permissions')>(
+        '@/connectors/gitlab/permissions'
+      )
+      mocks.acl.mockImplementation(permissions.getGitLabDocumentAcls)
+      const rows: Record<string, Record<string, unknown>[]> = partial
+        ? { issues: partial }
+        : {
+            issues: [issue(1), issue(2, { project_id: 99 }), issue(3, { title: 'Billing page' })],
+            wiki_blobs: [{ project_id: 42, path: 'ops.md', filename: 'ops.md', data: text }],
+          }
+      const searches: { scope: string; search: string }[] = []
+      client.json.mockImplementation(
+        async (path: string, options?: { query?: Record<string, string> }) => {
+          if (path === '/api/v4/groups/7') return { id: 7, full_path: 'team' }
+          if (path === '/api/v4/user') return tokenUser
+          if (!path.endsWith('/search')) return project
+          const { scope = '', search = '' } = options?.query ?? {}
+          searches.push({ scope, search })
+          if (!path.startsWith('/api/v4/groups/')) return []
+          if (scope === 'wiki_blobs' && !advanced)
+            throw new NativeSearchError('unavailable', 'Refused', undefined, 400)
+          const alternatives = search.split(' | ')
+          if (alternatives.length === 1) return scope === 'issues' ? strict.splice(0, 2) : []
+          if (scope === relaxedFailure)
+            throw new NativeSearchError('unavailable', 'Failed', undefined, 500)
+          // GitLab answers a query of more than five alternatives with nothing.
+          return advanced && alternatives.length <= 5 ? (rows[scope] ?? []) : []
+        }
+      )
+      return {
+        /** The scopes searched for any of the words, in order. */
+        relaxed: () =>
+          searches.flatMap(({ scope, search }) => (search.includes(' | ') ? [scope] : [])),
+      }
+    }
+    const ask = async (
+      query: string,
+      config: Record<string, unknown> = groupConfig,
+      emptyRetryUntil: number | undefined = Date.now() + 20_000
+    ) => (await session(config, emptyRetryUntil)).search({ query, limit: 10, scopes: [] })
+    const found = (page: { documents: { kind?: string; id: string }[] }) =>
+      page.documents.map(({ kind, id }) => `${kind}:${id}`).sort()
+
+    /** Grants the reader more projects of the group, returning their IDs. */
+    const grantOthers = async (count: number) => {
+      const others = Array.from({ length: count }, (_, n) => 101 + n)
+      const [stored] = await mocks.metadata()
+      mocks.metadata.mockResolvedValue([
+        {
+          ...stored,
+          metadata: {
+            ...stored.metadata,
+            projects: [
+              ...stored.metadata.projects,
+              ...others.map((id) => ({ id, path: `team/other-${id}` })),
+            ],
+          },
+        },
+      ])
+      mocks.grants.mockResolvedValue(new Set([42, ...others].map((id) => `project:${id}`)))
+      return others
+    }
+
+    it('adds results holding most words, only from granted projects, for three more searches', async () => {
+      const { relaxed } = await gitlab()
+      const page = await ask(question)
+      expect(found(page)).toEqual(['issues:1', 'wiki:ops.md'])
+      expect(page.documents.find(({ kind }) => kind === 'wiki')?.url).toBe(
+        'https://gitlab.example.com:8443/team/repo/-/wikis/ops.md'
+      )
+      expect(page.message).toContain('Few results contained every search term')
+      expect(relaxed().sort()).toEqual(['issues', 'merge_requests', 'wiki_blobs'])
+    })
+    it('keeps a long question within the alternatives GitLab accepts', async () => {
+      await gitlab()
+      const page = await ask('rotate billing credentials runbook quarterly schedule')
+      expect(found(page)).toEqual(['issues:1', 'wiki:ops.md'])
+    })
+    it('leaves a page with a cursor alone, since full matches may follow on later pages', async () => {
+      const { relaxed } = await gitlab({
+        strict: Array.from({ length: 10 }, (_, n) => issue(n + 1, { project_id: 99 })),
+      })
+      const page = await ask(question)
+      expect(page.nextCursor).toMatch(/^g1\./)
+      expect(page.documents).toEqual([])
+      expect(page.message).not.toContain('Few results')
+      expect(relaxed()).toEqual([])
+    })
+    it('answers a page without a cursor the same whether a hidden issue matches all, some or none of the words', async () => {
+      const closedOnly = { ...groupConfig, issueState: 'closed' }
+      const hidden = issue(1, { confidential: true })
+      for (const [config, row] of [
+        [groupConfig, hidden],
+        [closedOnly, issue(1)],
+      ] as const) {
+        await gitlab({ partial: [] })
+        const nothing = await ask(question, config)
+        await gitlab({ partial: [row] })
+        expect(await ask(question, config)).toEqual(nothing)
+        await gitlab({ strict: [row], partial: [] })
+        expect(await ask(question, config)).toEqual(nothing)
+      }
+    })
+    it('answers the same as no match when the matching project can no longer be read', async () => {
+      await gitlab({ partial: [] })
+      const nothing = await ask(question)
+      await gitlab({ partial: [issue(1)] })
+      const answer = client.json.getMockImplementation()
+      client.json.mockImplementation(async (path: string, options?: unknown) =>
+        path === '/api/v4/projects/42'
+          ? { id: 42, path_with_namespace: 'elsewhere/repo' }
+          : answer?.(path, options)
+      )
+      expect(await ask(question)).toEqual(nothing)
+    })
+    it.each([
+      ['outlasts its time', undefined],
+      ['is rate limited', new NativeSearchError('rate_limited', 'Slow down', 30, 429)],
+      ['fails', new NativeSearchError('unavailable', 'Failed', undefined, 503)],
+    ])('says results are incomplete when opening a granted project %s', async (_case, failure) => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      try {
+        const { relaxed } = await gitlab({ partial: [issue(1), issue(2)] })
+        const answer = client.json.getMockImplementation()
+        client.json.mockImplementation(async (path: string, options?: unknown) => {
+          if (path !== '/api/v4/projects/42') return answer?.(path, options)
+          if (failure) throw failure
+          return new Promise(() => {})
+        })
+        const asked = ask(question)
+        await vi.waitFor(() => expect(relaxed()).toHaveLength(3))
+        await vi.advanceTimersByTimeAsync(2000)
+        const page = await asked
+        expect(page.documents).toEqual([])
+        expect(page.partial).toBe(true)
+        expect(page.message).toContain('could not be searched for results containing only some')
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+    it('gives hidden issues none of the places partial matches have', async () => {
+      const others = await grantOthers(8)
+      const hidden = others.map((id) =>
+        issue(1, { project_id: id, confidential: true, title: question })
+      )
+      await gitlab({ partial: [...hidden, issue(1)] })
+      expect(found(await ask(question))).toEqual(['issues:1'])
+    })
+    it('says results are incomplete when it stops before a project that may hold one', async () => {
+      const moved = await grantOthers(5)
+      await gitlab({ partial: [...moved.map((id) => issue(1, { project_id: id })), issue(1)] })
+      const page = await ask(question)
+      expect(page.documents).toEqual([])
+      expect(page.partial).toBe(true)
+    })
+    it('keeps what the other collections found when one outlasts its time', async () => {
+      const expiry = new AbortController()
+      const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(expiry.signal)
+      try {
+        await gitlab()
+        const answer = client.json.getMockImplementation()
+        client.json.mockImplementation(
+          async (path: string, options?: { query?: Record<string, string> }) => {
+            const { scope, search } = options?.query ?? {}
+            if (scope !== 'wiki_blobs' || !search?.includes(' | ')) return answer?.(path, options)
+            setImmediate(() => expiry.abort(new DOMException('Expired', 'TimeoutError')))
+            return new Promise(() => {})
+          }
+        )
+        const current = await session(
+          groupConfig,
+          Date.now() + 20_000,
+          new AbortController().signal
+        )
+        const page = await current.search({ query: question, limit: 10, scopes: [] })
+        expect(found(page)).toEqual(['issues:1'])
+        expect(page.partial).toBe(true)
+      } finally {
+        timeout.mockRestore()
+      }
+    })
+    it('stays partial, saying so, when a collection fails and the others add nothing', async () => {
+      await gitlab({ partial: [], relaxedFailure: 'issues' })
+      const page = await ask(question)
+      expect(page.documents).toEqual([])
+      expect(page.partial).toBe(true)
+      expect(page.message).toContain('could not be searched for results containing only some')
+    })
+    it('never sends an operator to an instance without advanced search', async () => {
+      const { relaxed } = await gitlab({ advanced: false })
+      const page = await ask(question, { ...groupConfig, contentTypes: 'both' })
+      expect(page.documents).toEqual([])
+      expect(page.nextCursor).toBeUndefined()
+      expect(relaxed()).toEqual([])
+    })
+    it.each([
+      '"rotate billing" credentials',
+      'rotate billing path:docs/',
+      'rotate billing -credentials',
+      'rotate billing cred*',
+      'rotate OR billing',
+    ])('searches a query written in GitLab syntax only as written: %s', async (query) => {
+      const { relaxed } = await gitlab()
+      expect((await ask(query)).documents).toEqual([])
+      expect(relaxed()).toEqual([])
+    })
+    it.each([
+      [2500, 0],
+      [10_000, 3],
+    ])('with %i ms left before the deadline makes %i more searches', async (left, searches) => {
+      const { relaxed } = await gitlab()
+      await ask(question, groupConfig, Date.now() + left)
+      expect(relaxed()).toHaveLength(searches)
+    })
+    it('looks again only when the caller allows it', async () => {
+      const { relaxed } = await gitlab()
+      const sources = await session(groupConfig)
+      expect((await sources.search({ query: question, limit: 10, scopes: [] })).documents).toEqual(
+        []
+      )
+      expect(relaxed()).toEqual([])
+    })
+  })
+  it('adds no search when some result holds every word', async () => {
+    mocks.search.mockImplementation(async (_client, input) =>
+      kindOf(input) === 'issues' ? hit('issues') : { documents: [] }
+    )
+    await (await session(groupConfig, Date.now() + 20_000)).search({
+      query: 'rotate billing credentials',
+      limit: 10,
+      scopes: [],
+    })
+    expect(mocks.search).toHaveBeenCalledTimes(4)
   })
   it('continues a group page from a cursor issued before collection cursors, at its page', async () => {
     const legacy = {

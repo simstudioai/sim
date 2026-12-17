@@ -3673,8 +3673,15 @@
     {
       "idx": 525,
       "version": "7",
-      "when": 1797537727034,
-      "tag": "0525_people_directory_changes",
+      "when": 1797538230089,
+      "tag": "0525_workflow_log_list_statistics",
+      "breakpoints": true
+    },
+    {
+      "idx": 526,
+      "version": "7",
+      "when": 1797540254491,
+      "tag": "0526_people_directory_changes",
       "breakpoints": true
     }
   ]

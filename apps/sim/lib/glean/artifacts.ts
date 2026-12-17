@@ -1,3 +1,4 @@
+import { createLogger } from '@sim/logger'
 import { normalizeEmail } from '@sim/utils/string'
 import { z } from 'zod'
 import {
@@ -10,6 +11,8 @@ import {
 import { type GleanMcp, type GleanToolAnswer, parseGleanAnswer } from '@/lib/glean/mcp'
 import type { GleanSearchResult } from '@/lib/glean/search-results'
 import type { GleanFile, GleanOwner } from '@/lib/glean/types'
+
+const logger = createLogger('GleanArtifacts')
 
 /**
  * The types Glean's tools document as text. Any other is a file, and its text alone would be a
@@ -59,6 +62,8 @@ const versionSchema = z.object({
   type: typeSchema.optional(),
   name: z.string().optional(),
   files: z.array(z.looseObject({ uri: z.string().optional() })).optional(),
+  /** Why Glean left `files` out, as it does where the server has MCP resources turned off. */
+  filesNote: z.string().optional(),
 })
 
 export type GleanArtifactVersion = z.infer<typeof versionsSchema>['versions'][number]
@@ -146,6 +151,7 @@ export async function readGleanPage(mcp: GleanMcp, url: string | undefined) {
     if (isLastingProblem(document.problemType)) {
       throw new GleanUnreadableError('missing_scope', 'read_document: Glean refused this page')
     }
+    logger.warn('Glean gave a problem in place of a page', { problemType: document.problemType })
     throw new GleanToolError('read_document', 'provider_unavailable')
   }
   return document
@@ -208,7 +214,7 @@ async function readVersion(
   const isEmpty = uris.size === 0 && contentSize !== undefined && contentSize <= emptySize
   const withoutRule = isEmpty ? '' : undefined
   const content = rule === -1 ? withoutRule : text.slice(1, rule).replace(/\n$/, '')
-  return { type: fields.type, content, uris, links: answer.links }
+  return { type: fields.type, content, uris, links: answer.links, filesNote: fields.filesNote }
 }
 
 /**
@@ -299,9 +305,10 @@ export async function readGleanArtifact(
   if (!TEXT_TYPES.has(documentType)) {
     const failure = history.failure ?? current?.failure
     if (failure) throw failure
+    const why = version?.filesNote ? `: ${version.filesNote}` : ''
     throw new GleanUnreadableError(
       'toolset_disabled',
-      `Glean's MCP server did not give the file of this ${documentType ?? 'artifact'}`
+      `Glean's MCP server did not give the file of this ${documentType ?? 'artifact'}${why}`
     )
   }
   if (version?.content !== undefined) return { ...facts(documentType), body: version.content }

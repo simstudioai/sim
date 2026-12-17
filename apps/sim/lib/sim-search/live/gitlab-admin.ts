@@ -8,6 +8,7 @@ import type { GitLabSearchKind } from '@/lib/api/contracts/mothership-assistant-
 import { decryptApiKey } from '@/lib/api-key/crypto'
 import { type ResourceOwner, resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
+import { waitWithAbort } from '@/lib/core/utils/concurrency'
 import { createUserKnowledgeAccessProvider } from '@/lib/knowledge/access/scope'
 import { groupToken, userTokenEmail } from '@/lib/knowledge/access/tokens'
 import {
@@ -38,8 +39,19 @@ import {
   object,
   segment,
   string,
+  withRequestSignal,
 } from '@/lib/sim-search/live/http'
 import { collectNativePages, interleaveByRank, joinMessages } from '@/lib/sim-search/live/pages'
+import {
+  ANY_TERM_BUDGET_MS,
+  addPartialMatches,
+  rankPartialMatches,
+} from '@/lib/sim-search/live/term-fallback'
+import {
+  gitLabAnyTermQuery,
+  holdsHalfTheTerms,
+  significantTerms,
+} from '@/lib/sim-search/live/text-match'
 import type {
   LiveAccount,
   NativeActivityInput,
@@ -67,6 +79,7 @@ import {
   setGitLabCsvContext,
 } from '@/connectors/gitlab/permission-config/types'
 import { getGitLabDocumentAcls, openGitLabDirectory } from '@/connectors/gitlab/permissions'
+import { parseMultiValue } from '@/connectors/utils'
 import { normalizeGitLabHost } from '@/tools/gitlab/utils'
 
 const logger = createLogger('SimSearchGitLabSources')
@@ -249,6 +262,16 @@ function gitLabSourceKinds(config: Record<string, unknown>): GitLabSearchKind[] 
   }
 }
 
+/** Whether an issue passes the source's state, label and milestone filters. */
+function servesIssue(config: Record<string, unknown>, row: Record<string, unknown>): boolean {
+  const state = string(config.issueState)
+  if (state && state !== 'all' && row.state !== state) return false
+  const labels = parseMultiValue(string(config.issueLabels))
+  if (labels.some((label) => !Array.isArray(row.labels) || !row.labels.includes(label)))
+    return false
+  return !config.issueMilestone || object(row.milestone).title === config.issueMilestone
+}
+
 /** Fresh source ACL evidence is request-local. CSV grants remain connector-local and administrator maintained. */
 interface GitLabSessionInput {
   owner: ResourceOwner
@@ -257,6 +280,8 @@ interface GitLabSessionInput {
   token: string
   client: NativeClient
   signal: AbortSignal
+  /** Until when, in epoch milliseconds, an empty search may look again; absent, it never does. */
+  emptyRetryUntil?: number
 }
 
 export async function createAdminGitLabSession(input: GitLabSessionInput) {
@@ -414,18 +439,7 @@ async function createProjectSession(
         authorId: object(row.author).id,
         assigneeIds: array(row.assignees).map((person) => person.id),
       }
-      if (reference.kind === 'issues') {
-        const state = string(config.issueState)
-        if (state && state !== 'all' && row.state !== state) return false
-        const labels = string(config.issueLabels)
-          .split(',')
-          .map((value) => value.trim())
-          .filter(Boolean)
-        if (labels.some((label) => !Array.isArray(row.labels) || !row.labels.includes(label)))
-          return false
-        if (config.issueMilestone && object(row.milestone).title !== config.issueMilestone)
-          return false
-      }
+      if (reference.kind === 'issues' && !servesIssue(config, row)) return false
     }
     const sha = reference.id.toLowerCase()
     if (reference.kind === 'commits' && ref && evidence?.ref !== ref && !onRef.has(sha)) {
@@ -531,10 +545,35 @@ const isReconnect = (error: unknown) =>
 const isTransientGroupError = (error: unknown) =>
   error instanceof NativeSearchError && ['rate_limited', 'timeout'].includes(error.status)
 
+/** This module's own refusal of a project, such as one that moved, not a failed GitLab request. */
+const isLocalRefusal = (error: unknown) =>
+  error instanceof NativeSearchError &&
+  error.status === 'unavailable' &&
+  error.httpStatus === undefined &&
+  error.diagnosticCode === 'provider_validation'
+
 const failureMessage = (error: unknown) =>
   error instanceof NativeSearchError
     ? error.message
     : 'One GitLab collection could not be searched.'
+
+/**
+ * Collections searched again for any of the query's words. Code is left out: GitLab's two code
+ * search backends write OR differently, and a question's words match code at random.
+ */
+const ANY_TERM_KINDS: readonly GitLabSearchKind[] = ['issues', 'merge_requests', 'wiki']
+
+/** Projects one search opens to check its any-word matches, each a request to GitLab. */
+const ANY_TERM_MAX_PROJECTS = 5
+
+/** Part of the any-word budget its searches may use, leaving the rest to check what they found. */
+const ANY_TERM_SEARCH_MS = 1500
+
+/**
+ * Time an any-word search needs before the caller's deadline: its own budget, then a margin to
+ * return the page, so it never costs the account the answer it already has.
+ */
+const ANY_TERM_RESERVE_MS = ANY_TERM_BUDGET_MS + 1000
 
 const groupCursorSchema = z
   .object({
@@ -655,6 +694,148 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     }
     return result
   }
+  /**
+   * False for an issue the reader can never see here, known from the result alone: CSV grants
+   * exclude every issue not marked public, and the source's own filters exclude others. Dropping
+   * them here keeps one from changing a page's messages or whether partial matches are searched.
+   * Whether a cursor follows still depends on the rows GitLab returned, hidden ones included.
+   */
+  const maySee = ({ kind, accessMetadata }: NativeDocument) =>
+    kind !== 'issues' ||
+    !accessMetadata ||
+    (accessMetadata.confidential === false && servesIssue(source.config, accessMetadata))
+  /** One group search of one collection, keeping only projects the viewer is granted. */
+  const searchCollection = async (
+    client: NativeClient,
+    query: NativeSearchInput,
+    kind: GitLabSearchKind,
+    person?: GitLabPerson
+  ): Promise<NativePage> => {
+    const result = await searchGitLab(client, query, { groupId: metadata.group.id, person })
+    const byId = new Set(result.documents.map((document) => document.container))
+    const candidates = [...byId].flatMap((id) => {
+      const project = id && projectsById.get(id)
+      return project ? [project] : []
+    })
+    const allowed = new Map(
+      (await permittedProjects(candidates)).map((project) => [String(project.id), project])
+    )
+    result.documents = result.documents.filter((document) => allowed.has(document.container ?? ''))
+    for (const document of result.documents) {
+      const project = allowed.get(document.container ?? '')
+      if (!document.url && project) {
+        document.url = gitLabDocumentUrl(
+          `https://${metadata.host}/${project.path.split('/').map(segment).join('/')}`,
+          kind,
+          document.id,
+          document.revision
+        )
+      }
+    }
+    return result
+  }
+  /**
+   * The documents the reader may open, checked as results are, each project opened once. A project
+   * that is no longer the one granted is left out silently; any other failure hides documents the
+   * reader may well see, so it is reported through `onFailure`.
+   */
+  const readableDocuments = async (
+    documents: NativeDocument[],
+    signal: AbortSignal,
+    onFailure: () => void
+  ) => {
+    const visible = documents.filter(maySee)
+    const ids = [...new Set(visible.map(({ container }) => container ?? ''))]
+    const readable = new Set<NativeDocument>()
+    const check = async (id: string) => {
+      const project = projectsById.get(id)
+      if (!project) return
+      const { verify } = await session(project)
+      for (const document of visible)
+        if (document.container === id && (await verify(document, document.accessMetadata)))
+          readable.add(document)
+    }
+    await Promise.all(
+      ids.slice(0, ANY_TERM_MAX_PROJECTS).map((id) =>
+        waitWithAbort(check(id), signal).catch((error: unknown) => {
+          input.signal.throwIfAborted()
+          if (isLocalRefusal(error)) return
+          onFailure()
+          logger.warn('GitLab project could not be opened to check partial matches', {
+            error: describeError(error),
+          })
+        })
+      )
+    )
+    if (!readable.size && ids.length > ANY_TERM_MAX_PROJECTS) onFailure()
+    return visible.filter((document) => readable.has(document))
+  }
+  /**
+   * A search that found nothing the reader can see, followed by documents holding some of the
+   * query's words. Only advanced search reads `|` as OR, and only it answers a group wiki search
+   * (others refuse it with a 400), so `answered` holding the wiki is the proof it runs here.
+   */
+  const withAnyTermMatches = async (
+    page: NativePage,
+    search: NativeSearchInput,
+    answered: ReadonlySet<GitLabSearchKind>
+  ): Promise<NativePage> => {
+    const query = gitLabAnyTermQuery(search.query)
+    if (
+      !query ||
+      !answered.has('wiki') ||
+      page.documents.length ||
+      (input.emptyRetryUntil ?? 0) - Date.now() < ANY_TERM_RESERVE_MS
+    )
+      return page
+    const relevant = holdsHalfTheTerms(search.query)
+    let incomplete = false
+    const found = await addPartialMatches(
+      page,
+      async (request) => {
+        const budget = request.signal ?? input.signal
+        const signal = AbortSignal.any([budget, AbortSignal.timeout(ANY_TERM_SEARCH_MS)])
+        const scoped = withRequestSignal(client, signal)
+        const { documents, partial } = await collectNativePages(
+          ANY_TERM_KINDS.filter((kind) => answered.has(kind)).map((kind) =>
+            waitWithAbort(
+              searchCollection(
+                scoped,
+                { ...request, native: { provider: 'gitlab', query, kind } },
+                kind
+              ),
+              signal
+            )
+          ),
+          ''
+        )
+        incomplete = Boolean(partial)
+        const ranked = rankPartialMatches(
+          documents.filter((document) => relevant(`${document.title}\n${document.content}`)),
+          [],
+          significantTerms(search.query)
+        )
+        /** Checked before any is chosen: one dropped later would still have changed the message. */
+        return {
+          documents: await readableDocuments(ranked, budget, () => {
+            incomplete = true
+          }),
+        }
+      },
+      search,
+      input.signal
+    )
+    return incomplete
+      ? {
+          ...found,
+          partial: true,
+          message: joinMessages([
+            found.message,
+            'Some GitLab collections could not be searched for results containing only some of the search terms.',
+          ]),
+        }
+      : found
+  }
   const searchGroup = async (
     search: NativeSearchInput,
     kinds: GitLabSearchKind[],
@@ -712,6 +893,8 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     let partial = false
     let attempts = 0
     let searched = false
+    /** Collections a group search answered, rather than refused or failed. */
+    const answered = new Set<GitLabSearchKind>()
     let firstError: unknown
     let stopped: unknown
     const documents: NativeDocument[] = []
@@ -736,32 +919,8 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
       try {
         let result: NativePage
         if (position.mode === 'group') {
-          result = await searchGitLab(client, query, {
-            groupId: metadata.group.id,
-            person,
-          })
-          const byId = new Set(result.documents.map((document) => document.container))
-          const candidates = [...byId].flatMap((id) => {
-            const project = id && projectsById.get(id)
-            return project ? [project] : []
-          })
-          const allowed = new Map(
-            (await permittedProjects(candidates)).map((project) => [String(project.id), project])
-          )
-          result.documents = result.documents.filter((document) =>
-            allowed.has(document.container ?? '')
-          )
-          for (const document of result.documents) {
-            const project = allowed.get(document.container ?? '')
-            if (!document.url && project) {
-              document.url = gitLabDocumentUrl(
-                `https://${metadata.host}/${project.path.split('/').map(segment).join('/')}`,
-                kind,
-                document.id,
-                document.revision
-              )
-            }
-          }
+          result = await searchCollection(client, query, kind, person)
+          answered.add(kind)
         } else {
           const permitted = await fallbackProjects()
           const project = permitted[position.projectIndex]
@@ -787,7 +946,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
           position.cursor = undefined
         } else cursor.positions[index] = null
         searched = true
-        return result.documents
+        return result.documents.filter(maySee)
       } catch (error) {
         input.signal.throwIfAborted()
         if (
@@ -848,7 +1007,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     if (stopped !== undefined && !documents.length) throw stopped
     // Refused collections had their project searches first; only then is a failure the page's answer.
     if (firstError !== undefined && !searched) throw firstError
-    return {
+    const page: NativePage = {
       documents,
       partial: partial || cursor.capped || Boolean(cursor.skipped),
       ...(cursor.capped ? { hasMore: true } : {}),
@@ -869,6 +1028,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
         ...failures,
       ]),
     }
+    return withAnyTermMatches(page, search, answered)
   }
   const referencedProject = async (container?: string) => {
     const project = container

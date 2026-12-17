@@ -21,7 +21,7 @@ const ANY_TERM_RESULTS = 5
  * any-term query within about 1.5 s, but Jira sometimes stalls until cancelled, and the whole
  * search waits on this budget.
  */
-const ANY_TERM_BUDGET_MS = 2000
+export const ANY_TERM_BUDGET_MS = 2000
 
 const logger = createLogger('SimSearchTermFallback')
 
@@ -50,7 +50,16 @@ export async function searchWithAnyTermFallback(
   input: NativeSearchInput,
   signal: AbortSignal
 ): Promise<NativePage> {
-  const strict = await search(input)
+  return addPartialMatches(await search(input), search, input, signal)
+}
+
+/** The second half of {@link searchWithAnyTermFallback}, for a page whose all-terms search is done. */
+export async function addPartialMatches(
+  strict: NativePage,
+  search: (input: NativeSearchInput) => Promise<NativePage>,
+  input: NativeSearchInput,
+  signal: AbortSignal
+): Promise<NativePage> {
   const terms = significantTerms(input.query)
   if (
     input.native ||
@@ -93,8 +102,30 @@ export async function searchWithAnyTermFallback(
   } finally {
     clearTimeout(timer)
   }
-  const seen = new Set(strict.documents.map(documentKey))
-  const additions = relaxed.documents
+  const additions = rankPartialMatches(relaxed.documents, strict.documents, terms).slice(
+    0,
+    Math.min(ANY_TERM_RESULTS, input.limit - strict.documents.length)
+  )
+  if (!additions.length) return strict
+  return {
+    ...strict,
+    documents: [...strict.documents, ...additions],
+    partial: strict.partial || relaxed.partial,
+    message: joinMessages([
+      strict.message,
+      'Few results contained every search term, so results containing some of the terms follow, ordered by how many they contain.',
+    ]),
+  }
+}
+
+/** Documents the all-terms page lacks: most terms first, then most in the title, then provider order. */
+export function rankPartialMatches(
+  documents: NativeDocument[],
+  strict: NativeDocument[],
+  terms: string[]
+): NativeDocument[] {
+  const seen = new Set(strict.map(documentKey))
+  return documents
     .filter((document) => !seen.has(documentKey(document)))
     .map((document, rank) => ({
       document,
@@ -108,16 +139,5 @@ export async function searchWithAnyTermFallback(
         right.titleCoverage - left.titleCoverage ||
         left.rank - right.rank
     )
-    .slice(0, Math.min(ANY_TERM_RESULTS, input.limit - strict.documents.length))
     .map(({ document }) => document)
-  if (!additions.length) return strict
-  return {
-    ...strict,
-    documents: [...strict.documents, ...additions],
-    partial: strict.partial || relaxed.partial,
-    message: joinMessages([
-      strict.message,
-      'Few results contained every search term, so results containing some of the terms follow, ordered by how many they contain.',
-    ]),
-  }
 }

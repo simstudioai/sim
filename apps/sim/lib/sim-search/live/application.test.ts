@@ -156,6 +156,26 @@ describe('authorized live retrieval', () => {
     mocks.requiresEveryTerm.mockReset().mockReturnValue(false)
     mocks.preview.mockReset().mockResolvedValue(undefined)
   })
+  it.each([
+    [['gitlab', 'gitlab'], true],
+    [['gitlab', 'google_drive'], false],
+  ])('lets an empty search of %j look again: %s', async (providers, allowed) => {
+    const accounts = providers.map((provider, index) => ({ ...account, id: `a${index}`, provider }))
+    mocks.accounts.mockResolvedValue(accounts)
+    mocks.resolveAccount.mockImplementation(async (_owner, _userId, id) => ({
+      account: accounts.find((listed) => listed.id === id),
+      accessToken: 'token',
+      origin: 'https://gitlab.example.com',
+      ...(accounts.find((listed) => listed.id === id)?.provider === 'gitlab'
+        ? { adminSource: { id: 's1', config: {} } }
+        : {}),
+    }))
+    mocks.admin.mockClear()
+    await searchLiveKnowledge.execute({ principal, input })
+    expect(mocks.admin.mock.calls.map(([opened]) => opened.emptyRetryUntil !== undefined)).toEqual(
+      providers.filter((provider) => provider === 'gitlab').map(() => allowed)
+    )
+  })
   describe('Zoom continuation integrity', () => {
     const connected = {
       ...account,
@@ -1539,6 +1559,36 @@ describe('authorized live retrieval', () => {
         code: 'unauthorized',
         message: expect.stringContaining('Reconnect Confluence'),
       })
+    })
+
+    it('says the same of a missing and a forbidden project on the account’s own GitLab host', async () => {
+      mocks.accounts.mockResolvedValue([
+        { ...account, id: 'gitlab-source:s1', provider: 'gitlab', type: 'admin_source' },
+      ])
+      mocks.resolveAccount.mockImplementation(async (_owner, _userId, _id) => ({
+        account: { ...account, id: 'gitlab-source:s1', provider: 'gitlab', type: 'admin_source' },
+        accessToken: 'admin-token',
+        origin: 'https://gitlab.example.com',
+        adminSource: { id: 's1', config: {} },
+      }))
+      mocks.adminVerify.mockResolvedValue(false)
+      const failure = (link: string) =>
+        read(link).then(
+          () => 'read',
+          (error: Error) => error.message
+        )
+      const file = 'https://gitlab.example.com/team/repo/-/blob/main/a.ts'
+      mocks.json.mockResolvedValue({ id: 7, default_branch: 'main' })
+      const forbidden = await failure(file)
+      mocks.json.mockRejectedValue(
+        new NativeSearchError('unavailable', 'Not found', undefined, 404)
+      )
+      expect(await failure(file)).toBe(forbidden)
+      expect(await failure('https://gitlab.example.com/team/repo/-/issues/7')).toBe(forbidden)
+      expect(forbidden).toContain('cannot open this link')
+      expect(await failure('https://other.example.com/team/repo/-/issues/7')).toContain(
+        'not on a site, workspace or host'
+      )
     })
 
     it('names the source to connect when no account can open the link', async () => {
