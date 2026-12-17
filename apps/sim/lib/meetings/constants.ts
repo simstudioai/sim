@@ -49,6 +49,8 @@ export const MEETING_TRANSCRIPT_PAGE_SIZE = 500
 /** Transcript lines one search passage covers. Stored passages depend on it, so it is fixed. */
 export const MEETING_PASSAGE_LINES = 12
 export const MEETING_LIST_PAGE_SIZE = 50
+/** The most attendees one read of a meeting returns. */
+export const MEETING_ATTENDEES_MAX = 200
 
 /** How long a deleted meeting can be restored, unless the organization chooses. */
 export const DELETED_MEETING_RETENTION_HOURS = 30 * 24

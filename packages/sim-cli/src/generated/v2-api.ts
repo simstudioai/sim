@@ -8725,6 +8725,41 @@ export type GetMcpServerResponse = {
   data: GetMcpServerResponseRef0
 }
 
+/** `GET /api/v2/organizations/[organizationId]/meetings/[meetingId]` */
+export type GetMeetingParams = {
+  organizationId: string
+  meetingId: string
+}
+
+export type GetMeetingQuery = Record<string, never>
+
+type GetMeetingResponseRef0 = {
+  id: string
+  title: string
+  status: 'recording' | 'paused' | 'processing' | 'ready' | 'failed'
+  startedAt: string
+  endedAt: string | null
+  owner: {
+    id: string
+    name: string
+  }
+  gist: string | null
+  timezone: string
+  attendees: Array<{
+    email: string
+    name: string | null
+  }>
+  summary: string | null
+  notes: string | null
+  transcriptAvailable: boolean
+  transcriptUnavailableReason: 'imported' | 'sharing_off' | 'retention' | null
+  transcriptEndsAtMs: number | null
+}
+
+export type GetMeetingResponse = {
+  data: GetMeetingResponseRef0
+}
+
 /** `GET /api/v2/meta` */
 export type GetMetaQuery = Record<string, never>
 
@@ -13187,6 +13222,37 @@ type ListMcpServerToolsResponseRef0 = {
 
 export type ListMcpServerToolsResponse = {
   data: Array<ListMcpServerToolsResponseRef0>
+  nextCursor: string | null
+}
+
+/** `GET /api/v2/organizations/[organizationId]/meetings` */
+export type ListMeetingsParams = {
+  organizationId: string
+}
+
+export type ListMeetingsQuery = {
+  view?: 'all' | 'mine' | 'shared'
+  sortBy?: 'startedAt'
+  sortOrder?: 'asc' | 'desc'
+  limit?: number
+  cursor?: string
+}
+
+type ListMeetingsResponseRef0 = {
+  id: string
+  title: string
+  status: 'recording' | 'paused' | 'processing' | 'ready' | 'failed'
+  startedAt: string
+  endedAt: string | null
+  owner: {
+    id: string
+    name: string
+  }
+  gist: string | null
+}
+
+export type ListMeetingsResponse = {
+  data: Array<ListMeetingsResponseRef0>
   nextCursor: string | null
 }
 
@@ -18340,6 +18406,32 @@ type ReadFileVersionTextResponseRef0 = {
 
 export type ReadFileVersionTextResponse = {
   data: ReadFileVersionTextResponseRef0
+}
+
+/** `GET /api/v2/organizations/[organizationId]/meetings/[meetingId]/transcript` */
+export type ReadMeetingTranscriptParams = {
+  organizationId: string
+  meetingId: string
+}
+
+export type ReadMeetingTranscriptQuery = {
+  limit?: number
+  cursor?: string
+}
+
+type ReadMeetingTranscriptResponseRef0 = {
+  lineNumber: number
+  kind: 'speech' | 'gap'
+  source: 'owner_microphone' | 'others'
+  speakerLabel: string | null
+  text: string
+  startMs: number
+  endMs: number
+}
+
+export type ReadMeetingTranscriptResponse = {
+  data: Array<ReadMeetingTranscriptResponseRef0>
+  nextCursor: string | null
 }
 
 /** `GET /api/v2/projects/[projectId]/files/[fileId]/content` */
@@ -26122,6 +26214,15 @@ export const V2_OPERATIONS = {
       },
     },
   },
+  getMeeting: {
+    method: 'GET',
+    path: '/api/v2/organizations/[organizationId]/meetings/[meetingId]',
+    pathParams: ['organizationId', 'meetingId'] as const,
+    pathParamDocs: { organizationId: 'Organization identifier.', meetingId: 'Meeting identifier.' },
+    responseMode: 'json',
+    summary: 'Get meeting',
+    workspaceKeyUnsupported: true,
+  },
   getMeta: {
     method: 'GET',
     path: '/api/v2/meta',
@@ -28237,6 +28338,48 @@ export const V2_OPERATIONS = {
         kind: 'boolean',
         describe:
           "Refresh tools using your credentials. Otherwise results may reuse another workspace member's recent discovery and omit newly added tools.",
+      },
+    },
+  },
+  listMeetings: {
+    method: 'GET',
+    path: '/api/v2/organizations/[organizationId]/meetings',
+    pathParams: ['organizationId'] as const,
+    pathParamDocs: { organizationId: 'Organization identifier.' },
+    responseMode: 'json',
+    summary: 'List meetings',
+    workspaceKeyUnsupported: true,
+    query: {
+      view: {
+        kind: 'enum',
+        values: ['all', 'mine', 'shared'] as const,
+        default: 'all',
+        describe:
+          '`mine` for meetings the caller owns, `shared` for those other people shared with them, or `all` for both.',
+      },
+      sortBy: {
+        kind: 'enum',
+        values: ['startedAt'] as const,
+        default: 'startedAt',
+        describe: 'Field used to sort the result.',
+      },
+      sortOrder: {
+        kind: 'enum',
+        values: ['asc', 'desc'] as const,
+        default: 'desc',
+        describe: 'Sort direction.',
+      },
+      limit: {
+        kind: 'integer',
+        default: 50,
+        maximum: 100,
+        describe:
+          'Maximum meetings to return per page. Must be a whole number from 1 to 100. Defaults to 50.',
+      },
+      cursor: {
+        kind: 'string',
+        describe:
+          'Opaque cursor from the previous page. Send it back with the same sort and filters; only `limit` may change. Change anything else and pagination must restart without a cursor.',
       },
     },
   },
@@ -30672,6 +30815,29 @@ export const V2_OPERATIONS = {
         kind: 'integer',
         maximum: 9007199254740991,
         describe: 'How many lines to return from `offset`. Absent reads to the end.',
+      },
+    },
+  },
+  readMeetingTranscript: {
+    method: 'GET',
+    path: '/api/v2/organizations/[organizationId]/meetings/[meetingId]/transcript',
+    pathParams: ['organizationId', 'meetingId'] as const,
+    pathParamDocs: { organizationId: 'Organization identifier.', meetingId: 'Meeting identifier.' },
+    responseMode: 'json',
+    summary: 'Read meeting transcript',
+    workspaceKeyUnsupported: true,
+    query: {
+      limit: {
+        kind: 'integer',
+        default: 100,
+        maximum: 500,
+        describe:
+          'Maximum transcript lines to return per page. Must be a whole number from 1 to 500. Defaults to 100.',
+      },
+      cursor: {
+        kind: 'string',
+        describe:
+          'Opaque cursor from the previous page. Send it back with the same sort and filters; only `limit` may change. Change anything else and pagination must restart without a cursor.',
       },
     },
   },

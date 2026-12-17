@@ -1493,6 +1493,28 @@ blocks you add from it.`,
     command: 'organizations usage events',
     pathFlags: ORGANIZATION_FLAG,
   },
+  listMeetings: {
+    command: 'meetings list',
+    pathFlags: ORGANIZATION_FLAG,
+    columns: [
+      { header: 'id' },
+      { header: 'title' },
+      { header: 'owner', path: 'owner.name' },
+      { header: 'status' },
+      { header: 'started', path: 'startedAt', format: 'timestamp' },
+    ],
+  },
+  getMeeting: { command: 'meetings get', pathFlags: ORGANIZATION_FLAG },
+  readMeetingTranscript: {
+    command: 'meetings transcript',
+    pathFlags: ORGANIZATION_FLAG,
+    columns: [
+      { header: 'line', path: 'lineNumber' },
+      { header: 'source' },
+      { header: 'speaker', path: 'speakerLabel' },
+      { header: 'text' },
+    ],
+  },
   listOrganizations: {
     command: 'organizations list',
     columns: [{ header: 'id' }, { header: 'name' }, { header: 'role' }],

@@ -1,5 +1,5 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
-import type { CursorKey } from '@/lib/api/list-query'
+import type { CursorKey, ListSortOrder } from '@/lib/api/list-query'
 import {
   defineAuthorizedOrganizationUseCase,
   type OrganizationUseCaseContext,
@@ -12,6 +12,7 @@ import {
   requireEnabled,
 } from '@/lib/meetings/application/inputs'
 import { meetingOperations } from '@/lib/meetings/application/operations'
+import { listAttendees } from '@/lib/meetings/attendees'
 import { checkMeetingUsage } from '@/lib/meetings/billing'
 import { MeetingUsageExceededError } from '@/lib/meetings/errors'
 import * as recording from '@/lib/meetings/recording'
@@ -101,7 +102,12 @@ export const listMeetings = defineAuthorizedOrganizationUseCase({
     input,
     context,
   }: OrganizationUseCaseContext<
-    OrganizationInput & { view: repository.MeetingView; cursorKeys?: CursorKey[] }
+    OrganizationInput & {
+      view: repository.MeetingView
+      sortOrder?: ListSortOrder
+      limit?: number
+      cursorKeys?: CursorKey[]
+    }
   >) {
     return repository.listMeetings(context, input)
   },
@@ -111,7 +117,12 @@ export const getMeeting = defineAuthorizedOrganizationUseCase({
   operation: meetingOperations.get,
   authorizeResource: requireEnabled,
   async execute({ input, context }: OrganizationUseCaseContext<MeetingInput>) {
-    return repository.getMeeting(await loadMeetingReader(context), input.meetingId)
+    const reader = await loadMeetingReader(context)
+    const [meeting, attendees] = await Promise.all([
+      repository.getMeeting(reader, input.meetingId),
+      listAttendees(reader, input.meetingId),
+    ])
+    return { ...meeting, attendees }
   },
 })
 
@@ -121,7 +132,7 @@ export const readMeetingTranscript = defineAuthorizedOrganizationUseCase({
   async execute({
     input,
     context,
-  }: OrganizationUseCaseContext<MeetingInput & { afterSeq?: number }>) {
+  }: OrganizationUseCaseContext<MeetingInput & { afterSeq?: number; limit?: number }>) {
     return repository.readTranscript(await loadMeetingReader(context), input)
   },
 })
