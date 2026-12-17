@@ -158,6 +158,20 @@ describe('consent scripts', () => {
     ])
   })
 
+  it.each([
+    ['/workspace/workspace-id', 'https://customer-idp.example/app/sim'],
+    ['/home', 'https://github.com/login/oauth/authorize'],
+    ['/desktop/auth', 'https://accounts.google.com/'],
+    ['/signup', 'https://customer-idp.example/'],
+  ])('hides the site a sign-in returned to %s from', (path, referrer) => {
+    window.history.replaceState({}, '', path)
+    getGlobalConsentScripts()[0]?.onBeforeLoad?.(CALLBACK_INFO)
+
+    updateGooglePageContext(window.location.href, referrer)
+
+    expect(queued().at(-1)).toEqual(['set', expect.objectContaining({ page_referrer: '' })])
+  })
+
   it('keeps supported campaign parameters and removes unknown parameters and fragments', () => {
     expect(
       getGooglePageLocation(
