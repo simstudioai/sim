@@ -858,6 +858,13 @@ describe('moving items out of a retired workspace', () => {
         syncLockToken: generateId(),
         syncLockLeaseAt: new Date(),
       })
+      const queued = await insertKnowledgeBase({ name: 'Queued' })
+      const queuedConnector = await insertConnector(queued, {
+        encryptedApiKey: 'sealed',
+        status: 'pending',
+        syncLockToken: generateId(),
+        syncLockLeaseAt: new Date(),
+      })
       const importing = await insertKnowledgeBase({ name: 'Importing' })
       await db.insert(knowledgeBaseImport).values({
         id: generateId(),
@@ -868,21 +875,22 @@ describe('moving items out of a retired workspace', () => {
       })
       await retire()
 
-      const refused = await refusal([searchIndex, mirrored, syncing, importing])
+      const refused = await refusal([searchIndex, mirrored, syncing, queued, importing])
       expect(new Map(refused.map(({ id, reason }) => [id, reason]))).toEqual(
         new Map([
           [searchIndex.id, 'search_index'],
           [mirrored.id, 'source_permissions'],
           [syncing.id, 'busy'],
+          [queued.id, 'busy'],
           [importing.id, 'busy'],
         ])
       )
-      /** A sync that died holding its lock must not block the base until it is deleted. */
+      /** A sync that died, running or still queued, must not block the base until it is deleted. */
       await db
         .update(knowledgeConnector)
         .set({ syncLockLeaseAt: new Date(Date.now() - 24 * 60 * 60 * 1000) })
-        .where(eq(knowledgeConnector.id, syncingConnector))
-      await move([syncing])
+        .where(inArray(knowledgeConnector.id, [syncingConnector, queuedConnector]))
+      await move([syncing, queued])
     })
   })
 

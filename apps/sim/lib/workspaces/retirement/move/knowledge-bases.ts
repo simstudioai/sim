@@ -162,7 +162,10 @@ async function findIndexing(tx: DbTransaction, knowledgeBaseIds: string[]): Prom
   return new Set(rows.map(({ id }) => id))
 }
 
-/** A sync whose lock has gone stale is dead: the scheduler reclaims it after the move. */
+/**
+ * A queued sync counts as running: it is billed to the old workspace, so it would fail once the base
+ * is in another. One whose lease has gone stale is dead, and the scheduler reclaims it after the move.
+ */
 function readConnectors(tx: DbTransaction, knowledgeBaseIds: string[]): Promise<MovingConnector[]> {
   const staleBefore = new Date(Date.now() - CONNECTOR_SYNC_STALE_LOCK_TTL_MS)
   return tx
@@ -171,7 +174,7 @@ function readConnectors(tx: DbTransaction, knowledgeBaseIds: string[]): Promise<
       connectorType: knowledgeConnector.connectorType,
       accessMode: knowledgeConnector.accessMode,
       detachedAt: knowledgeConnector.detachedAt,
-      isSyncing: sql<boolean>`${knowledgeConnector.status} = 'syncing'
+      isSyncing: sql<boolean>`${knowledgeConnector.status} IN ('pending', 'syncing')
         AND COALESCE(${knowledgeConnector.syncLockLeaseAt}, ${knowledgeConnector.updatedAt})
           > ${sql.param(staleBefore, knowledgeConnector.syncLockLeaseAt)}`,
       credentialId: knowledgeConnector.credentialId,
