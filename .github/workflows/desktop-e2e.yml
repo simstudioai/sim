@@ -374,8 +374,13 @@ jobs:
           HUSKY: '0'
         run: bun install --frozen-lockfile
 
+      # The runner's default temp folder is on its slow system disk, where a test writing 1,000 files
+      # took 2-10 s; on the work disk it took 2-4 s.
       - name: Run desktop unit tests
         working-directory: apps/desktop
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
         run: bun run test
 
       - name: Bundle and package unsigned

@@ -221,6 +221,13 @@ const TERMINAL_CHANGING_OPERATIONS: ReadonlySet<TerminalOperation> = new Set([
  */
 const STOP_ESCALATION_MS = 2_000
 
+/**
+ * How long Stop keeps asking Windows which processes are the command's. A lookup starts PowerShell,
+ * which on a busy machine can outlast one lookup's own limit.
+ */
+const STOP_LOOKUP_MS = 30_000
+const STOP_LOOKUP_GAP_MS = 500
+
 /** Refuses a run into a terminal whose foreground is still taken. */
 function throwIfBusy(session: TerminalSession): void {
   if (!session.isBusy) return
@@ -1009,6 +1016,29 @@ export class TerminalService {
     return true
   }
 
+  /** Reads a stopped command's processes, asking again while the OS cannot say and it still runs. */
+  private async readStoppedCommand(
+    session: TerminalSession,
+    toolCallId: string,
+    readCommand: () => Promise<number[] | null>
+  ): Promise<number[]> {
+    const deadline = Date.now() + STOP_LOOKUP_MS
+    do {
+      const ids = await readCommand()
+      if (ids) return ids
+    } while (
+      !(await this.commandEnds(session, toolCallId, STOP_LOOKUP_GAP_MS)) &&
+      session.alive &&
+      Date.now() < deadline
+    )
+    if (session.agentCommandToolCallId === toolCallId) {
+      logger.warn('Could not read which processes to stop; the command may still be running', {
+        toolCallId,
+      })
+    }
+    return []
+  }
+
   /**
    * Interrupts the command a run started, then escalates against that command's own processes
    * only, each signal going to those of them still running while the same call does, so a command
@@ -1021,16 +1051,15 @@ export class TerminalService {
     const startedAt = session.agentCommandStartedAt
     if (session.agentCommandToolCallId !== toolCallId || startedAt === null) return
     const groups = this.options.processGroups ?? osProcessGroups
-    const readCommand = async () =>
-      (await groups.foreground(session.pid, startedAt, session.shellReadyAt)) ?? []
-    let command = groups.readBeforeInterrupt ? await readCommand() : undefined
+    const readCommand = () => groups.foreground(session.pid, startedAt, session.shellReadyAt)
+    let command = groups.readBeforeInterrupt ? ((await readCommand()) ?? []) : undefined
     if (session.agentCommandToolCallId !== toolCallId) return
     session.interrupt()
     for (const escalation of groups.escalations) {
       if (await this.commandEnds(session, toolCallId, STOP_ESCALATION_MS)) return
       const remaining =
         command === undefined
-          ? await readCommand()
+          ? await this.readStoppedCommand(session, toolCallId, readCommand)
           : await groups.stillRunning(session.pid, command)
       command ??= remaining
       if (remaining.length === 0) return
