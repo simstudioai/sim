@@ -2,14 +2,14 @@ import { db } from '@sim/db'
 import { user, workflow, workspace, workspaceOperationReceipt } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { generateId } from '@sim/utils/id'
-import { eq } from 'drizzle-orm'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { eq, inArray } from 'drizzle-orm'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
   findWorkspaceOperationReceipt,
   insertWorkspaceOperationReceipt,
   lockWorkspaceOperationRequest,
   type WorkspaceOperationReport,
-  workflowOperationFingerprint,
+  workspaceOperationRequestHash,
 } from '@/lib/workspaces/operations/receipts'
 
 const userId = generateId()
@@ -44,7 +44,7 @@ describe('workspace receipts against PostgreSQL', () => {
     payload: string,
     failAt?: 'resource' | 'receipt' | 'oversize'
   ) {
-    const requestHash = workflowOperationFingerprint({ payload })
+    const requestHash = workspaceOperationRequestHash({ payload })
     return db.transaction(async (tx) => {
       await lockWorkspaceOperationRequest(tx, workspaceId, requestId)
       const existing = await findWorkspaceOperationReceipt(tx, workspaceId, requestId, requestHash)
@@ -101,6 +101,24 @@ describe('workspace receipts against PostgreSQL', () => {
     ])
     expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1)
     expect(results.filter((result) => result.status === 'rejected')).toHaveLength(1)
+  })
+
+  it('stores a keyed hash while sealing, and replays a receipt stored before it', async () => {
+    vi.stubEnv('ENCRYPTION_KEY', 'ab'.repeat(32))
+    const requestId = generateId()
+    vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', 'false')
+    const original = await apply(requestId, 'payload')
+    vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', 'true')
+    expect(await apply(requestId, 'payload')).toEqual(original)
+    await expect(apply(requestId, 'changed')).rejects.toThrow('already used')
+
+    const sealedId = generateId()
+    await apply(sealedId, 'payload')
+    const stored = await db
+      .select({ requestHash: workspaceOperationReceipt.requestHash })
+      .from(workspaceOperationReceipt)
+      .where(inArray(workspaceOperationReceipt.requestId, [requestId, sealedId]))
+    expect(new Set(stored.map((row) => row.requestHash)).size).toBe(2)
   })
 
   for (const failAt of ['resource', 'receipt', 'oversize'] as const) {

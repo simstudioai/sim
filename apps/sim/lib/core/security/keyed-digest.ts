@@ -11,6 +11,7 @@ export type KeyedDigestPurpose =
   | 'webhook-registration'
   | 'execution-snapshot'
   | 'deployment-request'
+  | 'workspace-operation'
 
 /** The digest to store for some data, and the one its other form stores, for lookups to accept. */
 export interface StoredDigest {
