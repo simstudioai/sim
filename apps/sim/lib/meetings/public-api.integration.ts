@@ -220,7 +220,7 @@ describe('what each caller reads', () => {
         ],
         gist: 'The plan changed.',
         summary: '### Plan\n\n- It changed',
-        notes: null,
+        notes: userId === owner ? NOTES : null,
         transcriptAvailable: true,
         transcriptUnavailableReason: null,
         transcriptEndsAtMs: null,
