@@ -3,6 +3,7 @@ import type { GleanImport, GleanImportRun } from '@/lib/api/contracts/glean-impo
 import {
   blockedReason,
   gleanImportScreen,
+  isSignInRefused,
   sectionsOf,
 } from '@/app/o/[organizationId]/settings/components/glean-import/screen'
 
@@ -18,6 +19,17 @@ function run(changes: Partial<GleanImportRun>): GleanImportRun {
     completedAt: null,
     ...changes,
   }
+}
+
+const NOTHING: GleanImportRun['sections'][number] = {
+  section: 'artifact',
+  found: 0,
+  selected: 0,
+  imported: 0,
+  skipped: 0,
+  waiting: 0,
+  failed: 0,
+  notImportable: 0,
 }
 
 function importOf(changes: Partial<GleanImport>): GleanImport {
@@ -53,6 +65,16 @@ describe('which screen a person’s import calls for', () => {
 
   it('does not offer a choice from a preview that listed nothing', () => {
     expect(screenOf({ latestRun: run({ status: 'failed', error: 'stalled' }) })).toBe('start')
+    const silent = run({ status: 'failed', error: 'glean_unavailable' })
+    expect(screenOf({ latestRun: silent })).toBe('start')
+    const partial = { ...silent, sections: [{ ...NOTHING, found: 3 }] }
+    expect(screenOf({ latestRun: partial })).toBe('choose')
+  })
+
+  it('says so when Glean refuses a sign-in that Sim still has as good', () => {
+    const refused = run({ status: 'failed', error: 'needs_reauth' })
+    expect(isSignInRefused(importOf({ latestRun: refused }))).toBe(true)
+    expect(isSignInRefused(importOf({ latestRun: run({}) }))).toBe(false)
   })
 
   it('keeps the screen of a run that stopped when imports were turned off', () => {

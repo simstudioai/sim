@@ -83,7 +83,7 @@ const ITEM_REASONS: Record<NonNullable<GleanImportItem['reason']>, string> = {
   too_large: "It's larger than Sim's file limit.",
   missing_date: "Glean didn't say when it happened.",
   rejected: "Sim couldn't save it.",
-  edited_in_sim: "You changed it in Sim, so Glean's newer version was left out.",
+  edited_in_sim: 'You changed it in Sim, so your version was kept.',
 }
 
 /** How far an item has come, in a word or two beside its title. */
@@ -129,16 +129,24 @@ const RUN_ERRORS: Record<string, string> = {
   different_glean_person:
     'You signed in to Glean as someone else. Disconnect, then connect with the account you used before.',
   glean_unavailable:
-    "Glean didn't answer for part of your content, so some of it may be missing here.",
+    "Glean didn't answer every time Sim asked, so some of your content may be missing or out of date here.",
   missing_permission:
     "Your company's Glean doesn't let Sim read what an import needs. Ask your Glean admin to allow it, then try again.",
   stalled: 'This stopped before it finished. Nothing that came over is lost.',
+}
+
+/** Whether a run ended without anything to show for it, as when Glean never answered. */
+export function hasFoundNothing({ sections }: GleanImportRun): boolean {
+  return sections.every(({ found }) => found === 0)
 }
 
 /** Null for a lost sign-in, which has its own notice with a button to fix it. */
 export function describeRunError(run: GleanImportRun | null): string | null {
   if (run?.status !== 'failed' || !run.error) return null
   if (run.error === 'not_signed_in' || run.error === 'needs_reauth') return null
+  if (run.error === 'glean_unavailable' && hasFoundNothing(run)) {
+    return "Glean didn't answer. Try again in a few minutes."
+  }
   return RUN_ERRORS[run.error] ?? RUN_ERRORS.stalled
 }
 

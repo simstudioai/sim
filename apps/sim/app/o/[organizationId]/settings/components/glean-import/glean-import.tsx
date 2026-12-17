@@ -27,6 +27,7 @@ import {
 import { ReportView } from '@/app/o/[organizationId]/settings/components/glean-import/report-view'
 import {
   gleanImportScreen,
+  isSignInRefused,
   sectionsOf,
 } from '@/app/o/[organizationId]/settings/components/glean-import/screen'
 import { gleanImportViewParam } from '@/app/o/[organizationId]/settings/components/glean-import/search-params'
@@ -251,29 +252,33 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
   )
 
   const runError = describeRunError(run)
+  const isRefused = isSignInRefused(state)
+  const reconnects = isRefused || state.connection === 'needs_reauth'
   const notices = (
     <>
       {!isReportMissing && <RefreshFailed queries={loads} />}
       {!state.enabled && screen !== 'off' && (
         <Notice tone='neutral' icon={CirclePause}>
           {isGoing
-            ? 'An admin turned off importing from Glean. Yours carries on from here if they turn it back on.'
-            : 'An admin turned off importing from Glean, so nothing new comes over. What you imported stays in Sim.'}
+            ? 'Importing from Glean is turned off for your organization. Yours carries on from here if an admin turns it back on.'
+            : 'Importing from Glean is turned off for your organization, so nothing new comes over. What you imported stays in Sim.'}
         </Notice>
       )}
-      {canConnect && screen !== 'connect' && state.connection !== 'connected' && (
+      {canConnect && screen !== 'connect' && (isRefused || state.connection !== 'connected') && (
         <Notice
           tone='warning'
           icon={CircleAlert}
           action={
             <Chip variant='border' onClick={openConnect} disabled={!server}>
-              {state.connection === 'needs_reauth' ? 'Reconnect Glean' : 'Connect Glean'}
+              {reconnects ? 'Reconnect Glean' : 'Connect Glean'}
             </Chip>
           }
         >
-          {state.connection === 'needs_reauth'
-            ? 'Your Glean sign-in ended, so nothing new is coming over.'
-            : 'Glean is disconnected, so nothing new is coming over.'}
+          {isRefused
+            ? "Glean didn't accept your sign-in last time, so nothing new came over. Reconnect Glean if you haven't since."
+            : reconnects
+              ? 'Your Glean sign-in ended, so nothing new is coming over.'
+              : 'Glean is disconnected, so nothing new is coming over.'}
         </Notice>
       )}
       {runError && state.enabled && (

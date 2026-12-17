@@ -68,6 +68,7 @@ const RUN: GleanImportRun = {
 }
 
 let root: Root
+let container: HTMLDivElement
 let client: QueryClient
 let choose: ReturnType<typeof useUpdateGleanImportSelection>
 let server: GleanImportState
@@ -137,7 +138,8 @@ beforeEach(() => {
   accounts.mockUseConnectOrganizationAccount.mockReturnValue(signIn)
   accounts.mockUseReconnectPersonalOrganizationAccount.mockReturnValue(signIn)
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  root = createRoot(document.createElement('div'))
+  container = document.createElement('div')
+  root = createRoot(container)
 })
 
 afterEach(async () => {
@@ -191,6 +193,16 @@ describe('signing in to Glean again', () => {
     expect(started).toEqual([])
     await readAgain(finishSigningIn)
     expect(started).toEqual(['import'])
+  })
+
+  it('offers it when Glean refused a sign-in that still looks good, and carries on', async () => {
+    server.connection = 'connected'
+    server.latestRun = { ...RUN, status: 'failed', error: 'needs_reauth' }
+    await startSigningIn()
+    expect(container.textContent).toContain('Reconnect Glean')
+    await readAgain(finishSigningIn)
+    expect(started).toEqual(['import'])
+    expect(container.textContent).not.toContain('Reconnect Glean')
   })
 
   it('looks through the Glean of someone who has not imported yet, once', async () => {
