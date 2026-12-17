@@ -354,6 +354,11 @@ export const auth = betterAuth({
     ipAddress: {
       ...(trustedProxies.length > 0 ? { trustedProxies } : {}),
     },
+    /**
+     * Better Auth keeps a started provider sign-in for 10 minutes but its cookie for 5, which
+     * refuses anyone who spends longer than that at the provider.
+     */
+    cookies: { state: { attributes: { maxAge: 10 * 60 } } },
   },
   user: {
     /**
