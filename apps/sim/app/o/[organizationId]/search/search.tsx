@@ -177,7 +177,7 @@ function OrganizationSearchContent({ userId, chatId }: OrganizationSearchProps) 
   )
   const routeMode = mode ?? (hasConversation ? 'assistant' : hasSearchParams ? 'search' : null)
   const activeMode = mothershipAvailable ? routeMode : 'search'
-  const preferenceKey = `organization-search-mode:${userId}:${organization.id}`
+  const preferenceKey = `organization-search-view:${userId}:${organization.id}`
   const [assistantOpened, setAssistantOpened] = useState(activeMode === 'assistant')
   const [conversationInstance, setConversationInstance] = useState(0)
   const [isStartingNew, startNewTransition] = useTransition()
@@ -187,20 +187,21 @@ function OrganizationSearchContent({ userId, chatId }: OrganizationSearchProps) 
     []
   )
   useEffect(() => {
-    if (!mothershipAvailable) return
-    if (routeMode) {
-      BrowserStorage.setItem(preferenceKey, routeMode)
-      return
-    }
+    if (!mothershipAvailable || routeMode) return
     const savedMode = BrowserStorage.getItem<unknown>(preferenceKey, null)
     // Pin the mode to this history entry so Back survives a later preference change.
-    void setParams({ mode: savedMode === 'assistant' ? 'assistant' : 'search' })
+    void setParams({ mode: savedMode === 'search' ? 'search' : 'assistant' })
   }, [mothershipAvailable, preferenceKey, routeMode, setParams])
 
   if (activeMode === 'assistant' && !assistantOpened) setAssistantOpened(true)
 
   const changeMode = (next: 'search' | 'assistant') => {
     void setParams({ mode: next }, { history: 'push' })
+  }
+  /** Only a view the person picks becomes their default; links and Summarize never change it. */
+  const pickMode = (next: 'search' | 'assistant') => {
+    BrowserStorage.setItem(preferenceKey, next)
+    changeMode(next)
   }
   const startNew = () => {
     setSummaries([])
@@ -252,7 +253,7 @@ function OrganizationSearchContent({ userId, chatId }: OrganizationSearchProps) 
               aria-current={activeMode === entry.value ? 'page' : undefined}
               leftIcon={entry.icon}
               mobileCompact
-              onClick={() => changeMode(entry.value)}
+              onClick={() => pickMode(entry.value)}
             >
               {entry.label}
             </Chip>
