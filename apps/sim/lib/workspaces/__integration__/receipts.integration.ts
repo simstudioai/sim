@@ -3,7 +3,7 @@ import { user, workflow, workspace, workspaceOperationReceipt } from '@sim/db/sc
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { generateId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
   findWorkspaceOperationReceipt,
   insertWorkspaceOperationReceipt,
@@ -37,6 +37,10 @@ describe('workspace receipts against PostgreSQL', () => {
     await deleteWorkspaceFixture(db, eq(workspace.id, workspaceId))
     await db.delete(user).where(eq(user.id, userId))
     await db.$client.end()
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
   })
 
   async function apply(
