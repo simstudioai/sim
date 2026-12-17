@@ -814,6 +814,23 @@ async function getInvitationAcceptanceWorkspaceLockIds(
 }
 
 /**
+ * Takes the mutation lock of the organization acceptance lands in, which acceptance needs to add a
+ * member or file a withheld grant's request. It ranks after the workspace advisory locks, which
+ * keep a workspace in its organization, and before any workspace row: filing an access request
+ * holds it while locking the workspace's row.
+ */
+async function lockInvitationJoinTargetOrganization(
+  tx: DbTransaction,
+  inv: InvitationWithGrants
+): Promise<void> {
+  const primaryWorkspace = inv.grants[0]
+    ? await getWorkspaceWithOwner(inv.grants[0].workspaceId, { executor: tx })
+    : null
+  const organizationId = invitationJoinTargetOrganizationId(inv, primaryWorkspace)
+  if (organizationId) await acquireOrganizationMutationLock(tx, organizationId)
+}
+
+/**
  * Why the caller may not answer an invitation sent to `invitedEmail`, or null when they may.
  *
  * A matching address is not proof of owning it: Microsoft sign-in creates accounts under addresses
@@ -900,6 +917,8 @@ export async function acceptInvitation(
           ...new Set([...lockPlan.workspaceIds, ...lockPlan.joinerAttachWorkspaceIds]),
         ],
       })
+
+      await lockInvitationJoinTargetOrganization(tx, inv)
 
       // Re-read and row-lock the primary workspace only after the shared
       // workspace advisory lock is held. If a move won the lock first, every
@@ -1124,9 +1143,6 @@ async function acceptLockedInvitation(
     let fixedSeats = false
 
     if (isBillingEnabled && !alreadyMemberOfTarget) {
-      if (workspaceOrganizationId) {
-        await acquireOrganizationMutationLock(tx, workspaceOrganizationId)
-      }
       const orgResult = await ensureTeamOrganizationForAcceptance({
         billingOwnerUserId,
         workspaceOrganizationId,
@@ -1360,13 +1376,12 @@ async function acceptLockedInvitation(
 
     /**
      * Holds the inviter's invitation approval, read per grant below, until commit. Filing a
-     * withheld grant's request takes the organization mutation lock and the inviter's and
-     * invitee's membership rows; both rank ahead of the permission-group leaf, so they are taken
-     * first. The grant workspaces' own rows are covered by the invitation locks held above.
+     * withheld grant's request takes the inviter's and invitee's membership rows, which rank ahead
+     * of the permission-group leaf, so they are taken first. The organization mutation lock and the
+     * grant workspaces' invitation locks are held since the start.
      */
     const grantOrganizationId =
       inv.kind === 'organization' ? inv.organizationId : lockPlan.primaryWorkspace?.organizationId
-    if (grantOrganizationId) await acquireOrganizationMutationLock(tx, grantOrganizationId)
     await lockInvitationApprovalGroups(
       tx,
       inv.grants.map((grant) => grant.workspaceId),

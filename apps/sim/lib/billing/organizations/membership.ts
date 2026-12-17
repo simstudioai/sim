@@ -1283,25 +1283,6 @@ export async function transferUserBetweenOrganizations(
           userId: params.userId,
         })
 
-        const cancelledInvitations = invitationIds.length
-          ? await tx
-              .update(invitation)
-              .set({ status: 'cancelled', updatedAt: new Date() })
-              .where(
-                and(
-                  inArray(invitation.id, invitationIds),
-                  eq(invitation.organizationId, params.sourceOrganizationId),
-                  eq(invitation.status, 'pending')
-                )
-              )
-              .returning({ id: invitation.id })
-          : []
-
-        await cancelPendingAccessRequestsTx(tx, {
-          organizationId: params.sourceOrganizationId,
-          requesterId: params.userId,
-          reason: 'They left the organization.',
-        })
         await tx
           .delete(permissionGroupMember)
           .where(
@@ -1363,6 +1344,30 @@ export async function transferUserBetweenOrganizations(
           )
           await removeWorkspaceSkillMembershipsTx(tx, handedOverWorkspaceIds, params.userId)
         }
+        /**
+         * After the handoff: deleting a workspace locks its project and row before it cancels its
+         * invitations and requests, so cancelling them first here would deadlock with it.
+         */
+        const cancelledInvitations = invitationIds.length
+          ? await tx
+              .update(invitation)
+              .set({ status: 'cancelled', updatedAt: new Date() })
+              .where(
+                and(
+                  inArray(invitation.id, invitationIds),
+                  eq(invitation.organizationId, params.sourceOrganizationId),
+                  eq(invitation.status, 'pending')
+                )
+              )
+              .returning({ id: invitation.id })
+          : []
+
+        await cancelPendingAccessRequestsTx(tx, {
+          organizationId: params.sourceOrganizationId,
+          requesterId: params.userId,
+          reason: 'They left the organization.',
+        })
+
         /** The source organization's runs this transfer ends. */
         const stoppedRuns = [
           ...(await stopLiveRunsTx(tx, {
@@ -1523,26 +1528,6 @@ export async function removeUserFromOrganization(
           })
         }
 
-        const cancelledInvitations = invitationIds.length
-          ? await tx
-              .update(invitation)
-              .set({ status: 'cancelled', updatedAt: new Date() })
-              .where(
-                and(
-                  inArray(invitation.id, invitationIds),
-                  eq(invitation.organizationId, organizationId),
-                  eq(invitation.status, 'pending')
-                )
-              )
-              .returning({ id: invitation.id })
-          : []
-
-        await cancelPendingAccessRequestsTx(tx, {
-          organizationId,
-          requesterId: userId,
-          reason: 'They left the organization.',
-        })
-
         // Permission groups are organization-scoped, so a departing member's group
         // membership must be cleared whenever they leave the org — including the
         // zero-workspace early return below (a group can exist with members but no
@@ -1596,6 +1581,30 @@ export async function removeUserFromOrganization(
             throw new WorkspaceBillingAccountRemovalError()
           }
         }
+
+        /**
+         * After the handoff: deleting a workspace locks its project and row before it cancels its
+         * invitations and requests, so cancelling them first here would deadlock with it.
+         */
+        const cancelledInvitations = invitationIds.length
+          ? await tx
+              .update(invitation)
+              .set({ status: 'cancelled', updatedAt: new Date() })
+              .where(
+                and(
+                  inArray(invitation.id, invitationIds),
+                  eq(invitation.organizationId, organizationId),
+                  eq(invitation.status, 'pending')
+                )
+              )
+              .returning({ id: invitation.id })
+          : []
+
+        await cancelPendingAccessRequestsTx(tx, {
+          organizationId,
+          requesterId: userId,
+          reason: 'They left the organization.',
+        })
 
         await revokeUserSessionsTx(tx, {
           userId,
@@ -1803,21 +1812,6 @@ export async function removeExternalUserFromOrganizationWorkspaces(params: {
         await setOrgMemberUsageLimit(organizationId, userId, null, undefined, tx)
         await enqueueMemoryCleanup(tx, [{ kind: 'organization_member', organizationId, userId }])
 
-        const cancelledInvitations = invitationIds.length
-          ? await tx
-              .update(invitation)
-              .set({ status: 'cancelled', updatedAt: new Date() })
-              .where(
-                and(
-                  inArray(invitation.id, invitationIds),
-                  eq(invitation.organizationId, organizationId),
-                  eq(invitation.status, 'pending'),
-                  eq(invitation.membershipIntent, 'external')
-                )
-              )
-              .returning({ id: invitation.id })
-          : []
-
         const deletedPermissionGroups = await tx
           .delete(permissionGroupMember)
           .where(
@@ -1843,16 +1837,6 @@ export async function removeExternalUserFromOrganizationWorkspaces(params: {
           (workspaceId) => !retiredWorkspaceIds.includes(workspaceId)
         )
 
-        if (workspaceIds.length === 0) {
-          return {
-            workspaceAccessRevoked: 0,
-            permissionGroupsRevoked: deletedPermissionGroups.length,
-            credentialMembershipsRevoked: 0,
-            pendingInvitationsCancelled: cancelledInvitations.length,
-            stoppedRuns: [],
-          }
-        }
-
         const resourceOwnershipReassignment =
           await reassignSharedResourceOwnershipForWorkspaceMemberRemovalTx({
             tx,
@@ -1861,6 +1845,35 @@ export async function removeExternalUserFromOrganizationWorkspaces(params: {
           })
         if (resourceOwnershipReassignment.unresolved.length > 0) {
           throw new WorkspaceBillingAccountRemovalError()
+        }
+
+        /**
+         * After the handoff: deleting a workspace locks its project and row before it cancels its
+         * invitations and requests, so cancelling them first here would deadlock with it.
+         */
+        const cancelledInvitations = invitationIds.length
+          ? await tx
+              .update(invitation)
+              .set({ status: 'cancelled', updatedAt: new Date() })
+              .where(
+                and(
+                  inArray(invitation.id, invitationIds),
+                  eq(invitation.organizationId, organizationId),
+                  eq(invitation.status, 'pending'),
+                  eq(invitation.membershipIntent, 'external')
+                )
+              )
+              .returning({ id: invitation.id })
+          : []
+
+        if (workspaceIds.length === 0) {
+          return {
+            workspaceAccessRevoked: 0,
+            permissionGroupsRevoked: deletedPermissionGroups.length,
+            credentialMembershipsRevoked: 0,
+            pendingInvitationsCancelled: cancelledInvitations.length,
+            stoppedRuns: [],
+          }
         }
 
         const deletedPermissions = await tx
