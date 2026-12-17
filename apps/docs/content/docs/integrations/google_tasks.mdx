@@ -56,11 +56,6 @@ Create a new task in a Google Tasks list
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `links` | array | Read-only links attached to the task |
-|   ↳ `type` | string | Link type \(e.g., "email", "generic", "chat_message", "keep_note"\) |
-|   ↳ `description` | string | Link description |
-|   ↳ `link` | string | The URL |
-| `assignmentInfo` | json | Source of a task assigned to the current user from Google Docs or Chat \(linkToTask, surfaceType, driveResourceInfo, spaceInfo\) |
 | `id` | string | Task ID |
 | `title` | string | Task title |
 | `notes` | string | Task notes |
@@ -74,6 +69,11 @@ Create a new task in a Google Tasks list
 | `completed` | string | Completion date |
 | `deleted` | boolean | Whether the task is deleted |
 | `hidden` | boolean | Whether the task was hidden when its list was cleared |
+| `links` | array | Read-only links attached to the task |
+|   ↳ `type` | string | Link type \(e.g., "email", "generic", "chat_message", "keep_note"\) |
+|   ↳ `description` | string | Link description |
+|   ↳ `link` | string | The URL |
+| `assignmentInfo` | json | Source of a task assigned to the current user from Google Docs or Chat \(linkToTask, surfaceType, driveResourceInfo, spaceInfo\) |
 
 </ReferenceDetails>
 
@@ -105,11 +105,6 @@ List all tasks in a Google Tasks list
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `tasks` | array | List of tasks |
-|   ↳ `links` | array | Read-only links attached to the task |
-|     ↳ `type` | string | Link type \(e.g., "email", "generic", "chat_message", "keep_note"\) |
-|     ↳ `description` | string | Link description |
-|     ↳ `link` | string | The URL |
-|   ↳ `assignmentInfo` | json | Source of a task assigned to the current user from Google Docs or Chat \(linkToTask, surfaceType, driveResourceInfo, spaceInfo\) |
 |   ↳ `id` | string | Task identifier |
 |   ↳ `title` | string | Title of the task |
 |   ↳ `notes` | string | Notes/description for the task |
@@ -123,6 +118,11 @@ List all tasks in a Google Tasks list
 |   ↳ `position` | string | Position among sibling tasks \(string-based ordering\) |
 |   ↳ `hidden` | boolean | Whether the task is hidden |
 |   ↳ `deleted` | boolean | Whether the task is deleted |
+|   ↳ `links` | array | Read-only links attached to the task |
+|     ↳ `type` | string | Link type \(e.g., "email", "generic", "chat_message", "keep_note"\) |
+|     ↳ `description` | string | Link description |
+|     ↳ `link` | string | The URL |
+|   ↳ `assignmentInfo` | json | Source of a task assigned to the current user from Google Docs or Chat \(linkToTask, surfaceType, driveResourceInfo, spaceInfo\) |
 | `nextPageToken` | string | Token for retrieving the next page of results |
 
 </ReferenceDetails>
@@ -144,11 +144,6 @@ Retrieve a specific task by ID from a Google Tasks list
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `links` | array | Read-only links attached to the task |
-|   ↳ `type` | string | Link type \(e.g., "email", "generic", "chat_message", "keep_note"\) |
-|   ↳ `description` | string | Link description |
-|   ↳ `link` | string | The URL |
-| `assignmentInfo` | json | Source of a task assigned to the current user from Google Docs or Chat \(linkToTask, surfaceType, driveResourceInfo, spaceInfo\) |
 | `id` | string | Task ID |
 | `title` | string | Task title |
 | `notes` | string | Task notes |
@@ -162,6 +157,11 @@ Retrieve a specific task by ID from a Google Tasks list
 | `completed` | string | Completion date |
 | `deleted` | boolean | Whether the task is deleted |
 | `hidden` | boolean | Whether the task was hidden when its list was cleared |
+| `links` | array | Read-only links attached to the task |
+|   ↳ `type` | string | Link type \(e.g., "email", "generic", "chat_message", "keep_note"\) |
+|   ↳ `description` | string | Link description |
+|   ↳ `link` | string | The URL |
+| `assignmentInfo` | json | Source of a task assigned to the current user from Google Docs or Chat \(linkToTask, surfaceType, driveResourceInfo, spaceInfo\) |
 
 </ReferenceDetails>
 
@@ -186,11 +186,6 @@ Update an existing task in a Google Tasks list
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `links` | array | Read-only links attached to the task |
-|   ↳ `type` | string | Link type \(e.g., "email", "generic", "chat_message", "keep_note"\) |
-|   ↳ `description` | string | Link description |
-|   ↳ `link` | string | The URL |
-| `assignmentInfo` | json | Source of a task assigned to the current user from Google Docs or Chat \(linkToTask, surfaceType, driveResourceInfo, spaceInfo\) |
 | `id` | string | Task ID |
 | `title` | string | Task title |
 | `notes` | string | Task notes |
@@ -204,6 +199,11 @@ Update an existing task in a Google Tasks list
 | `completed` | string | Completion date |
 | `deleted` | boolean | Whether the task is deleted |
 | `hidden` | boolean | Whether the task was hidden when its list was cleared |
+| `links` | array | Read-only links attached to the task |
+|   ↳ `type` | string | Link type \(e.g., "email", "generic", "chat_message", "keep_note"\) |
+|   ↳ `description` | string | Link description |
+|   ↳ `link` | string | The URL |
+| `assignmentInfo` | json | Source of a task assigned to the current user from Google Docs or Chat \(linkToTask, surfaceType, driveResourceInfo, spaceInfo\) |
 
 </ReferenceDetails>
 

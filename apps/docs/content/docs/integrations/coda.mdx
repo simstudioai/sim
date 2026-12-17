@@ -140,6 +140,45 @@ Create a Coda doc, optionally copying an existing doc and setting up its first p
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `doc` | object | The created doc |
+|   ↳ `id` | string | Doc ID |
+|   ↳ `name` | string | Doc name |
+|   ↳ `href` | string | API link to the doc |
+|   ↳ `browserLink` | string | Browser link to the doc |
+|   ↳ `icon` | object | Doc icon |
+|     ↳ `name` | string | Icon name |
+|     ↳ `type` | string | Icon MIME type |
+|     ↳ `browserLink` | string | Link to the icon image |
+|   ↳ `owner` | string | Email address of the doc owner |
+|   ↳ `ownerName` | string | Name of the doc owner |
+|   ↳ `createdAt` | string | Creation timestamp |
+|   ↳ `updatedAt` | string | Last modified timestamp |
+|   ↳ `workspace` | object | Workspace containing the doc |
+|     ↳ `id` | string | Workspace ID |
+|     ↳ `name` | string | Workspace name |
+|     ↳ `organizationId` | string | Organization bound to the workspace |
+|     ↳ `browserLink` | string | Browser link to the workspace |
+|   ↳ `folder` | object | Folder containing the doc |
+|     ↳ `id` | string | Folder ID |
+|     ↳ `name` | string | Folder name |
+|     ↳ `browserLink` | string | Browser link to the folder |
+|   ↳ `sourceDoc` | object | Doc this doc was copied from |
+|     ↳ `id` | string | Source doc ID |
+|     ↳ `href` | string | API link to the source doc |
+|     ↳ `browserLink` | string | Browser link to the source doc |
+|   ↳ `docSize` | object | Size of the doc |
+|     ↳ `totalRowCount` | number | Rows across all tables |
+|     ↳ `tableAndViewCount` | number | Tables and views |
+|     ↳ `baseTableCount` | number | Base tables |
+|     ↳ `pageCount` | number | Pages |
+|     ↳ `overApiSizeLimit` | boolean | Whether the doc is over the API size limit |
+|   ↳ `published` | object | Publishing settings, when the doc is published |
+|     ↳ `description` | string | Published description |
+|     ↳ `browserLink` | string | Published doc link |
+|     ↳ `imageLink` | string | Cover image link |
+|     ↳ `discoverable` | boolean | Whether the doc is discoverable |
+|     ↳ `earnCredit` | boolean | Whether viewers must sign in so the owner earns credit |
+|     ↳ `mode` | string | Interaction mode \(view, play, edit\) |
+|     ↳ `categories` | array | Category names |
 | `requestId` | string | Coda request ID for the doc creation |
 
 </ReferenceDetails>
@@ -163,6 +202,22 @@ Create a folder in a Coda workspace
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `folder` | object | The created folder |
+|   ↳ `id` | string | Folder ID |
+|   ↳ `name` | string | Folder name |
+|   ↳ `browserLink` | string | Browser link to the folder |
+|   ↳ `description` | string | Folder description |
+|   ↳ `icon` | object | Folder icon |
+|     ↳ `name` | string | Icon name |
+|     ↳ `type` | string | Icon MIME type |
+|     ↳ `browserLink` | string | Link to the icon image |
+|   ↳ `iconColor` | string | Folder icon color |
+|   ↳ `createdAt` | string | Creation timestamp |
+|   ↳ `canEdit` | boolean | Whether the folder settings can be edited |
+|   ↳ `workspace` | object | Workspace containing the folder |
+|     ↳ `id` | string | Workspace ID |
+|     ↳ `name` | string | Workspace name |
+|     ↳ `organizationId` | string | Organization bound to the workspace |
+|     ↳ `browserLink` | string | Browser link to the workspace |
 
 </ReferenceDetails>
 
@@ -463,6 +518,20 @@ Get details about a column in a Coda table, including its full format settings
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `column` | object | Column details |
+|   ↳ `id` | string | Column ID |
+|   ↳ `name` | string | Column name |
+|   ↳ `href` | string | API link to the column |
+|   ↳ `display` | boolean | Whether this is the display column |
+|   ↳ `calculated` | boolean | Whether the column has a formula |
+|   ↳ `formula` | string | Column formula |
+|   ↳ `defaultValue` | string | Default value formula |
+|   ↳ `format` | json | Column format: always type \(text, number, date, select, lookup, button, etc.\) and isArray, plus type-specific settings such as precision, currencyCode, dateFormat, options, or the referenced table |
+|   ↳ `parentTable` | object | Table containing the column \(returned by Get Column\) |
+|     ↳ `id` | string | Table ID |
+|     ↳ `name` | string | Table name |
+|     ↳ `tableType` | string | Table type \(table or view\) |
+|     ↳ `href` | string | API link to the table |
+|     ↳ `browserLink` | string | Browser link to the table |
 
 </ReferenceDetails>
 
@@ -484,6 +553,16 @@ Get the type and current value of a control in a Coda doc
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `control` | object | Control details |
+|   ↳ `id` | string | ID |
+|   ↳ `name` | string | Name |
+|   ↳ `href` | string | API link |
+|   ↳ `parent` | object | Page containing the item |
+|     ↳ `id` | string | Page ID |
+|     ↳ `name` | string | Page name |
+|     ↳ `href` | string | API link to the page |
+|     ↳ `browserLink` | string | Browser link to the page |
+|   ↳ `controlType` | string | Control type \(aiBlock, button, checkbox, datePicker, dateRangePicker, dateTimePicker, lookup, multiselect, select, scale, slider, reaction, textbox, timePicker\) |
+|   ↳ `value` | json | Current value \(string, number, boolean, or array of these\) |
 
 </ReferenceDetails>
 
@@ -525,6 +604,45 @@ Get metadata for a Coda doc, including its owner, workspace, folder, size, and p
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `doc` | object | Doc metadata |
+|   ↳ `id` | string | Doc ID |
+|   ↳ `name` | string | Doc name |
+|   ↳ `href` | string | API link to the doc |
+|   ↳ `browserLink` | string | Browser link to the doc |
+|   ↳ `icon` | object | Doc icon |
+|     ↳ `name` | string | Icon name |
+|     ↳ `type` | string | Icon MIME type |
+|     ↳ `browserLink` | string | Link to the icon image |
+|   ↳ `owner` | string | Email address of the doc owner |
+|   ↳ `ownerName` | string | Name of the doc owner |
+|   ↳ `createdAt` | string | Creation timestamp |
+|   ↳ `updatedAt` | string | Last modified timestamp |
+|   ↳ `workspace` | object | Workspace containing the doc |
+|     ↳ `id` | string | Workspace ID |
+|     ↳ `name` | string | Workspace name |
+|     ↳ `organizationId` | string | Organization bound to the workspace |
+|     ↳ `browserLink` | string | Browser link to the workspace |
+|   ↳ `folder` | object | Folder containing the doc |
+|     ↳ `id` | string | Folder ID |
+|     ↳ `name` | string | Folder name |
+|     ↳ `browserLink` | string | Browser link to the folder |
+|   ↳ `sourceDoc` | object | Doc this doc was copied from |
+|     ↳ `id` | string | Source doc ID |
+|     ↳ `href` | string | API link to the source doc |
+|     ↳ `browserLink` | string | Browser link to the source doc |
+|   ↳ `docSize` | object | Size of the doc |
+|     ↳ `totalRowCount` | number | Rows across all tables |
+|     ↳ `tableAndViewCount` | number | Tables and views |
+|     ↳ `baseTableCount` | number | Base tables |
+|     ↳ `pageCount` | number | Pages |
+|     ↳ `overApiSizeLimit` | boolean | Whether the doc is over the API size limit |
+|   ↳ `published` | object | Publishing settings, when the doc is published |
+|     ↳ `description` | string | Published description |
+|     ↳ `browserLink` | string | Published doc link |
+|     ↳ `imageLink` | string | Cover image link |
+|     ↳ `discoverable` | boolean | Whether the doc is discoverable |
+|     ↳ `earnCredit` | boolean | Whether viewers must sign in so the owner earns credit |
+|     ↳ `mode` | string | Interaction mode \(view, play, edit\) |
+|     ↳ `categories` | array | Category names |
 
 </ReferenceDetails>
 
@@ -568,6 +686,22 @@ Get details about a Coda folder
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `folder` | object | Folder details |
+|   ↳ `id` | string | Folder ID |
+|   ↳ `name` | string | Folder name |
+|   ↳ `browserLink` | string | Browser link to the folder |
+|   ↳ `description` | string | Folder description |
+|   ↳ `icon` | object | Folder icon |
+|     ↳ `name` | string | Icon name |
+|     ↳ `type` | string | Icon MIME type |
+|     ↳ `browserLink` | string | Link to the icon image |
+|   ↳ `iconColor` | string | Folder icon color |
+|   ↳ `createdAt` | string | Creation timestamp |
+|   ↳ `canEdit` | boolean | Whether the folder settings can be edited |
+|   ↳ `workspace` | object | Workspace containing the folder |
+|     ↳ `id` | string | Workspace ID |
+|     ↳ `name` | string | Workspace name |
+|     ↳ `organizationId` | string | Organization bound to the workspace |
+|     ↳ `browserLink` | string | Browser link to the workspace |
 
 </ReferenceDetails>
 
@@ -589,6 +723,15 @@ Get the current computed value of a named formula in a Coda doc
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `formula` | object | Formula details |
+|   ↳ `id` | string | ID |
+|   ↳ `name` | string | Name |
+|   ↳ `href` | string | API link |
+|   ↳ `parent` | object | Page containing the item |
+|     ↳ `id` | string | Page ID |
+|     ↳ `name` | string | Page name |
+|     ↳ `href` | string | API link to the page |
+|     ↳ `browserLink` | string | Browser link to the page |
+|   ↳ `value` | json | Computed value \(string, number, boolean, or array of these\) |
 
 </ReferenceDetails>
 
@@ -631,6 +774,44 @@ Get metadata for a page in a Coda doc
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `page` | object | Page metadata |
+|   ↳ `id` | string | Page ID |
+|   ↳ `name` | string | Page name |
+|   ↳ `subtitle` | string | Page subtitle |
+|   ↳ `href` | string | API link to the page |
+|   ↳ `browserLink` | string | Browser link to the page |
+|   ↳ `contentType` | string | Page type \(canvas, embed, or syncPage\) |
+|   ↳ `isHidden` | boolean | Whether the page is hidden |
+|   ↳ `isEffectivelyHidden` | boolean | Whether the page or any parent is hidden |
+|   ↳ `icon` | object | Page icon |
+|     ↳ `name` | string | Icon name |
+|     ↳ `type` | string | Icon MIME type |
+|     ↳ `browserLink` | string | Link to the icon image |
+|   ↳ `image` | object | Cover image |
+|     ↳ `browserLink` | string | Image link |
+|     ↳ `type` | string | Image MIME type |
+|     ↳ `width` | number | Width in pixels |
+|     ↳ `height` | number | Height in pixels |
+|   ↳ `parent` | object | Parent page |
+|     ↳ `id` | string | Page ID |
+|     ↳ `name` | string | Page name |
+|     ↳ `href` | string | API link to the page |
+|     ↳ `browserLink` | string | Browser link to the page |
+|   ↳ `children` | array | Direct subpages |
+|     ↳ `id` | string | Page ID |
+|     ↳ `name` | string | Page name |
+|     ↳ `href` | string | API link to the page |
+|     ↳ `browserLink` | string | Browser link to the page |
+|   ↳ `authors` | array | Page authors |
+|     ↳ `name` | string | Full name |
+|     ↳ `email` | string | Email address |
+|   ↳ `createdAt` | string | Creation timestamp |
+|   ↳ `createdBy` | object | Page creator |
+|     ↳ `name` | string | Full name |
+|     ↳ `email` | string | Email address |
+|   ↳ `updatedAt` | string | Last content update timestamp |
+|   ↳ `updatedBy` | object | Last editor of the page |
+|     ↳ `name` | string | Full name |
+|     ↳ `email` | string | Email address |
 
 </ReferenceDetails>
 
@@ -711,6 +892,20 @@ Get a single row from a Coda table, including all of its cell values
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `row` | object | Row details and values |
+|   ↳ `id` | string | Row ID |
+|   ↳ `name` | string | Row display name |
+|   ↳ `index` | number | Index of the row in the table |
+|   ↳ `href` | string | API link to the row |
+|   ↳ `browserLink` | string | Browser link to the row |
+|   ↳ `createdAt` | string | Creation timestamp |
+|   ↳ `updatedAt` | string | Last modified timestamp |
+|   ↳ `values` | json | Cell values keyed by column ID \(or column name when useColumnNames is set\) |
+|   ↳ `parentTable` | object | Table containing the row \(returned by Get Row\) |
+|     ↳ `id` | string | Table ID |
+|     ↳ `name` | string | Table name |
+|     ↳ `tableType` | string | Table type \(table or view\) |
+|     ↳ `href` | string | API link to the table |
+|     ↳ `browserLink` | string | Browser link to the table |
 
 </ReferenceDetails>
 
@@ -756,6 +951,36 @@ Get details about a table or view in a Coda doc, including its row count, sorts,
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `table` | object | Table details |
+|   ↳ `id` | string | Table ID |
+|   ↳ `name` | string | Table name |
+|   ↳ `tableType` | string | Table type \(table, view, or database\) |
+|   ↳ `href` | string | API link to the table |
+|   ↳ `browserLink` | string | Browser link to the table |
+|   ↳ `parent` | object | Page containing the table |
+|     ↳ `id` | string | Page ID |
+|     ↳ `name` | string | Page name |
+|     ↳ `href` | string | API link to the page |
+|     ↳ `browserLink` | string | Browser link to the page |
+|   ↳ `parentTable` | object | Base table, when this is a view |
+|     ↳ `id` | string | Table ID |
+|     ↳ `name` | string | Table name |
+|     ↳ `tableType` | string | Table type \(table or view\) |
+|     ↳ `href` | string | API link to the table |
+|     ↳ `browserLink` | string | Browser link to the table |
+|   ↳ `displayColumnId` | string | Display column ID |
+|   ↳ `rowCount` | number | Total number of rows |
+|   ↳ `sorts` | array | Sorts applied to the table |
+|     ↳ `columnId` | string | Sorted column ID |
+|     ↳ `direction` | string | ascending or descending |
+|   ↳ `layout` | string | Layout \(default, card, calendar, detail, form, ganttChart, etc.\) |
+|   ↳ `filter` | object | Details about the table filter formula, if any |
+|     ↳ `valid` | boolean | Whether the filter formula is valid |
+|     ↳ `isVolatile` | boolean | Whether results can differ by context or user |
+|     ↳ `hasUserFormula` | boolean | Uses User\(\) |
+|     ↳ `hasTodayFormula` | boolean | Uses Today\(\) |
+|     ↳ `hasNowFormula` | boolean | Uses Now\(\) |
+|   ↳ `createdAt` | string | Creation timestamp |
+|   ↳ `updatedAt` | string | Last modified timestamp |
 
 </ReferenceDetails>
 
@@ -1597,6 +1822,22 @@ Rename a Coda folder or change its description. Coda can return the folder as it
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `folder` | object | The updated folder |
+|   ↳ `id` | string | Folder ID |
+|   ↳ `name` | string | Folder name |
+|   ↳ `browserLink` | string | Browser link to the folder |
+|   ↳ `description` | string | Folder description |
+|   ↳ `icon` | object | Folder icon |
+|     ↳ `name` | string | Icon name |
+|     ↳ `type` | string | Icon MIME type |
+|     ↳ `browserLink` | string | Link to the icon image |
+|   ↳ `iconColor` | string | Folder icon color |
+|   ↳ `createdAt` | string | Creation timestamp |
+|   ↳ `canEdit` | boolean | Whether the folder settings can be edited |
+|   ↳ `workspace` | object | Workspace containing the folder |
+|     ↳ `id` | string | Workspace ID |
+|     ↳ `name` | string | Workspace name |
+|     ↳ `organizationId` | string | Organization bound to the workspace |
+|     ↳ `browserLink` | string | Browser link to the workspace |
 
 </ReferenceDetails>
 
@@ -1702,6 +1943,10 @@ Get the user and default workspace behind the connected Coda API token
 | `scoped` | boolean | Whether the token is restricted to specific docs or tables |
 | `tokenName` | string | Name of the API token |
 | `workspace` | object | Default workspace of the user |
+|   ↳ `id` | string | Workspace ID |
+|   ↳ `name` | string | Workspace name |
+|   ↳ `organizationId` | string | Organization bound to the workspace |
+|   ↳ `browserLink` | string | Browser link to the workspace |
 
 </ReferenceDetails>
 
