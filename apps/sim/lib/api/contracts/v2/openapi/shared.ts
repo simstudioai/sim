@@ -139,6 +139,25 @@ export const ERROR_RESPONSES = {
       headers: ['X-Run-Id'],
     }
   ),
+  RetiredItemsNotMovable: errorResponse(
+    409,
+    'Nothing moved. `error.details.items` names each item that cannot move and its `reason`: `missing_dependency` (listed in `missing`), `not_found`, `already_moved`, `busy` (retry once its sync, import or indexing ends), `too_many_documents` (move fewer knowledge bases at once), or one that needs the whole workspace transferred: `search_index`, `source_permissions` (access follows a connected source), `too_large`, `unchecked_content` (too much markup to find the files it displays). Without `items`, retry the request.',
+    {
+      message: '1 item can’t be moved',
+      details: {
+        code: 'RETIRED_ITEMS_NOT_MOVABLE',
+        items: [
+          {
+            kind: 'file',
+            id: 'file-123',
+            name: 'report.md',
+            reason: 'missing_dependency',
+            missing: [{ kind: 'file', id: 'file-456', name: 'chart.png' }],
+          },
+        ],
+      },
+    }
+  ),
   PayloadTooLarge: errorResponse(
     413,
     'The request, or a resource collection it must materialize, exceeds the allowed size: an oversized request body, a generated artifact past the download ceiling, or a workspace folder tree too large to load in full.',

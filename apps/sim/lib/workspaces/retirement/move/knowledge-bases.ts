@@ -10,6 +10,7 @@ import { and, asc, count, eq, inArray, isNotNull, isNull, sql } from 'drizzle-or
 import type { RetiredItemBlocker } from '@/lib/api/contracts/v2/retired-workspaces'
 import type { DbTransaction } from '@/lib/db/types'
 import { CONNECTOR_SYNC_STALE_LOCK_TTL_MS } from '@/lib/knowledge/connectors/sync-limits'
+import { activeDocumentProcessingCondition } from '@/lib/knowledge/documents/processing-recovery-policy'
 import {
   readKnowledgeBaseStorageBytesInTx,
   rebindKnowledgeBaseFilesInTx,
@@ -92,19 +93,8 @@ export async function findKnowledgeBaseBlockers(
   if (bases.length === 0) return []
   const ids = bases.map((base) => base.id)
   const connectors = await readConnectors(tx, ids)
-  const importing = new Set(
-    (
-      await tx
-        .select({ id: knowledgeBaseImport.knowledgeBaseId })
-        .from(knowledgeBaseImport)
-        .where(
-          and(
-            inArray(knowledgeBaseImport.knowledgeBaseId, ids),
-            eq(knowledgeBaseImport.status, 'running')
-          )
-        )
-    ).map((row) => row.id)
-  )
+  const importing = await findImporting(tx, ids)
+  const indexing = await findIndexing(tx, ids)
   const stored = await countStoredDocuments(tx, ids)
   const isTooLarge = (id: string) => (stored.get(id) ?? 0) > MAX_STORED_DOCUMENTS
   const total = ids.reduce((sum, id) => sum + (isTooLarge(id) ? 0 : (stored.get(id) ?? 0)), 0)
@@ -120,7 +110,9 @@ export async function findKnowledgeBaseBlockers(
           ? 'missing_dependency'
           : isTooLarge(base.id)
             ? 'too_large'
-            : importing.has(base.id) || own.some((connector) => connector.isSyncing)
+            : importing.has(base.id) ||
+                indexing.has(base.id) ||
+                own.some((connector) => connector.isSyncing)
               ? 'busy'
               : total > MAX_STORED_DOCUMENTS && stored.get(base.id)
                 ? 'too_many_documents'
@@ -137,6 +129,37 @@ export async function findKnowledgeBaseBlockers(
           },
         ]
   })
+}
+
+/** The knowledge bases that an import is still writing to. */
+async function findImporting(tx: DbTransaction, knowledgeBaseIds: string[]): Promise<Set<string>> {
+  const rows = await tx
+    .select({ id: knowledgeBaseImport.knowledgeBaseId })
+    .from(knowledgeBaseImport)
+    .where(
+      and(
+        inArray(knowledgeBaseImport.knowledgeBaseId, knowledgeBaseIds),
+        eq(knowledgeBaseImport.status, 'running')
+      )
+    )
+  return new Set(rows.flatMap(({ id }) => (id === null ? [] : [id])))
+}
+
+/**
+ * The knowledge bases with a document whose indexing may still run. That work is billed to the old
+ * workspace, so it would fail once the base is in another. Work that died cannot hold a base here.
+ */
+async function findIndexing(tx: DbTransaction, knowledgeBaseIds: string[]): Promise<Set<string>> {
+  const rows = await tx
+    .selectDistinct({ id: document.knowledgeBaseId })
+    .from(document)
+    .where(
+      and(
+        inArray(document.knowledgeBaseId, knowledgeBaseIds),
+        activeDocumentProcessingCondition(new Date())
+      )
+    )
+  return new Set(rows.map(({ id }) => id))
 }
 
 /** A sync whose lock has gone stale is dead: the scheduler reclaims it after the move. */

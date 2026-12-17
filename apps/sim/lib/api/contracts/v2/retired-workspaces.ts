@@ -262,7 +262,9 @@ export const v2MoveRetiredWorkspaceItemsBodySchema = z
         (items) => new Set(items.map((item) => `${item.kind}:${item.id}`)).size === items.length,
         'items cannot name the same item twice'
       )
-      .describe('Items to move together. Either all of them move or none does.'),
+      .describe(
+        'Items to move together. Either all of them move or none does. Include every file that a moved file displays; links in text, and files named only by a page’s own script, are not checked. A knowledge base whose connector uses an account connected in the retired workspace cannot move.'
+      ),
   })
   .strict()
 
@@ -291,23 +293,12 @@ export const v2MovedRetiredWorkspaceItemsSchema = z
   })
 export type MovedRetiredWorkspaceItems = z.output<typeof v2MovedRetiredWorkspaceItemsSchema>
 
-/** Why an item cannot be moved, as `details.items[].reason` of the `409` states it. */
+/** An item that cannot be moved. The `409` response in the OpenAPI document explains each `reason`. */
 const retiredItemBlockerSchema = z.object({
   kind: movableKindSchema,
   id: z.string(),
   /** Null for an item that is not in the workspace. */
   name: z.string().nullable(),
-  /**
-   * `missing_dependency`: it needs what `missing` lists, which would stay behind.
-   * `not_found`: the workspace does not hold it.
-   * `already_moved`: it was moved to another workspace.
-   * `busy`: a sync or import of it is running; try again once that ends.
-   * `search_index`: it is the workspace's own search index.
-   * `source_permissions`: its access follows the source's permissions, which the workspace keeps.
-   * `too_large`: it is too large to move by itself; transfer the workspace instead.
-   * `too_many_documents`: the knowledge bases hold too many documents to move in one request; move
-   * them in smaller groups.
-   */
   reason: z.enum([
     'missing_dependency',
     'not_found',
@@ -317,6 +308,7 @@ const retiredItemBlockerSchema = z.object({
     'source_permissions',
     'too_large',
     'too_many_documents',
+    'unchecked_content',
   ]),
   missing: z.array(
     z.object({ kind: z.enum(['file', 'credential']), id: z.string(), name: z.string() })

@@ -545,7 +545,7 @@ describe('moving items out of a retired workspace', () => {
       /** Resolves `src` as the viewer does, then fetches the URL it displays. */
       const statuses = async (
         source: FileContentSource,
-        get: (request: NextRequest) => Promise<Response>,
+        get: (request: NextRequest) => Response | Promise<Response>,
         srcs: string[]
       ) =>
         Promise.all(
@@ -660,6 +660,26 @@ describe('moving items out of a retired workspace', () => {
       expect(await workspaceOf(linked)).toBe(sourceId)
     })
 
+    it('refuses one whose content cannot be checked to its end for what it displays', async () => {
+      const image = await upload(PNG, 'chart.png', 'image/png')
+      /** The longer the document, the fewer open tags the scan follows. */
+      const nested = `${'<b>'.repeat(500)}${'text '.repeat(1_000_000)}<img src="/api/files/view/${image.id}">`
+      const html = await upload(nested, 'board.html', 'text/html')
+      const markdown = await upload(nested, 'board.md', 'text/markdown')
+      const page = await upload(
+        `---\ntitle: Gallery\n---\n\n${Array.from(
+          { length: 257 },
+          (_, index) => `![image](sim:file/missing-${index})`
+        ).join('\n\n')}\n\n![chart](sim:file/${image.id})`,
+        'Gallery',
+        'text/x-sim-page'
+      )
+      await retire()
+      expect(
+        new Map((await refusal([html, markdown, page])).map(({ id, reason }) => [id, reason]))
+      ).toEqual(new Map([html, markdown, page].map(({ id }) => [id, 'unchecked_content'])))
+    })
+
     it('refuses one too large to check for what it displays', async () => {
       const file = await upload('# Notes', 'notes.md', 'text/markdown')
       await db
@@ -692,6 +712,7 @@ describe('moving items out of a retired workspace', () => {
         storageKey: key,
         fileSize: 8,
         mimeType: 'text/plain',
+        processingStatus: 'completed',
       })
       await db.update(workspace).set({ storageUsedBytes: 8 }).where(eq(workspace.id, sourceId))
       await retire()
@@ -816,6 +837,58 @@ describe('moving items out of a retired workspace', () => {
     })
   })
 
+  it('is refused while its documents are being indexed, but not for work that died', async () => {
+    const ago = (milliseconds: number) => new Date(Date.now() - milliseconds)
+    const dayAgo = ago(24 * 60 * 60 * 1000)
+    const holding = async (name: string, values: Partial<typeof document.$inferInsert>) => {
+      const base = await insertKnowledgeBase({ name })
+      await db.insert(document).values({
+        id: generateId(),
+        knowledgeBaseId: base.id,
+        filename: 'playbook.txt',
+        fileUrl: '/api/files/serve/kb/playbook.txt',
+        fileSize: 0,
+        mimeType: 'text/plain',
+        uploadedAt: dayAgo,
+        ...values,
+      })
+      return base
+    }
+    const active = [
+      await holding('Just uploaded', { processingStatus: 'pending', uploadedAt: new Date() }),
+      await holding('Queued', { processingStatus: 'pending', processingQueuedAt: ago(60_000) }),
+      await holding('Deferred', {
+        processingStatus: 'pending',
+        processingQueuedAt: dayAgo,
+        processingDeferredUntil: new Date(Date.now() + 60_000),
+      }),
+      await holding('Running', {
+        processingStatus: 'processing',
+        processingStartedAt: ago(60_000),
+      }),
+    ]
+    const settled = [
+      await holding('Never queued', { processingStatus: 'pending' }),
+      await holding('Queue lost', { processingStatus: 'pending', processingQueuedAt: dayAgo }),
+      await holding('Died', { processingStatus: 'processing', processingStartedAt: dayAgo }),
+      await holding('Died unstamped', { processingStatus: 'processing' }),
+      await holding('Failed', { processingStatus: 'failed', processingQueuedAt: ago(60_000) }),
+      await holding('Deleted', {
+        processingStatus: 'pending',
+        processingQueuedAt: ago(60_000),
+        deletedAt: new Date(),
+      }),
+    ]
+    await retire()
+
+    const refused = await refusal([...active, ...settled])
+    expect(new Map(refused.map(({ id, reason }) => [id, reason]))).toEqual(
+      new Map(active.map(({ id }) => [id, 'busy']))
+    )
+    await move(settled)
+    expect(await Promise.all(settled.map(workspaceOf))).toEqual(settled.map(() => targetId))
+  })
+
   it('refuses more stored documents than one move may carry, in one base or in several', async () => {
     const [large, half, otherHalf] = [
       await insertKnowledgeBase({ name: 'Large' }),
@@ -829,8 +902,8 @@ describe('moving items out of a retired workspace', () => {
       [otherHalf, 25_001],
     ] as const) {
       await db.execute(sql`
-        INSERT INTO document (id, knowledge_base_id, filename, file_url, storage_key, file_size, mime_type)
-        SELECT ${base.id} || '-' || n, ${base.id}, 'page.txt', 'kb/page', 'kb/' || ${base.id} || n, 1, 'text/plain'
+        INSERT INTO document (id, knowledge_base_id, filename, file_url, storage_key, file_size, mime_type, processing_status)
+        SELECT ${base.id} || '-' || n, ${base.id}, 'page.txt', 'kb/page', 'kb/' || ${base.id} || n, 1, 'text/plain', 'completed'
         FROM generate_series(1, ${stored}::int) AS n`)
     }
     await retire()

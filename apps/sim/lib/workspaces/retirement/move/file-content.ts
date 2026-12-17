@@ -24,7 +24,10 @@ import type { EditableFileOwner } from '@/lib/workspace-files/ownership'
 import { isSimPageSource } from '@/lib/workspace-files/page-compile'
 import { SIM_PAGE_CONTENT_TYPE } from '@/lib/workspace-files/page-content-type'
 import { renderSimPageDocument } from '@/lib/workspace-files/page-document'
-import { collectSimPageFileReferences } from '@/lib/workspace-files/page-document.server'
+import {
+  collectSimPageFileReferences,
+  MAX_INLINE_IMAGE_REFERENCES,
+} from '@/lib/workspace-files/page-document.server'
 
 const MAX_READ_BYTES = 10 * 1024 * 1024
 
@@ -32,9 +35,11 @@ const MAX_READ_BYTES = 10 * 1024 * 1024
 export interface FileReferences {
   ids: string[]
   keys: string[]
+  /** False when the content could not be read to its end, so it may display others too. */
+  complete: boolean
 }
 
-const NO_REFERENCES: FileReferences = { ids: [], keys: [] }
+const NO_REFERENCES: FileReferences = { ids: [], keys: [], complete: true }
 
 type ContentFile = Pick<
   WorkspaceFileRow,
@@ -72,14 +77,16 @@ export async function readFileReferences(
   if (format === 'generated') return readDocumentInputs(file, content, text)
   if (format === 'html' && isSimPageSource(text)) {
     const page = renderSimPageDocument(text, { workspaceId: sourceWorkspaceId })
+    const references = collectSimPageFileReferences(page)
     return {
-      ids: collectSimPageFileReferences(page).map(({ fileId }) => storedFileId(fileId)),
+      ids: references.map(({ fileId }) => storedFileId(fileId)),
       keys: [],
+      complete: references.length <= MAX_INLINE_IMAGE_REFERENCES,
     }
   }
   const source: EditableFileOwner = { entityType: 'workspace', entityId: sourceWorkspaceId }
-  const { ids, keys } = listEmbeddedFileRefs(text, source, format)
-  return { ids: ids.map(storedFileId), keys }
+  const { ids, keys, complete } = listEmbeddedFileRefs(text, source, format)
+  return { ids: ids.map(storedFileId), keys, complete }
 }
 
 /**
@@ -148,7 +155,7 @@ async function readDocumentInputs(
   if (!format || isCompiledDocumentBuffer(file.originalName, content)) return NO_REFERENCES
   try {
     const language = getDocumentSourceLanguage(text, format, file.contentType)
-    return { ids: [...collectReferencedFileIds(text, language)], keys: [] }
+    return { ids: [...collectReferencedFileIds(text, language)], keys: [], complete: true }
   } catch (error) {
     /** Source that does not parse never built, so it has no inputs. */
     if (error instanceof DocCompileUserError) return NO_REFERENCES

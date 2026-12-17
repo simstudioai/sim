@@ -26,6 +26,12 @@ function maxOpenTags(content: string): number {
 }
 
 /**
+ * How a scan ended: at a reference its visitor `accepted`, at the document's end, or `stopped` before
+ * it, so that references further on are unknown.
+ */
+type ScanEnd = 'accepted' | 'finished' | 'stopped'
+
+/**
  * A parser of this module's own, not the `marked` singleton: the public share's referenced-by-doc
  * gate authorizes against what this returns, and a global `marked.use()` elsewhere in the process
  * must not be able to redefine an authorization boundary.
@@ -57,18 +63,20 @@ export function extractEmbeddedFileRefs(
   content: string,
   owner?: EditableFileOwner
 ): { keys: string[]; ids: string[] } {
-  return collectEmbeddedFileRefs(content, MAX_EMBEDDED_IMAGES, owner)
+  const { keys, ids } = collectEmbeddedFileRefs(content, MAX_EMBEDDED_IMAGES, owner)
+  return { keys, ids }
 }
 
 /**
  * Every workspace file a document displays, with no export's asset-count limit, for a caller that
- * must not miss one. `format` is how the document is displayed, as in {@link hasEmbeddedFileRef}.
+ * must not miss one: `complete` is false when the scan stopped before the document's end. `format` is
+ * how the document is displayed, as in {@link hasEmbeddedFileRef}.
  */
 export function listEmbeddedFileRefs(
   content: string,
   owner: EditableFileOwner,
   format: 'markdown' | 'html'
-): { keys: string[]; ids: string[] } {
+): { keys: string[]; ids: string[]; complete: boolean } {
   return collectEmbeddedFileRefs(content, Number.POSITIVE_INFINITY, owner, format)
 }
 
@@ -77,11 +85,11 @@ function collectEmbeddedFileRefs(
   limit: number,
   owner?: EditableFileOwner,
   format: 'markdown' | 'html' = 'markdown'
-): { keys: string[]; ids: string[] } {
+): { keys: string[]; ids: string[]; complete: boolean } {
   const keys = new Set<string>()
   const ids = new Set<string>()
   const visit = format === 'html' ? visitHtmlFileRefs : visitEmbeddedFileRefs
-  visit(
+  const end = visit(
     content,
     (ref) => {
       if ('key' in ref) keys.add(ref.key)
@@ -90,7 +98,7 @@ function collectEmbeddedFileRefs(
     },
     owner
   )
-  return { keys: [...keys], ids: [...ids] }
+  return { keys: [...keys], ids: [...ids], complete: end === 'finished' }
 }
 
 /**
@@ -108,9 +116,8 @@ export function hasEmbeddedFileRef(
     'fileId' in target
       ? 'fileId' in ref && storedFileId(ref.fileId) === target.fileId
       : 'key' in ref && ref.key === target.key
-  return format === 'html'
-    ? visitHtmlFileRefs(content, matches, owner)
-    : visitEmbeddedFileRefs(content, matches, owner)
+  const visit = format === 'html' ? visitHtmlFileRefs : visitEmbeddedFileRefs
+  return visit(content, matches, owner) === 'accepted'
 }
 
 /** How a document stored as `mimeType` is displayed, for {@link hasEmbeddedFileRef}. */
@@ -124,20 +131,21 @@ function visitHtmlFileRefs(
   content: string,
   visit: (ref: NonNullable<EmbeddedFileRef>) => boolean,
   owner?: EditableFileOwner
-): boolean {
+): ScanEnd {
   const tagLimit = maxOpenTags(content)
-  let matched = false
+  let end: ScanEnd = 'finished'
   let openTags = 0
   const parser = new Parser({
     onopentag(name, attributes) {
       if (++openTags > tagLimit) {
+        end = 'stopped'
         parser.pause()
         return
       }
       if (name !== 'img' || !attributes.src) return
       const ref = extractEmbeddedFileRef(attributes.src, owner)
       if (ref === null || !visit(ref)) return
-      matched = true
+      end = 'accepted'
       parser.pause()
     },
     onclosetag() {
@@ -145,8 +153,8 @@ function visitHtmlFileRefs(
     },
   })
   parser.write(content)
-  if (!matched) parser.end()
-  return matched
+  if (end === 'finished') parser.end()
+  return end
 }
 
 /** Stops at the first accepted reference; callers bound document bytes before parsing. */
@@ -154,7 +162,7 @@ function visitEmbeddedFileRefs(
   content: string,
   visit: (ref: NonNullable<EmbeddedFileRef>) => boolean,
   owner?: EditableFileOwner
-): boolean {
+): ScanEnd {
   const record = (src: string) => {
     const ref = extractEmbeddedFileRef(src, owner)
     return ref !== null && visit(ref)
@@ -164,17 +172,18 @@ function visitEmbeddedFileRefs(
   try {
     tokens = markdown.lexer(content)
   } catch {
-    return false
+    return 'stopped'
   }
 
   const tagLimit = maxOpenTags(content)
   let sourceDepth = 0
   let openTags = 0
-  let matched = false
+  let end: ScanEnd = 'finished'
   /** A single streaming parser preserves raw HTML context across inline Markdown tokens. */
   const htmlParser = new Parser({
     onopentag(name, attributes) {
       if (++openTags > tagLimit) {
+        end = 'stopped'
         htmlParser.pause()
       } else if (
         sourceDepth > 0 ||
@@ -186,7 +195,7 @@ function visitEmbeddedFileRefs(
       ) {
         sourceDepth++
       } else if (name === 'img' && attributes.src && record(attributes.src)) {
-        matched = true
+        end = 'accepted'
         htmlParser.pause()
       }
     },
@@ -200,15 +209,15 @@ function visitEmbeddedFileRefs(
   const stack = [...tokens].reverse()
   while (stack.length > 0) {
     const token = stack.pop() as Token
-    if (token.type === 'image' && sourceDepth === 0 && record(token.href)) return true
+    if (token.type === 'image' && sourceDepth === 0 && record(token.href)) return 'accepted'
     if (token.type === 'html') {
       htmlParser.write(token.text)
-      if (matched || openTags > tagLimit) return matched
+      if (end !== 'finished') return end
     }
     const children = childrenOf(token)
     for (let i = children.length - 1; i >= 0; i--) stack.push(children[i])
   }
 
   htmlParser.end()
-  return matched
+  return end
 }

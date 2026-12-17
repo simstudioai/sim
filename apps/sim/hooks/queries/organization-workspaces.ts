@@ -30,6 +30,7 @@ import { deleteWorkspaceContract } from '@/lib/api/contracts/workspaces'
 import { knowledgeKeys } from '@/hooks/queries/utils/knowledge-keys'
 import { organizationKeys } from '@/hooks/queries/utils/organization-keys'
 import { organizationWorkspaceKeys } from '@/hooks/queries/utils/organization-workspace-keys'
+import { invalidateWorkspaceFileReads } from '@/hooks/queries/utils/workspace-file-cache'
 import { workspaceFilesKeys } from '@/hooks/queries/utils/workspace-file-keys'
 import { workspaceKeys } from '@/hooks/queries/workspace'
 
@@ -188,9 +189,21 @@ export function useMoveRetiredWorkspaceItems() {
         params: { id: organizationId, workspaceId },
         body: { targetWorkspaceId, items },
       }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: workspaceFilesKeys.lists() })
+    onSuccess: (_data, { workspaceId, targetWorkspaceId, items }) => {
+      for (const id of [workspaceId, targetWorkspaceId]) {
+        void invalidateWorkspaceFileReads(queryClient, id)
+      }
+      for (const { kind, id } of items) {
+        queryClient.invalidateQueries({
+          queryKey:
+            kind === 'file'
+              ? workspaceFilesKeys.contentFile(workspaceId, id)
+              : knowledgeKeys.detail(id),
+        })
+      }
+      queryClient.invalidateQueries({ queryKey: workspaceFilesKeys.storageInfo() })
       queryClient.invalidateQueries({ queryKey: knowledgeKeys.lists() })
+      queryClient.invalidateQueries({ queryKey: knowledgeKeys.searches() })
     },
     /** A refusal can mean the report is out of date too. */
     onSettled: (_data, _error, { organizationId, workspaceId }) => {

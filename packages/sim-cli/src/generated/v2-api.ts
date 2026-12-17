@@ -30332,7 +30332,8 @@ export const V2_OPERATIONS = {
       items: {
         kind: 'array',
         required: true,
-        describe: 'Items to move together. Either all of them move or none does.',
+        describe:
+          'Items to move together. Either all of them move or none does. Include every file that a moved file displays; links in text, and files named only by a page’s own script, are not checked. A knowledge base whose connector uses an account connected in the retired workspace cannot move.',
       },
     },
   },

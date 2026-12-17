@@ -1,5 +1,5 @@
 import { document, outboxEvent } from '@sim/db/schema'
-import { and, eq, gt, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm'
+import { and, eq, gt, gte, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm'
 import { DOCUMENT_PROCESSING_STALE_THRESHOLD_MS } from '@/lib/knowledge/documents/processing-timeouts.server'
 import {
   MAX_PROCESSING_ATTEMPTS,
@@ -42,6 +42,31 @@ export function documentProcessingRecoveryCondition(
       and(
         eq(document.processingStatus, 'processing'),
         or(isNull(document.processingStartedAt), lt(document.processingStartedAt, processingCutoff))
+      )
+    )
+  )
+}
+
+/**
+ * Documents whose indexing may still run: queued or deferred within the queue grace, or started
+ * within the processing lifetime. Past those, recovery treats the work as dead, so it stops matching
+ * here however the row was left.
+ */
+export function activeDocumentProcessingCondition(now: Date) {
+  const queuedCutoff = new Date(now.getTime() - QUEUED_DISPATCH_GRACE_MS)
+  const processingCutoff = new Date(now.getTime() - DOCUMENT_PROCESSING_STALE_THRESHOLD_MS)
+  return and(
+    isNull(document.archivedAt),
+    isNull(document.deletedAt),
+    eq(document.userExcluded, false),
+    or(
+      and(
+        eq(document.processingStatus, 'pending'),
+        sql`COALESCE(${document.processingDeferredUntil}, ${document.processingQueuedAt}, ${document.uploadedAt}) >= ${sql.param(queuedCutoff, document.processingQueuedAt)}`
+      ),
+      and(
+        eq(document.processingStatus, 'processing'),
+        gte(document.processingStartedAt, processingCutoff)
       )
     )
   )

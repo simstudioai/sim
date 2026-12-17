@@ -46,13 +46,15 @@ function blockerText({ reason, missing }: RetiredItemBlocker): string {
     case 'already_moved':
       return 'Already moved to another workspace'
     case 'busy':
-      return 'A sync or import is running. Try again when it ends'
+      return 'Its documents are still being synced, imported or indexed. Try again later'
     case 'search_index':
       return 'The workspace’s search index can’t be moved'
     case 'source_permissions':
       return 'Its access follows the connected source, which can’t be moved'
     case 'too_large':
       return 'Too large to move. Transfer the workspace instead'
+    case 'unchecked_content':
+      return 'Too much markup to check which files it shows. Transfer the workspace instead'
     case 'too_many_documents':
       return 'Too many documents to move together. Select fewer knowledge bases'
   }

@@ -100,6 +100,7 @@ export async function findFileBlockers(
   return contents.flatMap(({ file, content }): RetiredItemBlocker[] => {
     const item = { kind: 'file', id: file.id, name: file.originalName } as const
     if (isTooLargeToRead(file)) return [{ ...item, reason: 'too_large', missing: [] }]
+    if (!content.complete) return [{ ...item, reason: 'unchecked_content', missing: [] }]
     const missing = left.filter(
       ({ id, key }) => content.ids.includes(id) || content.keys.includes(key)
     )
