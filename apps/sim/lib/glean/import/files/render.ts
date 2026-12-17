@@ -63,6 +63,12 @@ export type Part = string | false | null | undefined
 /** Blocks with an empty line between them, without those that say nothing. */
 export const blocks = (...parts: Part[]) => parts.filter(Boolean).join('\n\n')
 
+/** A page Sim writes itself, as the file of that title. */
+export function renderedPage(title: string, text: string): RenderedFile {
+  const name = nameWith(fileStem(title), '.md')
+  return rendered(name, 'text/markdown', `${sanitizeForJsonb(text)}\n`)
+}
+
 export function day(date: Date): string {
   return date.toISOString().slice(0, 10)
 }

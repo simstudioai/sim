@@ -18,10 +18,12 @@ import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/
 import { generateId } from '@sim/utils/id'
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, vi } from 'vitest'
+import type { FakeGlean as FakeGleanServer } from '@/lib/glean/__integration__/fake-glean.test-helpers'
 import { type GleanImportActor, IMPORT_SOURCE, ownImport } from '@/lib/glean/import/conditions'
 import type { GleanConnection, GleanImportSource } from '@/lib/glean/import/source'
 import { GleanSignInError } from '@/lib/glean/import/source'
 import type { GleanImportPerson } from '@/lib/glean/import/writer'
+import { createGleanSession } from '@/lib/glean/session'
 import {
   GLEAN_ITEM_KINDS,
   type GleanArtifactItem,
@@ -253,3 +255,20 @@ export async function filesIn(workspaceId: string | null) {
   )
   return files.sort((a, b) => (a.name < b.name ? -1 : 1))
 }
+
+/** A source whose sessions read a local server, as they read Glean's. */
+export const sourceOn = (server: FakeGleanServer): GleanImportSource => ({
+  isRegistered: async () => true,
+  connection: async () => 'connected',
+  async open({ userId }, signal) {
+    const token = {
+      accessToken: server.token,
+      grantedScopes: ['mcp'],
+      backendOrigin: server.origin,
+      mcpServerUrl: `${server.origin}/mcp/default`,
+    }
+    const tokens = { getToken: async () => token, refreshToken: async () => token }
+    const { close, ...session } = createGleanSession({ tokens, userId, signal, scope: 'person' })
+    return { host: new URL(server.origin).host, close, session }
+  },
+})

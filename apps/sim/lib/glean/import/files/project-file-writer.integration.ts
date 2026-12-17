@@ -23,12 +23,12 @@ import {
   FakeGlean,
   filesIn,
   itemsOf,
+  sourceOn,
   withGleanFixtures,
 } from '@/lib/glean/import/fixtures.test-helpers'
 import { importWith } from '@/lib/glean/import/kinds'
 import { workOnRun } from '@/lib/glean/import/run'
 import { startRun } from '@/lib/glean/import/runs'
-import { createGleanSession } from '@/lib/glean/session'
 import type { GleanProjectFileItem } from '@/lib/glean/types'
 import {
   deleteWorkspaceFile,
@@ -118,26 +118,7 @@ describe('a project that its tool saved again', () => {
   beforeEach(async () => {
     server = new FakeGleanServer()
     await server.start()
-    const token = {
-      accessToken: 'token-1',
-      grantedScopes: ['mcp'],
-      backendOrigin: server.origin,
-      mcpServerUrl: `${server.origin}/mcp/default`,
-    }
-    wiring.source = {
-      isRegistered: async () => true,
-      connection: async () => 'connected',
-      async open({ userId }: { userId: string }, signal: AbortSignal) {
-        const tokens = { getToken: async () => token, refreshToken: async () => token }
-        const { close, ...session } = createGleanSession({
-          tokens,
-          userId,
-          signal,
-          scope: 'person',
-        })
-        return { host: new URL(server.origin).host, close, session }
-      },
-    }
+    wiring.source = sourceOn(server)
   })
   afterEach(() => server.stop())
 

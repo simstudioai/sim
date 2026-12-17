@@ -1,22 +1,20 @@
-import { sanitizeForJsonb } from '@sim/utils/string'
 import {
   blocks,
   day,
-  fileStem,
   GLEAN_LINK,
   line,
-  nameWith,
   type RenderedFile,
-  rendered,
+  renderedPage,
 } from '@/lib/glean/import/files/render'
 import type { GleanImportNote } from '@/lib/glean/import/ledger'
 import type { GleanChatCitation, GleanChatItem, GleanChatMessage } from '@/lib/glean/types'
+import { parseHttpUrl } from '@/lib/sim-links/validation'
 
 const END_UNSURE =
   "Glean shows a later change to this chat. If that was a new message, it isn't in this file."
 const NO_TEXT = "(No text. Files added to a chat don't come over.)"
 
-const FENCE = /^([ \t]*)(`{3,}|~{3,})(.*)$/
+const FENCE = /^([ \t]*)(`{3,}|~{3,})(.*)$/s
 const HEADING = /^( {0,3})(#{1,6})(?=[ \t]|$)/
 
 const linesOf = (text: string) => text.replace(/\r\n?/g, '\n').split('\n')
@@ -56,10 +54,8 @@ function nested(text: string): string {
 }
 
 function linkTo(url: string | undefined): string | undefined {
-  if (!url || !URL.canParse(url)) return undefined
-  const { protocol, href } = new URL(url)
-  if (protocol !== 'https:' && protocol !== 'http:') return undefined
-  return href.replaceAll('(', '%28').replaceAll(')', '%29')
+  const { href } = (url && parseHttpUrl(url)) || {}
+  return href?.replaceAll('(', '%28').replaceAll(')', '%29')
 }
 
 /** What an answer cites, each once, as a link where there is one. */
@@ -114,17 +110,13 @@ export function renderChat(item: GleanChatItem): { file: RenderedFile; notes: Gl
     `# ${plain(item.title)}`,
     daysOf(item),
     item.endUnsure && `_${END_UNSURE}_`,
-    ...turnsOf(item.messages).map(turn)
+    turnsOf(item.messages).map(turn).join('\n\n')
   )
   const notes: GleanImportNote[] = []
   if (item.endUnsure) notes.push('end_unsure')
   if (GLEAN_LINK.test(text)) notes.push('glean_links')
   return {
-    file: rendered(
-      nameWith(fileStem(item.title), '.md'),
-      'text/markdown',
-      `${sanitizeForJsonb(text)}\n`
-    ),
+    file: renderedPage(item.title, text),
     notes,
   }
 }

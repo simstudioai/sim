@@ -103,9 +103,10 @@ function refuse(field: string): never {
 
 /** The ID of a chat; undefined for what else Glean keeps beside them, such as an agent's run. */
 function chatIdOf({ link, type }: GleanSearchResult): string | undefined {
-  const id = URL.canParse(link) ? CHAT_PATH.exec(new URL(link).pathname)?.[1] : undefined
-  if (type === 'chat' && !id) throw new GleanUnreadableError('unexpected_shape', 'search: link')
-  return type === undefined || type === 'chat' ? id : undefined
+  if (type !== undefined && type !== 'chat') return undefined
+  const id = CHAT_PATH.exec(URL.parse(link)?.pathname ?? '')?.[1]
+  if (type && !id) throw new GleanUnreadableError('unexpected_shape', 'search: link')
+  return id
 }
 
 function titleOf({ title, untitled, snippet }: GleanSearchResult): string {
@@ -196,15 +197,15 @@ export function createChatReader(mcp: GleanMcp): GleanReader<'chat'> {
       // Every chat starts with a question, so one that does not has lost its start.
       if (messages[0]?.role !== 'user') refuse('messages')
 
-      const times = chat.messages.flatMap(({ ts }) => ts?.getTime() ?? [])
-      const readTo = times.length > 0 ? Math.max(...times) : undefined
+      // Not spread into `Math.max`, which a chat of very many steps would be too much for.
+      const readTo = chat.messages.reduce((last, { ts }) => Math.max(last, Number(ts ?? 0)), 0)
       return {
         ...ref,
         kind: 'chat',
         createdAt: chat.created_at ?? undefined,
         messages,
         endUnsure:
-          readTo !== undefined &&
+          readTo > 0 &&
           ref.updatedAt !== undefined &&
           ref.updatedAt.getTime() - readTo > ROUNDING_MS,
       }

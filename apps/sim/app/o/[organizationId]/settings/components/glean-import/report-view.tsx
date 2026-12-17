@@ -32,10 +32,20 @@ const PROBLEMS = [
 ] as const
 
 /** Glean has changed these since, and Sim left the person's own version alone. */
-const KEPT = { filter: 'kept_sim_edit', label: 'Kept', variant: 'gray' } as const
+const KEPT = {
+  filter: 'kept_sim_edit',
+  label: 'Kept',
+  variant: 'gray',
+  heading: 'Kept as you changed it',
+} as const
 
 /** It came over, and Glean shows a later change than what it gave. */
-const UNSURE = { filter: 'end_unsure', label: 'Check', variant: 'amber' } as const
+const UNSURE = {
+  filter: 'end_unsure',
+  label: 'Check',
+  variant: 'amber',
+  heading: 'May be missing the end',
+} as const
 
 interface ProblemItemsProps {
   organizationId: string
@@ -150,8 +160,15 @@ export function ReportView({
       blockedReason(state, section) === null ? total + counts.notSynced : total,
     0
   )
-  const kept = sections.filter(({ counts }) => counts.keptSimEdit > 0)
-  const unsure = sections.filter(({ counts }) => counts.endUnsure > 0)
+  const inDoubt = [
+    { problem: KEPT, rows: sections.filter(({ counts }) => counts.keptSimEdit > 0) },
+    {
+      problem: UNSURE,
+      rows: sections.filter(({ counts }) =>
+        counts.notes.some(({ note }) => note === UNSURE.filter)
+      ),
+    },
+  ].filter(({ rows }) => rows.length > 0)
   const activity =
     run && isRunGoing(run) && run.status !== 'paused'
       ? run.trigger === 'retry'
@@ -191,39 +208,22 @@ export function ReportView({
         </div>
       </SettingsSection>
 
-      {kept.length > 0 && (
-        <SettingsSection label='Kept as you changed it'>
+      {inDoubt.map(({ problem, rows }) => (
+        <SettingsSection key={problem.filter} label={problem.heading}>
           <ul className='flex flex-col'>
-            {kept.map(({ section }) => (
+            {rows.map(({ section }) => (
               <ProblemItems
                 key={section}
                 organizationId={organizationId}
                 section={section}
-                problem={KEPT}
+                problem={problem}
                 asOf={asOf}
                 onRetry={null}
               />
             ))}
           </ul>
         </SettingsSection>
-      )}
-
-      {unsure.length > 0 && (
-        <SettingsSection label='May be missing the end'>
-          <ul className='flex flex-col'>
-            {unsure.map(({ section }) => (
-              <ProblemItems
-                key={section}
-                organizationId={organizationId}
-                section={section}
-                problem={UNSURE}
-                asOf={asOf}
-                onRetry={null}
-              />
-            ))}
-          </ul>
-        </SettingsSection>
-      )}
+      ))}
 
       {problems.length > 0 && (
         <SettingsSection

@@ -23,6 +23,7 @@ import {
   addPerson,
   filesIn,
   itemsOf,
+  sourceOn,
   withGleanFixtures,
 } from '@/lib/glean/import/fixtures.test-helpers'
 import { importWith } from '@/lib/glean/import/kinds'
@@ -30,7 +31,6 @@ import { listItems } from '@/lib/glean/import/listing'
 import { readReport } from '@/lib/glean/import/report'
 import { workOnRun } from '@/lib/glean/import/run'
 import { startRun } from '@/lib/glean/import/runs'
-import { createGleanSession } from '@/lib/glean/session'
 import {
   deleteWorkspaceFile,
   updateWorkspaceFileContent,
@@ -45,21 +45,7 @@ let workspaceId: string
 beforeEach(async () => {
   glean = new FakeGlean()
   await glean.start()
-  const token = {
-    accessToken: 'token-1',
-    grantedScopes: ['mcp'],
-    backendOrigin: glean.origin,
-    mcpServerUrl: `${glean.origin}/mcp/default`,
-  }
-  wiring.source = {
-    isRegistered: async () => true,
-    connection: async () => 'connected',
-    async open({ userId }: { userId: string }, signal: AbortSignal) {
-      const tokens = { getToken: async () => token, refreshToken: async () => token }
-      const { close, ...session } = createGleanSession({ tokens, userId, signal, scope: 'person' })
-      return { host: new URL(glean.origin).host, close, session }
-    },
-  }
+  wiring.source = sourceOn(glean)
   wiring.kinds = [importWith(chatFileWriter)]
   person = await addPerson()
   if (!person.workspaceId) throw new Error('The person has no workspace')
@@ -106,8 +92,8 @@ const edit = (fileId: string, text: string) =>
 async function unsure() {
   const { sections } = await readReport(person)
   const { data } = await listItems(person, { section: 'chat', filter: 'end_unsure', limit: 10 })
-  const count = sections.find(({ section }) => section === 'chat')?.endUnsure
-  return { count, listed: data.map(({ title }) => title) }
+  const notes = sections.find(({ section }) => section === 'chat')?.notes
+  return { notes, listed: data.map(({ title }) => title) }
 }
 
 it('brings a chat as one file to read, in a folder of its own', async () => {
@@ -163,14 +149,14 @@ it('tells of a chat that may miss its end until a whole one is saved', async () 
   const late = { updated: '2026-03-04T09:30:00Z' }
   const [{ id, text }] = await importNow(chat('c1', 1, late), chat('c2', 1, { title: 'Whole' }))
   expect(text).toContain('Glean shows a later change to this chat.')
-  expect(await unsure()).toEqual({ count: 1, listed: ['Boats'] })
+  expect(await unsure()).toEqual({ notes: [{ note: 'end_unsure', count: 1 }], listed: ['Boats'] })
 
   await importNow(chat('c1', 2), chat('c2', 1, { title: 'Whole' }))
-  expect(await unsure()).toEqual({ count: 0, listed: [] })
+  expect(await unsure()).toEqual({ notes: [], listed: [] })
 
   await importNow(chat('c1', 1, late))
   await deleteWorkspaceFile(workspaceId, id)
-  expect(await unsure(), 'one the person deleted').toEqual({ count: 0, listed: [] })
+  expect(await unsure(), 'one the person deleted').toEqual({ notes: [], listed: [] })
 })
 
 it('still tells of it when a copy the person changed keeps a whole one from being saved', async () => {
@@ -179,7 +165,7 @@ it('still tells of it when a copy the person changed keeps a whole one from bein
   const [copy] = await importNow(chat('c1', 1, { updated: '2026-03-04T09:30:00Z' }))
   await edit(copy.id, 'Mine too')
   await importNow(chat('c1', 2, { updated: '2026-03-04T09:31:00Z' }))
-  expect(await unsure()).toEqual({ count: 1, listed: ['Boats'] })
+  expect(await unsure()).toEqual({ notes: [{ note: 'end_unsure', count: 1 }], listed: ['Boats'] })
   await importNow(chat('c1', 3))
-  expect(await unsure()).toEqual({ count: 1, listed: ['Boats'] })
+  expect(await unsure()).toEqual({ notes: [{ note: 'end_unsure', count: 1 }], listed: ['Boats'] })
 })

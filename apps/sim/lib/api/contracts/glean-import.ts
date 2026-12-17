@@ -315,8 +315,6 @@ const reportSectionSchema = sectionCountsSchema.extend({
   keptSimEdit: count,
   /** How many of those have Glean's newer version in a separate copy beside them. */
   separateCopies: count,
-  /** Chats in Sim that may go on in Glean after what came over. */
-  endUnsure: count,
   /** Where the section's items landed, such as the person's "From Glean" folder; null when nowhere yet. */
   destination: z
     .object({
@@ -327,7 +325,7 @@ const reportSectionSchema = sectionCountsSchema.extend({
       workspaceId: z.string().nullable(),
     })
     .nullable(),
-  /** Items that came over with something missing, by note. */
+  /** Items in Sim that came over with something missing, by note. */
   notes: z.array(z.object({ note, count })).max(GLEAN_IMPORT_NOTES.length),
 })
 

@@ -9,9 +9,7 @@ import { and, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import {
   type GleanImportActor,
   itemDeletedInSim,
-  itemEndUnsure,
   itemFailed,
-  itemHasObject,
   itemInSim,
   itemKeptSimEdit,
   itemRelevant,
@@ -52,7 +50,6 @@ export interface GleanReport {
     retryable: number
     notSynced: number
     keptSimEdit: number
-    endUnsure: number
     separateCopies: number
     destination: {
       type: SourceImportObjectType
@@ -115,7 +112,6 @@ export async function readReport(actor: GleanImportActor): Promise<GleanReport> 
           )
         ),
         keptSimEdit: tally(itemKeptSimEdit),
-        endUnsure: tally(itemEndUnsure),
         separateCopies: tally(and(itemKeptSimEdit, isNotNull(sourceImportItem.conflictObjectId))),
         shareable: tally(
           and(eq(sourceImportItem.status, 'imported'), itemInSim, sourceImportItem.ownedByCaller)
@@ -138,7 +134,7 @@ export async function readReport(actor: GleanImportActor): Promise<GleanReport> 
         sql`jsonb_array_elements_text(${sourceImportItem.notes}) AS note(value)`,
         sql`true`
       )
-      .where(and(inImport, itemHasObject))
+      .where(and(inImport, itemInSim))
       .groupBy(sourceImportItem.section, sql`note.value`),
     readModes(db, row.id),
     openableFolders(actor, Object.values(row.destinations)),
@@ -177,7 +173,6 @@ export async function readReport(actor: GleanImportActor): Promise<GleanReport> 
       retryable: found?.retryable ?? 0,
       notSynced: found?.notSynced ?? 0,
       keptSimEdit: found?.keptSimEdit ?? 0,
-      endUnsure: found?.endUnsure ?? 0,
       separateCopies: found?.separateCopies ?? 0,
       destination: found && found.imported > 0 ? { type, id, workspaceId } : null,
       notes: GLEAN_IMPORT_NOTES.flatMap((note) => {

@@ -153,8 +153,8 @@ export async function readGleanPage(mcp: GleanMcp, url: string | undefined) {
 }
 
 async function readDocument(mcp: GleanMcp, { artifactId, sourceUrl }: GleanArtifactLocation) {
-  const url = sourceUrl && URL.canParse(sourceUrl) && new URL(`/library/${artifactId}`, sourceUrl)
-  const document = await readGleanPage(mcp, url ? url.href : undefined)
+  const url = URL.parse(`/library/${artifactId}`, sourceUrl)?.href
+  const document = await readGleanPage(mcp, url)
   if (document.artifactId && document.artifactId !== artifactId) {
     throw new GleanUnreadableError('unexpected_shape', 'read_document: artifactId')
   }

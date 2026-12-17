@@ -1,13 +1,10 @@
-import { sanitizeForJsonb } from '@sim/utils/string'
 import {
   blocks,
   day,
-  fileStem,
   line,
-  nameWith,
   type Part,
   type RenderedFile,
-  rendered,
+  renderedPage,
 } from '@/lib/glean/import/files/render'
 import type { GleanImportNote } from '@/lib/glean/import/ledger'
 import type {
@@ -281,11 +278,7 @@ export function renderAgent(item: GleanAgentItem): {
     )
   )
   return {
-    file: rendered(
-      nameWith(fileStem(title), '.md'),
-      'text/markdown',
-      `${sanitizeForJsonb(text)}\n`
-    ),
+    file: renderedPage(title, text),
     notes: current.instructions || draft?.instructions ? [] : ['instructions_missing'],
   }
 }
