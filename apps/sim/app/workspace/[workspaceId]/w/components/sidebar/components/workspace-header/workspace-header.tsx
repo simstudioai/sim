@@ -2,6 +2,7 @@
 
 import { memo, type ReactElement, useEffect, useRef, useState } from 'react'
 import {
+  Badge,
   Chip,
   ChipChevronDown,
   ChipConfirmModal,
@@ -740,6 +741,11 @@ function WorkspaceHeaderImpl({
                               alt={workspace.name || 'Workspace logo'}
                             />
                             <DropdownMenuItemLabel label={workspace.name} />
+                            {workspace.isViewerMemberWorkspace && (
+                              <Badge variant='gray' size='sm'>
+                                Personal
+                              </Badge>
+                            )}
                           </DropdownMenuItem>
                         )}
                       </div>

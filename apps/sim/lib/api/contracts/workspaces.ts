@@ -27,6 +27,11 @@ export const workspaceSchema = z.object({
    * response builder resolves organization standing.
    */
   isOrgAdmin: z.boolean().optional(),
+  /**
+   * This is the viewer's own personal workspace in its organization. Optional because only the
+   * viewer's workspace list resolves it.
+   */
+  isViewerMemberWorkspace: z.boolean().optional(),
   billedAccountUserId: z.string().nullable().optional(),
   allowPersonalApiKeys: z.boolean().optional(),
   storageUsedBytes: z.number().nonnegative().optional(),

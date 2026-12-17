@@ -31,6 +31,8 @@ type WorkspaceWithInviteFlags = ReturnType<typeof presentWorkspace> &
      * refused by `DELETE /api/workspaces/members/[id]`.
      */
     isOrgAdmin: boolean
+    /** The viewer's own personal workspace, while it is in use. */
+    isViewerMemberWorkspace: boolean
   }
 
 /** The GET /api/workspaces payload assembled by {@link listWorkspacesForViewer}. */
@@ -96,6 +98,10 @@ async function buildWorkspacesWithInviteFlags(
             : ('member' as const),
       permissions: permissionType,
       isOrgAdmin: viaOrgAdmin,
+      isViewerMemberWorkspace:
+        workspaceDetails.memberUserId === userId &&
+        !workspaceDetails.archivedAt &&
+        !workspaceDetails.retiredAt,
       ...resolveInviteFlags(invitePolicy, workspaceDetails.billedAccountUserId === userId),
     }
   })
