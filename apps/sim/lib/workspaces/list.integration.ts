@@ -175,7 +175,7 @@ describe('workspace list invite plans in PostgreSQL', () => {
 
   it("marks only the viewer's own personal workspace, not another one they own or share", async () => {
     const [alex, sam] = await seedUsers(2)
-    const [org] = await seedOrganizations(1)
+    const [org, formerOrg] = await seedOrganizations(2)
     const inOrg = { workspaceMode: 'organization' as const, organizationId: org }
     const alexPersonal = {
       id: generateId(),
@@ -200,7 +200,17 @@ describe('workspace list invite plans in PostgreSQL', () => {
       memberUserId: sam,
       ...inOrg,
     }
-    const rows = [alexPersonal, alexOlder, samPersonal]
+    const alexRetired = {
+      id: generateId(),
+      name: 'Retired',
+      ownerId: alex,
+      billedAccountUserId: alex,
+      memberUserId: alex,
+      workspaceMode: 'organization' as const,
+      organizationId: formerOrg,
+      retiredAt: new Date(),
+    }
+    const rows = [alexPersonal, alexOlder, alexRetired, samPersonal]
     workspaceIds.push(...rows.map((row) => row.id))
     await insertWorkspaceFixture(db, rows)
     const grant = (userId: string, entityId: string) => ({
@@ -215,6 +225,7 @@ describe('workspace list invite plans in PostgreSQL', () => {
       .values([
         grant(alex, alexPersonal.id),
         grant(alex, alexOlder.id),
+        grant(alex, alexRetired.id),
         grant(sam, samPersonal.id),
         grant(sam, alexPersonal.id),
       ])
@@ -229,6 +240,7 @@ describe('workspace list invite plans in PostgreSQL', () => {
     expect(await marked(alex)).toEqual({
       [alexPersonal.id]: true,
       [alexOlder.id]: false,
+      [alexRetired.id]: false,
     })
     expect(await marked(sam)).toEqual({
       [samPersonal.id]: true,
