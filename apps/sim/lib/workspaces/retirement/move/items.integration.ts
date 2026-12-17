@@ -1385,6 +1385,22 @@ describe('moving items out of a retired workspace', () => {
         { id: other.id, startsWorkflows: false },
       ])
     })
+
+    it('counts its rows in the report, before they are folded into the stored count', async () => {
+      const table = await insertTable()
+      await retire()
+      const report = await listRetiredWorkspaceReportItems.execute({
+        principal: asOwner(),
+        input: {
+          organizationId,
+          workspaceId: sourceId,
+          kind: 'table',
+          sortOrder: 'asc',
+          limit: 50,
+        },
+      })
+      expect(report.data).toMatchObject([{ id: table.id, rowCount: 5 }])
+    })
   })
 
   describe('a request', () => {
