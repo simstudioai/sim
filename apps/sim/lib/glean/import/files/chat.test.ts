@@ -137,4 +137,8 @@ it('says when the chat was, that its end is in doubt, and what stays in Glean', 
   expect(text).toContain("> (No text. Files added to a chat don't come over.)")
   expect(notes).toEqual(['end_unsure', 'glean_links'])
   expect(fileOf([asked('Q')], { createdAt: from }).text).toContain('Glean chat, 2026-03-04\n')
+  expect(
+    fileOf([asked('Q'), { ...answered('A'), ts: to }], { createdAt: from }).text,
+    'a first message without its time'
+  ).toContain('Glean chat, 2026-03-04 to 2026-03-06\n')
 })

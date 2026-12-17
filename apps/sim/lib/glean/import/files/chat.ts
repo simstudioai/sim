@@ -65,7 +65,7 @@ function turn(messages: readonly GleanChatMessage[]): string {
 
 function daysOf({ messages, createdAt }: GleanChatItem): string {
   const times = messages.flatMap(({ ts }) => ts ?? [])
-  const first = times.at(0) ?? createdAt
+  const first = messages.at(0)?.ts ?? createdAt ?? times.at(0)
   if (!first) return 'Glean chat'
   const [from, to] = [day(first), day(times.at(-1) ?? first)]
   return `Glean chat, ${from === to ? from : `${from} to ${to}`}`
