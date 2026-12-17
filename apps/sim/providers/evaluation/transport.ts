@@ -43,8 +43,11 @@ interface EvaluationHttpRequest {
   /** Vendor name used in error messages. */
   vendor: string
   url: string
-  headers: Record<string, string>
+  /** Called for every attempt, so a signature over the payload is never replayed stale. */
+  headers: (payload: string) => Record<string, string> | Promise<Record<string, string>>
   body: unknown
+  /** Transport for an endpoint that needs its own, such as a pinned customer host. */
+  fetch?: typeof fetch
   abortSignal?: AbortSignal
 }
 
@@ -54,6 +57,7 @@ export async function postEvaluation({
   url,
   headers,
   body,
+  fetch: send = outboundFetch,
   abortSignal,
 }: EvaluationHttpRequest): Promise<unknown> {
   const payload = stringifyBoundedJson(body, MAX_EVALUATION_REQUEST_BYTES)
@@ -62,11 +66,12 @@ export async function postEvaluation({
   }
   abortSignal?.throwIfAborted()
   const response = await fetchWithProviderRetry(
-    () => {
+    async () => {
+      const signedHeaders = await headers(payload)
       const timeout = AbortSignal.timeout(PROVIDER_HEADERS_TIMEOUT_MS)
-      return outboundFetch(url, {
+      return send(url, {
         method: 'POST',
-        headers: { ...headers, 'Content-Type': 'application/json' },
+        headers: { ...signedHeaders, 'Content-Type': 'application/json' },
         body: payload,
         signal: abortSignal ? AbortSignal.any([abortSignal, timeout]) : timeout,
         redirect: 'error',

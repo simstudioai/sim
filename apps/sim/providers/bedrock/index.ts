@@ -20,10 +20,12 @@ import { getAwsCredentials, getDefaultBedrockRegion } from '@/lib/core/config/aw
 import { isBedrockDeploymentCredentialsEnabled, isHosted } from '@/lib/core/config/env-flags'
 import { UserFailure } from '@/lib/core/errors/user-failure'
 import { organizationAwsRequestHandler } from '@/lib/core/network/organization-aws-handler.server'
+import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { awsRequestHandler } from '@/lib/core/network/proxy-agent.server'
 import { validateAwsRegion } from '@/lib/core/security/input-validation'
 import type { IterationToolCall, NormalizedBlockOutput, StreamingExecution } from '@/executor/types'
 import { MAX_TOOL_ITERATIONS } from '@/providers'
+import { bedrockDecisionsAdapter } from '@/providers/bedrock/decisions'
 import { getBedrockBaseModelId } from '@/providers/bedrock/model-id'
 import {
   shouldCacheBedrockPrefix,
@@ -57,6 +59,7 @@ import {
   captureProviderConversationStep,
   recordProviderConversationToolError,
 } from '@/providers/conversation-history'
+import { executeEvaluation } from '@/providers/evaluation/execute'
 import {
   getModelCapabilities,
   getProviderDefaultModel,
@@ -79,6 +82,7 @@ import type {
 import { ProviderError } from '@/providers/types'
 import {
   describeModelLevel,
+  PROVIDER_PLACEHOLDER_KEY,
   prepareToolExecution,
   prepareToolsWithUsageControl,
   sumToolCosts,
@@ -244,6 +248,19 @@ export const bedrockProvider: ProviderConfig = {
     if (!regionValidation.isValid) {
       logger.warn('Blocked invalid Bedrock region', { error: regionValidation.error })
       throw new Error(`Invalid Bedrock region: ${regionValidation.error}`)
+    }
+
+    if (request.evaluation) {
+      const usesCustomerCredentials = Boolean(request.bedrockSession || request.bedrockAccessKeyId)
+      return executeEvaluation(
+        { ...request, apiKey: PROVIDER_PLACEHOLDER_KEY },
+        bedrockDecisionsAdapter(
+          region,
+          credentials,
+          // egress-direct: the deployment's own credentials stay on Sim's network
+          usesCustomerCredentials ? outboundFetch : fetch
+        )
+      )
     }
 
     const bedrockModelId = getBedrockInferenceProfileId(request.model, region)

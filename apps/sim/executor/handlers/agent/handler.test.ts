@@ -359,6 +359,24 @@ describe('AgentBlockHandler', () => {
       expect(mockExecuteProviderRequest).toHaveBeenCalledOnce()
     })
 
+    it('keeps the cloud account a decision model runs in', async () => {
+      const cloud = {
+        azureEndpoint: 'https://acme.openai.azure.com',
+        vertexProject: 'acme-project',
+        vertexLocation: 'eu',
+        bedrockAccessKeyId: 'AKIDEXAMPLE',
+        bedrockSecretKey: 'secret',
+        bedrockRegion: 'eu-west-1',
+      }
+      mockGetProviderFromModel.mockReturnValue('bedrock')
+      await handler.execute(mockContext, mockBlock, {
+        ...inputs,
+        ...cloud,
+        model: 'bedrock/openai.gpt-6-luna-decisions',
+      })
+      expect(mockExecuteProviderRequest.mock.calls[0][1]).toMatchObject(cloud)
+    })
+
     it.each(['evaluationState', 'evaluationQuestions'] as const)(
       'projects secrets in %s before the provider boundary',
       async (field) => {

@@ -78,3 +78,13 @@ export function extractApiVersionFromUrl(fullUrl: string): string | null {
     return match ? match[1] : null
   }
 }
+
+/**
+ * The Decisions URL for an Azure OpenAI endpoint given as a resource URL, its `/openai/v1` base, or
+ * a full operation URL. A gateway's own path before `/openai` is kept.
+ */
+export function toDecisionsUrl(endpoint: string): string {
+  const url = new URL(endpoint)
+  const basePath = url.pathname.replace(/\/openai(?:\/.*)?$/i, '').replace(/\/$/, '')
+  return `${url.origin}${basePath}/openai/v1/decisions`
+}

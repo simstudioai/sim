@@ -22,7 +22,10 @@
               "jev-1.13.0",
               "jev-preview",
               "gpt-6-luna-decisions",
-              "gemini-decision-2"
+              "azure/gpt-6-luna-decisions",
+              "gemini-decision-2",
+              "vertex/gemini-decision-2",
+              "bedrock/openai.gpt-6-luna-decisions"
             ],
             "not": true
           }
@@ -1077,8 +1080,20 @@
               "label": "gpt-6-luna-decisions"
             },
             {
+              "id": "azure/gpt-6-luna-decisions",
+              "label": "azure/gpt-6-luna-decisions"
+            },
+            {
               "id": "gemini-decision-2",
               "label": "gemini-decision-2"
+            },
+            {
+              "id": "vertex/gemini-decision-2",
+              "label": "vertex/gemini-decision-2"
+            },
+            {
+              "id": "bedrock/openai.gpt-6-luna-decisions",
+              "label": "bedrock/openai.gpt-6-luna-decisions"
             }
           ],
           "optionsVary": true
@@ -1356,7 +1371,10 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "azure/gpt-6-luna-decisions": false,
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": true,
+            "bedrock/openai.gpt-6-luna-decisions": false
           },
           "required": true,
           "serviceId": "vertex-ai",
@@ -1638,7 +1656,10 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "azure/gpt-6-luna-decisions": false,
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": true,
+            "bedrock/openai.gpt-6-luna-decisions": false
           },
           "required": true
         },
@@ -1913,7 +1934,10 @@
             "jev-1.13.0": true,
             "jev-preview": true,
             "gpt-6-luna-decisions": true,
-            "gemini-decision-2": true
+            "azure/gpt-6-luna-decisions": true,
+            "gemini-decision-2": true,
+            "vertex/gemini-decision-2": false,
+            "bedrock/openai.gpt-6-luna-decisions": false
           },
           "required": {
             "field": "model",
@@ -2193,7 +2217,10 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "azure/gpt-6-luna-decisions": true,
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": false,
+            "bedrock/openai.gpt-6-luna-decisions": false
           },
           "password": true
         },
@@ -2468,7 +2495,10 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "azure/gpt-6-luna-decisions": true,
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": false,
+            "bedrock/openai.gpt-6-luna-decisions": false
           }
         },
         {
@@ -2742,7 +2772,10 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "azure/gpt-6-luna-decisions": false,
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": true,
+            "bedrock/openai.gpt-6-luna-decisions": false
           },
           "required": true,
           "password": true
@@ -3018,7 +3051,10 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "azure/gpt-6-luna-decisions": false,
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": true,
+            "bedrock/openai.gpt-6-luna-decisions": false
           },
           "required": true
         },
@@ -3292,7 +3328,10 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "azure/gpt-6-luna-decisions": false,
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": false,
+            "bedrock/openai.gpt-6-luna-decisions": true
           },
           "valueDefault": {
             "constant": "access_keys"
@@ -3537,7 +3576,9 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "azure/gpt-6-luna-decisions": false,
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": false
           },
           "required": true,
           "serviceId": "aws",
@@ -3775,7 +3816,9 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "azure/gpt-6-luna-decisions": false,
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": false
           },
           "required": true
         },
@@ -4006,7 +4049,9 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "azure/gpt-6-luna-decisions": false,
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": false
           },
           "required": true,
           "password": true
@@ -4238,7 +4283,9 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "azure/gpt-6-luna-decisions": false,
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": false
           },
           "required": true,
           "password": true
@@ -4514,7 +4561,10 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "azure/gpt-6-luna-decisions": false,
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": false,
+            "bedrock/openai.gpt-6-luna-decisions": true
           }
         },
         {
@@ -4789,7 +4839,10 @@
             "jev-1.13.0": true,
             "jev-preview": true,
             "gpt-6-luna-decisions": true,
-            "gemini-decision-2": true
+            "azure/gpt-6-luna-decisions": true,
+            "gemini-decision-2": true,
+            "vertex/gemini-decision-2": true,
+            "bedrock/openai.gpt-6-luna-decisions": true
           },
           "required": true
         },
@@ -5064,7 +5117,10 @@
             "jev-1.13.0": true,
             "jev-preview": true,
             "gpt-6-luna-decisions": true,
-            "gemini-decision-2": true
+            "azure/gpt-6-luna-decisions": true,
+            "gemini-decision-2": true,
+            "vertex/gemini-decision-2": true,
+            "bedrock/openai.gpt-6-luna-decisions": true
           },
           "required": true,
           "language": "json"
@@ -5086,7 +5142,10 @@
               "jev-1.13.0",
               "jev-preview",
               "gpt-6-luna-decisions",
-              "gemini-decision-2"
+              "azure/gpt-6-luna-decisions",
+              "gemini-decision-2",
+              "vertex/gemini-decision-2",
+              "bedrock/openai.gpt-6-luna-decisions"
             ],
             "not": true
           },
@@ -5112,7 +5171,10 @@
               "jev-1.13.0",
               "jev-preview",
               "gpt-6-luna-decisions",
-              "gemini-decision-2"
+              "azure/gpt-6-luna-decisions",
+              "gemini-decision-2",
+              "vertex/gemini-decision-2",
+              "bedrock/openai.gpt-6-luna-decisions"
             ],
             "not": true
           },
@@ -5389,7 +5451,10 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "azure/gpt-6-luna-decisions": false,
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": false,
+            "bedrock/openai.gpt-6-luna-decisions": false
           },
           "dependsOn": {
             "all": [
@@ -5672,7 +5737,10 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "azure/gpt-6-luna-decisions": false,
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": false,
+            "bedrock/openai.gpt-6-luna-decisions": false
           },
           "dependsOn": {
             "all": [
@@ -5955,7 +6023,10 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "azure/gpt-6-luna-decisions": false,
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": false,
+            "bedrock/openai.gpt-6-luna-decisions": false
           },
           "dependsOn": {
             "all": [
@@ -6047,7 +6118,10 @@
               "jev-1.13.0",
               "jev-preview",
               "gpt-6-luna-decisions",
-              "gemini-decision-2"
+              "azure/gpt-6-luna-decisions",
+              "gemini-decision-2",
+              "vertex/gemini-decision-2",
+              "bedrock/openai.gpt-6-luna-decisions"
             ],
             "not": true
           },
@@ -6069,7 +6143,10 @@
               "jev-1.13.0",
               "jev-preview",
               "gpt-6-luna-decisions",
-              "gemini-decision-2"
+              "azure/gpt-6-luna-decisions",
+              "gemini-decision-2",
+              "vertex/gemini-decision-2",
+              "bedrock/openai.gpt-6-luna-decisions"
             ],
             "not": true
           },
@@ -6090,7 +6167,10 @@
               "jev-1.13.0",
               "jev-preview",
               "gpt-6-luna-decisions",
-              "gemini-decision-2"
+              "azure/gpt-6-luna-decisions",
+              "gemini-decision-2",
+              "vertex/gemini-decision-2",
+              "bedrock/openai.gpt-6-luna-decisions"
             ],
             "not": true
           },
@@ -6137,7 +6217,10 @@
                 "jev-1.13.0",
                 "jev-preview",
                 "gpt-6-luna-decisions",
-                "gemini-decision-2"
+                "azure/gpt-6-luna-decisions",
+                "gemini-decision-2",
+                "vertex/gemini-decision-2",
+                "bedrock/openai.gpt-6-luna-decisions"
               ],
               "not": true
             }
@@ -6178,7 +6261,10 @@
                 "jev-1.13.0",
                 "jev-preview",
                 "gpt-6-luna-decisions",
-                "gemini-decision-2"
+                "azure/gpt-6-luna-decisions",
+                "gemini-decision-2",
+                "vertex/gemini-decision-2",
+                "bedrock/openai.gpt-6-luna-decisions"
               ],
               "not": true
             }
@@ -6211,7 +6297,10 @@
                 "jev-1.13.0",
                 "jev-preview",
                 "gpt-6-luna-decisions",
-                "gemini-decision-2"
+                "azure/gpt-6-luna-decisions",
+                "gemini-decision-2",
+                "vertex/gemini-decision-2",
+                "bedrock/openai.gpt-6-luna-decisions"
               ],
               "not": true
             }
@@ -6501,7 +6590,10 @@
               "jev-1.13.0",
               "jev-preview",
               "gpt-6-luna-decisions",
-              "gemini-decision-2"
+              "azure/gpt-6-luna-decisions",
+              "gemini-decision-2",
+              "vertex/gemini-decision-2",
+              "bedrock/openai.gpt-6-luna-decisions"
             ],
             "not": true
           }
@@ -6522,7 +6614,10 @@
               "jev-1.13.0",
               "jev-preview",
               "gpt-6-luna-decisions",
-              "gemini-decision-2"
+              "azure/gpt-6-luna-decisions",
+              "gemini-decision-2",
+              "vertex/gemini-decision-2",
+              "bedrock/openai.gpt-6-luna-decisions"
             ],
             "not": true
           },
@@ -6544,7 +6639,10 @@
               "jev-1.13.0",
               "jev-preview",
               "gpt-6-luna-decisions",
-              "gemini-decision-2"
+              "azure/gpt-6-luna-decisions",
+              "gemini-decision-2",
+              "vertex/gemini-decision-2",
+              "bedrock/openai.gpt-6-luna-decisions"
             ],
             "not": true
           }
@@ -6574,7 +6672,10 @@
               "jev-1.13.0",
               "jev-preview",
               "gpt-6-luna-decisions",
-              "gemini-decision-2"
+              "azure/gpt-6-luna-decisions",
+              "gemini-decision-2",
+              "vertex/gemini-decision-2",
+              "bedrock/openai.gpt-6-luna-decisions"
             ],
             "allowReference": true
           }
@@ -13735,8 +13836,20 @@
               "label": "gpt-6-luna-decisions"
             },
             {
+              "id": "azure/gpt-6-luna-decisions",
+              "label": "azure/gpt-6-luna-decisions"
+            },
+            {
               "id": "gemini-decision-2",
               "label": "gemini-decision-2"
+            },
+            {
+              "id": "vertex/gemini-decision-2",
+              "label": "vertex/gemini-decision-2"
+            },
+            {
+              "id": "bedrock/openai.gpt-6-luna-decisions",
+              "label": "bedrock/openai.gpt-6-luna-decisions"
             }
           ],
           "optionsVary": true
@@ -14014,7 +14127,10 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "azure/gpt-6-luna-decisions": false,
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": true,
+            "bedrock/openai.gpt-6-luna-decisions": false
           },
           "required": true,
           "serviceId": "vertex-ai",
@@ -14296,7 +14412,10 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "azure/gpt-6-luna-decisions": false,
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": true,
+            "bedrock/openai.gpt-6-luna-decisions": false
           },
           "required": true
         },
@@ -14571,7 +14690,10 @@
             "jev-1.13.0": true,
             "jev-preview": true,
             "gpt-6-luna-decisions": true,
-            "gemini-decision-2": true
+            "azure/gpt-6-luna-decisions": true,
+            "gemini-decision-2": true,
+            "vertex/gemini-decision-2": false,
+            "bedrock/openai.gpt-6-luna-decisions": false
           },
           "required": {
             "field": "model",
@@ -14851,7 +14973,10 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "azure/gpt-6-luna-decisions": true,
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": false,
+            "bedrock/openai.gpt-6-luna-decisions": false
           },
           "password": true
         },
@@ -15126,7 +15251,10 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "azure/gpt-6-luna-decisions": true,
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": false,
+            "bedrock/openai.gpt-6-luna-decisions": false
           }
         },
         {
@@ -15400,7 +15528,10 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "azure/gpt-6-luna-decisions": false,
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": true,
+            "bedrock/openai.gpt-6-luna-decisions": false
           },
           "required": true,
           "password": true
@@ -15676,7 +15807,10 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "azure/gpt-6-luna-decisions": false,
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": true,
+            "bedrock/openai.gpt-6-luna-decisions": false
           },
           "required": true
         },
@@ -15950,7 +16084,10 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "azure/gpt-6-luna-decisions": false,
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": false,
+            "bedrock/openai.gpt-6-luna-decisions": true
           },
           "valueDefault": {
             "constant": "access_keys"
@@ -16195,7 +16332,9 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "azure/gpt-6-luna-decisions": false,
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": false
           },
           "required": true,
           "serviceId": "aws",
@@ -16433,7 +16572,9 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "azure/gpt-6-luna-decisions": false,
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": false
           },
           "required": true
         },
@@ -16664,7 +16805,9 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "azure/gpt-6-luna-decisions": false,
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": false
           },
           "required": true,
           "password": true
@@ -16896,7 +17039,9 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "azure/gpt-6-luna-decisions": false,
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": false
           },
           "required": true,
           "password": true
@@ -17172,7 +17317,10 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "azure/gpt-6-luna-decisions": false,
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": false,
+            "bedrock/openai.gpt-6-luna-decisions": true
           }
         },
         {
@@ -17191,7 +17339,10 @@
               "jev-1.13.0",
               "jev-preview",
               "gpt-6-luna-decisions",
-              "gemini-decision-2"
+              "azure/gpt-6-luna-decisions",
+              "gemini-decision-2",
+              "vertex/gemini-decision-2",
+              "bedrock/openai.gpt-6-luna-decisions"
             ],
             "not": true
           }
@@ -17241,7 +17392,10 @@
               "jev-1.13.0",
               "jev-preview",
               "gpt-6-luna-decisions",
-              "gemini-decision-2"
+              "azure/gpt-6-luna-decisions",
+              "gemini-decision-2",
+              "vertex/gemini-decision-2",
+              "bedrock/openai.gpt-6-luna-decisions"
             ],
             "not": true
           }
@@ -17258,7 +17412,10 @@
               "jev-1.13.0",
               "jev-preview",
               "gpt-6-luna-decisions",
-              "gemini-decision-2"
+              "azure/gpt-6-luna-decisions",
+              "gemini-decision-2",
+              "vertex/gemini-decision-2",
+              "bedrock/openai.gpt-6-luna-decisions"
             ],
             "allowReference": true
           }

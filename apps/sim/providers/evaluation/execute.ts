@@ -16,7 +16,11 @@ export interface EvaluationAdapter {
   /** Vendor name used in error messages. */
   vendor: string
   url: string
-  headers: (apiKey: string) => Record<string, string>
+  headers: (
+    apiKey: string,
+    payload: string
+  ) => Record<string, string> | Promise<Record<string, string>>
+  fetch?: typeof fetch
   /** Throws when the questions break a limit only this vendor has. */
   buildBody: (call: EvaluationCall) => unknown
   parseResponse: (response: unknown) => {
@@ -48,6 +52,7 @@ export async function executeEvaluation(
     )
   }
 
+  const { apiKey } = request
   const { state, questions } = parseEvaluationInput(request.evaluation)
   const body = adapter.buildBody({ model: request.model, state, questions })
   const start = Date.now()
@@ -56,7 +61,8 @@ export async function executeEvaluation(
     await postEvaluation({
       vendor,
       url: adapter.url,
-      headers: adapter.headers(request.apiKey),
+      headers: (payload) => adapter.headers(apiKey, payload),
+      fetch: adapter.fetch,
       body,
       abortSignal: request.abortSignal,
     })

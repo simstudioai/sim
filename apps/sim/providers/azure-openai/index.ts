@@ -24,6 +24,7 @@ import {
   extractDeploymentFromUrl,
   isChatCompletionsEndpoint,
   isResponsesEndpoint,
+  toDecisionsUrl,
 } from '@/providers/azure-openai/utils'
 import {
   isConversationContextError,
@@ -37,8 +38,10 @@ import {
   getNativeConversationMessage,
   retainConversationMessageSource,
 } from '@/providers/conversation-metadata'
+import { executeEvaluation } from '@/providers/evaluation/execute'
 import { getProviderDefaultModel, getProviderModels } from '@/providers/models'
 import { executeResponsesProviderRequest } from '@/providers/openai/core'
+import { openaiDecisionsFormat } from '@/providers/openai/decisions'
 import { getChatCompletionConversationUsage } from '@/providers/openai-compat/conversation-usage'
 import { createOpenAICompatibleAgentEventStream } from '@/providers/openai-compat/stream-events'
 import { createChatCompletionUsageMeter } from '@/providers/openai-compat/usage-meter'
@@ -745,6 +748,16 @@ export const azureOpenAIProvider: ProviderConfig = {
     const apiKey = request.apiKey
     if (!apiKey) {
       throw new Error('API key is required for Azure OpenAI.')
+    }
+
+    if (request.evaluation) {
+      return executeEvaluation(request, {
+        ...openaiDecisionsFormat,
+        vendor: 'Azure OpenAI',
+        url: toDecisionsUrl(azureEndpoint),
+        headers: (key) => ({ 'api-key': key }),
+        fetch: responsesFetch,
+      })
     }
 
     // Check if the endpoint is a full chat completions URL

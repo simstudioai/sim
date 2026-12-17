@@ -2324,6 +2324,11 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         speedOptimized: true,
       },
       {
+        mirrorOf: 'gpt-6-luna-decisions',
+        id: 'azure/gpt-6-luna-decisions',
+        pricing: { updatedAt: '2026-12-17' },
+      },
+      {
         mirrorOf: 'gpt-6-astra',
         id: 'azure/gpt-6-astra',
         pricing: { updatedAt: '2026-11-20' },
@@ -3160,6 +3165,11 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         id: 'vertex/deep-research-pro-preview-12-2025',
         pricing: { updatedAt: '2026-06-11' },
         sunset: { status: 'deprecated', replacedBy: null },
+      },
+      {
+        mirrorOf: 'gemini-decision-2',
+        id: 'vertex/gemini-decision-2',
+        pricing: { updatedAt: '2026-12-17' },
       },
     ],
   },
@@ -5857,6 +5867,18 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 1050000,
         releaseDate: '2026-09-08',
+      },
+      {
+        id: 'bedrock/openai.gpt-6-luna-decisions',
+        pricing: {
+          input: 0.11,
+          cachedInput: 0.011,
+          output: 0,
+          tiers: [{ aboveInputTokens: 272000, input: 0.22, cachedInput: 0.022, output: 0 }],
+          updatedAt: '2026-12-17',
+        },
+        capabilities: { evaluation: true, memory: false, inputs: [], toolUsageControl: false },
+        contextWindow: 1050000,
       },
       {
         id: 'bedrock/openai.gpt-5.6-sol',

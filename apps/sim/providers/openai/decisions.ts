@@ -19,6 +19,7 @@ const MAX_QUESTIONS = 400
  * them as their own model so that one id always means one kind of request.
  */
 const DECISIONS_SUFFIX = /-decisions$/
+const RESELLER_PREFIX = /^(?:azure|bedrock)\//i
 
 const name = z.string()
 const answerSchema = z.discriminatedUnion('type', [
@@ -123,16 +124,13 @@ function toEvaluationAnswer(
   }
 }
 
-/** OpenAI Decisions API: https://developers.openai.com/api/docs/guides/decisions */
-export const openaiDecisionsAdapter: EvaluationAdapter = {
-  vendor: 'OpenAI',
-  url: 'https://api.openai.com/v1/decisions',
-  headers: (apiKey) => ({ Authorization: `Bearer ${apiKey}` }),
+/** The request and answers OpenAI decisions share on every host that serves them. */
+export const openaiDecisionsFormat: Pick<EvaluationAdapter, 'buildBody' | 'parseResponse'> = {
   buildBody: (call) => {
     assertDecisionLimits(call, MAX_QUESTIONS)
     const { model, state, questions } = call
     return {
-      model: model.replace(DECISIONS_SUFFIX, ''),
+      model: model.replace(RESELLER_PREFIX, '').replace(DECISIONS_SUFFIX, ''),
       input: toEvaluationText(state),
       questions: Object.entries(questions).map(([id, question]) => toOpenAIQuestion(id, question)),
     }
@@ -155,4 +153,12 @@ export const openaiDecisionsAdapter: EvaluationAdapter = {
       }),
     }
   },
+}
+
+/** OpenAI Decisions API: https://developers.openai.com/api/docs/guides/decisions */
+export const openaiDecisionsAdapter: EvaluationAdapter = {
+  ...openaiDecisionsFormat,
+  vendor: 'OpenAI',
+  url: 'https://api.openai.com/v1/decisions',
+  headers: (apiKey) => ({ Authorization: `Bearer ${apiKey}` }),
 }
