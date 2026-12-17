@@ -109,7 +109,7 @@ describe('Gemini and OpenAI decisions', () => {
       model: 'gemini-decision-2',
       input: '{"order":12}',
       questions: {
-        route: QUESTIONS.route,
+        route: { ...QUESTIONS.route, criteria: { billing: 'Payments', support: '' } },
         urgency: {
           type: 'score',
           instructions: 'How urgent?',

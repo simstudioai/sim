@@ -34,7 +34,7 @@ function toGeminiQuestion(question: EvaluationQuestion) {
         criteria: Object.fromEntries(
           Object.entries(question.criteria).map(([option, description]) => [
             option,
-            description === null ? null : toEvaluationText(description),
+            description === null ? '' : toEvaluationText(description),
           ])
         ),
       }
