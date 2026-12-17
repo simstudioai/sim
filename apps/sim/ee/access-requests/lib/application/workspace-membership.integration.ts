@@ -26,6 +26,7 @@ import {
   workspace,
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
+import { createDeferred } from '@sim/testing/helpers/deferred'
 import { envFlagsMock } from '@sim/testing/mocks/env-flags.mock'
 import { generateId, generateShortId } from '@sim/utils/id'
 import { and, eq, inArray, sql } from 'drizzle-orm'
@@ -38,7 +39,7 @@ import {
 } from '@/lib/billing/organizations/membership'
 import { resendInvitation } from '@/lib/invitations/application/manage-invitation'
 import { sendInvitationBatch } from '@/lib/invitations/application/send-invitation-batch'
-import { acceptInvitation, updateInvitation } from '@/lib/invitations/core'
+import { acceptInvitation, revokeInvitationAsAdmin, updateInvitation } from '@/lib/invitations/core'
 import { readUserPermissionConfig } from '@/lib/permission-groups/application/read-user-config'
 import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
 import { setWorkspaceMember } from '@/lib/workspaces/application/set-member'
@@ -49,6 +50,7 @@ import { POST as resolveRoute } from '@/app/api/v2/organizations/[organizationId
 import { POST as inviteRoute } from '@/app/api/v2/workspaces/[workspaceId]/invitations/route'
 import {
   cancelAccessRequest,
+  createAccessRequest,
   listOrganizationAccessRequests,
 } from '@/ee/access-requests/lib/application/requests'
 import {
@@ -493,6 +495,14 @@ async function insertPendingInvitation(
   return { id, token }
 }
 
+async function grantedWorkspaceIds(invitationId: string) {
+  const grants = await db
+    .select({ workspaceId: invitationWorkspaceGrant.workspaceId })
+    .from(invitationWorkspaceGrant)
+    .where(eq(invitationWorkspaceGrant.invitationId, invitationId))
+  return grants.map((grant) => grant.workspaceId)
+}
+
 async function grantRole(
   name: UserName,
   role: 'admin' | 'write' | 'read',
@@ -505,6 +515,46 @@ async function grantRole(
     entityId: scope,
     permissionType: role,
   })
+}
+
+/** Deadlocks PostgreSQL has broken in this database, the ones a retry hid included. */
+async function deadlocks() {
+  const [row] = await db.execute<{ deadlocks: number }>(
+    sql`select deadlocks::int as deadlocks from pg_stat_database where datname = current_database()`
+  )
+  return row.deadlocks
+}
+
+async function blockedBy(pids: readonly number[]) {
+  const rows = await db.execute<{ pid: number }>(sql`
+    select pid from pg_stat_activity
+    where datname = current_database()
+      and pg_blocking_pids(pid) && ${sql.raw(`array[${pids.map(Number).join(',')}]::int[]`)}
+  `)
+  return rows.map((row) => row.pid)
+}
+
+/** Holds the main workspace's row so writers queue behind it in the order a test starts them. */
+async function holdWorkspaceRow() {
+  const holding = createDeferred<number>()
+  const released = createDeferred<void>()
+  const holder = db.transaction(async (tx) => {
+    const [backend] = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`)
+    await tx
+      .select({ id: workspace.id })
+      .from(workspace)
+      .where(eq(workspace.id, f.workspaceIds.main))
+      .for('update')
+    holding.resolve(backend.pid)
+    await released.promise
+  })
+  return {
+    pid: await holding.promise,
+    release: async () => {
+      released.resolve()
+      await holder
+    },
+  }
 }
 
 const SATISFIED_REASON = 'They were given this access or more another way.'
@@ -747,6 +797,46 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
     expect(sendEmail).toHaveBeenCalledOnce()
   })
 
+  it("refuses adding a workspace to a colleague's pending invitation that needs their approval there, until it is cancelled", async () => {
+    await setGroupConfig({ invitationApproval: 'required' })
+    await openSecondWorkspace()
+    const pending = await insertPendingInvitation('wsAdmin', emailOf('outsider'), [
+      { workspaceId: f.workspaceIds.second, permission: 'write' },
+    ])
+
+    expect(await invite('orgAdmin', ['outsider'])).toMatchObject({
+      successful: [],
+      failed: [
+        {
+          email: emailOf('outsider'),
+          error: expect.stringContaining('Cancel that invitation and invite them again.'),
+        },
+      ],
+    })
+    expect(await grantedWorkspaceIds(pending.id)).toEqual([f.workspaceIds.second])
+
+    await revokeInvitationAsAdmin({ actorId: f.users.orgAdmin, invitationId: pending.id })
+    expect(await invite('orgAdmin', ['outsider'])).toMatchObject({
+      successful: [emailOf('outsider')],
+      failed: [],
+    })
+  })
+
+  it("adds a workspace to a colleague's pending invitation where they need no approval", async () => {
+    await setGroupConfig({ invitationApproval: 'required' })
+    await openSecondWorkspace()
+    const pending = await insertPendingInvitation('wsAdmin', emailOf('outsider'), [
+      { workspaceId: f.workspaceIds.main, permission: 'write' },
+    ])
+
+    expect(
+      await invite('orgAdmin', ['outsider'], { workspaceIds: [f.workspaceIds.second] })
+    ).toMatchObject({ successful: [emailOf('outsider')], failed: [] })
+    expect((await grantedWorkspaceIds(pending.id)).sort()).toEqual(
+      [f.workspaceIds.main, f.workspaceIds.second].sort()
+    )
+  })
+
   it('refuses resending an invitation sent before approval was required', async () => {
     await setGroupConfig({})
     const sent = await invite('wsAdmin', ['outsider'])
@@ -791,41 +881,8 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
 
   it('runs a role change and a membership request for the same person in one workspace without deadlocking', async () => {
     await grantRole('target', 'read')
-    const deadlocks = async () => {
-      const [row] = await db.execute<{ deadlocks: number }>(
-        sql`select deadlocks::int as deadlocks from pg_stat_database where datname = current_database()`
-      )
-      return row.deadlocks
-    }
     const deadlocksBefore = await deadlocks()
-    const blockedBy = async (pids: readonly number[]) => {
-      const rows = await db.execute<{ pid: number }>(sql`
-        select pid from pg_stat_activity
-        where datname = current_database()
-          and pg_blocking_pids(pid) && ${sql.raw(`array[${pids.map(Number).join(',')}]::int[]`)}
-      `)
-      return rows.map((row) => row.pid)
-    }
-    /** Holds the workspace row so the filing and the role change both queue behind it. */
-    const gate = { pid: 0, holding: () => {}, release: () => {} }
-    const held = new Promise<void>((resolve) => {
-      gate.holding = resolve
-    })
-    const released = new Promise<void>((resolve) => {
-      gate.release = resolve
-    })
-    const holder = db.transaction(async (tx) => {
-      const [backend] = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`)
-      gate.pid = backend.pid
-      await tx
-        .select({ id: workspace.id })
-        .from(workspace)
-        .where(eq(workspace.id, f.workspaceIds.main))
-        .for('update')
-      gate.holding()
-      await released
-    })
-    await held
+    const gate = await holdWorkspaceRow()
 
     const filing = invite('wsAdmin', ['target'])
     let roleChange: ReturnType<typeof updateWorkspacePermissionRecords> | undefined
@@ -847,8 +904,7 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
         interval: 25,
       })
     } finally {
-      gate.release()
-      await holder
+      await gate.release()
     }
 
     expect(await filing).toMatchObject({ failed: [], requested: [{ email: emailOf('target') }] })
@@ -856,6 +912,70 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
     expect(await roleOf('target')).toBe('admin')
     expect(await deadlocks()).toBe(deadlocksBefore)
   })
+
+  it.each([
+    {
+      filed: "an invitation's membership request",
+      file: () => invite('wsAdmin', ['target'], { permission: 'admin' }),
+    },
+    {
+      filed: "the invitee's own request",
+      file: () =>
+        createAccessRequest.execute({
+          principal: session('target'),
+          input: {
+            scope: { kind: 'workspace', workspaceId: f.workspaceIds.main },
+            target: { kind: 'feature', configKey: 'hideTablesTab' },
+          },
+        }),
+    },
+  ])(
+    'accepts an invitation while $filed for the same workspace is filed, without deadlocking',
+    async ({ file }) => {
+      await setGroupConfig({ invitationApproval: 'required', hideTablesTab: true })
+      await grantRole('target', 'read')
+      const sent = await insertPendingInvitation('orgAdmin', emailOf('target'), [
+        { workspaceId: f.workspaceIds.main, permission: 'write' },
+      ])
+      const deadlocksBefore = await deadlocks()
+      const gate = await holdWorkspaceRow()
+
+      const accepting = acceptInvitation({
+        userId: f.users.target,
+        userEmail: emailOf('target'),
+        invitationId: sent.id,
+        token: sent.token,
+      })
+      let filing: ReturnType<typeof file> | undefined
+      try {
+        let acceptingPid = 0
+        await vi.waitFor(
+          async () => {
+            const [waiting] = await blockedBy([gate.pid])
+            expect(waiting).toBeDefined()
+            acceptingPid = waiting
+          },
+          { timeout: 5_000, interval: 25 }
+        )
+        filing = file()
+        await vi.waitFor(
+          async () => expect(await blockedBy([gate.pid, acceptingPid])).toHaveLength(2),
+          { timeout: 5_000, interval: 25 }
+        )
+      } finally {
+        await gate.release()
+      }
+
+      expect(await accepting).toMatchObject({
+        success: true,
+        acceptedWorkspaceIds: [f.workspaceIds.main],
+      })
+      await filing
+      expect(await roleOf('target')).toBe('write')
+      expect(await requestsFor('target')).toMatchObject([{ status: 'pending' }])
+      expect(await deadlocks()).toBe(deadlocksBefore)
+    }
+  )
 
   it('lets the inviter withdraw their request while they are still a workspace admin', async () => {
     const requestId = await fileForTarget()
@@ -1452,12 +1572,6 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
   it('runs a role change and an invitation by the same admin in two workspaces without deadlocking', async () => {
     await setGroupConfig({})
     await grantRole('target', 'read')
-    const deadlocks = async () => {
-      const [row] = await db.execute<{ deadlocks: number }>(
-        sql`select deadlocks::int as deadlocks from pg_stat_database where datname = current_database()`
-      )
-      return row.deadlocks
-    }
     const deadlocksBefore = await deadlocks()
     const blocked = async () => {
       const rows = await db.execute<{ pid: number }>(sql`

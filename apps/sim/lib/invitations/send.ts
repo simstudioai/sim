@@ -28,6 +28,10 @@ import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
 import { lockInvitationResendPolicy } from '@/lib/invitations/resend-policy'
 import { sendEmail } from '@/lib/messaging/email/mailer'
 import { getFromEmailAddress } from '@/lib/messaging/email/utils'
+import {
+  invitationNeedsApproval,
+  lockInvitationApprovalGroups,
+} from '@/ee/access-requests/lib/invitation-approval'
 
 interface WorkspaceGrantInput {
   workspaceId: string
@@ -138,6 +142,7 @@ export async function findPendingOrganizationInvitation(
   const [row] = await executor
     .select({
       id: invitation.id,
+      inviterId: invitation.inviterId,
       token: invitation.token,
       expiresAt: invitation.expiresAt,
       role: invitation.role,
@@ -337,12 +342,16 @@ async function createOrExtendPendingInvitation(
  * change that — so a request for a different standing is rejected above rather
  * than resolved silently. Permissions on grants that already exist are likewise
  * untouched, so an invite can never downgrade access already promised.
+ *
+ * Acceptance judges every grant by the invitation's own inviter, so a grant someone else sends is
+ * refused where that inviter needs approval: it would be withheld from the invitee.
  */
 async function extendPendingInvitation(
-  tx: DbOrTx,
+  tx: DbTransaction,
   params: {
     existing: {
       id: string
+      inviterId: string
       token: string
       expiresAt: Date
       role: string
@@ -380,6 +389,18 @@ async function extendPendingInvitation(
 
   const grantedWorkspaceIds = new Set(existingGrants.map((grant) => grant.workspaceId))
   const addedGrants = input.grants.filter((grant) => !grantedWorkspaceIds.has(grant.workspaceId))
+
+  if (addedGrants.length > 0 && existing.inviterId !== input.inviterId) {
+    const addedWorkspaceIds = addedGrants.map((grant) => grant.workspaceId)
+    await lockInvitationApprovalGroups(tx, addedWorkspaceIds)
+    for (const workspaceId of addedWorkspaceIds) {
+      if (await invitationNeedsApproval(existing.inviterId, workspaceId, tx))
+        throw new OrchestrationError(
+          'conflict',
+          `${normalizeEmail(input.email)} already has a pending invitation from someone who needs approval to add them to this workspace. Cancel that invitation and invite them again.`
+        )
+    }
+  }
 
   for (const grant of addedGrants) {
     await tx.insert(invitationWorkspaceGrant).values({
