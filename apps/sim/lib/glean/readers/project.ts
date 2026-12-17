@@ -205,15 +205,15 @@ export function createProjectReader(
 
     async read(ref) {
       const project = await readProject(Number(ref.externalId.split('/').at(-1)))
-      /** Glean has some and gave none, which would be an empty index in place of a full one. */
-      if (project.itemCount && !project.items?.length) {
-        throw new GleanUnreadableError('unexpected_shape', 'getcollection: items')
-      }
       const contents = contentsOf(project)
       /** The listed version is what gets recorded, so less than that had would stay for good. */
       const listed = ref.versionKey.split(' ')[1]
       if (contents.missing > 0 && listed && listed !== contentsVersionOf(project)) {
         throw createGleanTransientError('provider_unavailable')
+      }
+      /** Glean has some and gave none, which would be an empty index in place of a full one. */
+      if (project.itemCount && !project.items?.length) {
+        throw new GleanUnreadableError('unexpected_shape', 'getcollection: items')
       }
       return {
         ...ref,

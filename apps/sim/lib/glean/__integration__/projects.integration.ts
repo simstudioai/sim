@@ -97,8 +97,13 @@ describe('whose a project is', () => {
   it('is in doubt when a group owns it, whoever made it', async () => {
     const owner = { role: 'OWNER', group: { type: 'TEAM', id: 'boats' } }
     const mine = { role: 'OWNER', person: byEmail(ME) }
-    const listed = await list(project(1, { roles: [owner] }), project(2, { roles: [owner, mine] }))
-    expect(listed).toMatchObject({ ids: [2], unopened: 1 })
+    const kims = { role: 'OWNER', person: byEmail('kim@acme.example') }
+    const listed = await list(
+      project(1, { roles: [owner] }),
+      project(2, { roles: [owner, mine] }),
+      project(3, { roles: [owner, kims] })
+    )
+    expect(listed).toMatchObject({ ids: [2], unopened: 2 })
   })
 
   it('is told of those with an email even while the person’s ID cannot be looked up', async () => {
@@ -241,6 +246,9 @@ describe('reading', () => {
     const { refs } = await session.discover('project', {})
     glean.collections = [{ ...whole, items: [page('a')] }]
     await expect(session.read(refs[0])).rejects.toThrow('not answering')
+    glean.collections = [{ ...whole, items: [] }]
+    await expect(session.read(refs[0])).rejects.toThrow('not answering')
+    glean.collections = [{ ...whole, items: [page('a')] }]
     const again = await session.discover('project', {})
     expect(await session.read(again.refs[0])).toMatchObject({ item: { missing: 1 } })
   })

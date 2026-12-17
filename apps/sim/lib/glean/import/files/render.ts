@@ -64,21 +64,26 @@ export function rendered(
 export const line = (value: string) => value.replace(/\s+/g, ' ').trim()
 
 /** Words as they are, inside a line of Markdown that has begun. */
-export const escaped = (value: string) => value.replace(/[\\`*_[\]<>]/g, '\\$&')
+const escaped = (value: string) => value.replace(/[\\`*_[\]<>]/g, '\\$&')
+
+/** Nothing that starts a line starts a heading or a list. */
+const asLine = (text: string) => text.replace(/^[#+~-]/, '\\$&')
 
 /** Words as they are, as a whole line of Markdown. */
-export const plain = (value: string) => escaped(line(value)).replace(/^[#+~-]/, '\\$&')
+export const plain = (value: string) => asLine(escaped(line(value)))
 
 const markdown = unified().use(remarkParse).use(remarkGfm)
 
+const nodesIn = (node: Nodes): Nodes[] => [
+  node,
+  ...('children' in node ? node.children.flatMap(nodesIn) : []),
+]
+
 /** Where a text names a link or a footnote for its other lines to use. */
-function definitionsIn(node: Nodes): number[] {
-  if (node.type === 'definition' || node.type === 'footnoteDefinition') {
-    const start = node.position?.start.offset
-    return start === undefined ? [] : [start]
-  }
-  return 'children' in node ? node.children.flatMap(definitionsIn) : []
-}
+const definitionsIn = (root: Nodes): number[] =>
+  nodesIn(root)
+    .filter(({ type }) => type === 'definition' || type === 'footnoteDefinition')
+    .flatMap(({ position }) => position?.start.offset ?? [])
 
 /**
  * Such a name holds for a whole file, so it would lead another text's links elsewhere. It stays
@@ -108,6 +113,27 @@ export const quoted = (text: string) =>
 export function linkTo(url: string | undefined): string | undefined {
   const { href } = (url && parseHttpUrl(url)) || {}
   return href?.replaceAll('(', '%28').replaceAll(')', '%29').replaceAll('\\', '%5C')
+}
+
+/** Words as `plain` gives them, but with their links, which would lead elsewhere once escaped. */
+export function prose(value: string): string {
+  const text = line(value)
+  const parts: string[] = []
+  let end = 0
+  for (const node of nodesIn(markdown.parse(text))) {
+    const link = node.type === 'link' && linkTo(node.url)
+    const start = node.position?.start.offset
+    const stop = node.position?.end.offset
+    if (!link || start === undefined || stop === undefined) continue
+    const label = 'children' in node ? node.children : []
+    const name = text.slice(
+      label.at(0)?.position?.start.offset ?? start,
+      label.at(-1)?.position?.end.offset ?? stop
+    )
+    parts.push(escaped(text.slice(end, start)), `[${escaped(name)}](${link})`)
+    end = stop
+  }
+  return asLine([...parts, escaped(text.slice(end))].join(''))
 }
 
 export type Part = string | false | null | undefined

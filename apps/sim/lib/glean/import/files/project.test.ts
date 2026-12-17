@@ -24,6 +24,9 @@ function pageOf(items: GleanProjectEntry[], description?: string) {
   return file.bytes.toString('utf8')
 }
 
+const textOf = ({ text = '', content = [] }: JSONContent): string =>
+  text + content.map(textOf).join('')
+
 /** The links of a file as Sim's own editor opens it: what each says, and where a click leads. */
 function linksIn(text: string): [string | undefined, string][] {
   const within = (node: JSONContent): [string | undefined, string][] => [
@@ -50,17 +53,16 @@ describe('a link in an imported file, opened in Sim', () => {
     expect(isRoundTripSafe(text), 'it can be edited without losing anything').toBe(true)
   })
 
-  it('leads where an address in a note or a description does', () => {
-    const address = 'https://a.example/my_page_(1)*x'
-    const text = pageOf([
-      { title: 'See', description: `Read ${address}, then rest_up.` },
-      { title: address },
-    ])
-    expect(linksIn(text).map(([name, href]) => [name, decodeURI(href)])).toEqual([
-      [address, address],
-      [address, address],
-    ])
-    expect(text).toContain(', then rest\\_up.')
+  it.each([
+    ['Read https://a.example/my_page, then rest_up.', 'https://a.example/my_page'],
+    ['On https://a.example/Boat_(sailing)', 'https://a.example/Boat_(sailing)'],
+    ['See [the plan](https://a.example/my_plan).', 'https://a.example/my_plan'],
+    ['https://a.example/my_page', 'https://a.example/my_page'],
+  ])('leads where one in a note or a description does: %s', (words, address) => {
+    const text = pageOf([{ description: words }, { title: 'Note', description: words }])
+    expect(linksIn(text).map(([, href]) => decodeURI(href))).toEqual([address, address])
+    const shown = words.replace(/\[(.*)\]\(.*\)/, '$1')
+    expect(textOf(parseMarkdownToDoc(text))).toBe(`Boats${shown}Note: ${shown}`)
     expect(isRoundTripSafe(text)).toBe(true)
   })
 
