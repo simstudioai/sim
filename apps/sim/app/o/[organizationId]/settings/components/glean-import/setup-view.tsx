@@ -278,7 +278,7 @@ function LoadedSetup({
         open={dialog === 'off'}
         onOpenChange={closeDialog}
         title='Turn off importing'
-        text='Every import stops where it is, and nobody can start one. Nobody is signed out of Glean, and what came over stays in Sim. Imports carry on if you turn it back on.'
+        text='Every import stops where it is, and nobody can start one. What came over stays in Sim, and imports carry on if you turn it back on. Nobody is signed out of Glean. To sign everyone out, remove the Glean connection.'
         confirm={{
           label: 'Turn off',
           pendingLabel: 'Turning off',
