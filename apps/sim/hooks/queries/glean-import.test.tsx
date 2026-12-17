@@ -36,6 +36,14 @@ afterEach(async () => {
   client.clear()
 })
 
+/** Each try lets React finish first: it holds back what it renders until its own callback ends. */
+function settled(check: () => void) {
+  return vi.waitFor(async () => {
+    await act(async () => {})
+    check()
+  })
+}
+
 it('puts back only the choice that failed to save, and keeps the one made after it', async () => {
   const saves: { id: string; fail: () => void }[] = []
   mockRequestJson.mockImplementation((contract, { body }) => {
@@ -74,14 +82,14 @@ it('puts back only the choice that failed to save, and keeps the one made after 
     act(async () =>
       choose.mutate({ section: 'artifact', body: { items: [{ id, selected: false }] } })
     )
-  await act(() => vi.waitFor(() => expect(ticked()).toEqual(['first', 'second'])))
+  await settled(() => expect(ticked()).toEqual(['first', 'second']))
 
   await untick('first')
   await untick('second')
-  await act(() => vi.waitFor(() => expect(ticked()).toEqual([])))
+  await settled(() => expect(ticked()).toEqual([]))
   expect(saves.map(({ id }) => id)).toEqual(['first'])
 
   saves[0].fail()
-  await act(() => vi.waitFor(() => expect(saves.map(({ id }) => id)).toEqual(['first', 'second'])))
-  expect(ticked()).toEqual(['first'])
+  await settled(() => expect(saves.map(({ id }) => id)).toEqual(['first', 'second']))
+  await settled(() => expect(ticked()).toEqual(['first']))
 })
