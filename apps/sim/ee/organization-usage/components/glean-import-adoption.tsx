@@ -107,7 +107,7 @@ export function GleanImportAdoption({ organizationId }: GleanImportAdoptionProps
     <SettingsSection
       label='Glean import'
       action={
-        <div className='flex items-center gap-1'>
+        <div className='flex flex-wrap items-center justify-end gap-1'>
           <ChipLink href={organizationRoutes(organizationId).gleanImportSetup}>
             Import settings
           </ChipLink>
@@ -293,13 +293,11 @@ function AdoptionMembers({ organizationId, state }: AdoptionMembersProps) {
                   <TableCell className='text-right tabular-nums'>
                     {hasImported ? row.importedCount.toLocaleString() : '—'}
                   </TableCell>
-                  <TableCell
-                    className={cn(
-                      'text-right tabular-nums',
-                      row.failedCount > 0 && 'text-[var(--text-error)]'
-                    )}
-                  >
-                    {hasImported ? row.failedCount.toLocaleString() : '—'}
+                  <TableCell className='text-right tabular-nums'>
+                    {/* On a child, since the table sets the color of its cells. */}
+                    <span className={cn(row.failedCount > 0 && 'text-[var(--text-error)]')}>
+                      {hasImported ? row.failedCount.toLocaleString() : '—'}
+                    </span>
                   </TableCell>
                   <TableCell>{hasImported ? (row.keepImporting ? 'On' : 'Off') : '—'}</TableCell>
                   <TableCell className='whitespace-nowrap'>

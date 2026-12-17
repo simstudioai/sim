@@ -54,7 +54,7 @@ export function ChooseView({
       </SettingsSection>
       <KeepImporting organizationId={organizationId} state={state} />
       <div className='flex flex-wrap items-center justify-between gap-3'>
-        <p className='text-[var(--text-muted)] text-caption'>
+        <p className='min-w-0 flex-1 basis-[220px] text-pretty text-[var(--text-muted)] text-caption'>
           {describePrivacy(shown)} Nothing in Glean changes.
         </p>
         <Chip

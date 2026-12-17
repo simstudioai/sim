@@ -128,30 +128,17 @@ function SectionRow({
           />
           <button
             type='button'
-            className='flex min-w-0 flex-1 items-start gap-3 text-left text-sm disabled:cursor-default'
+            className='grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 text-left text-sm disabled:cursor-default sm:grid-cols-[minmax(0,1fr)_152px] sm:grid-rows-[auto_1fr]'
             aria-expanded={open && canChoose}
             disabled={!canChoose}
             onClick={() => setOpen(!open)}
           >
-            <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
-              <span className={canChoose ? 'text-[var(--text-body)]' : 'text-[var(--text-muted)]'}>
-                {label}
-              </span>
-              <span className='text-pretty text-[var(--text-muted)] text-caption'>
-                {blocked ?? detail}
-                {blocked === null &&
-                  notImportable > 0 &&
-                  ` ${describeNotImportable(section, notImportable)}`}
-                {blocked === null && unopened > 0 && ` ${describeUnopened(section, unopened)}`}
-                {blocked === null &&
-                  found > 0 &&
-                  counts.ownersUnknown &&
-                  ` ${describeOwnersUnknown(selected)}`}
-              </span>
+            <span className={canChoose ? 'text-[var(--text-body)]' : 'text-[var(--text-muted)]'}>
+              {label}
             </span>
             <span
               className={cn(
-                'shrink-0 text-right sm:w-[120px]',
+                'text-right sm:row-span-2',
                 canChoose ? 'text-[var(--text-body)]' : 'text-[var(--text-muted)]'
               )}
             >
@@ -166,6 +153,17 @@ function SectionRow({
                   {failed.toLocaleString()} failed
                 </span>
               )}
+            </span>
+            <span className='text-pretty text-[var(--text-muted)] text-caption max-sm:col-span-2'>
+              {blocked ?? detail}
+              {blocked === null &&
+                notImportable > 0 &&
+                ` ${describeNotImportable(section, notImportable)}`}
+              {blocked === null && unopened > 0 && ` ${describeUnopened(section, unopened)}`}
+              {blocked === null &&
+                found > 0 &&
+                counts.ownersUnknown &&
+                ` ${describeOwnersUnknown(selected)}`}
             </span>
           </button>
           <span

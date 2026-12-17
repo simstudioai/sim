@@ -42,7 +42,9 @@ function ProgressRows({ rows }: ProgressRowsProps) {
             />
           )}
           <span className='min-w-0 flex-1'>{label}</span>
-          <span className='shrink-0 text-[var(--text-muted)]'>{value}</span>
+          <span className='shrink-0 text-right text-[var(--text-muted)] max-sm:max-w-[50%]'>
+            {value}
+          </span>
         </li>
       ))}
     </ul>

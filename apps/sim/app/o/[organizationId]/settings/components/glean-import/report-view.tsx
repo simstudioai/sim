@@ -288,8 +288,8 @@ export function ReportView({
       )}
 
       <KeepImporting organizationId={organizationId} state={state} />
-      <div className='flex items-start justify-between gap-4'>
-        <p className='text-pretty text-[var(--text-muted)] text-caption'>
+      <div className='flex flex-wrap items-start justify-between gap-x-4 gap-y-2'>
+        <p className='min-w-0 flex-1 basis-[220px] text-pretty text-[var(--text-muted)] text-caption'>
           {report.whatsLeft.some(({ action }) => action === 'share_again') &&
             `Share again anything others need. ${describePrivacy(shown)}`}
         </p>

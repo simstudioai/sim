@@ -83,7 +83,7 @@ export function LinkTable({ rows, endLabel, onTick, isReadOnly = false }: LinkTa
         >
           <table className='w-full table-fixed text-sm'>
             <thead>
-              <tr className='sticky top-0 z-[1] border-[var(--border)] border-b bg-[var(--surface-2)] text-left text-[var(--text-muted)] text-caption'>
+              <tr className='sticky top-0 z-[1] bg-[var(--surface-2)] text-left text-[var(--text-muted)] text-caption shadow-[inset_0_-1px_0_var(--border)]'>
                 <th scope='col' className='px-3 py-2 font-normal'>
                   <span className='flex items-center gap-2.5'>
                     {onTick && (

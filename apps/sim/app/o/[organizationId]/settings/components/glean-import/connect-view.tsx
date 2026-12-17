@@ -24,7 +24,7 @@ export function ConnectView({ sections, action, account }: ConnectViewProps) {
           Copy what you have in Glean into Sim, and keep it up to date. You see everything before
           it's imported, and nothing in Glean changes.
         </p>
-        <div className='flex items-center gap-1'>
+        <div className='flex flex-wrap items-center gap-1'>
           <Chip variant='primary' onClick={action.onSelect} disabled={action.disabled}>
             {action.label}
           </Chip>
