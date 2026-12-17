@@ -46,6 +46,7 @@ vi.mock('@/lib/table/cell-write', () => ({
 }))
 vi.mock('@/lib/table/workflow-cell-result', () => ({
   classifyWorkflowCellTerminalResult: vi.fn(),
+  readableCellRunError: vi.fn(),
 }))
 vi.mock('@/enrichments/registry', () => ({ getEnrichment: hoisted.getEnrichment }))
 vi.mock('@/enrichments/run', () => ({
