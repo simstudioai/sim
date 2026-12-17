@@ -20,7 +20,9 @@
               "jev-1.16.0",
               "jev-1.14.0",
               "jev-1.13.0",
-              "jev-preview"
+              "jev-preview",
+              "gpt-6-luna-decisions",
+              "gemini-decision-2"
             ],
             "not": true
           }
@@ -161,6 +163,10 @@
             {
               "id": "gpt-6.1-terra",
               "label": "gpt-6.1-terra"
+            },
+            {
+              "id": "gpt-6-luna-decisions",
+              "label": "gpt-6-luna-decisions"
             },
             {
               "id": "gpt-6.1-sol",
@@ -453,6 +459,10 @@
             {
               "id": "azure-anthropic/claude-haiku-4-5",
               "label": "azure-anthropic/claude-haiku-4-5"
+            },
+            {
+              "id": "gemini-decision-2",
+              "label": "gemini-decision-2"
             },
             {
               "id": "gemini-4-neon",
@@ -1118,6 +1128,7 @@
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
+            "gpt-6-luna-decisions": false,
             "gpt-6.1-sol": false,
             "gpt-6-sol": false,
             "gpt-6-luna": false,
@@ -1191,6 +1202,7 @@
             "azure-anthropic/claude-opus-4-6": false,
             "azure-anthropic/claude-opus-4-5": false,
             "azure-anthropic/claude-haiku-4-5": false,
+            "gemini-decision-2": false,
             "gemini-4-neon": false,
             "gemini-4-hydrogen": false,
             "gemini-4-carbon": false,
@@ -1398,6 +1410,7 @@
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
+            "gpt-6-luna-decisions": false,
             "gpt-6.1-sol": false,
             "gpt-6-sol": false,
             "gpt-6-luna": false,
@@ -1471,6 +1484,7 @@
             "azure-anthropic/claude-opus-4-6": false,
             "azure-anthropic/claude-opus-4-5": false,
             "azure-anthropic/claude-haiku-4-5": false,
+            "gemini-decision-2": false,
             "gemini-4-neon": false,
             "gemini-4-hydrogen": false,
             "gemini-4-carbon": false,
@@ -1671,6 +1685,7 @@
             "gpt-6.2-astra": true,
             "gpt-6.2-sol": true,
             "gpt-6.1-terra": true,
+            "gpt-6-luna-decisions": true,
             "gpt-6.1-sol": true,
             "gpt-6-sol": true,
             "gpt-6-luna": true,
@@ -1744,6 +1759,7 @@
             "azure-anthropic/claude-opus-4-6": true,
             "azure-anthropic/claude-opus-4-5": true,
             "azure-anthropic/claude-haiku-4-5": true,
+            "gemini-decision-2": true,
             "gemini-4-neon": true,
             "gemini-4-hydrogen": true,
             "gemini-4-carbon": true,
@@ -1949,6 +1965,7 @@
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
+            "gpt-6-luna-decisions": false,
             "gpt-6.1-sol": false,
             "gpt-6-sol": false,
             "gpt-6-luna": false,
@@ -2022,6 +2039,7 @@
             "azure-anthropic/claude-opus-4-6": true,
             "azure-anthropic/claude-opus-4-5": true,
             "azure-anthropic/claude-haiku-4-5": true,
+            "gemini-decision-2": false,
             "gemini-4-neon": false,
             "gemini-4-hydrogen": false,
             "gemini-4-carbon": false,
@@ -2222,6 +2240,7 @@
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
+            "gpt-6-luna-decisions": false,
             "gpt-6.1-sol": false,
             "gpt-6-sol": false,
             "gpt-6-luna": false,
@@ -2295,6 +2314,7 @@
             "azure-anthropic/claude-opus-4-6": true,
             "azure-anthropic/claude-opus-4-5": true,
             "azure-anthropic/claude-haiku-4-5": true,
+            "gemini-decision-2": false,
             "gemini-4-neon": false,
             "gemini-4-hydrogen": false,
             "gemini-4-carbon": false,
@@ -2494,6 +2514,7 @@
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
+            "gpt-6-luna-decisions": false,
             "gpt-6.1-sol": false,
             "gpt-6-sol": false,
             "gpt-6-luna": false,
@@ -2567,6 +2588,7 @@
             "azure-anthropic/claude-opus-4-6": false,
             "azure-anthropic/claude-opus-4-5": false,
             "azure-anthropic/claude-haiku-4-5": false,
+            "gemini-decision-2": false,
             "gemini-4-neon": false,
             "gemini-4-hydrogen": false,
             "gemini-4-carbon": false,
@@ -2768,6 +2790,7 @@
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
+            "gpt-6-luna-decisions": false,
             "gpt-6.1-sol": false,
             "gpt-6-sol": false,
             "gpt-6-luna": false,
@@ -2841,6 +2864,7 @@
             "azure-anthropic/claude-opus-4-6": false,
             "azure-anthropic/claude-opus-4-5": false,
             "azure-anthropic/claude-haiku-4-5": false,
+            "gemini-decision-2": false,
             "gemini-4-neon": false,
             "gemini-4-hydrogen": false,
             "gemini-4-carbon": false,
@@ -3040,6 +3064,7 @@
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
+            "gpt-6-luna-decisions": false,
             "gpt-6.1-sol": false,
             "gpt-6-sol": false,
             "gpt-6-luna": false,
@@ -3113,6 +3138,7 @@
             "azure-anthropic/claude-opus-4-6": false,
             "azure-anthropic/claude-opus-4-5": false,
             "azure-anthropic/claude-haiku-4-5": false,
+            "gemini-decision-2": false,
             "gemini-4-neon": false,
             "gemini-4-hydrogen": false,
             "gemini-4-carbon": false,
@@ -3327,6 +3353,7 @@
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
+            "gpt-6-luna-decisions": false,
             "gpt-6.1-sol": false,
             "gpt-6-sol": false,
             "gpt-6-luna": false,
@@ -3400,6 +3427,7 @@
             "azure-anthropic/claude-opus-4-6": false,
             "azure-anthropic/claude-opus-4-5": false,
             "azure-anthropic/claude-haiku-4-5": false,
+            "gemini-decision-2": false,
             "gemini-4-neon": false,
             "gemini-4-hydrogen": false,
             "gemini-4-carbon": false,
@@ -3563,6 +3591,7 @@
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
+            "gpt-6-luna-decisions": false,
             "gpt-6.1-sol": false,
             "gpt-6-sol": false,
             "gpt-6-luna": false,
@@ -3636,6 +3665,7 @@
             "azure-anthropic/claude-opus-4-6": false,
             "azure-anthropic/claude-opus-4-5": false,
             "azure-anthropic/claude-haiku-4-5": false,
+            "gemini-decision-2": false,
             "gemini-4-neon": false,
             "gemini-4-hydrogen": false,
             "gemini-4-carbon": false,
@@ -3792,6 +3822,7 @@
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
+            "gpt-6-luna-decisions": false,
             "gpt-6.1-sol": false,
             "gpt-6-sol": false,
             "gpt-6-luna": false,
@@ -3865,6 +3896,7 @@
             "azure-anthropic/claude-opus-4-6": false,
             "azure-anthropic/claude-opus-4-5": false,
             "azure-anthropic/claude-haiku-4-5": false,
+            "gemini-decision-2": false,
             "gemini-4-neon": false,
             "gemini-4-hydrogen": false,
             "gemini-4-carbon": false,
@@ -4022,6 +4054,7 @@
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
+            "gpt-6-luna-decisions": false,
             "gpt-6.1-sol": false,
             "gpt-6-sol": false,
             "gpt-6-luna": false,
@@ -4095,6 +4128,7 @@
             "azure-anthropic/claude-opus-4-6": false,
             "azure-anthropic/claude-opus-4-5": false,
             "azure-anthropic/claude-haiku-4-5": false,
+            "gemini-decision-2": false,
             "gemini-4-neon": false,
             "gemini-4-hydrogen": false,
             "gemini-4-carbon": false,
@@ -4252,6 +4286,7 @@
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
+            "gpt-6-luna-decisions": false,
             "gpt-6.1-sol": false,
             "gpt-6-sol": false,
             "gpt-6-luna": false,
@@ -4325,6 +4360,7 @@
             "azure-anthropic/claude-opus-4-6": false,
             "azure-anthropic/claude-opus-4-5": false,
             "azure-anthropic/claude-haiku-4-5": false,
+            "gemini-decision-2": false,
             "gemini-4-neon": false,
             "gemini-4-hydrogen": false,
             "gemini-4-carbon": false,
@@ -4525,6 +4561,7 @@
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
+            "gpt-6-luna-decisions": true,
             "gpt-6.1-sol": false,
             "gpt-6-sol": false,
             "gpt-6-luna": false,
@@ -4598,6 +4635,7 @@
             "azure-anthropic/claude-opus-4-6": false,
             "azure-anthropic/claude-opus-4-5": false,
             "azure-anthropic/claude-haiku-4-5": false,
+            "gemini-decision-2": true,
             "gemini-4-neon": false,
             "gemini-4-hydrogen": false,
             "gemini-4-carbon": false,
@@ -4798,6 +4836,7 @@
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
+            "gpt-6-luna-decisions": true,
             "gpt-6.1-sol": false,
             "gpt-6-sol": false,
             "gpt-6-luna": false,
@@ -4871,6 +4910,7 @@
             "azure-anthropic/claude-opus-4-6": false,
             "azure-anthropic/claude-opus-4-5": false,
             "azure-anthropic/claude-haiku-4-5": false,
+            "gemini-decision-2": true,
             "gemini-4-neon": false,
             "gemini-4-hydrogen": false,
             "gemini-4-carbon": false,
@@ -5044,7 +5084,9 @@
               "jev-1.16.0",
               "jev-1.14.0",
               "jev-1.13.0",
-              "jev-preview"
+              "jev-preview",
+              "gpt-6-luna-decisions",
+              "gemini-decision-2"
             ],
             "not": true
           },
@@ -5068,7 +5110,9 @@
               "jev-1.16.0",
               "jev-1.14.0",
               "jev-1.13.0",
-              "jev-preview"
+              "jev-preview",
+              "gpt-6-luna-decisions",
+              "gemini-decision-2"
             ],
             "not": true
           },
@@ -5117,6 +5161,7 @@
             "gpt-6.2-astra": true,
             "gpt-6.2-sol": true,
             "gpt-6.1-terra": true,
+            "gpt-6-luna-decisions": false,
             "gpt-6.1-sol": true,
             "gpt-6-sol": true,
             "gpt-6-luna": true,
@@ -5190,6 +5235,7 @@
             "azure-anthropic/claude-opus-4-6": false,
             "azure-anthropic/claude-opus-4-5": false,
             "azure-anthropic/claude-haiku-4-5": false,
+            "gemini-decision-2": false,
             "gemini-4-neon": false,
             "gemini-4-hydrogen": false,
             "gemini-4-carbon": false,
@@ -5398,6 +5444,7 @@
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": true,
             "gpt-6.1-terra": true,
+            "gpt-6-luna-decisions": false,
             "gpt-6.1-sol": true,
             "gpt-6-sol": true,
             "gpt-6-luna": true,
@@ -5471,6 +5518,7 @@
             "azure-anthropic/claude-opus-4-6": false,
             "azure-anthropic/claude-opus-4-5": false,
             "azure-anthropic/claude-haiku-4-5": false,
+            "gemini-decision-2": false,
             "gemini-4-neon": false,
             "gemini-4-hydrogen": false,
             "gemini-4-carbon": false,
@@ -5679,6 +5727,7 @@
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
+            "gpt-6-luna-decisions": false,
             "gpt-6.1-sol": false,
             "gpt-6-sol": false,
             "gpt-6-luna": false,
@@ -5752,6 +5801,7 @@
             "azure-anthropic/claude-opus-4-6": true,
             "azure-anthropic/claude-opus-4-5": true,
             "azure-anthropic/claude-haiku-4-5": true,
+            "gemini-decision-2": false,
             "gemini-4-neon": true,
             "gemini-4-hydrogen": true,
             "gemini-4-carbon": true,
@@ -5995,7 +6045,9 @@
               "jev-1.16.0",
               "jev-1.14.0",
               "jev-1.13.0",
-              "jev-preview"
+              "jev-preview",
+              "gpt-6-luna-decisions",
+              "gemini-decision-2"
             ],
             "not": true
           },
@@ -6015,7 +6067,9 @@
               "jev-1.16.0",
               "jev-1.14.0",
               "jev-1.13.0",
-              "jev-preview"
+              "jev-preview",
+              "gpt-6-luna-decisions",
+              "gemini-decision-2"
             ],
             "not": true
           },
@@ -6034,7 +6088,9 @@
               "jev-1.16.0",
               "jev-1.14.0",
               "jev-1.13.0",
-              "jev-preview"
+              "jev-preview",
+              "gpt-6-luna-decisions",
+              "gemini-decision-2"
             ],
             "not": true
           },
@@ -6079,7 +6135,9 @@
                 "jev-1.16.0",
                 "jev-1.14.0",
                 "jev-1.13.0",
-                "jev-preview"
+                "jev-preview",
+                "gpt-6-luna-decisions",
+                "gemini-decision-2"
               ],
               "not": true
             }
@@ -6118,7 +6176,9 @@
                 "jev-1.16.0",
                 "jev-1.14.0",
                 "jev-1.13.0",
-                "jev-preview"
+                "jev-preview",
+                "gpt-6-luna-decisions",
+                "gemini-decision-2"
               ],
               "not": true
             }
@@ -6149,7 +6209,9 @@
                 "jev-1.16.0",
                 "jev-1.14.0",
                 "jev-1.13.0",
-                "jev-preview"
+                "jev-preview",
+                "gpt-6-luna-decisions",
+                "gemini-decision-2"
               ],
               "not": true
             }
@@ -6437,7 +6499,9 @@
               "jev-1.16.0",
               "jev-1.14.0",
               "jev-1.13.0",
-              "jev-preview"
+              "jev-preview",
+              "gpt-6-luna-decisions",
+              "gemini-decision-2"
             ],
             "not": true
           }
@@ -6456,7 +6520,9 @@
               "jev-1.16.0",
               "jev-1.14.0",
               "jev-1.13.0",
-              "jev-preview"
+              "jev-preview",
+              "gpt-6-luna-decisions",
+              "gemini-decision-2"
             ],
             "not": true
           },
@@ -6476,7 +6542,9 @@
               "jev-1.16.0",
               "jev-1.14.0",
               "jev-1.13.0",
-              "jev-preview"
+              "jev-preview",
+              "gpt-6-luna-decisions",
+              "gemini-decision-2"
             ],
             "not": true
           }
@@ -6504,7 +6572,9 @@
               "jev-1.16.0",
               "jev-1.14.0",
               "jev-1.13.0",
-              "jev-preview"
+              "jev-preview",
+              "gpt-6-luna-decisions",
+              "gemini-decision-2"
             ],
             "allowReference": true
           }

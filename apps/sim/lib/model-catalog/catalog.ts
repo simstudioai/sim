@@ -482,6 +482,10 @@ function buildBestForLine(model: {
 
   if (retired) return null
 
+  if (capabilities.evaluation) {
+    return 'Best for routing, classification, scoring, and yes/no checks.'
+  }
+
   if (capabilities.reasoningEffort || capabilities.thinking) {
     return 'Best for reasoning-heavy tasks that need more deliberate model control.'
   }
@@ -838,7 +842,7 @@ export function buildModelFaqs(model: CatalogModel): CatalogFaq[] {
     {
       question: `What is the context window for ${model.displayName}?`,
       answer: model.contextWindow
-        ? `${model.displayName} ${model.retired ? 'had' : 'supports'} a context window of ${formatTokenCount(model.contextWindow)} tokens in Sim. In an agent, this determines how much conversation history, tool outputs, and retrieved documents the model can hold in a single call.`
+        ? `${model.displayName} ${model.retired ? 'had' : 'supports'} a context window of ${formatTokenCount(model.contextWindow)} tokens in Sim. ${model.capabilities.evaluation ? 'The state and its questions share it.' : 'In an agent, this determines how much conversation history, tool outputs, and retrieved documents the model can hold in a single call.'}`
         : `A public context window value is not currently tracked for ${model.displayName}.`,
     },
     {
