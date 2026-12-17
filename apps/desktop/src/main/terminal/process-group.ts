@@ -197,6 +197,10 @@ function killProcessTree(pid: number): void {
   child.on('error', (error) => {
     logger.warn('Could not end a terminal process tree', { error: getErrorMessage(error) })
   })
+  // 128 is a process that had already exited.
+  child.on('exit', (code) => {
+    if (code !== 0 && code !== 128) logger.warn('Could not end a terminal process tree', { code })
+  })
 }
 
 /** Whether `pid` still names a process; signal 0 tests for one without sending anything. */
