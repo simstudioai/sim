@@ -44,11 +44,16 @@ export function AccessRequestReview({
   const [chosenPermission, setChosenPermission] = useState<PermissionType | null>(null)
   const data = preview.isSuccess ? preview.data : undefined
   const membership = data?.resolutionKind === 'workspace_membership' ? data.membership : null
+  const workspaceBudget =
+    data?.resolutionKind === 'workspace_usage_limit' ? data.workspaceBudget : null
+  const raisesCreditLimit = Boolean(data?.resolutionKind === 'usage_limit' || workspaceBudget)
   const grantedPermission = chosenPermission ?? membership?.requestedPermission
   const title = data ? `${data.request.targetLabel} request` : 'Review access request'
   const parsedLimit = Number(newLimit)
   const validLimit =
-    Number.isSafeInteger(parsedLimit) && parsedLimit > (data?.currentLimitCredits ?? 0)
+    Number.isSafeInteger(parsedLimit) &&
+    parsedLimit >
+      ((workspaceBudget ? workspaceBudget.currentLimitCredits : data?.currentLimitCredits) ?? 0)
   const pending = preview.isSuccess && data?.request.status === 'pending'
   const alreadyAvailable =
     data?.resolutionKind === 'permission' && data.canApply && data.changes.length === 0
@@ -65,6 +70,9 @@ export function AccessRequestReview({
               action: 'apply',
               expectedFingerprint: data.fingerprint,
               ...(data.resolutionKind === 'usage_limit' ? { newLimitCredits: parsedLimit } : {}),
+              ...(data.resolutionKind === 'workspace_usage_limit'
+                ? { newWorkspaceLimitCredits: parsedLimit }
+                : {}),
               ...(data.resolutionKind === 'workspace_membership'
                 ? { permission: grantedPermission }
                 : {}),
@@ -76,9 +84,11 @@ export function AccessRequestReview({
             request.status === 'fulfilled'
               ? request.target.kind === 'usage_limit'
                 ? 'Credit limit increased'
-                : request.target.kind === 'workspace_membership'
-                  ? 'Added to workspace'
-                  : 'Access granted'
+                : request.target.kind === 'workspace_usage_limit'
+                  ? 'Workspace budget increased'
+                  : request.target.kind === 'workspace_membership'
+                    ? 'Added to workspace'
+                    : 'Access granted'
               : `Request ${ACCESS_REQUEST_STATUS_LABELS[request.status].toLowerCase()}`
           )
           onClose()
@@ -194,6 +204,49 @@ export function AccessRequestReview({
                 </>
               )}
             {(data.request.status === 'pending' || data.request.status === 'fulfilled') &&
+              workspaceBudget && (
+                <>
+                  <ChipModalField type='custom' title='Workspace'>
+                    <p className='break-words text-[var(--text-body)] text-sm'>
+                      {workspaceBudget.workspace.name}
+                    </p>
+                  </ChipModalField>
+                  <ChipModalField
+                    type='custom'
+                    title={
+                      data.request.status === 'fulfilled'
+                        ? 'Previous monthly budget'
+                        : 'Current monthly budget'
+                    }
+                  >
+                    <p className='text-[var(--text-body)] text-sm tabular-nums'>
+                      {workspaceBudget.currentLimitCredits === null
+                        ? 'No budget'
+                        : `${workspaceBudget.currentLimitCredits.toLocaleString()} credits · ${workspaceBudget.creditsUsed.toLocaleString()} used this month`}
+                    </p>
+                  </ChipModalField>
+                  {data.request.status === 'fulfilled' &&
+                    workspaceBudget.appliedLimitCredits !== null && (
+                      <ChipModalField type='custom' title='New monthly budget'>
+                        <p className='text-[var(--text-body)] text-sm tabular-nums'>
+                          {`${workspaceBudget.appliedLimitCredits.toLocaleString()} credits`}
+                        </p>
+                      </ChipModalField>
+                    )}
+                  {pending && !declining && (
+                    <ChipModalField
+                      type='input'
+                      title='New monthly budget'
+                      inputMode='numeric'
+                      value={newLimit}
+                      onChange={setNewLimit}
+                      required
+                      hint='Enter a whole number of credits above the current budget.'
+                    />
+                  )}
+                </>
+              )}
+            {(data.request.status === 'pending' || data.request.status === 'fulfilled') &&
               membership && (
                 <>
                   <ChipModalField type='custom' title='Workspace'>
@@ -294,18 +347,20 @@ export function AccessRequestReview({
                     ? 'Decline request'
                     : data?.resolutionKind === 'usage_limit'
                       ? 'Increase limit'
-                      : data?.resolutionKind === 'workspace_membership'
-                        ? 'Add to workspace'
-                        : alreadyAvailable
-                          ? 'Mark fulfilled'
-                          : 'Apply group change',
+                      : data?.resolutionKind === 'workspace_usage_limit'
+                        ? 'Increase budget'
+                        : data?.resolutionKind === 'workspace_membership'
+                          ? 'Add to workspace'
+                          : alreadyAvailable
+                            ? 'Mark fulfilled'
+                            : 'Apply group change',
                 onClick: apply,
                 disabled:
                   resolveRequest.isPending ||
                   preview.isFetching ||
                   (declining
                     ? !decisionReason.trim()
-                    : !data?.canApply || (data.resolutionKind === 'usage_limit' && !validLimit)),
+                    : !data?.canApply || (raisesCreditLimit && !validLimit)),
               }
             : undefined
         }

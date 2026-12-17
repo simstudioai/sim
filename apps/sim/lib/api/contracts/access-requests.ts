@@ -17,6 +17,7 @@ import {
   storedAccessRequestDecisionSchema,
   storedAccessRequestPolicyChangeSchema,
   storedAccessRequestTargetSchema,
+  workspaceBudgetChangeSchema,
   workspaceMembershipChangeSchema,
   workspacePermissionSchema,
 } from '@/ee/access-requests/lib/schemas'
@@ -155,6 +156,11 @@ export const resolveAccessRequestBodySchema = z.discriminatedUnion('action', [
         .describe(
           'For a workspace membership request: the permission to grant, at most the one requested. Omit to grant the requested permission.'
         ),
+      newWorkspaceLimitCredits: usageLimitSchema
+        .optional()
+        .describe(
+          'For a workspace credit budget request: the new monthly budget in whole credits, above the current one.'
+        ),
     })
     .strict(),
   z
@@ -190,7 +196,7 @@ export const accessRequestRecordSchema = z.object({
     .nullable()
     .describe('Workspace where access was requested; null for an organization-level request.'),
   target: storedAccessRequestTargetSchema.describe(
-    'The requested feature, integration, model, tool, authentication mode, member credit cap, or workspace membership.'
+    'The requested feature, integration, model, tool, authentication mode, member credit cap, workspace membership, or workspace credit budget.'
   ),
   targetLabel: z.string().min(1).max(512).describe('Human-readable name of the requested access.'),
   reason: reasonSchema.describe('Reason supplied by the requester.'),
@@ -207,7 +213,7 @@ export const accessRequestRecordSchema = z.object({
     .string()
     .nullable()
     .describe(
-      'Name of the governing group when the request was submitted; null for credit-cap and workspace membership requests.'
+      'Name of the governing group when the request was submitted; null for credit-cap, workspace credit budget, and workspace membership requests.'
     ),
   requester: z
     .object({
@@ -253,6 +259,11 @@ export const accessRequestDiscoveryEntrySchema = z.object({
   pendingRequestId: requestIdSchema
     .nullable()
     .describe('Existing pending request for this item; null when none exists.'),
+  pendingRequestByAnother: z
+    .boolean()
+    .describe(
+      'Whether the pending request is another member’s. A workspace has one credit budget request at a time, shared by its admins; only its requester sees it among their requests.'
+    ),
 })
 export type AccessRequestDiscoveryEntry = z.output<typeof accessRequestDiscoveryEntrySchema>
 
@@ -282,7 +293,7 @@ const previewShape = {
     .nonnegative()
     .nullable()
     .describe(
-      'Applied credit cap for a fulfilled request; null before approval or for permission changes.'
+      'Applied member credit cap for a fulfilled request; null before approval and for other requests.'
     ),
   request: accessRequestRecordSchema.describe('Access request being reviewed.'),
   changes: z
@@ -333,6 +344,19 @@ export const accessRequestPreviewResponseSchema = z.discriminatedUnion('resoluti
     currentLimitCredits: z.null().describe('Not applicable to membership requests.'),
     membership: workspaceMembershipChangeSchema.describe(
       'The workspace, the permission asked for, and the requester’s current permission there.'
+    ),
+  }),
+  z.object({
+    ...previewShape,
+    resolutionKind: z
+      .literal('workspace_usage_limit')
+      .describe('Approval raises the workspace’s monthly credit budget.'),
+    group: z.null().describe('Workspace credit budget requests do not change a permission group.'),
+    currentLimitCredits: z
+      .null()
+      .describe('Not applicable to workspace credit budget requests; see workspaceBudget.'),
+    workspaceBudget: workspaceBudgetChangeSchema.describe(
+      'The workspace, its current monthly credit budget and the credits used against it this month, and the budget approval set.'
     ),
   }),
 ])

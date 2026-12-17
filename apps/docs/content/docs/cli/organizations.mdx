@@ -824,7 +824,7 @@ sim organizations access-requests discover [options]
 | --- | --- | --- |
 | `--organization <value>` | Yes | Organization identifier. |
 | `--search <value>` | No | Case-insensitive substring match against the access item label. |
-| `--target-kind <value>` | No | Category of access to discover. Accepted values: `feature`, `integration`, `provider`, `model`, `tool`, `knowledge_connector`, `file_share_auth`, `chat_deploy_auth`, `usage_limit`. |
+| `--target-kind <value>` | No | Category of access to discover. Accepted values: `feature`, `integration`, `provider`, `model`, `tool`, `knowledge_connector`, `file_share_auth`, `chat_deploy_auth`, `usage_limit`, `workspace_usage_limit`. |
 | `--state <value>` | No | Filter by the current access of the acting user, or with `forUserId` the named member. Requestable items can be submitted for review. Accepted values: `allowed`, `requestable`, `unavailable`. |
 | `--for-user-id <value>` | No | User identifier of the organization member to discover for, as they see it in Sim. For organization owners and Admins, and organization API keys with `access-requests:create`, which must name a member. |
 | `--sort-by <value>` | No | Field used to sort the result. Defaults to "label". Accepted values: `label`. |
@@ -996,10 +996,11 @@ sim organizations access-requests resolve <requestId> [options]
 | Option | Required | Description |
 | --- | --- | --- |
 | `--organization <value>` | Yes | Organization identifier. |
-| `--action <value>` | Yes | apply: Apply the reviewed change to the governing group, member credit cap, or workspace membership. decline: Decline the request without changing permissions or credit limits. Accepted values: `apply`, `decline`. |
+| `--action <value>` | Yes | apply: Apply the reviewed change to the governing group, member credit cap, workspace membership, or workspace credit budget. decline: Decline the request without changing permissions, credit limits, or budgets. Accepted values: `apply`, `decline`. |
 | `--expected-fingerprint <value>` | Conditional | Fingerprint from Preview Organization Access Request. Review its changes and impact before applying; a stale preview returns a conflict. Available when action is apply. Required when action is apply. |
-| `--new-limit-credits <value>` | Conditional | Required only for a usage-limit request: a whole-number credit cap greater than the current cap. Omit for permission requests. Available when action is apply. |
+| `--new-limit-credits <value>` | Conditional | Required only for a usage-limit request: a whole-number credit cap greater than the current cap. Omit for other requests. Available when action is apply. |
 | `--permission <value>` | No | Only for a workspace membership request: the workspace permission to grant, at most the one requested and above any the requester holds. Omit to grant the requested permission. Available when action is apply. Accepted values: `admin`, `write`, `read`. |
+| `--new-workspace-limit-credits <value>` | Conditional | Required only for a workspace credit budget request: the new monthly budget in whole credits, greater than the current budget. Omit for other requests. Available when action is apply. |
 | `--reason <value>` | Conditional | Required explanation for declining this request. Available when action is decline. Required when action is decline. |
 
 </CommandTable>

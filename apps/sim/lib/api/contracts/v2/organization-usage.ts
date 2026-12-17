@@ -158,7 +158,9 @@ const v2WorkspaceBudgetSchema = z
     pendingRequestId: z
       .string()
       .nullable()
-      .describe('Pending request for a higher budget. Always null for now.'),
+      .describe(
+        "The workspace's pending request for a higher budget, filed by one of its Admins; review it with the organization's access requests. Null when none is pending."
+      ),
   })
   .meta({ id: 'V2WorkspaceBudget' })
 

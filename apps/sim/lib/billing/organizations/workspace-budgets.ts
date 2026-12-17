@@ -46,26 +46,27 @@ export async function loadWorkspaceBudgetTarget(
 }
 
 /**
- * The workspace's budget in dollars, or null without one. Call under the workspace lock taken by
- * {@link loadWorkspaceBudgetTarget}: the row is locked FOR UPDATE, and a row left by another
- * organization (a move deletes it, so only a stale one) reads as no budget.
+ * The workspace's budget as `organizationId` set it, or null without one; a row left by another
+ * organization (a move deletes it, so only a stale one) reads as no budget. With `forUpdate` the
+ * row is locked until commit: take the workspace lock of {@link loadWorkspaceBudgetTarget} first.
  */
-export async function getWorkspaceBudgetLimitForUpdate(
+export async function readWorkspaceBudgetRow(
   executor: DbOrTx,
   organizationId: string,
-  workspaceId: string
-): Promise<number | null> {
-  const [row] = await executor
+  workspaceId: string,
+  options: { forUpdate?: boolean } = {}
+): Promise<{ limitDollars: number; updatedAt: Date } | null> {
+  const query = executor
     .select({
       organizationId: workspaceUsageBudget.organizationId,
       usageLimit: workspaceUsageBudget.usageLimit,
+      updatedAt: workspaceUsageBudget.updatedAt,
     })
     .from(workspaceUsageBudget)
     .where(eq(workspaceUsageBudget.workspaceId, workspaceId))
-    .for('update')
-    .limit(1)
+  const [row] = options.forUpdate ? await query.for('update').limit(1) : await query.limit(1)
   if (!row || row.organizationId !== organizationId) return null
-  return readDollars(row.usageLimit)
+  return { limitDollars: readDollars(row.usageLimit) ?? 0, updatedAt: row.updatedAt }
 }
 
 /** Set the workspace's monthly credit budget in dollars, replacing any it had. */
