@@ -245,10 +245,13 @@ export interface GleanGoLinkItem extends GleanItemFields {
   editableByEveryone: boolean
 }
 
-export type GleanProjectEntry =
-  | { kind: 'artifact'; externalId: string }
-  | { kind: 'document'; url: string; title: string }
-  | { kind: 'chat'; externalId: string }
+/** Something in a project: a page, another project or a note of text. It has at least one of these. */
+export interface GleanProjectEntry {
+  title?: string
+  url?: string
+  /** Why it is there or, for a note, what it says. */
+  description?: string
+}
 
 /** A Glean project or collection. */
 export interface GleanProjectItem extends GleanItemFields {
@@ -256,6 +259,8 @@ export interface GleanProjectItem extends GleanItemFields {
   name: string
   description?: string
   items: GleanProjectEntry[]
+  /** How many more Glean has and did not give. */
+  missing: number
 }
 
 /** What an agent and each of its subagents are made of. */

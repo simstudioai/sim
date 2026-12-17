@@ -175,6 +175,8 @@ export class FakeGlean {
   schemas = new Map<string, Record<string, unknown>>()
   /** What `getdocuments` says of the author and the owner of an artifact, by its ID. */
   people = new Map<string, { author?: string; owner?: string }>()
+  /** What Glean's REST API holds as collections, each as `getcollection` writes it. */
+  collections: Record<string, unknown>[] = []
   /** Answers a REST request with this status instead, going by its path. */
   restStatus: (path: string) => number | undefined = () => undefined
   /** Every REST request that arrived, as `METHOD path`. */
@@ -258,9 +260,15 @@ export class FakeGlean {
           ? this.agent(request.url)
           : (this.agentsPage(request.url, message) ??
             this.documentPeople(request.url, message) ??
+            this.collectionsAnswer(request.url, message) ??
             this.rest(request.url, message))
       if (reply) response.writeHead(200, { 'content-type': 'application/json' }).end(reply)
-      else response.writeHead(404).end()
+      else {
+        const isLookup = request.url === '/rest/api/v1/getcollection'
+        response
+          .writeHead(404, { 'content-type': 'application/json' })
+          .end(isLookup ? '{"error":{"errorCode":"NOT_FOUND"}}' : undefined)
+      }
       return
     }
     const session = request.headers['mcp-session-id']
@@ -336,6 +344,15 @@ export class FakeGlean {
       ]
     })
     return JSON.stringify({ documents: Object.fromEntries(documents) })
+  }
+
+  private collectionsAnswer(url: string, message: { id?: number }) {
+    if (url === '/rest/api/v1/listcollections') {
+      return JSON.stringify({ collections: this.collections.map(({ items, ...listed }) => listed) })
+    }
+    if (url !== '/rest/api/v1/getcollection') return undefined
+    const collection = this.collections.find(({ id }) => id === message.id)
+    return collection && JSON.stringify({ collection })
   }
 
   private rest(url: string, { cursor, pageSize }: { cursor?: string; pageSize?: number }) {

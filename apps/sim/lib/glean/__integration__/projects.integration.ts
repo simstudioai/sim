@@ -1,0 +1,195 @@
+/**
+ * Projects read through a real session over HTTP, with real Redis, from a local server that answers
+ * as Glean's REST API does.
+ */
+import { generateId } from '@sim/utils/id'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { FakeGlean, shortcut } from '@/lib/glean/__integration__/fake-glean.test-helpers'
+import { createGleanSession } from '@/lib/glean/session'
+import type { GleanProjectItem } from '@/lib/glean/types'
+
+const ME = 'robin@acme.example'
+
+let glean: FakeGlean
+const open: { close(): Promise<void> }[] = []
+
+beforeEach(async () => {
+  glean = new FakeGlean()
+  await glean.start()
+})
+afterEach(async () => {
+  await Promise.all(open.splice(0).map((session) => session.close()))
+  await glean.stop()
+})
+
+function openSession() {
+  const token = {
+    accessToken: 'token-1',
+    grantedScopes: ['mcp', 'shortcuts', 'collections'],
+    backendOrigin: glean.origin,
+    mcpServerUrl: `${glean.origin}/mcp/default`,
+  }
+  const session = createGleanSession({
+    tokens: { getToken: async () => token, refreshToken: async () => token },
+    userId: generateId(),
+    signal: new AbortController().signal,
+    scope: 'person',
+  })
+  open.push(session)
+  return session
+}
+
+const byEmail = (email: string) => ({ name: 'A person', metadata: { email } })
+const byId = (obfuscatedId: string) => ({ name: 'A person', obfuscatedId })
+const project = (id: number, values: Record<string, unknown> = {}) => ({
+  id,
+  name: `Project ${id}`,
+  description: '',
+  createTime: '2026-03-01T09:00:00Z',
+  updateTime: '2026-03-02T09:00:00Z',
+  creator: byEmail(ME),
+  collectionType: 'PROJECT',
+  ...values,
+})
+const page = (name: string, values: Record<string, unknown> = {}) => ({
+  itemType: 'URL',
+  name,
+  url: `https://wiki.acme.example/${name}`,
+  ...values,
+})
+
+async function list(...projects: Record<string, unknown>[]) {
+  glean.collections = projects
+  const { refs, ...rest } = await openSession().discover('project', {})
+  return { ids: refs.map(({ externalId }) => Number(externalId.split('/')[1])), refs, ...rest }
+}
+
+async function read(values: Record<string, unknown>) {
+  glean.collections = [project(1, values)]
+  const session = openSession()
+  const { refs } = await session.discover('project', {})
+  return session.read(refs[0])
+}
+async function itemOf(values: Record<string, unknown>) {
+  const result = await read(values)
+  if (result.status !== 'ok') throw new Error(`The project was ${result.status}`)
+  return result.item as GleanProjectItem
+}
+
+describe('whose a project is', () => {
+  it('is the person’s when they made it or own it, and no one else’s is given', async () => {
+    const kim = byEmail('kim@acme.example')
+    const role = (name: string) => [{ role: name, person: byEmail('Robin@Acme.example') }]
+    const listed = await list(
+      project(1),
+      project(2, { creator: kim }),
+      project(3, { creator: kim, roles: role('OWNER') }),
+      project(4, { creator: kim, roles: role('EDITOR') })
+    )
+    expect(listed).toMatchObject({ ids: [1, 3], coverage: 'full', ownersUnknown: false })
+  })
+
+  it('goes by the person’s ID where Glean gives no email', async () => {
+    glean.shortcuts = [
+      shortcut(7, 'boats', ME, {
+        unlisted: true,
+        createdBy: { obfuscatedId: 'me', metadata: { email: ME } },
+      }),
+    ]
+    const listed = await list(
+      project(1, { creator: byId('me') }),
+      project(2, { creator: byId('kim') })
+    )
+    expect(listed).toMatchObject({ ids: [1], coverage: 'full', ownersUnknown: false })
+  })
+
+  it.each([
+    ['the person’s ID is unknown', byId('someone')],
+    ['Glean gives neither', byId('')],
+    ['there is no maker', undefined],
+  ])('is not guessed, and nothing counts as gone, when %s', async (_, creator) => {
+    const listed = await list(project(1), project(2, { creator }))
+    expect(listed).toMatchObject({ ids: [1], coverage: 'since', ownersUnknown: true })
+  })
+})
+
+describe('listing', () => {
+  it('shows a new version for each thing the index tells, and only then', async () => {
+    const versionOf = async (values: Record<string, unknown> = {}) =>
+      (await list(project(1, values))).refs[0].versionKey
+    const before = await versionOf()
+    expect(await versionOf({ agentConfig: {} })).toBe(before)
+    for (const change of [
+      { name: 'Boats' },
+      { description: 'All of them' },
+      { itemCount: 1 },
+      { updateTime: '2026-03-03T09:00:00Z' },
+    ]) {
+      expect(await versionOf(change)).not.toBe(before)
+    }
+  })
+
+  it('does not take a project it could not make out for gone', async () => {
+    expect(await list(project(1), { name: 'No ID' })).toMatchObject({ ids: [1], coverage: 'since' })
+  })
+})
+
+describe('reading', () => {
+  it('gives everything in it, in Glean’s order', async () => {
+    const { name, description, items, missing } = await itemOf({
+      name: 'Boats',
+      description: 'All of them',
+      itemCount: 4,
+      items: [
+        page('Plan', { description: 'Start here' }),
+        { itemType: 'TEXT', name: 'Remember', description: 'Paint it blue' },
+        { itemType: 'DOCUMENT', url: 'https://drive.example/1', document: { title: 'Costs' } },
+        {
+          itemType: 'COLLECTION',
+          url: 'https://g.example/2',
+          collection: { id: 2, name: 'Sails' },
+        },
+        { itemType: 'LATER', url: 'https://wiki.acme.example/nameless' },
+      ],
+    })
+    expect({ name, description, missing }).toEqual({
+      name: 'Boats',
+      description: 'All of them',
+      missing: 0,
+    })
+    expect(items).toEqual([
+      { title: 'Plan', url: 'https://wiki.acme.example/Plan', description: 'Start here' },
+      { title: 'Remember', url: undefined, description: 'Paint it blue' },
+      { title: 'Costs', url: 'https://drive.example/1', description: undefined },
+      { title: 'Sails', url: 'https://g.example/2', description: undefined },
+      { title: undefined, url: 'https://wiki.acme.example/nameless', description: undefined },
+    ])
+  })
+
+  it('says how many Glean did not give, notes of text aside', async () => {
+    const note = { itemType: 'TEXT', name: 'A note' }
+    const missing = async (itemCount: number | undefined, ...items: unknown[]) =>
+      (await itemOf({ itemCount, items })).missing
+    expect(await missing(3, page('a'), note, note)).toBe(2)
+    expect(await missing(2, page('a'), { itemType: 'DOCUMENT' }), 'one that says nothing').toBe(1)
+    expect(await missing(undefined, page('a'), note), 'no count').toBe(0)
+    expect(await missing(undefined), 'nothing in it').toBe(0)
+  })
+
+  it('is tried again when Glean gives none of what it counts', async () => {
+    await expect(read({ itemCount: 2 })).rejects.toThrow('not answering')
+  })
+
+  it('tells a project that is gone from one Glean does not open', async () => {
+    glean.collections = [project(1)]
+    const session = openSession()
+    const { refs } = await session.discover('project', {})
+    glean.collections = []
+    expect(await session.read(refs[0])).toEqual({ status: 'gone' })
+    glean.restStatus = () => 404
+    expect(await session.read(refs[0]), 'no such endpoint').toMatchObject({
+      status: 'unreadable',
+      reason: 'toolset_disabled',
+    })
+  })
+})

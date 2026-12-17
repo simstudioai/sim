@@ -1,4 +1,4 @@
-import type { z } from 'zod'
+import { z } from 'zod'
 import { GleanGoneError, GleanTokenFailure, GleanUnreadableError } from '@/lib/glean/errors'
 import { checkGleanAnswer } from '@/lib/glean/mcp'
 import { type GleanTokens, gleanTokenFrom } from '@/lib/glean/token'
@@ -9,7 +9,11 @@ const ENDPOINTS = {
   listshortcuts: '/rest/api/v1/listshortcuts',
   getdocuments: '/rest/api/v1/getdocuments',
   'agents/search': '/api/agents/search',
+  listcollections: '/rest/api/v1/listcollections',
+  getcollection: '/rest/api/v1/getcollection',
 } as const
+
+const notFoundSchema = z.object({ error: z.object({ errorCode: z.literal('NOT_FOUND') }) })
 
 type GleanRestEndpoint = keyof typeof ENDPOINTS
 
@@ -23,7 +27,13 @@ const LOOKUPS = {
 export interface GleanRest {
   /** The tenant's host, within which its IDs are unique. */
   host(): Promise<string>
-  post<T>(endpoint: GleanRestEndpoint, body: object, schema: z.ZodType<T>): Promise<T>
+  /** With `looksUpItem`, @throws {GleanGoneError} if Glean says that it does not have the item. */
+  post<T>(
+    endpoint: GleanRestEndpoint,
+    body: object,
+    schema: z.ZodType<T>,
+    options?: { looksUpItem?: boolean }
+  ): Promise<T>
   /**
    * Looks one item up.
    *
@@ -79,14 +89,16 @@ export function createGleanRest(options: {
 
   return {
     host: async () => new URL(await origin()).host,
-    async post(endpoint, body, schema) {
+    async post(endpoint, body, schema, { looksUpItem = false } = {}) {
       const response = await request(ENDPOINTS[endpoint], {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(body),
       })
       if (!response.ok) {
-        await response.body?.cancel().catch(() => {})
+        /** An endpoint Glean does not have gives the same status, without a code of Glean's. */
+        const { data } = notFoundSchema.safeParse(await response.json().catch(() => undefined))
+        if (looksUpItem && data) throw new GleanGoneError()
         throw new GleanUnreadableError('toolset_disabled', `Glean does not offer ${endpoint}`)
       }
       return answerOf(endpoint, response, schema)
