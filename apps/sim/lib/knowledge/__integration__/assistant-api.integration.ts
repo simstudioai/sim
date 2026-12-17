@@ -50,6 +50,7 @@ vi.mock('@/lib/core/utils/after-response', () => ({
 
 import { getSimMcpUrl } from '@/lib/api/mcp/urls'
 import {
+  asciiJson,
   call,
   MCP_HEADERS,
   mcpToolCall,
@@ -518,6 +519,8 @@ describe('the REST Assistant endpoint', () => {
     const response = await askAssistant(request, { params: Promise.resolve({ organizationId }) })
     expect(response.status).toBe(200)
     expect(response.headers.get('content-type')).toContain('application/x-ndjson')
+    /** One person's answer, which no cache may keep and no proxy may buffer to compress. */
+    expect(response.headers.get('cache-control')).toBe('private, no-store, no-transform')
     if (!response.body) throw new Error('No stream')
     const reader = response.body.getReader()
     const next = async (): Promise<Sent> =>
@@ -660,6 +663,41 @@ describe('the REST Assistant endpoint', () => {
       for (const stream of [false, true]) expect((await ask({ chatId, stream })).status).toBe(409)
       finish(answered())
       expect((await first).status).toBe(200)
+    })
+
+    it('accepts the largest question and filters the contract allows', async () => {
+      const documentIds = Array.from({ length: 20 }, () => 'é'.repeat(4000))
+      const { chatId } = await answerTo()
+      const response = await call(askAssistant, PATH, {
+        key,
+        params: { organizationId },
+        rawBody: asciiJson({
+          query: 'é'.repeat(8192),
+          chatId,
+          documentIds,
+          source: 'é'.repeat(100),
+          sortBy: 'relevance',
+          startDate: '2026-06-01T00:00:00.000+00:00',
+          endDate: '2026-06-02T00:00:00.000+00:00',
+          modifiedAfter: '2026-06-01T00:00:00.000+00:00',
+          modifiedBefore: '2026-06-02T00:00:00.000+00:00',
+          stream: false,
+          saveChat: false,
+        }),
+      })
+      expect(response.status, response.text.slice(0, 500)).toBe(200)
+      expect(mockRun.mock.lastCall?.[0]).toMatchObject({ message: 'é'.repeat(8192) })
+    })
+
+    it('names the media type when the body is not JSON', async () => {
+      const refused = await call(askAssistant, PATH, {
+        key,
+        params: { organizationId },
+        rawBody: 'query=who',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      })
+      expect(refused.status).toBe(415)
+      expect(errorCode(refused.body)).toBe('UNSUPPORTED_MEDIA_TYPE')
     })
 
     it.each([

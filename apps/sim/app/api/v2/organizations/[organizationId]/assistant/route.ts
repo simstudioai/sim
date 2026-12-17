@@ -2,11 +2,13 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import type { NextRequest, NextResponse } from 'next/server'
 import { v2AskOrganizationAssistantContract } from '@/lib/api/contracts/v2/organization-assistant'
+import { ORGANIZATION_SEARCH_MAX_BODY_BYTES } from '@/lib/api/contracts/v2/organization-search'
 import { parseRequest } from '@/lib/api/server'
 import {
   admitV2Request,
   V2_PARSE_DEFAULTS,
   V2RouteInfrastructureError,
+  v2InvalidBodyResponse,
   v2RateLimits,
 } from '@/lib/api/server/routes'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
@@ -27,7 +29,7 @@ const logger = createLogger('V2OrganizationAssistantAPI')
 
 const STREAM_HEADERS = {
   'Content-Type': 'application/x-ndjson; charset=utf-8',
-  'Cache-Control': 'no-cache, no-transform',
+  'Cache-Control': 'private, no-store, no-transform',
 }
 const HEARTBEAT_INTERVAL_MS = 15_000
 
@@ -135,7 +137,8 @@ export const POST = withRouteHandler(
 
     const parsed = await parseRequest(v2AskOrganizationAssistantContract, request, context, {
       ...V2_PARSE_DEFAULTS,
-      maxBodyBytes: 64 * 1024,
+      invalidJsonResponse: () => v2InvalidBodyResponse(request),
+      maxBodyBytes: ORGANIZATION_SEARCH_MAX_BODY_BYTES,
     })
     if (!parsed.success) return parsed.response
     const { organizationId } = parsed.data.params

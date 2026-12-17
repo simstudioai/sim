@@ -1,4 +1,7 @@
-import { v2SearchOrganizationContract } from '@/lib/api/contracts/v2/organization-search'
+import {
+  ORGANIZATION_SEARCH_MAX_BODY_BYTES,
+  v2SearchOrganizationContract,
+} from '@/lib/api/contracts/v2/organization-search'
 import {
   defineV2JsonRoute,
   v2OrchestrationErrorPolicy,
@@ -18,7 +21,7 @@ export const POST = defineV2JsonRoute({
   auth: organizationSearchAuth,
   rateLimit: v2RateLimits.publicApi,
   errorPolicy: v2OrchestrationErrorPolicy,
-  parseOptions: { maxBodyBytes: 64 * 1024 },
+  parseOptions: { maxBodyBytes: ORGANIZATION_SEARCH_MAX_BODY_BYTES },
   mapInput: ({ params, body }) => ({ organizationId: params.organizationId, search: body }),
   useCase: searchOrganization,
   present: (data) => ({ data }),
