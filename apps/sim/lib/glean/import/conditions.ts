@@ -188,6 +188,11 @@ export const itemWrittenVersion = sql<
   string | null
 >`(CASE WHEN ${itemHasObject} THEN concat_ws('|', ${sourceImportItem.simRevision}, ${sourceImportItem.conflictRevision}) END)`
 
+const END_UNSURE: GleanImportNote = 'end_unsure'
+
+/** A chat in Sim that may go on in Glean after what came over. */
+export const itemEndUnsure = and(hasNote(END_UNSURE), itemInSim)
+
 /** An item's notes with one more mark among them, once. */
 export function notesWith(mark: string): SQL {
   const added = JSON.stringify([mark])
@@ -227,6 +232,8 @@ export function itemMatches(filter: GleanImportItemView): SQL | undefined {
       return itemDeletedInSim
     case 'kept_sim_edit':
       return itemKeptSimEdit
+    case 'end_unsure':
+      return itemEndUnsure
     case 'export_agent':
       return itemToExport
     case 'rebuild_agent':

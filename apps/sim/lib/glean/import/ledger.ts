@@ -149,6 +149,8 @@ export const GLEAN_IMPORT_NOTES = [
   'description_cut',
   /** Glean did not give the agent's instructions, neither as published nor as a draft. */
   'instructions_missing',
+  /** Glean lists a later change to the chat than the last message it gave. */
+  'end_unsure',
 ] as const
 
 export type GleanImportNote = (typeof GLEAN_IMPORT_NOTES)[number]

@@ -197,7 +197,8 @@ export type GleanArtifactItem = GleanItemFields &
 
 export interface GleanChatCitation {
   title?: string
-  url: string
+  /** Absent for what has no page, such as a file added to the chat. */
+  url?: string
 }
 
 export interface GleanChatMessage {
@@ -211,6 +212,8 @@ export interface GleanChatItem extends GleanItemFields {
   kind: 'chat'
   /** Questions and answers only; progress steps and tool calls are dropped. */
   messages: GleanChatMessage[]
+  /** Glean lists a change later than the last message it gave, so the end may be missing. */
+  endUnsure: boolean
 }
 
 /** Something Glean remembers about the person: one topic they asked it to, or one entry of a tool's. */

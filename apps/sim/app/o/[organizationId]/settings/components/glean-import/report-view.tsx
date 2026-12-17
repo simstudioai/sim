@@ -12,6 +12,7 @@ import {
 import {
   describeOutcome,
   describePrivacy,
+  END_UNSURE,
   type ImportedSection,
 } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
 import { LoadFailed } from '@/app/o/[organizationId]/settings/components/glean-import/notice'
@@ -33,10 +34,13 @@ const PROBLEMS = [
 /** Glean has changed these since, and Sim left the person's own version alone. */
 const KEPT = { filter: 'kept_sim_edit', label: 'Kept', variant: 'gray' } as const
 
+/** It came over, and Glean shows a later change than what it gave. */
+const UNSURE = { filter: 'end_unsure', label: 'Check', variant: 'amber' } as const
+
 interface ProblemItemsProps {
   organizationId: string
   section: ImportedSection
-  problem: (typeof PROBLEMS)[number] | typeof KEPT
+  problem: (typeof PROBLEMS)[number] | typeof KEPT | typeof UNSURE
   asOf: string
   /** Null where trying again cannot work now. */
   onRetry: ((id: string) => void) | null
@@ -72,7 +76,9 @@ function ProblemItems({ organizationId, section, problem, asOf, onRetry }: Probl
           <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
             <OverflowText label={item.title || 'Untitled'} className='text-[var(--text-body)]' />
             <span className='text-pretty text-[var(--text-muted)] text-caption'>
-              {describeOutcome(item, filter === KEPT.filter)}
+              {filter === UNSURE.filter
+                ? END_UNSURE
+                : describeOutcome(item, filter === KEPT.filter)}
             </span>
           </div>
           <div className='flex shrink-0 items-center gap-1'>
@@ -145,6 +151,7 @@ export function ReportView({
     0
   )
   const kept = sections.filter(({ counts }) => counts.keptSimEdit > 0)
+  const unsure = sections.filter(({ counts }) => counts.endUnsure > 0)
   const activity =
     run && isRunGoing(run) && run.status !== 'paused'
       ? run.trigger === 'retry'
@@ -193,6 +200,23 @@ export function ReportView({
                 organizationId={organizationId}
                 section={section}
                 problem={KEPT}
+                asOf={asOf}
+                onRetry={null}
+              />
+            ))}
+          </ul>
+        </SettingsSection>
+      )}
+
+      {unsure.length > 0 && (
+        <SettingsSection label='May be missing the end'>
+          <ul className='flex flex-col'>
+            {unsure.map(({ section }) => (
+              <ProblemItems
+                key={section}
+                organizationId={organizationId}
+                section={section}
+                problem={UNSURE}
                 asOf={asOf}
                 onRetry={null}
               />

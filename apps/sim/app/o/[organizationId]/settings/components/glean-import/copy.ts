@@ -15,6 +15,7 @@ export const IMPORTED_SECTIONS = [
   'artifact',
   'shared_artifact',
   'project_file',
+  'chat',
   'go_link',
   'memory',
 ] as const satisfies readonly GleanImportSection[]
@@ -44,6 +45,12 @@ export const SECTION_COPY: Record<ImportedSection, SectionCopy> = {
     label: 'Project files',
     reads: 'Project files your AI tools saved',
     detail: 'Instruction files your AI tools saved, such as CLAUDE.md.',
+    landsIn: '“From Glean” folder',
+  },
+  chat: {
+    label: 'Assistant chats',
+    reads: 'Assistant chats you started',
+    detail: "Your questions and Glean's answers, as files to read. You can't continue them in Sim.",
     landsIn: '“From Glean” folder',
   },
   go_link: {
@@ -146,6 +153,10 @@ export function describeOutcome(item: GleanImportItem, wasKept: boolean): string
         : "It didn't come over."
   return item.simObject ? `An earlier version came over. ${reason}` : reason
 }
+
+/** Beside a chat that came over, though its last message may be older than its last change. */
+export const END_UNSURE =
+  'Glean shows a later change than the last message it gave Sim. Check the end in Glean.'
 
 /** Why an import stopped, by the code its run carries. */
 const RUN_ERRORS: Record<string, string> = {

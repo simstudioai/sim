@@ -4,6 +4,8 @@ import { decodeToon, ToonDecodeError } from '@/lib/glean/toon'
 
 export interface GleanSearchResult {
   title: string
+  /** Glean gave no title, so `title` is a stand-in. */
+  untitled?: true
   link: string
   /** Glean's own type in lower case, such as `scribe` or `paper`. */
   type?: string
@@ -63,7 +65,7 @@ function parseResult(title: string, lines: string[]): GleanSearchResult {
   const link = fields.find((line) => line.startsWith('**Link:** '))?.slice('**Link:** '.length)
   const createdAt = dateIn(facts, 'Created')
   return {
-    title: title.trim() || 'Untitled',
+    ...(title.trim() ? { title: title.trim() } : { title: 'Untitled', untitled: true }),
     link: link?.trim() || refuse('link'),
     type: fields
       .find((line) => line.startsWith('- type:'))

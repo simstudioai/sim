@@ -1,8 +1,11 @@
 import { sanitizeForJsonb } from '@sim/utils/string'
 import {
+  blocks,
   day,
   fileStem,
+  line,
   nameWith,
+  type Part,
   type RenderedFile,
   rendered,
 } from '@/lib/glean/import/files/render'
@@ -34,20 +37,12 @@ const TRIGGERS: Record<string, string> = {
   CONTENT_TRIGGER: 'Something happens to a document',
 }
 
-/** A value on one line, so that nothing in it can start a section of the file. */
-const line = (value: string) => value.replace(/\s+/g, ' ').trim()
-
 /** Text exactly as it was, whatever Markdown is in it. */
 function verbatim(text: string): string {
   const runs = text.match(/`{3,}/g) ?? []
   const fence = '`'.repeat(Math.max(3, ...runs.map((run) => run.length + 1)))
   return `${fence}text\n${text.replace(/\n$/, '')}\n${fence}`
 }
-
-type Part = string | false | null | undefined
-
-/** Blocks with an empty line between them, without those that say nothing. */
-const blocks = (...parts: Part[]) => parts.filter(Boolean).join('\n\n')
 
 const bullets = (...items: Part[]) =>
   items

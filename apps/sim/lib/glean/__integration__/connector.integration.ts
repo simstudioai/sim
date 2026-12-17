@@ -136,7 +136,8 @@ describe('probe', () => {
     })
     expect(capabilities.readable.meeting).toEqual({ ok: true })
     expect(capabilities.readable.artifact).toEqual({ ok: true })
-    expect(capabilities.readable.chat.ok).toBe(false)
+    expect(capabilities.readable.chat).toEqual({ ok: true })
+    expect(capabilities.readable.skill.ok).toBe(false)
 
     glean.tools = ['search', 'memory_schema']
     const limited = await openSession().probe()

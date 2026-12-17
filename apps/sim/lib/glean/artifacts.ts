@@ -127,11 +127,15 @@ export const isGoneProblem = (problemType: string) => /NOT_FOUND|DELETED/i.test(
 export const isLastingProblem = (problemType: string) =>
   isGoneProblem(problemType) || /DENIED|FORBIDDEN|PERMISSION|UNAUTHORIZED/i.test(problemType)
 
-async function readDocument(mcp: GleanMcp, { artifactId, sourceUrl }: GleanArtifactLocation) {
-  if (!sourceUrl || !URL.canParse(sourceUrl)) {
+/**
+ * What Glean gives of one of its pages.
+ *
+ * @throws {GleanGoneError} If Glean no longer has it.
+ */
+export async function readGleanPage(mcp: GleanMcp, url: string | undefined) {
+  if (!url || !URL.canParse(url)) {
     throw new GleanUnreadableError('unexpected_shape', 'search: link')
   }
-  const url = new URL(`/library/${artifactId}`, sourceUrl).href
   const { documents } = parseGleanAnswer(
     'read_document',
     gleanDocumentsSchema,
@@ -145,6 +149,12 @@ async function readDocument(mcp: GleanMcp, { artifactId, sourceUrl }: GleanArtif
     if (isGoneProblem(document.problemType)) throw new GleanGoneError()
     throw new GleanToolError('read_document', 'provider_unavailable')
   }
+  return document
+}
+
+async function readDocument(mcp: GleanMcp, { artifactId, sourceUrl }: GleanArtifactLocation) {
+  const url = sourceUrl && URL.canParse(sourceUrl) && new URL(`/library/${artifactId}`, sourceUrl)
+  const document = await readGleanPage(mcp, url ? url.href : undefined)
   if (document.artifactId && document.artifactId !== artifactId) {
     throw new GleanUnreadableError('unexpected_shape', 'read_document: artifactId')
   }

@@ -48,6 +48,29 @@ export interface FakeTranscript {
   mine?: boolean
 }
 
+export interface FakeChat {
+  id: string
+  updated: string
+  /** Empty for one Glean gave no title. */
+  title?: string
+  /** Something else the assistant app holds, such as an agent's run. */
+  type?: string
+  /** What its page holds. Without it, the page is not found. */
+  page?: string
+  snippet?: string
+}
+
+/** A chat's page, as Glean writes one: JSON, with every step of every answer. */
+export function chatPage(id: string, messages: object[], fields: object = {}): string {
+  return JSON.stringify({
+    session_id: id,
+    status: 'SUCCESS',
+    created_at: '2026-03-04T09:00:00Z',
+    messages,
+    ...fields,
+  })
+}
+
 /** An entry of the memory tool, as it writes one. */
 export interface FakeMemory {
   id: string
@@ -132,7 +155,7 @@ export const FOR_EVERYONE = {
 export class FakeGlean {
   artifacts: FakeArtifact[] = []
   transcripts: FakeTranscript[] = []
-  chats: { id: string; updated: string }[] = []
+  chats: FakeChat[] = []
   memories: FakeMemory[] = []
   /** The most memories it gives at once, whatever it is asked for. */
   memoryCeiling = Number.POSITIVE_INFINITY
@@ -485,11 +508,11 @@ export class FakeGlean {
     const chats = this.chats.map((chat) => ({
       ...chat,
       created: chat.updated,
-      title: 'A chat',
+      title: chat.title ?? 'A chat',
       owner: ME.name,
-      type: 'chat',
-      text: '',
-      link: `${this.origin}/chat/${chat.id}`,
+      type: chat.type ?? 'chat',
+      text: chat.snippet,
+      link: `${this.origin}/${chat.type ?? 'chat'}/${chat.id}`,
     }))
     const listed =
       args.app === 'assistant'
@@ -557,8 +580,17 @@ export class FakeGlean {
           `    url: ${quote(url)}`,
         ]
       }
+      const chat = url.includes('/chat/') ? this.chats.find((item) => item.id === id) : undefined
+      if (chat?.page !== undefined) {
+        return [
+          '  - datasource: ASSISTANT',
+          '    docType: chat',
+          `    snippets[1]: ${quote(chat.page)}`,
+          `    url: ${quote(url)}`,
+        ]
+      }
       const artifact = this.artifacts.find((item) => item.id === id && !item.deleted)
-      if (artifact?.pageless) {
+      if (chat || artifact?.pageless) {
         return [
           '  - problemMessage: "No such document."',
           '    problemType: DOC_ID_NOT_FOUND',

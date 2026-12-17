@@ -36,7 +36,7 @@ export function gleanImportScreen(state: GleanImport): GleanImportScreen {
 }
 
 /** What comes over as files. */
-const NEEDS_WORKSPACE: ReadonlySet<GleanItemKind> = new Set(['artifact', 'project_file'])
+const NEEDS_WORKSPACE: ReadonlySet<GleanItemKind> = new Set(['artifact', 'project_file', 'chat'])
 
 const kindOf = (section: ImportedSection) => (section === 'shared_artifact' ? 'artifact' : section)
 

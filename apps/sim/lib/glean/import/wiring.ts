@@ -1,4 +1,5 @@
 import { agentFileWriter } from '@/lib/glean/import/files/agent-writer'
+import { chatFileWriter } from '@/lib/glean/import/files/chat-writer'
 import { projectFileWriter } from '@/lib/glean/import/files/project-file-writer'
 import { gleanFileWriter } from '@/lib/glean/import/files/writer'
 import { type GleanKindImport, importWith } from '@/lib/glean/import/kinds'
@@ -31,6 +32,7 @@ export const gleanImportWiring: {
     importWith(goLinkWriter, { isAvailable: isSimLinksEnabled }),
     importWith(projectFileWriter),
     importWith(agentFileWriter),
+    importWith(chatFileWriter),
     /** Last, since an outage of Sim's memory makes a run wait, and nothing else needs it. */
     memoryKind,
   ],

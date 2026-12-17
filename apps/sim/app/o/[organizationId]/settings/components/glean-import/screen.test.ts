@@ -84,8 +84,8 @@ describe('which types a person is shown', () => {
   })
 })
 
-describe('why documents cannot come over', () => {
-  const reason = (changes: Partial<GleanImport>) => blockedReason(importOf(changes), 'artifact')
+describe.each(['artifact', 'chat'] as const)('why a %s cannot come over', (section) => {
+  const reason = (changes: Partial<GleanImport>) => blockedReason(importOf(changes), section)
 
   it('promises a workspace only where one is coming', () => {
     const none = { hasPersonalWorkspace: false }

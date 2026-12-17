@@ -24,7 +24,7 @@ export interface RenderedArtifact {
 const NAME_MAX_LENGTH = 180
 /** Types whose look is lost when Glean has no file of them to give. */
 const LAID_OUT_TYPES: ReadonlySet<string> = new Set(['slide', 'spreadsheet'])
-const GLEAN_LINK = /https?:\/\/[^\s/"'<>)]*\bglean\.com\//i
+export const GLEAN_LINK = /https?:\/\/[^\s/"'<>)]*\bglean\.com\//i
 
 /** A title as a file's name: without what a path or a file system would take to mean something. */
 export function fileStem(title: string): string {
@@ -54,6 +54,14 @@ export function rendered(
       : Buffer.from(content.buffer, content.byteOffset, content.byteLength)
   return { name, contentType, bytes }
 }
+
+/** A value on one line, so that nothing in it can start a section of the file. */
+export const line = (value: string) => value.replace(/\s+/g, ' ').trim()
+
+export type Part = string | false | null | undefined
+
+/** Blocks with an empty line between them, without those that say nothing. */
+export const blocks = (...parts: Part[]) => parts.filter(Boolean).join('\n\n')
 
 export function day(date: Date): string {
   return date.toISOString().slice(0, 10)
