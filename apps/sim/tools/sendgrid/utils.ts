@@ -1,5 +1,15 @@
 import { defineCredentialRegions } from '@/tools/shared/credential-regions'
 
+/** Parses a param given as JSON text, naming the param when the text isn't valid JSON. */
+export function parseJsonParam(name: string, value: unknown): unknown {
+  if (typeof value !== 'string') return value
+  try {
+    return JSON.parse(value)
+  } catch {
+    throw new Error(`${name} must be valid JSON`)
+  }
+}
+
 /**
  * SendGrid's v3 API hosts: global users and subusers call api.sendgrid.com, and regional subusers
  * in the EU call api.eu.sendgrid.com. Marketing Campaigns features are not available to EU

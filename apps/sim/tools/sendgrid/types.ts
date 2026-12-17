@@ -109,7 +109,7 @@ export interface AddContactParams extends SendGridBaseParams {
   firstName?: string
   lastName?: string
   customFields?: string // JSON string
-  listIds?: string // Comma-separated list IDs
+  listIds?: string | string[] // Comma-separated list IDs, or an array
 }
 
 export interface SearchContactsParams extends SendGridBaseParams {
