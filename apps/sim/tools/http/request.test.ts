@@ -502,6 +502,11 @@ describe('HTTP Request Tool - form data', () => {
     expect(send({ headers, body }).body).toBe('a=b+c&n=1')
   })
 
+  it('still encodes a form body array that is not table rows by its indexes', () => {
+    const headers = { 'Content-Type': 'application/x-www-form-urlencoded' }
+    expect(send({ headers, body: ['a', 'b'] }).body).toBe('0=a&1=b')
+  })
+
   it('sends a form body that is already encoded unchanged', () => {
     const headers = { 'Content-Type': 'application/x-www-form-urlencoded' }
     expect(send({ headers, body: 'a=b%20c&n=1' }).body).toBe('a=b%20c&n=1')

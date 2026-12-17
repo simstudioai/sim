@@ -202,12 +202,15 @@ export const requestTool: ToolConfig<RequestParams, RequestResponse> = {
 
       if (params.body) {
         if (mediaType(transformTable(params.headers || null)) === FORM_URLENCODED) {
-          // An object, JSON text of one or table rows becomes fields; text already encoded is sent as is.
+          // JSON text of an object and table rows become fields; any other object or array is encoded
+          // by its own keys, as before; text already encoded is sent as is.
           const fields = transformTable(
             params.body as TableRow[] | Record<string, unknown> | string
           )
-          const isObject = typeof params.body === 'object' && !Array.isArray(params.body)
-          if (Object.keys(fields).length > 0 || isObject) return encodeFormFields(fields)
+          if (Object.keys(fields).length > 0) return encodeFormFields(fields)
+          if (typeof params.body === 'object') {
+            return encodeFormFields(params.body as Record<string, unknown>)
+          }
         }
 
         return params.body as Record<string, any>
