@@ -1,3 +1,4 @@
+import { GleanUnreadableError } from '@/lib/glean/errors'
 import type { GleanImportActor } from '@/lib/glean/import/conditions'
 import type { GleanWaitReason } from '@/lib/glean/import/ledger'
 import type { GleanImportPerson } from '@/lib/glean/import/writer'
@@ -69,6 +70,8 @@ export interface GleanTrouble {
   reason: GleanWaitReason
   /** Glean refused what it was asked, such as a cursor it no longer knows. */
   refused: boolean
+  /** Glean's answer is not one Sim can use, and asking again gives the same one. */
+  lasting: boolean
 }
 
 /** Glean's refusal of a sign-in it had taken until now. */
@@ -84,5 +87,6 @@ export function gleanTrouble(error: unknown): GleanTrouble {
   return {
     reason: category === 'rate_limit' ? 'rate_limited' : 'glean_unavailable',
     refused: category === 'request_rejected',
+    lasting: error instanceof GleanUnreadableError,
   }
 }
