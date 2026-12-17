@@ -242,9 +242,14 @@ describe('Slack file hits', () => {
       expect(content).not.toContain('Reading it')
     }
   })
-  it('offers an unidentified file too large to read as text only as a document', async () => {
-    const { content } = (await hit({ size: 2 * 1024 * 1024 })) ?? {}
-    expect(content).toContain('if it is a PDF or Word document')
+  it('offers a file too large to read as text only where it may be a document', async () => {
+    const size = 2 * 1024 * 1024
+    for (const file_type of [undefined, 'application/octet-stream', 'binary/octet-stream'])
+      expect((await hit({ file_type, size })).content).toContain('if it is a PDF or Word document')
+    for (const file_type of ['yaml', 'kotlin'])
+      expect((await hit({ file_type, size })).content).toContain(
+        'Too large to read in full here; open the source.'
+      )
   })
   it('does not take a type from the title', async () => {
     expect((await hit({ title: 'plan.pdf', content: 'plan.pdf' })).content).toMatch(/^File, /)

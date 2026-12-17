@@ -713,7 +713,7 @@ describe('administrator-managed GitLab group search with CSV permissions', () =>
       expect(page.message).not.toContain('Few results')
       expect(relaxed()).toEqual([])
     })
-    it('answers the same whether a hidden issue matches all, some or none of the words', async () => {
+    it('answers a page without a cursor the same whether a hidden issue matches all, some or none of the words', async () => {
       const closedOnly = { ...groupConfig, issueState: 'closed' }
       const hidden = issue(1, { confidential: true })
       for (const [config, row] of [
@@ -739,6 +739,31 @@ describe('administrator-managed GitLab group search with CSV permissions', () =>
           : answer?.(path, options)
       )
       expect(await ask(question)).toEqual(nothing)
+    })
+    it.each([
+      ['outlasts its time', undefined],
+      ['is rate limited', new NativeSearchError('rate_limited', 'Slow down', 30, 429)],
+      ['fails', new NativeSearchError('unavailable', 'Failed', undefined, 503)],
+    ])('says results are incomplete when opening a granted project %s', async (_case, failure) => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      try {
+        const { relaxed } = await gitlab({ partial: [issue(1), issue(2)] })
+        const answer = client.json.getMockImplementation()
+        client.json.mockImplementation(async (path: string, options?: unknown) => {
+          if (path !== '/api/v4/projects/42') return answer?.(path, options)
+          if (failure) throw failure
+          return new Promise(() => {})
+        })
+        const asked = ask(question)
+        await vi.waitFor(() => expect(relaxed()).toHaveLength(3))
+        await vi.advanceTimersByTimeAsync(2000)
+        const page = await asked
+        expect(page.documents).toEqual([])
+        expect(page.partial).toBe(true)
+        expect(page.message).toContain('could not be searched for results containing only some')
+      } finally {
+        vi.useRealTimers()
+      }
     })
     it('gives hidden issues none of the places partial matches have', async () => {
       const others = Array.from({ length: 8 }, (_, n) => 101 + n)

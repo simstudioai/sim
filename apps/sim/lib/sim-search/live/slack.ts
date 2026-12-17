@@ -683,12 +683,14 @@ function slackFileHitContent(file: Record<string, unknown>, users: Map<string, s
     .join(', ')
   const format = slackFileFormat({ mimetype })
   const unidentified = !mimetype || GENERIC_MIME_TYPES.has(mimetype)
+  /** A hit Slack names no usable type for may be a document; one it names, such as `yaml`, is not. */
+  const largest = format ?? (label === 'File' ? 'pdf' : 'plain')
   const reading =
     !format && !unidentified
       ? 'Its contents cannot be read here; open the source.'
       : file.size === 0
         ? 'The file is empty.'
-        : !withinDownloadLimit(format ?? 'pdf', file.size)
+        : !withinDownloadLimit(largest, file.size)
           ? 'Too large to read in full here; open the source.'
           : format
             ? 'Reading it can return its full text.'

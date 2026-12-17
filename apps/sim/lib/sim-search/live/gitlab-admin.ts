@@ -541,6 +541,13 @@ const isReconnect = (error: unknown) =>
 const isTransientGroupError = (error: unknown) =>
   error instanceof NativeSearchError && ['rate_limited', 'timeout'].includes(error.status)
 
+/** This module's own refusal of a project, such as one that moved, not a failed GitLab request. */
+const isLocalRefusal = (error: unknown) =>
+  error instanceof NativeSearchError &&
+  error.status === 'unavailable' &&
+  error.httpStatus === undefined &&
+  error.diagnosticCode === 'provider_validation'
+
 const failureMessage = (error: unknown) =>
   error instanceof NativeSearchError
     ? error.message
@@ -685,8 +692,9 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
   }
   /**
    * False for an issue the reader can never see here, known from the result alone: CSV grants
-   * exclude every issue not marked public, and the source's own filters exclude others. These are
-   * dropped before they can shape a page, whose paging and messages would reveal that one matched.
+   * exclude every issue not marked public, and the source's own filters exclude others. Dropping
+   * them here keeps one from changing a page's messages or whether partial matches are searched.
+   * Whether a cursor follows still depends on the rows GitLab returned, hidden ones included.
    */
   const maySee = ({ kind, accessMetadata }: NativeDocument) =>
     kind !== 'issues' ||
@@ -723,33 +731,39 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     return result
   }
   /**
-   * The documents the reader may open, checked as results are. One that cannot be checked is left
-   * out without a word, since saying so would reveal that it matched.
+   * The documents the reader may open, checked as results are, each project opened once. A project
+   * that is no longer the one granted is left out silently; any other failure hides documents the
+   * reader may well see, so it is reported through `onFailure`.
    */
-  const readableDocuments = async (documents: NativeDocument[], signal: AbortSignal) => {
+  const readableDocuments = async (
+    documents: NativeDocument[],
+    signal: AbortSignal,
+    onFailure: () => void
+  ) => {
     const visible = documents.filter(maySee)
-    const opened = new Set(
-      [...new Set(visible.map(({ container }) => container))].slice(0, ANY_TERM_MAX_PROJECTS)
-    )
-    const checked = await Promise.all(
-      visible
-        .filter(({ container }) => opened.has(container))
-        .map(async (document) => {
-          const project = projectsById.get(document.container ?? '')
-          if (!project) return []
-          const verified = session(project).then((current) =>
-            current.verify(document, document.accessMetadata)
-          )
-          const allowed = await waitWithAbort(verified, signal).catch((error: unknown) => {
-            logger.warn('GitLab partial match could not be checked; leaving it out', {
-              error: describeError(error),
-            })
-            return false
+    const ids = [...new Set(visible.map(({ container }) => container ?? ''))]
+    const readable = new Set<NativeDocument>()
+    const check = async (id: string) => {
+      const project = projectsById.get(id)
+      if (!project) return
+      const { verify } = await session(project)
+      for (const document of visible)
+        if (document.container === id && (await verify(document, document.accessMetadata)))
+          readable.add(document)
+    }
+    await Promise.all(
+      ids.slice(0, ANY_TERM_MAX_PROJECTS).map((id) =>
+        waitWithAbort(check(id), signal).catch((error: unknown) => {
+          input.signal.throwIfAborted()
+          if (isLocalRefusal(error)) return
+          onFailure()
+          logger.warn('GitLab project could not be opened to check partial matches', {
+            error: describeError(error),
           })
-          return allowed ? [document] : []
         })
+      )
     )
-    return checked.flat()
+    return visible.filter((document) => readable.has(document))
   }
   /**
    * A search that found nothing the reader can see, followed by documents holding some of the
@@ -801,7 +815,10 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
       },
       search,
       input.signal,
-      readableDocuments
+      (ranked, signal) =>
+        readableDocuments(ranked, signal, () => {
+          incomplete = true
+        })
     )
     return incomplete
       ? {
