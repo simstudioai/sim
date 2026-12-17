@@ -1,16 +1,12 @@
 import type { meeting } from '@sim/db/schema'
 
-type TitledMeeting = Pick<
-  typeof meeting.$inferSelect,
-  'title' | 'titleSource' | 'startedAt' | 'timeZone'
->
-type Title = Pick<TitledMeeting, 'title' | 'titleSource'>
+type Title = Pick<typeof meeting.$inferSelect, 'title' | 'titleSource'>
 
 /** The name a meeting has until it is given one: by its owner, its calendar event or its summary. */
 export function automaticTitle({
   startedAt,
   timeZone,
-}: Pick<TitledMeeting, 'startedAt' | 'timeZone'>): Title {
+}: Pick<typeof meeting.$inferSelect, 'startedAt' | 'timeZone'>): Title {
   const when = startedAt.toLocaleString('en-US', {
     dateStyle: 'medium',
     timeStyle: 'short',
@@ -27,12 +23,11 @@ export function titleAfterSummary(current: Title, suggested: string): Title {
     : current
 }
 
-/**
- * A calendar event names any meeting its owner did not. Without one, or one without a title, a name
- * taken from an earlier event goes too.
- */
-export function titleAfterLinking(meeting: TitledMeeting, eventTitle: string | undefined): Title {
-  const { title, titleSource } = meeting
-  if (eventTitle && titleSource !== 'owner') return { title: eventTitle, titleSource: 'calendar' }
-  return titleSource === 'calendar' ? automaticTitle(meeting) : { title, titleSource }
+/** A meeting's name without its calendar event: its own, or the one the event's took the place of. */
+export function titleWithoutEvent({
+  title,
+  titleSource,
+  calendarEvent,
+}: Title & Pick<typeof meeting.$inferSelect, 'calendarEvent'>): Title {
+  return (titleSource === 'calendar' && calendarEvent?.replacedTitle) || { title, titleSource }
 }

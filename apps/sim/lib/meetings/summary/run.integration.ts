@@ -773,6 +773,57 @@ describe('a meeting that changes while it is summarized', () => {
     expect(JSON.stringify(model.mock.calls)).toContain('Siobhán (siobhan@partner.test)')
   })
 
+  const invite = (eventId: string, description: string) => ({
+    provider: 'google' as const,
+    calendarId: 'c',
+    eventId,
+    scheduledStart: new Date().toISOString(),
+    scheduledEnd: new Date().toISOString(),
+    description,
+  })
+  it.each([
+    ['unlinked', invite('wrong', 'Salary review'), null],
+    ['linked', null, invite('right', 'Agenda: launch')],
+    ['linked to another', invite('wrong', 'Salary review'), invite('right', 'Agenda: launch')],
+  ])(
+    'is written again, as often as it takes, when the meeting is %s meanwhile',
+    async (_case, before, after) => {
+      const id = await stopped()
+      await backdate(id, { calendarEvent: before })
+      const draftThen = (calendarEvent: typeof after) =>
+        answersAfter(() => backdate(id, { calendarEvent }), draft({ gist: 'Too early.' }))
+      draftThen(after)
+      await run(id)
+      draftThen(before)
+      await run(id)
+      expect(await summary(id)).toBeUndefined()
+      await backdate(id, { calendarEvent: after })
+      answers(draft())
+      await run(id)
+      expect(await summary(id)).not.toMatchObject({ gist: 'Too early.' })
+      expect((await state(id)).status).toBe('ready')
+      const last = JSON.stringify(requestOf(2))
+      expect(last.includes('Salary review')).toBe(false)
+      expect(last.includes('Agenda: launch')).toBe(after !== null)
+    }
+  )
+
+  it('bounds the list of people invited', async () => {
+    const id = await stopped()
+    await db.insert(meetingAttendee).values(
+      Array.from({ length: 200 }, (_, index) => ({
+        meetingId: id,
+        email: `guest-${String(index).padStart(3, '0')}@partner.test`,
+        name: 'N'.repeat(400),
+      }))
+    )
+    answers(draft())
+    await run(id)
+    const sent = JSON.stringify(requestOf(0))
+    expect(sent).toContain('guest-000@partner.test')
+    expect(sent).not.toContain('guest-199@partner.test')
+  })
+
   it('takes a name as one line of plain text, and none when the model gave none', async () => {
     const marked = await stopped()
     const blank = await stopped()

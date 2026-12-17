@@ -113,9 +113,12 @@ function about(input: SummaryInput): string {
       'The people invited, as the calendar names them. Being invited does not mean someone came or spoke.',
       block(
         'people-invited',
-        input.attendees
-          .map(({ name, email }) => singleLine(name ? `${name} (${email})` : email))
-          .join('\n')
+        truncateAtCodePoint(
+          input.attendees
+            .map(({ name, email }) => singleLine(name ? `${name} (${email})` : email))
+            .join('\n'),
+          CONTEXT_MAX_CHARS
+        )
       )
     )
   if (input.notes)

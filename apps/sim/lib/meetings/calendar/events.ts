@@ -35,31 +35,41 @@ const windowAround = (meeting: MeetingTime) => ({
   to: new Date(endOf(meeting) + AROUND_MS),
 })
 
+/**
+ * Whether events of two accounts are one. Microsoft gives each occurrence of a series an iCalendar
+ * ID that no other calendar knows, so the same name at the same time will do.
+ */
+function isSameEvent(one: CalendarEvent, other: CalendarEvent): boolean {
+  if (one.startsAt.getTime() !== other.startsAt.getTime()) return false
+  if (one.iCalUid && one.iCalUid === other.iCalUid) return true
+  return (
+    one.title !== undefined &&
+    one.title === other.title &&
+    one.endsAt.getTime() === other.endsAt.getTime()
+  )
+}
+
 /** The events around a meeting, those it overlaps most first and then the nearest. */
 export async function listNearbyEvents(
   actor: MeetingActor,
   meeting: MeetingTime
 ): Promise<NearbyEvents> {
   const readings = await readCalendars(actor, windowAround(meeting))
-  // An event on two connected calendars is one event.
-  const events = new Map(
-    readings.flatMap(({ provider, account, events }) =>
-      events.map((event) => [
-        `${event.startsAt.getTime()} ${event.iCalUid ?? event.eventId}`,
-        { ...event, provider, account },
-      ])
-    )
-  )
+  const events: NearbyEvents['events'] = []
+  for (const { provider, account, events: found } of readings) {
+    const unseen = found.filter((event) => !events.some((earlier) => isSameEvent(earlier, event)))
+    events.push(...unseen.map((event) => ({ ...event, provider, account })))
+  }
   const startedAt = meeting.startedAt.getTime()
   const endedAt = endOf(meeting)
   const overlap = ({ startsAt, endsAt }: CalendarEvent) =>
     Math.max(0, Math.min(endsAt.getTime(), endedAt) - Math.max(startsAt.getTime(), startedAt))
   return {
     calendars: readings.map(({ events, ...calendar }) => calendar),
-    events: sortBy(
-      [...events.values()],
-      [(event) => -overlap(event), ({ startsAt }) => Math.abs(startsAt.getTime() - startedAt)]
-    ).slice(0, EVENTS_SHOWN),
+    events: sortBy(events, [
+      (event) => -overlap(event),
+      ({ startsAt }) => Math.abs(startsAt.getTime() - startedAt),
+    ]).slice(0, EVENTS_SHOWN),
   }
 }
 

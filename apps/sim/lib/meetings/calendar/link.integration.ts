@@ -12,7 +12,9 @@ import {
   type meeting,
   meetingAttendee,
   meetingShare,
+  organization,
   organizationSearchIntegration,
+  permissionGroup,
 } from '@sim/db/schema'
 import { jsonResponse } from '@sim/testing/helpers/http'
 import { generateId } from '@sim/utils/id'
@@ -57,9 +59,11 @@ import {
   removeFixtures,
 } from '@/lib/meetings/fixtures.test-helpers'
 import { searchMeetings } from '@/lib/meetings/search'
+import { defaultLiveSearchPolicy } from '@/lib/sim-search/live/policy-schema'
 
 const { accounts } = vi.hoisted(() => {
   vi.stubEnv('MEETINGS', 'true')
+  process.env.ACCESS_CONTROL_ENABLED = 'true'
   process.env.GOOGLE_CLIENT_ID = 'calendar-fixture-client'
   process.env.GOOGLE_CLIENT_SECRET = 'calendar-fixture-secret'
   process.env.MICROSOFT_CLIENT_ID = 'calendar-fixture-client'
@@ -242,6 +246,8 @@ const weekly: FakeEvent = {
   ],
 }
 
+const weeklyReference = { ...GOOGLE, eventId: 'weekly' }
+
 describe('who may link', () => {
   it.each([
     ['a stranger', async () => addMember(organizationId)],
@@ -312,7 +318,7 @@ describe('the events offered', () => {
     expect(await listed(id)).toEqual(['kept'])
     await connect(
       'microsoft',
-      events.map((event) => ({ ...event, id: `ms-${event.id}` }))
+      events.map((event) => ({ ...event, id: `ms-${event.id}`, title: 'Other' }))
     )
     expect((await listed(id)).sort()).toEqual(['kept', 'ms-kept'])
   })
@@ -327,19 +333,49 @@ describe('the events offered', () => {
     expect(await listed(await addOwnMeeting())).toEqual(['during', 'before', 'after', 'evening'])
   })
 
-  it('shows an event on two connected calendars once, and its other occurrences too', async () => {
-    const shared = { iCalUid: 'planning@partner.test', title: 'Planning' }
+  it('shows an event on two connected calendars once, whatever each calls it', async () => {
+    const meetup = { iCalUid: 'planning@partner.test', title: 'Planning' }
+    const series = { title: 'Standup', seriesId: 'series', iCalUid: 'standup@partner.test' }
     await connect('google', [
-      { ...shared, id: 'google-1', startsAt: START },
-      { ...shared, id: 'google-2', startsAt: at(60) },
+      { ...meetup, id: 'planning', startsAt: START },
+      { ...series, id: 'standup-1', startsAt: at(60) },
+      { ...series, id: 'standup-2', startsAt: at(120) },
     ])
-    await connect('microsoft', [{ ...shared, id: 'outlook-1', startsAt: START }])
+    await connect('microsoft', [
+      { ...meetup, id: 'ms-planning', title: 'Planning (moved)', startsAt: START },
+      { ...series, id: 'ms-standup-1', startsAt: at(60) },
+      { ...series, id: 'ms-standup-2', startsAt: at(120) },
+    ])
     const { events, calendars } = await list(await addOwnMeeting())
-    expect(events.map(({ startsAt }) => startsAt)).toEqual([START, at(60)])
+    expect(events.map(({ eventId }) => eventId)).toEqual(['planning', 'standup-1', 'standup-2'])
     expect(calendars).toEqual([
       { provider: 'google', account: GOOGLE.calendarId, status: 'read' },
       { provider: 'microsoft', account: OUTLOOK.calendarId, status: 'read' },
     ])
+  })
+
+  it('keeps apart events that only look alike', async () => {
+    await connect('google', [
+      { id: 'one', title: 'Interview', startsAt: START },
+      { id: 'two', title: 'Interview', startsAt: START },
+      { id: 'untitled', startsAt: START },
+    ])
+    await connect('microsoft', [
+      { id: 'longer', title: 'Interview', startsAt: START, minutes: 60 },
+      { id: 'later', title: 'Interview', startsAt: at(5) },
+      { id: 'ms-untitled', startsAt: START },
+      { id: 'next-occurrence', iCalUid: 'one@google.com', startsAt: at(60) },
+    ])
+    expect((await listed(await addOwnMeeting())).sort()).toEqual(
+      ['later', 'longer', 'ms-untitled', 'next-occurrence', 'one', 'two', 'untitled'].sort()
+    )
+  })
+
+  it('sends nothing to another host, whatever the next page is said to be', async () => {
+    const calendar = await connect('microsoft', [{ id: 'first', startsAt: START }])
+    calendar.nextLink = 'https://graph.microsoft.com.evil.test/v1.0/me/calendarView'
+    expect(await listed(await addOwnMeeting())).toEqual(['first'])
+    expect(requested.filter((url) => url.includes('evil'))).toEqual([])
   })
 
   it.each(['google', 'microsoft'] as const)('reads past the first page of %s', async (provider) => {
@@ -352,7 +388,7 @@ describe('the events offered', () => {
 })
 
 describe('a calendar that cannot be read', () => {
-  it('says none is connected when there is none, or the organization does not allow it', async () => {
+  it('says none is connected when there is none, or the organization has no accounts', async () => {
     const id = await addOwnMeeting()
     await connect('google', [weekly], { userId: colleague })
     expect(await list(id)).toEqual({ calendars: [], events: [] })
@@ -360,12 +396,84 @@ describe('a calendar that cannot be read', () => {
     expect((await list(id)).calendars).toHaveLength(1)
     accounts.available = false
     expect(await list(id)).toEqual({ calendars: [], events: [] })
-    accounts.available = true
+  })
+
+  const governBy = (config: object) =>
+    db.insert(permissionGroup).values({
+      id: generateId(),
+      organizationId,
+      name: 'Everyone',
+      isDefault: true,
+      createdBy: owner,
+      config,
+    })
+  const limitSearch = (policy: object) =>
+    db
+      .update(organization)
+      .set({
+        metadata: {
+          liveSearchPolicies: {
+            google_calendar: {
+              ...defaultLiveSearchPolicy('google_calendar'),
+              accessMode: 'service_account',
+              ...policy,
+            },
+          },
+        },
+      })
+      .where(eq(organization.id, organizationId))
+  it.each([
+    [
+      'Google Calendar is turned off',
+      ['microsoft'],
+      () =>
+        db
+          .update(organizationSearchIntegration)
+          .set({ approved: false })
+          .where(eq(organizationSearchIntegration.organizationId, organizationId)),
+    ],
+    [
+      'only some calendars may be read',
+      ['microsoft'],
+      () => limitSearch({ mode: 'selected', included: ['team@partner.test'] }),
+    ],
+    ['attendees are hidden', ['microsoft'], () => limitSearch({ includeAttendees: false })],
+    [
+      'the group allows other integrations',
+      ['google'],
+      () => governBy({ allowedIntegrations: ['google_calendar_v2'] }),
+    ],
+    [
+      'the group may not list events',
+      ['google'],
+      () => governBy({ deniedTools: ['outlook_calendar_list_events'] }),
+    ],
+  ])('leaves a calendar unread and unlinkable where %s', async (_case, left, restrict) => {
+    await connect('google', [weekly])
+    await connect('microsoft', [{ ...weekly, id: 'ms-weekly', title: 'Other' }])
+    const id = await addOwnMeeting()
+    await restrict()
+    expect((await list(id)).calendars.map(({ provider }) => provider)).toEqual(left)
+    const refused = left[0] === 'google' ? { ...OUTLOOK, eventId: 'ms-weekly' } : weeklyReference
+    await expect(link(id, refused)).rejects.toMatchObject({ code: 'conflict' })
+    expect(
+      requested.some((url) => url.includes(left[0] === 'google' ? 'graph.' : 'googleapis'))
+    ).toBe(false)
+  })
+
+  it('asks nobody to reconnect an account the organization no longer takes', async () => {
+    await connect('google', [weekly], { managedOauthStatus: 'needs_reauth' })
+    const id = await addOwnMeeting()
+    expect((await list(id)).calendars).toHaveLength(1)
+    const [{ options }] = await db
+      .select({ options: credentialGroup.options })
+      .from(credentialGroup)
+      .where(eq(credentialGroup.id, groupId))
     await db
-      .update(organizationSearchIntegration)
-      .set({ approved: false })
-      .where(eq(organizationSearchIntegration.organizationId, organizationId))
-    expect(await list(id)).toEqual({ calendars: [], events: [] })
+      .update(credentialGroup)
+      .set({ options: options.map((option) => ({ ...option, status: 'disabled' as const })) })
+      .where(eq(credentialGroup.id, groupId))
+    expect((await list(id)).calendars).toEqual([])
   })
 
   it.each([
@@ -448,6 +556,7 @@ describe('linking', () => {
       scheduledEnd: at(30).toISOString(),
       title: 'Weekly sync',
       description: 'Agenda: budget\nand hiring',
+      replacedTitle: { title: 'Standup', titleSource: 'automatic' },
     })
     expect(await invited(id)).toEqual([GOOGLE.calendarId, 'priya@partner.test', 'sam@partner.test'])
   })
@@ -605,14 +714,24 @@ describe('the title', () => {
     expect(await invited(id)).toContain('priya@partner.test')
   })
 
-  it('is kept as is when the event has none, unless another event gave it', async () => {
-    await connect('google', [weekly, { id: 'untitled', startsAt: at(60) }])
+  it('comes back as it was once no event gives one, through any number of events', async () => {
+    await connect('google', [
+      weekly,
+      { id: 'review', title: 'Review', startsAt: at(60) },
+      { id: 'untitled', startsAt: at(120) },
+    ])
     const id = await addOwnMeeting({ title: 'From the summary', titleSource: 'summary' })
-    await link(id, { eventId: 'untitled' })
-    expect(await named(id)).toEqual(['From the summary', 'summary'])
+    const original = ['From the summary', 'summary']
+    await link(id, { eventId: 'weekly' })
+    await link(id, { eventId: 'review' })
+    expect(await named(id)).toEqual(['Review', 'calendar'])
+    await unlink(id)
+    expect(await named(id)).toEqual(original)
     await link(id, { eventId: 'weekly' })
     await link(id, { eventId: 'untitled' })
-    expect(await named(id)).toEqual(['Meeting on Dec 8, 2026, 6:00 PM', 'automatic'])
+    expect(await named(id)).toEqual(original)
+    await unlink(id)
+    expect(await named(id)).toEqual(original)
   })
 
   it('counts as the owner’s when its origin was not recorded', async () => {
@@ -647,7 +766,7 @@ describe('replacing and unlinking', () => {
     const id = await addOwnMeeting()
     await link(id, { eventId: 'weekly' })
     expect(await unlink(id)).toMatchObject({ calendarEvent: null, attendees: [] })
-    expect(await named(id)).toEqual(['Meeting on Dec 8, 2026, 6:00 PM', 'automatic'])
+    expect(await named(id)).toEqual(['Standup', 'automatic'])
     expect(await invited(id)).toEqual([])
     expect((await meetingRow(id)).seriesKey).toBeNull()
 

@@ -36,6 +36,8 @@ export interface FakeCalendar {
   events: FakeEvent[]
   /** Answers every request in place of the calendar. */
   refuse?: () => Response | Promise<Response>
+  /** Where Microsoft says the next page is, in place of its own. */
+  nextLink?: string
   /** Holds each answer back until it resolves. */
   wait?: () => Promise<unknown>
 }
@@ -137,7 +139,10 @@ function microsoftEvent(event: FakeEvent, calendarId: string) {
     isAllDay: event.allDay ?? false,
     isCancelled: event.cancelled ?? false,
     seriesMasterId: event.seriesId ?? null,
-    iCalUId: event.iCalUid ?? `040000008200E00074C5B7101A82E008${event.id}`,
+    // Each occurrence of a series has one of its own, which no other calendar knows.
+    iCalUId: event.seriesId
+      ? `040000008200E00074C5B7101A82E008${event.id}${event.startsAt.getTime()}`
+      : (event.iCalUid ?? `040000008200E00074C5B7101A82E008${event.id}`),
     responseStatus: {
       response: event.answer ?? (organizer ? 'notResponded' : 'organizer'),
       time: '0001-01-01T00:00:00Z',
@@ -162,10 +167,12 @@ export function fakeCalendarProviders() {
   const microsoft = new Map<string, FakeCalendar>()
 
   function answerGoogle(url: URL, calendar: FakeCalendar): Response {
+    if (!url.searchParams.get('fields')) return jsonResponse({ error: { code: 400 } }, 400)
     if (url.pathname === '/calendar/v3/calendars/primary') return jsonResponse({ id: calendar.id })
     if (url.pathname !== '/calendar/v3/calendars/primary/events')
       return jsonResponse({ error: { code: 404, errors: [{ reason: 'notFound' }] } }, 404)
     const query = url.searchParams
+    if (query.get('eventTypes') !== 'default') return jsonResponse({ error: { code: 400 } }, 400)
     const found = calendar.events.filter(
       (event) =>
         inWindow(event, query.get('timeMin'), query.get('timeMax')) &&
@@ -197,7 +204,9 @@ export function fakeCalendarProviders() {
     next.searchParams.set('$skip', String(end))
     return jsonResponse({
       value: found.slice(start, end).map((event) => microsoftEvent(event, calendar.id)),
-      ...(end < found.length ? { '@odata.nextLink': next.href } : {}),
+      ...(calendar.nextLink || end < found.length
+        ? { '@odata.nextLink': calendar.nextLink ?? next.href }
+        : {}),
     })
   }
 

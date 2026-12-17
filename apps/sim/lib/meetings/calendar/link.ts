@@ -7,7 +7,7 @@ import { type MeetingActor, ownedMeetings } from '@/lib/meetings/access'
 import type { MeetingTime } from '@/lib/meetings/calendar/events'
 import type { CalendarEvent, CalendarProvider } from '@/lib/meetings/calendar/source'
 import { MeetingNotFoundError } from '@/lib/meetings/errors'
-import { titleAfterLinking } from '@/lib/meetings/title'
+import { titleWithoutEvent } from '@/lib/meetings/title'
 
 function selectOwnMeeting(executor: DbOrTx, actor: MeetingActor, meetingId: string) {
   return executor
@@ -16,7 +16,6 @@ function selectOwnMeeting(executor: DbOrTx, actor: MeetingActor, meetingId: stri
       titleSource: meeting.titleSource,
       startedAt: meeting.startedAt,
       endedAt: meeting.endedAt,
-      timeZone: meeting.timeZone,
       calendarEvent: meeting.calendarEvent,
       importSource: meeting.importSource,
     })
@@ -51,10 +50,12 @@ export async function linkEvent(
   await db.transaction(async (tx) => {
     const [own] = await selectOwnMeeting(tx, actor, meetingId).for('update')
     if (!own) throw new MeetingNotFoundError()
+    const current = titleWithoutEvent(own)
+    const isRenamed = title !== undefined && current.titleSource !== 'owner'
     await tx
       .update(meeting)
       .set({
-        ...titleAfterLinking(own, title),
+        ...(isRenamed ? { title, titleSource: 'calendar' } : current),
         calendarEvent: {
           provider,
           calendarId,
@@ -65,6 +66,7 @@ export async function linkEvent(
           scheduledEnd: event.endsAt.toISOString(),
           title,
           description,
+          replacedTitle: isRenamed ? current : undefined,
         },
         updatedAt: new Date(),
       })
@@ -91,7 +93,7 @@ export async function unlinkEvent(
     if (!own.calendarEvent) return
     await tx
       .update(meeting)
-      .set({ ...titleAfterLinking(own, undefined), calendarEvent: null, updatedAt: new Date() })
+      .set({ ...titleWithoutEvent(own), calendarEvent: null, updatedAt: new Date() })
       .where(eq(meeting.id, meetingId))
     await tx.delete(meetingAttendee).where(eq(meetingAttendee.meetingId, meetingId))
     await onUnlinked(tx)

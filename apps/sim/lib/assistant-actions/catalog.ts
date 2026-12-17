@@ -39,7 +39,7 @@ export async function loadAssistantIntegrationTools(
 }
 
 /** Direct operations cannot bypass a Search source's administrator-defined content boundary. */
-export async function requireAssistantProviderAccess(organizationId: string, providerId: string) {
+async function requireAssistantProviderAccess(organizationId: string, providerId: string) {
   const source = assistantSearchSourceForProvider(providerId)
   if (!source) return
   await requireOrganizationSearchApproval(organizationId, source)
@@ -49,4 +49,20 @@ export async function requireAssistantProviderAccess(organizationId: string, pro
       'forbidden',
       'This organization restricts content access for this app. Use search_workspace and read_document within that scope.'
     )
+}
+
+/** Whether a person may use one tool through their own account: its provider, then the tool itself. */
+export async function requireAssistantToolAccess(
+  { organizationId, userId }: { organizationId: string; userId: string },
+  providerId: string,
+  toolId: string
+) {
+  await requireAssistantProviderAccess(organizationId, providerId)
+  const [visibility, config] = await Promise.all([
+    getBlockVisibility({ userId, orgId: organizationId }),
+    getUserPermissionConfigForOrganization(organizationId),
+  ])
+  const { tools } = projectIntegrationToolsForViewer(visibility, config)
+  if (!tools.some((tool) => tool.toolId === toolId))
+    throw new OrchestrationError('forbidden', 'This integration operation is unavailable.')
 }

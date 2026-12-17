@@ -1,10 +1,8 @@
-import { credential } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import { inArray } from 'drizzle-orm'
-import { assistantSearchSourceForProvider } from '@/lib/assistant-actions/providers'
+import { requireAssistantToolAccess } from '@/lib/assistant-actions/catalog'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { isScopedCredentialGroupsAvailable } from '@/lib/credential-groups/scoped-availability'
-import { listViewerOrganizationAccounts } from '@/lib/credential-groups/viewer-accounts'
 import {
   ManagedOAuthCredentialError,
   type ManagedOAuthCredentialErrorCode,
@@ -12,7 +10,6 @@ import {
   resolveManagedOAuthToken,
 } from '@/lib/credentials/managed-oauth'
 import { getOwnOrganizationManagedOAuthCredentials } from '@/lib/credentials/organization-managed'
-import { listOrganizationSearchApprovals } from '@/lib/knowledge/search/integration-policy'
 import type { MeetingActor } from '@/lib/meetings/access'
 import { googleCalendar } from '@/lib/meetings/calendar/google'
 import { CalendarAccessError } from '@/lib/meetings/calendar/http'
@@ -29,10 +26,23 @@ const logger = createLogger('MeetingCalendar')
 /** The connections people make on the Integrations page that can read a calendar. */
 const CALENDARS: Record<
   CalendarProvider,
-  { providerId: string; open: (accessToken: string) => CalendarSource }
+  {
+    providerId: string
+    /** The tool that does the same, which an administrator may have turned off. */
+    toolId: string
+    open: (accessToken: string) => CalendarSource
+  }
 > = {
-  google: { providerId: 'google-calendar', open: googleCalendar },
-  microsoft: { providerId: 'outlook', open: microsoftCalendar },
+  google: {
+    providerId: 'google-calendar',
+    toolId: 'google_calendar_list_v2',
+    open: googleCalendar,
+  },
+  microsoft: {
+    providerId: 'outlook',
+    toolId: 'outlook_calendar_list_events',
+    open: microsoftCalendar,
+  },
 }
 const PROVIDERS = Object.keys(CALENDARS) as CalendarProvider[]
 
@@ -58,37 +68,44 @@ export interface CalendarReading {
   events: CalendarEvent[]
 }
 
+/** Whether the organization lets its members read this calendar through their own account. */
+async function isAllowed(actor: MeetingActor, provider: CalendarProvider): Promise<boolean> {
+  const { providerId, toolId } = CALENDARS[provider]
+  try {
+    await requireAssistantToolAccess(actor, providerId, toolId)
+    return true
+  } catch (error) {
+    if (error instanceof OrchestrationError && error.code === 'forbidden') return false
+    throw error
+  }
+}
+
 /** The person's own connected accounts, where the organization has them and allows the provider. */
 async function listAccounts(
-  { organizationId, userId }: MeetingActor,
+  actor: MeetingActor,
   providers: CalendarProvider[]
 ): Promise<CalendarAccount[]> {
+  const { organizationId, userId } = actor
   const scope = { kind: 'organization', organizationId } as const
   if (!(await isScopedCredentialGroupsAvailable(scope))) return []
-  const approvals = await listOrganizationSearchApprovals(organizationId)
-  const byProviderId = new Map(
-    providers.flatMap((provider) => {
-      const { providerId } = CALENDARS[provider]
-      const source = assistantSearchSourceForProvider(providerId)
-      return source && !approvals.get(source) ? [] : [[providerId, provider] as const]
-    })
-  )
-  const [usable, connected] = await Promise.all([
-    getOwnOrganizationManagedOAuthCredentials({ organizationId, userId }),
-    listViewerOrganizationAccounts({
-      organizationId,
-      userId,
-      matching: inArray(credential.providerId, [...byProviderId.keys()]),
-    }),
-  ])
-  const usableIds = new Set(usable.map(({ id }) => id))
-  return connected.flatMap(({ credentialId, providerId, displayName, status }) => {
-    const provider = byProviderId.get(providerId)
-    const needsReconnecting = status === 'needs_reauth'
-    return provider && (needsReconnecting || usableIds.has(credentialId))
-      ? [{ credentialId, provider, name: displayName, needsReconnecting }]
-      : []
+  const accounts = await getOwnOrganizationManagedOAuthCredentials({
+    organizationId,
+    userId,
+    includeExpired: true,
   })
+  const allowed = await Promise.all(
+    providers.map(async (provider) => ((await isAllowed(actor, provider)) ? [provider] : []))
+  )
+  return allowed.flat().flatMap((provider) =>
+    accounts
+      .filter(({ providerId }) => providerId === CALENDARS[provider].providerId)
+      .map(({ id, displayName, needsReauth }) => ({
+        credentialId: id,
+        provider,
+        name: displayName,
+        needsReconnecting: needsReauth,
+      }))
+  )
 }
 
 /** A token the provider refuses may only have been replaced early, so it is renewed once. */
