@@ -52,7 +52,7 @@ interface ContentUseState {
   flushQueued?: Promise<void>
   droppedIds: number
   draining: boolean
-  /** The last flush could not write everything, so only the timer flushes until one does. */
+  /** The last flush could not write everything, so {@link FLUSH_THRESHOLD} forces no flush until one does. */
   failing: boolean
   trackingStarted: boolean
 }

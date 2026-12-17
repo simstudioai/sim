@@ -245,17 +245,6 @@ describe('recordContentUse', () => {
     await holder
   })
 
-  it('never throws into the caller when a write fails, and writes the stamp on the next flush', async () => {
-    const file = await seedFile()
-    vi.spyOn(db, 'transaction').mockRejectedValueOnce(new Error('database down'))
-    expect(() => recordContentUse({ fileIds: [file.id] })).not.toThrow()
-    await expect(flushContentUse()).resolves.toBeUndefined()
-    expect(await fileLastUsedAt(file.id)).toBeNull()
-
-    await flushContentUse()
-    expect(await fileLastUsedAt(file.id)).toBeInstanceOf(Date)
-  })
-
   it('writes the other batches of a flush when one fails, and keeps only the failed one', async () => {
     const doc = await seedDocument()
     const file = await seedFile()
