@@ -23,6 +23,7 @@ export interface GleanImportSource {
    * lists what everyone there can see, and otherwise the person's own. Whoever opens it closes it.
    *
    * @throws {GleanSignInError} When they have to sign in first.
+   * @throws {GleanSignInChangedError} When they sign in again while it is open.
    * @throws {GleanRegistrationError} When the organization's registration no longer works.
    */
   open(actor: GleanImportActor, signal: AbortSignal): Promise<OpenGlean>
@@ -36,6 +37,22 @@ export class GleanSignInError extends GleanRunStoppedError {
   constructor(readonly reason: Exclude<GleanConnection, 'connected'>) {
     super(`Glean sign-in is needed (${reason})`)
     this.name = 'GleanSignInError'
+  }
+}
+
+/** They signed in again since Glean was opened, maybe as someone else. Opening it again tells. */
+export class GleanSignInChangedError extends GleanRunStoppedError {
+  constructor() {
+    super('The Glean sign-in changed while it was in use')
+    this.name = 'GleanSignInChangedError'
+  }
+}
+
+/** The sign-in cannot read what the import is for, or their Glean does not offer it to Sim. */
+export class GleanPermissionError extends GleanRunStoppedError {
+  constructor() {
+    super('The Glean sign-in cannot read what is to be imported')
+    this.name = 'GleanPermissionError'
   }
 }
 

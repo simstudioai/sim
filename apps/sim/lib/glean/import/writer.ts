@@ -28,7 +28,7 @@ export interface GleanImportPerson {
   userId: string
 }
 
-export interface GleanStageInput<K extends GleanItemKind> {
+interface GleanStageInput<K extends GleanItemKind> {
   person: GleanImportPerson
   /**
    * Stable for the item, so staging it again reuses what an interrupted attempt left, and a store

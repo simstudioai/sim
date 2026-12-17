@@ -57,6 +57,8 @@ export interface GleanToken {
   /** The tenant's backend origin, which serves the REST and Platform APIs. */
   backendOrigin: string
   mcpServerUrl: string
+  /** When the person last signed in, which a refresh leaves as it is. */
+  signedInAt: Date
 }
 
 export interface GleanTokenSource {
@@ -113,17 +115,12 @@ export class GleanTokenRefreshConflictError extends Error {
 
 type OwnGleanGrant = Omit<ManagedMcpRuntimeCredential, 'workspaceId'>
 
-/**
- * Loads the caller's own Glean sign-in for an audience and nobody else's: the grant must hang off
- * an enrollment whose user is the caller, on the organization's live Glean registration. There is
- * no fallback to another member, a workspace grant or a shared token. The Glean connector opens
- * its MCP session on the grant this returns.
- */
-export async function loadOwnGleanGrant(
-  owner: GleanTokenOwner,
+/** The organization's live Glean registration, the only one a sign-in counts for. */
+async function findRegistration(
+  organizationId: string,
   audience: GleanTokenAudience
-): Promise<OwnGleanGrant> {
-  const scope: ResourceScope = { kind: 'organization', organizationId: owner.organizationId }
+): Promise<{ id: string } | undefined> {
+  const scope: ResourceScope = { kind: 'organization', organizationId }
   const [server] = await db
     .select({ id: mcpServers.id })
     .from(mcpServers)
@@ -140,6 +137,26 @@ export async function loadOwnGleanGrant(
       )
     )
     .limit(1)
+  return server
+}
+
+/** Whether the organization's members have a Glean to sign in to. */
+export async function isGleanRegistered(organizationId: string): Promise<boolean> {
+  return (await findRegistration(organizationId, 'mcp')) !== undefined
+}
+
+/**
+ * Loads the caller's own Glean sign-in for an audience and nobody else's: the grant must hang off
+ * an enrollment whose user is the caller, on the organization's live Glean registration. There is
+ * no fallback to another member, a workspace grant or a shared token. The Glean connector opens
+ * its MCP session on the grant this returns.
+ */
+export async function loadOwnGleanGrant(
+  owner: GleanTokenOwner,
+  audience: GleanTokenAudience
+): Promise<OwnGleanGrant> {
+  const scope: ResourceScope = { kind: 'organization', organizationId: owner.organizationId }
+  const server = await findRegistration(owner.organizationId, audience)
   if (!server) throw new GleanSignInRequiredError('not_registered')
 
   const [grant] = await db
@@ -182,6 +199,7 @@ function toToken(grant: OwnGleanGrant): GleanToken {
     grantedScopes: scope ? scope.split(/\s+/) : null,
     backendOrigin: new URL(grant.mcpServerUrl).origin,
     mcpServerUrl: grant.mcpServerUrl,
+    signedInAt: grant.grantedAt,
   }
 }
 

@@ -40,7 +40,7 @@ export const GLEAN_IMPORT_RUN_TRIGGERS = ['preview', 'manual', 'scheduled', 'ret
 export type GleanImportRunTrigger = (typeof GLEAN_IMPORT_RUN_TRIGGERS)[number]
 
 /** Why an item was left out for good, though nothing went wrong. */
-export const GLEAN_SKIP_REASONS = [
+const GLEAN_SKIP_REASONS = [
   /** Sim already holds the same thing, such as a link with this name and destination. */
   'already_in_sim',
   /** A different thing in Sim has its name; the person has to rename one. */
@@ -93,8 +93,6 @@ export const GLEAN_IMPORT_ITEM_FILTERS = [
   'skipped',
   'deleted_in_sim',
 ] as const
-
-export type GleanImportItemFilter = (typeof GLEAN_IMPORT_ITEM_FILTERS)[number]
 
 /** What the report says beside an item that did come over. */
 export const GLEAN_IMPORT_NOTES = [

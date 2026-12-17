@@ -31,7 +31,9 @@ import {
   withRun,
 } from '@/lib/glean/import/runs'
 import {
+  GleanPermissionError,
   GleanRegistrationError,
+  GleanSignInChangedError,
   GleanSignInError,
   gleanTrouble,
   isSignInLost,
@@ -355,12 +357,14 @@ async function workOn(
   } catch (error) {
     if (error instanceof GleanRunLostError) return { next: 'nothing' }
     if (error instanceof SliceOverError) return handBack(error.resumeAt)
+    if (error instanceof GleanSignInChangedError) return handBack()
     if (error instanceof GleanRegistrationError) {
       await stopForRegistration(held)
       return { next: 'nothing' }
     }
     if (error instanceof GleanSignInError) return fail(error.reason)
     if (error instanceof GleanAdminLostError) return fail('not_an_admin')
+    if (error instanceof GleanPermissionError) return fail('missing_permission')
     if (slice) throw error
     if (isSignInLost(error)) return fail('needs_reauth')
     logger.warn('Glean could not be opened', { runId: held.runId, error: describeError(error) })

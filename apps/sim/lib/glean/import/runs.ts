@@ -55,6 +55,7 @@ export type GleanRunError =
   | 'different_glean_person'
   | 'different_glean_host'
   | 'not_an_admin'
+  | 'missing_permission'
   | 'glean_unavailable'
   | 'stalled'
 

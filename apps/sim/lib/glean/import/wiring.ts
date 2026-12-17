@@ -1,15 +1,9 @@
 import { gleanFileWriter } from '@/lib/glean/import/files/writer'
 import { type GleanKindImport, importWith } from '@/lib/glean/import/kinds'
-import { type GleanImportSource, GleanSignInError } from '@/lib/glean/import/source'
-
-/** Until the Glean connector is joined here no organization has Glean, so nothing can start. */
-const noGlean: GleanImportSource = {
-  isRegistered: async () => false,
-  connection: async () => 'not_registered',
-  open: async () => {
-    throw new GleanSignInError('not_registered')
-  },
-}
+import { signedInGlean } from '@/lib/glean/import/signed-in-source'
+import type { GleanImportSource } from '@/lib/glean/import/source'
+import { isMeetingsEnabled } from '@/lib/meetings/feature-flag'
+import { meetingWriter } from '@/lib/meetings/import'
 
 /** The one place that says where Glean is read from and which kinds Sim can write. */
 export const gleanImportWiring: {
@@ -19,7 +13,10 @@ export const gleanImportWiring: {
   /** What the organization's own import brings, with writers of their own. */
   organizationKinds: readonly GleanKindImport[]
 } = {
-  source: noGlean,
-  kinds: [importWith(gleanFileWriter)],
+  source: signedInGlean,
+  kinds: [
+    importWith(meetingWriter('glean'), { isAvailable: isMeetingsEnabled }),
+    importWith(gleanFileWriter),
+  ],
   organizationKinds: [],
 }
