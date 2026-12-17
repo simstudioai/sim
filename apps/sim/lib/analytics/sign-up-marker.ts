@@ -3,15 +3,13 @@ import { readBrowserCookie, writeCookie } from '@/lib/analytics/attribution'
 /**
  * Carries the method of a sign-up finished at an identity provider back to the
  * page the browser lands on, where the Google tag can send it. The browser
- * writes `pending` on sign-in pages under measurement consent; the server
- * replaces it with the method only when that sign-in creates an account, so a
- * returning sign-in is never counted.
+ * writes the marker's deadline on sign-in pages under measurement consent; the
+ * server replaces it with the method only when that sign-in creates an account,
+ * so a returning sign-in is never counted.
  */
 export const SIGN_UP_MARKER_COOKIE = 'sim_sign_up'
 
-export const SIGN_UP_MARKER_MAX_AGE_SECONDS = 24 * 60 * 60
-
-const PENDING_SIGN_UP = 'pending'
+const SIGN_UP_MARKER_MAX_AGE_SECONDS = 24 * 60 * 60
 
 const EXTERNAL_SIGN_UP_METHODS = ['google', 'microsoft', 'github', 'sso'] as const
 
@@ -23,8 +21,14 @@ function parseExternalSignUpMethod(
   return EXTERNAL_SIGN_UP_METHODS.find((method) => method === value)
 }
 
+/** Whole seconds left before `deadline` (epoch ms), at most the marker's lifetime; 0 if unreadable. */
+function secondsUntil(deadline: number): number {
+  const seconds = Math.floor((deadline - Date.now()) / 1000)
+  return Number.isNaN(seconds) ? 0 : Math.min(seconds, SIGN_UP_MARKER_MAX_AGE_SECONDS)
+}
+
 interface ExternalSignUp {
-  /** The browser's current marker, present only under measurement consent. */
+  /** The browser's current marker: its deadline (epoch ms), under measurement consent. */
   marker: string | null | undefined
   providerId: string
   /** Whether an SSO callback created the account; its provider ID is customer-chosen. */
@@ -32,16 +36,19 @@ interface ExternalSignUp {
 }
 
 /**
- * The marker to send back for a newly created account, or `undefined` when the
- * browser did not ask for one or the account came from no external sign-up.
+ * The marker to send back for a newly created account, keeping the deadline the
+ * browser set, or `undefined` when the browser did not ask for one or the
+ * account came from no external sign-up. The marker is client-writable, so its
+ * lifetime is bounded again.
  */
 export function resolveExternalSignUpMarker({
   marker,
   providerId,
   isSso,
-}: ExternalSignUp): ExternalSignUpMethod | undefined {
-  if (!marker) return undefined
-  return isSso ? 'sso' : parseExternalSignUpMethod(providerId)
+}: ExternalSignUp): { method: ExternalSignUpMethod; maxAgeSeconds: number } | undefined {
+  const maxAgeSeconds = secondsUntil(Number(marker))
+  const method = isSso ? 'sso' : parseExternalSignUpMethod(providerId)
+  return method && maxAgeSeconds > 0 ? { method, maxAgeSeconds } : undefined
 }
 
 /**
@@ -50,13 +57,11 @@ export function resolveExternalSignUpMarker({
  * grant lapses (epoch ms) so the marker never outlives it. Keeps a method the
  * browser has not reported yet.
  */
-export function markSignUpPending(consentExpiresAt?: number): void {
+export function markSignUpPending(consentExpiresAt = Number.POSITIVE_INFINITY): void {
   if (parseExternalSignUpMethod(readBrowserCookie(SIGN_UP_MARKER_COOKIE))) return
-  const maxAgeSeconds =
-    consentExpiresAt === undefined
-      ? SIGN_UP_MARKER_MAX_AGE_SECONDS
-      : Math.min(SIGN_UP_MARKER_MAX_AGE_SECONDS, Math.floor((consentExpiresAt - Date.now()) / 1000))
-  if (maxAgeSeconds > 0) writeCookie(SIGN_UP_MARKER_COOKIE, PENDING_SIGN_UP, maxAgeSeconds)
+  const maxAgeSeconds = secondsUntil(consentExpiresAt)
+  if (maxAgeSeconds <= 0) return
+  writeCookie(SIGN_UP_MARKER_COOKIE, String(Date.now() + maxAgeSeconds * 1000), maxAgeSeconds)
 }
 
 /** Returns a finished external sign-up's method once, deleting the marker. */

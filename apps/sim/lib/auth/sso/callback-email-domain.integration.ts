@@ -177,7 +177,7 @@ describe('SSO callback user writes in PostgreSQL', () => {
 
     const response = await signInAs(
       `member-${generateId()}@${PROVIDER_DOMAIN}`,
-      'sim_sign_up=pending'
+      `sim_sign_up=${Date.now() + 10 * 60_000}`
     )
 
     expect(redirectOf(response).pathname).toBe('/workspace')

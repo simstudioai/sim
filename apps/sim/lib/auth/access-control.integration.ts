@@ -154,13 +154,17 @@ describe('login allowlist at a social sign-in in PostgreSQL', () => {
 
   it('tells the browser the sign-up method once, when the account is created', async () => {
     const email = `measured-${generateId()}@${ALLOWED_DOMAIN}`
+    const marker = `sim_sign_up=${Date.now() + 10 * 60_000}`
 
-    const signUp = await signInWithGithub(email, 'sim_sign_up=pending')
+    const signUp = await signInWithGithub(email, marker)
     expect(signUp.sessionCookie).toBeDefined()
     expect(signUp.signUpCookie).toMatch(/^sim_sign_up=github;/)
     expect(signUp.signUpCookie).not.toMatch(/httponly/i)
+    const maxAge = Number(signUp.signUpCookie?.match(/max-age=(\d+)/i)?.[1])
+    expect(maxAge).toBeGreaterThan(0)
+    expect(maxAge).toBeLessThanOrEqual(10 * 60)
 
-    const returning = await signInWithGithub(email, 'sim_sign_up=pending')
+    const returning = await signInWithGithub(email, marker)
     expect(returning.sessionCookie).toBeDefined()
     expect(returning.signUpCookie).toBeUndefined()
   })
