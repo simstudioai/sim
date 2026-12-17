@@ -282,10 +282,9 @@ describe('billing', () => {
 
   it('bills nothing past the longest a meeting may be', async () => {
     const id = await start()
-    await backdate(id, {
-      startedAt: ago(3 * HOUR_MS + 20 * SECOND_MS),
-      lastHeartbeatAt: ago(50 * SECOND_MS),
-    })
+    const lastHeartbeatAt = ago(50 * SECOND_MS)
+    const longestEndsAt = lastHeartbeatAt.getTime() + 30 * SECOND_MS
+    await backdate(id, { startedAt: new Date(longestEndsAt - 3 * HOUR_MS), lastHeartbeatAt })
     await stop(id)
     expect(await recordedSeconds(id)).toBe(30)
   })
