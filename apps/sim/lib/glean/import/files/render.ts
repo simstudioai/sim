@@ -64,10 +64,10 @@ export function rendered(
 export const line = (value: string) => value.replace(/\s+/g, ' ').trim()
 
 /** Words as they are, inside a line of Markdown that has begun. */
-const escaped = (value: string) => value.replace(/[\\`*_[\]<>]/g, '\\$&')
+const escaped = (value: string) => value.replace(/[\\`*_[\]<>~]/g, '\\$&')
 
 /** Nothing that starts a line starts a heading or a list. */
-const asLine = (text: string) => text.replace(/^(\d{0,9})([#+~.)-])/, '$1\\$2')
+const asLine = (text: string) => text.replace(/^(\d{0,9})([#+.)-])/, '$1\\$2')
 
 /** Words as they are, as a whole line of Markdown. */
 export const plain = (value: string) => asLine(escaped(line(value)))

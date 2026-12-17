@@ -41,7 +41,11 @@ function linksIn(text: string): [string | undefined, string][] {
 describe('a link in an imported file, opened in Sim', () => {
   it.each([
     ['an ordinary page', 'Plan', 'https://docs.example/d/1aB_c-D/edit?tab=t.0&x=1#h-2'],
-    ['a name with Markdown in it', 'Plan [v2] *final* <b> `x` #1 | 50%', 'https://a.example/1'],
+    [
+      'a name with Markdown in it',
+      'Plan [v2] *final* ~~old~~ <b> `x` #1 | 50%',
+      'https://a.example/1',
+    ],
     ['an address with brackets and spaces', 'Plan', 'https://a.example/x_(y) z'],
     ['no name', undefined, 'https://a.example/long_path/to_it'],
   ])('leads where it did: %s', (_, title, url) => {

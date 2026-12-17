@@ -237,7 +237,11 @@ export function createProjectReader(
     },
 
     async read(ref) {
-      const project = await readProject(Number(ref.externalId.split('/').at(-1)))
+      const [host, id] = ref.externalId.split('/')
+      if (host !== (await rest.host())) {
+        throw new GleanUnreadableError('unexpected_shape', 'getcollection: another tenant')
+      }
+      const project = await readProject(Number(id))
       const contents = contentsOf(project)
       /** The listed version is what gets recorded, so less than that had would stay for good. */
       const listed = ref.versionKey.split(' ')[1]

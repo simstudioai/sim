@@ -292,6 +292,14 @@ describe('reading', () => {
     expect(await readable()).toEqual({ ok: false, why: expect.stringContaining('listcollections') })
   })
 
+  it('never reads the project another company’s Glean has under the same number', async () => {
+    glean.collections = [project(1)]
+    const session = openSession()
+    const { refs } = await session.discover('project', {})
+    const ref = { ...refs[0], externalId: 'other.example/1' }
+    expect(await session.read(ref)).toMatchObject({ status: 'unreadable' })
+  })
+
   it('tells a project that is gone from one Glean does not open', async () => {
     glean.collections = [project(1)]
     const session = openSession()
