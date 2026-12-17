@@ -1,5 +1,7 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
+import type { Principal } from '@sim/auth/principal'
 import { db } from '@sim/db'
+import { isOrgAdminRole } from '@sim/platform-authz/workspace'
 import type { PeopleImportBody, PeopleImportResult } from '@/lib/api/contracts/people'
 import type { CursorKey } from '@/lib/api/list-query'
 import {
@@ -69,6 +71,37 @@ export const countPeople = defineAuthorizedOrganizationUseCase({
   }: OrganizationUseCaseContext<
     OrganizationInput & repository.PeopleScope & { groupBy?: repository.PeopleGroupField }
   >) => repository.countPeople(input.organizationId, input),
+})
+
+/**
+ * Whose departures `principal` may see. An organization admin sees everyone's and anyone else
+ * those of the people who reported to them; a workflow run sees none, whoever ran it, since its
+ * results land in run logs the whole workspace can read.
+ */
+function departureAccess(principal: Principal, role: string): repository.DepartureAccess {
+  if (principal.kind === 'organization_delegated' && principal.serviceId === 'executor')
+    return 'none'
+  return isOrgAdminRole(role) ? 'all' : 'reported'
+}
+
+/**
+ * Who joined, who left and what changed in the directory since a time. Joins and changes follow
+ * directory access; who sees a departure is {@link departureAccess}.
+ */
+export const listPeopleChanges = defineAuthorizedOrganizationUseCase({
+  operation: peopleOperations.list,
+  authorizeResource: authorizeDirectory,
+  execute: ({
+    principal,
+    input: { organizationId, ...filters },
+    context,
+  }: OrganizationUseCaseContext<
+    OrganizationInput & Omit<Parameters<typeof repository.listPeopleChanges>[1], 'viewer'>
+  >) =>
+    repository.listPeopleChanges(organizationId, {
+      ...filters,
+      viewer: { userId: context.userId, departures: departureAccess(principal, context.role) },
+    }),
 })
 
 export const getPeopleChart = defineAuthorizedOrganizationUseCase({

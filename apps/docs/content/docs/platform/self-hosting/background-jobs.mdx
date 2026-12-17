@@ -128,7 +128,7 @@ Generated from `cronjobs.jobs` in the chart's `values.yaml`, which `docker/cront
 | `cleanup-table-row-ttl` | `/api/cron/cleanup-table-row-ttl` | `*/15 * * * *` | Deletes table rows whose TTL column has expired |
 | `cleanup-oauth-tokens` | `/api/cron/cleanup-oauth-tokens` | `0 * * * *` | Deletes OAuth access and refresh tokens after their retention tail |
 | `cleanup-credential-group-links` | `/api/cron/cleanup-credential-group-links` | `20 * * * *` | Deletes Credential Group connection-request logs and expired connect links |
-| `cleanup-activity-history` | `/api/cron/cleanup-activity-history` | `45 4 * * *` | Deletes organization activity history past its 400-day retention |
+| `cleanup-activity-history` | `/api/cron/cleanup-activity-history` | `45 4 * * *` | Deletes organization activity history after 400 days and directory changes after 90 |
 | `archive-retired-workspaces` | `/api/cron/archive-retired-workspaces` | `50 4 * * *` | Archives member workspaces retired more than 90 days ago |
 | `inactive-workspace-report` | `/api/cron/inactive-workspace-report` | `0 15 * * *` | Emails organization owners and admins the workspaces nobody has used in 90 days, once a month per organization |
 | `unused-document-review` | `/api/cron/unused-document-review` | `25 15 * * *` | Archives unused uploaded documents left unanswered for 30 days and emails each uploader a weekly digest |

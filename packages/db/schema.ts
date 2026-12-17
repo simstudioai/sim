@@ -2992,6 +2992,12 @@ export const peopleDirectoryEntry = pgTable(
     /** The worker type the source records, such as Employee or Contractor. */
     employeeType: text('employee_type'),
     managerExternalId: text('manager_external_id'),
+    /**
+     * The ID the source keeps for the person across its own records, when that is not
+     * `external_id`: a SCIM provider's `externalId`, which outlives the provider deleting and
+     * recreating the person. Change history knows a person by it, else by `external_id`.
+     */
+    sourceKey: text('source_key'),
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
   (table) => [
@@ -3040,6 +3046,7 @@ export const peopleDirectoryStage = pgTable(
     division: text('division'),
     employeeType: text('employee_type'),
     managerExternalId: text('manager_external_id'),
+    sourceKey: text('source_key'),
     reportsCursor: text('reports_cursor'),
     reportsComplete: boolean('reports_complete').notNull().default(false),
   },
@@ -3097,6 +3104,40 @@ export const peopleDirectoryIssue = pgTable(
     since: timestamp('since').notNull().defaultNow(),
   },
   (table) => [primaryKey({ columns: [table.organizationId, table.externalId, table.kind] })]
+)
+
+/**
+ * What each directory publish changed: who joined, who left, and the published details before and
+ * after for everyone else whose details changed, kept 90 days. A row names its person by
+ * `person_key`, the entry's `source_key` or else its `external_id`, never by entry ID, which someone
+ * who returns gets anew. For a departure, a join or a manager change, `managers` holds the keys of
+ * everyone the person reported to at any level before or after it, which scopes an org's changes
+ * and decides who may see a departure; other changes are scoped by the chart as it is now. A join
+ * of someone the directory listed before holds their departure too, so it reads as a return for as
+ * long as it is kept, whatever happens to the departure's own row.
+ */
+export const peopleDirectoryChange = pgTable(
+  'people_directory_change',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => peopleDirectorySync.organizationId, { onDelete: 'cascade' }),
+    personKey: text('person_key').notNull(),
+    kind: text('kind').$type<'joined' | 'left' | 'changed'>().notNull(),
+    /** The person's published details before the change; for `joined`, when they last left, if they did. */
+    before: jsonb('before').$type<Record<string, string | null>>(),
+    /** The person's published details after the change; null for `left`. */
+    after: jsonb('after').$type<Record<string, string | null>>(),
+    managers: text('managers').array().notNull(),
+    /** For a return, the departure's `managers`, who alone may see it as one; null for anything else. */
+    departedManagers: text('departed_managers').array(),
+    publishedAt: timestamp('published_at').notNull().defaultNow(),
+  },
+  (table) => [
+    index('people_directory_change_published_idx').on(table.organizationId, table.publishedAt),
+    index('people_directory_change_expiry_idx').on(table.publishedAt),
+  ]
 )
 
 /**
