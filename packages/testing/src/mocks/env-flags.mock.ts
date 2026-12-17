@@ -26,6 +26,7 @@ interface EnvFlagsMockState {
   isMcpOauthClientMetadataDocumentEnabled: boolean
   isBillingEnabled: boolean
   isEmailVerificationEnabled: boolean
+  isEmailConfigured: boolean
   isAuthDisabled: boolean
   egressAllowedHosts: string | undefined
   egressAllowedIpRanges: string | undefined
@@ -80,6 +81,7 @@ const defaultEnvFlagsState: EnvFlagsMockState = {
   isMcpOauthClientMetadataDocumentEnabled: false,
   isBillingEnabled: false,
   isEmailVerificationEnabled: false,
+  isEmailConfigured: false,
   isAuthDisabled: false,
   egressAllowedHosts: undefined,
   egressAllowedIpRanges: undefined,

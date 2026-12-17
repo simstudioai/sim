@@ -28,7 +28,7 @@ These are set on **Sim**, not on the Mothership.
 ## Use the Mothership on Sim Cloud [#use-the-sim-hosted-service]
 
 1. Sign in to [sim.ai](https://www.sim.ai) with an account on a paid plan or with credits (Chat refuses a free account's key) and create a key at [sim.ai/selfhost/settings/chat-keys](https://www.sim.ai/selfhost/settings/chat-keys). The page exists only on Sim Cloud, not on your deployment.
-2. Set `COPILOT_API_KEY` to it, keep the other defaults, and recreate the app. On Compose, `npx sim-setup add chat` writes it for you.
+2. Set `COPILOT_API_KEY` to it, keep the other defaults, and recreate the app. On Compose, `npx sim-setup add chat` writes it for you; with Helm, add it to your [app secrets](/platform/self-hosting/kubernetes#secret-stores).
 3. Remove `NEXT_PUBLIC_CHAT_DISABLED`, or set it to `false`.
 
 Chat attachments are stored with your other uploads; see [Object storage](/platform/self-hosting/object-storage).
@@ -42,7 +42,7 @@ Without a Mothership, set `NEXT_PUBLIC_CHAT_DISABLED=true` on the app. Workspace
 <Tabs items={['Kubernetes (Helm)', 'Docker']}>
   <Tab value="Kubernetes (Helm)">
 
-The chart's `copilot` values deploy the Mothership, its own PostgreSQL (bundled, or external through `copilot.database`), and a migrations Job. Start from `helm/sim/examples/values-copilot.yaml`.
+The chart's `copilot` values deploy the Mothership, its own PostgreSQL (bundled, or external through `copilot.database`), and a migrations Job. Start from `helm/sim/examples/values-copilot.yaml`, and remove `NEXT_PUBLIC_CHAT_DISABLED` from your values if you set it.
 
 | Value | Notes |
 | --- | --- |
@@ -58,7 +58,7 @@ Left empty, `INTERNAL_API_SECRET` is the app's (map it when you use External Sec
 
 The image is Linux amd64 only, so set `copilot.server.nodeSelector` to `kubernetes.io/arch: amd64` on a cluster with Arm nodes.
 
-With the Mothership enabled, the chart points the app at it: `SIM_AGENT_API_URL` is the in-cluster Service, `MOTHERSHIP_SIM_TRANSPORT` is `direct`, and `COPILOT_API_KEY` comes from the Mothership's Secret. A key you set in `app.env` or map through `externalSecrets.remoteRefs.app` wins. With `app.secrets.existingSecret`, the chart sets none of them, so store them in that Secret. The app's NetworkPolicy also allows traffic to and from the Mothership pods.
+With the Mothership enabled, the chart points the app at it: `SIM_AGENT_API_URL` is the in-cluster Service, `MOTHERSHIP_SIM_TRANSPORT` is `direct`, and `COPILOT_API_KEY` comes from the Mothership's Secret. A value you set in `app.env` or your app Secret wins. With `app.secrets.existingSecret`, add `COPILOT_API_KEY` to that Secret yourself, with the same value as `COPILOT_INBOUND_API_KEY`. The app's NetworkPolicy also allows traffic to and from the Mothership pods.
 
 Each Mothership pod gets 120 seconds to hand its in-flight chats to another replica on shutdown (`copilot.server.terminationGracePeriodSeconds`). Keep it about 30 seconds above the Mothership's `COPILOT_SHUTDOWN_HANDOFF_MS`.
 
@@ -92,7 +92,7 @@ Chat's code tools and document generation run in Sim's [sandbox provider](/platf
 
 For AWS GovCloud (US), see [Reference architectures](/platform/self-hosting/reference-architectures#aws-govcloud-us).
 
-Chat content goes to the model providers you configure. Each request also reports a user ID, a request ID, and its source to Sim's license service; that report contains no prompts, tool data, or provider credentials.
+Chat content goes to the model providers you configure. The Mothership sends its license key to Sim's license service at startup and every hour. Each chat request also sends the license key, an internal user ID, a request ID, and its source, to record usage. Neither contains prompts, tool data, or provider credentials.
 
 ## Verify
 

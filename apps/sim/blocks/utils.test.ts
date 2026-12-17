@@ -717,23 +717,12 @@ describe('getApiKeyRequiredCondition', () => {
     ).not.toHaveProperty('not', true)
   })
 
-  it('still requires the key for a BYOK-only provider on self-hosted Sim', () => {
+  it('leaves the key optional on self-hosted Sim only where a workspace key runs the model', () => {
     setEnvFlags({ isHosted: false })
-    expect(isRequired('vercel-ai-gateway/google/gemini-3.6-flash')).toBe(true)
-  })
-
-  it('decides self-hosted without reading values, so the SDK catalog can project it', () => {
-    setEnvFlags({ isHosted: false })
-    const values = new Proxy(
-      {},
-      {
-        get: () => {
-          throw new Error('read a value')
-        },
-      }
-    )
-    const condition = getApiKeyRequiredCondition()(values)
-    expect(evaluateSubBlockCondition(condition, { model: 'openrouter/any' })).toBe(true)
+    expect(isRequired('claude-sonnet-4-5')).toBe(false)
+    expect(isRequired('vercel-ai-gateway/google/gemini-3.6-flash')).toBe(false)
+    expect(isRequired('openrouter/any')).toBe(true)
+    expect(isRequired('<start.model>')).toBe(true)
   })
 
   it('reads the provider from the namespace when the model is a reference under it', () => {

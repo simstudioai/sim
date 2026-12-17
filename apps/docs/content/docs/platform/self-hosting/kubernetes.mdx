@@ -97,6 +97,7 @@ Save as `my-values.yaml`, replacing the host and ingress class:
 app:
   env:
     NEXT_PUBLIC_APP_URL: "https://sim.yourdomain.com"
+    NEXT_PUBLIC_CHAT_DISABLED: "true"   # remove once you connect Chat
 
 ingress:
   enabled: true
@@ -114,11 +115,13 @@ postgresql:
     size: 50Gi
 ```
 
-- With External Secrets, `NEXT_PUBLIC_APP_URL` goes in `app.envDefaults` and `realtime.envDefaults` instead; see the [External Secrets example](#secret-store-examples).
+- With External Secrets, both settings go in `app.envDefaults` instead, and `NEXT_PUBLIC_APP_URL` in `realtime.envDefaults` too; see the [External Secrets example](#secret-store-examples).
 - Realtime admits `NEXT_PUBLIC_APP_URL` and any `TRUSTED_ORIGINS` (and, outside production, `http://localhost:3000` and `3001`). In existing-Secret mode, set `NEXT_PUBLIC_APP_URL` in the Secret or `app.env`; a realtime image older than the chart also needs `BETTER_AUTH_URL` there.
 - Realtime is served on the app host under `/socket.io`. For a separate realtime host, set `ingress.realtime.host`; the chart points the app at it with `NEXT_PUBLIC_SOCKET_URL` (in existing-Secret mode, set that yourself). Cover both hosts with the certificate.
 - The `null` removes the chart's default ingress-nginx annotation. Configure your controller's own HTTPS redirect, body size, WebSocket, timeout, and streaming settings; see [Networking](/platform/self-hosting/networking).
 - Add [object storage](/platform/self-hosting/object-storage), [email](/platform/self-hosting/email), and model provider keys through the same secret strategy. The chart [refuses more than one app replica](/platform/self-hosting/object-storage#more-than-one-app-replica) without object storage.
+- [Chat](/platform/self-hosting/chat) needs `COPILOT_API_KEY` or your own Mothership. Until you connect one, `NEXT_PUBLIC_CHAT_DISABLED` hides it.
+- With `networkPolicy.enabled`, pods reach only port 443 outside the cluster. Allow an external database or Redis in `networkPolicy.egress`; see [Security](/platform/self-hosting/security).
 - The chart bundles Redis. To use your own, see [Redis](/platform/self-hosting/redis#configuration).
 
 Create the namespace and the TLS Secret, or let your certificate manager populate `sim-tls`:
@@ -179,6 +182,7 @@ postgresql:
 app:
   envDefaults:
     NEXT_PUBLIC_APP_URL: "https://sim.yourdomain.com"
+    NEXT_PUBLIC_CHAT_DISABLED: "true"   # remove once you connect Chat
 realtime:
   envDefaults:
     NEXT_PUBLIC_APP_URL: "https://sim.yourdomain.com"

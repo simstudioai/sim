@@ -20,11 +20,7 @@ import { redactDatabaseQueryError } from '@/lib/core/errors/database-query-error
 import { UserFailure } from '@/lib/core/errors/user-failure'
 import { decryptSecret } from '@/lib/core/security/encryption'
 import { withinDeadline } from '@/lib/core/utils/deadline'
-import {
-  BYOK_ONLY_PROVIDERS,
-  isBYOKOnlyProvider,
-  runsOnHostedWorkspaceKey,
-} from '@/providers/byok-only'
+import { BYOK_ONLY_PROVIDERS, isBYOKOnlyProvider, runsOnWorkspaceKey } from '@/providers/byok-only'
 import { getHostedModels } from '@/providers/models'
 import { PROVIDER_PLACEHOLDER_KEY } from '@/providers/utils'
 import type { BYOKProviderId } from '@/tools/types'
@@ -285,15 +281,14 @@ async function findBYOKKeyPool(
 
 /**
  * No key reached a model that needs one: the author can fix it, so it is a {@link UserFailure},
- * not a fault. It names the BYOK settings only where a workspace key would be used: on hosted Sim,
- * for a provider that runs on one.
+ * not a fault. It names the BYOK settings only where a workspace key would be used
+ * ({@link runsOnWorkspaceKey}).
  */
 export class MissingApiKeyError extends UserFailure {
   constructor(provider: string, model: string, providerName: string = provider) {
-    const where =
-      isHosted && runsOnHostedWorkspaceKey(provider)
-        ? "Add one under Settings → BYOK, or enter one in the block's API Key field."
-        : "Enter one in the block's API Key field."
+    const where = runsOnWorkspaceKey(provider, isHosted)
+      ? "Add one under Settings → BYOK, or enter one in the block's API Key field."
+      : "Enter one in the block's API Key field."
     super(`API key is required for ${providerName} ${model}. ${where}`)
     this.name = 'MissingApiKeyError'
   }
@@ -527,7 +522,6 @@ export async function getApiKeyWithBYOK(
   const byokProviderId = isGeminiModel ? 'google' : (provider as BYOKProviderId)
 
   if (
-    isHosted &&
     workspaceId &&
     (isOpenAIModel ||
       isClaudeModel ||
@@ -538,12 +532,12 @@ export async function getApiKeyWithBYOK(
       isKimiModel ||
       isTypeSafeModel)
   ) {
-    const hostedModels = getHostedModels()
-    const isModelHosted = hostedModels.some((m) => m.toLowerCase() === model.toLowerCase())
+    const isModelHosted =
+      isHosted && getHostedModels().some((m) => m.toLowerCase() === model.toLowerCase())
 
     logger.debug('BYOK check', { provider, model, workspaceId, isHosted, isModelHosted })
 
-    if (isModelHosted || isMistralModel) {
+    if (!isHosted || isModelHosted || isMistralModel) {
       const byokResult = await getBYOKKey(workspaceId, byokProviderId, { signal })
       if (byokResult) {
         logger.info('Using BYOK key', { provider, model, workspaceId, scope: byokResult.scope })

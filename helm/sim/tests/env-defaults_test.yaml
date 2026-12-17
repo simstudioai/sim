@@ -338,3 +338,19 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].env
           content: { name: OLLAMA_URL, value: "http://ollama.example:11434" }
+
+  - it: lists a default once when extraEnvVars sets it
+    template: deployment-app.yaml
+    set:
+      <<: *defaults
+      extraEnvVars:
+        - name: LOG_LEVEL
+          value: WARN
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: LOG_LEVEL, value: WARN }
+          count: 1
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: { name: LOG_LEVEL, value: INFO }

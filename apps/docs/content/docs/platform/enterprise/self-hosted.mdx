@@ -13,7 +13,7 @@ This guide covers the standard billing-disabled configuration. If billing is ena
 
 ## Enable the feature set
 
-Set the server flag, then restart the application:
+Set the server flag, then recreate the app so it reads the new value (`docker compose -f docker-compose.prod.yml up -d`, or `helm upgrade`); a plain restart keeps the old one:
 
 ```bash
 ENTERPRISE_ENABLED=true
@@ -81,7 +81,7 @@ Generate an admin key once:
 openssl rand -hex 32
 ```
 
-Persist that value as `ADMIN_API_KEY` in the **application's environment**, then restart the application. Use the same value in the shell or client issuing the following requests:
+Persist that value as `ADMIN_API_KEY` in the **application's environment**, then recreate the app. Use the same value in the shell or client issuing the following requests:
 
 ```bash
 ADMIN_API_KEY='<the-same-key-configured-on-the-application>'
@@ -240,9 +240,9 @@ JavaScript without `import`, `require`, a selected sandbox, or a sandbox file-pa
 
 | Symptom | Check |
 | --- | --- |
-| A settings section is missing | Check its server flag and restart the app after changing environment variables. These values load at boot; a rebuild is not needed. |
-| The login page has no SSO option, or Function has no Sandbox selector | Check `SSO_ENABLED` (or `ENTERPRISE_ENABLED`) and Sandbox readiness, then restart the app. Run `npx sim-setup doctor` to check Sandbox readiness. |
-| **Settings → Sandboxes** shows an upgrade notice | Check Sandbox entitlement, provider credentials, and the immutable Function base. |
+| A settings section is missing | Check its server flag, and recreate the app after changing environment variables; `docker compose restart` keeps the old ones. These values load at boot; a rebuild is not needed. |
+| The login page has no SSO option, or Function has no Sandbox selector | Check `SSO_ENABLED` (or `ENTERPRISE_ENABLED`) and Sandbox readiness, then recreate the app. Run `npx sim-setup doctor` to check Sandbox readiness. |
+| **Settings → Sandboxes** is missing | Check Sandbox entitlement, provider credentials, and the immutable Function base. |
 | An enabled feature has no effect in a workspace | Confirm that the workspace belongs to an organization. Use the backfill or workspace move procedure if needed. |
 | Retention deletes nothing | Check `DATA_RETENTION_ENABLED`, explicit windows, scheduler requests, and `CRON_SECRET`. |
 

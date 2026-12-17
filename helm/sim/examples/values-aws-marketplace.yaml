@@ -29,7 +29,7 @@
 #        aws iam create-service-linked-role --aws-service-name license-manager.amazonaws.com
 #   4. S3 buckets for uploads, in the region set below: one per name under app.env
 #      (S3_BUCKET_NAME and the S3_*_BUCKET_NAME purpose buckets), e.g.
-#        aws s3 mb s3://sim-workspace-files --region us-east-1
+#        aws s3 mb s3://acme-sim-workspace-files --region us-east-1
 #   5. An ACM certificate for the two hostnames below.
 #   6. Two Secrets in the install namespace (no secret ever goes in this file). The template's
 #      DatabasePasswordArn and CacheAuthTokenArn outputs are the ARNs of the Secrets Manager
@@ -66,10 +66,10 @@ app:
     # multipart), or add AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY to sim-app-secrets.
     STORAGE_PROVIDER: "s3"
     AWS_REGION: "us-east-1" # EDIT: the bucket's region
-    S3_BUCKET_NAME: "sim-workspace-files" # EDIT
+    S3_BUCKET_NAME: "acme-sim-workspace-files" # EDIT
     # EDIT: execution files need their own bucket; every other purpose uses
     # S3_BUCKET_NAME unless you set its S3_*_BUCKET_NAME.
-    S3_EXECUTION_FILES_BUCKET_NAME: "sim-execution-files"
+    S3_EXECUTION_FILES_BUCKET_NAME: "acme-sim-execution-files" # EDIT
 
 realtime:
   replicaCount: 2
