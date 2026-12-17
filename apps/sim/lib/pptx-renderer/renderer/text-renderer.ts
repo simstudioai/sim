@@ -469,16 +469,25 @@ function generateAutoNumber(type: string, index: number): string {
     case 'romanLcPeriod':
       return `${toRoman(num).toLowerCase()}.`
     case 'alphaUcPeriod':
-      return `${String.fromCharCode(64 + (((num - 1) % 26) + 1))}.`
+      return `${toLetters(num)}.`
     case 'alphaLcPeriod':
-      return `${String.fromCharCode(96 + (((num - 1) % 26) + 1))}.`
+      return `${toLetters(num).toLowerCase()}.`
     case 'alphaUcParenR':
-      return `${String.fromCharCode(64 + (((num - 1) % 26) + 1))})`
+      return `${toLetters(num)})`
     case 'alphaLcParenR':
-      return `${String.fromCharCode(96 + (((num - 1) % 26) + 1))})`
+      return `${toLetters(num).toLowerCase()})`
     default:
       return `${num}.`
   }
+}
+
+/** 1 is `A`, 26 is `Z` and 27 is `AA`. */
+function toLetters(num: number): string {
+  let result = ''
+  for (let n = num; n > 0; n = Math.floor((n - 1) / 26)) {
+    result = String.fromCharCode(65 + ((n - 1) % 26)) + result
+  }
+  return result
 }
 
 function toRoman(num: number): string {

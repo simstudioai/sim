@@ -161,6 +161,17 @@ describe('a list of numbers', () => {
     expect(paragraphs.map(([marker]) => marker.text)).toEqual(['3. ', '4. ', '5. '])
   })
 
+  it('goes on to two letters after the last one', () => {
+    const letter = paragraph(
+      'Step',
+      '<a:pPr><a:buAutoNum type="alphaLcPeriod" startAt="26"/></a:pPr>'
+    )
+
+    const paragraphs = renderText('<p:ph idx="1"/>', letter + letter)
+
+    expect(paragraphs.map(([marker]) => marker.text)).toEqual(['z. ', 'aa. '])
+  })
+
   it.each(['Infinity', '1e15', '0', '-4', '2.5'])('ignores a start of %s', (startAt) => {
     const [[marker]] = renderText(
       '<p:ph idx="1"/>',
