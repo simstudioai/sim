@@ -219,19 +219,43 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     models: [
       {
         id: 'jev-latest',
-        pricing: { input: 0.042, output: 0, updatedAt: '2026-09-22' },
+        pricing: { input: 0.042, output: 0, updatedAt: '2026-12-17' },
         capabilities: { evaluation: true, memory: false },
         contextWindow: 64000,
       },
       {
+        id: 'jev-1.16.0',
+        pricing: {
+          input: 0.021,
+          output: 0,
+          scheduled: { effectiveFrom: '2027-01-01T00:00:00Z', input: 0.042, output: 0 },
+          updatedAt: '2026-12-17',
+        },
+        capabilities: { evaluation: true, memory: false },
+        contextWindow: 64000,
+        releaseDate: '2026-12-16',
+      },
+      {
+        id: 'jev-1.14.0',
+        pricing: { input: 0.042, output: 0, updatedAt: '2026-12-17' },
+        capabilities: { evaluation: true, memory: false },
+        contextWindow: 64000,
+        releaseDate: '2026-10-14',
+      },
+      {
         id: 'jev-1.13.0',
-        pricing: { input: 0.042, output: 0, updatedAt: '2026-09-22' },
+        pricing: { input: 0.042, output: 0, updatedAt: '2026-12-17' },
         capabilities: { evaluation: true, memory: false },
         contextWindow: 64000,
       },
       {
         id: 'jev-preview',
-        pricing: { input: 0.042, output: 0, updatedAt: '2026-09-22' },
+        pricing: {
+          input: 0.021,
+          output: 0,
+          scheduled: { effectiveFrom: '2027-01-01T00:00:00Z', input: 0.042, output: 0 },
+          updatedAt: '2026-12-17',
+        },
         capabilities: { evaluation: true, memory: false },
         contextWindow: 64000,
       },

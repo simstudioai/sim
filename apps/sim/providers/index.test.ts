@@ -2222,6 +2222,31 @@ describe('native evaluation provider boundary', () => {
     }
   )
 
+  it.each([
+    ['jev-latest', 'jev-1.14.0'],
+    ['jev-preview', 'jev-1.16.0'],
+  ])('bills hosted %s when TypeSafe answers with %s', async (alias, version) => {
+    mockGetApiKeyWithBYOK.mockResolvedValue({ apiKey: 'hosted-typesafe-key', isBYOK: false })
+    mockExecuteRequest.mockResolvedValue({
+      content: '{}',
+      model: version,
+      tokens: { input: 100, output: 10, total: 110 },
+      cost: { input: 0.0000042, output: 0, total: 0.0000042 },
+    })
+    const result = await executeProviderRequest('typesafe', {
+      model: alias,
+      workspaceId: 'test-workspace',
+      evaluation: {
+        state: 'Task complete',
+        questions: { passed: { type: 'noul', instructions: 'Passed?' } },
+      },
+    })
+    expect(result).toMatchObject({
+      model: version,
+      cost: { input: 0.0000084, output: 0, total: 0.0000084 },
+    })
+  })
+
   it.each([false, true])('applies Jev streaming billing consistently, BYOK=%s', async (isBYOK) => {
     mockGetApiKeyWithBYOK.mockResolvedValue({ apiKey: 'resolved-typesafe-key', isBYOK })
     const streaming: StreamingExecution = {

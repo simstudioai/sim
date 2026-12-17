@@ -807,6 +807,8 @@ export const DOCS_MANIFEST: readonly string[] = [
   'models/tokens.mdx',
   'models/typesafe.mdx',
   'models/typesafe/jev-1-13-0.mdx',
+  'models/typesafe/jev-1-14-0.mdx',
+  'models/typesafe/jev-1-16-0.mdx',
   'models/typesafe/jev-latest.mdx',
   'models/typesafe/jev-preview.mdx',
   'models/vertex.mdx',
