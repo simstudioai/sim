@@ -19269,7 +19269,7 @@
         }
       },
       "RetiredItemsNotMovable": {
-        "description": "Nothing moved. `error.details.items` names each item that cannot move and its `reason`: `missing_dependency` (listed in `missing`), `not_found`, `already_moved`, `busy` (retry once its sync, import or indexing ends), `too_many_documents` (move fewer knowledge bases at once), or one that needs the whole workspace transferred: `search_index`, `source_permissions` (access follows a connected source), `too_large`, `unchecked_content` (too much markup to find the files it displays). Without `items`, retry the request.",
+        "description": "Nothing moved. `error.details.items` names each item that cannot move and its `reason`: `missing_dependency` (listed in `missing`), `not_found`, `already_moved`, `busy` (retry once its sync, import or indexing ends), `too_many_documents` (move fewer knowledge bases at once), or one that needs the whole workspace transferred: `search_index`, `source_permissions` (access follows a connected source), `too_large`, `unchecked_content` (too much markup to find the files it displays). Without `items`, something else changed in the workspace during the move, such as a name being taken; retry the request.",
         "content": {
           "application/json": {
             "schema": {
