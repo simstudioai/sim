@@ -12,11 +12,16 @@ import { generateId } from '@sim/utils/id'
 import { eq } from 'drizzle-orm'
 import { resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import { decryptSecret } from '@/lib/core/security/encryption'
-import { MANAGED_MCP_CONNECTORS } from '@/lib/credential-groups/managed-mcp-connectors'
+import {
+  GLEAN_SIGN_IN_SCOPES,
+  MANAGED_MCP_CONNECTORS,
+  requireManagedMcpConnectorUrl,
+} from '@/lib/credential-groups/managed-mcp-connectors'
 import {
   getMcpOauthClientMetadataUrl,
   getMcpOauthRedirectUrl,
 } from '@/lib/mcp/oauth/client-metadata'
+import { assertPinnedOauthOrigin, pinnedClientAuthentication } from '@/lib/mcp/oauth/origin-pin'
 import { getSharedHubSpotMcpClient, getSharedZoomMcpClient } from '@/lib/mcp/oauth/shared-clients'
 import {
   clearClient,
@@ -51,6 +56,13 @@ export interface PreregisteredClient {
    * the issuer of the current grant, so the SDK never presents the secret to another server.
    */
   issuer?: string
+  /**
+   * The only origin the token and authorization endpoints may be on. Set for a registration
+   * whose authorization server is known to share its MCP server's host. It also reduces a token
+   * refusal to its error code, treats a 5xx as an outage, keeps the recorded scopes when a
+   * response omits them, and keeps a person's grant when the server refuses the client.
+   */
+  authorizationOrigin?: string
 }
 
 /**
@@ -98,6 +110,8 @@ export class SimMcpOauthProvider implements OAuthClientProvider {
   private readonly scope?: string
   private readonly preregistered?: PreregisteredClient
   private readonly preserveGrant: boolean
+  /** Defined only for a pinned registration, so every other client keeps the SDK's own handling. */
+  addClientAuthentication?: OAuthClientProvider['addClientAuthentication']
 
   constructor({
     row,
@@ -111,6 +125,7 @@ export class SimMcpOauthProvider implements OAuthClientProvider {
     this.scope = preregistered?.scope ?? scope
     this.preregistered = preregistered
     this.preserveGrant = preserveGrant
+    this.addClientAuthentication = pinnedClientAuthentication(preregistered)
   }
 
   private assertMayChangeGrant(step: string): void {
@@ -190,6 +205,11 @@ export class SimMcpOauthProvider implements OAuthClientProvider {
   }
 
   async redirectToAuthorization(authorizationUrl: URL): Promise<void> {
+    assertPinnedOauthOrigin(
+      authorizationUrl,
+      this.preregistered?.authorizationOrigin,
+      'authorization endpoint'
+    )
     throw new McpOauthRedirectRequired(authorizationUrl.toString())
   }
 
@@ -290,6 +310,13 @@ export async function loadPreregisteredClient(
     if (!row.clientId || !row.clientSecret)
       throw new Error('HubSpot OAuth registration is incomplete')
   }
+  if (row.connectorId === 'glean') {
+    // Returning nothing would hand back an unpinned provider, so a Glean row never does.
+    if (!row.url || row.authType !== 'oauth' || !row.groupId || !row.enabled || row.deletedAt)
+      throw new Error('Glean OAuth registration is not available')
+    if (!row.clientId || !row.clientSecret)
+      throw new Error('Glean OAuth registration is incomplete')
+  }
   const issuer =
     row.connectorId === 'hubspot' ? MANAGED_MCP_CONNECTORS.hubspot.authorizationServer : undefined
   if (!row.clientId) return undefined
@@ -304,6 +331,17 @@ export async function loadPreregisteredClient(
         error: toError(error).message,
       })
       throw new Error('Failed to decrypt preregistered MCP OAuth client secret')
+    }
+  }
+  if (row.connectorId === 'glean' && row.url) {
+    // Glean's authorization server shares the tenant's backend host. Its exact issuer string is
+    // only known from discovery, so the registration is pinned by origin instead of by issuer.
+    return {
+      clientId: row.clientId,
+      clientSecret,
+      scope: GLEAN_SIGN_IN_SCOPES.join(' '),
+      tokenEndpointAuthMethod: 'client_secret_post',
+      authorizationOrigin: new URL(requireManagedMcpConnectorUrl('glean', row.url)).origin,
     }
   }
   return { clientId: row.clientId, clientSecret, issuer }

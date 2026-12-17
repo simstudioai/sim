@@ -373,6 +373,14 @@ export const createCredentialGroupMcpConnectorBodySchema = z.discriminatedUnion(
       oauthClientSecret: z.string().trim().min(1).max(2048).optional(),
     })
     .strict(),
+  z
+    .object({
+      connectorId: z.literal('glean'),
+      url: z.string().trim().url('Enter a valid Glean MCP URL').max(2048),
+      oauthClientId: z.string().trim().min(1, 'OAuth Client ID is required').max(512),
+      oauthClientSecret: z.string().trim().min(1, 'OAuth Client Secret is required').max(2048),
+    })
+    .strict(),
 ])
 
 const updateCredentialGroupMcpConnectorBodySchema = z

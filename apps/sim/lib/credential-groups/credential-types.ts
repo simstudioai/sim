@@ -1,4 +1,5 @@
 import {
+  isCatalogManagedMcpConnector,
   MANAGED_MCP_CONNECTOR_IDS,
   MANAGED_MCP_CONNECTORS,
 } from '@/lib/credential-groups/managed-mcp-connectors'
@@ -19,6 +20,18 @@ export const ORGANIZATION_CREDENTIAL_TYPES: readonly OrganizationCredentialType[
   'personal_token:gitlab',
 ]
 
+/**
+ * The account types a workspace can be allowed to use. Import-only connectors are left out, so no
+ * grant, selected or for every type, lets a workspace reach their sign-ins.
+ */
+export const WORKSPACE_GRANTABLE_CREDENTIAL_TYPES: readonly OrganizationCredentialType[] =
+  ORGANIZATION_CREDENTIAL_TYPES.filter(
+    (type) =>
+      !MANAGED_MCP_CONNECTOR_IDS.some(
+        (id) => type === `mcp:${id}` && !isCatalogManagedMcpConnector(id)
+      )
+  )
+
 export function isOrganizationCredentialType(value: string): value is OrganizationCredentialType {
   return ORGANIZATION_CREDENTIAL_TYPES.some((type) => type === value)
 }
@@ -38,5 +51,7 @@ export function getOrganizationCredentialTypeCatalog() {
       label: MANAGED_MCP_CONNECTORS[provider].name,
     })),
     { id: 'personal_token:gitlab' as const, label: 'GitLab' },
-  ].sort((left, right) => left.label.localeCompare(right.label))
+  ]
+    .filter((entry) => WORKSPACE_GRANTABLE_CREDENTIAL_TYPES.includes(entry.id))
+    .sort((left, right) => left.label.localeCompare(right.label))
 }

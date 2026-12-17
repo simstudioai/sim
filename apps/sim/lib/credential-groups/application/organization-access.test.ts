@@ -62,7 +62,7 @@ import {
   startOrganizationAccountConnection,
 } from '@/lib/credential-groups/application/organization-accounts'
 import { buildOrganizationAccountAccessPolicy } from '@/lib/credential-groups/application/workspace-access-policy'
-import { ORGANIZATION_CREDENTIAL_TYPES } from '@/lib/credential-groups/credential-types'
+import { WORKSPACE_GRANTABLE_CREDENTIAL_TYPES } from '@/lib/credential-groups/credential-types'
 import { ResourcePolicyRevisionConflictError } from '@/lib/resource-policies/repository'
 
 const mocks = {
@@ -315,7 +315,10 @@ describe('organization workspace sharing administration', () => {
     queueTableRows(schemaMock.member, [{ role: 'admin' }])
     const grants = Array.from({ length: 1000 }, (_, index) => ({
       workspaceId: `workspace-${index}`,
-      access: { mode: 'selected' as const, credentialTypes: [...ORGANIZATION_CREDENTIAL_TYPES] },
+      access: {
+        mode: 'selected' as const,
+        credentialTypes: [...WORKSPACE_GRANTABLE_CREDENTIAL_TYPES],
+      },
     }))
     queueTableRows(
       schemaMock.workspace,
