@@ -36,6 +36,9 @@ const v2AccessRequestPreviewSchema = z.discriminatedUnion('resolutionKind', [
   accessRequestPreviewResponseSchema.options[2].meta({
     id: 'V2WorkspaceMembershipAccessRequestPreview',
   }),
+  accessRequestPreviewResponseSchema.options[3].meta({
+    id: 'V2WorkspaceBudgetAccessRequestPreview',
+  }),
 ])
 
 const v2OrganizationAccessRequestParamsSchema = z.object({
@@ -123,23 +126,27 @@ export const v2ResolveAccessRequestBodySchema = z.discriminatedUnion('action', [
     action: z
       .literal('apply')
       .describe(
-        'Apply the reviewed change to the governing group, member credit cap, or workspace membership.'
+        'Apply the reviewed change to the governing group, member credit cap, workspace membership, or workspace credit budget.'
       ),
     expectedFingerprint:
       resolveAccessRequestBodySchema.options[0].shape.expectedFingerprint.describe(
         'Fingerprint from Preview Organization Access Request. Review its changes and impact before applying; a stale preview returns a conflict.'
       ),
     newLimitCredits: resolveAccessRequestBodySchema.options[0].shape.newLimitCredits.describe(
-      'Required only for a usage-limit request: a whole-number credit cap greater than the current cap. Omit for permission requests.'
+      'Required only for a usage-limit request: a whole-number credit cap greater than the current cap. Omit for other requests.'
     ),
     permission: resolveAccessRequestBodySchema.options[0].shape.permission.describe(
       'Only for a workspace membership request: the workspace permission to grant, at most the one requested and above any the requester holds. Omit to grant the requested permission.'
     ),
+    newWorkspaceLimitCredits:
+      resolveAccessRequestBodySchema.options[0].shape.newWorkspaceLimitCredits.describe(
+        'Required only for a workspace credit budget request: the new monthly budget in whole credits, greater than the current budget. Omit for other requests.'
+      ),
   }),
   resolveAccessRequestBodySchema.options[1].extend({
     action: z
       .literal('decline')
-      .describe('Decline the request without changing permissions or credit limits.'),
+      .describe('Decline the request without changing permissions, credit limits, or budgets.'),
     reason: resolveAccessRequestBodySchema.options[1].shape.reason.describe(
       'Required explanation for declining this request.'
     ),

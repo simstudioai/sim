@@ -200,6 +200,11 @@ export const V2_ROUTES: readonly V2RouteEntry[] = [
       import('@/app/api/v2/knowledge/[knowledgeBaseId]/connectors/[connectorId]/documents/route'),
   },
   {
+    pattern: '/api/v2/knowledge/{knowledgeBaseId}/connectors/{connectorId}/restore',
+    load: () =>
+      import('@/app/api/v2/knowledge/[knowledgeBaseId]/connectors/[connectorId]/restore/route'),
+  },
+  {
     pattern: '/api/v2/knowledge/{knowledgeBaseId}/connectors/{connectorId}/sync',
     load: () =>
       import('@/app/api/v2/knowledge/[knowledgeBaseId]/connectors/[connectorId]/sync/route'),

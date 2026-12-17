@@ -159,6 +159,7 @@ export const AuditAction = {
   CONNECTOR_UPDATED: 'connector.updated',
   CONNECTOR_DELETED: 'connector.deleted',
   CONNECTOR_SYNCED: 'connector.synced',
+  CONNECTOR_RESTORED: 'connector.restored',
 
   GLEAN_IMPORT_STARTED: 'glean_import.started',
 

@@ -124,6 +124,7 @@ import {
   v2ListKnowledgeTagsContract,
   v2RelocateKnowledgeFolderContract,
   v2RestoreKnowledgeBaseContract,
+  v2RestoreKnowledgeConnectorContract,
   v2SearchKnowledgeContract,
   v2SyncKnowledgeConnectorContract,
   v2UpdateKnowledgeBaseContract,
@@ -1078,7 +1079,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2CreateWorkspaceAccessRequestContract,
     summary: 'Create workspace access request',
     description:
-      'Request access using a target from Discover workspace access requests. Requires access to an organization-owned workspace with requests enabled; external collaborators use their workspace grant. Each requester can have 100 pending requests and submit 100 in 24 hours within the organization. Matching pending requests are reused; an existing request may be closed if access is already available. Permission approvals change the governing group for all affected members. Organization owners and Admins, and organization API keys with `access-requests:create`, can file for one of the organization’s members with `requesterUserId`, and record `context`: the request is the member’s, checked against what they can request and their request limits, and shows who filed it. A key must name a member. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
+      'Request access using a target from Discover workspace access requests. Requires access to an organization-owned workspace with requests enabled; external collaborators use their workspace grant. Each requester can have 100 pending requests and submit 100 in 24 hours within the organization. Matching pending requests are reused; an existing request may be closed if access is already available. Permission approvals change the governing group for all affected members. A workspace has one pending credit budget request at a time: filing another returns the one already pending, whichever Admin filed it, and the requester (including one named in `requesterUserId`) must be an Admin of the workspace. Organization owners and Admins, and organization API keys with `access-requests:create`, can file for one of the organization’s members with `requesterUserId`, and record `context`: the request is the member’s, checked against what they can request and their request limits, and shows who filed it. A key must name a member. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
     workspaceKeyUnsupported: true,
     handler: () =>
       import('@/app/api/v2/workspaces/[workspaceId]/access-requests/route').then(
@@ -1156,7 +1157,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2DeleteKnowledgeConnectorContract,
     summary: 'Delete knowledge connector',
     description:
-      'Delete a connector and optionally its synchronized documents. Documents are retained by default. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
+      "Delete a connector and optionally its synchronized documents. Documents are retained by default: when the organization's retention policy holds them, they are hidden until `restorableUntil` and can be brought back with the restore operation, and otherwise they remain as standalone documents. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
     workspaceKeyUnsupported: true,
     handler: () =>
       import('@/app/api/v2/knowledge/[knowledgeBaseId]/connectors/[connectorId]/route').then(
@@ -1397,7 +1398,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2DiscoverWorkspaceAccessRequestsContract,
     summary: 'Discover workspace access requests',
     description:
-      'Discover the access of the acting user, or with `forUserId` the named member, to features, integrations, models, tools, authentication methods, and member credit limits. Returns an empty list while requests are disabled. Requires access to the workspace; external collaborators use their workspace grant. Organization owners and Admins, and organization API keys with `access-requests:create`, can pass `forUserId` to see what one of the organization’s members can request. States and reasons are the member’s own, worded as the member sees them in Sim; a key must name a member. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.',
+      "Discover the access of the acting user, or with `forUserId` the named member, to features, integrations, models, tools, authentication methods, member credit limits, and the workspace's credit budget, which only its Admins can request while it has one. Returns an empty list while requests are disabled. Requires access to the workspace; external collaborators use their workspace grant. Organization owners and Admins, and organization API keys with `access-requests:create`, can pass `forUserId` to see what one of the organization’s members can request. States and reasons are the member’s own, worded as the member sees them in Sim; a key must name a member. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
     workspaceKeyUnsupported: true,
     handler: () =>
       import('@/app/api/v2/workspaces/[workspaceId]/access-requests/discovery/route').then(
@@ -2675,7 +2676,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2PreviewOrganizationAccessRequestContract,
     summary: 'Preview organization access request',
     description:
-      "Preview the current permission changes, affected group and audience, member credit cap, or workspace membership. Review `canApply`, `changes`, `impact`, and `fingerprint` before resolving. Permission changes affect the entire governing group, not only the requester. A workspace membership request, filed by a workspace Admin's invitation, adds only the requester to one workspace; it expires after 30 days, and neither its requester nor its filer can resolve it. Requires organization Admin access, or an organization API key with `access-requests:review`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+      "Preview the current permission changes, affected group and audience, member credit cap, workspace membership, or workspace credit budget. Review `canApply`, `changes`, `impact`, and `fingerprint` before resolving. Permission changes affect the entire governing group, not only the requester. A workspace membership request, filed by a workspace Admin's invitation, adds only the requester to one workspace; it expires after 30 days, and neither its requester nor its filer can resolve it. A workspace credit budget request, filed by a workspace Admin, raises that workspace's monthly budget; `workspaceBudget` shows the current budget and this month's usage, and it can no longer be applied once the budget is removed, the workspace is archived or leaves the organization, or the requester is no longer its Admin. Requires organization Admin access, or an organization API key with `access-requests:review`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
     workspaceKeyUnsupported: true,
     handler: () =>
       import(
@@ -2930,7 +2931,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2ResolveOrganizationAccessRequestContract,
     summary: 'Resolve organization access request',
     description:
-      'Apply a reviewed request or decline it with a reason. Applying requires the preview fingerprint; changed policy or membership returns a conflict. Credit requests also require a higher `newLimitCredits`. Membership requests take an optional `permission` no higher than the one requested. Already resolved requests are returned unchanged. Requires organization Admin access, or an organization API key with `access-requests:review`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
+      'Apply a reviewed request or decline it with a reason. Applying requires the preview fingerprint; changed policy or membership returns a conflict. Member credit-cap requests also require a higher `newLimitCredits`, and workspace credit budget requests a higher `newWorkspaceLimitCredits`; a field another kind of request takes is refused. Membership requests take an optional `permission` no higher than the one requested. Already resolved requests are returned unchanged. Requires organization Admin access, or an organization API key with `access-requests:review`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
     workspaceKeyUnsupported: true,
     handler: () =>
       import(
@@ -2958,6 +2959,17 @@ export const V2_MCP_OPERATIONS = {
       'Restore a knowledge base and the documents and connectors archived with it. Active knowledge bases return unchanged without a new audit event. An archived workspace returns `409`; an archived containing folder moves the restored knowledge base to the workspace root. Workspace folder trees exceeding 10,000 folders return `413`.\n\nOAuth scope: `api:write`.',
     handler: () =>
       import('@/app/api/v2/knowledge/[knowledgeBaseId]/restore/route').then((route) => route.POST),
+  },
+  restoreKnowledgeConnector: {
+    contract: v2RestoreKnowledgeConnectorContract,
+    summary: 'Restore knowledge connector',
+    description:
+      "Reconnect a connector deleted while the organization's retention policy held its documents. Its documents become readable again and it resumes syncing on the next scheduler pass. Restoring a connector that is already connected succeeds without changing it. Fails with 409 once `restorableUntil` has passed. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+    workspaceKeyUnsupported: true,
+    handler: () =>
+      import(
+        '@/app/api/v2/knowledge/[knowledgeBaseId]/connectors/[connectorId]/restore/route'
+      ).then((route) => route.POST),
   },
   restoreTable: {
     contract: v2RestoreTableContract,

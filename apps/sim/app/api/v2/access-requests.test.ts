@@ -104,6 +104,7 @@ const entry: AccessRequestDiscoveryEntry = {
   state: 'requestable',
   reason: null,
   pendingRequestId: null,
+  pendingRequestByAnother: false,
 }
 
 interface RouteCase {

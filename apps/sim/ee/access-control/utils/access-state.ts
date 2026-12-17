@@ -82,6 +82,7 @@ export function withPermissionGroupAccessState(
       )
       break
     case 'usage_limit':
+    case 'workspace_usage_limit':
       return config
   }
   const key = getAccessRequestTargetKey(target)

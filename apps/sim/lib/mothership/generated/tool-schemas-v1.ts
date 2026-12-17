@@ -7924,6 +7924,32 @@ export const TOOL_RUNTIME_SCHEMAS: Record<string, ToolRuntimeSchemaEntry> = {
           minLength: 1,
           maxLength: 255,
         },
+        startedAfter: {
+          description:
+            'Only people whose start date is on or after this date (YYYY-MM-DD). People with no start date are left out; withoutStartDate says how many.',
+          format: 'date',
+          type: 'string',
+        },
+        startedBefore: {
+          description:
+            'Only people whose start date is on or before this date (YYYY-MM-DD). People with no start date are left out; withoutStartDate says how many.',
+          format: 'date',
+          type: 'string',
+        },
+        groupBy: {
+          description:
+            'Count the people the filters match instead of listing them, by department, division, costCenter, employeeType, location, timezone or manager: total, then each value with its count, largest first, with unset for people with no value and other for values past the first 50. Values that differ only in case or spacing count together. manager counts each manager’s direct reports and gives their personId. Field filters match text a value contains, so listing a group with its field filter can also return values that contain it (such as Platform Engineering for Engineering); list a manager’s group exactly with managerPersonId.',
+          type: 'string',
+          enum: [
+            'department',
+            'division',
+            'costCenter',
+            'employeeType',
+            'location',
+            'timezone',
+            'manager',
+          ],
+        },
         cursor: {
           description: 'nextCursor from the previous page of the same query and filters.',
           type: 'string',

@@ -66,7 +66,11 @@ import { useCurrentWorkflow } from '@/app/workspace/[workspaceId]/w/[workflowId]
 import { useWorkflowExecution } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-workflow-execution'
 import { getWorkflowLockToggleIds } from '@/app/workspace/[workspaceId]/w/[workflowId]/utils'
 import { useDeleteWorkflow } from '@/app/workspace/[workspaceId]/w/hooks'
-import { RequestAccessModal } from '@/ee/access-requests/components/request-access-action'
+import { creditLimitTargetKind } from '@/ee/access-requests/components/credit-limit-request-action'
+import {
+  REQUESTED_BY_ANOTHER_ADMIN,
+  RequestAccessModal,
+} from '@/ee/access-requests/components/request-access-action'
 import { getMyAccessRequestHref } from '@/ee/access-requests/lib/navigation'
 import { useDiscoverAccessRequests } from '@/hooks/queries/access-requests'
 import { useCopilotChatSelection } from '@/hooks/queries/copilot-chat-selection'
@@ -239,18 +243,24 @@ export const Panel = memo(function Panel() {
     scope: usageLimitScope,
     isLoading: isUsageGateLoading,
   } = useUsageLimits({ workspaceId })
-  const isMemberLimitExceeded = usageExceeded && usageLimitScope === 'member'
-  const memberLimitRequest = useDiscoverAccessRequests(
-    { kind: 'workspace', workspaceId, targetKind: 'usage_limit', limit: 1, offset: 0 },
-    isMemberLimitExceeded
+  const creditLimitKind = usageExceeded ? creditLimitTargetKind(usageLimitScope) : null
+  const creditLimitRequest = useDiscoverAccessRequests(
+    {
+      kind: 'workspace',
+      workspaceId,
+      targetKind: creditLimitKind ?? 'usage_limit',
+      limit: 1,
+      offset: 0,
+    },
+    creditLimitKind !== null
   )
   const [showLimitRequest, setShowLimitRequest] = useState(false)
-  const memberLimitTarget =
-    isMemberLimitExceeded && memberLimitRequest.isSuccess && memberLimitRequest.data.enabled
-      ? memberLimitRequest.data.entries.find((entry) => entry.state === 'requestable')
+  const creditLimitTarget =
+    creditLimitKind && creditLimitRequest.isSuccess && creditLimitRequest.data.enabled
+      ? creditLimitRequest.data.entries.find((entry) => entry.state === 'requestable')
       : undefined
 
-  if (showLimitRequest && !memberLimitTarget) {
+  if (showLimitRequest && !creditLimitTarget) {
     setShowLimitRequest(false)
   }
 
@@ -281,12 +291,14 @@ export const Panel = memo(function Panel() {
     if (isUsageGateLoading) return
 
     if (usageExceeded) {
-      if (usageLimitScope === 'member' && memberLimitTarget) {
-        if (memberLimitTarget.pendingRequestId) {
+      if (creditLimitTarget) {
+        if (creditLimitTarget.pendingRequestByAnother) {
+          toast.error(REQUESTED_BY_ANOTHER_ADMIN)
+        } else if (creditLimitTarget.pendingRequestId) {
           router.push(
             getMyAccessRequestHref(
               { kind: 'workspace', workspaceId },
-              memberLimitTarget.pendingRequestId
+              creditLimitTarget.pendingRequestId
             )
           )
         } else {
@@ -838,11 +850,11 @@ export const Panel = memo(function Panel() {
           Workflow
         </Chip>
       </div>
-      {showLimitRequest && memberLimitTarget && (
+      {showLimitRequest && creditLimitTarget && (
         <RequestAccessModal
           scope={{ kind: 'workspace', workspaceId }}
-          target={memberLimitTarget.target}
-          label={memberLimitTarget.label}
+          target={creditLimitTarget.target}
+          label={creditLimitTarget.label}
           onClose={() => setShowLimitRequest(false)}
         />
       )}

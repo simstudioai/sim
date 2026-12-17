@@ -16,10 +16,15 @@ export const usageLimitUpdateSchema = z
   .refine((data) => data.context !== 'organization' || data.organizationId, {
     message: 'Organization ID is required when context is organization',
   })
-const creditLimitSchema = z
+/**
+ * A credit limit in whole credits: a member's cap, the default cap, or a workspace budget, as
+ * every surface that writes or reports one accepts it.
+ */
+export const creditLimitSchema = z
   .number()
   .int('Credit limit must be a whole number of credits')
   .min(0, 'Credit limit cannot be negative')
+  .max(Number.MAX_SAFE_INTEGER, 'Credit limit is too large')
 
 /** A member's own cap in whole credits, or null to follow the organization default. */
 export const memberCreditLimitUpdateSchema = z.object({

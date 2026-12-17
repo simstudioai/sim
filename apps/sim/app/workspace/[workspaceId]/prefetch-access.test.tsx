@@ -78,6 +78,7 @@ const discovery = {
       state: 'requestable',
       reason: null,
       pendingRequestId: null,
+      pendingRequestByAnother: false,
     },
   ],
   total: 1,

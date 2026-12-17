@@ -3,6 +3,7 @@ import type { CursorKey, ListSortOrder } from '@/lib/api/list-query'
 import type {
   AccessRequestDecision,
   AccessRequestFilingContext,
+  WorkspaceBudgetChange,
   WorkspaceMembershipChange,
 } from '@/ee/access-requests/lib/schemas'
 import type {
@@ -93,6 +94,8 @@ export interface AccessRequestDiscovery {
     state: 'allowed' | 'requestable' | 'unavailable'
     reason: string | null
     pendingRequestId: string | null
+    /** Whether the pending request is another member's, which the subject cannot open. */
+    pendingRequestByAnother: boolean
   }[]
   total: number
   hasMore: boolean
@@ -105,6 +108,8 @@ export type ResolveAccessRequestDecision =
       newLimitCredits?: number
       /** For a workspace membership request: the permission to grant, at most the requested one. */
       permission?: PermissionType
+      /** For a workspace budget request: the new monthly budget, above the current one. */
+      newWorkspaceLimitCredits?: number
     }
   | { action: 'decline'; reason: string }
 
@@ -112,7 +117,7 @@ export type AccessRequestImpact = AccessRequestDecision['impact']
 
 export type AccessRequestPreview = Omit<
   AccessRequestDecision,
-  'resolutionKind' | 'group' | 'currentLimitCredits' | 'membership'
+  'resolutionKind' | 'group' | 'currentLimitCredits' | 'membership' | 'workspaceBudget'
 > & {
   request: AccessRequestRecord
   canApply: boolean
@@ -133,6 +138,12 @@ export type AccessRequestPreview = Omit<
         group: null
         currentLimitCredits: null
         membership: WorkspaceMembershipChange
+      }
+    | {
+        resolutionKind: 'workspace_usage_limit'
+        group: null
+        currentLimitCredits: null
+        workspaceBudget: WorkspaceBudgetChange
       }
   )
 

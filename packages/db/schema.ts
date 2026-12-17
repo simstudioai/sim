@@ -2554,6 +2554,8 @@ export interface RetentionOverride {
   fileVersionRetentionHours?: number | null
   /** `null` turns the unused document review off for this workspace, not "forever". */
   unusedDocumentReviewHours?: number | null
+  /** `null` keeps this workspace's disconnected documents as standalone entries, not "forever". */
+  detachedConnectorDocumentRetentionHours?: number | null
 }
 
 /**
@@ -2577,6 +2579,11 @@ export interface DataRetentionSettings {
    * or remove it. Absent or null turns the review off.
    */
   unusedDocumentReviewHours?: number | null
+  /**
+   * How long a disconnected connector's kept documents stay hidden and restorable before they are
+   * deleted. Absent or null keeps today's behavior: the documents become standalone entries.
+   */
+  detachedConnectorDocumentRetentionHours?: number | null
   /** Enterprise PII redaction rules applied to workflow logs on persist. */
   piiRedaction?: {
     rules?: PiiRedactionRule[]

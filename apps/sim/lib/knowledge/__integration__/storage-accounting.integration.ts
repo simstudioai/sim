@@ -180,7 +180,7 @@ describe('knowledge document storage ledgers', () => {
 
     const outcomes = await Promise.all([disconnect(ids), disconnect(ids)])
     expect(outcomes.filter((result) => result.success)).toEqual([
-      { success: true, documentsKept: 6, documentsDeleted: 0 },
+      { success: true, documentsKept: 6, documentsDeleted: 0, restorableUntil: null },
     ])
     expect(outcomes.filter((result) => !result.success)).toHaveLength(1)
     /** Kept bytes are reserved at removal; the documents stay attached and readable until released. */
@@ -267,7 +267,12 @@ describe('knowledge document storage ledgers', () => {
         .where(and(eq(embeddingSearch.documentId, row.id), isNotNull(embeddingSearch.connectorId)))
     expect((await sourceRows())[0].count).toBe(600)
 
-    expect(await detach(ids)).toEqual({ success: true, documentsKept: 1, documentsDeleted: 0 })
+    expect(await detach(ids)).toEqual({
+      success: true,
+      documentsKept: 1,
+      documentsDeleted: 0,
+      restorableUntil: null,
+    })
 
     expect((await sourceRows())[0].count).toBe(0)
     const [released] = await db
@@ -305,6 +310,7 @@ describe('knowledge document storage ledgers', () => {
       success: true,
       documentsKept: 0,
       documentsDeleted: 501,
+      restorableUntil: null,
     })
     const [tombstone] = await db
       .select()
