@@ -603,9 +603,13 @@ describe('a call that was never answered', () => {
       /** From here on every look at the clock is ten seconds after the last. */
       clock.mockImplementation(() => now() + 10_000 * calls++)
     }
-    await workOnRun(started.id)
-    clock.mockRestore()
+    try {
+      await workOnRun(started.id)
+    } finally {
+      clock.mockRestore()
+    }
 
+    expect(calls).toBeGreaterThan(0)
     expect(memory.requests).toEqual([])
   })
 })
