@@ -447,7 +447,8 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
         report={reportQuery.data}
         asOf={asOf}
         account={account}
-        onRetry={canStart ? (ids) => startRun({ action: 'retry', itemIds: ids }) : null}
+        onRetry={canReadGlean ? (ids) => startRun({ action: 'retry', itemIds: ids }) : null}
+        canRetry={canStart}
       />
     )
   }

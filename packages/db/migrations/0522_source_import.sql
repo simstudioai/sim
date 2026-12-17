@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS "source_import" (
 	"external_account_id" text,
 	"external_host" text,
 	"capabilities" jsonb,
-	"reconnect_notified_at" timestamp,
+	"sign_in_lost_at" timestamp,
 	"keep_importing" boolean DEFAULT true NOT NULL,
 	"next_run_at" timestamp,
 	"discovery_state" jsonb DEFAULT '{}'::jsonb NOT NULL,

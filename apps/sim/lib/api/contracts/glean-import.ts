@@ -210,10 +210,7 @@ export const updateGleanImportSelectionContract = defineRouteContract({
   params,
   body: z
     .strictObject({
-      sections: z
-        .array(z.strictObject({ section, mode }))
-        .min(1)
-        .max(GLEAN_IMPORT_SECTIONS.length),
+      sections: z.array(z.strictObject({ section, mode })).min(1).max(GLEAN_IMPORT_SECTIONS.length),
       items: z
         .array(z.strictObject({ id, selected: z.boolean() }))
         .min(1)

@@ -24,7 +24,6 @@ import {
   itemUpToDate,
   itemWaiting,
   ownImport,
-  runUnfinished,
   tally,
 } from '@/lib/glean/import/conditions'
 import { turnedOff } from '@/lib/glean/import/errors'
@@ -45,6 +44,7 @@ import { type GleanImportSettingsRow, holdSettings, turnOff } from '@/lib/glean/
 import { GleanRunStoppedError } from '@/lib/glean/import/source'
 import { type GleanItemTick, tickItems } from '@/lib/glean/import/ticking'
 import type { GleanImportPerson } from '@/lib/glean/import/writer'
+import { runUnfinished } from '@/lib/source-import/unfinished'
 
 /** A run whose worker has not been heard from for this long is taken over. */
 export const RUN_STALE_AFTER_MS = 10 * 60_000
@@ -128,7 +128,7 @@ export async function lockImportRow(tx: DbTransaction, importId: string): Promis
  * The actor's import, created if this is the first that is heard of it, and locked, with the
  * settings held. Refused while the organization has importing turned off.
  */
-export async function lockImport(
+async function lockImport(
   tx: DbTransaction,
   actor: GleanImportActor,
   now: Date
@@ -726,9 +726,9 @@ async function endRun(
   const signIn = error === 'not_signed_in' || error === 'needs_reauth'
   if (run.trigger === 'preview' && !signIn) return
   const row = await lockImportRow(tx, run.importId)
-  const told = signIn ? { reconnectNotifiedAt: row.reconnectNotifiedAt ?? now } : {}
+  const lost = signIn ? { signInLostAt: row.signInLostAt ?? now } : {}
   if (run.trigger === 'preview') {
-    await tx.update(sourceImport).set(told).where(eq(sourceImport.id, run.importId))
+    await tx.update(sourceImport).set(lost).where(eq(sourceImport.id, run.importId))
     return
   }
   const totals = await totalsOfPerson(tx, run.importId, now, finished)
@@ -740,7 +740,7 @@ async function endRun(
   await tx
     .update(sourceImport)
     .set({
-      ...told,
+      ...lost,
       ...(finished && { lastRunCompletedAt: now }),
       ...totals,
       nextRunAt: row.keepImporting ? nextRunAt : null,

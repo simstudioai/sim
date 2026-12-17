@@ -65,12 +65,21 @@ interface ProblemItemsProps {
   section: ImportedSection
   problem: (typeof PROBLEMS)[number] | typeof KEPT | typeof UNSURE | typeof PARTIAL
   asOf: string
-  /** Null where trying again cannot work now. */
+  /** Null where trying again makes no sense. */
   onRetry: ((id: string) => void) | null
+  /** False for a moment, while a choice is saved or a run starts. */
+  canRetry?: boolean
 }
 
 /** The items of one type that share an outcome, each with its reason. */
-function ProblemItems({ organizationId, section, problem, asOf, onRetry }: ProblemItemsProps) {
+function ProblemItems({
+  organizationId,
+  section,
+  problem,
+  asOf,
+  onRetry,
+  canRetry = true,
+}: ProblemItemsProps) {
   const { filter } = problem
   const list = useGleanImportItems(organizationId, { section, filter, asOf })
   const items = list.data?.pages.flatMap((page) => page.items)
@@ -109,7 +118,9 @@ function ProblemItems({ organizationId, section, problem, asOf, onRetry }: Probl
             <GleanSourceLink item={item} />
             {/* A tick shows before the server has worked out what it changes. */}
             {item.selected && item.retryable && onRetry && (
-              <Chip onClick={() => onRetry(item.id)}>Retry</Chip>
+              <Chip onClick={() => onRetry(item.id)} disabled={!canRetry}>
+                Retry
+              </Chip>
             )}
           </div>
         </li>
@@ -138,7 +149,9 @@ interface ReportViewProps {
   report: GleanImportReport
   asOf: string
   account: ReactNode
+  /** Null while Glean cannot be read at all. */
   onRetry: ((ids?: string[]) => void) | null
+  canRetry: boolean
 }
 
 /** What came over, what didn't and why, and what is left for the person to do. */
@@ -149,6 +162,7 @@ export function ReportView({
   asOf,
   account,
   onRetry,
+  canRetry,
 }: ReportViewProps) {
   const { latestRun: run } = state
   const shown = sectionsOf(state)
@@ -248,7 +262,14 @@ export function ReportView({
       {problems.length > 0 && (
         <SettingsSection
           label="Didn't come over"
-          action={onRetry && retryable > 1 && <Chip onClick={() => onRetry()}>Retry all</Chip>}
+          action={
+            onRetry &&
+            retryable > 1 && (
+              <Chip onClick={() => onRetry()} disabled={!canRetry}>
+                Retry all
+              </Chip>
+            )
+          }
         >
           <ul className='flex flex-col'>
             {problems.map(({ section, problem }) => (
@@ -259,6 +280,7 @@ export function ReportView({
                 problem={problem}
                 asOf={asOf}
                 onRetry={onRetry && ((id) => onRetry([id]))}
+                canRetry={canRetry}
               />
             ))}
           </ul>

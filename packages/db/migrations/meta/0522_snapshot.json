@@ -28601,8 +28601,8 @@
           "primaryKey": false,
           "notNull": false
         },
-        "reconnect_notified_at": {
-          "name": "reconnect_notified_at",
+        "sign_in_lost_at": {
+          "name": "sign_in_lost_at",
           "type": "timestamp",
           "primaryKey": false,
           "notNull": false

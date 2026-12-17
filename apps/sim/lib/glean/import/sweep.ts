@@ -5,10 +5,11 @@ import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { getErrorMessage } from '@sim/utils/errors'
 import { and, asc, desc, eq, lte, notExists, or, sql } from 'drizzle-orm'
 import { asOrchestrationError } from '@/lib/core/orchestration/types'
-import { IMPORT_SOURCE, runUnfinished } from '@/lib/glean/import/conditions'
+import { IMPORT_SOURCE } from '@/lib/glean/import/conditions'
 import { dispatchRun } from '@/lib/glean/import/dispatch'
 import { RUN_STALE_AFTER_MS, startRun } from '@/lib/glean/import/runs'
 import { deleteDepartedImports } from '@/lib/source-import/departures'
+import { runUnfinished } from '@/lib/source-import/unfinished'
 
 const logger = createLogger('GleanImportSweep')
 

@@ -4,7 +4,7 @@ import { createLogger } from '@sim/logger'
 import { describeError } from '@sim/utils/errors'
 import { chunkArray } from '@sim/utils/helpers'
 import { isRecordLike } from '@sim/utils/object'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, gt } from 'drizzle-orm'
 import {
   enqueueOutboxEvents,
   MAX_BULK_ENQUEUE_EVENTS,
@@ -93,7 +93,15 @@ export async function cancelWorkspaceFileStorageCleanupInTx(
 ): Promise<boolean> {
   const canceled = await tx
     .delete(outboxEvent)
-    .where(and(eq(outboxEvent.id, eventId), eq(outboxEvent.status, 'pending')))
+    .where(
+      and(
+        eq(outboxEvent.id, eventId),
+        eq(outboxEvent.status, 'pending'),
+        // One that was begun and put back is pending again, with its object perhaps deleted.
+        eq(outboxEvent.attempts, 0),
+        gt(outboxEvent.availableAt, new Date())
+      )
+    )
     .returning({ id: outboxEvent.id })
   return canceled.length > 0
 }

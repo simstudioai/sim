@@ -179,9 +179,6 @@ export const itemRelevant = or(isNull(sourceImportItem.goneAt), itemHasObject)
 /** Literal, as in the partial index it has to match. */
 export const itemPending = sql`${sourceImportItem.pending}`
 
-/** Literal, as in the partial index it has to match. */
-export const runUnfinished = sql`${sourceImportRun.status} IN ('queued', 'running', 'paused')`
-
 /** It is a file in Sim, saved by nobody since the import wrote it. Opening it does not count. */
 const itemFileUntouched = stillIn(
   workspaceFiles,

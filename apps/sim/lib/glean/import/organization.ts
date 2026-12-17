@@ -5,7 +5,7 @@ import type {
   GleanOrganizationBlock,
   GleanOrganizationOutcome,
 } from '@/lib/api/contracts/glean-import'
-import { type GleanImportActor, runUnfinished } from '@/lib/glean/import/conditions'
+import type { GleanImportActor } from '@/lib/glean/import/conditions'
 import { GLEAN_WAIT_REASONS } from '@/lib/glean/import/ledger'
 import {
   type GleanImportRunRow,
@@ -17,6 +17,7 @@ import {
 import { readSettings } from '@/lib/glean/import/settings'
 import { gleanImportWiring } from '@/lib/glean/import/wiring'
 import { isSimLinksEnabled } from '@/lib/sim-links/feature-flag'
+import { runUnfinished } from '@/lib/source-import/unfinished'
 
 /** Where the organization's own import stands, for every admin who can run it. */
 

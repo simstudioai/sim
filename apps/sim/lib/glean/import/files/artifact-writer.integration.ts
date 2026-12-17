@@ -367,14 +367,18 @@ describe('storage', () => {
     expect(key).toMatch(/-imported\.pdf$/)
   })
 
-  it('does not commit bytes whose deletion began while the worker was held up', async () => {
+  it.each([
+    ['is under way', { status: 'processing' }],
+    ['began and was put back', { attempts: 1 }],
+    ['is due', { availableAt: new Date(0) }],
+  ] as const)('does not commit bytes whose deletion %s by then', async (_case, deletion) => {
     const [file] = await importNow(doc('one'))
     const { stage } = artifactFileWriter
     const heldUp = vi.spyOn(artifactFileWriter, 'stage').mockImplementation(async (input) => {
       const staged = await stage?.(input)
       await db
         .update(outboxEvent)
-        .set({ status: 'processing' })
+        .set(deletion)
         .where(
           inArray(
             outboxEvent.id,

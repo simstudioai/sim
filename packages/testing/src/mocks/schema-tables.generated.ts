@@ -2708,7 +2708,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'externalAccountId',
     'externalHost',
     'capabilities',
-    'reconnectNotifiedAt',
+    'signInLostAt',
     'keepImporting',
     'nextRunAt',
     'discoveryState',

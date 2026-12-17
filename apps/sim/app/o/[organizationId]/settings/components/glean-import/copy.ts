@@ -242,9 +242,10 @@ export const ITEMS_MISSING =
 const RUN_ERRORS: Record<GleanRunError, string | null> = {
   not_signed_in: null,
   needs_reauth: null,
-  different_glean_host: null,
   not_an_admin: null,
   not_registered: "Glean isn't set up for your organization anymore. Ask an admin to check it.",
+  different_glean_host:
+    'Your organization now uses a different Glean than the one your content came from, so nothing was changed.',
   different_glean_person:
     'You signed in to Glean as someone else. Disconnect, then connect with the account you used before.',
   glean_unavailable:

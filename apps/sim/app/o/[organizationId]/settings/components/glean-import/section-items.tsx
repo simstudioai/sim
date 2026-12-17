@@ -48,6 +48,7 @@ export function SectionItems({
   const list = useGleanImportItems(organizationId, { section, search: query || undefined, asOf })
   const items = list.data?.pages.flatMap((page) => page.items) ?? []
   const hasMore = items.length > shown || list.hasNextPage
+  // Not above zero once a run has listed more than when the count was read.
   const remaining = found - Math.min(shown, items.length)
 
   const showMore = () => {
@@ -145,7 +146,7 @@ export function SectionItems({
           <Chip onClick={showMore} disabled={list.isFetchingNextPage}>
             {list.isFetchingNextPage
               ? 'Loading...'
-              : query
+              : query || remaining <= 0
                 ? 'Show more'
                 : `Show ${Math.min(remaining, SHOWN_MORE).toLocaleString()} more`}
           </Chip>

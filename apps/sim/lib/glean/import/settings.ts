@@ -85,13 +85,13 @@ async function moveNextRuns(
   change: { from: number; to: number },
   now: Date
 ): Promise<void> {
-  const { nextRunAt, reconnectNotifiedAt } = sourceImport
+  const { nextRunAt, signInLostAt } = sourceImport
   const at = (time: Date) => sql`${sql.param(time, nextRunAt)}::timestamp`
   await tx
     .update(sourceImport)
     .set({
       nextRunAt: sql`CASE
-        WHEN ${reconnectNotifiedAt} IS NOT NULL THEN least(${nextRunAt}, ${at(nextRunAfter(now, change.to))})
+        WHEN ${signInLostAt} IS NOT NULL THEN least(${nextRunAt}, ${at(nextRunAfter(now, change.to))})
         ELSE greatest(${nextRunAt} + make_interval(mins => ${change.to - change.from}::int), ${at(now)})
       END`,
       updatedAt: now,

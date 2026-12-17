@@ -1039,7 +1039,7 @@ describe('turning the import off', () => {
       'paused',
       'paused',
     ])
-    expect((await importOf(person)).reconnectNotifiedAt).toBeNull()
+    expect((await importOf(person)).signInLostAt).toBeNull()
     const notices = await outboxEvents(
       GLEAN_IMPORT_NOTICE_EVENT,
       'organizationId',
@@ -1152,12 +1152,12 @@ describe('when a person cannot be imported', () => {
     expect(failed).toMatchObject({ status: 'failed', error: 'needs_reauth' })
     expect(first.nextRunAt?.getTime()).toBeLessThan(Date.now() + 7 * HOUR_MS)
     await run(person, 'scheduled')
-    expect((await importOf(person)).reconnectNotifiedAt).toEqual(first.reconnectNotifiedAt)
+    expect((await importOf(person)).signInLostAt).toEqual(first.signInLostAt)
     expect((await itemsOf(person)).a).toMatchObject({ status: 'imported', goneAt: null })
 
     glean.status = 'connected'
     await run(person, 'scheduled')
-    expect((await importOf(person)).reconnectNotifiedAt).toBeNull()
+    expect((await importOf(person)).signInLostAt).toBeNull()
     expect(await filesIn(person.workspaceId)).toHaveLength(2)
   })
 
@@ -1197,6 +1197,19 @@ describe('when a person cannot be imported', () => {
     const failed = await run(person, 'manual')
 
     expect(failed).toMatchObject({ status: 'failed', error: 'different_glean_person' })
+    expect((await itemsOf(person)).a.goneAt).toBeNull()
+  })
+
+  it('refuses another company’s Glean that knows them by the same account', async () => {
+    const person = await addPerson()
+    glean.items = [document('a')]
+    await run(person, 'manual')
+    glean.host = 'elsewhere-be.glean.com'
+    glean.items = []
+
+    const failed = await run(person, 'manual')
+
+    expect(failed).toMatchObject({ status: 'failed', error: 'different_glean_host' })
     expect((await itemsOf(person)).a.goneAt).toBeNull()
   })
 

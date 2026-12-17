@@ -17,7 +17,6 @@ import {
   createMutationResultMock,
   createQueryResultMock,
 } from '@sim/testing/mocks/react-query.mock'
-import { sleep } from '@sim/utils/helpers'
 import { notifyManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { createRoot, type Root } from 'react-dom/client'
@@ -221,11 +220,15 @@ describe('signing in to Glean again', () => {
     server.latestRun = { ...RUN, status: 'failed', error: 'needs_reauth' }
     await startSigningIn()
     server.keepImporting = false
-    await sleep(2)
+    // Later than the page was read, however fast this runs.
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 1_000)
     // As in the app, where the page hears of a reading later than of its own state.
     notifyManager.setScheduler((callback) => setTimeout(callback, 0))
     await readAgain(finishSigningIn)
-    await act(() => sleep(0))
+    await vi.waitFor(async () => {
+      await act(async () => {})
+      expect(container.textContent).not.toContain('Reconnect Glean')
+    })
     expect(started).toEqual([])
   })
 

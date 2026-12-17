@@ -80,7 +80,6 @@ const sectionCountsSchema = z.object({
   failed: count,
   notImportable: count,
 })
-export type GleanSectionCounts = z.output<typeof sectionCountsSchema>
 
 const countsSchema = z.partialRecord(section, sectionCountsSchema)
 export type GleanRunCounts = z.output<typeof countsSchema>

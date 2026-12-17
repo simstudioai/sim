@@ -289,7 +289,7 @@ class Slice {
       await this.putOffRest(kind, 'no_personal_workspace')
       return
     }
-    if (
+    const isWithoutFiles = async () =>
       workspaceId !== null &&
       (await isWorkspaceCapabilityWithheld(
         this.held.person.userId,
@@ -297,15 +297,15 @@ class Slice {
         'files.use',
         organizationId
       ))
-    ) {
-      await this.putOffRest(kind, 'files_off')
-      return
-    }
     let waitsInARow = 0
     for (let afterId = '', unfinished = 0; ; ) {
       this.checkTime()
       // Turned off since: what is left stays due, for when it is turned on again.
       if (!(await isAvailable(organizationId))) return
+      if (await isWithoutFiles()) {
+        await this.putOffRest(kind, 'files_off')
+        return
+      }
       const rows = await readQueue(this.held, this.progress, kind, { afterId, limit: BATCH_SIZE })
       if (rows.length === 0) {
         if (unfinished === 0) return
@@ -396,8 +396,8 @@ class Slice {
 /**
  * Notes where the items come from before any is listed, and answers why it must not be read if so.
  * Items are only ever compared with the Glean they were listed from: any other would make every one
- * look gone. For a person that is their own account. For the organization, which any admin may read
- * for, it is the address.
+ * look gone. That is the address and, for a person, their own account there, which another company's
+ * Glean can know by the same email.
  */
 async function recordSignIn(
   held: GleanRunLease,
@@ -407,8 +407,8 @@ async function recordSignIn(
   return withRun(held, 'share', async (tx) => {
     const row = await lockImportRow(tx, held.importId)
     const now = new Date()
+    if (row.externalHost !== null && row.externalHost !== host) return 'different_glean_host'
     if (held.person.scope === 'organization') {
-      if (row.externalHost !== null && row.externalHost !== host) return 'different_glean_host'
       await tx
         .update(sourceImport)
         .set({ externalHost: host, updatedAt: now })
@@ -426,7 +426,7 @@ async function recordSignIn(
         externalHost: host,
         capabilities,
         connectedAt: row.connectedAt ?? now,
-        reconnectNotifiedAt: null,
+        signInLostAt: null,
         updatedAt: now,
       })
       .where(eq(sourceImport.id, held.importId))

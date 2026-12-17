@@ -1,7 +1,7 @@
 import { sourceImport, sourceImportItem, sourceImportRun } from '@sim/db/schema'
 import { and, eq, inArray } from 'drizzle-orm'
 import type { DbTransaction } from '@/lib/db/types'
-import { runUnfinished } from '@/lib/glean/import/conditions'
+import { runUnfinished } from '@/lib/source-import/unfinished'
 
 /**
  * What leaving an organization does to a person's imports there, from every source: they stop, and

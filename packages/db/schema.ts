@@ -11084,12 +11084,12 @@ export const sourceImport = pgTable(
     connectedAt: timestamp('connected_at'),
     /** Who they signed in to the source as. A later sign-in as someone else is refused. */
     externalAccountId: text('external_account_id'),
-    /** The host the items were listed from. The organization's import is never run against another. */
+    /** The host the items were listed from. The import is never run against another. */
     externalHost: text('external_host'),
     /** What their sign-in could read when last checked. */
     capabilities: jsonb('capabilities'),
-    /** Set when they were told to reconnect, so each lapse tells them once. */
-    reconnectNotifiedAt: timestamp('reconnect_notified_at'),
+    /** Since when their sign-in has not worked; null once it does again. */
+    signInLostAt: timestamp('sign_in_lost_at'),
     keepImporting: boolean('keep_importing').notNull().default(true),
     /** When the next scheduled run is due. */
     nextRunAt: timestamp('next_run_at'),

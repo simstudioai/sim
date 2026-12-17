@@ -102,7 +102,7 @@ export function AddLinksModal({ organizationId, state, look, onClose }: AddLinks
       return (
         <ChipModalBody>
           <p className='px-2 py-6 text-[var(--text-body)] text-sm'>
-            Nothing to add. Every link is already in Sim.
+            There are no new links to add.
           </p>
         </ChipModalBody>
       )
