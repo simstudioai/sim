@@ -53,6 +53,7 @@ export const SlashCommand = Extension.create<Record<string, never>, SlashCommand
         items: ({ editor, query }) =>
           filterSlashCommands(query, {
             allowImages: editor.storage.slashCommand.insertImage != null,
+            allowCharts: !editor.storage.slashCommand.withoutCharts,
           }),
         command: ({ editor, range, props }) => {
           const ctx: SlashCommandContext = { editor, range }

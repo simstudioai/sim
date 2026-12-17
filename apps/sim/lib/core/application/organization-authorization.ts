@@ -175,6 +175,8 @@ export function requireAllowedOrganizationPrincipal(
 
 /** Slack Search answers one event; a workflow delegation lives no longer than its executor grant. */
 const SLACK_SEARCH_DELEGATION_MAX_TTL_MS = 60_000
+/** Answers one request of the realtime relay, which asks again for the next. */
+export const REALTIME_DELEGATION_MAX_TTL_MS = 60_000
 
 function isOrganizationDelegationScopeValid(principal: OrganizationDelegatedPrincipal): boolean {
   const lifetime = principal.expiresAt.getTime() - principal.issuedAt.getTime()
@@ -190,6 +192,11 @@ function isOrganizationDelegationScopeValid(principal: OrganizationDelegatedPrin
       return (
         lifetime <= EXECUTOR_DELEGATION_TTL_MS &&
         Boolean(principal.resourceScope.workflowId && principal.resourceScope.workspaceId)
+      )
+    case 'realtime':
+      return (
+        lifetime <= REALTIME_DELEGATION_MAX_TTL_MS &&
+        Boolean(principal.resourceScope.meetingId && principal.resourceScope.connectionId)
       )
   }
 }

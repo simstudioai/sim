@@ -2,21 +2,22 @@
 
 import type { ReactNode } from 'react'
 import { MEETING_REFUSALS } from '@sim/desktop-bridge'
-import { Chip, cn, toast } from '@sim/emcn'
+import { Chip, toast } from '@sim/emcn'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import type { Meeting } from '@/lib/api/contracts/meetings'
 import { organizationRoutes } from '@/lib/navigation/paths'
+import { MeetingDocument } from '@/app/o/[organizationId]/meetings/[meetingId]/meeting-document'
 import { SummaryMarkdown } from '@/app/o/[organizationId]/meetings/[meetingId]/summary-markdown'
 import { SummaryWritingGraphic } from '@/app/o/[organizationId]/meetings/[meetingId]/summary-writing-graphic'
 import { LoadingStatus } from '@/app/o/[organizationId]/people/loading-status'
 import { hasSpeech, useMeetingTranscript, useRetryMeetingSummary } from '@/hooks/queries/meetings'
 
-interface MeetingSummaryProps {
+interface SummaryOfMeetingProps {
   organizationId: string
   meeting: Meeting
 }
 
-function RetrySummary({ organizationId, meeting }: MeetingSummaryProps) {
+function RetrySummary({ organizationId, meeting }: SummaryOfMeetingProps) {
   const { mutate: retry, isPending } = useRetryMeetingSummary(organizationId, meeting.id)
   return (
     <Chip
@@ -30,7 +31,7 @@ function RetrySummary({ organizationId, meeting }: MeetingSummaryProps) {
 }
 
 /** Why a finished meeting has no summary: nobody spoke, or they said too little to summarize. */
-function NoSummary({ organizationId, meeting }: MeetingSummaryProps) {
+function NoSummary({ organizationId, meeting }: SummaryOfMeetingProps) {
   const transcript = useMeetingTranscript(organizationId, meeting)
   if (transcript.isLoading) return <LoadingStatus>Loading transcript…</LoadingStatus>
   if (hasSpeech(transcript)) return <EmptyState title='Too short to summarize' />
@@ -45,7 +46,7 @@ function NoSummary({ organizationId, meeting }: MeetingSummaryProps) {
 }
 
 /** What to show in place of a summary that isn't there yet. */
-function MissingSummary(props: MeetingSummaryProps) {
+function MissingSummary(props: SummaryOfMeetingProps) {
   const { meeting } = props
   switch (meeting.status) {
     case 'recording':
@@ -97,13 +98,20 @@ function SummaryNotice({ children, action }: SummaryNoticeProps) {
   )
 }
 
-/** A meeting's summary and its owner's notes, for whoever is given them. */
-export function MeetingSummary(props: MeetingSummaryProps) {
+interface MeetingSummaryProps extends SummaryOfMeetingProps {
+  /** This Mac is recording the meeting again, which its status may not say yet. */
+  isBeingRecorded: boolean
+  onLineSelect: (line: number) => void
+}
+
+/** A meeting's summary: its owner's to edit once it is ready, and everyone else's to read. */
+export function MeetingSummary({ isBeingRecorded, onLineSelect, ...props }: MeetingSummaryProps) {
   const { organizationId, meeting } = props
-  const { notes } = meeting
-  if (!meeting.summary && !notes) return <MissingSummary {...props} />
-  const { gist, body } = meeting.summary ?? { gist: '', body: '' }
-  const meetingPath = organizationRoutes(organizationId).meeting(meeting.id)
+  if (!meeting.summary) return <MissingSummary {...props} />
+  if (meeting.isOwner && meeting.status === 'ready' && !isBeingRecorded)
+    return <MeetingDocument {...props} part='summary' onLineSelect={onLineSelect} />
+  const { gist, body } = meeting.summary
+  if (!gist && !body) return <EmptyState title='No summary' />
   return (
     <>
       {meeting.status === 'processing' && <SummaryNotice>Writing the summary…</SummaryNotice>}
@@ -117,14 +125,10 @@ export function MeetingSummary(props: MeetingSummaryProps) {
       {gist && (
         <p className='break-words text-[var(--text-primary)] text-base leading-relaxed'>{gist}</p>
       )}
-      {body && <SummaryMarkdown meetingPath={meetingPath}>{body}</SummaryMarkdown>}
-      {notes && (
-        <section className={cn(meeting.summary && 'mt-8')} aria-labelledby='meeting-notes'>
-          <h2 id='meeting-notes' className='text-[var(--text-muted)] text-small'>
-            Your notes
-          </h2>
-          <SummaryMarkdown meetingPath={meetingPath}>{notes}</SummaryMarkdown>
-        </section>
+      {body && (
+        <SummaryMarkdown meetingPath={organizationRoutes(organizationId).meeting(meeting.id)}>
+          {body}
+        </SummaryMarkdown>
       )}
     </>
   )

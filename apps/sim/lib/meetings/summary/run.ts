@@ -3,7 +3,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { SummaryError } from '@/lib/meetings/summary/errors'
 import type { SummaryRequest } from '@/lib/meetings/summary/event'
-import { summarizeGrownTranscript } from '@/lib/meetings/summary/request'
+import { summarizeNewMaterial } from '@/lib/meetings/summary/request'
 import {
   failSummary,
   loadSummarySource,
@@ -64,8 +64,8 @@ function failureOf(error: unknown): SummaryFailure {
 /**
  * Writes the summary a meeting is waiting for, as it stands now. One whose ending has passed is
  * left alone, so a late or repeated run does nothing. Throws to be tried again, until the last
- * attempt, which leaves the meeting `failed`. Lines that arrived meanwhile are not a failure: the
- * meeting is summarized again with them.
+ * attempt, which leaves the meeting `failed`. Lines or notes that arrived meanwhile are not a failure:
+ * the meeting is summarized again with them, though only once for notes.
  */
 export async function summarizeMeeting(
   request: SummaryRequest,
@@ -76,7 +76,8 @@ export async function summarizeMeeting(
     const source = await loadSummarySource(request)
     if (!source) return
     const outcome = await saveSummary(source, await write(source))
-    if (outcome === 'transcript_changed') await summarizeGrownTranscript(request)
+    if (outcome === 'transcript_changed' || outcome === 'notes_changed')
+      await summarizeNewMaterial(request, outcome)
     logger.info('Meeting summary finished', { meetingId, outcome })
   } catch (error) {
     const reason = failureOf(error)

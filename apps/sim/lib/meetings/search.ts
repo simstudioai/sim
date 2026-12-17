@@ -9,7 +9,7 @@ import {
   meetingSummary,
   user,
 } from '@sim/db/schema'
-import { and, eq, gte, isNotNull, lt, lte, ne, notExists, or, type SQL, sql } from 'drizzle-orm'
+import { and, eq, exists, gte, lt, lte, ne, notExists, or, type SQL, sql } from 'drizzle-orm'
 import {
   loadMeetingReader,
   type MeetingActor,
@@ -113,12 +113,22 @@ export async function searchMeetings(
       (${transcriptUnavailable(reader)}) IS NULL AS transcript_readable,
       (${and(
         eq(meeting.ownerUserId, reader.userId),
-        isNotNull(meeting.importSource),
         notExists(
           db
             .select({ id: meetingSummary.meetingId })
             .from(meetingSummary)
-            .where(eq(meetingSummary.meetingId, meeting.id))
+            .where(
+              and(
+                eq(meetingSummary.meetingId, meeting.id),
+                or(ne(meetingSummary.gist, ''), ne(meetingSummary.body, ''))
+              )
+            )
+        ),
+        exists(
+          db
+            .select({ id: meetingNote.meetingId })
+            .from(meetingNote)
+            .where(and(eq(meetingNote.meetingId, meeting.id), ne(meetingNote.content, '')))
         )
       )}) AS only_notes
     FROM ${meeting}
@@ -194,7 +204,7 @@ const ORDERS = {
 
 const RESULT = sql`id, title, started_at, updated_at, time_zone, import_source`
 
-/** Every readable meeting, for a search without words. One imported with only notes shows those. */
+/** Every readable meeting, for a search without words. One with only notes shows those. */
 const LISTING = sql`SELECT ${RESULT}, CASE WHEN only_notes THEN 'note' ELSE 'summary' END AS kind, NULL::int AS seq, 0 AS score FROM readable`
 
 /** What holds any of the terms, scored by how many of them it holds. */

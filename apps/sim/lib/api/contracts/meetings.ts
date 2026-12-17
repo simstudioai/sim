@@ -227,7 +227,7 @@ const meetingDetailSchema = z.object({
   outOfUsage: z.boolean(),
   /** The product it was imported from; null for one recorded in Sim. */
   importSource: z.enum(IMPORT_SOURCES).nullable(),
-  /** Its owner's notes, for now only ones that were imported; null for everyone else. */
+  /** Its owner's private notes; null when there are none, and always for everyone else. */
   notes: z.string().nullable(),
   /** Why this reader cannot open the transcript; null when they can. */
   transcriptUnavailable: z.enum(['imported', 'sharing_off', 'retention']).nullable(),

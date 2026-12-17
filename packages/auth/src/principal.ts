@@ -294,7 +294,7 @@ export type ResourceDelegatedPrincipal = ResourceDelegatedPrincipalBase &
       }
   )
 
-/** Search-only authority delegated by a current organization member. */
+/** Authority delegated by a current organization member, for what its `resourceScope` names. */
 interface OrganizationDelegatedPrincipalBase {
   kind: 'organization_delegated'
   organizationId: string
@@ -317,12 +317,23 @@ export type OrganizationDelegatedPrincipal = OrganizationDelegatedPrincipalBase 
         serviceId: 'executor'
         resourceScope: { workflowId: string; workspaceId: string; executionId?: string }
       }
+    | {
+        /** The realtime relay acting for one socket's person, on one document of one meeting. */
+        serviceId: 'realtime'
+        resourceScope: { meetingId: string; part: 'notes' | 'summary'; connectionId: string }
+      }
   )
 
 /** A workflow run's organization authority, acting as the run's person. */
 export type ExecutorOrganizationDelegatedPrincipal = Extract<
   OrganizationDelegatedPrincipal,
   { serviceId: 'executor' }
+>
+
+/** The realtime relay's authority over one document of a meeting. */
+export type RealtimeOrganizationDelegatedPrincipal = Extract<
+  OrganizationDelegatedPrincipal,
+  { serviceId: 'realtime' }
 >
 
 /** How long an executor delegation, workspace or organization, may live. */

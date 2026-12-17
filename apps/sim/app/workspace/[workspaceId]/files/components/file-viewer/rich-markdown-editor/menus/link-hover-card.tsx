@@ -15,6 +15,8 @@ import { ToolbarButton } from '@/app/workspace/[workspaceId]/files/components/fi
 
 interface LinkHoverCardProps {
   editor: Editor
+  /** Opens a link the host has a place of its own for, returning whether it did. */
+  onOpenLink?: (href: string) => boolean
 }
 
 interface LinkRange {
@@ -43,7 +45,7 @@ function resolveLinkRange(editor: Editor, el: HTMLElement): LinkRange | null {
  * Copy is always available, while Edit (inline) and Remove require an editable document. Positioned with Floating UI against the hovered anchor; a short
  * close delay plus the card's own hover bridge let the pointer travel from the link into the card.
  */
-export function LinkHoverCard({ editor }: LinkHoverCardProps) {
+export function LinkHoverCard({ editor, onOpenLink }: LinkHoverCardProps) {
   const canEdit = useEditorState({ editor, selector: ({ editor: e }) => e.isEditable })
   const [activeLink, setActiveLink] = useState<HTMLElement | null>(null)
   const [draftHref, setDraftHref] = useState<string | null>(null)
@@ -217,6 +219,11 @@ export function LinkHoverCard({ editor }: LinkHoverCardProps) {
               href={safeHref}
               target={safeHref.startsWith('#') ? undefined : '_blank'}
               onClick={(event) => {
+                if (onOpenLink?.(safeHref)) {
+                  event.preventDefault()
+                  dismiss()
+                  return
+                }
                 if (!safeHref.startsWith('#')) return
                 event.preventDefault()
                 if (!editor.isDestroyed) scrollToHeading(editor.view, safeHref)

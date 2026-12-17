@@ -32,6 +32,7 @@ import {
   transcriptUnavailable,
 } from '@/lib/meetings/access'
 import { MEETING_LIST_PAGE_SIZE, MEETING_TRANSCRIPT_PAGE_SIZE } from '@/lib/meetings/constants'
+import { retireMeetingDocs } from '@/lib/meetings/documents/live'
 import { MeetingNotFoundError } from '@/lib/meetings/errors'
 import { lineColumns } from '@/lib/meetings/lines'
 import { isActive } from '@/lib/meetings/recording'
@@ -138,11 +139,7 @@ export async function getMeeting(reader: MeetingReader, meetingId: string) {
     .leftJoin(meetingSummary, eq(meetingSummary.meetingId, meeting.id))
     .leftJoin(
       meetingNote,
-      and(
-        eq(meetingNote.meetingId, meeting.id),
-        eq(meeting.ownerUserId, reader.userId),
-        isNotNull(meeting.importSource)
-      )
+      and(eq(meetingNote.meetingId, meeting.id), eq(meeting.ownerUserId, reader.userId))
     )
     .where(and(eq(meeting.id, meetingId), readableMeetings(reader)))
   if (!row) throw new MeetingNotFoundError()
@@ -200,9 +197,12 @@ export async function renameMeeting(
   if (renamed.length === 0) throw new MeetingNotFoundError()
 }
 
-/** Moves a meeting to Recently deleted. One still recording must be stopped first. */
-export async function deleteMeeting(actor: MeetingActor, meetingId: string): Promise<void> {
-  await db.transaction(async (tx) => {
+/**
+ * Moves a meeting to Recently deleted. One still recording must be stopped first. Returns the
+ * outbox events that close its documents where they are open.
+ */
+export async function deleteMeeting(actor: MeetingActor, meetingId: string): Promise<string[]> {
+  return db.transaction(async (tx) => {
     const [row] = await tx
       .select({ status: meeting.status })
       .from(meeting)
@@ -216,6 +216,7 @@ export async function deleteMeeting(actor: MeetingActor, meetingId: string): Pro
       .update(meeting)
       .set({ deletedAt: now, updatedAt: now })
       .where(eq(meeting.id, meetingId))
+    return retireMeetingDocs(tx, meetingId)
   })
 }
 

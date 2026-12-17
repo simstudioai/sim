@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react'
 import {
   ChipLink,
+  ChipSwitch,
   cn,
   scrollFadeAttributes,
   scrollFadeClass,
@@ -19,6 +20,7 @@ import { organizationRoutes } from '@/lib/navigation/paths'
 import { PAGE_COLUMN_CLASS } from '@/app/o/[organizationId]/components/organization-page'
 import { AskPanel } from '@/app/o/[organizationId]/meetings/[meetingId]/ask-panel'
 import MeetingLoading from '@/app/o/[organizationId]/meetings/[meetingId]/loading'
+import { MeetingDocument } from '@/app/o/[organizationId]/meetings/[meetingId]/meeting-document'
 import { MeetingSummary } from '@/app/o/[organizationId]/meetings/[meetingId]/meeting-summary'
 import { meetingParsers } from '@/app/o/[organizationId]/meetings/[meetingId]/search-params'
 import { ShareMeetingModal } from '@/app/o/[organizationId]/meetings/[meetingId]/share-meeting-modal'
@@ -27,6 +29,7 @@ import { DeleteMeetingModal } from '@/app/o/[organizationId]/meetings/delete-mee
 import { formatMeetingDate, formatMeetingLength } from '@/app/o/[organizationId]/meetings/format'
 import { MeetingStatus } from '@/app/o/[organizationId]/meetings/meeting-status'
 import { useResumeMeeting } from '@/app/o/[organizationId]/meetings/use-record-meeting'
+import { useRecording } from '@/app/o/[organizationId]/meetings/use-recording'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { ResourceLoadError } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
@@ -62,6 +65,11 @@ function describeMeeting({
     .join(' · ')
 }
 
+const TABS = [
+  { value: 'summary', label: 'Summary' },
+  { value: 'notes', label: 'My notes' },
+] as const
+
 interface MeetingViewProps {
   organizationId: string
   meeting: Meeting
@@ -69,7 +77,7 @@ interface MeetingViewProps {
 
 function MeetingView({ organizationId, meeting }: MeetingViewProps) {
   const router = useRouter()
-  const [{ panel, line }, setPanel] = useQueryStates(meetingParsers)
+  const [{ tab, panel, line }, setPanel] = useQueryStates(meetingParsers)
   const contentRef = useRef<HTMLDivElement>(null)
   const contentEdges = useScrollEdges(contentRef)
   const [sharing, setSharing] = useState(false)
@@ -81,6 +89,11 @@ function MeetingView({ organizationId, meeting }: MeetingViewProps) {
         rename.mutateAsync(title, { onError: (error) => toast.error(error.message) }),
     })
 
+  // Decided once, so that clearing the notes while writing them does not leave them.
+  const [firstTab] = useState<'summary' | 'notes'>(() =>
+    meeting.status === 'ready' && !meeting.summary && meeting.notes ? 'notes' : 'summary'
+  )
+  const shownTab = meeting.isOwner ? (tab ?? firstTab) : 'summary'
   const unsummarized = meeting.status === 'ready' && !meeting.summary
   const transcript = useMeetingTranscript(organizationId, meeting, unsummarized)
   // A meeting too short to summarize opens on its transcript instead.
@@ -99,6 +112,8 @@ function MeetingView({ organizationId, meeting }: MeetingViewProps) {
   const closeAsk = () => void setPanel({ panel: transcriptOpen ? 'transcript' : closed })
   const bothOpen = askOpen && transcriptOpen
   const resume = useResumeMeeting(meeting.id)
+  const recording = useRecording()
+  const isBeingRecorded = recording?.meetingId === meeting.id && recording.phase !== 'stopped'
   const stopped = !isRecording(meeting.status)
   const description = describeMeeting(meeting)
 
@@ -190,21 +205,48 @@ function MeetingView({ organizationId, meeting }: MeetingViewProps) {
       />
       <div className='@container flex min-h-0 flex-1'>
         <div
-          ref={contentRef}
           className={cn(
-            scrollFadeClass,
-            'min-w-0 flex-1 overflow-y-auto',
+            'flex min-w-0 flex-1 flex-col',
             (transcriptOpen || askOpen) && '@max-3xl:hidden',
             bothOpen && '@4xl:@max-6xl:hidden'
           )}
-          {...scrollFadeAttributes(contentEdges)}
         >
-          <div className={cn(PAGE_COLUMN_CLASS, 'flex min-h-full flex-col py-6')}>
-            <div className='mb-4 flex items-center gap-2 text-[var(--text-muted)] text-small md:hidden'>
-              <MeetingStatus status={meeting.status} />
-              {description}
+          {meeting.isOwner && (
+            <div className='flex shrink-0 px-4 py-2'>
+              <ChipSwitch
+                aria-label='Meeting view'
+                value={shownTab}
+                options={TABS}
+                onChange={(next) => void setPanel({ tab: next })}
+              />
             </div>
-            <MeetingSummary organizationId={organizationId} meeting={meeting} />
+          )}
+          <div
+            ref={contentRef}
+            className={cn(scrollFadeClass, 'min-h-0 flex-1 overflow-y-auto')}
+            {...scrollFadeAttributes(contentEdges)}
+          >
+            <div className={cn(PAGE_COLUMN_CLASS, 'flex min-h-full flex-col py-6')}>
+              <div className='mb-4 flex items-center gap-2 text-[var(--text-muted)] text-small md:hidden'>
+                <MeetingStatus status={meeting.status} />
+                {description}
+              </div>
+              {shownTab === 'notes' ? (
+                <MeetingDocument
+                  organizationId={organizationId}
+                  meeting={meeting}
+                  part='notes'
+                  onLineSelect={showLine}
+                />
+              ) : (
+                <MeetingSummary
+                  organizationId={organizationId}
+                  meeting={meeting}
+                  isBeingRecorded={isBeingRecorded}
+                  onLineSelect={showLine}
+                />
+              )}
+            </div>
           </div>
         </div>
         {transcriptOpen && (

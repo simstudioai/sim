@@ -15,6 +15,7 @@ import {
   sourceImport,
   sourceImportItem,
 } from '@sim/db/schema'
+import type { MeetingDocPart } from '@sim/realtime-protocol/rooms'
 import { createDeferred } from '@sim/testing/helpers/deferred'
 import { emailMailerMock } from '@sim/testing/mocks/email-mailer.mock'
 import { generateId } from '@sim/utils/id'
@@ -41,6 +42,8 @@ import {
   stopMeeting,
 } from '@/lib/meetings/application/use-cases'
 import { cleanUpMeetings } from '@/lib/meetings/cleanup'
+import { editorOf } from '@/lib/meetings/documents/editing.test-helpers'
+import { MEETING_DOC_RECONCILE_EVENT } from '@/lib/meetings/documents/events'
 import {
   addMeeting,
   addMember,
@@ -49,6 +52,7 @@ import {
   as,
   HOUR_MS,
   meetingRow,
+  outboxEvents,
   removeFixtures,
   waitForBlockedQuery,
 } from '@/lib/meetings/fixtures.test-helpers'
@@ -75,6 +79,9 @@ let organizationId: string
 let owner: string
 let colleague: string
 let importId: string
+
+const editing = (id: string, part: MeetingDocPart) =>
+  editorOf({ userId: owner, organizationId }, id, part)
 
 type Parts = { summary?: string; notes?: string }
 
@@ -537,6 +544,8 @@ describe('a later run', () => {
           .set({ content: 'Mine', version: 2 })
           .where(eq(meetingNote.meetingId, id)),
     ],
+    ['wrote in their notes', (id: string) => editing(id, 'notes').save(`${NOTES}\n\nMine`)],
+    ['wrote in the summary', (id: string) => editing(id, 'summary').save(`${SUMMARY}\n- Mine`)],
   ])('leaves a meeting exactly as its owner made it once they %s', async (_, edit) => {
     const { id, recordId, again } = await imported()
     await edit(id)
@@ -549,6 +558,30 @@ describe('a later run', () => {
 
     expect(await page(id)).toEqual(before)
     expect(await recordOf(recordId)).toMatchObject({ status: 'imported', reason: 'edited_in_sim' })
+  })
+
+  it('is not kept from a meeting its owner only opened, and replaces what they had open', async () => {
+    const { id, again } = await imported()
+    for (const part of ['summary', 'notes'] as const) {
+      const { update, version } = await editing(id, part).seed()
+      await editing(id, part).persist(update, version)
+    }
+    const open = await editing(id, 'notes').rewrite('Mine')
+
+    const changed = { summary: 'Changed in Glean.', notes: 'Changed in Glean' }
+    expect(await again(changed)).toBe('updated')
+
+    expect(await page(id)).toMatchObject({
+      summary: { gist: 'Changed in Glean.' },
+      notes: changed.notes,
+    })
+    expect(await editing(id, 'notes').persist(open.state, open.version)).toEqual({
+      status: 'conflict',
+    })
+    for (const part of Object.keys(changed))
+      expect(await outboxEvents(MEETING_DOC_RECONCILE_EVENT, 'meetingId', id)).toContainEqual(
+        expect.objectContaining({ payload: { meetingId: id, part, version: 3 } })
+      )
   })
 
   it.each([
@@ -908,12 +941,11 @@ describe('what Search and chat are told', () => {
     const id = await addMeeting({ userId: owner, organizationId })
     await db.insert(meetingNote).values({ meetingId: id, content: NOTES })
 
-    expect(await page(id)).toMatchObject({ importSource: null, notes: null })
+    expect(await page(id)).toMatchObject({ importSource: null, notes: NOTES })
     const told = await reference(id)
     expect(told).toContain('Recorded by: ')
     expect(told).not.toContain('imported')
     const [found] = await find('standup')
     expect(found.documentName).not.toContain('imported')
-    expect(found.content).not.toContain('severance')
   })
 })

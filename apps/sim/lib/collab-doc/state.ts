@@ -1,7 +1,12 @@
 import { createHash } from 'crypto'
 import { db } from '@sim/db'
-import { workspaceFileCollabState, workspaceFiles } from '@sim/db/schema'
-import { and, eq, isNull, sql } from 'drizzle-orm'
+import { meetingDocState, workspaceFileCollabState, workspaceFiles } from '@sim/db/schema'
+import { FILE_DOC_SEED } from '@sim/realtime-protocol/file-doc'
+import type { MeetingDocPart } from '@sim/realtime-protocol/rooms'
+import { generateId } from '@sim/utils/id'
+import { and, eq, isNull, type SQL, sql } from 'drizzle-orm'
+import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
+import * as Y from 'yjs'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 
 /** Matches the decoded size of the persist endpoint's 16 MiB base64 snapshot limit. */
@@ -52,15 +57,46 @@ export class CollabDocStateConflictError extends Error {
   }
 }
 
+/** One document's row in the table that keeps the histories of its kind. */
+export interface CollabDocHistory {
+  /** Names the document in an error. */
+  documentId: string
+  table: PgTable & { docState: PgColumn; sourceHash: PgColumn }
+  key: Record<string, string>
+  keyColumns: PgColumn[]
+  row: SQL | undefined
+}
+
+const fileHistory = (fileId: string): CollabDocHistory => ({
+  documentId: fileId,
+  table: workspaceFileCollabState,
+  key: { fileId },
+  keyColumns: [workspaceFileCollabState.fileId],
+  row: eq(workspaceFileCollabState.fileId, fileId),
+})
+
+export const meetingDocHistory = (meetingId: string, part: MeetingDocPart): CollabDocHistory => ({
+  documentId: `${meetingId}/${part}`,
+  table: meetingDocState,
+  key: { meetingId, part },
+  keyColumns: [meetingDocState.meetingId, meetingDocState.part],
+  row: and(eq(meetingDocState.meetingId, meetingId), eq(meetingDocState.part, part)),
+})
+
+const toHistory = (document: string | CollabDocHistory): CollabDocHistory =>
+  typeof document === 'string' ? fileHistory(document) : document
+
 /**
  * Load the existing binary without mistaking an oversized state or a database failure for absence.
- * CASE bounds both the transferred binary and the hash work before either is materialized.
+ * CASE bounds both the transferred binary and the hash work before either is materialized. A file
+ * is named by its id, and any other document by its {@link CollabDocHistory}.
  */
 export async function loadCollabDocState(
-  fileId: string,
+  document: string | CollabDocHistory,
   options?: { maxBytes: number },
   executor: DbOrTx = db
 ): Promise<CachedCollabDocState | null> {
+  const { table, row: isDocument } = toHistory(document)
   const maxBytes = Math.min(
     options?.maxBytes ?? MAX_COLLAB_DOC_STATE_BYTES,
     MAX_COLLAB_DOC_STATE_BYTES
@@ -68,18 +104,18 @@ export async function loadCollabDocState(
   if (!Number.isSafeInteger(maxBytes) || maxBytes < 0) {
     throw new RangeError('Collaborative document state byte limit must be a non-negative integer')
   }
-  const byteCount = sql<number>`octet_length(${workspaceFileCollabState.docState})`
+  const byteCount = sql<number>`octet_length(${table.docState})`
   const [row] = await executor
     .select({
       byteCount,
-      docState: sql<Buffer | null>`CASE WHEN ${byteCount} <= ${maxBytes} THEN ${workspaceFileCollabState.docState} END`,
-      sourceHash: workspaceFileCollabState.sourceHash,
+      docState: sql<Buffer | null>`CASE WHEN ${byteCount} <= ${maxBytes} THEN ${table.docState} END`,
+      sourceHash: table.sourceHash,
       stateHash: sql<
         string | null
-      >`CASE WHEN ${byteCount} <= ${maxBytes} THEN encode(sha256(${workspaceFileCollabState.docState}), 'hex') END`,
+      >`CASE WHEN ${byteCount} <= ${maxBytes} THEN encode(sha256(${table.docState}), 'hex') END`,
     })
-    .from(workspaceFileCollabState)
-    .where(eq(workspaceFileCollabState.fileId, fileId))
+    .from(table)
+    .where(isDocument)
     .limit(1)
 
   if (!row) return null
@@ -88,30 +124,32 @@ export async function loadCollabDocState(
   }
   return {
     docState: new Uint8Array(row.docState),
-    sourceHash: row.sourceHash,
+    sourceHash: String(row.sourceHash),
     stateHash: row.stateHash,
   }
 }
 
 /**
  * Replace only the cached revision used to prepare this snapshot. The caller must already hold the
- * workspaceFiles row lock and validate its content version in this transaction.
+ * lock on the document's own row, such as the one in workspaceFiles, and validate its content
+ * version in this transaction.
  */
 export async function saveCollabDocStateInTx(
   tx: DbTransaction,
-  fileId: string,
+  document: string | CollabDocHistory,
   prepared: PreparedCollabDocState
 ): Promise<void> {
   assertCollabDocStateSize(prepared.docState)
+  const { documentId, table, key, keyColumns, row } = toHistory(document)
   const expected = prepared.expectedState
   const matchesExpected = expected
     ? and(
-        eq(workspaceFileCollabState.fileId, fileId),
-        eq(workspaceFileCollabState.sourceHash, expected.sourceHash),
+        row,
+        eq(table.sourceHash, expected.sourceHash),
         eq(
           sql<
             string | null
-          >`CASE WHEN octet_length(${workspaceFileCollabState.docState}) <= ${MAX_COLLAB_DOC_STATE_BYTES} THEN encode(sha256(${workspaceFileCollabState.docState}), 'hex') END`,
+          >`CASE WHEN octet_length(${table.docState}) <= ${MAX_COLLAB_DOC_STATE_BYTES} THEN encode(sha256(${table.docState}), 'hex') END`,
           expected.stateHash
         )
       )
@@ -122,11 +160,11 @@ export async function saveCollabDocStateInTx(
     expected.stateHash === createHash('sha256').update(prepared.docState).digest('hex')
   ) {
     const [current] = await tx
-      .select({ fileId: workspaceFileCollabState.fileId })
-      .from(workspaceFileCollabState)
+      .select({ sourceHash: table.sourceHash })
+      .from(table)
       .where(matchesExpected)
       .limit(1)
-    if (!current) throw new CollabDocStateConflictError(fileId)
+    if (!current) throw new CollabDocStateConflictError(documentId)
     return
   }
 
@@ -137,17 +175,66 @@ export async function saveCollabDocStateInTx(
   }
   const [accepted] = expected
     ? await tx
-        .update(workspaceFileCollabState)
+        .update(table)
         .set(values)
         .where(matchesExpected)
-        .returning({ fileId: workspaceFileCollabState.fileId })
+        .returning({ sourceHash: table.sourceHash })
     : await tx
-        .insert(workspaceFileCollabState)
-        .values({ fileId, ...values })
-        .onConflictDoNothing({ target: workspaceFileCollabState.fileId })
-        .returning({ fileId: workspaceFileCollabState.fileId })
+        .insert(table)
+        .values({ ...key, ...values })
+        .onConflictDoNothing({ target: keyColumns })
+        .returning({ sourceHash: table.sourceHash })
 
-  if (!accepted) throw new CollabDocStateConflictError(fileId)
+  if (!accepted) throw new CollabDocStateConflictError(documentId)
+}
+
+/** Read a bounded canonical identity, once the caller has authorized the document. */
+export async function readCollabDocId(
+  executor: DbOrTx,
+  document: string | CollabDocHistory
+): Promise<string | null> {
+  const cached = await loadCollabDocState(document, undefined, executor)
+  return cached ? documentIdentity(cached.docState) : null
+}
+
+function documentIdentity(state: Uint8Array): string {
+  const doc = new Y.Doc()
+  try {
+    Y.applyUpdate(doc, state)
+    const id = doc.getMap(FILE_DOC_SEED.configMap).get(FILE_DOC_SEED.docIdKey)
+    if (typeof id !== 'string' || !id || id.length > 128)
+      throw new Error('Document has no valid cached identity')
+    return id
+  } finally {
+    doc.destroy()
+  }
+}
+
+/**
+ * Replace a document's history with an empty one of a new identity, so nobody holding the old one
+ * can go on writing to it and its next seed starts from the saved text. Null when it has none. The
+ * caller holds the document's row lock, and tells the relay which identity was retired.
+ */
+export async function rotateCollabDocInTx(
+  tx: DbTransaction,
+  document: string | CollabDocHistory
+): Promise<{ retiredDocId: string; replacementDocId: string } | null> {
+  const cached = await loadCollabDocState(document, undefined, tx)
+  if (!cached) return null
+  const retiredDocId = documentIdentity(cached.docState)
+  const replacementDocId = generateId()
+  const replacement = new Y.Doc()
+  try {
+    replacement.getMap(FILE_DOC_SEED.configMap).set(FILE_DOC_SEED.docIdKey, replacementDocId)
+    await saveCollabDocStateInTx(tx, document, {
+      docState: Y.encodeStateAsUpdate(replacement),
+      sourceHash: '',
+      expectedState: cached,
+    })
+  } finally {
+    replacement.destroy()
+  }
+  return { retiredDocId, replacementDocId }
 }
 
 export type CommitCollabDocStateResult =
