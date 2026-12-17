@@ -79,6 +79,28 @@ describe('who said what', () => {
   })
 })
 
+it('says once where something was left out, as no words of either side', () => {
+  const leftOut = (role: GleanChatMessage['role']) => ({ role, text: '', leftOut: true })
+  const line = "_Something here, such as a visual, didn't come over. It's in Glean._"
+  const { text } = fileOf([
+    leftOut('user'),
+    answered('```sh\nls'),
+    leftOut('assistant'),
+    leftOut('assistant'),
+    answered('Done', [{ title: 'Plan' }]),
+  ])
+  expect(partsOf(text).slice(2)).toEqual([
+    '## You',
+    line,
+    '## Glean',
+    '> ```sh\n> ls',
+    line,
+    '> Done',
+    'Sources:',
+    '- Plan',
+  ])
+})
+
 describe('a source', () => {
   const sourceOf = (citation: { title?: string; url?: string }) =>
     fileOf([asked('Q'), answered('A', [citation])]).text.split('Sources:\n\n')[1]

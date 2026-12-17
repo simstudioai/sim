@@ -69,6 +69,7 @@ const answered = (content: string, values: object = {}) => ({
   ts: '2026-03-04 09:00:30.476137 +0000 UTC',
   ...values,
 })
+const visual = answered('<h1>Boats</h1>', { message_type: 'ARTIFACT_INLINE_HTML' })
 const exchange = [asked('Which boat?'), answered('The blue one.')]
 
 async function readPage(page: string | undefined, values: Partial<FakeChat> = {}) {
@@ -152,6 +153,34 @@ describe('reading', () => {
     expect(chat.endUnsure).toBe(false)
   })
 
+  it('keeps a chat with messages of a type it does not know, and marks where they were', async () => {
+    const strange = {
+      role: 7,
+      content: { html: '<h1>Boats</h1>' },
+      message_type: 'NEW',
+      ts: 'soon',
+      citations: 'none',
+    }
+    const { messages } = await chatOf([strange, ...exchange, visual, answered('Both float.')])
+    expect(messages.map(({ role, text, leftOut }) => [role, leftOut ?? text])).toEqual([
+      ['assistant', true],
+      ['user', 'Which boat?'],
+      ['assistant', 'The blue one.'],
+      ['assistant', true],
+      ['assistant', 'Both float.'],
+    ])
+    expect(JSON.stringify(messages)).not.toContain('<h1>')
+
+    const spoken = asked('', { message_type: 'VOICE' })
+    const odd = answered('x', { message_type: null })
+    const chat = await chatOf([spoken, exchange[1], odd])
+    expect(chat.messages.map(({ role, leftOut }) => [role, leftOut ?? false])).toEqual([
+      ['user', true],
+      ['assistant', false],
+      ['assistant', true],
+    ])
+  })
+
   it('finds what an answer cites in both places Glean may put it', async () => {
     const boats = { title: 'Boats', url: 'https://wiki.acme.example/boats' }
     const { messages } = await chatOf([
@@ -180,10 +209,7 @@ describe('reading', () => {
     ['without messages', chatPage('c1', [])],
     ['of another chat', chatPage('c2', exchange)],
     ['that Glean did not finish', chatPage('c1', exchange, { status: 'PARTIAL' })],
-    [
-      'with a part of no known type',
-      chatPage('c1', [...exchange, asked('x', { message_type: 'REPLY' })]),
-    ],
+    ['that starts with a visual', chatPage('c1', [visual, ...exchange.slice(1)])],
     [
       'with a message of no known side',
       chatPage('c1', [...exchange, asked('x', { role: 'system' })]),
@@ -201,17 +227,18 @@ describe('reading', () => {
     expect(await read(exchange)).toMatchObject({ status: 'unreadable' })
   })
 
-  it('says that the end is in doubt when Glean lists a later change than it gives', async () => {
+  it('says that the end is in doubt when Glean lists a change well after the last message', async () => {
     const endUnsure = async (updated: string, messages: object[] = exchange) =>
       (await chatOf(messages, { updated })).endUnsure
-    expect(await endUnsure('2026-03-04T09:00:33Z')).toBe(true)
+    expect(await endUnsure('2026-03-04T09:01:30Z'), 'the answer took a while').toBe(false)
+    expect(await endUnsure('2026-03-04T09:01:31Z')).toBe(true)
     const later = answered('Done', {
       message_type: 'UPDATE',
-      ts: '2026-03-04 09:00:32.5 +0000 UTC',
+      ts: '2026-03-04 09:01:00.5 +0000 UTC',
     })
-    expect(await endUnsure('2026-03-04T09:00:33Z', [...exchange, later])).toBe(false)
+    expect(await endUnsure('2026-03-04T09:01:31Z', [...exchange, later])).toBe(false)
     const untimed = exchange.map((message) => ({ ...message, ts: '0001-01-01 00:00:00 +0000 UTC' }))
-    expect(await endUnsure('2026-03-04T09:00:33Z', untimed), 'no time to go by').toBe(false)
+    expect(await endUnsure('2026-03-04T09:01:31Z', untimed), 'no time to go by').toBe(false)
   })
 
   it('tells a chat that is gone from one that failed to open', async () => {

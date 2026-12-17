@@ -209,13 +209,15 @@ export interface GleanChatMessage {
   text: string
   ts?: Date
   citations?: GleanChatCitation[]
+  /** Glean has something here that cannot be brought over, such as a visual. `text` is empty. */
+  leftOut?: boolean
 }
 
 export interface GleanChatItem extends GleanItemFields {
   kind: 'chat'
-  /** Questions and answers only; progress steps and tool calls are dropped. */
+  /** Questions and answers, and where something was left out; progress steps are dropped. */
   messages: GleanChatMessage[]
-  /** Glean lists a change later than the last message it gave, so the end may be missing. */
+  /** Glean lists a change well after the last message it gave, so the end may be missing. */
   endUnsure: boolean
 }
 
