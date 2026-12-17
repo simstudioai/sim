@@ -6,7 +6,7 @@ import {
   workspace,
 } from '@sim/db/schema'
 import { resolveEffectiveWorkspacePermission } from '@sim/platform-authz/workspace'
-import { compareStrings } from '@sim/utils/string'
+import { compareStrings, truncateAtCodePoint } from '@sim/utils/string'
 import { and, eq, isNull, or } from 'drizzle-orm'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import { authorizeOrganizationAuthority } from '@/lib/core/application/organization-authorization'
@@ -76,6 +76,7 @@ import type {
   CreateAccessRequestInput,
   DiscoverAccessRequestsInput,
 } from '@/ee/access-requests/lib/types'
+import { loadWorkspaceScope } from '@/ee/access-requests/lib/workspace-scope'
 
 function requireOrganization(organizationId: string | null): string {
   if (!organizationId)
@@ -402,6 +403,9 @@ export const createAccessRequest = defineAuthorizedAccessRequestUseCase({
             : 'The member cannot request this item'
       )
     const filer = await describeFiler(executor, actor, subjectUserId)
+    const budgetWorkspace = budgetWorkspaceId
+      ? await loadWorkspaceScope(executor, budgetWorkspaceId, organizationId)
+      : null
     const row = await insertAccessRequest(
       executor,
       {
@@ -411,7 +415,10 @@ export const createAccessRequest = defineAuthorizedAccessRequestUseCase({
         scopeKey,
         targetKey,
         target,
-        targetLabel: describeAccessRequestTarget(target, catalog)!.label,
+        /** Workspace names have no length cap; a request's label does. */
+        targetLabel: budgetWorkspace?.name
+          ? `${truncateAtCodePoint(budgetWorkspace.name, 200)} credit budget`
+          : describeAccessRequestTarget(target, catalog)!.label,
         membershipId: requestMembershipId,
         groupId: policy.group?.permissionGroupId ?? null,
         groupName: policy.group?.groupName ?? null,

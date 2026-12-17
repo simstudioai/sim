@@ -31,6 +31,7 @@ import {
   RESOURCE_LIST_STACK,
   SettingsResourceRow,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { WorkspaceBudgetModal } from '@/ee/organization-usage/components/workspace-budget-modal'
 import {
   useArchiveOrganizationWorkspace,
   useOrganizationWorkspaceDirectory,
@@ -117,7 +118,7 @@ export function OrganizationWorkspaces({ organizationId }: OrganizationWorkspace
 }
 
 function WorkspaceDirectory({ organizationId }: OrganizationWorkspacesProps) {
-  const { organization } = useOrganizationContext()
+  const { organization, settingsFeatures } = useOrganizationContext()
   const [params, setParams] = useQueryStates(
     organizationWorkspacesParsers,
     organizationWorkspacesUrlKeys
@@ -154,6 +155,9 @@ function WorkspaceDirectory({ organizationId }: OrganizationWorkspacesProps) {
 
   const [archiving, setArchiving] = useState<OrganizationWorkspaceDirectoryEntry | null>(null)
   const archiveWorkspace = useArchiveOrganizationWorkspace()
+  const [budgeting, setBudgeting] = useState<OrganizationWorkspaceDirectoryEntry | null>(null)
+  /** Budgets exist only on Sim-hosted plans, and their settings only where Insights is offered. */
+  const canManageBudgets = settingsFeatures.hosted && settingsFeatures.hasEnterprisePlan
 
   return (
     <>
@@ -244,6 +248,13 @@ function WorkspaceDirectory({ organizationId }: OrganizationWorkspacesProps) {
                         },
                       ]}
                     />
+                  ) : group === 'team' && canManageBudgets ? (
+                    <RowActionsMenu
+                      label={`${workspace.name} actions`}
+                      actions={[
+                        { label: 'Manage budget', onSelect: () => setBudgeting(workspace) },
+                      ]}
+                    />
                   ) : undefined
                 }
               />
@@ -296,6 +307,16 @@ function WorkspaceDirectory({ organizationId }: OrganizationWorkspacesProps) {
       >
         <ChipModalError>{archiveWorkspace.error?.message}</ChipModalError>
       </ChipConfirmModal>
+      {budgeting && (
+        <WorkspaceBudgetModal
+          open
+          onOpenChange={() => setBudgeting(null)}
+          organizationId={organizationId}
+          workspaceId={budgeting.id}
+          workspaceName={budgeting.name}
+          teamWorkspace
+        />
+      )}
     </>
   )
 }
