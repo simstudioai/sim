@@ -37,26 +37,6 @@
           "defaultValue": "claude-sonnet-5-5",
           "options": [
             {
-              "id": "jev-1.16.0",
-              "label": "jev-1.16.0"
-            },
-            {
-              "id": "jev-1.14.0",
-              "label": "jev-1.14.0"
-            },
-            {
-              "id": "jev-latest",
-              "label": "jev-latest"
-            },
-            {
-              "id": "jev-1.13.0",
-              "label": "jev-1.13.0"
-            },
-            {
-              "id": "jev-preview",
-              "label": "jev-preview"
-            },
-            {
               "id": "nebius/deepseek-ai/DeepSeek-V4-Pro-0813",
               "label": "nebius/deepseek-ai/DeepSeek-V4-Pro-0813"
             },
@@ -163,10 +143,6 @@
             {
               "id": "gpt-6.1-terra",
               "label": "gpt-6.1-terra"
-            },
-            {
-              "id": "gpt-6-luna-decisions",
-              "label": "gpt-6-luna-decisions"
             },
             {
               "id": "gpt-6.1-sol",
@@ -459,10 +435,6 @@
             {
               "id": "azure-anthropic/claude-haiku-4-5",
               "label": "azure-anthropic/claude-haiku-4-5"
-            },
-            {
-              "id": "gemini-decision-2",
-              "label": "gemini-decision-2"
             },
             {
               "id": "gemini-4-neon",
@@ -1079,6 +1051,34 @@
             {
               "id": "bedrock/mistral.mixtral-8x7b-instruct-v0:1",
               "label": "bedrock/mistral.mixtral-8x7b-instruct-v0:1"
+            },
+            {
+              "id": "jev-1.16.0",
+              "label": "jev-1.16.0"
+            },
+            {
+              "id": "jev-1.14.0",
+              "label": "jev-1.14.0"
+            },
+            {
+              "id": "jev-latest",
+              "label": "jev-latest"
+            },
+            {
+              "id": "jev-1.13.0",
+              "label": "jev-1.13.0"
+            },
+            {
+              "id": "jev-preview",
+              "label": "jev-preview"
+            },
+            {
+              "id": "gpt-6-luna-decisions",
+              "label": "gpt-6-luna-decisions"
+            },
+            {
+              "id": "gemini-decision-2",
+              "label": "gemini-decision-2"
             }
           ],
           "optionsVary": true
@@ -1096,11 +1096,6 @@
             "opaque": true
           },
           "visibleForModel": {
-            "jev-1.16.0": false,
-            "jev-1.14.0": false,
-            "jev-latest": false,
-            "jev-1.13.0": false,
-            "jev-preview": false,
             "nebius/deepseek-ai/DeepSeek-V4-Pro-0813": false,
             "nebius/google/gemma-3-27b-it": false,
             "nebius/MiniMaxAI/MiniMax-M3": false,
@@ -1128,7 +1123,6 @@
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
-            "gpt-6-luna-decisions": false,
             "gpt-6.1-sol": false,
             "gpt-6-sol": false,
             "gpt-6-luna": false,
@@ -1202,7 +1196,6 @@
             "azure-anthropic/claude-opus-4-6": false,
             "azure-anthropic/claude-opus-4-5": false,
             "azure-anthropic/claude-haiku-4-5": false,
-            "gemini-decision-2": false,
             "gemini-4-neon": false,
             "gemini-4-hydrogen": false,
             "gemini-4-carbon": false,
@@ -1356,7 +1349,14 @@
             "bedrock/mistral.mistral-large-2407-v1:0": false,
             "bedrock/mistral.pixtral-large-2502-v1:0": false,
             "bedrock/mistral.magistral-small-2509": false,
-            "bedrock/mistral.mixtral-8x7b-instruct-v0:1": false
+            "bedrock/mistral.mixtral-8x7b-instruct-v0:1": false,
+            "jev-1.16.0": false,
+            "jev-1.14.0": false,
+            "jev-latest": false,
+            "jev-1.13.0": false,
+            "jev-preview": false,
+            "gpt-6-luna-decisions": false,
+            "gemini-decision-2": false
           },
           "required": true,
           "serviceId": "vertex-ai",
@@ -1378,11 +1378,6 @@
             "opaque": true
           },
           "visibleForModel": {
-            "jev-1.16.0": false,
-            "jev-1.14.0": false,
-            "jev-latest": false,
-            "jev-1.13.0": false,
-            "jev-preview": false,
             "nebius/deepseek-ai/DeepSeek-V4-Pro-0813": false,
             "nebius/google/gemma-3-27b-it": false,
             "nebius/MiniMaxAI/MiniMax-M3": false,
@@ -1410,7 +1405,6 @@
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
-            "gpt-6-luna-decisions": false,
             "gpt-6.1-sol": false,
             "gpt-6-sol": false,
             "gpt-6-luna": false,
@@ -1484,7 +1478,6 @@
             "azure-anthropic/claude-opus-4-6": false,
             "azure-anthropic/claude-opus-4-5": false,
             "azure-anthropic/claude-haiku-4-5": false,
-            "gemini-decision-2": false,
             "gemini-4-neon": false,
             "gemini-4-hydrogen": false,
             "gemini-4-carbon": false,
@@ -1638,7 +1631,14 @@
             "bedrock/mistral.mistral-large-2407-v1:0": false,
             "bedrock/mistral.pixtral-large-2502-v1:0": false,
             "bedrock/mistral.magistral-small-2509": false,
-            "bedrock/mistral.mixtral-8x7b-instruct-v0:1": false
+            "bedrock/mistral.mixtral-8x7b-instruct-v0:1": false,
+            "jev-1.16.0": false,
+            "jev-1.14.0": false,
+            "jev-latest": false,
+            "jev-1.13.0": false,
+            "jev-preview": false,
+            "gpt-6-luna-decisions": false,
+            "gemini-decision-2": false
           },
           "required": true
         },
@@ -1653,11 +1653,6 @@
             "opaque": true
           },
           "visibleForModel": {
-            "jev-1.16.0": true,
-            "jev-1.14.0": true,
-            "jev-latest": true,
-            "jev-1.13.0": true,
-            "jev-preview": true,
             "nebius/deepseek-ai/DeepSeek-V4-Pro-0813": true,
             "nebius/google/gemma-3-27b-it": true,
             "nebius/MiniMaxAI/MiniMax-M3": true,
@@ -1685,7 +1680,6 @@
             "gpt-6.2-astra": true,
             "gpt-6.2-sol": true,
             "gpt-6.1-terra": true,
-            "gpt-6-luna-decisions": true,
             "gpt-6.1-sol": true,
             "gpt-6-sol": true,
             "gpt-6-luna": true,
@@ -1759,7 +1753,6 @@
             "azure-anthropic/claude-opus-4-6": true,
             "azure-anthropic/claude-opus-4-5": true,
             "azure-anthropic/claude-haiku-4-5": true,
-            "gemini-decision-2": true,
             "gemini-4-neon": true,
             "gemini-4-hydrogen": true,
             "gemini-4-carbon": true,
@@ -1913,7 +1906,14 @@
             "bedrock/mistral.mistral-large-2407-v1:0": false,
             "bedrock/mistral.pixtral-large-2502-v1:0": false,
             "bedrock/mistral.magistral-small-2509": false,
-            "bedrock/mistral.mixtral-8x7b-instruct-v0:1": false
+            "bedrock/mistral.mixtral-8x7b-instruct-v0:1": false,
+            "jev-1.16.0": true,
+            "jev-1.14.0": true,
+            "jev-latest": true,
+            "jev-1.13.0": true,
+            "jev-preview": true,
+            "gpt-6-luna-decisions": true,
+            "gemini-decision-2": true
           },
           "required": {
             "field": "model",
@@ -1933,11 +1933,6 @@
             "opaque": true
           },
           "visibleForModel": {
-            "jev-1.16.0": false,
-            "jev-1.14.0": false,
-            "jev-latest": false,
-            "jev-1.13.0": false,
-            "jev-preview": false,
             "nebius/deepseek-ai/DeepSeek-V4-Pro-0813": false,
             "nebius/google/gemma-3-27b-it": false,
             "nebius/MiniMaxAI/MiniMax-M3": false,
@@ -1965,7 +1960,6 @@
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
-            "gpt-6-luna-decisions": false,
             "gpt-6.1-sol": false,
             "gpt-6-sol": false,
             "gpt-6-luna": false,
@@ -2039,7 +2033,6 @@
             "azure-anthropic/claude-opus-4-6": true,
             "azure-anthropic/claude-opus-4-5": true,
             "azure-anthropic/claude-haiku-4-5": true,
-            "gemini-decision-2": false,
             "gemini-4-neon": false,
             "gemini-4-hydrogen": false,
             "gemini-4-carbon": false,
@@ -2193,7 +2186,14 @@
             "bedrock/mistral.mistral-large-2407-v1:0": false,
             "bedrock/mistral.pixtral-large-2502-v1:0": false,
             "bedrock/mistral.magistral-small-2509": false,
-            "bedrock/mistral.mixtral-8x7b-instruct-v0:1": false
+            "bedrock/mistral.mixtral-8x7b-instruct-v0:1": false,
+            "jev-1.16.0": false,
+            "jev-1.14.0": false,
+            "jev-latest": false,
+            "jev-1.13.0": false,
+            "jev-preview": false,
+            "gpt-6-luna-decisions": false,
+            "gemini-decision-2": false
           },
           "password": true
         },
@@ -2208,11 +2208,6 @@
             "opaque": true
           },
           "visibleForModel": {
-            "jev-1.16.0": false,
-            "jev-1.14.0": false,
-            "jev-latest": false,
-            "jev-1.13.0": false,
-            "jev-preview": false,
             "nebius/deepseek-ai/DeepSeek-V4-Pro-0813": false,
             "nebius/google/gemma-3-27b-it": false,
             "nebius/MiniMaxAI/MiniMax-M3": false,
@@ -2240,7 +2235,6 @@
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
-            "gpt-6-luna-decisions": false,
             "gpt-6.1-sol": false,
             "gpt-6-sol": false,
             "gpt-6-luna": false,
@@ -2314,7 +2308,6 @@
             "azure-anthropic/claude-opus-4-6": true,
             "azure-anthropic/claude-opus-4-5": true,
             "azure-anthropic/claude-haiku-4-5": true,
-            "gemini-decision-2": false,
             "gemini-4-neon": false,
             "gemini-4-hydrogen": false,
             "gemini-4-carbon": false,
@@ -2468,7 +2461,14 @@
             "bedrock/mistral.mistral-large-2407-v1:0": false,
             "bedrock/mistral.pixtral-large-2502-v1:0": false,
             "bedrock/mistral.magistral-small-2509": false,
-            "bedrock/mistral.mixtral-8x7b-instruct-v0:1": false
+            "bedrock/mistral.mixtral-8x7b-instruct-v0:1": false,
+            "jev-1.16.0": false,
+            "jev-1.14.0": false,
+            "jev-latest": false,
+            "jev-1.13.0": false,
+            "jev-preview": false,
+            "gpt-6-luna-decisions": false,
+            "gemini-decision-2": false
           }
         },
         {
@@ -2482,11 +2482,6 @@
             "opaque": true
           },
           "visibleForModel": {
-            "jev-1.16.0": false,
-            "jev-1.14.0": false,
-            "jev-latest": false,
-            "jev-1.13.0": false,
-            "jev-preview": false,
             "nebius/deepseek-ai/DeepSeek-V4-Pro-0813": false,
             "nebius/google/gemma-3-27b-it": false,
             "nebius/MiniMaxAI/MiniMax-M3": false,
@@ -2514,7 +2509,6 @@
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
-            "gpt-6-luna-decisions": false,
             "gpt-6.1-sol": false,
             "gpt-6-sol": false,
             "gpt-6-luna": false,
@@ -2588,7 +2582,6 @@
             "azure-anthropic/claude-opus-4-6": false,
             "azure-anthropic/claude-opus-4-5": false,
             "azure-anthropic/claude-haiku-4-5": false,
-            "gemini-decision-2": false,
             "gemini-4-neon": false,
             "gemini-4-hydrogen": false,
             "gemini-4-carbon": false,
@@ -2742,7 +2735,14 @@
             "bedrock/mistral.mistral-large-2407-v1:0": false,
             "bedrock/mistral.pixtral-large-2502-v1:0": false,
             "bedrock/mistral.magistral-small-2509": false,
-            "bedrock/mistral.mixtral-8x7b-instruct-v0:1": false
+            "bedrock/mistral.mixtral-8x7b-instruct-v0:1": false,
+            "jev-1.16.0": false,
+            "jev-1.14.0": false,
+            "jev-latest": false,
+            "jev-1.13.0": false,
+            "jev-preview": false,
+            "gpt-6-luna-decisions": false,
+            "gemini-decision-2": false
           },
           "required": true,
           "password": true
@@ -2758,11 +2758,6 @@
             "opaque": true
           },
           "visibleForModel": {
-            "jev-1.16.0": false,
-            "jev-1.14.0": false,
-            "jev-latest": false,
-            "jev-1.13.0": false,
-            "jev-preview": false,
             "nebius/deepseek-ai/DeepSeek-V4-Pro-0813": false,
             "nebius/google/gemma-3-27b-it": false,
             "nebius/MiniMaxAI/MiniMax-M3": false,
@@ -2790,7 +2785,6 @@
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
-            "gpt-6-luna-decisions": false,
             "gpt-6.1-sol": false,
             "gpt-6-sol": false,
             "gpt-6-luna": false,
@@ -2864,7 +2858,6 @@
             "azure-anthropic/claude-opus-4-6": false,
             "azure-anthropic/claude-opus-4-5": false,
             "azure-anthropic/claude-haiku-4-5": false,
-            "gemini-decision-2": false,
             "gemini-4-neon": false,
             "gemini-4-hydrogen": false,
             "gemini-4-carbon": false,
@@ -3018,7 +3011,14 @@
             "bedrock/mistral.mistral-large-2407-v1:0": false,
             "bedrock/mistral.pixtral-large-2502-v1:0": false,
             "bedrock/mistral.magistral-small-2509": false,
-            "bedrock/mistral.mixtral-8x7b-instruct-v0:1": false
+            "bedrock/mistral.mixtral-8x7b-instruct-v0:1": false,
+            "jev-1.16.0": false,
+            "jev-1.14.0": false,
+            "jev-latest": false,
+            "jev-1.13.0": false,
+            "jev-preview": false,
+            "gpt-6-luna-decisions": false,
+            "gemini-decision-2": false
           },
           "required": true
         },
@@ -3032,11 +3032,6 @@
             "opaque": true
           },
           "visibleForModel": {
-            "jev-1.16.0": false,
-            "jev-1.14.0": false,
-            "jev-latest": false,
-            "jev-1.13.0": false,
-            "jev-preview": false,
             "nebius/deepseek-ai/DeepSeek-V4-Pro-0813": false,
             "nebius/google/gemma-3-27b-it": false,
             "nebius/MiniMaxAI/MiniMax-M3": false,
@@ -3064,7 +3059,6 @@
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
-            "gpt-6-luna-decisions": false,
             "gpt-6.1-sol": false,
             "gpt-6-sol": false,
             "gpt-6-luna": false,
@@ -3138,7 +3132,6 @@
             "azure-anthropic/claude-opus-4-6": false,
             "azure-anthropic/claude-opus-4-5": false,
             "azure-anthropic/claude-haiku-4-5": false,
-            "gemini-decision-2": false,
             "gemini-4-neon": false,
             "gemini-4-hydrogen": false,
             "gemini-4-carbon": false,
@@ -3292,7 +3285,14 @@
             "bedrock/mistral.mistral-large-2407-v1:0": true,
             "bedrock/mistral.pixtral-large-2502-v1:0": true,
             "bedrock/mistral.magistral-small-2509": true,
-            "bedrock/mistral.mixtral-8x7b-instruct-v0:1": true
+            "bedrock/mistral.mixtral-8x7b-instruct-v0:1": true,
+            "jev-1.16.0": false,
+            "jev-1.14.0": false,
+            "jev-latest": false,
+            "jev-1.13.0": false,
+            "jev-preview": false,
+            "gpt-6-luna-decisions": false,
+            "gemini-decision-2": false
           },
           "valueDefault": {
             "constant": "access_keys"
@@ -3321,11 +3321,6 @@
             "opaque": true
           },
           "visibleForModel": {
-            "jev-1.16.0": false,
-            "jev-1.14.0": false,
-            "jev-latest": false,
-            "jev-1.13.0": false,
-            "jev-preview": false,
             "nebius/deepseek-ai/DeepSeek-V4-Pro-0813": false,
             "nebius/google/gemma-3-27b-it": false,
             "nebius/MiniMaxAI/MiniMax-M3": false,
@@ -3353,7 +3348,6 @@
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
-            "gpt-6-luna-decisions": false,
             "gpt-6.1-sol": false,
             "gpt-6-sol": false,
             "gpt-6-luna": false,
@@ -3427,7 +3421,6 @@
             "azure-anthropic/claude-opus-4-6": false,
             "azure-anthropic/claude-opus-4-5": false,
             "azure-anthropic/claude-haiku-4-5": false,
-            "gemini-decision-2": false,
             "gemini-4-neon": false,
             "gemini-4-hydrogen": false,
             "gemini-4-carbon": false,
@@ -3537,7 +3530,14 @@
             "ministral-3b-latest": false,
             "ministral-3b-2512": false,
             "codestral-latest": false,
-            "codestral-2508": false
+            "codestral-2508": false,
+            "jev-1.16.0": false,
+            "jev-1.14.0": false,
+            "jev-latest": false,
+            "jev-1.13.0": false,
+            "jev-preview": false,
+            "gpt-6-luna-decisions": false,
+            "gemini-decision-2": false
           },
           "required": true,
           "serviceId": "aws",
@@ -3559,11 +3559,6 @@
             "opaque": true
           },
           "visibleForModel": {
-            "jev-1.16.0": false,
-            "jev-1.14.0": false,
-            "jev-latest": false,
-            "jev-1.13.0": false,
-            "jev-preview": false,
             "nebius/deepseek-ai/DeepSeek-V4-Pro-0813": false,
             "nebius/google/gemma-3-27b-it": false,
             "nebius/MiniMaxAI/MiniMax-M3": false,
@@ -3591,7 +3586,6 @@
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
-            "gpt-6-luna-decisions": false,
             "gpt-6.1-sol": false,
             "gpt-6-sol": false,
             "gpt-6-luna": false,
@@ -3665,7 +3659,6 @@
             "azure-anthropic/claude-opus-4-6": false,
             "azure-anthropic/claude-opus-4-5": false,
             "azure-anthropic/claude-haiku-4-5": false,
-            "gemini-decision-2": false,
             "gemini-4-neon": false,
             "gemini-4-hydrogen": false,
             "gemini-4-carbon": false,
@@ -3775,7 +3768,14 @@
             "ministral-3b-latest": false,
             "ministral-3b-2512": false,
             "codestral-latest": false,
-            "codestral-2508": false
+            "codestral-2508": false,
+            "jev-1.16.0": false,
+            "jev-1.14.0": false,
+            "jev-latest": false,
+            "jev-1.13.0": false,
+            "jev-preview": false,
+            "gpt-6-luna-decisions": false,
+            "gemini-decision-2": false
           },
           "required": true
         },
@@ -3790,11 +3790,6 @@
             "opaque": true
           },
           "visibleForModel": {
-            "jev-1.16.0": false,
-            "jev-1.14.0": false,
-            "jev-latest": false,
-            "jev-1.13.0": false,
-            "jev-preview": false,
             "nebius/deepseek-ai/DeepSeek-V4-Pro-0813": false,
             "nebius/google/gemma-3-27b-it": false,
             "nebius/MiniMaxAI/MiniMax-M3": false,
@@ -3822,7 +3817,6 @@
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
-            "gpt-6-luna-decisions": false,
             "gpt-6.1-sol": false,
             "gpt-6-sol": false,
             "gpt-6-luna": false,
@@ -3896,7 +3890,6 @@
             "azure-anthropic/claude-opus-4-6": false,
             "azure-anthropic/claude-opus-4-5": false,
             "azure-anthropic/claude-haiku-4-5": false,
-            "gemini-decision-2": false,
             "gemini-4-neon": false,
             "gemini-4-hydrogen": false,
             "gemini-4-carbon": false,
@@ -4006,7 +3999,14 @@
             "ministral-3b-latest": false,
             "ministral-3b-2512": false,
             "codestral-latest": false,
-            "codestral-2508": false
+            "codestral-2508": false,
+            "jev-1.16.0": false,
+            "jev-1.14.0": false,
+            "jev-latest": false,
+            "jev-1.13.0": false,
+            "jev-preview": false,
+            "gpt-6-luna-decisions": false,
+            "gemini-decision-2": false
           },
           "required": true,
           "password": true
@@ -4022,11 +4022,6 @@
             "opaque": true
           },
           "visibleForModel": {
-            "jev-1.16.0": false,
-            "jev-1.14.0": false,
-            "jev-latest": false,
-            "jev-1.13.0": false,
-            "jev-preview": false,
             "nebius/deepseek-ai/DeepSeek-V4-Pro-0813": false,
             "nebius/google/gemma-3-27b-it": false,
             "nebius/MiniMaxAI/MiniMax-M3": false,
@@ -4054,7 +4049,6 @@
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
-            "gpt-6-luna-decisions": false,
             "gpt-6.1-sol": false,
             "gpt-6-sol": false,
             "gpt-6-luna": false,
@@ -4128,7 +4122,6 @@
             "azure-anthropic/claude-opus-4-6": false,
             "azure-anthropic/claude-opus-4-5": false,
             "azure-anthropic/claude-haiku-4-5": false,
-            "gemini-decision-2": false,
             "gemini-4-neon": false,
             "gemini-4-hydrogen": false,
             "gemini-4-carbon": false,
@@ -4238,7 +4231,14 @@
             "ministral-3b-latest": false,
             "ministral-3b-2512": false,
             "codestral-latest": false,
-            "codestral-2508": false
+            "codestral-2508": false,
+            "jev-1.16.0": false,
+            "jev-1.14.0": false,
+            "jev-latest": false,
+            "jev-1.13.0": false,
+            "jev-preview": false,
+            "gpt-6-luna-decisions": false,
+            "gemini-decision-2": false
           },
           "required": true,
           "password": true
@@ -4254,11 +4254,6 @@
             "opaque": true
           },
           "visibleForModel": {
-            "jev-1.16.0": false,
-            "jev-1.14.0": false,
-            "jev-latest": false,
-            "jev-1.13.0": false,
-            "jev-preview": false,
             "nebius/deepseek-ai/DeepSeek-V4-Pro-0813": false,
             "nebius/google/gemma-3-27b-it": false,
             "nebius/MiniMaxAI/MiniMax-M3": false,
@@ -4286,7 +4281,6 @@
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
-            "gpt-6-luna-decisions": false,
             "gpt-6.1-sol": false,
             "gpt-6-sol": false,
             "gpt-6-luna": false,
@@ -4360,7 +4354,6 @@
             "azure-anthropic/claude-opus-4-6": false,
             "azure-anthropic/claude-opus-4-5": false,
             "azure-anthropic/claude-haiku-4-5": false,
-            "gemini-decision-2": false,
             "gemini-4-neon": false,
             "gemini-4-hydrogen": false,
             "gemini-4-carbon": false,
@@ -4514,7 +4507,14 @@
             "bedrock/mistral.mistral-large-2407-v1:0": true,
             "bedrock/mistral.pixtral-large-2502-v1:0": true,
             "bedrock/mistral.magistral-small-2509": true,
-            "bedrock/mistral.mixtral-8x7b-instruct-v0:1": true
+            "bedrock/mistral.mixtral-8x7b-instruct-v0:1": true,
+            "jev-1.16.0": false,
+            "jev-1.14.0": false,
+            "jev-latest": false,
+            "jev-1.13.0": false,
+            "jev-preview": false,
+            "gpt-6-luna-decisions": false,
+            "gemini-decision-2": false
           }
         },
         {
@@ -4529,11 +4529,6 @@
             "opaque": true
           },
           "visibleForModel": {
-            "jev-1.16.0": true,
-            "jev-1.14.0": true,
-            "jev-latest": true,
-            "jev-1.13.0": true,
-            "jev-preview": true,
             "nebius/deepseek-ai/DeepSeek-V4-Pro-0813": false,
             "nebius/google/gemma-3-27b-it": false,
             "nebius/MiniMaxAI/MiniMax-M3": false,
@@ -4561,7 +4556,6 @@
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
-            "gpt-6-luna-decisions": true,
             "gpt-6.1-sol": false,
             "gpt-6-sol": false,
             "gpt-6-luna": false,
@@ -4635,7 +4629,6 @@
             "azure-anthropic/claude-opus-4-6": false,
             "azure-anthropic/claude-opus-4-5": false,
             "azure-anthropic/claude-haiku-4-5": false,
-            "gemini-decision-2": true,
             "gemini-4-neon": false,
             "gemini-4-hydrogen": false,
             "gemini-4-carbon": false,
@@ -4789,7 +4782,14 @@
             "bedrock/mistral.mistral-large-2407-v1:0": false,
             "bedrock/mistral.pixtral-large-2502-v1:0": false,
             "bedrock/mistral.magistral-small-2509": false,
-            "bedrock/mistral.mixtral-8x7b-instruct-v0:1": false
+            "bedrock/mistral.mixtral-8x7b-instruct-v0:1": false,
+            "jev-1.16.0": true,
+            "jev-1.14.0": true,
+            "jev-latest": true,
+            "jev-1.13.0": true,
+            "jev-preview": true,
+            "gpt-6-luna-decisions": true,
+            "gemini-decision-2": true
           },
           "required": true
         },
@@ -4804,11 +4804,6 @@
             "opaque": true
           },
           "visibleForModel": {
-            "jev-1.16.0": true,
-            "jev-1.14.0": true,
-            "jev-latest": true,
-            "jev-1.13.0": true,
-            "jev-preview": true,
             "nebius/deepseek-ai/DeepSeek-V4-Pro-0813": false,
             "nebius/google/gemma-3-27b-it": false,
             "nebius/MiniMaxAI/MiniMax-M3": false,
@@ -4836,7 +4831,6 @@
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
-            "gpt-6-luna-decisions": true,
             "gpt-6.1-sol": false,
             "gpt-6-sol": false,
             "gpt-6-luna": false,
@@ -4910,7 +4904,6 @@
             "azure-anthropic/claude-opus-4-6": false,
             "azure-anthropic/claude-opus-4-5": false,
             "azure-anthropic/claude-haiku-4-5": false,
-            "gemini-decision-2": true,
             "gemini-4-neon": false,
             "gemini-4-hydrogen": false,
             "gemini-4-carbon": false,
@@ -5064,7 +5057,14 @@
             "bedrock/mistral.mistral-large-2407-v1:0": false,
             "bedrock/mistral.pixtral-large-2502-v1:0": false,
             "bedrock/mistral.magistral-small-2509": false,
-            "bedrock/mistral.mixtral-8x7b-instruct-v0:1": false
+            "bedrock/mistral.mixtral-8x7b-instruct-v0:1": false,
+            "jev-1.16.0": true,
+            "jev-1.14.0": true,
+            "jev-latest": true,
+            "jev-1.13.0": true,
+            "jev-preview": true,
+            "gpt-6-luna-decisions": true,
+            "gemini-decision-2": true
           },
           "required": true,
           "language": "json"
@@ -5129,11 +5129,6 @@
             "opaque": true
           },
           "visibleForModel": {
-            "jev-1.16.0": false,
-            "jev-1.14.0": false,
-            "jev-latest": false,
-            "jev-1.13.0": false,
-            "jev-preview": false,
             "nebius/deepseek-ai/DeepSeek-V4-Pro-0813": false,
             "nebius/google/gemma-3-27b-it": false,
             "nebius/MiniMaxAI/MiniMax-M3": false,
@@ -5161,7 +5156,6 @@
             "gpt-6.2-astra": true,
             "gpt-6.2-sol": true,
             "gpt-6.1-terra": true,
-            "gpt-6-luna-decisions": false,
             "gpt-6.1-sol": true,
             "gpt-6-sol": true,
             "gpt-6-luna": true,
@@ -5235,7 +5229,6 @@
             "azure-anthropic/claude-opus-4-6": false,
             "azure-anthropic/claude-opus-4-5": false,
             "azure-anthropic/claude-haiku-4-5": false,
-            "gemini-decision-2": false,
             "gemini-4-neon": false,
             "gemini-4-hydrogen": false,
             "gemini-4-carbon": false,
@@ -5389,7 +5382,14 @@
             "bedrock/mistral.mistral-large-2407-v1:0": false,
             "bedrock/mistral.pixtral-large-2502-v1:0": false,
             "bedrock/mistral.magistral-small-2509": false,
-            "bedrock/mistral.mixtral-8x7b-instruct-v0:1": false
+            "bedrock/mistral.mixtral-8x7b-instruct-v0:1": false,
+            "jev-1.16.0": false,
+            "jev-1.14.0": false,
+            "jev-latest": false,
+            "jev-1.13.0": false,
+            "jev-preview": false,
+            "gpt-6-luna-decisions": false,
+            "gemini-decision-2": false
           },
           "dependsOn": {
             "all": [
@@ -5412,11 +5412,6 @@
             "opaque": true
           },
           "visibleForModel": {
-            "jev-1.16.0": false,
-            "jev-1.14.0": false,
-            "jev-latest": false,
-            "jev-1.13.0": false,
-            "jev-preview": false,
             "nebius/deepseek-ai/DeepSeek-V4-Pro-0813": false,
             "nebius/google/gemma-3-27b-it": false,
             "nebius/MiniMaxAI/MiniMax-M3": false,
@@ -5444,7 +5439,6 @@
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": true,
             "gpt-6.1-terra": true,
-            "gpt-6-luna-decisions": false,
             "gpt-6.1-sol": true,
             "gpt-6-sol": true,
             "gpt-6-luna": true,
@@ -5518,7 +5512,6 @@
             "azure-anthropic/claude-opus-4-6": false,
             "azure-anthropic/claude-opus-4-5": false,
             "azure-anthropic/claude-haiku-4-5": false,
-            "gemini-decision-2": false,
             "gemini-4-neon": false,
             "gemini-4-hydrogen": false,
             "gemini-4-carbon": false,
@@ -5672,7 +5665,14 @@
             "bedrock/mistral.mistral-large-2407-v1:0": false,
             "bedrock/mistral.pixtral-large-2502-v1:0": false,
             "bedrock/mistral.magistral-small-2509": false,
-            "bedrock/mistral.mixtral-8x7b-instruct-v0:1": false
+            "bedrock/mistral.mixtral-8x7b-instruct-v0:1": false,
+            "jev-1.16.0": false,
+            "jev-1.14.0": false,
+            "jev-latest": false,
+            "jev-1.13.0": false,
+            "jev-preview": false,
+            "gpt-6-luna-decisions": false,
+            "gemini-decision-2": false
           },
           "dependsOn": {
             "all": [
@@ -5695,11 +5695,6 @@
             "opaque": true
           },
           "visibleForModel": {
-            "jev-1.16.0": false,
-            "jev-1.14.0": false,
-            "jev-latest": false,
-            "jev-1.13.0": false,
-            "jev-preview": false,
             "nebius/deepseek-ai/DeepSeek-V4-Pro-0813": false,
             "nebius/google/gemma-3-27b-it": false,
             "nebius/MiniMaxAI/MiniMax-M3": false,
@@ -5727,7 +5722,6 @@
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
-            "gpt-6-luna-decisions": false,
             "gpt-6.1-sol": false,
             "gpt-6-sol": false,
             "gpt-6-luna": false,
@@ -5801,7 +5795,6 @@
             "azure-anthropic/claude-opus-4-6": true,
             "azure-anthropic/claude-opus-4-5": true,
             "azure-anthropic/claude-haiku-4-5": true,
-            "gemini-decision-2": false,
             "gemini-4-neon": true,
             "gemini-4-hydrogen": true,
             "gemini-4-carbon": true,
@@ -5955,7 +5948,14 @@
             "bedrock/mistral.mistral-large-2407-v1:0": false,
             "bedrock/mistral.pixtral-large-2502-v1:0": false,
             "bedrock/mistral.magistral-small-2509": false,
-            "bedrock/mistral.mixtral-8x7b-instruct-v0:1": false
+            "bedrock/mistral.mixtral-8x7b-instruct-v0:1": false,
+            "jev-1.16.0": false,
+            "jev-1.14.0": false,
+            "jev-latest": false,
+            "jev-1.13.0": false,
+            "jev-preview": false,
+            "gpt-6-luna-decisions": false,
+            "gemini-decision-2": false
           },
           "dependsOn": {
             "all": [
@@ -13709,6 +13709,34 @@
             {
               "id": "bedrock/mistral.mixtral-8x7b-instruct-v0:1",
               "label": "bedrock/mistral.mixtral-8x7b-instruct-v0:1"
+            },
+            {
+              "id": "jev-1.16.0",
+              "label": "jev-1.16.0"
+            },
+            {
+              "id": "jev-1.14.0",
+              "label": "jev-1.14.0"
+            },
+            {
+              "id": "jev-latest",
+              "label": "jev-latest"
+            },
+            {
+              "id": "jev-1.13.0",
+              "label": "jev-1.13.0"
+            },
+            {
+              "id": "jev-preview",
+              "label": "jev-preview"
+            },
+            {
+              "id": "gpt-6-luna-decisions",
+              "label": "gpt-6-luna-decisions"
+            },
+            {
+              "id": "gemini-decision-2",
+              "label": "gemini-decision-2"
             }
           ],
           "optionsVary": true
@@ -13979,7 +14007,14 @@
             "bedrock/mistral.mistral-large-2407-v1:0": false,
             "bedrock/mistral.pixtral-large-2502-v1:0": false,
             "bedrock/mistral.magistral-small-2509": false,
-            "bedrock/mistral.mixtral-8x7b-instruct-v0:1": false
+            "bedrock/mistral.mixtral-8x7b-instruct-v0:1": false,
+            "jev-1.16.0": false,
+            "jev-1.14.0": false,
+            "jev-latest": false,
+            "jev-1.13.0": false,
+            "jev-preview": false,
+            "gpt-6-luna-decisions": false,
+            "gemini-decision-2": false
           },
           "required": true,
           "serviceId": "vertex-ai",
@@ -14254,7 +14289,14 @@
             "bedrock/mistral.mistral-large-2407-v1:0": false,
             "bedrock/mistral.pixtral-large-2502-v1:0": false,
             "bedrock/mistral.magistral-small-2509": false,
-            "bedrock/mistral.mixtral-8x7b-instruct-v0:1": false
+            "bedrock/mistral.mixtral-8x7b-instruct-v0:1": false,
+            "jev-1.16.0": false,
+            "jev-1.14.0": false,
+            "jev-latest": false,
+            "jev-1.13.0": false,
+            "jev-preview": false,
+            "gpt-6-luna-decisions": false,
+            "gemini-decision-2": false
           },
           "required": true
         },
@@ -14522,7 +14564,14 @@
             "bedrock/mistral.mistral-large-2407-v1:0": false,
             "bedrock/mistral.pixtral-large-2502-v1:0": false,
             "bedrock/mistral.magistral-small-2509": false,
-            "bedrock/mistral.mixtral-8x7b-instruct-v0:1": false
+            "bedrock/mistral.mixtral-8x7b-instruct-v0:1": false,
+            "jev-1.16.0": true,
+            "jev-1.14.0": true,
+            "jev-latest": true,
+            "jev-1.13.0": true,
+            "jev-preview": true,
+            "gpt-6-luna-decisions": true,
+            "gemini-decision-2": true
           },
           "required": {
             "field": "model",
@@ -14795,7 +14844,14 @@
             "bedrock/mistral.mistral-large-2407-v1:0": false,
             "bedrock/mistral.pixtral-large-2502-v1:0": false,
             "bedrock/mistral.magistral-small-2509": false,
-            "bedrock/mistral.mixtral-8x7b-instruct-v0:1": false
+            "bedrock/mistral.mixtral-8x7b-instruct-v0:1": false,
+            "jev-1.16.0": false,
+            "jev-1.14.0": false,
+            "jev-latest": false,
+            "jev-1.13.0": false,
+            "jev-preview": false,
+            "gpt-6-luna-decisions": false,
+            "gemini-decision-2": false
           },
           "password": true
         },
@@ -15063,7 +15119,14 @@
             "bedrock/mistral.mistral-large-2407-v1:0": false,
             "bedrock/mistral.pixtral-large-2502-v1:0": false,
             "bedrock/mistral.magistral-small-2509": false,
-            "bedrock/mistral.mixtral-8x7b-instruct-v0:1": false
+            "bedrock/mistral.mixtral-8x7b-instruct-v0:1": false,
+            "jev-1.16.0": false,
+            "jev-1.14.0": false,
+            "jev-latest": false,
+            "jev-1.13.0": false,
+            "jev-preview": false,
+            "gpt-6-luna-decisions": false,
+            "gemini-decision-2": false
           }
         },
         {
@@ -15330,7 +15393,14 @@
             "bedrock/mistral.mistral-large-2407-v1:0": false,
             "bedrock/mistral.pixtral-large-2502-v1:0": false,
             "bedrock/mistral.magistral-small-2509": false,
-            "bedrock/mistral.mixtral-8x7b-instruct-v0:1": false
+            "bedrock/mistral.mixtral-8x7b-instruct-v0:1": false,
+            "jev-1.16.0": false,
+            "jev-1.14.0": false,
+            "jev-latest": false,
+            "jev-1.13.0": false,
+            "jev-preview": false,
+            "gpt-6-luna-decisions": false,
+            "gemini-decision-2": false
           },
           "required": true,
           "password": true
@@ -15599,7 +15669,14 @@
             "bedrock/mistral.mistral-large-2407-v1:0": false,
             "bedrock/mistral.pixtral-large-2502-v1:0": false,
             "bedrock/mistral.magistral-small-2509": false,
-            "bedrock/mistral.mixtral-8x7b-instruct-v0:1": false
+            "bedrock/mistral.mixtral-8x7b-instruct-v0:1": false,
+            "jev-1.16.0": false,
+            "jev-1.14.0": false,
+            "jev-latest": false,
+            "jev-1.13.0": false,
+            "jev-preview": false,
+            "gpt-6-luna-decisions": false,
+            "gemini-decision-2": false
           },
           "required": true
         },
@@ -15866,7 +15943,14 @@
             "bedrock/mistral.mistral-large-2407-v1:0": true,
             "bedrock/mistral.pixtral-large-2502-v1:0": true,
             "bedrock/mistral.magistral-small-2509": true,
-            "bedrock/mistral.mixtral-8x7b-instruct-v0:1": true
+            "bedrock/mistral.mixtral-8x7b-instruct-v0:1": true,
+            "jev-1.16.0": false,
+            "jev-1.14.0": false,
+            "jev-latest": false,
+            "jev-1.13.0": false,
+            "jev-preview": false,
+            "gpt-6-luna-decisions": false,
+            "gemini-decision-2": false
           },
           "valueDefault": {
             "constant": "access_keys"
@@ -16104,7 +16188,14 @@
             "ministral-3b-latest": false,
             "ministral-3b-2512": false,
             "codestral-latest": false,
-            "codestral-2508": false
+            "codestral-2508": false,
+            "jev-1.16.0": false,
+            "jev-1.14.0": false,
+            "jev-latest": false,
+            "jev-1.13.0": false,
+            "jev-preview": false,
+            "gpt-6-luna-decisions": false,
+            "gemini-decision-2": false
           },
           "required": true,
           "serviceId": "aws",
@@ -16335,7 +16426,14 @@
             "ministral-3b-latest": false,
             "ministral-3b-2512": false,
             "codestral-latest": false,
-            "codestral-2508": false
+            "codestral-2508": false,
+            "jev-1.16.0": false,
+            "jev-1.14.0": false,
+            "jev-latest": false,
+            "jev-1.13.0": false,
+            "jev-preview": false,
+            "gpt-6-luna-decisions": false,
+            "gemini-decision-2": false
           },
           "required": true
         },
@@ -16559,7 +16657,14 @@
             "ministral-3b-latest": false,
             "ministral-3b-2512": false,
             "codestral-latest": false,
-            "codestral-2508": false
+            "codestral-2508": false,
+            "jev-1.16.0": false,
+            "jev-1.14.0": false,
+            "jev-latest": false,
+            "jev-1.13.0": false,
+            "jev-preview": false,
+            "gpt-6-luna-decisions": false,
+            "gemini-decision-2": false
           },
           "required": true,
           "password": true
@@ -16784,7 +16889,14 @@
             "ministral-3b-latest": false,
             "ministral-3b-2512": false,
             "codestral-latest": false,
-            "codestral-2508": false
+            "codestral-2508": false,
+            "jev-1.16.0": false,
+            "jev-1.14.0": false,
+            "jev-latest": false,
+            "jev-1.13.0": false,
+            "jev-preview": false,
+            "gpt-6-luna-decisions": false,
+            "gemini-decision-2": false
           },
           "required": true,
           "password": true
@@ -17053,7 +17165,14 @@
             "bedrock/mistral.mistral-large-2407-v1:0": true,
             "bedrock/mistral.pixtral-large-2502-v1:0": true,
             "bedrock/mistral.magistral-small-2509": true,
-            "bedrock/mistral.mixtral-8x7b-instruct-v0:1": true
+            "bedrock/mistral.mixtral-8x7b-instruct-v0:1": true,
+            "jev-1.16.0": false,
+            "jev-1.14.0": false,
+            "jev-latest": false,
+            "jev-1.13.0": false,
+            "jev-preview": false,
+            "gpt-6-luna-decisions": false,
+            "gemini-decision-2": false
           }
         },
         {
@@ -17062,7 +17181,20 @@
           "valueKind": "array",
           "storage": "native",
           "title": "Fallback models",
-          "mode": "advanced"
+          "mode": "advanced",
+          "condition": {
+            "field": "model",
+            "value": [
+              "jev-latest",
+              "jev-1.16.0",
+              "jev-1.14.0",
+              "jev-1.13.0",
+              "jev-preview",
+              "gpt-6-luna-decisions",
+              "gemini-decision-2"
+            ],
+            "not": true
+          }
         }
       ],
       "tools": {
@@ -17099,7 +17231,37 @@
         },
         "reasoning": {
           "type": "string",
-          "description": "Explanation of why this route was chosen"
+          "description": "Explanation of why this route was chosen",
+          "condition": {
+            "field": "model",
+            "value": [
+              "jev-latest",
+              "jev-1.16.0",
+              "jev-1.14.0",
+              "jev-1.13.0",
+              "jev-preview",
+              "gpt-6-luna-decisions",
+              "gemini-decision-2"
+            ],
+            "not": true
+          }
+        },
+        "confidence": {
+          "type": "number",
+          "description": "How sure the decision model is of the route, from 0 to 1",
+          "condition": {
+            "field": "model",
+            "value": [
+              "jev-latest",
+              "jev-1.16.0",
+              "jev-1.14.0",
+              "jev-1.13.0",
+              "jev-preview",
+              "gpt-6-luna-decisions",
+              "gemini-decision-2"
+            ],
+            "allowReference": true
+          }
         },
         "selectedPath": {
           "type": "json",
