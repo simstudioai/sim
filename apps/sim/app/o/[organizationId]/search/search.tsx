@@ -38,8 +38,8 @@ const OrganizationConversation = lazy(() =>
 )
 
 const SEARCH_MODES = [
-  { value: 'search', label: 'Search', icon: Search },
   { value: 'assistant', label: 'Assistant', icon: Sparkles },
+  { value: 'search', label: 'Search', icon: Search },
 ] as const
 
 interface OrganizationSearchProps {
