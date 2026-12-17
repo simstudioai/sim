@@ -52,6 +52,11 @@ export function defaultGleanImportMode(section: GleanImportSection): SourceImpor
   return isSharedSection(section) ? 'only_selected' : 'all_except_excluded'
 }
 
+/** Items, or members, on a page of a list. */
+export const GLEAN_IMPORT_PAGE_SIZE = 50
+/** An admin's window searches and counts across every link, so it loads them all. */
+export const GLEAN_ORGANIZATION_MAX_PAGE_SIZE = 500
+
 /**
  * How often an organization may have Glean imported. Once a day is the most its rate limits leave
  * room for with everyone importing.
@@ -62,6 +67,32 @@ export const GLEAN_IMPORT_MAX_INTERVAL_MINUTES = 30 * 24 * 60
 export const GLEAN_IMPORT_RUN_TRIGGERS = ['preview', 'manual', 'scheduled', 'retry'] as const
 
 export type GleanImportRunTrigger = (typeof GLEAN_IMPORT_RUN_TRIGGERS)[number]
+
+/**
+ * Why a run ended as failed. `different_glean_person` and `different_glean_host` are a sign-in to
+ * another Glean than before, `not_an_admin` that whoever started the organization's run lost the role
+ * or left, `missing_permission` that the sign-in cannot read what there is to import, and
+ * `search_off` that the organization no longer has Sim Search, which the import comes with.
+ */
+export const GLEAN_RUN_ERRORS = [
+  'not_registered',
+  'not_signed_in',
+  'needs_reauth',
+  'different_glean_person',
+  'different_glean_host',
+  'not_an_admin',
+  'missing_permission',
+  'search_off',
+  'glean_unavailable',
+  'stalled',
+] as const
+
+export type GleanRunError = (typeof GLEAN_RUN_ERRORS)[number]
+
+/** How far a member has come with their import. */
+export const GLEAN_ADOPTION_STATES = ['not_started', 'connected', 'imported'] as const
+
+export type GleanAdoptionState = (typeof GLEAN_ADOPTION_STATES)[number]
 
 /** Why an item was left out for good, though nothing went wrong. */
 const GLEAN_SKIP_REASONS = [
@@ -86,8 +117,10 @@ export const GLEAN_FIXABLE_SKIP_REASONS = [
 export const GLEAN_WAIT_REASONS = [
   'rate_limited',
   'glean_unavailable',
-  /** Files and skills land in the person's own workspace, which does not exist yet. */
+  /** Files land in the person's own workspace, which does not exist yet. */
   'no_personal_workspace',
+  /** The organization does not let the person keep files in Sim. */
+  'files_off',
   /** Private memory is turned off in Sim. */
   'memory_off',
   /** The person may not use Chat, which is what memory is for. */
@@ -124,21 +157,16 @@ export const GLEAN_ITEM_REASONS = [
 
 /** The views of a person's items that the report offers. */
 export const GLEAN_IMPORT_ITEM_FILTERS = [
-  /** It has a Sim object, whatever happened to it later. */
-  'imported',
   /** Its last attempt failed. That includes an imported item whose update failed. */
   'failed',
   'waiting',
   'skipped',
-  'deleted_in_sim',
 ] as const
 
 /** What the report says beside an item that did come over. */
 export const GLEAN_IMPORT_NOTES = [
   /** The document came over without its comments. */
   'comments_missing',
-  /** Glean had no file to export, so it came over as Markdown. */
-  'layout_lost',
   /** It links to pages that only open while the person has Glean. */
   'glean_links',
   /** Where a variable link leads without a value was left out, since Sim does not allow it. */
@@ -159,6 +187,9 @@ export type GleanImportNote = (typeof GLEAN_IMPORT_NOTES)[number]
 export const GLEAN_AGENT_STEPS = ['export_agent', 'rebuild_agent'] as const
 
 export type GleanAgentStep = (typeof GLEAN_AGENT_STEPS)[number]
+
+/** The steps only the person can take once their import is done. */
+export const GLEAN_LEFT_TO_DO = ['share_again', ...GLEAN_AGENT_STEPS] as const
 
 /**
  * How an item remembers that the person is done with a step: beside its notes, which are replaced

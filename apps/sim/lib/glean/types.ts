@@ -13,7 +13,6 @@ export const GLEAN_ITEM_KINDS = [
   'go_link',
   'project',
   'agent',
-  'skill',
   'chat',
 ] as const
 
@@ -46,13 +45,19 @@ export interface GleanPerson {
   name: string
 }
 
-export type GleanKindReadability = { ok: true } | { ok: false; why: string }
+/** Why a kind cannot be read with a sign-in: its permission is missing, or Glean does not offer it. */
+export const GLEAN_KIND_REFUSALS = [
+  'missing_scope',
+  'toolset_disabled',
+] as const satisfies readonly GleanUnreadableReason[]
+
+/** `detail` names the permission or the tool, for whoever diagnoses it. It is never shown to a person. */
+export type GleanKindReadability =
+  | { ok: true }
+  | { ok: false; reason: (typeof GLEAN_KIND_REFUSALS)[number]; detail: string }
 
 export interface GleanCapabilities {
   person: GleanPerson
-  grantedScopes: string[]
-  /** The tools Glean's MCP server lists for this sign-in. */
-  mcpTools: string[]
   readable: Record<GleanItemKind, GleanKindReadability>
 }
 
@@ -138,7 +143,6 @@ export type GleanReadResult =
   | { status: 'unreadable'; reason: GleanUnreadableReason; detail: string }
 
 export interface GleanOwner {
-  gleanPersonId: string
   name?: string
   email?: string
 }
@@ -148,7 +152,7 @@ interface GleanItemFields extends GleanRefFields {
   owner?: GleanOwner
 }
 
-export interface GleanMeetingAttendee {
+interface GleanMeetingAttendee {
   name?: string
   email?: string
 }
@@ -179,7 +183,6 @@ export interface GleanArtifactComment {
   createdAt?: Date
   text: string
   threadId: string
-  replyTo?: string
 }
 
 /** An artifact's content is text or a file. */
@@ -190,12 +193,10 @@ type GleanArtifactContent =
 export type GleanArtifactItem = GleanItemFields &
   GleanArtifactContent & {
     kind: 'artifact'
-    /** Glean's own type, such as `paper`, `slide`, `spreadsheet`, `message`, `html` or `image`. */
+    /** Glean's own type, such as `paper`, `slide`, `spreadsheet`, `message`, `html_code` or `image`. */
     artifactType: string
     /** Absent when Glean would not give the comments; the artifact is still whole. */
     comments?: GleanArtifactComment[]
-    /** The Glean project it sits in. */
-    projectId?: string
   }
 
 export interface GleanChatCitation {
@@ -345,21 +346,6 @@ export interface GleanAgentItem extends GleanItemFields {
   leftOut: string[]
 }
 
-export interface GleanSkillFile {
-  path: string
-  bytes: Uint8Array
-}
-
-export interface GleanSkillItem extends GleanItemFields {
-  kind: 'skill'
-  displayName: string
-  description?: string
-  version: { major: number; minor: number }
-  files: GleanSkillFile[]
-  /** The path of the bundle's `SKILL.md`. */
-  mainFile: string
-}
-
 export type GleanItem =
   | GleanMeetingItem
   | GleanArtifactItem
@@ -369,6 +355,5 @@ export type GleanItem =
   | GleanGoLinkItem
   | GleanProjectItem
   | GleanAgentItem
-  | GleanSkillItem
 
 export type GleanItemOf<K extends GleanItemKind> = Extract<GleanItem, { kind: K }>
