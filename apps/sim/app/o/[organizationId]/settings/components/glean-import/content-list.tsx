@@ -153,7 +153,7 @@ function SectionRow({
                 {blocked === null &&
                   notImportable > 0 &&
                   ` ${describeNotImportable(section, notImportable)}`}
-                {blocked === null && unopened > 0 && ` ${describeUnopened(unopened)}`}
+                {blocked === null && unopened > 0 && ` ${describeUnopened(section, unopened)}`}
                 {blocked === null &&
                   found > 0 &&
                   counts?.ownersUnknown &&

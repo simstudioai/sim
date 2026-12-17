@@ -263,7 +263,7 @@ export const sourceOn = (server: FakeGleanServer): GleanImportSource => ({
   async open({ userId }, signal) {
     const token = {
       accessToken: server.token,
-      grantedScopes: ['mcp'],
+      grantedScopes: ['mcp', 'collections'],
       backendOrigin: server.origin,
       mcpServerUrl: `${server.origin}/mcp/default`,
     }

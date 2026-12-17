@@ -4,8 +4,13 @@ import {
   toWellFormed,
   truncateAtCodePoint,
 } from '@sim/utils/string'
+import type { Nodes } from 'mdast'
+import remarkGfm from 'remark-gfm'
+import remarkParse from 'remark-parse'
+import { unified } from 'unified'
 import type { GleanImportNote } from '@/lib/glean/import/ledger'
 import type { GleanArtifactComment, GleanArtifactItem } from '@/lib/glean/types'
+import { parseHttpUrl } from '@/lib/sim-links/validation'
 
 /** A Glean document as the file it becomes in Sim. */
 export interface RenderedFile {
@@ -57,6 +62,53 @@ export function rendered(
 
 /** A value on one line, so that nothing in it can start a section of the file. */
 export const line = (value: string) => value.replace(/\s+/g, ' ').trim()
+
+/** Words as they are in a line of Markdown, whatever Markdown is in them. */
+export const plain = (value: string) =>
+  line(value)
+    .replace(/[\\`*_[\]<>]/g, '\\$&')
+    .replace(/^[#+~-]/, '\\$&')
+
+const markdown = unified().use(remarkParse).use(remarkGfm)
+
+/** Where a text names a link or a footnote for its other lines to use. */
+function definitionsIn(node: Nodes): number[] {
+  if (node.type === 'definition' || node.type === 'footnoteDefinition') {
+    const start = node.position?.start.offset
+    return start === undefined ? [] : [start]
+  }
+  return 'children' in node ? node.children.flatMap(definitionsIn) : []
+}
+
+/**
+ * Such a name holds for a whole file, so it would lead another text's links elsewhere. It stays
+ * as text, where it can still be read. In a code block it is text already.
+ * Looked for in the quote, where a tab reaches less far, so that a line it sets in is not code.
+ */
+function withoutDefinitions(text: string): string {
+  if (!text.includes(']:')) return text
+  const starts = definitionsIn(markdown.parse(text))
+  return [0, ...starts].map((start, index) => text.slice(start, starts[index])).join('\\')
+}
+
+/**
+ * Text in a quote, which ends whatever the text leaves open, such as a code block, and
+ * keeps its headings apart from the file's own.
+ */
+export const quoted = (text: string) =>
+  withoutDefinitions(
+    text
+      .replace(/\r\n?/g, '\n')
+      .split('\n')
+      .map((each) => (each ? `> ${each}` : '>'))
+      .join('\n')
+  )
+
+/** An address as the target of a Markdown link; undefined for one that is not a web page's. */
+export function linkTo(url: string | undefined): string | undefined {
+  const { href } = (url && parseHttpUrl(url)) || {}
+  return href?.replaceAll('(', '%28').replaceAll(')', '%29').replaceAll('\\', '%5C')
+}
 
 export type Part = string | false | null | undefined
 

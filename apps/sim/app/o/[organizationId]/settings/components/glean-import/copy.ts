@@ -16,6 +16,7 @@ export const IMPORTED_SECTIONS = [
   'shared_artifact',
   'project_file',
   'chat',
+  'project',
   'go_link',
   'agent',
   'shared_agent',
@@ -53,6 +54,12 @@ export const SECTION_COPY: Record<ImportedSection, SectionCopy> = {
     label: 'Assistant chats',
     reads: 'Assistant chats you started',
     detail: "Your questions and Glean's answers, as files to read. You can't continue them in Sim.",
+    landsIn: '“From Glean” folder',
+  },
+  project: {
+    label: 'Projects',
+    reads: 'Projects you own',
+    detail: 'A folder for each, with a page of links to what was in it.',
     landsIn: '“From Glean” folder',
   },
   go_link: {
@@ -137,8 +144,13 @@ export function describeNotImportable(section: ImportedSection, count: number): 
   return `${count.toLocaleString()} more can't come over.`
 }
 
-/** Meetings Glean listed but did not open. Sim asks for them again on each import. */
-export function describeUnopened(count: number): string {
+/** What Glean listed and Sim could not bring. Sim asks for it again on each import. */
+export function describeUnopened(section: ImportedSection, count: number): string {
+  if (section === 'project') {
+    return count === 1
+      ? "Glean didn't say who owns 1 project, so it isn't here even if it's yours. Sim checks again on each import."
+      : `Glean didn't say who owns ${count.toLocaleString()} projects, so they aren't here even if they're yours. Sim checks again on each import.`
+  }
   return count === 1
     ? "Glean didn't open 1 meeting, so it may be missing or out of date here. Sim checks again on each import."
     : `Glean didn't open ${count.toLocaleString()} meetings, so they may be missing or out of date here. Sim checks again on each import.`
@@ -205,6 +217,10 @@ export function describeOutcome(item: GleanImportItem, wasKept: boolean): string
 /** Beside a chat that came over, though its last message may be older than its last change. */
 export const END_UNSURE =
   'Glean shows a later change than the last message it gave Sim. Check the end in Glean.'
+
+/** Beside a project that came over without some of what Glean counts in it. */
+export const ITEMS_MISSING =
+  "Glean counts more items in it than it gave Sim. Compare Sim's page with the project in Glean."
 
 /** Why an import stopped, by the code its run carries. */
 const RUN_ERRORS: Record<string, string> = {

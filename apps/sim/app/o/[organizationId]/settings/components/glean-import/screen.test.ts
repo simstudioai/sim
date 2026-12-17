@@ -84,7 +84,7 @@ describe('which types a person is shown', () => {
   })
 })
 
-describe.each(['artifact', 'shared_artifact', 'agent', 'shared_agent', 'chat'] as const)(
+describe.each(['artifact', 'shared_artifact', 'agent', 'shared_agent', 'chat', 'project'] as const)(
   'why %s cannot come over',
   (section) => {
     const reason = (changes: Partial<GleanImport>) => blockedReason(importOf(changes), section)

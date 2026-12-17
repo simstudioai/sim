@@ -14,6 +14,7 @@ import {
   describePrivacy,
   END_UNSURE,
   type ImportedSection,
+  ITEMS_MISSING,
 } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
 import { GleanSourceLink } from '@/app/o/[organizationId]/settings/components/glean-import/glean-source-link'
 import { LoadFailed } from '@/app/o/[organizationId]/settings/components/glean-import/notice'
@@ -46,12 +47,22 @@ const UNSURE = {
   label: 'Check',
   variant: 'amber',
   heading: 'May be missing the end',
+  reason: END_UNSURE,
+} as const
+
+/** It came over, and Glean counts more in it than it gave. */
+const PARTIAL = {
+  filter: 'items_missing',
+  label: 'Check',
+  variant: 'amber',
+  heading: 'Missing some items',
+  reason: ITEMS_MISSING,
 } as const
 
 interface ProblemItemsProps {
   organizationId: string
   section: ImportedSection
-  problem: (typeof PROBLEMS)[number] | typeof KEPT | typeof UNSURE
+  problem: (typeof PROBLEMS)[number] | typeof KEPT | typeof UNSURE | typeof PARTIAL
   asOf: string
   /** Null where trying again cannot work now. */
   onRetry: ((id: string) => void) | null
@@ -87,9 +98,7 @@ function ProblemItems({ organizationId, section, problem, asOf, onRetry }: Probl
           <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
             <OverflowText label={item.title || 'Untitled'} className='text-[var(--text-body)]' />
             <span className='text-pretty text-[var(--text-muted)] text-caption'>
-              {filter === UNSURE.filter
-                ? END_UNSURE
-                : describeOutcome(item, filter === KEPT.filter)}
+              {'reason' in problem ? problem.reason : describeOutcome(item, filter === KEPT.filter)}
             </span>
           </div>
           <div className='flex shrink-0 items-center gap-1'>
@@ -164,10 +173,10 @@ export function ReportView({
     )
   const toLookAt = [
     { problem: KEPT, rows: rowsWith(({ keptSimEdit }) => keptSimEdit > 0) },
-    {
-      problem: UNSURE,
-      rows: rowsWith(({ notes }) => notes.some(({ note }) => note === UNSURE.filter)),
-    },
+    ...[UNSURE, PARTIAL].map((problem) => ({
+      problem,
+      rows: rowsWith(({ notes }) => notes.some(({ note }) => note === problem.filter)),
+    })),
   ].filter(({ rows }) => rows.length > 0)
   const activity =
     run && isRunGoing(run) && run.status !== 'paused'

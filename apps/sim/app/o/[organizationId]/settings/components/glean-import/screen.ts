@@ -41,6 +41,7 @@ const NEEDS_WORKSPACE: ReadonlySet<GleanImportSection> = new Set([
   'project_file',
   'agent',
   'chat',
+  'project',
 ])
 
 /** The types to show. One the organization has turned off is not among the kinds at all. */

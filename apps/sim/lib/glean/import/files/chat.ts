@@ -1,68 +1,19 @@
-import type { Nodes } from 'mdast'
-import remarkGfm from 'remark-gfm'
-import remarkParse from 'remark-parse'
-import { unified } from 'unified'
 import {
   blocks,
   day,
   GLEAN_LINK,
-  line,
+  linkTo,
+  plain,
+  quoted,
   type RenderedFile,
   renderedPage,
 } from '@/lib/glean/import/files/render'
 import type { GleanImportNote } from '@/lib/glean/import/ledger'
 import type { GleanChatCitation, GleanChatItem, GleanChatMessage } from '@/lib/glean/types'
-import { parseHttpUrl } from '@/lib/sim-links/validation'
 
 const END_UNSURE =
   "Glean shows a later change to this chat. If that was a new message, it isn't in this file."
 const NO_TEXT = "(No text. Files added to a chat don't come over.)"
-
-/** Words as they are in a line of Markdown, whatever Markdown is in them. */
-const plain = (value: string) =>
-  line(value)
-    .replace(/[\\`*_[\]<>]/g, '\\$&')
-    .replace(/^[#+~-]/, '\\$&')
-
-const markdown = unified().use(remarkParse).use(remarkGfm)
-
-/** Where a message names a link or a footnote for its other lines to use. */
-function definitionsIn(node: Nodes): number[] {
-  if (node.type === 'definition' || node.type === 'footnoteDefinition') {
-    const start = node.position?.start.offset
-    return start === undefined ? [] : [start]
-  }
-  return 'children' in node ? node.children.flatMap(definitionsIn) : []
-}
-
-/**
- * Such a name holds for a whole file, so it would lead another message's links elsewhere. It stays
- * as text, where it can still be read. In a code block it is text already.
- * Looked for in the quote, where a tab reaches less far, so that a line it sets in is not code.
- */
-function withoutDefinitions(text: string): string {
-  if (!text.includes(']:')) return text
-  const starts = definitionsIn(markdown.parse(text))
-  return [0, ...starts].map((start, index) => text.slice(start, starts[index])).join('\\')
-}
-
-/**
- * A message in a quote, which ends whatever the message leaves open, such as a code block, and
- * keeps its headings apart from the file's own.
- */
-const quoted = (text: string) =>
-  withoutDefinitions(
-    text
-      .replace(/\r\n?/g, '\n')
-      .split('\n')
-      .map((each) => (each ? `> ${each}` : '>'))
-      .join('\n')
-  )
-
-function linkTo(url: string | undefined): string | undefined {
-  const { href } = (url && parseHttpUrl(url)) || {}
-  return href?.replaceAll('(', '%28').replaceAll(')', '%29').replaceAll('\\', '%5C')
-}
 
 /** What an answer cites, each once, as a link where there is one. */
 function sources(citations: readonly GleanChatCitation[]): string {

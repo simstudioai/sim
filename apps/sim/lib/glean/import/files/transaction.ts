@@ -9,6 +9,7 @@ import { prepareFileAccountingInTx } from '@/lib/billing/storage/accounting'
 import type { DbTransaction } from '@/lib/db/types'
 import { copyName } from '@/lib/glean/import/files/render'
 import { fileRevision } from '@/lib/glean/import/files/revision'
+import { createFileFolderRow } from '@/lib/uploads/contexts/workspace/file-folder-manager'
 import {
   commitFileContentInTx,
   commitFileCreateInTx,
@@ -162,6 +163,15 @@ export class FileTransaction {
       })
     }
     return refTo(file, content)
+  }
+
+  /** Makes a folder, under another name where this one is taken. */
+  async makeFolder(name: string, parentId: string): Promise<string> {
+    const { id } = await createFileFolderRow(
+      { owner: this.owner, userId: this.userId, name, parentId, exactName: false },
+      this.tx
+    )
+    return id
   }
 
   /**

@@ -151,6 +151,8 @@ export const GLEAN_IMPORT_NOTES = [
   'instructions_missing',
   /** Glean lists a later change to the chat than the last message it gave. */
   'end_unsure',
+  /** Glean counts more in the project than it gave. */
+  'items_missing',
 ] as const
 
 export type GleanImportNote = (typeof GLEAN_IMPORT_NOTES)[number]
