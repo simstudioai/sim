@@ -33,7 +33,10 @@ interface FixedManagedMcpConnector extends ManagedMcpConnectorMetadata {
   oauthClientRegistration: 'dynamic'
 }
 
-/** The organization supplies its own tenant URL and OAuth client when it registers the connector. */
+/**
+ * The organization supplies its own tenant URL when it adds the connector, and the OAuth client it
+ * made for Sim. Glean's may be left out: Sim then registers one with the tenant while it is added.
+ */
 export type TenantRegisteredManagedMcpConnectorId = 'databricks' | 'glean'
 
 interface TenantRegisteredManagedMcpConnector extends ManagedMcpConnectorMetadata {

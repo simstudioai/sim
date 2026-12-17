@@ -24,6 +24,7 @@ import { generateId } from '@sim/utils/id'
 import { and, eq, isNull } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { env } from '@/lib/core/config/env'
+import { OutboundAdmissionError } from '@/lib/core/network/admission'
 import {
   addOrganizationAccountMcpProvider,
   removeOrganizationAccountMcpProvider,
@@ -63,9 +64,11 @@ const SECRET = 'fixture-static-client-secret'
 /** Written out, so dropping a scope from the product's list fails the sign-in assertions. */
 const SCOPE =
   'mcp search documents shortcuts collections agents skills triggers tools offline_access'
+const REDIRECT = `${env.NEXT_PUBLIC_APP_URL}/api/mcp/oauth/callback`
 const MINUTE = 60_000
 
 type TokenAnswer = (body: URLSearchParams) => Response | Promise<Response>
+type RegistrationAnswer = (asked: Record<string, unknown>) => Response | Promise<Response>
 
 describe('signing in to Glean', () => {
   let admin: string
@@ -73,8 +76,11 @@ describe('signing in to Glean', () => {
   let group: string
   let tokenEndpoint: string
   let answerToken: TokenAnswer
+  let registrationEndpoint: string | undefined
+  let answerRegistration: RegistrationAnswer
   /** Well-known documents the tenant is failing to serve. */
   let unavailable: string[]
+  let unavailableStatus: number
   let advertisedServers: string[]
   let tokenPosts: { url: string; body: URLSearchParams; authorization: string | null }[]
 
@@ -87,6 +93,11 @@ describe('signing in to Glean', () => {
       typeof request === 'string' ? request : request instanceof URL ? request : request.url
     )
     if (url.href === MCP_URL) return new Response(null, { status: 401 })
+    if (init?.method === 'POST' && url.pathname === '/oauth/register') {
+      if (url.origin !== TENANT)
+        throw new Error(`Fixture registration left the tenant: ${url.origin}`)
+      return answerRegistration(JSON.parse(String(init.body)))
+    }
     if (init?.method === 'POST') {
       const body = new URLSearchParams(String(init.body))
       tokenPosts.push({
@@ -102,7 +113,7 @@ describe('signing in to Glean', () => {
     }
     if (url.origin !== TENANT) throw new Error(`Unexpected fixture request: ${url.origin}`)
     if (unavailable.some((document) => url.pathname.includes(document)))
-      return new Response(null, { status: 404 })
+      return new Response(null, { status: unavailableStatus })
     if (url.pathname.includes('oauth-protected-resource'))
       return Response.json({
         resource: MCP_URL,
@@ -114,6 +125,7 @@ describe('signing in to Glean', () => {
         issuer: `${TENANT}/oauth`,
         authorization_endpoint: `${TENANT}/oauth/authorize`,
         token_endpoint: tokenEndpoint,
+        registration_endpoint: registrationEndpoint,
         response_types_supported: ['code'],
         code_challenge_methods_supported: ['S256'],
         token_endpoint_auth_methods_supported: ['client_secret_post', 'client_secret_basic'],
@@ -134,17 +146,14 @@ describe('signing in to Glean', () => {
     return id
   }
 
-  const register = (principalUserId = admin) =>
+  const setUp = (client: { oauthClientId?: string; oauthClientSecret?: string }, userId = admin) =>
     addOrganizationAccountMcpProvider.execute({
-      principal: createSessionPrincipal({ userId: principalUserId, sessionId: generateId() }),
-      input: {
-        organizationId: org,
-        connectorId: 'glean',
-        url: MCP_URL,
-        oauthClientId: CLIENT_ID,
-        oauthClientSecret: SECRET,
-      },
+      principal: createSessionPrincipal({ userId, sessionId: generateId() }),
+      input: { organizationId: org, connectorId: 'glean', url: MCP_URL, ...client },
     })
+
+  const register = (userId = admin) =>
+    setUp({ oauthClientId: CLIENT_ID, oauthClientSecret: SECRET }, userId)
 
   const enroll = async (userId: string, status: 'in_progress' | 'completed' = 'completed') => {
     const id = generateId()
@@ -225,8 +234,13 @@ describe('signing in to Glean', () => {
   beforeEach(async () => {
     Object.assign(env, { REDIS_URL: readTestRedisUrl() })
     tokenEndpoint = `${TENANT}/oauth/token`
+    registrationEndpoint = `${TENANT}/oauth/register`
+    answerRegistration = () => {
+      throw new Error('No registration was expected')
+    }
     tokenPosts = []
     unavailable = []
+    unavailableStatus = 404
     advertisedServers = [`${TENANT}/oauth`]
     answerToken = () => {
       throw new Error('No token request was expected')
@@ -267,6 +281,185 @@ describe('signing in to Glean', () => {
         scope: SCOPE,
         tokenEndpointAuthMethod: 'client_secret_post',
         authorizationOrigin: TENANT,
+      })
+    })
+
+    describe('with only the MCP URL', () => {
+      const registered = (overrides: Record<string, unknown> = {}) =>
+        Response.json(
+          {
+            client_id: 'self-registered-client',
+            client_secret: SECRET,
+            redirect_uris: [REDIRECT],
+            scope: `${SCOPE} openid email`,
+            ...overrides,
+          },
+          { status: 201 }
+        )
+      const savedServers = () =>
+        db.select().from(mcpServers).where(eq(mcpServers.organizationId, org))
+
+      it('registers Sim with the tenant once and keeps the client like a typed one', async () => {
+        const asked: Record<string, unknown>[] = []
+        answerRegistration = (body) => {
+          asked.push(body)
+          return registered()
+        }
+        const result = await setUp({})
+        expect(asked).toEqual([
+          {
+            client_name: 'Sim',
+            redirect_uris: [REDIRECT],
+            grant_types: ['authorization_code', 'refresh_token'],
+            response_types: ['code'],
+            token_endpoint_auth_method: 'client_secret_post',
+            scope: SCOPE,
+          },
+        ])
+        expect(JSON.stringify(result)).not.toContain(SECRET)
+        const row = await storedServer(result.mcpServer.id)
+        expect(row.oauthClientSecret).not.toContain(SECRET)
+        expect(await loadPreregisteredClient(row.id)).toEqual({
+          clientId: 'self-registered-client',
+          clientSecret: SECRET,
+          scope: SCOPE,
+          tokenEndpointAuthMethod: 'client_secret_post',
+          authorizationOrigin: TENANT,
+        })
+
+        /** Set up already, so nothing more is made in Glean. */
+        await expect(setUp({})).rejects.toMatchObject({ code: 'conflict' })
+        expect(asked).toHaveLength(1)
+      })
+
+      it('takes an answer that names no scopes as everything it asked for', async () => {
+        answerRegistration = () => registered({ scope: undefined })
+        await expect(setUp({})).resolves.toBeDefined()
+      })
+
+      const refused = { code: 'validation', message: expect.stringContaining('by itself') }
+      const tryAgain = { code: 'unavailable', message: expect.stringContaining('try again') }
+      it.each<[string, () => void, object]>([
+        [
+          'Glean refuses the registration',
+          () => {
+            answerRegistration = () =>
+              Response.json({ error: 'access_denied', error_description: SECRET }, { status: 403 })
+          },
+          refused,
+        ],
+        [
+          'Glean offers no registration',
+          () => {
+            registrationEndpoint = undefined
+          },
+          refused,
+        ],
+        [
+          'the sign-in server is turned off',
+          () => {
+            unavailable = ['oauth-authorization-server', 'openid-configuration']
+          },
+          { code: 'validation', message: expect.stringContaining('Check the MCP URL') },
+        ],
+        [
+          'the sign-in server is failing',
+          () => {
+            unavailable = ['oauth-authorization-server', 'openid-configuration']
+            unavailableStatus = 503
+          },
+          tryAgain,
+        ],
+        [
+          'Glean refuses after part of it failed',
+          () => {
+            unavailable = ['oauth-protected-resource']
+            unavailableStatus = 503
+            answerRegistration = () => Response.json({ error: 'access_denied' }, { status: 403 })
+          },
+          refused,
+        ],
+        [
+          'Glean answers with a page',
+          () => {
+            answerRegistration = () => new Response('<html>Maintenance</html>', { status: 200 })
+          },
+          tryAgain,
+        ],
+        [
+          'the connection is busy on our side',
+          () => {
+            answerRegistration = () => {
+              throw new OutboundAdmissionError(1000)
+            }
+          },
+          { message: expect.stringContaining('connection is busy') },
+        ],
+        [
+          'sign-ins would leave the tenant',
+          () => {
+            tokenEndpoint = `${ELSEWHERE}/oauth/token`
+          },
+          refused,
+        ],
+        [
+          'the client authenticates another way',
+          () => {
+            answerRegistration = () =>
+              registered({ token_endpoint_auth_method: 'client_secret_basic' })
+          },
+          refused,
+        ],
+        [
+          'registration is outside the tenant',
+          () => {
+            registrationEndpoint = `${ELSEWHERE}/oauth/register`
+          },
+          refused,
+        ],
+        [
+          'the client has no secret',
+          () => {
+            answerRegistration = () => registered({ client_secret: undefined })
+          },
+          refused,
+        ],
+        [
+          'the secret runs out',
+          () => {
+            answerRegistration = () => registered({ client_secret_expires_at: 1_900_000_000 })
+          },
+          refused,
+        ],
+        [
+          'the client gets less access',
+          () => {
+            answerRegistration = () => registered({ scope: 'mcp offline_access' })
+          },
+          { code: 'validation', message: expect.stringContaining('less access') },
+        ],
+        [
+          'Glean is down',
+          () => {
+            answerRegistration = () => new Response('Bad gateway', { status: 502 })
+          },
+          tryAgain,
+        ],
+        [
+          'Glean cannot be reached',
+          () => {
+            answerRegistration = () => {
+              throw new TypeError('fetch failed')
+            }
+          },
+          tryAgain,
+        ],
+      ])('says why and saves nothing when %s', async (_name, arrange, expected) => {
+        arrange()
+        const error: unknown = await setUp({}).catch((caught) => caught)
+        expect(error).toMatchObject(expected)
+        expect(inspect(error)).not.toContain(SECRET)
+        expect(await savedServers()).toEqual([])
       })
     })
 
@@ -337,6 +530,7 @@ describe('signing in to Glean', () => {
     it.each([
       ['a host outside Glean', { url: 'https://fixture-be.glean.com.example.test/mcp/default' }],
       ['a missing secret', { oauthClientSecret: '' }],
+      ['a missing client ID', { oauthClientId: '' }],
     ])('refuses %s', async (_name, override) => {
       await expect(
         createManagedMcpConnector({
@@ -352,6 +546,16 @@ describe('signing in to Glean', () => {
           },
         })
       ).rejects.toMatchObject({ code: 'validation' })
+    })
+
+    it('names an address that does not exist', async () => {
+      vi.spyOn(domainCheck, 'validateMcpServerSsrf').mockRejectedValue(
+        new domainCheck.McpDnsResolutionError('fixture-be.glean.com', true)
+      )
+      await expect(setUp({})).rejects.toMatchObject({
+        code: 'validation',
+        message: expect.stringContaining('fixture-be.glean.com'),
+      })
     })
 
     it('refuses a workspace-owned registration', async () => {
