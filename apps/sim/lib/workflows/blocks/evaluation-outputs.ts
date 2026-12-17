@@ -1,6 +1,6 @@
 import { isRecordLike } from '@sim/utils/object'
 import type { OutputFieldDefinition } from '@sim/workflow-types/blocks'
-import type { JevAnswer } from '@/providers/typesafe/types'
+import type { EvaluationAnswer } from '@/providers/evaluation/types'
 
 const ANSWER_FIELDS = {
   choice: {
@@ -21,8 +21,8 @@ const ANSWER_FIELDS = {
     type: { type: 'string' },
   },
 } satisfies {
-  [Type in JevAnswer['type']]: Record<
-    keyof Extract<JevAnswer, { type: Type }>,
+  [Type in EvaluationAnswer['type']]: Record<
+    keyof Extract<EvaluationAnswer, { type: Type }>,
     OutputFieldDefinition
   >
 }
@@ -31,7 +31,7 @@ const ANSWER_FIELDS = {
  * Describes answers known from the editor's questions without requiring resolved inputs.
  * Keys containing reference syntax remain accessible through the whole answers object.
  */
-export function getJevAnswerOutput(questions: unknown): OutputFieldDefinition | undefined {
+export function getEvaluationAnswerOutput(questions: unknown): OutputFieldDefinition | undefined {
   if (typeof questions === 'string') {
     try {
       questions = JSON.parse(questions)

@@ -55,19 +55,19 @@ export interface ProviderRetryOptions {
 }
 
 /** Statuses every vendor SDK treats as transient: timeout, lock conflict, rate limit, server fault. */
-export function isRetryableProviderStatus(status: number): boolean {
+function isRetryableProviderStatus(status: number): boolean {
   return status === 408 || status === 409 || status === 429 || status >= 500
 }
 
 /** The server's requested delay: OpenAI's precise `retry-after-ms`, then standard `retry-after`. */
-export function providerRetryAfterMs(headers: Headers): number | null {
+function providerRetryAfterMs(headers: Headers): number | null {
   const precise = Number.parseFloat(headers.get('retry-after-ms') ?? '')
   if (Number.isFinite(precise) && precise >= 0) return precise
   return parseRetryAfter(headers.get('retry-after'), Number.POSITIVE_INFINITY)
 }
 
 /** Whether a requested delay is short enough to wait out; no delay means backoff decides. */
-export function isWithinRetryWindow(retryAfterMs: number | null): boolean {
+function isWithinRetryWindow(retryAfterMs: number | null): boolean {
   return retryAfterMs === null || retryAfterMs <= MAX_RETRY_AFTER_MS
 }
 

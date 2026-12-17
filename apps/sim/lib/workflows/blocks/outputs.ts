@@ -12,7 +12,7 @@ import {
   parseMcpToolOutputSnapshot,
 } from '@/lib/mcp/output-schema'
 import { resolveMcpBlockConfig } from '@/lib/mcp/workflow-config'
-import { getJevAnswerOutput } from '@/lib/workflows/blocks/jev-outputs'
+import { getEvaluationAnswerOutput } from '@/lib/workflows/blocks/evaluation-outputs'
 import { UNIFIED_START_OUTPUTS } from '@/lib/workflows/blocks/start-outputs'
 import { normalizeInputFormatValue } from '@/lib/workflows/input-format'
 import { containsReference } from '@/lib/workflows/sanitization/references'
@@ -507,7 +507,7 @@ export function getEffectiveBlockOutputs(
       typeof model === 'string' && (isEvaluationModel(model) || containsReference(model))
     if (mayEvaluate) {
       const outputs = getBlockOutputs('agent', subBlocks, false, { includeHidden })
-      const answers = getJevAnswerOutput(subBlocks?.evaluationQuestions?.value)
+      const answers = getEvaluationAnswerOutput(subBlocks?.evaluationQuestions?.value)
       return {
         ...outputs,
         ...(containsReference(model) ? getResponseFormatOutputs(subBlocks, 'agent') : undefined),

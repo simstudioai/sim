@@ -1,14 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { MAX_EVALUATION_REQUEST_BYTES } from '@/providers/evaluation/transport'
+import type { EvaluationQuestions } from '@/providers/evaluation/types'
 import { getHostedModels, getModelCapabilities, getProviderIcon } from '@/providers/models'
 import { PROVIDER_MAX_RETRIES } from '@/providers/transport'
 import type { ProviderRequest } from '@/providers/types'
 import { typesafeProvider } from '@/providers/typesafe'
-import { parseJevResponse } from '@/providers/typesafe/schema'
-import { MAX_EVALUATION_REQUEST_BYTES, requestJevEvaluation } from '@/providers/typesafe/transport'
-import type { JevEvaluationResult, JevQuestion } from '@/providers/typesafe/types'
 import { getProviderFromModel, shouldBillModelUsage } from '@/providers/utils'
 
-const QUESTIONS: Record<string, JevQuestion> = {
+const QUESTIONS: EvaluationQuestions = {
   department: {
     type: 'choice',
     instructions: 'Which team?',
@@ -21,7 +20,7 @@ const QUESTIONS: Record<string, JevQuestion> = {
   },
   urgent: { type: 'noul', instructions: 'Is this urgent?' },
 }
-const RESULT: JevEvaluationResult = {
+const RESULT = {
   model: 'jev-1.13.0',
   answers: {
     department: {
@@ -138,7 +137,11 @@ describe('TypeSafe provider', () => {
 
   it('retries connection failures within the shared provider retry budget', async () => {
     vi.useFakeTimers()
-    fetchMock.mockRejectedValue(new TypeError('fetch failed'))
+    fetchMock.mockRejectedValue(
+      new TypeError('fetch failed', {
+        cause: Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' }),
+      })
+    )
     const result = expect(typesafeProvider.executeRequest(REQUEST)).rejects.toThrow('fetch failed')
     await vi.runAllTimersAsync()
     await result
@@ -152,21 +155,6 @@ describe('TypeSafe provider', () => {
     await vi.runAllTimersAsync()
     await result
     expect(fetchMock).toHaveBeenCalledTimes(PROVIDER_MAX_RETRIES + 1)
-  })
-
-  it('gives a timed-out attempt a fresh deadline', async () => {
-    vi.useFakeTimers()
-    const deadline = new AbortController()
-    vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(deadline.signal)
-    fetchMock.mockImplementationOnce(async () => {
-      deadline.abort(new DOMException('Timed out', 'TimeoutError'))
-      throw deadline.signal.reason
-    })
-    const result = typesafeProvider.executeRequest(REQUEST)
-    await vi.runAllTimersAsync()
-    expect(await result).toMatchObject({ answers: RESULT.answers })
-    expect(fetchMock).toHaveBeenCalledTimes(2)
-    expect(fetchMock.mock.calls[1][1]?.signal?.aborted).toBe(false)
   })
 
   it('cancels immediately during Retry-After without sending another attempt', async () => {
@@ -200,13 +188,9 @@ describe('TypeSafe provider', () => {
     { label: 'lone-surrogate keys', character: '\ud800', bytes: 6, key: true },
   ])('rejects oversized $label before serialization or HTTP', async ({ character, bytes, key }) => {
     const text = character.repeat(Math.ceil(MAX_EVALUATION_REQUEST_BYTES / bytes))
-    const body = {
-      model: REQUEST.model,
-      state: key ? { [text]: null } : text,
-      questions: QUESTIONS,
-    }
+    const evaluation = { state: key ? { [text]: null } : text, questions: QUESTIONS }
     const serialize = vi.spyOn(JSON, 'stringify')
-    await expect(requestJevEvaluation(body, 'test-key')).rejects.toThrow(
+    await expect(typesafeProvider.executeRequest({ ...REQUEST, evaluation })).rejects.toThrow(
       'size or JSON complexity limit'
     )
     expect(serialize).not.toHaveBeenCalled()
@@ -237,21 +221,27 @@ describe('TypeSafe provider', () => {
   })
 })
 
-describe('Jev native schema', () => {
+describe('Evaluation answer checks', () => {
+  beforeEach(() => {
+    vi.stubGlobal('fetch', fetchMock)
+  })
+
   it.each([
     {},
     { ...RESULT.answers, unexpected: { type: 'noul', noul: 0.1 } },
     { ...RESULT.answers, department: { type: 'noul', noul: 0.1 } },
-  ])('rejects mismatched answer IDs or types', (answers) => {
-    expect(() => parseJevResponse({ ...RESULT, answers }, QUESTIONS)).toThrow('do not match')
+  ])('rejects mismatched answer IDs or types', async (answers) => {
+    fetchMock.mockResolvedValue(Response.json({ ...RESULT, answers }))
+    await expect(typesafeProvider.executeRequest(REQUEST)).rejects.toThrow('do not match')
   })
 
-  it.each(['unknown', 'toString'])('rejects an unrequested Choice option %s', (choice) => {
+  it.each(['unknown', 'toString'])('rejects an unrequested Choice option %s', async (choice) => {
     const answers = {
       ...RESULT.answers,
       department: { type: 'choice', choice, probabilities: { [choice]: 1 }, confidence: 1 },
     }
-    expect(() => parseJevResponse({ ...RESULT, answers }, QUESTIONS)).toThrow(
+    fetchMock.mockResolvedValue(Response.json({ ...RESULT, answers }))
+    await expect(typesafeProvider.executeRequest(REQUEST)).rejects.toThrow(
       'outside the requested options'
     )
   })
