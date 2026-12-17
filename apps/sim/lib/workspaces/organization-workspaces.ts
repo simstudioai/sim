@@ -6,6 +6,7 @@ import { generateId } from '@sim/utils/id'
 import { and, asc, eq, inArray, isNull, ne } from 'drizzle-orm'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { syncUsageLimitsFromSubscription } from '@/lib/billing/core/usage'
+import { clearDepartedUnlimitedOverridesTx } from '@/lib/billing/organizations/member-limits'
 import {
   acquireOrganizationMutationLock,
   ensureUserInOrganizationTx,
@@ -589,6 +590,7 @@ export async function detachOrganizationWorkspacesTx(
       workspaceIds,
       reason: WORKSPACE_LEFT_ORGANIZATION_REASON,
     })
+    await clearDepartedUnlimitedOverridesTx(tx, organizationId)
 
     await tx
       .insert(permissions)

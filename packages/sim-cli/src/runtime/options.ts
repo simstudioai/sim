@@ -232,8 +232,8 @@ function addFieldOption(
         ? JSON_PLACEHOLDER
         : flag.textSource
           ? '<value|@file>'
-          : descriptor.nullable
-            ? '<number|null>'
+          : descriptor.nullable || descriptor.keywords
+            ? `<${['number', ...(descriptor.keywords ?? []), ...(descriptor.nullable ? ['null'] : [])].join('|')}>`
             : '<value>'
   const choices = flag.choices ?? descriptor.values
   /**

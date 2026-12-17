@@ -41,13 +41,13 @@ const v2OrganizationMemberUsageLimitSchema = organizationMemberUsageLimitDataSch
       .number()
       .nullable()
       .describe(
-        'Credit cap that applies to this person: their own cap, else the organization default. Null means no per-person cap; organization limits still apply. Zero prevents further credit-consuming usage.'
+        'Credit cap that applies to this person: their own setting, else the organization default. Null means no per-person cap; organization limits still apply. Zero prevents further credit-consuming usage.'
       ),
     limitSource: organizationMemberUsageLimitDataSchema.shape.limitSource.describe(
-      'Where creditLimit comes from: member for the person’s own credit limit, organization_default for the default member credit limit, or none when neither sets a cap.'
+      'Where creditLimit comes from: member for the person’s own setting (with a null creditLimit, they are set to unlimited), organization_default for the default member credit limit, or none when neither sets a cap.'
     ),
     memberCreditLimit: organizationMemberUsageLimitDataSchema.shape.memberCreditLimit.describe(
-      'The person’s own credit limit in whole credits, or null when they follow the default member credit limit.'
+      'The person’s own credit limit in whole credits, or null when they have none: they follow the default member credit limit, or are set to unlimited when limitSource is member.'
     ),
     defaultCreditLimit: organizationMemberUsageLimitDataSchema.shape.defaultCreditLimit.describe(
       'The organization’s default member credit limit, or null when it sets none.'
@@ -58,7 +58,7 @@ const v2OrganizationMemberUsageLimitSchema = organizationMemberUsageLimitDataSch
 const v2UpdateOrganizationMemberUsageLimitBodySchema = updateOrganizationMemberUsageLimitBodySchema
   .extend({
     creditLimit: updateOrganizationMemberUsageLimitBodySchema.shape.creditLimit.describe(
-      'Credit cap for this person in whole credits; 0 prevents further credit-consuming usage. Send null to clear their own cap so the default member credit limit applies. Organization limits still apply.'
+      'Credit cap for this person in whole credits; 0 prevents further credit-consuming usage. Send unlimited to exempt them from the default member credit limit, or null to clear their own setting so that default applies. Organization limits still apply.'
     ),
   })
   .strict()

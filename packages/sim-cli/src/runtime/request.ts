@@ -110,6 +110,8 @@ export interface FieldSpec {
   required?: boolean
   /** Numeric fields can represent JSON null without changing literal string flags. */
   nullable?: true
+  /** Words a numeric field accepts in place of a number, such as `unlimited`. */
+  keywords?: readonly string[]
   values?: readonly string[]
   default?: unknown
   /** The largest value the API accepts for a numeric field, when the contract bounds it. */
@@ -657,8 +659,13 @@ export async function coerce(
   if (NUMERIC_KINDS.has(field.kind)) {
     if (field.nullable && (raw === null || (typeof raw === 'string' && raw.trim() === 'null')))
       return null
+    const keyword = field.keywords?.find((word) => word === String(raw).trim())
+    if (keyword !== undefined) return keyword
     const value = Number(raw)
-    if (Number.isNaN(value)) throw new SimApiError(`--${flagName} must be a number`, 0)
+    if (Number.isNaN(value)) {
+      const words = field.keywords?.map((word) => ` or ${word}`).join('') ?? ''
+      throw new SimApiError(`--${flagName} must be a number${words}`, 0)
+    }
     if (!Number.isFinite(value)) throw new SimApiError(`--${flagName} must be a finite number`, 0)
     /**
      * An `integer` field said so in the contract, and every other constraint on

@@ -26,9 +26,14 @@ export const creditLimitSchema = z
   .min(0, 'Credit limit cannot be negative')
   .max(Number.MAX_SAFE_INTEGER, 'Credit limit is too large')
 
-/** A member's own cap in whole credits, or null to follow the organization default. */
+/**
+ * A member's own cap: whole credits, `'unlimited'` to exempt them from the organization default,
+ * or null to clear it so they follow the default.
+ */
 export const memberCreditLimitUpdateSchema = z.object({
-  creditLimit: creditLimitSchema.nullable(),
+  creditLimit: z.union([creditLimitSchema, z.literal('unlimited'), z.null()], {
+    error: 'Credit limit must be a whole number of credits, "unlimited", or null',
+  }),
 })
 
 export const defaultMemberCreditLimitUpdateSchema = z.object({
@@ -39,5 +44,6 @@ export const defaultMemberCreditLimitUpdateSchema = z.object({
 export const workspaceBudgetUpdateSchema = z.object({
   creditLimit: creditLimitSchema,
 })
+export type MemberCreditLimit = z.output<typeof memberCreditLimitUpdateSchema>['creditLimit']
 export type UsageLimitReadInput = z.input<typeof usageLimitReadSchema>
 export type UsageLimitUpdateInput = z.input<typeof usageLimitUpdateSchema>
