@@ -2,6 +2,7 @@ import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { type NextRequest, NextResponse } from 'next/server'
 import { auth, getSession } from '@/lib/auth'
+import { buildSsoErrorCallbackPath } from '@/lib/auth/sso/error-callback'
 import { isIdpInitiatedLoginAllowed } from '@/lib/auth/sso/idp-initiated-login'
 import { isSsoEnabled } from '@/lib/core/config/env-flags'
 import { enforceIpRateLimit } from '@/lib/core/rate-limiter'
@@ -49,13 +50,9 @@ export const GET = withRouteHandler(async (request: NextRequest, context: RouteC
     return NextResponse.redirect(signInLink)
   }
 
-  /**
-   * A failed sign-in returns to the provider's sign-in link with the error. `callbackUrl` comes
-   * last because the SSO plugin appends its own error with a raw `?`, which runs into whichever
-   * parameter is last — there it is harmless, on `provider` it would corrupt the retry.
-   */
+  /** A failed sign-in returns to the provider's sign-in link with the error. */
   const errorCallbackURL = new URL(
-    `/sso?error=sso_failed&provider=${encodeURIComponent(providerId)}&callbackUrl=${encodeURIComponent(DEFAULT_POST_AUTH_ROUTE)}`,
+    buildSsoErrorCallbackPath({ callbackUrl: DEFAULT_POST_AUTH_ROUTE, providerId }),
     getBaseUrl()
   ).toString()
   /** A sign-in that never starts is a failure, so it carries the error rather than a blank form. */
