@@ -652,6 +652,42 @@ const SLACK_FILETYPE_MIME: ReadonlyMap<string, string> = new Map([
   ['yaml', 'application/octet-stream'],
 ])
 
+/** Slack filetypes of binary formats Sim has no MIME type for, so they don't pass as unidentified. */
+const SLACK_BINARY_FILETYPES: ReadonlySet<string> = new Set([
+  'ai',
+  'apk',
+  'dotx',
+  'eps',
+  'epub',
+  'fla',
+  'flv',
+  'gdoc',
+  'gdraw',
+  'gpres',
+  'gsheet',
+  'gzip',
+  'indd',
+  'keynote',
+  'mpg',
+  'numbers',
+  'odg',
+  'odi',
+  'odp',
+  'ods',
+  'odt',
+  'ogv',
+  'pages',
+  'psd',
+  'qtz',
+  'sketch',
+  'swf',
+  'tar',
+  'wmv',
+  'xlsb',
+  'xlsm',
+  'xltx',
+])
+
 /** Slack filetypes that say nothing about a file's type. */
 const SLACK_UNTYPED: ReadonlySet<string> = new Set(['auto', 'binary'])
 
@@ -668,13 +704,21 @@ function slackHitType(file: Record<string, unknown>) {
     ? (SLACK_FILETYPE_MIME.get(declared) ?? fileBrowserMimeType('', filename))
     : declared
   const label = SLACK_FILE_LABELS[mimetype] ?? fileBrowserTypeLabel(mimetype, filename)
-  return { mimetype, label: label && label !== mimetype ? label : 'File', named: Boolean(filename) }
+  return {
+    mimetype,
+    label: label && label !== mimetype ? label : 'File',
+    named: Boolean(filename),
+    binary: SLACK_BINARY_FILETYPES.has(declared),
+  }
 }
 
 /** Whether reading a search hit can return its text, as far as its type and size tell. */
-function slackReadingNote({ mimetype, named }: ReturnType<typeof slackHitType>, size: unknown) {
+function slackReadingNote(
+  { mimetype, named, binary }: ReturnType<typeof slackHitType>,
+  size: unknown
+) {
   const format = slackFileFormat({ mimetype })
-  if (!format && !GENERIC_MIME_TYPES.has(mimetype))
+  if (!format && (binary || !GENERIC_MIME_TYPES.has(mimetype)))
     return 'Its contents cannot be read here; open the source.'
   if (size === 0) return 'The file is empty.'
   /** A hit Slack names no type for may be a document; one it names, such as `yaml`, is not. */
