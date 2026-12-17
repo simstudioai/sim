@@ -1,5 +1,5 @@
 import { db } from '@sim/db'
-import { account, session, user } from '@sim/db/schema'
+import { account, session, user, verification } from '@sim/db/schema'
 import { emailMailerMock } from '@sim/testing/mocks/email-mailer.mock'
 import { emailTemplatesMock } from '@sim/testing/mocks/email-templates.mock'
 import { posthogServerMock } from '@sim/testing/mocks/posthog-server.mock'
@@ -98,6 +98,29 @@ describe('login allowlist at a social sign-in in PostgreSQL', () => {
   async function usersByEmail(email: string) {
     return db.select({ id: user.id }).from(user).where(eq(user.email, email))
   }
+
+  it('keeps the browser’s sign-in cookie as long as the server accepts the sign-in', async () => {
+    const started = await auth.handler(
+      new Request('http://localhost:3000/api/auth/sign-in/social', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin: 'http://localhost:3000' },
+        body: JSON.stringify({ provider: 'github', callbackURL: '/workspace' }),
+      })
+    )
+    const { url } = (await started.json()) as { url: string }
+    const state = new URL(url).searchParams.get('state') ?? ''
+    const [record] = await db
+      .select({ createdAt: verification.createdAt, expiresAt: verification.expiresAt })
+      .from(verification)
+      .where(eq(verification.identifier, state))
+    const cookie = started.headers.getSetCookie().find((value) => value.includes(state))
+    const cookieSeconds = Number(cookie?.match(/max-age=(\d+)/i)?.[1])
+    const recordSeconds =
+      (record.expiresAt.getTime() - (record.createdAt?.getTime() ?? Number.NaN)) / 1000
+
+    expect(recordSeconds).toBeGreaterThan(0)
+    expect(cookieSeconds).toBeGreaterThanOrEqual(Math.floor(recordSeconds))
+  })
 
   it('creates no account for an address outside the allowlist', async () => {
     const outsider = `outsider-${generateId()}@gmail.test`

@@ -1,3 +1,4 @@
+import { AuthLinkButton } from '@sim/auth-ui'
 import type { Metadata } from 'next'
 import {
   ACCESS_RESTRICTED_MESSAGE,
@@ -7,6 +8,7 @@ import {
   SSO_REQUIRED_ERROR_CODE,
   SSO_REQUIRED_MESSAGE,
 } from '@/lib/auth/constants'
+import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
 import { DesktopHandoffShell } from '@/app/desktop/components/desktop-handoff-shell'
 
 export const metadata: Metadata = {
@@ -62,6 +64,13 @@ const FRIENDLY: Record<string, string> = {
   email_not_found: 'Your identity provider didn’t share your email address. Contact your admin.',
 }
 
+/**
+ * A callback link that expired or was already used. A browser that reloads one
+ * (the back button, a restored tab) is usually signed in already, so the page
+ * offers Open Sim, which leads to the app or to login.
+ */
+const INACTIVE_LINK_CODES = new Set(['state_mismatch', 'state_not_found'])
+
 function messageForError(code: string | undefined): string {
   if (code && isAccessRestrictedRedirect(code)) return ACCESS_RESTRICTED_MESSAGE
   if (code && FRIENDLY[code]) return FRIENDLY[code]
@@ -71,11 +80,18 @@ function messageForError(code: string | undefined): string {
 export default async function OAuthErrorPage({ searchParams }: OAuthErrorPageProps) {
   const params = await searchParams
   const code = typeof params.error === 'string' ? params.error : undefined
+  const isInactiveLink = code !== undefined && INACTIVE_LINK_CODES.has(code)
 
   return (
     <DesktopHandoffShell
-      title='Sign-in couldn’t be completed'
-      description={`${messageForError(code)} You can close this tab and return to Sim.`}
-    />
+      title={isInactiveLink ? 'This link is no longer active' : 'Sign-in couldn’t be completed'}
+      description={`${
+        isInactiveLink ? 'It expired or was already used.' : messageForError(code)
+      } If you started in the Sim desktop app, close this tab and return to it.`}
+    >
+      <AuthLinkButton variant='primary' href={APP_ENTRY_PATH}>
+        Open Sim
+      </AuthLinkButton>
+    </DesktopHandoffShell>
   )
 }
