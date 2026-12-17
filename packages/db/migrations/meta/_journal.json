@@ -3655,6 +3655,13 @@
       "when": 1797475110763,
       "tag": "0522_source_import",
       "breakpoints": true
+    },
+    {
+      "idx": 523,
+      "version": "7",
+      "when": 1797532328516,
+      "tag": "0523_people_directory_changes",
+      "breakpoints": true
     }
   ]
 }

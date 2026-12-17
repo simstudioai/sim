@@ -1,5 +1,6 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import { db } from '@sim/db'
+import { isOrgAdminRole } from '@sim/platform-authz/workspace'
 import type { PeopleImportBody, PeopleImportResult } from '@/lib/api/contracts/people'
 import type { CursorKey } from '@/lib/api/list-query'
 import {
@@ -69,6 +70,34 @@ export const countPeople = defineAuthorizedOrganizationUseCase({
   }: OrganizationUseCaseContext<
     OrganizationInput & repository.PeopleScope & { groupBy?: repository.PeopleGroupField }
   >) => repository.countPeople(input.organizationId, input),
+})
+
+/**
+ * Who joined, who left and what changed in the directory since a time. Joins and changes follow
+ * directory access; a departure shows only to organization admins and to the people the departed
+ * person reported to, at any level.
+ */
+export const listPeopleChanges = defineAuthorizedOrganizationUseCase({
+  operation: peopleOperations.list,
+  authorizeResource: authorizeDirectory,
+  execute: ({
+    input: { organizationId, ...filters },
+    context,
+  }: OrganizationUseCaseContext<
+    OrganizationInput & {
+      since: Date
+      kinds?: readonly repository.PeopleChangeRecord['kind'][]
+      search?: string
+      fields?: repository.PeopleFieldFilters
+      managerId?: string
+      underId?: string
+      cursorKeys?: CursorKey[]
+    }
+  >) =>
+    repository.listPeopleChanges(organizationId, {
+      ...filters,
+      viewer: { userId: context.userId, seesAllDepartures: isOrgAdminRole(context.role) },
+    }),
 })
 
 export const getPeopleChart = defineAuthorizedOrganizationUseCase({

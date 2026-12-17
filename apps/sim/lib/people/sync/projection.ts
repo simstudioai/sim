@@ -8,6 +8,7 @@ import { createLogger } from '@sim/logger'
 import { and, eq, sql } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbTransaction } from '@/lib/db/types'
+import { PUBLISHED_COLUMNS, qualifiedColumns, recordDirectoryChanges } from '@/lib/people/changes'
 import { findReportingLoopMembers } from '@/lib/people/hierarchy'
 import type { StageRun } from '@/lib/people/sync/stage'
 
@@ -35,7 +36,8 @@ type IssueRow = IssueDetails & { keptPrevious: boolean }
  * version when it is already in the chart; a shared email is settled by the account whose login is
  * that email, or held for review; a manager reference is matched to one account by ID, employee
  * number, email or login, tried in that order; reporting loops lose their links. The organization's issue list
- * is replaced with what this publish skipped, kept or changed.
+ * is replaced with what this publish skipped, kept or changed, and who joined, left or changed is
+ * added to its change history.
  */
 export async function publishStagedSnapshot(
   tx: DbTransaction,
@@ -289,21 +291,18 @@ export async function publishStagedSnapshot(
     restoredIds
   )
 
+  await recordDirectoryChanges(tx, run)
+  // An entry an earlier release published gets its source key on the next publish.
+  const written = [...PUBLISHED_COLUMNS, 'manager_external_id', 'source_key']
+  const columns = (alias: string) => qualifiedColumns(alias, written)
   await tx.execute(sql`
-    INSERT INTO ${entry} AS live (id,organization_id,source,external_id,email,name,title,department,location,start_date,timezone,
-      cost_center,division,employee_type,manager_external_id)
-    SELECT s.proposed_id, s.organization_id, ${source}, s.external_id, s.email, s.name, s.title, s.department, s.location,
-      s.start_date, s.timezone, s.cost_center, s.division, s.employee_type, s.manager_external_id
+    INSERT INTO ${entry} AS live (id,organization_id,source,external_id,${sql.raw(written.join(','))})
+    SELECT s.proposed_id, s.organization_id, ${source}, s.external_id, ${columns('s')}
     FROM ${stage} s
     WHERE ${inRun('s')}
-    ON CONFLICT (organization_id,external_id) DO UPDATE SET email=excluded.email, name=excluded.name, title=excluded.title,
-      department=excluded.department, location=excluded.location, start_date=excluded.start_date,
-      timezone=excluded.timezone, cost_center=excluded.cost_center, division=excluded.division,
-      employee_type=excluded.employee_type, manager_external_id=excluded.manager_external_id
-    WHERE (live.email,live.name,live.title,live.department,live.location,live.start_date,live.timezone,live.cost_center,
-        live.division,live.employee_type,live.manager_external_id)
-      IS DISTINCT FROM (excluded.email,excluded.name,excluded.title,excluded.department,excluded.location,excluded.start_date,
-        excluded.timezone,excluded.cost_center,excluded.division,excluded.employee_type,excluded.manager_external_id)
+    ON CONFLICT (organization_id,external_id) DO UPDATE SET
+      ${sql.raw(written.map((name) => `${name}=excluded.${name}`).join(', '))}
+    WHERE (${columns('live')}) IS DISTINCT FROM (${columns('excluded')})
   `)
   // Physical row IDs live only within this statement and keep deletion independent of directory-wide join estimates.
   await tx.execute(sql`

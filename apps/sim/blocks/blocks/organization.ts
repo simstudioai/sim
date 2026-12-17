@@ -351,6 +351,28 @@ export const OrganizationBlock: BlockConfig = {
       mode: 'advanced',
     },
     {
+      id: 'changedSince',
+      title: 'Changed Since',
+      type: 'short-input',
+      placeholder: 'An ISO datetime, such as 2026-12-01T00:00:00Z, to list changes since then',
+      condition: { field: 'operation', value: 'search_people' },
+      mode: 'advanced',
+    },
+    {
+      id: 'changeKinds',
+      title: 'Change Kinds',
+      type: 'dropdown',
+      multiSelect: true,
+      options: [
+        { label: 'Joined', id: 'joined' },
+        { label: 'Changed', id: 'changed' },
+        { label: 'No longer in the directory', id: 'no_longer_in_directory' },
+      ],
+      placeholder: 'All changes',
+      condition: { field: 'operation', value: 'search_people' },
+      mode: 'advanced',
+    },
+    {
       id: 'personId',
       title: 'Person ID',
       type: 'short-input',
@@ -453,6 +475,11 @@ export const OrganizationBlock: BlockConfig = {
       description:
         'Search People: count people by this field or by manager instead of listing them',
     },
+    changedSince: {
+      type: 'string',
+      description: 'Search People: list directory changes since this ISO datetime',
+    },
+    changeKinds: { type: 'array', description: 'Search People: only these kinds of change' },
     personId: { type: 'string', description: 'Person to show with their reporting line' },
     cursor: { type: 'string', description: 'Next page of a people search or activity listing' },
     historyCursor: { type: 'string', description: 'Chat history: next page of the same window' },
@@ -480,6 +507,14 @@ export const OrganizationBlock: BlockConfig = {
     },
     people: { type: 'array', description: 'Search People: matching people' },
     person: { type: 'json', description: 'Search People: the one matching person' },
+    changes: {
+      type: 'array',
+      description: 'Search People: directory changes since Changed Since, newest first',
+    },
+    counts: {
+      type: 'json',
+      description: 'Search People: the number of directory changes of each kind',
+    },
     groups: {
       type: 'array',
       description: 'Search People with Count By: each value and its count, largest first',

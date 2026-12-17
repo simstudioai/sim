@@ -1617,11 +1617,11 @@ cronjobs:
       path: "/api/cron/cleanup-credential-group-links"
 
     # Deletes organization adoption history past its retention (daily member activity and
-    # Search MCP call metadata after 400 days).
+    # Search MCP call metadata after 400 days) and People directory changes after 90 days.
     cleanupActivityHistory:
       enabled: true
       name: cleanup-activity-history
-      description: "Deletes organization activity history past its 400-day retention"
+      description: "Deletes organization activity history after 400 days and directory changes after 90"
       schedule: "45 4 * * *"
       path: "/api/cron/cleanup-activity-history"
       requestTimeoutSeconds: 120

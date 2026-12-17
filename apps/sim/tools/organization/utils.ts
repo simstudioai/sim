@@ -1,9 +1,15 @@
-/** Drops blank optional fields so a cleared block field means "not set", not an empty value. */
+/**
+ * Drops blank optional fields so a cleared block field means "not set", not an empty value: a
+ * multi-select the user emptied holds `[]`.
+ */
 export function presentFields(fields: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(
     Object.entries(fields).filter(
       ([, value]) =>
-        value !== undefined && value !== null && !(typeof value === 'string' && !value.trim())
+        value !== undefined &&
+        value !== null &&
+        !(typeof value === 'string' && !value.trim()) &&
+        !(Array.isArray(value) && !value.length)
     )
   )
 }
