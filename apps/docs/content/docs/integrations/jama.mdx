@@ -86,6 +86,13 @@ Get Project in Jama Connect using the connected user's access permissions.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `project` | object | Get Project result |
+|   ↳ `id` | number | id |
+|   ↳ `name` | string | name |
+|   ↳ `projectKey` | string | projectKey |
+|   ↳ `description` | string | description |
+|   ↳ `isFolder` | boolean | isFolder |
+|   ↳ `createdDate` | string | createdDate |
+|   ↳ `modifiedDate` | string | modifiedDate |
 
 </ReferenceDetails>
 
@@ -146,6 +153,20 @@ Get Item Type in Jama Connect using the connected user's access permissions.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `itemType` | object | Get Item Type result |
+|   ↳ `id` | number | id |
+|   ↳ `typeKey` | string | typeKey |
+|   ↳ `display` | string | display |
+|   ↳ `displayPlural` | string | displayPlural |
+|   ↳ `description` | string | description |
+|   ↳ `category` | string | category |
+|   ↳ `fields` | array |  |
+|     ↳ `id` | number | id |
+|     ↳ `name` | string | name |
+|     ↳ `label` | string | label |
+|     ↳ `fieldType` | string | fieldType |
+|     ↳ `readOnly` | boolean | readOnly |
+|     ↳ `required` | boolean | required |
+|     ↳ `pickList` | number | pickList |
 
 </ReferenceDetails>
 
@@ -248,6 +269,18 @@ Get Item in Jama Connect using the connected user's access permissions.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `item` | object | Get Item result |
+|   ↳ `id` | number | id |
+|   ↳ `documentKey` | string | documentKey |
+|   ↳ `globalId` | string | globalId |
+|   ↳ `itemType` | number | itemType |
+|   ↳ `project` | number | project |
+|   ↳ `createdDate` | string | createdDate |
+|   ↳ `modifiedDate` | string | modifiedDate |
+|   ↳ `lastActivityDate` | string | lastActivityDate |
+|   ↳ `createdBy` | number | createdBy |
+|   ↳ `modifiedBy` | number | modifiedBy |
+|   ↳ `fields` | json | Jama field names mapped to values; fields vary by item type |
+|   ↳ `version` | number | version |
 
 </ReferenceDetails>
 
@@ -479,6 +512,11 @@ Get Relationship in Jama Connect using the connected user's access permissions.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `relationship` | object | Get Relationship result |
+|   ↳ `id` | number | id |
+|   ↳ `fromItem` | number | fromItem |
+|   ↳ `toItem` | number | toItem |
+|   ↳ `relationshipType` | number | relationshipType |
+|   ↳ `suspect` | boolean | suspect |
 
 </ReferenceDetails>
 
@@ -661,6 +699,18 @@ Get Item Version in Jama Connect using the connected user's access permissions.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `item` | object | Get Item Version result |
+|   ↳ `id` | number | id |
+|   ↳ `documentKey` | string | documentKey |
+|   ↳ `globalId` | string | globalId |
+|   ↳ `itemType` | number | itemType |
+|   ↳ `project` | number | project |
+|   ↳ `createdDate` | string | createdDate |
+|   ↳ `modifiedDate` | string | modifiedDate |
+|   ↳ `lastActivityDate` | string | lastActivityDate |
+|   ↳ `createdBy` | number | createdBy |
+|   ↳ `modifiedBy` | number | modifiedBy |
+|   ↳ `fields` | json | Jama field names mapped to values; fields vary by item type |
+|   ↳ `version` | number | version |
 
 </ReferenceDetails>
 
@@ -713,6 +763,12 @@ Get Filter in Jama Connect using the connected user's access permissions.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `filter` | object | Get Filter result |
+|   ↳ `id` | number | id |
+|   ↳ `name` | string | name |
+|   ↳ `author` | number | author |
+|   ↳ `projectScope` | string | projectScope |
+|   ↳ `specifiedProject` | number | specifiedProject |
+|   ↳ `public` | boolean | public |
 
 </ReferenceDetails>
 
@@ -807,6 +863,15 @@ Get Baseline in Jama Connect using the connected user's access permissions.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `baseline` | object | Get Baseline result |
+|   ↳ `id` | number | id |
+|   ↳ `baselineKey` | string | baselineKey |
+|   ↳ `name` | string | name |
+|   ↳ `description` | string | description |
+|   ↳ `createdDate` | string | createdDate |
+|   ↳ `createdBy` | number | createdBy |
+|   ↳ `project` | number | project |
+|   ↳ `sourceName` | string | sourceName |
+|   ↳ `signed` | boolean | signed |
 
 </ReferenceDetails>
 
@@ -903,6 +968,18 @@ Get Test Plan in Jama Connect using the connected user's access permissions.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `testPlan` | object | Get Test Plan result |
+|   ↳ `id` | number | id |
+|   ↳ `documentKey` | string | documentKey |
+|   ↳ `globalId` | string | globalId |
+|   ↳ `itemType` | number | itemType |
+|   ↳ `project` | number | project |
+|   ↳ `createdDate` | string | createdDate |
+|   ↳ `modifiedDate` | string | modifiedDate |
+|   ↳ `lastActivityDate` | string | lastActivityDate |
+|   ↳ `createdBy` | number | createdBy |
+|   ↳ `modifiedBy` | number | modifiedBy |
+|   ↳ `fields` | json | Jama field names mapped to values; fields vary by item type |
+|   ↳ `version` | number | version |
 
 </ReferenceDetails>
 
@@ -961,6 +1038,18 @@ Get Test Cycle in Jama Connect using the connected user's access permissions.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `testCycle` | object | Get Test Cycle result |
+|   ↳ `id` | number | id |
+|   ↳ `documentKey` | string | documentKey |
+|   ↳ `globalId` | string | globalId |
+|   ↳ `itemType` | number | itemType |
+|   ↳ `project` | number | project |
+|   ↳ `createdDate` | string | createdDate |
+|   ↳ `modifiedDate` | string | modifiedDate |
+|   ↳ `lastActivityDate` | string | lastActivityDate |
+|   ↳ `createdBy` | number | createdBy |
+|   ↳ `modifiedBy` | number | modifiedBy |
+|   ↳ `fields` | json | Jama field names mapped to values; fields vary by item type |
+|   ↳ `version` | number | version |
 
 </ReferenceDetails>
 
@@ -1019,6 +1108,18 @@ Get Test Run in Jama Connect using the connected user's access permissions.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `testRun` | object | Get Test Run result |
+|   ↳ `id` | number | id |
+|   ↳ `documentKey` | string | documentKey |
+|   ↳ `globalId` | string | globalId |
+|   ↳ `itemType` | number | itemType |
+|   ↳ `project` | number | project |
+|   ↳ `createdDate` | string | createdDate |
+|   ↳ `modifiedDate` | string | modifiedDate |
+|   ↳ `lastActivityDate` | string | lastActivityDate |
+|   ↳ `createdBy` | number | createdBy |
+|   ↳ `modifiedBy` | number | modifiedBy |
+|   ↳ `fields` | json | Jama field names mapped to values; fields vary by item type |
+|   ↳ `version` | number | version |
 
 </ReferenceDetails>
 
@@ -1182,6 +1283,13 @@ Get Current User in Jama Connect using the connected user's access permissions.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `user` | object | Get Current User result |
+|   ↳ `id` | number | id |
+|   ↳ `username` | string | username |
+|   ↳ `firstName` | string | firstName |
+|   ↳ `lastName` | string | lastName |
+|   ↳ `email` | string | email |
+|   ↳ `active` | boolean | active |
+|   ↳ `licenseType` | string | licenseType |
 
 </ReferenceDetails>
 

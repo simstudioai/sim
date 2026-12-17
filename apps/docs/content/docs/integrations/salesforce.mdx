@@ -56,6 +56,7 @@ Retrieve accounts from Salesforce CRM
 | --------- | ---- | ----------- |
 | `success` | boolean | Operation success status |
 | `output` | object | Accounts data |
+|   ↳ `accounts` | array | Array of account objects |
 |   ↳ `paging` | object | Pagination information from Salesforce API |
 |     ↳ `nextRecordsUrl` | string | URL to fetch the next batch of records \(present when done is false\) |
 |     ↳ `totalSize` | number | Total number of records matching the query \(may exceed records returned\) |
@@ -63,7 +64,6 @@ Retrieve accounts from Salesforce CRM
 |   ↳ `metadata` | object | Response metadata |
 |     ↳ `totalReturned` | number | Number of records returned in this response |
 |     ↳ `hasMore` | boolean | Whether more records exist \(inverse of done\) |
-|   ↳ `accounts` | array | Array of account objects |
 |   ↳ `success` | boolean | Salesforce operation success |
 
 </ReferenceDetails>
@@ -184,6 +184,8 @@ Get contact(s) from Salesforce - single contact if ID provided, or list if not
 | --------- | ---- | ----------- |
 | `success` | boolean | Operation success status |
 | `output` | object | Contact\(s\) data |
+|   ↳ `contacts` | array | Array of contacts \(list query\) |
+|   ↳ `contact` | object | Single contact \(by ID\) |
 |   ↳ `paging` | object | Pagination information from Salesforce API |
 |     ↳ `nextRecordsUrl` | string | URL to fetch the next batch of records \(present when done is false\) |
 |     ↳ `totalSize` | number | Total number of records matching the query \(may exceed records returned\) |
@@ -191,8 +193,6 @@ Get contact(s) from Salesforce - single contact if ID provided, or list if not
 |   ↳ `metadata` | object | Response metadata |
 |     ↳ `totalReturned` | number | Number of records returned in this response |
 |     ↳ `hasMore` | boolean | Whether more records exist \(inverse of done\) |
-|   ↳ `contacts` | array | Array of contacts \(list query\) |
-|   ↳ `contact` | object | Single contact \(by ID\) |
 |   ↳ `singleContact` | boolean | Whether single contact was returned |
 |   ↳ `success` | boolean | Salesforce operation success |
 
@@ -314,6 +314,8 @@ Retrieve lead(s) from Salesforce CRM
 | --------- | ---- | ----------- |
 | `success` | boolean | Operation success status |
 | `output` | object | Lead data |
+|   ↳ `lead` | object | Single lead object \(when leadId provided\) |
+|   ↳ `leads` | array | Array of lead objects \(when listing\) |
 |   ↳ `paging` | object | Pagination information from Salesforce API |
 |     ↳ `nextRecordsUrl` | string | URL to fetch the next batch of records \(present when done is false\) |
 |     ↳ `totalSize` | number | Total number of records matching the query \(may exceed records returned\) |
@@ -321,8 +323,6 @@ Retrieve lead(s) from Salesforce CRM
 |   ↳ `metadata` | object | Response metadata |
 |     ↳ `totalReturned` | number | Number of records returned in this response |
 |     ↳ `hasMore` | boolean | Whether more records exist \(inverse of done\) |
-|   ↳ `lead` | object | Single lead object \(when leadId provided\) |
-|   ↳ `leads` | array | Array of lead objects \(when listing\) |
 |   ↳ `singleLead` | boolean | Whether single lead was returned |
 |   ↳ `success` | boolean | Operation success status |
 
@@ -436,6 +436,8 @@ Get opportunity(ies) from Salesforce
 | --------- | ---- | ----------- |
 | `success` | boolean | Operation success status |
 | `output` | object | Opportunity data |
+|   ↳ `opportunity` | object | Single opportunity object \(when opportunityId provided\) |
+|   ↳ `opportunities` | array | Array of opportunity objects \(when listing\) |
 |   ↳ `paging` | object | Pagination information from Salesforce API |
 |     ↳ `nextRecordsUrl` | string | URL to fetch the next batch of records \(present when done is false\) |
 |     ↳ `totalSize` | number | Total number of records matching the query \(may exceed records returned\) |
@@ -443,8 +445,6 @@ Get opportunity(ies) from Salesforce
 |   ↳ `metadata` | object | Response metadata |
 |     ↳ `totalReturned` | number | Number of records returned in this response |
 |     ↳ `hasMore` | boolean | Whether more records exist \(inverse of done\) |
-|   ↳ `opportunity` | object | Single opportunity object \(when opportunityId provided\) |
-|   ↳ `opportunities` | array | Array of opportunity objects \(when listing\) |
 |   ↳ `success` | boolean | Operation success status |
 
 </ReferenceDetails>
@@ -553,6 +553,8 @@ Get case(s) from Salesforce
 | --------- | ---- | ----------- |
 | `success` | boolean | Operation success status |
 | `output` | object | Case data |
+|   ↳ `case` | object | Single case object \(when caseId provided\) |
+|   ↳ `cases` | array | Array of case objects \(when listing\) |
 |   ↳ `paging` | object | Pagination information from Salesforce API |
 |     ↳ `nextRecordsUrl` | string | URL to fetch the next batch of records \(present when done is false\) |
 |     ↳ `totalSize` | number | Total number of records matching the query \(may exceed records returned\) |
@@ -560,8 +562,6 @@ Get case(s) from Salesforce
 |   ↳ `metadata` | object | Response metadata |
 |     ↳ `totalReturned` | number | Number of records returned in this response |
 |     ↳ `hasMore` | boolean | Whether more records exist \(inverse of done\) |
-|   ↳ `case` | object | Single case object \(when caseId provided\) |
-|   ↳ `cases` | array | Array of case objects \(when listing\) |
 |   ↳ `success` | boolean | Operation success status |
 
 </ReferenceDetails>
@@ -670,6 +670,8 @@ Get task(s) from Salesforce
 | --------- | ---- | ----------- |
 | `success` | boolean | Operation success status |
 | `output` | object | Task data |
+|   ↳ `task` | object | Single task object \(when taskId provided\) |
+|   ↳ `tasks` | array | Array of task objects \(when listing\) |
 |   ↳ `paging` | object | Pagination information from Salesforce API |
 |     ↳ `nextRecordsUrl` | string | URL to fetch the next batch of records \(present when done is false\) |
 |     ↳ `totalSize` | number | Total number of records matching the query \(may exceed records returned\) |
@@ -677,8 +679,6 @@ Get task(s) from Salesforce
 |   ↳ `metadata` | object | Response metadata |
 |     ↳ `totalReturned` | number | Number of records returned in this response |
 |     ↳ `hasMore` | boolean | Whether more records exist \(inverse of done\) |
-|   ↳ `task` | object | Single task object \(when taskId provided\) |
-|   ↳ `tasks` | array | Array of task objects \(when listing\) |
 |   ↳ `success` | boolean | Operation success status |
 
 </ReferenceDetails>
@@ -970,6 +970,9 @@ Execute a custom SOQL query to retrieve data from Salesforce
 | `success` | boolean | Operation success status |
 | `output` | object | Query results |
 |   ↳ `records` | array | Array of sObject records matching the query |
+|   ↳ `totalSize` | number | Total number of records matching the query \(may exceed records returned\) |
+|   ↳ `done` | boolean | Whether all records have been returned \(false if more batches exist\) |
+|   ↳ `nextRecordsUrl` | string | URL to fetch the next batch of records \(present when done is false\) |
 |   ↳ `query` | string | The executed SOQL query |
 |   ↳ `metadata` | object | Response metadata |
 |     ↳ `totalReturned` | number | Number of records returned in this response |
@@ -997,6 +1000,9 @@ Retrieve additional query results using the nextRecordsUrl from a previous query
 | `success` | boolean | Operation success status |
 | `output` | object | Query results |
 |   ↳ `records` | array | Array of sObject records matching the query |
+|   ↳ `totalSize` | number | Total number of records matching the query \(may exceed records returned\) |
+|   ↳ `done` | boolean | Whether all records have been returned \(false if more batches exist\) |
+|   ↳ `nextRecordsUrl` | string | URL to fetch the next batch of records \(present when done is false\) |
 |   ↳ `metadata` | object | Response metadata |
 |     ↳ `totalReturned` | number | Number of records returned in this response |
 |     ↳ `hasMore` | boolean | Whether more records exist \(inverse of done\) |
@@ -1248,6 +1254,9 @@ Execute a SOQL query against the Tooling API to inspect metadata objects
 | `success` | boolean | Operation success status |
 | `output` | object | Tooling query results |
 |   ↳ `records` | array | Array of Tooling API records matching the query |
+|   ↳ `totalSize` | number | Total number of records matching the query \(may exceed records returned\) |
+|   ↳ `done` | boolean | Whether all records have been returned \(false if more batches exist\) |
+|   ↳ `nextRecordsUrl` | string | URL to fetch the next batch of records \(present when done is false\) |
 |   ↳ `query` | string | The executed Tooling SOQL query |
 |   ↳ `metadata` | object | Response metadata |
 |     ↳ `totalReturned` | number | Number of records returned in this response |

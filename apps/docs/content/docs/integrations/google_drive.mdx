@@ -78,6 +78,7 @@ List files and folders in Google Drive with complete metadata
 |   ↳ `starred` | boolean | Whether file is starred |
 |   ↳ `trashed` | boolean | Whether file is in trash |
 |   ↳ `explicitlyTrashed` | boolean | Whether explicitly trashed |
+|   ↳ `properties` | json | Custom properties |
 |   ↳ `appProperties` | json | App-specific properties |
 |   ↳ `createdTime` | string | File creation time |
 |   ↳ `modifiedTime` | string | Last modification time |
@@ -203,6 +204,7 @@ Get content from a file in Google Drive with complete metadata (exports Google W
 |   ↳ `starred` | boolean | Whether file is starred |
 |   ↳ `trashed` | boolean | Whether file is in trash |
 |   ↳ `explicitlyTrashed` | boolean | Whether explicitly trashed |
+|   ↳ `properties` | json | Custom properties |
 |   ↳ `appProperties` | json | App-specific properties |
 |   ↳ `createdTime` | string | File creation time |
 |   ↳ `modifiedTime` | string | Last modification time |
@@ -275,6 +277,7 @@ Create a new folder in Google Drive with complete metadata returned
 |   ↳ `starred` | boolean | Whether folder is starred |
 |   ↳ `trashed` | boolean | Whether folder is in trash |
 |   ↳ `explicitlyTrashed` | boolean | Whether explicitly trashed |
+|   ↳ `properties` | json | Custom properties |
 |   ↳ `appProperties` | json | App-specific properties |
 |   ↳ `folderColorRgb` | string | Folder color |
 |   ↳ `createdTime` | string | Folder creation time |
@@ -340,6 +343,7 @@ Upload a file to Google Drive with complete metadata returned
 |   ↳ `starred` | boolean | Whether file is starred |
 |   ↳ `trashed` | boolean | Whether file is in trash |
 |   ↳ `explicitlyTrashed` | boolean | Whether explicitly trashed |
+|   ↳ `properties` | json | Custom properties |
 |   ↳ `appProperties` | json | App-specific properties |
 |   ↳ `createdTime` | string | File creation time |
 |   ↳ `modifiedTime` | string | Last modification time |
@@ -416,6 +420,7 @@ Download a file from Google Drive with complete metadata (exports Google Workspa
 |   ↳ `starred` | boolean | Whether file is starred |
 |   ↳ `trashed` | boolean | Whether file is in trash |
 |   ↳ `explicitlyTrashed` | boolean | Whether explicitly trashed |
+|   ↳ `properties` | json | Custom properties |
 |   ↳ `appProperties` | json | App-specific properties |
 |   ↳ `createdTime` | string | File creation time |
 |   ↳ `modifiedTime` | string | Last modification time |
@@ -1008,6 +1013,14 @@ Reply to a comment on a file in Google Drive
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `reply` | json | The created reply |
+|   ↳ `id` | string | Reply ID |
+|   ↳ `content` | string | Plain text content of the reply |
+|   ↳ `htmlContent` | string | HTML-formatted content of the reply |
+|   ↳ `author` | json | User who authored the reply |
+|   ↳ `createdTime` | string | When the reply was created |
+|   ↳ `modifiedTime` | string | When the reply was last modified |
+|   ↳ `deleted` | boolean | Whether the reply has been deleted |
+|   ↳ `action` | string | Action the reply performed on its comment \(resolve or reopen\) |
 
 </ReferenceDetails>
 
@@ -1030,6 +1043,14 @@ Resolve a comment on a file in Google Drive, optionally with a closing reply
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `reply` | json | The reply that resolved the comment |
+|   ↳ `id` | string | Reply ID |
+|   ↳ `content` | string | Plain text content of the reply |
+|   ↳ `htmlContent` | string | HTML-formatted content of the reply |
+|   ↳ `author` | json | User who authored the reply |
+|   ↳ `createdTime` | string | When the reply was created |
+|   ↳ `modifiedTime` | string | When the reply was last modified |
+|   ↳ `deleted` | boolean | Whether the reply has been deleted |
+|   ↳ `action` | string | Action the reply performed on its comment \(resolve or reopen\) |
 
 </ReferenceDetails>
 
@@ -1145,6 +1166,9 @@ List the labels applied to a file in Google Drive, with their field values
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `labels` | array | Labels applied to the file |
+|   ↳ `id` | string | Label ID |
+|   ↳ `revisionId` | string | Revision ID of the label |
+|   ↳ `fields` | json | Label field values keyed by field ID; each has valueType and one of dateString, integer, selection, text, or user |
 | `nextPageToken` | string | Page token for the next page of labels; absent when the end of the list has been reached |
 
 </ReferenceDetails>
@@ -1167,6 +1191,9 @@ Apply, update, or remove labels and their field values on a file in Google Drive
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `modifiedLabels` | array | Labels that were added or changed |
+|   ↳ `id` | string | Label ID |
+|   ↳ `revisionId` | string | Revision ID of the label |
+|   ↳ `fields` | json | Label field values keyed by field ID; each has valueType and one of dateString, integer, selection, text, or user |
 
 </ReferenceDetails>
 
@@ -1190,6 +1217,16 @@ List the shared drives the user is a member of, or the domain's shared drives
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `drives` | array | List of shared drives |
+|   ↳ `id` | string | Shared drive ID |
+|   ↳ `name` | string | Shared drive name |
+|   ↳ `colorRgb` | string | Color of the shared drive as an RGB hex string |
+|   ↳ `backgroundImageLink` | string | Link to the background image |
+|   ↳ `capabilities` | json | What the current user can do on the shared drive |
+|   ↳ `themeId` | string | Theme ID of the shared drive |
+|   ↳ `createdTime` | string | When the shared drive was created |
+|   ↳ `hidden` | boolean | Whether the shared drive is hidden from default view |
+|   ↳ `restrictions` | json | Restrictions on the shared drive |
+|   ↳ `orgUnitId` | string | Organizational unit of the shared drive \(admin access only\) |
 | `nextPageToken` | string | Page token for the next page of shared drives; absent when the end of the list has been reached |
 
 </ReferenceDetails>
@@ -1212,6 +1249,16 @@ Create a new shared drive
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `drive` | json | The created shared drive |
+|   ↳ `id` | string | Shared drive ID |
+|   ↳ `name` | string | Shared drive name |
+|   ↳ `colorRgb` | string | Color of the shared drive as an RGB hex string |
+|   ↳ `backgroundImageLink` | string | Link to the background image |
+|   ↳ `capabilities` | json | What the current user can do on the shared drive |
+|   ↳ `themeId` | string | Theme ID of the shared drive |
+|   ↳ `createdTime` | string | When the shared drive was created |
+|   ↳ `hidden` | boolean | Whether the shared drive is hidden from default view |
+|   ↳ `restrictions` | json | Restrictions on the shared drive |
+|   ↳ `orgUnitId` | string | Organizational unit of the shared drive \(admin access only\) |
 
 </ReferenceDetails>
 

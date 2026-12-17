@@ -12,9 +12,9 @@ import {
   extractInheritedBlockCategory,
   extractToolInfo,
   extractUserSettableParamIds,
+  formatOutputStructure,
   generateIconMappings,
   getToolInfo,
-  isFactoryToolDeclaration,
   parseConstProperties,
   parsePropertiesContent,
 } from './generate-docs'
@@ -52,8 +52,8 @@ describe('documentation editor icon metadata', () => {
 })
 
 describe('documentation tool metadata', () => {
-  it.each(['tailscale_get_device', 'tailscale_list_devices'])(
-    'preserves the runtime output field paths when %s imports a sibling schema',
+  it.each(['duo_list_admins', 'tailscale_get_device', 'tailscale_list_devices'])(
+    'documents the runtime output field paths of %s',
     async (toolId) => {
       interface OutputNode {
         properties?: Record<string, OutputNode>
@@ -76,6 +76,13 @@ describe('documentation tool metadata', () => {
       )
     }
   )
+
+  it('lists the fields of a list declared as json', () => {
+    const table = formatOutputStructure({
+      data: { type: 'json', items: { properties: { Supplier: { type: 'string' } } } },
+    })
+    expect(table).toContain('↳ `Supplier`')
+  })
 
   it('preserves nested fields referenced by private constants in the same module', () => {
     const source = `
@@ -215,18 +222,6 @@ describe('documentation tool metadata', () => {
     ])
     expect(current?.outputs).toHaveProperty('file')
     expect(current?.outputs).not.toHaveProperty('content')
-  })
-
-  it('detects factories per declaration in files mixing plain and factory tools', () => {
-    const source = `
-      export const plainTool = { id: 'test_plain', outputs: { file: { type: 'file' } } }
-      export const factoryTool = createTool({ id: 'test_factory', outputs: {} })
-    `
-    expect(isFactoryToolDeclaration('test_plain', source)).toBe(false)
-    expect(isFactoryToolDeclaration('test_factory', source)).toBe(true)
-    const fileTools = fs.readFileSync(path.resolve('apps/sim/tools/file/get.ts'), 'utf8')
-    expect(isFactoryToolDeclaration('file_get', fileTools)).toBe(false)
-    expect(isFactoryToolDeclaration('file_get_content', fileTools)).toBe(false)
   })
 
   it('uses evaluated outputs for factory-defined tools', async () => {

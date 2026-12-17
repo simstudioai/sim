@@ -64,6 +64,11 @@ List projects accessible to the connected Flow user. The API returns up to the r
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `projects` | array | List Projects result |
+|   ↳ `ai_model` | string |  |
+|   ↳ `created_at` | string |  |
+|   ↳ `id` | string |  |
+|   ↳ `name` | string |  |
+|   ↳ `slug` | string |  |
 
 </ReferenceDetails>
 
@@ -84,6 +89,11 @@ Read a Flow project by its UUID.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `project` | json | Get Project result |
+|   ↳ `ai_model` | string |  |
+|   ↳ `created_at` | string |  |
+|   ↳ `id` | string |  |
+|   ↳ `name` | string |  |
+|   ↳ `slug` | string |  |
 
 </ReferenceDetails>
 
@@ -104,6 +114,20 @@ Read the project categories and field definitions before interpreting values or 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `categories` | array | Get Data Model result |
+|   ↳ `builtin` | boolean |  |
+|   ↳ `categoryType` | string |  |
+|   ↳ `fields` | array |  |
+|     ↳ `key` | string |  |
+|     ↳ `multi` | boolean |  |
+|     ↳ `name` | string |  |
+|     ↳ `tags` | array |  |
+|       ↳ `id` | string |  |
+|       ↳ `name` | string |  |
+|     ↳ `type` | string |  |
+|   ↳ `humanIdPrefix` | string |  |
+|   ↳ `humanIdPrefixLocked` | boolean |  |
+|   ↳ `id` | string |  |
+|   ↳ `name` | string |  |
 
 </ReferenceDetails>
 
@@ -124,6 +148,22 @@ List the Flow project branches and their review and protection state.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `branches` | array | List Branches result |
+|   ↳ `created_at` | string |  |
+|   ↳ `description` | string |  |
+|   ↳ `id` | string |  |
+|   ↳ `is_deleted` | boolean |  |
+|   ↳ `is_protected` | boolean |  |
+|   ↳ `live_edits_allowed` | boolean |  |
+|   ↳ `merged_at` | string |  |
+|   ↳ `name` | string |  |
+|   ↳ `number` | number |  |
+|   ↳ `owner_id` | string |  |
+|   ↳ `parent` | string |  |
+|   ↳ `parent_name` | string |  |
+|   ↳ `ready_for_review` | boolean |  |
+|   ↳ `require_review` | boolean |  |
+|   ↳ `required_reviewer_ids` | array |  |
+|   ↳ `updated_at` | string |  |
 
 </ReferenceDetails>
 
@@ -173,6 +213,13 @@ Search live Flow entities by name, supported field values, or exact Flow/Human I
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `matches` | array | Search Entities result |
+|   ↳ `entity_id` | string |  |
+|   ↳ `entity_type` | string |  |
+|   ↳ `human_id` | string |  |
+|   ↳ `legacy_human_id` | string |  |
+|   ↳ `match` | string |  |
+|   ↳ `name` | string |  |
+|   ↳ `same_text_count` | number |  |
 
 </ReferenceDetails>
 
@@ -197,6 +244,27 @@ Read one page of live Flow entities. Continue with nextPageStart while moreAvail
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `entities` | array | Entity states on this page |
+|   ↳ `branchesChangedIn` | array |  |
+|   ↳ `branchesCreatedIn` | array |  |
+|   ↳ `createdAt` | string |  |
+|   ↳ `defaultSortKey` | string |  |
+|   ↳ `deleted` | boolean |  |
+|   ↳ `formulaTemplates` | json |  |
+|   ↳ `formulas` | json |  |
+|   ↳ `id` | string |  |
+|   ↳ `links` | json |  |
+|     ↳ `crosslinks` | array |  |
+|     ↳ `inbound` | array |  |
+|     ↳ `inboundOrder` | json |  |
+|     ↳ `inboundTypes` | json |  |
+|     ↳ `outbound` | array |  |
+|     ↳ `outboundOrder` | json |  |
+|     ↳ `outboundTypes` | json |  |
+|     ↳ `rootPlaced` | boolean |  |
+|   ↳ `type` | string |  |
+|   ↳ `uniqueEntityNumber` | number |  |
+|   ↳ `updatedAt` | string |  |
+|   ↳ `values` | json |  |
 | `nextPageStart` | string | Opaque cursor for the next page |
 | `moreAvailable` | boolean | Continue even after empty pages while true |
 
@@ -221,6 +289,27 @@ Read the full values, relationships, and timestamps of up to 100 Flow entities i
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `entities` | array | Get Entities result |
+|   ↳ `branchesChangedIn` | array |  |
+|   ↳ `branchesCreatedIn` | array |  |
+|   ↳ `createdAt` | string |  |
+|   ↳ `defaultSortKey` | string |  |
+|   ↳ `deleted` | boolean |  |
+|   ↳ `formulaTemplates` | json |  |
+|   ↳ `formulas` | json |  |
+|   ↳ `id` | string |  |
+|   ↳ `links` | json |  |
+|     ↳ `crosslinks` | array |  |
+|     ↳ `inbound` | array |  |
+|     ↳ `inboundOrder` | json |  |
+|     ↳ `inboundTypes` | json |  |
+|     ↳ `outbound` | array |  |
+|     ↳ `outboundOrder` | json |  |
+|     ↳ `outboundTypes` | json |  |
+|     ↳ `rootPlaced` | boolean |  |
+|   ↳ `type` | string |  |
+|   ↳ `uniqueEntityNumber` | number |  |
+|   ↳ `updatedAt` | string |  |
+|   ↳ `values` | json |  |
 
 </ReferenceDetails>
 
@@ -244,6 +333,27 @@ Create an entity in a category on the selected branch. Branch protection and the
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `entity` | json | Create Entity result |
+|   ↳ `branchesChangedIn` | array |  |
+|   ↳ `branchesCreatedIn` | array |  |
+|   ↳ `createdAt` | string |  |
+|   ↳ `defaultSortKey` | string |  |
+|   ↳ `deleted` | boolean |  |
+|   ↳ `formulaTemplates` | json |  |
+|   ↳ `formulas` | json |  |
+|   ↳ `id` | string |  |
+|   ↳ `links` | json |  |
+|     ↳ `crosslinks` | array |  |
+|     ↳ `inbound` | array |  |
+|     ↳ `inboundOrder` | json |  |
+|     ↳ `inboundTypes` | json |  |
+|     ↳ `outbound` | array |  |
+|     ↳ `outboundOrder` | json |  |
+|     ↳ `outboundTypes` | json |  |
+|     ↳ `rootPlaced` | boolean |  |
+|   ↳ `type` | string |  |
+|   ↳ `uniqueEntityNumber` | number |  |
+|   ↳ `updatedAt` | string |  |
+|   ↳ `values` | json |  |
 
 </ReferenceDetails>
 
@@ -266,6 +376,27 @@ Create 1–100 entities atomically on a single branch. A timed-out request may a
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `entities` | array | Create Entities result |
+|   ↳ `branchesChangedIn` | array |  |
+|   ↳ `branchesCreatedIn` | array |  |
+|   ↳ `createdAt` | string |  |
+|   ↳ `defaultSortKey` | string |  |
+|   ↳ `deleted` | boolean |  |
+|   ↳ `formulaTemplates` | json |  |
+|   ↳ `formulas` | json |  |
+|   ↳ `id` | string |  |
+|   ↳ `links` | json |  |
+|     ↳ `crosslinks` | array |  |
+|     ↳ `inbound` | array |  |
+|     ↳ `inboundOrder` | json |  |
+|     ↳ `inboundTypes` | json |  |
+|     ↳ `outbound` | array |  |
+|     ↳ `outboundOrder` | json |  |
+|     ↳ `outboundTypes` | json |  |
+|     ↳ `rootPlaced` | boolean |  |
+|   ↳ `type` | string |  |
+|   ↳ `uniqueEntityNumber` | number |  |
+|   ↳ `updatedAt` | string |  |
+|   ↳ `values` | json |  |
 
 </ReferenceDetails>
 
@@ -290,6 +421,27 @@ Set one field on a Flow entity using a key from the data model and a JSON value 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `entity` | json | Set Value result |
+|   ↳ `branchesChangedIn` | array |  |
+|   ↳ `branchesCreatedIn` | array |  |
+|   ↳ `createdAt` | string |  |
+|   ↳ `defaultSortKey` | string |  |
+|   ↳ `deleted` | boolean |  |
+|   ↳ `formulaTemplates` | json |  |
+|   ↳ `formulas` | json |  |
+|   ↳ `id` | string |  |
+|   ↳ `links` | json |  |
+|     ↳ `crosslinks` | array |  |
+|     ↳ `inbound` | array |  |
+|     ↳ `inboundOrder` | json |  |
+|     ↳ `inboundTypes` | json |  |
+|     ↳ `outbound` | array |  |
+|     ↳ `outboundOrder` | json |  |
+|     ↳ `outboundTypes` | json |  |
+|     ↳ `rootPlaced` | boolean |  |
+|   ↳ `type` | string |  |
+|   ↳ `uniqueEntityNumber` | number |  |
+|   ↳ `updatedAt` | string |  |
+|   ↳ `values` | json |  |
 
 </ReferenceDetails>
 
@@ -312,6 +464,27 @@ Set 1–100 field values atomically on one branch. Returns each affected entity 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `entities` | array | Set Values result |
+|   ↳ `branchesChangedIn` | array |  |
+|   ↳ `branchesCreatedIn` | array |  |
+|   ↳ `createdAt` | string |  |
+|   ↳ `defaultSortKey` | string |  |
+|   ↳ `deleted` | boolean |  |
+|   ↳ `formulaTemplates` | json |  |
+|   ↳ `formulas` | json |  |
+|   ↳ `id` | string |  |
+|   ↳ `links` | json |  |
+|     ↳ `crosslinks` | array |  |
+|     ↳ `inbound` | array |  |
+|     ↳ `inboundOrder` | json |  |
+|     ↳ `inboundTypes` | json |  |
+|     ↳ `outbound` | array |  |
+|     ↳ `outboundOrder` | json |  |
+|     ↳ `outboundTypes` | json |  |
+|     ↳ `rootPlaced` | boolean |  |
+|   ↳ `type` | string |  |
+|   ↳ `uniqueEntityNumber` | number |  |
+|   ↳ `updatedAt` | string |  |
+|   ↳ `values` | json |  |
 
 </ReferenceDetails>
 
@@ -375,6 +548,27 @@ Add a downstream relationship between Flow entities on the selected branch.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `entity` | json | Add Link result |
+|   ↳ `branchesChangedIn` | array |  |
+|   ↳ `branchesCreatedIn` | array |  |
+|   ↳ `createdAt` | string |  |
+|   ↳ `defaultSortKey` | string |  |
+|   ↳ `deleted` | boolean |  |
+|   ↳ `formulaTemplates` | json |  |
+|   ↳ `formulas` | json |  |
+|   ↳ `id` | string |  |
+|   ↳ `links` | json |  |
+|     ↳ `crosslinks` | array |  |
+|     ↳ `inbound` | array |  |
+|     ↳ `inboundOrder` | json |  |
+|     ↳ `inboundTypes` | json |  |
+|     ↳ `outbound` | array |  |
+|     ↳ `outboundOrder` | json |  |
+|     ↳ `outboundTypes` | json |  |
+|     ↳ `rootPlaced` | boolean |  |
+|   ↳ `type` | string |  |
+|   ↳ `uniqueEntityNumber` | number |  |
+|   ↳ `updatedAt` | string |  |
+|   ↳ `values` | json |  |
 
 </ReferenceDetails>
 
@@ -398,6 +592,27 @@ Remove a downstream relationship between Flow entities on the selected branch.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `entity` | json | Remove Link result |
+|   ↳ `branchesChangedIn` | array |  |
+|   ↳ `branchesCreatedIn` | array |  |
+|   ↳ `createdAt` | string |  |
+|   ↳ `defaultSortKey` | string |  |
+|   ↳ `deleted` | boolean |  |
+|   ↳ `formulaTemplates` | json |  |
+|   ↳ `formulas` | json |  |
+|   ↳ `id` | string |  |
+|   ↳ `links` | json |  |
+|     ↳ `crosslinks` | array |  |
+|     ↳ `inbound` | array |  |
+|     ↳ `inboundOrder` | json |  |
+|     ↳ `inboundTypes` | json |  |
+|     ↳ `outbound` | array |  |
+|     ↳ `outboundOrder` | json |  |
+|     ↳ `outboundTypes` | json |  |
+|     ↳ `rootPlaced` | boolean |  |
+|   ↳ `type` | string |  |
+|   ↳ `uniqueEntityNumber` | number |  |
+|   ↳ `updatedAt` | string |  |
+|   ↳ `values` | json |  |
 
 </ReferenceDetails>
 
@@ -421,6 +636,13 @@ Read direct comment threads for an entity or direct replies to the original comm
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `comments` | array | List Comments result |
+|   ↳ `author_id` | string | ID of the user who authored the comment. |
+|   ↳ `branch_id` | string | Branch the comment was posted on; null for the main line. |
+|   ↳ `created_at` | string |  |
+|   ↳ `entity_id` | string | ID this comment directly attaches to: an item or branch ID for a conversation starter, or a comment ID for a reply \(normally the original comment that started the conversation\). Use this value as entityId when fetching, editing or deleting this comment. For older nested replies it may identify another reply, not the conversation starter. |
+|   ↳ `id` | string |  |
+|   ↳ `resolved` | boolean | Whether the comment thread has been resolved. |
+|   ↳ `text` | string | Plain-text body of the comment. |
 
 </ReferenceDetails>
 
@@ -443,6 +665,13 @@ Read a comment using its ID and its returned entity_id as the parent path.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `comment` | json | Get Comment result |
+|   ↳ `author_id` | string | ID of the user who authored the comment. |
+|   ↳ `branch_id` | string | Branch the comment was posted on; null for the main line. |
+|   ↳ `created_at` | string |  |
+|   ↳ `entity_id` | string | ID this comment directly attaches to: an item or branch ID for a conversation starter, or a comment ID for a reply \(normally the original comment that started the conversation\). Use this value as entityId when fetching, editing or deleting this comment. For older nested replies it may identify another reply, not the conversation starter. |
+|   ↳ `id` | string |  |
+|   ↳ `resolved` | boolean | Whether the comment thread has been resolved. |
+|   ↳ `text` | string | Plain-text body of the comment. |
 
 </ReferenceDetails>
 
@@ -466,6 +695,13 @@ Start a thread on an entity or reply using the original comment ID as entityId. 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `comment` | json | Create Comment result |
+|   ↳ `author_id` | string | ID of the user who authored the comment. |
+|   ↳ `branch_id` | string | Branch the comment was posted on; null for the main line. |
+|   ↳ `created_at` | string |  |
+|   ↳ `entity_id` | string | ID this comment directly attaches to: an item or branch ID for a conversation starter, or a comment ID for a reply \(normally the original comment that started the conversation\). Use this value as entityId when fetching, editing or deleting this comment. For older nested replies it may identify another reply, not the conversation starter. |
+|   ↳ `id` | string |  |
+|   ↳ `resolved` | boolean | Whether the comment thread has been resolved. |
+|   ↳ `text` | string | Plain-text body of the comment. |
 
 </ReferenceDetails>
 
@@ -490,6 +726,13 @@ Edit comment text or resolve/reopen its thread. Use the original comment to chan
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `comment` | json | Update Comment result |
+|   ↳ `author_id` | string | ID of the user who authored the comment. |
+|   ↳ `branch_id` | string | Branch the comment was posted on; null for the main line. |
+|   ↳ `created_at` | string |  |
+|   ↳ `entity_id` | string | ID this comment directly attaches to: an item or branch ID for a conversation starter, or a comment ID for a reply \(normally the original comment that started the conversation\). Use this value as entityId when fetching, editing or deleting this comment. For older nested replies it may identify another reply, not the conversation starter. |
+|   ↳ `id` | string |  |
+|   ↳ `resolved` | boolean | Whether the comment thread has been resolved. |
+|   ↳ `text` | string | Plain-text body of the comment. |
 
 </ReferenceDetails>
 
@@ -560,6 +803,33 @@ Read a page of change history for up to 500 entities. Keep project, branch, and 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `entries` | array | Entity change history page |
+|   ↳ `actor` | json |  |
+|     ↳ `id` | string | User or agent ID. Omitted for system and unknown actors. |
+|     ↳ `type` | string |  |
+|   ↳ `branch_id` | string | Branch that authored this event; "master" means Base. |
+|   ↳ `change` | json |  |
+|     ↳ `entity_id` | string |  |
+|     ↳ `entity_type` | string |  |
+|     ↳ `type` | string |  |
+|     ↳ `field_key` | string |  |
+|     ↳ `value` | json |  |
+|     ↳ `formula` | string |  |
+|     ↳ `child_entity_id` | string |  |
+|     ↳ `parent_entity_id` | string |  |
+|     ↳ `entity_ids` | array | The two peer entity IDs for this unordered cross-link. |
+|     ↳ `action` | string |  |
+|     ↳ `note` | string |  |
+|     ↳ `source_entity_id` | string |  |
+|     ↳ `source_name` | string |  |
+|   ↳ `id` | string | Stable event ID for deduplication. |
+|   ↳ `reason` | json |  |
+|     ↳ `source_entity_id` | string |  |
+|     ↳ `source_field_key` | string |  |
+|     ↳ `type` | string |  |
+|     ↳ `field_name` | string |  |
+|     ↳ `next_type` | string |  |
+|     ↳ `previous_type` | string |  |
+|   ↳ `timestamp` | string |  |
 | `nextCursor` | string | Continue until null |
 
 </ReferenceDetails>

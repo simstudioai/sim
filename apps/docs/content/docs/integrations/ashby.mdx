@@ -1317,6 +1317,36 @@ Lists submitted interview feedback, optionally for one application, with paginat
 |   ↳ `feedbackFormDefinitionId` | string | Feedback form definition UUID |
 |   ↳ `applicationId` | string | Application UUID |
 |   ↳ `submittedValues` | json | Submitted field values keyed by form field path |
+|   ↳ `submittedByUser` | object | User summary |
+|     ↳ `id` | string | User UUID |
+|     ↳ `firstName` | string | First name |
+|     ↳ `lastName` | string | Last name |
+|     ↳ `email` | string | Email |
+|     ↳ `globalRole` | string | Role |
+|     ↳ `isEnabled` | boolean | Whether enabled |
+|     ↳ `updatedAt` | string | Last update timestamp |
+|     ↳ `managerId` | string | User ID of the user's manager |
+|     ↳ `customFields` | array | Custom field values |
+|       ↳ `id` | string | Custom field UUID |
+|       ↳ `title` | string | Field title |
+|       ↳ `isPrivate` | boolean | Whether the field is private |
+|       ↳ `valueLabel` | json | Human-readable value label, present only for ValueSelect and MultiValueSelect fields. A string for ValueSelect, an array of strings for MultiValueSelect. |
+|       ↳ `value` | string | Raw field value \(type depends on fieldType\) |
+|   ↳ `creditedToUser` | object | User summary |
+|     ↳ `id` | string | User UUID |
+|     ↳ `firstName` | string | First name |
+|     ↳ `lastName` | string | Last name |
+|     ↳ `email` | string | Email |
+|     ↳ `globalRole` | string | Role |
+|     ↳ `isEnabled` | boolean | Whether enabled |
+|     ↳ `updatedAt` | string | Last update timestamp |
+|     ↳ `managerId` | string | User ID of the user's manager |
+|     ↳ `customFields` | array | Custom field values |
+|       ↳ `id` | string | Custom field UUID |
+|       ↳ `title` | string | Field title |
+|       ↳ `isPrivate` | boolean | Whether the field is private |
+|       ↳ `valueLabel` | json | Human-readable value label, present only for ValueSelect and MultiValueSelect fields. A string for ValueSelect, an array of strings for MultiValueSelect. |
+|       ↳ `value` | string | Raw field value \(type depends on fieldType\) |
 |   ↳ `interviewId` | string | Interview UUID |
 |   ↳ `interviewEventId` | string | Interview event UUID |
 |   ↳ `applicationHistoryId` | string | Application history UUID |
@@ -1383,6 +1413,90 @@ Lists all applications in an Ashby organization with pagination and optional fil
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `applications` | array | List of applications |
+|   ↳ `id` | string | Application UUID |
+|   ↳ `status` | string | Status \(Active, Hired, Archived, Lead\) |
+|   ↳ `customFields` | array | Custom field values |
+|     ↳ `id` | string | Custom field UUID |
+|     ↳ `title` | string | Field title |
+|     ↳ `isPrivate` | boolean | Whether the field is private |
+|     ↳ `valueLabel` | json | Human-readable value label, present only for ValueSelect and MultiValueSelect fields. A string for ValueSelect, an array of strings for MultiValueSelect. |
+|     ↳ `value` | string | Raw field value \(type depends on fieldType\) |
+|   ↳ `candidate` | object | Associated candidate summary |
+|     ↳ `id` | string | Candidate UUID |
+|     ↳ `name` | string | Candidate name |
+|     ↳ `primaryEmailAddress` | object | Primary email |
+|       ↳ `value` | string | Value \(email or phone number\) |
+|       ↳ `type` | string | Contact type \(Personal, Work, Other\) |
+|       ↳ `isPrimary` | boolean | Whether this is the primary contact |
+|     ↳ `primaryPhoneNumber` | object | Primary phone |
+|       ↳ `value` | string | Value \(email or phone number\) |
+|       ↳ `type` | string | Contact type \(Personal, Work, Other\) |
+|       ↳ `isPrimary` | boolean | Whether this is the primary contact |
+|   ↳ `currentInterviewStage` | object | Current interview stage |
+|     ↳ `id` | string | Stage UUID |
+|     ↳ `title` | string | Stage title |
+|     ↳ `type` | string | Stage type |
+|     ↳ `orderInInterviewPlan` | number | Position in plan |
+|     ↳ `interviewStageGroupId` | string | Stage group UUID |
+|     ↳ `interviewPlanId` | string | Interview plan UUID |
+|   ↳ `source` | object | Attribution source |
+|     ↳ `id` | string | Source UUID |
+|     ↳ `title` | string | Source title |
+|     ↳ `isArchived` | boolean | Whether archived |
+|     ↳ `sourceType` | object | Source type grouping |
+|       ↳ `id` | string | Source type UUID |
+|       ↳ `title` | string | Source type title |
+|       ↳ `isArchived` | boolean | Whether archived |
+|   ↳ `archiveReason` | object | Reason for archival \(when archived\) |
+|     ↳ `id` | string | Reason UUID |
+|     ↳ `text` | string | Reason text |
+|     ↳ `reasonType` | string | Reason category |
+|     ↳ `isArchived` | boolean | Whether the reason is archived |
+|     ↳ `customFields` | array | Custom field values |
+|       ↳ `id` | string | Custom field UUID |
+|       ↳ `title` | string | Field title |
+|       ↳ `isPrivate` | boolean | Whether the field is private |
+|       ↳ `valueLabel` | json | Human-readable value label, present only for ValueSelect and MultiValueSelect fields. A string for ValueSelect, an array of strings for MultiValueSelect. |
+|       ↳ `value` | string | Raw field value \(type depends on fieldType\) |
+|   ↳ `archivedAt` | string | ISO 8601 archive timestamp |
+|   ↳ `job` | object | Associated job summary |
+|     ↳ `id` | string | Job UUID |
+|     ↳ `title` | string | Job title |
+|     ↳ `locationId` | string | Location UUID |
+|     ↳ `departmentId` | string | Department UUID |
+|   ↳ `creditedToUser` | object | User credited with the application |
+|     ↳ `id` | string | User UUID |
+|     ↳ `firstName` | string | First name |
+|     ↳ `lastName` | string | Last name |
+|     ↳ `email` | string | Email |
+|     ↳ `globalRole` | string | Role |
+|     ↳ `isEnabled` | boolean | Whether enabled |
+|     ↳ `updatedAt` | string | Last update timestamp |
+|     ↳ `managerId` | string | User ID of the user's manager |
+|     ↳ `customFields` | array | Custom field values |
+|       ↳ `id` | string | Custom field UUID |
+|       ↳ `title` | string | Field title |
+|       ↳ `isPrivate` | boolean | Whether the field is private |
+|       ↳ `valueLabel` | json | Human-readable value label, present only for ValueSelect and MultiValueSelect fields. A string for ValueSelect, an array of strings for MultiValueSelect. |
+|       ↳ `value` | string | Raw field value \(type depends on fieldType\) |
+|   ↳ `hiringTeam` | array | Hiring team members |
+|     ↳ `userId` | string | User UUID |
+|     ↳ `firstName` | string | First name |
+|     ↳ `lastName` | string | Last name |
+|     ↳ `email` | string | Email |
+|     ↳ `role` | string | Hiring team role |
+|   ↳ `appliedViaJobPostingId` | string | Job posting UUID the candidate applied through |
+|   ↳ `submitterClientIp` | string | Submitter IP address |
+|   ↳ `submitterUserAgent` | string | Submitter browser user agent |
+|   ↳ `createdAt` | string | ISO 8601 creation timestamp |
+|   ↳ `updatedAt` | string | ISO 8601 last update timestamp |
+|   ↳ `applicationHistory` | array | Stage history \(only populated by application.info, empty for list endpoints\) |
+|     ↳ `id` | string | History entry UUID |
+|     ↳ `stageId` | string | Interview stage UUID |
+|     ↳ `stageNumber` | number | Stage order number |
+|     ↳ `title` | string | Stage title at the time |
+|     ↳ `enteredStageAt` | string | ISO 8601 timestamp the stage was entered |
+|     ↳ `actorId` | string | User UUID who triggered the stage change |
 | `moreDataAvailable` | boolean | Whether more pages of results exist |
 | `nextCursor` | string | Opaque cursor for fetching the next page |
 | `nextSyncCursor` | string | Opaque token for the next incremental sync, returned on the final page |
@@ -1463,6 +1577,85 @@ Lists all candidates in an Ashby organization with cursor-based pagination.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `candidates` | array | List of candidates |
+|   ↳ `id` | string | Candidate UUID |
+|   ↳ `name` | string | Full name |
+|   ↳ `primaryEmailAddress` | object | Primary email contact info |
+|     ↳ `value` | string | Value \(email or phone number\) |
+|     ↳ `type` | string | Contact type \(Personal, Work, Other\) |
+|     ↳ `isPrimary` | boolean | Whether this is the primary contact |
+|   ↳ `primaryPhoneNumber` | object | Primary phone contact info |
+|     ↳ `value` | string | Value \(email or phone number\) |
+|     ↳ `type` | string | Contact type \(Personal, Work, Other\) |
+|     ↳ `isPrimary` | boolean | Whether this is the primary contact |
+|   ↳ `emailAddresses` | array | All email addresses |
+|     ↳ `value` | string | Email address |
+|     ↳ `type` | string | Contact type |
+|     ↳ `isPrimary` | boolean | Whether primary |
+|   ↳ `phoneNumbers` | array | All phone numbers |
+|     ↳ `value` | string | Phone number |
+|     ↳ `type` | string | Contact type |
+|     ↳ `isPrimary` | boolean | Whether primary |
+|   ↳ `socialLinks` | array | Social network links |
+|     ↳ `type` | string | Link type \(LinkedIn, GitHub, Twitter, etc.\) |
+|     ↳ `url` | string | Profile URL |
+|   ↳ `linkedInUrl` | string | LinkedIn profile URL |
+|   ↳ `githubUrl` | string | GitHub profile URL |
+|   ↳ `profileUrl` | string | URL to the candidate Ashby profile |
+|   ↳ `position` | string | Current position or title |
+|   ↳ `company` | string | Current company |
+|   ↳ `school` | string | Most recent school |
+|   ↳ `timezone` | string | Candidate timezone |
+|   ↳ `location` | object | Candidate location |
+|     ↳ `id` | string | Location UUID |
+|     ↳ `locationSummary` | string | Human-readable location summary |
+|     ↳ `locationComponents` | array | Structured location parts \(city, region, country, etc.\) |
+|       ↳ `type` | string | Component type |
+|       ↳ `name` | string | Component value |
+|   ↳ `tags` | array | Tags applied to the candidate |
+|     ↳ `id` | string | Tag UUID |
+|     ↳ `title` | string | Tag title |
+|     ↳ `isArchived` | boolean | Whether archived |
+|   ↳ `applicationIds` | array | IDs of associated applications |
+|   ↳ `customFields` | array | Custom field values |
+|     ↳ `id` | string | Custom field UUID |
+|     ↳ `title` | string | Field title |
+|     ↳ `isPrivate` | boolean | Whether the field is private |
+|     ↳ `valueLabel` | json | Human-readable value label, present only for ValueSelect and MultiValueSelect fields. A string for ValueSelect, an array of strings for MultiValueSelect. |
+|     ↳ `value` | string | Raw field value \(type depends on fieldType\) |
+|   ↳ `resumeFileHandle` | object | Resume file reference |
+|     ↳ `id` | string | File UUID |
+|     ↳ `name` | string | File name |
+|     ↳ `handle` | string | File handle used with file.info |
+|   ↳ `fileHandles` | array | All uploaded file references |
+|     ↳ `id` | string | File UUID |
+|     ↳ `name` | string | File name |
+|     ↳ `handle` | string | File handle used with file.info |
+|   ↳ `source` | object | Attribution source |
+|     ↳ `id` | string | Source UUID |
+|     ↳ `title` | string | Source title |
+|     ↳ `isArchived` | boolean | Whether archived |
+|     ↳ `sourceType` | object | Source type grouping |
+|       ↳ `id` | string | Source type UUID |
+|       ↳ `title` | string | Source type title |
+|       ↳ `isArchived` | boolean | Whether archived |
+|   ↳ `creditedToUser` | object | User credited with sourcing |
+|     ↳ `id` | string | User UUID |
+|     ↳ `firstName` | string | First name |
+|     ↳ `lastName` | string | Last name |
+|     ↳ `email` | string | Email |
+|     ↳ `globalRole` | string | Role |
+|     ↳ `isEnabled` | boolean | Whether enabled |
+|     ↳ `updatedAt` | string | Last update timestamp |
+|     ↳ `managerId` | string | User ID of the user's manager |
+|     ↳ `customFields` | array | Custom field values |
+|       ↳ `id` | string | Custom field UUID |
+|       ↳ `title` | string | Field title |
+|       ↳ `isPrivate` | boolean | Whether the field is private |
+|       ↳ `valueLabel` | json | Human-readable value label, present only for ValueSelect and MultiValueSelect fields. A string for ValueSelect, an array of strings for MultiValueSelect. |
+|       ↳ `value` | string | Raw field value \(type depends on fieldType\) |
+|   ↳ `fraudStatus` | string | Fraud detection status |
+|   ↳ `createdAt` | string | ISO 8601 creation timestamp |
+|   ↳ `updatedAt` | string | ISO 8601 last update timestamp |
 | `moreDataAvailable` | boolean | Whether more pages of results exist |
 | `nextCursor` | string | Opaque cursor for fetching the next page |
 | `nextSyncCursor` | string | Opaque token for the next incremental sync, returned on the final page |
@@ -1566,7 +1759,7 @@ Lists interview schedules in Ashby, optionally filtered by application or interv
 |   ↳ `status` | string | Schedule status \(NeedsScheduling, WaitingOnCandidateBooking, Scheduled, Complete, Cancelled, OnHold, etc.\) |
 |   ↳ `applicationId` | string | Associated application UUID |
 |   ↳ `interviewStageId` | string | Interview stage UUID |
-|   ↳ `scheduledBy` | object | User summary |
+|   ↳ `scheduledBy` | object | User who scheduled the interview \(null if not yet scheduled\) |
 |     ↳ `id` | string | User UUID |
 |     ↳ `firstName` | string | First name |
 |     ↳ `lastName` | string | Last name |
@@ -1575,6 +1768,12 @@ Lists interview schedules in Ashby, optionally filtered by application or interv
 |     ↳ `isEnabled` | boolean | Whether enabled |
 |     ↳ `updatedAt` | string | Last update timestamp |
 |     ↳ `managerId` | string | User ID of the user's manager |
+|     ↳ `customFields` | array | Custom field values |
+|       ↳ `id` | string | Custom field UUID |
+|       ↳ `title` | string | Field title |
+|       ↳ `isPrivate` | boolean | Whether the field is private |
+|       ↳ `valueLabel` | json | Human-readable value label, present only for ValueSelect and MultiValueSelect fields. A string for ValueSelect, an array of strings for MultiValueSelect. |
+|       ↳ `value` | string | Raw field value \(type depends on fieldType\) |
 |   ↳ `createdAt` | string | ISO 8601 creation timestamp |
 |   ↳ `updatedAt` | string | ISO 8601 last update timestamp |
 |   ↳ `interviewEvents` | array | Scheduled interview events on this schedule |
@@ -1723,6 +1922,103 @@ Lists all jobs in an Ashby organization. By default returns Open, Closed, and Ar
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `jobs` | array | List of jobs |
+|   ↳ `id` | string | Job UUID |
+|   ↳ `title` | string | Job title |
+|   ↳ `confidential` | boolean | Whether the job is confidential |
+|   ↳ `status` | string | Status \(Open, Closed, Draft, Archived\) |
+|   ↳ `employmentType` | string | Employment type \(FullTime, PartTime, Intern, Contract, Temporary\) |
+|   ↳ `locationId` | string | Primary location UUID |
+|   ↳ `departmentId` | string | Department UUID |
+|   ↳ `defaultInterviewPlanId` | string | Default interview plan UUID |
+|   ↳ `interviewPlanIds` | array | All interview plan UUIDs |
+|   ↳ `customFields` | array | Custom field values |
+|     ↳ `id` | string | Custom field UUID |
+|     ↳ `title` | string | Field title |
+|     ↳ `isPrivate` | boolean | Whether the field is private |
+|     ↳ `valueLabel` | json | Human-readable value label, present only for ValueSelect and MultiValueSelect fields. A string for ValueSelect, an array of strings for MultiValueSelect. |
+|     ↳ `value` | string | Raw field value \(type depends on fieldType\) |
+|   ↳ `jobPostingIds` | array | Associated job posting UUIDs |
+|   ↳ `customRequisitionId` | string | Custom requisition identifier |
+|   ↳ `brandId` | string | Brand UUID |
+|   ↳ `hiringTeam` | array | Hiring team members |
+|     ↳ `userId` | string | User UUID |
+|     ↳ `firstName` | string | First name |
+|     ↳ `lastName` | string | Last name |
+|     ↳ `email` | string | Email |
+|     ↳ `role` | string | Hiring team role |
+|   ↳ `author` | object | Job author \(creator\) |
+|     ↳ `id` | string | User UUID |
+|     ↳ `firstName` | string | First name |
+|     ↳ `lastName` | string | Last name |
+|     ↳ `email` | string | Email |
+|     ↳ `globalRole` | string | Role |
+|     ↳ `isEnabled` | boolean | Whether enabled |
+|     ↳ `updatedAt` | string | Last update timestamp |
+|     ↳ `managerId` | string | User ID of the user's manager |
+|     ↳ `customFields` | array | Custom field values |
+|       ↳ `id` | string | Custom field UUID |
+|       ↳ `title` | string | Field title |
+|       ↳ `isPrivate` | boolean | Whether the field is private |
+|       ↳ `valueLabel` | json | Human-readable value label, present only for ValueSelect and MultiValueSelect fields. A string for ValueSelect, an array of strings for MultiValueSelect. |
+|       ↳ `value` | string | Raw field value \(type depends on fieldType\) |
+|   ↳ `createdAt` | string | ISO 8601 creation timestamp |
+|   ↳ `updatedAt` | string | ISO 8601 last update timestamp |
+|   ↳ `openedAt` | string | ISO 8601 opened timestamp |
+|   ↳ `closedAt` | string | ISO 8601 closed timestamp |
+|   ↳ `location` | object | Primary location details |
+|     ↳ `id` | string | Location UUID |
+|     ↳ `name` | string | Location name |
+|     ↳ `externalName` | string | External display name |
+|     ↳ `isArchived` | boolean | Whether archived |
+|     ↳ `isRemote` | boolean | Whether remote |
+|     ↳ `workplaceType` | string | Workplace type \(OnSite, Remote, Hybrid\) |
+|     ↳ `parentLocationId` | string | Parent location UUID |
+|     ↳ `type` | string | Location type |
+|     ↳ `address` | object | Postal address |
+|       ↳ `addressCountry` | string | Country |
+|       ↳ `addressRegion` | string | State or region |
+|       ↳ `addressLocality` | string | City or locality |
+|       ↳ `postalCode` | string | Postal code |
+|       ↳ `streetAddress` | string | Street address |
+|   ↳ `openings` | array | Headcount openings associated with the job |
+|     ↳ `id` | string | Opening UUID |
+|     ↳ `openedAt` | string | Opening open timestamp |
+|     ↳ `closedAt` | string | Opening close timestamp |
+|     ↳ `isArchived` | boolean | Whether archived |
+|     ↳ `archivedAt` | string | Archive timestamp |
+|     ↳ `closeReasonId` | string | Close reason UUID |
+|     ↳ `openingState` | string | Opening state \(Approved, Open, Filled, Closed, Draft\) |
+|     ↳ `latestVersion` | object | Latest opening version |
+|       ↳ `id` | string | Version UUID |
+|       ↳ `identifier` | string | Human-readable identifier |
+|       ↳ `description` | string | Opening description |
+|       ↳ `authorId` | string | Author user UUID |
+|       ↳ `createdAt` | string | Version creation timestamp |
+|       ↳ `teamId` | string | Team UUID |
+|       ↳ `jobIds` | array | Associated job UUIDs |
+|       ↳ `targetHireDate` | string | Target hire date |
+|       ↳ `targetStartDate` | string | Target start date |
+|       ↳ `isBackfill` | boolean | Whether this is a backfill opening |
+|       ↳ `employmentType` | string | Employment type |
+|       ↳ `locationIds` | array | Location UUIDs |
+|       ↳ `hiringTeam` | array | Hiring team members |
+|         ↳ `userId` | string | User UUID |
+|         ↳ `firstName` | string | First name |
+|         ↳ `lastName` | string | Last name |
+|         ↳ `email` | string | Email |
+|         ↳ `role` | string | Hiring team role |
+|       ↳ `customFields` | array | Custom field values |
+|         ↳ `id` | string | Custom field UUID |
+|         ↳ `title` | string | Field title |
+|         ↳ `isPrivate` | boolean | Whether the field is private |
+|         ↳ `valueLabel` | json | Human-readable value label, present only for ValueSelect and MultiValueSelect fields. A string for ValueSelect, an array of strings for MultiValueSelect. |
+|         ↳ `value` | string | Raw field value \(type depends on fieldType\) |
+|   ↳ `compensation` | object | Compensation tiers for the job. Only present when the request includes the `compensation` expand parameter. |
+|     ↳ `compensationTiers` | array | List of compensation tiers |
+|       ↳ `id` | string | Tier ID |
+|       ↳ `title` | string | Tier title |
+|       ↳ `additionalInformation` | string | Additional information about the tier |
+|       ↳ `tierSummary` | string | Human-readable summary of the tier |
 | `moreDataAvailable` | boolean | Whether more pages of results exist |
 | `nextCursor` | string | Opaque cursor for fetching the next page |
 | `nextSyncCursor` | string | Ashby's syncToken for the next incremental run, returned only once the last page is drained. Named as a cursor because that is what it is - an opaque resumption marker, not a credential - so it stays readable in block output alongside nextCursor. |
@@ -1828,6 +2124,45 @@ Lists all offers with their latest version in an Ashby organization.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `offers` | array | List of offers |
+|   ↳ `id` | string | Offer UUID |
+|   ↳ `decidedAt` | string | Timestamp the offer was decided |
+|   ↳ `applicationId` | string | Associated application UUID |
+|   ↳ `acceptanceStatus` | string | Acceptance status \(Accepted, Declined, Pending, etc.\) |
+|   ↳ `offerStatus` | string | Offer status \(e.g. WaitingOnCandidateResponse, CandidateAccepted\) |
+|   ↳ `latestVersion` | object | Most recent version of the offer with pricing and metadata |
+|     ↳ `id` | string | Version UUID |
+|     ↳ `startDate` | string | Offer start date |
+|     ↳ `salary` | object | Salary details |
+|       ↳ `currencyCode` | string | ISO 4217 currency code |
+|       ↳ `value` | number | Salary amount |
+|     ↳ `createdAt` | string | Version creation timestamp |
+|     ↳ `openingId` | string | Associated opening UUID |
+|     ↳ `customFields` | array | Custom field values |
+|       ↳ `id` | string | Custom field UUID |
+|       ↳ `title` | string | Field title |
+|       ↳ `isPrivate` | boolean | Whether the field is private |
+|       ↳ `valueLabel` | json | Human-readable value label, present only for ValueSelect and MultiValueSelect fields. A string for ValueSelect, an array of strings for MultiValueSelect. |
+|       ↳ `value` | string | Raw field value \(type depends on fieldType\) |
+|     ↳ `fileHandles` | array | Offer letter file handles \(unsigned .pdf, .docx, and signed .pdf when generated\) |
+|       ↳ `id` | string | File UUID |
+|       ↳ `name` | string | File name |
+|       ↳ `handle` | string | File handle used with file.info |
+|     ↳ `author` | object | User who authored the version |
+|       ↳ `id` | string | User UUID |
+|       ↳ `firstName` | string | First name |
+|       ↳ `lastName` | string | Last name |
+|       ↳ `email` | string | Email |
+|       ↳ `globalRole` | string | Role |
+|       ↳ `isEnabled` | boolean | Whether enabled |
+|       ↳ `updatedAt` | string | Last update timestamp |
+|       ↳ `managerId` | string | User ID of the user's manager |
+|       ↳ `customFields` | array | Custom field values |
+|         ↳ `id` | string | Custom field UUID |
+|         ↳ `title` | string | Field title |
+|         ↳ `isPrivate` | boolean | Whether the field is private |
+|         ↳ `valueLabel` | json | Human-readable value label, present only for ValueSelect and MultiValueSelect fields. A string for ValueSelect, an array of strings for MultiValueSelect. |
+|         ↳ `value` | string | Raw field value \(type depends on fieldType\) |
+|     ↳ `approvalStatus` | string | Approval workflow status |
 | `moreDataAvailable` | boolean | Whether more pages of results exist |
 | `nextCursor` | string | Opaque cursor for fetching the next page |
 | `nextSyncCursor` | string | Opaque token for the next incremental sync, returned on the final page |
@@ -1939,6 +2274,20 @@ Lists all users in Ashby with pagination.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `users` | array | List of users |
+|   ↳ `id` | string | User UUID |
+|   ↳ `firstName` | string | First name |
+|   ↳ `lastName` | string | Last name |
+|   ↳ `email` | string | Email |
+|   ↳ `globalRole` | string | Role |
+|   ↳ `isEnabled` | boolean | Whether enabled |
+|   ↳ `updatedAt` | string | Last update timestamp |
+|   ↳ `managerId` | string | User ID of the user's manager |
+|   ↳ `customFields` | array | Custom field values |
+|     ↳ `id` | string | Custom field UUID |
+|     ↳ `title` | string | Field title |
+|     ↳ `isPrivate` | boolean | Whether the field is private |
+|     ↳ `valueLabel` | json | Human-readable value label, present only for ValueSelect and MultiValueSelect fields. A string for ValueSelect, an array of strings for MultiValueSelect. |
+|     ↳ `value` | string | Raw field value \(type depends on fieldType\) |
 | `moreDataAvailable` | boolean | Whether more pages of results exist |
 | `nextCursor` | string | Opaque cursor for fetching the next page |
 | `nextSyncCursor` | string | Opaque token for the next incremental sync |
@@ -2064,6 +2413,85 @@ Searches for candidates by name and/or email with AND logic. Results are limited
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `candidates` | array | Matching candidates \(max 100 results\) |
+|   ↳ `id` | string | Candidate UUID |
+|   ↳ `name` | string | Full name |
+|   ↳ `primaryEmailAddress` | object | Primary email contact info |
+|     ↳ `value` | string | Value \(email or phone number\) |
+|     ↳ `type` | string | Contact type \(Personal, Work, Other\) |
+|     ↳ `isPrimary` | boolean | Whether this is the primary contact |
+|   ↳ `primaryPhoneNumber` | object | Primary phone contact info |
+|     ↳ `value` | string | Value \(email or phone number\) |
+|     ↳ `type` | string | Contact type \(Personal, Work, Other\) |
+|     ↳ `isPrimary` | boolean | Whether this is the primary contact |
+|   ↳ `emailAddresses` | array | All email addresses |
+|     ↳ `value` | string | Email address |
+|     ↳ `type` | string | Contact type |
+|     ↳ `isPrimary` | boolean | Whether primary |
+|   ↳ `phoneNumbers` | array | All phone numbers |
+|     ↳ `value` | string | Phone number |
+|     ↳ `type` | string | Contact type |
+|     ↳ `isPrimary` | boolean | Whether primary |
+|   ↳ `socialLinks` | array | Social network links |
+|     ↳ `type` | string | Link type \(LinkedIn, GitHub, Twitter, etc.\) |
+|     ↳ `url` | string | Profile URL |
+|   ↳ `linkedInUrl` | string | LinkedIn profile URL |
+|   ↳ `githubUrl` | string | GitHub profile URL |
+|   ↳ `profileUrl` | string | URL to the candidate Ashby profile |
+|   ↳ `position` | string | Current position or title |
+|   ↳ `company` | string | Current company |
+|   ↳ `school` | string | Most recent school |
+|   ↳ `timezone` | string | Candidate timezone |
+|   ↳ `location` | object | Candidate location |
+|     ↳ `id` | string | Location UUID |
+|     ↳ `locationSummary` | string | Human-readable location summary |
+|     ↳ `locationComponents` | array | Structured location parts \(city, region, country, etc.\) |
+|       ↳ `type` | string | Component type |
+|       ↳ `name` | string | Component value |
+|   ↳ `tags` | array | Tags applied to the candidate |
+|     ↳ `id` | string | Tag UUID |
+|     ↳ `title` | string | Tag title |
+|     ↳ `isArchived` | boolean | Whether archived |
+|   ↳ `applicationIds` | array | IDs of associated applications |
+|   ↳ `customFields` | array | Custom field values |
+|     ↳ `id` | string | Custom field UUID |
+|     ↳ `title` | string | Field title |
+|     ↳ `isPrivate` | boolean | Whether the field is private |
+|     ↳ `valueLabel` | json | Human-readable value label, present only for ValueSelect and MultiValueSelect fields. A string for ValueSelect, an array of strings for MultiValueSelect. |
+|     ↳ `value` | string | Raw field value \(type depends on fieldType\) |
+|   ↳ `resumeFileHandle` | object | Resume file reference |
+|     ↳ `id` | string | File UUID |
+|     ↳ `name` | string | File name |
+|     ↳ `handle` | string | File handle used with file.info |
+|   ↳ `fileHandles` | array | All uploaded file references |
+|     ↳ `id` | string | File UUID |
+|     ↳ `name` | string | File name |
+|     ↳ `handle` | string | File handle used with file.info |
+|   ↳ `source` | object | Attribution source |
+|     ↳ `id` | string | Source UUID |
+|     ↳ `title` | string | Source title |
+|     ↳ `isArchived` | boolean | Whether archived |
+|     ↳ `sourceType` | object | Source type grouping |
+|       ↳ `id` | string | Source type UUID |
+|       ↳ `title` | string | Source type title |
+|       ↳ `isArchived` | boolean | Whether archived |
+|   ↳ `creditedToUser` | object | User credited with sourcing |
+|     ↳ `id` | string | User UUID |
+|     ↳ `firstName` | string | First name |
+|     ↳ `lastName` | string | Last name |
+|     ↳ `email` | string | Email |
+|     ↳ `globalRole` | string | Role |
+|     ↳ `isEnabled` | boolean | Whether enabled |
+|     ↳ `updatedAt` | string | Last update timestamp |
+|     ↳ `managerId` | string | User ID of the user's manager |
+|     ↳ `customFields` | array | Custom field values |
+|       ↳ `id` | string | Custom field UUID |
+|       ↳ `title` | string | Field title |
+|       ↳ `isPrivate` | boolean | Whether the field is private |
+|       ↳ `valueLabel` | json | Human-readable value label, present only for ValueSelect and MultiValueSelect fields. A string for ValueSelect, an array of strings for MultiValueSelect. |
+|       ↳ `value` | string | Raw field value \(type depends on fieldType\) |
+|   ↳ `fraudStatus` | string | Fraud detection status |
+|   ↳ `createdAt` | string | ISO 8601 creation timestamp |
+|   ↳ `updatedAt` | string | ISO 8601 last update timestamp |
 
 </ReferenceDetails>
 
@@ -2086,6 +2514,103 @@ Searches Ashby jobs by title and/or requisition ID. Provide at least one of thes
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `jobs` | array | Matching jobs |
+|   ↳ `id` | string | Job UUID |
+|   ↳ `title` | string | Job title |
+|   ↳ `confidential` | boolean | Whether the job is confidential |
+|   ↳ `status` | string | Status \(Open, Closed, Draft, Archived\) |
+|   ↳ `employmentType` | string | Employment type \(FullTime, PartTime, Intern, Contract, Temporary\) |
+|   ↳ `locationId` | string | Primary location UUID |
+|   ↳ `departmentId` | string | Department UUID |
+|   ↳ `defaultInterviewPlanId` | string | Default interview plan UUID |
+|   ↳ `interviewPlanIds` | array | All interview plan UUIDs |
+|   ↳ `customFields` | array | Custom field values |
+|     ↳ `id` | string | Custom field UUID |
+|     ↳ `title` | string | Field title |
+|     ↳ `isPrivate` | boolean | Whether the field is private |
+|     ↳ `valueLabel` | json | Human-readable value label, present only for ValueSelect and MultiValueSelect fields. A string for ValueSelect, an array of strings for MultiValueSelect. |
+|     ↳ `value` | string | Raw field value \(type depends on fieldType\) |
+|   ↳ `jobPostingIds` | array | Associated job posting UUIDs |
+|   ↳ `customRequisitionId` | string | Custom requisition identifier |
+|   ↳ `brandId` | string | Brand UUID |
+|   ↳ `hiringTeam` | array | Hiring team members |
+|     ↳ `userId` | string | User UUID |
+|     ↳ `firstName` | string | First name |
+|     ↳ `lastName` | string | Last name |
+|     ↳ `email` | string | Email |
+|     ↳ `role` | string | Hiring team role |
+|   ↳ `author` | object | Job author \(creator\) |
+|     ↳ `id` | string | User UUID |
+|     ↳ `firstName` | string | First name |
+|     ↳ `lastName` | string | Last name |
+|     ↳ `email` | string | Email |
+|     ↳ `globalRole` | string | Role |
+|     ↳ `isEnabled` | boolean | Whether enabled |
+|     ↳ `updatedAt` | string | Last update timestamp |
+|     ↳ `managerId` | string | User ID of the user's manager |
+|     ↳ `customFields` | array | Custom field values |
+|       ↳ `id` | string | Custom field UUID |
+|       ↳ `title` | string | Field title |
+|       ↳ `isPrivate` | boolean | Whether the field is private |
+|       ↳ `valueLabel` | json | Human-readable value label, present only for ValueSelect and MultiValueSelect fields. A string for ValueSelect, an array of strings for MultiValueSelect. |
+|       ↳ `value` | string | Raw field value \(type depends on fieldType\) |
+|   ↳ `createdAt` | string | ISO 8601 creation timestamp |
+|   ↳ `updatedAt` | string | ISO 8601 last update timestamp |
+|   ↳ `openedAt` | string | ISO 8601 opened timestamp |
+|   ↳ `closedAt` | string | ISO 8601 closed timestamp |
+|   ↳ `location` | object | Primary location details |
+|     ↳ `id` | string | Location UUID |
+|     ↳ `name` | string | Location name |
+|     ↳ `externalName` | string | External display name |
+|     ↳ `isArchived` | boolean | Whether archived |
+|     ↳ `isRemote` | boolean | Whether remote |
+|     ↳ `workplaceType` | string | Workplace type \(OnSite, Remote, Hybrid\) |
+|     ↳ `parentLocationId` | string | Parent location UUID |
+|     ↳ `type` | string | Location type |
+|     ↳ `address` | object | Postal address |
+|       ↳ `addressCountry` | string | Country |
+|       ↳ `addressRegion` | string | State or region |
+|       ↳ `addressLocality` | string | City or locality |
+|       ↳ `postalCode` | string | Postal code |
+|       ↳ `streetAddress` | string | Street address |
+|   ↳ `openings` | array | Headcount openings associated with the job |
+|     ↳ `id` | string | Opening UUID |
+|     ↳ `openedAt` | string | Opening open timestamp |
+|     ↳ `closedAt` | string | Opening close timestamp |
+|     ↳ `isArchived` | boolean | Whether archived |
+|     ↳ `archivedAt` | string | Archive timestamp |
+|     ↳ `closeReasonId` | string | Close reason UUID |
+|     ↳ `openingState` | string | Opening state \(Approved, Open, Filled, Closed, Draft\) |
+|     ↳ `latestVersion` | object | Latest opening version |
+|       ↳ `id` | string | Version UUID |
+|       ↳ `identifier` | string | Human-readable identifier |
+|       ↳ `description` | string | Opening description |
+|       ↳ `authorId` | string | Author user UUID |
+|       ↳ `createdAt` | string | Version creation timestamp |
+|       ↳ `teamId` | string | Team UUID |
+|       ↳ `jobIds` | array | Associated job UUIDs |
+|       ↳ `targetHireDate` | string | Target hire date |
+|       ↳ `targetStartDate` | string | Target start date |
+|       ↳ `isBackfill` | boolean | Whether this is a backfill opening |
+|       ↳ `employmentType` | string | Employment type |
+|       ↳ `locationIds` | array | Location UUIDs |
+|       ↳ `hiringTeam` | array | Hiring team members |
+|         ↳ `userId` | string | User UUID |
+|         ↳ `firstName` | string | First name |
+|         ↳ `lastName` | string | Last name |
+|         ↳ `email` | string | Email |
+|         ↳ `role` | string | Hiring team role |
+|       ↳ `customFields` | array | Custom field values |
+|         ↳ `id` | string | Custom field UUID |
+|         ↳ `title` | string | Field title |
+|         ↳ `isPrivate` | boolean | Whether the field is private |
+|         ↳ `valueLabel` | json | Human-readable value label, present only for ValueSelect and MultiValueSelect fields. A string for ValueSelect, an array of strings for MultiValueSelect. |
+|         ↳ `value` | string | Raw field value \(type depends on fieldType\) |
+|   ↳ `compensation` | object | Compensation tiers for the job. Only present when the request includes the `compensation` expand parameter. |
+|     ↳ `compensationTiers` | array | List of compensation tiers |
+|       ↳ `id` | string | Tier ID |
+|       ↳ `title` | string | Tier title |
+|       ↳ `additionalInformation` | string | Additional information about the tier |
+|       ↳ `tierSummary` | string | Human-readable summary of the tier |
 | `moreDataAvailable` | boolean | Whether more matches exist |
 
 </ReferenceDetails>
@@ -2159,6 +2684,20 @@ Searches Ashby users by exact email address.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `users` | array | Matching users |
+|   ↳ `id` | string | User UUID |
+|   ↳ `firstName` | string | First name |
+|   ↳ `lastName` | string | Last name |
+|   ↳ `email` | string | Email |
+|   ↳ `globalRole` | string | Role |
+|   ↳ `isEnabled` | boolean | Whether enabled |
+|   ↳ `updatedAt` | string | Last update timestamp |
+|   ↳ `managerId` | string | User ID of the user's manager |
+|   ↳ `customFields` | array | Custom field values |
+|     ↳ `id` | string | Custom field UUID |
+|     ↳ `title` | string | Field title |
+|     ↳ `isPrivate` | boolean | Whether the field is private |
+|     ↳ `valueLabel` | json | Human-readable value label, present only for ValueSelect and MultiValueSelect fields. A string for ValueSelect, an array of strings for MultiValueSelect. |
+|     ↳ `value` | string | Raw field value \(type depends on fieldType\) |
 
 </ReferenceDetails>
 
@@ -2183,6 +2722,11 @@ Sets the value of a single custom field on an Ashby Application, Candidate, Job,
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `customField` | object | The custom field as stored on the object after the write |
+|   ↳ `id` | string | Custom field UUID |
+|   ↳ `title` | string | Field title |
+|   ↳ `isPrivate` | boolean | Whether the field is private |
+|   ↳ `valueLabel` | json | Human-readable value label, present only for ValueSelect and MultiValueSelect fields. A string for ValueSelect, an array of strings for MultiValueSelect. |
+|   ↳ `value` | string | Raw field value \(type depends on fieldType\) |
 
 </ReferenceDetails>
 
@@ -2205,7 +2749,12 @@ Sets several custom field values on one Ashby Application, Candidate, Job, or Op
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `customFields` | array | Custom field values |
+| `customFields` | array | The custom fields as stored on the object after the write |
+|   ↳ `id` | string | Custom field UUID |
+|   ↳ `title` | string | Field title |
+|   ↳ `isPrivate` | boolean | Whether the field is private |
+|   ↳ `valueLabel` | json | Human-readable value label, present only for ValueSelect and MultiValueSelect fields. A string for ValueSelect, an array of strings for MultiValueSelect. |
+|   ↳ `value` | string | Raw field value \(type depends on fieldType\) |
 
 </ReferenceDetails>
 
