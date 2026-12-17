@@ -141,7 +141,9 @@ describe('the total of a table', () => {
     await insert(table, 'keep', 3)
     await insert(table, 'other', 2)
     expect(await total(table, { filter: { note: 'other' } })).toBe(2)
-    expect(await total(table, { predicate: { field: 'note', op: 'eq', value: 'keep' } })).toBe(3)
+    expect(
+      await total(table, { predicate: { all: [{ field: 'note', op: 'eq', value: 'keep' }] } })
+    ).toBe(3)
   })
 
   it('leaves out the rows a running deletion will remove, and counts the spared ones', async () => {
