@@ -24,6 +24,7 @@ import {
   discardWorkerConversation,
 } from '@/lib/mothership/chat/fork-worker'
 import { loadCopilotChatMessages } from '@/lib/mothership/chat/lifecycle'
+import { listedConfig } from '@/lib/mothership/chat/listing'
 import { appendCopilotChatMessages } from '@/lib/mothership/chat/messages-store'
 import {
   publishedFileRefMaps,
@@ -191,7 +192,7 @@ export const forkChat = defineAuthorizedChatUseCase({
             model: parent.model,
             resources: newChatResources,
             previewYaml: parent.previewYaml,
-            config: parent.config,
+            config: listedConfig(parent.config),
             memorySpaceId: source.memorySpaceId,
             conversationId: null,
             updatedAt: now,

@@ -9,6 +9,7 @@ import { parseRequest, validationErrorResponse } from '@/lib/api/server'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { notAboutMeeting } from '@/lib/mothership/chat/kind'
 import { resolveOrCreateChat } from '@/lib/mothership/chat/lifecycle'
+import { listedChats } from '@/lib/mothership/chat/listing'
 import { reconcileChatStreamMarkers } from '@/lib/mothership/chat/stream-liveness'
 import { chatPubSub } from '@/lib/mothership/chat-status'
 import {
@@ -67,6 +68,7 @@ export const GET = withRouteHandler(async (_request: NextRequest) => {
           eq(copilotChats.userId, userId),
           isNull(copilotChats.deletedAt),
           notAboutMeeting(),
+          listedChats(),
           or(
             and(isNull(copilotChats.workflowId), isNull(copilotChats.workspaceId)),
             inAccessibleWorkspace

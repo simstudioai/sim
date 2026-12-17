@@ -1848,6 +1848,41 @@ export type ArchiveProjectFileItemsResponse = {
   }
 }
 
+/** `POST /api/v2/organizations/[organizationId]/assistant` */
+export type AskOrganizationAssistantParams = {
+  organizationId: string
+}
+
+export type AskOrganizationAssistantQuery = Record<string, never>
+
+export type AskOrganizationAssistantBody = {
+  startDate?: string
+  endDate?: string
+  sortBy?: 'relevance' | 'newest' | 'oldest'
+  source?: string
+  modifiedAfter?: string
+  modifiedBefore?: string
+  documentIds?: Array<string>
+  query: string
+  chatId?: string
+  stream?: boolean
+  saveChat?: boolean
+}
+
+export type AskOrganizationAssistantResponse = {
+  data: {
+    content: string
+    citations: Array<{
+      id: string
+      title: string
+      url: string
+      documentId?: string
+    }>
+    chatId?: string
+    conversationUrl?: string
+  }
+}
+
 /** `POST /api/v2/organizations/[organizationId]/permission-groups/[groupId]/members/bulk` */
 export type BulkAddPermissionGroupMembersParams = {
   organizationId: string
@@ -22468,6 +22503,67 @@ export const V2_OPERATIONS = {
         default: [],
         describe:
           'Identifiers of folders to archive recursively, including their files and descendants.',
+      },
+    },
+  },
+  askOrganizationAssistant: {
+    method: 'POST',
+    path: '/api/v2/organizations/[organizationId]/assistant',
+    pathParams: ['organizationId'] as const,
+    pathParamDocs: { organizationId: 'Organization whose Assistant to ask.' },
+    responseMode: 'json',
+    summary: 'Ask organization Assistant',
+    body: {
+      startDate: {
+        kind: 'string',
+        describe:
+          'Live search: inclusive lower date bound. For a specific day or bounded date range, always supply endDate too, including exact-title lookups; startDate alone means an open-ended "since" search. Calendar, Google Meet, Zoom, Fireflies and Granola use event or meeting start; Gmail/Slack use message time; other sources use modification time. Include the user’s timezone offset.',
+      },
+      endDate: {
+        kind: 'string',
+        describe:
+          'Live search: exclusive upper date bound. Include this with startDate whenever the request names a specific day or bounded range, even if the title uniquely identifies a result. For whole days, startDate is local midnight on the first included day and endDate is local midnight after the final included day. Preserve the timezone offset at each boundary.',
+      },
+      sortBy: {
+        kind: 'enum',
+        values: ['relevance', 'newest', 'oldest'] as const,
+        describe:
+          'Live search ordering by relevance or the provider date used by startDate/endDate. Date sorting covers retrieved results; inspect partial coverage before claiming latest or earliest overall. Without search terms or dates, newest or oldest lists items up to now.',
+      },
+      source: {
+        kind: 'string',
+        describe: 'Connector type or upload source; narrows the selected search scope.',
+      },
+      modifiedAfter: {
+        kind: 'string',
+        describe: 'ISO datetime; restricts results to documents modified after this time.',
+      },
+      modifiedBefore: {
+        kind: 'string',
+        describe: 'ISO datetime; restricts results to documents modified before this time.',
+      },
+      documentIds: {
+        kind: 'array',
+        describe:
+          'Document IDs returned by search or selected by the user; narrows retrieval to these documents.',
+      },
+      query: { kind: 'string', required: true, describe: 'The question.' },
+      chatId: {
+        kind: 'string',
+        describe:
+          'The `chatId` of an earlier answer, to ask a follow-up in that conversation. Omitted, a new one starts.',
+      },
+      stream: {
+        kind: 'boolean',
+        default: false,
+        describe:
+          'Stream the answer as it is written, as one JSON object per line (`application/x-ndjson`), instead of returning it whole.',
+      },
+      saveChat: {
+        kind: 'boolean',
+        default: false,
+        describe:
+          'Show the conversation in the caller’s Assistant chat list. Off, it is stored only so its `chatId` can continue it. On a follow-up, true adds it to the list, and false never removes it.',
       },
     },
   },

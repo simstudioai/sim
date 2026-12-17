@@ -5,6 +5,7 @@ import {
   RESOURCE_ERRORS,
   WORKSPACE_API_KEY_DENIED,
 } from '@/lib/api/contracts/v2/openapi/shared'
+import { v2AskOrganizationAssistantContract } from '@/lib/api/contracts/v2/organization-assistant'
 import { v2SearchOrganizationContract } from '@/lib/api/contracts/v2/organization-search'
 import {
   v2CreateOrganizationInvitationContract,
@@ -1040,6 +1041,67 @@ export const organizationOpenApiRoutes = [
                 accounts: [{ provider: 'slack', displayName: 'Example', status: 'ok' }],
                 guidance: 'Slack supports from:, in:, before:, and after:.',
               },
+            },
+          },
+        ]
+      ),
+    }
+  ),
+  defineOpenApiRoute(
+    v2AskOrganizationAssistantContract,
+    {
+      applicationOperation: organizationForms.chat,
+      operationId: 'askOrganizationAssistant',
+      summary: 'Ask organization Assistant',
+      description:
+        'Ask the organization Assistant a question and get a cited answer, from the sources the caller connected. It searches several times, so an answer usually takes 30 to 60 seconds, and at most three minutes. A personal API key needs the Assistant scope, and its owner the Search API permission. With `stream`, the response is `application/x-ndjson`: `heartbeat`, `chunk`, and `reset` events, then one `final` event whose `data` is the object documented here, or one `error` event with a `code`. Answers use credits.',
+      tags: ['Organizations'],
+      errors: [...RESOURCE_CONFLICT_ERRORS, 'UsageLimitExceeded'],
+      success: {
+        byStatus: {
+          200: {
+            description:
+              'The answer and its sources, or with `stream` a newline-delimited JSON event stream.',
+            headers: RATE_LIMIT_HEADERS,
+            additionalContentTypes: ['application/x-ndjson'],
+          },
+        },
+      },
+    },
+    {
+      params: documentedSchema(
+        v2AskOrganizationAssistantContract.params,
+        'AskOrganizationAssistantParams',
+        'Ask organization Assistant parameters',
+        'Organization identifier.'
+      ),
+      query: v2AskOrganizationAssistantContract.query,
+      body: documentedSchema(
+        v2AskOrganizationAssistantContract.body,
+        'AskOrganizationAssistantBody',
+        'Ask organization Assistant input',
+        'The question, the filters that narrow its sources, and how to answer.',
+        [{ query: 'Who owns the launch checklist?', source: 'slack' }]
+      ),
+      response: documentedSchema(
+        v2AskOrganizationAssistantContract.response.schema,
+        'AskOrganizationAssistantResponse',
+        'Ask organization Assistant response',
+        'The answer and its sources.',
+        [
+          {
+            data: {
+              content:
+                'Dana owns the launch checklist [1](<https://example.slack.com/archives/C01/p1780300800000000>).',
+              citations: [
+                {
+                  id: 'document:live_8f2c',
+                  title: '#launch',
+                  url: 'https://example.slack.com/archives/C01/p1780300800000000',
+                  documentId: 'live_8f2c',
+                },
+              ],
+              chatId: '3f0d2c5e-8a41-4b7e-9c1d-6e2f7a90b134',
             },
           },
         ]

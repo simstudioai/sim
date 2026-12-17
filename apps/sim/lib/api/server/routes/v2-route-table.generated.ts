@@ -379,6 +379,10 @@ export const V2_ROUTES: readonly V2RouteEntry[] = [
       import('@/app/api/v2/organizations/[organizationId]/access-requests/settings/route'),
   },
   {
+    pattern: '/api/v2/organizations/{organizationId}/assistant',
+    load: () => import('@/app/api/v2/organizations/[organizationId]/assistant/route'),
+  },
+  {
     pattern: '/api/v2/organizations/{organizationId}/domains',
     load: () => import('@/app/api/v2/organizations/[organizationId]/domains/route'),
   },

@@ -12,6 +12,8 @@ export interface RouteCall {
   key?: string
   bearer?: string
   body?: unknown
+  /** Sent as written, instead of `body`. */
+  rawBody?: string
   params?: Record<string, string>
   headers?: Record<string, string>
 }
@@ -21,11 +23,14 @@ export async function call(handler: unknown, path: string, options: RouteCall = 
   const headers = new Headers({ 'x-forwarded-for': '127.0.0.1', ...options.headers })
   if (options.key) headers.set('x-api-key', options.key)
   if (options.bearer) headers.set('authorization', `Bearer ${options.bearer}`)
-  if (options.body !== undefined) headers.set('content-type', 'application/json')
+  const sent =
+    options.rawBody ?? (options.body === undefined ? undefined : JSON.stringify(options.body))
+  if (sent !== undefined && !headers.has('content-type'))
+    headers.set('content-type', 'application/json')
   const request = new NextRequest(`${ORIGIN}${path}`, {
-    method: options.method ?? (options.body === undefined ? 'GET' : 'POST'),
+    method: options.method ?? (sent === undefined ? 'GET' : 'POST'),
     headers,
-    ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
+    ...(sent === undefined ? {} : { body: sent }),
   })
   const response = await (handler as RouteHandler)(request, {
     params: Promise.resolve(options.params ?? {}) as Promise<never>,
@@ -36,6 +41,14 @@ export async function call(handler: unknown, path: string, options: RouteCall = 
     body = JSON.parse(text)
   } catch {}
   return { status: response.status, body, text }
+}
+
+/** The JSON an encoder that keeps to ASCII writes: six bytes for each character outside it. */
+export function asciiJson(body: unknown): string {
+  return JSON.stringify(body).replace(
+    /[^\x00-\x7f]/g,
+    (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}`
+  )
 }
 
 export function mcpToolCall(name: string, args: Record<string, unknown>) {

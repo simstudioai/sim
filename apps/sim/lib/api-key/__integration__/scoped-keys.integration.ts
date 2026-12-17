@@ -62,6 +62,7 @@ vi.mock('@/lib/mothership/request/lifecycle/headless', () => mothershipHeadlessL
 
 import { getSimMcpUrl } from '@/lib/api/mcp/urls'
 import {
+  asciiJson,
   call,
   MCP_HEADERS,
   mcpToolCall,
@@ -792,6 +793,43 @@ describe('personal API key scopes in PostgreSQL', () => {
         const connected = await searchMcp({ key }, { jsonrpc: '2.0', id: 1, method: 'tools/list' })
         expect(connected.status).toBe(admitted ? 200 : 403)
       }
+    })
+
+    it('accepts the largest search the contract allows', async () => {
+      await seedGroup({ isDefault: true, config: GRANT })
+      vi.mocked(searchOrganizationSources).mockResolvedValueOnce({
+        results: [],
+        retrieval: { status: 'complete' },
+      })
+      const longest = (length: number, index: number) => `${index}${'é'.repeat(length - 1)}`
+      const response = await call(v2Search, `/api/v2/organizations/${organizationId}/search`, {
+        key: await seedKey(['search:read']),
+        params: { organizationId },
+        rawBody: asciiJson({
+          query: 'é'.repeat(2000),
+          documentIds: Array.from({ length: 20 }, () => 'é'.repeat(4000)),
+          source: 'é'.repeat(100),
+          sortBy: 'relevance',
+          involving: `${'a'.repeat(64)}@${'b'.repeat(63)}.example`,
+          topK: 50,
+          startDate: '2026-06-01T00:00:00.000+00:00',
+          endDate: '2026-06-02T00:00:00.000+00:00',
+          modifiedAfter: '2026-06-01T00:00:00.000+00:00',
+          modifiedBefore: '2026-06-02T00:00:00.000+00:00',
+          nativeQueries: Array.from({ length: 9 }, (_, index) => ({
+            provider: 'github',
+            query: longest(2000, index),
+            accountId: longest(200, index % 3),
+            kind: 'repositories',
+            project: longest(300, index),
+            cursor: longest(4000, index),
+            termClauses: Array.from({ length: 10 }, () => 'é'.repeat(500)),
+            modifiers: 'é'.repeat(1000),
+            keywordOnly: false,
+          })),
+        }),
+      })
+      expect(response.status, response.text.slice(0, 500)).toBe(200)
     })
 
     it('refuses a Search key on a workspace knowledge base below the route too', async () => {
