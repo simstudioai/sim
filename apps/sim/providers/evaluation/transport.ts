@@ -45,6 +45,8 @@ interface EvaluationHttpRequest {
   url: string
   headers: Record<string, string>
   body: unknown
+  /** Transport for an endpoint that needs its own. */
+  fetch?: typeof fetch
   abortSignal?: AbortSignal
 }
 
@@ -54,6 +56,7 @@ export async function postEvaluation({
   url,
   headers,
   body,
+  fetch: send = outboundFetch,
   abortSignal,
 }: EvaluationHttpRequest): Promise<unknown> {
   const payload = stringifyBoundedJson(body, MAX_EVALUATION_REQUEST_BYTES)
@@ -64,7 +67,7 @@ export async function postEvaluation({
   const response = await fetchWithProviderRetry(
     () => {
       const timeout = AbortSignal.timeout(PROVIDER_HEADERS_TIMEOUT_MS)
-      return outboundFetch(url, {
+      return send(url, {
         method: 'POST',
         headers: { ...headers, 'Content-Type': 'application/json' },
         body: payload,

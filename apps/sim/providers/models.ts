@@ -3161,6 +3161,11 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         pricing: { updatedAt: '2026-06-11' },
         sunset: { status: 'deprecated', replacedBy: null },
       },
+      {
+        mirrorOf: 'gemini-decision-2',
+        id: 'vertex/gemini-decision-2',
+        pricing: { updatedAt: '2026-12-17' },
+      },
     ],
   },
   deepseek: {

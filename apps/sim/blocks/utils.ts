@@ -915,7 +915,7 @@ export function getProviderCredentialSubBlocks(
       id: 'vertexLocation',
       title: 'Vertex AI Location',
       type: 'short-input',
-      placeholder: 'us-central1',
+      placeholder: 'global',
       connectionDroppable: false,
       required: true,
       condition: getModelProviderCondition('vertex'),

@@ -437,6 +437,11 @@ export class AgentBlockHandler implements BlockHandler {
           apiKey: inputs.apiKey,
           evaluationState: inputs.evaluationState,
           evaluationQuestions: inputs.evaluationQuestions,
+          ...Object.fromEntries(
+            [...PROVIDER_FAMILY_CREDENTIAL_FIELDS, ...BLOCK_MODEL_CREDENTIAL_FIELDS].map(
+              (field) => [field, inputs[field]]
+            )
+          ),
         }
       : inputs
     ctx.mcpBlockId = block.id

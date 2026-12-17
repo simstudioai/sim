@@ -22,7 +22,8 @@
               "jev-1.13.0",
               "jev-preview",
               "gpt-6-luna-decisions",
-              "gemini-decision-2"
+              "gemini-decision-2",
+              "vertex/gemini-decision-2"
             ],
             "not": true
           }
@@ -1079,6 +1080,10 @@
             {
               "id": "gemini-decision-2",
               "label": "gemini-decision-2"
+            },
+            {
+              "id": "vertex/gemini-decision-2",
+              "label": "vertex/gemini-decision-2"
             }
           ],
           "optionsVary": true
@@ -1356,7 +1361,8 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": true
           },
           "required": true,
           "serviceId": "vertex-ai",
@@ -1638,7 +1644,8 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": true
           },
           "required": true
         },
@@ -1913,7 +1920,8 @@
             "jev-1.13.0": true,
             "jev-preview": true,
             "gpt-6-luna-decisions": true,
-            "gemini-decision-2": true
+            "gemini-decision-2": true,
+            "vertex/gemini-decision-2": false
           },
           "required": {
             "opaque": true
@@ -2179,7 +2187,8 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": true
           },
           "password": true
         },
@@ -2454,7 +2463,8 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": false
           },
           "password": true
         },
@@ -2729,7 +2739,8 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": false
           }
         },
         {
@@ -3003,7 +3014,8 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": true
           },
           "required": true,
           "password": true
@@ -3279,7 +3291,8 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": true
           },
           "required": true
         },
@@ -3553,7 +3566,8 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": false
           },
           "valueDefault": {
             "constant": "access_keys"
@@ -3798,7 +3812,8 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": false
           },
           "required": true,
           "serviceId": "aws",
@@ -4036,7 +4051,8 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": false
           },
           "required": true
         },
@@ -4267,7 +4283,8 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": false
           },
           "required": true,
           "password": true
@@ -4499,7 +4516,8 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": false
           },
           "required": true,
           "password": true
@@ -4775,7 +4793,8 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": false
           }
         },
         {
@@ -5050,7 +5069,8 @@
             "jev-1.13.0": true,
             "jev-preview": true,
             "gpt-6-luna-decisions": true,
-            "gemini-decision-2": true
+            "gemini-decision-2": true,
+            "vertex/gemini-decision-2": true
           },
           "required": true
         },
@@ -5325,7 +5345,8 @@
             "jev-1.13.0": true,
             "jev-preview": true,
             "gpt-6-luna-decisions": true,
-            "gemini-decision-2": true
+            "gemini-decision-2": true,
+            "vertex/gemini-decision-2": true
           },
           "required": true,
           "language": "json"
@@ -5347,7 +5368,8 @@
               "jev-1.13.0",
               "jev-preview",
               "gpt-6-luna-decisions",
-              "gemini-decision-2"
+              "gemini-decision-2",
+              "vertex/gemini-decision-2"
             ],
             "not": true
           },
@@ -5373,7 +5395,8 @@
               "jev-1.13.0",
               "jev-preview",
               "gpt-6-luna-decisions",
-              "gemini-decision-2"
+              "gemini-decision-2",
+              "vertex/gemini-decision-2"
             ],
             "not": true
           },
@@ -5650,7 +5673,8 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": false
           },
           "dependsOn": {
             "all": [
@@ -5933,7 +5957,8 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": false
           },
           "dependsOn": {
             "all": [
@@ -6216,7 +6241,8 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": false
           },
           "dependsOn": {
             "all": [
@@ -6308,7 +6334,8 @@
               "jev-1.13.0",
               "jev-preview",
               "gpt-6-luna-decisions",
-              "gemini-decision-2"
+              "gemini-decision-2",
+              "vertex/gemini-decision-2"
             ],
             "not": true
           },
@@ -6330,7 +6357,8 @@
               "jev-1.13.0",
               "jev-preview",
               "gpt-6-luna-decisions",
-              "gemini-decision-2"
+              "gemini-decision-2",
+              "vertex/gemini-decision-2"
             ],
             "not": true
           },
@@ -6351,7 +6379,8 @@
               "jev-1.13.0",
               "jev-preview",
               "gpt-6-luna-decisions",
-              "gemini-decision-2"
+              "gemini-decision-2",
+              "vertex/gemini-decision-2"
             ],
             "not": true
           },
@@ -6398,7 +6427,8 @@
                 "jev-1.13.0",
                 "jev-preview",
                 "gpt-6-luna-decisions",
-                "gemini-decision-2"
+                "gemini-decision-2",
+                "vertex/gemini-decision-2"
               ],
               "not": true
             }
@@ -6439,7 +6469,8 @@
                 "jev-1.13.0",
                 "jev-preview",
                 "gpt-6-luna-decisions",
-                "gemini-decision-2"
+                "gemini-decision-2",
+                "vertex/gemini-decision-2"
               ],
               "not": true
             }
@@ -6472,7 +6503,8 @@
                 "jev-1.13.0",
                 "jev-preview",
                 "gpt-6-luna-decisions",
-                "gemini-decision-2"
+                "gemini-decision-2",
+                "vertex/gemini-decision-2"
               ],
               "not": true
             }
@@ -6762,7 +6794,8 @@
               "jev-1.13.0",
               "jev-preview",
               "gpt-6-luna-decisions",
-              "gemini-decision-2"
+              "gemini-decision-2",
+              "vertex/gemini-decision-2"
             ],
             "not": true
           }
@@ -6783,7 +6816,8 @@
               "jev-1.13.0",
               "jev-preview",
               "gpt-6-luna-decisions",
-              "gemini-decision-2"
+              "gemini-decision-2",
+              "vertex/gemini-decision-2"
             ],
             "not": true
           },
@@ -6805,7 +6839,8 @@
               "jev-1.13.0",
               "jev-preview",
               "gpt-6-luna-decisions",
-              "gemini-decision-2"
+              "gemini-decision-2",
+              "vertex/gemini-decision-2"
             ],
             "not": true
           }
@@ -6835,7 +6870,8 @@
               "jev-1.13.0",
               "jev-preview",
               "gpt-6-luna-decisions",
-              "gemini-decision-2"
+              "gemini-decision-2",
+              "vertex/gemini-decision-2"
             ],
             "allowReference": true
           }
@@ -13998,6 +14034,10 @@
             {
               "id": "gemini-decision-2",
               "label": "gemini-decision-2"
+            },
+            {
+              "id": "vertex/gemini-decision-2",
+              "label": "vertex/gemini-decision-2"
             }
           ],
           "optionsVary": true
@@ -14275,7 +14315,8 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": true
           },
           "required": true,
           "serviceId": "vertex-ai",
@@ -14557,7 +14598,8 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": true
           },
           "required": true
         },
@@ -14832,7 +14874,8 @@
             "jev-1.13.0": true,
             "jev-preview": true,
             "gpt-6-luna-decisions": true,
-            "gemini-decision-2": true
+            "gemini-decision-2": true,
+            "vertex/gemini-decision-2": false
           },
           "required": {
             "opaque": true
@@ -15098,7 +15141,8 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": true
           },
           "password": true
         },
@@ -15373,7 +15417,8 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": false
           },
           "password": true
         },
@@ -15648,7 +15693,8 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": false
           }
         },
         {
@@ -15922,7 +15968,8 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": true
           },
           "required": true,
           "password": true
@@ -16198,7 +16245,8 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": true
           },
           "required": true
         },
@@ -16472,7 +16520,8 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": false
           },
           "valueDefault": {
             "constant": "access_keys"
@@ -16717,7 +16766,8 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": false
           },
           "required": true,
           "serviceId": "aws",
@@ -16955,7 +17005,8 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": false
           },
           "required": true
         },
@@ -17186,7 +17237,8 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": false
           },
           "required": true,
           "password": true
@@ -17418,7 +17470,8 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": false
           },
           "required": true,
           "password": true
@@ -17694,7 +17747,8 @@
             "jev-1.13.0": false,
             "jev-preview": false,
             "gpt-6-luna-decisions": false,
-            "gemini-decision-2": false
+            "gemini-decision-2": false,
+            "vertex/gemini-decision-2": false
           }
         },
         {
@@ -17713,7 +17767,8 @@
               "jev-1.13.0",
               "jev-preview",
               "gpt-6-luna-decisions",
-              "gemini-decision-2"
+              "gemini-decision-2",
+              "vertex/gemini-decision-2"
             ],
             "not": true
           }
@@ -17763,7 +17818,8 @@
               "jev-1.13.0",
               "jev-preview",
               "gpt-6-luna-decisions",
-              "gemini-decision-2"
+              "gemini-decision-2",
+              "vertex/gemini-decision-2"
             ],
             "not": true
           }
@@ -17780,7 +17836,8 @@
               "jev-1.13.0",
               "jev-preview",
               "gpt-6-luna-decisions",
-              "gemini-decision-2"
+              "gemini-decision-2",
+              "vertex/gemini-decision-2"
             ],
             "allowReference": true
           }

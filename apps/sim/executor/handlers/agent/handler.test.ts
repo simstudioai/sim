@@ -359,6 +359,17 @@ describe('AgentBlockHandler', () => {
       expect(mockExecuteProviderRequest).toHaveBeenCalledOnce()
     })
 
+    it('keeps the cloud account a decision model runs in', async () => {
+      const cloud = { vertexProject: 'acme-project', vertexLocation: 'eu' }
+      mockGetProviderFromModel.mockReturnValue('vertex')
+      await handler.execute(mockContext, mockBlock, {
+        ...inputs,
+        ...cloud,
+        model: 'vertex/gemini-decision-2',
+      })
+      expect(mockExecuteProviderRequest.mock.calls[0][1]).toMatchObject(cloud)
+    })
+
     it.each(['evaluationState', 'evaluationQuestions'] as const)(
       'projects secrets in %s before the provider boundary',
       async (field) => {
