@@ -377,10 +377,24 @@ export const createCredentialGroupMcpConnectorBodySchema = z.discriminatedUnion(
     .object({
       connectorId: z.literal('glean'),
       url: z.string().trim().url('Enter a valid Glean MCP URL').max(2048),
-      oauthClientId: z.string().trim().min(1, 'OAuth Client ID is required').max(512),
-      oauthClientSecret: z.string().trim().min(1, 'OAuth Client Secret is required').max(2048),
+      /** The organization's own client. Without one, Sim registers itself with their Glean. */
+      oauthClientId: z.string().trim().min(1, 'OAuth Client ID is required').max(512).optional(),
+      oauthClientSecret: z
+        .string()
+        .trim()
+        .min(1, 'OAuth Client Secret is required')
+        .max(2048)
+        .optional(),
     })
-    .strict(),
+    .strict()
+    .superRefine(({ oauthClientId, oauthClientSecret }, ctx) => {
+      if ((oauthClientId === undefined) === (oauthClientSecret === undefined)) return
+      ctx.addIssue({
+        code: 'custom',
+        path: [oauthClientId === undefined ? 'oauthClientId' : 'oauthClientSecret'],
+        message: 'Enter both the OAuth client ID and secret, or neither',
+      })
+    }),
 ])
 
 const updateCredentialGroupMcpConnectorBodySchema = z

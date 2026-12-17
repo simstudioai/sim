@@ -162,7 +162,7 @@ function LoadedSetup({
               detail={
                 registered
                   ? 'Glean is set up. Members can sign in with their own account.'
-                  : "Add the details your Glean admin created for Sim. Members can't sign in until you do."
+                  : "Add your company's Glean. Members can't sign in until you do."
               }
             >
               {registered ? (
