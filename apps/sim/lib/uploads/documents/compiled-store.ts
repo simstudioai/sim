@@ -7,7 +7,7 @@ import { z } from 'zod'
 import { assertKnownSizeWithinLimit, isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
 import type { WorkspaceFileSecretProvenanceIdentity } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
 import { isObjectNotFoundError } from '@/lib/uploads/core/errors'
-import { downloadFile, uploadFile } from '@/lib/uploads/core/storage-service'
+import { downloadFile, headObject, uploadFile } from '@/lib/uploads/core/storage-service'
 import { MAX_BUFFERED_TRANSFER_BYTES } from '@/lib/uploads/shared/types'
 import { OWNED_FILE_CONTEXTS } from '@/lib/workspace-files/owned-files'
 import type { EditableFileOwner } from '@/lib/workspace-files/ownership'
@@ -38,7 +38,14 @@ export function compiledArtifactKey(
   const cacheInput = referencedInputIdentity
     ? JSON.stringify({ version: 1, source, referencedInputIdentity })
     : source
-  const hash = createHash('sha256').update(cacheInput, 'utf-8').digest('hex')
+  return artifactKeyFromHash(
+    owner,
+    createHash('sha256').update(cacheInput, 'utf-8').digest('hex'),
+    ext
+  )
+}
+
+function artifactKeyFromHash(owner: string | EditableFileOwner, hash: string, ext: string): string {
   return typeof owner === 'string' || owner.entityType === 'workspace'
     ? `copilot-doc-compiled/${typeof owner === 'string' ? owner : owner.entityId}/${hash}.${ext}`
     : `project/${owner.entityId}/compiled/${hash}.${ext}`
@@ -304,5 +311,51 @@ export async function storeCompiledDoc(
       error: getErrorMessage(err),
     })
     throw toError(err)
+  }
+}
+
+/**
+ * Copies what is built from a source to another workspace, for a generated document that moves there:
+ * artifacts are stored per workspace, and those of a deleted workspace are deleted with it. That is
+ * the binary built from the source alone, which nothing builds again, and the published one built with
+ * referenced inputs, which is all that a reader without a file principal can use. The published one
+ * stays valid because a move leaves its inputs' identity unchanged, and it holds no more than the
+ * document already showed, even for an earlier version whose inputs stay behind.
+ *
+ * `sourceHash` is the sha256 (hex) of the source, which `readSource` reads only when something was
+ * published. What was never built is left out, and a copy for a move that then fails is inert.
+ */
+export async function copyCompiledDoc(
+  fromWorkspaceId: string,
+  toWorkspaceId: string,
+  sourceHash: string,
+  readSource: () => Promise<Buffer | null>,
+  ext: string,
+  contentType: string
+): Promise<void> {
+  const copy = async (keyIn: (workspaceId: string) => string): Promise<boolean> => {
+    const key = keyIn(fromWorkspaceId)
+    if (!(await headObject(key, 'copilot'))) return false
+    await uploadFile({
+      file: await downloadFile({ key, context: 'copilot', maxBytes: MAX_BUFFERED_TRANSFER_BYTES }),
+      fileName: `doc.${ext}`,
+      contentType,
+      context: 'copilot',
+      customKey: keyIn(toWorkspaceId),
+      preserveKey: true,
+    })
+    return true
+  }
+  await copy((workspaceId) => artifactKeyFromHash(workspaceId, sourceHash, ext))
+
+  const pointer = await loadPublishedArtifactPointer(
+    publishedArtifactPointerKeyFromHash(fromWorkspaceId, sourceHash, ext)
+  )
+  const source = pointer && (await readSource())?.toString('utf-8')
+  if (!pointer || !source) return
+  const { referencedInputIdentity } = pointer
+  /** The pointer goes last, so it never names a binary that is not there. */
+  if (await copy((id) => compiledArtifactKey(id, source, ext, referencedInputIdentity))) {
+    await publishCompiledDocArtifact(toWorkspaceId, source, ext, referencedInputIdentity)
   }
 }

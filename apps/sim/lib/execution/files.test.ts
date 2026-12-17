@@ -251,7 +251,7 @@ describe('workflow input files', () => {
     null,
     { ...stored, deletedAt: new Date() },
     { ...stored, workspaceId: 'foreign' },
-    { ...stored, key: 'workspace/foreign/file.pdf' },
+    { ...stored, context: 'execution', key: 'execution/foreign/workflow/run/file.pdf' },
   ])('rejects missing, deleted, and foreign file bindings before signing', async (record) => {
     mockGetFileMetadataByKey.mockResolvedValue(record)
     await expect(

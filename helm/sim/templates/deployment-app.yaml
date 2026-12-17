@@ -2,6 +2,8 @@
 {{- include "sim.validateSecrets" . }}
 {{- include "sim.sandbox.validate" . }}
 {{- include "sim.validateStorage" . }}
+{{- include "sim.validateS3Buckets" . }}
+{{- include "sim.validatePublicUrl" (dict "root" . "component" "app") }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -25,7 +27,10 @@ spec:
           Rotated values inside the external store still can't be detected at
           render time — ESO's own reconciliation handles those. */}}
         checksum/secret: {{ printf "%s%s" (include (print $.Template.BasePath "/secrets-app.yaml") .) (include (print $.Template.BasePath "/external-secret-app.yaml") .) | sha256sum }}
-        {{- if has "COPILOT_API_KEY" (splitList "," (include "sim.app.copilotWiredKeys" .)) }}
+        {{- if .Values.copilot.enabled }}
+        checksum/copilot-connection: {{ include (print $.Template.BasePath "/configmap-app-copilot.yaml") . | sha256sum }}
+        {{- end }}
+        {{- if include "sim.app.copilotKeyWired" . }}
         {{- /* The app reads COPILOT_API_KEY from the copilot Secret only at start: roll it when that Secret changes. */}}
         checksum/copilot-secret: {{ printf "%s%s" (include (print $.Template.BasePath "/secrets-copilot.yaml") .) (include (print $.Template.BasePath "/external-secret-copilot.yaml") .) | sha256sum }}
         {{- end }}
@@ -135,17 +140,7 @@ spec:
             - name: OTEL_RESOURCE_ATTRIBUTES
               value: "service.name=sim-app,service.version={{ .Chart.AppVersion }},deployment.environment={{ $nodeEnv }}"
             {{- end }}
-            {{- /* Point the app at the in-cluster Mothership (sim.app.copilotWiredKeys says which keys). */}}
-            {{- $wired := splitList "," (include "sim.app.copilotWiredKeys" .) }}
-            {{- if has "SIM_AGENT_API_URL" $wired }}
-            - name: SIM_AGENT_API_URL
-              value: "http://{{ include "sim.fullname" . }}-copilot:{{ .Values.copilot.server.service.port }}"
-            {{- end }}
-            {{- if has "MOTHERSHIP_SIM_TRANSPORT" $wired }}
-            - name: MOTHERSHIP_SIM_TRANSPORT
-              value: direct
-            {{- end }}
-            {{- if has "COPILOT_API_KEY" $wired }}
+            {{- if include "sim.app.copilotKeyWired" . }}
             - name: COPILOT_API_KEY
               valueFrom:
                 secretKeyRef:
@@ -163,6 +158,11 @@ spec:
             {{- if include "sim.chartManagesRedis" . }}
             - configMapRef:
                 name: {{ include "sim.fullname" . }}-redis
+            {{- end }}
+            {{- if .Values.copilot.enabled }}
+            # In-cluster Mothership address. Also before the app Secret, so a value there wins.
+            - configMapRef:
+                name: {{ include "sim.fullname" . }}-app-copilot
             {{- end }}
             # App secrets (authentication, encryption keys)
             - secretRef:

@@ -33,7 +33,7 @@ Realtime uses `/health` with a 150-second startup budget. A cold Next.js start c
 Both services log structured JSON to stdout; collect them with whatever you run, such as Fluent Bit, Vector, the Datadog Agent, or Loki. Every API request carries a request ID on all its log lines. Workflow execution logs live in PostgreSQL and the app's **Logs** view.
 
 <Callout type="warn">
-  In production the logger defaults to `ERROR`, and the Helm chart does not set `LOG_LEVEL`, so a healthy deployment can appear to log nothing. Set `LOG_LEVEL: "INFO"` while commissioning or debugging.
+  In production the logger defaults to `ERROR`, so a healthy deployment can appear to log nothing. `sim-setup` and the Helm chart set `LOG_LEVEL` to `INFO`. With a manual `.env` or `app.secrets.existingSecret`, set it yourself.
 </Callout>
 
 ```bash

@@ -714,6 +714,7 @@ export class DAGExecutor {
       workflowInput: this.workflowInput,
       runMetadata: this.contextExtensions.startRunMetadata,
       workspaceId: this.contextExtensions.workspaceId,
+      resolvedFileKeys: this.contextExtensions.fileKeys,
     })
 
     state.setBlockState(startResolution.block.id, {

@@ -481,6 +481,14 @@ const MODEL_VENDOR_IDS = new Set(
   PROVIDER_SECTIONS.filter(({ label }) => label === MODELS_LABEL).flatMap(({ ids }) => ids)
 )
 
+/**
+ * Whether self-hosted Sim runs anything on a saved key of `providerId`. Tools, which are what the
+ * search, enrichment and Fal.ai keys serve, read saved keys only on hosted Sim.
+ */
+function isUsedSelfHosted(providerId: string): boolean {
+  return MODEL_VENDOR_IDS.has(providerId) && providerId !== 'falai'
+}
+
 export function BYOK() {
   const params = useParams()
   const workspaceId = (params?.workspaceId as string) || ''
@@ -566,7 +574,10 @@ export function BYOK() {
 
     // A withheld provider that still has a key stays listed, so the key can be removed.
     const offered = PROVIDERS.filter(
-      ({ id }) => !MODEL_VENDOR_IDS.has(id) || isModelProviderAllowed(id) || keysByProvider.has(id)
+      ({ id }) =>
+        keysByProvider.has(id) ||
+        ((hosted || isUsedSelfHosted(id)) &&
+          (!MODEL_VENDOR_IDS.has(id) || isModelProviderAllowed(id)))
     )
     if (inheritedStatus.isError) return offered
 
@@ -579,6 +590,7 @@ export function BYOK() {
         : provider
     )
   }, [
+    hosted,
     inheritedStatus.data?.inheritedProviderIds,
     inheritedStatus.isError,
     isModelProviderAllowed,

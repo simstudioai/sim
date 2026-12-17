@@ -34,6 +34,7 @@ export const ORGANIZATION_API_KEY_SCOPE_LABELS: Record<OrganizationApiKeyScope, 
   'access-requests:review': 'Review access requests',
   'webhooks:manage': 'Manage webhooks',
   'retired-workspaces:read': 'Read retired workspace reports',
+  'retired-workspaces:write': 'Move items out of retired workspaces',
 }
 
 const SCOPE_OPTIONS = ORGANIZATION_API_KEY_SCOPES.map((scope) => ({

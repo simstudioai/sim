@@ -282,6 +282,11 @@ export const deploymentShapeSchema = z.object({
   remoteCodeEnabled: z.boolean().optional(),
   slackExtendedScopes: z.boolean().optional(),
   invitationsDisabled: z.boolean().optional(),
+  /**
+   * Whether an email provider is configured. Optional for rolling compatibility; readers treat
+   * absent as `true`.
+   */
+  emailConfigured: z.boolean().optional(),
   publicApiDisabled: z.boolean().optional(),
   /**
    * Whether a Bedrock call without AWS keys or a saved AWS credential may sign with the

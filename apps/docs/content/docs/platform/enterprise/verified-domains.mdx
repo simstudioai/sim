@@ -55,7 +55,7 @@ Publish the TXT record in a publicly delegated zone. Private zones, including Ro
   This option delegates domain-claim authority to every organization owner and **Admin** in the self-hosted instance. They can authorize an identity provider for any unclaimed email domain without proving ownership. Enable it only when the operator trusts those administrators to make that decision. It is off by default and ignored on Sim Cloud.
 </Callout>
 
-Set the server-only variable and restart the application:
+Set the server-only variable and recreate the app so it reads it:
 
 ```bash
 SSO_SKIP_DOMAIN_VERIFICATION=true

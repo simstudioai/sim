@@ -117,7 +117,7 @@
     "TS2345": 3
   },
   "apps/sim/app/api/files/serve/[...path]/route.test.ts": {
-    "TS2345": 3
+    "TS2345": 2
   },
   "apps/sim/app/api/files/uploads/finalizers.test.ts": {
     "TS2741": 1

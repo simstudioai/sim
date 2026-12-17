@@ -50,6 +50,7 @@ An organization key acts as the organization rather than a person, so it keeps w
 | **Review access requests** (`access-requests:review`) | `GET /api/v2/organizations/{organizationId}/access-requests`, and `GET .../preview` and `POST .../resolve` under `/api/v2/organizations/{organizationId}/access-requests/{requestId}` |
 | **Manage webhooks** (`webhooks:manage`) | Every `/api/v2/organizations/{organizationId}/webhooks` endpoint |
 | **Read retired workspace reports** (`retired-workspaces:read`) | `GET /api/v2/organizations/{organizationId}/retired-workspaces/{workspaceId}/report` and `/report/items` |
+| **Move items out of retired workspaces** (`retired-workspaces:write`) | `POST /api/v2/organizations/{organizationId}/retired-workspaces/{workspaceId}/move` |
 
 Any other `/api/v2` request with the key fails with `404`, including one for another organization. Outside `/api/v2`, such as on MCP servers, the key is refused as invalid with `401`, as is an expired key or one whose organization is no longer on the Enterprise plan. It is rate limited per key and per organization, on the organization's plan. Changes it makes are recorded in the audit log under the key's name.
 

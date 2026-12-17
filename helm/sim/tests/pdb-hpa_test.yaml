@@ -11,6 +11,7 @@ defaults: &defaults
   # Several app replicas need object storage (local uploads are per pod).
   app.env.AWS_REGION: us-east-1
   app.env.S3_BUCKET_NAME: sim-files
+  app.env.S3_EXECUTION_FILES_BUCKET_NAME: sim-runs
 tests:
   - it: PDB does not render when replicaCount=1 and HPA is off (tri-state null)
     template: poddisruptionbudget.yaml

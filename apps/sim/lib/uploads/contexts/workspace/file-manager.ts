@@ -307,7 +307,7 @@ function matchesWorkspaceFilePattern(key: string): boolean {
  * Format: workspace/{workspaceId}/{timestamp}-{random}-{filename}
  * @returns workspaceId if key matches pattern, null otherwise
  */
-export function parseWorkspaceFileKey(key: string): string | null {
+function parseWorkspaceFileKey(key: string): string | null {
   if (!matchesWorkspaceFilePattern(key)) {
     return null
   }

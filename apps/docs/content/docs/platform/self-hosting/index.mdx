@@ -38,7 +38,7 @@ The editor and execution engine run inside your deployment. These features need 
 
 | Feature | Dependency |
 | --- | --- |
-| Agent blocks | A model provider key, or a self-hosted endpoint such as Ollama, vLLM, LM Studio, or LiteLLM. See [Local models](/platform/self-hosting/local-models). |
+| Agent blocks | A model provider key, saved per workspace under **Settings → BYOK**; Amazon Bedrock or Azure on the deployment's credentials; or a self-hosted endpoint such as Ollama, vLLM, LM Studio, or LiteLLM. See [Local models](/platform/self-hosting/local-models). |
 | Knowledge bases | An embedding provider: OpenAI, Azure OpenAI, OpenRouter, Gemini, Amazon Titan on Bedrock, or your own Ollama. See [Knowledge bases](/platform/self-hosting/environment-variables#knowledge-bases). |
 | Chat | `COPILOT_API_KEY` for the Mothership on Sim Cloud, or your own Mothership. See [Chat service](/platform/self-hosting/chat). |
 | Sim Search | `KNOWLEDGE_MEMBER_ACCESS`, `CREDENTIAL_GROUPS`, an organization, and a provider app for most sources. See [Sim Search](/platform/self-hosting/search). |

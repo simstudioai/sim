@@ -621,7 +621,6 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
       description: 'Bring your own model-provider API keys.',
       group: 'workspace',
       order: 4,
-      requiresHosted: true,
     },
     planes: {
       workspace: { id: 'byok', group: 'workspace', order: 2 },
@@ -637,6 +636,7 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
       group: 'workspace',
       order: 8,
       requiresMax: true,
+      requiresHosted: true,
       selfHostedOverride: 'sandboxes',
       showWhenLocked: true,
     },

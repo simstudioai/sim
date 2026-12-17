@@ -7,6 +7,7 @@ defaults: &defaults
   app.env.ENCRYPTION_KEY: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
   app.env.INTERNAL_API_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
   app.env.CRON_SECRET: x
+  app.env.NEXT_PUBLIC_APP_URL: http://sim.example.com
   postgresql.auth.password: xxxxxxxx
   ingress.enabled: true
   ingress.app.host: sim.example.com
@@ -93,7 +94,9 @@ tests:
     set:
       <<: *defaults
       ingress.realtime.host: ws.example.com
+      app.env.NEXT_PUBLIC_APP_URL: ""
       app.envDefaults.NEXT_PUBLIC_APP_URL: https://sim.example.com
+      realtime.envDefaults.NEXT_PUBLIC_APP_URL: https://sim.example.com
     asserts:
       - contains:
           path: spec.template.spec.containers[0].env
@@ -243,3 +246,35 @@ tests:
     asserts:
       - failedTemplate:
           errorMessage: 'ingressInternal.realtime.paths has "/" on the app host "sim-internal.local", which would send every app request to realtime. Use /socket.io (the default) or a separate ingressInternal.realtime.host.'
+
+  - it: refuses a public ingress while the app URL is still the localhost default
+    template: deployment-app.yaml
+    set:
+      <<: *defaults
+      app.env.NEXT_PUBLIC_APP_URL: ""
+      realtime.envDefaults.NEXT_PUBLIC_APP_URL: https://sim.example.com
+    asserts:
+      - failedTemplate:
+          errorPattern: "NEXT_PUBLIC_APP_URL on the app pod is http://localhost:3000"
+
+  # Under External Secrets each pod has its own envDefaults, so the app URL alone is not enough.
+  - it: refuses a public ingress when only realtime keeps the localhost default
+    template: deployment-realtime.yaml
+    set:
+      <<: *defaults
+      app.env.NEXT_PUBLIC_APP_URL: ""
+      app.envDefaults.NEXT_PUBLIC_APP_URL: https://sim.example.com
+    asserts:
+      - failedTemplate:
+          errorPattern: "NEXT_PUBLIC_APP_URL on the realtime pod is http://localhost:3000"
+
+  - it: trusts a pre-created app Secret to hold the public URL
+    template: deployment-app.yaml
+    set:
+      app.secrets.existingSecret.enabled: true
+      app.secrets.existingSecret.name: my-secret
+      postgresql.auth.password: xxxxxxxx
+      ingress.enabled: true
+      ingress.app.host: sim.example.com
+    asserts:
+      - notFailedTemplate: {}

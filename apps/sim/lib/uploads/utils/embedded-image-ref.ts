@@ -37,6 +37,11 @@ export type EmbeddedFileResolution =
 /**
  * Classifies embeds using one grammar for inline authorization and display. Absolute internal
  * references require a caller-supplied trusted origin; without it they remain rejected for SSR.
+ *
+ * A workspace named by a key, path or link is where the file was when the reference was written, not
+ * proof of who owns it now: a file can move. So under a workspace `owner` any workspace is accepted
+ * and the reference is only a candidate, which callers resolve through the file's row, scoped to the
+ * workspace that displays it. A Project owner must match, since Project files never move.
  */
 export function resolveEmbeddedFileRef(
   src: string,
@@ -49,7 +54,7 @@ export function resolveEmbeddedFileRef(
       if (!owner) return { kind: 'rejected' }
       const reference = parseSimFileReference(value.slice('sim:file/'.length), owner)
       return reference?.owner?.entityType === owner.entityType &&
-        reference.owner.entityId === owner.entityId
+        (owner.entityType === 'workspace' || reference.owner.entityId === owner.entityId)
         ? { kind: 'file', reference: { fileId: reference.fileId } }
         : { kind: 'rejected' }
     }
@@ -69,9 +74,8 @@ export function resolveEmbeddedFileRef(
       if (!raw) return { kind: 'rejected' }
       const key = decodeURIComponent(raw)
       if (!key.startsWith('workspace/') && !key.startsWith('project/')) return { kind: 'external' }
-      return key.startsWith(owner ? `${owner.entityType}/${owner.entityId}/` : 'workspace/')
-        ? resolved({ key })
-        : { kind: 'rejected' }
+      const prefix = owner?.entityType === 'project' ? `project/${owner.entityId}/` : 'workspace/'
+      return key.startsWith(prefix) ? resolved({ key }) : { kind: 'rejected' }
     }
     if (segs[1] === 'api' && segs[2] === 'files' && segs[3] === 'view') {
       return segs[4] ? resolved({ fileId: segs[4] }) : { kind: 'rejected' }
@@ -94,13 +98,9 @@ export function resolveEmbeddedFileRef(
         : { kind: 'rejected' }
     }
     if (segs[1] === 'workspace' && segs[3] === 'files') {
-      if (
-        !segs[4] ||
-        (owner &&
-          (owner.entityType !== 'workspace' || decodeURIComponent(segs[2]) !== owner.entityId))
-      )
-        return { kind: 'rejected' }
-      return resolved({ fileId: segs[4] })
+      return segs[4] && owner?.entityType !== 'project'
+        ? resolved({ fileId: segs[4] })
+        : { kind: 'rejected' }
     }
     return { kind: 'external' }
   } catch {

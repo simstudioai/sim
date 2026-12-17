@@ -214,6 +214,7 @@ import {
 import {
   v2GetRetiredWorkspaceReportContract,
   v2ListRetiredWorkspaceItemsContract,
+  v2MoveRetiredWorkspaceItemsContract,
 } from '@/lib/api/contracts/v2/retired-workspaces'
 import {
   v2CreateSandboxContract,
@@ -2630,6 +2631,17 @@ export const V2_MCP_OPERATIONS = {
     description:
       'Move up to 1,000 files to a folder path or the workspace root.\n\nOAuth scope: `api:write`.',
     handler: () => import('@/app/api/v2/files/move/route').then((route) => route.POST),
+  },
+  moveRetiredWorkspaceItems: {
+    contract: v2MoveRetiredWorkspaceItemsContract,
+    summary: 'Move retired workspace items',
+    description:
+      "Move files and knowledge bases out of a retired workspace into another workspace of the organization. Items keep their identifiers and history, land outside any folder, and belong to the destination's billing owner; public links to moved files stop working. Moving an item again to the same workspace changes nothing. Requires organization Admin access, or an organization API key with `retired-workspaces:write`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+    workspaceKeyUnsupported: true,
+    handler: () =>
+      import(
+        '@/app/api/v2/organizations/[organizationId]/retired-workspaces/[workspaceId]/move/route'
+      ).then((route) => route.POST),
   },
   moveTables: {
     contract: v2MoveTablesContract,

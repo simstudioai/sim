@@ -887,19 +887,25 @@ async function checkRedis(sim: EnvFile): Promise<Finding[]> {
   ]
 }
 
+/** Whether a `SIM_*_PUBLISH` value binds one specific non-loopback address, which `portOpen` cannot see. */
+function publishesElsewhere(publish: string | undefined): boolean {
+  const host = publish?.trim().split(':').slice(0, -1).join(':')
+  return Boolean(host) && host !== '0.0.0.0' && host !== '127.0.0.1'
+}
+
 async function checkService(
   label: string,
   port: number,
   url: string,
-  compose: boolean
+  compose: boolean,
+  publish?: string
 ): Promise<Finding[]> {
   if (!(await portOpen(port))) {
+    const message = `${label}: not running on :${port}`
     return [
-      {
-        group: 'live',
-        status: 'skip',
-        message: `${label}: not running on :${port}`,
-      },
+      compose && !publishesElsewhere(publish)
+        ? { group: 'live', status: 'fail', message, fix: 'npx sim-setup start' }
+        : { group: 'live', status: 'skip', message },
     ]
   }
   if (await httpHealth(url)) {
@@ -1072,7 +1078,10 @@ async function checkSelfCheck(ctx: CheckContext): Promise<SelfCheckOutcome> {
       group: 'live',
       status: 'warn',
       message: 'self-check: the app rejected CRON_SECRET',
-      fix: 'the running app has a different CRON_SECRET: restart it so it reads the current value',
+      fix:
+        ctx.layout === 'root'
+          ? 'the running app has a different CRON_SECRET: npx sim-setup start recreates it with the current value'
+          : 'the running app has a different CRON_SECRET: restart it so it reads the current value',
     })
   }
   if (report.status === 404) {
@@ -1130,14 +1139,26 @@ async function checkLive(ctx: CheckContext): Promise<Finding[]> {
   const compose = ctx.layout === 'root'
   const [selfCheck, app, ollama] = await Promise.all([
     checkSelfCheck(ctx),
-    checkService('app', 3000, 'http://localhost:3000/api/health', compose),
+    checkService(
+      'app',
+      3000,
+      'http://localhost:3000/api/health',
+      compose,
+      sim.vars.get('SIM_APP_PUBLISH')
+    ),
     checkOllama(sim, compose),
   ])
   const { covered } = selfCheck
   const [database, redis, realtime] = await Promise.all([
     checkDatabase(sim, compose, { judgeMigrations: !covered.has('migrations') }),
     covered.has('redis') ? [] : checkRedis(sim),
-    checkService('realtime', 3002, 'http://localhost:3002/health', compose),
+    checkService(
+      'realtime',
+      3002,
+      'http://localhost:3002/health',
+      compose,
+      sim.vars.get('SIM_REALTIME_PUBLISH')
+    ),
   ])
   return [...database, ...redis, ...app, ...realtime, ...ollama, ...selfCheck.findings]
 }

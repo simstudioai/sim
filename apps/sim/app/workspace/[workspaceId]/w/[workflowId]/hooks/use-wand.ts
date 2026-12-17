@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
+import { getErrorMessage } from '@sim/utils/errors'
 import { filterUndefined } from '@sim/utils/object'
 import { useQueryClient } from '@tanstack/react-query'
 import { requestRaw } from '@/lib/api/client'
@@ -320,8 +321,10 @@ export function useWand({
                 }
           )
         } else {
+          const message = getErrorMessage(error, 'Generation failed')
           logger.error('Wand generation failed', { error })
-          setError(error.message || 'Generation failed')
+          setError(message)
+          toast.error(message)
         }
       } finally {
         setIsLoading(false)

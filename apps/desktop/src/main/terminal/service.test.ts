@@ -634,6 +634,27 @@ describe('stopping a tool call', () => {
     await running
   })
 
+  it('asks again on Windows when a lookup fails while the command still runs', async () => {
+    const { terminal, session, processGroups } = cancellableService('windows')
+    session.setInterruptible(false)
+    processGroups.foreground.mockResolvedValueOnce(null)
+    processGroups.signal.mockImplementation(() => session.finishRun(1))
+    const { running } = await startRun(terminal, session, 'call-slow-lookup')
+
+    vi.useFakeTimers()
+    try {
+      const stopping = terminal.cancelTool('call-slow-lookup')
+      await vi.advanceTimersByTimeAsync(5_000)
+      await stopping
+    } finally {
+      vi.useRealTimers()
+    }
+
+    expect(processGroups.signal).toHaveBeenCalledExactlyOnceWith([COMMAND_GROUP], 'SIGTERM')
+    session.finishRun(0)
+    await running
+  })
+
   it('signals only the processes of the stopped command that are still running', async () => {
     const { terminal, session, processGroups, setForeground } = cancellableService()
     session.setInterruptible(false)
