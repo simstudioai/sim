@@ -22,6 +22,7 @@ import { requireOrganizationSearchAvailable } from '@/lib/knowledge/access/avail
 import { stripInteractiveCards } from '@/lib/knowledge/application/chat-citations'
 import { listMyChatHistoryOperation } from '@/lib/knowledge/application/chat-operations'
 import { type ConversationMode, conversationModeSelection } from '@/lib/mothership/chat/intent'
+import { listedChats } from '@/lib/mothership/chat/listing'
 import { requireOrganizationBuildPermission } from '@/lib/mothership/chat/organization-chats'
 import { isPlanModeEnabled } from '@/lib/mothership/feature-flags'
 import { isInboxTurn } from '@/lib/mothership/inbox/turns'
@@ -41,8 +42,18 @@ const LAST_SEQ = sql.raw('2147483647')
 
 /** The `config.surface` of a conversation the Search MCP `chat` tool started. */
 export const SEARCH_MCP_CHAT_SURFACE = 'search_mcp'
+/** The `config.surface` of a conversation the REST Assistant endpoint started. */
+export const API_CHAT_SURFACE = 'api'
 
-type ChatHistorySurface = 'assistant' | 'agent' | 'slack' | 'search_mcp'
+type ChatHistorySurface =
+  | 'assistant'
+  | 'agent'
+  | 'slack'
+  | typeof SEARCH_MCP_CHAT_SURFACE
+  | typeof API_CHAT_SURFACE
+
+/** What a chat started outside the app can be started from, besides Slack. */
+const EXTERNAL_CHAT_SURFACES = [SEARCH_MCP_CHAT_SURFACE, API_CHAT_SURFACE] as const
 
 interface ChatHistoryQuestion {
   /** When the question was asked, as an ISO datetime in UTC. */
@@ -156,7 +167,7 @@ function answerExcerpt(content: string | null): string | undefined {
  * Assistant and agent chats in the organization (including those asked through the Slack app and
  * Search MCP `chat`), and home chats in the organization's workspaces the caller can still open.
  * Deleted conversations and messages, automated task and job turns, inbox email turns, workflow
- * copilot chats and benchmark runs are left out. The caller is always the authenticated person;
+ * copilot chats, benchmark runs and API chats that were not saved are left out. The caller is always the authenticated person;
  * no input names anyone else.
  */
 export const listMyChatHistory = defineAuthorizedOrganizationUseCase({
@@ -217,7 +228,7 @@ export const listMyChatHistory = defineAuthorizedOrganizationUseCase({
         id: copilotChats.id,
         workspaceId: copilotChats.workspaceId,
         slack: sql<boolean>`coalesce(${copilotChats.externalConversationKey} LIKE 'slack:%', false)`,
-        searchMcp: sql<boolean>`coalesce(${copilotChats.config}->>'surface' = ${SEARCH_MCP_CHAT_SURFACE}, false)`,
+        startedFrom: sql<string | null>`${copilotChats.config}->>'surface'`,
         mode: conversationModeSelection,
       })
       .from(copilotChats)
@@ -236,7 +247,8 @@ export const listMyChatHistory = defineAuthorizedOrganizationUseCase({
             )
           ),
           isNull(copilotChats.deletedAt),
-          sql`${copilotChats.config}->'benchmark' IS NULL`
+          sql`${copilotChats.config}->'benchmark' IS NULL`,
+          listedChats()
         )
       )
     if (!chats.length)
@@ -348,14 +360,13 @@ export const listMyChatHistory = defineAuthorizedOrganizationUseCase({
           ? 'slack'
           : chat.workspaceId || chat.mode !== 'assistant'
             ? 'agent'
-            : chat.searchMcp
-              ? 'search_mcp'
-              : 'assistant'
+            : (EXTERNAL_CHAT_SURFACES.find((started) => started === chat.startedFrom) ??
+              'assistant')
         const path = chat.workspaceId
           ? `/workspace/${chat.workspaceId}/chat/${chat.id}`
-          : surface === 'assistant' || surface === 'search_mcp'
-            ? routes.searchChat(chat.id)
-            : routes.chat(chat.id)
+          : surface === 'agent' || surface === 'slack'
+            ? routes.chat(chat.id)
+            : routes.searchChat(chat.id)
         const excerpt = answerExcerpt(row.answer)
         return [
           {

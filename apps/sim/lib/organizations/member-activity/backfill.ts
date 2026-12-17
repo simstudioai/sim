@@ -8,6 +8,7 @@ import {
   workspace,
 } from '@sim/db/schema'
 import { type SQL, sql } from 'drizzle-orm'
+import { API_CHAT_SURFACE } from '@/lib/knowledge/application/chat-history'
 import { countedSearchMcpCall } from '@/lib/knowledge/mcp/activity'
 import { isInboxTurn } from '@/lib/mothership/inbox/turns'
 
@@ -19,7 +20,8 @@ const DAY_MS = 86_400_000
  * mode each question was asked in; automated task and job turns, benchmark chats and inbox email
  * turns (run for an external sender as the workspace owner), including their forked copies,
  * never, though what a person types into an inbox chat afterwards is theirs. Chats the person later
- * deleted still count: the use happened.
+ * deleted still count: the use happened. Chats started over the API are left out: their questions are
+ * counted as API use when asked, and nothing here says which were asked in the app since.
  */
 function chatActivity(from: string, to: string): SQL {
   return sql`
@@ -43,6 +45,7 @@ function chatActivity(from: string, to: string): SQL {
       AND m.created_at >= ${from}::timestamp AND m.created_at < ${to}::timestamp
       AND m.content->>'origin' IS NULL
       AND c.config->'benchmark' IS NULL
+      AND c.config->>'surface' IS DISTINCT FROM ${API_CHAT_SURFACE}
       AND NOT ${isInboxTurn(sql`m.created_at`, sql`m.message_id`)}
     GROUP BY 1, 2, 3, 4`
 }
