@@ -12,7 +12,7 @@ const workspaceBudgetSchema = z.object({
   exhausted: z.boolean(),
   /** The budget month, `[start, end)`, as ISO timestamps. */
   period: z.object({ start: z.string(), end: z.string() }),
-  /** The workspace's pending budget increase request; always null until requests exist. */
+  /** The workspace's pending budget increase request, or null when none is pending. */
   pendingRequestId: z.string().nullable(),
 })
 
