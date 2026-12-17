@@ -186,18 +186,15 @@ export async function findDirectoryPeople({
     search: query,
     ...cursorFilters,
   })
-  const [page, withoutStartDate] = await Promise.all([
+  const [page, dated] = await Promise.all([
     listPeople.execute({
       principal,
       input: { ...scope, cursorKeys: readSortedCursor(cursor, 'name', 'asc', cursorScope) },
       request,
     }),
-    datesSet && !cursor
-      ? countPeople
-          .execute({ principal, input: scope, request })
-          .then((count) => ({ withoutStartDate: count.withoutStartDate }))
-      : undefined,
+    datesSet && !cursor ? countPeople.execute({ principal, input: scope, request }) : undefined,
   ])
+  const undated = dated ? { withoutStartDate: dated.withoutStartDate } : {}
   const [only] = page.data
   if (only && page.data.length === 1 && !cursor)
     return {
@@ -207,7 +204,7 @@ export async function findDirectoryPeople({
         request,
         personId: only.memberId,
       })),
-      ...withoutStartDate,
+      ...undated,
     }
   const nextCursor = writeSortedCursor(page.nextCursorKeys, 'name', 'asc', cursorScope)
   // No one starting in a date range is an answer, not a sign the person is outside the organization.
@@ -220,7 +217,7 @@ export async function findDirectoryPeople({
       totalDirectReports: person.reportCount ?? 0,
     })),
     ...(nextCursor ? { nextCursor } : {}),
-    ...withoutStartDate,
+    ...undated,
     ...(note ? { note } : {}),
   }
 }

@@ -257,11 +257,9 @@ function tidied(value: SQL) {
   return sql`nullif(btrim(regexp_replace(${value}, '${sql.raw(WHITESPACE_CHARACTER_CLASS)}+', ' ', 'g')), '')`
 }
 
-const WHITESPACE_RUN = new RegExp(`${WHITESPACE_CHARACTER_CLASS}+`, 'g')
-
 /** A filter's text tidied as {@link tidied} tidies the values it is matched against. */
 function tidiedText(text: string) {
-  return text.replace(WHITESPACE_RUN, ' ').trim()
+  return text.replace(/\s+/g, ' ').trim()
 }
 
 /**
