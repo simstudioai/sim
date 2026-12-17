@@ -33,18 +33,6 @@ describe('the Sim MCP operation table', () => {
     expect(() => classifyOperation(operation('POST', '/api/v2/tables'), raw)).toThrow('classify it')
   })
 
-  it('leaves organization Search to its own MCP server', () => {
-    expect(
-      classifyOperation(
-        {
-          ...operation('POST', '/api/v2/organizations/[organizationId]/search'),
-          name: 'searchOrganization',
-        },
-        () => routeSource('POST', 'defineV2JsonRoute')
-      )
-    ).toBe('excluded')
-  })
-
   it('refuses to guess about a missing module or an unknown builder', () => {
     expect(() => classifyOperation(operation('GET', '/api/v2/tables'), () => null)).toThrow(
       'no route module'

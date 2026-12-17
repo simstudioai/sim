@@ -25,12 +25,12 @@ import { authMock, authMockFns } from '@sim/testing'
 import { featureFlagsMock } from '@sim/testing/mocks/feature-flags.mock'
 import { generateId } from '@sim/utils/id'
 import { eq } from 'drizzle-orm'
-import { NextRequest } from 'next/server'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/auth', () => authMock)
 vi.mock('@/lib/core/config/feature-flags', () => featureFlagsMock)
 
+import { call, MCP_HEADERS, mcpToolCall, tableBody } from '@/lib/api-key/__integration__/route-call'
 import { hashApiKey } from '@/lib/api-key/crypto'
 import { READ_ONLY_API_KEY_DENIED } from '@/lib/api-key/policy-messages'
 import { POST as simMcpPost } from '@/app/api/mcp/route'
@@ -47,7 +47,6 @@ import { POST as legacyExecute } from '@/app/api/workflows/[id]/execute/route'
 import { POST as internalCancelRun } from '@/app/api/workflows/[id]/executions/[executionId]/cancel/route'
 import { POST as createWorkspaceKey } from '@/app/api/workspaces/[id]/api-keys/route'
 
-const ORIGIN = 'http://localhost:3000'
 const DAY_MS = 24 * 60 * 60 * 1000
 
 const userId = generateId()
@@ -60,45 +59,6 @@ const expiredKey = `sk-sim-fixture-${generateId()}`
 
 let readPersonalKey = ''
 let readWorkspaceKey = ''
-
-type RouteHandler = (request: NextRequest, context: { params: Promise<never> }) => Promise<Response>
-
-interface CallOptions {
-  method?: string
-  key?: string
-  body?: unknown
-  params?: Record<string, string>
-  headers?: Record<string, string>
-}
-
-async function call(handler: unknown, path: string, options: CallOptions = {}) {
-  const headers = new Headers({ 'x-forwarded-for': '127.0.0.1', ...options.headers })
-  if (options.key) headers.set('x-api-key', options.key)
-  if (options.body !== undefined) headers.set('content-type', 'application/json')
-  const request = new NextRequest(`${ORIGIN}${path}`, {
-    method: options.method ?? (options.body === undefined ? 'GET' : 'POST'),
-    headers,
-    ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
-  })
-  const response = await (handler as RouteHandler)(request, {
-    params: Promise.resolve(options.params ?? {}) as Promise<never>,
-  })
-  const text = await response.text()
-  let body: unknown = text
-  try {
-    body = JSON.parse(text)
-  } catch {}
-  return { status: response.status, body }
-}
-
-/** Table names must match `NAME_PATTERN`, so the generated id's hyphens become underscores. */
-function tableBody(label: string) {
-  return {
-    workspaceId,
-    name: `${label}_${generateId().replaceAll('-', '_')}`,
-    schema: { columns: [{ name: 'title', type: 'string' }] },
-  }
-}
 
 async function tableCount(): Promise<number> {
   const rows = await db
@@ -115,12 +75,6 @@ async function executionCount(): Promise<number> {
     .where(eq(workflowExecutionLogs.workflowId, workflowId))
   return rows.length
 }
-
-function mcpToolCall(name: string, args: Record<string, unknown>) {
-  return { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }
-}
-
-const MCP_HEADERS = { accept: 'application/json, text/event-stream' }
 
 describe('read-only and expiring API keys in PostgreSQL', () => {
   beforeAll(async () => {
@@ -311,7 +265,7 @@ describe('read-only and expiring API keys in PostgreSQL', () => {
     for (const key of [readPersonalKey, readWorkspaceKey]) {
       const v2 = await call(v2CreateTable, '/api/v2/tables', {
         key,
-        body: tableBody('v2'),
+        body: tableBody(workspaceId, 'v2'),
       })
       expect(v2.status).toBe(403)
       expect(v2.body).toMatchObject({
@@ -323,7 +277,7 @@ describe('read-only and expiring API keys in PostgreSQL', () => {
         headers: MCP_HEADERS,
         body: mcpToolCall('call_write_operation', {
           operation: 'createTable',
-          body: tableBody('mcp'),
+          body: tableBody(workspaceId, 'mcp'),
         }),
       })
       expect(mcpWrite.status).toBe(403)
@@ -331,7 +285,7 @@ describe('read-only and expiring API keys in PostgreSQL', () => {
 
       const v1 = await call(v1CreateTable, '/api/v1/tables', {
         key,
-        body: tableBody('v1'),
+        body: tableBody(workspaceId, 'v1'),
       })
       expect(v1.status).toBe(403)
       expect(v1.body).toEqual({
@@ -408,7 +362,7 @@ describe('read-only and expiring API keys in PostgreSQL', () => {
     const tablesBefore = await tableCount()
     const created = await call(v2CreateTable, '/api/v2/tables', {
       key: legacyKey,
-      body: tableBody('legacy'),
+      body: tableBody(workspaceId, 'legacy'),
     })
     expect(created.status, JSON.stringify(created.body)).toBe(201)
     expect(await tableCount()).toBe(tablesBefore + 1)

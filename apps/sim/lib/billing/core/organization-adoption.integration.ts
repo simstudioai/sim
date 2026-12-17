@@ -90,6 +90,7 @@ describe('organization adoption', () => {
         activity(ana, '2026-11-28', 'assistant', 3),
         activity(ana, '2026-11-25', 'search'),
         activity(ana, '2026-11-02', 'slack'),
+        activity(ana, '2026-11-02', 'api'),
         activity(ben, '2026-11-10', 'search_mcp', 4),
         activity(ana, '2026-10-31', 'assistant'),
         activity(formerId, '2026-11-28', 'assistant'),
@@ -143,7 +144,7 @@ describe('organization adoption', () => {
       search_mcp: [1, 4],
       slack: [1, 1],
       workflows: [0, 0],
-      api: [0, 0],
+      api: [1, 1],
     })
   })
 
@@ -255,7 +256,7 @@ describe('organization adoption', () => {
       search_mcp: 0,
       slack: 1,
       workflows: 0,
-      api: 0,
+      api: 1,
     })
     expect(page.rows[0]?.lastActiveAt).toBe('2026-11-28T12:00:00.000Z')
     expect(page.rows[2]?.lastActiveAt).toBeNull()
@@ -270,7 +271,7 @@ describe('organization adoption', () => {
     ])
     await db
       .insert(organizationMemberActivityDaily)
-      .values(activity(ben, '2026-11-27', 'search_mcp', 2))
+      .values(activity(ben, '2026-11-27', 'search_mcp', 3))
     const byUsesAfter = await readAdoptionMemberPage(days, 'uses', 0)
     expect(byUsesAfter.rows.map((row) => row.name)).toEqual(['Ben', 'Ana', 'Cal'])
     const recent = await readAdoptionMemberPage(days, 'recent', 0)

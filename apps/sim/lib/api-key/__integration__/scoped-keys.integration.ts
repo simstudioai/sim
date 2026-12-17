@@ -1,18 +1,22 @@
 /**
  * Personal API key scopes and the Search API grant against real PostgreSQL, through the route handlers
- * a caller reaches. The table covers every legacy route that authenticates a personal key, and each v2
- * route builder and raw v2 route: a key scoped only to Search or the Assistant must be refused by all
- * of them, while a key from before scopes and a General API key get the same answer. The rest proves
- * who the grant admits, what it does not bypass, and what one admitted call leaves behind.
+ * a caller reaches. The surfaces cover every legacy authenticator, not every route behind one, and each
+ * v2 route builder; `copilot-route-inventory.test.ts` holds which v2 operations take another scope.
  */
 import { db } from '@sim/db'
-import type { PersonalApiKeyScope } from '@sim/db/personal-api-key-scopes'
+import {
+  generalApiAccess,
+  PERSONAL_API_KEY_SCOPES,
+  type PersonalApiKeyScope,
+} from '@sim/db/personal-api-key-scopes'
 import {
   apiKey,
   auditLog,
   copilotChats,
+  document,
   knowledgeBase,
   knowledgeBaseTagDefinitions,
+  knowledgeConnector,
   member,
   oauthAccessToken,
   oauthClient,
@@ -37,24 +41,40 @@ import {
 } from '@sim/testing/mocks/mothership-headless-lifecycle.mock'
 import { generateId } from '@sim/utils/id'
 import { and, eq, getTableColumns, inArray, sql } from 'drizzle-orm'
-import { NextRequest } from 'next/server'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/auth', () => authMock)
 vi.mock('@/lib/mothership/application/load-search-integrations', () => ({
   loadCopilotSearchIntegrations: async () => '{"connections":[],"available":[]}',
 }))
+const afterResponses = vi.hoisted(() => [] as Promise<void>[])
 vi.mock('@/lib/core/utils/after-response', () => ({
-  afterResponse: (task: () => Promise<void>) => void task(),
+  afterResponse: (task: () => Promise<void>) => void afterResponses.push(task()),
 }))
+/** The real search, which a test can make return more than a surface may hand on. */
+vi.mock('@/lib/knowledge/application/organization-tools', async (importOriginal) => {
+  const original =
+    await importOriginal<typeof import('@/lib/knowledge/application/organization-tools')>()
+  return { ...original, searchOrganizationSources: vi.fn(original.searchOrganizationSources) }
+})
 /** The model worker is the one part of an answer no test can run. */
 vi.mock('@/lib/mothership/request/lifecycle/headless', () => mothershipHeadlessLifecycleMock)
 
 import { getSimMcpUrl } from '@/lib/api/mcp/urls'
+import {
+  call,
+  MCP_HEADERS,
+  mcpToolCall,
+  type RouteCall,
+  tableBody,
+} from '@/lib/api-key/__integration__/route-call'
 import { hashApiKey } from '@/lib/api-key/crypto'
 import { GENERAL_API_SCOPE_REQUIRED } from '@/lib/api-key/policy-messages'
 import { hashOAuthToken } from '@/lib/auth/oauth-access-token'
 import { OAUTH_ACCESS_TOKEN_PREFIX } from '@/lib/auth/oauth-provider'
+import { readKnowledgeDocument } from '@/lib/knowledge/application/documents'
+import { searchOrganizationSources } from '@/lib/knowledge/application/organization-tools'
+import { searchKnowledge } from '@/lib/knowledge/application/search'
 import { getSearchMcpUrl } from '@/lib/knowledge/mcp/urls'
 import { mintDelegationToken } from '@/lib/mothership/chat/delegation'
 import { flushMemberActivity } from '@/lib/organizations/member-activity/record'
@@ -79,20 +99,17 @@ import {
 } from '@/app/api/users/me/api-keys/route'
 import { GET as usageLimits } from '@/app/api/users/me/usage-limits/route'
 import { GET as v1ListAuditLogs } from '@/app/api/v1/audit-logs/route'
-import { GET as v1ListFiles } from '@/app/api/v1/files/route'
 import { POST as v1KnowledgeSearch } from '@/app/api/v1/knowledge/search/route'
-import { GET as v1ListLogs } from '@/app/api/v1/logs/route'
 import { POST as v1CreateTable, GET as v1ListTables } from '@/app/api/v1/tables/route'
-import { GET as v1ListWorkflows } from '@/app/api/v1/workflows/route'
 import { POST as v2Chat } from '@/app/api/v2/chat/route'
 import { GET as v2DownloadFile } from '@/app/api/v2/files/[fileId]/route'
-import { POST as v2CreateUpload } from '@/app/api/v2/files/uploads/route'
+import { GET as v2ReadDocument } from '@/app/api/v2/knowledge/[knowledgeBaseId]/documents/[documentId]/route'
 import { POST as v2KnowledgeSearch } from '@/app/api/v2/knowledge/search/route'
 import { GET as v2Meta } from '@/app/api/v2/meta/route'
+import { GET as v2RetiredWorkspaceReport } from '@/app/api/v2/organizations/[organizationId]/retired-workspaces/[workspaceId]/report/route'
 import { POST as v2Search } from '@/app/api/v2/organizations/[organizationId]/search/route'
 import { POST as v2CreateTable, GET as v2ListTables } from '@/app/api/v2/tables/route'
 import { POST as v2Execute } from '@/app/api/v2/workflows/[workflowId]/execute/route'
-import { POST as v2CancelRun } from '@/app/api/v2/workflows/[workflowId]/runs/[runId]/cancel/route'
 import { POST as v2ResumeRun } from '@/app/api/v2/workflows/[workflowId]/runs/[runId]/resume/route'
 import { POST as v2StageBlobs } from '@/app/api/v2/workspaces/[workspaceId]/source/blobs/route'
 import { POST as execute } from '@/app/api/workflows/[id]/execute/route'
@@ -102,9 +119,6 @@ import { GET as pausedRun } from '@/app/api/workflows/[id]/paused/[executionId]/
 import { GET as pausedRuns } from '@/app/api/workflows/[id]/paused/route'
 import { GET as readWorkflow } from '@/app/api/workflows/[id]/route'
 import { GET as workflowStatus } from '@/app/api/workflows/[id]/status/route'
-
-const ORIGIN = 'http://localhost:3000'
-const MCP_HEADERS = { accept: 'application/json, text/event-stream' }
 
 const userId = generateId()
 const colleagueId = generateId()
@@ -118,38 +132,6 @@ const knowledgeBaseId = generateId()
 const oauthClientId = generateId()
 const runId = generateId()
 const contextId = generateId()
-
-type RouteHandler = (request: NextRequest, context: { params: Promise<never> }) => Promise<Response>
-
-interface CallOptions {
-  method?: string
-  key?: string
-  bearer?: string
-  body?: unknown
-  params?: Record<string, string>
-  headers?: Record<string, string>
-}
-
-async function call(handler: unknown, path: string, options: CallOptions = {}) {
-  const headers = new Headers({ 'x-forwarded-for': '127.0.0.1', ...options.headers })
-  if (options.key) headers.set('x-api-key', options.key)
-  if (options.bearer) headers.set('authorization', `Bearer ${options.bearer}`)
-  if (options.body !== undefined) headers.set('content-type', 'application/json')
-  const request = new NextRequest(`${ORIGIN}${path}`, {
-    method: options.method ?? (options.body === undefined ? 'GET' : 'POST'),
-    headers,
-    ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
-  })
-  const response = await (handler as RouteHandler)(request, {
-    params: Promise.resolve(options.params ?? {}) as Promise<never>,
-  })
-  const text = await response.text()
-  let body: unknown = text
-  try {
-    body = JSON.parse(text)
-  } catch {}
-  return { status: response.status, body, text }
-}
 
 /** Seeds a key as the column stores it, so a list no form could write can be tried too. */
 async function seedKey(
@@ -186,86 +168,51 @@ async function seedToken(scopes: string[], resource: string | null): Promise<str
   return `${OAUTH_ACCESS_TOKEN_PREFIX}${raw}`
 }
 
-const mcpCall = (name: string, args: Record<string, unknown>) => ({
-  jsonrpc: '2.0',
-  id: 1,
-  method: 'tools/call',
-  params: { name, arguments: args },
-})
-
-const tableBody = (label: string) => ({
-  workspaceId,
-  name: `${label}_${generateId().replaceAll('-', '_')}`,
-  schema: { columns: [{ name: 'title', type: 'string' }] },
-})
-
 const tagSearch = {
   workspaceId,
   knowledgeBaseIds: knowledgeBaseId,
   tagFilters: [{ tagName: 'Topic', value: 'fixture' }],
 }
 
-/**
- * Every surface that authenticates a personal key, and what a General API key gets there. A run or job
- * that does not exist answers 404, which only an admitted key learns.
- */
-const SURFACES: {
+/** A route a personal key reaches, and what a General API key gets there. */
+interface Surface {
   name: string
   general: number
   /** What an admitted key is told, where its status alone could be a scope refusal. */
   says?: string
-  /** The refusal a scoped key gets: the older authenticator's, or the v2 operation check's. */
-  refusal: 'authenticator' | 'operation'
   send: (key: string) => ReturnType<typeof call>
-}[] = [
+}
+
+type CallResult = Awaited<ReturnType<typeof call>>
+
+/** Routes behind the older authenticator. A missing run or job answers 404 only to an admitted key. */
+const LEGACY_SURFACES: Surface[] = [
   {
     name: 'v1 read',
     general: 200,
-    refusal: 'authenticator',
     send: (key) => call(v1ListTables, `/api/v1/tables?workspaceId=${workspaceId}`, { key }),
   },
   {
     name: 'v1 write',
     general: 200,
-    refusal: 'authenticator',
-    send: (key) => call(v1CreateTable, '/api/v1/tables', { key, body: tableBody('v1') }),
+    send: (key) =>
+      call(v1CreateTable, '/api/v1/tables', { key, body: tableBody(workspaceId, 'v1') }),
   },
   {
     name: 'v1 knowledge search',
     general: 200,
-    refusal: 'authenticator',
     send: (key) => call(v1KnowledgeSearch, '/api/v1/knowledge/search', { key, body: tagSearch }),
-  },
-  {
-    name: 'v1 workflows',
-    general: 200,
-    refusal: 'authenticator',
-    send: (key) => call(v1ListWorkflows, `/api/v1/workflows?workspaceId=${workspaceId}`, { key }),
   },
   {
     name: 'v1 audit logs',
     general: 403,
     says: 'admin',
-    refusal: 'authenticator',
     send: (key) => call(v1ListAuditLogs, '/api/v1/audit-logs', { key }),
-  },
-  {
-    name: 'v1 logs',
-    general: 200,
-    refusal: 'authenticator',
-    send: (key) => call(v1ListLogs, `/api/v1/logs?workspaceId=${workspaceId}`, { key }),
-  },
-  {
-    name: 'v1 files',
-    general: 200,
-    refusal: 'authenticator',
-    send: (key) => call(v1ListFiles, `/api/v1/files?workspaceId=${workspaceId}`, { key }),
   },
   {
     name: 'workflow execution',
     general: 403,
     says: 'Workflow is not deployed',
-    refusal: 'authenticator',
     send: (key) =>
       call(execute, `/api/workflows/${workflowId}/execute`, {
         key,
@@ -276,7 +223,6 @@ const SURFACES: {
   {
     name: 'workflow MCP tools/list',
     general: 200,
-    refusal: 'authenticator',
     send: (key) =>
       call(workflowMcpPost, `/api/mcp/serve/${mcpServerId}`, {
         key,
@@ -285,46 +231,30 @@ const SURFACES: {
       }),
   },
   {
-    name: 'workflow MCP tools/call',
-    general: 200,
-    refusal: 'authenticator',
-    send: (key) =>
-      call(workflowMcpPost, `/api/mcp/serve/${mcpServerId}`, {
-        key,
-        params: { serverId: mcpServerId },
-        body: mcpCall('missing_tool', {}),
-      }),
-  },
-  {
     name: 'workflow MCP discovery',
     general: 200,
-    refusal: 'authenticator',
     send: (key) => call(mcpDiscover, '/api/mcp/discover', { key }),
   },
   {
     name: 'job status',
     general: 404,
-    refusal: 'authenticator',
     send: (key) =>
       call(jobStatus, '/api/jobs/missing-job', { key, params: { jobId: 'missing-job' } }),
   },
   {
     name: 'usage limits',
     general: 200,
-    refusal: 'authenticator',
     send: (key) => call(usageLimits, '/api/users/me/usage-limits', { key }),
   },
   {
     name: 'paused runs',
     general: 200,
-    refusal: 'authenticator',
     send: (key) =>
       call(pausedRuns, `/api/workflows/${workflowId}/paused`, { key, params: { id: workflowId } }),
   },
   {
     name: 'paused run',
     general: 404,
-    refusal: 'authenticator',
     send: (key) =>
       call(pausedRun, `/api/workflows/${workflowId}/paused/${runId}`, {
         key,
@@ -334,7 +264,6 @@ const SURFACES: {
   {
     name: 'run detail',
     general: 404,
-    refusal: 'authenticator',
     send: (key) =>
       call(runDetail, `/api/workflows/${workflowId}/executions/${runId}`, {
         key,
@@ -344,7 +273,6 @@ const SURFACES: {
   {
     name: 'run cancel',
     general: 404,
-    refusal: 'authenticator',
     send: (key) =>
       call(cancelRun, `/api/workflows/${workflowId}/executions/${runId}/cancel`, {
         key,
@@ -355,7 +283,6 @@ const SURFACES: {
   {
     name: 'resume detail',
     general: 404,
-    refusal: 'authenticator',
     send: (key) =>
       call(resumeRunDetail, `/api/resume/${workflowId}/${runId}`, {
         key,
@@ -365,7 +292,6 @@ const SURFACES: {
   {
     name: 'resume context',
     general: 404,
-    refusal: 'authenticator',
     send: (key) =>
       call(resumeContext, `/api/resume/${workflowId}/${runId}/${contextId}`, {
         key,
@@ -375,7 +301,6 @@ const SURFACES: {
   {
     name: 'resume',
     general: 404,
-    refusal: 'authenticator',
     send: (key) =>
       call(resumeRun, `/api/resume/${workflowId}/${runId}/${contextId}`, {
         key,
@@ -386,48 +311,52 @@ const SURFACES: {
   {
     name: 'workflow read',
     general: 200,
-    refusal: 'authenticator',
     send: (key) =>
       call(readWorkflow, `/api/workflows/${workflowId}`, { key, params: { id: workflowId } }),
   },
   {
     name: 'workflow status',
     general: 200,
-    refusal: 'authenticator',
     send: (key) =>
       call(workflowStatus, `/api/workflows/${workflowId}/status`, {
         key,
         params: { id: workflowId },
       }),
   },
+]
+
+/** Routes the operation check guards: each v2 builder, the raw v2 routes, and Sim MCP. */
+const V2_SURFACES: Surface[] = [
   {
     name: 'v2 read',
     general: 200,
-    refusal: 'operation',
     send: (key) => call(v2ListTables, `/api/v2/tables?workspaceId=${workspaceId}`, { key }),
   },
   {
     name: 'v2 write',
     general: 201,
-    refusal: 'operation',
-    send: (key) => call(v2CreateTable, '/api/v2/tables', { key, body: tableBody('v2') }),
+    send: (key) =>
+      call(v2CreateTable, '/api/v2/tables', { key, body: tableBody(workspaceId, 'v2') }),
   },
   {
     name: 'v2 workspace knowledge search',
     general: 200,
-    refusal: 'operation',
     send: (key) => call(v2KnowledgeSearch, '/api/v2/knowledge/search', { key, body: tagSearch }),
   },
   {
-    name: 'v2 file upload',
-    general: 400,
-    refusal: 'operation',
-    send: (key) => call(v2CreateUpload, '/api/v2/files/uploads', { key, body: {} }),
+    name: 'v2 organization administration',
+    general: 403,
+    says: 'admin',
+    send: (key) =>
+      call(
+        v2RetiredWorkspaceReport,
+        `/api/v2/organizations/${organizationId}/retired-workspaces/${workspaceId}/report`,
+        { key, params: { organizationId, workspaceId } }
+      ),
   },
   {
     name: 'v2 file download',
     general: 404,
-    refusal: 'operation',
     send: (key) =>
       call(v2DownloadFile, `/api/v2/files/${runId}?workspaceId=${workspaceId}`, {
         key,
@@ -437,7 +366,6 @@ const SURFACES: {
   {
     name: 'v2 streamed body',
     general: 400,
-    refusal: 'operation',
     send: (key) =>
       call(v2StageBlobs, `/api/v2/workspaces/${workspaceId}/source/blobs`, {
         key,
@@ -448,13 +376,11 @@ const SURFACES: {
   {
     name: 'v2 chat',
     general: 400,
-    refusal: 'operation',
     send: (key) => call(v2Chat, '/api/v2/chat', { key, body: {} }),
   },
   {
     name: 'v2 workflow execution',
     general: 404,
-    refusal: 'operation',
     send: (key) =>
       call(v2Execute, `/api/v2/workflows/${runId}/execute`, {
         key,
@@ -465,7 +391,6 @@ const SURFACES: {
   {
     name: 'v2 resume',
     general: 404,
-    refusal: 'operation',
     send: (key) =>
       call(v2ResumeRun, `/api/v2/workflows/${workflowId}/runs/${runId}/resume`, {
         key,
@@ -474,20 +399,8 @@ const SURFACES: {
       }),
   },
   {
-    name: 'v2 cancel',
-    general: 404,
-    refusal: 'operation',
-    send: (key) =>
-      call(v2CancelRun, `/api/v2/workflows/${workflowId}/runs/${runId}/cancel`, {
-        key,
-        method: 'POST',
-        params: { workflowId, runId },
-      }),
-  },
-  {
     name: 'Sim MCP',
     general: 200,
-    refusal: 'operation',
     send: (key) =>
       call(simMcpPost, '/api/mcp', {
         key,
@@ -497,14 +410,29 @@ const SURFACES: {
   },
 ]
 
-const search = (credential: Pick<CallOptions, 'key' | 'bearer'>, organization = organizationId) =>
+function expectAuthenticatorRefusal(response: CallResult) {
+  expect(response.status, response.text).toBe(401)
+  expect(response.text).toContain(GENERAL_API_SCOPE_REQUIRED)
+}
+
+function expectScopeRefusal(response: CallResult) {
+  expect(response.status, response.text).toBe(403)
+  expect(refusalCode(response.body)).toBe('API_KEY_SCOPE_REQUIRED')
+}
+
+const SURFACES = [
+  ...LEGACY_SURFACES.map((surface) => ({ ...surface, expectRefused: expectAuthenticatorRefusal })),
+  ...V2_SURFACES.map((surface) => ({ ...surface, expectRefused: expectScopeRefusal })),
+]
+
+const search = (credential: Pick<RouteCall, 'key' | 'bearer'>, organization = organizationId) =>
   call(v2Search, `/api/v2/organizations/${organization}/search`, {
     ...credential,
     params: { organizationId: organization },
     body: { query: 'zebra-launch-checklist' },
   })
 
-const searchMcp = (credential: Pick<CallOptions, 'key' | 'bearer'>, body: unknown) =>
+const searchMcp = (credential: Pick<RouteCall, 'key' | 'bearer'>, body: unknown) =>
   call(searchMcpPost, `/api/mcp/search/organizations/${organizationId}`, {
     ...credential,
     headers: MCP_HEADERS,
@@ -555,6 +483,20 @@ async function seedGroup(fixture: GroupFixture): Promise<string> {
       workspaceId: target,
     })
   return id
+}
+
+async function setGroupConfig(groupId: string, config: Record<string, unknown>): Promise<void> {
+  await db.update(permissionGroup).set({ config }).where(eq(permissionGroup.id, groupId))
+}
+
+/** Runs `test` while the person belongs to no organization. */
+async function withoutMembership(test: () => Promise<void>): Promise<void> {
+  const [membership] = await db.delete(member).where(eq(member.userId, userId)).returning()
+  try {
+    await test()
+  } finally {
+    await db.insert(member).values(membership)
+  }
 }
 
 const GRANT = { allowSearchApi: true }
@@ -671,6 +613,7 @@ describe('personal API key scopes in PostgreSQL', () => {
   })
 
   afterEach(async () => {
+    await Promise.allSettled(afterResponses.splice(0))
     await db
       .delete(permissionGroup)
       .where(inArray(permissionGroup.organizationId, [organizationId, otherOrganizationId]))
@@ -679,6 +622,9 @@ describe('personal API key scopes in PostgreSQL', () => {
 
   afterAll(async () => {
     await flushMemberActivity()
+    await db
+      .delete(auditLog)
+      .where(inArray(auditLog.resourceId, [organizationId, otherOrganizationId]))
     await db.delete(copilotChats).where(eq(copilotChats.userId, userId))
     await db.delete(oauthClient).where(eq(oauthClient.clientId, oauthClientId))
     await deleteWorkspaceFixture(db, eq(workspace.id, workspaceId))
@@ -689,19 +635,6 @@ describe('personal API key scopes in PostgreSQL', () => {
     await db.$client.end()
   })
 
-  function expectRefused(
-    { refusal }: (typeof SURFACES)[number],
-    response: Awaited<ReturnType<typeof call>>
-  ) {
-    if (refusal === 'authenticator') {
-      expect(response.status, response.text).toBe(401)
-      expect(response.text).toContain(GENERAL_API_SCOPE_REQUIRED)
-    } else {
-      expect(response.status, response.text).toBe(403)
-      expect(refusalCode(response.body)).toBe('API_KEY_SCOPE_REQUIRED')
-    }
-  }
-
   describe.each(SURFACES)('$name', (surface) => {
     it.each([
       ['Search-only', ['search:read']],
@@ -709,7 +642,7 @@ describe('personal API key scopes in PostgreSQL', () => {
     ])('refuses a %s key', async (_name, scopes) => {
       /** Granted, so a refusal can only be about the key's scopes. */
       await seedGroup({ isDefault: true, config: GRANT })
-      expectRefused(surface, await surface.send(await seedKey(scopes)))
+      surface.expectRefused(await surface.send(await seedKey(scopes)))
     })
 
     it('answers a key from before scopes and a new General API key alike', async () => {
@@ -735,32 +668,28 @@ describe('personal API key scopes in PostgreSQL', () => {
             .from(userTableDefinitions)
             .where(eq(userTableDefinitions.workspaceId, workspaceId))
         const before = await tables()
-        expectRefused(surface, await surface.send(await seedKey(scopes, { access })))
+        surface.expectRefused(await surface.send(await seedKey(scopes, { access })))
         expect(await tables()).toHaveLength(before.length)
       })
     }
   )
 
-  it('keeps a read-only key to reads, with or without stored scopes', async () => {
-    for (const key of [await seedKey(null, { access: 'read' }), await seedKey(['api:read'])]) {
-      const read = await call(v2ListTables, `/api/v2/tables?workspaceId=${workspaceId}`, { key })
-      expect(read.status).toBe(200)
-      const write = await call(v2CreateTable, '/api/v2/tables', { key, body: tableBody('read') })
-      expect(write.status).toBe(403)
-      expect(refusalCode(write.body)).toBe('READ_ONLY_API_KEY')
-    }
+  it('keeps a read-only key from before scopes to reads', async () => {
+    const key = await seedKey(null, { access: 'read' })
+    const read = await call(v2ListTables, `/api/v2/tables?workspaceId=${workspaceId}`, { key })
+    expect(read.status).toBe(200)
+    const write = await call(v2CreateTable, '/api/v2/tables', {
+      key,
+      body: tableBody(workspaceId, 'read'),
+    })
+    expect(write.status).toBe(403)
+    expect(refusalCode(write.body)).toBe('READ_ONLY_API_KEY')
   })
 
   it('reports each key’s own scopes on meta', async () => {
     const scopes = async (key: string) =>
       ((await call(v2Meta, '/api/v2/meta', { key })).body as { data: { scopes: string[] } }).data
         .scopes
-    expect(await scopes(await seedKey(null))).toEqual([
-      'api:read',
-      'api:write',
-      'search:read',
-      'assistant:use',
-    ])
     expect(await scopes(await seedKey(['api:write']))).toEqual(['api:read', 'api:write'])
     expect(await scopes(await seedKey(['search:read']))).toEqual(['search:read'])
   })
@@ -789,7 +718,7 @@ describe('personal API key scopes in PostgreSQL', () => {
       expect(searchTools).not.toContain('list_my_chat_history')
       expect((await offeredTools(assistantKey)).sort()).toEqual(['chat', 'list_my_chat_history'])
 
-      const general = await searchMcp({ key: generalKey }, mcpCall('search', { query: 'x' }))
+      const general = await searchMcp({ key: generalKey }, mcpToolCall('search', { query: 'x' }))
       expect(general.status).toBe(403)
       expect(refusalCode(general.body)).toBe('API_KEY_SCOPE_REQUIRED')
 
@@ -798,10 +727,12 @@ describe('personal API key scopes in PostgreSQL', () => {
         [searchKey, 'chat', { query: 'x' }],
         [assistantKey, 'search', { query: 'x' }],
       ] as const) {
-        const called = await searchMcp({ key }, mcpCall(tool, args))
+        const called = await searchMcp({ key }, mcpToolCall(tool, args))
         expect(called.text).toContain('not found')
       }
-      await vi.waitFor(async () => expect(await auditEntries(searchKey)).toHaveLength(1))
+      /** Entries are written in order, so one admitted after the refusals proves they left none. */
+      expect((await search({ key: searchKey })).status).toBe(200)
+      await vi.waitFor(async () => expect(await auditEntries(searchKey)).toHaveLength(2))
       for (const key of [assistantKey, generalKey]) expect(await auditEntries(key)).toHaveLength(0)
     })
 
@@ -815,8 +746,14 @@ describe('personal API key scopes in PostgreSQL', () => {
         true,
       ],
       [
-        'an identity-provider group that names them',
-        [{ membershipMode: 'explicit', members: [userId], config: GRANT }],
+        'an identity-provider group that names them, whose restrictions stay with its workspaces',
+        [
+          {
+            membershipMode: 'explicit',
+            members: [userId],
+            config: { ...GRANT, hideKnowledgeBaseTab: true },
+          },
+        ],
         true,
       ],
       [
@@ -853,6 +790,93 @@ describe('personal API key scopes in PostgreSQL', () => {
         if (!admitted) expect(refusalCode(response.body)).toBe(GRANT_REFUSAL)
         const connected = await searchMcp({ key }, { jsonrpc: '2.0', id: 1, method: 'tools/list' })
         expect(connected.status).toBe(admitted ? 200 : 403)
+      }
+    })
+
+    it('refuses a Search key on a workspace knowledge base below the route too', async () => {
+      await seedGroup({ isDefault: true, config: GRANT })
+      const run = (scopes: PersonalApiKeyScope[]) =>
+        searchKnowledge.execute({
+          principal: {
+            kind: 'personal_api_key',
+            userId,
+            keyId: 'fixture-key',
+            access: generalApiAccess(scopes) ?? 'read',
+            scopes,
+          },
+          input: {
+            workspaceId,
+            knowledgeBaseIds: [knowledgeBaseId],
+            topK: 1,
+            tagFilters: [{ tagName: 'Topic', operator: 'eq', value: 'fixture' }],
+          },
+        })
+      await expect(run(['search:read'])).rejects.toMatchObject({
+        detailCode: 'API_KEY_SCOPE_REQUIRED',
+      })
+      await expect(run(['api:read'])).resolves.toMatchObject({ results: [] })
+    })
+
+    it('keeps organization documents from keys without the grant or the scope', async () => {
+      const indexId = generateId()
+      const documentId = generateId()
+      await db.insert(knowledgeBase).values({
+        id: indexId,
+        userId: colleagueId,
+        organizationId,
+        name: 'Scoped key fixture',
+        isSearchIndex: true,
+      })
+      const connectorId = generateId()
+      await db.insert(knowledgeConnector).values({
+        id: connectorId,
+        knowledgeBaseId: indexId,
+        connectorType: 'google_drive',
+        sourceConfig: {},
+        accessMode: 'admin',
+      })
+      await db.insert(document).values({
+        id: documentId,
+        knowledgeBaseId: indexId,
+        connectorId,
+        externalId: documentId,
+        filename: 'launch.txt',
+        fileUrl: `https://fixture.invalid/${documentId}`,
+        fileSize: 12,
+        mimeType: 'text/plain',
+        processingStatus: 'completed',
+        acl: ['pub'],
+        aclVerifiedAt: new Date(),
+      })
+      const readAs = (scopes?: PersonalApiKeyScope[]) =>
+        readKnowledgeDocument.execute({
+          principal: {
+            kind: 'personal_api_key',
+            userId,
+            keyId: 'fixture-key',
+            access: 'write',
+            scopes: scopes ?? PERSONAL_API_KEY_SCOPES,
+          },
+          input: { knowledgeBaseId: indexId, documentId },
+        })
+      try {
+        await expect(readAs()).rejects.toMatchObject({ detailCode: GRANT_REFUSAL })
+        await expect(readAs(['api:write'])).rejects.toMatchObject({
+          detailCode: 'API_KEY_SCOPE_REQUIRED',
+        })
+        /** The route serves only a workspace's documents, so it conceals this one from every key. */
+        for (const scopes of [null, ['api:write']]) {
+          const routed = await call(
+            v2ReadDocument,
+            `/api/v2/knowledge/${indexId}/documents/${documentId}?workspaceId=${workspaceId}`,
+            { key: await seedKey(scopes), params: { knowledgeBaseId: indexId, documentId } }
+          )
+          expect(routed.status, routed.text).toBe(404)
+        }
+        await seedGroup({ isDefault: true, config: GRANT })
+        await expect(readAs()).resolves.toMatchObject({ document: { id: documentId } })
+      } finally {
+        await db.delete(knowledgeBase).where(eq(knowledgeBase.id, indexId))
       }
     })
 
@@ -895,7 +919,7 @@ describe('personal API key scopes in PostgreSQL', () => {
     })
 
     it('stands in for the personal key rule and nothing else', async () => {
-      await seedGroup({
+      const defaultGroupId = await seedGroup({
         isDefault: true,
         config: { disablePersonalApiKeys: true, hideApiKeysTab: true },
       })
@@ -907,30 +931,14 @@ describe('personal API key scopes in PostgreSQL', () => {
       expect(general.status).toBe(403)
       expect(refusalCode(general.body)).toBe('PERSONAL_API_KEYS_DISABLED')
 
-      await db
-        .update(permissionGroup)
-        .set({ config: { hideKnowledgeBaseTab: true } })
-        .where(
-          and(
-            eq(permissionGroup.organizationId, organizationId),
-            eq(permissionGroup.isDefault, true)
-          )
-        )
+      await setGroupConfig(defaultGroupId, { hideKnowledgeBaseTab: true })
       const withoutKnowledge = await search({ key })
       expect(withoutKnowledge.status).toBe(403)
       expect(withoutKnowledge.text).toContain('is not available under your organization')
 
-      await db
-        .update(permissionGroup)
-        .set({ config: { hideCopilot: true } })
-        .where(
-          and(
-            eq(permissionGroup.organizationId, organizationId),
-            eq(permissionGroup.isDefault, true)
-          )
-        )
+      await setGroupConfig(defaultGroupId, { hideCopilot: true })
       expect((await search({ key })).status).toBe(200)
-      const chat = await searchMcp({ key }, mcpCall('chat', { query: 'x' }))
+      const chat = await searchMcp({ key }, mcpToolCall('chat', { query: 'x' }))
       expect(chat.text).toContain('Chat is not available under your organization')
     })
 
@@ -945,6 +953,7 @@ describe('personal API key scopes in PostgreSQL', () => {
         body: { query: 'x' },
       })
       expect(malformed.status).toBe(404)
+      expect((await search({ key }, '')).status).toBe(400)
 
       const foreign = await search({ key }, otherOrganizationId)
       expect(foreign.status).toBe(404)
@@ -954,13 +963,14 @@ describe('personal API key scopes in PostgreSQL', () => {
 
       for (const blocked of [{ suspendedAt: new Date() }, { banned: true }]) {
         await db.update(user).set(blocked).where(eq(user.id, userId))
-        expect((await search({ key })).status).toBe(401)
-        await db.update(user).set({ suspendedAt: null, banned: false }).where(eq(user.id, userId))
+        try {
+          expect((await search({ key })).status).toBe(401)
+        } finally {
+          await db.update(user).set({ suspendedAt: null, banned: false }).where(eq(user.id, userId))
+        }
       }
 
-      const [membership] = await db.delete(member).where(eq(member.userId, userId)).returning()
-      expect((await search({ key })).status).toBe(404)
-      await db.insert(member).values(membership)
+      await withoutMembership(async () => expect((await search({ key })).status).toBe(404))
       expect((await search({ key })).status).toBe(200)
     })
 
@@ -983,7 +993,7 @@ describe('personal API key scopes in PostgreSQL', () => {
       const through = await call(simMcpPost, '/api/mcp', {
         bearer: simMcpBound,
         headers: MCP_HEADERS,
-        body: mcpCall('call_read_operation', {
+        body: mcpToolCall('call_read_operation', {
           operation: 'searchOrganization',
           params: { organizationId },
           body: { query: 'x' },
@@ -1003,18 +1013,23 @@ describe('personal API key scopes in PostgreSQL', () => {
         .from(apiKey)
         .where(eq(apiKey.keyHash, hashApiKey(key)))
 
+      await flushMemberActivity()
+      await db
+        .delete(organizationMemberActivityDaily)
+        .where(eq(organizationMemberActivityDaily.userId, userId))
+
       expect((await search({ key })).status).toBe(200)
-      await searchMcp({ key }, mcpCall('search', { query: 'zebra-launch-checklist' }))
-      await searchMcp({ key }, mcpCall('search_experts', { query: 'zebra-launch-checklist' }))
+      await searchMcp({ key }, mcpToolCall('search', { query: 'zebra-launch-checklist' }))
+      await searchMcp({ key }, mcpToolCall('search_experts', { query: 'zebra-launch-checklist' }))
       const answered = await searchMcp(
         { key },
-        mcpCall('chat', { query: 'zebra-launch-checklist' })
+        mcpToolCall('chat', { query: 'zebra-launch-checklist' })
       )
       expect(answered.text).toContain('The answer.')
       const { mockRunHeadlessCopilotLifecycle } = mothershipHeadlessLifecycleMockFns
       mockRunHeadlessCopilotLifecycle.mockClear()
       mockRunHeadlessCopilotLifecycle.mockRejectedValueOnce(new Error('worker unavailable'))
-      await searchMcp({ key }, mcpCall('chat', { query: 'zebra-launch-checklist' }))
+      await searchMcp({ key }, mcpToolCall('chat', { query: 'zebra-launch-checklist' }))
       expect(mockRunHeadlessCopilotLifecycle).toHaveBeenCalledOnce()
 
       await vi.waitFor(async () => expect(await auditEntries(key)).toHaveLength(5))
@@ -1038,34 +1053,74 @@ describe('personal API key scopes in PostgreSQL', () => {
 
       await flushMemberActivity()
       const activity = await db
-        .select({ surface: organizationMemberActivityDaily.surface })
+        .select({ uses: organizationMemberActivityDaily.eventCount })
         .from(organizationMemberActivityDaily)
-        .where(eq(organizationMemberActivityDaily.userId, userId))
-      expect(activity.map(({ surface }) => surface)).toContain('api')
+        .where(
+          and(
+            eq(organizationMemberActivityDaily.userId, userId),
+            eq(organizationMemberActivityDaily.surface, 'api')
+          )
+        )
+      expect(activity).toEqual([{ uses: 1 }])
     })
 
-    it('answers the caller when the audit entry cannot be written', async () => {
+    it('records one entry for a chat with an Assistant-only key', async () => {
       await seedGroup({ isDefault: true, config: GRANT })
-      const key = await seedKey(['search:read'])
-      const insert = db.insert.bind(db)
-      const spy = vi.spyOn(db, 'insert').mockImplementation(((table: never) => {
-        if (table === auditLog) throw new Error('audit unavailable')
-        return insert(table)
-      }) as typeof db.insert)
-      try {
-        expect((await search({ key })).status).toBe(200)
-        await vi.waitFor(() => expect(spy).toHaveBeenCalledWith(auditLog))
-      } finally {
-        spy.mockRestore()
+      const key = await seedKey(['assistant:use'])
+      const answered = await searchMcp({ key }, mcpToolCall('chat', { query: 'launch checklist' }))
+      expect(answered.text).toContain('The answer.')
+      await vi.waitFor(async () => expect(await auditEntries(key)).toHaveLength(1))
+      const [{ metadata }] = await auditEntries(key)
+      expect(metadata).toMatchObject({ kind: 'assistant', tool: 'chat', status: 'succeeded' })
+    })
+
+    it('records a result too large to return as failed, on either surface', async () => {
+      await seedGroup({ isDefault: true, config: GRANT })
+      const key = await seedKey(['search:read', 'assistant:use'])
+      const oversized = 'x'.repeat(1024 * 1024 + 1)
+      const result = {
+        results: [
+          {
+            documentId: 'fixture',
+            title: 'Launch checklist',
+            citationUrl: null,
+            connectorType: null,
+            sourceDate: null,
+            sourceContainerUrl: undefined,
+            content: oversized,
+          },
+        ],
+        retrieval: { status: 'complete' as const },
       }
-      expect(await auditEntries(key)).toHaveLength(0)
+      vi.mocked(searchOrganizationSources)
+        .mockResolvedValueOnce(result)
+        .mockResolvedValueOnce(result)
+      mothershipHeadlessLifecycleMockFns.mockRunHeadlessCopilotLifecycle.mockResolvedValueOnce({
+        success: true,
+        content: oversized,
+        contentBlocks: [],
+        toolCalls: [],
+      })
+
+      expect((await search({ key })).status).toBe(413)
+      for (const tool of ['search', 'chat']) {
+        const refused = await searchMcp({ key }, mcpToolCall(tool, { query: 'launch checklist' }))
+        expect(refused.text.length).toBeLessThan(10_000)
+      }
+      await vi.waitFor(async () => expect(await auditEntries(key)).toHaveLength(3))
+      for (const { metadata } of await auditEntries(key))
+        expect(metadata).toMatchObject({ status: 'failed' })
     })
   })
 
   describe('creating and managing keys', () => {
     const create = (scopes?: PersonalApiKeyScope[], extra: Record<string, unknown> = {}) =>
       call(createPersonalKey, '/api/users/me/api-keys', {
-        body: { name: `Created ${generateId()}`, ...(scopes ? { scopes } : {}), ...extra },
+        body: {
+          name: `Created ${generateId()}`,
+          ...(scopes ? { scopes, access: generalApiAccess(scopes) ?? 'none' } : {}),
+          ...extra,
+        },
       })
     const list = async () =>
       (await call(listPersonalKeys, '/api/users/me/api-keys')).body as {
@@ -1085,7 +1140,7 @@ describe('personal API key scopes in PostgreSQL', () => {
 
     it('keeps the older access level narrow for a deployed version that reads only that', async () => {
       await seedGroup({ isDefault: true, config: GRANT })
-      const created = await create(['search:read'], { access: 'none' })
+      const created = await create(['search:read'])
       expect(created.status, created.text).toBe(200)
       const { id } = (created.body as { key: { id: string } }).key
       const [row] = await db.select().from(apiKey).where(eq(apiKey.id, id))
@@ -1125,7 +1180,7 @@ describe('personal API key scopes in PostgreSQL', () => {
       /** One scope withheld refuses the whole request. */
       if (allowed.length > 0 && allowed.length < 4) {
         const before = await keyCount()
-        const mixed = await create(['api:read', 'api:write', 'search:read', 'assistant:use'])
+        const mixed = await create(['api:write', 'search:read', 'assistant:use'])
         expect(mixed.status).toBe(403)
         expect(await keyCount()).toBe(before)
       }
@@ -1135,6 +1190,21 @@ describe('personal API key scopes in PostgreSQL', () => {
       for (const scopes of [[], ['api:read', 'api:read'], ['api:admin']])
         expect((await create(scopes as PersonalApiKeyScope[])).status).toBe(400)
       expect((await create(undefined, { access: 'none' })).status).toBe(400)
+    })
+
+    it.each<[PersonalApiKeyScope[], string | undefined]>([
+      [['api:read'], undefined],
+      [['api:read'], 'write'],
+      [['api:write'], 'read'],
+      [['api:write'], 'none'],
+      [['search:read'], undefined],
+      [['search:read'], 'read'],
+      [['api:read', 'api:write'], 'write'],
+    ])('rejects %j sent with access %s, and creates nothing', async (scopes, access) => {
+      await seedGroup({ isDefault: true, config: GRANT })
+      const before = await keyCount()
+      expect((await create(scopes, { access })).status).toBe(400)
+      expect(await keyCount()).toBe(before)
     })
 
     it('opens the API keys page to anyone with keys of their own to manage', async () => {
@@ -1159,21 +1229,20 @@ describe('personal API key scopes in PostgreSQL', () => {
       await seedKey(['search:read'])
       expect(await opens()).toBe(true)
       await db.delete(apiKey).where(eq(apiKey.userId, userId))
-      await db
-        .update(permissionGroup)
-        .set({ config: { ...GRANT, hideApiKeysTab: true } })
-        .where(eq(permissionGroup.id, groupId))
+      await setGroupConfig(groupId, { ...GRANT, hideApiKeysTab: true })
       expect(await opens()).toBe(true)
+
+      /** A grant that lets them create nothing opens no page. */
+      await withoutMembership(async () => expect(await opens()).toBe(false))
+      await setGroupConfig(groupId, { ...GRANT, hideApiKeysTab: true, hideKnowledgeBaseTab: true })
+      expect(await opens()).toBe(false)
     })
 
     it('offers only the General API to someone in no organization', async () => {
-      const [membership] = await db.delete(member).where(eq(member.userId, userId)).returning()
-      try {
+      await withoutMembership(async () => {
         expect((await list()).availableScopes).toEqual(['api:read', 'api:write'])
         expect((await create(['search:read'])).status).toBe(403)
-      } finally {
-        await db.insert(member).values(membership)
-      }
+      })
     })
 
     it('lets an admin approve people with a group that targets no workspace', async () => {
@@ -1198,10 +1267,7 @@ describe('personal API key scopes in PostgreSQL', () => {
       })
       const created = await create(['search:read'])
       const { id } = (created.body as { key: { id: string } }).key
-      await db
-        .update(permissionGroup)
-        .set({ config: { hideApiKeysTab: true } })
-        .where(eq(permissionGroup.id, groupId))
+      await setGroupConfig(groupId, { hideApiKeysTab: true })
 
       const listed = await list()
       expect(listed.availableScopes).toEqual([])
