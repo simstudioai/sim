@@ -19,6 +19,10 @@ import { getEnv } from './lib/core/config/env'
 import { isAuthDisabled, isHosted } from './lib/core/config/env-flags'
 import { generateRuntimeCSP } from './lib/core/security/csp'
 import { getClientIp } from './lib/core/utils/request'
+import {
+  DECLARED_BODY_LENGTH_HEADER,
+  PROXY_CLIENT_MAX_BODY_BYTES,
+} from './lib/core/utils/stream-limits'
 import { isNonCanonicalSimHost } from './lib/core/utils/urls'
 
 const logger = createLogger('Proxy')
@@ -394,7 +398,8 @@ export function proxy(request: NextRequest) {
     }
     const isAnonymous = isPublic && isForeignMutation(request)
     if (isAnonymous) dropSignInCookies(request)
-    const response = NextResponse.next(isAnonymous ? { request } : undefined)
+    const declaresLength = forwardDeclaredBodyLength(request)
+    const response = NextResponse.next(isAnonymous || declaresLength ? { request } : undefined)
     applyCorsHeaders(response, policy)
     return response
   }
@@ -478,6 +483,24 @@ export function proxy(request: NextRequest) {
   response.headers.set('X-Frame-Options', 'SAMEORIGIN')
 
   return applyIndexingPolicy(request, response)
+}
+
+/**
+ * Next.js cuts a body past {@link PROXY_CLIENT_MAX_BODY_BYTES} off and rewrites `content-length` to
+ * the bytes it kept, so the route would parse a truncated body and answer 400. The declared length
+ * goes on under {@link DECLARED_BODY_LENGTH_HEADER}, which the route's size check reads, so it
+ * answers 413 instead. A copy the client sent is removed, never trusted. True when the request's
+ * headers changed and have to be forwarded.
+ */
+function forwardDeclaredBodyLength(request: NextRequest): boolean {
+  const supplied = request.headers.has(DECLARED_BODY_LENGTH_HEADER)
+  request.headers.delete(DECLARED_BODY_LENGTH_HEADER)
+  const declared = Number(request.headers.get('content-length'))
+  if (declared > PROXY_CLIENT_MAX_BODY_BYTES) {
+    request.headers.set(DECLARED_BODY_LENGTH_HEADER, String(declared))
+    return true
+  }
+  return supplied
 }
 
 /**

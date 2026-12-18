@@ -44,13 +44,32 @@ export function assertKnownSizeWithinLimit(size: number, maxBytes: number, label
   }
 }
 
-function getContentLength(
-  headers: { get(name: string): string | null } | undefined
-): number | null {
-  const rawLength = headers?.get('content-length')
+/**
+ * The size of a request body past the proxy's limit, as its client declared it. Next.js cuts such
+ * a body off at `PROXY_CLIENT_MAX_BODY_BYTES` and rewrites `content-length` to the bytes it kept,
+ * so `apps/sim/proxy.ts` passes the declared size on under this header; it removes any copy a
+ * client sends.
+ */
+export const DECLARED_BODY_LENGTH_HEADER = 'x-sim-declared-body-length'
+
+/** Next.js's `experimental.proxyClientMaxBodySize` default: the most of a body any proxied route receives. */
+export const PROXY_CLIENT_MAX_BODY_BYTES = 10 * 1024 * 1024
+
+function parseLength(rawLength: string | null | undefined): number | null {
   if (!rawLength) return null
   const parsed = Number.parseInt(rawLength, 10)
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : null
+}
+
+/** The larger of `content-length` and the declared length the proxy forwarded, or null without either. */
+function getContentLength(
+  headers: { get(name: string): string | null } | undefined
+): number | null {
+  const lengths = [
+    parseLength(headers?.get('content-length')),
+    parseLength(headers?.get(DECLARED_BODY_LENGTH_HEADER)),
+  ].filter((length) => length !== null)
+  return lengths.length > 0 ? Math.max(...lengths) : null
 }
 
 export function assertContentLengthWithinLimit(
