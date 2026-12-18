@@ -36,7 +36,7 @@ See [Desktop app on your deployment](/platform/self-hosting/desktop) for server 
 
 ## Deploy with MDM
 
-Each release also includes an installer package, `Sim-<version>-universal.pkg`, on [GitHub releases](https://github.com/simstudioai/sim/releases). Use it with Jamf Pro, Microsoft Intune, Kandji, or another MDM that installs packages.
+Each release also includes an installer package, `Sim-<version>-universal.pkg`, for Jamf Pro, Microsoft Intune, Kandji, or another MDM that installs packages. **[Download the latest package](https://www.sim.ai/api/desktop/update/download?format=pkg)**, or pick a version from [GitHub releases](https://github.com/simstudioai/sim/releases). On a self-hosted deployment, use your own endpoint, such as `https://sim.example.com/api/desktop/update/download?format=pkg`.
 
 - The package is signed with Sim's Developer ID Installer certificate and notarized by Apple.
 - It installs Sim to `/Applications` with no prompts. The bundle identifier is `ai.sim.desktop`.
