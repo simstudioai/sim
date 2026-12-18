@@ -1,5 +1,6 @@
 import {
   GENERAL_API_SCOPES,
+  generalApiScope,
   isGeneralApiScope,
   type PersonalApiKeyScope,
 } from '@sim/db/personal-api-key-scopes'
@@ -48,4 +49,12 @@ export async function personalKeyScopesRefusal(
   return withheld.some(isGeneralApiScope)
     ? capabilityRefusal('api_keys.manage')
     : `You cannot create a key with ${withheld.join(' and ')}. Ask an organization admin for access.`
+}
+
+/** {@link personalKeyScopesRefusal} for the General API key `sim login` mints with `access`. */
+export function generalPersonalKeyRefusal(
+  userId: string,
+  access: 'read' | 'write'
+): Promise<string | null> {
+  return personalKeyScopesRefusal(userId, [generalApiScope(access)])
 }
