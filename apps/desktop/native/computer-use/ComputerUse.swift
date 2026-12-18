@@ -1442,20 +1442,12 @@ final class Driver {
         return position
     }
     func activate(_ app: NSRunningApplication) async throws {
-        func becameActive() async throws -> Bool {
-            for _ in 0..<20 {
-                try checkCancellation()
-                if app.isActive { return true }
-                try await Task.sleep(for: .milliseconds(50))
-            }
-            return false
+        guard app.activate(options: []) else { throw ComputerError("activation_failed", "macOS did not accept app activation.") }
+        for _ in 0..<20 {
+            try checkCancellation()
+            if app.isActive { return }
+            try await Task.sleep(for: .milliseconds(50))
         }
-        if app.activate(options: []), try await becameActive() { return }
-        // Since macOS 14 activation is cooperative: a request from this background helper may be ignored.
-        // Setting the app's AXFrontmost goes through Accessibility, which the user granted for this purpose.
-        let root = AXUIElementCreateApplication(app.processIdentifier)
-        AXUIElementSetMessagingTimeout(root, 1)
-        if AXUIElementSetAttributeValue(root, kAXFrontmostAttribute as CFString, kCFBooleanTrue) == .success, try await becameActive() { return }
         throw ComputerError("activation_failed", "App did not become active; observe before retrying.")
     }
     func execute(_ request: Request) async throws -> [String: Any] {
