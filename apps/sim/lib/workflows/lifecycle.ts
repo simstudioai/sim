@@ -543,6 +543,7 @@ async function archiveWorkflowsInTransaction(
       archivedAt: now,
       updatedAt: now,
       isActive: false,
+      disabledReason: null,
     })
     .where(and(inArray(webhook.workflowId, workflowIds), isNull(webhook.archivedAt)))
 

@@ -6,7 +6,7 @@ import { getPostgresConstraintName, getPostgresErrorCode } from '@sim/utils/erro
 import { generateId } from '@sim/utils/id'
 import { and, eq, inArray, ne } from 'drizzle-orm'
 import { deleteOrphanedOAuthAccount } from '@/lib/credentials/deletion'
-import { resumeConnectorsAfterCredentialReconnect } from '@/lib/knowledge/connectors/credential-recovery'
+import { resumeAfterCredentialReconnect } from '@/lib/credentials/reconnect-recovery'
 import { clearOAuthRefreshFailure } from '@/lib/oauth/credential-service'
 import { captureServerEvent } from '@/lib/posthog/server'
 
@@ -117,7 +117,7 @@ export async function handleCreateCredentialFromDraft(params: {
       .where(eq(schema.credential.id, existingCredential.id))
 
     await clearOAuthRefreshFailure(accountId)
-    await resumeConnectorsAfterCredentialReconnect(accountId, now)
+    await resumeAfterCredentialReconnect(accountId, userId, now)
 
     recordAudit({
       workspaceId: draft.workspaceId,
@@ -243,7 +243,7 @@ export async function handleReconnectCredential(params: {
   )
 
   await clearOAuthRefreshFailure(newAccountId)
-  await resumeConnectorsAfterCredentialReconnect(newAccountId, now)
+  await resumeAfterCredentialReconnect(newAccountId, userId, now)
 
   recordAudit({
     workspaceId,

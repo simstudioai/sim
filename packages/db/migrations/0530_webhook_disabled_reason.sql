@@ -1,0 +1,1 @@
+ALTER TABLE "webhook" ADD COLUMN IF NOT EXISTS "disabled_reason" text;
