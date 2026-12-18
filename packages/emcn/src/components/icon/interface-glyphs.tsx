@@ -284,4 +284,36 @@ export const interfaceGlyphs = {
       </>
     ),
   },
+  /** A run started by hand: the pointer that clicked Run (decision of 2026-12-17). */
+  cursor: {
+    label: 'Cursor',
+    viewBox: '0 0 24 24',
+    draw: (): ReactNode => (
+      <path d='M6.75 3.45 6.75 18.65 10.55 14.85 13.4 20.55 15.3 19.6 12.45 13.9 17.2 13.9z' />
+    ),
+  },
+  /** A run started through the API: the letters themselves (decision of 2026-12-17). */
+  api: {
+    label: 'API',
+    viewBox: '2 2 20 20',
+    draw: (): ReactNode => (
+      <>
+        <path d='M3 17 6.5 7l3.5 10M4.2 13.5h4.6' />
+        <path d='M12.5 17V7h2.75a2.75 2.75 0 0 1 0 5.5H12.5' />
+        <path d='M21 7v10' />
+      </>
+    ),
+  },
+  /** The webhook mark: three hooks, each aimed at the next (decision of 2026-12-17). */
+  webhook: {
+    label: 'Webhook',
+    viewBox: '0 0 24 24',
+    draw: (): ReactNode => (
+      <>
+        <path d='M7 16.33 9 12.87Q9.69 11.67 8.54 9.67A4 4 0 1 1 15.63 5.98' />
+        <path d='M12 7.66 14 11.13Q14.69 12.32 17 12.33A4 4 0 1 1 16.65 20.31' />
+        <path d='M17 16.33 13 16.33Q11.62 16.33 10.47 18.33A4 4 0 1 1 3.73 14.03' />
+      </>
+    ),
+  },
 } as const

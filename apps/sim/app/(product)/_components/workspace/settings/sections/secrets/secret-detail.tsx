@@ -2,7 +2,6 @@
 
 import { useId, useState } from 'react'
 import { Button } from '@sim/emcn/button'
-import { EmptyState } from '@sim/emcn/empty-state'
 import { FieldFrame, TextAreaField } from '@sim/emcn/field'
 import { FailureNotice } from '@sim/emcn/status'
 import { Tabs } from '@sim/emcn/tabs'
@@ -107,12 +106,7 @@ export function SecretDetail({ workspaceId, credentialId, onBack }: SecretDetail
     )
 
   if (!credential)
-    return (
-      <SectionStack>
-        <DetailHeader backLabel='Secrets' onBack={back} title='Secret' />
-        <EmptyState title='Secret not found' />
-      </SectionStack>
-    )
+    return <DetailHeader backLabel='Secrets' onBack={back} title='Secret not found' />
 
   const title = credential.envKey || credential.displayName
   const canEditValue = valueField.canEdit && !valueField.isConflicted
@@ -186,7 +180,6 @@ export function SecretDetail({ workspaceId, credentialId, onBack }: SecretDetail
         }
       >
         <Button
-          size='sm'
           disabled={!canViewUsage}
           disabledReason={
             isPersonal
@@ -197,10 +190,14 @@ export function SecretDetail({ workspaceId, credentialId, onBack }: SecretDetail
         >
           See usage
         </Button>
-        {isWorkspaceSecretAdmin && (
-          <Button size='sm' onClick={() => setSharing(true)}>
-            Share
-          </Button>
+        {isWorkspaceSecretAdmin && <Button onClick={() => setSharing(true)}>Share</Button>}
+        {(isWorkspaceSecretAdmin || canEditValue) && (
+          <SettingsSaveBar
+            dirty={form.isDirty}
+            saving={form.isSaving}
+            onSave={() => void form.save()}
+            onDiscard={form.discard}
+          />
         )}
       </DetailHeader>
       <SettingsSection title='Details'>
@@ -241,14 +238,6 @@ export function SecretDetail({ workspaceId, credentialId, onBack }: SecretDetail
             disabled={!isWorkspaceSecretAdmin}
           />
         </SettingsSection>
-      )}
-      {(isWorkspaceSecretAdmin || canEditValue) && (
-        <SettingsSaveBar
-          dirty={form.isDirty}
-          saving={form.isSaving}
-          onSave={() => void form.save()}
-          onDiscard={form.discard}
-        />
       )}
       {!isPersonal && (
         <CredentialMembers

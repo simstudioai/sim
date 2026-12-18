@@ -292,19 +292,15 @@ function MappingEntry({
       </div>
       {entry.sourceDeleted && (
         <Muted>
-          {`Deleted in the source — its name can't be shown. Map it to an existing ${FORK_RESOURCE_KIND_LABEL[entry.kind] ?? 'resource'} in ${controller.targetWorkspaceName}, or fix the reference in the source and redeploy.`}
+          {`Deleted in the source — its name can't be shown. Map it to an existing ${FORK_RESOURCE_KIND_LABEL[entry.kind] ?? 'resource'} in ${controller.targetWorkspaceName}, or fix the reference in the source and redeploy`}
         </Muted>
       )}
       {entry.candidatesTruncated && (
-        <Muted>Too many targets to list them all — search covers only the ones shown.</Muted>
+        <Muted>Too many targets to list them all — search covers only the ones shown</Muted>
       )}
       {canEditConfigured && (
         <div className={styles.entryEnd}>
-          <Button
-            size='sm'
-            selected={showConfigured}
-            onClick={() => setShowConfigured((value) => !value)}
-          >
+          <Button selected={showConfigured} onClick={() => setShowConfigured((value) => !value)}>
             {showConfigured ? 'Done editing' : 'Edit configuration'}
           </Button>
         </div>
@@ -319,7 +315,7 @@ function MappingEntry({
       ))}
       {usedOnly.length > 0 && (
         <Muted>
-          {`Also used in ${usedOnly.map((workflow) => workflow.workflowName).join(', ')} — no changes required.`}
+          {`Also used in ${usedOnly.map((workflow) => workflow.workflowName).join(', ')} — no changes required`}
         </Muted>
       )}
     </div>

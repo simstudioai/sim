@@ -66,7 +66,7 @@
   align-items: center;
   gap: var(--ui-action-gap);
 }
-/* Lands the empty state's text on the panel title's text edge. */
+/* Lands the empty state's text on the panel title's text edge: the header's inset, then the title's. */
 .emptyFrame {
-  padding-inline: var(--ui-row-inset);
+  padding-inline: calc(var(--spacing-8) + var(--ui-row-inset));
 }

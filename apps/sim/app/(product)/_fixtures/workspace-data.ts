@@ -3,6 +3,7 @@ import type { WorkspaceSummary } from '@/app/(product)/_components/workspace/wor
 import type { Scenario } from '@/app/(product)/_fixtures'
 import { FIXTURE_NOW } from '@/app/(product)/_fixtures/clock'
 import type { ShellWorkspace } from '@/app/(product)/_lib/data/models/shell'
+import { CORE_TRIGGER_ICONS } from '@/app/(product)/_lib/shared/trigger-labels'
 import type {
   RunDetail,
   RunStatus,
@@ -85,11 +86,11 @@ const STRESS_WORKFLOWS = [...WORKFLOWS, { id: 'unbroken', name: UNBROKEN }]
 
 const TRIGGERS: readonly RunTrigger[] = [
   { label: 'Slack', providerId: 'slack' },
-  { label: 'Schedule', icon: 'I046' },
-  { label: 'Manual', icon: 'I074' },
-  { label: 'Webhook', icon: 'I041' },
-  { label: 'API', icon: 'I107' },
-  { label: 'Chat', icon: 'I073' },
+  { label: 'Schedule', icon: CORE_TRIGGER_ICONS.schedule },
+  { label: 'Manual', icon: CORE_TRIGGER_ICONS.manual },
+  { label: 'Webhook', icon: CORE_TRIGGER_ICONS.webhook },
+  { label: 'API', icon: CORE_TRIGGER_ICONS.api },
+  { label: 'Chat', icon: CORE_TRIGGER_ICONS.chat },
 ]
 
 const STATUSES: readonly RunStatus[] = [

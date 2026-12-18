@@ -132,14 +132,23 @@ export function ProviderDetail({ connectorType }: ProviderDetailProps) {
       <SectionStack>
         {header(
           <>
+            {canRemoveSlackSetup && (
+              <Button
+                variant='destructive'
+                disabled={accounts.isFetching}
+                onClick={() => {
+                  connections.resetSlackRemoval()
+                  setRemovingSlackAccounts(true)
+                }}
+              >
+                Remove app setup
+              </Button>
+            )}
             {approved ? (
               (needsSlackSetup ||
                 (connectorAllowed &&
                   (access.admin || (typeMeta.appInstallation && access.members)))) && (
                 <Button
-                  variant='primary'
-                  size='sm'
-                  iconLeft='I074'
                   disabled={
                     pending || (typeMeta.slackApp && (accounts.isPending || accounts.isError))
                   }
@@ -160,8 +169,6 @@ export function ProviderDetail({ connectorType }: ProviderDetailProps) {
               >
                 <span>
                   <Button
-                    variant='primary'
-                    size='sm'
                     disabled={pending || (!access.admin && !access.members)}
                     onClick={() => router.push(sourcesHref)}
                   >
@@ -169,19 +176,6 @@ export function ProviderDetail({ connectorType }: ProviderDetailProps) {
                   </Button>
                 </span>
               </Tooltip>
-            )}
-            {canRemoveSlackSetup && (
-              <Button
-                variant='destructive'
-                size='sm'
-                disabled={accounts.isFetching}
-                onClick={() => {
-                  connections.resetSlackRemoval()
-                  setRemovingSlackAccounts(true)
-                }}
-              >
-                Remove app setup
-              </Button>
             )}
           </>
         )}
@@ -260,7 +254,6 @@ export function ProviderDetail({ connectorType }: ProviderDetailProps) {
             {sources.hasNextPage && !sources.isFetchNextPageError && (
               <ActionRow>
                 <Button
-                  size='sm'
                   disabled={sources.isFetchingNextPage}
                   onClick={() => void sources.fetchNextPage()}
                 >

@@ -8,12 +8,9 @@ import { Icon } from '@sim/emcn/icon'
 import { Menu } from '@sim/emcn/menu'
 import { SearchField } from '@sim/emcn/search-field'
 import { FailureNotice } from '@sim/emcn/status'
-import { Tabs } from '@sim/emcn/tabs'
 import { ControlBar } from '@sim/emcn-platform/control-bar'
 import { getErrorMessage } from '@sim/utils/errors'
-import { useQueryStates } from 'nuqs'
 import { workspacePath } from '@/lib/navigation/paths'
-import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
 import { SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 import {
   SettingsRow,
@@ -21,14 +18,13 @@ import {
 } from '@/app/(product)/_components/settings-parts/settings-section'
 import { ListEnd } from '@/app/(product)/_components/workspace/list-end/list-end'
 import { sortActions } from '@/app/(product)/_components/workspace/resource-table/list-menus'
-import type { WorkspaceSettingsSectionProps } from '@/app/(product)/_components/workspace/settings/section-registry'
 import {
   RECENTLY_DELETED_TYPES_BY_FILTER,
   type RecentlyDeletedItem,
-  recentlyDeletedParsers,
   recentlyDeletedSortParams,
   recentlyDeletedUrlKeys,
   SEARCH_DEBOUNCE_MS,
+  useDeletedItemsWorkspace,
   useRecentlyDeletedItems,
   useRestoreFolder,
   useRestoreKnowledgeBase,
@@ -38,14 +34,12 @@ import {
   useSearchFilterValue,
   useSettingsSearch,
   useUrlSort,
-  type WORKSPACE_RECENTLY_DELETED_FILTERS,
 } from '@/app/(product)/_lib/data/recently-deleted'
 import { useRestoreWorkflow } from '@/app/(product)/_lib/data/workflows/records'
-import { useWorkspaceSettingsSection } from '@/app/(product)/_lib/data/workspace-settings'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
 import { formatInstantDate } from '@/app/(product)/_lib/shared/time'
 
-type WorkspaceFilter = (typeof WORKSPACE_RECENTLY_DELETED_FILTERS)[number]
+type DeletedItemsQuery = Omit<Parameters<typeof useRecentlyDeletedItems>[0], 'workspaceId'>
 type DeletedType = Exclude<RecentlyDeletedItem['type'], 'chat'>
 
 interface DeletedResource {
@@ -54,15 +48,6 @@ interface DeletedResource {
   type: DeletedType
   deletedAt: string
 }
-
-const TABS: readonly { id: WorkspaceFilter; label: string }[] = [
-  { id: 'all', label: 'All' },
-  { id: 'table', label: 'Tables' },
-  { id: 'file', label: 'Files' },
-  { id: 'knowledge', label: 'Knowledge bases' },
-  { id: 'workflow', label: 'Workflows' },
-  { id: 'folder', label: 'Folders' },
-]
 
 const SORT_COLUMNS = [
   { id: 'deleted', label: 'Deleted' },
@@ -122,6 +107,7 @@ function resourcePath(workspaceId: string, { type, id }: DeletedResource): strin
   }
 }
 
+/** Deleted chats belong to the organization and list under their own tab. */
 function isWorkspaceResource(
   item: RecentlyDeletedItem
 ): item is RecentlyDeletedItem & { type: DeletedType } {
@@ -133,27 +119,22 @@ interface RestoredEntry {
   displayIndex: number
 }
 
+interface DeletedItemListProps {
+  workspaceId: string
+  canRestore: boolean
+  query: DeletedItemsQuery
+}
+
 /**
- * What was deleted in this workspace, searched and sorted on the server a page at a time. A
+ * What was deleted in one workspace, searched and sorted on the server a page at a time. A
  * restored row stays in place, says so, and links to where it lives now.
  */
-export default function RecentlyDeletedSection({ workspaceId }: WorkspaceSettingsSectionProps) {
-  const { canMutate: canRestore } = useWorkspaceSettingsSection(workspaceId, 'recently-deleted')
+function DeletedItemList({ workspaceId, canRestore, query }: DeletedItemListProps) {
   const hrefFor = usePlatformHref()
-  const [{ tab }, setFilters] = useQueryStates(recentlyDeletedParsers, recentlyDeletedUrlKeys)
-  const { sort, dir, onSort } = useUrlSort(recentlyDeletedSortParams, recentlyDeletedUrlKeys)
-  const [searchTerm, setSearchTerm] = useSettingsSearch()
-  const debouncedSearch = useSearchFilterValue(searchTerm, SEARCH_DEBOUNCE_MS).trim()
   const [restoringIds, setRestoringIds] = useState<ReadonlySet<string>>(new Set())
   const [restored, setRestored] = useState<ReadonlyMap<string, RestoredEntry>>(new Map())
 
-  const deleted = useRecentlyDeletedItems({
-    workspaceId,
-    filter: tab,
-    search: debouncedSearch,
-    sortBy: sort,
-    sortOrder: dir,
-  })
+  const deleted = useRecentlyDeletedItems({ workspaceId, ...query })
   const restoreWorkflow = useRestoreWorkflow()
   const restoreFolder = useRestoreFolder()
   const restoreTable = useRestoreTable()
@@ -169,14 +150,14 @@ export default function RecentlyDeletedSection({ workspaceId }: WorkspaceSetting
       deletedAt: item.deletedAt,
     }))
   )
-  const normalized = debouncedSearch.toLowerCase()
+  const normalized = query.search?.toLowerCase()
   const listed = new Set(fetched.map((item) => item.id))
   /** Restored rows hold their place until the list refetches without them. */
   const items = [...restored.entries()]
     .filter(
       ([id, entry]) =>
         !listed.has(id) &&
-        RECENTLY_DELETED_TYPES_BY_FILTER[tab].includes(entry.resource.type) &&
+        RECENTLY_DELETED_TYPES_BY_FILTER[query.filter].includes(entry.resource.type) &&
         (!normalized || entry.resource.name.toLowerCase().includes(normalized))
     )
     .map(([, entry]) => entry)
@@ -243,72 +224,80 @@ export default function RecentlyDeletedSection({ workspaceId }: WorkspaceSetting
     }
   }
 
-  const list =
-    deleted.error && !deleted.data ? (
+  if (deleted.error && !deleted.data)
+    return (
       <FailureNotice
         message={getErrorMessage(deleted.error, 'Failed to load deleted items')}
         retrying={deleted.isFetching}
         onRetry={() => void deleted.refetch()}
       />
-    ) : deleted.isLoading && items.length === 0 ? null : items.length === 0 ? (
-      <EmptyState title={debouncedSearch ? 'No matching items' : 'No deleted items'} />
-    ) : (
-      <SettingsSection title='Deleted items'>
-        {items.map((resource) => {
-          const isRestored = restored.has(resource.id)
-          return (
-            <SettingsRow
-              key={resource.id}
-              label={resource.name}
-              leading={<Icon name={TYPE_ICON[resource.type]} />}
-              description={`${TYPE_LABEL[resource.type]} · Deleted ${formatInstantDate(resource.deletedAt)}${
-                canRestore && isRestored
-                  ? PAUSED_AUTOMATION_TYPES.has(resource.type)
-                    ? ' · Restored · schedules and webhooks stay paused'
-                    : ' · Restored'
-                  : ''
-              }`}
-            >
-              {!canRestore ? null : restoringIds.has(resource.id) ? (
-                <Button size='sm' disabled>
-                  Restoring…
-                </Button>
-              ) : isRestored ? (
-                <Button size='sm' href={hrefFor(resourcePath(workspaceId, resource))}>
-                  View
-                </Button>
-              ) : (
-                <Button
-                  size='sm'
-                  disabled={deleted.isPlaceholderData}
-                  onClick={() => void restore(resource)}
-                >
-                  Restore
-                </Button>
-              )}
-            </SettingsRow>
-          )
-        })}
-        {deleted.isFetchNextPageError ? (
-          <FailureNotice
-            message={getErrorMessage(deleted.error, 'Failed to load more deleted items')}
-            retrying={deleted.isFetchingNextPage}
-            onRetry={() => void deleted.fetchNextPage()}
-          />
-        ) : (
-          <ListEnd
-            hasMore={
-              deleted.hasNextPage && !deleted.isFetchingNextPage && !deleted.isPlaceholderData
-            }
-            onLoadMore={() => void deleted.fetchNextPage()}
-          />
-        )}
-      </SettingsSection>
     )
+  if (deleted.isLoading && items.length === 0) return null
+  if (items.length === 0)
+    return <EmptyState title={query.search ? 'No matching items' : 'No deleted items'} />
+  return (
+    <SettingsSection title='Deleted items'>
+      {items.map((resource) => {
+        const isRestored = restored.has(resource.id)
+        return (
+          <SettingsRow
+            key={resource.id}
+            label={resource.name}
+            leading={<Icon name={TYPE_ICON[resource.type]} />}
+            description={`${TYPE_LABEL[resource.type]} · Deleted ${formatInstantDate(resource.deletedAt)}${
+              canRestore && isRestored
+                ? PAUSED_AUTOMATION_TYPES.has(resource.type)
+                  ? ' · Restored · schedules and webhooks stay paused'
+                  : ' · Restored'
+                : ''
+            }`}
+          >
+            {!canRestore ? null : restoringIds.has(resource.id) ? (
+              <Button disabled>Restoring…</Button>
+            ) : isRestored ? (
+              <Button href={hrefFor(resourcePath(workspaceId, resource))}>View</Button>
+            ) : (
+              <Button disabled={deleted.isPlaceholderData} onClick={() => void restore(resource)}>
+                Restore
+              </Button>
+            )}
+          </SettingsRow>
+        )
+      })}
+      {deleted.isFetchNextPageError ? (
+        <FailureNotice
+          message={getErrorMessage(deleted.error, 'Failed to load more deleted items')}
+          retrying={deleted.isFetchingNextPage}
+          onRetry={() => void deleted.fetchNextPage()}
+        />
+      ) : (
+        <ListEnd
+          hasMore={deleted.hasNextPage && !deleted.isFetchingNextPage && !deleted.isPlaceholderData}
+          onLoadMore={() => void deleted.fetchNextPage()}
+        />
+      )}
+    </SettingsSection>
+  )
+}
+
+interface DeletedWorkspaceItemsProps {
+  filter: Exclude<DeletedItemsQuery['filter'], 'chat'>
+}
+
+/**
+ * One workspace's deleted resources of the tab's kind, the workspace picked in the control bar's
+ * filter. There is no list across workspaces yet, so the filter always names one: All keeps the
+ * workspace shown. The list remounts per workspace, so a restored row never shows in another.
+ */
+export function DeletedWorkspaceItems({ filter }: DeletedWorkspaceItemsProps) {
+  const scope = useDeletedItemsWorkspace()
+  const { sort, dir, onSort } = useUrlSort(recentlyDeletedSortParams, recentlyDeletedUrlKeys)
+  const [searchTerm, setSearchTerm] = useSettingsSearch()
+  const search = useSearchFilterValue(searchTerm, SEARCH_DEBOUNCE_MS).trim()
+  const { workspace } = scope
 
   return (
     <SectionStack>
-      <SettingsPageHeader />
       <ControlBar
         search={
           <SearchField
@@ -320,26 +309,40 @@ export default function RecentlyDeletedSection({ workspaceId }: WorkspaceSetting
           />
         }
       >
+        {scope.workspaces.length > 0 && (
+          // One workspace at a time, as the read is per workspace: a value to pick, not a filter to clear.
+          <Menu
+            label='Workspace'
+            triggerSize='default'
+            options={scope.workspaces.map(({ id, name }) => ({ value: id, label: name }))}
+            value={workspace?.id ?? ''}
+            onValueChange={scope.select}
+          />
+        )}
         <Menu
           label='Sort deleted items'
           icon='I050'
+          triggerSize='default'
           align='end'
           actions={sortActions({ columns: SORT_COLUMNS, sort, dir, onSort })}
         />
       </ControlBar>
-      <Tabs
-        label='Deleted item types'
-        current={tab}
-        onSelect={(next) => {
-          const selected = TABS.find((candidate) => candidate.id === next)
-          if (selected) void setFilters({ tab: selected.id })
-        }}
-        items={TABS.map((candidate) => ({
-          id: candidate.id,
-          label: candidate.label,
-          content: candidate.id === tab ? list : null,
-        }))}
-      />
+      {scope.status === 'error' ? (
+        <FailureNotice
+          message={getErrorMessage(scope.error, 'Failed to load workspaces')}
+          retrying={scope.retrying}
+          onRetry={scope.retry}
+        />
+      ) : scope.status === 'pending' ? null : workspace ? (
+        <DeletedItemList
+          key={workspace.id}
+          workspaceId={workspace.id}
+          canRestore={scope.canRestore}
+          query={{ filter, search, sortBy: sort, sortOrder: dir }}
+        />
+      ) : (
+        <EmptyState title='No deleted items' />
+      )}
     </SectionStack>
   )
 }

@@ -74,31 +74,22 @@ export function AccountSettingsRows({
         label={VIEWS['authorized-apps'].title}
         description={VIEWS['authorized-apps'].description}
       >
-        <Button size='sm' href={authorizedAppsHref}>
-          Manage
-        </Button>
+        <Button href={authorizedAppsHref}>Manage</Button>
       </SettingsRow>
       <SettingsRow
         label={VIEWS['organization-accounts'].title}
         description={VIEWS['organization-accounts'].description}
       >
-        <Button size='sm' href={organizationAccountsHref}>
-          Manage
-        </Button>
+        <Button href={organizationAccountsHref}>Manage</Button>
       </SettingsRow>
       <TwoFactorRow organizationId={organizationId} unavailable={actionsUnavailable} />
       <SettingsRow label='Reset password' description='Email yourself a password reset link'>
-        <Button
-          size='sm'
-          disabled={!email || actionsUnavailable}
-          onClick={() => setDialog('reset')}
-        >
+        <Button disabled={!email || actionsUnavailable} onClick={() => setDialog('reset')}>
           Reset password
         </Button>
       </SettingsRow>
       <SettingsRow label='Sign out' description='End your session on this device'>
         <Button
-          size='sm'
           disabled={actionsUnavailable || signingOut}
           onClick={() => {
             setSigningOut(true)
@@ -119,7 +110,6 @@ export function AccountSettingsRows({
       >
         <Button
           variant='destructive'
-          size='sm'
           disabled={!email || actionsUnavailable}
           onClick={() => setDialog('delete')}
         >

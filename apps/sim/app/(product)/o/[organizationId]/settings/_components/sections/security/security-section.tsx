@@ -10,7 +10,10 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { toast } from '@/lib/toast/sink'
 import { SettingsSaveBar } from '@/app/(product)/_components/settings-parts/save-bar'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
-import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
+import {
+  SettingsHeaderActions,
+  SettingsPageHeader,
+} from '@/app/(product)/_components/settings-parts/settings-page'
 import {
   FieldStack,
   Muted,
@@ -106,6 +109,8 @@ function SessionPolicyForm({ organizationId, policy }: SessionPolicyFormProps) {
           error={idleError}
           onChange={setDraftIdle}
         />
+      </FieldStack>
+      <SettingsHeaderActions>
         <SettingsSaveBar
           dirty={dirty}
           saving={updatePolicy.isPending}
@@ -113,7 +118,7 @@ function SessionPolicyForm({ organizationId, policy }: SessionPolicyFormProps) {
           onSave={() => void save()}
           onDiscard={discard}
         />
-      </FieldStack>
+      </SettingsHeaderActions>
       <SettingsRow
         label='End all sessions'
         description='Members must sign in again; your current session stays active'

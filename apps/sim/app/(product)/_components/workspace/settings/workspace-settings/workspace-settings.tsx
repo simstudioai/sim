@@ -157,8 +157,14 @@ export function LiveWorkspaceSettings({
   const settings = useWorkspaceSettings(workspaceId)
   const entry = settings.section(section)
   if (settings.status === 'ready' && !entry && !embedded) notFound()
+  const back = hrefFor(workspacePath(workspaceId, 'settings'))
   const body = entry && (
-    <SettingsBody title={entry.title} description={entry.description} headingLevel='h1'>
+    <SettingsBody
+      title={entry.title}
+      description={entry.description}
+      headingLevel='h1'
+      back={embedded ? undefined : back}
+    >
       {entry.restrictedBy ? (
         <>
           <SettingsPageHeader />
@@ -195,7 +201,7 @@ export function LiveWorkspaceSettings({
     )
   return (
     <DirectoryPage>
-      <DirectoryBack href={hrefFor(workspacePath(workspaceId, 'settings'))} />
+      {(settings.status === 'error' || !body) && <DirectoryBack href={back} />}
       {settings.status === 'error' ? (
         <FailureNotice message='Settings could not be loaded.' onRetry={settings.retry} />
       ) : (

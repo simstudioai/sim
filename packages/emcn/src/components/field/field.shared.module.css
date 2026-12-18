@@ -41,6 +41,12 @@
   text-overflow: ellipsis;
 }
 
+/* A time field reads as text: no native clock glyph, which also crowded the time out of narrow
+ * fields (decision of 2026-12-17). Typing, arrows and the keyboard still set it. */
+.input[type="time"]::-webkit-calendar-picker-indicator {
+  display: none;
+}
+
 .input[data-masked] {
   -webkit-text-security: disc;
 }

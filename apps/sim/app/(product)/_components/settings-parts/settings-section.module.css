@@ -18,8 +18,9 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--gap-section);
-  min-block-size: calc(2 * var(--leading-base) + 2 * var(--padding-control));
-  padding-block: var(--padding-control);
+  min-block-size: calc(2 * var(--leading-base) + 2 * var(--padding-dialog));
+  /* The surface's inline padding, so a row's copy sits as far from the border above as beside it. */
+  padding-block: var(--padding-dialog);
   overflow-wrap: anywhere;
 }
 
@@ -84,7 +85,6 @@
 @container settings-rows (max-width: 30rem) {
   .row {
     gap: var(--gap-form);
-    min-block-size: calc(2 * var(--leading-base) + 2 * var(--padding-control));
     row-gap: var(--gap-icon);
   }
   .row:not([data-field]) {
@@ -110,12 +110,4 @@
     min-block-size: var(--size-touch);
     align-items: stretch;
   }
-}
-
-.saveActions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--gap-icon);
 }

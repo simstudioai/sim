@@ -46,12 +46,7 @@ export function SlackConnections({ connections, renderSetup }: SlackConnectionsP
           label='Slack'
           description='Connect your workspace to ask questions in Slack'
         >
-          <Button
-            size='sm'
-            variant='primary'
-            disabled={!canSetUp}
-            onClick={() => setSetup(slackSetupFor(list))}
-          >
+          <Button disabled={!canSetUp} onClick={() => setSetup(slackSetupFor(list))}>
             {shared ? 'Install Sim Search' : 'Set up'}
           </Button>
         </SettingsRow>

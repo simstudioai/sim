@@ -28,7 +28,4 @@ export const logKeys = {
   stats: () => [...logKeys.all, 'stats'] as const,
   stat: (workspaceId: string | undefined, filters: object) =>
     [...logKeys.stats(), workspaceId ?? '', filters] as const,
-  executionSnapshots: () => [...logKeys.all, 'executionSnapshot'] as const,
-  executionSnapshot: (executionId: string | undefined) =>
-    [...logKeys.executionSnapshots(), executionId ?? ''] as const,
 }

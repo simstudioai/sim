@@ -62,7 +62,6 @@ export function CredentialGroups({
           description='Workspaces have no access until you allow them'
         >
           <Button
-            size='sm'
             disabled={settingUp}
             onClick={() => {
               setSettingUp(true)

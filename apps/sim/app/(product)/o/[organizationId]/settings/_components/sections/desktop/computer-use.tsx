@@ -174,7 +174,6 @@ export function ComputerUseSettings({ allowed, computerUse }: ComputerUseSetting
                 <StatusTag label='Allowed' intent='success' />
               ) : (
                 <Button
-                  size='sm'
                   aria-label={`Open System Settings for ${permission.label}`}
                   disabled={pending}
                   onClick={() =>
@@ -212,7 +211,6 @@ export function ComputerUseSettings({ allowed, computerUse }: ComputerUseSetting
           {approved.map((app) => (
             <SettingsRow key={app.bundleId} label={app.displayName} description={app.bundleId}>
               <Button
-                size='sm'
                 disabled={revoke.isPending}
                 onClick={() =>
                   revoke.mutate(app.bundleId, {

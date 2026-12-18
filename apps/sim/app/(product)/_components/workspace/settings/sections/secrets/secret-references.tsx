@@ -1,7 +1,6 @@
 'use client'
 
 import { ActivityRow } from '@sim/emcn/activity-row'
-import { EmptyState } from '@sim/emcn/empty-state'
 import { Icon } from '@sim/emcn/icon'
 import { FailureNotice } from '@sim/emcn/status'
 import { workspacePath } from '@/lib/navigation/paths'
@@ -24,7 +23,7 @@ import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
  * A capped scan that listed nothing is not "not referenced": it stopped early, so silence would
  * invite deleting a key that blocks past the cap still depend on.
  */
-const TRUNCATED_NOTE = 'This secret is referenced in more places than can be listed here.'
+const TRUNCATED_NOTE = 'This secret is referenced in more places than can be listed here'
 
 /** A custom tool or an MCP server can carry the key more than once, so `id` alone is not a key. */
 function resourceKey(resource: SecretReferenceResourcePayload) {
@@ -55,10 +54,9 @@ export function SecretReferences({ workspaceId, secretName, shadowed }: SecretRe
 
   if (shadowed)
     return (
-      <EmptyState
-        title='Overridden by a workspace variable'
-        description='Every reference to this name resolves to that variable instead.'
-      />
+      <Muted>
+        Every reference to this name resolves to the workspace variable that overrides it
+      </Muted>
     )
   if (isError)
     return (
@@ -71,9 +69,9 @@ export function SecretReferences({ workspaceId, secretName, shadowed }: SecretRe
   if (isPending) return null
   if (data.workflows.length === 0 && data.resources.length === 0)
     return (
-      <EmptyState
-        title={data.truncated ? TRUNCATED_NOTE : 'This secret is not referenced in any workflow.'}
-      />
+      <Muted>
+        {data.truncated ? TRUNCATED_NOTE : 'This secret is not referenced in any workflow'}
+      </Muted>
     )
 
   const linkTo = (section: string, key: string, value: string) => {
@@ -94,6 +92,7 @@ export function SecretReferences({ workspaceId, secretName, shadowed }: SecretRe
           <ResourceList>
             {workflow.blocks.map((block) => (
               <ActivityRow
+                density='comfortable'
                 key={block.blockId}
                 leading={<Icon providerId={block.blockType} />}
                 title={block.blockName}
@@ -109,6 +108,7 @@ export function SecretReferences({ workspaceId, secretName, shadowed }: SecretRe
           <ResourceList>
             {data.resources.map((resource) => (
               <ActivityRow
+                density='comfortable'
                 key={resourceKey(resource)}
                 leading={<Icon name={resource.kind === 'mcp-server' ? 'I126' : 'I127'} />}
                 title={resource.name}

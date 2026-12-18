@@ -1,8 +1,11 @@
 'use client'
 
-import { type ReactNode, useContext, useEffect, useId, useRef } from 'react'
+import { type ReactNode, useContext, useEffect, useId, useRef, useState } from 'react'
 import { parseAsString, useQueryState } from 'nuqs'
+import { createPortal } from 'react-dom'
+import { DirectoryBack } from '@/app/(product)/_components/resource-directory/resource-directory'
 import {
+  SettingsHeaderSlotContext,
   type SettingsHeadingLevel,
   SettingsPageContext,
 } from '@/app/(product)/_components/settings-parts/settings-heading'
@@ -54,6 +57,11 @@ interface SettingsBodyProps {
   /** The page's one-line summary under its title, from the Settings navigation metadata. */
   description?: string
   headingLevel: SettingsHeadingLevel
+  /**
+   * Where the page's Back goes, for a page framed outside the Settings navigation (a workspace's
+   * own Settings). A sub-view's `DetailHeader` brings its own, so this one steps aside for it.
+   */
+  back?: string
   children: ReactNode
 }
 
@@ -62,40 +70,77 @@ interface SettingsBodyProps {
  * the reveal of a row a Settings search result named, and the page's title and description for
  * the open section's {@link SettingsPageHeader}. The body draws no heading of its own: the section
  * renders exactly one header, the page's or a sub-view's `DetailHeader`, so a sub-view never stacks
- * under the page title. The surrounding chrome (breadcrumb, tab bar, navigation) stays outside.
+ * under the page title, and the page shows one way back. The surrounding chrome (breadcrumb, tab
+ * bar, navigation) stays outside.
  */
-export function SettingsBody({ title, description, headingLevel, children }: SettingsBodyProps) {
+export function SettingsBody({
+  title,
+  description,
+  headingLevel,
+  back,
+  children,
+}: SettingsBodyProps) {
   const headingId = useId()
   const reveal = useSettingRowReveal()
+  const [headerActions, attachHeaderActions] = useState<HTMLElement | null>(null)
+  const [subview, attachSubview] = useState<HTMLElement | null>(null)
   return (
     <SettingsPageContext.Provider value={{ title, description, headingLevel, headingId }}>
-      <section ref={reveal} className={styles.body} aria-labelledby={headingId}>
-        {children}
-      </section>
+      <SettingsHeaderSlotContext.Provider
+        value={{ element: headerActions, attach: attachHeaderActions, attachSubview }}
+      >
+        {back && !subview && <DirectoryBack href={back} />}
+        <section ref={reveal} className={styles.body} aria-labelledby={headingId}>
+          {children}
+        </section>
+      </SettingsHeaderSlotContext.Provider>
     </SettingsPageContext.Provider>
   )
 }
 
+interface SettingsPageHeaderProps {
+  /** The page's commands, top right beside its title: its `SettingsSaveBar` among them. */
+  actions?: ReactNode
+}
+
 /**
- * The page's title and description, as its navigation entry names them. A section renders it in
- * its main view and a sub-view renders `DetailHeader` instead, so the page has one header. Outside a
- * {@link SettingsBody} there is no page to name, so it renders nothing.
+ * The page's title and description, as its navigation entry names them, with the page's actions
+ * on the right. A section renders it in its main view and a sub-view renders `DetailHeader`
+ * instead, so the page has one header. Outside a {@link SettingsBody} there is no page to name, so
+ * it renders nothing.
  */
-export function SettingsPageHeader() {
+export function SettingsPageHeader({ actions }: SettingsPageHeaderProps = {}) {
   const page = useContext(SettingsPageContext)
+  const slot = useContext(SettingsHeaderSlotContext)
   if (!page) return null
   return (
     <header className={styles.header}>
-      {page.headingLevel === 'h1' ? (
-        <h1 id={page.headingId} data-type='T076'>
-          {page.title}
-        </h1>
-      ) : (
-        <h2 id={page.headingId} data-type='T076'>
-          {page.title}
-        </h2>
-      )}
-      {page.description && <p data-type='T043'>{page.description}</p>}
+      <div className={styles.heading}>
+        {page.headingLevel === 'h1' ? (
+          <h1 id={page.headingId} data-type='T076'>
+            {page.title}
+          </h1>
+        ) : (
+          <h2 id={page.headingId} data-type='T076'>
+            {page.title}
+          </h2>
+        )}
+        {page.description && <p data-type='T043'>{page.description}</p>}
+      </div>
+      <div ref={slot?.attach} className={styles.actions}>
+        {actions}
+      </div>
     </header>
   )
+}
+
+/**
+ * Places a part's actions, such as a form's `SettingsSaveBar`, top right in the page's header or
+ * its sub-view's `DetailHeader`, for a form that sits below the header which renders it. Outside a
+ * {@link SettingsBody} there is no header, so the actions stay where they are rendered.
+ */
+export function SettingsHeaderActions({ children }: { children: ReactNode }) {
+  const slot = useContext(SettingsHeaderSlotContext)
+  if (!slot) return children
+  return slot.element ? createPortal(children, slot.element) : null
 }

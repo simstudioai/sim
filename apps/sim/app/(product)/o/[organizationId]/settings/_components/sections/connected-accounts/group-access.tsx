@@ -10,6 +10,7 @@ import { Menu } from '@sim/emcn/menu'
 import { SearchField } from '@sim/emcn/search-field'
 import { ControlBar } from '@sim/emcn-platform/control-bar'
 import { parseAsString, useQueryState } from 'nuqs'
+import { SettingsHeaderActions } from '@/app/(product)/_components/settings-parts/settings-page'
 import {
   ActionRow,
   FieldStack,
@@ -66,22 +67,21 @@ export function GroupAccess({
   const searching = search.trim().length > 0
   const existing = editing && data.grants.some((grant) => grant.workspaceId === editing.workspaceId)
   const atLimit = data.grants.length >= MAX_WORKSPACE_GRANTS
-  const addWorkspace = (
-    <Button
-      size='sm'
-      disabled={atLimit}
-      disabledReason={atLimit ? LIMIT_REASON : undefined}
-      onClick={() => {
-        workspaceSearch.setQuery('')
-        setPicked(undefined)
-        setEditing({ workspaceId: '', types: [] })
-      }}
-    >
-      Add workspace
-    </Button>
-  )
   return (
     <SectionStack>
+      <SettingsHeaderActions>
+        <Button
+          disabled={atLimit}
+          disabledReason={atLimit ? LIMIT_REASON : undefined}
+          onClick={() => {
+            workspaceSearch.setQuery('')
+            setPicked(undefined)
+            setEditing({ workspaceId: '', types: [] })
+          }}
+        >
+          Add workspace
+        </Button>
+      </SettingsHeaderActions>
       {data.grants.length > 0 && (
         <ControlBar
           search={
@@ -102,7 +102,6 @@ export function GroupAccess({
           <EmptyState
             title='No workspaces have access'
             description='Let a workspace use accounts from this pool'
-            action={addWorkspace}
           />
         )
       ) : (
@@ -123,9 +122,7 @@ export function GroupAccess({
             return (
               <SettingsRow key={workspace.id} label={workspace.name} description={description}>
                 <ActionRow>
-                  <Button size='sm' onClick={() => setEditing(grant)}>
-                    Edit access
-                  </Button>
+                  <Button onClick={() => setEditing(grant)}>Edit access</Button>
                   <Menu
                     icon='I108'
                     label='Workspace actions'
@@ -143,12 +140,6 @@ export function GroupAccess({
               </SettingsRow>
             )
           })}
-          <SettingsRow
-            label='Grant workspace access'
-            description='Let a workspace use accounts from this pool'
-          >
-            {addWorkspace}
-          </SettingsRow>
         </SettingsSurface>
       )}
       {connectionRequests}

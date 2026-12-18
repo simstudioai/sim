@@ -1,4 +1,4 @@
-import { parseAsStringLiteral } from 'nuqs/server'
+import { parseAsString, parseAsStringLiteral } from 'nuqs/server'
 import {
   RECENTLY_DELETED_SORT_COLUMNS,
   type RecentlyDeletedFilter,
@@ -6,10 +6,11 @@ import {
 import { createSortParams } from '@/lib/url-state'
 
 /**
- * Legacy's tabs without Chats: deleted chats belong to the organization and are restored from its
- * Settings, so the workspace view does not list them twice.
+ * The section's tabs in order: the organization's deleted chats, then legacy's workspace tabs, which
+ * list one workspace's deleted resources.
  */
-export const WORKSPACE_RECENTLY_DELETED_FILTERS = [
+export const RECENTLY_DELETED_TABS = [
+  'chat',
   'all',
   'table',
   'file',
@@ -24,12 +25,17 @@ export const recentlyDeletedSortParams = createSortParams(RECENTLY_DELETED_SORT_
   direction: 'desc',
 })
 
-/** The active type tab; the name filter is the settings-wide `?search=` key. */
+/**
+ * The active tab and the workspace the workspace tabs list; the name filter is the settings-wide
+ * `?search=` key. The workspace has no fixed default: without one the viewer's last opened
+ * workspace stands in.
+ */
 export const recentlyDeletedParsers = {
-  tab: parseAsStringLiteral(WORKSPACE_RECENTLY_DELETED_FILTERS).withDefault('all'),
+  tab: parseAsStringLiteral(RECENTLY_DELETED_TABS).withDefault('chat'),
+  workspace: parseAsString,
 } as const
 
-/** Tab and sort view state: clean URLs, no back-stack churn. */
+/** Tab, workspace and sort view state: clean URLs, no back-stack churn. */
 export const recentlyDeletedUrlKeys = {
   history: 'replace',
   clearOnDefault: true,

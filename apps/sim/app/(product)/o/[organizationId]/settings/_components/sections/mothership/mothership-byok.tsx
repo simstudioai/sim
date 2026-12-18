@@ -51,12 +51,11 @@ export function MothershipByok() {
         )}
         <ActionRow>
           {preview ? (
-            <Button size='sm' disabled={!id} onClick={() => setInspected(id)}>
+            <Button disabled={!id} onClick={() => setInspected(id)}>
               View workspace BYOK keys
             </Button>
           ) : (
             <Button
-              size='sm'
               disabled={!id}
               href={id ? hrefFor(workspacePath(id, 'settings/byok')) : undefined}
             >

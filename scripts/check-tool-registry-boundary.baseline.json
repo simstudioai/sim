@@ -496,19 +496,6 @@
         "apps/sim/lib/api/contracts/index.ts": 33
       }
     },
-    "app/(product)/workspace/[workspaceId]/workflows/runs/[executionId]/page.tsx": {
-      "modules": 2120,
-      "gateways": {
-        "apps/sim/app/(product)/workspace/[workspaceId]/workflows/_components/run-snapshot/run-snapshot.tsx": 2115,
-        "apps/sim/triggers/registry.ts": 649,
-        "apps/sim/blocks/registry.ts": 401,
-        "apps/sim/app/(product)/workspace/[workspaceId]/workflows/_components/snapshot-block/snapshot-block.tsx": 296,
-        "apps/sim/app/(product)/workspace/[workspaceId]/workflows/_components/editor/sub-block/sub-block.tsx": 218,
-        "apps/sim/app/(product)/_lib/data/workflows/index.ts": 162,
-        "apps/sim/app/(product)/_components/workspace/workflows/canvas/workflow-preview/workflow-preview.tsx": 47,
-        "apps/sim/triggers/plane/index.ts": 46
-      }
-    },
     "app/(product)/workspace/page.tsx": {
       "modules": 2649,
       "gateways": {

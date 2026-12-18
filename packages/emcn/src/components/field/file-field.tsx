@@ -4,6 +4,7 @@ import { useId, useState } from 'react'
 import { Button } from '#emcn/components/button/button'
 import styles from '#emcn/components/field/file-field.module.css'
 import { FieldFrame, fieldDescription } from '#emcn/components/field/frame'
+import { Icon } from '#emcn/components/icon/icon'
 
 type FileChoice =
   | {
@@ -33,7 +34,11 @@ type FileFieldProps = FileChoice & {
   hint?: string
 }
 
-/** Choose or drop a file, or several with `multiple`. The caller owns reading and uploading them. */
+/**
+ * Choose or drop a file, or several with `multiple`. The caller owns reading and uploading them.
+ * An `image` tile shows the upload glyph or the chosen image, as Paper's LogoUpload does, and keeps
+ * its words for assistive technology, so they never wrap inside the square.
+ */
 export function FileField({
   label,
   multiple,
@@ -60,13 +65,15 @@ export function FileField({
         data-invalid={error ? true : undefined}
         data-disabled={disabled || undefined}
       >
-        {selection?.previewSrc && (
+        {selection?.previewSrc ? (
           <img className={styles.filePreview} alt='' src={selection.previewSrc} />
+        ) : (
+          kind === 'image' && <Icon name='I117' />
         )}
         <span
           id={`${id}-selection`}
           className={styles.fileCopy}
-          data-visually-hidden={(kind === 'image' && Boolean(selection?.previewSrc)) || undefined}
+          data-visually-hidden={kind === 'image' || undefined}
         >
           <span data-selected={selection ? true : undefined} data-type='T043'>
             {selection?.name ??

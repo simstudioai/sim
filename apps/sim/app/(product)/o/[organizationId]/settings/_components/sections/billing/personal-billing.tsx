@@ -26,7 +26,7 @@ export function PersonalBilling() {
           <>
             <SettingsSection title='Personal billing'>
               <SettingsRow label={billing.planTitle} description={billing.description}>
-                <Button size='sm' disabled={billing.portalPending} onClick={billing.openPortal}>
+                <Button disabled={billing.portalPending} onClick={billing.openPortal}>
                   Manage in Stripe
                 </Button>
               </SettingsRow>

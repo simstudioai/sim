@@ -14,6 +14,7 @@ import { SearchField } from '@sim/emcn/search-field'
 import { StatusTag } from '@sim/emcn/status'
 import { ControlBar } from '@sim/emcn-platform/control-bar'
 import { parseAsString, useQueryState } from 'nuqs'
+import { SettingsHeaderActions } from '@/app/(product)/_components/settings-parts/settings-page'
 import {
   ActionRow,
   FieldStack,
@@ -191,21 +192,20 @@ export function GroupProviders({ data, actions, renderSlackSetup }: GroupProvide
     else return add(item)
   }
   const searching = search.trim().length > 0
-  const addIntegration = (
-    <Button
-      size='sm'
-      disabled={!available.length}
-      disabledReason='Every available integration is already added'
-      onClick={() => {
-        setChoice(null)
-        setCatalog(true)
-      }}
-    >
-      Add integration
-    </Button>
-  )
   return (
     <SectionStack>
+      <SettingsHeaderActions>
+        <Button
+          disabled={!available.length}
+          disabledReason='Every available integration is already added'
+          onClick={() => {
+            setChoice(null)
+            setCatalog(true)
+          }}
+        >
+          Add integration
+        </Button>
+      </SettingsHeaderActions>
       {configured.length > 0 && (
         <ControlBar
           search={
@@ -226,7 +226,6 @@ export function GroupProviders({ data, actions, renderSlackSetup }: GroupProvide
           <EmptyState
             title='No integrations yet'
             description='Choose which integrations people can connect'
-            action={addIntegration}
           />
         )
       ) : (
@@ -248,9 +247,7 @@ export function GroupProviders({ data, actions, renderSlackSetup }: GroupProvide
                     />
                   )}
                   {CONFIGURABLE_PROVIDERS.has(item.provider) && (
-                    <Button size='sm' onClick={() => setConfiguration(item)}>
-                      Configure
-                    </Button>
+                    <Button onClick={() => setConfiguration(item)}>Configure</Button>
                   )}
                   <Menu
                     icon='I108'
@@ -282,17 +279,9 @@ export function GroupProviders({ data, actions, renderSlackSetup }: GroupProvide
               label='App configurations'
               description='Apply this deployment’s current app settings; accounts whose app changed reconnect'
             >
-              <Button size='sm' onClick={() => setReapplying(true)}>
-                Update configurations
-              </Button>
+              <Button onClick={() => setReapplying(true)}>Update configurations</Button>
             </SettingsRow>
           )}
-          <SettingsRow
-            label='Available integrations'
-            description='Choose which integrations people can connect'
-          >
-            {addIntegration}
-          </SettingsRow>
         </SettingsSurface>
       )}
       <Dialog

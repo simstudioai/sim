@@ -316,7 +316,7 @@ export function WorkflowActions({ workspaceId, workflowId }: WorkflowHeaderProps
             {
               id: 'lock',
               label: allBlocksLocked ? 'Unlock workflow' : 'Lock workflow',
-              icon: 'I136' as const,
+              icon: 'lock' as const,
               disabled: !hasBlocks || workflowLocked,
               disabledReason: workflowLocked
                 ? 'Unlock this workflow from its notification or folder menu'

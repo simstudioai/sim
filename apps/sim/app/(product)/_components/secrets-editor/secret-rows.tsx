@@ -9,7 +9,6 @@ import {
   useState,
 } from 'react'
 import { Button } from '@sim/emcn/button'
-import { EmptyState } from '@sim/emcn/empty-state'
 import { AutofillDecoys } from '@sim/emcn/field/autofill-decoys'
 import { SearchField } from '@sim/emcn/search-field'
 import { InlineNotice } from '@sim/emcn/status'
@@ -37,7 +36,11 @@ import styles from '@/app/(product)/_components/secrets-editor/secrets-editor.mo
 import { useServerDraft } from '@/app/(product)/_components/secrets-editor/use-server-draft'
 import { SettingsSaveBar } from '@/app/(product)/_components/settings-parts/save-bar'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
-import { SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
+import {
+  FieldStack,
+  Muted,
+  SectionStack,
+} from '@/app/(product)/_components/settings-parts/settings-parts'
 import {
   clearPendingCredentialCreateRequest,
   createEmptyEnvVar,
@@ -60,6 +63,9 @@ const FULL_ACCESS: SecretRowAccess = { canEdit: true, canReveal: true }
 
 /** Holds a way back behind the Settings leave guard, which asks before dropping unsaved edits. */
 export type GuardBack = (leave: () => void) => void
+
+/** The page's header, given its guarded way back and the actions it places top right. */
+export type SecretsHeader = (guardBack: GuardBack, actions: ReactNode) => ReactNode
 
 /** One titled group of secrets the rows edit and save together with the others. */
 interface SecretScope {
@@ -86,7 +92,7 @@ interface SecretScope {
 export interface SecretRowsProps {
   scopes: SecretScope[]
   isSaving: boolean
-  header?: (guardBack: GuardBack) => ReactNode
+  header: SecretsHeader
   refreshFailure?: ReactNode
   /** The workspace whose pending create requests land in the scope that takes them. */
   createRequestsFor?: string
@@ -116,7 +122,7 @@ function scrollToEnd(grid: HTMLDivElement | null | undefined) {
 /**
  * Every scope's secrets as rows edited in place and saved together: saved secrets rename on blur
  * and edit their value, new ones are typed or pasted as `.env` lines. A scope with nothing saved
- * shows an empty state until the viewer chooses to add one.
+ * shows an empty state until the viewer chooses Add secret in the header.
  */
 export function SecretRows({
   scopes,
@@ -129,7 +135,7 @@ export function SecretRows({
   const [searchTerm, setSearchTerm] = useSettingsSearch()
   const [renaming, setRenaming] = useState<{ scope: number; key: string } | null>(null)
   const [pendingKeyValue, setPendingKeyValue] = useState('')
-  /** Scopes the viewer opened from their empty state, so the blank row there shows. */
+  /** Scopes the viewer opened with Add secret, so the blank row there shows. */
   const [adding, setAdding] = useState<ReadonlySet<number>>(() => new Set())
   const grids = useRef<(HTMLDivElement | null)[]>([])
   const secrets = useServerDraft<SecretsDraft[]>({
@@ -319,10 +325,31 @@ export function SecretRows({
           ? 'Enter both a name and value for each secret'
           : undefined
 
+  const closedScopes = scopes.flatMap((scope, index) =>
+    (scope.canCreate ?? true) && isEmpty(index) ? [index] : []
+  )
+  const actions = (
+    <>
+      {closedScopes.length > 0 && (
+        <Button onClick={() => setAdding((current) => new Set([...current, ...closedScopes]))}>
+          Add secret
+        </Button>
+      )}
+      <SettingsSaveBar
+        dirty={hasChanges}
+        saving={isSaving}
+        blocked={conflict}
+        blockedReason={saveBlockedReason}
+        onSave={() => void handleSave()}
+        onDiscard={resetToSaved}
+      />
+    </>
+  )
+
   return (
     <SectionStack>
       <AutofillDecoys />
-      {header?.(requestSettingsLeave)}
+      {header(requestSettingsLeave, actions)}
       {conflict && (
         <InlineNotice
           intent='warning'
@@ -363,111 +390,94 @@ export function SecretRows({
             <SettingsList
               key={scope.id}
               title={scope.title}
-              empty={{
-                title: scope.noun ? `No ${scope.noun} secrets yet` : 'No secrets yet',
-                action: canCreate ? (
-                  <Button
-                    size='sm'
-                    iconLeft='I074'
-                    onClick={() => setAdding((current) => new Set(current).add(scopeIndex))}
-                  >
-                    Add secret
-                  </Button>
-                ) : undefined,
-              }}
+              empty={{ title: scope.noun ? `No ${scope.noun} secrets yet` : 'No secrets yet' }}
             />
           )
         return (
           <SettingsList key={scope.id} title={scope.title}>
-            <div
-              className={styles.grid}
-              ref={(grid) => {
-                grids.current[scopeIndex] = grid
-              }}
-            >
-              {entries.map(([key, value]) => {
-                const access = scope.rowAccess?.get(key) ?? FULL_ACCESS
-                const canEdit = canCreate && access.canEdit
-                const credentialId = access.credentialId
-                return (
-                  <SavedRow
-                    key={key}
+            <FieldStack>
+              <div
+                className={styles.grid}
+                ref={(grid) => {
+                  grids.current[scopeIndex] = grid
+                }}
+              >
+                {entries.map(([key, value]) => {
+                  const access = scope.rowAccess?.get(key) ?? FULL_ACCESS
+                  const canEdit = canCreate && access.canEdit
+                  const credentialId = access.credentialId
+                  return (
+                    <SavedRow
+                      key={key}
+                      scope={scope.id}
+                      envKey={key}
+                      value={value}
+                      pendingKey={
+                        renaming?.scope === scopeIndex && renaming.key === key
+                          ? pendingKeyValue
+                          : null
+                      }
+                      canEdit={canEdit}
+                      canReveal={access.canReveal}
+                      overridden={isOverridden(scopeIndex, key)}
+                      onRenameStart={() => {
+                        setRenaming({ scope: scopeIndex, key })
+                        setPendingKeyValue(key)
+                      }}
+                      onPendingKeyChange={setPendingKeyValue}
+                      onRenameEnd={() => endRename(scopeIndex, key, value)}
+                      onValueChange={(next) =>
+                        editScope(scopeIndex, (current) => {
+                          const variables = { ...current.variables }
+                          setRecordValue(variables, key, next)
+                          return { ...current, variables }
+                        })
+                      }
+                      onDelete={() =>
+                        editScope(scopeIndex, (current) => {
+                          const variables = { ...current.variables }
+                          delete variables[key]
+                          return { ...current, variables }
+                        })
+                      }
+                      onViewDetails={
+                        credentialId && onViewDetails
+                          ? () => requestSettingsLeave(() => onViewDetails(credentialId))
+                          : undefined
+                      }
+                    />
+                  )
+                })}
+                {rows.map(({ row, originalIndex }) => (
+                  <NewRow
+                    key={row.id ?? originalIndex}
                     scope={scope.id}
-                    envKey={key}
-                    value={value}
-                    pendingKey={
-                      renaming?.scope === scopeIndex && renaming.key === key
-                        ? pendingKeyValue
-                        : null
+                    noun={scope.noun}
+                    envVar={row}
+                    index={originalIndex}
+                    duplicate={duplicates[scopeIndex].has(row.key)}
+                    overridden={isOverridden(scopeIndex, row.key)}
+                    onUpdate={(index, field, next) =>
+                      editScope(scopeIndex, (current) => ({
+                        ...current,
+                        rows: updateEnvVarArray(current.rows, index, field, next),
+                      }))
                     }
-                    canEdit={canEdit}
-                    canReveal={access.canReveal}
-                    overridden={isOverridden(scopeIndex, key)}
-                    onRenameStart={() => {
-                      setRenaming({ scope: scopeIndex, key })
-                      setPendingKeyValue(key)
-                    }}
-                    onPendingKeyChange={setPendingKeyValue}
-                    onRenameEnd={() => endRename(scopeIndex, key, value)}
-                    onValueChange={(next) =>
-                      editScope(scopeIndex, (current) => {
-                        const variables = { ...current.variables }
-                        setRecordValue(variables, key, next)
-                        return { ...current, variables }
-                      })
-                    }
+                    onPaste={(event) => handlePaste(scopeIndex, event)}
                     onDelete={() =>
-                      editScope(scopeIndex, (current) => {
-                        const variables = { ...current.variables }
-                        delete variables[key]
-                        return { ...current, variables }
-                      })
-                    }
-                    onViewDetails={
-                      credentialId && onViewDetails
-                        ? () => requestSettingsLeave(() => onViewDetails(credentialId))
-                        : undefined
+                      editScope(scopeIndex, (current) => ({
+                        ...current,
+                        rows: removeSecretRow(current.rows, originalIndex),
+                      }))
                     }
                   />
-                )
-              })}
-              {rows.map(({ row, originalIndex }) => (
-                <NewRow
-                  key={row.id ?? originalIndex}
-                  scope={scope.id}
-                  noun={scope.noun}
-                  envVar={row}
-                  index={originalIndex}
-                  duplicate={duplicates[scopeIndex].has(row.key)}
-                  overridden={isOverridden(scopeIndex, row.key)}
-                  onUpdate={(index, field, next) =>
-                    editScope(scopeIndex, (current) => ({
-                      ...current,
-                      rows: updateEnvVarArray(current.rows, index, field, next),
-                    }))
-                  }
-                  onPaste={(event) => handlePaste(scopeIndex, event)}
-                  onDelete={() =>
-                    editScope(scopeIndex, (current) => ({
-                      ...current,
-                      rows: removeSecretRow(current.rows, originalIndex),
-                    }))
-                  }
-                />
-              ))}
-            </div>
+                ))}
+              </div>
+            </FieldStack>
           </SettingsList>
         )
       })}
-      {noMatches && <EmptyState title='No matching secrets' />}
-      <SettingsSaveBar
-        dirty={hasChanges}
-        saving={isSaving}
-        blocked={conflict}
-        blockedReason={saveBlockedReason}
-        onSave={() => void handleSave()}
-        onDiscard={resetToSaved}
-      />
+      {noMatches && <Muted>No matching secrets</Muted>}
     </SectionStack>
   )
 }

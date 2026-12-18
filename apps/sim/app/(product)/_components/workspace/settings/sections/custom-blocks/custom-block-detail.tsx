@@ -11,17 +11,13 @@ import { compareStrings } from '@sim/utils/string'
 import { toast } from '@/lib/toast/sink'
 import { SettingsSaveBar } from '@/app/(product)/_components/settings-parts/save-bar'
 import {
-  ActionRow,
   DetailHeader,
   FieldStack,
   FormFieldset,
   Muted,
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
-import {
-  SettingsRow,
-  SettingsSection,
-} from '@/app/(product)/_components/settings-parts/settings-section'
+import { SettingsSection } from '@/app/(product)/_components/settings-parts/settings-section'
 import { SwitchRow } from '@/app/(product)/_components/settings-parts/switch-row'
 import { BlockInputs } from '@/app/(product)/_components/workspace/settings/sections/custom-blocks/block-inputs'
 import { BlockOutputs } from '@/app/(product)/_components/workspace/settings/sections/custom-blocks/block-outputs'
@@ -413,7 +409,37 @@ export function CustomBlockDetail({ existing, workspaceId, onBack }: CustomBlock
         onBack={() => requestSettingsLeave(onBack)}
         title={existing?.name || 'New block'}
         description='Publish a deployed workflow as a reusable, organization-wide block'
-      />
+      >
+        {isCreate ? (
+          <Button disabled={saveDisabled || saving} onClick={() => void handleSave()}>
+            {saving ? 'Creating…' : 'Create block'}
+          </Button>
+        ) : (
+          canManageBlock && (
+            <>
+              <Button
+                variant='destructive'
+                disabled={remove.isPending}
+                onClick={() => {
+                  setConfirmationText('')
+                  setShowDelete(true)
+                  // The warning must reflect the organization's current usage, not a cached count.
+                  void usageCountsQuery.refetch()
+                }}
+              >
+                Delete
+              </Button>
+              <SettingsSaveBar
+                dirty={dirty}
+                saving={saving}
+                blocked={saveDisabled}
+                onSave={() => void handleSave()}
+                onDiscard={handleDiscard}
+              />
+            </>
+          )
+        )}
+      </DetailHeader>
       <FormFieldset disabled={fieldsDisabled}>
         <BlockSource
           existing={existing}
@@ -432,7 +458,7 @@ export function CustomBlockDetail({ existing, workspaceId, onBack }: CustomBlock
           <FieldStack>
             <FileField
               kind='image'
-              label='Icon (square)'
+              label='Icon'
               accept={ICON_ACCEPT}
               optional
               disabled={fieldsDisabled}
@@ -494,48 +520,6 @@ export function CustomBlockDetail({ existing, workspaceId, onBack }: CustomBlock
           />
         </SettingsSection>
       </FormFieldset>
-      {isCreate ? (
-        <ActionRow>
-          <Button
-            variant='primary'
-            disabled={saveDisabled || saving}
-            onClick={() => void handleSave()}
-          >
-            {saving ? 'Creating…' : 'Create block'}
-          </Button>
-        </ActionRow>
-      ) : (
-        canManageBlock && (
-          <SettingsSaveBar
-            dirty={dirty}
-            saving={saving}
-            blocked={saveDisabled}
-            onSave={() => void handleSave()}
-            onDiscard={handleDiscard}
-          />
-        )
-      )}
-      {existing && canManageBlock && (
-        <SettingsSection title='Manage block'>
-          <SettingsRow
-            label='Delete block'
-            description='Remove this block for everyone who uses it'
-          >
-            <Button
-              variant='destructive'
-              disabled={remove.isPending}
-              onClick={() => {
-                setConfirmationText('')
-                setShowDelete(true)
-                // The warning must reflect the organization's current usage, not a cached count.
-                void usageCountsQuery.refetch()
-              }}
-            >
-              Delete
-            </Button>
-          </SettingsRow>
-        </SettingsSection>
-      )}
       {existing && (
         <AlertDialog
           target={showDelete}

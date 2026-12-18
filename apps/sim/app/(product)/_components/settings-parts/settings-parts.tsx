@@ -1,9 +1,12 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import { type ReactNode, useContext } from 'react'
 import { Button } from '@sim/emcn/button'
 import { PageOverflow } from '@sim/emcn-platform/page-column'
-import { useSettingsHeading } from '@/app/(product)/_components/settings-parts/settings-heading'
+import {
+  SettingsHeaderSlotContext,
+  useSettingsHeading,
+} from '@/app/(product)/_components/settings-parts/settings-heading'
 import styles from '@/app/(product)/_components/settings-parts/settings-parts.module.css'
 
 interface ChildrenProps {
@@ -104,7 +107,8 @@ type DetailHeaderProps = DetailHeaderContent &
 
 /**
  * A sub-view's way back, title and actions. It takes the place of the page's `SettingsPageHeader`,
- * so it renders the page's heading.
+ * so it renders the page's heading. Its actions, the sub-view's `SettingsSaveBar` among them, sit
+ * top right beside the title.
  */
 export function DetailHeader({
   backLabel,
@@ -115,8 +119,9 @@ export function DetailHeader({
   children,
 }: DetailHeaderProps) {
   const heading = useSettingsHeading()
+  const slot = useContext(SettingsHeaderSlotContext)
   return (
-    <header className={styles.detailHeader}>
+    <header ref={slot?.attachSubview} className={styles.detailHeader}>
       <div className={styles.back}>
         <Button size='sm' href={backHref ? backHref : undefined} onClick={onBack}>
           {backLabel}
@@ -139,7 +144,9 @@ export function DetailHeader({
             </p>
           )}
         </div>
-        {children && <div className={styles.actions}>{children}</div>}
+        <div ref={slot?.attach} className={styles.headerActions}>
+          {children}
+        </div>
       </div>
     </header>
   )

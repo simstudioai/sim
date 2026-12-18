@@ -18,10 +18,7 @@ import {
   FormFieldset,
   Muted,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
-import {
-  SettingsRow,
-  SettingsSection,
-} from '@/app/(product)/_components/settings-parts/settings-section'
+import { SettingsSection } from '@/app/(product)/_components/settings-parts/settings-section'
 import {
   customPatternError,
   getEntityGroupsForLanguage,
@@ -98,7 +95,6 @@ function CustomPatternsEditor({
       })}
       <ActionRow>
         <Button
-          size='sm'
           iconLeft='I074'
           disabled={patterns.length >= MAX_CUSTOM_PII_PATTERNS}
           onClick={() => {
@@ -249,11 +245,9 @@ interface AddOverrideProps {
 function AddOverride({ dirty, isSaving, disabled, onDiscard, onSave }: AddOverrideProps) {
   useSettingsUnsavedGuard({ isDirty: dirty, navigationBlocked: isSaving, onDiscard })
   return (
-    <ActionRow>
-      <Button variant='primary' disabled={disabled || isSaving} onClick={onSave}>
-        {isSaving ? 'Adding…' : 'Add override'}
-      </Button>
-    </ActionRow>
+    <Button disabled={disabled || isSaving} onClick={onSave}>
+      {isSaving ? 'Adding…' : 'Add override'}
+    </Button>
   )
 }
 
@@ -295,7 +289,34 @@ export function PolicyDetail({
             ? 'Applied to every workspace without its own override'
             : 'Overrides the organization defaults for the selected workspaces'
         }
-      />
+      >
+        {canRemove && (
+          <Button variant='destructive' onClick={() => setConfirmingRemove(true)}>
+            Remove override
+          </Button>
+        )}
+        {isNew ? (
+          <AddOverride
+            dirty={dirty}
+            isSaving={isSaving}
+            disabled={draft.workspaceIds.length === 0}
+            onDiscard={onDiscard}
+            onSave={onSave}
+          />
+        ) : (
+          <SettingsSaveBar
+            dirty={dirty}
+            saving={isSaving}
+            blockedReason={
+              !isOrg && draft.workspaceIds.length === 0
+                ? 'Select at least one workspace'
+                : undefined
+            }
+            onSave={onSave}
+            onDiscard={onDiscard}
+          />
+        )}
+      </DetailHeader>
       <FormFieldset disabled={isSaving}>
         {!isOrg && (
           <SettingsSection title='Workspaces'>
@@ -311,16 +332,6 @@ export function PolicyDetail({
                 onValueChange={(workspaceIds) => onChange({ ...draft, workspaceIds })}
               />
             </FieldStack>
-            {canRemove && (
-              <SettingsRow
-                label='Remove override'
-                description='Use the organization defaults for these workspaces'
-              >
-                <Button variant='destructive' onClick={() => setConfirmingRemove(true)}>
-                  Remove override
-                </Button>
-              </SettingsRow>
-            )}
           </SettingsSection>
         )}
         <SettingsSection title='Retention'>
@@ -382,7 +393,6 @@ export function PolicyDetail({
                 />
                 <ActionRow>
                   <Button
-                    size='sm'
                     disabled={draft.piiStages[activeStage].entityTypes.length === 0}
                     onClick={() =>
                       // Clearing entity types leaves custom patterns, so the stage may stay on.
@@ -404,25 +414,6 @@ export function PolicyDetail({
           </FieldStack>
         </SettingsSection>
       </FormFieldset>
-      {isNew ? (
-        <AddOverride
-          dirty={dirty}
-          isSaving={isSaving}
-          disabled={draft.workspaceIds.length === 0}
-          onDiscard={onDiscard}
-          onSave={onSave}
-        />
-      ) : (
-        <SettingsSaveBar
-          dirty={dirty}
-          saving={isSaving}
-          blockedReason={
-            !isOrg && draft.workspaceIds.length === 0 ? 'Select at least one workspace' : undefined
-          }
-          onSave={onSave}
-          onDiscard={onDiscard}
-        />
-      )}
       <AlertDialog
         target={confirmingRemove}
         onClose={() => setConfirmingRemove(false)}

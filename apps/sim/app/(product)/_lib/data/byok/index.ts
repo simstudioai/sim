@@ -22,16 +22,11 @@ export { MiniMaxIcon } from '@/components/icons/minimax'
 export { QwenIcon } from '@/components/icons/qwen'
 export { type BYOKProviderId, maxByokKeysForProvider } from '@/lib/api/contracts/byok-keys'
 export { useDeploymentShape } from '@/lib/core/config/deployment-shape'
-export { byokScopeParam, byokScopeUrlKeys } from '@/lib/settings/search-params'
 export { getAccessCatalogHref, useCanRequestMore } from '@/app/(product)/_lib/data/requests'
 export {
   useBYOKKeys,
   useDeleteBYOKKey,
-  useDeleteOrganizationBYOKKey,
   useInheritedBYOKStatus,
-  useOrganizationBYOKKeys,
   useUpsertBYOKKey,
-  useUpsertOrganizationBYOKKey,
 } from '@/hooks/queries/byok-keys'
 export { useSettingsSearch } from '@/hooks/use-settings-search'
-export { isPiSupportedProvider } from '@/providers/pi-providers'

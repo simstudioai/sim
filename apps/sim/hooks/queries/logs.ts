@@ -13,8 +13,6 @@ import {
 import { isApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import {
-  type ExecutionSnapshotData,
-  getExecutionSnapshotContract,
   getLogByExecutionIdContract,
   getLogDetailContract,
   type ListLogsQuery,
@@ -37,7 +35,6 @@ export const NEW_LOG_COUNT_STALE_TIME = 10 * 1000
 const LOG_SNAPSHOT_UPDATES_STALE_TIME = 60 * 1000
 const LOG_DETAIL_STALE_TIME = 30 * 1000
 const LOG_BY_EXECUTION_STALE_TIME = 30 * 1000
-const EXECUTION_SNAPSHOT_STALE_TIME = 5 * 60 * 1000
 const CANCELLATION_POLL_INTERVAL_MS = 750
 const CANCELLATION_POLL_ATTEMPTS = 20
 
@@ -483,32 +480,6 @@ async function pollForTerminalExecution(params: {
     )
   }
   throw new Error('Stop requested, but the run may still be running')
-}
-
-export type { ExecutionSnapshotData }
-
-async function fetchExecutionSnapshot(
-  executionId: string,
-  signal?: AbortSignal
-): Promise<ExecutionSnapshotData> {
-  const data = await requestJson(getExecutionSnapshotContract, {
-    params: { executionId },
-    signal,
-  })
-  if (!data) {
-    throw new Error('No execution snapshot data returned')
-  }
-
-  return data
-}
-
-export function useExecutionSnapshot(executionId: string | undefined) {
-  return useQuery({
-    queryKey: logKeys.executionSnapshot(executionId),
-    queryFn: ({ signal }) => fetchExecutionSnapshot(executionId as string, signal),
-    enabled: Boolean(executionId),
-    staleTime: EXECUTION_SNAPSHOT_STALE_TIME,
-  })
 }
 
 export function useCancelExecution(workspaceId: string) {

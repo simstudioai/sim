@@ -18,10 +18,12 @@ export function LogResource({ workspaceId, logId, executionId }: LogResourceProp
   const resolved = useLogResourceExecution(workspaceId, logId, executionId)
   if (resolved.missing)
     return (
-      <EmptyState
-        title='Log not found'
-        description='This log may have been deleted or is no longer available.'
-      />
+      <div className={styles.notice}>
+        <EmptyState
+          title='Log not found'
+          description='This log may have been deleted or is no longer available'
+        />
+      </div>
     )
   if (resolved.read.status === 'error')
     return (

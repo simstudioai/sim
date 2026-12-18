@@ -8,7 +8,6 @@ import { SecretField } from '@sim/emcn/field/value-fields'
 import { toError } from '@sim/utils/errors'
 import { toast } from '@/lib/toast/sink'
 import {
-  ActionRow,
   DetailHeader,
   FieldStack,
   FormFieldset,
@@ -151,7 +150,15 @@ export function DrainCreate({ organizationId, onBack, onCreated }: DrainCreatePr
         onBack={() => guard.guardBack(onBack)}
         title='New drain'
         description='Export logs, chats and runs to your own storage or observability stack on a schedule'
-      />
+      >
+        <Button
+          disabled={!canSubmit || createDrain.isPending}
+          disabledReason={canSubmit ? undefined : 'Name the drain and complete its destination'}
+          onClick={() => void submit()}
+        >
+          {createDrain.isPending ? 'Creating…' : 'Create drain'}
+        </Button>
+      </DetailHeader>
       <FormFieldset disabled={createDrain.isPending}>
         <SettingsSection title='Drain'>
           <FieldStack>
@@ -200,16 +207,6 @@ export function DrainCreate({ organizationId, onBack, onCreated }: DrainCreatePr
             ))}
           </FieldStack>
         </SettingsSection>
-        <ActionRow>
-          <Button
-            variant='primary'
-            disabled={!canSubmit || createDrain.isPending}
-            onClick={() => void submit()}
-          >
-            {createDrain.isPending ? 'Creating…' : 'Create drain'}
-          </Button>
-          {!canSubmit && <Muted>Name the drain and complete its destination</Muted>}
-        </ActionRow>
       </FormFieldset>
     </SectionStack>
   )

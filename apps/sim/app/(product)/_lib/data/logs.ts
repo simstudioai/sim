@@ -6,12 +6,7 @@ import { toRecord } from '@sim/utils/object'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { type inferParserType, useQueryStates } from 'nuqs'
 import { isApiClientError } from '@/lib/api/client/errors'
-import {
-  type LogTraceSpan,
-  traceSpansSchema,
-  type WorkflowLogDetail,
-  type WorkflowLogSummary,
-} from '@/lib/api/contracts/logs'
+import type { LogTraceSpan, WorkflowLogDetail, WorkflowLogSummary } from '@/lib/api/contracts/logs'
 import { BASE_EXECUTION_CHARGE } from '@/lib/billing/constants'
 import {
   apportionCredits,
@@ -20,7 +15,6 @@ import {
 } from '@/lib/billing/credits/conversion'
 import { isSafeHttpUrl } from '@/lib/core/utils/urls'
 import { filterHiddenOutputKeys } from '@/lib/logs/execution/trace-spans/trace-spans'
-import { getEndDateFromTimeRange, getStartDateFromTimeRange } from '@/lib/logs/time-range'
 import { toast } from '@/lib/toast/sink'
 import { useChatHandoff } from '@/app/(product)/_lib/data/chat-handoff'
 import {
@@ -28,7 +22,11 @@ import {
   useWorkspaceRole,
 } from '@/app/(product)/_lib/data/workspace-capabilities'
 import { compareText, LOCALE } from '@/app/(product)/_lib/shared/time'
-import { CORE_TRIGGER_LABELS, triggerLabel } from '@/app/(product)/_lib/shared/trigger-labels'
+import {
+  CORE_TRIGGER_ICONS,
+  CORE_TRIGGER_LABELS,
+  triggerLabel,
+} from '@/app/(product)/_lib/shared/trigger-labels'
 import {
   queryRead,
   type RunCost,
@@ -52,7 +50,6 @@ import {
   mergeNewLogsIntoSnapshot,
   trimLogsSnapshotToFirstPage,
   useCancelExecution,
-  useExecutionSnapshot,
   useLogByExecutionId,
   useLogDetail,
   useLogSnapshotUpdates,
@@ -63,7 +60,6 @@ import {
 import { getWorkflowListQueryOptions } from '@/hooks/queries/utils/workflow-list-query'
 import { CORE_TRIGGER_TYPES } from '@/stores/logs/filters/types'
 import type { ChatContext } from '@/stores/panel'
-import type { WorkflowState } from '@/stores/workflows/workflow/types'
 import { normalizeToolId } from '@/tools/normalize'
 
 type RunListView = inferParserType<typeof runListParams>
@@ -100,7 +96,7 @@ export const RUN_TRIGGER_OPTIONS = CORE_TRIGGER_TYPES.map((type) => ({
 function runTrigger(trigger: string | null): RunTrigger {
   if (!trigger) return { label: 'Unknown' }
   const core = CORE_TRIGGER_TYPES.find((type) => type === trigger)
-  if (core) return { label: TRIGGER_LABEL[core] }
+  if (core) return { label: TRIGGER_LABEL[core], icon: CORE_TRIGGER_ICONS[core] }
   return { label: triggerLabel(trigger), providerId: trigger }
 }
 
@@ -174,8 +170,8 @@ interface RunCommandsTarget {
   retryable: boolean
   stoppable: boolean
   stopping: boolean
-  /** A workflow run has a frozen snapshot; a Sim job does not. */
-  snapshot: boolean
+  /** A workflow run, which Troubleshoot can read; a Sim job is not one. */
+  workflowRun: boolean
 }
 
 function commandsTarget(log: WorkflowLogSummary & { executionId: string }): RunCommandsTarget {
@@ -189,7 +185,7 @@ function commandsTarget(log: WorkflowLogSummary & { executionId: string }): RunC
       (log.status === 'running' || log.status === 'pending' || log.status === 'cancelling') &&
       workflowId !== null,
     stopping: log.status === 'cancelling',
-    snapshot: log.trigger !== 'mothership',
+    workflowRun: log.trigger !== 'mothership',
   }
 }
 
@@ -622,24 +618,6 @@ export function useRunListView(workspaceId: string): RunListView {
   return useMemo(() => (sort === view.sort ? view : { ...view, sort }), [view, sort])
 }
 
-/**
- * Where legacy's Export downloads the view's runs as CSV: the same filters the list reads, through
- * the logs export route.
- */
-export function runExportHref(workspaceId: string, view: RunListView) {
-  const filters = viewFilters(view)
-  const params = new URLSearchParams({ workspaceId })
-  if (filters.level !== 'all') params.set('level', filters.level)
-  if (filters.triggers.length > 0) params.set('triggers', filters.triggers.join(','))
-  if (filters.workflowIds.length > 0) params.set('workflowIds', filters.workflowIds.join(','))
-  if (filters.folderIds.length > 0) params.set('folderIds', filters.folderIds.join(','))
-  const start = getStartDateFromTimeRange(filters.timeRange, filters.startDate)
-  if (start) params.set('startDate', start.toISOString())
-  const end = getEndDateFromTimeRange(filters.timeRange, filters.endDate)
-  if (end) params.set('endDate', end.toISOString())
-  return `/api/logs/export?${params}`
-}
-
 /** The Workflow and Folder filters' choices: the workspace's workflows and workflow folders. */
 export function useRunFilterOptions(workspaceId: string) {
   const workflows = useQuery(getWorkflowListQueryOptions(workspaceId)).data ?? []
@@ -782,10 +760,6 @@ function useRunLog(workspaceId: string, executionId: string) {
   const traces = useTraceVisibility(workspaceId)
   const log = query.data && { ...query.data, executionId }
   const traced = traces === 'shown'
-  const executed =
-    log !== undefined &&
-    log.trigger !== 'mothership' &&
-    ((log.trigger === 'manual' && Boolean(log.duration)) || Boolean(log.executionData.traceSpans))
   return {
     log,
     traced,
@@ -794,17 +768,14 @@ function useRunLog(workspaceId: string, executionId: string) {
         ? { status: 'pending' as const }
         : queryRead(query, 'This run could not be loaded.'),
     missing: isApiClientError(query.error) && query.error.status === 404,
-    /** Legacy offers the frozen workflow of a workflow run whose trace the viewer may read. */
-    hasSnapshot: traced && executed,
   }
 }
 
 /**
- * One run by its execution: its details, what its commands may do, and whether it has a snapshot,
- * with the log it was read from for a surface that shows more of it, such as a table cell's run.
+ * One run by its execution: its details and what its commands may do, with the log it was read from for a surface that shows more of it, such as a table cell's run.
  */
 export function useLiveRun(workspaceId: string, executionId: string) {
-  const { log, traced, read, missing, hasSnapshot } = useRunLog(workspaceId, executionId)
+  const { log, traced, read, missing } = useRunLog(workspaceId, executionId)
   return {
     read,
     missing,
@@ -812,7 +783,6 @@ export function useLiveRun(workspaceId: string, executionId: string) {
     traced,
     run: log && toRunDetail(log, traced),
     commands: log && commandsTarget(log),
-    hasSnapshot,
   }
 }
 
@@ -889,10 +859,6 @@ export function useRunCommands(workspaceId: string) {
   const troubleshoot = useTroubleshootRun()
   return {
     canStop: canEdit,
-    /** Legacy's Export needs edit access too. */
-    canExport: canEdit && isCapabilityAllowed('logs.export'),
-    /** Export shows, if disabled for a reader, unless the permission group withholds it. */
-    exportOffered: isCapabilityAllowed('logs.export'),
     /** The viewer's permission group may withhold cost, which the runs then arrive without. */
     canViewCost: isCapabilityAllowed('logs.cost'),
     stopping: (executionId: string) =>
@@ -917,121 +883,5 @@ export function useRunCommands(workspaceId: string) {
     canTroubleshoot: troubleshoot.available,
     troubleshoot: (executionId: string, workflowName: string) =>
       troubleshoot.troubleshoot({ workspaceId, executionId, workflowName }),
-  }
-}
-
-/** One block's run in a snapshot: its status on the canvas and its step for the inspector. */
-interface SnapshotBlock {
-  status: string
-  output?: unknown
-  step: TraceSpan
-  /** The child workflow a workflow block ran, frozen as this run ran it, to open in its place. */
-  child?: SnapshotWorkflow
-}
-
-/** A workflow as one run executed it: its frozen state and each block's run. */
-interface SnapshotWorkflow {
-  name: string
-  workflowState: WorkflowState
-  blocks: Map<string, SnapshotBlock>
-}
-
-function isPauseOutput(output: unknown) {
-  return typeof output === 'object' && output !== null && '_pauseMetadata' in output
-}
-
-function isWorkflowState(value: unknown): value is WorkflowState {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'blocks' in value &&
-    typeof value.blocks === 'object' &&
-    value.blocks !== null
-  )
-}
-
-/**
- * A workflow block's child run, as legacy's snapshot drills into it: the child's frozen state by the
- * span's snapshot ID, and its block runs from the span's children (or, on logs stored before those,
- * the `childTraceSpans` its output carried). The name is the child's own, then the one its output
- * recorded.
- */
-function childWorkflow(
-  span: LogTraceSpan,
-  origin: number,
-  childStates: Readonly<Record<string, unknown>>
-): SnapshotWorkflow | undefined {
-  const snapshotId =
-    'childWorkflowSnapshotId' in span && typeof span.childWorkflowSnapshotId === 'string'
-      ? span.childWorkflowSnapshotId
-      : undefined
-  const state = snapshotId ? childStates[snapshotId] : undefined
-  if (!isWorkflowState(state)) return undefined
-  const output = typeof span.output === 'object' && span.output !== null ? span.output : undefined
-  const stored =
-    output && 'childTraceSpans' in output
-      ? traceSpansSchema.safeParse(output.childTraceSpans)
-      : undefined
-  const spans = span.children?.length ? span.children : stored?.success ? stored.data : []
-  const recordedName =
-    output && 'childWorkflowName' in output && typeof output.childWorkflowName === 'string'
-      ? output.childWorkflowName
-      : undefined
-  return {
-    name: state.metadata?.name || recordedName || 'Child workflow',
-    workflowState: state,
-    blocks: snapshotBlocks(spans, origin, childStates),
-  }
-}
-
-/** Each block's first recorded span, in trace order, as legacy's snapshot maps blocks to runs. */
-function snapshotBlocks(
-  spans: readonly LogTraceSpan[],
-  origin: number,
-  childStates: Readonly<Record<string, unknown>>
-) {
-  const blocks = new Map<string, SnapshotBlock>()
-  const visit = (span: LogTraceSpan) => {
-    if (span.blockId && !blocks.has(span.blockId))
-      blocks.set(span.blockId, {
-        status: isPauseOutput(span.output) ? 'pending' : (span.status ?? 'unknown'),
-        output: span.output,
-        step: toTraceSpan(span, origin),
-        child: childWorkflow(span, origin, childStates),
-      })
-    span.children?.forEach(visit)
-  }
-  spans.forEach(visit)
-  return blocks
-}
-
-/**
- * A run's frozen workflow: the state it executed with, which blocks ran and how, and each block's
- * step, with the child workflow a workflow block ran. A run recorded before snapshots existed has no state to draw, which `migrated` says. A run
- * without a snapshot reads as missing.
- */
-export function useRunSnapshot(workspaceId: string, executionId: string) {
-  const { log, read, missing, hasSnapshot } = useRunLog(workspaceId, executionId)
-  const snapshot = useExecutionSnapshot(hasSnapshot ? executionId : undefined)
-  const state = snapshot.data?.workflowState
-  const migrated = state?._migrated === true
-  const startedAt = log ? Date.parse(log.createdAt) : 0
-  return {
-    read:
-      read.status === 'ready'
-        ? queryRead(snapshot, 'This run snapshot could not be loaded.')
-        : read,
-    missing:
-      missing ||
-      (read.status === 'ready' && log !== undefined && !hasSnapshot) ||
-      (snapshot.isSuccess && !state),
-    run: log && toRunSummary(log),
-    workflowState: migrated ? undefined : ((state ?? undefined) as WorkflowState | undefined),
-    migrated,
-    blocks: snapshotBlocks(
-      log?.executionData.traceSpans ?? [],
-      startedAt,
-      snapshot.data?.childWorkflowSnapshots ?? {}
-    ),
   }
 }

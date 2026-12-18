@@ -10,11 +10,9 @@ import {
 } from '@/app/(product)/_components/connector-setup-fields/connector-setup-fields'
 import { GitLabDiscoveryProgress } from '@/app/(product)/_components/gitlab-permissions/gitlab-permissions'
 import {
-  ActionRow,
   DetailHeader,
   FieldStack,
   FormFieldset,
-  Muted,
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsSection } from '@/app/(product)/_components/settings-parts/settings-section'
@@ -79,9 +77,14 @@ export function SourceSetupForm({
         }}
         title={form.title}
       >
-        {form.docsUrl && (
-          <Button size='sm' href={form.docsUrl}>
-            Setup guide
+        {form.docsUrl && <Button href={form.docsUrl}>Setup guide</Button>}
+        {!form.slackSetupRequired && (
+          <Button
+            disabled={!form.canSubmit || creating}
+            disabledReason={form.canSubmit ? undefined : 'Complete the required fields to continue'}
+            onClick={submit}
+          >
+            {creating ? 'Adding…' : (form.searchLabels?.add ?? 'Add source')}
           </Button>
         )}
       </DetailHeader>
@@ -97,14 +100,6 @@ export function SourceSetupForm({
             )}
           </FieldStack>
         </SettingsSection>
-        {!form.slackSetupRequired && (
-          <ActionRow>
-            <Button variant='primary' disabled={!form.canSubmit || creating} onClick={submit}>
-              {creating ? 'Adding…' : (form.searchLabels?.add ?? 'Add source')}
-            </Button>
-            {!form.canSubmit && <Muted>Complete the required fields to continue.</Muted>}
-          </ActionRow>
-        )}
       </FormFieldset>
       <GitLabDiscoveryProgress wait={form.gitlabPermissions.discovery} />
       <ConnectorSetupDialogs form={form} />

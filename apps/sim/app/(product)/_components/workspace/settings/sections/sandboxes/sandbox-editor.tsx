@@ -11,11 +11,9 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { toast } from '@/lib/toast/sink'
 import { SettingsSaveBar } from '@/app/(product)/_components/settings-parts/save-bar'
 import {
-  ActionRow,
   DetailHeader,
   FieldStack,
   FormFieldset,
-  Muted,
   Preformatted,
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
@@ -89,12 +87,10 @@ function SandboxStatus({
 }: SandboxStatusProps) {
   if (strategy === 'runtime')
     return (
-      <FieldStack>
-        <Muted>
-          Packages and managed CLI tools install at run time on this deployment, adding startup time
-          to each run. Prebuilt sandboxes need E2B
-        </Muted>
-      </FieldStack>
+      <SettingsRow
+        label='Build'
+        description='Packages and managed CLI tools install at run time on this deployment, adding startup time to each run. Prebuilt sandboxes need E2B'
+      />
     )
   if (
     sandbox.dependencies.length === 0 &&
@@ -102,12 +98,10 @@ function SandboxStatus({
     sandbox.cliTools.length === 0
   )
     return (
-      <FieldStack>
-        <Muted>
-          Nothing to install yet. Add a package or managed CLI tool above to build this sandbox;
-          until then it runs on the Function base
-        </Muted>
-      </FieldStack>
+      <SettingsRow
+        label='Build'
+        description='Nothing to install yet. Add a package or managed CLI tool above to build this sandbox; until then it runs on the Function base'
+      />
     )
   const status = STATUS[sandbox.buildStatus ?? 'pending']
   const failed = sandbox.buildStatus === 'failed'
@@ -117,7 +111,6 @@ function SandboxStatus({
         <StatusTag label={status.label} intent={status.intent} live />
         {failed && onRetry && (
           <Button
-            size='sm'
             disabled={retrying || retryDisabled}
             disabledReason={retryDisabled ? 'Save or discard changes before retrying' : undefined}
             onClick={onRetry}
@@ -242,7 +235,31 @@ export function SandboxEditor({
         onBack={() => requestSettingsLeave(onClose)}
         title={sandbox ? sandbox.name : 'New sandbox'}
         description='Dependencies, system packages and managed CLI tools your Function blocks can use'
-      />
+      >
+        {canAdmin &&
+          (sandbox ? (
+            <>
+              <Button
+                variant='destructive'
+                disabled={deleteSandbox.isPending}
+                onClick={() => setConfirmingDelete(true)}
+              >
+                Delete
+              </Button>
+              <SettingsSaveBar
+                dirty={dirty}
+                saving={saving}
+                blocked={draft.name.trim().length === 0}
+                onSave={() => void save()}
+                onDiscard={discard}
+              />
+            </>
+          ) : (
+            <Button disabled={saving || draft.name.trim().length === 0} onClick={() => void save()}>
+              {saving ? 'Creating…' : 'Create sandbox'}
+            </Button>
+          ))}
+      </DetailHeader>
       <FormFieldset disabled={disabled}>
         <SettingsSection title='Details'>
           <FieldStack>
@@ -312,39 +329,6 @@ export function SandboxEditor({
             retrying={updateSandbox.isPending}
             retryDisabled={!canRetry}
           />
-        </SettingsSection>
-      )}
-      {canAdmin &&
-        (sandbox ? (
-          <SettingsSaveBar
-            dirty={dirty}
-            saving={saving}
-            blocked={draft.name.trim().length === 0}
-            onSave={() => void save()}
-            onDiscard={discard}
-          />
-        ) : (
-          <ActionRow>
-            <Button
-              variant='primary'
-              disabled={saving || draft.name.trim().length === 0}
-              onClick={() => void save()}
-            >
-              {saving ? 'Creating…' : 'Create sandbox'}
-            </Button>
-          </ActionRow>
-        ))}
-      {sandbox && canAdmin && (
-        <SettingsSection title='Manage sandbox'>
-          <SettingsRow label='Delete sandbox' description='Remove this sandbox from the workspace'>
-            <Button
-              variant='destructive'
-              disabled={deleteSandbox.isPending}
-              onClick={() => setConfirmingDelete(true)}
-            >
-              Delete
-            </Button>
-          </SettingsRow>
         </SettingsSection>
       )}
       {sandbox && (

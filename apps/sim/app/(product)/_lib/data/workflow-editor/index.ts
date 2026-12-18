@@ -25,15 +25,10 @@ export { resolveMcpBlockConfig } from '@/lib/mcp/workflow-config'
 export { isRetryEligibleBlock } from '@/lib/workflows/blocks/retry-eligibility'
 export { WORKFLOW_SEARCH_SUBFLOW_FIELD_IDS } from '@/lib/workflows/search-replace/subflow-fields'
 export {
-  buildCanonicalIndexForSurface,
   buildSubBlockValues,
   getCanonicalSubBlocksForSurface,
   hasAdvancedValues,
   isStandaloneAdvancedMode,
-  isSubBlockFeatureEnabled,
-  isSubBlockVisibleForMode,
-  isSubBlockVisibleForTriggerMode,
-  isToolInputOnlySubBlock,
 } from '@/lib/workflows/subblocks/visibility'
 export { useWorkflowPreviewState } from '@/app/(product)/_lib/data/workflow-editor/preview-state'
 export {
@@ -76,7 +71,6 @@ export { useWorkflowStore } from '@/stores/workflows/workflow/store'
 export type { BlockState } from '@/stores/workflows/workflow/types'
 export { isAccessibleCodeReference } from './code-references'
 export { checkTagTrigger } from './reference-triggers'
-export { resolveSnapshotConnections, type SnapshotReference } from './snapshot-connections'
 export { isFieldRequired } from './subblock-required'
 export {
   type BlockTagGroup,

@@ -88,16 +88,20 @@ export function ForkSyncDetail({
         title={parent.name}
       >
         <Button
-          size='sm'
           disabled={!parent.viewerAccessible}
           disabledReason={parent.viewerAccessible ? undefined : NO_ACCESS_REASON}
           onClick={onOpenWorkspace}
         >
           Open workspace
         </Button>
+        <SettingsSaveBar
+          dirty={controller.dirty}
+          saving={controller.saving}
+          blocked={controller.submitting}
+          onSave={controller.save}
+          onDiscard={controller.discard}
+        />
         <Button
-          variant='primary'
-          size='sm'
           disabled={controller.syncDisabled || controller.saving}
           disabledReason={controller.syncDisabled ? controller.syncDisabledReason : undefined}
           onClick={() => setConfirmingSync(true)}
@@ -106,13 +110,6 @@ export function ForkSyncDetail({
         </Button>
       </DetailHeader>
       <ForkSyncView controller={controller} onDirectionChange={changeDirection} />
-      <SettingsSaveBar
-        dirty={controller.dirty}
-        saving={controller.saving}
-        blocked={controller.submitting}
-        onSave={controller.save}
-        onDiscard={controller.discard}
-      />
       <AlertDialog
         target={confirmingSync}
         onClose={() => setConfirmingSync(false)}

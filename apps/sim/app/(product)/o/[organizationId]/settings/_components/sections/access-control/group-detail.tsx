@@ -12,6 +12,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { toast } from '@/lib/toast/sink'
 import { SettingsSaveBar } from '@/app/(product)/_components/settings-parts/save-bar'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
+import { SettingsHeaderActions } from '@/app/(product)/_components/settings-parts/settings-page'
 import {
   DetailHeader,
   FieldStack,
@@ -119,13 +120,11 @@ function GroupMembers({ organizationId, group }: GroupMembersProps) {
     )
   }
   const memberList = members.data
-  const addMembers = (
-    <Button size='sm' iconLeft='I074' onClick={() => setAdding(true)}>
-      Add members
-    </Button>
-  )
   return (
     <>
+      <SettingsHeaderActions>
+        <Button onClick={() => setAdding(true)}>Add members</Button>
+      </SettingsHeaderActions>
       <SettingsList
         title='Members'
         empty={
@@ -135,9 +134,8 @@ function GroupMembers({ organizationId, group }: GroupMembersProps) {
               ? {
                   title: 'Applies to every member of its workspaces',
                   description: 'Add members to restrict it to specific people',
-                  action: addMembers,
                 }
-              : { title: 'No members', action: addMembers }
+              : { title: 'No members' }
         }
       >
         {memberList.map((member) => {
@@ -164,9 +162,6 @@ function GroupMembers({ organizationId, group }: GroupMembersProps) {
             </SettingsRow>
           )
         })}
-        <SettingsRow label='Add members' description='Restrict the group to specific people'>
-          {addMembers}
-        </SettingsRow>
       </SettingsList>
       {adding && (
         <AddMembersModal
@@ -431,7 +426,21 @@ export function GroupDetail({
         onBack={() => requestSettingsLeave(onBack)}
         title={group.name}
         description={groupSummary(group)}
-      />
+      >
+        <Button variant='destructive' onClick={() => setConfirmingDelete(true)}>
+          Delete
+        </Button>
+        <SettingsSaveBar
+          dirty={dirty}
+          saving={updateGroup.isPending}
+          blocked={Boolean(nameError) || !agentDefaultUsable}
+          onSave={() => void save()}
+          onDiscard={() => {
+            setEdits({})
+            setAttempted(false)
+          }}
+        />
+      </DetailHeader>
       <Tabs
         label='Permission group settings'
         current={params.tab}
@@ -445,26 +454,6 @@ export function GroupDetail({
           content: params.tab === tab.id ? tabContent[tab.id] : null,
         }))}
       />
-      <SettingsSaveBar
-        dirty={dirty}
-        saving={updateGroup.isPending}
-        blocked={Boolean(nameError) || !agentDefaultUsable}
-        onSave={() => void save()}
-        onDiscard={() => {
-          setEdits({})
-          setAttempted(false)
-        }}
-      />
-      <SettingsSection title='Manage group'>
-        <SettingsRow
-          label='Delete permission group'
-          description='Remove this group and its restrictions'
-        >
-          <Button variant='destructive' onClick={() => setConfirmingDelete(true)}>
-            Delete
-          </Button>
-        </SettingsRow>
-      </SettingsSection>
       <AlertDialog
         target={confirmingDelete}
         onClose={() => setConfirmingDelete(false)}

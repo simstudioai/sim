@@ -73,14 +73,15 @@ export function SourcesList({
   children,
 }: SourcesListProps) {
   const [removing, setRemoving] = useState<SourceListRow | null>(null)
-  const addSource = (
-    <Button size='sm' iconLeft='I074' disabled={addDisabled} onClick={onAdd}>
-      Add source
-    </Button>
-  )
   return (
     <SectionStack>
-      <SettingsPageHeader />
+      <SettingsPageHeader
+        actions={
+          <Button disabled={addDisabled} onClick={onAdd}>
+            Add source
+          </Button>
+        }
+      />
       {searchable && (
         <ControlBar
           search={
@@ -107,7 +108,6 @@ export function SourcesList({
                   : {
                       title: 'No sources yet',
                       description: 'Connect a source for Sim Search to read',
-                      action: addSource,
                     }
             }
           >
@@ -121,15 +121,9 @@ export function SourcesList({
                 <ActionRow>
                   {row.primary &&
                     (row.primary.href !== undefined ? (
-                      <Button size='sm' href={row.primary.href}>
-                        {row.primary.label}
-                      </Button>
+                      <Button href={row.primary.href}>{row.primary.label}</Button>
                     ) : (
-                      <Button
-                        size='sm'
-                        disabled={row.primary.disabled}
-                        onClick={row.primary.onSelect}
-                      >
+                      <Button disabled={row.primary.disabled} onClick={row.primary.onSelect}>
                         {row.primary.label}
                       </Button>
                     ))}
@@ -151,9 +145,6 @@ export function SourcesList({
                 </ActionRow>
               </SettingsRow>
             ))}
-            <SettingsRow label='Add source' description='Connect a source for Sim Search to read'>
-              {addSource}
-            </SettingsRow>
           </SettingsList>
         ))}
       {children}

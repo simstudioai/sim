@@ -2,7 +2,6 @@
 
 import type { ReactNode } from 'react'
 import { EmptyState } from '@sim/emcn/empty-state'
-import { PageOverflow } from '@sim/emcn-platform/page-column'
 import styles from '@/app/(product)/_components/settings-parts/settings-parts.module.css'
 import { SettingsSection } from '@/app/(product)/_components/settings-parts/settings-section'
 
@@ -22,18 +21,15 @@ interface SettingsListProps {
 
 /**
  * A titled settings section whose rows may run out. With rows it is a `SettingsSection`; empty, the
- * `EmptyState` takes the surface's place under the same title, bled by `PageOverflow` so its text
- * keeps the column's edge. An `EmptyState` never sits inside a surface, where its own inset would
- * set it 8px inside the rows' text.
+ * `EmptyState` takes the surface's place under the same title, on the column's text edge. An
+ * `EmptyState` never sits inside a surface.
  */
 export function SettingsList({ title, empty, children }: SettingsListProps) {
   if (!empty) return <SettingsSection title={title}>{children}</SettingsSection>
   return (
     <section className={styles.listSection} aria-label={title} data-setting-label={title}>
       <h2 data-type='T043'>{title}</h2>
-      <PageOverflow>
-        <EmptyState title={empty.title} description={empty.description} action={empty.action} />
-      </PageOverflow>
+      <EmptyState title={empty.title} description={empty.description} action={empty.action} />
     </section>
   )
 }

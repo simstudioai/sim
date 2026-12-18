@@ -45,6 +45,7 @@ import {
 import { settingsOperations } from '@/lib/mothership/tools/server/settings-operations'
 import { readSettingsDomains } from '@/lib/mothership/tools/server/settings-security'
 import { readSettingsSimLinks } from '@/lib/mothership/tools/server/settings-sim-links'
+import { mapLegacyWorkspaceUrl } from '@/lib/navigation/legacy-redirects'
 import { organizationRoutes, WORKSPACE_API_KEYS_PATH, workspacePath } from '@/lib/navigation/paths'
 import {
   getOrganizationDataRetention,
@@ -319,6 +320,26 @@ async function accountSetupUrl(
   return organizationId ? organizationRoutes(organizationId).settingsSection(uiSection) : undefined
 }
 
+/**
+ * Where a workspace section opens: its Settings page, except Recently deleted, whose page moved to
+ * the viewer's organization Settings, opened on this workspace. Without an organization yet, the
+ * old page redirects there once the shell provisions one.
+ */
+async function workspaceSetupUrl(context: SettingsContext, uiSection: string): Promise<string> {
+  const workspaceId = settingsWorkspaceId(context)
+  const page = workspacePath(workspaceId, `settings/${uiSection}`)
+  const userId = resolvePrincipalSubjectUserId(context.principal)
+  if (uiSection !== 'recently-deleted' || !userId) return page
+  return (
+    mapLegacyWorkspaceUrl({
+      workspaceId,
+      segments: ['settings', uiSection],
+      query: new URLSearchParams(),
+      organizationId: await getViewerOrganizationId(userId),
+    }) ?? page
+  )
+}
+
 async function describeSection(context: SettingsContext, section: SettingsSection) {
   if (
     context.scope === 'organization' &&
@@ -354,7 +375,7 @@ async function describeSection(context: SettingsContext, section: SettingsSectio
     : context.scope === 'organization'
       ? organizationRoutes(organizationInput(context).organizationId).settingsSection(uiSection)
       : context.scope === 'workspace'
-        ? workspacePath(settingsWorkspaceId(context), `settings/${uiSection}`)
+        ? await workspaceSetupUrl(context, uiSection)
         : await accountSetupUrl(
             section.id,
             uiSection,

@@ -263,9 +263,6 @@ export const getInheritedByokStatusContract = defineRouteContract({
 })
 
 export type BYOKKeysResponse = ContractJsonResponse<typeof listByokKeysContract>
-export type OrganizationBYOKKeysResponse = ContractJsonResponse<
-  typeof listOrganizationByokKeysContract
->
 export type InheritedBYOKStatusResponse = ContractJsonResponse<
   typeof getInheritedByokStatusContract
 >

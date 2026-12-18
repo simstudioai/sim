@@ -324,6 +324,14 @@ function SourceSettingsForm({
         description={description}
       >
         {form.docsUrl && <ExternalLink href={form.docsUrl} label='Docs' />}
+        <SettingsSaveBar
+          dirty={form.dirty}
+          saving={form.saving}
+          blocked={!form.canSave}
+          blockedReason={form.saveBlockedReason}
+          onSave={save}
+          onDiscard={onDiscard}
+        />
         <Menu label='Connection actions' icon='I108' actions={menu} />
       </DetailHeader>
       {lifecycle.error && <FailureNotice message={lifecycle.error.message} />}
@@ -341,14 +349,6 @@ function SourceSettingsForm({
           {saveError && <InlineNotice intent='danger' message={saveError} />}
         </FieldStack>
       </SettingsSection>
-      <SettingsSaveBar
-        dirty={form.dirty}
-        saving={form.saving}
-        blocked={!form.canSave}
-        blockedReason={form.saveBlockedReason}
-        onSave={save}
-        onDiscard={onDiscard}
-      />
       <AlertDialog
         target={removal.open}
         onClose={() => removal.onOpenChange(false)}

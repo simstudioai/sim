@@ -266,7 +266,7 @@ function rangeText({ start, end }: DateRange) {
   return `${describe(start)} – ${describe(end)}`
 }
 
-/** Days are staged in the popup and committed together by Apply; Escape discards them. */
+/** Days are staged in the popup and committed together by Apply; Cancel and Escape discard them. */
 export function DateRangePicker({
   open: controlledOpen,
   onOpenChange,
@@ -360,6 +360,11 @@ export function DateRangePicker({
         </div>
       )}
       <div className={styles.footer}>
+        <span className={styles.footerStart}>
+          <Button size='sm' onClick={() => changeOpen(false)}>
+            Cancel
+          </Button>
+        </span>
         {clearable && value && (
           <Button size='sm' onClick={() => commit(null)}>
             Clear

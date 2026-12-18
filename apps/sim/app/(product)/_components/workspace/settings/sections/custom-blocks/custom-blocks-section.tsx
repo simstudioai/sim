@@ -15,7 +15,6 @@ import {
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
-import { SettingsRow } from '@/app/(product)/_components/settings-parts/settings-section'
 import type { WorkspaceSettingsSectionProps } from '@/app/(product)/_components/workspace/settings/section-registry'
 import { CustomBlockDetail } from '@/app/(product)/_components/workspace/settings/sections/custom-blocks/custom-block-detail'
 import { UpgradeNotice } from '@/app/(product)/_components/workspace/settings/upgrade-notice/upgrade-notice'
@@ -85,8 +84,7 @@ export default function CustomBlocksSection({ workspaceId }: WorkspaceSettingsSe
       <SectionStack>
         <SettingsPageHeader />
         <UpgradeNotice
-          title='Custom blocks require an Enterprise plan'
-          description='Ask your organization’s admin to enable them'
+          message='Custom blocks require an Enterprise plan. Ask your organization’s admin to enable them'
           canUpgrade={false}
         />
       </SectionStack>
@@ -102,15 +100,11 @@ export default function CustomBlocksSection({ workspaceId }: WorkspaceSettingsSe
       />
     )
 
-  const createBlock = canCreate ? (
-    <Button size='sm' iconLeft='I074' onClick={subview.create}>
-      Create block
-    </Button>
-  ) : undefined
+  const createBlock = canCreate ? <Button onClick={subview.create}>Create block</Button> : undefined
 
   return (
     <SectionStack>
-      <SettingsPageHeader />
+      <SettingsPageHeader actions={createBlock} />
       {workspacesQuery.isError && workspacesQuery.data === undefined && (
         <FailureNotice
           message={getErrorMessage(workspacesQuery.error, 'Couldn’t load your workspaces')}
@@ -144,13 +138,7 @@ export default function CustomBlocksSection({ workspaceId }: WorkspaceSettingsSe
                 title='Blocks'
                 empty={
                   blocks.length === 0
-                    ? {
-                        title: 'No custom blocks yet',
-                        description: canCreate
-                          ? 'Publish a deployed workflow as a reusable block'
-                          : undefined,
-                        action: createBlock,
-                      }
+                    ? { title: 'No custom blocks yet' }
                     : filtered.length === 0
                       ? { title: 'No matching blocks' }
                       : undefined
@@ -159,6 +147,7 @@ export default function CustomBlocksSection({ workspaceId }: WorkspaceSettingsSe
                 <ResourceList>
                   {filtered.map((block) => (
                     <ActivityRow
+                      density='comfortable'
                       key={block.id}
                       leading={blockGlyph(block.name, block.iconUrl || null)}
                       title={block.name}
@@ -168,14 +157,6 @@ export default function CustomBlocksSection({ workspaceId }: WorkspaceSettingsSe
                     />
                   ))}
                 </ResourceList>
-                {createBlock && (
-                  <SettingsRow
-                    label='New custom block'
-                    description='Publish a deployed workflow as a reusable block'
-                  >
-                    {createBlock}
-                  </SettingsRow>
-                )}
               </SettingsList>
             </>
           )

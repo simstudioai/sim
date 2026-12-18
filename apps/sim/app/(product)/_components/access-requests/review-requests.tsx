@@ -12,7 +12,6 @@ import { SettingsList } from '@/app/(product)/_components/settings-parts/setting
 import {
   SettingsRow,
   SettingsSection,
-  SettingsSurface,
 } from '@/app/(product)/_components/settings-parts/settings-section'
 import { SwitchRow } from '@/app/(product)/_components/settings-parts/switch-row'
 import {
@@ -40,41 +39,15 @@ export function ReviewRequests({ organizationId }: ReviewRequestsProps) {
   const reviewId = params['request-id']
   return (
     <>
-      {settings.loading ? null : settings.error ? (
-        <FailureNotice
-          title='Unable to load request settings'
-          message={settings.error.message}
-          retrying={settings.fetching}
-          onRetry={settings.retry}
-        />
-      ) : (
-        <SettingsSurface>
-          <SwitchRow
-            label='Allow requests'
-            description={
-              settings.allowed
-                ? 'Members can ask for access to workspaces and integrations'
-                : 'New requests and approvals are paused; you can still view history and decline pending requests'
-            }
-            checked={settings.allowed}
-            disabled={settings.updating}
-            onCheckedChange={(next) =>
-              settings.update(next).catch((error: Error) => toast.error(error.message))
-            }
-          />
-        </SettingsSurface>
-      )}
       <ControlBar
         search={
-          (list.rows.length > 0 || Boolean(list.query)) && (
-            <SearchField
-              variant='quiet'
-              label='Search requests'
-              placeholder='Search requests…'
-              value={list.search}
-              onValueChange={list.setSearch}
-            />
-          )
+          <SearchField
+            variant='quiet'
+            label='Search requests'
+            placeholder='Search requests…'
+            value={list.search}
+            onValueChange={list.setSearch}
+          />
         }
       >
         <Menu
@@ -120,7 +93,6 @@ export function ReviewRequests({ organizationId }: ReviewRequestsProps) {
               <>
                 <StatusTag label={row.status.label} intent={row.status.intent} />
                 <Button
-                  size='sm'
                   onClick={() => void setParams({ 'request-id': row.id }, { history: 'push' })}
                 >
                   Review
@@ -138,6 +110,30 @@ export function ReviewRequests({ organizationId }: ReviewRequestsProps) {
           disabled={list.fetching}
           onPageChange={(next) => list.setPage(next - 1)}
         />
+      )}
+      {settings.loading ? null : settings.error ? (
+        <FailureNotice
+          title='Unable to load request settings'
+          message={settings.error.message}
+          retrying={settings.fetching}
+          onRetry={settings.retry}
+        />
+      ) : (
+        <SettingsSection title='Manage'>
+          <SwitchRow
+            label='Allow requests'
+            description={
+              settings.allowed
+                ? 'Members can ask for access to workspaces and integrations'
+                : 'New requests and approvals are paused; you can still view history and decline pending requests'
+            }
+            checked={settings.allowed}
+            disabled={settings.updating}
+            onCheckedChange={(next) =>
+              settings.update(next).catch((error: Error) => toast.error(error.message))
+            }
+          />
+        </SettingsSection>
       )}
       {reviewId && (
         <ReviewModal

@@ -1,7 +1,8 @@
 'use client'
 
 import { Combobox } from '@sim/emcn/combobox'
-import { FieldStack, Muted } from '@/app/(product)/_components/settings-parts/settings-parts'
+import { InlineNotice } from '@sim/emcn/status'
+import { FieldStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsSection } from '@/app/(product)/_components/settings-parts/settings-section'
 import { MetadataFields } from '@/app/(product)/_components/workspace/metadata-fields/metadata-fields'
 import type { CustomBlock } from '@/app/(product)/_lib/data/custom-blocks'
@@ -46,11 +47,12 @@ export function BlockSource({
                 { id: 'workflow', label: 'Workflow', value: existing.workflowName },
               ]}
             />
-            <Muted>
-              {notDeployed
-                ? 'This workflow isn’t deployed. Redeploy it so the block can run'
-                : 'The source workflow can’t be changed'}
-            </Muted>
+            {notDeployed && (
+              <InlineNotice
+                intent='warning'
+                message='This workflow isn’t deployed. Redeploy it so the block can run'
+              />
+            )}
           </>
         ) : (
           <>

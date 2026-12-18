@@ -19,48 +19,44 @@ export default function KnowledgeGraphsSection({ organization }: SettingsSection
   const [creating, setCreating] = useState(false)
   return (
     <>
-      <SettingsPageHeader />
-      <SettingsSection title='Your graphs'>
-        {graphs.status === 'error' ? (
-          <FailureNotice
-            message={graphs.error ?? 'Failed to load knowledge graphs'}
-            onRetry={graphs.retry}
-          />
-        ) : graphs.status === 'pending' ? null : (
-          graphs.graphs.map((graph) => (
-            <SettingsRow
-              key={graph.key}
-              leading={<Icon name='I004' />}
-              label={graph.name}
-              description={graph.description}
-            >
-              {graph.active ? (
-                <StatusTag label='Active' intent='success' />
-              ) : (
-                <Button
-                  size='sm'
-                  disabled={graphs.selecting || creating}
-                  onClick={() => graphs.makeActive(graph.id)}
-                >
-                  Make active
-                </Button>
-              )}
-            </SettingsRow>
-          ))
-        )}
-        <SettingsRow
-          label='New knowledge graph'
-          description='New chats use the active graph; existing chats keep theirs'
-        >
+      <SettingsPageHeader
+        actions={
           <Button
-            size='sm'
-            iconLeft='I074'
             disabled={graphs.status !== 'success' || graphs.selecting}
             onClick={() => setCreating(true)}
           >
-            New graph
+            Create graph
           </Button>
-        </SettingsRow>
+        }
+      />
+      {graphs.status === 'error' && (
+        <FailureNotice
+          message={graphs.error ?? 'Failed to load knowledge graphs'}
+          onRetry={graphs.retry}
+        />
+      )}
+      <SettingsSection title='Your graphs'>
+        {graphs.status === 'success'
+          ? graphs.graphs.map((graph) => (
+              <SettingsRow
+                key={graph.key}
+                leading={<Icon name='I004' />}
+                label={graph.name}
+                description={graph.description}
+              >
+                {graph.active ? (
+                  <StatusTag label='Active' intent='success' />
+                ) : (
+                  <Button
+                    disabled={graphs.selecting || creating}
+                    onClick={() => graphs.makeActive(graph.id)}
+                  >
+                    Make active
+                  </Button>
+                )}
+              </SettingsRow>
+            ))
+          : undefined}
       </SettingsSection>
       <Dialog
         open={creating}

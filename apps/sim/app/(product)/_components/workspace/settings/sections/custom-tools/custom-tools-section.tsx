@@ -13,7 +13,6 @@ import {
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
-import { SettingsRow } from '@/app/(product)/_components/settings-parts/settings-section'
 import type { WorkspaceSettingsSectionProps } from '@/app/(product)/_components/workspace/settings/section-registry'
 import {
   customToolIdParam,
@@ -74,15 +73,11 @@ export default function CustomToolsSection({ workspaceId }: WorkspaceSettingsSec
       tool.schema?.function?.description?.toLowerCase().includes(term)
   )
 
-  const createTool = canEdit ? (
-    <Button size='sm' iconLeft='I074' onClick={subview.create}>
-      Create tool
-    </Button>
-  ) : undefined
+  const createTool = canEdit ? <Button onClick={subview.create}>Create tool</Button> : undefined
 
   return (
     <SectionStack>
-      <SettingsPageHeader />
+      <SettingsPageHeader actions={createTool} />
       <SettingsRead query={tools} failureMessage='Couldn’t load custom tools'>
         {() =>
           loading ? null : (
@@ -104,11 +99,7 @@ export default function CustomToolsSection({ workspaceId }: WorkspaceSettingsSec
                 title='Workspace tools'
                 empty={
                   list.length === 0
-                    ? {
-                        title: 'No custom tools yet',
-                        description: canEdit ? 'Build a tool your agents can call' : undefined,
-                        action: createTool,
-                      }
+                    ? { title: 'No custom tools yet' }
                     : filtered.length === 0
                       ? { title: 'No matching tools' }
                       : undefined
@@ -126,14 +117,6 @@ export default function CustomToolsSection({ workspaceId }: WorkspaceSettingsSec
                     />
                   ))}
                 </ResourceList>
-                {createTool && (
-                  <SettingsRow
-                    label='New custom tool'
-                    description='Build a tool your agents can call'
-                  >
-                    {createTool}
-                  </SettingsRow>
-                )}
               </SettingsList>
             </>
           )

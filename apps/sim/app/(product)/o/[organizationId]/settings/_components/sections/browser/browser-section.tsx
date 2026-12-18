@@ -143,7 +143,6 @@ function BrowserSettings({
         </SettingsRow>
         <SettingsRow label='Download location' description={preferences.browserDownloadDirectory}>
           <Button
-            size='sm'
             disabled={downloadDirectoryPending}
             onClick={() => void chooseDownloadDirectory()}
           >
@@ -156,15 +155,13 @@ function BrowserSettings({
           label='Passwords'
           description='Saved logins for the built-in browser, encrypted on this device'
         >
-          <Button size='sm' onClick={onOpenPasswords}>
-            Manage
-          </Button>
+          <Button onClick={onOpenPasswords}>Manage</Button>
         </SettingsRow>
         <SettingsRow
           label='Clear browsing data'
           description='Cookies, site data and cache; your Sim account and saved passwords stay'
         >
-          <Button variant='destructive' size='sm' onClick={() => setClearing(true)}>
+          <Button variant='destructive' onClick={() => setClearing(true)}>
             Clear
           </Button>
         </SettingsRow>

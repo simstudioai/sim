@@ -15,7 +15,6 @@ import {
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
-import { SettingsRow } from '@/app/(product)/_components/settings-parts/settings-section'
 import {
   type PermissionGroupWorkspaceRef,
   useAccessControlParams,
@@ -127,15 +126,11 @@ export default function AccessControlSection({ organization }: SettingsSectionPr
     )
   }
 
-  const createGroup = (
-    <Button size='sm' iconLeft='I074' onClick={() => setCreating(true)}>
-      Create group
-    </Button>
-  )
-
   return (
     <SectionStack>
-      <SettingsPageHeader />
+      <SettingsPageHeader
+        actions={<Button onClick={() => setCreating(true)}>Create group</Button>}
+      />
       {permissionGroups.length > 0 && (
         <ControlBar
           search={
@@ -158,7 +153,6 @@ export default function AccessControlSection({ organization }: SettingsSectionPr
                 ? {
                     title: 'No permission groups yet',
                     description: 'Limit what a set of members can use',
-                    action: createGroup,
                   }
                 : filtered.length === 0
                   ? { title: 'No matching groups' }
@@ -176,12 +170,6 @@ export default function AccessControlSection({ organization }: SettingsSectionPr
                 />
               ))}
             </ResourceList>
-            <SettingsRow
-              label='New permission group'
-              description='Limit what a set of members can use'
-            >
-              {createGroup}
-            </SettingsRow>
           </SettingsList>
         )}
       </SettingsRead>

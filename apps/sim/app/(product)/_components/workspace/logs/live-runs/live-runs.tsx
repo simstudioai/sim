@@ -1,7 +1,6 @@
 'use client'
 
 import { workspacePath } from '@/lib/navigation/paths'
-import { useRunPageCommands } from '@/app/(product)/_components/workspace/logs/live-runs/page-commands'
 import {
   type RunFilterOption,
   RunList,
@@ -11,7 +10,6 @@ import { useWorkspaceNavigation } from '@/app/(product)/_components/workspace/wo
 import { useMinuteClock } from '@/app/(product)/_lib/data/clock'
 import {
   RUN_TRIGGER_OPTIONS,
-  runExportHref,
   useLiveRuns,
   useRunCommands,
   useRunFilterOptions,
@@ -19,7 +17,6 @@ import {
 } from '@/app/(product)/_lib/data/logs'
 import { platformHref } from '@/app/(product)/_lib/navigation'
 import type { RunSummary } from '@/app/(product)/_lib/shared/workspace-records'
-import { serializeRunList } from '@/app/(product)/_lib/workspace-views'
 
 interface LiveRunsProps {
   workspaceId: string
@@ -38,24 +35,12 @@ export function LiveRuns({ workspaceId, integrationTriggers }: LiveRunsProps) {
   const options = useRunFilterOptions(workspaceId)
   const now = useMinuteClock()
   const commands = useRunCommands(workspaceId)
-  const exportHref = runExportHref(workspaceId, view)
-  useRunPageCommands({ exportHref, canExport: commands.canExport })
 
   const openWorkflow = (workflowId: string) =>
     push(
       platformHref(
         workspacePath(workspaceId, `workflows/${encodeURIComponent(workflowId)}`),
         search
-      )
-    )
-  const openSnapshot = (executionId: string) =>
-    push(
-      serializeRunList(
-        platformHref(
-          workspacePath(workspaceId, `workflows/runs/${encodeURIComponent(executionId)}`),
-          search
-        ),
-        view
       )
     )
 
@@ -99,13 +84,6 @@ export function LiveRuns({ workspaceId, integrationTriggers }: LiveRunsProps) {
             if (openWorkflowId) openWorkflow(openWorkflowId)
           },
         },
-        {
-          id: 'open-snapshot',
-          label: 'Open snapshot',
-          icon: 'eye',
-          disabled: !target.snapshot,
-          onSelect: () => openSnapshot(target.executionId),
-        },
       ],
     }
   }
@@ -122,11 +100,6 @@ export function LiveRuns({ workspaceId, integrationTriggers }: LiveRunsProps) {
       more={live.more}
       onRowsInView={live.onRowsInView}
       rowActions={rowActions}
-      exportAction={
-        commands.exportOffered
-          ? { href: exportHref, disabled: !commands.canExport || live.runs.length === 0 }
-          : undefined
-      }
       costHidden={!commands.canViewCost}
     />
   )

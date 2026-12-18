@@ -21,7 +21,7 @@ const WORKSPACE_SETTINGS = [
       {
         key: 'byok',
         title: 'BYOK',
-        icon: 'I128',
+        icon: 'I137',
         description: 'Use your own model provider keys in this workspace',
         mutate: 'admin',
         hostedOnly: true,
@@ -73,18 +73,6 @@ const WORKSPACE_SETTINGS = [
         description: 'Manage the keys your apps use to call the Sim API',
         mutate: 'admin',
         restrictedBy: 'hideApiKeysTab',
-      },
-    ],
-  },
-  {
-    label: 'System',
-    items: [
-      {
-        key: 'recently-deleted',
-        title: 'Recently deleted',
-        icon: 'I053',
-        description: 'Restore deleted work before it is removed for good',
-        mutate: 'write',
       },
     ],
   },

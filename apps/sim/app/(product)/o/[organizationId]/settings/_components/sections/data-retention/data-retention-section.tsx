@@ -5,16 +5,16 @@ import { ActivityRow } from '@sim/emcn/activity-row'
 import { Button } from '@sim/emcn/button'
 import { toError } from '@sim/utils/errors'
 import { toast } from '@/lib/toast/sink'
-import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
+import {
+  SettingsHeaderActions,
+  SettingsPageHeader,
+} from '@/app/(product)/_components/settings-parts/settings-page'
 import {
   ResourceList,
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
-import {
-  SettingsRow,
-  SettingsSection,
-} from '@/app/(product)/_components/settings-parts/settings-section'
+import { SettingsSection } from '@/app/(product)/_components/settings-parts/settings-section'
 import {
   type DataRetentionResponse,
   hoursToDisplayDays,
@@ -187,6 +187,11 @@ function RetentionPolicies({ data, workspaces, onOpen, onCreate }: RetentionPoli
   const hasFreeWorkspace = workspaceOptions.some((option) => !taken.has(option.value))
   return (
     <SettingsSection title='Retention policies'>
+      <SettingsHeaderActions>
+        <Button disabled={!hasFreeWorkspace} onClick={onCreate}>
+          Add override
+        </Button>
+      </SettingsHeaderActions>
       <ResourceList>
         <ActivityRow
           title='Organization'
@@ -203,14 +208,6 @@ function RetentionPolicies({ data, workspaces, onOpen, onCreate }: RetentionPoli
           />
         ))}
       </ResourceList>
-      <SettingsRow
-        label='Workspace override'
-        description='Set a different policy for some workspaces'
-      >
-        <Button iconLeft='I074' disabled={!hasFreeWorkspace} onClick={onCreate}>
-          Add override
-        </Button>
-      </SettingsRow>
     </SettingsSection>
   )
 }

@@ -193,6 +193,10 @@
   overflow-y: auto;
   padding: var(--padding-dialog) var(--padding-page-inline);
 }
+/* A resource the panel cannot show: its line on the panel's text edge, as the cited sources are. */
+.unavailable {
+  padding: var(--padding-dialog) var(--padding-page-inline);
+}
 .sourceList {
   display: grid;
   margin: 0;

@@ -98,7 +98,14 @@ const SETTINGS_SEARCH_INDEX: Readonly<Record<string, readonly IndexedEntry[]>> =
     { label: 'Workflow runs', terms: 'executions failures activity' },
     { label: 'Usage events', terms: 'ledger all events' },
   ],
-  'recently-deleted': [{ label: 'Deleted chats', terms: 'restore trash undo' }],
+  'recently-deleted': [
+    { label: 'Deleted chats', terms: 'restore trash undo' },
+    {
+      label: 'Deleted workspace items',
+      terms: 'restore trash undo workflows tables files knowledge bases folders',
+      query: 'tab=all',
+    },
+  ],
   requests: [
     { label: 'My requests', terms: 'access pending withdraw', query: 'view=requests' },
     { label: 'Browse access', terms: 'catalog request permission', query: 'view=catalog' },
@@ -209,14 +216,14 @@ const SETTINGS_SEARCH_INDEX: Readonly<Record<string, readonly IndexedEntry[]>> =
   'api-keys': [
     {
       label: 'Organization API keys',
-      row: 'New key',
+      row: 'Keys',
       terms: 'api key token automation scope org members',
     },
   ],
   'sim-chat': [
     {
       label: 'Sim Chat keys',
-      row: 'New key',
+      row: 'Keys',
       terms: 'copilot api key self host open source copilot_api_key',
     },
   ],

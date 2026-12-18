@@ -20,7 +20,7 @@ export function MemberSecretsEditor({ organizationId, backHref }: MemberSecretsE
     <ConnectPage>
       <SecretsEditor
         scope={{ kind: 'member', organizationId }}
-        header={(guardBack) => (
+        header={(guardBack, saveBar) => (
           <>
             <DirectoryBack
               href={backHref}
@@ -32,6 +32,7 @@ export function MemberSecretsEditor({ organizationId, backHref }: MemberSecretsE
             <ProviderHeading
               name={memberSecretMetadata.name}
               description={memberSecretMetadata.description}
+              actions={saveBar}
             />
           </>
         )}

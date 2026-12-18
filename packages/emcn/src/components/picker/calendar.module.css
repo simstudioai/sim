@@ -85,6 +85,12 @@
   gap: var(--gap-icon);
 }
 
+/* Cancel starts the footer; Clear and Apply end it. */
+.footerStart {
+  display: flex;
+  margin-inline-end: auto;
+}
+
 .panel {
   display: grid;
   gap: var(--gap-icon);

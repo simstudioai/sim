@@ -117,11 +117,7 @@ function AddMapping({ organizationId, groupId, permissionGroups, workspaces }: A
             onValueChange={(next) => setPermission(next as WorkspacePermission)}
           />
         )}
-        <Button
-          variant='primary'
-          disabled={!body || upsertMapping.isPending}
-          onClick={() => void add()}
-        >
+        <Button disabled={!body || upsertMapping.isPending} onClick={() => void add()}>
           {upsertMapping.isPending ? 'Adding…' : 'Add mapping'}
         </Button>
       </ActionRow>

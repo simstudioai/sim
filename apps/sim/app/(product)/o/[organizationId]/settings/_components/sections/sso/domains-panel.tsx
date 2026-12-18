@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
 import { TextField } from '@sim/emcn/field'
@@ -10,6 +10,7 @@ import { StatusTag } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
 import { toast } from '@/lib/toast/sink'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
+import { SettingsHeaderActions } from '@/app/(product)/_components/settings-parts/settings-page'
 import {
   ActionRow,
   FieldStack,
@@ -83,7 +84,7 @@ function DomainRow({ organizationId, domain, onRemove }: DomainRowProps) {
           />
           <CopyField label='Value' value={domain.txtRecordValue} />
           <ActionRow>
-            <Button size='sm' disabled={verifyDomain.isPending} onClick={() => void verify()}>
+            <Button disabled={verifyDomain.isPending} onClick={() => void verify()}>
               {verifyDomain.isPending ? 'Checking…' : 'Verify'}
             </Button>
           </ActionRow>
@@ -108,6 +109,8 @@ export function DomainsPanel({ organizationId }: { organizationId: string }) {
     onDiscard: () => setNewDomain(''),
   })
   const canAdd = !addDomain.isPending && newDomain.trim().length > 0
+  /** Add domain sits in the page header, outside the form, so it submits the form. */
+  const formRef = useRef<HTMLFormElement>(null)
 
   async function add() {
     const value = newDomain.trim()
@@ -123,6 +126,11 @@ export function DomainsPanel({ organizationId }: { organizationId: string }) {
 
   return (
     <SectionStack>
+      <SettingsHeaderActions>
+        <Button disabled={!canAdd} onClick={() => formRef.current?.requestSubmit()}>
+          {addDomain.isPending ? 'Adding…' : 'Add domain'}
+        </Button>
+      </SettingsHeaderActions>
       <SettingsRead query={domainsQuery} failureMessage='Failed to load verified domains'>
         {({ domains: list }) => (
           <SettingsList
@@ -149,6 +157,7 @@ export function DomainsPanel({ organizationId }: { organizationId: string }) {
       </SettingsRead>
       <SettingsSection title='Add domain'>
         <form
+          ref={formRef}
           onSubmit={(event) => {
             event.preventDefault()
             if (canAdd) void add()
@@ -161,11 +170,6 @@ export function DomainsPanel({ organizationId }: { organizationId: string }) {
               value={newDomain}
               onChange={setNewDomain}
             />
-            <ActionRow>
-              <Button variant='primary' submit disabled={!canAdd}>
-                {addDomain.isPending ? 'Adding…' : 'Add domain'}
-              </Button>
-            </ActionRow>
           </FieldStack>
         </form>
       </SettingsSection>

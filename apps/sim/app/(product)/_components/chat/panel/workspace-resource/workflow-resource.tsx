@@ -33,10 +33,12 @@ export function WorkflowResource({ workspaceId, workflowId }: WorkflowResourcePr
     )
   if (missing)
     return (
-      <EmptyState
-        title='Workflow not found'
-        description='This workflow may have been deleted or moved.'
-      />
+      <div className={styles.notice}>
+        <EmptyState
+          title='Workflow not found'
+          description='This workflow may have been deleted or moved'
+        />
+      </div>
     )
   if (read.status === 'error')
     return (

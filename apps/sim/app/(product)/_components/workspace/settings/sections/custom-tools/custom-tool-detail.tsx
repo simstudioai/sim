@@ -6,15 +6,12 @@ import { Button } from '@sim/emcn/button'
 import { getErrorMessage } from '@sim/utils/errors'
 import { SettingsSaveBar } from '@/app/(product)/_components/settings-parts/save-bar'
 import {
-  ActionRow,
   DetailHeader,
+  FieldStack,
   SectionStack,
   SectionToolbar,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
-import {
-  SettingsRow,
-  SettingsSection,
-} from '@/app/(product)/_components/settings-parts/settings-section'
+import { SettingsSection } from '@/app/(product)/_components/settings-parts/settings-section'
 import { CustomToolCodeField } from '@/app/(product)/_components/workspace/custom-tool-editor/custom-tool-code-field'
 import {
   CUSTOM_TOOL_DELETE_DESCRIPTION,
@@ -222,94 +219,89 @@ export function CustomToolDetail({
           tool?.schema.function.description ||
           'Define the JSON schema your agents call, and the code that runs'
         }
-      />
-      <SettingsSection title='Schema'>
-        {(schemaError || !controlsDisabled) && (
-          <SectionToolbar grow={schemaError && <CustomToolError message={schemaError} />}>
-            {!controlsDisabled && (
-              <GeneratePrompt
-                isLoading={schemaGeneration.isLoading}
-                isStreaming={schemaGeneration.isStreaming}
-                onSubmit={(prompt) => schemaGeneration.generateStream({ prompt })}
+      >
+        {!readOnly &&
+          (isEditing ? (
+            <>
+              <Button
+                variant='destructive'
+                disabled={deleteTool.isPending}
+                onClick={() => setConfirmingDelete(true)}
+              >
+                Delete
+              </Button>
+              <SettingsSaveBar
+                dirty={dirty}
+                saving={saving}
+                blocked={!isSchemaValid || streaming}
+                onSave={() => void handleSave()}
+                onDiscard={handleDiscard}
               />
-            )}
-          </SectionToolbar>
-        )}
-        <CustomToolSchemaField
-          value={jsonSchema}
-          onChange={(value) => {
-            if (controlsDisabled) return
-            setJsonSchema(value)
-            setSchemaError(value.trim() ? validateCustomToolSchema(value).error : null)
-          }}
-          isLoading={schemaGeneration.isLoading}
-          isStreaming={schemaGeneration.isStreaming}
-          invalid={Boolean(schemaError)}
-          disabled={controlsDisabled}
-        />
-      </SettingsSection>
-      <SettingsSection title='Code'>
-        {(codeError || !controlsDisabled) && (
-          <SectionToolbar grow={codeError && <CustomToolError message={codeError} />}>
-            {!controlsDisabled && (
-              <GeneratePrompt
-                isLoading={codeGeneration.isLoading}
-                isStreaming={codeGeneration.isStreaming}
-                onSubmit={(prompt) => codeGeneration.generateStream({ prompt })}
-              />
-            )}
-          </SectionToolbar>
-        )}
-        <CustomToolCodeField
-          value={functionCode}
-          onChange={(value) => {
-            if (controlsDisabled) return
-            setFunctionCode(value)
-            if (codeError) setCodeError(null)
-          }}
-          isLoading={codeGeneration.isLoading}
-          isStreaming={codeGeneration.isStreaming}
-          schemaParameters={schemaParameters}
-          workspaceId={workspaceId}
-          disabled={controlsDisabled}
-        />
-      </SettingsSection>
-      {!readOnly &&
-        (isEditing ? (
-          <SettingsSaveBar
-            dirty={dirty}
-            saving={saving}
-            blocked={!isSchemaValid || streaming}
-            onSave={() => void handleSave()}
-            onDiscard={handleDiscard}
-          />
-        ) : (
-          <ActionRow>
+            </>
+          ) : (
             <Button
-              variant='primary'
               disabled={!dirty || !isSchemaValid || streaming || saving}
               onClick={() => void handleSave()}
             >
               {saving ? 'Creating…' : 'Create tool'}
             </Button>
-          </ActionRow>
-        ))}
-      {tool && !readOnly && (
-        <SettingsSection title='Manage tool'>
-          <SettingsRow
-            label='Delete tool'
-            description='Remove this tool from the workspace and its workflows'
-          >
-            <Button
-              variant='destructive'
-              disabled={deleteTool.isPending}
-              onClick={() => setConfirmingDelete(true)}
-            >
-              Delete
-            </Button>
-          </SettingsRow>
-        </SettingsSection>
-      )}
+          ))}
+      </DetailHeader>
+      <SettingsSection title='Schema'>
+        <FieldStack>
+          {(schemaError || !controlsDisabled) && (
+            <SectionToolbar grow={schemaError && <CustomToolError message={schemaError} />}>
+              {!controlsDisabled && (
+                <GeneratePrompt
+                  isLoading={schemaGeneration.isLoading}
+                  isStreaming={schemaGeneration.isStreaming}
+                  onSubmit={(prompt) => schemaGeneration.generateStream({ prompt })}
+                />
+              )}
+            </SectionToolbar>
+          )}
+          <CustomToolSchemaField
+            value={jsonSchema}
+            onChange={(value) => {
+              if (controlsDisabled) return
+              setJsonSchema(value)
+              setSchemaError(value.trim() ? validateCustomToolSchema(value).error : null)
+            }}
+            isLoading={schemaGeneration.isLoading}
+            isStreaming={schemaGeneration.isStreaming}
+            invalid={Boolean(schemaError)}
+            disabled={controlsDisabled}
+          />
+        </FieldStack>
+      </SettingsSection>
+      <SettingsSection title='Code'>
+        <FieldStack>
+          {(codeError || !controlsDisabled) && (
+            <SectionToolbar grow={codeError && <CustomToolError message={codeError} />}>
+              {!controlsDisabled && (
+                <GeneratePrompt
+                  isLoading={codeGeneration.isLoading}
+                  isStreaming={codeGeneration.isStreaming}
+                  onSubmit={(prompt) => codeGeneration.generateStream({ prompt })}
+                />
+              )}
+            </SectionToolbar>
+          )}
+          <CustomToolCodeField
+            value={functionCode}
+            onChange={(value) => {
+              if (controlsDisabled) return
+              setFunctionCode(value)
+              if (codeError) setCodeError(null)
+            }}
+            isLoading={codeGeneration.isLoading}
+            isStreaming={codeGeneration.isStreaming}
+            schemaParameters={schemaParameters}
+            workspaceId={workspaceId}
+            disabled={controlsDisabled}
+          />
+        </FieldStack>
+      </SettingsSection>
       <AlertDialog
         target={confirmingDelete}
         onClose={() => setConfirmingDelete(false)}

@@ -14,7 +14,6 @@ import {
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
-import { SettingsRow } from '@/app/(product)/_components/settings-parts/settings-section'
 import { CreateMcpServerModal } from '@/app/(product)/_components/workspace/create-mcp-server-modal/create-mcp-server-modal'
 import type { WorkspaceSettingsSectionProps } from '@/app/(product)/_components/workspace/settings/section-registry'
 import { ServerDetail } from '@/app/(product)/_components/workspace/settings/sections/workflow-mcp-servers/server-detail'
@@ -117,14 +116,12 @@ export default function WorkflowMcpServersSection({ workspaceId }: WorkspaceSett
   const query = search.trim().toLowerCase()
   const filtered = servers.filter((server) => server.name.toLowerCase().includes(query))
   const addServer = canManage ? (
-    <Button size='sm' iconLeft='I074' onClick={() => setAdding(true)}>
-      Add server
-    </Button>
+    <Button onClick={() => setAdding(true)}>Add server</Button>
   ) : undefined
 
   return (
     <SectionStack>
-      <SettingsPageHeader />
+      <SettingsPageHeader actions={addServer} />
       <SettingsRead query={serversQuery} failureMessage='Couldn’t load MCP servers'>
         {(loaded) => (
           <>
@@ -145,11 +142,7 @@ export default function WorkflowMcpServersSection({ workspaceId }: WorkspaceSett
               title='Servers'
               empty={
                 loaded.length === 0
-                  ? {
-                      title: 'No MCP servers yet',
-                      description: canManage ? 'Serve deployed workflows as MCP tools' : undefined,
-                      action: addServer,
-                    }
+                  ? { title: 'No MCP servers yet' }
                   : filtered.length === 0
                     ? { title: 'No matching servers' }
                     : undefined
@@ -158,6 +151,7 @@ export default function WorkflowMcpServersSection({ workspaceId }: WorkspaceSett
               <ResourceList>
                 {filtered.map((server) => (
                   <ActivityRow
+                    density='comfortable'
                     key={server.id}
                     leading={<Icon name='I126' />}
                     title={server.name}
@@ -171,14 +165,6 @@ export default function WorkflowMcpServersSection({ workspaceId }: WorkspaceSett
                   />
                 ))}
               </ResourceList>
-              {addServer && (
-                <SettingsRow
-                  label='New MCP server'
-                  description='Serve deployed workflows as MCP tools'
-                >
-                  {addServer}
-                </SettingsRow>
-              )}
             </SettingsList>
           </>
         )}

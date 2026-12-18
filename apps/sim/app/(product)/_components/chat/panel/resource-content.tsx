@@ -67,10 +67,10 @@ export function ResourceContent({
       <WorkspaceResource resource={resource} workspaceId={resource.workspaceId} />
     ) : null
   return (
-    <div className={styles.document}>
+    <div className={styles.unavailable}>
       <EmptyState
         title={resource.title}
-        description='Open this in its workspace to view and edit it.'
+        description='Open it in its workspace to view and edit it'
         action={
           resource.href ? (
             <Button href={resource.href} target='_blank' iconRight='I030'>

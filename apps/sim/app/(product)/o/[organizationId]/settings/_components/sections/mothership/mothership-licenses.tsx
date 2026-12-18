@@ -10,6 +10,7 @@ import { DatePicker } from '@sim/emcn/picker/date-picker'
 import { FailureNotice } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
 import { toast } from '@/lib/toast/sink'
+import { SettingsHeaderActions } from '@/app/(product)/_components/settings-parts/settings-page'
 import {
   ActionRow,
   FieldStack,
@@ -72,13 +73,19 @@ function LicenseForm({ env }: LicenseFormProps) {
         <FieldStack>
           <CopyField label='License key' value={key} hint='Copy it now. It won’t be shown again.' />
           <ActionRow>
-            <Button size='sm' onClick={() => setKey('')}>
-              Done
-            </Button>
+            <Button onClick={() => setKey('')}>Done</Button>
           </ActionRow>
         </FieldStack>
       ) : (
         <FieldStack>
+          <SettingsHeaderActions>
+            <Button
+              disabled={!name || !approval || generator.pending}
+              onClick={() => void generate()}
+            >
+              {generator.pending ? 'Generating…' : 'Generate license'}
+            </Button>
+          </SettingsHeaderActions>
           <TextField
             placeholder='Company name'
             label='Enterprise name'
@@ -103,16 +110,6 @@ function LicenseForm({ env }: LicenseFormProps) {
             value={draft.expirationDate}
             onValueChange={(value) => setDraft({ ...draft, expirationDate: value })}
           />
-          <ActionRow>
-            <Button
-              variant='primary'
-              size='sm'
-              disabled={!name || !approval || generator.pending}
-              onClick={() => void generate()}
-            >
-              {generator.pending ? 'Generating…' : 'Generate license'}
-            </Button>
-          </ActionRow>
         </FieldStack>
       )}
     </SettingsSection>

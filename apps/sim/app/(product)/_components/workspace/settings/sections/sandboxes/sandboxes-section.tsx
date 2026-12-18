@@ -12,7 +12,6 @@ import {
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
-import { SettingsRow } from '@/app/(product)/_components/settings-parts/settings-section'
 import type { WorkspaceSettingsSectionProps } from '@/app/(product)/_components/workspace/settings/section-registry'
 import {
   contentsSummary,
@@ -20,7 +19,6 @@ import {
 } from '@/app/(product)/_components/workspace/settings/sections/sandboxes/sandbox-editor'
 import { UpgradeNotice } from '@/app/(product)/_components/workspace/settings/upgrade-notice/upgrade-notice'
 import {
-  SANDBOX_UPGRADE_DESCRIPTION,
   SANDBOX_UPGRADE_TITLE,
   useSandboxes,
   useSettingsSearch,
@@ -48,11 +46,7 @@ export default function SandboxesSection({ workspaceId }: WorkspaceSettingsSecti
     return (
       <SectionStack>
         <SettingsPageHeader />
-        <UpgradeNotice
-          title={SANDBOX_UPGRADE_TITLE}
-          description={SANDBOX_UPGRADE_DESCRIPTION}
-          canUpgrade={permission === 'admin'}
-        />
+        <UpgradeNotice message={SANDBOX_UPGRADE_TITLE} canUpgrade={permission === 'admin'} />
       </SectionStack>
     )
 
@@ -83,14 +77,12 @@ export default function SandboxesSection({ workspaceId }: WorkspaceSettingsSecti
       )
     : sandboxes
   const createSandbox = canAdmin ? (
-    <Button size='sm' iconLeft='I074' onClick={subview.create}>
-      Create sandbox
-    </Button>
+    <Button onClick={subview.create}>Create sandbox</Button>
   ) : undefined
 
   return (
     <SectionStack>
-      <SettingsPageHeader />
+      <SettingsPageHeader actions={createSandbox} />
       <SettingsRead query={sandboxesQuery} failureMessage='Couldn’t load sandboxes'>
         {() => (
           <>
@@ -114,17 +106,13 @@ export default function SandboxesSection({ workspaceId }: WorkspaceSettingsSecti
                   ? undefined
                   : query
                     ? { title: 'No matching sandboxes' }
-                    : {
-                        title: 'No sandboxes yet',
-                        description:
-                          'Add packages and managed CLI tools your Function blocks can use',
-                        action: createSandbox,
-                      }
+                    : { title: 'No sandboxes yet' }
               }
             >
               <ResourceList>
                 {filtered.map((sandbox) => (
                   <ActivityRow
+                    density='comfortable'
                     key={sandbox.id}
                     leading={<Icon name='I107' />}
                     title={sandbox.name}
@@ -133,14 +121,6 @@ export default function SandboxesSection({ workspaceId }: WorkspaceSettingsSecti
                   />
                 ))}
               </ResourceList>
-              {createSandbox && (
-                <SettingsRow
-                  label='New sandbox'
-                  description='Choose the packages and tools your Function blocks can use'
-                >
-                  {createSandbox}
-                </SettingsRow>
-              )}
             </SettingsList>
           </>
         )}

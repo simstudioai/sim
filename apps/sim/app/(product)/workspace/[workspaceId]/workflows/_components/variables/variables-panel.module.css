@@ -39,7 +39,7 @@
   flex-direction: column;
   min-inline-size: 0;
 }
-/* Lands the empty state's text on the header's 12px text edge, past its own row inset. */
+/* Lands the empty state's text on the header's 12px text edge. */
 .emptyFrame {
-  padding-inline: calc(var(--spacing-12) - var(--ui-row-inset));
+  padding-inline: var(--spacing-12);
 }

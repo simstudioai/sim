@@ -93,8 +93,6 @@ interface RunListProps {
   onRowsInView?: (lastIndex: number) => void
   /** A row's commands on its ellipsis and right-click; without them a row has no menu. */
   rowActions?: (run: RunSummary) => RunRowActions
-  /** Where Export downloads the view's runs as CSV, and whether the viewer may. */
-  exportAction?: { href: string; disabled: boolean }
   /** The viewer's permission group withholds cost: no Compute Units column or sort. */
   costHidden?: boolean
 }
@@ -116,7 +114,6 @@ export function RunList({
   more,
   onRowsInView,
   rowActions,
-  exportAction,
   costHidden = false,
 }: RunListProps) {
   const { search } = useWorkspaceNavigation()
@@ -290,14 +287,6 @@ export function RunList({
           onSelect: () => void setView({ sort: sort === 'newest' ? null : sort }),
         }))}
       />
-      {exportAction && (
-        <Button
-          disabled={exportAction.disabled}
-          href={exportAction.disabled ? undefined : exportAction.href}
-        >
-          Export
-        </Button>
-      )}
     </>
   )
 

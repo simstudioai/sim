@@ -4,6 +4,7 @@ import { Button } from '@sim/emcn/button'
 import { Menu } from '@sim/emcn/menu'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
 import { ToggleGroup } from '@sim/emcn/toggle-group'
+import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import { FieldStack, Muted } from '@/app/(product)/_components/settings-parts/settings-parts'
 import {
   SettingsRow,
@@ -101,7 +102,7 @@ function TriggerMappingRow({
       description={
         resultingPath
           ? buildWebhookTriggerUrl(resultingPath)
-          : 'Gets a new URL on sync — register it with the calling service afterwards.'
+          : 'Gets a new URL on sync — register it with the calling service afterwards'
       }
     >
       {decidable ? (
@@ -173,8 +174,8 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
           label='Direction'
           description={
             pushing
-              ? `Push this workspace's deployed workflows to "${controller.otherWorkspaceName}", overwriting it.`
-              : `Pull deployed workflows from "${controller.otherWorkspaceName}", overwriting this workspace.`
+              ? `Push this workspace's deployed workflows to "${controller.otherWorkspaceName}", overwriting it`
+              : `Pull deployed workflows from "${controller.otherWorkspaceName}", overwriting this workspace`
           }
         >
           <ToggleGroup
@@ -193,35 +194,32 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
       {detailsError && <FailureNotice message={detailsError} />}
 
       {controller.hasDiff && (
-        <SettingsSection title='Deployed workflows'>
-          {controller.workflowChanges.length + excludedRows.length > 0 ? (
-            <>
-              {controller.workflowChanges.map((change) => (
-                <SettingsRow
-                  key={
-                    change.action === 'archive' ? change.targetWorkflowId : change.sourceWorkflowId
-                  }
-                  label={
-                    change.currentName === change.otherName
-                      ? change.currentName
-                      : `${change.currentName} → ${change.otherName}`
-                  }
-                />
-              ))}
-              {excludedRows.map(({ name, note }, index) => (
-                <SettingsRow key={`excluded:${name}:${index}`} label={name} description={note} />
-              ))}
-            </>
-          ) : (
-            <FieldStack>
-              <Muted>
-                {pushing
-                  ? `No deployed workflows. Deploy workflows to push changes to ${controller.otherWorkspaceName}.`
-                  : `No deployed workflows in ${controller.otherWorkspaceName} to pull.`}
-              </Muted>
-            </FieldStack>
-          )}
-        </SettingsSection>
+        <SettingsList
+          title='Deployed workflows'
+          empty={
+            controller.workflowChanges.length + excludedRows.length > 0
+              ? undefined
+              : {
+                  title: pushing
+                    ? `No deployed workflows to push to ${controller.otherWorkspaceName}`
+                    : `No deployed workflows in ${controller.otherWorkspaceName} to pull`,
+                }
+          }
+        >
+          {controller.workflowChanges.map((change) => (
+            <SettingsRow
+              key={change.action === 'archive' ? change.targetWorkflowId : change.sourceWorkflowId}
+              label={
+                change.currentName === change.otherName
+                  ? change.currentName
+                  : `${change.currentName} → ${change.otherName}`
+              }
+            />
+          ))}
+          {excludedRows.map(({ name, note }, index) => (
+            <SettingsRow key={`excluded:${name}:${index}`} label={name} description={note} />
+          ))}
+        </SettingsList>
       )}
 
       {headsUp && (
@@ -252,26 +250,29 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
       )}
 
       {controller.hasMapping && (
-        <SettingsSection title='Mappings'>
+        <SettingsList
+          title='Mappings'
+          empty={
+            controller.groups.length > 0
+              ? undefined
+              : { title: "This workspace's deployed workflows have no mappable references" }
+          }
+        >
           <FieldStack>
-            {controller.groups.length > 0 ? (
-              controller.groups.map((group) => {
-                const summary = controller.kindSummaries.find((item) => item.kind === group.kind)
-                if (!summary) return null
-                return (
-                  <MappingKind
-                    key={group.kind}
-                    controller={controller}
-                    group={group}
-                    summary={summary}
-                  />
-                )
-              })
-            ) : (
-              <Muted>This workspace's deployed workflows have no mappable references.</Muted>
-            )}
+            {controller.groups.map((group) => {
+              const summary = controller.kindSummaries.find((item) => item.kind === group.kind)
+              if (!summary) return null
+              return (
+                <MappingKind
+                  key={group.kind}
+                  controller={controller}
+                  group={group}
+                  summary={summary}
+                />
+              )
+            })}
           </FieldStack>
-        </SettingsSection>
+        </SettingsList>
       )}
 
       {controller.triggerMappings.length > 0 && (
@@ -309,11 +310,9 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
           {controller.droppableBlockerCount > 1 && (
             <SettingsRow
               label='Deleted references'
-              description='Accept losing every reference deleted in the source.'
+              description='Accept losing every reference deleted in the source'
             >
-              <Button variant='outline' size='sm' onClick={controller.dropAllDeletedRefs}>
-                Drop all deleted
-              </Button>
+              <Button onClick={controller.dropAllDeletedRefs}>Drop all deleted</Button>
             </SettingsRow>
           )}
           {controller.blockingRefs.map((ref, index) => {
@@ -337,8 +336,6 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
                 {droppable &&
                   (ownsDrop ? (
                     <Button
-                      variant='outline'
-                      size='sm'
                       onClick={() => controller.toggleDroppedRef(ref.kind, ref.sourceId, true)}
                     >
                       {uses > 1 ? `Drop from ${uses} fields` : 'Drop'}
@@ -364,7 +361,6 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
               >
                 {dropped && (
                   <Button
-                    size='sm'
                     onClick={() => controller.toggleDroppedRef(ref.kind, ref.sourceId, false)}
                   >
                     Undo
@@ -374,7 +370,7 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
             )
           })}
           <FieldStack>
-            <Muted>Re-pick these in the target after the sync.</Muted>
+            <Muted>Re-pick these in the target after the sync</Muted>
           </FieldStack>
         </SettingsSection>
       )}

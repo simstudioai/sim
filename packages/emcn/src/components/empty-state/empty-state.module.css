@@ -6,9 +6,10 @@
   gap: var(--gap-item);
 }
 
+/* No inset of its own: its text sits on the edge of whatever holds it, never floating inside it
+ * (decision of 2026-12-17). */
 .empty {
   justify-content: center;
-  padding: var(--padding-dialog) var(--padding-control);
   color: var(--color-text);
 }
 

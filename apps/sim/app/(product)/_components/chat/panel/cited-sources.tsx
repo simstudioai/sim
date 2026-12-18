@@ -16,7 +16,7 @@ export function CitedSources({ sources }: { sources: readonly ChatSource[] }) {
           ))}
         </ul>
       ) : (
-        <EmptyState title='No cited sources are available for this response.' />
+        <EmptyState title='No sources cited in this response' />
       )}
     </section>
   )

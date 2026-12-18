@@ -171,7 +171,6 @@ function AccountActions({
       {permissionAccounts.map((account) => (
         <Button
           key={account.credentialId}
-          size='sm'
           href={surfaceHref(
             surface,
             `/connect/accounts/${encodeURIComponent(account.credentialId)}`

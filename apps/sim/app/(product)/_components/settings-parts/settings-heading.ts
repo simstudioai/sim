@@ -15,6 +15,20 @@ interface SettingsPage {
 
 export const SettingsPageContext = createContext<SettingsPage | null>(null)
 
+interface SettingsHeaderSlot {
+  /** The open header's actions element, once it mounts. */
+  element: HTMLElement | null
+  attach: (element: HTMLElement | null) => void
+  /** A sub-view's `DetailHeader`, once it mounts: its own way back replaces the page's. */
+  attachSubview: (element: HTMLElement | null) => void
+}
+
+/**
+ * Where the page's one header (`SettingsPageHeader` or `DetailHeader`) holds its actions, and
+ * whether that header is a sub-view's.
+ */
+export const SettingsHeaderSlotContext = createContext<SettingsHeaderSlot | null>(null)
+
 /**
  * The level and id of the heading a sub-view's header renders: the page's own when it sits in a
  * `SettingsBody`, an unnamed `h2` outside one.

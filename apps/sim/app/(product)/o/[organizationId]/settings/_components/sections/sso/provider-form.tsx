@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { Checkbox } from '@sim/emcn/checkbox'
 import { Collapsible } from '@sim/emcn/collapsible'
@@ -11,6 +11,7 @@ import { ToggleGroup } from '@sim/emcn/toggle-group'
 import { getErrorMessage } from '@sim/utils/errors'
 import { toast } from '@/lib/toast/sink'
 import { SettingsSaveBar } from '@/app/(product)/_components/settings-parts/save-bar'
+import { SettingsHeaderActions } from '@/app/(product)/_components/settings-parts/settings-page'
 import {
   ActionRow,
   FieldStack,
@@ -81,9 +82,7 @@ function ClientSecretField({
           autoComplete='off'
         />
         <ActionRow>
-          <Button size='sm' onClick={onReplace}>
-            Replace
-          </Button>
+          <Button onClick={onReplace}>Replace</Button>
         </ActionRow>
       </>
     )
@@ -101,9 +100,7 @@ function ClientSecretField({
       />
       {hasStoredSecret && (
         <ActionRow>
-          <Button size='sm' onClick={onKeepSaved}>
-            Keep saved
-          </Button>
+          <Button onClick={onKeepSaved}>Keep saved</Button>
         </ActionRow>
       )}
     </>
@@ -122,18 +119,17 @@ interface AddProviderProps {
   dirty: boolean
   adding: boolean
   onDiscard: () => void
+  onAdd: () => void
 }
 
 /** A new provider's submit, Add provider, with its draft held by the Settings leave guard. */
-function AddProvider({ dirty, adding, onDiscard }: AddProviderProps) {
+function AddProvider({ dirty, adding, onDiscard, onAdd }: AddProviderProps) {
   useSettingsUnsavedGuard({ isDirty: dirty, navigationBlocked: adding, onDiscard })
   return (
-    <ActionRow>
-      {/* Never disabled on validation errors: errors show only once a save is attempted. */}
-      <Button variant='primary' submit disabled={adding}>
-        {adding ? 'Adding…' : 'Add provider'}
-      </Button>
-    </ActionRow>
+    // Never disabled on validation errors: errors show only once a save is attempted.
+    <Button disabled={adding} onClick={onAdd}>
+      {adding ? 'Adding…' : 'Add provider'}
+    </Button>
   )
 }
 
@@ -144,6 +140,9 @@ export function ProviderForm({
   onSaved,
 }: ProviderFormProps) {
   const configure = useConfigureSSO()
+  const formRef = useRef<HTMLFormElement>(null)
+  /** Save and Add sit in the header, outside the form, so they submit it through its validation. */
+  const requestSubmit = () => formRef.current?.requestSubmit()
   const isEditing = Boolean(existingProvider)
   const original = initialForm ?? DEFAULT_SSO_FORM
   const baseUrl = getBaseUrl()
@@ -228,6 +227,7 @@ export function ProviderForm({
   return (
     <SectionStack>
       <form
+        ref={formRef}
         autoComplete='off'
         noValidate
         onSubmit={(event) => {
@@ -475,13 +475,25 @@ export function ProviderForm({
               </Muted>
             </FieldStack>
           </SettingsSection>
-          {isEditing ? (
-            <SettingsSaveBar dirty={dirty} saving={configure.isPending} onDiscard={discard} />
-          ) : (
-            <AddProvider dirty={dirty} adding={configure.isPending} onDiscard={discard} />
-          )}
         </FormFieldset>
       </form>
+      <SettingsHeaderActions>
+        {isEditing ? (
+          <SettingsSaveBar
+            dirty={dirty}
+            saving={configure.isPending}
+            onSave={requestSubmit}
+            onDiscard={discard}
+          />
+        ) : (
+          <AddProvider
+            dirty={dirty}
+            adding={configure.isPending}
+            onDiscard={discard}
+            onAdd={requestSubmit}
+          />
+        )}
+      </SettingsHeaderActions>
     </SectionStack>
   )
 }

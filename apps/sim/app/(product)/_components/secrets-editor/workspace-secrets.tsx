@@ -1,7 +1,11 @@
 'use client'
 
 import { FailureNotice } from '@sim/emcn/status'
-import { SecretRows } from '@/app/(product)/_components/secrets-editor/secret-rows'
+import {
+  SecretRows,
+  type SecretsHeader,
+} from '@/app/(product)/_components/secrets-editor/secret-rows'
+import { SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { setRecordValue, useWorkspaceSecrets } from '@/app/(product)/_lib/data/secrets'
 import { useWorkspaceRole } from '@/app/(product)/_lib/data/workspace-capabilities'
 import { useWorkspaceSettingsSection } from '@/app/(product)/_lib/data/workspace-settings'
@@ -9,6 +13,7 @@ import { useWorkspaceSettingsSection } from '@/app/(product)/_lib/data/workspace
 export interface WorkspaceSecretsProps {
   workspaceId: string
   onViewDetails: (credentialId: string) => void
+  header: SecretsHeader
 }
 
 /**
@@ -16,19 +21,23 @@ export interface WorkspaceSecretsProps {
  * also names is overridden by it, and a secret named by a `{{` suggestion's "Add secret" arrives
  * as a pending create request.
  */
-export function WorkspaceSecrets({ workspaceId, onViewDetails }: WorkspaceSecretsProps) {
+export function WorkspaceSecrets({ workspaceId, onViewDetails, header }: WorkspaceSecretsProps) {
   const { canMutate } = useWorkspaceSettingsSection(workspaceId, 'secrets')
   const secrets = useWorkspaceSecrets(workspaceId, useWorkspaceRole(workspaceId).canAdmin)
 
-  if (secrets.failed)
+  if (secrets.failed || !secrets.workspaceVariables || !secrets.personalVariables)
     return (
-      <FailureNotice
-        message='Couldn’t load secrets'
-        retrying={secrets.retrying}
-        onRetry={secrets.retry}
-      />
+      <SectionStack>
+        {header((leave) => leave(), null)}
+        {secrets.failed && (
+          <FailureNotice
+            message='Couldn’t load secrets'
+            retrying={secrets.retrying}
+            onRetry={secrets.retry}
+          />
+        )}
+      </SectionStack>
     )
-  if (!secrets.workspaceVariables || !secrets.personalVariables) return null
   const personal: Record<string, string> = {}
   for (const { key, value } of Object.values(secrets.personalVariables)) {
     setRecordValue(personal, key, value)
@@ -36,6 +45,7 @@ export function WorkspaceSecrets({ workspaceId, onViewDetails }: WorkspaceSecret
   return (
     <SecretRows
       key={workspaceId}
+      header={header}
       isSaving={secrets.isSaving}
       createRequestsFor={workspaceId}
       onViewDetails={onViewDetails}

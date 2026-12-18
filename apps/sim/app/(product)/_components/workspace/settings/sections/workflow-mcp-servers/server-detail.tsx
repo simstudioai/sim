@@ -100,9 +100,23 @@ export function ServerDetail({
       title={detail.data?.server.name ?? listed.name}
     >
       {canManage && detail.data && (
-        <Button size='sm' onClick={() => setDialog({ kind: 'edit-server' })}>
-          Edit server
-        </Button>
+        <>
+          <Button variant='destructive' disabled={deleting} onClick={onDelete}>
+            Delete
+          </Button>
+          <Button onClick={() => setDialog({ kind: 'edit-server' })}>Edit server</Button>
+          <Button
+            disabled={availableWorkflows.length === 0}
+            disabledReason={
+              deployedWorkflows.length === 0
+                ? 'Deploy a workflow first'
+                : 'Every deployed workflow is on this server'
+            }
+            onClick={() => setDialog({ kind: 'add-workflow' })}
+          >
+            Add workflows
+          </Button>
+        </>
       )}
     </DetailHeader>
   )
@@ -177,8 +191,6 @@ export function ServerDetail({
               description='Use this server’s tools in other workflows through the MCP block'
             >
               <Button
-                size='sm'
-                variant='primary'
                 disabled={addToWorkspace.isPending || addedAt !== null}
                 onClick={addServerToWorkspace}
               >
@@ -209,10 +221,7 @@ export function ServerDetail({
             >
               <ActionRow>
                 {client === 'cursor' && (
-                  <Button
-                    size='sm'
-                    href={getCursorInstallUrl(serverUrl, server.isPublic, server.name)}
-                  >
+                  <Button href={getCursorInstallUrl(serverUrl, server.isPublic, server.name)}>
                     Add to Cursor
                   </Button>
                 )}
@@ -232,7 +241,7 @@ export function ServerDetail({
                 }
               >
                 {canManage && (
-                  <Button size='sm' onClick={() => setDialog({ kind: 'create-api-key' })}>
+                  <Button onClick={() => setDialog({ kind: 'create-api-key' })}>
                     Create API key
                   </Button>
                 )}
@@ -241,36 +250,8 @@ export function ServerDetail({
           </>
         )}
       </SettingsSection>
-      {canManage && (
-        <SettingsSection title='Manage server'>
-          <SettingsRow
-            label='Delete server'
-            description='Stop serving these workflows to every connected client'
-          >
-            <Button variant='destructive' disabled={deleting} onClick={onDelete}>
-              Delete
-            </Button>
-          </SettingsRow>
-        </SettingsSection>
-      )}
     </SectionStack>
   )
-
-  const addWorkflows = canManage ? (
-    <Button
-      size='sm'
-      iconLeft='I074'
-      disabled={availableWorkflows.length === 0}
-      disabledReason={
-        deployedWorkflows.length === 0
-          ? 'Deploy a workflow first'
-          : 'Every deployed workflow is on this server'
-      }
-      onClick={() => setDialog({ kind: 'add-workflow' })}
-    >
-      Add workflows
-    </Button>
-  ) : undefined
 
   const workflows = (
     <SettingsList
@@ -280,7 +261,6 @@ export function ServerDetail({
           ? {
               title: 'No workflows yet',
               description: 'Add a deployed workflow to serve it as a tool',
-              action: addWorkflows,
             }
           : undefined
       }
@@ -315,11 +295,6 @@ export function ServerDetail({
           )}
         </SettingsRow>
       ))}
-      {addWorkflows && (
-        <SettingsRow label='New workflow tool' description='Serve another deployed workflow'>
-          {addWorkflows}
-        </SettingsRow>
-      )}
     </SettingsList>
   )
 

@@ -291,8 +291,8 @@ interface ForkActivityProps {
 
 /**
  * Every fork, sync and rollback involving this workspace, on both sides of each edge, newest
- * first and paged; each row opens to what changed. Undo last sync sits in the header while the last sync
- * into this workspace can be undone.
+ * first and paged; each row opens to what changed. While the last sync into this workspace can be
+ * undone, the header says so and holds Undo last sync.
  */
 export function ForkActivity({
   workspaceId,
@@ -308,18 +308,22 @@ export function ForkActivity({
 
   return (
     <SectionStack>
-      <DetailHeader backLabel='Workspace forks' onBack={onBack} title='Activity'>
+      <DetailHeader
+        backLabel='Workspace forks'
+        onBack={onBack}
+        title='Activity'
+        description={
+          undoable
+            ? `The last sync into this workspace, from ${undoable.otherName}, can be undone`
+            : undefined
+        }
+      >
         {undoable && (
-          <Button variant='destructive' size='sm' disabled={rollingBack} onClick={onRollback}>
+          <Button variant='destructive' disabled={rollingBack} onClick={onRollback}>
             Undo last sync
           </Button>
         )}
       </DetailHeader>
-      {undoable && (
-        <InlineNotice
-          message={`The last sync into this workspace, from ${undoable.otherName}, can be undone`}
-        />
-      )}
       <SettingsRead query={feed} failureMessage='Couldn’t load activity'>
         {() => (
           <SettingsList

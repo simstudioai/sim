@@ -4,7 +4,6 @@ import { useState } from 'react'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
 import { Dialog } from '@sim/emcn/dialog'
-import { EmptyState } from '@sim/emcn/empty-state'
 import { TextField } from '@sim/emcn/field'
 import { AutofillDecoys } from '@sim/emcn/field/autofill-decoys'
 import { SecretField } from '@sim/emcn/field/value-fields'
@@ -14,6 +13,7 @@ import { SettingsList } from '@/app/(product)/_components/settings-parts/setting
 import {
   DetailHeader,
   FieldStack,
+  Muted,
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import {
@@ -37,13 +37,6 @@ export interface ByokManagerKey {
   baseUrl: string | null
 }
 
-/** Independent key-management actions open to the viewer. */
-export interface ByokManagerCapabilities {
-  add: boolean
-  update: boolean
-  delete: boolean
-}
-
 interface SaveKeyParams {
   providerId: BYOKProviderId
   /** Absent for an endpoint provider saved without a key. */
@@ -56,9 +49,8 @@ interface SaveKeyParams {
 /** What both the provider list and one provider's keys need to add, replace and delete keys. */
 export interface ByokKeyActions {
   keysByProvider: ReadonlyMap<string, readonly ByokManagerKey[]>
-  capabilities: ByokManagerCapabilities
-  /** Usage copy that replaces the key dialog's default for a provider. */
-  keyUsageDescription?: (providerId: BYOKProviderId) => string
+  /** The viewer may add, update and delete keys. */
+  canManage: boolean
   /** The consequence of deleting a provider's last key. */
   lastKeyDeleteMessage: string
   isDeleting: boolean
@@ -88,13 +80,12 @@ interface KeyDialogProps {
   provider: ByokProvider
   /** The key being replaced; absent when adding one. */
   existing?: ByokManagerKey
-  description?: string
   onSave: (params: SaveKeyParams) => Promise<void>
   onClose: () => void
 }
 
 /** Adds a provider key or replaces one's secret, holding its own draft. */
-function KeyDialog({ provider, existing, description, onSave, onClose }: KeyDialogProps) {
+function KeyDialog({ provider, existing, onSave, onClose }: KeyDialogProps) {
   const [apiKey, setApiKey] = useState('')
   const [baseUrl, setBaseUrl] = useState(existing?.baseUrl ?? '')
   const [name, setName] = useState(existing?.name ?? '')
@@ -107,10 +98,9 @@ function KeyDialog({ provider, existing, description, onSave, onClose }: KeyDial
       }}
       title={`${existing ? 'Update' : 'Add'} ${provider.name} ${endpoint ? 'endpoint' : 'API key'}`}
       description={
-        description ??
-        (endpoint
+        endpoint
           ? `${provider.name} requests go to this server; its key is stored encrypted`
-          : `Requests round-robin across every ${provider.name} key, stored encrypted`)
+          : `Requests round-robin across every ${provider.name} key, stored encrypted`
       }
       confirmLabel='Save'
       confirmDisabled={endpoint ? !baseUrl.trim() : !apiKey.trim()}
@@ -168,8 +158,7 @@ interface DeleteTarget {
 /** The add or update dialog and the delete confirm, opened from a provider row or its keys. */
 function useKeyDialogs({
   keysByProvider,
-  capabilities,
-  keyUsageDescription,
+  canManage,
   lastKeyDeleteMessage,
   isDeleting,
   onSaveKey,
@@ -188,7 +177,6 @@ function useKeyDialogs({
         <KeyDialog
           provider={editing.provider}
           existing={editing.key}
-          description={keyUsageDescription?.(editing.provider.id)}
           onSave={onSaveKey}
           onClose={() => setEditing(null)}
         />
@@ -206,7 +194,7 @@ function useKeyDialogs({
         }}
         confirmLabel='Delete'
         pendingLabel='Deleting…'
-        confirmDisabled={!capabilities.delete}
+        confirmDisabled={!canManage}
         pending={isDeleting}
         onConfirm={(target) => onDeleteKey(target.providerId, target.keyId)}
       />
@@ -229,8 +217,6 @@ interface ByokProviderListProps {
   inheritedProviderIds: ReadonlySet<BYOKProviderId>
   searchTerm: string
   onOpenProvider: (providerId: BYOKProviderId) => void
-  /** Where to ask for a model provider the group withholds, when an admin takes such requests. */
-  requestAccessHref?: string
 }
 
 /**
@@ -243,16 +229,13 @@ export function ByokProviderList({
   searchTerm,
   onOpenProvider,
   actions,
-  requestAccessHref,
 }: ByokProviderListProps) {
-  const { capabilities } = actions
+  const { canManage } = actions
   const { providerKeys, edit, dialogs } = useKeyDialogs(actions)
-  const canManageKeys = capabilities.add || capabilities.update || capabilities.delete
 
   const term = searchTerm.trim().toLowerCase()
   const visibleSections = PROVIDER_SECTIONS.map((section) => ({
     label: section.label,
-    models: section.models,
     rows: PROVIDERS.filter(
       (provider) =>
         section.ids.includes(provider.id) &&
@@ -261,14 +244,12 @@ export function ByokProviderList({
           provider.name.toLowerCase().includes(term) ||
           provider.description.toLowerCase().includes(term))
     ),
-  }))
-    // Without a search, the Models section stays while it ends in a way to request a withheld one.
-    .filter((section) => section.rows.length > 0 || (!term && section.models && requestAccessHref))
+  })).filter((section) => section.rows.length > 0)
 
   return (
     <>
       {visibleSections.length === 0 ? (
-        <EmptyState title='No matching providers' />
+        <Muted>No matching providers</Muted>
       ) : (
         visibleSections.map((section) => (
           <SettingsSection key={section.label} title={section.label}>
@@ -282,12 +263,12 @@ export function ByokProviderList({
                   description={provider.description}
                   leading={<BrandMark providerId={provider.id} icon={provider.icon} />}
                 >
-                  {(inherited || keys.length > 0 || capabilities.add) && (
+                  {(inherited || keys.length > 0 || canManage) && (
                     <>
                       {inherited && <StatusTag label='Inherited from organization' />}
                       {keys.length === 0 ? (
-                        capabilities.add && (
-                          <Button size='sm' onClick={() => edit(provider)}>
+                        canManage && (
+                          <Button onClick={() => edit(provider)}>
                             {isEndpoint(provider) ? 'Add endpoint' : 'Add key'}
                           </Button>
                         )
@@ -296,8 +277,8 @@ export function ByokProviderList({
                           <span className={styles.count} data-type='T043'>
                             {plural(keys.length, 'key')}
                           </span>
-                          <Button size='sm' onClick={() => onOpenProvider(provider.id)}>
-                            {canManageKeys ? 'Manage' : 'View'}
+                          <Button onClick={() => onOpenProvider(provider.id)}>
+                            {canManage ? 'Manage' : 'View'}
                           </Button>
                         </>
                       )}
@@ -306,16 +287,6 @@ export function ByokProviderList({
                 </SettingsRow>
               )
             })}
-            {section.models && requestAccessHref && (
-              <SettingsRow
-                label='Need another model provider?'
-                description='Ask an admin to allow a provider your group withholds'
-              >
-                <Button size='sm' href={requestAccessHref}>
-                  Request access
-                </Button>
-              </SettingsRow>
-            )}
           </SettingsSection>
         ))
       )}
@@ -332,17 +303,15 @@ interface ByokProviderKeysProps {
 
 /** One provider's pool of keys: replace or delete each, and add one up to the provider's limit. */
 export function ByokProviderKeys({ providerId, onBack, actions }: ByokProviderKeysProps) {
-  const { capabilities } = actions
+  const { canManage } = actions
   const { providerKeys, edit, remove, dialogs } = useKeyDialogs(actions)
   const provider = PROVIDERS.find((candidate) => candidate.id === providerId)
   if (!provider) return null
   const keys = providerKeys(provider.id)
   const endpoint = isEndpoint(provider)
   const maxKeys = maxByokKeysForProvider(provider.id)
-  const addKey = capabilities.add ? (
+  const addKey = canManage ? (
     <Button
-      size='sm'
-      iconLeft='I074'
       disabled={keys.length >= maxKeys}
       disabledReason={endpoint ? 'Update the endpoint instead' : 'Key limit reached'}
       onClick={() => edit(provider)}
@@ -362,13 +331,13 @@ export function ByokProviderKeys({ providerId, onBack, actions }: ByokProviderKe
             ? 'Requests go to this server; its key is stored encrypted'
             : 'Requests round-robin across these keys, stored encrypted'
         }
-      />
+      >
+        {addKey}
+      </DetailHeader>
       <SettingsList
         title={endpoint ? 'Endpoint' : 'Keys'}
         empty={
-          keys.length === 0
-            ? { title: endpoint ? 'No endpoint yet' : 'No keys yet', action: addKey }
-            : undefined
+          keys.length === 0 ? { title: endpoint ? 'No endpoint yet' : 'No keys yet' } : undefined
         }
       >
         {keys.map((key) => (
@@ -377,38 +346,19 @@ export function ByokProviderKeys({ providerId, onBack, actions }: ByokProviderKe
             label={key.name ?? (endpoint ? 'Unnamed endpoint' : 'Unnamed key')}
             description={keyDescription(key)}
           >
-            {(capabilities.update || capabilities.delete) && (
+            {canManage && (
               <>
-                {capabilities.update && (
-                  <Button size='sm' onClick={() => edit(provider, key)}>
-                    Update
-                  </Button>
-                )}
-                {capabilities.delete && (
-                  <Button
-                    variant='destructive'
-                    size='sm'
-                    onClick={() => remove({ providerId: provider.id, keyId: key.id })}
-                  >
-                    Delete
-                  </Button>
-                )}
+                <Button
+                  variant='destructive'
+                  onClick={() => remove({ providerId: provider.id, keyId: key.id })}
+                >
+                  Delete
+                </Button>
+                <Button onClick={() => edit(provider, key)}>Update</Button>
               </>
             )}
           </SettingsRow>
         ))}
-        {addKey && (
-          <SettingsRow
-            label={endpoint ? 'New endpoint' : 'New key'}
-            description={
-              endpoint
-                ? 'One endpoint for this provider'
-                : `Up to ${plural(maxKeys, 'key')} per provider`
-            }
-          >
-            {addKey}
-          </SettingsRow>
-        )}
       </SettingsList>
       {dialogs}
     </SectionStack>

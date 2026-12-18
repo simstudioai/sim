@@ -1,17 +1,15 @@
 'use client'
 
-import { Menu } from '@sim/emcn/menu'
+import { Button } from '@sim/emcn/button'
 import { SearchField } from '@sim/emcn/search-field'
 import { FailureNotice } from '@sim/emcn/status'
 import { ControlBar } from '@sim/emcn-platform/control-bar'
-import { useQueryState } from 'nuqs'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
-import { Muted, SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
+import { SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
 import type { WorkspaceSettingsSectionProps } from '@/app/(product)/_components/workspace/settings/section-registry'
 import {
   type ByokKeyActions,
-  type ByokManagerCapabilities,
   type ByokManagerKey,
   ByokProviderKeys,
   ByokProviderList,
@@ -22,82 +20,43 @@ import {
 } from '@/app/(product)/_components/workspace/settings/sections/byok/providers'
 import {
   type BYOKProviderId,
-  byokScopeParam,
-  byokScopeUrlKeys,
   getAccessCatalogHref,
-  isPiSupportedProvider,
   useBYOKKeys,
   useCanRequestMore,
   useDeleteBYOKKey,
-  useDeleteOrganizationBYOKKey,
   useDeploymentShape,
   useInheritedBYOKStatus,
-  useOrganizationBYOKKeys,
   useSettingsSearch,
   useUpsertBYOKKey,
-  useUpsertOrganizationBYOKKey,
 } from '@/app/(product)/_lib/data/byok'
 import { useSettingsSubview } from '@/app/(product)/_lib/data/settings-subview'
 import { useWorkspaceCapabilities } from '@/app/(product)/_lib/data/workspace-capabilities'
 import { useWorkspaceSettingsSection } from '@/app/(product)/_lib/data/workspace-settings'
 
-const SCOPE_OPTIONS = [
-  { value: 'workspace', label: 'Workspace' },
-  { value: 'organization', label: 'Organization' },
-] as const
-
 /**
- * The workspace's own provider keys and, for a hosted organization's administrators, the
- * organization's keys every workspace inherits unless it adds its own.
+ * The workspace's own provider keys. A provider whose key the workspace inherits from its hosted
+ * organization says so, until the workspace adds its own (decision of 2026-12-17: BYOK is always
+ * the workspace's).
  */
 export default function ByokSection({ workspaceId }: WorkspaceSettingsSectionProps) {
   const { hostContext, canMutate } = useWorkspaceSettingsSection(workspaceId, 'byok')
   const { hosted } = useDeploymentShape()
   const permissions = useWorkspaceCapabilities(workspaceId)
   const hostOrganizationId = hostContext?.hostOrganizationId ?? null
-  const canSelectOrganization = Boolean(
-    hosted && hostOrganizationId && hostContext?.viewer.isHostOrganizationAdmin
-  )
-  const [requestedScope, setRequestedScope] = useQueryState(byokScopeParam.key, {
-    ...byokScopeParam.parser,
-    ...byokScopeUrlKeys,
-  })
   const [searchTerm, setSearchTerm] = useSettingsSearch()
   const subview = useSettingsSubview({ idParam: 'provider' })
-  const isOrganizationScope = requestedScope === 'organization' && canSelectOrganization
-  const organizationQueryId = isOrganizationScope ? (hostOrganizationId ?? undefined) : undefined
-  const inheritedStatusWorkspaceId =
-    !isOrganizationScope && hosted && hostOrganizationId ? workspaceId : undefined
 
-  const workspaceKeys = useBYOKKeys(workspaceId)
-  const organizationKeys = useOrganizationBYOKKeys(organizationQueryId, {
-    enabled: isOrganizationScope,
-  })
-  const inheritedStatus = useInheritedBYOKStatus(inheritedStatusWorkspaceId)
-  // Organization keys serve every workspace, so no one workspace's group narrows them.
+  const keys = useBYOKKeys(workspaceId)
+  const inheritedStatus = useInheritedBYOKStatus(
+    hosted && hostOrganizationId ? workspaceId : undefined
+  )
   const requestScope = { kind: 'workspace', workspaceId } as const
-  const canRequestProvider = useCanRequestMore(requestScope, 'provider', !isOrganizationScope)
-  const upsertWorkspaceKey = useUpsertBYOKKey()
-  const deleteWorkspaceKey = useDeleteBYOKKey()
-  const upsertOrganizationKey = useUpsertOrganizationBYOKKey()
-  const deleteOrganizationKey = useDeleteOrganizationBYOKKey()
-
-  const activeQuery = isOrganizationScope ? organizationKeys : workspaceKeys
-  // A withheld provider never shows, so the workspace's list waits for its group's policy.
-  const policyPending = !isOrganizationScope && permissions.policy.isPending
-  const isMutating =
-    upsertWorkspaceKey.isPending ||
-    deleteWorkspaceKey.isPending ||
-    upsertOrganizationKey.isPending ||
-    deleteOrganizationKey.isPending
-  const entitled = organizationKeys.data?.entitled === true
-
-  const capabilities: ByokManagerCapabilities = isOrganizationScope
-    ? { add: entitled, update: entitled, delete: true }
-    : { add: canMutate, update: canMutate, delete: canMutate }
+  const canRequestProvider = useCanRequestMore(requestScope, 'provider', true)
+  const upsertKey = useUpsertBYOKKey()
+  const deleteKey = useDeleteBYOKKey()
 
   const keysByProvider = new Map<string, ByokManagerKey[]>()
-  for (const key of activeQuery.data?.keys ?? []) {
+  for (const key of keys.data?.keys ?? []) {
     const providerKeys = keysByProvider.get(key.providerId) ?? []
     providerKeys.push({
       id: key.id,
@@ -109,71 +68,27 @@ export default function ByokSection({ workspaceId }: WorkspaceSettingsSectionPro
   }
 
   const inheritedProviderIds = new Set<BYOKProviderId>(
-    isOrganizationScope || inheritedStatus.isError
-      ? []
-      : (inheritedStatus.data?.inheritedProviderIds ?? [])
+    inheritedStatus.isError ? [] : (inheritedStatus.data?.inheritedProviderIds ?? [])
   )
-
-  const description = isOrganizationScope
-    ? organizationKeys.data?.entitled === false
-      ? 'Organization keys apply to every workspace without its own key. Adding or updating one needs an active organization plan'
-      : 'Organization keys apply to every workspace without its own key'
-    : undefined
 
   const keyActions: ByokKeyActions = {
     keysByProvider,
-    capabilities,
-    keyUsageDescription: isOrganizationScope
-      ? (providerId) =>
-          isPiSupportedProvider(providerId)
-            ? 'Every workspace in this organization uses this key unless it adds its own. Pi coding agents can read this key in workspaces without their own'
-            : 'Every workspace in this organization uses this key unless it adds its own'
-      : undefined,
-    lastKeyDeleteMessage: isOrganizationScope
-      ? 'Workspaces without their own key will use their next available configured key source.'
-      : hostOrganizationId
-        ? 'This workspace will inherit an organization key when available, or use its next available configured key source.'
-        : 'This workspace will use its next available configured key source.',
-    isDeleting: isOrganizationScope
-      ? deleteOrganizationKey.isPending
-      : deleteWorkspaceKey.isPending,
+    canManage: canMutate,
+    lastKeyDeleteMessage: hostOrganizationId
+      ? 'This workspace will inherit an organization key when available, or use its next available configured key source.'
+      : 'This workspace will use its next available configured key source.',
+    isDeleting: deleteKey.isPending,
     onSaveKey: async ({ providerId, apiKey, baseUrl, keyId, name }) => {
-      if (organizationQueryId) {
-        await upsertOrganizationKey.mutateAsync({
-          organizationId: organizationQueryId,
-          providerId,
-          apiKey,
-          baseUrl,
-          keyId,
-          name,
-        })
-        return
-      }
-      await upsertWorkspaceKey.mutateAsync({
-        workspaceId,
-        providerId,
-        apiKey,
-        baseUrl,
-        keyId,
-        name,
-      })
+      await upsertKey.mutateAsync({ workspaceId, providerId, apiKey, baseUrl, keyId, name })
     },
     onDeleteKey: async (providerId, keyId) => {
-      if (organizationQueryId) {
-        await deleteOrganizationKey.mutateAsync({
-          organizationId: organizationQueryId,
-          providerId,
-          keyId,
-        })
-        return
-      }
-      await deleteWorkspaceKey.mutateAsync({ workspaceId, providerId, keyId })
+      await deleteKey.mutateAsync({ workspaceId, providerId, keyId })
     },
   }
 
   const openProviderId = PROVIDERS.find((provider) => provider.id === subview.id)?.id
-  if (openProviderId && activeQuery.isPending) return null
-  if (openProviderId && activeQuery.data !== undefined) {
+  if (openProviderId && keys.isPending) return null
+  if (openProviderId && keys.data !== undefined) {
     return (
       <ByokProviderKeys providerId={openProviderId} onBack={subview.close} actions={keyActions} />
     )
@@ -181,7 +96,13 @@ export default function ByokSection({ workspaceId }: WorkspaceSettingsSectionPro
 
   return (
     <SectionStack>
-      <SettingsPageHeader />
+      <SettingsPageHeader
+        actions={
+          canRequestProvider && (
+            <Button href={getAccessCatalogHref(requestScope, 'provider')}>Request provider</Button>
+          )
+        }
+      />
       <ControlBar
         search={
           <SearchField
@@ -192,21 +113,8 @@ export default function ByokSection({ workspaceId }: WorkspaceSettingsSectionPro
             onValueChange={setSearchTerm}
           />
         }
-      >
-        {canSelectOrganization && (
-          <Menu
-            label='Key scope'
-            options={SCOPE_OPTIONS}
-            value={isOrganizationScope ? 'organization' : 'workspace'}
-            disabled={isMutating}
-            onValueChange={(scope) =>
-              void setRequestedScope(scope === 'organization' ? 'organization' : 'workspace')
-            }
-          />
-        )}
-      </ControlBar>
-      {description && <Muted>{description}</Muted>}
-      {!isOrganizationScope && inheritedStatus.isError && (
+      />
+      {inheritedStatus.isError && (
         <FailureNotice
           intent='warning'
           message='Inherited key status unavailable'
@@ -214,13 +122,13 @@ export default function ByokSection({ workspaceId }: WorkspaceSettingsSectionPro
           onRetry={() => void inheritedStatus.refetch()}
         />
       )}
-      <SettingsRead<unknown> query={activeQuery} failureMessage='Couldn’t load provider keys'>
+      <SettingsRead<unknown> query={keys} failureMessage='Couldn’t load provider keys'>
         {() =>
-          policyPending ? null : (
+          // A withheld provider never shows, so the list waits for the workspace group's policy.
+          permissions.policy.isPending ? null : (
             <ByokProviderList
-              key={`${workspaceId}:${isOrganizationScope ? 'organization' : 'workspace'}`}
+              key={workspaceId}
               isProviderAllowed={(providerId) =>
-                isOrganizationScope ||
                 !MODEL_PROVIDER_IDS.has(providerId) ||
                 permissions.isModelProviderAllowed(providerId)
               }
@@ -228,9 +136,6 @@ export default function ByokSection({ workspaceId }: WorkspaceSettingsSectionPro
               searchTerm={searchTerm}
               onOpenProvider={subview.open}
               actions={keyActions}
-              requestAccessHref={
-                canRequestProvider ? getAccessCatalogHref(requestScope, 'provider') : undefined
-              }
             />
           )
         }

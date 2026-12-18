@@ -14,7 +14,6 @@ import {
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
-import { SettingsRow } from '@/app/(product)/_components/settings-parts/settings-section'
 import { requestSettingsLeave } from '@/app/(product)/_lib/data/settings-guard'
 import { useSettingsSubview } from '@/app/(product)/_lib/data/settings-subview'
 import {
@@ -45,25 +44,14 @@ interface IdentityProvidersProps {
   providers: SsoProviderView[]
   organizationId: string
   onOpen: (providerId: string) => void
-  onCreate: () => void
 }
 
-function IdentityProviders({
-  providers,
-  organizationId,
-  onOpen,
-  onCreate,
-}: IdentityProvidersProps) {
+function IdentityProviders({ providers, organizationId, onOpen }: IdentityProvidersProps) {
   const providerCountByDomain = new Map<string, number>()
   for (const provider of providers) {
     const { domainKey } = provider
     providerCountByDomain.set(domainKey, (providerCountByDomain.get(domainKey) ?? 0) + 1)
   }
-  const addProvider = (
-    <Button size='sm' iconLeft='I074' onClick={onCreate}>
-      Add identity provider
-    </Button>
-  )
   return (
     <SectionStack>
       <SettingsList
@@ -73,7 +61,6 @@ function IdentityProviders({
             ? {
                 title: 'No identity providers yet',
                 description: 'Connect a SAML or OIDC identity provider',
-                action: addProvider,
               }
             : undefined
         }
@@ -93,12 +80,6 @@ function IdentityProviders({
             )
           })}
         </ResourceList>
-        <SettingsRow
-          label='New identity provider'
-          description='Connect a SAML or OIDC identity provider'
-        >
-          {addProvider}
-        </SettingsRow>
       </SettingsList>
       {providers.length > 0 && <RequireSso organizationId={organizationId} />}
     </SectionStack>
@@ -214,7 +195,6 @@ export default function SsoSection({ organization }: SettingsSectionProps) {
             providers={list}
             organizationId={organizationId}
             onOpen={subview.open}
-            onCreate={subview.create}
           />
         )}
       </SettingsRead>
@@ -230,7 +210,12 @@ export default function SsoSection({ organization }: SettingsSectionProps) {
 
   return (
     <SectionStack>
-      <SettingsPageHeader />
+      <SettingsPageHeader
+        actions={
+          tab === 'sign-in' &&
+          providers.data && <Button onClick={subview.create}>Add identity provider</Button>
+        }
+      />
       <Tabs
         label='Single sign-on settings'
         current={tab}

@@ -161,22 +161,7 @@ export function LiveRun({ workspaceId, executionId, back }: LiveRunProps) {
               Open workflow
             </Button>
           )}
-          {live.hasSnapshot && (
-            <Button
-              variant='outline'
-              size='sm'
-              href={withRunListView(
-                platformHref(
-                  workspacePath(workspaceId, `workflows/runs/${encodeURIComponent(executionId)}`),
-                  search
-                ),
-                Object.fromEntries(search.entries())
-              )}
-            >
-              Open snapshot
-            </Button>
-          )}
-          {run.status === 'failed' && live.commands.snapshot && commands.canTroubleshoot && (
+          {run.status === 'failed' && live.commands.workflowRun && commands.canTroubleshoot && (
             <Button
               variant='outline'
               size='sm'

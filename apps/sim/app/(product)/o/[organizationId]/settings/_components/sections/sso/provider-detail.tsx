@@ -99,16 +99,14 @@ export function ProviderDetail({
             label='Primary provider'
             description='Sign people at this domain in through this provider first'
           >
-            <Button size='sm' onClick={onMakePrimary}>
-              Make primary
-            </Button>
+            <Button onClick={onMakePrimary}>Make primary</Button>
           </SettingsRow>
         )}
         <SettingsRow
           label='Delete identity provider'
           description='Members can no longer sign in through this provider'
         >
-          <Button variant='destructive' size='sm' onClick={onDelete}>
+          <Button variant='destructive' onClick={onDelete}>
             Delete
           </Button>
         </SettingsRow>

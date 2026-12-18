@@ -5,11 +5,12 @@ export {
 export { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 export { useDeletedChats, useRestoreChat } from '@/app/(product)/_lib/data/recently-deleted/chats'
 export {
+  RECENTLY_DELETED_TABS,
   recentlyDeletedParsers,
   recentlyDeletedSortParams,
   recentlyDeletedUrlKeys,
-  WORKSPACE_RECENTLY_DELETED_FILTERS,
 } from '@/app/(product)/_lib/data/recently-deleted/search-params'
+export { useDeletedItemsWorkspace } from '@/app/(product)/_lib/data/recently-deleted/workspace'
 export { useRestoreFolder } from '@/hooks/queries/folders'
 export { useRestoreKnowledgeBase } from '@/hooks/queries/kb/knowledge'
 export { useRecentlyDeletedItems } from '@/hooks/queries/recently-deleted'

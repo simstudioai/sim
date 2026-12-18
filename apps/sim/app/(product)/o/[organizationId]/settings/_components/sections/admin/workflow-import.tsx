@@ -1,9 +1,11 @@
 'use client'
 
+import { useRef } from 'react'
 import { Button } from '@sim/emcn/button'
 import { TextField } from '@sim/emcn/field'
 import { InlineNotice } from '@sim/emcn/status'
-import { ActionRow, FieldStack } from '@/app/(product)/_components/settings-parts/settings-parts'
+import { SettingsHeaderActions } from '@/app/(product)/_components/settings-parts/settings-page'
+import { FieldStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsSection } from '@/app/(product)/_components/settings-parts/settings-section'
 import type { AdminConsole, ImportInputs } from '@/app/(product)/_lib/data/admin-model'
 
@@ -17,9 +19,20 @@ interface WorkflowImportProps {
 export function WorkflowImport({ importer, inputs, onChange, onImported }: WorkflowImportProps) {
   const { workflow, target } = inputs
   const locked = importer.pending || importer.blocked
+  /** Import sits in the page header, outside the form, so it submits the form through its checks. */
+  const formRef = useRef<HTMLFormElement>(null)
   return (
     <SettingsSection title='Import workflow'>
+      <SettingsHeaderActions>
+        <Button
+          disabled={locked || !workflow.trim() || !target.trim()}
+          onClick={() => formRef.current?.requestSubmit()}
+        >
+          Import
+        </Button>
+      </SettingsHeaderActions>
       <form
+        ref={formRef}
         onSubmit={(event) => {
           event.preventDefault()
           if (locked || !workflow.trim() || !target.trim()) return
@@ -45,16 +58,6 @@ export function WorkflowImport({ importer, inputs, onChange, onImported }: Workf
             onChange={(value) => onChange({ ...inputs, target: value })}
             required
           />
-          <ActionRow>
-            <Button
-              submit
-              size='sm'
-              variant='primary'
-              disabled={locked || !workflow.trim() || !target.trim()}
-            >
-              Import
-            </Button>
-          </ActionRow>
           {importer.notice && (
             <InlineNotice
               intent={importer.notice.failed ? 'danger' : 'success'}

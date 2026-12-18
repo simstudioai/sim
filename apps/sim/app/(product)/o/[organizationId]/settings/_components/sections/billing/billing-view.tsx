@@ -85,7 +85,6 @@ export function BillingView({ organization }: Pick<SettingsSectionProps, 'organi
           {billing.showExplorePlans && (
             <Button
               href={billing.explorePlansHref ? billing.explorePlansHref : undefined}
-              size='sm'
               disabled={!billing.explorePlansHref}
               disabledReason={billing.explorePlansDisabledReason}
             >
@@ -148,9 +147,7 @@ export function BillingView({ organization }: Pick<SettingsSectionProps, 'organi
                   label='Start paying today'
                   description='End your free trial early and keep your plan'
                 >
-                  <Button size='sm' onClick={() => setConfirmingPaidPlan(true)}>
-                    Start paid plan
-                  </Button>
+                  <Button onClick={() => setConfirmingPaidPlan(true)}>Start paid plan</Button>
                 </SettingsRow>
               )}
               {weeklyRefresh}
@@ -167,7 +164,6 @@ export function BillingView({ organization }: Pick<SettingsSectionProps, 'organi
             <SettingsRow label='Payment method' description={billing.enterprisePayment.description}>
               {billing.enterprisePayment.canManage && (
                 <Button
-                  size='sm'
                   variant={billing.enterprisePayment.promptAutoPay ? 'primary' : 'default'}
                   disabled={billing.enterprisePayment.actionDisabled}
                   onClick={billing.enterprisePayment.setUp}
@@ -180,7 +176,6 @@ export function BillingView({ organization }: Pick<SettingsSectionProps, 'organi
           {billing.showPortal && (
             <SettingsRow label='Payment method' description={billing.paymentMethodDescription}>
               <Button
-                size='sm'
                 variant={billing.paymentProblem ? 'primary' : 'default'}
                 disabled={!billing.canOpenPortal || billing.portalPending}
                 onClick={billing.openPortal}
@@ -199,18 +194,12 @@ export function BillingView({ organization }: Pick<SettingsSectionProps, 'organi
               }
             >
               {billing.cancelled ? (
-                <Button
-                  variant='primary'
-                  size='sm'
-                  disabled={!billing.canManage}
-                  onClick={() => void billing.restore()}
-                >
+                <Button disabled={!billing.canManage} onClick={() => void billing.restore()}>
                   Restore
                 </Button>
               ) : (
                 <Button
                   variant='destructive'
-                  size='sm'
                   disabled={!billing.canManage}
                   onClick={() => void billing.cancel()}
                 >

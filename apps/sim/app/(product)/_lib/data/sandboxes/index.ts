@@ -11,7 +11,6 @@ export {
   emptyDraft,
   extractIssues,
   LANGUAGE_OPTIONS,
-  SANDBOX_UPGRADE_DESCRIPTION,
   SANDBOX_UPGRADE_TITLE,
   type SandboxDraft,
   SYSTEM_PACKAGE_PLACEHOLDER,

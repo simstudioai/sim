@@ -50,9 +50,7 @@ export function AdminPanel({ console: admin }: { console: AdminConsole }) {
               />
               {settings.superUserModeEnabled && admin.benchmarkAvailable && (
                 <SettingsRow label='Benchmarks' description='Open the agent benchmark runs'>
-                  <Button size='sm' href={BENCHMARK_HREF}>
-                    Open benchmarks
-                  </Button>
+                  <Button href={BENCHMARK_HREF}>Open benchmarks</Button>
                 </SettingsRow>
               )}
               {settings.superUserModeEnabled && (

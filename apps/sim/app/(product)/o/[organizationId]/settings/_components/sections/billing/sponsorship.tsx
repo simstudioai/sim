@@ -23,12 +23,12 @@ interface SponsorshipChoicesProps {
 function SponsorshipChoices({ details, onChoose, prominent }: SponsorshipChoicesProps) {
   return (
     <>
-      <Button size='sm' onClick={() => onChoose('personal')}>
+      <Button size={prominent ? 'sm' : 'default'} onClick={() => onChoose('personal')}>
         Personal plan
       </Button>
       {details.canContinue ? (
         <Button
-          size='sm'
+          size={prominent ? 'sm' : 'default'}
           variant={prominent ? 'primary' : 'default'}
           onClick={() => onChoose('continue')}
         >
@@ -37,7 +37,7 @@ function SponsorshipChoices({ details, onChoose, prominent }: SponsorshipChoices
       ) : (
         details.accountTeamHref && (
           <Button
-            size='sm'
+            size={prominent ? 'sm' : 'default'}
             variant={prominent ? 'primary' : 'default'}
             href={details.accountTeamHref}
           >
@@ -104,7 +104,7 @@ export function SponsorshipRows({ sponsorship, onChoose, children }: Sponsorship
       {details.cardLabel && <SettingsRow label='Payment method' description={details.cardLabel} />}
       <SettingsRow label={details.after.label} description={details.after.description}>
         {details.canWithdraw ? (
-          <Button size='sm' variant='destructive' onClick={() => onChoose('withdraw')}>
+          <Button variant='destructive' onClick={() => onChoose('withdraw')}>
             Stop paid continuation
           </Button>
         ) : (

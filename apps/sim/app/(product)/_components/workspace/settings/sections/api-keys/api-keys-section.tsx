@@ -135,7 +135,17 @@ export default function ApiKeysSection({ workspaceId }: WorkspaceSettingsSection
 
   return (
     <SectionStack>
-      <SettingsPageHeader />
+      <SettingsPageHeader
+        actions={
+          <Button
+            disabled={!canCreate}
+            disabledReason={createDisabledReason}
+            onClick={() => setCreating(true)}
+          >
+            Create API key
+          </Button>
+        }
+      />
       {policy.isError && (
         <FailureNotice
           message='Failed to load your permission group'
@@ -202,22 +212,8 @@ export default function ApiKeysSection({ workspaceId }: WorkspaceSettingsSection
                 />
               ))}
             </SettingsList>
-            <SettingsSection title='Manage'>
-              <SettingsRow
-                label='New API key'
-                description='Authenticate the Sim API and SDKs as this workspace or as you'
-              >
-                <Button
-                  size='sm'
-                  iconLeft='I074'
-                  disabled={!canCreate}
-                  disabledReason={createDisabledReason}
-                  onClick={() => setCreating(true)}
-                >
-                  Create API key
-                </Button>
-              </SettingsRow>
-              {canManageWorkspaceKeys && (
+            {canManageWorkspaceKeys && (
+              <SettingsSection title='Manage'>
                 <SwitchRow
                   label='Allow personal API keys'
                   description={PERSONAL_KEYS_DESCRIPTION}
@@ -232,8 +228,8 @@ export default function ApiKeysSection({ workspaceId }: WorkspaceSettingsSection
                       })
                   }
                 />
-              )}
-            </SettingsSection>
+              </SettingsSection>
+            )}
           </>
         )}
       </SettingsRead>

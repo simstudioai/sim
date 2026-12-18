@@ -184,7 +184,7 @@ interface SpanInspectorProps {
 }
 
 /** The selected step: what it was, how it went, the context it ran in and what it read and wrote. */
-export function SpanInspector({ span, search, extraPayloads = [] }: SpanInspectorProps) {
+function SpanInspector({ span, search, extraPayloads = [] }: SpanInspectorProps) {
   const pattern = searchPattern(search?.query)
   const counts = [span.input, span.output, ...extraPayloads.map((extra) => extra.payload)].map(
     (payload) => countMatches(toLines(shownContent(payload)), pattern)

@@ -15,10 +15,7 @@ import { SettingsList } from '@/app/(product)/_components/settings-parts/setting
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
 import { SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
-import {
-  SettingsRow,
-  SettingsSection,
-} from '@/app/(product)/_components/settings-parts/settings-section'
+import { SettingsRow } from '@/app/(product)/_components/settings-parts/settings-section'
 import {
   ORGANIZATION_API_KEY_SCOPE_OPTIONS,
   type OrganizationApiKey,
@@ -140,48 +137,35 @@ export default function ApiKeysSection({ organization }: SettingsSectionProps) {
   const [deleting, setDeleting] = useState<OrganizationApiKey | null>(null)
   return (
     <SectionStack>
-      <SettingsPageHeader />
+      <SettingsPageHeader
+        actions={<Button onClick={() => setCreating(true)}>Create API key</Button>}
+      />
       <SettingsRead query={keys} failureMessage='Failed to load API keys'>
         {(data) => (
-          <>
-            <SettingsList
-              title='Keys'
-              empty={data.length ? undefined : { title: 'No API keys yet' }}
-            >
-              {data.map((key) => (
-                <SettingsRow key={key.id} label={key.name} description={apiKeyCaption(key)}>
-                  <>
-                    {key.scopes.map((scope) => (
-                      <StatusTag key={scope} label={organizationApiKeyScopeLabel(scope)} />
-                    ))}
-                    <Menu
-                      label='API key actions'
-                      icon='I108'
-                      align='end'
-                      actions={[
-                        {
-                          id: 'delete',
-                          label: 'Delete',
-                          destructive: true,
-                          onSelect: () => setDeleting(key),
-                        },
-                      ]}
-                    />
-                  </>
-                </SettingsRow>
-              ))}
-            </SettingsList>
-            <SettingsSection title='Manage'>
-              <SettingsRow
-                label='New key'
-                description='Create a key for your organization’s automation'
-              >
-                <Button size='sm' iconLeft='I074' onClick={() => setCreating(true)}>
-                  Create API key
-                </Button>
+          <SettingsList title='Keys' empty={data.length ? undefined : { title: 'No API keys yet' }}>
+            {data.map((key) => (
+              <SettingsRow key={key.id} label={key.name} description={apiKeyCaption(key)}>
+                <>
+                  {key.scopes.map((scope) => (
+                    <StatusTag key={scope} label={organizationApiKeyScopeLabel(scope)} />
+                  ))}
+                  <Menu
+                    label='API key actions'
+                    icon='I108'
+                    align='end'
+                    actions={[
+                      {
+                        id: 'delete',
+                        label: 'Delete',
+                        destructive: true,
+                        onSelect: () => setDeleting(key),
+                      },
+                    ]}
+                  />
+                </>
               </SettingsRow>
-            </SettingsSection>
-          </>
+            ))}
+          </SettingsList>
         )}
       </SettingsRead>
       {creating && (

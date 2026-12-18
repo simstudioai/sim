@@ -613,7 +613,6 @@ const seamHelpers: ReasonedAllowlist = {
       'lib/permission-groups/model-vendors',
       'lib/permission-groups/oauth-apps',
       'providers/model-lookup',
-      'providers/pi-providers',
       'stores/logs/filters/types',
     ]
   ),
@@ -1050,8 +1049,6 @@ const LIVE_ONLY_ROUTES: ReasonedAllowlist = {
   [`${PRODUCT_ROUTES}workspace/[workspaceId]/workflows/[workflowId]/page.tsx`]:
     'The Workflows tab edits live workflow state and has no example data',
   [`${PRODUCT_ROUTES}workspace/[workspaceId]/workflows/page.tsx`]:
-    'The Workflows tab edits live workflow state and has no example data',
-  [`${PRODUCT_ROUTES}workspace/[workspaceId]/workflows/runs/[executionId]/page.tsx`]:
     'The Workflows tab edits live workflow state and has no example data',
 }
 /** Views that branch on fixture mode, which only pages, layouts, registries and fixtures may. */

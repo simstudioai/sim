@@ -103,19 +103,15 @@ export function TwoFactorRow({ organizationId, unavailable }: TwoFactorRowProps)
           (twoFactor.enabled ? (
             <>
               {!twoFactor.required && (
-                <Button variant='destructive' size='sm' onClick={() => setDialog('disable')}>
+                <Button variant='destructive' onClick={() => setDialog('disable')}>
                   Turn off
                 </Button>
               )}
-              <Button size='sm' onClick={() => setDialog('regenerate')}>
-                Regenerate backup codes
-              </Button>
-              <Button size='sm' onClick={() => setDialog('replace')}>
-                Change authenticator app
-              </Button>
+              <Button onClick={() => setDialog('regenerate')}>Regenerate backup codes</Button>
+              <Button onClick={() => setDialog('replace')}>Change authenticator app</Button>
             </>
           ) : (
-            <Button size='sm' disabled={starting} onClick={() => void setUp()}>
+            <Button disabled={starting} onClick={() => void setUp()}>
               {starting ? 'Setting up…' : 'Set up'}
             </Button>
           ))}

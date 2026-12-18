@@ -13,8 +13,6 @@ import {
 type SandboxLanguage = Sandbox['language']
 
 export const SANDBOX_UPGRADE_TITLE = 'Sandboxes require an active Max plan'
-export const SANDBOX_UPGRADE_DESCRIPTION =
-  'Upgrade to Max and ensure billing is active to add dependencies, system packages, and managed CLI tools to Function blocks.'
 
 /** Ordered to match the Function block's own `language` dropdown. */
 export const LANGUAGE_OPTIONS = [

@@ -42,9 +42,23 @@
 .detailTitleRow {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: var(--gap-icon);
+}
+
+/* Quiet buttons `--gap-item` apart, as a subject row's (decision of 2026-12-17). */
+.headerActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--gap-item);
+  margin-inline-start: auto;
+}
+
+.headerActions:empty {
+  display: none;
 }
 
 .detailTitle {

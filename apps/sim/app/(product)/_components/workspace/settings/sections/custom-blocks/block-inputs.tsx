@@ -1,8 +1,8 @@
 'use client'
 
 import { SwitchField, TextField } from '@sim/emcn/field'
-import { FieldStack, Muted } from '@/app/(product)/_components/settings-parts/settings-parts'
-import { SettingsSection } from '@/app/(product)/_components/settings-parts/settings-section'
+import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
+import { FieldStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 import type { CustomBlockInput } from '@/app/(product)/_lib/data/custom-blocks'
 
 type InputPatch = Partial<Pick<CustomBlockInput, 'placeholder' | 'required'>>
@@ -21,11 +21,15 @@ interface BlockInputsProps {
  */
 export function BlockInputs({ loading, inputs, disabled, onChange }: BlockInputsProps) {
   return (
-    <SettingsSection title='Inputs'>
+    <SettingsList
+      title='Inputs'
+      empty={
+        !loading && inputs.length === 0
+          ? { title: 'This workflow’s Start block has no inputs' }
+          : undefined
+      }
+    >
       <FieldStack>
-        {!loading && inputs.length === 0 && (
-          <Muted>This workflow’s Start block has no inputs</Muted>
-        )}
         {!loading &&
           inputs.map((input) => (
             <InputOverride
@@ -36,7 +40,7 @@ export function BlockInputs({ loading, inputs, disabled, onChange }: BlockInputs
             />
           ))}
       </FieldStack>
-    </SettingsSection>
+    </SettingsList>
   )
 }
 

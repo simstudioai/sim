@@ -70,13 +70,7 @@ export const runListParams = {
   sort: parseAsStringLiteral(RUN_SORTS).withDefault('newest'),
 }
 
-/** A run snapshot's drill path: the workflow blocks opened, outermost first, down to the child shown. */
-export const runSnapshotParams = {
-  child: parseAsIds,
-}
-
 export const serializeRunList = createSerializer(runListParams)
-export const serializeRunSnapshot = createSerializer(runSnapshotParams)
 
 const loadRunList = createLoader(runListParams)
 

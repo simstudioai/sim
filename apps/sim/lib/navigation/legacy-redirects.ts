@@ -117,6 +117,18 @@ const SETTINGS_REDIRECTS: readonly SettingsRedirect[] = [
       getAccessRequestsSettingsHref({ kind: 'workspace', workspaceId }) +
       getLegacyAccessRequestsSettingsQuery(Object.fromEntries(query)),
   },
+  /** Recently deleted is organization Settings' tabs; a workspace's own opens on its All tab. */
+  {
+    legacy: 'settings/recently-deleted',
+    target: ({ organizationId, workspaceId }, query) => {
+      const scoped = inWorkspace(query, workspaceId)
+      if (!scoped.has('tab')) scoped.set('tab', 'all')
+      return withQuery(
+        organizationRoutes(organizationId).settingsSection('recently-deleted'),
+        scoped
+      )
+    },
+  },
   {
     legacy: 'settings/integrations',
     target: ({ organizationId, workspaceId }, query) =>

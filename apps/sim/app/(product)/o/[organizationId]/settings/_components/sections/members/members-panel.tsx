@@ -415,7 +415,6 @@ export function MembersPanel({ organization }: MembersPanelProps) {
           <SettingsRow label='Organization membership' description='Leave this organization'>
             <Button
               variant='destructive'
-              size='sm'
               onClick={() => setRemoval([{ userId: viewerId, isSelf: true }])}
             >
               Leave organization

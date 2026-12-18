@@ -12,6 +12,7 @@ import { SearchField } from '@sim/emcn/search-field'
 import { FailureNotice, StatusTag } from '@sim/emcn/status'
 import { ControlBar } from '@sim/emcn-platform/control-bar'
 import { RecipientField } from '@sim/emcn-platform/workspace-fields'
+import { SettingsHeaderActions } from '@/app/(product)/_components/settings-parts/settings-page'
 import {
   ActionRow,
   FieldStack,
@@ -50,19 +51,18 @@ export function GroupPeople({ people, actions }: GroupPeopleProps) {
   const [revoking, setRevoking] = useState<CredentialGroupPerson>()
   const [recipients, setRecipients] = useState<{ address: string; invalid?: boolean }[]>([])
   const searching = search.trim().length > 0
-  const requestConnections = (
-    <Button
-      size='sm'
-      onClick={() => {
-        setRecipients([])
-        setInvite(true)
-      }}
-    >
-      Request connections
-    </Button>
-  )
   return (
     <SectionStack>
+      <SettingsHeaderActions>
+        <Button
+          onClick={() => {
+            setRecipients([])
+            setInvite(true)
+          }}
+        >
+          Request connections
+        </Button>
+      </SettingsHeaderActions>
       {(people.rows.length > 0 || searching) && (
         <ControlBar
           search={
@@ -85,7 +85,6 @@ export function GroupPeople({ people, actions }: GroupPeopleProps) {
           <EmptyState
             title='No people invited yet'
             description='Ask people to connect their accounts to this pool'
-            action={requestConnections}
           />
         )
       ) : (
@@ -139,12 +138,6 @@ export function GroupPeople({ people, actions }: GroupPeopleProps) {
             )
           })}
           {people.loadMore && <LoadMoreFooter state={people.loadMore} />}
-          <SettingsRow
-            label='Request account connections'
-            description='Ask people to connect their accounts to this pool'
-          >
-            {requestConnections}
-          </SettingsRow>
         </SettingsSurface>
       )}
       <Dialog

@@ -2,9 +2,9 @@
 
 import { Button } from '@sim/emcn/button'
 import { DataTable } from '@sim/emcn/data-display'
-import { EmptyState } from '@sim/emcn/empty-state'
 import { FailureNotice } from '@sim/emcn/status'
 import { workspacePath } from '@/lib/navigation/paths'
+import { Muted } from '@/app/(product)/_components/settings-parts/settings-parts'
 import {
   BLOCK_NAMES,
   DELETED_WORKFLOW_LABEL,
@@ -62,7 +62,7 @@ export function SecretUsage({ workspaceId, secretName, scope }: SecretUsageProps
       />
     )
   if (isPending) return null
-  if (data.entries.length === 0) return <EmptyState title='This secret has not been used yet.' />
+  if (data.entries.length === 0) return <Muted>This secret has not been used yet</Muted>
 
   return (
     <DataTable

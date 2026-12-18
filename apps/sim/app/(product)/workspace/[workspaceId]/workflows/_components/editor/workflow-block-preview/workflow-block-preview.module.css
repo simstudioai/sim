@@ -41,11 +41,3 @@
 .canvas *:active {
   cursor: grabbing !important;
 }
-
-.unavailable {
-  display: flex;
-  block-size: 100%;
-  align-items: center;
-  justify-content: center;
-  color: var(--ui-secondary);
-}

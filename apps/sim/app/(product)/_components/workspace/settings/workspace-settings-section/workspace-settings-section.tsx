@@ -43,12 +43,6 @@ const SECTIONS: Record<WorkspaceSettingsKey, ComponentType<WorkspaceSettingsSect
     () =>
       import('@/app/(product)/_components/workspace/settings/sections/api-keys/api-keys-section')
   ),
-  'recently-deleted': dynamic(
-    () =>
-      import(
-        '@/app/(product)/_components/workspace/settings/sections/recently-deleted/recently-deleted-section'
-      )
-  ),
   forks: dynamic(
     () => import('@/app/(product)/_components/workspace/settings/sections/forks/forks-section')
   ),

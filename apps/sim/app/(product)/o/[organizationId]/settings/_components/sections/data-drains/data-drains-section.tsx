@@ -11,7 +11,6 @@ import {
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
-import { SettingsRow } from '@/app/(product)/_components/settings-parts/settings-section'
 import {
   CADENCE_LABELS,
   DESTINATION_LABELS,
@@ -68,15 +67,9 @@ export default function DataDrainsSection({ organization }: SettingsSectionProps
       ].some((value) => value.toLowerCase().includes(query))
   )
 
-  const createDrain = (
-    <Button size='sm' iconLeft='I074' onClick={subview.create}>
-      Create drain
-    </Button>
-  )
-
   return (
     <SectionStack>
-      <SettingsPageHeader />
+      <SettingsPageHeader actions={<Button onClick={subview.create}>Create drain</Button>} />
       {drains && drains.length > 0 && (
         <ControlBar
           search={
@@ -99,7 +92,6 @@ export default function DataDrainsSection({ organization }: SettingsSectionProps
                 ? {
                     title: 'No data drains yet',
                     description: 'Export logs, chats and runs to your own storage on a schedule',
-                    action: createDrain,
                   }
                 : filtered.length === 0
                   ? { title: 'No matching drains' }
@@ -117,12 +109,6 @@ export default function DataDrainsSection({ organization }: SettingsSectionProps
                 />
               ))}
             </ResourceList>
-            <SettingsRow
-              label='New data drain'
-              description='Export logs, chats and runs to your own storage on a schedule'
-            >
-              {createDrain}
-            </SettingsRow>
           </SettingsList>
         )}
       </SettingsRead>

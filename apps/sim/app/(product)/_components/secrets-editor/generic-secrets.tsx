@@ -1,15 +1,17 @@
 'use client'
 
-import type { ReactNode } from 'react'
 import { FailureNotice } from '@sim/emcn/status'
-import { type GuardBack, SecretRows } from '@/app/(product)/_components/secrets-editor/secret-rows'
+import {
+  SecretRows,
+  type SecretsHeader,
+} from '@/app/(product)/_components/secrets-editor/secret-rows'
 import { SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { useGenericSecrets } from '@/app/(product)/_lib/data/generic-secrets'
 
 export interface GenericSecretsProps {
   organizationId: string
   mode: 'organization' | 'member'
-  header?: (guardBack: GuardBack) => ReactNode
+  header: SecretsHeader
 }
 
 /** One source's Generic Secrets: the organization's, or the viewer's own. */
@@ -22,7 +24,7 @@ export function GenericSecrets({ organizationId, mode, header }: GenericSecretsP
   if (!editor)
     return (
       <SectionStack>
-        {header?.((leave) => leave())}
+        {header((leave) => leave(), null)}
         {failureNotice}
       </SectionStack>
     )

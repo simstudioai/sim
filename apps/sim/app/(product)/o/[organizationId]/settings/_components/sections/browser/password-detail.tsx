@@ -145,7 +145,6 @@ export function PasswordDetail({ credential, onBack }: PasswordDetailProps) {
                 <Button
                   label={revealed ? 'Hide password' : 'Show password'}
                   iconLeft={revealed ? 'eye-off' : 'eye'}
-                  size='sm'
                   disabled={busy}
                   onClick={() => void toggleReveal()}
                 />
@@ -153,7 +152,6 @@ export function PasswordDetail({ credential, onBack }: PasswordDetailProps) {
                   <Button
                     label='Copy password'
                     iconLeft='I006'
-                    size='sm'
                     disabled={busy}
                     onClick={() => void copy()}
                   />
@@ -168,12 +166,7 @@ export function PasswordDetail({ credential, onBack }: PasswordDetailProps) {
           label='Delete password'
           description='Delete the saved password for this site from this device'
         >
-          <Button
-            variant='destructive'
-            size='sm'
-            disabled={busy}
-            onClick={() => setConfirmingDelete(true)}
-          >
+          <Button variant='destructive' disabled={busy} onClick={() => setConfirmingDelete(true)}>
             Delete
           </Button>
         </SettingsRow>

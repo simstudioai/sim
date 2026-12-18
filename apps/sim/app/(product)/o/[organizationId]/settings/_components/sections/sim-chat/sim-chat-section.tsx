@@ -105,7 +105,7 @@ export default function SimChatSection() {
   const [deleting, setDeleting] = useState<CopilotKey | null>(null)
   return (
     <SectionStack>
-      <SettingsPageHeader />
+      <SettingsPageHeader actions={<Button onClick={() => setCreating(true)}>Create key</Button>} />
       <SettingsRead query={keys} failureMessage='Failed to load Sim Chat keys'>
         {(data) => (
           <>
@@ -136,14 +136,6 @@ export default function SimChatSection() {
               ))}
             </SettingsList>
             <SettingsSection title='Manage'>
-              <SettingsRow
-                label='New key'
-                description='Mint a key for a self-hosted Sim to use Sim Chat'
-              >
-                <Button size='sm' iconLeft='I074' onClick={() => setCreating(true)}>
-                  Create key
-                </Button>
-              </SettingsRow>
               <SettingsRow
                 label='Set up a deployment'
                 description='Set the key as COPILOT_API_KEY, or run bunx sim-setup to connect for you'

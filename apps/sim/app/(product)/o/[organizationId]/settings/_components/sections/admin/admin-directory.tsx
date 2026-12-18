@@ -10,6 +10,7 @@ import { SearchField } from '@sim/emcn/search-field'
 import { FailureNotice, StatusTag } from '@sim/emcn/status'
 import { ControlBar } from '@sim/emcn-platform/control-bar'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
+import { SettingsHeaderActions } from '@/app/(product)/_components/settings-parts/settings-page'
 import { ActionRow, SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRow } from '@/app/(product)/_components/settings-parts/settings-section'
 import type { AdminConsole, DirectoryUser } from '@/app/(product)/_lib/data/admin-model'
@@ -57,7 +58,6 @@ export function AdminDirectory({ directory, onImpersonate }: AdminDirectoryProps
           {user.id !== directory.operatorId && (
             <>
               <Button
-                size='sm'
                 disabled={directory.impersonating || busy}
                 onClick={() => onImpersonate(user)}
               >
@@ -119,12 +119,14 @@ export function AdminDirectory({ directory, onImpersonate }: AdminDirectoryProps
   })
   return (
     <SectionStack>
+      <SettingsHeaderActions>
+        <Button onClick={() => setAdding(true)}>Add user</Button>
+      </SettingsHeaderActions>
       <DirectorySearch
         key={q}
         initial={q}
         searching={directory.searching}
         onSearch={(term) => void setSearch({ q: term || null, offset: null })}
-        onAdd={() => setAdding(true)}
       />
       {q ? (
         directory.error ? (
@@ -204,10 +206,9 @@ interface DirectorySearchProps {
   initial: string
   searching: boolean
   onSearch: (term: string) => void
-  onAdd: () => void
 }
 
-function DirectorySearch({ initial, searching, onSearch, onAdd }: DirectorySearchProps) {
+function DirectorySearch({ initial, searching, onSearch }: DirectorySearchProps) {
   const [input, setInput] = useState(initial)
   return (
     <form
@@ -227,11 +228,8 @@ function DirectorySearch({ initial, searching, onSearch, onAdd }: DirectorySearc
           />
         }
       >
-        <Button size='sm' submit variant='primary' disabled={searching}>
+        <Button submit disabled={searching}>
           Search
-        </Button>
-        <Button size='sm' onClick={onAdd}>
-          Add user
         </Button>
       </ControlBar>
     </form>

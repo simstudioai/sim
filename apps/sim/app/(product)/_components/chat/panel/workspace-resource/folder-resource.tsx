@@ -22,16 +22,22 @@ export function FolderResource({ workspaceId, folderId }: FolderResourceProps) {
   const folder = folders.data[folderId]
   if (!folder)
     return (
-      <EmptyState
-        title='Folder not found'
-        description='This folder may have been deleted or moved.'
-      />
+      <div className={styles.notice}>
+        <EmptyState
+          title='Folder not found'
+          description='This folder may have been deleted or moved'
+        />
+      </div>
     )
   const inFolder = Object.values(workflows.data)
     .filter((workflow) => workflow.folderId === folderId)
     .sort((a, b) => compareStrings(a.name, b.name))
   if (!inFolder.length)
-    return <EmptyState title={folder.name} description='No workflows in this folder.' />
+    return (
+      <div className={styles.notice}>
+        <EmptyState title={folder.name} description='No workflows in this folder' />
+      </div>
+    )
   return (
     <ScrollArea label={`${folder.name} workflows`}>
       <ul className={styles.list} aria-label={`${folder.name} workflows`}>

@@ -164,9 +164,7 @@ export default function ForksSection({ workspaceId }: WorkspaceSettingsSectionPr
   const filteredForks = forks.filter((fork) => fork.name.toLowerCase().includes(query))
 
   const createFork = canMutate ? (
-    <Button size='sm' iconLeft='I074' onClick={() => setForking(true)}>
-      Create fork
-    </Button>
+    <Button onClick={() => setForking(true)}>Create fork</Button>
   ) : undefined
 
   const view =
@@ -192,13 +190,20 @@ export default function ForksSection({ workspaceId }: WorkspaceSettingsSectionPr
       />
     ) : (
       <SectionStack>
-        <SettingsPageHeader />
+        <SettingsPageHeader
+          actions={
+            <>
+              <Button onClick={() => activityView.open(ACTIVITY_VIEW)}>See activity</Button>
+              {createFork}
+            </>
+          }
+        />
         <SettingsRead query={lineage} failureMessage='Couldn’t load forks'>
           {() => (
             <>
-              <ControlBar
-                search={
-                  parent || forks.length > 0 ? (
+              {(parent || forks.length > 0) && (
+                <ControlBar
+                  search={
                     <SearchField
                       variant='quiet'
                       label='Search forks'
@@ -206,13 +211,9 @@ export default function ForksSection({ workspaceId }: WorkspaceSettingsSectionPr
                       value={searchTerm}
                       onValueChange={setSearchTerm}
                     />
-                  ) : undefined
-                }
-              >
-                <Button size='sm' onClick={() => activityView.open(ACTIVITY_VIEW)}>
-                  See activity
-                </Button>
-              </ControlBar>
+                  }
+                />
+              )}
               {parentVisible && parent && (
                 <SettingsSection title='Parent'>
                   <SettingsRow label={parent.name}>
@@ -241,11 +242,7 @@ export default function ForksSection({ workspaceId }: WorkspaceSettingsSectionPr
                     ? undefined
                     : query
                       ? { title: 'No matching forks' }
-                      : {
-                          title: 'No forks yet',
-                          description: 'Copy this workspace to work on separately',
-                          action: createFork,
-                        }
+                      : { title: 'No forks yet' }
                 }
               >
                 {filteredForks.map((fork) => (
@@ -258,14 +255,6 @@ export default function ForksSection({ workspaceId }: WorkspaceSettingsSectionPr
                     />
                   </SettingsRow>
                 ))}
-                {createFork && (
-                  <SettingsRow
-                    label='New fork'
-                    description='Copy this workspace to work on separately'
-                  >
-                    {createFork}
-                  </SettingsRow>
-                )}
               </SettingsList>
               <SettingsSection title='Synced workflows'>
                 {/* Only this workspace's own value: a previous workspace's placeholder would write another lineage's policy. */}

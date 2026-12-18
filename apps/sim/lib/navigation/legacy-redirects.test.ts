@@ -60,6 +60,11 @@ describe('mapLegacyWorkspaceUrl', () => {
       'access-requests?view=admin&requestId=req-1',
       '/workspace/ws-1/settings/requests?request-id=req-1&view=review',
     ],
+    ['settings/recently-deleted', '/o/org-1/settings/recently-deleted?workspace=ws-1&tab=all'],
+    [
+      'settings/recently-deleted?tab=table&search=q3',
+      '/o/org-1/settings/recently-deleted?tab=table&search=q3&workspace=ws-1',
+    ],
     ['settings/integrations', '/o/org-1/connect?workspace=ws-1'],
     ['settings/skills', '/o/org-1/connect?tab=skills&workspace=ws-1'],
     ['settings/mcp', '/o/org-1/connect?tab=mcps&workspace=ws-1'],
