@@ -10,6 +10,7 @@ import {
   count,
   desc,
   eq,
+  exists,
   gt,
   inArray,
   isNotNull,
@@ -189,6 +190,40 @@ export async function listAccessibleWorkspaceRowsForUser(
   return [...elevatedExplicit, ...derived]
     .map(readOnlyWhenRetired)
     .sort((a, b) => b.workspace.createdAt.getTime() - a.workspace.createdAt.getTime())
+}
+
+/**
+ * The organization's live workspaces `userId` can open, as their own workspace list shows them:
+ * their explicit grants, plus for an organization admin what their own list shows
+ * ({@link listedForOrganizationAdmin}). Ids and names only, in one read.
+ */
+export async function listOrganizationWorkspaceNamesForUser(
+  userId: string,
+  organizationId: string,
+  isOrganizationAdmin: boolean
+): Promise<Array<{ id: string; name: string }>> {
+  const granted = exists(
+    db
+      .select({ id: permissions.id })
+      .from(permissions)
+      .where(
+        and(
+          eq(permissions.entityType, 'workspace'),
+          eq(permissions.entityId, workspaceTable.id),
+          eq(permissions.userId, userId)
+        )
+      )
+  )
+  return db
+    .select({ id: workspaceTable.id, name: workspaceTable.name })
+    .from(workspaceTable)
+    .where(
+      and(
+        eq(workspaceTable.organizationId, organizationId),
+        isNull(workspaceTable.archivedAt),
+        isOrganizationAdmin ? or(granted, listedForOrganizationAdmin(userId)) : granted
+      )
+    )
 }
 
 /**

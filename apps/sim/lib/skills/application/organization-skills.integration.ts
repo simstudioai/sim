@@ -177,7 +177,7 @@ describe('listOrganizationSkillsUseCase', () => {
     ])
   })
 
-  it('gives an organization admin every active workspace, and never another organization', async () => {
+  it('gives an organization admin every active workspace whose group allows skills, never another organization', async () => {
     const result = await listAs(adminId)
 
     expect(result.map(({ name, workspaceId }) => ({ name, workspaceId }))).toEqual([
@@ -186,13 +186,6 @@ describe('listOrganizationSkillsUseCase', () => {
       { name: 'review', workspaceId: granted },
       { name: 'summarize', workspaceId: granted },
     ])
-  })
-
-  it('leaves out a workspace whose permission group withholds skills', async () => {
-    const names = (await listAs(adminId)).map(({ name }) => name)
-
-    expect(names).toContain('allowed-skill')
-    expect(names).not.toContain('withheld-skill')
   })
 
   it('keeps a workspace whose group allows skills when the default group withholds them', async () => {

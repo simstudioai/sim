@@ -12,8 +12,9 @@ import postgres from 'postgres'
 
 /**
  * Proves the organization home's chat box loads nothing once per workspace until someone reaches
- * for it, in a real browser against a running local app and a disposable PostgreSQL database. One
- * owner of an organization with 70 workspaces, each holding skills, opens the home page; every
+ * for it, and that `/` and `@` then read the whole organization in one request each, in a real
+ * browser against a running local app and a disposable PostgreSQL database. One owner of an
+ * organization with 70 workspaces, each holding skills and a workflow, opens the home page; every
  * request the page makes is recorded. Requires ORG_COMPOSER_E2E_BASE_URL,
  * ORG_COMPOSER_E2E_DATABASE_URL, ORG_COMPOSER_E2E_AUTH_SECRET and ORG_COMPOSER_E2E_REPORT_PATH.
  */
@@ -42,6 +43,7 @@ const sql = postgres(databaseUrl.toString(), { max: 2 })
 const userId = generateId()
 const organizationId = generateId()
 const workspaceIds = Array.from({ length: WORKSPACE_COUNT }, () => generateId())
+const workflowIds = workspaceIds.map(() => generateId())
 const checks: { name: string; status: 'passed' | 'failed'; durationMs: number; error?: string }[] =
   []
 const startedAt = new Date().toISOString()
@@ -68,6 +70,12 @@ function isPerWorkspaceRead(request: RecordedRequest) {
 }
 
 const organizationSkillsPath = `/api/organizations/${organizationId}/skills`
+const organizationMentionsPath = `/api/organizations/${organizationId}/mentions`
+const CHAT_SEND_PATH = '/api/mothership/chat'
+
+function workflowName(index: number) {
+  return `fixture-flow-${String(index).padStart(2, '0')}`
+}
 
 async function seed(): Promise<string> {
   const token = generateShortId(40)
@@ -90,6 +98,8 @@ async function seed(): Promise<string> {
         values (${workspaceId}, ${workspaceId}, ${organizationId}, ${name}, ${userId}, ${userId})`
       await tx`insert into permissions (id, user_id, entity_type, entity_id, permission_type)
         values (${generateId()}, ${userId}, 'workspace', ${workspaceId}, 'admin')`
+      await tx`insert into workflow (id, user_id, workspace_id, name, last_synced, created_at, updated_at)
+        values (${workflowIds[index]}, ${userId}, ${workspaceId}, ${workflowName(index)}, now(), now(), now())`
       for (let skillIndex = 0; skillIndex < SKILLS_PER_WORKSPACE; skillIndex++) {
         const skillName = `fixture-${String(index).padStart(2, '0')}-${skillIndex}`
         await tx`insert into skill (id, workspace_id, user_id, name, description, content, created_at, updated_at)
@@ -146,6 +156,19 @@ async function run() {
       if (holdSkills) await skillsGate.promise
       await route.continue()
     })
+    const mentionsGate = createDeferred<void>()
+    let holdMentions = false
+    await page.route(
+      (url) => url.pathname === organizationMentionsPath,
+      async (route) => {
+        if (holdMentions) await mentionsGate.promise
+        await route.continue()
+      }
+    )
+    const mentionRequests = () =>
+      requests.filter((request) => request.path === organizationMentionsPath)
+    const chatSends = () =>
+      requests.filter((request) => request.method === 'POST' && request.path === CHAT_SEND_PATH)
 
     const input = page.getByLabel('Ask Sim', { exact: true })
 
@@ -167,6 +190,7 @@ async function run() {
         0,
         'skills wait for `/`'
       )
+      assert.equal(mentionRequests().length, 0, 'the `@` search waits for `@`')
     })
 
     await check(page, '/name with Enter while skills load sends nothing', async () => {
@@ -180,13 +204,7 @@ async function run() {
       await input.press('Enter')
       skillsGate.resolve()
       await page.getByText('No skills or MCP servers', { exact: true }).waitFor()
-      assert.equal(
-        requests.filter(
-          (request) => request.method === 'POST' && request.path === '/api/mothership/chat'
-        ).length,
-        0,
-        'Enter is held while the skills load'
-      )
+      assert.equal(chatSends().length, 0, 'Enter is held while the skills load')
       await expect(input).toHaveValue('/not-a-skill')
       await input.fill('')
     })
@@ -203,6 +221,63 @@ async function run() {
       await input.fill('')
     })
 
+    await check(page, '@name with Enter while the search loads sends nothing', async () => {
+      holdMentions = true
+      await input.pressSequentially('@zz-no-such-thing')
+      await expect.poll(() => mentionRequests().length).toBeGreaterThan(0)
+      await input.press('Enter')
+      mentionsGate.resolve()
+      holdMentions = false
+      await page.waitForLoadState('networkidle', { timeout: 60_000 })
+      assert.equal(chatSends().length, 0, 'Enter is held while the search loads')
+      await expect(input).toHaveValue('@zz-no-such-thing')
+      await input.press('Escape')
+      await input.fill('')
+    })
+
+    await check(page, '@ finds a workflow in any workspace in one request per search', async () => {
+      const before = requests.length
+      await input.pressSequentially(`@${workflowName(69)}`)
+      await expect(page.getByRole('menuitem', { name: new RegExp(workflowName(69)) })).toBeVisible()
+      const sent = requests.slice(before)
+      assert.deepEqual(
+        sent.filter(isPerWorkspaceRead).map((request) => `${request.method} ${request.path}`),
+        [],
+        'the search read no workspace list'
+      )
+      const searches = sent.filter((request) => request.path === organizationMentionsPath)
+      assert.ok(
+        searches.length >= 1 && searches.length <= 2,
+        `one search per settled query, whatever the number of workspaces (sent ${searches.length})`
+      )
+    })
+
+    await check(page, 'attaching a result sends it with the message', async () => {
+      let sentContexts: unknown
+      await page.route(
+        (url) => url.pathname === CHAT_SEND_PATH,
+        async (route) => {
+          if (route.request().method() !== 'POST') return route.continue()
+          sentContexts = route.request().postDataJSON()?.contexts
+          await route.abort()
+        }
+      )
+      await input.press('Enter')
+      await expect(input).toHaveValue(`@${workflowName(69)} `)
+      await input.press('Enter')
+      await expect.poll(() => sentContexts).toBeTruthy()
+      assert.ok(
+        Array.isArray(sentContexts) &&
+          sentContexts.some(
+            (context: { kind?: string; workflowId?: string; workspaceId?: string }) =>
+              context.kind === 'workflow' &&
+              context.workflowId === workflowIds[69] &&
+              context.workspaceId === workspaceIds[69]
+          ),
+        `the workflow and its workspace travel with the message: ${JSON.stringify(sentContexts)}`
+      )
+    })
+
     await context.close()
   } finally {
     await browser.close()
@@ -211,6 +286,7 @@ async function run() {
 
 async function cleanup() {
   await sql`delete from skill where workspace_id in ${sql(workspaceIds)}`
+  await sql`delete from workflow where workspace_id in ${sql(workspaceIds)}`
   await sql`delete from permissions where user_id = ${userId}`
   await sql`delete from workspace where id in ${sql(workspaceIds)}`
   await sql`delete from project where id in ${sql(workspaceIds)}`

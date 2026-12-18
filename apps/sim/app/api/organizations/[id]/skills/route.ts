@@ -4,7 +4,7 @@ import {
   internalRateLimits,
   internalSessionAuth,
 } from '@/lib/api/server/routes'
-import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { internalOrganizationErrorPolicy } from '@/lib/api/server/routes/organizations'
 import { listOrganizationSkillsUseCase } from '@/lib/skills/application/use-cases'
 
 export const GET = defineInternalJsonRoute({
@@ -14,16 +14,7 @@ export const GET = defineInternalJsonRoute({
   rateLimit: internalRateLimits.none({
     reason: 'Read once per chat box when its `/` menu is first used, like the per-workspace list',
   }),
-  errorPolicy: {
-    project(error) {
-      if (error instanceof OrchestrationError && error.code === 'not_found')
-        return { status: 403, body: { error: 'Forbidden - Not a member of this organization' } }
-      if (error instanceof OrchestrationError && error.code === 'forbidden')
-        return { status: 403, body: { error: error.message } }
-      return null
-    },
-    unhandled: () => ({ status: 500, body: { error: 'Failed to list skills' } }),
-  },
+  errorPolicy: internalOrganizationErrorPolicy,
   mapInput: ({ params }) => ({ organizationId: params.id }),
   useCase: listOrganizationSkillsUseCase,
   present: (skills) => ({ success: true as const, data: skills }),

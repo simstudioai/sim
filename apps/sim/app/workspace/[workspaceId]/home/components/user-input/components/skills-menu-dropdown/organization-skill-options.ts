@@ -4,17 +4,8 @@ import type { SkillOption } from '@/hooks/queries/skills'
 
 /**
  * The organization `/` menu: the built-in templates, which carry no workspace, then every
- * workspace skill the organization list returned. Rollout-gated built-ins (the dashboard skill)
- * are excluded the same way the server skill lists exclude them.
+ * workspace skill the organization list returned.
  */
-export function organizationSkillOptions(
-  skills: readonly OrganizationSkill[],
-  excludedBuiltinIds: readonly string[] = []
-): SkillOption[] {
-  return [
-    ...BUILTIN_SKILLS.filter((skill) => !excludedBuiltinIds.includes(skill.id)).map(
-      ({ id, name }) => ({ id, name, workspaceId: null })
-    ),
-    ...skills,
-  ]
+export function organizationSkillOptions(skills: readonly OrganizationSkill[]): SkillOption[] {
+  return [...BUILTIN_SKILLS.map(({ id, name }) => ({ id, name, workspaceId: null })), ...skills]
 }

@@ -6,6 +6,7 @@ import {
 } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { skill, skillMember } from '@sim/db/schema'
+import { isOrgAdminRole } from '@sim/platform-authz/workspace'
 import { generateId } from '@sim/utils/id'
 import { and, eq } from 'drizzle-orm'
 import type { ListSortOrder } from '@/lib/api/list-query'
@@ -16,7 +17,8 @@ import {
 } from '@/lib/core/application'
 import { defineAuthorizedOrganizationUseCase } from '@/lib/core/application/authorized-organization-use-case'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { listWorkspacesWithholdingCapability } from '@/lib/permission-groups/capability-assertions'
+import { capabilityDeniedBy } from '@/lib/permission-groups/capabilities'
+import { resolveUserPermissionConfigsForWorkspaces } from '@/lib/permission-groups/resolve.server'
 import { getSkillActorContext, listSkillEditors, type SkillEditor } from '@/lib/skills/access'
 import { skillDelegationPolicy } from '@/lib/skills/application/authorization'
 import {
@@ -41,7 +43,7 @@ import {
 } from '@/lib/workflows/skills/operations'
 import { getUsersWithPermissions } from '@/lib/workspaces/permissions/utils'
 import { canViewInheritedAdmins } from '@/lib/workspaces/permissions/viewer'
-import { listAccessibleWorkspaceRowsForUser } from '@/lib/workspaces/utils'
+import { listOrganizationWorkspaceNamesForUser } from '@/lib/workspaces/utils'
 
 type SkillRow = typeof skill.$inferSelect
 type SkillWriteSource = 'api' | 'settings' | 'tool_input'
@@ -273,23 +275,20 @@ export const listOrganizationSkillsUseCase = defineAuthorizedOrganizationUseCase
   operation: listOrganizationSkillsOperation,
   async execute({ principal, context }) {
     const userId = requirePrincipalSubjectUserId(principal)
-    const rows = await listAccessibleWorkspaceRowsForUser(
+    const workspaces = await listOrganizationWorkspaceNamesForUser(
       userId,
-      'active',
       context.organizationId,
-      { omitDerivedMemberWorkspaces: true }
+      isOrgAdminRole(context.role)
     )
-    const workspaceIds = rows.flatMap(({ workspace }) =>
-      workspace.organizationId === context.organizationId ? [workspace.id] : []
-    )
+    const workspaceIds = workspaces.map(({ id }) => id)
+    const [configs, skills] = await Promise.all([
+      resolveUserPermissionConfigsForWorkspaces(userId, context.organizationId, workspaceIds),
+      listSkillNamesInWorkspaces(workspaceIds),
+    ])
     // permission-group-enforced: skills.use — per workspace, as the workspace skill list applies it
-    const withheld = await listWorkspacesWithholdingCapability(
-      userId,
-      context.organizationId,
-      workspaceIds,
-      'skills.use'
+    return skills.filter(
+      ({ workspaceId }) => !capabilityDeniedBy('skills.use', configs.get(workspaceId) ?? null)
     )
-    return listSkillNamesInWorkspaces(workspaceIds.filter((id) => !withheld.has(id)))
   },
 })
 

@@ -55,9 +55,8 @@ function inventoryKeys(type: NamedResource, workspaceId: string): readonly Query
       return [
         skillsKeys.list(workspaceId),
         ...getQueryClient()
-          .getQueryCache()
-          .findAll({ queryKey: skillsKeys.organizations() })
-          .map((query) => query.queryKey),
+          .getQueriesData({ queryKey: skillsKeys.organizations() })
+          .map(([key]) => key),
       ]
     case 'customtool':
       return [customToolsKeys.list(workspaceId)]

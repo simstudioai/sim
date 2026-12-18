@@ -1,6 +1,6 @@
 'use client'
 
-import { type ReactNode, useEffect, useRef } from 'react'
+import { type ReactNode, useEffect, useMemo, useRef } from 'react'
 import {
   Chip,
   ComposerActionButton,
@@ -104,11 +104,14 @@ export function Composer({
   const organizationSkills = useOrganizationSkills(organization.id, {
     enabled: !imagesOnly && value.includes('/'),
   })
-  const skills = imagesOnly ? [] : organizationSkillOptions(organizationSkills.data ?? [])
+  const skills = useMemo(
+    () => (imagesOnly ? [] : organizationSkillOptions(organizationSkills.data ?? [])),
+    [imagesOnly, organizationSkills.data]
+  )
   const editor = usePromptEditor({
     workspaceId: '',
     availableSkills: skills,
-    availableSkillsLoading: !imagesOnly && organizationSkills.isPending,
+    availableSkillsLoading: !imagesOnly && organizationSkills.isLoading,
     organizationId: organization.id,
     contextsEnabled: !imagesOnly,
     initialValue: value,

@@ -94,7 +94,7 @@ beforeEach(() => {
       data: enabled
         ? [{ id: 'skill-a', name: 'review', workspaceId: 'workspace-a', workspaceName: 'Team' }]
         : undefined,
-      isPending: !enabled,
+      isLoading: false,
     })
   )
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -313,7 +313,7 @@ it.each([false, true])(
 )
 
 it('shows global built-ins once with no workspace label and submits no invented workspace', async () => {
-  mocks.organizationSkills.mockReturnValue({ data: [], isPending: false })
+  mocks.organizationSkills.mockReturnValue({ data: [], isLoading: false })
   await render(true, '', 'agent')
   await act(async () =>
     container.querySelector<HTMLButtonElement>('button[aria-label="Skills"]')!.click()
@@ -332,11 +332,12 @@ it('shows global built-ins once with no workspace label and submits no invented 
 })
 
 it('holds Enter on a typed skill while the organization skills load, choosing no built-in', async () => {
-  mocks.organizationSkills.mockReturnValue({ data: undefined, isPending: true })
+  mocks.organizationSkills.mockReturnValue({ data: undefined, isLoading: true })
   await render(true, '', 'agent')
-  const input = container.querySelector<HTMLTextAreaElement>('[aria-label="Ask Sim"]')!
+  const input = container.querySelector<HTMLTextAreaElement>('[aria-label="Ask Sim"]')
+  if (!input) throw new Error('The composer input did not render')
   await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set?.call(
       input,
       '/table'
     )

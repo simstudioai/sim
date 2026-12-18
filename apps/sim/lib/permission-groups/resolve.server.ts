@@ -159,19 +159,112 @@ export async function resolveWorkspaceGroup(
   executor: DbOrTx = db
 ): Promise<ResolvedPermissionGroup | null> {
   const rows = await loadWorkspaceGroupCandidates(organizationId, workspaceId, userId, executor)
-  const explicitMemberGroup = rows.find((row) => row.isMember)
-  const winner = explicitMemberGroup ?? rows.find(governsAllMembers)
+  const governing = pickGoverningGroup(rows)
 
-  if (winner) {
+  if (governing) {
     return {
-      permissionGroupId: winner.id,
-      groupName: winner.name,
-      resolution: explicitMemberGroup ? 'explicit-member' : 'all-members',
-      config: parsePermissionGroupConfig(winner.config),
+      permissionGroupId: governing.group.id,
+      groupName: governing.group.name,
+      resolution: governing.resolution,
+      config: parsePermissionGroupConfig(governing.group.config),
     }
   }
 
   return resolveDefaultGroup(organizationId, executor)
+}
+
+/**
+ * The non-default group that governs a user in one workspace, from the groups targeting it oldest
+ * first: one they are an explicit member of, else one governing all members. `null` leaves the
+ * workspace to the organization's default group.
+ */
+function pickGoverningGroup<
+  G extends { isMember: boolean; hasMembers: boolean; membershipMode: string },
+>(groups: readonly G[]): { group: G; resolution: 'explicit-member' | 'all-members' } | null {
+  const explicitMemberGroup = groups.find((group) => group.isMember)
+  if (explicitMemberGroup) return { group: explicitMemberGroup, resolution: 'explicit-member' }
+  const allMembersGroup = groups.find(governsAllMembers)
+  return allMembersGroup ? { group: allMembersGroup, resolution: 'all-members' } : null
+}
+
+/**
+ * The config governing `userId` in each of `workspaceIds`, all in `organizationId`, as
+ * {@link resolveVerifiedUserAccessControlContext} resolves one workspace's, in a fixed number of
+ * reads however many workspaces there are. Callers establish access to the workspaces first.
+ */
+export async function resolveUserPermissionConfigsForWorkspaces(
+  userId: string,
+  organizationId: string,
+  workspaceIds: readonly string[]
+): Promise<Map<string, PermissionGroupConfig | null>> {
+  const ungoverned = () =>
+    new Map(workspaceIds.map((workspaceId) => [workspaceId, mergeEnvAllowlist(null)]))
+  if (workspaceIds.length === 0) return ungoverned()
+  if (!(await isOrganizationPermissionRegimeActive(organizationId))) return ungoverned()
+
+  const targets = await db
+    .select({
+      workspaceId: permissionGroupWorkspace.workspaceId,
+      ...groupCandidateColumns(userId),
+    })
+    .from(permissionGroup)
+    .innerJoin(
+      permissionGroupWorkspace,
+      eq(permissionGroupWorkspace.permissionGroupId, permissionGroup.id)
+    )
+    .where(
+      and(
+        eq(permissionGroup.organizationId, organizationId),
+        eq(permissionGroup.isDefault, false),
+        inArray(permissionGroupWorkspace.workspaceId, [...workspaceIds])
+      )
+    )
+    .orderBy(asc(permissionGroup.createdAt), asc(permissionGroup.id))
+  const targetsByWorkspace = new Map<string, typeof targets>()
+  for (const target of targets) {
+    const list = targetsByWorkspace.get(target.workspaceId)
+    if (list) list.push(target)
+    else targetsByWorkspace.set(target.workspaceId, [target])
+  }
+  const governingGroupIds = new Map<string, string | null>(
+    workspaceIds.map((workspaceId) => [
+      workspaceId,
+      pickGoverningGroup(targetsByWorkspace.get(workspaceId) ?? [])?.group.id ?? null,
+    ])
+  )
+
+  const groupIds = [...new Set(governingGroupIds.values())].filter((id) => id !== null)
+  const groups = await db
+    .select({
+      id: permissionGroup.id,
+      isDefault: permissionGroup.isDefault,
+      config: permissionGroup.config,
+    })
+    .from(permissionGroup)
+    .where(
+      and(
+        eq(permissionGroup.organizationId, organizationId),
+        or(
+          eq(permissionGroup.isDefault, true),
+          groupIds.length > 0 ? inArray(permissionGroup.id, groupIds) : undefined
+        )
+      )
+    )
+  const configById = new Map(
+    groups.map((group) => [group.id, parsePermissionGroupConfig(group.config)])
+  )
+  const defaultGroup = groups.find((group) => group.isDefault)
+  const defaultConfig = defaultGroup ? (configById.get(defaultGroup.id) ?? null) : null
+
+  return new Map(
+    workspaceIds.map((workspaceId) => {
+      const groupId = governingGroupIds.get(workspaceId)
+      return [
+        workspaceId,
+        mergeEnvAllowlist(groupId ? (configById.get(groupId) ?? null) : defaultConfig),
+      ]
+    })
+  )
 }
 
 /**
@@ -202,32 +295,28 @@ export async function resolveWorkspaceGroups(
   return defaultGroup ? [...governing, defaultGroup] : governing
 }
 
-/**
- * The subset of `workspaceIds` some non-default group of `organizationId` targets. Every other
- * workspace there is governed by the organization's default group alone.
- */
-export async function listGroupTargetedWorkspaceIds(
-  organizationId: string,
-  workspaceIds: readonly string[]
-): Promise<Set<string>> {
-  if (workspaceIds.length === 0) return new Set()
-  const rows = await db
-    .selectDistinct({ workspaceId: permissionGroupWorkspace.workspaceId })
-    .from(permissionGroupWorkspace)
-    .innerJoin(permissionGroup, eq(permissionGroup.id, permissionGroupWorkspace.permissionGroupId))
-    .where(
-      and(
-        eq(permissionGroup.organizationId, organizationId),
-        eq(permissionGroup.isDefault, false),
-        inArray(permissionGroupWorkspace.workspaceId, [...workspaceIds])
-      )
-    )
-  return new Set(rows.map(({ workspaceId }) => workspaceId))
-}
-
 /** A group with no explicit members in `inherit` mode governs everyone in its workspaces. */
 function governsAllMembers(row: { hasMembers: boolean; membershipMode: string }): boolean {
   return !row.hasMembers && row.membershipMode === 'inherit'
+}
+
+/** What {@link pickGoverningGroup} reads of a group, with `userId`'s membership in it. */
+function groupCandidateColumns(userId: string | null) {
+  return {
+    id: permissionGroup.id,
+    isMember: userId
+      ? sql<boolean>`exists (
+          select 1 from ${permissionGroupMember}
+          where ${permissionGroupMember.permissionGroupId} = ${permissionGroup.id}
+            and ${permissionGroupMember.userId} = ${userId}
+        )`
+      : sql<boolean>`false`,
+    hasMembers: sql<boolean>`exists (
+      select 1 from ${permissionGroupMember}
+      where ${permissionGroupMember.permissionGroupId} = ${permissionGroup.id}
+    )`,
+    membershipMode: permissionGroup.membershipMode,
+  }
 }
 
 /** The non-default groups targeting `workspaceId`, oldest first, with `userId`'s membership. */
@@ -239,21 +328,9 @@ function loadWorkspaceGroupCandidates(
 ) {
   return executor
     .select({
-      id: permissionGroup.id,
       name: permissionGroup.name,
       config: permissionGroup.config,
-      isMember: userId
-        ? sql<boolean>`exists (
-            select 1 from ${permissionGroupMember}
-            where ${permissionGroupMember.permissionGroupId} = ${permissionGroup.id}
-              and ${permissionGroupMember.userId} = ${userId}
-          )`
-        : sql<boolean>`false`,
-      hasMembers: sql<boolean>`exists (
-        select 1 from ${permissionGroupMember}
-        where ${permissionGroupMember.permissionGroupId} = ${permissionGroup.id}
-      )`,
-      membershipMode: permissionGroup.membershipMode,
+      ...groupCandidateColumns(userId),
     })
     .from(permissionGroup)
     .innerJoin(

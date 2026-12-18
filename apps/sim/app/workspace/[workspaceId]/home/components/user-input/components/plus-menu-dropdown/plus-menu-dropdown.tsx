@@ -23,11 +23,7 @@ import {
   useResourceTreeSections,
   WorkspaceResourceSubmenu,
 } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/add-resource-dropdown'
-import type { AvailableResources } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/add-resource-dropdown/available-resources'
-import {
-  mergeOrganizationResourceInventories,
-  OrganizationResourceInventory,
-} from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/add-resource-dropdown/organization-resource-inventory'
+import { useOrganizationResources } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/add-resource-dropdown/organization-resources'
 import {
   byResourceMenuOrder,
   getResourceConfig,
@@ -159,12 +155,13 @@ export const PlusMenuDropdown = React.memo(
     const inventoryEnabled = open || !!warm
     const query = isMention ? (mentionQuery ?? '') : search
     /**
-     * An organization `@` mention, or a search typed into the menu, filters every workspace's
-     * lists merged, so those load only then. Browsing opens one workspace's submenu at a time, and
-     * focusing the chat box is not a reason to load every workspace's lists.
+     * An organization `@` mention, or a search typed into the menu, searches every workspace in
+     * one request, sent only then. Browsing opens one workspace's submenu at a time, and focusing
+     * the chat box is not a reason to search.
      */
-    const organizationInventoryEnabled =
-      Boolean(organizationId) && open && (isMention || query.trim() !== '')
+    const organizationResources = useOrganizationResources(organizationId ?? '', query, {
+      enabled: Boolean(organizationId) && open && (isMention || query.trim() !== ''),
+    })
     const workspaceInventory = useAvailableResources(organizationId ? '' : workspaceId, {
       enabled: inventoryEnabled,
       includeFolderMentions: true,
@@ -181,16 +178,7 @@ export const PlusMenuDropdown = React.memo(
           : [],
       [allWorkspaces, organizationId]
     )
-    // Kept while the inventories are unmounted; they remount from the query cache and replace these.
-    const [inventories, setInventories] = useState<Record<string, AvailableResources>>({})
-    const receiveInventory = useCallback((workspaceId: string, inventory: AvailableResources) => {
-      setInventories((current) =>
-        current[workspaceId] === inventory ? current : { ...current, [workspaceId]: inventory }
-      )
-    }, [])
-    const combined = organizationId
-      ? mergeOrganizationResourceInventories(workspaces, inventories)
-      : workspaceInventory
+    const combined = organizationId ? organizationResources : workspaceInventory
     const { structureFolders } = combined
     const availableResources = organizationId
       ? [...combined.groups, ...workspaceInventory.groups.filter(isNativeResourceGroup)].sort(
@@ -421,16 +409,6 @@ export const PlusMenuDropdown = React.memo(
 
     return (
       <DropdownMenu open={open} onOpenChange={handleOpenChange}>
-        {organizationInventoryEnabled &&
-          workspaces.map((workspace) => (
-            <OrganizationResourceInventory
-              key={workspace.id}
-              workspaceId={workspace.id}
-              excludeTypes={COMPOSER_EXCLUDED_TYPES}
-              fileSearch={query}
-              onChange={receiveInventory}
-            />
-          ))}
         <DropdownMenuTrigger asChild>
           <div
             className='pointer-events-none fixed size-0'
