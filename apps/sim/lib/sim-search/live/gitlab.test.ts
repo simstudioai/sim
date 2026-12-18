@@ -632,3 +632,54 @@ describe('GitLab person filters', () => {
     expect(last.nextCursor).toBeUndefined()
   })
 })
+
+describe('GitLab group code search', () => {
+  const codeSearch = (query: string): NativeSearchInput => ({
+    query,
+    limit: 10,
+    scopes: [],
+    native: { provider: 'gitlab', query, kind: 'code' },
+  })
+  /** A group search backend without exact code search, which refuses `exclude_forks` with a 400. */
+  function basicBackend(groups: number[], refuses: (query: string) => boolean = () => false) {
+    const sent: Array<{ group: number; forks: boolean }> = []
+    const { client } = gitlab(
+      Object.fromEntries(
+        groups.map((group) => [
+          `/api/v4/groups/${group}/search`,
+          (query: Record<string, string | string[]> | undefined) => {
+            const forks = query?.exclude_forks !== undefined
+            sent.push({ group, forks })
+            if (forks || refuses(String(query?.search)))
+              throw new NativeSearchError('unavailable', 'Rejected (400).', undefined, 400)
+            return []
+          },
+        ])
+      )
+    )
+    return { client, sent }
+  }
+
+  it('stops offering the fork option to a group whose backend refused it', async () => {
+    const { client, sent } = basicBackend([7, 8])
+    await searchGitLab(client, codeSearch('cache'), { groupId: 7, backend: 'source-a/7' })
+    await searchGitLab(client, codeSearch('eviction'), { groupId: 7, backend: 'source-a/7' })
+    await searchGitLab(client, codeSearch('cache'), { groupId: 8, backend: 'source-a/8' })
+    expect(sent).toEqual([
+      { group: 7, forks: true },
+      { group: 7, forks: false },
+      { group: 7, forks: false },
+      { group: 8, forks: true },
+      { group: 8, forks: false },
+    ])
+  })
+
+  it('keeps offering it when the search fails without it too, since the query was refused', async () => {
+    const { client, sent } = basicBackend([9], (query) => query === 'bad[')
+    await expect(
+      searchGitLab(client, codeSearch('bad['), { groupId: 9, backend: 'source-b/9' })
+    ).rejects.toThrow()
+    await searchGitLab(client, codeSearch('cache'), { groupId: 9, backend: 'source-b/9' })
+    expect(sent.map(({ forks }) => forks)).toEqual([true, false, true, false])
+  })
+})

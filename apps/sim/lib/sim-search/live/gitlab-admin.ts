@@ -711,7 +711,11 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     kind: GitLabSearchKind,
     person?: GitLabPerson
   ): Promise<NativePage> => {
-    const result = await searchGitLab(client, query, { groupId: metadata.group.id, person })
+    const result = await searchGitLab(client, query, {
+      groupId: metadata.group.id,
+      backend: `${source.id}/${metadata.group.id}`,
+      person,
+    })
     const byId = new Set(result.documents.map((document) => document.container))
     const candidates = [...byId].flatMap((id) => {
       const project = id && projectsById.get(id)

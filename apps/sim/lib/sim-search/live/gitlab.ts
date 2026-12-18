@@ -1,4 +1,5 @@
 import { normalizeEmail } from '@sim/utils/string'
+import { LRUCache } from 'lru-cache'
 import type { GitLabSearchKind } from '@/lib/api/contracts/mothership-assistant-tools'
 import {
   dateSortDirection,
@@ -85,6 +86,12 @@ export interface GitLabCodeScope {
 /** Where a search runs: a group, and the one branch a source is limited to. */
 export interface GitLabSearchScope {
   groupId?: number
+  /**
+   * Names the group and the token searching it, under which what the group's search backend
+   * refuses is remembered: whether it takes `exclude_forks` depends on the host, the group, and the
+   * account's own exact code search preference.
+   */
+  backend?: string
   ref?: string
   /** Limits results to the work of this GitLab user. */
   person?: GitLabPerson
@@ -541,26 +548,36 @@ async function commitListingProject(
   )
 }
 
+/** Backends that refused `exclude_forks`; the TTL bounds how long one that starts accepting it waits. */
+const REFUSES_FORK_OPTION = new LRUCache<string, true>({ max: 1000, ttl: 15 * 60 * 1000 })
+
 /**
  * Exact code search leaves forks out of a group unless `exclude_forks` is false, and every other
- * search backend refuses the parameter with a 400, whatever its value.
+ * search backend refuses the parameter with a 400, whatever its value. A backend is remembered as
+ * refusing only once the search without the parameter succeeds, so a 400 for the query itself
+ * is never mistaken for one.
  */
 async function searchGroupCode(
-  request: (options?: Record<string, string>) => Promise<unknown>
+  request: (options?: Record<string, string>) => Promise<unknown>,
+  backend: string | undefined
 ): Promise<unknown> {
+  if (backend && REFUSES_FORK_OPTION.has(backend)) return request()
   try {
     return await request({ exclude_forks: 'false' })
   } catch (error) {
-    if (error instanceof NativeSearchError && error.httpStatus === 400) return request()
-    throw error
+    if (!(error instanceof NativeSearchError && error.httpStatus === 400)) throw error
+    const response = await request()
+    if (backend) REFUSES_FORK_OPTION.set(backend, true)
+    return response
   }
 }
 
 export async function searchGitLab(
   client: NativeClient,
   input: NativeSearchInput,
-  { groupId, ref, person }: GitLabSearchScope = {}
+  searchScope: GitLabSearchScope = {}
 ): Promise<NativePage> {
+  const { groupId, backend, ref, person } = searchScope
   if (!input.native?.project && groupId === undefined) {
     const projects = array(
       await client.json('/api/v4/projects', {
@@ -616,7 +633,7 @@ export async function searchGitLab(
               ...input,
               native: { provider: 'gitlab', query: input.query, ...input.native, kind },
             },
-            { groupId, ref, person }
+            searchScope
           )
       ),
       person
@@ -711,7 +728,9 @@ export async function searchGitLab(
   let response: unknown
   try {
     response =
-      groupId !== undefined && kind === 'code' ? await searchGroupCode(request) : await request()
+      groupId !== undefined && kind === 'code'
+        ? await searchGroupCode(request, backend)
+        : await request()
   } catch (error) {
     if (
       kind === 'commits' &&
