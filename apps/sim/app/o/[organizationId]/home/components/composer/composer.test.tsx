@@ -30,36 +30,16 @@ const mocks = vi.hoisted(() => ({
   submit: vi.fn(),
   contexts: vi.fn(),
   upload: vi.fn(),
-  skillQuery: vi.fn(),
+  organizationSkills: vi.fn(),
   resourceMenu: vi.fn(),
   openResourceMenu: vi.fn(),
-  workspaces: [
-    {
-      id: 'workspace-a',
-      name: 'Team',
-      organizationId: 'organization-a',
-      workspaceMode: 'grandfathered_shared',
-    },
-    {
-      id: 'workspace-other',
-      name: 'Other org',
-      organizationId: 'organization-b',
-      workspaceMode: 'organization',
-    },
-  ],
 }))
 
 vi.mock('@/lib/core/config/deployment-shape', () => deploymentShapeMock)
-vi.mock('@/hooks/queries/workspace', () => ({
-  useWorkspacesQuery: () => ({ data: mocks.workspaces }),
-}))
 vi.mock('@/hooks/queries/skills', () => ({
   useSkills: () => ({ data: [] }),
-  getSkillsQueryOptions: (workspaceId: string) => ({
-    queryKey: ['composer-test-skills', workspaceId],
-    queryFn: () => mocks.skillQuery(workspaceId),
-    staleTime: Number.POSITIVE_INFINITY,
-  }),
+  useOrganizationSkills: (organizationId: string, options: { enabled: boolean }) =>
+    mocks.organizationSkills(organizationId, options),
 }))
 vi.mock('@/hooks/queries/mcp', () => ({ useMcpToolServers: () => ({ data: [] }) }))
 vi.mock('@/blocks/integration-matcher', () => integrationMatcherMock)
@@ -109,33 +89,14 @@ beforeEach(() => {
   useMothershipPlanEffortStore.getState().reset()
   mocks.plan = false
   vi.clearAllMocks()
-  mocks.workspaces = [
-    {
-      id: 'workspace-a',
-      name: 'Team',
-      organizationId: 'organization-a',
-      workspaceMode: 'grandfathered_shared',
-    },
-    {
-      id: 'workspace-other',
-      name: 'Other org',
-      organizationId: 'organization-b',
-      workspaceMode: 'organization',
-    },
-  ]
-  mocks.skillQuery.mockResolvedValue([
-    {
-      id: 'skill-a',
-      workspaceId: 'workspace-a',
-      userId: 'user-a',
-      name: 'review',
-      description: 'Review a draft',
-      content: 'Review carefully.',
-      canEdit: true,
-      createdAt: '',
-      updatedAt: '',
-    },
-  ])
+  mocks.organizationSkills.mockImplementation(
+    (_organizationId: string, { enabled }: { enabled: boolean }) => ({
+      data: enabled
+        ? [{ id: 'skill-a', name: 'review', workspaceId: 'workspace-a', workspaceName: 'Team' }]
+        : undefined,
+      isError: false,
+    })
+  )
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   HTMLElement.prototype.scrollIntoView = vi.fn()
@@ -352,7 +313,7 @@ it.each([false, true])(
 )
 
 it('shows global built-ins once with no workspace label and submits no invented workspace', async () => {
-  mocks.workspaces = []
+  mocks.organizationSkills.mockReturnValue({ data: [], isError: false })
   await render(true, '', 'agent')
   await act(async () =>
     container.querySelector<HTMLButtonElement>('button[aria-label="Skills"]')!.click()
@@ -361,7 +322,6 @@ it('shows global built-ins once with no workspace label and submits no invented 
   const research = rows.filter((row) => row.textContent === 'research')
   expect(research).toHaveLength(1)
   expect(rows).toHaveLength(4)
-  expect(mocks.skillQuery).not.toHaveBeenCalled()
   await act(async () => research[0].click())
   await act(async () =>
     container.querySelector<HTMLButtonElement>('button[aria-label="Send"]')!.click()

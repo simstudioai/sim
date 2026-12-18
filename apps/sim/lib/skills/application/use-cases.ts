@@ -14,10 +14,14 @@ import {
   defineAuthorizedWorkspaceUseCase,
   ForbiddenOperationError,
 } from '@/lib/core/application'
+import { defineAuthorizedOrganizationUseCase } from '@/lib/core/application/authorized-organization-use-case'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { getSkillActorContext, listSkillEditors, type SkillEditor } from '@/lib/skills/access'
 import { skillDelegationPolicy } from '@/lib/skills/application/authorization'
-import { skillOperations } from '@/lib/skills/application/operations'
+import {
+  listOrganizationSkillsOperation,
+  skillOperations,
+} from '@/lib/skills/application/operations'
 import {
   createSkill,
   deleteSkillRecord,
@@ -29,12 +33,14 @@ import { loadActiveWorkspaceContext } from '@/lib/uploads/contexts/workspace'
 import { isBuiltinSkillId } from '@/lib/workflows/skills/builtin-skills'
 import {
   getSkillById,
+  listSkillNamesInWorkspaces,
   listSkillSummariesPage,
   listSkillsForUser,
   type SkillSortBy,
 } from '@/lib/workflows/skills/operations'
 import { getUsersWithPermissions } from '@/lib/workspaces/permissions/utils'
 import { canViewInheritedAdmins } from '@/lib/workspaces/permissions/viewer'
+import { listAccessibleWorkspaceRowsForUser } from '@/lib/workspaces/utils'
 
 type SkillRow = typeof skill.$inferSelect
 type SkillWriteSource = 'api' | 'settings' | 'tool_input'
@@ -252,6 +258,36 @@ export const listAvailableSkillsUseCase = defineAuthorizedWorkspaceUseCase({
       userId: requirePrincipalSubjectUserId(principal),
     })
     return { skills }
+  },
+})
+
+/**
+ * Every skill in the organization's workspaces the caller can open, as the workspace list scopes
+ * them: explicit grants plus, for an organization admin, the workspaces their role reaches, other
+ * members' member workspaces they never opened left out. One read whatever the number of
+ * workspaces, so the `/` menu does not load each workspace's skills on its own.
+ */
+export const listOrganizationSkillsUseCase = defineAuthorizedOrganizationUseCase({
+  operation: listOrganizationSkillsOperation,
+  async execute({ principal, context }) {
+    const rows = await listAccessibleWorkspaceRowsForUser(
+      requirePrincipalSubjectUserId(principal),
+      'active',
+      context.organizationId,
+      { omitDerivedMemberWorkspaces: true }
+    )
+    const workspaceNames = new Map<string, string>()
+    for (const { workspace } of rows) {
+      if (workspace.organizationId === context.organizationId)
+        workspaceNames.set(workspace.id, workspace.name)
+    }
+    const skills = await listSkillNamesInWorkspaces([...workspaceNames.keys()])
+    return skills.flatMap(({ id, name, workspaceId }) => {
+      const workspaceName = workspaceId ? workspaceNames.get(workspaceId) : undefined
+      return workspaceId && workspaceName !== undefined
+        ? [{ id, name, workspaceId, workspaceName }]
+        : []
+    })
   },
 })
 

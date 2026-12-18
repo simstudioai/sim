@@ -12,7 +12,6 @@ import {
   toast,
 } from '@sim/emcn'
 import { ArrowUp, Paperclip, Plus, Search, Slash, StopFilled } from '@sim/emcn/icons'
-import { useQueries } from '@tanstack/react-query'
 import { UNAVAILABLE_CONTEXT_NOTICE } from '@/lib/mothership/chat/context'
 import { ASSISTANT_IMAGE_ACCEPT_ATTRIBUTE } from '@/lib/uploads/shared/assistant-images'
 import { MOTHERSHIP_ACCEPT_ATTRIBUTE } from '@/lib/uploads/utils/validation'
@@ -34,8 +33,7 @@ import { usePromptHistory } from '@/app/workspace/[workspaceId]/home/components/
 import type { ChatMessage, ChatRequestMode } from '@/app/workspace/[workspaceId]/home/types'
 import type { useFileAttachments } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/copilot/components/user-input/hooks/use-file-attachments'
 import { filterContextsPresentInMessage } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/copilot/components/user-input/utils'
-import { getSkillsQueryOptions } from '@/hooks/queries/skills'
-import { useWorkspacesQuery } from '@/hooks/queries/workspace'
+import { useOrganizationSkills } from '@/hooks/queries/skills'
 import { useAnimatedPlaceholder } from '@/hooks/use-animated-placeholder'
 import { useChatInputFocus } from '@/hooks/use-chat-input-focus'
 import type {
@@ -99,24 +97,19 @@ export function Composer({
   const searchInput = imagesOnly && !compact
   const hasAdditionalAttachments = Boolean(attachments)
   const { organization } = useOrganizationContext()
-  const { data: allWorkspaces = [] } = useWorkspacesQuery(!imagesOnly)
-  const workspaces = (imagesOnly ? [] : allWorkspaces).filter(
-    (workspace) => workspace.organizationId === organization.id
-  )
-  const skillQueries = useQueries({
-    queries: workspaces.map((workspace) => getSkillsQueryOptions(workspace.id)),
+  /**
+   * Skills are reached for with `/`, typed or arriving in restored text (a draft, a queued message,
+   * a template), so their names load then, in one request; afterwards they stay cached.
+   */
+  const organizationSkills = useOrganizationSkills(organization.id, {
+    enabled: !imagesOnly && value.includes('/'),
   })
-  const skills = imagesOnly
-    ? []
-    : organizationSkillOptions(
-        workspaces.map((workspace, index) => ({
-          ...workspace,
-          skills: skillQueries[index].isPlaceholderData ? [] : (skillQueries[index].data ?? []),
-        }))
-      )
+  const skills = imagesOnly ? [] : organizationSkillOptions(organizationSkills.data ?? [])
   const editor = usePromptEditor({
     workspaceId: '',
     availableSkills: skills,
+    availableSkillsLoading:
+      !imagesOnly && organizationSkills.data === undefined && !organizationSkills.isError,
     organizationId: organization.id,
     contextsEnabled: !imagesOnly,
     initialValue: value,

@@ -11,7 +11,7 @@ import {
 import { AgentSkillsIcon, McpIcon } from '@/components/icons'
 import { getManagedMcpConnectorIcon } from '@/lib/credential-groups/managed-mcp-connector-icons'
 import type { McpServer } from '@/hooks/queries/mcp'
-import type { SkillDefinition } from '@/hooks/queries/skills'
+import type { SkillOption } from '@/hooks/queries/skills'
 
 /**
  * Imperative handle for driving the skills menu from the host textarea's
@@ -25,17 +25,22 @@ export interface SkillsMenuHandle {
   close: () => void
   /** Moves the active highlight by `delta` rows (wrapping). */
   moveActive: (delta: number) => void
-  /** Selects the active row. Returns true when a skill was selected. */
-  selectActive: () => boolean
+  /**
+   * Selects the active row: `selected`, `empty` when nothing matches, or `hydrating` when nothing
+   * matches yet because the skills are still loading, so the typed text must not be sent.
+   */
+  selectActive: () => 'selected' | 'empty' | 'hydrating'
 }
 
 interface SkillsMenuDropdownProps {
   /** Skills available in the current workspace. */
-  skills: (SkillDefinition & { workspaceName?: string })[]
+  skills: SkillOption[]
+  /** The skills are still loading, so an empty match is not final yet. */
+  isLoading?: boolean
   /** Connected MCP servers available in the current workspace. */
   mcpServers: McpServer[]
   /** Called when a skill row is chosen (click / keyboard). */
-  onSkillSelect: (skill: SkillDefinition) => void
+  onSkillSelect: (skill: SkillOption) => void
   /** Called when an MCP server row is chosen. */
   onMcpSelect: (server: McpServer) => void
   /** Called when the menu closes so the host can reset slash state. */
@@ -58,6 +63,7 @@ export const SkillsMenuDropdown = React.memo(
   React.forwardRef<SkillsMenuHandle, SkillsMenuDropdownProps>(function SkillsMenuDropdown(
     {
       skills,
+      isLoading = false,
       mcpServers,
       onSkillSelect,
       onMcpSelect,
@@ -93,6 +99,8 @@ export const SkillsMenuDropdown = React.memo(
     filteredItemsRef.current = filteredItems
     const activeIndexRef = useRef(activeIndex)
     activeIndexRef.current = activeIndex
+    const isLoadingRef = useRef(isLoading)
+    isLoadingRef.current = isLoading
 
     const doOpen = useCallback((anchor?: { left: number; top: number }) => {
       if (anchor) setAnchorPos(anchor)
@@ -134,11 +142,10 @@ export const SkillsMenuDropdown = React.memo(
         },
         selectActive: () => {
           const items = filteredItemsRef.current
-          if (items.length === 0) return false
           const target = items[activeIndexRef.current] ?? items[0]
-          if (!target) return false
+          if (!target) return isLoadingRef.current ? 'hydrating' : 'empty'
           handleSelectRef.current(target)
-          return true
+          return 'selected'
         },
       }),
       [doOpen, doClose]
@@ -239,7 +246,7 @@ export const SkillsMenuDropdown = React.memo(
               })
             ) : (
               <div className='flex h-[28px] items-center justify-center px-2 text-[var(--text-muted)] text-caption'>
-                No skills or MCP servers
+                {isLoading ? 'Loading skills' : 'No skills or MCP servers'}
               </div>
             )}
           </div>

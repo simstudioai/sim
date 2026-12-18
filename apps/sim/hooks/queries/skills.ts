@@ -9,8 +9,10 @@ import {
 import { requestJson } from '@/lib/api/client/request'
 import {
   deleteSkillContract,
+  listOrganizationSkillsContract,
   listSkillMembersContract,
   listSkillsContract,
+  type OrganizationSkill,
   removeSkillMemberContract,
   type Skill,
   type SkillEditor,
@@ -25,6 +27,11 @@ const SKILL_MEMBER_LIST_STALE_TIME = 30 * 1000
 
 export type SkillDefinition = Skill
 
+/** What the `/` menu and a chosen skill's context need: a workspace skill, an org-wide one or a built-in. */
+export type SkillOption = Pick<SkillDefinition, 'id' | 'name' | 'workspaceId'> & {
+  workspaceName?: string
+}
+
 /**
  * Query key factories for skills queries
  */
@@ -32,6 +39,9 @@ export const skillsKeys = {
   all: ['skills'] as const,
   lists: () => [...skillsKeys.all, 'list'] as const,
   list: (workspaceId: string) => [...skillsKeys.lists(), workspaceId] as const,
+  organizations: () => [...skillsKeys.all, 'organization'] as const,
+  organization: (organizationId: string) =>
+    [...skillsKeys.organizations(), organizationId] as const,
   memberLists: () => [...skillsKeys.all, 'members'] as const,
   members: (skillId?: string) => [...skillsKeys.memberLists(), skillId ?? ''] as const,
 }
@@ -50,7 +60,7 @@ async function fetchSkills(workspaceId: string, signal?: AbortSignal): Promise<S
 /**
  * Hook to fetch skills for a workspace
  */
-export function getSkillsQueryOptions(workspaceId: string) {
+function getSkillsQueryOptions(workspaceId: string) {
   return queryOptions<SkillDefinition[]>({
     queryKey: skillsKeys.list(workspaceId),
     queryFn: ({ signal }) => fetchSkills(workspaceId, signal),
@@ -62,6 +72,30 @@ export function getSkillsQueryOptions(workspaceId: string) {
 
 export function useSkills(workspaceId: string) {
   return useQuery(getSkillsQueryOptions(workspaceId))
+}
+
+async function fetchOrganizationSkills(
+  organizationId: string,
+  signal?: AbortSignal
+): Promise<OrganizationSkill[]> {
+  const { data } = await requestJson(listOrganizationSkillsContract, {
+    params: { id: organizationId },
+    signal,
+  })
+  return data
+}
+
+/**
+ * The names of every skill in the organization's workspaces the caller can open, in one request.
+ * Pass `enabled` only once someone reaches for a skill, so loading a page costs nothing.
+ */
+export function useOrganizationSkills(organizationId: string, { enabled }: { enabled: boolean }) {
+  return useQuery({
+    queryKey: skillsKeys.organization(organizationId),
+    queryFn: ({ signal }) => fetchOrganizationSkills(organizationId, signal),
+    enabled: enabled && Boolean(organizationId),
+    staleTime: SKILL_LIST_STALE_TIME,
+  })
 }
 
 interface CreateSkillParams {
@@ -121,6 +155,7 @@ export function useCreateSkill() {
     },
     onSettled: (_data, _error, variables) => {
       queryClient.invalidateQueries({ queryKey: skillsKeys.list(variables.workspaceId) })
+      queryClient.invalidateQueries({ queryKey: skillsKeys.organizations() })
     },
   })
 }
@@ -188,6 +223,7 @@ export function useUpdateSkill() {
       // Only name/description/content go over the wire here, none of which can
       // change the editor roster — no need to invalidate it.
       queryClient.invalidateQueries({ queryKey: skillsKeys.list(variables.workspaceId) })
+      queryClient.invalidateQueries({ queryKey: skillsKeys.organizations() })
     },
   })
 }
@@ -237,6 +273,7 @@ export function useDeleteSkill() {
     },
     onSettled: (_data, _error, variables) => {
       queryClient.invalidateQueries({ queryKey: skillsKeys.list(variables.workspaceId) })
+      queryClient.invalidateQueries({ queryKey: skillsKeys.organizations() })
     },
   })
 }

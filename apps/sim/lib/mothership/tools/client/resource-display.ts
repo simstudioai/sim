@@ -52,7 +52,7 @@ function inventoryKeys(type: NamedResource, workspaceId: string): readonly Query
         folderKeys.list(workspaceId, 'active', kind)
       )
     case 'skill':
-      return [skillsKeys.list(workspaceId)]
+      return [skillsKeys.list(workspaceId), skillsKeys.organizations()]
     case 'customtool':
       return [customToolsKeys.list(workspaceId)]
     case 'mcpserver':

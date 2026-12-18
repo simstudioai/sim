@@ -87,8 +87,14 @@ interface SettingsResourceRowBaseProps {
  * a `<button>`. An activatable row names its control with `clickLabel`.
  */
 type SettingsResourceRowActivation =
-  | { clickLabel: string; onClick?: () => void; href?: string }
-  | { clickLabel?: undefined; onClick?: undefined; href?: undefined }
+  | {
+      clickLabel: string
+      onClick?: () => void
+      href?: string
+      /** `false` on long lists, where prefetching every visible row downloads them all. */
+      prefetch?: boolean
+    }
+  | { clickLabel?: undefined; onClick?: undefined; href?: undefined; prefetch?: undefined }
 
 type SettingsResourceRowProps = SettingsResourceRowBaseProps & SettingsResourceRowActivation
 
@@ -128,6 +134,7 @@ export function SettingsResourceRow({
   badge,
   onClick,
   href,
+  prefetch,
   clickLabel,
   navigable = false,
   flush = false,
@@ -233,6 +240,7 @@ export function SettingsResourceRow({
       {href ? (
         <Link
           href={href}
+          prefetch={prefetch}
           aria-label={clickLabel}
           aria-describedby={description != null ? describedById : undefined}
           className={controlClass}

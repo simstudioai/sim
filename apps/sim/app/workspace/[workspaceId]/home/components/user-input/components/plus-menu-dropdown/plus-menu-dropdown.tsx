@@ -158,6 +158,13 @@ export const PlusMenuDropdown = React.memo(
 
     const inventoryEnabled = open || !!warm
     const query = isMention ? (mentionQuery ?? '') : search
+    /**
+     * An organization `@` mention, or a search typed into the menu, filters every workspace's
+     * lists merged, so those load only then. Browsing opens one workspace's submenu at a time, and
+     * focusing the chat box is not a reason to load every workspace's lists.
+     */
+    const organizationInventoryEnabled =
+      Boolean(organizationId) && open && (isMention || query.trim() !== '')
     const workspaceInventory = useAvailableResources(organizationId ? '' : workspaceId, {
       enabled: inventoryEnabled,
       includeFolderMentions: true,
@@ -413,8 +420,7 @@ export const PlusMenuDropdown = React.memo(
 
     return (
       <DropdownMenu open={open} onOpenChange={handleOpenChange}>
-        {organizationId &&
-          inventoryEnabled &&
+        {organizationInventoryEnabled &&
           workspaces.map((workspace) => (
             <OrganizationResourceInventory
               key={workspace.id}

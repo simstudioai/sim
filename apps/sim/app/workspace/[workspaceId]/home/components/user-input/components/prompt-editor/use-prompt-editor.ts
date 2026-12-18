@@ -47,7 +47,7 @@ import {
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/copilot/components/user-input/utils'
 import { getIntegrationMatcher } from '@/blocks/integration-matcher'
 import { type McpServer, useMcpToolServers } from '@/hooks/queries/mcp'
-import { type SkillDefinition, useSkills } from '@/hooks/queries/skills'
+import { type SkillOption, useSkills } from '@/hooks/queries/skills'
 import { isTouchMobileViewport } from '@/hooks/use-is-mobile'
 import type { ChatContext, ChatQuoteContext } from '@/stores/panel'
 
@@ -142,7 +142,9 @@ export interface UsePromptEditorProps {
    * post-mount `setContexts` would clobber those auto-registered contexts.
    */
   initialContexts?: ChatContext[]
-  availableSkills?: (SkillDefinition & { workspaceName?: string })[]
+  availableSkills?: SkillOption[]
+  /** `availableSkills` is still loading, so `/name` + Enter waits rather than sending the text. */
+  availableSkillsLoading?: boolean
   /**
    * Notified when a context is added through an interactive path — a mention
    * pick, a resource drop, or a skill pick. Paste re-registration is
@@ -185,6 +187,7 @@ export function usePromptEditor({
   initialValue = '',
   initialContexts,
   availableSkills,
+  availableSkillsLoading = false,
   onContextAdd,
   onPasteFiles,
 }: UsePromptEditorProps) {
@@ -193,7 +196,9 @@ export function usePromptEditor({
   const { data: queriedSkills = [], isPlaceholderData: skillsAreStale } = useSkills(
     contextsEnabled ? workspaceId : ''
   )
-  const skills = availableSkills ?? (organizationId && skillsAreStale ? [] : queriedSkills)
+  const skills: SkillOption[] =
+    availableSkills ?? (organizationId && skillsAreStale ? [] : queriedSkills)
+  const skillsLoading = availableSkills !== undefined && availableSkillsLoading
   const { data: allMcpServers = [] } = useMcpToolServers(
     contextsEnabled && !organizationId ? workspaceId : ''
   )
@@ -639,7 +644,7 @@ export function usePromptEditor({
   )
 
   const handleSkillSelect = useCallback(
-    (skill: SkillDefinition, ownerWorkspaceId?: string) => {
+    (skill: SkillOption, ownerWorkspaceId?: string) => {
       const owner = isBuiltinSkillId(skill.id)
         ? undefined
         : (ownerWorkspaceId ?? skill.workspaceId ?? workspaceIdRef.current)
@@ -1024,9 +1029,11 @@ export function usePromptEditor({
           return
         }
         if ((e.key === 'Tab' || e.key === 'Enter') && !e.shiftKey) {
-          // Confirm the highlighted skill if there is one. If no items match, fall
-          // through so Enter still submits and Tab still does its default thing.
-          if (skillsMenuRef.current?.selectActive()) {
+          // Confirm the highlighted skill if there is one, and hold the key while the
+          // skills are still loading. If nothing matches, fall through so Enter still
+          // submits and Tab still does its default thing.
+          const result = skillsMenuRef.current?.selectActive()
+          if (result === 'selected' || result === 'hydrating') {
             e.preventDefault()
             return
           }
@@ -1477,6 +1484,8 @@ export function usePromptEditor({
     contextsEnabled,
     /** @internal */
     skills,
+    /** @internal */
+    skillsLoading,
     /** @internal */
     mcpServers,
     /** @internal */

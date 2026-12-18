@@ -3,7 +3,7 @@ import { escapeRegExp } from '@sim/utils/string'
 import { isBuiltinSkillId } from '@/lib/workflows/skills/builtin-skills'
 import { SKILL_CHIP_TRIGGER } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/copilot/components/user-input/utils'
 import type { McpServer } from '@/hooks/queries/mcp'
-import type { SkillDefinition } from '@/hooks/queries/skills'
+import type { SkillOption } from '@/hooks/queries/skills'
 import type { ChatContext } from '@/stores/panel'
 
 /**
@@ -41,7 +41,7 @@ interface UseSkillAutoMentionProps {
   workspaceId?: string
   /** Skills available in the current workspace. */
   organizationScoped?: boolean
-  skills: SkillDefinition[]
+  skills: SkillOption[]
   /** MCP servers available in the current workspace. */
   mcpServers: McpServer[]
   /** Setter for the host's selected contexts. */
